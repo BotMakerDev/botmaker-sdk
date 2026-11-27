@@ -400,6 +400,17 @@ class ScreenTypesTest {
                 roundTrip(ScreenTypes.PICK_AT_SHAPE, Pick.at(Place.nearest(picture("chest")))));
         assertEquals(Pick.cell(2, 4), roundTrip(ScreenTypes.PICK_CELL_SHAPE, Pick.cell(2, 4)));
         assertEquals("row 2, column 4", Pick.cell(2, 4).label());
+        // A row picked by a field's value, a parameter of the person running the bot (2026-11-27).
+        Pick named = Pick.where(new ScreenTypes.NamedComponent("Shapes.RecentApp::name"),
+                new ScreenTypes.NamedParameter("Choices::app"));
+        assertEquals(named, roundTrip(ScreenTypes.PICK_WHERE_SHAPE, named));
+        assertFalse(ScreenTypes.PICK_FIRST_SHAPE.rebuilds(named), "a value pick is no first copy");
+        ValueGrammar picks = ValueGrammar.of(List.of(), List.of(ScreenTypes.PICK_FIRST_SHAPE,
+                ScreenTypes.PICK_NTH_SHAPE, ScreenTypes.PICK_AT_SHAPE, ScreenTypes.PICK_WHERE_SHAPE));
+        String written = picks.write(Pick.class, named).orElseThrow().source();
+        assertEquals("Pick.where(Shapes.RecentApp::name, Choices::app)", written);
+        assertEquals(named, picks.read(Pick.class, written.replace("Pick.", Pick.class.getName() + "."))
+                .orElseThrow(() -> new AssertionError(written)));
         assertEquals("the one right of \"Daily\"", Pick.at(Place.rightOf(daily)).label());
         assertEquals(Pick.first(), Pick.at(null), "a pick at no place is the first");
     }

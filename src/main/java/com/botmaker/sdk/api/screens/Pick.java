@@ -3,6 +3,7 @@
 
 package com.botmaker.sdk.api.screens;
 
+import com.botmaker.sdk.api.params.Params;
 import com.botmaker.sdk.api.vision.ImageTemplate;
 
 import java.util.Locale;
@@ -20,8 +21,11 @@ import java.util.Locale;
  * @param look   the look {@link Mode#UNTIL} presses until; null otherwise
  * @param column which column for {@link Mode#CELL}, from 1; 0 otherwise
  * @param place  where the copy {@link Mode#AT} presses sits; null otherwise
+ * @param component the shape's component {@link Mode#WHERE} compares, {@code Shapes.RecentApp::name}; null otherwise
+ * @param value     the parameter whose value {@link Mode#WHERE} looks for, {@code Choices::app}; null otherwise
  */
-public record Pick(Mode mode, int nth, Order order, ImageTemplate look, int column, Place place) {
+public record Pick(Mode mode, int nth, Order order, ImageTemplate look, int column, Place place,
+                   ShapeField.Of<?, ?> component, Params.Of<?, ?> value) {
 
     /** How many copies a pick presses. */
     public enum Mode {
@@ -38,16 +42,29 @@ public record Pick(Mode mode, int nth, Order order, ImageTemplate look, int colu
         /** The copy nearest the anchor of {@link #place} that meets it. */
         AT,
         /** A grid's cell, by its row ({@link #nth}) and column. */
-        CELL
+        CELL,
+        /**
+         * The copy whose row, read whole by the screen's readout of that shape, holds the parameter's value in
+         * {@link #component} (2026-11-27): the recent app the person running the bot names.
+         */
+        WHERE
     }
 
     public Pick {
-        mode = mode == null || mode == Mode.AT && place == null ? Mode.FIRST : mode;
+        boolean where = component != null && value != null;
+        mode = mode == null || mode == Mode.AT && place == null || mode == Mode.WHERE && !where ? Mode.FIRST : mode;
         nth = mode == Mode.NTH || mode == Mode.CELL ? Math.max(1, nth) : 0;
         column = mode == Mode.CELL ? Math.max(1, column) : 0;
         order = order == null ? Order.NORTH : order;
         look = mode == Mode.UNTIL ? look : null;
         place = mode == Mode.AT ? place : null;
+        component = mode == Mode.WHERE ? component : null;
+        value = mode == Mode.WHERE ? value : null;
+    }
+
+    /** A pick of any mode but {@link Mode#WHERE}. */
+    public Pick(Mode mode, int nth, Order order, ImageTemplate look, int column, Place place) {
+        this(mode, nth, order, look, column, place, null, null);
     }
 
     /** A pick of a look: every mode but {@link Mode#AT} and {@link Mode#CELL}. */
@@ -106,6 +123,16 @@ public record Pick(Mode mode, int nth, Order order, ImageTemplate look, int colu
         return new Pick(Mode.CELL, row, Order.NORTH, null, column, null);
     }
 
+    /**
+     * The copy whose row holds {@code value}'s value in {@code component}: {@code Pick.where(Shapes.RecentApp::name,
+     * Choices::app)}. The screen's readout of that shape on the button's element reads each row; the first row, from
+     * the top, whose component equals the parameter's value is pressed, and none is pressed, not shown, when no row
+     * does or the parameter holds none.
+     */
+    public static <S, T, G> Pick where(ShapeField.Of<S, T> component, Params.Of<G, T> value) {
+        return new Pick(Mode.WHERE, 0, Order.NORTH, null, 0, null, component, value);
+    }
+
     /** How it reads in a sentence: {@code #2 from the north}, {@code each from the north}. */
     public String label() {
         String from = " from the " + order.name().toLowerCase(Locale.ROOT).replace('_', '-');
@@ -117,6 +144,7 @@ public record Pick(Mode mode, int nth, Order order, ImageTemplate look, int colu
             case UNTIL -> "until it shows " + (look == null ? "?" : look.id());
             case AT -> "the one " + place.label();
             case CELL -> "row " + nth + ", column " + column;
+            case WHERE -> "the row its parameter names";
         };
     }
 }

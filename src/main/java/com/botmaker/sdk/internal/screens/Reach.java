@@ -9,6 +9,7 @@ import com.botmaker.sdk.api.geometry.Rect;
 import com.botmaker.sdk.api.geometry.Size;
 import com.botmaker.sdk.api.input.Combo;
 import com.botmaker.sdk.api.input.Key;
+import com.botmaker.sdk.api.params.Params;
 import com.botmaker.sdk.api.screens.Answer;
 import com.botmaker.sdk.api.screens.Area;
 import com.botmaker.sdk.api.screens.Button;
@@ -42,6 +43,7 @@ import com.botmaker.sdk.internal.vision.DigitReader;
 import com.botmaker.shared.emulator.tree.UiNode;
 
 import java.awt.image.BufferedImage;
+import java.lang.reflect.Method;
 import java.time.Duration;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -335,6 +337,30 @@ public interface Reach {
     }
 
     /**
+     * The copy {@code pick} names by a field's value ({@link Pick#where}) as the nth copy along the north, on
+     * {@code frame}: the first row {@code rows} reads, from the top as the copies are ordered, whose component equals
+     * the parameter's value, its text stripped. Empty when no row does, or the parameter holds no value.
+     */
+    @SuppressWarnings("unchecked")
+    default Optional<Pick> where(Pick pick, Readout rows, BufferedImage frame) {
+        Object wanted = Params.get((Params.Of<Object, Object>) pick.value());
+        if (wanted == null || String.valueOf(wanted).isBlank()) return Optional.empty();
+        Method accessor = RowShapes.componentOf(pick.component()).recordComponent().getAccessor();
+        accessor.setAccessible(true);
+        List<Object> read = rows(rows, frame);
+        for (int i = 0; i < read.size(); i++) {
+            try {
+                if (String.valueOf(accessor.invoke(read.get(i))).strip().equals(String.valueOf(wanted).strip())) {
+                    return Optional.of(Pick.nth(i + 1, Order.NORTH));
+                }
+            } catch (ReflectiveOperationException unread) {
+                throw new IllegalStateException(accessor + " cannot be read: " + unread, unread);
+            }
+        }
+        return Optional.empty();
+    }
+
+    /**
      * {@code rows}, each read whole into {@code readout}'s shape on {@code tree}, every field looked for inside
      * {@code ceiling}: the outer row they are rows of, the screen when null.
      */
@@ -609,6 +635,8 @@ public interface Reach {
     default Optional<Seen> seen(Button button, Strip strip, Pick pick, BufferedImage frame) {
         Pick p = pick == null ? Pick.first() : pick;
         if (p.mode() == Pick.Mode.CELL) return cell(button, p, frame);
+        // A row named by a value is the nth copy only once its rows were read (where): never the first unasked.
+        if (p.mode() == Pick.Mode.WHERE) return Optional.empty();
         if (button.isElement() && !button.repeats() && button.place() == null && p.place() == null) {
             return onlyOne(button.element(), elements(button.element(), frame))
                     .map(node -> seenAs(button, node));

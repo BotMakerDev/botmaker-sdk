@@ -30,6 +30,13 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
   feeds no fact and names nothing (`into`, `staleAfter`, `subject` stay on the whole row's). `Readout` gains the
   component `fields`; a fact may no longer be a `List<String>`: a list is a list of a shape.
 
+- **A row is picked by a field's value** (2026-11-27): `Navigate.press(Screens.SETTINGS.recentApp,
+  Pick.where(Shapes.RecentApp::name, Choices::app))` presses the copy whose row, read whole by the screen's readout of
+  that shape on the button's element, holds the parameter's value in that component, text compared stripped; the
+  parameter is the bot's own, usually one the person running it changes during a run. No row holding it, or a
+  parameter with no value, presses nothing and says the button is not shown; a screen that reads no rows of that shape
+  on the button's element refuses the press as not now. A way through such a button is taken through any of its rows.
+
 - **A shape holds shapes** (2026-11-27): a field's readout may itself have fields and reads its rows inside each row,
   to any depth. A bot whose `Shapes` has `Badge(String label)` and a `RecentApp` with `List<Badge> badges` writes
   `ShapeField.of(Shapes.RecentApp::badges, Readout.element(Elements.BADGE).fields(ShapeField.of(Shapes.Badge::label,

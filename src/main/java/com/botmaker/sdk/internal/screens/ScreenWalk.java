@@ -684,6 +684,11 @@ public final class ScreenWalk {
         Strip strip = screen.stripOf(input).orElse(null);
         Tree tree = screen.treeOf(input).orElse(null);
         Pick p = pick == null ? Pick.first() : pick;
+        Optional<Readout> rows = p.mode() == Pick.Mode.WHERE ? rowsOf(screen, input, p) : Optional.empty();
+        if (p.mode() == Pick.Mode.WHERE && rows.isEmpty()) {
+            return new Press(Pressed.Result.NOT_NOW, constant, 0, name + " is picked by a field's value, but "
+                    + graph.shown(constant) + " reads no rows of that shape on its element.");
+        }
         int most = !(input instanceof Button button) ? 1 : switch (p.mode()) {
             case UNTIL_NONE -> MOST_PRESSES;
             // Once round its cycle, and one look more for the last press's.
@@ -704,13 +709,21 @@ public final class ScreenWalk {
                 Optional<BufferedImage> frame = closePopups(reach.look());
                 if (times == 0 && input instanceof Button button && strip == null) {
                     // A node out of view is walked to: what is waited for is a tree that has drawn a node.
-                    frame = tree == null ? awaited(f -> reach.seen(button, null, p, f).isPresent(), frame)
+                    frame = tree == null ? awaited(f -> copyOn(p, rows, f)
+                                    .flatMap(at -> reach.seen(button, null, at, f)).isPresent(), frame)
                             : awaited(f -> tree.members().stream().anyMatch(m -> reach.find(m, f).isPresent()), frame);
                 }
                 if (frame.isEmpty()) {
                     return new Press(times > 0 ? Pressed.Result.DONE : Pressed.Result.ABSENT, constant, times,
                             "The screen could not be captured.");
                 }
+                // A row named by a value is the copy that holds it on this frame; none holds it: not shown.
+                Optional<Pick> copy = copyOn(p, rows, frame.get());
+                if (copy.isEmpty()) {
+                    walked = "shows no row holding the value its parameter names.";
+                    break;
+                }
+                Pick q = copy.get();
                 ButtonState look = null;
                 if (input instanceof Button button && p.mode() != Pick.Mode.EACH) {
                     Optional<Reach.Seen> seen;
@@ -721,7 +734,7 @@ public final class ScreenWalk {
                         seen = walk.found();
                         walked = walk.why();
                     } else {
-                        seen = reach.inView(button, strip, p, frame.get());
+                        seen = reach.inView(button, strip, q, frame.get());
                     }
                     if (seen.isEmpty()) break;
                     if (p.mode() == Pick.Mode.UNTIL && p.look() != null && seen.get().picture() != null
@@ -746,11 +759,11 @@ public final class ScreenWalk {
                     }
                     look = seen.get().state();
                     pressedIn = look;
-                } else if (!reach.perform(acted, strip, p, frame.get())) {
+                } else if (!reach.perform(acted, strip, q, frame.get())) {
                     // Every copy greyed out, locked, done or busy is a button showing that look; none at all, an
                     // absent one; one that shows pressable, a drag whose drop is not there.
                     Optional<Reach.Seen> seen = input instanceof Button button
-                            ? reach.seen(button, strip, p, frame.get()) : Optional.empty();
+                            ? reach.seen(button, strip, q, frame.get()) : Optional.empty();
                     // A field typing a parameter that shows pressable but was refused (no value, no door, a secret
                     // the door would not type) is not a greyed-out button: it is not now, saying so.
                     if (seen.isPresent() && !seen.get().state().blocks() && acted instanceof Button refused
@@ -825,6 +838,46 @@ public final class ScreenWalk {
                 : walked != null ? " " + walked : " is not on " + graph.shown(constant) + "."), blocking);
     }
 
+    /**
+     * The readout of {@code screen} that reads the rows {@code pick} ({@link Pick#where}) compares: shaped, of the
+     * shape its component names, on the element of {@code input}. Empty for an input of no element, or no such readout.
+     */
+    private static Optional<Readout> rowsOf(MapScreen screen, Input input, Pick pick) {
+        // A row is a copy only of a repeated element pressed on its node: a spot beside it or a place would count
+        // copies the rows do not.
+        if (screen == null || !(input instanceof Button button) || !button.isElement() || !button.repeats()
+                || button.isBeside() || button.place() != null) {
+            return Optional.empty();
+        }
+        RowShapes.Component compared;
+        try {
+            compared = RowShapes.componentOf(pick.component());
+        } catch (IllegalArgumentException notAnAccessor) {
+            return Optional.empty();
+        }
+        return screen.readouts().values().stream()
+                .filter(readout -> readout.isShaped() && button.element().equals(readout.element()))
+                .filter(readout -> readout.fields().stream().anyMatch(field -> !field.readout().isShaped()
+                        && RowShapes.componentOf(field).equals(compared)))
+                .findFirst();
+    }
+
+    /** The copy {@code pick} presses on {@code frame}: itself, or for a row named by a value the nth that holds it. */
+    private Optional<Pick> copyOn(Pick pick, Optional<Readout> rows, BufferedImage frame) {
+        return rows.isEmpty() ? Optional.of(pick) : reach.where(pick, rows.get(), frame);
+    }
+
+    /**
+     * The copy a way through {@code edge} presses on {@code frame}: its pick (null: the first), or for a row named by a
+     * value the nth that holds it; empty when no row holds it, or its screen reads no such rows.
+     */
+    Optional<Pick> copyOf(ScreenGraph.Edge edge, BufferedImage frame) {
+        Pick pick = edge.pick() == null ? Pick.first() : edge.pick();
+        if (pick.mode() != Pick.Mode.WHERE) return Optional.of(pick);
+        Optional<Readout> rows = rowsOf(graph.screen(graph.holder(edge)).orElse(null), edge.via(), pick);
+        return rows.isEmpty() ? Optional.empty() : reach.where(pick, rows.get(), frame);
+    }
+
     /** Why {@code dragged}, on {@code constant}, was not pressed: its drop is not on the screen. */
     private String noDrop(Button dragged, String constant) {
         return "drags onto " + dragged.drag().target() + ", which is not on " + graph.shown(constant) + ".";
@@ -873,6 +926,11 @@ public final class ScreenWalk {
     static boolean sameCopy(Pick way, Pick pressed) {
         Pick a = way == null ? Pick.first() : way;
         if (a.mode() == Pick.Mode.EACH || pressed.mode() == Pick.Mode.EACH) return false;
+        // A row picked by its data is any row: rows of one shape lead where a way through the first, or through a row
+        // picked by its data, leads; never where a way through another copy alone does.
+        if (a.mode() == Pick.Mode.WHERE || pressed.mode() == Pick.Mode.WHERE) {
+            return Set.of(Pick.Mode.WHERE, Pick.Mode.FIRST).containsAll(Set.of(a.mode(), pressed.mode()));
+        }
         // A copy at a place or a grid's cell is that place or that cell, never a copy along an order.
         boolean placed = a.mode() == Pick.Mode.AT || a.mode() == Pick.Mode.CELL;
         if (placed || pressed.mode() == Pick.Mode.AT || pressed.mode() == Pick.Mode.CELL) {
@@ -935,9 +993,11 @@ public final class ScreenWalk {
         boolean searched = (strip.isPresent() || treeOf(edge).isPresent()) && (search || !via.isOccasional());
         if (edge.state() == null && button.looks().isEmpty()) {
             // One a strip scrolls to is looked for by the click, which scrolls first.
-            return !via.isOccasional() || searched || reach.seen(button, null, edge.pick(), frame).isPresent();
+            return !via.isOccasional() || searched
+                    || copyOf(edge, frame).flatMap(copy -> reach.seen(button, null, copy, frame)).isPresent();
         }
-        Optional<Reach.Seen> seen = reach.seen(button, strip.orElse(null), edge.pick(), frame);
+        Optional<Reach.Seen> seen = copyOf(edge, frame)
+                .flatMap(copy -> reach.seen(button, strip.orElse(null), copy, frame));
         // A member out of view is looked at once the click scrolls to it.
         if (seen.isEmpty()) return searched || strip.isEmpty() && !via.isOccasional() && edge.state() == null;
         if (seen.get().state().blocks()) return false;
@@ -1048,9 +1108,10 @@ public final class ScreenWalk {
         // A screen told by its marker may draw its buttons after it: back on Hades II's title, its logo shows before
         // its menu fades in, and Options was missed on the frame the walk planned from (2026-10-30).
         BufferedImage now = edge.via() instanceof Button button && strip.isEmpty()
-                ? awaited(f -> reach.seen(button, null, edge.pick(), f).isPresent(), Optional.of(frame)).orElse(frame)
+                ? awaited(f -> copyOf(edge, f).flatMap(copy -> reach.seen(button, null, copy, f)).isPresent(),
+                        Optional.of(frame)).orElse(frame)
                 : frame;
-        return reach.perform(edge.via(), strip.orElse(null), edge.pick(), now);
+        return copyOf(edge, now).map(copy -> reach.perform(edge.via(), strip.orElse(null), copy, now)).orElse(false);
     }
 
     /** The strip of the screen holding {@code edge}'s input that its input is a member of; empty for one at its place. */

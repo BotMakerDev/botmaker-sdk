@@ -1,5 +1,6 @@
 package samplebot;
 
+import samplebot.params.bot.Choices;
 import samplebot.plugins.com_github_botmakerdev.botmaker_sdk.Pictures;
 import samplebot.plugins.com_github_botmakerdev.botmaker_sdk.Screens;
 import samplebot.plugins.com_github_botmakerdev.botmaker_sdk.Shapes;
@@ -40,6 +41,7 @@ public final class Collect {
         Navigate.read(Screens.HOME.title).ifPresent(title -> Wait.milliseconds(title.length()));
         Navigate.reads(Screens.SETTINGS.recent, Shapes.RecentApp.class)
                 .forEach(app -> Wait.milliseconds(app.name().length()));
+        Navigate.press(Screens.SETTINGS.recentApp, Pick.where(Shapes.RecentApp::name, Choices::app));
         Wait.between(Duration.ofMillis(600), Duration.ofMillis(1200));
         return true;
     }

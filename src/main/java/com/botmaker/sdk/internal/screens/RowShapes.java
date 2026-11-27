@@ -44,12 +44,21 @@ public final class RowShapes {
      * @throws IllegalArgumentException when the accessor is no method reference to a record's component
      */
     public static Component componentOf(ShapeField field) {
+        return componentOf(field.component());
+    }
+
+    /**
+     * The component {@code accessor} names, {@code Shapes.RecentApp::name}.
+     *
+     * @throws IllegalArgumentException when it is no method reference to a record's component
+     */
+    public static Component componentOf(ShapeField.Of<?, ?> accessor) {
         try {
-            Method replace = field.component().getClass().getDeclaredMethod("writeReplace");
+            Method replace = accessor.getClass().getDeclaredMethod("writeReplace");
             replace.setAccessible(true);
-            SerializedLambda form = (SerializedLambda) replace.invoke(field.component());
+            SerializedLambda form = (SerializedLambda) replace.invoke(accessor);
             Class<?> owner = Class.forName(form.getImplClass().replace('/', '.'), false,
-                    field.component().getClass().getClassLoader());
+                    accessor.getClass().getClassLoader());
             String name = form.getImplMethodName();
             if (owner.isRecord() && Arrays.stream(owner.getRecordComponents()).anyMatch(c -> c.getName().equals(name))) {
                 return new Component(owner, name);

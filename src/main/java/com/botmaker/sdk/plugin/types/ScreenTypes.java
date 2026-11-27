@@ -87,7 +87,8 @@ public final class ScreenTypes implements TypeHolder {
                 READOUT_TEXT_SHAPE, READOUT_DIGITS_SHAPE, READOUT_ELEMENT_SHAPE, SHAPE_FIELD_SHAPE, MARK_PICTURE_SHAPE, MARK_TEXT_SHAPE,
                 MARK_ELEMENT_SHAPE, TEXT_BUTTON_SHAPE, STRIP_SHAPE,
                 BESIDE_SHAPE, NODE_SHAPE, TREE_SHAPE, SCROLL_SHAPE, SCROLL_DRAG_SHAPE, PICK_FIRST_SHAPE, PICK_NTH_SHAPE, PICK_EACH_SHAPE,
-                PICK_UNTIL_NONE_SHAPE, PICK_UNTIL_SHAPE, PICK_AT_SHAPE, PICK_CELL_SHAPE, WHEN_SHAPE, AT_LEAST_SHAPE,
+                PICK_UNTIL_NONE_SHAPE, PICK_UNTIL_SHAPE, PICK_AT_SHAPE, PICK_CELL_SHAPE, PICK_WHERE_SHAPE, WHEN_SHAPE,
+                AT_LEAST_SHAPE,
                 AT_MOST_SHAPE, IS_SHAPE, IS_TRUE_SHAPE, IS_SET_SHAPE, CONDITION_OF_SHAPE, CONDITION_ALL_SHAPE, CONDITION_ANY_SHAPE,
                 CONDITION_XOR_SHAPE, CONDITION_NOT_SHAPE, SIGNED_IN_SHAPE, FIELD_FILLED_SHAPE, FIELD_VALID_SHAPE,
                 FIELD_HOLDS_SHAPE, FIELD_LACKS_SHAPE, FIELD_AT_LEAST_SHAPE, FIELD_IN_RANGE_SHAPE);
@@ -127,6 +128,10 @@ public final class ScreenTypes implements TypeHolder {
                 readout -> factOf(readout).isEmpty() ? null : factOf(readout));
         static final Held<ShapeField, String> SHAPE_COMPONENT = Held.as(String.class,
                 field -> componentOf(field).isEmpty() ? null : componentOf(field));
+        static final Held<Pick, String> PICK_COMPONENT = Held.as(String.class,
+                pick -> pick.component() instanceof NamedComponent(String source) ? source : null);
+        static final Held<Pick, String> PICK_VALUE = Held.as(String.class,
+                pick -> pick.value() instanceof NamedParameter(String source) ? source : null);
         static final Held<Input, String> INPUT_SPENDS = Held.as(String.class,
                 input -> spentOf(input).isEmpty() ? null : spentOf(input));
         static final Held<Button, String> TYPES_PARAMETER = typedOf(false);
@@ -445,6 +450,14 @@ public final class ScreenTypes implements TypeHolder {
     /** {@code Pick.cell(int, int)}. */
     public static final DeclaredCall<Pick> PICK_CELL_SHAPE = ComponentType.part(Pick.class)
             .<Integer, Integer, Pick>writtenAs(Pick::cell, Pick::nth, Pick::column);
+
+    /**
+     * {@code Pick.where(Shapes.RecentApp::name, Choices::app)} (2026-11-27): the shape's accessor and the parameter,
+     * each crossing as the text it is written as.
+     */
+    public static final DeclaredCall<Pick> PICK_WHERE_SHAPE = ComponentType.part(Pick.class)
+            .<ShapeField.Of, Params.Of, Pick>writtenAs(Pick::where, Parts.PICK_COMPONENT.part(ScreenTypes::component),
+                    Parts.PICK_VALUE.part(ScreenTypes::fact));
 
     /*
      * A test of a during-a-run parameter, Params.when(Progress::gold).atLeast(5), is a typed chain (2026-11-04): the

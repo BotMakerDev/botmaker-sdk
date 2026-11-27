@@ -10,15 +10,19 @@ import com.botmaker.sdk.api.screens.Button;
 import com.botmaker.sdk.api.screens.Element;
 import com.botmaker.sdk.api.screens.Gesture;
 import com.botmaker.sdk.api.screens.Look;
+import com.botmaker.plugin.api.params.Param;
 import com.botmaker.sdk.api.screens.Order;
 import com.botmaker.sdk.api.screens.Pick;
+import com.botmaker.sdk.api.screens.Pressed;
 import com.botmaker.sdk.api.screens.Readout;
 import com.botmaker.sdk.api.screens.Scroll;
+import com.botmaker.sdk.api.screens.Setup;
 import com.botmaker.sdk.api.screens.ShapeField;
 import com.botmaker.sdk.api.screens.State;
 import com.botmaker.sdk.api.screens.Strip;
 import com.botmaker.sdk.api.text.Words;
 import com.botmaker.sdk.api.vision.ImageTemplate;
+import com.botmaker.sdk.internal.params.RunParams;
 import com.botmaker.shared.emulator.tree.UiTree;
 import org.junit.jupiter.api.Test;
 
@@ -26,6 +30,7 @@ import java.awt.image.BufferedImage;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -216,6 +221,126 @@ class ReachElementTest {
                 "the fields of one readout are components of one shape");
         assertThrows(IllegalArgumentException.class, () -> ShapeField.of(RecentApp::name,
                 Readout.element(rows).subject()), "a field names nothing of its screen");
+    }
+
+    /** The test's choice: the recent app the person running the bot names. */
+    @Param
+    public static class Chosen {
+        static String app;
+
+        public String app() {
+            return app;
+        }
+    }
+
+    /** The Apps page's recent apps: each row read whole, and the button pressing one. */
+    private static final Element RECENT = Element.byId("title").after(Element.byText(Words.of("Recently opened apps")))
+            .before(Element.byText(Words.of("General"))).having(Element.byId("summary"));
+    private static final Readout RECENT_ROWS = Readout.element(RECENT)
+            .fields(ShapeField.of(RecentApp::name, Readout.element(Element.byId("title"))),
+                    ShapeField.of(RecentApp::lastOpened, Readout.element(Element.byId("summary"))));
+
+    @Test
+    void aRowIsPickedByAFieldsValue() {
+        App app = new App(UiTree.parse(ElementSectionsTest.APPS));
+        Pick named = Pick.where(RecentApp::name, Chosen::app);
+        Button row = Button.of(RECENT).repeated();
+        RunParams.groups(List.of(Chosen.class));
+        try {
+            Chosen.app = " Brave";
+            assertEquals(Optional.of(Pick.nth(2, Order.NORTH)), app.where(named, RECENT_ROWS, frame()),
+                    "the second row from the top holds Brave");
+            assertEquals(Optional.empty(), app.seen(row, null, named, frame()), "unread, it is never the first copy");
+            Chosen.app = "Chrome";
+            assertEquals(Optional.empty(), app.where(named, RECENT_ROWS, frame()), "no row holds Chrome");
+            Chosen.app = null;
+            assertEquals(Optional.empty(), app.where(named, RECENT_ROWS, frame()), "no value names no row");
+            assertEquals(Pick.Mode.FIRST, new Pick(Pick.Mode.WHERE, 0, Order.NORTH, null, 0, null).mode(),
+                    "a value pick without its field and parameter is the first");
+        } finally {
+            Chosen.app = null;
+            RunParams.groups(List.of());
+        }
+    }
+
+    @Test
+    void aPressByValuePressesTheRowThatHoldsIt() {
+        // The page as a device dumps it, every node enabled: the fixture leaves that out.
+        UiTree apps = UiTree.parse(ElementSectionsTest.APPS.replace("clickable=", "enabled=\"true\" clickable="));
+        App app = new App(apps);
+        Button row = Button.of(RECENT).repeated();
+        ScreenGraph reads = ScreenGraph.of(Map.of("APPS", new MapScreen(Setup.named("Apps"),
+                Map.of("recentApp", row), Map.of("recent", RECENT_ROWS))));
+        ScreenGraph blind = ScreenGraph.of(Map.of("APPS", new MapScreen(Setup.named("Apps"),
+                Map.of("recentApp", row))));
+        Pick named = Pick.where(RecentApp::name, Chosen::app);
+        RunParams.groups(List.of(Chosen.class));
+        try {
+            Chosen.app = "Brave";
+            ScreenWalk.Press none = new ScreenWalk(blind, app, 100, null).press("APPS", "recentApp", named);
+            assertEquals(Pressed.Result.NOT_NOW, none.result(), "no readout reads its rows: " + none);
+            assertEquals(List.of(), app.done);
+
+            ScreenWalk.Press pressed = new ScreenWalk(reads, app, 100, null).press("APPS", "recentApp", named);
+            Point brave = ElementMatch.place(ElementMatch.matches(RECENT, apps).get(1)).center();
+            assertEquals(List.of("tap " + brave.x() + "," + brave.y()), app.done, "Brave's row is pressed: " + pressed);
+
+            app.done.clear();
+            Chosen.app = "Chrome";
+            ScreenWalk.Press absent = new ScreenWalk(reads, app, 100, null).press("APPS", "recentApp", named);
+            assertEquals(Pressed.Result.ABSENT, absent.result(), absent.toString());
+            assertTrue(absent.why().contains("no row"), absent.why());
+            assertEquals(List.of(), app.done, "no row holds Chrome: nothing is pressed");
+
+            Chosen.app = "Brave";
+            Button once = Button.of(RECENT);
+            ScreenGraph single = ScreenGraph.of(Map.of("APPS", new MapScreen(Setup.named("Apps"),
+                    Map.of("recentApp", once), Map.of("recent", RECENT_ROWS))));
+            assertEquals(Pressed.Result.NOT_NOW, new ScreenWalk(single, app, 100, null)
+                    .press("APPS", "recentApp", named).result(), "a button shown once has no rows to pick");
+            Readout dates = Readout.element(RECENT)
+                    .fields(ShapeField.of(RecentApp::lastOpened, Readout.element(Element.byId("summary"))));
+            ScreenGraph undated = ScreenGraph.of(Map.of("APPS", new MapScreen(Setup.named("Apps"),
+                    Map.of("recentApp", row), Map.of("dates", dates))));
+            assertEquals(Pressed.Result.NOT_NOW, new ScreenWalk(undated, app, 100, null)
+                    .press("APPS", "recentApp", named).result(), "rows read without a name are never compared by it");
+            assertEquals(List.of(), app.done);
+        } finally {
+            Chosen.app = null;
+            RunParams.groups(List.of());
+        }
+    }
+
+    /**
+     * A way through a row named by a value goes through the row that holds it, as a press does; it is taken through
+     * the first copy's way, never through a way only another copy has.
+     */
+    @Test
+    void aWayThroughARowNamedByAValueTakesTheRowThatHoldsIt() {
+        UiTree apps = UiTree.parse(ElementSectionsTest.APPS.replace("clickable=", "enabled=\"true\" clickable="));
+        App app = new App(apps);
+        Button row = Button.of(RECENT).repeated();
+        Pick named = Pick.where(RecentApp::name, Chosen::app);
+        ScreenGraph graph = ScreenGraph.of(Map.of(
+                "APPS", new MapScreen(Setup.named("Apps"), Map.of("recentApp", row), Map.of("recent", RECENT_ROWS)),
+                "INFO", new MapScreen(Setup.named("App info").from(row).fromPick(named), Map.of())));
+        ScreenGraph.Edge way = graph.edges().stream().filter(edge -> "INFO".equals(edge.to())).findFirst()
+                .orElseThrow();
+        RunParams.groups(List.of(Chosen.class));
+        try {
+            Chosen.app = "Brave";
+            ScreenWalk walk = new ScreenWalk(graph, app, 100, null);
+            assertEquals(Optional.of(Pick.nth(2, Order.NORTH)), walk.copyOf(way, frame()));
+            Chosen.app = "Chrome";
+            assertEquals(Optional.empty(), walk.copyOf(way, frame()), "no row holds Chrome: the way is not there");
+        } finally {
+            Chosen.app = null;
+            RunParams.groups(List.of());
+        }
+        assertTrue(ScreenWalk.sameCopy(null, named), "the first copy's way is any row's");
+        assertTrue(ScreenWalk.sameCopy(named, Pick.first()));
+        assertFalse(ScreenWalk.sameCopy(Pick.nth(3, Order.NORTH), named), "the third copy's own way is not");
+        assertFalse(ScreenWalk.sameCopy(Pick.cell(1, 2), named));
     }
 
     /** A shape holding shapes: an app's row and the badges inside it, all of them and the first. */

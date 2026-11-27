@@ -506,7 +506,7 @@ final class InputInspector {
             case NTH -> Pick.nth(nth, order);
             case EACH -> Pick.each(order);
             case UNTIL_NONE -> Pick.untilNone();
-            case FIRST, UNTIL, AT, CELL -> Pick.first(order);
+            case FIRST, UNTIL, AT, CELL, WHERE -> Pick.first(order);
         };
     }
 
@@ -1455,6 +1455,7 @@ final class InputInspector {
             case UNTIL -> "Until it shows a look";
             case AT -> "The one at a place";
             case CELL -> "A cell of its grid";
+            case WHERE -> "The row a value names";
         };
     }
 

@@ -64,7 +64,8 @@ public final class LiveMoves implements MapWalk.Moves {
         if (edge.pick() != null && edge.pick().mode() == Pick.Mode.UNTIL) return true;
         Optional<Strip> strip = graph.screen(edge.from()).flatMap(screen -> screen.stripOf(button));
         return walk().closePopups(reach.look())
-                .flatMap(frame -> reach.seen(button, strip.orElse(null), edge.pick(), frame))
+                .flatMap(frame -> walk().copyOf(edge, frame)
+                        .flatMap(copy -> reach.seen(button, strip.orElse(null), copy, frame)))
                 .map(seen -> edge.state().equals(seen.state())).orElse(true);
     }
 
