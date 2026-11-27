@@ -62,6 +62,27 @@ class ElementToolsTest {
                 .pick().row().kind(), "kind names the list that says its first row's words");
     }
 
+    /** A row the user's words alone find is no clue when said to be data, nor when a shape reads those words. */
+    @Test
+    void aRowOfTheUsersIsNotSavedByItsWords() {
+        var badges = ShapeSavesTest.BADGES;
+        Row chrome = new Row(ElementKind.TEXT, "Chrome", badges.all().stream().filter(n -> n.text().equals("Chrome"))
+                .findFirst().orElseThrow(), new ElementNames.Named(Element.byText(Words.of("Chrome")), false, true,
+                false));
+        ElementTools.Saved asData = new ElementTools.Saved("Settings", "Chrome", null, null, true, null);
+        ElementTools.Saved plain = new ElementTools.Saved("Settings", "Chrome", null, null, null, null);
+        MapScreen bare = MapScreen.of(Setup.named("Settings"));
+
+        assertTrue(ElementTools.refusedAsData(asData, chrome, bare, badges).contains("Save the list it is a row of"));
+        assertNull(ElementTools.refusedAsData(plain, chrome, bare, badges), "no shape reads it yet");
+        String refused = ElementTools.refusedAsData(plain, chrome, ShapeSavesTest.readingRecentApps(), badges);
+        assertTrue(refused != null && refused.startsWith("\"Chrome\" is the user's"), refused);
+        Row byId = new Row(ElementKind.TEXT, "Chrome", chrome.node(), new ElementNames.Named(Element.byId("title"),
+                false, false, false));
+        assertNull(ElementTools.refusedAsData(asData, byId, ShapeSavesTest.readingRecentApps(), badges),
+                "its id is the app's own");
+    }
+
     /** Two rows naming one element are one input: Android's permission dialog held its title twice (2026-11-01). */
     @Test
     void rowsOfOneElementAreOneInput() {

@@ -10,7 +10,9 @@ import com.botmaker.sdk.api.screens.Element;
 import com.botmaker.sdk.api.text.Words;
 import com.botmaker.sdk.api.screens.Look;
 import com.botmaker.sdk.api.screens.Node;
+import com.botmaker.sdk.api.screens.Readout;
 import com.botmaker.sdk.api.screens.ScreenVariant;
+import com.botmaker.sdk.api.screens.ShapeField;
 import com.botmaker.sdk.api.screens.Setup;
 import com.botmaker.sdk.api.screens.Tree;
 import com.botmaker.sdk.api.screens.Way;
@@ -181,6 +183,19 @@ class MapReportTest {
         assertTrue(MapReport.problems(graph, id -> true, id -> true, null).stream()
                         .noneMatch(p -> p.contains("comes and goes")),
                 "a method saying when it is there answers for what comes and goes");
+    }
+
+    /** A shaped readout is said as the JSON save_element takes, its elements by their clues. */
+    @Test
+    void aShapedReadoutIsSaidAsItsJson() {
+        Readout rows = Readout.element(Element.byId("title")).fields(new ShapeField(
+                ScreenTypes.component("Shapes.RecentApp::name"), Readout.element(Element.byId("title"))));
+        Map<String, MapScreen> screens = new LinkedHashMap<>();
+        screens.put("SETTINGS", screen(Setup.named("Settings").elements(List.of(Element.byLabel(
+                Words.of("Recent apps")))).start()).withReadout("recentAppRows", rows));
+        String text = MapReport.text(ScreenGraph.of(screens), Map.of(), id -> true, id -> true, id -> true, null);
+        assertTrue(text.contains("  reads recentAppRows: rows {\"shape\":\"RecentApp\",\"each\":"), text);
+        assertTrue(text.contains("\"fields\":{\"name\":"), text);
     }
 
     @Test

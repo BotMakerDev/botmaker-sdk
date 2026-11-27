@@ -39,9 +39,10 @@ class SdkToolBudgetTest {
      * 46,142, when the explore crew's workers took their actions on the explore tool: the Reader's look, rank_presses
      * and apply_edit, the Evaluator's progress, record_finding and propose_done. Raised to 47,000 on 2026-11-27, at
      * 46,973 before its wording was cut, when setup took set_density, add_marker an element and apply_edit
-     * save_element.
+     * save_element. Raised to 47,200 on 2026-11-27, at 47,043 after its two new fields' wording was cut, when
+     * save_element took shape, a list of the user's read whole, and data, words that are the user's.
      */
-    static final int CEILING = 47_000;
+    static final int CEILING = 47_200;
 
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final String FROM = " (from BotMaker SDK)";

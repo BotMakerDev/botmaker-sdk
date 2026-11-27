@@ -9,6 +9,7 @@ import com.botmaker.plugin.api.assist.AssistantTool;
 import com.botmaker.plugin.api.assist.Describe;
 import com.botmaker.plugin.api.StudioServices;
 import com.botmaker.sdk.internal.emulator.ReadableSource;
+import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
 import com.botmaker.sdk.plugin.assist.ElementRows.Row;
 import com.botmaker.sdk.plugin.assist.ElementSaves.As;
@@ -34,7 +35,10 @@ final class ElementTools {
                  @Describe("its words: Battery") String words,
                  @Describe(value = "its kind, when words repeat", optional = true) String kind,
                  @Describe(value = "button, marker or readout", optional = true)
-                 String as) {
+                 String as,
+                 @Describe(value = "true: its words are the user's", optional = true) Boolean data,
+                 @Describe(value = "the user's list it is a row of, as JSON {shape:RecentApp,fields:{name:\"Chrome\"}}",
+                         optional = true) String shape) {
     }
 
     static final List<AssistantTool<?>> TOOLS = List.of(
@@ -72,17 +76,48 @@ final class ElementTools {
         // The tree first, then the frame its shot is cut from, as ❄ Freeze reads them.
         Optional<UiTree> tree = readable.get().tree();
         if (tree.isEmpty()) return AgentReply.refused(UNREAD);
-        Optional<BufferedImage> frame = Frames.look(context);
-        if (frame.isEmpty()) return AgentReply.refused(Frames.noScreen());
-        Chosen chosen = chosen(ElementRows.of(tree.get()), saved.words(), saved.kind(), saved.as());
+        boolean shaped = saved.shape() != null && !saved.shape().isBlank();
+        if (shaped && saved.as() != null && !saved.as().isBlank() && !saved.as().strip().equalsIgnoreCase("readout")) {
+            return AgentReply.refused("A shape is saved as a readout, not " + saved.as().strip() + ". Nothing was "
+                    + "saved.");
+        }
+        ShapeSaves.Parsed parsed = shaped ? ShapeSaves.parse(saved.shape()) : null;
+        if (parsed != null && parsed.refusal() != null) return AgentReply.refused(parsed.refusal());
+        // A shape is read off the tree alone; a plain save cuts its shot from the frame.
+        Optional<BufferedImage> frame = shaped ? Optional.empty() : Frames.look(context);
+        if (!shaped && frame.isEmpty()) return AgentReply.refused(Frames.noScreen());
+        Chosen chosen = chosen(ElementRows.of(tree.get()), saved.words(), saved.kind(), shaped ? null : saved.as());
         if (chosen.refusal() != null) return AgentReply.refused(chosen.refusal());
-        Optional<String> screen = screenFor(services, saved.screen().strip(), chosen.pick().as());
+        Optional<String> screen = screenFor(services, saved.screen().strip(), shaped ? As.READOUT : chosen.pick().as());
         if (screen.isEmpty()) {
             return AgentReply.refused("No screen " + saved.screen().strip() + " in the bot's Screens: try_input adds "
                     + "one when an input opens it; the first screen is started by its marker. Nothing was saved.");
         }
-        String said = ElementSaves.save(context, screen.get(), tree.get(), frame.get(), List.of(chosen.pick()));
+        Row row = chosen.pick().row();
+        String said;
+        if (shaped) {
+            said = ShapeSaves.save(context, screen.get(), tree.get(), row.node(), parsed.spec());
+        } else {
+            String refused = refusedAsData(saved, row, FxCall.call(() -> ScreenBook.read(services)).screens()
+                    .get(screen.get()), tree.get());
+            if (refused != null) return AgentReply.refused(refused);
+            said = ElementSaves.save(context, screen.get(), tree.get(), frame.get(), List.of(chosen.pick()));
+        }
         return said.startsWith(ScreenEdits.NOT_WRITTEN) ? AgentReply.refused(said) : AgentReply.text(said);
+    }
+
+    /**
+     * Why {@code row} is not saved by its words: {@code data} said they are the user's while they are its clue, or
+     * they are words a shaped readout of {@code screen} reads as a row now. Null when it may be.
+     */
+    static String refusedAsData(Saved saved, Row row, MapScreen screen, UiTree tree) {
+        if (Boolean.TRUE.equals(saved.data()) && row.named() != null && row.named().byText()) {
+            return row.said() + " is the user's, and only its words find it. Save the list it is a row of with "
+                    + "shape, its fields by the app's own clues. Nothing was saved.";
+        }
+        if (screen == null || row.named() == null) return null;
+        return ShapeSaves.clash(row.named().element(), ShapeSaves.dataWords(screen, tree))
+                .map(ShapeSaves::dataRefusal).orElse(null);
     }
 
     /** The screen's constant; on a map with no screen yet, a marker's screen started as the one the game opens on. */

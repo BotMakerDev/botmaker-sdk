@@ -33,6 +33,13 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 - **`Shapes` is the SDK's** (2026-11-27): the class of shapes is marked `@SdkValue(SdkValue.Id.SHAPES)`, a set of
   records Studio creates empty when a bot has none. Mark a hand-written `Shapes` so: an unmarked one at that path is
   not marked for you.
+- **The assistant saves a list of the user's as a shape** (2026-11-27): `save_element` takes `shape`, JSON naming the
+  record and the words each component shows in the row picked (`{"shape": "RecentApp", "fields": {"name":
+  "Chrome"}}`, a nested list as `{"each", "shape", "fields"}`). It declares the records in `Shapes`, or reuses one
+  that holds those components, saves each row and field by the app's own id or web role, never by its words, and
+  puts the readout on the screen; a row or field only its words tell is refused. `read_map` says a shaped readout
+  as that JSON. `data: true` refuses a save by the user's words, and a save, `add_marker` or `add_way` whose words
+  a shaped readout of that screen reads now is refused.
 
 - **A row is picked by a field's value** (2026-11-27): `Navigate.press(Screens.SETTINGS.recentApp,
   Pick.where(Shapes.RecentApp::name, Choices::app))` presses the copy whose row, read whole by the screen's readout of

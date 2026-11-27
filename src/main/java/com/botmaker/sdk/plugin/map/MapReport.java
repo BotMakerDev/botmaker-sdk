@@ -39,6 +39,7 @@ import com.botmaker.sdk.plugin.assist.ScreenDesk;
 import com.botmaker.sdk.plugin.assist.ScreenEdits;
 import com.botmaker.sdk.plugin.assist.ScreenShots;
 import com.botmaker.sdk.plugin.assist.ServesProposal;
+import com.botmaker.sdk.plugin.assist.ShapeSaves;
 import com.botmaker.sdk.plugin.assist.Verdicts;
 import com.botmaker.sdk.plugin.map.ScreenCards.Card;
 import com.botmaker.sdk.plugin.map.ScreenCards.Row;
@@ -303,8 +304,10 @@ public final class MapReport {
             }
             out.append('\n');
         }
+        // A shaped readout is said as the JSON save_element takes, its rows the user's and never a clue.
         screen.readouts().forEach((field, readout) -> out.append(indent).append("  reads ").append(field).append(": ")
-                .append(readout.label()).append(" in ").append(readout.area() == null ? "nowhere" : readout.area().said()).append('\n'));
+                .append(readout.isShaped() ? "rows " + ShapeSaves.json(readout) : readout.label() + " in "
+                        + (readout.area() == null ? "nowhere" : readout.area().said())).append('\n'));
         screen.trees().forEach((field, tree) -> nodes(out, indent + "  ", screen, field, tree));
         for (String what : screen.owes()) out.append(indent).append("  owes: ").append(what).append('\n');
         if (screen.notes() != null) {

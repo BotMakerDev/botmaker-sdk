@@ -34,6 +34,7 @@ import com.botmaker.sdk.api.screens.Way;
 import com.botmaker.sdk.api.text.Words;
 import com.botmaker.sdk.api.vision.ImageTemplate;
 import com.botmaker.sdk.internal.bot.BotConstants.InputName;
+import com.botmaker.sdk.internal.emulator.ReadableSource;
 import com.botmaker.sdk.internal.params.ParamCheck;
 import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
@@ -473,7 +474,7 @@ final class MapEdits {
             case RemoveBack ignored -> said(ScreenEdits.removeBack(services, screen));
             case LookWhen look -> when(ScreenEdits.condition(services, look.method(), look.fact(), look.test(),
                     look.value()), when -> ScreenEdits.setLookWhen(services, screen, look.look(), when));
-            case AddWay way -> addWay(way, graph, screen, services);
+            case AddWay way -> addWay(way, graph, screen, context);
             case RemoveWay way -> way(way, way.from(), null, graph, screen, services);
             case WayWhen way -> way(way, way.from(), ScreenEdits.condition(services, way.method(), way.fact(),
                     way.test(), way.value()), graph, screen, services);
@@ -624,6 +625,8 @@ final class MapEdits {
                 return AgentReply.refused("The bot has no Elements." + name + ": save_element saves one from the "
                         + "app's tree. Nothing was written.");
             }
+            Optional<String> data = dataClash(context, graph.screens().get(screen), element);
+            if (data.isPresent()) return AgentReply.refused(ShapeSaves.dataRefusal(data.get()));
             return said(ScreenEdits.addElementMarker(services, screen, name, element,
                     Boolean.TRUE.equals(add.absent())));
         }
@@ -636,6 +639,18 @@ final class MapEdits {
         }
         return said(ScreenEdits.addMarker(services, screen, FxCall.call(() -> ScreenBook.picture(services, picture)),
                 absent));
+    }
+
+    /**
+     * The words of {@code element} that {@code screen}'s shaped readouts read as the user's on the app's tree now;
+     * empty when it reads no shape, or no tree shows.
+     */
+    static Optional<String> dataClash(AgentContext context, MapScreen screen, Element element) {
+        if (screen == null || element == null || screen.readouts().values().stream().noneMatch(Readout::isShaped)) {
+            return Optional.empty();
+        }
+        return ScreenDesk.readable(context).flatMap(ReadableSource::tree)
+                .flatMap(tree -> ShapeSaves.clash(element, ShapeSaves.dataWords(screen, tree)));
     }
 
     /** An element's constant name as typed, {@code Elements.WIFI} or {@code WIFI}. */
@@ -939,7 +954,8 @@ final class MapEdits {
     }
 
     /** add_way: {@code screen} reached from {@code from} by the input of {@code from} named. */
-    private static AgentReply addWay(AddWay edit, ScreenGraph graph, String screen, StudioServices services) {
+    private static AgentReply addWay(AddWay edit, ScreenGraph graph, String screen, AgentContext context) {
+        StudioServices services = context.services();
         Optional<String> from = ScreenBook.find(graph, edit.from());
         if (from.isEmpty()) {
             return AgentReply.refused((has(edit.from()) ? "No screen " + edit.from().strip() + " in the bot's "
@@ -952,8 +968,13 @@ final class MapEdits {
         if (input && edit.seconds() != null) {
             return AgentReply.refused("seconds go with no input: a way that shows by itself. Nothing was written.");
         }
-        return onInput(edit, graph, from.get(), graph.screens().get(from.get()),
-                field -> said(ScreenEdits.addWay(services, screen, from.get(), field)));
+        MapScreen on = graph.screens().get(from.get());
+        return onInput(edit, graph, from.get(), on, field -> {
+            Optional<String> data = on.inputs().get(field) instanceof Button button
+                    ? dataClash(context, on, button.element()) : Optional.empty();
+            return data.isPresent() ? AgentReply.refused(ShapeSaves.dataRefusal(data.get()))
+                    : said(ScreenEdits.addWay(context.services(), screen, from.get(), field));
+        });
     }
 
     /** new_screen: a screen under {@code parent}, opened by the input named, put on {@code parent} when it lacks it. */
