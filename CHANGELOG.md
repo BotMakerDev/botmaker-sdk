@@ -41,6 +41,12 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
   as that JSON. `data: true` refuses a save by the user's words, and a save, `add_marker` or `add_way` whose words
   a shaped readout of that screen reads now is refused.
 
+- **A picture game's rows** (2026-11-27): `Readout.each(Pictures.FRIEND_CARD).fields(ShapeField.of(Shapes.Friend::name,
+  Readout.text(Area.of(Pictures.FRIEND_CARD, 0, 1, 1, 0.5))))` reads each copy of a picture as one row of a shape,
+  every field an area measured from that picture and placed on each copy in turn, read by OCR or digits; a field OCR
+  cannot read is blank. A `repeated()` button of the same picture, with no other look, is pressed by a field's value
+  (`Pick.where`). A field measured from another picture, or read from the tree, is refused.
+
 - **The explore crew tells the user's data apart** (2026-11-27): the Reader's prompt says what the user's data is (a
   list's items, counts, times, names) and saves such a list as a shape, its `apply_edit save_element` edit taking
   `shape` as a JSON object. `list_elements` takes an optional `screen` and marks each row whose words that screen's

@@ -323,6 +323,12 @@ class ScreenTypesTest {
         assertFalse(ScreenTypes.READOUT_TEXT_SHAPE.rebuilds(number));
         assertTrue(ScreenTypes.READOUT_DIGITS_SHAPE.rebuilds(number));
         assertEquals("digits gold, subject", number.label());
+        // A picture game's rows: each copy of the card, its name read under it.
+        Readout friends = Readout.each(picture("friend_card")).fields(ShapeField.of(ScreenTypes.component("Shapes.Friend::name"),
+                Readout.text(Area.of(picture("friend_card"), 0, 1, 1, 0.5))));
+        assertEquals(friends, roundTrip(ScreenTypes.READOUT_EACH_SHAPE, friends));
+        assertTrue(ScreenTypes.READOUT_EACH_SHAPE.rebuilds(friends));
+        assertFalse(ScreenTypes.READOUT_TEXT_SHAPE.rebuilds(friends));
     }
 
     /** An area is written by its anchor picture and its four numbers, a fraction or a negative one kept as it is. */

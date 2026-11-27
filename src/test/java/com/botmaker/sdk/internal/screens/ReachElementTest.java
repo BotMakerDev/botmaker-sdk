@@ -339,6 +339,7 @@ class ReachElementTest {
         }
         assertTrue(ScreenWalk.sameCopy(null, named), "the first copy's way is any row's");
         assertTrue(ScreenWalk.sameCopy(named, Pick.first()));
+        assertTrue(ScreenWalk.sameCopy(named, named), "a way by value pressed by value");
         assertFalse(ScreenWalk.sameCopy(Pick.nth(3, Order.NORTH), named), "the third copy's own way is not");
         assertFalse(ScreenWalk.sameCopy(Pick.cell(1, 2), named));
     }

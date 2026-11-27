@@ -872,6 +872,7 @@ public final class ScreenGraph {
         for (Caption text : screen.texts()) ids.add(text.in().anchor().id());
         for (Readout readout : screen.readouts().values()) {
             if (readout.area() != null) ids.add(readout.area().anchor().id()); // an element's is measured from none
+            if (readout.picture() != null) ids.add(readout.picture().id()); // its fields are measured from it too
         }
         return List.copyOf(ids);
     }

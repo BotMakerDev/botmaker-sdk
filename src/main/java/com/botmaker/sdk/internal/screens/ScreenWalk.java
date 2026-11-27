@@ -687,7 +687,7 @@ public final class ScreenWalk {
         Optional<Readout> rows = p.mode() == Pick.Mode.WHERE ? rowsOf(screen, input, p) : Optional.empty();
         if (p.mode() == Pick.Mode.WHERE && rows.isEmpty()) {
             return new Press(Pressed.Result.NOT_NOW, constant, 0, name + " is picked by a field's value, but "
-                    + graph.shown(constant) + " reads no rows of that shape on its element.");
+                    + graph.shown(constant) + " reads no rows of that shape on its copies.");
         }
         int most = !(input instanceof Button button) ? 1 : switch (p.mode()) {
             case UNTIL_NONE -> MOST_PRESSES;
@@ -843,10 +843,12 @@ public final class ScreenWalk {
      * shape its component names, on the element of {@code input}. Empty for an input of no element, or no such readout.
      */
     private static Optional<Readout> rowsOf(MapScreen screen, Input input, Pick pick) {
-        // A row is a copy only of a repeated element pressed on its node: a spot beside it or a place would count
-        // copies the rows do not.
-        if (screen == null || !(input instanceof Button button) || !button.isElement() || !button.repeats()
-                || button.isBeside() || button.place() != null) {
+        // A row is a copy only of a repeated element or picture pressed on itself: a spot beside it or a place would count
+        // copies the rows do not. A picture's other looks are copies too, which its rows do not count either.
+        // A strip's member counts only the copies along its band, which the rows, read on the whole frame, do not.
+        if (screen == null || !(input instanceof Button button) || !button.repeats() || button.isBeside()
+                || button.place() != null || !button.isElement() && button.allLooks().size() != 1
+                || screen.stripOf(input).isPresent()) {
             return Optional.empty();
         }
         RowShapes.Component compared;
@@ -856,7 +858,9 @@ public final class ScreenWalk {
             return Optional.empty();
         }
         return screen.readouts().values().stream()
-                .filter(readout -> readout.isShaped() && button.element().equals(readout.element()))
+                .filter(readout -> readout.isShaped() && (button.isElement()
+                        ? button.element().equals(readout.element())
+                        : readout.picture() != null && readout.picture().id().equals(button.picture().id())))
                 .filter(readout -> readout.fields().stream().anyMatch(field -> !field.readout().isShaped()
                         && RowShapes.componentOf(field).equals(compared)))
                 .findFirst();
@@ -929,7 +933,8 @@ public final class ScreenWalk {
         // A row picked by its data is any row: rows of one shape lead where a way through the first, or through a row
         // picked by its data, leads; never where a way through another copy alone does.
         if (a.mode() == Pick.Mode.WHERE || pressed.mode() == Pick.Mode.WHERE) {
-            return Set.of(Pick.Mode.WHERE, Pick.Mode.FIRST).containsAll(Set.of(a.mode(), pressed.mode()));
+            Set<Pick.Mode> any = Set.of(Pick.Mode.WHERE, Pick.Mode.FIRST);
+            return any.contains(a.mode()) && any.contains(pressed.mode());
         }
         // A copy at a place or a grid's cell is that place or that cell, never a copy along an order.
         boolean placed = a.mode() == Pick.Mode.AT || a.mode() == Pick.Mode.CELL;

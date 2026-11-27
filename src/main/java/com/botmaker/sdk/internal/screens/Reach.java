@@ -260,8 +260,11 @@ public interface Reach {
                                   BiFunction<ImageTemplate, BufferedImage, Optional<Rect>> find) {
         if (area == null) return Optional.empty();
         Optional<Rect> found = find.apply(area.anchor(), frame);
-        if (found.isEmpty()) return Optional.empty();
-        Rect placed = area.place(found.get());
+        return found.isEmpty() ? Optional.empty() : cut(area.place(found.get()), frame);
+    }
+
+    /** {@code placed} cut to {@code frame}; empty when it falls off the frame. */
+    private static Optional<Rect> cut(Rect placed, BufferedImage frame) {
         int x = Math.max(0, placed.x());
         int y = Math.max(0, placed.y());
         int w = Math.min(frame.getWidth(), placed.x() + placed.width()) - x;
@@ -293,8 +296,16 @@ public interface Reach {
         }
         if (readout == null || readout.area() == null) return Optional.empty();
         Optional<Rect> area = onFrame(readout.area(), frame);
-        if (area.isEmpty()) return Optional.empty();
-        Rect z = area.get();
+        return area.isEmpty() ? Optional.empty() : readIn(readout, area.get(), frame);
+    }
+
+    /**
+     * What {@code readout} reads in {@code z}, a box of {@code frame} its area was placed at: the number its digits
+     * spell, or the lines OCR reads joined by a space; empty when nothing is read.
+     *
+     * @throws TextUnread as {@link #readout}
+     */
+    private Optional<String> readIn(Readout readout, Rect z, BufferedImage frame) {
         if (readout.isNumber()) {
             OptionalLong number = number(readout.digits(), z, frame);
             return number.isPresent() ? Optional.of(Long.toString(number.getAsLong())) : Optional.empty();
@@ -320,10 +331,13 @@ public interface Reach {
      * the rows from the top as a repeated button's copies are ordered. A field's node is looked for inside the row,
      * else inside the row a person taps around it; a component no field reads, or whose node the row lacks, takes its
      * blank. A field read as a shape of its own reads its rows inside each row the same way, to any depth
-     * (2026-11-27: a recent app's badges). No row when the tree could not be read.
+     * (2026-11-27: a recent app's badges). No row when the tree could not be read. On a game drawn as pictures
+     * ({@link Readout#each}) a row is each copy of its picture, ordered as the copies are, every field read in its
+     * area placed on that copy; a field it could not read takes its blank.
      */
     default List<Object> rows(Readout readout, BufferedImage frame) {
-        RowShapes.shapeOf(readout);
+        Class<?> shape = RowShapes.shapeOf(readout);
+        if (readout.picture() != null) return copyRows(shape, readout, frame);
         if (!readsTrees()) {
             stop(ElementMatch.named(readout.element()) + ": this target shows no tree; an element is found only in an"
                     + " app's");
@@ -334,6 +348,28 @@ public interface Reach {
         Size size = new Size(frame.getWidth(), frame.getHeight());
         return shapes(tree.get(), readout, ordered(tree.get().matches(readout.element()), ElementMatch::place,
                 Order.NORTH, size), null, size);
+    }
+
+    /** Each copy of {@code readout}'s picture on {@code frame}, from the top, read whole into {@code shape}. */
+    private List<Object> copyRows(Class<?> shape, Readout readout, BufferedImage frame) {
+        List<Rect> copies = ordered(findAll(readout.picture(), frame), Function.identity(), Order.NORTH,
+                new Size(frame.getWidth(), frame.getHeight()));
+        List<Object> rows = new ArrayList<>();
+        for (Rect copy : copies) {
+            Map<String, Object> read = new HashMap<>();
+            for (ShapeField field : readout.fields()) {
+                Readout part = field.readout();
+                Optional<String> value;
+                try {
+                    value = cut(part.area().place(copy), frame).flatMap(z -> readIn(part, z, frame));
+                } catch (TextUnread unread) {
+                    value = Optional.empty();
+                }
+                read.put(RowShapes.componentOf(field).name(), value);
+            }
+            rows.add(RowShapes.build(shape, read));
+        }
+        return rows;
     }
 
     /**

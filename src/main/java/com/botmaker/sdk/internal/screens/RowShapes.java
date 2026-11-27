@@ -8,6 +8,7 @@ import com.botmaker.sdk.api.screens.Readout;
 import com.botmaker.sdk.internal.vision.DigitReader;
 
 import java.lang.invoke.SerializedLambda;
+import java.lang.reflect.Array;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;
 import java.lang.reflect.ParameterizedType;
@@ -167,6 +168,11 @@ public final class RowShapes {
             return number.isPresent() && number.getAsLong() >= Integer.MIN_VALUE
                     && number.getAsLong() <= Integer.MAX_VALUE ? (int) number.getAsLong() : 0;
         }
+        if (type == long.class || type == Long.class) {
+            return text.map(DigitReader::shown).orElse(OptionalLong.empty()).orElse(0L);
+        }
+        // Any other number is read as none: its zero, never a null the record's constructor refuses.
+        if (type.isPrimitive()) return Array.get(Array.newInstance(type, 1), 0);
         if (type == String.class) return text.map(String::strip).orElse("");
         if (type == List.class) return List.of();
         if (type.isEnum()) return text.flatMap(shown -> constant(type, shown)).orElse(null);

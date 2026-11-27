@@ -210,6 +210,12 @@ public final class LivePlay implements ExploreLoop.Play {
                 .map(text -> new Stop.Text(text.text(), text.bounds())).toList();
         List<Rect> covered = new ArrayList<>();
         for (Readout readout : mapped(screen).map(s -> s.readouts().values()).orElse(List.of())) {
+            // Each copy's fields are the user's: their words are never a clue either.
+            if (readout.picture() != null) {
+                for (Rect copy : reach.findAll(readout.picture(), image)) {
+                    readout.fields().forEach(field -> covered.add(field.readout().area().place(copy)));
+                }
+            }
             if (readout.area() == null) continue;
             reach.find(readout.area().anchor(), image).map(readout.area()::place).ifPresent(covered::add);
         }

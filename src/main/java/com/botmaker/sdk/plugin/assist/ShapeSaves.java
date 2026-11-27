@@ -411,10 +411,13 @@ public final class ShapeSaves {
             String component = at > 0 ? reference.substring(at + 2) : reference;
             Readout part = field.readout();
             if (part.isShaped()) fields.set(component, node(part));
-            else fields.put(component, part.element() == null ? part.label() : ElementRows.clues(part.element()));
+            else fields.put(component, part.element() != null ? ElementRows.clues(part.element())
+                    : part.area() == null ? part.label() : part.label() + " in " + part.area().said());
         }
         node.put("shape", shape);
-        node.put("each", ElementRows.clues(readout.element()));
+        // A picture game's row is each copy of its picture: no clue of a tree.
+        node.put("each", readout.element() == null ? "picture " + readout.picture().id()
+                : ElementRows.clues(readout.element()));
         node.set("fields", fields);
         return node;
     }
@@ -427,7 +430,10 @@ public final class ShapeSaves {
         ElementMatch.Matcher matcher = ElementMatch.in(tree);
         Set<String> words = new HashSet<>();
         for (Readout readout : screen.readouts().values()) {
-            if (readout.isShaped()) collect(matcher, readout, matcher.matches(readout.element()), null, words);
+            // A picture game's rows are on no tree.
+            if (readout.isShaped() && readout.element() != null) {
+                collect(matcher, readout, matcher.matches(readout.element()), null, words);
+            }
         }
         return words;
     }
