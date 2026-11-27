@@ -32,12 +32,24 @@ public final class BotScreen {
     private static final long SETTLE_MS = 500;
 
     private static volatile Size size;
+    /** The emulator density the bot names ({@code Sdk.density()}), or 0: scaled with the size. */
+    private static volatile int density;
 
     private BotScreen() {}
 
     /** Takes the bot's size, as the run hands it over; an empty one ({@code 0×0}) is no size. */
     public static void use(Size screen) {
         size = screen == null || screen.empty() ? null : screen;
+    }
+
+    /** Takes the bot's emulator density, as the run hands it over; null or below 1 is none. */
+    public static void useDensity(Integer dpi) {
+        density = dpi == null || dpi < 1 ? 0 : dpi;
+    }
+
+    /** The emulator density the bot names, or 0 when it names none. */
+    public static int density() {
+        return density;
     }
 
     /** The bot's screen size, when it names one. */
@@ -60,11 +72,14 @@ public final class BotScreen {
      */
     public static Optional<Size> fit(CaptureSource source) {
         Size wanted = size;
-        if (wanted == null || source == null) return Optional.empty();
+        int dpi = density;
+        if (source == null || wanted == null && dpi < 1) return Optional.empty();
         // The whole surface: a region of it is never the size its pictures' frame was.
         CaptureSource whole = source.base();
+        // A density the bot names is set whatever the size shows: an app may lay itself out by it (2026-11-27).
+        if (dpi > 0 && EmulatorSize.showAt(whole, wanted, dpi)) settle();
         Optional<Size> live = measure(whole);
-        if (live.isEmpty() || live.get().equals(wanted)) return live;
+        if (wanted == null || live.isEmpty() || live.get().equals(wanted)) return live;
         GenericWindow window = WindowBacked.of(whole);
         if (window != null && window.getRect() != null) {
             Rectangle outer = window.getRect();
@@ -84,12 +99,8 @@ public final class BotScreen {
             live = measure(whole);
             if (live.isEmpty() || live.get().equals(wanted)) return live;
         }
-        if (EmulatorSize.showAt(whole, wanted)) {
-            try {
-                Thread.sleep(SETTLE_MS);
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-            }
+        if (EmulatorSize.showAt(whole, wanted, dpi)) {
+            settle();
             live = measure(whole);
             if (live.isEmpty() || live.get().equals(wanted)) return live;
         }
@@ -99,6 +110,15 @@ public final class BotScreen {
                 + (Places.otherShape(wanted, live.get()) ? " Its shape differs too: pictures scale by the smaller"
                 + " side, and spots and areas stay with their anchor." : ""));
         return live;
+    }
+
+    /** Gives a display just resized time to lay itself out again. */
+    private static void settle() {
+        try {
+            Thread.sleep(SETTLE_MS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
     }
 
     /** The size {@code source} shows now, from one grab; empty when it could not be captured. */

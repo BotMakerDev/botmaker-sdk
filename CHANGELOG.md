@@ -19,6 +19,12 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **A bot names the emulator density its app is laid out at** (2026-11-27): `@SdkValue(SdkValue.Id.DENSITY)
+  public static int density()` in `Sdk.java`, in dpi. A run and the look and act tools set it with `wm density`,
+  whatever the screen size, and put yours back when they end, as they do the size. Android Settings shows one pane
+  at 420 on a 1080-pixel-wide Waydroid and two at its own 180. `0`, the default, keeps the density scaled with
+  `Sdk.screen()`, so a picture-only game is read as its pictures were cut.
+
 - **An app's screens are marked by elements first** (2026-11-27): an app lays itself out by density, and a density
   change moves every picture, so a screen told by pictures alone is lost. `edit_map add_marker` takes `element`, one
   of the bot's `Elements` (`Elements.WIFI_TITLE` or `WIFI_TITLE`), beside or instead of a picture, `absent` too. The

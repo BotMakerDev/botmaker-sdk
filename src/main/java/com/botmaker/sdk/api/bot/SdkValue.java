@@ -123,6 +123,11 @@ public @interface SdkValue {
          */
         SCREEN,
         /**
+         * The emulator's density, in dpi, that the bot's app is laid out at — an {@code int} method; {@code 0} keeps
+         * the density scaled with {@link #SCREEN}, as before (2026-11-27).
+         */
+        DENSITY,
+        /**
          * What a run runs, one of the {@code Plans} — the {@code Plan} parameter {@code plan}, set in the Runner;
          * {@code Plan.NONE} runs nothing.
          */

@@ -207,7 +207,19 @@ public final class SdkValues implements ValueHolder {
             .because("This is the size the bot's pictures were cut at. The first picture cut sets it; a private"
                     + " display is made at it and a game window is resized to it when the bot starts.");
 
-    private static final String RUN_PARAM = "The SDK reads this parameter in the bot's main. Change its value in the"
+    /**
+     * The emulator's density the bot's app is laid out at — {@code 420} (2026-11-27): an app read by its tree may lay
+     * itself out by density (Settings shows one pane at 420 and two at 180 on a 1080-pixel-wide Waydroid). A run and
+     * the look and act tools set it with {@code wm density} and put the user's back as they do the size. {@code 0}
+     * keeps the density scaled with {@link #SCREEN}, so a picture-only game is read as its pictures were cut.
+     */
+    public static final ManagedMethod<Integer> DENSITY = ManagedValue.method(SdkValue.Id.DENSITY)
+            .in(SdkValue.Holder.SDK)
+            .holds(Integer.class, 0)
+            .because("This is the emulator's density, in dpi, that the app is laid out at; 0 scales it with the"
+                    + " screen size. A run and the tools set it, and put yours back when they end.");
+
+    private static final String RUN_PARAM ="The SDK reads this parameter in the bot's main. Change its value in the"
             + " Runner or in Project ▸ Parameters.";
 
     /**
@@ -486,7 +498,7 @@ public final class SdkValues implements ValueHolder {
     @Override
     public List<ManagedValue<?>> values() {
         return List.of(PLANS, GOALS, RUN, PICTURES, TAGS, DIGITS, TEXTS, ELEMENTS, STATES, SCREEN_MAP,
-                SCREEN, SHADES, PLAN, DO_SETUP, LAUNCH_TARGETS, LAUNCH_TARGET, CAPTURE, PLACE, ACCOUNT, VM, GAME_ZONE,
+                SCREEN, DENSITY, SHADES, PLAN, DO_SETUP, LAUNCH_TARGETS, LAUNCH_TARGET, CAPTURE, PLACE, ACCOUNT, VM, GAME_ZONE,
                 GUARD_WORDS,
                 FOUND_DELAY, NOT_FOUND_DELAY, RANDOM_CLICKS, CONFIDENCE, COMPARE_MARGIN, MAX_ROUNDS, PATIENCE,
                 FROZEN_AFTER, STUCK_AFTER, RESTART_CAP, RESTARTS_WITHIN, GAME_RUNS_IN, TAKE_OVER, DISPLAY_BACKEND,
@@ -606,6 +618,7 @@ public final class SdkValues implements ValueHolder {
         claimed = true;
         ManagedValues.claim(RUN, InstalledRun::use);
         ManagedValues.claim(SCREEN, BotScreen::use);
+        ManagedValues.claim(DENSITY, BotScreen::useDensity);
         ManagedValues.claim(SHADES, ShadeFit::use);
         // The launchers and the VM: InstalledGame reads them by their marks, with the parameters beside them; the
         // guard words, Explore's LivePlay by theirs. Unclaimed, a run said every bot's guardWords() was ignored.

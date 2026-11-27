@@ -38,8 +38,27 @@ class EmulatorSizeTest {
 
     @Test
     void aSourceThatIsNoEmulatorIsLeftAlone() {
-        assertFalse(EmulatorSize.showAt(new EmulatorSource(""), new Size(1280, 720)));
-        assertFalse(EmulatorSize.holdAt(null, new Size(1280, 720)));
+        assertFalse(EmulatorSize.showAt(new EmulatorSource(""), new Size(1280, 720), 0));
+        assertFalse(EmulatorSize.holdAt(null, new Size(1280, 720), 0));
+        assertFalse(EmulatorSize.holdAt(new EmulatorSource(""), new Size(0, 0), 0), "names neither");
+    }
+
+    /**
+     * A density the bot names (2026-11-27) is set as it is, not scaled; with no size the display keeps its own, and
+     * the close still puts back both, as the user had them. A new density is a new hold; the same one is not.
+     */
+    @Test
+    void aNamedDensityIsSetAsItIsAndPutBack() {
+        FakeDisplay display = new FakeDisplay();
+        assertTrue(EmulatorSize.hold("waydroid-dpi", display, null, 420));
+        assertTrue(EmulatorSize.hold("waydroid-dpi", display, null, 420));
+        assertEquals(List.of("wm size", "wm density", "wm density 420"), display.said);
+        display.said.clear();
+        assertTrue(EmulatorSize.hold("waydroid-dpi", display, new Size(720, 1280), 420));
+        assertEquals(List.of("wm size", "wm density", "wm size 720x1280", "wm density 420"), display.said);
+        display.said.clear();
+        EmulatorSize.releaseAll();
+        assertEquals(List.of("wm size 900x1600", "wm density reset"), display.said);
     }
 
     /** A Waydroid-like guest: 1080×1920 at 180 dpi, portrait, with an override the user set. */
@@ -75,8 +94,8 @@ class EmulatorSizeTest {
     void theToolsSetTheSizeOnceAndPutTheUsersBackOnClose() {
         FakeDisplay display = new FakeDisplay();
         Size bot = new Size(720, 1280);
-        assertTrue(EmulatorSize.hold("waydroid", display, bot));
-        assertTrue(EmulatorSize.hold("waydroid", display, bot));
+        assertTrue(EmulatorSize.hold("waydroid", display, bot, 0));
+        assertTrue(EmulatorSize.hold("waydroid", display, bot, 0));
         assertEquals(List.of("wm size", "wm density", "wm size 720x1280", "wm density 120"), display.said);
         display.said.clear();
         EmulatorSize.releaseAll();
@@ -90,8 +109,8 @@ class EmulatorSizeTest {
     @Test
     void aSecondSizeKeepsTheUsersRestore() {
         FakeDisplay display = new FakeDisplay();
-        assertTrue(EmulatorSize.hold("waydroid", display, new Size(720, 1280)));
-        assertTrue(EmulatorSize.hold("waydroid", display, new Size(540, 960)));
+        assertTrue(EmulatorSize.hold("waydroid", display, new Size(720, 1280), 0));
+        assertTrue(EmulatorSize.hold("waydroid", display, new Size(540, 960), 0));
         display.said.clear();
         EmulatorSize.releaseAll();
         assertEquals(List.of("wm size 900x1600", "wm density reset"), display.said);

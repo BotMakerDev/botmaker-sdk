@@ -284,12 +284,12 @@ final class Frames {
      * said once per emulator and size; the project's close puts the user's back.
      */
     static CaptureSource emulator(AgentContext context) {
-        record Read(CaptureSource source, Size size) {}
+        record Read(CaptureSource source, Size size, int dpi) {}
         Read read = FxCall.call(() -> new Read(CaptureValue.current(context.services()),
-                ScreenSize.read(context.services()).orElse(null)));
+                ScreenSize.read(context.services()).orElse(null), ScreenSize.density(context.services())));
         CaptureSource source = read.source();
         if (source == null || !(source.base() instanceof EmulatorSource)) return null;
-        EmulatorSize.holdAt(source, read.size());
+        EmulatorSize.holdAt(source, read.size(), read.dpi());
         return source;
     }
 

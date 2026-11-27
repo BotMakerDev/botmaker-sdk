@@ -27,12 +27,18 @@ import java.util.Optional;
 public final class ScreenSize {
 
     public static final ManagedHandle<Size> SCREEN = ManagedHandle.of(SdkValues.SCREEN);
+    private static final ManagedHandle<Integer> DENSITY = ManagedHandle.of(SdkValues.DENSITY);
 
     private ScreenSize() {}
 
     /** The size the bot names, when it names one ({@code 0×0} is none). On the FX thread. */
     public static Optional<Size> read(StudioServices services) {
         return services == null ? Optional.empty() : SCREEN.read(services).filter(size -> !size.empty());
+    }
+
+    /** The emulator density the bot names ({@code Sdk.density()}), or 0 when it names none. On the FX thread. */
+    public static int density(StudioServices services) {
+        return services == null ? 0 : DENSITY.read(services).filter(dpi -> dpi > 0).orElse(0);
     }
 
     /** The size a private display for this bot is made at, and whether it is the bot's or the default. */
