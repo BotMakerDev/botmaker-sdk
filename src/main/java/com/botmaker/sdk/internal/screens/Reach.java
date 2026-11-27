@@ -282,9 +282,11 @@ public interface Reach {
      * @throws TextUnread when its words could not be read: what it shows is not known, never "nothing shows"
      */
     default Optional<String> readout(Readout readout, BufferedImage frame) {
+        if (readout != null && readout.inEachCopy()) {
+            return eachCopy(readout, frame).stream().findFirst().flatMap(Function.identity());
+        }
         if (readout != null && readout.element() != null) {
-            return onlyOne(readout.element(), elements(readout.element(), frame))
-                    .map(node -> node.text().isBlank() ? node.label().strip() : node.text().strip())
+            return onlyOne(readout.element(), elements(readout.element(), frame)).map(Reach::said)
                     .filter(text -> !text.isEmpty());
         }
         if (readout == null || readout.area() == null) return Optional.empty();
@@ -298,6 +300,32 @@ public interface Reach {
         String text = read(frame.getSubimage(z.x(), z.y(), z.width(), z.height())).stream()
                 .map(line -> line.text().strip()).filter(line -> !line.isEmpty()).collect(Collectors.joining(" "));
         return text.isEmpty() ? Optional.empty() : Optional.of(text);
+    }
+
+    /**
+     * What {@code readout} shows in each copy of its {@link Readout#in row} on {@code frame}, the copies from the top
+     * as a repeated button's are ordered: the part's text, else its label; empty for a copy whose row shows none, and
+     * no copy when the tree could not be read. A readout of no row gives its one reading.
+     *
+     * @throws TextUnread as {@link #readout}, for a readout of no row
+     */
+    default List<Optional<String>> eachCopy(Readout readout, BufferedImage frame) {
+        if (readout == null || !readout.inEachCopy()) return List.of(readout(readout, frame));
+        if (!readsTrees()) {
+            stop(ElementMatch.named(readout.in()) + ": this target shows no tree; an element is found only in an app's");
+            return List.of();
+        }
+        Optional<ElementMatch.Matcher> tree = treeOn(frame);
+        if (tree.isEmpty()) return List.of();
+        List<UiNode> copies = ordered(tree.get().matches(readout.in()), ElementMatch::place, Order.NORTH,
+                new Size(frame.getWidth(), frame.getHeight()));
+        return tree.get().partIn(copies, readout.element()).stream()
+                .map(part -> part.map(Reach::said).filter(text -> !text.isEmpty())).toList();
+    }
+
+    /** What an app's node says: its text, else its label, stripped. */
+    private static String said(UiNode node) {
+        return node.text().isBlank() ? node.label().strip() : node.text().strip();
     }
 
     /** The number {@code digits}' pictures read in {@code area} of {@code frame}, at a run's confidence; empty for none. */

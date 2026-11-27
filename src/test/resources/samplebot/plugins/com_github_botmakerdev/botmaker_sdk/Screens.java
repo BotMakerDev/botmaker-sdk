@@ -99,6 +99,9 @@ public final class Screens {
     public static final class Settings extends Screen {
         public final Button sound = Button.of(Elements.SOUND).tried().free();
         public final Readout volume = Readout.element(Elements.VOLUME).into(Progress::soundShown);
+        public final Button recentApp = Button.of(Elements.RECENT_APP).free().repeated();
+        public final Readout appName = Readout.element(Elements.APP_NAME).in(Elements.RECENT_APP)
+                .into(Progress::recentApps);
         public final Mark list = Mark.of(Elements.SETTINGS_LIST);
 
         @Override

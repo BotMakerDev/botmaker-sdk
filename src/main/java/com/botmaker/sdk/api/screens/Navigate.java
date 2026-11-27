@@ -26,6 +26,7 @@ import com.botmaker.sdk.internal.vision.DigitReader;
 
 import java.awt.image.BufferedImage;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalLong;
@@ -267,6 +268,24 @@ public final class Navigate {
         }
         return new ScreenWalk(map, new RunReach(), ScreenWalk.STEP_MS, null)
                 .read(name.get().screen(), name.get().field());
+    }
+
+    /**
+     * What {@code readout} shows in each copy of its row ({@link Readout#in}), the copies from the top: each recent
+     * app's name. A copy whose row shows none is left out; a readout of no row gives its one reading. None when
+     * {@link #read} would read nothing. What it gives is the user's own: the bot handles it, the map never keeps it.
+     */
+    @Hidden("as read: no block can pick a readout yet")
+    @ReadsScreen
+    public static List<String> reads(Readout readout) {
+        ScreenGraph map = ScreenMaps.installed();
+        Optional<BotConstants.InputName> name = map.nameOf(readout);
+        if (name.isEmpty()) {
+            Debug.log("That readout is not in the bot's screen map.");
+            return List.of();
+        }
+        return new ScreenWalk(map, new RunReach(), ScreenWalk.STEP_MS, null)
+                .reads(name.get().screen(), name.get().field());
     }
 
     /**

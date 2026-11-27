@@ -6,6 +6,8 @@ package com.botmaker.sdk.internal.params.fixture.params.bot;
 import com.botmaker.plugin.api.params.Param;
 import com.botmaker.sdk.api.params.Facts;
 
+import java.util.List;
+
 /** Facts the map's readouts feed, for {@code RunFactsTest} and {@code ReadoutIntoTest}. */
 @Param
 @Facts
@@ -29,4 +31,8 @@ public class Wallet {
 
     @Param.Shown(changes = Param.Changes.DURING_RUN)
     public int tips() { return 0; }
+
+    /** Fed by a part read in each copy of a row: the user's own, never in the map. */
+    @Param.Shown(changes = Param.Changes.DURING_RUN)
+    public List<String> recent() { return List.of(); }
 }

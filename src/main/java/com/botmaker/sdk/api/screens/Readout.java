@@ -21,6 +21,9 @@ import java.util.Objects;
  * changes. An area is measured from a picture beside the number ({@link Area}, 2026-11-09): an anchor not shown reads
  * nothing.
  *
+ * <p>A list of the user's own — recent apps, friends, saves — is a part read in each copy of its row ({@link #in}):
+ * the bot handles what it shows at run time and the map never holds it (2026-11-27).
+ *
  * <p>A screen that shows one of several — hero N, shop item X — names which by its {@link #subject() subject}: {@code
  * Readout.text(Area.of(Pictures.HERO_PORTRAIT, 0, 1.1, 2, 0.5)).subject()}, read by {@link Navigate#subject}.
  *
@@ -37,21 +40,30 @@ import java.util.Objects;
  * @param isAbsent   whether its element is never in the tree while the app shows its screen; never for an area
  * @param fact       the fact of a {@code @Facts} group it is read into; null when it feeds none
  * @param staleAfter how long a reading of {@link #fact} holds; null for {@link #READING_HOLDS}
+ * @param in         the row whose every copy it is read in ({@link #in(Element)}); null to read the one element
  */
 public record Readout(Area area, DigitSet digits, boolean isSubject, Element element, boolean isMarking,
-                      boolean isAbsent, Params.Of<?, ?> fact, Duration staleAfter) implements ScreenPart {
+                      boolean isAbsent, Params.Of<?, ?> fact, Duration staleAfter, Element in) implements ScreenPart {
 
     /** How long a reading holds when its readout says nothing: one hour. */
     public static final Duration READING_HOLDS = Duration.ofHours(1);
 
     public Readout {
         if (element == null || isAbsent) isMarking = false;
-        if (element == null) isAbsent = false;
+        if (element == null) {
+            isAbsent = false;
+            in = null;
+        }
+        // A part of a row the user's own changes: it tells nothing of its screen.
+        if (in != null) {
+            isMarking = false;
+            isAbsent = false;
+        }
     }
 
     /** A readout of {@code area}, {@code digits} and {@code element}, telling nothing and feeding no fact. */
     private Readout(Area area, DigitSet digits, Element element) {
-        this(area, digits, false, element, false, false, null, null);
+        this(area, digits, false, element, false, false, null, null, null);
     }
 
     /** The words {@code area} shows, read by OCR. */
@@ -73,24 +85,24 @@ public record Readout(Area area, DigitSet digits, boolean isSubject, Element ele
     /** This readout, naming which one its screen shows: the hero's name on a hero's page. */
     @Link
     public Readout subject() {
-        return new Readout(area, digits, true, element, isMarking, isAbsent, fact, staleAfter);
+        return new Readout(area, digits, true, element, isMarking, isAbsent, fact, staleAfter, in);
     }
 
     /** This readout of an element, telling its screen: in the tree while the app shows it. An area's stays as it is. */
     @Link
     public Readout marking() {
-        return new Readout(area, digits, isSubject, element, true, false, fact, staleAfter);
+        return new Readout(area, digits, isSubject, element, true, false, fact, staleAfter, in);
     }
 
     /** This readout of an element, telling its screen apart from one alike by never being in the tree there. */
     @Link
     public Readout absent() {
-        return new Readout(area, digits, isSubject, element, false, true, fact, staleAfter);
+        return new Readout(area, digits, isSubject, element, false, true, fact, staleAfter, in);
     }
 
     /** This readout, telling nothing of its screen: neither {@link #marking} nor {@link #absent}. */
     public Readout unmarked() {
-        return new Readout(area, digits, isSubject, element, false, false, fact, staleAfter);
+        return new Readout(area, digits, isSubject, element, false, false, fact, staleAfter, in);
     }
 
     /**
@@ -99,7 +111,7 @@ public record Readout(Area area, DigitSet digits, boolean isSubject, Element ele
      */
     public <G, T> Readout into(Params.Of<G, T> fact) {
         return new Readout(area, digits, isSubject, element, isMarking, isAbsent,
-                Objects.requireNonNull(fact, "fact"), staleAfter);
+                Objects.requireNonNull(fact, "fact"), staleAfter, in);
     }
 
     /** This readout's reading, holding {@code holds} before the fact is unknown again; it means nothing without {@link #into}. */
@@ -107,7 +119,28 @@ public record Readout(Area area, DigitSet digits, boolean isSubject, Element ele
         if (holds != null && (holds.isNegative() || holds.isZero())) {
             throw new IllegalArgumentException("A reading holds a time above zero, not " + holds);
         }
-        return new Readout(area, digits, isSubject, element, isMarking, isAbsent, fact, holds);
+        return new Readout(area, digits, isSubject, element, isMarking, isAbsent, fact, holds, in);
+    }
+
+    /**
+     * This readout of an element, read in each copy of the repeated row {@code row} finds: the element looked for
+     * inside the copy, else inside the row a person taps around it (2026-11-27). {@code Readout.element(
+     * Elements.APP_SUMMARY).in(Elements.RECENT_APP)} reads each recent app's summary; {@link Navigate#reads} gives every
+     * copy's, in the copies' order, and {@link Navigate#read} the first's. A row of the user's own is never saved by
+     * its words: it is found by where it sits ({@link Element#after}) and what it holds.
+     */
+    @Link
+    public Readout in(Element row) {
+        if (element == null) {
+            throw new IllegalArgumentException("Only a readout of an element is read in each copy of a row");
+        }
+        return new Readout(area, digits, isSubject, element, isMarking, isAbsent, fact, staleAfter,
+                Objects.requireNonNull(row, "row"));
+    }
+
+    /** Whether it is read in each copy of a row: {@link #in}. */
+    public boolean inEachCopy() {
+        return in != null;
     }
 
     /** Whether it reads a number by digit pictures, not words by OCR. */
@@ -122,6 +155,6 @@ public record Readout(Area area, DigitSet digits, boolean isSubject, Element ele
     public String label() {
         String kind = element != null ? "element " + element.shown()
                 : digits == null ? "text" : "digits " + digits.name();
-        return kind + (isSubject ? ", subject" : "");
+        return kind + (in == null ? "" : " in each " + in.shown()) + (isSubject ? ", subject" : "");
     }
 }

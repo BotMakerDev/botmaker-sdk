@@ -19,6 +19,12 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **A part is read in each copy of a row** (2026-11-27): `Readout.element(Elements.APP_NAME).in(Elements.RECENT_APP)`
+  reads the part inside each copy the row finds, else inside the row a person taps around it, and
+  `Navigate.reads(readout)` gives every copy's reading from the top; `Navigate.read` gives the first's. Into a
+  `List<String>` fact, `.into(Progress::recentApps)` keeps them all. What the row shows is the user's own: the bot
+  handles it at run time, and neither the map nor a marker holds it. `Readout` gains the component `in`.
+
 - **A section's rows are found by where they sit, not by their words** (2026-11-27): `Element.after(heading)` and
   `before(heading)` find every node between two headings, where `below` finds only the nearest one, and
   `having(part)` keeps those whose row holds the part. A list of the user's own, recent apps or friends, is mapped

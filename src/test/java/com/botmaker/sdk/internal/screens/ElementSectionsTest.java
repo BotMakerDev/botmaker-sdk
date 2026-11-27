@@ -19,7 +19,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  */
 class ElementSectionsTest {
 
-    private static final String APPS = """
+    /** The Apps page's tree, which {@code ReachElementTest} reads parts in. */
+    static final String APPS = """
             <hierarchy rotation="0">
               <node text="" resource-id="com.android.settings:id/recycler_view" class="androidx.recyclerview.widget.RecyclerView" package="com.android.settings" content-desc="" clickable="false" bounds="[0,470][1080,1719]">
                 <node text="" resource-id="" class="android.widget.LinearLayout" package="com.android.settings" content-desc="" clickable="false" bounds="[0,512][1080,605]">

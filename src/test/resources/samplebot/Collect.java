@@ -37,6 +37,7 @@ public final class Collect {
             }
         }
         Navigate.read(Screens.HOME.title).ifPresent(title -> Wait.milliseconds(title.length()));
+        Navigate.reads(Screens.SETTINGS.appName).forEach(app -> Wait.milliseconds(app.length()));
         Wait.between(Duration.ofMillis(600), Duration.ofMillis(1200));
         return true;
     }

@@ -21,6 +21,7 @@ import com.botmaker.sdk.internal.vision.DigitReader;
 
 import java.io.Serializable;
 import java.lang.reflect.Method;
+import java.lang.reflect.ParameterizedType;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -44,10 +45,11 @@ public final class RunFacts {
     @FunctionalInterface
     interface Reader {
         /**
-         * The readouts {@code fields} of the screen {@code constant}, read off one look, by field; a field read as
-         * nothing is left out. Empty when that look does not show the screen.
+         * The readouts {@code fields} of the screen {@code constant}, read off one look, by field: a readout's one
+         * reading, or one per copy of its row; a field read as nothing is left out. Empty when that look does not
+         * show the screen.
          */
-        Optional<Map<String, String>> read(String constant, List<String> fields);
+        Optional<Map<String, List<String>>> read(String constant, List<String> fields);
     }
 
     /** One fact, where it is read, and how long a reading holds. */
@@ -157,9 +159,9 @@ public final class RunFacts {
         }
         Class<?> type = method.getReturnType();
         if (type == int.class || type == Integer.class || type == boolean.class || type == Boolean.class
-                || type == String.class || type.isEnum()) return true;
+                || type == String.class || type.isEnum() || holdsTexts(method)) return true;
         Say.warn(name + " cannot be read off a screen: a " + type.getSimpleName()
-                + " is none of int, boolean, String or an enum.");
+                + " is none of int, boolean, String, an enum or a List<String>.");
         return false;
     }
 
@@ -249,10 +251,11 @@ public final class RunFacts {
                     .map(screen -> screen.readouts().keySet()).orElse(Set.of());
             List<Fact> named = due.stream().filter(fact -> named(fact, constant, present)).toList();
             if (named.isEmpty()) return;
-            Optional<Map<String, String>> read = reader.read(constant, named.stream().map(Fact::field).distinct().toList());
+            Optional<Map<String, List<String>>> read = reader.read(constant,
+                    named.stream().map(Fact::field).distinct().toList());
             if (read.isEmpty()) return;
             for (Fact fact : named) {
-                parse(fact.parameter().getReturnType(), Optional.ofNullable(read.get().get(fact.field())))
+                parse(fact.parameter(), Optional.ofNullable(read.get().get(fact.field())))
                         .ifPresent(value -> RunParams.setParameter(fact.parameter(), value));
             }
         } catch (RuntimeException unreadable) {
@@ -275,6 +278,22 @@ public final class RunFacts {
             }
         }
         return false;
+    }
+
+    /**
+     * What a readout showed on its screen, as {@code parameter}'s type: a {@code List<String>} every copy's reading,
+     * else the first reading as {@link #parse(Class, Optional)} reads it.
+     */
+    static Optional<Object> parse(Method parameter, Optional<List<String>> texts) {
+        if (holdsTexts(parameter)) return texts.map(List::copyOf);
+        return parse(parameter.getReturnType(), texts.flatMap(each -> each.stream().findFirst()));
+    }
+
+    /** Whether {@code method} returns a {@code List<String>}: what a readout in each copy of a row is read into. */
+    private static boolean holdsTexts(Method method) {
+        return method.getReturnType() == List.class
+                && method.getGenericReturnType() instanceof ParameterizedType list
+                && list.getActualTypeArguments()[0] == String.class;
     }
 
     /**
@@ -302,7 +321,7 @@ public final class RunFacts {
         return Optional.empty();
     }
 
-    private static Optional<Map<String, String>> readNow(String constant, List<String> fields) {
+    private static Optional<Map<String, List<String>>> readNow(String constant, List<String> fields) {
         return new ScreenWalk(ScreenMaps.installed(), new RunReach(), ScreenWalk.STEP_MS, null).readAll(constant, fields);
     }
 }

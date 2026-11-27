@@ -14,6 +14,8 @@ public final class Elements {
     /** A recent app's row, the user's own: found by its section and its summary, never by its words. */
     public static final Element RECENT_APP = Element.byId("title").after(SOUND).before(VOLUME)
             .having(Element.byId("summary"));
+    /** A recent app's name, read in each copy of {@link #RECENT_APP}. */
+    public static final Element APP_NAME = Element.byId("title");
 
     private Elements() {}
 }

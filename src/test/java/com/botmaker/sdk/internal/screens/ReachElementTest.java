@@ -169,6 +169,39 @@ class ReachElementTest {
     }
 
     @Test
+    void aPartIsReadInEachCopyOfItsRow() {
+        App app = new App(UiTree.parse(ElementSectionsTest.APPS));
+        Element heading = Element.byText(words("Recently opened apps"));
+        Element recent = Element.byId("title").after(heading).before(Element.byText(words("General")))
+                .having(Element.byId("summary"));
+        Readout name = Readout.element(Element.byId("title")).in(recent);
+        Readout when = Readout.element(Element.byId("summary")).in(recent);
+
+        assertEquals(List.of(Optional.of("Sword x Staff"), Optional.of("Brave")), app.eachCopy(name, frame()),
+                "the copy itself holds its name");
+        assertEquals(List.of(Optional.of("23 hr. ago"), Optional.of("2 days ago")), app.eachCopy(when, frame()),
+                "the summary sits beside the copy, in the row a person taps");
+        assertEquals(Optional.of("23 hr. ago"), app.readout(when, frame()), "read once, the first copy's");
+        assertFalse(when.isMarking(), "a part of the user's own tells nothing of its screen");
+        assertFalse(when.marking().isMarking());
+    }
+
+    @Test
+    void aCopyWhoseRowShowsNoPartReadsNone() {
+        App app = new App(UiTree.parse(ElementSectionsTest.APPS));
+        Element rows = Element.byId("title").after(Element.byText(words("Recently opened apps")))
+                .before(Element.byText(words("General")));
+        assertEquals(List.of(Optional.of("23 hr. ago"), Optional.of("2 days ago"), Optional.empty()),
+                app.eachCopy(Readout.element(Element.byId("summary")).in(rows), frame()),
+                "See all has no summary, and never takes the next row's");
+        App game = new App(false, UiTree.parse(ElementSectionsTest.APPS));
+        assertThrows(IllegalStateException.class,
+                () -> game.eachCopy(Readout.element(Element.byId("summary")).in(rows), frame()), "no tree: stopped");
+        assertThrows(IllegalArgumentException.class, () -> Readout.text(null).in(rows),
+                "an area's readout is not read in copies yet");
+    }
+
+    @Test
     void disabledReadFromTree() {
         App app = new App(STATES);
         Button save = Button.of(Element.byId("save"));

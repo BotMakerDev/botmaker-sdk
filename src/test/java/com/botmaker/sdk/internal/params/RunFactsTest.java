@@ -44,7 +44,8 @@ class RunFactsTest {
 
     private static final String PACKAGE = "com/botmaker/sdk/internal/params/fixture/params";
     private static final Instant NOW = Instant.parse("2026-11-04T10:00:00Z");
-    private static final Map<String, String> SHOWN = Map.of("level", "Lv 12", "player", "Fire mage");
+    private static final Map<String, List<String>> SHOWN = Map.of("level", List.of("Lv 12"),
+            "player", List.of("Fire mage"));
 
     @TempDir
     Path bot;
@@ -78,7 +79,7 @@ class RunFactsTest {
         RunParams.startOver(bot);
     }
 
-    private void showing(Optional<Map<String, String>> look) {
+    private void showing(Optional<Map<String, List<String>>> look) {
         RunFacts.use(List.of(Hero.class), (constant, fields) -> {
             reads.add(fields);
             return look;
@@ -227,7 +228,7 @@ class RunFactsTest {
     void aFactIsReadWhereItsReadoutIs() {
         RunFacts.use(List.of(Hero.class, Wallet.class), (constant, fields) -> {
             reads.add(fields);
-            return Optional.of(Map.of("level", "Lv 12", "coins", "40"));
+            return Optional.of(Map.of("level", List.of("Lv 12"), "coins", List.of("40")));
         });
 
         RunFacts.seen("HOME");
@@ -241,7 +242,8 @@ class RunFactsTest {
     /** A reading holds what its readout's staleAfter says, here ten minutes, not the hour a readout holds alone. */
     @Test
     void staleAfterMakesItUnknown() {
-        RunFacts.use(List.of(Wallet.class), (constant, fields) -> Optional.of(Map.of("coins", "40", "owner", "Ann")));
+        RunFacts.use(List.of(Wallet.class), (constant, fields) -> Optional.of(Map.of("coins", List.of("40"),
+                "owner", List.of("Ann"))));
         RunFacts.seen("SHOP");
         assertEquals(Optional.of(40), Params.known(Wallet::coins));
         assertEquals(Optional.of("Ann"), Params.known(Wallet::owner));

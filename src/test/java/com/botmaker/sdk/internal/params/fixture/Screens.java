@@ -3,6 +3,7 @@
 
 package com.botmaker.sdk.internal.params.fixture;
 
+import com.botmaker.sdk.api.screens.Element;
 import com.botmaker.sdk.api.screens.Readout;
 import com.botmaker.sdk.api.screens.Screen;
 import com.botmaker.sdk.api.screens.Setup;
@@ -38,6 +39,8 @@ public final class Screens {
         public final Readout sale = Readout.text(MapFixtures.area(0, 60, 80, 20)).into(Wallet::sale);
         public final Readout saleBadge = Readout.text(MapFixtures.area(0, 80, 80, 20)).into(Wallet::sale);
         public final Readout tips = Readout.text(MapFixtures.area(0, 100, 80, 20)).into(Wallet::tips);
+        public final Readout recent = Readout.element(Element.byId("summary")).in(Element.byId("title"))
+                .into(Wallet::recent);
 
         @Override
         public Setup setup() {

@@ -54,8 +54,8 @@ class ReadoutIntoTest {
 
     @Test
     void readsTheFactByItsType() {
-        RunFacts.use(List.of(Wallet.class), (constant, fields) -> Optional.of(
-                Map.of("coins", "1 234 gold", "owner", "  Ann ", "rank", "Silver plus")));
+        RunFacts.use(List.of(Wallet.class), (constant, fields) -> Optional.of(Map.of("coins", List.of("1 234 gold"),
+                "owner", List.of("  Ann "), "rank", List.of("Silver plus"), "recent", List.of("Today", "Yesterday"))));
 
         RunFacts.seen("SHOP");
 
@@ -63,5 +63,18 @@ class ReadoutIntoTest {
         assertEquals(Optional.of("Ann"), Params.known(Wallet::owner), "a String the text");
         assertEquals(Optional.of(Wallet.Rank.SILVER_PLUS), Params.known(Wallet::rank), "an enum the constant it names");
         assertEquals(Optional.of(false), Params.known(Wallet::sale), "a boolean whether anything shows");
+        assertEquals(Optional.of(List.of("Today", "Yesterday")), Params.known(Wallet::recent),
+                "a List<String> every copy's reading, in order");
+    }
+
+    @Test
+    void aListFactIsKeptInTheBotsPrivateParams() throws IOException {
+        RunFacts.use(List.of(Wallet.class), (constant, fields) -> Optional.of(
+                Map.of("recent", List.of("Sword x Staff", "Chrome"))));
+
+        RunFacts.seen("SHOP");
+
+        String kept = Files.readString(bot.resolve("src/main/java").resolve(GROUP));
+        assertEquals(true, kept.contains("\"Sword x Staff\"") && kept.contains("\"Chrome\""), kept);
     }
 }

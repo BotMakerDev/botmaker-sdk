@@ -597,6 +597,9 @@ class ScreenTypesTest {
         Readout volume = Readout.element(Element.byId("volume"));
         assertEquals(volume, roundTrip(ScreenTypes.READOUT_ELEMENT_SHAPE, volume));
         assertFalse(ScreenTypes.READOUT_TEXT_SHAPE.rebuilds(volume));
+        // A part read in each copy of a row of the user's own (2026-11-27).
+        Readout summary = Readout.element(Element.byId("summary")).in(sound);
+        assertEquals(summary, roundTrip(ScreenTypes.READOUT_ELEMENT_SHAPE, summary));
         Scroll drag = Scroll.drag(Order.NORTH, 400, Duration.ofMillis(100)).in(list);
         assertEquals(drag, roundTrip(ScreenTypes.SCROLL_DRAG_SHAPE, drag));
         Setup settings = Setup.named("Settings").elements(List.of(list));

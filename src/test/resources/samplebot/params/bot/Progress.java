@@ -3,6 +3,8 @@ package samplebot.params.bot;
 import com.botmaker.plugin.api.params.Param;
 import com.botmaker.sdk.api.params.Facts;
 
+import java.util.List;
+
 /** What the game showed, kept between runs: each kind of fact once, read where the map's readouts say. */
 @Param
 @Facts
@@ -19,4 +21,8 @@ public class Progress {
 
     @Param.Shown(changes = Param.Changes.DURING_RUN)
     public boolean rested() { return false; }
+
+    /** The user's own: each recent app's name, read in each copy of its row. */
+    @Param.Shown(changes = Param.Changes.DURING_RUN)
+    public List<String> recentApps() { return List.of(); }
 }

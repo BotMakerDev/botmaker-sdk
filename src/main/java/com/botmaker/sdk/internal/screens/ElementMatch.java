@@ -20,6 +20,7 @@ import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.regex.Pattern;
 
@@ -222,19 +223,53 @@ public final class ElementMatch {
             for (UiNode part : parts) {
                 for (UiNode up = parents.get(part); up != null; up = parents.get(up)) holdingPart.add(up);
             }
-            Map<UiNode, Integer> hitsUnder = new IdentityHashMap<>();
+            Map<UiNode, Integer> hitsUnder = under(hits);
+            return hits.stream().filter(hit -> holdingPart.contains(row(hit, hitsUnder))).toList();
+        }
+
+        /**
+         * For each of {@code copies}, the first node {@code part} finds inside it, else inside its {@link #row row}
+         * (2026-11-27: Settings' summary sits beside its title, in the row a person taps); empty for a copy whose row
+         * holds none.
+         */
+        public List<Optional<UiNode>> partIn(List<UiNode> copies, Element part) {
+            List<UiNode> parts = matches(part);
+            Map<UiNode, Integer> copiesUnder = under(copies);
+            return copies.stream()
+                    .map(copy -> firstIn(parts, copy).or(() -> firstIn(parts, row(copy, copiesUnder))))
+                    .toList();
+        }
+
+        /** How many of {@code hits} each node holds, itself counted. */
+        private Map<UiNode, Integer> under(List<UiNode> hits) {
+            Map<UiNode, Integer> under = new IdentityHashMap<>();
             for (UiNode hit : hits) {
-                for (UiNode at = hit; at != null; at = parents.get(at)) hitsUnder.merge(at, 1, Integer::sum);
+                for (UiNode at = hit; at != null; at = parents.get(at)) under.merge(at, 1, Integer::sum);
             }
-            return hits.stream().filter(hit -> {
-                for (UiNode at = hit; at != null; at = parents.get(at)) {
-                    if (at.has(Trait.CLICKABLE)) return holdingPart.contains(at);
-                }
-                for (UiNode at = hit; at != null && hitsUnder.get(at) == 1; at = parents.get(at)) {
-                    if (holdingPart.contains(at)) return true;
+            return under;
+        }
+
+        /**
+         * The row {@code hit} sits in: its nearest tappable node, itself included, else its holders up to the last
+         * holding no other of the hits {@code hitsUnder} counts.
+         */
+        private UiNode row(UiNode hit, Map<UiNode, Integer> hitsUnder) {
+            for (UiNode at = hit; at != null; at = parents.get(at)) {
+                if (at.has(Trait.CLICKABLE)) return at;
+            }
+            UiNode row = hit;
+            for (UiNode at = parents.get(hit); at != null && hitsUnder.get(at) == 1; at = parents.get(at)) row = at;
+            return row;
+        }
+
+        /** The first of {@code nodes} inside {@code holder}, itself included. */
+        private Optional<UiNode> firstIn(List<UiNode> nodes, UiNode holder) {
+            return nodes.stream().filter(node -> {
+                for (UiNode at = node; at != null; at = parents.get(at)) {
+                    if (at == holder) return true;
                 }
                 return false;
-            }).toList();
+            }).findFirst();
         }
 
         private List<UiNode> below(List<UiNode> hits, List<UiNode> neighbours) {
