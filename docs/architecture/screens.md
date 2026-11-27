@@ -18,6 +18,11 @@ The game's structure lives in the bot, as Java: the `Screens` class beside `Sdk.
   its picture, words or element's words (`MapScreen.fieldFor`, which keeps a camelCase name's words). `MarkerSets` says, in
   `read_map`, two screens with equal sets and a set inside another with no absent part between them, naming the part
   to add. A look's (`ScreenVariant`) markers are still lists.
+- **An app's screens are marked by elements first** (2026-11-27): an app lays itself out by density, and a density
+  change moves every picture, so a screen of an app with a tree is told by an `Element` mark (`edit_map add_marker`
+  with `element`; the crew's `save_element`). `read_map` says of such a screen told by pictures alone that a density
+  change loses it, only when the map already uses elements. A picture-only game keeps its pictures, read at the
+  density they were cut at (`emulator.md` § The bot's size and density).
 - **A version computed by colour** (2026-11-02): `Sdk.shades()` (`@SdkValue(SHADES)`, `Shades.of(Shade…)`) holds the
   shades learned on the game. `Reach.stateOf` asks `Reach.shade` after a `Normal` look matches; `RunReach` fits the
   shown pixels against the cut (`internal/screens/ShadeFit`: per channel `gain × cut + offset`, or each channel from

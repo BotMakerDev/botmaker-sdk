@@ -77,3 +77,15 @@ Spec `../docs/superpowers/specs/2026-11-12-emulators-window-design.md`, plan `�
   window's Launch target segment (`LaunchTargetPanel`) keeps the entries; a password is a secret of the entry's key,
   never a value. An entry that signs in with one of the book's accounts may leave its name blank: it is saved under
   that account's name (`AccountsListModel.name`), and offers no password of its own.
+- **The bot's size and density** (`internal.emulator.EmulatorSize`, 2026-11-27): an emulator is brought to
+  `Sdk.screen()` with `wm size`, and to `Sdk.density()` (`@SdkValue(DENSITY)`, in dpi) with `wm density`; a density
+  of `0` is scaled with the size, so a picture-only game lays itself out as it did when its pictures were cut. A run
+  sets both at its start (`showAt`) and puts back what was set before it when its process ends, so a side run leaves
+  the main run's values behind it; the look and act tools, 🗺's board and the explore crew set them before they read or
+  press (`holdAt`, through `Frames.emulator`) and put them back when the project closes (`releaseAll`, from
+  `SdkPlugin.closing`). An app that reads its tree names a density of its own: two-pane Settings at 960 dp becomes one
+  pane at 420 on a 1080-pixel Waydroid. `setup set_density` writes the value; one written by hand is left as written
+  (`ScreenSize.changeDensity`). A bot killed outright leaves them: `adb shell wm size reset` and `wm density reset`.
+- **Android keys and the tree** (2026-11-27): `botmaker_sdk_key` presses an Android key (Back, Home, Enter, …) on an
+  emulator outside a run. The tree is read through `TreeReaders` (the u2 server, else `uiautomator dump`) over a
+  `TreeLease` that closes after 30 s idle; a wordless toggle is named by its row's title.
