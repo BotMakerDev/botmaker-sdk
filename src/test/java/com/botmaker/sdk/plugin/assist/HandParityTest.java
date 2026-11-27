@@ -61,6 +61,10 @@ class HandParityTest {
                     + "followed screen's ⋯ Screen ▸ The next screen shows within…")),
             entry("RemoveWay", Hand.now("the panel's Ways in ⋯ ▸ Remove this way in")),
             entry("WayWhen", Hand.now("an arrow's menu ▸ Open only while")),
+            entry("WayPick", Hand.now("the copy a way goes through, The copy it goes through (first, nth, each); a "
+                    + "row picked by a parameter is written by hand in Screens.java, 🗺 has no form for one yet")),
+            entry("SetClue", Hand.now("the element's words written by hand in Elements.java; 🧩 Elements has no form "
+                    + "for a clue yet")),
             entry("InputWhen", Hand.now("⋯ input ▸ Only there while")),
             entry("Group", Hand.now("a button's Strip… or Tree…, a strip's Members and Scroll, a tree's Nodes and "
                     + "Scroll")),

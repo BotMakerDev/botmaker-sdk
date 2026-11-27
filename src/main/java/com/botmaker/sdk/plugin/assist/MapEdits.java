@@ -197,14 +197,13 @@ final class MapEdits {
                   @Describe(value = "", optional = true) Integer seconds) implements Edit, OfInput {
     }
 
-    @Describe("a way in (from, its repeated row button) pressing the row whose component holds parameter's value; "
-            + "the parameter added when missing")
+    @Describe("a way in (from, its row button) pressing the row whose component is parameter's value")
     record WayPick(String screen, String from,
                    @Describe(value = "", optional = true) String picture,
                    @Describe(value = "", optional = true) Integer scroll,
                    @Describe(value = "", optional = true) String key,
-                   @Describe(value = "a shape's accessor: RecentApp::name", optional = true) String component,
-                   @Describe(value = "a run parameter: Choices::app", optional = true) String parameter)
+                   @Describe(value = "RecentApp::name", optional = true) String component,
+                   @Describe(value = "Choices::app", optional = true) String parameter)
             implements Edit, OfInput {
     }
 
@@ -273,7 +272,7 @@ final class MapEdits {
     record RemoveMarker(String screen, String picture) implements Edit {
     }
 
-    @Describe("an element found by words it contains, all screens: the user's part of its words left out")
+    @Describe("an element found by text it contains, the user's part left out")
     record SetClue(@Describe(value = "", optional = true) String screen,
                    @Describe(value = "", optional = true) String element,
                    @Describe(value = "", optional = true) String text) implements Edit {

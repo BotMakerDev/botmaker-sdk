@@ -143,7 +143,10 @@ final class ElementTools {
             String refused = refusedAsData(saved, row, FxCall.call(() -> ScreenBook.read(services)).screens()
                     .get(screen.get()), tree.get());
             if (refused != null) return AgentReply.refused(refused);
-            said = ElementSaves.save(context, screen.get(), tree.get(), frame.get(), List.of(chosen.pick()));
+            // The user's words name no field: the readout is called after the element's id, not "brave".
+            Pick pick = Boolean.TRUE.equals(saved.data())
+                    ? new Pick(new Row(row.kind(), "", row.node(), row.named()), chosen.pick().as()) : chosen.pick();
+            said = ElementSaves.save(context, screen.get(), tree.get(), frame.get(), List.of(pick));
         }
         return said.startsWith(ScreenEdits.NOT_WRITTEN) ? AgentReply.refused(said) : AgentReply.text(said);
     }
