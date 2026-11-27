@@ -14,6 +14,7 @@ import com.botmaker.sdk.api.screens.Order;
 import com.botmaker.sdk.api.screens.Pick;
 import com.botmaker.sdk.api.screens.Readout;
 import com.botmaker.sdk.api.screens.Scroll;
+import com.botmaker.sdk.api.screens.ShapeField;
 import com.botmaker.sdk.api.screens.State;
 import com.botmaker.sdk.api.screens.Strip;
 import com.botmaker.sdk.api.text.Words;
@@ -168,37 +169,53 @@ class ReachElementTest {
         assertEquals(100, app.seen(remove, null, Pick.nth(2, Order.NORTH), frame()).orElseThrow().place().y());
     }
 
+    /** A shape of the test's: a recent app's row read whole, one component no field reads. */
+    record RecentApp(String name, String lastOpened, int count, boolean pinned) {}
+
+    /** Another shape, which no readout of a {@link RecentApp} may mix in. */
+    record Badge(String label) {}
+
     @Test
-    void aPartIsReadInEachCopyOfItsRow() {
+    void eachRowIsReadWholeIntoItsShape() {
         App app = new App(UiTree.parse(ElementSectionsTest.APPS));
         Element heading = Element.byText(words("Recently opened apps"));
         Element recent = Element.byId("title").after(heading).before(Element.byText(words("General")))
                 .having(Element.byId("summary"));
-        Readout name = Readout.element(Element.byId("title")).in(recent);
-        Readout when = Readout.element(Element.byId("summary")).in(recent);
+        Readout rows = Readout.element(recent).marking()
+                .fields(ShapeField.of(RecentApp::name, Readout.element(Element.byId("title"))),
+                        ShapeField.of(RecentApp::lastOpened, Readout.element(Element.byId("summary"))));
 
-        assertEquals(List.of(Optional.of("Sword x Staff"), Optional.of("Brave")), app.eachCopy(name, frame()),
-                "the copy itself holds its name");
-        assertEquals(List.of(Optional.of("23 hr. ago"), Optional.of("2 days ago")), app.eachCopy(when, frame()),
-                "the summary sits beside the copy, in the row a person taps");
-        assertEquals(Optional.of("23 hr. ago"), app.readout(when, frame()), "read once, the first copy's");
-        assertFalse(when.isMarking(), "a part of the user's own tells nothing of its screen");
-        assertFalse(when.marking().isMarking());
+        assertEquals(List.of(new RecentApp("Sword x Staff", "23 hr. ago", 0, false),
+                        new RecentApp("Brave", "2 days ago", 0, false)), app.rows(rows, frame()),
+                "the row holds its name, the summary sits beside it in the row a person taps, a component no field"
+                        + " reads its blank");
+        assertEquals(app.rows(rows, frame()), app.readings(rows, frame()), "a fact takes the rows");
+        assertEquals(Optional.empty(), app.readout(rows, frame()), "a row is never read as text");
+        assertFalse(rows.isMarking(), "rows of the user's own tell nothing of their screen");
+        assertFalse(rows.marking().isMarking());
     }
 
     @Test
-    void aCopyWhoseRowShowsNoPartReadsNone() {
+    void aFieldTheRowLacksReadsItsBlank() {
         App app = new App(UiTree.parse(ElementSectionsTest.APPS));
         Element rows = Element.byId("title").after(Element.byText(words("Recently opened apps")))
                 .before(Element.byText(words("General")));
-        assertEquals(List.of(Optional.of("23 hr. ago"), Optional.of("2 days ago"), Optional.empty()),
-                app.eachCopy(Readout.element(Element.byId("summary")).in(rows), frame()),
+        Readout shaped = Readout.element(rows)
+                .fields(ShapeField.of(RecentApp::lastOpened, Readout.element(Element.byId("summary"))),
+                        ShapeField.of(RecentApp::pinned, Readout.element(Element.byId("summary"))));
+        assertEquals(List.of(new RecentApp("", "23 hr. ago", 0, true), new RecentApp("", "2 days ago", 0, true),
+                        new RecentApp("", "", 0, false)), app.rows(shaped, frame()),
                 "See all has no summary, and never takes the next row's");
         App game = new App(false, UiTree.parse(ElementSectionsTest.APPS));
-        assertThrows(IllegalStateException.class,
-                () -> game.eachCopy(Readout.element(Element.byId("summary")).in(rows), frame()), "no tree: stopped");
-        assertThrows(IllegalArgumentException.class, () -> Readout.text(null).in(rows),
-                "an area's readout is not read in copies yet");
+        assertThrows(IllegalStateException.class, () -> game.rows(shaped, frame()), "no tree: stopped");
+        assertThrows(IllegalArgumentException.class, () -> Readout.text(null).fields(
+                ShapeField.of(RecentApp::name, Readout.element(rows))), "an area's readout is not read in rows yet");
+        assertThrows(IllegalArgumentException.class, () -> app.rows(Readout.element(rows).fields(
+                        ShapeField.of(RecentApp::name, Readout.element(rows)),
+                        ShapeField.of(Badge::label, Readout.element(rows))), frame()),
+                "the fields of one readout are components of one shape");
+        assertThrows(IllegalArgumentException.class, () -> ShapeField.of(RecentApp::name,
+                Readout.element(rows).subject()), "a field names nothing of its screen");
     }
 
     @Test

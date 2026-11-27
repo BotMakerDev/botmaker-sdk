@@ -250,15 +250,19 @@ public final class ElementMatch {
         }
 
         /**
-         * The row {@code hit} sits in: its nearest tappable node, itself included, else its holders up to the last
-         * holding no other of the hits {@code hitsUnder} counts.
+         * The row {@code hit} sits in: the nearest tappable node holding it, else its holders up to the last holding no
+         * other of the hits {@code hitsUnder} counts. A tappable hit is not its own row: what sits beside it, a title's
+         * summary, is in the row around it (2026-11-27). The screen's root is never a row, since it holds every part.
          */
         private UiNode row(UiNode hit, Map<UiNode, Integer> hitsUnder) {
-            for (UiNode at = hit; at != null; at = parents.get(at)) {
+            for (UiNode at = parents.get(hit); at != null; at = parents.get(at)) {
                 if (at.has(Trait.CLICKABLE)) return at;
             }
             UiNode row = hit;
-            for (UiNode at = parents.get(hit); at != null && hitsUnder.get(at) == 1; at = parents.get(at)) row = at;
+            for (UiNode at = parents.get(hit); at != null && parents.get(at) != null && hitsUnder.get(at) == 1;
+                    at = parents.get(at)) {
+                row = at;
+            }
             return row;
         }
 

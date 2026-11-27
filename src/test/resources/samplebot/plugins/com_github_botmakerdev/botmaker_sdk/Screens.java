@@ -21,6 +21,7 @@ import com.botmaker.sdk.api.screens.Readout;
 import com.botmaker.sdk.api.screens.Retry;
 import com.botmaker.sdk.api.screens.Screen;
 import com.botmaker.sdk.api.screens.Setup;
+import com.botmaker.sdk.api.screens.ShapeField;
 import com.botmaker.sdk.api.screens.TextButton;
 import com.botmaker.sdk.api.signin.NeedsYou;
 import com.botmaker.sdk.api.signin.Refusal;
@@ -100,7 +101,9 @@ public final class Screens {
         public final Button sound = Button.of(Elements.SOUND).tried().free();
         public final Readout volume = Readout.element(Elements.VOLUME).into(Progress::soundShown);
         public final Button recentApp = Button.of(Elements.RECENT_APP).free().repeated();
-        public final Readout appName = Readout.element(Elements.APP_NAME).in(Elements.RECENT_APP)
+        public final Readout recent = Readout.element(Elements.RECENT_APP)
+                .fields(ShapeField.of(Shapes.RecentApp::name, Readout.element(Elements.APP_NAME)),
+                        ShapeField.of(Shapes.RecentApp::lastOpened, Readout.element(Elements.APP_SUMMARY)))
                 .into(Progress::recentApps);
         public final Mark list = Mark.of(Elements.SETTINGS_LIST);
 

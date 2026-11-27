@@ -2,6 +2,7 @@ package samplebot.params.bot;
 
 import com.botmaker.plugin.api.params.Param;
 import com.botmaker.sdk.api.params.Facts;
+import samplebot.plugins.com_github_botmakerdev.botmaker_sdk.Shapes;
 
 import java.util.List;
 
@@ -22,7 +23,7 @@ public class Progress {
     @Param.Shown(changes = Param.Changes.DURING_RUN)
     public boolean rested() { return false; }
 
-    /** The user's own: each recent app's name, read in each copy of its row. */
+    /** The user's own: each recent app, its row read whole. */
     @Param.Shown(changes = Param.Changes.DURING_RUN)
-    public List<String> recentApps() { return List.of(); }
+    public List<Shapes.RecentApp> recentApps() { return List.of(); }
 }

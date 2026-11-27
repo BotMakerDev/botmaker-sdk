@@ -34,6 +34,7 @@ import com.botmaker.sdk.api.screens.Scroll;
 import com.botmaker.sdk.api.screens.Setup;
 import com.botmaker.sdk.api.screens.Shade;
 import com.botmaker.sdk.api.screens.Shades;
+import com.botmaker.sdk.api.screens.ShapeField;
 import com.botmaker.sdk.api.screens.State;
 import com.botmaker.sdk.api.screens.Strip;
 import com.botmaker.sdk.api.screens.TextButton;
@@ -55,6 +56,7 @@ import com.botmaker.sdk.internal.signin.SignedInCheck;
 import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -597,9 +599,28 @@ class ScreenTypesTest {
         Readout volume = Readout.element(Element.byId("volume"));
         assertEquals(volume, roundTrip(ScreenTypes.READOUT_ELEMENT_SHAPE, volume));
         assertFalse(ScreenTypes.READOUT_TEXT_SHAPE.rebuilds(volume));
-        // A part read in each copy of a row of the user's own (2026-11-27).
-        Readout summary = Readout.element(Element.byId("summary")).in(sound);
-        assertEquals(summary, roundTrip(ScreenTypes.READOUT_ELEMENT_SHAPE, summary));
+        // A row of the user's own read whole into a shape (2026-11-27).
+        Readout recent = Readout.element(sound).fields(
+                ShapeField.of(ScreenTypes.component("Shapes.RecentApp::name"), Readout.element(Element.byId("title"))),
+                ShapeField.of(ScreenTypes.component("Shapes.RecentApp::lastOpened"),
+                        Readout.element(Element.byId("summary"))))
+                .into(ScreenTypes.fact("Progress::recentApps"));
+        assertEquals(recent, roundTrip(ScreenTypes.READOUT_ELEMENT_SHAPE, recent));
+        Readout rows = Readout.element(Element.byId("row")).fields(recent.fields().toArray(ShapeField[]::new))
+                .into(ScreenTypes.fact("Progress::recentApps"));
+        List<ComponentType<?>> parts = new ArrayList<>(SdkTypes.ELEMENT_BY_OTHER_CLUES);
+        parts.addAll(List.of(ScreenTypes.READOUT_ELEMENT_SHAPE, ScreenTypes.SHAPE_FIELD_SHAPE));
+        ValueGrammar grammar = ValueGrammar.of(List.of(SdkTypes.ELEMENT), parts);
+        String java = grammar.write(Readout.class, rows).orElseThrow().source();
+        assertEquals("Readout.element(Element.byId(\"row\")).fields(ShapeField.of(Shapes.RecentApp::name,"
+                + " Readout.element(Element.byId(\"title\"))), ShapeField.of(Shapes.RecentApp::lastOpened,"
+                + " Readout.element(Element.byId(\"summary\")))).into(Progress::recentApps)", java);
+        recent = rows;
+        assertEquals(recent, grammar.read(Readout.class, java.replace("Readout.", Readout.class.getName() + ".")
+                .replace("ShapeField.", ShapeField.class.getName() + ".")
+                .replace("Element.", Element.class.getName() + ".")).orElseThrow(() -> new AssertionError(java)));
+        assertEquals("Shapes.RecentApp::name", ScreenTypes.componentOf(roundTrip(ScreenTypes.READOUT_ELEMENT_SHAPE,
+                recent).fields().getFirst()));
         Scroll drag = Scroll.drag(Order.NORTH, 400, Duration.ofMillis(100)).in(list);
         assertEquals(drag, roundTrip(ScreenTypes.SCROLL_DRAG_SHAPE, drag));
         Setup settings = Setup.named("Settings").elements(List.of(list));

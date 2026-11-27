@@ -46,10 +46,10 @@ public final class RunFacts {
     interface Reader {
         /**
          * The readouts {@code fields} of the screen {@code constant}, read off one look, by field: a readout's one
-         * reading, or one per copy of its row; a field read as nothing is left out. Empty when that look does not
-         * show the screen.
+         * reading, a {@code String}, or a shaped readout's rows, one record each; a field read as nothing is left
+         * out. Empty when that look does not show the screen.
          */
-        Optional<Map<String, List<String>>> read(String constant, List<String> fields);
+        Optional<Map<String, List<?>>> read(String constant, List<String> fields);
     }
 
     /** One fact, where it is read, and how long a reading holds. */
@@ -159,9 +159,9 @@ public final class RunFacts {
         }
         Class<?> type = method.getReturnType();
         if (type == int.class || type == Integer.class || type == boolean.class || type == Boolean.class
-                || type == String.class || type.isEnum() || holdsTexts(method)) return true;
+                || type == String.class || type.isEnum() || type.isRecord() || listOf(method) != null) return true;
         Say.warn(name + " cannot be read off a screen: a " + type.getSimpleName()
-                + " is none of int, boolean, String, an enum or a List<String>.");
+                + " is none of int, boolean, String, an enum, a shape or a List of a shape.");
         return false;
     }
 
@@ -251,7 +251,7 @@ public final class RunFacts {
                     .map(screen -> screen.readouts().keySet()).orElse(Set.of());
             List<Fact> named = due.stream().filter(fact -> named(fact, constant, present)).toList();
             if (named.isEmpty()) return;
-            Optional<Map<String, List<String>>> read = reader.read(constant,
+            Optional<Map<String, List<?>>> read = reader.read(constant,
                     named.stream().map(Fact::field).distinct().toList());
             if (read.isEmpty()) return;
             for (Fact fact : named) {
@@ -281,19 +281,27 @@ public final class RunFacts {
     }
 
     /**
-     * What a readout showed on its screen, as {@code parameter}'s type: a {@code List<String>} every copy's reading,
-     * else the first reading as {@link #parse(Class, Optional)} reads it.
+     * What a readout showed on its screen, as {@code parameter}'s type: a {@code List} of a shape every row read
+     * into it, a shape the first row, else the first reading as {@link #parse(Class, Optional)} reads it. A list of
+     * no row is nothing read, never kept.
      */
-    static Optional<Object> parse(Method parameter, Optional<List<String>> texts) {
-        if (holdsTexts(parameter)) return texts.map(List::copyOf);
-        return parse(parameter.getReturnType(), texts.flatMap(each -> each.stream().findFirst()));
+    static Optional<Object> parse(Method parameter, Optional<List<?>> readings) {
+        Class<?> shape = listOf(parameter);
+        if (shape != null) {
+            return readings.map(rows -> rows.stream().filter(shape::isInstance).toList())
+                    .filter(rows -> !rows.isEmpty()).map(Object.class::cast);
+        }
+        Class<?> type = parameter.getReturnType();
+        Optional<?> first = readings.flatMap(each -> each.stream().findFirst());
+        if (type.isRecord()) return first.filter(type::isInstance).map(Object.class::cast);
+        return parse(type, first.filter(String.class::isInstance).map(String.class::cast));
     }
 
-    /** Whether {@code method} returns a {@code List<String>}: what a readout in each copy of a row is read into. */
-    private static boolean holdsTexts(Method method) {
+    /** The shape {@code method}'s {@code List} holds, a record: what a shaped readout's rows are read into; else null. */
+    private static Class<?> listOf(Method method) {
         return method.getReturnType() == List.class
                 && method.getGenericReturnType() instanceof ParameterizedType list
-                && list.getActualTypeArguments()[0] == String.class;
+                && list.getActualTypeArguments()[0] instanceof Class<?> element && element.isRecord() ? element : null;
     }
 
     /**
@@ -321,7 +329,8 @@ public final class RunFacts {
         return Optional.empty();
     }
 
-    private static Optional<Map<String, List<String>>> readNow(String constant, List<String> fields) {
-        return new ScreenWalk(ScreenMaps.installed(), new RunReach(), ScreenWalk.STEP_MS, null).readAll(constant, fields);
+    private static Optional<Map<String, List<?>>> readNow(String constant, List<String> fields) {
+        return new ScreenWalk(ScreenMaps.installed(), new RunReach(), ScreenWalk.STEP_MS, null).readAll(constant, fields)
+                .map(Map::copyOf);
     }
 }

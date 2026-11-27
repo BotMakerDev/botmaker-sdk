@@ -271,13 +271,14 @@ public final class Navigate {
     }
 
     /**
-     * What {@code readout} shows in each copy of its row ({@link Readout#in}), the copies from the top: each recent
-     * app's name. A copy whose row shows none is left out; a readout of no row gives its one reading. None when
-     * {@link #read} would read nothing. What it gives is the user's own: the bot handles it, the map never keeps it.
+     * Each row {@code readout} finds now, read whole into {@code shape} ({@link Readout#fields}), the rows from the
+     * top: {@code Navigate.reads(Screens.SETTINGS.recent, Shapes.RecentApp.class)}, each recent app. None when
+     * {@link #read} would read nothing; a readout of no shape gives its one reading, a {@code String}. What it gives is
+     * the user's own: the bot handles it, the map never keeps it.
      */
     @Hidden("as read: no block can pick a readout yet")
     @ReadsScreen
-    public static List<String> reads(Readout readout) {
+    public static <T> List<T> reads(Readout readout, Class<T> shape) {
         ScreenGraph map = ScreenMaps.installed();
         Optional<BotConstants.InputName> name = map.nameOf(readout);
         if (name.isEmpty()) {
@@ -285,7 +286,8 @@ public final class Navigate {
             return List.of();
         }
         return new ScreenWalk(map, new RunReach(), ScreenWalk.STEP_MS, null)
-                .reads(name.get().screen(), name.get().field());
+                .reads(name.get().screen(), name.get().field()).stream()
+                .filter(shape::isInstance).map(shape::cast).toList();
     }
 
     /**

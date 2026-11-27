@@ -16,6 +16,7 @@ import com.botmaker.sdk.api.screens.Caption;
 import com.botmaker.sdk.api.screens.Custom;
 import com.botmaker.sdk.api.screens.Drag;
 import com.botmaker.sdk.api.screens.Element;
+import com.botmaker.sdk.api.screens.ShapeField;
 import com.botmaker.sdk.api.screens.Gesture;
 import com.botmaker.sdk.api.screens.Hotkey;
 import com.botmaker.sdk.api.screens.Input;
@@ -282,9 +283,8 @@ public interface Reach {
      * @throws TextUnread when its words could not be read: what it shows is not known, never "nothing shows"
      */
     default Optional<String> readout(Readout readout, BufferedImage frame) {
-        if (readout != null && readout.inEachCopy()) {
-            return eachCopy(readout, frame).stream().findFirst().flatMap(Function.identity());
-        }
+        // A row is read whole, as a shape: rows gives it, never as text.
+        if (readout != null && readout.isShaped()) return Optional.empty();
         if (readout != null && readout.element() != null) {
             return onlyOne(readout.element(), elements(readout.element(), frame)).map(Reach::said)
                     .filter(text -> !text.isEmpty());
@@ -303,24 +303,45 @@ public interface Reach {
     }
 
     /**
-     * What {@code readout} shows in each copy of its {@link Readout#in row} on {@code frame}, the copies from the top
-     * as a repeated button's are ordered: the part's text, else its label; empty for a copy whose row shows none, and
-     * no copy when the tree could not be read. A readout of no row gives its one reading.
+     * What {@code readout} shows on {@code frame}, as a fact takes it: a shaped readout's rows ({@link #rows}), else
+     * its one reading, or none.
      *
-     * @throws TextUnread as {@link #readout}, for a readout of no row
+     * @throws TextUnread as {@link #readout}
      */
-    default List<Optional<String>> eachCopy(Readout readout, BufferedImage frame) {
-        if (readout == null || !readout.inEachCopy()) return List.of(readout(readout, frame));
+    default List<Object> readings(Readout readout, BufferedImage frame) {
+        if (readout != null && readout.isShaped()) return rows(readout, frame);
+        return readout(readout, frame).<List<Object>>map(List::of).orElse(List.of());
+    }
+
+    /**
+     * Each row a shaped readout's element finds on {@code frame}, read whole into its shape ({@link Readout#fields}),
+     * the rows from the top as a repeated button's copies are ordered. A field's node is looked for inside the row,
+     * else inside the row a person taps around it; a component no field reads, or whose node the row lacks, takes its
+     * blank. No row when the tree could not be read.
+     */
+    default List<Object> rows(Readout readout, BufferedImage frame) {
+        Class<?> shape = RowShapes.shapeOf(readout);
         if (!readsTrees()) {
-            stop(ElementMatch.named(readout.in()) + ": this target shows no tree; an element is found only in an app's");
+            stop(ElementMatch.named(readout.element()) + ": this target shows no tree; an element is found only in an"
+                    + " app's");
             return List.of();
         }
         Optional<ElementMatch.Matcher> tree = treeOn(frame);
         if (tree.isEmpty()) return List.of();
-        List<UiNode> copies = ordered(tree.get().matches(readout.in()), ElementMatch::place, Order.NORTH,
+        List<UiNode> rows = ordered(tree.get().matches(readout.element()), ElementMatch::place, Order.NORTH,
                 new Size(frame.getWidth(), frame.getHeight()));
-        return tree.get().partIn(copies, readout.element()).stream()
-                .map(part -> part.map(Reach::said).filter(text -> !text.isEmpty())).toList();
+        List<Map<String, Optional<String>>> read = new ArrayList<>();
+        rows.forEach(row -> read.add(new HashMap<>()));
+        for (ShapeField field : readout.fields()) {
+            String component = RowShapes.componentOf(field).name();
+            // An area field is a picture game's (a later phase): it reads blank for now.
+            if (field.readout().element() == null) continue;
+            List<Optional<UiNode>> parts = tree.get().partIn(rows, field.readout().element());
+            for (int i = 0; i < rows.size(); i++) {
+                read.get(i).put(component, parts.get(i).map(Reach::said).filter(text -> !text.isEmpty()));
+            }
+        }
+        return read.stream().map(row -> RowShapes.build(shape, row)).toList();
     }
 
     /** What an app's node says: its text, else its label, stripped. */

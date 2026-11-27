@@ -79,10 +79,10 @@ class RunFactsTest {
         RunParams.startOver(bot);
     }
 
-    private void showing(Optional<Map<String, List<String>>> look) {
+    private void showing(Optional<? extends Map<String, ? extends List<?>>> look) {
         RunFacts.use(List.of(Hero.class), (constant, fields) -> {
             reads.add(fields);
-            return look;
+            return look.map(Map::copyOf);
         });
     }
 

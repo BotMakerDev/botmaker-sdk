@@ -1116,42 +1116,36 @@ public final class ScreenWalk {
      * @throws Reach.TextUnread when a readout's words could not be read: what the look shows is not known, so none of
      *                          it is kept, never a flag read as "not shown"
      */
-    public Optional<Map<String, List<String>>> readAll(String constant, List<String> fields) {
+    public Optional<Map<String, List<Object>>> readAll(String constant, List<String> fields) {
         Markers markers = graph.markers(constant);
         if (!markers.any()) return Optional.empty();
         Optional<BufferedImage> frame = reach.look()
                 .filter(f -> markers.on(reach, f) && panelOver(constant, f).isEmpty());
         if (frame.isEmpty()) return Optional.empty();
-        Map<String, List<String>> read = new LinkedHashMap<>();
+        Map<String, List<Object>> read = new LinkedHashMap<>();
         for (String field : fields) {
             graph.screen(constant).flatMap(screen -> screen.readout(field))
-                    .map(readout -> shown(reach.eachCopy(readout, frame.get())))
-                    .filter(texts -> !texts.isEmpty())
-                    .ifPresent(texts -> read.put(field, texts));
+                    .map(readout -> reach.readings(readout, frame.get()))
+                    .filter(readings -> !readings.isEmpty())
+                    .ifPresent(readings -> read.put(field, readings));
         }
         return Optional.of(read);
     }
 
     /**
-     * What {@code constant}'s readout {@code field} shows in each copy of its row, read off one look, the copies
-     * from the top; a copy whose row shows none is left out, and a readout of no row gives its one reading. None when
-     * {@link #read} would read nothing.
+     * Each row {@code constant}'s shaped readout {@code field} finds, read off one look into its shape, the rows from
+     * the top; a readout of no shape gives its one reading. None when {@link #read} would read nothing.
      */
-    public List<String> reads(String constant, String field) {
+    public List<Object> reads(String constant, String field) {
         Optional<Readout> readout = graph.screen(constant).flatMap(screen -> screen.readout(field));
         Markers markers = graph.markers(constant);
         if (readout.isEmpty() || !markers.any()) return List.of();
         try {
             return reach.look().filter(frame -> markers.on(reach, frame) && panelOver(constant, frame).isEmpty())
-                    .map(frame -> shown(reach.eachCopy(readout.get(), frame))).orElse(List.of());
+                    .map(frame -> reach.readings(readout.get(), frame)).orElse(List.of());
         } catch (Reach.TextUnread unread) {
             return List.of();
         }
-    }
-
-    /** The readings {@code each} holds, the copies that showed none left out. */
-    private static List<String> shown(List<Optional<String>> each) {
-        return each.stream().flatMap(Optional::stream).toList();
     }
 
     /**

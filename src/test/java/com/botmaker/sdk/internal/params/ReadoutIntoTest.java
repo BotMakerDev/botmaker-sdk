@@ -6,6 +6,7 @@ package com.botmaker.sdk.internal.params;
 import com.botmaker.java.grammar.ParamsFitter;
 import com.botmaker.sdk.api.params.Params;
 import com.botmaker.sdk.internal.params.fixture.Screens;
+import com.botmaker.sdk.internal.params.fixture.Shapes;
 import com.botmaker.sdk.internal.params.fixture.params.bot.Wallet;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
 import com.botmaker.sdk.internal.screens.ScreenMaps;
@@ -55,7 +56,7 @@ class ReadoutIntoTest {
     @Test
     void readsTheFactByItsType() {
         RunFacts.use(List.of(Wallet.class), (constant, fields) -> Optional.of(Map.of("coins", List.of("1 234 gold"),
-                "owner", List.of("  Ann "), "rank", List.of("Silver plus"), "recent", List.of("Today", "Yesterday"))));
+                "owner", List.of("  Ann "), "rank", List.of("Silver plus"), "recent", ROWS, "last", ROWS)));
 
         RunFacts.seen("SHOP");
 
@@ -63,18 +64,30 @@ class ReadoutIntoTest {
         assertEquals(Optional.of("Ann"), Params.known(Wallet::owner), "a String the text");
         assertEquals(Optional.of(Wallet.Rank.SILVER_PLUS), Params.known(Wallet::rank), "an enum the constant it names");
         assertEquals(Optional.of(false), Params.known(Wallet::sale), "a boolean whether anything shows");
-        assertEquals(Optional.of(List.of("Today", "Yesterday")), Params.known(Wallet::recent),
-                "a List<String> every copy's reading, in order");
+        assertEquals(Optional.of(ROWS), Params.known(Wallet::recent), "a List of a shape every row, in order");
+        assertEquals(Optional.of(ROWS.getFirst()), Params.known(Wallet::last), "a shape the first row");
     }
 
     @Test
-    void aListFactIsKeptInTheBotsPrivateParams() throws IOException {
-        RunFacts.use(List.of(Wallet.class), (constant, fields) -> Optional.of(
-                Map.of("recent", List.of("Sword x Staff", "Chrome"))));
+    void aListOfShapesIsKeptInTheBotsPrivateParams() throws IOException {
+        RunFacts.use(List.of(Wallet.class), (constant, fields) -> Optional.of(Map.of("recent", ROWS)));
 
         RunFacts.seen("SHOP");
 
         String kept = Files.readString(bot.resolve("src/main/java").resolve(GROUP));
-        assertEquals(true, kept.contains("\"Sword x Staff\"") && kept.contains("\"Chrome\""), kept);
+        assertEquals(true, kept.contains("new Shapes.Visit(\"Sword x Staff\", \"Today\")")
+                && kept.contains("new Shapes.Visit(\"Chrome\", \"\")"), kept);
     }
+
+    @Test
+    void noRowReadKeepsNothing() {
+        RunFacts.use(List.of(Wallet.class), (constant, fields) -> Optional.of(Map.of("recent", List.of())));
+
+        RunFacts.seen("SHOP");
+
+        assertEquals(Optional.empty(), Params.known(Wallet::recent), "an empty list is nothing read");
+    }
+
+    private static final List<Shapes.Visit> ROWS = List.of(new Shapes.Visit("Sword x Staff", "Today"),
+            new Shapes.Visit("Chrome", ""));
 }

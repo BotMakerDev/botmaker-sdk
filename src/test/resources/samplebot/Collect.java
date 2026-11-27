@@ -2,6 +2,7 @@ package samplebot;
 
 import samplebot.plugins.com_github_botmakerdev.botmaker_sdk.Pictures;
 import samplebot.plugins.com_github_botmakerdev.botmaker_sdk.Screens;
+import samplebot.plugins.com_github_botmakerdev.botmaker_sdk.Shapes;
 import samplebot.plugins.com_github_botmakerdev.botmaker_sdk.States;
 import com.botmaker.sdk.api.screens.Navigate;
 import com.botmaker.sdk.api.screens.Pick;
@@ -37,7 +38,8 @@ public final class Collect {
             }
         }
         Navigate.read(Screens.HOME.title).ifPresent(title -> Wait.milliseconds(title.length()));
-        Navigate.reads(Screens.SETTINGS.appName).forEach(app -> Wait.milliseconds(app.length()));
+        Navigate.reads(Screens.SETTINGS.recent, Shapes.RecentApp.class)
+                .forEach(app -> Wait.milliseconds(app.name().length()));
         Wait.between(Duration.ofMillis(600), Duration.ofMillis(1200));
         return true;
     }

@@ -19,11 +19,16 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
-- **A part is read in each copy of a row** (2026-11-27): `Readout.element(Elements.APP_NAME).in(Elements.RECENT_APP)`
-  reads the part inside each copy the row finds, else inside the row a person taps around it, and
-  `Navigate.reads(readout)` gives every copy's reading from the top; `Navigate.read` gives the first's. Into a
-  `List<String>` fact, `.into(Progress::recentApps)` keeps them all. What the row shows is the user's own: the bot
-  handles it at run time, and neither the map nor a marker holds it. `Readout` gains the component `in`.
+- **A row is read whole into a shape** (2026-11-27): a shape is a record of the bot's own, `Shapes.RecentApp(String
+  name, String lastOpened)`, and `Readout.element(Elements.RECENT_APP).fields(ShapeField.of(Shapes.RecentApp::name,
+  Readout.element(Elements.APP_NAME)), ShapeField.of(Shapes.RecentApp::lastOpened, Readout.element(Elements.APP_SUMMARY)))`
+  reads each copy of the row, from the top, into one record: each field is the part found inside that copy, else
+  inside the row a person taps around it. A field the row lacks reads its blank (`""`, `0`, `false`, an empty list,
+  no constant). `Navigate.reads(readout, Shapes.RecentApp.class)` gives the rows; into a `List<Shapes.RecentApp>`
+  fact, `.into(Progress::recentApps)` keeps them all in the bot's private params, and a `Shapes.RecentApp` fact
+  keeps the first. What the row shows is the user's own: neither the map nor a marker holds it. A field's readout
+  feeds no fact and names nothing (`into`, `staleAfter`, `subject` stay on the whole row's). `Readout` gains the
+  component `fields`; a fact may no longer be a `List<String>`: a list is a list of a shape.
 
 - **A section's rows are found by where they sit, not by their words** (2026-11-27): `Element.after(heading)` and
   `before(heading)` find every node between two headings, where `below` finds only the nearest one, and

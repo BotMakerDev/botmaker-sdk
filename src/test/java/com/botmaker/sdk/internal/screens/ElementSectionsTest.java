@@ -99,6 +99,46 @@ class ElementSectionsTest {
         assertEquals(List.of("Sword x Staff", "Brave", "Default apps"), texts(TITLE.having(SUMMARY)));
     }
 
+    /** A lone copy with no tappable holder: its row is never the whole screen, which holds every part. */
+    @Test
+    void aLoneCopysRowIsNotTheScreen() {
+        String lone = """
+                <hierarchy rotation="0">
+                  <node class="android.widget.FrameLayout" bounds="[0,0][100,300]">
+                    <node class="android.widget.LinearLayout" bounds="[0,0][100,100]">
+                      <node resource-id="android:id/title" text="See all" bounds="[0,0][100,50]" />
+                    </node>
+                    <node class="android.widget.LinearLayout" bounds="[0,100][100,200]">
+                      <node resource-id="android:id/summary" text="Chrome" bounds="[0,100][100,150]" />
+                    </node>
+                  </node>
+                </hierarchy>
+                """;
+        assertEquals(List.of(), ElementMatch.matches(TITLE.having(SUMMARY), UiTree.parse(lone)),
+                "the summary sits in another holder of the screen, not in See all's row");
+    }
+
+    /** A copy that is itself tappable sits in the row around it, which holds what is beside it. */
+    @Test
+    void aTappableCopySitsInTheRowAroundIt() {
+        String tappable = """
+                <hierarchy rotation="0">
+                  <node class="android.widget.FrameLayout" bounds="[0,0][100,300]">
+                    <node class="android.widget.LinearLayout" bounds="[0,0][100,100]">
+                      <node resource-id="android:id/title" text="Brave" clickable="true" bounds="[0,0][100,50]" />
+                      <node resource-id="android:id/summary" text="2 days ago" bounds="[0,50][100,100]" />
+                    </node>
+                    <node class="android.widget.LinearLayout" bounds="[0,100][100,200]">
+                      <node resource-id="android:id/title" text="Chrome" clickable="true" bounds="[0,100][100,150]" />
+                      <node resource-id="android:id/summary" text="Today" bounds="[0,150][100,200]" />
+                    </node>
+                  </node>
+                </hierarchy>
+                """;
+        assertEquals(List.of("Brave", "Chrome"), ElementMatch.matches(TITLE.having(SUMMARY), UiTree.parse(tappable))
+                .stream().map(UiNode::text).toList(), "each title's summary sits beside it");
+    }
+
     @Test
     void theNewCluesAreShown() {
         assertEquals("title after \"Recently opened apps\" before \"General\" having summary",

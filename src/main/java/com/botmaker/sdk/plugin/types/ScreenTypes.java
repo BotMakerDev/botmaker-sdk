@@ -32,6 +32,7 @@ import com.botmaker.sdk.api.screens.Node;
 import com.botmaker.sdk.api.screens.Order;
 import com.botmaker.sdk.api.screens.Shade;
 import com.botmaker.sdk.api.screens.Shades;
+import com.botmaker.sdk.api.screens.ShapeField;
 import com.botmaker.sdk.api.screens.Pick;
 import com.botmaker.sdk.api.screens.Place;
 import com.botmaker.sdk.api.screens.Readout;
@@ -83,7 +84,7 @@ public final class ScreenTypes implements TypeHolder {
                 PLACE_BELOW_SHAPE, PLACE_BELOW_WORDS_SHAPE, PLACE_LEFT_OF_SHAPE, PLACE_LEFT_OF_WORDS_SHAPE, PLACE_RIGHT_OF_SHAPE,
                 PLACE_RIGHT_OF_WORDS_SHAPE, PLACE_NEAREST_SHAPE, PLACE_NEAREST_WORDS_SHAPE, PLACE_BETWEEN_SHAPE,
                 PLACE_BETWEEN_WORDS_SHAPE, BUTTON_CYCLING_SHAPE, HOTKEY_KEY_SHAPE, HOTKEY_COMBO_SHAPE, CUSTOM_SHAPE, CAPTION_SHAPE,
-                READOUT_TEXT_SHAPE, READOUT_DIGITS_SHAPE, READOUT_ELEMENT_SHAPE, MARK_PICTURE_SHAPE, MARK_TEXT_SHAPE,
+                READOUT_TEXT_SHAPE, READOUT_DIGITS_SHAPE, READOUT_ELEMENT_SHAPE, SHAPE_FIELD_SHAPE, MARK_PICTURE_SHAPE, MARK_TEXT_SHAPE,
                 MARK_ELEMENT_SHAPE, TEXT_BUTTON_SHAPE, STRIP_SHAPE,
                 BESIDE_SHAPE, NODE_SHAPE, TREE_SHAPE, SCROLL_SHAPE, SCROLL_DRAG_SHAPE, PICK_FIRST_SHAPE, PICK_NTH_SHAPE, PICK_EACH_SHAPE,
                 PICK_UNTIL_NONE_SHAPE, PICK_UNTIL_SHAPE, PICK_AT_SHAPE, PICK_CELL_SHAPE, WHEN_SHAPE, AT_LEAST_SHAPE,
@@ -124,6 +125,8 @@ public final class ScreenTypes implements TypeHolder {
                 check -> check.email() instanceof NamedParameter(String source) ? source : "");
         static final Held<Readout, String> READOUT_FACT = Held.as(String.class,
                 readout -> factOf(readout).isEmpty() ? null : factOf(readout));
+        static final Held<ShapeField, String> SHAPE_COMPONENT = Held.as(String.class,
+                field -> componentOf(field).isEmpty() ? null : componentOf(field));
         static final Held<Input, String> INPUT_SPENDS = Held.as(String.class,
                 input -> spentOf(input).isEmpty() ? null : spentOf(input));
         static final Held<Button, String> TYPES_PARAMETER = typedOf(false);
@@ -348,8 +351,27 @@ public final class ScreenTypes implements TypeHolder {
      */
     private static DeclaredCall<Readout> feeding(DeclaredCall<Readout> readout) {
         return readout
+                .<ShapeField>withEach(Readout::fields, Readout::fields)
                 .<Params.Of>with(Readout::into, Parts.READOUT_FACT.part(ScreenTypes::fact))
                 .<Duration>with(Readout::staleAfter, Readout::staleAfter);
+    }
+
+    /**
+     * {@code ShapeField.of(Shapes.RecentApp::name, Readout.element(…))}: a shape's component and what reads it in a
+     * row (2026-11-27), the accessor crossing as the text it is written as.
+     */
+    public static final DeclaredCall<ShapeField> SHAPE_FIELD_SHAPE = ComponentType.part(ShapeField.class)
+            .<ShapeField.Of, Readout, ShapeField>writtenAs(ShapeField::of,
+                    Parts.SHAPE_COMPONENT.part(ScreenTypes::component), ShapeField::readout);
+
+    /** {@code reference}, a shape's accessor ({@code Shapes.RecentApp::name}), as the editor holds it. */
+    public static ShapeField.Of<?, ?> component(String reference) {
+        return reference == null || reference.isBlank() ? null : new NamedComponent(reference.strip());
+    }
+
+    /** The accessor {@code field} names, {@code Shapes.RecentApp::name}, or {@code ""} for a live one. */
+    public static String componentOf(ShapeField field) {
+        return field.component() instanceof NamedComponent(String source) ? source : "";
     }
 
     /** {@code TextButton.of(Caption)} and its links: words clicked, pressed by a gesture as a button is. */
@@ -630,6 +652,15 @@ public final class ScreenTypes implements TypeHolder {
 
         @Override
         public Object apply(Object group) {
+            throw new UnsupportedOperationException(source + " is only its name here");
+        }
+    }
+
+    /** A shape's accessor as the method reference it is written as, {@code Shapes.RecentApp::name}. */
+    record NamedComponent(String source) implements ShapeField.Of<Object, Object> {
+
+        @Override
+        public Object apply(Object shape) {
             throw new UnsupportedOperationException(source + " is only its name here");
         }
     }
