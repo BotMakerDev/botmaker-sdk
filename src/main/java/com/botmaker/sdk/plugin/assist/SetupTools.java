@@ -216,8 +216,7 @@ final class SetupTools {
             implements Step {
     }
 
-    @Describe("set Sdk.density(), the emulator density in dpi the app is laid out at; 0 scales it with the screen "
-            + "size; an app read by its tree, never a picture-only game")
+    @Describe("set Sdk.density(), the dpi an app read by its tree is laid out at; never a picture-only game")
     record SetDensity(@Describe("dpi, 0 for none") int dpi) implements Step {
     }
 

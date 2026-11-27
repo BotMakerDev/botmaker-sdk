@@ -37,9 +37,11 @@ class SdkToolBudgetTest {
      * 500 on 2026-11-04, to 43,918, when way_when, input_when and look_when took a fact, its test and its value as
      * fields in place of Java text: three fields on each of three actions. Raised to 46,500 on 2026-11-24, at
      * 46,142, when the explore crew's workers took their actions on the explore tool: the Reader's look, rank_presses
-     * and apply_edit, the Evaluator's progress, record_finding and propose_done.
+     * and apply_edit, the Evaluator's progress, record_finding and propose_done. Raised to 47,000 on 2026-11-27, at
+     * 46,973 before its wording was cut, when setup took set_density, add_marker an element and apply_edit
+     * save_element.
      */
-    static final int CEILING = 46_500;
+    static final int CEILING = 47_000;
 
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final String FROM = " (from BotMaker SDK)";

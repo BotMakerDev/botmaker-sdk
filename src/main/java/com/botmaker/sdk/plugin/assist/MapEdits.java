@@ -245,8 +245,8 @@ final class MapEdits {
                     @Describe(value = "", optional = true) String value) implements Edit {
     }
 
-    @Describe("a marker (all show), or absent (never shows); refused if another shot shows the set. On an app with a "
-            + "tree, mark by element: a density change loses a picture")
+    @Describe("a marker (all show), or absent (never shows); refused if another shot shows the set; an app "
+            + "with a tree is marked by element")
     record AddMarker(String screen,
                      @Describe(value = "a picture the bot has; or element", optional = true) String picture,
                      @Describe(value = "an element the bot has, Elements.X or X", optional = true) String element,

@@ -140,8 +140,8 @@ final class ExploreTools {
     record ApplyEdit(@Describe("the stop's id the edit is for") String stop,
                      @Describe("an id of your own for this edit, unique in the run: the same id is written once")
                      String editId,
-                     @Describe("the call's arguments as a JSON object: edit_map's with its action, crop_pictures' "
-                             + "boxes in the stop frame's pixels, or save_element's row of the stop's elements")
+                     @Describe("the call's arguments as JSON: edit_map's with its action, crop_pictures' boxes in "
+                             + "the stop frame's pixels, or save_element's row")
                      String edit,
                      @Describe(value = "edit_map (the default), crop_pictures or save_element", optional = true)
                      String tool)
