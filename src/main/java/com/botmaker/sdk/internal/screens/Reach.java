@@ -317,10 +317,11 @@ public interface Reach {
      * Each row a shaped readout's element finds on {@code frame}, read whole into its shape ({@link Readout#fields}),
      * the rows from the top as a repeated button's copies are ordered. A field's node is looked for inside the row,
      * else inside the row a person taps around it; a component no field reads, or whose node the row lacks, takes its
-     * blank. No row when the tree could not be read.
+     * blank. A field read as a shape of its own reads its rows inside each row the same way, to any depth
+     * (2026-11-27: a recent app's badges). No row when the tree could not be read.
      */
     default List<Object> rows(Readout readout, BufferedImage frame) {
-        Class<?> shape = RowShapes.shapeOf(readout);
+        RowShapes.shapeOf(readout);
         if (!readsTrees()) {
             stop(ElementMatch.named(readout.element()) + ": this target shows no tree; an element is found only in an"
                     + " app's");
@@ -328,19 +329,39 @@ public interface Reach {
         }
         Optional<ElementMatch.Matcher> tree = treeOn(frame);
         if (tree.isEmpty()) return List.of();
-        List<UiNode> rows = ordered(tree.get().matches(readout.element()), ElementMatch::place, Order.NORTH,
-                new Size(frame.getWidth(), frame.getHeight()));
-        List<Map<String, Optional<String>>> read = new ArrayList<>();
+        Size size = new Size(frame.getWidth(), frame.getHeight());
+        return shapes(tree.get(), readout, ordered(tree.get().matches(readout.element()), ElementMatch::place,
+                Order.NORTH, size), null, size);
+    }
+
+    /**
+     * {@code rows}, each read whole into {@code readout}'s shape on {@code tree}, every field looked for inside
+     * {@code ceiling}: the outer row they are rows of, the screen when null.
+     */
+    private static List<Object> shapes(ElementMatch.Matcher tree, Readout readout, List<UiNode> rows, UiNode ceiling,
+            Size size) {
+        List<Map<String, Object>> read = new ArrayList<>();
         rows.forEach(row -> read.add(new HashMap<>()));
         for (ShapeField field : readout.fields()) {
             String component = RowShapes.componentOf(field).name();
+            Readout part = field.readout();
             // An area field is a picture game's (a later phase): it reads blank for now.
-            if (field.readout().element() == null) continue;
-            List<Optional<UiNode>> parts = tree.get().partIn(rows, field.readout().element());
+            if (part.element() == null) continue;
+            if (part.isShaped()) {
+                List<ElementMatch.Matcher.Found> inner = tree.allIn(rows, part.element(), ceiling);
+                for (int i = 0; i < rows.size(); i++) {
+                    ElementMatch.Matcher.Found found = inner.get(i);
+                    read.get(i).put(component, shapes(tree, part,
+                            ordered(found.nodes(), ElementMatch::place, Order.NORTH, size), found.scope(), size));
+                }
+                continue;
+            }
+            List<Optional<UiNode>> parts = tree.partIn(rows, part.element(), ceiling);
             for (int i = 0; i < rows.size(); i++) {
                 read.get(i).put(component, parts.get(i).map(Reach::said).filter(text -> !text.isEmpty()));
             }
         }
+        Class<?> shape = RowShapes.shapeOf(readout);
         return read.stream().map(row -> RowShapes.build(shape, row)).toList();
     }
 

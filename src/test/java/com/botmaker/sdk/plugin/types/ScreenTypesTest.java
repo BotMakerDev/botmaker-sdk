@@ -621,6 +621,21 @@ class ScreenTypesTest {
                 .replace("Element.", Element.class.getName() + ".")).orElseThrow(() -> new AssertionError(java)));
         assertEquals("Shapes.RecentApp::name", ScreenTypes.componentOf(roundTrip(ScreenTypes.READOUT_ELEMENT_SHAPE,
                 recent).fields().getFirst()));
+        // A shape inside a shape: a row's badges.
+        Readout badged = Readout.element(Element.byId("row")).fields(
+                ShapeField.of(ScreenTypes.component("Shapes.RecentApp::name"), Readout.element(Element.byId("title"))),
+                ShapeField.of(ScreenTypes.component("Shapes.RecentApp::badges"), Readout.element(Element.byId("badge"))
+                        .fields(ShapeField.of(ScreenTypes.component("Shapes.Badge::label"),
+                                Readout.element(Element.byId("badge"))))));
+        assertEquals(badged, roundTrip(ScreenTypes.READOUT_ELEMENT_SHAPE, badged));
+        String nested = grammar.write(Readout.class, badged).orElseThrow().source();
+        assertEquals("Readout.element(Element.byId(\"row\")).fields(ShapeField.of(Shapes.RecentApp::name,"
+                + " Readout.element(Element.byId(\"title\"))), ShapeField.of(Shapes.RecentApp::badges,"
+                + " Readout.element(Element.byId(\"badge\")).fields(ShapeField.of(Shapes.Badge::label,"
+                + " Readout.element(Element.byId(\"badge\"))))))", nested);
+        assertEquals(badged, grammar.read(Readout.class, nested.replace("Readout.", Readout.class.getName() + ".")
+                .replace("ShapeField.", ShapeField.class.getName() + ".")
+                .replace("Element.", Element.class.getName() + ".")).orElseThrow(() -> new AssertionError(nested)));
         Scroll drag = Scroll.drag(Order.NORTH, 400, Duration.ofMillis(100)).in(list);
         assertEquals(drag, roundTrip(ScreenTypes.SCROLL_DRAG_SHAPE, drag));
         Setup settings = Setup.named("Settings").elements(List.of(list));

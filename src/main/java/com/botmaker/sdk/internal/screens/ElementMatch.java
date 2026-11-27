@@ -233,11 +233,32 @@ public final class ElementMatch {
          * holds none.
          */
         public List<Optional<UiNode>> partIn(List<UiNode> copies, Element part) {
+            return partIn(copies, part, null);
+        }
+
+        /** {@link #partIn(List, Element)}, every row looked for inside {@code ceiling}, the screen when null. */
+        public List<Optional<UiNode>> partIn(List<UiNode> copies, Element part, UiNode ceiling) {
+            return allIn(copies, part, ceiling).stream().map(found -> found.nodes().stream().findFirst()).toList();
+        }
+
+        /** What a copy holds of a part: the {@code nodes} found, and the {@code scope} they were looked for in. */
+        public record Found(UiNode scope, List<UiNode> nodes) {}
+
+        /**
+         * For each of {@code copies}, every node {@code part} finds inside it, else inside its {@link #row row}, the rule
+         * {@link #partIn} takes: a row's own rows, its badges (2026-11-27). A row is looked for inside {@code ceiling}
+         * (the outer row a copy is a row of; the screen when null), and one holding other copies holds none of this
+         * copy's: a copy with no part inside it, in a list a person taps whole, finds none.
+         */
+        public List<Found> allIn(List<UiNode> copies, Element part, UiNode ceiling) {
             List<UiNode> parts = matches(part);
             Map<UiNode, Integer> copiesUnder = under(copies);
-            return copies.stream()
-                    .map(copy -> firstIn(parts, copy).or(() -> firstIn(parts, row(copy, copiesUnder))))
-                    .toList();
+            return copies.stream().map(copy -> {
+                List<UiNode> inside = allIn(parts, copy);
+                if (!inside.isEmpty()) return new Found(copy, inside);
+                UiNode row = row(copy, copiesUnder, ceiling);
+                return copiesUnder.get(row) > 1 ? new Found(copy, List.of()) : new Found(row, allIn(parts, row));
+            }).toList();
         }
 
         /** How many of {@code hits} each node holds, itself counted. */
@@ -255,25 +276,30 @@ public final class ElementMatch {
          * summary, is in the row around it (2026-11-27). The screen's root is never a row, since it holds every part.
          */
         private UiNode row(UiNode hit, Map<UiNode, Integer> hitsUnder) {
-            for (UiNode at = parents.get(hit); at != null; at = parents.get(at)) {
+            return row(hit, hitsUnder, null);
+        }
+
+        /** {@link #row(UiNode, Map)} inside {@code ceiling}, never it nor above it: the screen when null. */
+        private UiNode row(UiNode hit, Map<UiNode, Integer> hitsUnder, UiNode ceiling) {
+            for (UiNode at = parents.get(hit); at != null && at != ceiling; at = parents.get(at)) {
                 if (at.has(Trait.CLICKABLE)) return at;
             }
             UiNode row = hit;
-            for (UiNode at = parents.get(hit); at != null && parents.get(at) != null && hitsUnder.get(at) == 1;
-                    at = parents.get(at)) {
+            for (UiNode at = parents.get(hit); at != null && at != ceiling && parents.get(at) != null
+                    && hitsUnder.get(at) == 1; at = parents.get(at)) {
                 row = at;
             }
             return row;
         }
 
-        /** The first of {@code nodes} inside {@code holder}, itself included. */
-        private Optional<UiNode> firstIn(List<UiNode> nodes, UiNode holder) {
+        /** The {@code nodes} inside {@code holder}, itself included. */
+        private List<UiNode> allIn(List<UiNode> nodes, UiNode holder) {
             return nodes.stream().filter(node -> {
                 for (UiNode at = node; at != null; at = parents.get(at)) {
                     if (at == holder) return true;
                 }
                 return false;
-            }).findFirst();
+            }).toList();
         }
 
         private List<UiNode> below(List<UiNode> hits, List<UiNode> neighbours) {

@@ -218,6 +218,92 @@ class ReachElementTest {
                 Readout.element(rows).subject()), "a field names nothing of its screen");
     }
 
+    /** A shape holding shapes: an app's row and the badges inside it, all of them and the first. */
+    record Tagged(String name, List<Badge> badges, Badge top) {}
+
+    /** Two tappable rows: the first holds two badges, the second none. */
+    private static final String BADGES = """
+            <hierarchy rotation="0">
+              <node class="android.widget.FrameLayout" bounds="[0,0][100,400]">
+                <node class="android.widget.LinearLayout" clickable="true" bounds="[0,0][100,200]">
+                  <node resource-id="android:id/title" text="Brave" bounds="[0,0][100,50]" />
+                  <node class="android.widget.LinearLayout" bounds="[0,50][100,100]">
+                    <node resource-id="app:id/badge" package="app" text="Pinned" bounds="[50,50][100,100]" />
+                    <node resource-id="app:id/badge" package="app" text="New" bounds="[0,50][50,100]" />
+                  </node>
+                </node>
+                <node class="android.widget.LinearLayout" clickable="true" bounds="[0,200][100,400]">
+                  <node resource-id="android:id/title" text="Chrome" bounds="[0,200][100,250]" />
+                </node>
+              </node>
+            </hierarchy>
+            """;
+
+    @Test
+    void aShapeInsideARowIsReadInsideIt() {
+        App app = new App(UiTree.parse(BADGES));
+        Readout badge = Readout.element(Element.byId("badge"))
+                .fields(ShapeField.of(Badge::label, Readout.element(Element.byId("badge"))));
+        Readout tagged = Readout.element(Element.byId("title")).fields(
+                ShapeField.of(Tagged::name, Readout.element(Element.byId("title"))),
+                ShapeField.of(Tagged::badges, badge), ShapeField.of(Tagged::top, badge));
+        assertEquals(List.of(new Tagged("Brave", List.of(new Badge("New"), new Badge("Pinned")), new Badge("New")),
+                        new Tagged("Chrome", List.of(), new Badge(""))), app.rows(tagged, frame()),
+                "each row's badges are its own, in reading order; a row with none has an empty list and a blank badge");
+    }
+
+    @Test
+    void aShapeFillsOnlyAComponentThatHoldsIt() {
+        App app = new App(UiTree.parse(BADGES));
+        Readout badge = Readout.element(Element.byId("badge"))
+                .fields(ShapeField.of(Badge::label, Readout.element(Element.byId("badge"))));
+        assertThrows(IllegalArgumentException.class, () -> app.rows(Readout.element(Element.byId("title"))
+                .fields(ShapeField.of(Tagged::name, badge)), frame()), "a name is no badge");
+        assertThrows(IllegalArgumentException.class, () -> app.rows(Readout.element(Element.byId("title"))
+                .fields(ShapeField.of(Tagged::top, Readout.element(Element.byId("title"))
+                        .fields(ShapeField.of(RecentApp::name, Readout.element(Element.byId("title")))))), frame()),
+                "a badge holds no recent app");
+        assertThrows(IllegalArgumentException.class, () -> app.rows(Readout.element(Element.byId("title"))
+                .fields(ShapeField.of(Tagged::badges, Readout.element(Element.byId("badge")))), frame()),
+                "a list of badges is read row by row, never as text");
+    }
+
+    /**
+     * Rows that are tappable in a tappable list, each badge a box with its label beside it: a badge's label is its
+     * own, never another badge's of the row nor another row's, and a row with none takes no other row's.
+     */
+    @Test
+    void aShapeInsideARowNeverReadsOutsideIt() {
+        String boxes = """
+                <hierarchy rotation="0">
+                  <node class="androidx.recyclerview.widget.RecyclerView" clickable="true" bounds="[0,0][100,400]">
+                    <node resource-id="app:id/row" package="app" clickable="true" bounds="[0,0][100,200]">
+                      <node resource-id="android:id/title" text="Brave" bounds="[0,0][100,50]" />
+                      <node class="android.widget.LinearLayout" bounds="[0,50][50,100]">
+                        <node resource-id="app:id/box" package="app" bounds="[0,50][10,100]" />
+                        <node resource-id="app:id/label" package="app" text="New" bounds="[10,50][50,100]" />
+                      </node>
+                      <node class="android.widget.LinearLayout" bounds="[50,50][100,100]">
+                        <node resource-id="app:id/box" package="app" bounds="[50,50][60,100]" />
+                        <node resource-id="app:id/label" package="app" text="Pinned" bounds="[60,50][100,100]" />
+                      </node>
+                    </node>
+                    <node resource-id="app:id/row" package="app" clickable="true" bounds="[0,200][100,400]">
+                      <node resource-id="android:id/title" text="Chrome" bounds="[0,200][100,250]" />
+                    </node>
+                  </node>
+                </hierarchy>
+                """;
+        App app = new App(UiTree.parse(boxes));
+        Readout badge = Readout.element(Element.byId("box"))
+                .fields(ShapeField.of(Badge::label, Readout.element(Element.byId("label"))));
+        Readout tagged = Readout.element(Element.byId("row")).fields(
+                ShapeField.of(Tagged::name, Readout.element(Element.byId("title"))),
+                ShapeField.of(Tagged::badges, badge));
+        assertEquals(List.of(new Tagged("Brave", List.of(new Badge("New"), new Badge("Pinned")), new Badge("")),
+                new Tagged("Chrome", List.of(), new Badge(""))), app.rows(tagged, frame()));
+    }
+
     @Test
     void disabledReadFromTree() {
         App app = new App(STATES);

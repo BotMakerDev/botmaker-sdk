@@ -10,12 +10,15 @@ import com.botmaker.sdk.internal.vision.DigitReader;
 import java.lang.invoke.SerializedLambda;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;
+import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.RecordComponent;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalLong;
+import java.util.Set;
 
 /**
  * A shaped readout's record (2026-11-27, spec {@code 2026-11-27-user-data-rows-design.md}): the record its fields'
@@ -26,7 +29,14 @@ public final class RowShapes {
     private RowShapes() {}
 
     /** One record component a field names: the record and the component's name. */
-    public record Component(Class<?> shape, String name) {}
+    public record Component(Class<?> shape, String name) {
+
+        /** The record's component itself, its type with it. */
+        RecordComponent recordComponent() {
+            return Arrays.stream(shape.getRecordComponents()).filter(c -> c.getName().equals(name)).findFirst()
+                    .orElseThrow();
+        }
+    }
 
     /**
      * The component {@code field}'s accessor names, {@code Shapes.RecentApp::name}.
@@ -53,35 +63,74 @@ public final class RowShapes {
     /**
      * The record every field of {@code readout} names a component of.
      *
-     * @throws IllegalArgumentException when it has no field, or its fields name components of different records
+     * @throws IllegalArgumentException when it has no field, its fields name components of different records, or a
+     *                                  field read as a shape of its own fills a component that is neither that shape
+     *                                  nor a {@code List} of it
      */
     public static Class<?> shapeOf(Readout readout) {
         Class<?> shape = null;
         for (ShapeField field : readout.fields()) {
-            Class<?> owner = componentOf(field).shape();
+            Component component = componentOf(field);
+            Class<?> owner = component.shape();
             if (shape != null && shape != owner) {
                 throw new IllegalArgumentException("A readout's fields are components of one shape, not of "
                         + shape.getSimpleName() + " and " + owner.getSimpleName());
             }
             shape = owner;
+            if (field.readout().isShaped()) {
+                holds(component, shapeOf(field.readout()));
+            } else {
+                Class<?> type = component.recordComponent().getType();
+                if (type.isRecord() || type == List.class) {
+                    throw new IllegalArgumentException(owner.getSimpleName() + "::" + component.name()
+                            + " holds rows, read by a readout with fields of their own, never as text");
+                }
+            }
         }
         if (shape == null) throw new IllegalArgumentException("A readout of no field is read as text, not as a shape");
         return shape;
     }
 
     /**
-     * One row of {@code shape}, each component read from {@code read} by name: the text a field's node said, or
-     * empty when the row shows none. A {@code String} is the text, an {@code int} the number it writes, a {@code
-     * boolean} whether the node shows, an enum the constant it names; a component not read takes its blank.
+     * Refuses a nested field whose component cannot hold rows of {@code inner}: it is {@code inner} (the first row) or
+     * a {@code List<inner>} (every row).
      */
-    public static Object build(Class<?> shape, Map<String, Optional<String>> read) {
+    private static void holds(Component component, Class<?> inner) {
+        RecordComponent held = component.recordComponent();
+        boolean holds = held.getType() == inner || held.getType() == List.class
+                && held.getGenericType() instanceof ParameterizedType list
+                && list.getActualTypeArguments()[0] == inner;
+        if (!holds) {
+            throw new IllegalArgumentException(component.shape().getSimpleName() + "::" + component.name()
+                    + " reads rows of " + inner.getSimpleName() + ": it is a " + inner.getSimpleName() + " or a List<"
+                    + inner.getSimpleName() + ">");
+        }
+    }
+
+    /**
+     * One row of {@code shape}, each component read from {@code read} by name: the text a field's node said, or
+     * empty when the row shows none, or, for a field read as a shape of its own, the rows it read inside this one. A
+     * {@code String} is the text, an {@code int} the number it writes, a {@code boolean} whether the node shows, an
+     * enum the constant it names, a {@code List} the rows, a record the first row; a component not read takes its
+     * blank, a record's every component blank.
+     */
+    public static Object build(Class<?> shape, Map<String, ?> read) {
+        return build(shape, read, new HashSet<>());
+    }
+
+    private static Object build(Class<?> shape, Map<String, ?> read, Set<Class<?>> building) {
+        building.add(shape);
         RecordComponent[] components = shape.getRecordComponents();
         Object[] values = new Object[components.length];
         Class<?>[] types = new Class<?>[components.length];
         for (int i = 0; i < components.length; i++) {
             types[i] = components[i].getType();
-            values[i] = value(types[i], read.getOrDefault(components[i].getName(), Optional.empty()));
+            Object got = read.get(components[i].getName());
+            values[i] = got instanceof List<?> rows ? rows(types[i], rows, building)
+                    : value(types[i], got instanceof Optional<?> text ? text.map(String.class::cast) : Optional.empty(),
+                            building);
         }
+        building.remove(shape);
         try {
             Constructor<?> canonical = shape.getDeclaredConstructor(types);
             canonical.setAccessible(true);
@@ -91,8 +140,18 @@ public final class RowShapes {
         }
     }
 
-    /** {@code text} as a component of {@code type}, its blank when nothing was read or it reads as none. */
-    private static Object value(Class<?> type, Optional<String> text) {
+    /** The rows a nested field read, as a component of {@code type}: all of them, or the first, else its blank. */
+    private static Object rows(Class<?> type, List<?> rows, Set<Class<?>> building) {
+        if (type == List.class) return List.copyOf(rows);
+        return rows.isEmpty() ? value(type, Optional.empty(), building) : rows.getFirst();
+    }
+
+    /**
+     * {@code text} as a component of {@code type}, its blank when nothing was read or it reads as none; a record's
+     * blank has every component blank, and is null only for a record that holds itself.
+     */
+    private static Object value(Class<?> type, Optional<String> text, Set<Class<?>> building) {
+        if (type.isRecord()) return building.contains(type) ? null : build(type, Map.of(), building);
         if (type == boolean.class || type == Boolean.class) return text.isPresent();
         if (type == int.class || type == Integer.class) {
             OptionalLong number = text.map(DigitReader::shown).orElse(OptionalLong.empty());

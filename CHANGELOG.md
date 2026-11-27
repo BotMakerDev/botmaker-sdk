@@ -30,6 +30,14 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
   feeds no fact and names nothing (`into`, `staleAfter`, `subject` stay on the whole row's). `Readout` gains the
   component `fields`; a fact may no longer be a `List<String>`: a list is a list of a shape.
 
+- **A shape holds shapes** (2026-11-27): a field's readout may itself have fields and reads its rows inside each row,
+  to any depth. A bot whose `Shapes` has `Badge(String label)` and a `RecentApp` with `List<Badge> badges` writes
+  `ShapeField.of(Shapes.RecentApp::badges, Readout.element(Elements.BADGE).fields(ShapeField.of(Shapes.Badge::label,
+  Readout.element(Elements.BADGE_LABEL))))`: a `List<Shapes.Badge>` component takes every badge of the row, from the
+  top, a `Shapes.Badge` the first. A badge's fields are looked for inside that row only, and a row with none has an
+  empty list, or a badge whose every component is blank, never another row's. A nested field whose component is
+  neither that shape nor a list of it is refused, as is a plain field into a record or a list.
+
 - **A section's rows are found by where they sit, not by their words** (2026-11-27): `Element.after(heading)` and
   `before(heading)` find every node between two headings, where `below` finds only the nearest one, and
   `having(part)` keeps those whose row holds the part. A list of the user's own, recent apps or friends, is mapped
