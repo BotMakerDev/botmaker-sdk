@@ -38,6 +38,25 @@ class ElementToolsTest {
         }
     }
 
+    /** A row whose words the screen's shot does not show is marked: likely the user's, never a clue. */
+    @Test
+    void aRowNotOnTheShotIsMarkedChanged() {
+        // Every row but Storage, OCR's case and spacing; "Storages" holds Storage only as part of a longer word.
+        String shot = "Settings\nNetwork & internet\nBATTERY  \nConnected devices\nApps Notifications\nSound Display\n"
+                + "Wallpaper Accessibility\nSecurity Privacy Location\nStorages 13:05";
+        String listed = ElementTools.listed(ElementRows.of(SETTINGS), shot);
+        List<String> marked = listed.lines().filter(l -> l.contains("changed since the shot")).toList();
+        assertEquals(1, marked.size(), listed);
+        assertTrue(marked.getFirst().contains("\"Storage\""), listed);
+        assertTrue(listed.lines().filter(l -> l.contains("Wi")).noneMatch(l -> l.contains("changed")),
+                "a label is never drawn, so never read on a shot: " + listed);
+        String misread = ElementTools.listed(ElementRows.of(SETTINGS), "Settings");
+        assertFalse(misread.contains("changed since"), misread);
+        assertTrue(misread.contains("reads few of these rows"), misread);
+        assertFalse(ElementTools.listed(ElementRows.of(SETTINGS)).contains("changed"), "no shot, no mark");
+        assertEquals("network internet", ElementTools.plain(" Network & Internet\n"));
+    }
+
     @Test
     void copiesAreListedOnce() {
         String listed = ElementTools.listed(ElementRows.of(DOWNLOADS));

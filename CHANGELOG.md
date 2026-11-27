@@ -41,6 +41,12 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
   as that JSON. `data: true` refuses a save by the user's words, and a save, `add_marker` or `add_way` whose words
   a shaped readout of that screen reads now is refused.
 
+- **The explore crew tells the user's data apart** (2026-11-27): the Reader's prompt says what the user's data is (a
+  list's items, counts, times, names) and saves such a list as a shape, its `apply_edit save_element` edit taking
+  `shape` as a JSON object. `list_elements` takes an optional `screen` and marks each row whose words that screen's
+  shot does not show as whole words, read by OCR: "changed since the shot, likely the user's". A label never drawn
+  is not marked, and a shot that reads few of the rows marks none.
+
 - **A row is picked by a field's value** (2026-11-27): `Navigate.press(Screens.SETTINGS.recentApp,
   Pick.where(Shapes.RecentApp::name, Choices::app))` presses the copy whose row, read whole by the screen's readout of
   that shape on the button's element, holds the parameter's value in that component, text compared stripped; the

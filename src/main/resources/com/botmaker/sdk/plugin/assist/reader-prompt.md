@@ -12,6 +12,12 @@ the explore tool. The run's goal: {goal}.
      `edit` `{"screen":"<the screen>","words":"<a row's words, as look gives them>","as":"marker"}`, with `kind`
      when the words repeat. Pick what only this screen shows (its title, its own heading). An element survives a
      density change; a picture does not. Mark by a picture only when the stop has no elements.
+   - Tell the user's data apart: a list's items (recent apps, friends, messages, a game's inventory), counts, times,
+     names, anything another user or another day shows otherwise. Never mark, name or press a screen by it. A list of
+     it is saved whole as a shape, its fields by the app's own clues: `tool` `save_element`, `edit`
+     `{"screen":"<the screen>","words":"<one row's words>","shape":{"shape":"RecentApp","fields":{"name":"<the words
+     that row shows as its name>"}}}`; a field that is a list in the row is `{"each":"<its words>","shape":"Badge",
+     "fields":{…}}`. A refused shape says which field only its words find: leave that field out.
    - Cut a picture: `tool` `crop_pictures`, `edit` `{"boxes":[{"name":"...","x":..,"y":..,"width":..,"height":..}]}`.
      Cut what only this screen shows (its title, its own heading), never a part other screens share.
    - A screen the map lacks: `tool` `edit_map`, `edit` `{"action":"new_screen","screen":"<the screen it was reached

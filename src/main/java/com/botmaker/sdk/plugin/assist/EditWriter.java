@@ -101,11 +101,25 @@ final class EditWriter {
                 return new ExploreEvent.EditApplied(edit.editId(), false, "no row \"" + words
                         + "\" among the stop's elements: give one as look says it", at);
             }
+            // save_element takes its shape as one JSON string; a worker writes it as an object inside the edit.
+            if (arguments.get().get("shape") instanceof Map<?, ?> shape) {
+                Map<String, Object> flat = new HashMap<>(arguments.get());
+                try {
+                    flat.put("shape", JSON.writeValueAsString(shape));
+                } catch (IOException unwritten) {
+                    return new ExploreEvent.EditApplied(edit.editId(), false, "the shape is not JSON", at);
+                }
+                arguments = Optional.of(flat);
+            } else if (arguments.get().get("shape") != null && !(arguments.get().get("shape") instanceof String)) {
+                return new ExploreEvent.EditApplied(edit.editId(), false, "shape is one JSON object: {\"shape\":"
+                        + "\"RecentApp\",\"fields\":{\"name\":\"<its words>\"}}", at);
+            }
         }
         AgentReply reply;
         try {
             // Bound even when empty: a box of a stop with no frame is refused, never measured on another screenshot.
-            reply = Frames.showing(frame, () -> apply.apply(tool.id(), arguments.get()));
+            Map<String, Object> given = arguments.get();
+            reply = Frames.showing(frame, () -> apply.apply(tool.id(), given));
         } catch (RuntimeException failed) {
             return new ExploreEvent.EditApplied(edit.editId(), false, String.valueOf(failed.getMessage()), at);
         }

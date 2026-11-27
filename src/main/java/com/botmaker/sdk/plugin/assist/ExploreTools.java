@@ -857,7 +857,7 @@ final class ExploreTools {
             if (by == EditTool.SAVE_ELEMENT && (edit == null || EditWriter.arguments(edit)
                     .filter(a -> a.get("words") instanceof String && a.get("screen") instanceof String).isEmpty())) {
                 return AgentReply.refused("The edit is save_element's arguments as a JSON object: screen and words, a "
-                        + "row of the stop's elements, with kind and as when needed.");
+                        + "row of the stop's elements, with kind and as when needed, or shape for a row of the user's.");
             }
             if (by == EditTool.EDIT_MAP && (edit == null
                     || EditWriter.arguments(edit).filter(a -> a.containsKey(AssistantTool.ACTION)).isEmpty())) {

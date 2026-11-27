@@ -8,19 +8,27 @@ import com.botmaker.plugin.api.assist.AgentReply;
 import com.botmaker.plugin.api.assist.AssistantTool;
 import com.botmaker.plugin.api.assist.Describe;
 import com.botmaker.plugin.api.StudioServices;
+import com.botmaker.sdk.api.text.OcrLanguage;
+import com.botmaker.sdk.api.text.TextMatch;
 import com.botmaker.sdk.internal.emulator.ReadableSource;
 import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
 import com.botmaker.sdk.plugin.assist.ElementRows.Row;
 import com.botmaker.sdk.plugin.assist.ElementSaves.As;
 import com.botmaker.sdk.plugin.assist.ElementSaves.Pick;
+import com.botmaker.shared.emulator.tree.UiNode;
 import com.botmaker.shared.emulator.tree.UiTree;
 
+import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 /**
@@ -41,25 +49,56 @@ final class ElementTools {
                          optional = true) String shape) {
     }
 
+    record Listed(@Describe(value = "the screen it shows: rows its shot lacks are marked", optional = true)
+                  String screen) {
+    }
+
     static final List<AssistantTool<?>> TOOLS = List.of(
             AssistantTool.named("list_elements")
                     .describedAs("An app's inputs, texts and lists in its tree, by kind and words")
-                    .takesNothing().handledBy(ElementTools::listElements),
+                    .takes(Listed.class).handledBy(ElementTools::listElements),
             AssistantTool.named("save_element")
                     .describedAs("Saves a list_elements row to Elements and its screen; a marker starts a new map")
                     .takes(Saved.class).handledBy(ElementTools::saveElement));
 
     private ElementTools() {}
 
-    static AgentReply listElements(AssistantTool.None none, AgentContext context) {
-        if (context.services() == null || context.services().projectDir() == null) {
-            return AgentReply.refused(Frames.noProject());
-        }
+    static AgentReply listElements(Listed listed, AgentContext context) {
+        StudioServices services = context.services();
+        if (services == null || services.projectDir() == null) return AgentReply.refused(Frames.noProject());
         Optional<ReadableSource> readable = ScreenDesk.readable(context);
         if (readable.isEmpty()) return AgentReply.text(NO_TREE);
         Optional<UiTree> tree = readable.get().tree();
         if (tree.isEmpty()) return AgentReply.refused(UNREAD);
-        return AgentReply.text(listed(ElementRows.of(tree.get())));
+        String screen = listed == null || listed.screen() == null ? "" : listed.screen().strip();
+        if (screen.isEmpty()) return AgentReply.text(listed(ElementRows.of(tree.get())));
+        ScreenGraph graph = FxCall.call(() -> ScreenBook.read(services));
+        Optional<String> constant = ScreenBook.find(graph, screen);
+        if (constant.isEmpty()) {
+            return AgentReply.refused("No screen " + screen + " in the bot's Screens: read_map names them.");
+        }
+        Optional<String> shot = shotText(services, graph, constant.get());
+        String said = listed(ElementRows.of(tree.get()), shot.orElse(null));
+        return AgentReply.text(shot.isPresent() ? said
+                : said + "\n" + screen + "'s shot is missing or reads no text: no row is marked changed.");
+    }
+
+    /**
+     * The words read on {@code constant}'s shot, the frame its screen was mapped on, for {@link #listed(List, String)};
+     * empty when it names no shot, or the shot reads no text.
+     */
+    private static Optional<String> shotText(StudioServices services, ScreenGraph graph, String constant) {
+        Optional<Path> file = ScreenShots.file(services.resourcesDir(), graph, constant).filter(Files::isRegularFile);
+        if (file.isEmpty()) return Optional.empty();
+        try {
+            BufferedImage shot = ImageIO.read(file.get().toFile());
+            if (shot == null) return Optional.empty();
+            String read = LookTools.recognise(shot, OcrLanguage.ENGLISH).stream().map(TextMatch::text)
+                    .collect(Collectors.joining("\n"));
+            return read.isBlank() ? Optional.empty() : Optional.of(read);
+        } catch (IOException | RuntimeException unread) {
+            return Optional.empty();
+        }
     }
 
     static AgentReply saveElement(Saved saved, AgentContext context) {
@@ -178,11 +217,30 @@ final class ElementTools {
 
     /** One line per row: kind and words, how it is found, what it may be saved as. Never an id's value or a bound. */
     static String listed(List<Row> rows) {
+        return listed(rows, null);
+    }
+
+    /**
+     * {@link #listed(List)}, a row whose words {@code shotText}, the text read on its screen's shot, lacks marked
+     * changed since the shot: likely the user's data (a list's items, a count, a time), which the screen's mapping
+     * never showed. Null {@code shotText}: nothing marked.
+     */
+    static String listed(List<Row> rows, String shotText) {
         if (rows.isEmpty()) return NOTHING;
+        // Whole words of the shot, padded so a row's words match only as whole words ("3" is not in "13:05").
+        String shot = shotText == null ? null : " " + plain(shotText) + " ";
+        // Only words the app draws can be read on a shot: a label (an icon's description) never is.
+        List<Row> drawn = shot == null ? List.of() : rows.stream()
+                .filter(r -> !plain(r.words()).isEmpty() && drawsText(r.node(), r.words())).toList();
+        Set<Row> changed = drawn.stream().filter(r -> !shot.contains(" " + plain(r.words()) + " "))
+                .collect(Collectors.toSet());
+        // A shot that reads few of the rows is another screen's or another script's: it tells nothing.
+        boolean misread = changed.size() * 2 > drawn.size();
         List<String> lines = new ArrayList<>();
         for (Row row : rows) {
             StringBuilder line = new StringBuilder("- ").append(row.said()).append(": by ")
                     .append(ElementRows.clues(row.named().element(), row.words()));
+            if (!misread && changed.contains(row)) line.append("; changed since the shot, likely the user's");
             if (row.named().repeated()) line.append("; one of a list's copies, saved repeated");
             if (row.named().byIndex()) line.append("; told apart by its place only");
             line.append("; as ").append(As.offered(row).stream().map(a -> a.name().toLowerCase(Locale.ROOT))
@@ -192,7 +250,22 @@ final class ElementTools {
         // Copies say the same: listed once each.
         List<String> once = lines.stream().distinct().toList();
         return once.size() + (once.size() == 1 ? " row" : " rows") + " in the app's tree; save_element saves one by "
-                + "its words:\n" + String.join("\n", once);
+                + "its words:\n" + String.join("\n", once) + (misread && !drawn.isEmpty() ? "\nThe shot reads few of "
+                + "these rows (another screen, or another script): no row is marked changed." : "");
+    }
+
+    /** Whether {@code node} or a node inside it shows {@code words} as its text, drawn on screen. */
+    private static boolean drawsText(UiNode node, String words) {
+        if (node.text().equals(words)) return true;
+        return node.children().stream().anyMatch(child -> drawsText(child, words));
+    }
+
+    /**
+     * {@code text} as words compared across a reading: letters and digits only, lower case, one space between, so an
+     * OCR's line breaks, stray marks and spacing do not tell a row from its shot.
+     */
+    static String plain(String text) {
+        return text.toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{N}]+", " ").strip();
     }
 
     private static String said(List<Row> rows) {

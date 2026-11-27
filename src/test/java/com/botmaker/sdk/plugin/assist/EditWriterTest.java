@@ -257,6 +257,33 @@ class EditWriterTest {
         assertTrue(EditTool.SAVE_ELEMENT.draws() && !EditTool.CROP_PICTURES.draws());
     }
 
+    /** A worker writes a row of the user's shape as an object inside its edit; save_element takes it as a string. */
+    @Test
+    void aShapeWrittenAsAnObjectReachesSaveElementAsItsJson() throws Exception {
+        Journal journal = new Journal(folder);
+        journal.append(new ExploreEvent.Began(false, "", 1));
+        journal.append(new ExploreEvent.Stopped(new Stop("unknown_screen-1", StopKind.UNKNOWN_SCREEN, null, "", "",
+                List.of(), List.of("\"Chrome\" tappable (0,80 540x60)"), Map.of(), List.of(), "a screen the map lacks",
+                2), false, 2));
+        journal.append(new ExploreEvent.EditQueued("e-1", "unknown_screen-1", "save_element", "{\"screen\":\"APPS\","
+                + "\"words\":\"Chrome\",\"shape\":{\"shape\":\"RecentApp\",\"fields\":{\"name\":\"Chrome\"}}}", 3));
+        journal.append(new ExploreEvent.EditQueued("e-2", "unknown_screen-1", "save_element", "{\"screen\":\"APPS\","
+                + "\"words\":\"Chrome\",\"shape\":\"{\\\"shape\\\":\\\"RecentApp\\\"}\"}", 3));
+        journal.append(new ExploreEvent.EditQueued("e-4", "unknown_screen-1", "save_element", "{\"screen\":\"APPS\","
+                + "\"words\":\"Chrome\",\"shape\":[\"RecentApp\"]}", 3));
+
+        EditWriter.drain(journal, JournalView.of(journal), apply, () -> 9);
+
+        assertEquals(2, written.size(), written.toString());
+        assertTrue(applied(journal).get(2).said().startsWith("shape is one JSON object"), "a list is refused");
+        assertEquals("{\"shape\":\"RecentApp\",\"fields\":{\"name\":\"Chrome\"}}", written.get(0).get("shape"));
+        assertEquals("{\"shape\":\"RecentApp\"}", written.get(1).get("shape"), "a string is passed as it is");
+        assertTrue(applied(journal).get(0).ok() && applied(journal).get(1).ok());
+        assertFalse(ExploreTools.applyEdit(journalOnFrame(10), "unknown_screen-1", "e-3", "save_element",
+                "{\"screen\":\"APPS\",\"words\":\"Chrome\",\"shape\":{\"shape\":\"RecentApp\"}}",
+                Duration.ofMillis(50)).isRefused(), "a shape is queued like any row");
+    }
+
     @Test
     void applyEditTakesASavedElementWithItsScreenAndWords() throws Exception {
         Journal journal = journalOnFrame(10);
