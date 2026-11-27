@@ -41,6 +41,20 @@ public final class ScreenSize {
         return services == null ? 0 : DENSITY.read(services).filter(dpi -> dpi > 0).orElse(0);
     }
 
+    /**
+     * Sets {@code Sdk.density()} to {@code dpi}, 0 for none (2026-11-27). On the FX thread, since it writes
+     * {@code Sdk.java}.
+     *
+     * @return the host's sentence when it was not written
+     */
+    public static Optional<String> changeDensity(StudioServices services, int dpi) {
+        if (dpi < 0) throw new IllegalArgumentException("a density is 0, for none, or a dpi above 0");
+        if (DENSITY.open(services).filter(ctx -> !DENSITY.readable(ctx)).isPresent()) {
+            throw new IllegalStateException("Sdk.density() is written by hand, so it is left as you wrote it.");
+        }
+        return DENSITY.write(services, dpi);
+    }
+
     /** The size a private display for this bot is made at, and whether it is the bot's or the default. */
     public static SessionBackends.DisplaySize display(StudioServices services) {
         return read(services).map(size -> SessionBackends.sizeFor(size.width(), size.height()))

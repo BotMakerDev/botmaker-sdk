@@ -119,6 +119,14 @@ class SetupToolsTest {
         assertTrue(ChecksTools.stopping(BY_HAND).contains("sudo restorecon"), ChecksTools.stopping(BY_HAND));
     }
 
+    /** set_density (2026-11-27): a negative density is refused before the bot is read or written. */
+    @Test
+    void aNegativeDensityIsRefused() {
+        AgentReply reply = SetupTools.setDensity(new SetupTools.SetDensity(-1), null);
+        assertTrue(reply.isRefused());
+        assertTrue(text(reply).contains("A density is 0, for none, or a dpi above 0."), text(reply));
+    }
+
     /** list_windows with no bot open (2026-11-10): the services refuse a bot's folder, and the desktop is listed. */
     @Test
     void withNoBotOpenThereIsNoPrivateDisplayToList() {

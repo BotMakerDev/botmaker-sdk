@@ -216,6 +216,11 @@ final class SetupTools {
             implements Step {
     }
 
+    @Describe("set Sdk.density(), the emulator density in dpi the app is laid out at; 0 scales it with the screen "
+            + "size; an app read by its tree, never a picture-only game")
+    record SetDensity(@Describe("dpi, 0 for none") int dpi) implements Step {
+    }
+
     @Describe("the values a run keeps and their age")
     record GameFacts() implements Step {
     }
@@ -287,6 +292,7 @@ final class SetupTools {
             case SetCaptureSource window -> setCaptureSource(window, context);
             case SetSetting setting -> setSetting(setting, context);
             case SetScreenSize size -> setScreenSize(size, context);
+            case SetDensity density -> setDensity(density, context);
             case UseEmulator emulator -> useEmulator(emulator, context);
             case SetLaunchTarget target -> setLaunchTarget(target, context);
             case Readiness readiness -> readiness(context);
@@ -653,6 +659,27 @@ final class SetupTools {
                 lines.add("Written by hand, left as they are: " + String.join(", ", changed.unmarked()));
             }
             return AgentReply.text(String.join("\n", lines));
+        });
+    }
+
+    /** set_density: {@code Sdk.density()} set, which a run and the look and act tools give the emulator. */
+    static AgentReply setDensity(SetDensity change, AgentContext context) {
+        if (change.dpi() < 0) return AgentReply.refused("A density is 0, for none, or a dpi above 0.");
+        return FxCall.call(() -> {
+            if (ScreenSize.density(context.services()) == change.dpi()) {
+                return AgentReply.text("The bot's density is already " + change.dpi() + ".");
+            }
+            Optional<String> refused;
+            try {
+                refused = ScreenSize.changeDensity(context.services(), change.dpi());
+            } catch (IllegalArgumentException | IllegalStateException wrong) {
+                return AgentReply.refused(wrong.getMessage());
+            }
+            if (refused.isPresent()) return AgentReply.refused(refused.get());
+            return AgentReply.text(change.dpi() == 0
+                    ? "The bot names no density now: the emulator's is scaled with Sdk.screen()."
+                    : "The bot's density is now " + change.dpi() + " dpi in Sdk.density(): a run and the look and"
+                    + " act tools set the emulator to it, and put yours back when they end.");
         });
     }
 
