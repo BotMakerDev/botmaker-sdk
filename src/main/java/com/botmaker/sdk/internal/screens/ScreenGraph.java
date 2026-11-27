@@ -861,7 +861,9 @@ public final class ScreenGraph {
         for (Input input : named) ids.addAll(pictureIds(input));
         // The pictures its areas are measured from: words it is told by, its readouts.
         for (Caption text : screen.texts()) ids.add(text.in().anchor().id());
-        for (Readout readout : screen.readouts().values()) ids.add(readout.area().anchor().id());
+        for (Readout readout : screen.readouts().values()) {
+            if (readout.area() != null) ids.add(readout.area().anchor().id()); // an element's is measured from none
+        }
         return List.copyOf(ids);
     }
 

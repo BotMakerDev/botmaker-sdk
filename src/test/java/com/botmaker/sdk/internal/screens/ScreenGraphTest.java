@@ -5,6 +5,7 @@ package com.botmaker.sdk.internal.screens;
 
 import com.botmaker.sdk.api.input.Key;
 import com.botmaker.sdk.api.screens.Button;
+import com.botmaker.sdk.api.screens.Element;
 import com.botmaker.sdk.api.screens.Input;
 import com.botmaker.sdk.api.screens.Look;
 import com.botmaker.sdk.api.screens.Order;
@@ -77,6 +78,15 @@ class ScreenGraphTest {
         assertEquals(List.of("campaign_title", "claim", "arena", "padlock", "close_x"), graph.pictures("CAMPAIGN"));
         assertEquals(List.of(), graph.pictures("ENGINEER"), "no marker yet, nothing cut");
         assertEquals(List.of(), graph.pictures("NOWHERE"));
+    }
+
+    /** An app's readout is an element, measured from no picture (2026-11-27: read_map threw on Settings' Battery). */
+    @Test
+    void anElementReadoutAddsNoPicture() {
+        Map<String, MapScreen> screens = firestone();
+        screens.put("MAP", screens.get("MAP").withReadout("level", Readout.element(Element.byId("level"))));
+
+        assertEquals(List.of("map_title"), ScreenGraph.of(screens).pictures("MAP"));
     }
 
     @Test
