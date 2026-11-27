@@ -488,6 +488,9 @@ class ScreenGraphTest {
         assertEquals("close", back.input());
         assertEquals(click("close"), back.via());
         assertEquals(Optional.of(click("close")), graph.backOf("MAP").map(ScreenGraph.Edge::via));
+        // 2026-11-27: Settings' Navigate up, its way back, went nowhere when clicked on the Screens panel.
+        assertEquals(Optional.of(back.to()), graph.goesTo("MAP", "close"), "a click on it goes where it returns");
+        assertEquals(Optional.empty(), graph.opens("MAP", "close"), "it opens no screen of its own");
     }
 
     @Test

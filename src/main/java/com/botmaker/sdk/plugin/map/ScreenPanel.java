@@ -317,7 +317,7 @@ final class ScreenPanel {
      * a click goes, a right-click picks); one it opens none of yet is picked instead.
      */
     private void go(String constant, Row row) {
-        graph.opens(constant, row.field()).ifPresentOrElse(this::showScreen, () -> picked(row));
+        graph.goesTo(constant, row.field()).ifPresentOrElse(this::showScreen, () -> picked(row));
     }
 
     /** Whether {@code e} was a click on a button inside {@code line}, which acts on its own. */
@@ -774,7 +774,7 @@ final class ScreenPanel {
         }
         line.setAlignment(Pos.CENTER_LEFT);
         line.getStyleClass().addAll("screen-row", "screen-row-open");
-        Tooltip.install(words, new Tooltip(graph.opens(constant, row.field()).map(to -> "Click: go to "
+        Tooltip.install(words, new Tooltip(graph.goesTo(constant, row.field()).map(to -> "Click: go to "
                 + graph.shown(to) + ". ").orElse("") + "Right-click: pick it, with its editors."));
         line.setOnMouseClicked(e -> {
             if (onAControl(e, line)) return;

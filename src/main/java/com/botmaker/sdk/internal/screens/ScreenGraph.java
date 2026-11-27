@@ -405,6 +405,15 @@ public final class ScreenGraph {
     }
 
     /**
+     * Where pressing the field {@code field} of {@code constant} takes the game: the screen it {@link #opens}, else,
+     * for its way back, the screen that returns to (its parent); empty for an input that leaves the screen as it is.
+     */
+    public Optional<String> goesTo(String constant, String field) {
+        Optional<String> opens = opens(constant, field);
+        return opens.isPresent() || !isBack(constant, field) ? opens : backTo(constant);
+    }
+
+    /**
      * Every screen the field {@code field} of {@code constant} opens, each with the copy and the look of its button
      * the way needs, in declared order: one for most inputs, one per copy or per look for a button that leads where
      * its copy or its look says.
