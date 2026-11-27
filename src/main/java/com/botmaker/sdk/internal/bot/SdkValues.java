@@ -55,7 +55,7 @@ import java.util.List;
  * {@code ManagedHandle}, and {@link #claim()} hands each to the runtime typed. {@code PLANS} and {@code GOALS} are
  * what the bot wants, {@code RUN} the game's home and setup, {@code SCREEN} the size its pictures were cut at, and {@code PICTURES}, {@code TAGS},
  * {@code DIGITS}, {@code TEXTS}, {@code ELEMENTS}, {@code STATES} and {@code SCREEN_MAP} the classes of
- * constants the bot grows. {@code PLAN} and {@code DO_SETUP} are the
+ * constants the bot grows, and {@code SHAPES} its records of the user's own data. {@code PLAN} and {@code DO_SETUP} are the
  * run's parameters, methods of the SDK's group {@code params/com_github_botmakerdev/botmaker_sdk/Running.java}, and
  * {@code LAUNCH_TARGET} and {@code CAPTURE} (where pixels are read from) the game's, in {@code Game.java} beside it
  * (2026-11-05: a group per holder, which is its category); {@code Bot.run} reads them by their marks and nothing
@@ -153,6 +153,17 @@ public final class SdkValues implements ValueHolder {
             .in(SdkValue.Holder.ELEMENTS)
             .because("Elements.java holds the app inputs the bot finds in the screen's tree. Pick one on a frozen"
                     + " frame in 🗺 Screens to add one.");
+
+    /**
+     * The shapes of the user's own data — {@code public record RecentApp(String name, String lastOpened) {}} — that
+     * a shaped readout reads each row of a list into ({@code ShapeField.of(Shapes.RecentApp::name, …)}, 2026-11-27).
+     * A host declares one through {@code PluginValues.addRecord}; nothing renames or removes one through the contract.
+     */
+    public static final ManagedOpenSet.OfRecords SHAPES = ManagedValue.openSet(SdkValue.Id.SHAPES)
+            .ofRecords()
+            .in(SdkValue.Holder.SHAPES)
+            .because("Shapes.java holds the shapes of the user's own data the app shows: a list's rows are read"
+                    + " into them, never written into the map.");
 
     /**
      * What the bot's buttons' looks mean beyond the SDK's normal, selected and disabled —
@@ -497,7 +508,7 @@ public final class SdkValues implements ValueHolder {
 
     @Override
     public List<ManagedValue<?>> values() {
-        return List.of(PLANS, GOALS, RUN, PICTURES, TAGS, DIGITS, TEXTS, ELEMENTS, STATES, SCREEN_MAP,
+        return List.of(PLANS, GOALS, RUN, PICTURES, TAGS, DIGITS, TEXTS, ELEMENTS, SHAPES, STATES, SCREEN_MAP,
                 SCREEN, DENSITY, SHADES, PLAN, DO_SETUP, LAUNCH_TARGETS, LAUNCH_TARGET, CAPTURE, PLACE, ACCOUNT, VM, GAME_ZONE,
                 GUARD_WORDS,
                 FOUND_DELAY, NOT_FOUND_DELAY, RANDOM_CLICKS, CONFIDENCE, COMPARE_MARGIN, MAX_ROUNDS, PATIENCE,

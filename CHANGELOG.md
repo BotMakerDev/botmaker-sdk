@@ -30,6 +30,10 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
   feeds no fact and names nothing (`into`, `staleAfter`, `subject` stay on the whole row's). `Readout` gains the
   component `fields`; a fact may no longer be a `List<String>`: a list is a list of a shape.
 
+- **`Shapes` is the SDK's** (2026-11-27): the class of shapes is marked `@SdkValue(SdkValue.Id.SHAPES)`, a set of
+  records Studio creates empty when a bot has none. Mark a hand-written `Shapes` so: an unmarked one at that path is
+  not marked for you.
+
 - **A row is picked by a field's value** (2026-11-27): `Navigate.press(Screens.SETTINGS.recentApp,
   Pick.where(Shapes.RecentApp::name, Choices::app))` presses the copy whose row, read whole by the screen's readout of
   that shape on the button's element, holds the parameter's value in that component, text compared stripped; the

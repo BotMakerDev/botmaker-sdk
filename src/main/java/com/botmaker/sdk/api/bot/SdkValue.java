@@ -103,6 +103,11 @@ public @interface SdkValue {
         /** An app's inputs found in the screen's tree, not by picture — a class of {@code Element} constants. */
         ELEMENTS,
         /**
+         * The shapes of the user's own data a screen shows, which a readout reads row by row — {@code Shapes}, a
+         * class of records, data only.
+         */
+        SHAPES,
+        /**
          * What a button's looks mean beyond normal, selected and disabled — a class of two enums of
          * {@code ButtonState} constants, {@code Blocks} never pressed and {@code Presses} pressed.
          */
@@ -214,6 +219,7 @@ public @interface SdkValue {
         DIGITS,
         TEXTS,
         ELEMENTS,
+        SHAPES,
         STATES,
         SCREENS
     }
