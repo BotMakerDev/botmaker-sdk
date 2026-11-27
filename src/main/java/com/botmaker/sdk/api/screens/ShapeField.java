@@ -17,10 +17,13 @@ import java.util.function.Function;
  * @param readout   what reads it inside the row: a readout of an element, looked for in the row, else in the row a
  *                  person taps around it; it feeds no fact and names nothing
  */
-public record ShapeField(ShapeField.Of<?, ?> component, Readout readout) {
+public record ShapeField(ShapeField.Accessor<?, ?> component, Readout readout) {
 
-    /** A shape's component, named by its accessor: {@code Shapes.RecentApp::name}. */
-    public interface Of<S, T> extends Function<S, T>, Serializable {}
+    /**
+     * A shape's component, named by its accessor: {@code Shapes.RecentApp::name}. Not {@code Of}: the palette keys
+     * imports on a simple name, and {@code Params.Of} holds it.
+     */
+    public interface Accessor<S, T> extends Function<S, T>, Serializable {}
 
     public ShapeField {
         Objects.requireNonNull(component, "component");
@@ -33,7 +36,7 @@ public record ShapeField(ShapeField.Of<?, ?> component, Readout readout) {
     }
 
     /** {@code component} of a shape, read by {@code readout} in each row. */
-    public static <S, T> ShapeField of(Of<S, T> component, Readout readout) {
+    public static <S, T> ShapeField of(Accessor<S, T> component, Readout readout) {
         return new ShapeField(component, readout);
     }
 }

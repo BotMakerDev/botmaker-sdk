@@ -234,6 +234,25 @@ The game's structure lives in the bot, as Java: the `Screens` class beside `Sdk.
   name, its area measured from the picture its *beside* names: a stored one, or one cut in the same go as *A picture
   to measure an area from* (`BoardCuts.Anchor`, a picture of no screen, saved before the areas). The live board draws
   each readout's area where its anchor shows now; read_map lists them.
+- **Rows of the user's data** (2026-11-27, spec `../docs/superpowers/specs/2026-11-27-user-data-rows-design.md` in the
+  umbrella): what differs per user, account or device (recent apps, a friend list, an inventory) is never in the map.
+  No marker, button name or screen name holds it; a shaped readout reads it whole at run time. A shape is a record of
+  the bot's `@SdkValue(SHAPES)` class `Shapes` (an `OfRecords` open set, data only). The clues live in the screen's
+  readout, never on the record: `Readout.element(row).fields(ShapeField.of(Shapes.RecentApp::name,
+  Readout.element(name)), …)` on a tree app, `Readout.each(picture).fields(…)` on a picture game, each field an area
+  measured from that picture and placed on each copy. Each copy of the row, top first, is one record
+  (`Reach.rows`, `RowShapes.build`); a field's readout may itself have fields, read inside its row only. A component
+  no field reads takes its blank. A fact takes every row (`List<Shapes.X>`) or the first. A `repeated()` button
+  joined to such a readout is pressed by a field's value, `Pick.where(Shapes.X::field, Params::value)`, resolved per
+  frame to the nth copy (`Reach.where`); a button with another look, or a strip member, is refused as not now,
+  because its copies are counted differently from the rows. The assistant saves a list as a shape from one sample row
+  (`save_element shape`, `plugin/assist/ShapeSaves`), each part by the app's id or web role, never its words. The
+  row's clue gains `having(part)` for a part some of its copies lack, so a lone element sharing its frame is no row;
+  `as: button` adds the repeated button, and `edit_map way_pick` sets a way's `Pick.where` by a run parameter it adds
+  when missing. On the plugin side the bot's records are not loaded: an accessor is `ScreenTypes.NamedComponent`
+  and a row a `RowShapes.Row` of named values. `edit_map set_clue` turns an element's words into `containing`, for a
+  label holding a count of the user's. The explore crew's Reader is taught to tell such data apart, and
+  `list_elements screen` marks rows the shot lacks.
 - **`Strip`** (a field of the screen): some of a screen's buttons in one list that scrolls or column whose slots
   shift, named by their pictures and its `Scroll` — never by a rectangle (the user's call, 2026-10-16, after Home's
   left column over a moving fight). A member is looked for anywhere in the band its members were cut in

@@ -52,6 +52,7 @@ import com.botmaker.sdk.api.vision.ImageTemplate;
 import com.botmaker.sdk.internal.bot.BotConstants;
 import com.botmaker.sdk.internal.params.ParamCheck;
 import com.botmaker.sdk.internal.screens.NamedMethod;
+import com.botmaker.sdk.internal.screens.RowShapes;
 import com.botmaker.sdk.internal.signin.SignedInCheck;
 
 import java.time.Duration;
@@ -373,11 +374,11 @@ public final class ScreenTypes implements TypeHolder {
      * row (2026-11-27), the accessor crossing as the text it is written as.
      */
     public static final DeclaredCall<ShapeField> SHAPE_FIELD_SHAPE = ComponentType.part(ShapeField.class)
-            .<ShapeField.Of, Readout, ShapeField>writtenAs(ShapeField::of,
+            .<ShapeField.Accessor, Readout, ShapeField>writtenAs(ShapeField::of,
                     Parts.SHAPE_COMPONENT.part(ScreenTypes::component), ShapeField::readout);
 
     /** {@code reference}, a shape's accessor ({@code Shapes.RecentApp::name}), as the editor holds it. */
-    public static ShapeField.Of<?, ?> component(String reference) {
+    public static ShapeField.Accessor<?, ?> component(String reference) {
         return reference == null || reference.isBlank() ? null : new NamedComponent(reference.strip());
     }
 
@@ -463,8 +464,8 @@ public final class ScreenTypes implements TypeHolder {
      * each crossing as the text it is written as.
      */
     public static final DeclaredCall<Pick> PICK_WHERE_SHAPE = ComponentType.part(Pick.class)
-            .<ShapeField.Of, Params.Of, Pick>writtenAs(Pick::where, Parts.PICK_COMPONENT.part(ScreenTypes::component),
-                    Parts.PICK_VALUE.part(ScreenTypes::fact));
+            .<ShapeField.Accessor, Params.Of, Pick>writtenAs(Pick::where,
+                    Parts.PICK_COMPONENT.part(ScreenTypes::component), Parts.PICK_VALUE.part(ScreenTypes::fact));
 
     /*
      * A test of a during-a-run parameter, Params.when(Progress::gold).atLeast(5), is a typed chain (2026-11-04): the
@@ -668,7 +669,7 @@ public final class ScreenTypes implements TypeHolder {
      * A parameter as the method reference it is written as, {@code Progress::gold}: what the editor holds of a
      * {@code Params.when(…)}, with no classpath to call it on.
      */
-    record NamedParameter(String source) implements Params.Of<Object, Object> {
+    record NamedParameter(String source) implements Params.Of<Object, Object>, RowShapes.Named {
 
         @Override
         public Object apply(Object group) {
@@ -677,7 +678,7 @@ public final class ScreenTypes implements TypeHolder {
     }
 
     /** A shape's accessor as the method reference it is written as, {@code Shapes.RecentApp::name}. */
-    record NamedComponent(String source) implements ShapeField.Of<Object, Object> {
+    record NamedComponent(String source) implements ShapeField.Accessor<Object, Object>, RowShapes.Named {
 
         @Override
         public Object apply(Object shape) {

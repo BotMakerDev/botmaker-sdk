@@ -19,6 +19,18 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **The assistant walks to a row it picks by a parameter** (2026-11-27): `save_element` with a `shape` and `as:
+  button` saves the row as a repeated button too, `Button.of(Elements.RECENT_APP).repeated()`. `edit_map way_pick`
+  gives a way in through that button a `Pick.where(Shapes.RecentApp::name, Choices::app)`, adding the run parameter
+  when the bot lacks it, so `go_to_screen` presses the row whose name holds the parameter's value. A sample row's
+  clue now holds a part some of its copies lack (`Element.byId("icon_frame").having(Elements.RECENT_APP_LAST_OPENED)`),
+  so *See all 29 apps*, which shares the row's frame, is no row. `which_screen` shows a shaped readout's rows
+  (`1 rows: RecentApp[name=Brave, lastOpened=…]`).
+- **An element found by words it contains** (2026-11-27): `edit_map set_clue` gives an element of `Elements` one
+  words clue, `containing`, its other clues kept: *See all 29 apps*, whose count is the user's, becomes
+  `containing("See all")`.
+- **`ShapeField.Of` is `ShapeField.Accessor`** (2026-11-27): the palette keys its imports on a simple name, and
+  `Params.Of` already holds `Of`. Nothing released named it.
 - **A row is read whole into a shape** (2026-11-27): a shape is a record of the bot's own, `Shapes.RecentApp(String
   name, String lastOpened)`, and `Readout.element(Elements.RECENT_APP).fields(ShapeField.of(Shapes.RecentApp::name,
   Readout.element(Elements.APP_NAME)), ShapeField.of(Shapes.RecentApp::lastOpened, Readout.element(Elements.APP_SUMMARY)))`

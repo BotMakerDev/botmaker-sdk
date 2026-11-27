@@ -43,7 +43,6 @@ import com.botmaker.sdk.internal.vision.DigitReader;
 import com.botmaker.shared.emulator.tree.UiNode;
 
 import java.awt.image.BufferedImage;
-import java.lang.reflect.Method;
 import java.time.Duration;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -336,7 +335,7 @@ public interface Reach {
      * area placed on that copy; a field it could not read takes its blank.
      */
     default List<Object> rows(Readout readout, BufferedImage frame) {
-        Class<?> shape = RowShapes.shapeOf(readout);
+        Function<Map<String, ?>, Object> shape = RowShapes.builder(readout);
         if (readout.picture() != null) return copyRows(shape, readout, frame);
         if (!readsTrees()) {
             stop(ElementMatch.named(readout.element()) + ": this target shows no tree; an element is found only in an"
@@ -351,12 +350,12 @@ public interface Reach {
     }
 
     /** Each copy of {@code readout}'s picture on {@code frame}, from the top, read whole into {@code shape}. */
-    private List<Object> copyRows(Class<?> shape, Readout readout, BufferedImage frame) {
+    private List<Object> copyRows(Function<Map<String, ?>, Object> shape, Readout readout, BufferedImage frame) {
         List<Rect> copies = ordered(findAll(readout.picture(), frame), Function.identity(), Order.NORTH,
                 new Size(frame.getWidth(), frame.getHeight()));
         List<Object> rows = new ArrayList<>();
         for (Rect copy : copies) {
-            Map<String, Object> read = new HashMap<>();
+            Map<String, Object> read = new LinkedHashMap<>();
             for (ShapeField field : readout.fields()) {
                 Readout part = field.readout();
                 Optional<String> value;
@@ -367,9 +366,18 @@ public interface Reach {
                 }
                 read.put(RowShapes.componentOf(field).name(), value);
             }
-            rows.add(RowShapes.build(shape, read));
+            rows.add(shape.apply(read));
         }
         return rows;
+    }
+
+    /**
+     * The value parameter {@code parameter} holds now: in a run, the bot's own; the assistant's walk overrides it, the
+     * parameter there only its name.
+     */
+    @SuppressWarnings("unchecked")
+    default Object valueOf(Params.Of<?, ?> parameter) {
+        return Params.get((Params.Of<Object, Object>) parameter);
     }
 
     /**
@@ -377,20 +385,15 @@ public interface Reach {
      * {@code frame}: the first row {@code rows} reads, from the top as the copies are ordered, whose component equals
      * the parameter's value, its text stripped. Empty when no row does, or the parameter holds no value.
      */
-    @SuppressWarnings("unchecked")
     default Optional<Pick> where(Pick pick, Readout rows, BufferedImage frame) {
-        Object wanted = Params.get((Params.Of<Object, Object>) pick.value());
+        Object wanted = valueOf(pick.value());
         if (wanted == null || String.valueOf(wanted).isBlank()) return Optional.empty();
-        Method accessor = RowShapes.componentOf(pick.component()).recordComponent().getAccessor();
-        accessor.setAccessible(true);
+        RowShapes.Component component = RowShapes.componentOf(pick.component());
         List<Object> read = rows(rows, frame);
         for (int i = 0; i < read.size(); i++) {
-            try {
-                if (String.valueOf(accessor.invoke(read.get(i))).strip().equals(String.valueOf(wanted).strip())) {
-                    return Optional.of(Pick.nth(i + 1, Order.NORTH));
-                }
-            } catch (ReflectiveOperationException unread) {
-                throw new IllegalStateException(accessor + " cannot be read: " + unread, unread);
+            if (String.valueOf(RowShapes.valueOf(read.get(i), component)).strip()
+                    .equals(String.valueOf(wanted).strip())) {
+                return Optional.of(Pick.nth(i + 1, Order.NORTH));
             }
         }
         return Optional.empty();
@@ -403,7 +406,7 @@ public interface Reach {
     private static List<Object> shapes(ElementMatch.Matcher tree, Readout readout, List<UiNode> rows, UiNode ceiling,
             Size size) {
         List<Map<String, Object>> read = new ArrayList<>();
-        rows.forEach(row -> read.add(new HashMap<>()));
+        rows.forEach(row -> read.add(new LinkedHashMap<>()));
         for (ShapeField field : readout.fields()) {
             String component = RowShapes.componentOf(field).name();
             Readout part = field.readout();
@@ -423,8 +426,8 @@ public interface Reach {
                 read.get(i).put(component, parts.get(i).map(Reach::said).filter(text -> !text.isEmpty()));
             }
         }
-        Class<?> shape = RowShapes.shapeOf(readout);
-        return read.stream().map(row -> RowShapes.build(shape, row)).toList();
+        Function<Map<String, ?>, Object> shape = RowShapes.builder(readout);
+        return read.stream().map(shape).toList();
     }
 
     /** What an app's node says: its text, else its label, stripped. */

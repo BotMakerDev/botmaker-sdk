@@ -73,6 +73,34 @@ class ShapeSavesTest {
         return parsed.spec();
     }
 
+    /** Settings' Apps: a recent app and See all share the icon frame; only the app has a summary. */
+    private static final UiTree SEE_ALL = UiTree.parse("""
+            <hierarchy rotation="0">
+              <node class="android.widget.FrameLayout" bounds="[0,0][100,200]">
+                <node class="android.widget.LinearLayout" clickable="true" bounds="[0,0][100,100]">
+                  <node resource-id="android:id/icon_frame" bounds="[0,0][20,100]" />
+                  <node resource-id="android:id/title" text="Brave" bounds="[20,0][100,50]" />
+                  <node resource-id="android:id/summary" text="3 min. ago" bounds="[20,50][100,100]" />
+                </node>
+                <node class="android.widget.LinearLayout" clickable="true" bounds="[0,100][100,200]">
+                  <node resource-id="android:id/icon_frame" bounds="[0,100][20,200]" />
+                  <node resource-id="android:id/title" text="See all 29 apps" bounds="[20,100][100,200]" />
+                </node>
+              </node>
+            </hierarchy>
+            """);
+
+    @Test
+    void aRowsClueHoldsAPartSomeOfItsCopiesLack() {
+        Planned planned = ShapeSaves.plan(SEE_ALL, rowOf(SEE_ALL, "Brave"),
+                spec("{\"shape\": \"RecentApp\", \"fields\": {\"name\": \"Brave\", \"lastOpened\": \"3 min. ago\"}}"),
+                Map.of(), List.of());
+
+        assertNull(planned.refusal(), planned.refusal());
+        assertEquals(Element.byId("icon_frame").having(Element.byId("summary")),
+                planned.constants().getLast().element(), "declared after the part it holds: " + planned.constants());
+    }
+
     @Test
     void aFlatShapeIsDeclaredAndFoundByItsIdNeverItsWords() {
         Planned planned = ShapeSaves.plan(BADGES, rowOf(BADGES, "Brave"),

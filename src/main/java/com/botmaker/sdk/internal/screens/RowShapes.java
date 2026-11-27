@@ -15,11 +15,14 @@ import java.lang.reflect.ParameterizedType;
 import java.lang.reflect.RecordComponent;
 import java.util.Arrays;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.Set;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 /**
  * A shaped readout's record (2026-11-27, spec {@code 2026-11-27-user-data-rows-design.md}): the record its fields'
@@ -29,13 +32,51 @@ public final class RowShapes {
 
     private RowShapes() {}
 
-    /** One record component a field names: the record and the component's name. */
-    public record Component(Class<?> shape, String name) {
+    /**
+     * An accessor known by the text it is written as, {@code Shapes.RecentApp::name}: the plugin's, which reads the
+     * bot's map without loading the bot's records (2026-11-27). Its rows are {@link Row}s.
+     */
+    public interface Named {
+        /** The accessor as written, {@code Shapes.RecentApp::name}. */
+        String source();
+    }
+
+    /**
+     * One record component a field names: the record (null for a {@link Named} accessor, whose record is not loaded),
+     * the component's name and the record's simple name.
+     */
+    public record Component(Class<?> shape, String name, String shapeName) {
 
         /** The record's component itself, its type with it. */
         RecordComponent recordComponent() {
             return Arrays.stream(shape.getRecordComponents()).filter(c -> c.getName().equals(name)).findFirst()
                     .orElseThrow();
+        }
+    }
+
+    /**
+     * A row read without its record, by a {@link Named} accessor: the record's simple name and each component read,
+     * in the fields' order; a text component is its text, blank when unread, a nested one its rows.
+     */
+    public record Row(String shape, Map<String, Object> values) {
+
+        @Override
+        public String toString() {
+            // As a record prints, the user's own text left as it is.
+            return values.entrySet().stream().map(e -> e.getKey() + "=" + e.getValue())
+                    .collect(Collectors.joining(", ", shape + "[", "]"));
+        }
+    }
+
+    /** {@code row}'s value of {@code component}: a record's by its accessor, a {@link Row}'s by name. */
+    public static Object valueOf(Object row, Component component) {
+        if (row instanceof Row named) return named.values().get(component.name());
+        Method accessor = component.recordComponent().getAccessor();
+        try {
+            accessor.setAccessible(true);
+            return accessor.invoke(row);
+        } catch (ReflectiveOperationException unread) {
+            throw new IllegalStateException(accessor + " cannot be read: " + unread, unread);
         }
     }
 
@@ -53,7 +94,17 @@ public final class RowShapes {
      *
      * @throws IllegalArgumentException when it is no method reference to a record's component
      */
-    public static Component componentOf(ShapeField.Of<?, ?> accessor) {
+    public static Component componentOf(ShapeField.Accessor<?, ?> accessor) {
+        if (accessor instanceof Named named) {
+            String source = named.source();
+            int split = source.indexOf("::");
+            if (split > 0 && split + 2 < source.length()) {
+                String owner = source.substring(0, split);
+                return new Component(null, source.substring(split + 2), owner.substring(owner.lastIndexOf('.') + 1));
+            }
+            throw new IllegalArgumentException("A field names a record's component by its accessor, "
+                    + "Shapes.RecentApp::name, not " + source);
+        }
         try {
             Method replace = accessor.getClass().getDeclaredMethod("writeReplace");
             replace.setAccessible(true);
@@ -62,12 +113,39 @@ public final class RowShapes {
                     accessor.getClass().getClassLoader());
             String name = form.getImplMethodName();
             if (owner.isRecord() && Arrays.stream(owner.getRecordComponents()).anyMatch(c -> c.getName().equals(name))) {
-                return new Component(owner, name);
+                return new Component(owner, name, owner.getSimpleName());
             }
         } catch (ReflectiveOperationException | ClassCastException notAReference) {
             // said below
         }
         throw new IllegalArgumentException("A field names a record's component by its accessor, Shapes.RecentApp::name");
+    }
+
+    /**
+     * What builds one row of {@code readout} from its readings: its record ({@link #build}), or, when its fields name
+     * components by {@link Named} accessors, a {@link Row} of the record's simple name and each reading.
+     *
+     * @throws IllegalArgumentException as {@link #shapeOf} does, or when named fields name different records
+     */
+    public static Function<Map<String, ?>, Object> builder(Readout readout) {
+        if (!readout.fields().isEmpty() && componentOf(readout.fields().getFirst()).shape() == null) {
+            String shape = componentOf(readout.fields().getFirst()).shapeName();
+            for (ShapeField field : readout.fields()) {
+                Component component = componentOf(field);
+                if (component.shape() != null || !component.shapeName().equals(shape)) {
+                    throw new IllegalArgumentException("A readout's fields are components of one shape, not of "
+                            + shape + " and " + component.shapeName());
+                }
+            }
+            return read -> {
+                Map<String, Object> values = new LinkedHashMap<>();
+                read.forEach((name, got) -> values.put(name, got instanceof Optional<?> text
+                        ? text.map(String::valueOf).map(String::strip).orElse("") : got));
+                return new Row(shape, values);
+            };
+        }
+        Class<?> shape = shapeOf(readout);
+        return read -> build(shape, read);
     }
 
     /**

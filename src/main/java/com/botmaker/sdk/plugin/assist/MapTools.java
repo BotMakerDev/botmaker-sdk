@@ -58,6 +58,7 @@ import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 /**
  * Discovery's map, kept by a tool rather than by the assistant's memory (the user's call, 2026-10-14: mapping
@@ -1477,7 +1478,9 @@ final class MapTools {
                     + "it: go_to_screen closes it on the way.").orElse("");
             return seen.here().map(c -> "On " + graph.shown(c) + " (Screens." + c + "): its marker shows."
                             + looks(graph, c, seen.walk(), frame)
-                            + (popup.isEmpty() ? readings(graph, c, r -> seen.reach().readout(r, frame),
+                            + (popup.isEmpty() ? readings(graph, c, r -> r.isShaped()
+                                            ? Optional.of(rowsSaid(seen.reach().rows(r, frame)))
+                                            : seen.reach().readout(r, frame),
                                     area -> whyNothing(area, frame, seen.reach()::find))
                             : " " + popup))
                     .orElse(popup.isEmpty() ? "No screen of the bot's Screens shows: none of their markers is found."
@@ -1502,6 +1505,16 @@ final class MapTools {
      * {@code "coins nothing (coin_icon is not shown)"}. It is asked only then, so a readout that reads costs no
      * second match. Blank for a screen with none.
      */
+    /**
+     * A shaped readout's rows as which_screen says them, top first, each record as Java prints it: {@code 2 rows:
+     * RecentApp[name=Brave, lastOpened=0 min. ago]; …}, or {@code 0 rows}.
+     */
+    static String rowsSaid(List<Object> rows) {
+        String said = rows.size() + (rows.size() == 1 ? " row" : " rows");
+        return rows.isEmpty() ? said
+                : said + ": " + rows.stream().map(String::valueOf).collect(Collectors.joining("; "));
+    }
+
     static String readings(ScreenGraph graph, String constant, Function<Readout, Optional<String>> read,
                            Function<Area, String> whyNothing) {
         Map<String, Readout> readouts = graph.screens().get(constant).readouts();
@@ -1512,7 +1525,7 @@ final class MapTools {
             try {
                 shows = read.apply(readout).map(text -> "\"" + text + "\"").orElse(null);
             } catch (RuntimeException unread) {
-                shows = "unreadable";
+                shows = "unreadable (" + unread.getMessage() + ")";
             }
             if (shows == null) shows = "nothing" + (readout.area() == null ? "" : whyNothing.apply(readout.area()));
             each.add(name + " " + shows);

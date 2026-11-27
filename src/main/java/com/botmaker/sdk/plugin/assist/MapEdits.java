@@ -22,9 +22,12 @@ import com.botmaker.sdk.api.screens.Grid;
 import com.botmaker.sdk.api.screens.Hotkey;
 import com.botmaker.sdk.api.screens.Input;
 import com.botmaker.sdk.api.screens.Node;
+import com.botmaker.sdk.api.screens.Order;
+import com.botmaker.sdk.api.screens.Pick;
 import com.botmaker.sdk.api.screens.Place;
 import com.botmaker.sdk.api.screens.Readout;
 import com.botmaker.sdk.api.screens.Scroll;
+import com.botmaker.sdk.api.screens.ShapeField;
 import com.botmaker.sdk.api.screens.Strip;
 import com.botmaker.sdk.api.screens.TextButton;
 import com.botmaker.sdk.api.screens.Tree;
@@ -37,6 +40,7 @@ import com.botmaker.sdk.internal.bot.BotConstants.InputName;
 import com.botmaker.sdk.internal.emulator.ReadableSource;
 import com.botmaker.sdk.internal.params.ParamCheck;
 import com.botmaker.sdk.internal.screens.MapScreen;
+import com.botmaker.sdk.internal.screens.RowShapes;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
 import com.botmaker.sdk.plugin.types.ScreenTypes;
 
@@ -193,6 +197,17 @@ final class MapEdits {
                   @Describe(value = "", optional = true) Integer seconds) implements Edit, OfInput {
     }
 
+    @Describe("a way in (from, its repeated row button) pressing the row whose component holds parameter's value; "
+            + "the parameter added when missing")
+    record WayPick(String screen, String from,
+                   @Describe(value = "", optional = true) String picture,
+                   @Describe(value = "", optional = true) Integer scroll,
+                   @Describe(value = "", optional = true) String key,
+                   @Describe(value = "a shape's accessor: RecentApp::name", optional = true) String component,
+                   @Describe(value = "a run parameter: Choices::app", optional = true) String parameter)
+            implements Edit, OfInput {
+    }
+
     @Describe("a way in (from, its input) open only while method, or fact's test, holds")
     record WayWhen(String screen, String from,
                    @Describe(value = "", optional = true) String picture,
@@ -256,6 +271,12 @@ final class MapEdits {
 
     @Describe("a marker, or one it never shows, off")
     record RemoveMarker(String screen, String picture) implements Edit {
+    }
+
+    @Describe("an element found by words it contains, all screens: the user's part of its words left out")
+    record SetClue(@Describe(value = "", optional = true) String screen,
+                   @Describe(value = "", optional = true) String element,
+                   @Describe(value = "", optional = true) String text) implements Edit {
     }
 
     @Describe("setup markers made parts, all screens")
@@ -347,6 +368,8 @@ final class MapEdits {
                         .map(why -> ScreenEdits.NOT_WRITTEN + why)
                         .orElse("Every screen is told by its parts: what a setup named moved to marks and marking inputs.")));
             }
+            if (edit instanceof SetClue clue) return FxCall.call(() -> said(ElementClues.containing(context.services(),
+                    clue.element(), clue.text())));
             if (edit instanceof LearnInteractions on) {
                 // Acts on the game and waits for it: off the FX thread, never on the user's own desktop.
                 Interactions.Tried tried = Interactions.tryOn(context, on.screen(), false);
@@ -478,10 +501,12 @@ final class MapEdits {
             case RemoveWay way -> way(way, way.from(), null, graph, screen, services);
             case WayWhen way -> way(way, way.from(), ScreenEdits.condition(services, way.method(), way.fact(),
                     way.test(), way.value()), graph, screen, services);
+            case WayPick way -> wayPick(way, graph, screen, services);
             case NewScreen opened -> newScreen(opened, graph, screen, context);
             case AddMarker ignored -> marker(edit, context);
             case RemoveMarker ignored -> marker(edit, context);
             case MoveMarkers ignored -> AgentReply.refused("move_markers runs on the whole map.");
+            case SetClue ignored -> AgentReply.refused("set_clue changes an element, on every screen.");
             case LearnShade ignored -> AgentReply.refused("learn_shade runs on the whole bot.");
             case LearnInteractions ignored -> AgentReply.refused("learn_interactions acts on the game.");
             case AddText add -> said(beside(services, add.anchor(), add.box(),
@@ -937,20 +962,98 @@ final class MapEdits {
         }
         String unnamed = unnamed(named);
         if (unnamed != null) return AgentReply.refused(unnamed);
+        Optional<String> via = via(named, ways, graph, from.get());
+        if (via.isEmpty()) return noSuchWay(ways, graph, screen);
+        return said(given == null ? ScreenEdits.removeWay(services, screen, from.get(), via.get())
+                : ScreenEdits.setWayWhen(services, screen, from.get(), via.get(), given.when()));
+    }
+
+    /** The field of {@code from}'s input {@code named} that one of {@code ways} goes through. */
+    private static Optional<String> via(OfInput named, List<Way> ways, ScreenGraph graph, String from) {
         List<InputName> leaving = ways.stream().map(w -> graph.nameOf(w.via())).flatMap(Optional::stream)
-                .filter(n -> n.screen().equals(from.get())).toList();
-        Optional<String> via = leaving.stream()
+                .filter(n -> n.screen().equals(from)).toList();
+        return leaving.stream()
                 .filter(n -> graph.input(n.screen(), n.field()).filter(i -> named(i, named)).isPresent())
                 .map(InputName::field).findFirst()
                 .or(() -> leaving.stream().map(InputName::field).filter(f -> f.equals(asField(named))).findFirst());
-        if (via.isEmpty()) {
-            List<String> each = ways.stream().map(w -> graph.nameOf(w.via())).flatMap(Optional::stream)
-                    .map(n -> "from " + graph.shown(n.screen()) + " by " + n.field()).toList();
-            return AgentReply.refused(graph.shown(screen) + " has no such way in" + (each.isEmpty() ? ""
-                    : "; its ways in: " + String.join(", ", each)) + ". Nothing was written.");
+    }
+
+    private static AgentReply noSuchWay(List<Way> ways, ScreenGraph graph, String screen) {
+        List<String> each = ways.stream().map(w -> graph.nameOf(w.via())).flatMap(Optional::stream)
+                .map(n -> "from " + graph.shown(n.screen()) + " by " + n.field()).toList();
+        return AgentReply.refused(graph.shown(screen) + " has no such way in" + (each.isEmpty() ? ""
+                : "; its ways in: " + String.join(", ", each)) + ". Nothing was written.");
+    }
+
+    /**
+     * way_pick: {@code screen}'s way in through {@code from}'s repeated button made to press the row whose
+     * {@code component} holds the run parameter's value, {@code Pick.where(Shapes.RecentApp::name, Choices::app)}
+     * (2026-11-27); the parameter, a during-a-run text, added when the bot lacks it.
+     */
+    private static AgentReply wayPick(WayPick edit, ScreenGraph graph, String screen, StudioServices services) {
+        Optional<String> from = ScreenBook.find(graph, edit.from());
+        if (from.isEmpty()) {
+            return AgentReply.refused((has(edit.from()) ? "No screen " + edit.from().strip() + " in the bot's "
+                    + "Screens" : "Give from, the screen the way in leaves") + ". Nothing was written.");
         }
-        return said(given == null ? ScreenEdits.removeWay(services, screen, from.get(), via.get())
-                : ScreenEdits.setWayWhen(services, screen, from.get(), via.get(), given.when()));
+        String unnamed = unnamed(edit);
+        if (unnamed != null) return AgentReply.refused(unnamed);
+        List<Way> ways = graph.screens().get(screen).ways();
+        Optional<String> via = via(edit, ways, graph, from.get());
+        if (via.isEmpty()) return noSuchWay(ways, graph, screen);
+        if (!has(edit.component()) || !ScreenTypes.isMethod(edit.component())) {
+            return AgentReply.refused("component is a shape's accessor, RecentApp::name. Nothing was written.");
+        }
+        if (!has(edit.parameter()) || !ScreenTypes.isMethod(edit.parameter())) {
+            return AgentReply.refused("parameter is a run parameter's method reference, Choices::app. Nothing was "
+                    + "written.");
+        }
+        String component = edit.component().strip();
+        if (!component.startsWith("Shapes.")) component = "Shapes." + component;
+        String written = component;
+        // By shape and component, however the map writes the accessor; a field with fields of its own reads no text.
+        RowShapes.Component compared = RowShapes.componentOf(ScreenTypes.component(written));
+        Input pressed = graph.input(from.get(), via.get()).orElse(null);
+        if (!(pressed instanceof Button button) || !button.isElement()) {
+            return AgentReply.refused(via.get() + " is no button found by an element: a row is pressed by the element"
+                    + " its shaped readout reads rows of. Nothing was written.");
+        }
+        boolean read = graph.screens().get(from.get()).readouts().values().stream()
+                .anyMatch(r -> r.isShaped() && button.element().equals(r.element()) && r.fields().stream()
+                        .anyMatch(f -> !f.readout().isShaped() && sameComponent(f, compared)));
+        if (!read) {
+            return AgentReply.refused(graph.shown(from.get()) + " reads no rows of " + via.get() + "'s element with "
+                    + written + ": save the list as a shape first (save_element shape). Nothing was written.");
+        }
+        // Only a during-a-run parameter reaches the plugin, so the walk can read the row it names.
+        String[] parameter = edit.parameter().strip().split("::");
+        boolean there = services.pluginValues().runParameters().stream()
+                .anyMatch(p -> p.group().equals(parameter[0]) && p.name().equals(parameter[1]));
+        if (!there) {
+            Optional<String> refused = services.pluginValues()
+                    .addRunParameter(ParameterWrite.of(parameter[0], parameter[1], ""));
+            if (refused.isPresent()) {
+                return AgentReply.refused(refused.get() + " A pick reads a parameter that changes during a run. "
+                        + "Nothing was written.");
+            }
+        }
+        String said = ScreenEdits.setWayPick(services, screen, from.get(), via.get(),
+                new Pick(Pick.Mode.WHERE, 0, Order.NORTH, null, 0, null, ScreenTypes.component(written),
+                        ScreenTypes.fact(edit.parameter())));
+        // A way refused leaves no parameter this call added behind.
+        if (!there && said.startsWith(ScreenEdits.NOT_WRITTEN)) {
+            services.pluginValues().forgetRunParameter(parameter[0], parameter[1]);
+        }
+        return said(said);
+    }
+
+    /** Whether {@code field} reads {@code component}; a field naming no component reads none. */
+    private static boolean sameComponent(ShapeField field, RowShapes.Component component) {
+        try {
+            return RowShapes.componentOf(field).equals(component);
+        } catch (IllegalArgumentException notAComponent) {
+            return false;
+        }
     }
 
     /** add_way: {@code screen} reached from {@code from} by the input of {@code from} named. */

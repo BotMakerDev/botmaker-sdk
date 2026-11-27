@@ -10,6 +10,7 @@ import com.botmaker.plugin.api.source.PluginValues.Component;
 import com.botmaker.plugin.api.source.PluginValues.Member;
 import com.botmaker.plugin.api.source.PluginValues.RecordOf;
 import com.botmaker.plugin.toolkit.ManagedSet;
+import com.botmaker.sdk.api.screens.Button;
 import com.botmaker.sdk.api.screens.Element;
 import com.botmaker.sdk.api.screens.Readout;
 import com.botmaker.sdk.api.screens.Role;
@@ -187,7 +188,7 @@ public final class ShapeSaves {
         Readout readout(Spec spec, UiNode row, Clued rowClue, UiNode ceiling) {
             List<ShapeField> fields = new ArrayList<>();
             List<Component> components = new ArrayList<>();
-            Element rowElement = constant(rowClue.element(), words(spec.shape()));
+            List<Element> parts = new ArrayList<>();
             for (Map.Entry<String, Object> field : spec.fields().entrySet()) {
                 String component = field.getKey();
                 String reference = "Shapes." + spec.shape() + "::" + component;
@@ -211,13 +212,30 @@ public final class ShapeSaves {
                             .orElseThrow(() -> new IllegalArgumentException(label + ": \"" + said + "\" has no id or "
                                     + "role of the app's own inside its row; only its words tell it, and they are "
                                     + "the user's."));
-                    fields.add(new ShapeField(ScreenTypes.component(reference),
-                            Readout.element(constant(clue, words(spec.shape()) + " " + words(component)))));
+                    Element part = constant(clue, words(spec.shape()) + " " + words(component));
+                    parts.add(part);
+                    fields.add(new ShapeField(ScreenTypes.component(reference), Readout.element(part)));
                     components.add(Component.of(component, String.class));
                 }
             }
             declare(spec.shape(), components);
+            // Declared after its parts, which having() names.
+            Element rowElement = constant(ceiling == null ? narrowed(rowClue.element(), parts) : rowClue.element(),
+                    words(spec.shape()));
             return Readout.element(rowElement).fields(fields.toArray(ShapeField[]::new));
+        }
+
+        /**
+         * {@code row}, made to hold the first of {@code parts} some of its copies lack (2026-11-27): a recent app's
+         * frame, which a row with a summary holds, not <i>See all</i>'s, which shares its id and has none.
+         */
+        private Element narrowed(Element row, List<Element> parts) {
+            if (row.having() != null) return row;
+            List<UiNode> copies = matcher.matches(row);
+            for (Element part : parts) {
+                if (matcher.partIn(copies, part, null).stream().anyMatch(Optional::isEmpty)) return row.having(part);
+            }
+            return row;
         }
 
         /**
@@ -322,7 +340,7 @@ public final class ShapeSaves {
      * {@code spec} read in {@code row} of {@code tree}, saved on {@code screen}: the records, the constants, then the
      * readout. What was done in sentences, or why nothing was ({@link ScreenEdits#NOT_WRITTEN}).
      */
-    static String save(AgentContext context, String screen, UiTree tree, UiNode row, Spec spec) {
+    static String save(AgentContext context, String screen, UiTree tree, UiNode row, Spec spec, boolean pressed) {
         StudioServices services = context.services();
         PluginValues values = services.pluginValues();
         if (values == null) return ScreenEdits.NOT_WRITTEN + "Studio has no project open.";
@@ -336,8 +354,17 @@ public final class ShapeSaves {
         String field = on.readouts().entrySet().stream().filter(e -> spec.shape().equals(shapeOf(e.getValue())))
                 .map(Map.Entry::getKey).findFirst()
                 .orElseGet(() -> FxCall.call(() -> on.fieldFor(words(spec.shape()) + " rows")));
+        Element before = on.readouts().containsKey(field) ? on.readouts().get(field).element() : null;
+        // The shape and its button, one step: one undo takes both back.
+        List<String> button = new ArrayList<>();
         Optional<String> failed = FxCall.call(() -> ScreenBook.step(services, "Save the shape " + spec.shape(),
-                () -> write(services, screen, field, planned)));
+                () -> write(services, screen, field, planned).or(() -> {
+                    if (!pressed) return Optional.empty();
+                    String pressing = rowButton(services, screen, spec.shape(), before, planned.readout());
+                    if (pressing == null) return Optional.of("Its rows' button could not be written.");
+                    button.add(pressing);
+                    return Optional.empty();
+                })));
         if (failed.isPresent()) return ScreenEdits.NOT_WRITTEN + failed.get();
         List<String> said = new ArrayList<>();
         if (!planned.records().isEmpty()) {
@@ -354,6 +381,15 @@ public final class ShapeSaves {
         }
         said.add(graph.shown(screen) + " reads " + field + ", each row a Shapes." + spec.shape() + ": "
                 + json(planned.readout()));
+        Element told = planned.readout().element().having();
+        if (told != null && (before == null || before.having() == null)) {
+            said.add("A row is told by holding " + told + ", which some copies of its element lack: a row without it "
+                    + "is not read.");
+        }
+        if (!button.isEmpty()) {
+            said.add("Its rows are pressed by " + button.getFirst() + ", a repeated button: try_input it, then "
+                    + "edit_map way_pick names the row a run presses by a parameter.");
+        }
         return String.join("\n", said);
     }
 
@@ -377,6 +413,26 @@ public final class ShapeSaves {
             if (failed.isPresent()) return failed;
         }
         return ScreenBook.update(services, screen, s -> s.withReadout(field, planned.readout()));
+    }
+
+    /**
+     * {@code screen} with a repeated button on {@code readout}'s rows (2026-11-27): a row pressed, which a way's
+     * {@code Pick.where} names by a component's value (edit_map way_pick); kept when a button presses them already,
+     * and moved onto the new row element when it pressed {@code before}, the rows' element as last saved. The field
+     * the button is, or null when it could not be written. On the FX thread.
+     */
+    static String rowButton(StudioServices services, String screen, String shape, Element before, Readout readout) {
+        MapScreen on = ScreenBook.read(services).screens().get(screen);
+        Optional<String> held = on.inputs().entrySet().stream().filter(e -> e.getValue() instanceof Button b
+                && b.isElement() && b.element().equals(readout.element())).map(Map.Entry::getKey).findFirst();
+        if (held.isPresent()) return held.get();
+        Optional<String> stale = before == null ? Optional.empty() : on.inputs().entrySet().stream()
+                .filter(e -> e.getValue() instanceof Button b && b.isElement() && b.element().equals(before))
+                .map(Map.Entry::getKey).findFirst();
+        String field = stale.orElseGet(() -> on.fieldFor(words(shape)));
+        Optional<String> failed = ScreenBook.update(services, screen,
+                s -> s.withInput(field, Button.of(readout.element()).repeated()));
+        return failed.isPresent() ? null : field;
     }
 
     /** The record {@code readout}'s rows are read into, {@code RecentApp}; null when it reads no shape. */

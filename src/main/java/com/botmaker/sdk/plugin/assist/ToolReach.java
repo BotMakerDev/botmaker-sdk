@@ -5,6 +5,8 @@ package com.botmaker.sdk.plugin.assist;
 
 import com.botmaker.plugin.api.assist.AgentContext;
 import com.botmaker.plugin.api.assist.AgentReply;
+import com.botmaker.plugin.api.source.RunParameter;
+import com.botmaker.sdk.api.params.Params;
 import com.botmaker.sdk.api.capture.CaptureSource;
 import com.botmaker.sdk.api.geometry.Point;
 import com.botmaker.sdk.api.geometry.Rect;
@@ -21,6 +23,7 @@ import com.botmaker.sdk.internal.input.Hands;
 import com.botmaker.sdk.internal.screens.ElementMatch;
 import com.botmaker.sdk.internal.screens.FrameTree;
 import com.botmaker.sdk.internal.screens.Reach;
+import com.botmaker.sdk.internal.screens.RowShapes;
 import com.botmaker.sdk.internal.screens.ShadeFit;
 import com.botmaker.sdk.plugin.pictures.FrameCut;
 import com.botmaker.sdk.plugin.pictures.TemplateLibrary;
@@ -60,6 +63,21 @@ record ToolReach(AgentContext context, Path resources, double confidence, Hands 
     @Override
     public Optional<BufferedImage> look() {
         return Frames.look(context);
+    }
+
+    /**
+     * A parameter the map names, {@code Choices::app}, read from the bot's during-a-run values, the only ones that
+     * reach a plugin; {@code null} when it has none.
+     */
+    @Override
+    public Object valueOf(Params.Of<?, ?> parameter) {
+        if (!(parameter instanceof RowShapes.Named named)) return Reach.super.valueOf(parameter);
+        String[] reference = named.source().strip().split("::");
+        if (reference.length != 2) return null;
+        String group = reference[0].substring(reference[0].lastIndexOf('.') + 1);
+        return FxCall.call(() -> context.services().pluginValues().runParameters().stream()
+                .filter(p -> p.group().equals(group) && p.name().equals(reference[1]))
+                .map(RunParameter::value).findFirst().orElse(null));
     }
 
     @Override

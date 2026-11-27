@@ -116,9 +116,12 @@ final class ElementTools {
         Optional<UiTree> tree = readable.get().tree();
         if (tree.isEmpty()) return AgentReply.refused(UNREAD);
         boolean shaped = saved.shape() != null && !saved.shape().isBlank();
-        if (shaped && saved.as() != null && !saved.as().isBlank() && !saved.as().strip().equalsIgnoreCase("readout")) {
-            return AgentReply.refused("A shape is saved as a readout, not " + saved.as().strip() + ". Nothing was "
-                    + "saved.");
+        // A shape is a readout; as a button, its rows are pressed too.
+        boolean pressed = shaped && saved.as() != null && saved.as().strip().equalsIgnoreCase("button");
+        if (shaped && !pressed && saved.as() != null && !saved.as().isBlank()
+                && !saved.as().strip().equalsIgnoreCase("readout")) {
+            return AgentReply.refused("A shape is saved as a readout, or a button pressing its rows, not "
+                    + saved.as().strip() + ". Nothing was saved.");
         }
         ShapeSaves.Parsed parsed = shaped ? ShapeSaves.parse(saved.shape()) : null;
         if (parsed != null && parsed.refusal() != null) return AgentReply.refused(parsed.refusal());
@@ -135,7 +138,7 @@ final class ElementTools {
         Row row = chosen.pick().row();
         String said;
         if (shaped) {
-            said = ShapeSaves.save(context, screen.get(), tree.get(), row.node(), parsed.spec());
+            said = ShapeSaves.save(context, screen.get(), tree.get(), row.node(), parsed.spec(), pressed);
         } else {
             String refused = refusedAsData(saved, row, FxCall.call(() -> ScreenBook.read(services)).screens()
                     .get(screen.get()), tree.get());

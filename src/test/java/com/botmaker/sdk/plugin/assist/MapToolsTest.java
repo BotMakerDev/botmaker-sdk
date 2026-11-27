@@ -263,7 +263,7 @@ class MapToolsTest {
         ScreenGraph graph = ScreenGraph.of(Map.of("HOME", new MapScreen(Setup.named("Home"), Map.of(), readouts)));
         Map<Readout, Optional<String>> shown = Map.of(gems, Optional.of("130"), energy, Optional.empty(),
                 coins, Optional.empty());
-        assertEquals(" Its readouts read: gems \"130\", energy nothing, rolla unreadable, coins nothing (coin_icon "
+        assertEquals(" Its readouts read: gems \"130\", energy nothing, rolla unreadable (words not read), coins nothing (coin_icon "
                         + "is not shown).",
                 MapTools.readings(graph, "HOME", r -> {
                     if (r == rolla) throw new IllegalStateException("words not read");

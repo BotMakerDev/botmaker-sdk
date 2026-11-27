@@ -25,7 +25,7 @@ import java.util.Locale;
  * @param value     the parameter whose value {@link Mode#WHERE} looks for, {@code Choices::app}; null otherwise
  */
 public record Pick(Mode mode, int nth, Order order, ImageTemplate look, int column, Place place,
-                   ShapeField.Of<?, ?> component, Params.Of<?, ?> value) {
+                   ShapeField.Accessor<?, ?> component, Params.Of<?, ?> value) {
 
     /** How many copies a pick presses. */
     public enum Mode {
@@ -129,7 +129,7 @@ public record Pick(Mode mode, int nth, Order order, ImageTemplate look, int colu
      * the top, whose component equals the parameter's value is pressed, and none is pressed, not shown, when no row
      * does or the parameter holds none.
      */
-    public static <S, T, G> Pick where(ShapeField.Of<S, T> component, Params.Of<G, T> value) {
+    public static <S, T, G> Pick where(ShapeField.Accessor<S, T> component, Params.Of<G, T> value) {
         return new Pick(Mode.WHERE, 0, Order.NORTH, null, 0, null, component, value);
     }
 
