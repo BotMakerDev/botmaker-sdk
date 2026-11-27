@@ -43,6 +43,10 @@ import java.util.regex.Pattern;
  *   <li>{@code inside}: the node sits, at any depth, in a node its container finds.</li>
  *   <li>{@code below}: for each node its neighbour finds, the nearest node under it that overlaps it across; of
  *       two as near, the smaller.</li>
+ *   <li>{@code after} / {@code before}: wholly under / above the first node the heading finds: a section's rows.
+ *       No heading after, no node; no heading before, the section runs to the end.</li>
+ *   <li>{@code having}: the node's row holds a node the part finds, its row being itself or its nearest holder that
+ *       holds no other node found.</li>
  *   <li>{@code index}: the one at that place among what the rest found; none past the end.</li>
  * </ul>
  */
@@ -99,6 +103,9 @@ public final class ElementMatch {
             if (element.containing() != null) hits = rows(hits);
             if (element.inside() != null) hits = inside(hits, matches(element.inside()));
             if (element.below() != null) hits = below(hits, matches(element.below()));
+            if (element.after() != null) hits = after(hits, matches(element.after()));
+            if (element.before() != null) hits = before(hits, matches(element.before()));
+            if (element.having() != null) hits = having(hits, matches(element.having()));
             if (element.index() != null) {
                 hits = element.index() < hits.size() ? List.of(hits.get(element.index())) : List.of();
             }
@@ -189,6 +196,45 @@ public final class ElementMatch {
         private List<UiNode> inside(List<UiNode> hits, List<UiNode> containers) {
             Set<UiNode> around = identitySet(containers);
             return hits.stream().filter(hit -> hasAncestor(hit, around, false)).toList();
+        }
+
+        /** The hits wholly under the first heading found; none when it is not on screen. */
+        private static List<UiNode> after(List<UiNode> hits, List<UiNode> headings) {
+            if (headings.isEmpty()) return List.of();
+            Rectangle heading = headings.getFirst().bounds();
+            return hits.stream().filter(hit -> hit.bounds().y >= heading.y + heading.height).toList();
+        }
+
+        /** The hits wholly above the first heading found; every hit when it is not on screen, the list's end. */
+        private static List<UiNode> before(List<UiNode> hits, List<UiNode> headings) {
+            if (headings.isEmpty()) return hits;
+            Rectangle heading = headings.getFirst().bounds();
+            return hits.stream().filter(hit -> hit.bounds().y + hit.bounds().height <= heading.y).toList();
+        }
+
+        /**
+         * The hits whose row holds one of {@code parts}. A hit's row is the nearest tappable node from it up, the row
+         * a person taps; with none, the hit and its holders up to the last that holds no other hit, so a list around
+         * every row never counts as one.
+         */
+        private List<UiNode> having(List<UiNode> hits, List<UiNode> parts) {
+            Set<UiNode> holdingPart = identitySet(parts);
+            for (UiNode part : parts) {
+                for (UiNode up = parents.get(part); up != null; up = parents.get(up)) holdingPart.add(up);
+            }
+            Map<UiNode, Integer> hitsUnder = new IdentityHashMap<>();
+            for (UiNode hit : hits) {
+                for (UiNode at = hit; at != null; at = parents.get(at)) hitsUnder.merge(at, 1, Integer::sum);
+            }
+            return hits.stream().filter(hit -> {
+                for (UiNode at = hit; at != null; at = parents.get(at)) {
+                    if (at.has(Trait.CLICKABLE)) return holdingPart.contains(at);
+                }
+                for (UiNode at = hit; at != null && hitsUnder.get(at) == 1; at = parents.get(at)) {
+                    if (holdingPart.contains(at)) return true;
+                }
+                return false;
+            }).toList();
         }
 
         private List<UiNode> below(List<UiNode> hits, List<UiNode> neighbours) {

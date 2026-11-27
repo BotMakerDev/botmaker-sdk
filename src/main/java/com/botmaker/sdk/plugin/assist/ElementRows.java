@@ -136,6 +136,9 @@ public final class ElementRows {
         if (element.isPassword()) clues.add("a password field");
         if (element.inside() != null) clues.add("inside " + anchor(element.inside()));
         if (element.below() != null) clues.add("below " + anchor(element.below()));
+        if (element.after() != null) clues.add("after " + anchor(element.after()));
+        if (element.before() != null) clues.add("before " + anchor(element.before()));
+        if (element.having() != null) clues.add("its row having " + anchor(element.having()));
         if (element.index() != null) clues.add("number " + (element.index() + 1) + " of those");
         return String.join(", ", clues);
     }

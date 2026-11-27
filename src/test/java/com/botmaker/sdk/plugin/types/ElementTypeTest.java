@@ -41,6 +41,8 @@ class ElementTypeTest {
                 Element.byHolding(Words.of("Apps")).inside(LIST),
                 Element.byContaining(Words.of("backup code")).inside(LIST),
                 Element.textField().below(LIST),
+                // A section's rows of the user's own (2026-11-27): where they sit and what their row holds.
+                Element.byId("title").after(LIST).before(LIST).having(Element.byId("summary")),
                 Element.passwordField(),
                 Element.byText(Words.of("Code")).containing(Words.of("code")).field(),
                 Element.byRole(Role.LINK, Words.of("Pricing")).index(1),
@@ -52,8 +54,8 @@ class ElementTypeTest {
             factories.add(((Method) writer.factory()).getName());
             assertEquals(element, writer.build(writer.components(element)), element.toString());
         }
-        assertEquals(List.of("byId", "byLabel", "byText", "byHolding", "byContaining", "textField", "passwordField",
-                "byText", "byRole", "ofRole"), factories);
+        assertEquals(List.of("byId", "byLabel", "byText", "byHolding", "byContaining", "textField", "byId",
+                "passwordField", "byText", "byRole", "ofRole"), factories);
     }
 
     @Test

@@ -11,6 +11,9 @@ public final class Elements {
     public static final Element SOUND = Element.byId("title").text(Texts.SOUND).inside(SETTINGS_LIST)
             .shot("elements/sound.png");
     public static final Element VOLUME = Element.byId("volume").below(SOUND);
+    /** A recent app's row, the user's own: found by its section and its summary, never by its words. */
+    public static final Element RECENT_APP = Element.byId("title").after(SOUND).before(VOLUME)
+            .having(Element.byId("summary"));
 
     private Elements() {}
 }

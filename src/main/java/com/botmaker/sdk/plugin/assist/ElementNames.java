@@ -79,7 +79,8 @@ public final class ElementNames {
 
     private static boolean byText(Element element) {
         if (element == null) return false;
-        return hasWords(element) || byText(element.inside()) || byText(element.below());
+        return hasWords(element) || byText(element.inside()) || byText(element.below()) || byText(element.after())
+                || byText(element.before()) || byText(element.having());
     }
 
     /** {@code element} with its words, and its anchors', the bot's {@code Texts} constants. */
@@ -89,7 +90,8 @@ public final class ElementNames {
         return new Element(element.id(), constant.apply(element.label()), constant.apply(element.text()),
                 constant.apply(element.holding()), constant.apply(element.containing()), element.isField(),
                 element.isPassword(), inTexts(element.inside(), texts), inTexts(element.below(), texts),
-                element.index(), element.shot(), element.role());
+                element.index(), element.shot(), element.role(), inTexts(element.after(), texts),
+                inTexts(element.before(), texts), inTexts(element.having(), texts));
     }
 
     private static int indexOf(List<UiNode> nodes, UiNode node) {

@@ -15,8 +15,14 @@ import com.botmaker.sdk.api.text.Words;
  * (a Compose screen's tabs are plain views). It is found by clues, every one it names holding of the same thing on
  * screen: its {@link #id}, its {@link #label} (what a screen reader says), its own {@link #text}, the text it is
  * {@link #holding}, the words it is {@link #containing}, whether it is a field, the element it is {@link #inside}, the
- * one it is right {@link #below}, and last its {@link #index} among what the other clues find. 🗺 Screens names a
- * picked input with the fewest clues that find only it.
+ * one it is right {@link #below}, the section it is in ({@link #after}, {@link #before}), what its row is
+ * {@link #having}, and last its {@link #index} among what the other clues find. 🗺 Screens names a picked input with
+ * the fewest clues that find only it.
+ *
+ * <p>The rows of a list that are the user's own, recent apps or friends, are found by where they sit and what they
+ * hold, never by their words: {@code Element.byId("title").after(Elements.RECENTLY_OPENED_APPS)
+ * .before(Elements.GENERAL).having(Element.byId("summary"))}, each node found a copy of a repeated button
+ * (2026-11-27, spec {@code 2026-11-27-user-data-rows-design.md}).
  *
  * <p>A website's page states what each of its parts is, reliably: its {@link #role}, the clue a website's element is
  * found by first, with its label, the name a screen reader says ({@link #byRole}, 2026-11-18). There an element's id is
@@ -46,9 +52,14 @@ import com.botmaker.sdk.api.text.Words;
  * @param shot       a small picture of it, cut when it was picked, that Studio shows; a run never matches it; null for
  *                   none
  * @param role       what a website's element is; null when not a clue, and for every element of an app
+ * @param after      the element it sits anywhere under, a section's heading; null when anywhere
+ * @param before     the element it sits anywhere above, the next section's heading; null when anywhere
+ * @param having     an element its row holds, the row being its nearest holder that holds no other node it finds;
+ *                   null when not a clue
  */
 public record Element(String id, Words label, Words text, Words holding, Words containing, boolean isField,
-                      boolean isPassword, Element inside, Element below, Integer index, String shot, Role role) {
+                      boolean isPassword, Element inside, Element below, Integer index, String shot, Role role,
+                      Element after, Element before, Element having) {
 
     public Element {
         if (id != null && id.isBlank()) id = null;
@@ -61,6 +72,13 @@ public record Element(String id, Words label, Words text, Words holding, Words c
             throw new IllegalArgumentException("An element is a text field or a password's, not both");
         }
         if (index != null && index < 0) throw new IllegalArgumentException("An element's index starts at 0");
+    }
+
+    /** An element found by the clues it names, in no section and by no row. */
+    public Element(String id, Words label, Words text, Words holding, Words containing, boolean isField,
+                   boolean isPassword, Element inside, Element below, Integer index, String shot, Role role) {
+        this(id, label, text, holding, containing, isField, isPassword, inside, below, index, shot, role, null, null,
+                null);
     }
 
     /** An element of an app, found by the clues it names: no role, which only a website states. */
@@ -126,47 +144,49 @@ public record Element(String id, Words label, Words text, Words holding, Words c
     @Link
     public Element id(String id) {
         return new Element(requiredId(id), label, text, holding, containing, isField, isPassword, inside, below,
-                index, shot, role);
+                index, shot, role, after, before, having);
     }
 
     /** This element, called {@code label} too. */
     @Link
     public Element label(Words label) {
         return new Element(id, required(label, "label"), text, holding, containing, isField, isPassword, inside,
-                below, index, shot, role);
+                below, index, shot, role, after, before, having);
     }
 
     /** This element, showing {@code text} too. */
     @Link
     public Element text(Words text) {
         return new Element(id, label, required(text, "text"), holding, containing, isField, isPassword, inside,
-                below, index, shot, role);
+                below, index, shot, role, after, before, having);
     }
 
     /** This element, holding {@code holding} too. */
     @Link
     public Element holding(Words holding) {
         return new Element(id, label, text, required(holding, "holding"), containing, isField, isPassword, inside,
-                below, index, shot, role);
+                below, index, shot, role, after, before, having);
     }
 
     /** This element, its own text or label holding {@code containing} too. */
     @Link
     public Element containing(Words containing) {
         return new Element(id, label, text, holding, required(containing, "containing"), isField, isPassword,
-                inside, below, index, shot, role);
+                inside, below, index, shot, role, after, before, having);
     }
 
     /** This element, a text field Android does not mark a password's. */
     @Link
     public Element field() {
-        return new Element(id, label, text, holding, containing, true, false, inside, below, index, shot, role);
+        return new Element(id, label, text, holding, containing, true, false, inside, below, index, shot, role,
+                after, before, having);
     }
 
     /** This element, a field Android marks a password's. */
     @Link
     public Element password() {
-        return new Element(id, label, text, holding, containing, false, true, inside, below, index, shot, role);
+        return new Element(id, label, text, holding, containing, false, true, inside, below, index, shot, role,
+                after, before, having);
     }
 
     /**
@@ -176,35 +196,66 @@ public record Element(String id, Words label, Words text, Words holding, Words c
     @Link
     public Element inside(Element container) {
         return new Element(id, label, text, holding, containing, isField, isPassword, required(container, "inside"),
-                below, index, shot, role);
+                below, index, shot, role, after, before, having);
     }
 
     /** This element, the nearest one under {@code neighbour}, declared above this one. */
     @Link
     public Element below(Element neighbour) {
         return new Element(id, label, text, holding, containing, isField, isPassword, inside,
-                required(neighbour, "below"), index, shot, role);
+                required(neighbour, "below"), index, shot, role, after, before, having);
+    }
+
+    /**
+     * This element, anywhere under {@code heading}: a section's rows, every one, where {@link #below} is the nearest
+     * one. {@code heading} not on screen, none is. Declared above this one.
+     */
+    @Link
+    public Element after(Element heading) {
+        return new Element(id, label, text, holding, containing, isField, isPassword, inside, below, index, shot, role,
+                required(heading, "after"), before, having);
+    }
+
+    /**
+     * This element, anywhere above {@code heading}: a section ends at the next one's heading. {@code heading} not on
+     * screen, the section runs to the list's end. Declared above this one.
+     */
+    @Link
+    public Element before(Element heading) {
+        return new Element(id, label, text, holding, containing, isField, isPassword, inside, below, index, shot, role,
+                after, required(heading, "before"), having);
+    }
+
+    /**
+     * This element, whose row holds what {@code part} finds: a recent app's title, whose row has a summary, not
+     * <i>See all</i>'s, which has none. Its row is its nearest holder that holds no other node this element finds.
+     * Declared above this one.
+     */
+    @Link
+    public Element having(Element part) {
+        return new Element(id, label, text, holding, containing, isField, isPassword, inside, below, index, shot, role,
+                after, before, required(part, "having"));
     }
 
     /** This element, the {@code index}-th, from 0, of what its other clues find: it breaks when the list changes. */
     @Link
     public Element index(int index) {
         return new Element(id, label, text, holding, containing, isField, isPassword, inside, below, index, shot,
-                role);
+                role, after, before, having);
     }
 
     /** This element, shown in Studio as the picture at {@code path}. */
     @Link
     public Element shot(String path) {
         return new Element(id, label, text, holding, containing, isField, isPassword, inside, below, index, path,
-                role);
+                role, after, before, having);
     }
 
     /** This element, a website's of the role {@code role} too. */
     @Link
     public Element role(Role role) {
         return new Element(id, label, text, holding, containing, isField, isPassword, inside, below, index, shot,
-                required(role, "role"));
+                required(role, "role"), after, before, having);
     }
 
     /**
@@ -221,6 +272,9 @@ public record Element(String id, Words label, Words text, Words holding, Words c
         if (role != null) shown = role.id() + " " + shown;
         if (inside != null) shown += " inside " + inside.shown();
         if (below != null) shown += " below " + below.shown();
+        if (after != null) shown += " after " + after.shown();
+        if (before != null) shown += " before " + before.shown();
+        if (having != null) shown += " having " + having.shown();
         return index == null ? shown : shown + " #" + index;
     }
 

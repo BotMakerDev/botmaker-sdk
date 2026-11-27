@@ -19,6 +19,15 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **A section's rows are found by where they sit, not by their words** (2026-11-27): `Element.after(heading)` and
+  `before(heading)` find every node between two headings, where `below` finds only the nearest one, and
+  `having(part)` keeps those whose row holds the part. A list of the user's own, recent apps or friends, is mapped
+  without naming any of them: `Element.byId("title").after(Elements.RECENTLY_OPENED_APPS).before(Elements.GENERAL)
+  .having(Element.byId("summary"))`, each node a copy of a repeated button.
+
+- **A screen's way back, clicked on 🗺 Screens, goes to the screen it returns to** (2026-11-27): Android Settings'
+  Navigate up only picked its row.
+
 - **A bot names the emulator density its app is laid out at** (2026-11-27): `@SdkValue(SdkValue.Id.DENSITY)
   public static int density()` in `Sdk.java`, in dpi. A run and the look and act tools set it with `wm density`,
   whatever the screen size, and put yours back when they end, as they do the size. Android Settings shows one pane

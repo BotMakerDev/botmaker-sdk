@@ -139,8 +139,12 @@ public final class ElementSaves {
         Rectangle cut = shots.get(element);
         Element inside = element.inside() == null ? null : resolve(element.inside(), shots, known, added, words);
         Element below = element.below() == null ? null : resolve(element.below(), shots, known, added, words);
+        Element after = element.after() == null ? null : resolve(element.after(), shots, known, added, words);
+        Element before = element.before() == null ? null : resolve(element.before(), shots, known, added, words);
+        Element having = element.having() == null ? null : resolve(element.having(), shots, known, added, words);
         Element clues = new Element(element.id(), element.label(), element.text(), element.holding(),
-                element.containing(), element.isField(), element.isPassword(), inside, below, element.index(), null, element.role());
+                element.containing(), element.isField(), element.isPassword(), inside, below, element.index(), null,
+                element.role(), after, before, having);
         for (Element held : known.values()) if (sameClues(held, clues)) return held;
         for (Words said : new Words[] {clues.label(), clues.text(), clues.holding(), clues.containing()}) {
             if (said != null) words.add(said);
