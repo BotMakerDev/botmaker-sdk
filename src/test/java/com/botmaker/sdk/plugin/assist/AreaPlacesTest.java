@@ -175,4 +175,17 @@ class AreaPlacesTest {
         MapScreen unplaced = ElementSaves.withParts(MapScreen.of(Setup.named("Settings")), List.of(part));
         assertNull(MapScreen.insideOf(unplaced.inputs().values().iterator().next()), "no area, no place");
     }
+
+    @Test
+    void aButtonSavedAgainOnceItsAreaIsSurveyedIsPlacedNotCopied() {
+        // Settings' rows were saved before its list was surveyed; saved again, each takes its place (2026-11-28).
+        Element about = Element.byId("title").shot("elements/about_phone.png");
+        Inside inside = Inside.of(BotConstants.input("SETTINGS", "list"), 0.5, 2.7);
+        MapScreen before = MapScreen.of(Setup.named("Settings")).withInput("aboutPhone", Button.of(about).free());
+        ElementSaves.Part part = new ElementSaves.Part(ElementSaves.As.BUTTON, "About phone", about, false,
+                new Rectangle(0, 300, 400, 60), null);
+        MapScreen saved = ElementSaves.withParts(before, List.of(part.in(inside)));
+        assertEquals(List.of("aboutPhone"), List.copyOf(saved.inputs().keySet()));
+        assertEquals(Button.of(about).free().in(inside), saved.inputs().get("aboutPhone"), "its traits kept");
+    }
 }

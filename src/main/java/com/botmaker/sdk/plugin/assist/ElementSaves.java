@@ -326,10 +326,15 @@ public final class ElementSaves {
             Readout readout = Readout.element(element);
             now = switch (part.as()) {
                 case BUTTON -> {
-                    String field = now.fieldFor(field(part));
-                    if (part.in() == null) yield now.withInput(field, button);
+                    if (part.in() == null) yield now.withInput(now.fieldFor(field(part)), button);
+                    // A button the screen has already for this element is placed, its traits kept: saved again
+                    // after its area was surveyed, it is the same part, never a second one.
+                    MapScreen before = now;
+                    Optional<String> had = buttonOf(before, element);
+                    String field = had.orElseGet(() -> before.fieldFor(field(part)));
+                    Button placed = had.map(f -> (Button) before.inputs().get(f)).orElse(button).in(part.in());
                     BotConstants.InputName area = BotConstants.inputName(part.in().area());
-                    MapScreen with = now.withInput(field, button.in(part.in()));
+                    MapScreen with = now.withInput(field, placed);
                     yield area == null ? with : AreaPlaces.below(with, field, area.field());
                 }
                 case READOUT -> now.withReadout(now.fieldFor(field(part)), part.in() == null ? readout
@@ -339,6 +344,13 @@ public final class ElementSaves {
             };
         }
         return now;
+    }
+
+    /** The field of {@code screen}'s button found by {@code element}, if it has one. */
+    private static Optional<String> buttonOf(MapScreen screen, Element element) {
+        return screen.inputs().entrySet().stream()
+                .filter(e -> e.getValue() instanceof Button b && element.equals(b.element()))
+                .map(Map.Entry::getKey).findFirst();
     }
 
     private static String field(Part part) {
