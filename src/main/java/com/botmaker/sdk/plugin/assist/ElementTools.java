@@ -12,8 +12,10 @@ import com.botmaker.sdk.api.text.OcrLanguage;
 import com.botmaker.sdk.api.screens.Element;
 import com.botmaker.sdk.api.screens.Scrolling;
 import com.botmaker.sdk.internal.emulator.ReadableSource;
+import com.botmaker.sdk.internal.screens.ElementMatch;
 import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.Markers;
+import com.botmaker.sdk.internal.screens.Reach;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
 import com.botmaker.sdk.plugin.assist.ElementRows.Row;
 import com.botmaker.sdk.plugin.assist.ElementSaves.As;
@@ -164,9 +166,36 @@ final class ElementTools {
             Pick pick = Boolean.TRUE.equals(saved.data())
                     ? new Pick(new Row(row.kind(), "", row.node(), row.named()), chosen.pick().as()) : chosen.pick();
             said = ElementSaves.save(context, screen.get(), tree.get(), frame.get(), List.of(pick));
+            if (!said.startsWith(ScreenEdits.NOT_WRITTEN) && pick.as() == As.BUTTON
+                    && Reach.switchOf(ElementMatch.in(tree.get()), row.node()).isPresent()) {
+                said = said + " " + FxCall.call(() -> switchFacts(services, screen.get()));
+            }
         }
         return said.startsWith(ScreenEdits.NOT_WRITTEN) ? AgentReply.refused(said) : AgentReply.text(said);
     }
+
+    /**
+     * The {@code @Facts} booleans of {@code screen}'s switches, one per readout of a switch that feeds none yet, in the
+     * group {@link #SWITCHES} and named after its button (2026-11-28, the user's call: a toggle is a game fact).
+     */
+    static String switchFacts(StudioServices services, String screen) {
+        MapScreen on = ScreenBook.read(services).screens().get(screen);
+        if (on == null) return "";
+        StringBuilder said = new StringBuilder();
+        on.readouts().forEach((field, readout) -> {
+            if (!readout.isSwitch() || readout.fact() != null || !field.endsWith("On")) return;
+            String name = field.substring(0, field.length() - 2);
+            AgentReply fact = MapEdits.addFact(new MapEdits.AddFact(screen, name, MapEdits.FactKind.SHOWN, field,
+                    SWITCHES, null), services);
+            String text = fact.parts().isEmpty() ? "" : fact.parts().getFirst().text();
+            said.append(said.isEmpty() ? "" : " ").append(fact.isRefused()
+                    ? "Its switch is read by " + screen + "." + field + ", but no fact was made of it: " + text : text);
+        });
+        return said.toString();
+    }
+
+    /** The {@code @Facts} group a switch's state is kept in. */
+    static final String SWITCHES = "Switches";
 
     /**
      * Why {@code row} is not saved while {@code data} is not given: its words, which find it, hold a number, most often

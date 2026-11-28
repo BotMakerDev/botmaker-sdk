@@ -5,6 +5,7 @@ package com.botmaker.sdk.plugin.assist;
 
 import com.botmaker.sdk.api.screens.Button;
 import com.botmaker.sdk.api.screens.Element;
+import com.botmaker.sdk.api.screens.Readout;
 import com.botmaker.sdk.api.screens.Setup;
 import com.botmaker.sdk.api.text.Words;
 import com.botmaker.sdk.internal.screens.MapScreen;
@@ -63,6 +64,21 @@ class ElementSavesTest {
         MapScreen settings = ElementSaves.withParts(MapScreen.of(Setup.named("Settings")), planned.parts());
         assertEquals(Button.of(planned.constants().get(0).element()), settings.inputs().get("battery"));
         assertEquals(Button.of(planned.constants().get(1).element()), settings.inputs().get("sound"));
+    }
+
+    /** A toggle saved as a button brings the readout of whether it is on, which save_element makes a fact of. */
+    @Test
+    void aSwitchSavedAsAButtonIsReadToo() {
+        Planned planned = plan(SETTINGS, Map.of(), pick(SETTINGS, "Toggle \"Wi‑Fi\"", As.BUTTON),
+                pick(SETTINGS, "Button \"Battery\"", As.BUTTON));
+        assertTrue(planned.parts().get(0).isSwitch(), "its node is checkable");
+        assertFalse(planned.parts().get(1).isSwitch());
+        MapScreen settings = ElementSaves.withParts(MapScreen.of(Setup.named("Settings")), planned.parts());
+        String button = settings.inputs().keySet().stream().filter(f -> !f.equals("battery")).findFirst().orElseThrow();
+        Readout read = settings.readouts().get(ElementSaves.switchField(button));
+        assertEquals(Readout.checked(planned.constants().get(0).element()), read, settings.readouts().toString());
+        assertEquals(1, settings.readouts().size(), "the plain button is read by nothing");
+        assertEquals(1, ElementSaves.withParts(settings, planned.parts()).readouts().size(), "read once, saved again");
     }
 
     @Test

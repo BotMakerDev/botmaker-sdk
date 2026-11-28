@@ -1024,11 +1024,11 @@ class SdkAssistTest {
         assertEquals(Scroll.wheel(-3), list.scroll());
         assertTrue(list.isTried());
 
-        // Engineer, opened from Home, covers it and has no way back: a walk presses no key (2026-11-03), so the try
+        // Engineer, opened from Home, covers it and has no way back, and a desktop game has no Back key, so the try
         // is refused until the game is back on Home.
         AgentReply covering = tryOne("screen", "Home", "picture", "gold", "info", true, "desktop", true,
                 "settleMs", 0);
-        assertTrue(covering.isRefused() && text(covering).contains("a walk presses no key"), text(covering));
+        assertTrue(covering.isRefused() && text(covering).contains("the game has no Back key"), text(covering));
         agent.frame = homeAlone;
         AgentReply still = tryOne("screen", "Home", "picture", "gold", "info", true, "desktop", true,
                 "settleMs", 0);
@@ -1746,6 +1746,13 @@ class SdkAssistTest {
         run("edit_map", "screen", "Shop", "action", "use_as_back", "picture", "coin");
         assertEquals(BotConstants.input("SHOP", "coin"), screen("SHOP").back());
         assertEquals(List.of("close", "coin"), fields("SHOP"), "the way back it had is an input again");
+        // A key the screen has no field for: made one, and the way back (Android's Back, 2026-11-28).
+        assertTrue(text(run("edit_map", "screen", "Shop", "action", "use_as_back", "key", "Escape"))
+                .contains("is the way back"));
+        assertEquals("keyEsc", fields("SHOP").getLast());
+        assertEquals(BotConstants.input("SHOP", "keyEsc"), screen("SHOP").back());
+        assertTrue(run("edit_map", "screen", "Shop", "action", "use_as_back", "key", "Nokey").isRefused());
+        run("edit_map", "screen", "Shop", "action", "use_as_back", "picture", "coin");
         assertTrue(run("edit_map", "screen", "Shop", "action", "rename", "name", "home").isRefused(),
                 "a name another screen has");
         assertTrue(run("edit_map", "screen", "Home", "action", "delete").isRefused(), "screens are reached from it");

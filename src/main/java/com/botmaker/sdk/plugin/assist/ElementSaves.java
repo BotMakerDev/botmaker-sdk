@@ -15,7 +15,9 @@ import com.botmaker.sdk.api.screens.Readout;
 import com.botmaker.sdk.api.screens.Scrolling;
 import com.botmaker.sdk.api.text.Words;
 import com.botmaker.sdk.internal.bot.SdkValues;
+import com.botmaker.sdk.internal.screens.ElementMatch;
 import com.botmaker.sdk.internal.screens.MapScreen;
+import com.botmaker.sdk.internal.screens.Reach;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
 import com.botmaker.sdk.plugin.assist.ElementNames.Named;
 import com.botmaker.sdk.plugin.assist.ElementRows.Row;
@@ -91,16 +93,27 @@ public final class ElementSaves {
      * What one pick writes on the screen: its element, read by {@code words} for a field's name; {@code bounds} where it
      * shows on the frame (null: off it), {@code in} its place in one of the screen's scrolling areas (null: none).
      */
-    record Part(As as, String words, Element element, boolean repeated, Rectangle bounds, AreaPlaces.Placed in) {
+    record Part(As as, String words, Element element, boolean repeated, Rectangle bounds, AreaPlaces.Placed in,
+                boolean isSwitch) {
 
         Part(As as, String words, Element element, boolean repeated) {
-            this(as, words, element, repeated, null, null);
+            this(as, words, element, repeated, null, null, false);
+        }
+
+        /** A part that holds no switch. */
+        Part(As as, String words, Element element, boolean repeated, Rectangle bounds, AreaPlaces.Placed in) {
+            this(as, words, element, repeated, bounds, in, false);
         }
 
         /** This part, placed in an area's content. */
         Part in(AreaPlaces.Placed placed) {
-            return new Part(as, words, element, repeated, bounds, placed);
+            return new Part(as, words, element, repeated, bounds, placed, isSwitch);
         }
+    }
+
+    /** The name of the readout a switch saved as a button is read by: its button's field, then "On". */
+    static String switchField(String button) {
+        return button + "On";
     }
 
     /**
@@ -120,6 +133,7 @@ public final class ElementSaves {
         List<Part> parts = new ArrayList<>();
         Set<Words> words = new LinkedHashSet<>();
         List<String> warnings = new ArrayList<>();
+        ElementMatch.Matcher nodes = ElementMatch.in(tree);
         List<Optional<Named>> names = picks.stream().map(p -> ElementNames.name(p.row().node(), tree, texts)).toList();
         // A row ticked is cut a shot even when another ticked row names it as an anchor first.
         Map<Element, Rectangle> shots = new HashMap<>();
@@ -137,7 +151,7 @@ public final class ElementSaves {
             Element element = resolve(named.get().element(), shots, known, added, words);
             Rectangle shown = pick.row().node().bounds().intersection(frame);
             parts.add(new Part(pick.as(), pick.row().words(), element, named.get().repeated(),
-                    shown.isEmpty() ? null : shown, null));
+                    shown.isEmpty() ? null : shown, null, Reach.switchOf(nodes, pick.row().node()).isPresent()));
             if (named.get().byText()) warnings.add(pick.row().said() + ": " + ElementRows.byTextWarning());
             if (named.get().byIndex()) {
                 warnings.add(pick.row().said() + ": told apart by its place only, it breaks when the list changes.");
@@ -328,7 +342,7 @@ public final class ElementSaves {
                 // A button the screen has already for this element is kept, its traits too, when the save places it:
                 // saved again once its area was surveyed, it is the same part, never a second one.
                 case BUTTON -> part.in() != null && buttonOf(now, element).isPresent() ? now
-                        : now.withInput(now.fieldFor(field(part)), button);
+                        : switched(now.withInput(now.fieldFor(field(part)), button), part);
                 case READOUT -> now.withReadout(now.fieldFor(field(part)), Readout.element(element));
                 case MARKER -> now.setup(x -> x.elements().contains(element) ? x : x.elements(plus(x.elements(),
                         element)));
@@ -338,6 +352,18 @@ public final class ElementSaves {
             }
         }
         return now;
+    }
+
+    /**
+     * {@code screen} with, for a button that holds a switch, the readout of whether it is on: a toggle is a game fact
+     * (2026-11-28, the user's call), which save_element then keeps in a {@code @Facts} group.
+     */
+    private static MapScreen switched(MapScreen screen, Part part) {
+        if (!part.isSwitch()) return screen;
+        String button = buttonOf(screen, part.element()).orElseThrow();
+        String field = switchField(button);
+        return screen.readouts().containsKey(field) ? screen
+                : screen.withReadout(field, Readout.checked(part.element()));
     }
 
     /** The field of {@code screen}'s button found by {@code element}, if it has one. */
@@ -360,7 +386,8 @@ public final class ElementSaves {
     private static String described(Part part) {
         String what = part.words().isBlank() ? "an element" : "\"" + part.words() + "\"";
         return what + switch (part.as()) {
-            case BUTTON -> part.repeated() ? " as a repeated button" : " as a button";
+            case BUTTON -> part.repeated() ? " as a repeated button"
+                    : part.isSwitch() ? " as a switch, read whether it is on" : " as a button";
             case MARKER -> " tells it";
             case READOUT -> " is read on it";
         } + (part.in() == null ? "" : ", placed in its scrolling area");

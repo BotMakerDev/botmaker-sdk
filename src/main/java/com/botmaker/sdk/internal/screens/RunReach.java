@@ -341,6 +341,17 @@ public final class RunReach implements Reach {
         return true;
     }
 
+    @Override
+    public boolean hasSystemBack() {
+        return Source.current() != null && Source.current().base() instanceof EmulatorSource;
+    }
+
+    @Override
+    public String inFront() {
+        return Source.current() != null && Source.current().base() instanceof EmulatorSource device
+                ? device.focusedPackage() : "";
+    }
+
     /** Asked once a second at most: a walk plans by it for each way back, and each ask is a shell call. */
     @Override
     public String windowOverPage() {

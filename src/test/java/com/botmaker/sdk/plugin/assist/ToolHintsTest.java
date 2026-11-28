@@ -10,6 +10,7 @@ import java.awt.image.BufferedImage;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** What a refusal adds so the next call is right: the name meant, the pixels a box is in (2026-11-28). */
@@ -36,5 +37,14 @@ class ToolHintsTest {
         assertEquals("", PictureTools.shrunkHint(shown, new Rect(1500, 900, 100, 100)), "outside the shrunk shot");
         assertEquals("", PictureTools.shrunkHint(new BufferedImage(400, 300, BufferedImage.TYPE_INT_RGB),
                 new Rect(10, 10, 40, 40)), "a small game is never shrunk");
+    }
+
+    /** Play Protect's ← opened the Play Store: another app, no screen of Settings; its own search is Settings'. */
+    @Test
+    void anotherPackageInFrontIsAnotherApp() {
+        assertTrue(MapTools.sameApp("com.android.settings", "com.android.settings"));
+        assertTrue(MapTools.sameApp("com.android.settings", "com.android.settings.intelligence"));
+        assertFalse(MapTools.sameApp("com.android.settings", "com.android.vending"));
+        assertFalse(MapTools.sameApp("com.android.settings", "com.android.settingsx"));
     }
 }

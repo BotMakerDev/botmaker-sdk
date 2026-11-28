@@ -616,6 +616,11 @@ class ScreenTypesTest {
         Readout volume = Readout.element(Element.byId("volume"));
         assertEquals(volume, roundTrip(ScreenTypes.READOUT_ELEMENT_SHAPE, volume));
         assertFalse(ScreenTypes.READOUT_TEXT_SHAPE.rebuilds(volume));
+        // A toggle read as a fact (2026-11-28): whether its switch is on, never its text.
+        Readout airplane = Readout.checked(Element.byId("switch_widget")).into(ScreenTypes.fact("Switches::airplane"));
+        assertEquals(airplane, roundTrip(ScreenTypes.READOUT_CHECKED_SHAPE, airplane));
+        assertFalse(ScreenTypes.READOUT_ELEMENT_SHAPE.rebuilds(airplane), "an element's text is no switch");
+        assertFalse(ScreenTypes.READOUT_CHECKED_SHAPE.rebuilds(volume));
         // A row of the user's own read whole into a shape (2026-11-27).
         Readout recent = Readout.element(sound).fields(
                 ShapeField.of(ScreenTypes.component("Shapes.RecentApp::name"), Readout.element(Element.byId("title"))),

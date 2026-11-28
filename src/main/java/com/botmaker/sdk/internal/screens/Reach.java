@@ -43,6 +43,7 @@ import com.botmaker.sdk.internal.ocr.LineMatch;
 import com.botmaker.sdk.internal.ocr.OcrEngine;
 import com.botmaker.sdk.internal.vision.DigitReader;
 import com.botmaker.sdk.internal.vision.TemplateCache;
+import com.botmaker.shared.emulator.tree.Trait;
 import com.botmaker.shared.emulator.tree.UiNode;
 import org.opencv.core.Mat;
 
@@ -294,6 +295,10 @@ public interface Reach {
     default Optional<String> readout(Readout readout, BufferedImage frame) {
         // A row is read whole, as a shape: rows gives it, never as text.
         if (readout != null && readout.isShaped()) return Optional.empty();
+        if (readout != null && readout.isSwitch()) {
+            // A switch reads as shown while on: a boolean fact holds its state (2026-11-28).
+            return switchOn(readout, frame).filter(on -> on).map(on -> "on");
+        }
         if (readout != null && readout.element() != null) {
             return onlyOne(readout.element(), elements(readout.element(), frame)).map(Reach::said)
                     .filter(text -> !text.isEmpty());
@@ -435,6 +440,39 @@ public interface Reach {
         return read.stream().map(shape).toList();
     }
 
+    /**
+     * Whether the switch {@code readout} reads is on, on {@code frame}; empty when its element is not found once, or it
+     * reads no switch: unknown, never off.
+     */
+    default Optional<Boolean> switchOn(Readout readout, BufferedImage frame) {
+        if (readout == null || !readout.isSwitch()) return Optional.empty();
+        if (!readsTrees()) {
+            stop(ElementMatch.named(readout.element()) + ": this target shows no tree; a switch is read only in an app's");
+            return Optional.empty();
+        }
+        return treeOn(frame).flatMap(tree -> onlyOne(readout.element(), tree.matches(readout.element()))
+                .flatMap(node -> switchOf(tree, node))).map(widget -> widget.has(Trait.CHECKED));
+    }
+
+    /**
+     * The switch {@code node} stands for: it, a node inside it, or one inside the row a person taps around it (a
+     * settings row's title and its switch widget side by side, 2026-11-28); empty when that row holds none.
+     */
+    static Optional<UiNode> switchOf(ElementMatch.Matcher tree, UiNode node) {
+        Optional<UiNode> inside = checkable(node);
+        if (inside.isPresent() || node.has(Trait.CLICKABLE)) return inside;
+        // Only the row a person taps: a list or a page around it holds other rows' switches.
+        for (UiNode at = tree.parentOf(node); at != null; at = tree.parentOf(at)) {
+            if (at.has(Trait.CLICKABLE)) return checkable(at);
+        }
+        return Optional.empty();
+    }
+
+    private static Optional<UiNode> checkable(UiNode node) {
+        if (node.has(Trait.CHECKABLE)) return Optional.of(node);
+        return node.children().stream().map(Reach::checkable).flatMap(Optional::stream).findFirst();
+    }
+
     /** What an app's node says: its text, else its label, stripped. */
     private static String said(UiNode node) {
         return node.text().isBlank() ? node.label().strip() : node.text().strip();
@@ -484,6 +522,19 @@ public interface Reach {
     /** Presses the platform's own Back; false, and nothing pressed, where there is none. */
     default boolean systemBack() {
         return false;
+    }
+
+    /**
+     * Whether the platform has its own Back ({@link #systemBack}): Android's. A walk presses it on a page only when no
+     * way without a key leads on (2026-11-28).
+     */
+    default boolean hasSystemBack() {
+        return false;
+    }
+
+    /** The app in front, Android's package of the window in focus; {@code ""} where it cannot be read. */
+    default String inFront() {
+        return "";
     }
 
     /**

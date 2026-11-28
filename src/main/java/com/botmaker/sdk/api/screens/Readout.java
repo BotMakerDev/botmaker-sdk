@@ -50,10 +50,11 @@ import java.util.Objects;
  *                   component each; empty to read its text
  * @param picture    the picture each copy of which is one row, on a game drawn as pictures ({@link #each}); null
  *                   for a readout of an area or an element
+ * @param isChecked  whether it reads whether its element's switch is on ({@link #checked}); never for an area
  */
 public record Readout(Area area, DigitSet digits, boolean isSubject, Element element, boolean isMarking,
                       boolean isAbsent, Params.Of<?, ?> fact, Duration staleAfter, List<ShapeField> fields,
-                      ImageTemplate picture)
+                      ImageTemplate picture, boolean isChecked)
         implements ScreenPart {
 
     /** How long a reading holds when its readout says nothing: one hour. */
@@ -63,7 +64,8 @@ public record Readout(Area area, DigitSet digits, boolean isSubject, Element ele
         if (picture != null && (element != null || area != null)) {
             throw new IllegalArgumentException("A readout reads each copy of a picture, an area or an element: one");
         }
-        fields = fields == null || element == null && picture == null ? List.of() : List.copyOf(fields);
+        if (element == null) isChecked = false;
+        fields = fields == null || element == null && picture == null || isChecked ? List.of() : List.copyOf(fields);
         if (element == null || isAbsent) isMarking = false;
         if (element == null) isAbsent = false;
         // Rows of the user's own change: they tell nothing of their screen.
@@ -75,7 +77,22 @@ public record Readout(Area area, DigitSet digits, boolean isSubject, Element ele
 
     /** A readout of {@code area}, {@code digits} and {@code element}, telling nothing and feeding no fact. */
     private Readout(Area area, DigitSet digits, Element element) {
-        this(area, digits, false, element, false, false, null, null, List.of(), null);
+        this(area, digits, false, element, false, false, null, null, List.of(), null, false);
+    }
+
+    /**
+     * Whether {@code element}'s switch is on, its node or one inside it checked (2026-11-28): a toggle as a game fact,
+     * {@code Readout.checked(Elements.AIRPLANE_MODE).into(Device::airplaneMode)}. It reads as shown while on, so a
+     * {@code boolean} fact holds the switch's state; read only while its screen shows the element.
+     */
+    public static Readout checked(Element element) {
+        if (element == null) throw new IllegalArgumentException("A readout of a switch needs its element");
+        return new Readout(null, null, false, element, false, false, null, null, List.of(), null, true);
+    }
+
+    /** Whether it reads whether its element's switch is on ({@link #checked}), not its text. */
+    public boolean isSwitch() {
+        return isChecked;
     }
 
     /** The words {@code area} shows, read by OCR. */
@@ -103,30 +120,30 @@ public record Readout(Area area, DigitSet digits, boolean isSubject, Element ele
      */
     public static Readout each(ImageTemplate picture) {
         if (picture == null) throw new IllegalArgumentException("A readout of each copy needs the picture");
-        return new Readout(null, null, false, null, false, false, null, null, List.of(), picture);
+        return new Readout(null, null, false, null, false, false, null, null, List.of(), picture, false);
     }
 
     /** This readout, naming which one its screen shows: the hero's name on a hero's page. */
     @Link
     public Readout subject() {
-        return new Readout(area, digits, true, element, isMarking, isAbsent, fact, staleAfter, fields, picture);
+        return new Readout(area, digits, true, element, isMarking, isAbsent, fact, staleAfter, fields, picture, isChecked);
     }
 
     /** This readout of an element, telling its screen: in the tree while the app shows it. An area's stays as it is. */
     @Link
     public Readout marking() {
-        return new Readout(area, digits, isSubject, element, true, false, fact, staleAfter, fields, picture);
+        return new Readout(area, digits, isSubject, element, true, false, fact, staleAfter, fields, picture, isChecked);
     }
 
     /** This readout of an element, telling its screen apart from one alike by never being in the tree there. */
     @Link
     public Readout absent() {
-        return new Readout(area, digits, isSubject, element, false, true, fact, staleAfter, fields, picture);
+        return new Readout(area, digits, isSubject, element, false, true, fact, staleAfter, fields, picture, isChecked);
     }
 
     /** This readout, telling nothing of its screen: neither {@link #marking} nor {@link #absent}. */
     public Readout unmarked() {
-        return new Readout(area, digits, isSubject, element, false, false, fact, staleAfter, fields, picture);
+        return new Readout(area, digits, isSubject, element, false, false, fact, staleAfter, fields, picture, isChecked);
     }
 
     /**
@@ -135,7 +152,7 @@ public record Readout(Area area, DigitSet digits, boolean isSubject, Element ele
      */
     public <G, T> Readout into(Params.Of<G, T> fact) {
         return new Readout(area, digits, isSubject, element, isMarking, isAbsent,
-                Objects.requireNonNull(fact, "fact"), staleAfter, fields, picture);
+                Objects.requireNonNull(fact, "fact"), staleAfter, fields, picture, isChecked);
     }
 
     /** This readout's reading, holding {@code holds} before the fact is unknown again; it means nothing without {@link #into}. */
@@ -143,7 +160,7 @@ public record Readout(Area area, DigitSet digits, boolean isSubject, Element ele
         if (holds != null && (holds.isNegative() || holds.isZero())) {
             throw new IllegalArgumentException("A reading holds a time above zero, not " + holds);
         }
-        return new Readout(area, digits, isSubject, element, isMarking, isAbsent, fact, holds, fields, picture);
+        return new Readout(area, digits, isSubject, element, isMarking, isAbsent, fact, holds, fields, picture, isChecked);
     }
 
     /**
@@ -173,7 +190,7 @@ public record Readout(Area area, DigitSet digits, boolean isSubject, Element ele
         }
         List<ShapeField> all = new ArrayList<>(fields);
         all.addAll(Arrays.asList(more));
-        return new Readout(area, digits, isSubject, element, isMarking, isAbsent, fact, staleAfter, all, picture);
+        return new Readout(area, digits, isSubject, element, isMarking, isAbsent, fact, staleAfter, all, picture, isChecked);
     }
 
     /** Whether each row it finds is read whole into a shape: {@link #fields}. */
@@ -191,7 +208,7 @@ public record Readout(Area area, DigitSet digits, boolean isSubject, Element ele
      * {@code ", each row in 2 fields"} and {@code ", subject"}.
      */
     public String label() {
-        String kind = element != null ? "element " + element.shown()
+        String kind = element != null ? (isChecked ? "switch " : "element ") + element.shown()
                 : picture != null ? "each " + picture.id()
                 : digits == null ? "text" : "digits " + digits.name();
         return kind + (fields.isEmpty() ? "" : ", each row in " + fields.size() + " fields")

@@ -408,7 +408,7 @@ final class MapEdits {
      * The method of a {@code @Facts} group a run keeps {@code fact} in, and, for a fact read off the app, the screen's
      * readout made to feed it: {@code .into(Group::name)}, then {@code .staleAfter(…)} (2026-11-06).
      */
-    private static AgentReply addFact(AddFact fact, StudioServices services) {
+    static AgentReply addFact(AddFact fact, StudioServices services) {
         String group = has(fact.group()) ? fact.group().strip() : "Progress";
         String name = has(fact.name()) ? fact.name().strip() : "";
         if (fact.holds() == null) return AgentReply.refused("A fact holds text, number, shown or flag.");
@@ -524,6 +524,12 @@ final class MapEdits {
                     screen, field, ScreenEdits.untried(on.inputs().get(field)))));
             case RemoveInput remove -> onInput(remove, graph, screen, on,
                     field -> said(ScreenEdits.setInput(services, screen, field, null)));
+            // A key the screen has no field for yet (Android's Back, Escape) is made its way back as a new one.
+            case UseAsBack back when has(back.key()) && !has(back.picture()) && field(on, back).isEmpty() ->
+                    Combo.named(back.key().strip())
+                            .map(combo -> said(ScreenEdits.useKeyAsBack(services, screen, combo)))
+                            .orElseGet(() -> AgentReply.refused("\"" + back.key().strip() + "\" is no key: Escape, "
+                                    + "which is Android's Back on an emulator. Nothing was written."));
             case UseAsBack back -> onInput(back, graph, screen, on,
                     field -> said(ScreenEdits.useAsBack(services, screen, field)));
             case InputWhen when -> onInput(when, graph, screen, on,

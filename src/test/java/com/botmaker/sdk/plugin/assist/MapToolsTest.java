@@ -314,4 +314,38 @@ class MapToolsTest {
             throw new IllegalStateException("no matcher");
         }));
     }
+
+    /** A switch, its press flipping it once: pressed again, it is set back as it was, and that is said. */
+    @Test
+    void aSwitchTriedIsFlippedThenSetBack() {
+        boolean[] on = {true};
+        int[] presses = {0};
+        BooleanSupplier press = () -> {
+            presses[0]++;
+            on[0] = !on[0];
+            return true;
+        };
+        on[0] = false; // the press try_input made, off from on
+        MapTools.Switched switched = MapTools.switched(() -> Optional.of(on[0]), press, true, "airplane", 0);
+        assertEquals(null, switched.unrestored());
+        assertEquals("flips its switch off, pressed again and back on", switched.note());
+        assertEquals(1, presses[0], "pressed again once");
+        assertTrue(on[0], "the device ends as it started");
+    }
+
+    /** A switch the second press does not set back stops the call, saying how it reads now. */
+    @Test
+    void aSwitchNotSetBackStopsAndSaysHowItReads() {
+        boolean[] on = {true};
+        MapTools.Switched stuck = MapTools.switched(() -> Optional.of(on[0]), () -> true, false, "airplane", 0);
+        assertEquals(null, stuck.note());
+        assertTrue(stuck.unrestored().contains("airplane turned its switch on, but pressing it again did not turn "
+                + "it back: it now reads on"), stuck.unrestored());
+        assertTrue(stuck.unrestored().contains("Set it back to off"), stuck.unrestored());
+        MapTools.Switched still = MapTools.switched(() -> Optional.of(false), () -> true, false, "airplane", 0);
+        assertEquals("pressed, but its switch did not flip: it reads off", still.note());
+        MapTools.Switched gone = MapTools.switched(Optional::empty, () -> true, false, "airplane", 0);
+        assertEquals(null, gone.note(), "unknown is never a switch that did not flip");
+        assertTrue(gone.unrestored().contains("whether it turned on is not known"), gone.unrestored());
+    }
 }

@@ -87,7 +87,7 @@ public final class ScreenTypes implements TypeHolder {
                 PLACE_BELOW_SHAPE, PLACE_BELOW_WORDS_SHAPE, PLACE_LEFT_OF_SHAPE, PLACE_LEFT_OF_WORDS_SHAPE, PLACE_RIGHT_OF_SHAPE,
                 PLACE_RIGHT_OF_WORDS_SHAPE, PLACE_NEAREST_SHAPE, PLACE_NEAREST_WORDS_SHAPE, PLACE_BETWEEN_SHAPE,
                 PLACE_BETWEEN_WORDS_SHAPE, BUTTON_CYCLING_SHAPE, HOTKEY_KEY_SHAPE, HOTKEY_COMBO_SHAPE, CUSTOM_SHAPE, CAPTION_SHAPE,
-                READOUT_TEXT_SHAPE, READOUT_DIGITS_SHAPE, READOUT_ELEMENT_SHAPE, READOUT_EACH_SHAPE, SHAPE_FIELD_SHAPE, MARK_PICTURE_SHAPE, MARK_TEXT_SHAPE,
+                READOUT_TEXT_SHAPE, READOUT_DIGITS_SHAPE, READOUT_ELEMENT_SHAPE, READOUT_CHECKED_SHAPE, READOUT_EACH_SHAPE, SHAPE_FIELD_SHAPE, MARK_PICTURE_SHAPE, MARK_TEXT_SHAPE,
                 MARK_ELEMENT_SHAPE, TEXT_BUTTON_SHAPE, STRIP_SHAPE, SCROLLING_SHAPE, INSIDE_ELEMENT_SHAPE,
                 INSIDE_PICTURE_SHAPE, AREA_FRAME_SHAPE,
                 BESIDE_SHAPE, NODE_SHAPE, TREE_SHAPE, SCROLL_SHAPE, SCROLL_DRAG_SHAPE, PICK_FIRST_SHAPE, PICK_NTH_SHAPE, PICK_EACH_SHAPE,
@@ -349,6 +349,10 @@ public final class ScreenTypes implements TypeHolder {
     /** {@code Readout.element(Element)}: an app's text read from the screen's tree, and the same link. */
     public static final DeclaredCall<Readout> READOUT_ELEMENT_SHAPE = feeding(ComponentType.part(Readout.class)
             .<Element, Readout>writtenAs(Readout::element));
+
+    /** {@code Readout.checked(Element)}: whether an app's switch is on (2026-11-28), and the same link. */
+    public static final DeclaredCall<Readout> READOUT_CHECKED_SHAPE = feeding(ComponentType.part(Readout.class)
+            .<Element, Readout>writtenAs(Readout::checked));
 
     /** {@code Readout.digits(Area, DigitSet)}: a number read with one of the bot's {@code Digits}, and the same link. */
     public static final DeclaredCall<Readout> READOUT_DIGITS_SHAPE = feeding(ComponentType.part(Readout.class)

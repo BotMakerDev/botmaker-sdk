@@ -11,6 +11,7 @@ import com.botmaker.plugin.api.source.RunParameter;
 import com.botmaker.sdk.internal.params.ParamCheck;
 import com.botmaker.plugin.toolkit.ManagedSet;
 import com.botmaker.sdk.api.geometry.Point;
+import com.botmaker.sdk.api.input.Combo;
 import com.botmaker.sdk.api.geometry.Rect;
 import com.botmaker.sdk.api.screens.Area;
 import com.botmaker.sdk.api.screens.Beside;
@@ -411,6 +412,24 @@ public final class ScreenEdits {
                         BotConstants.input(constant, field)))
                         .withInput(field, untried(s.input(field).orElseThrow()))),
                 field + " is the way back.");
+    }
+
+    /**
+     * Makes {@code combo} {@code constant}'s way back, a key field of its own: a walk presses it only when no way
+     * without a key leads on (2026-11-28). A way back it had that was no field of its own is an untried input again.
+     */
+    public static String useKeyAsBack(StudioServices services, String constant, Combo combo) {
+        String[] field = {null};
+        Optional<String> failed = ScreenBook.update(services, constant, s -> {
+            field[0] = s.inputs().entrySet().stream().filter(e -> e.getValue() instanceof Hotkey key
+                    && combo.equals(key.combo())).map(Map.Entry::getKey).findFirst()
+                    .orElseGet(() -> s.fieldFor("key " + combo.caps()));
+            MapScreen kept = keepBack(s);
+            MapScreen held = kept.inputs().containsKey(field[0]) ? kept : kept.withInput(field[0],
+                    Hotkey.of(combo).tried());
+            return held.setup(x -> x.back(BotConstants.input(constant, field[0])));
+        });
+        return said(failed, combo.caps() + " is the way back, pressed only when no way without a key leads on.");
     }
 
     /** {@code screen} with its way back, when that is no field of its own, one of its inputs untried. */

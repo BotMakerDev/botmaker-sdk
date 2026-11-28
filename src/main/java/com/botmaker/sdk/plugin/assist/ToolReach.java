@@ -27,6 +27,7 @@ import com.botmaker.sdk.internal.screens.Reach;
 import com.botmaker.sdk.internal.screens.RowShapes;
 import com.botmaker.sdk.internal.screens.ShadeFit;
 import com.botmaker.sdk.plugin.pictures.FrameCut;
+import com.botmaker.sdk.internal.emulator.EmulatorSource;
 import com.botmaker.sdk.plugin.pictures.TemplateLibrary;
 
 import javax.imageio.ImageIO;
@@ -268,6 +269,24 @@ record ToolReach(AgentContext context, Path resources, double confidence, Hands 
     @Override
     public void keys(Combo combo) {
         hands.keys(combo);
+    }
+
+    /** Android's Back on the emulator the tools reach; none elsewhere. */
+    @Override
+    public boolean systemBack() {
+        if (!(readable instanceof EmulatorSource device)) return false;
+        device.back();
+        return true;
+    }
+
+    @Override
+    public boolean hasSystemBack() {
+        return readable instanceof EmulatorSource;
+    }
+
+    @Override
+    public String inFront() {
+        return readable instanceof EmulatorSource device ? device.focusedPackage() : "";
     }
 
     @Override

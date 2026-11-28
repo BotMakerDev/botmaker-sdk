@@ -127,6 +127,12 @@ class ScreenWalkTest {
          * {@link #leads}).
          */
         boolean windowOverPage;
+        /** Whether a key closes the popup shown. */
+        boolean keyCloses;
+        /** Whether the platform has its own Back, Android's. */
+        boolean hasBack;
+        /** The app in front, as Android names it. */
+        String front = "";
         /** A picture drawn only from a time on, after its screen's marker: a menu fading in. */
         final Map<String, Long> drawnAt = new HashMap<>();
 
@@ -178,7 +184,8 @@ class ScreenWalkTest {
                 return;
             }
             if (popup != null) {
-                if (what.equals("click close_x") && closes || what.equals("back")) popup = null;
+                if (what.equals("click close_x") && closes || what.equals("back")
+                        || keyCloses && what.startsWith("key ")) popup = null;
                 return;
             }
             String shown = reveals.get(key);
@@ -207,6 +214,16 @@ class ScreenWalkTest {
             did("back");
             windowOverPage = false;
             return true;
+        }
+
+        @Override
+        public boolean hasSystemBack() {
+            return hasBack;
+        }
+
+        @Override
+        public String inFront() {
+            return front;
         }
 
         @Override
@@ -660,7 +677,7 @@ class ScreenWalkTest {
         ScreenWalk.Result walked = go(game, "ENGINEER", new ArrayList<>());
 
         assertEquals(ScreenWalk.Outcome.MISSING, walked.outcome(), walked.why());
-        assertTrue(walked.why().contains("a walk presses no key: map the button that does it"), walked.why());
+        assertTrue(walked.why().contains("the game has no Back key: map the button that does it"), walked.why());
         assertEquals(List.of(), game.done);
     }
 
@@ -680,9 +697,9 @@ class ScreenWalkTest {
         assertEquals(List.of("back", "click engineer"), game.done);
     }
 
-    /** On a page Android's Back is never pressed: on Settings' first page it sent the app behind the launcher. */
+    /** Where the platform has no Back (a desktop game), a page's way back with none is pressed by nothing. */
     @Test
-    void aWayBackWithNoInputOnAPageNeverPressesAndroidsBack() {
+    void aWayBackWithNoInputWithoutABackKeyPressesNothing() {
         Game game = new Game("CAMPAIGN", campaignWithNoBack());
         game.leads.put("CAMPAIGN back", "HOME");
 
@@ -692,18 +709,66 @@ class ScreenWalkTest {
         assertEquals(List.of(), game.done);
     }
 
+    /** On a page with no other way back, Android's Back is pressed, last (2026-11-28, the user's call). */
     @Test
-    void aWayThatIsAKeyIsNeverTaken() {
+    void aWayBackWithNoInputOnAPagePressesAndroidsBackWhenNothingElseLeads() {
+        Game game = new Game("CAMPAIGN", campaignWithNoBack());
+        game.hasBack = true;
+        game.leads.put("CAMPAIGN back", "HOME");
+
+        ScreenWalk.Result walked = go(game, "ENGINEER", new ArrayList<>());
+
+        assertEquals(ScreenWalk.Outcome.ARRIVED, walked.outcome(), walked.why());
+        assertEquals(List.of("back", "click engineer"), game.done);
+    }
+
+    /** A way without a key wins over Android's Back, which is the walk's last choice. */
+    @Test
+    void theCloseButtonIsPreferredToAndroidsBack() {
+        Game game = new Game("MAP", campaignWithNoBack());
+        game.hasBack = true;
+        game.leads.put("CAMPAIGN back", "HOME");
+        game.shows.get("CAMPAIGN").add("close_x");
+        game.leads.put("CAMPAIGN click close_x", "HOME");
+
+        ScreenWalk.Result walked = new ScreenWalk(game.map.withClose(click("close_x")), game, STEP_MS, null)
+                .go("ENGINEER", null);
+
+        assertEquals(ScreenWalk.Outcome.ARRIVED, walked.outcome(), walked.why());
+        assertEquals(List.of("click back", "click close_x", "click engineer"), game.done);
+    }
+
+    /** A key way is taken when no way without a key leads there: Escape out of a menu (2026-11-28). */
+    @Test
+    void aWayThatIsAKeyIsTakenWhenNoOtherLeads() {
+        Game game = new Game("MAP", mapBackByEscape());
+        game.leads.put("MAP key ESCAPE", "CAMPAIGN");
+
+        ScreenWalk.Result walked = go(game, "HOME", new ArrayList<>());
+
+        assertEquals(ScreenWalk.Outcome.ARRIVED, walked.outcome(), walked.why());
+        assertEquals(List.of("key ESCAPE", "click back"), game.done);
+    }
+
+    /** A key that lands off the map ends the walk MISSING, saying what is in front: the map's gap, not a stuck game. */
+    @Test
+    void aKeyThatLandsOffTheMapIsMissingWithWhatIsInFront() {
+        Game game = new Game("MAP", mapBackByEscape());
+        game.leads.put("MAP key ESCAPE", "LAUNCHER");
+        game.front = "com.android.launcher3";
+
+        ScreenWalk.Result walked = go(game, "HOME", new ArrayList<>());
+
+        assertEquals(ScreenWalk.Outcome.MISSING, walked.outcome(), walked.why());
+        assertTrue(walked.why().contains("key Esc on Map left the bot's map: com.android.launcher3 is in front"),
+                walked.why());
+    }
+
+    private static ScreenGraph mapBackByEscape() {
         Map<String, MapScreen> screens = screens();
         screens.put("MAP", screen(Setup.named("Map").markers(marks("map_title")).from(ref("CAMPAIGN", "map"))
                 .back(MapFixtures.key(Key.ESCAPE))));
-        Game game = new Game("MAP", ScreenGraph.of(screens));
-
-        ScreenWalk.Result walked = new ScreenWalk(game.map.withClose(click("close_x")), game, STEP_MS, null)
-                .go("HOME", null);
-
-        assertEquals(ScreenWalk.Outcome.MISSING, walked.outcome(), walked.why());
-        assertEquals(List.of(), game.done, "no key pressed, and the close button is no way for a mapped key");
+        return ScreenGraph.of(screens);
     }
 
     @Test
@@ -745,6 +810,22 @@ class ScreenWalkTest {
 
         assertEquals(ScreenWalk.Outcome.ARRIVED, walked.outcome());
         assertEquals(List.of("click close_x", "click campaign"), game.done);
+    }
+
+    /** A popup whose only way out is a key is closed by it: the key is the last thing tried (2026-11-28). */
+    @Test
+    void aPopupWhoseOnlyWayOutIsAKeyIsClosedByIt() {
+        Map<String, MapScreen> screens = screens();
+        screens.put("NEWS", screen(Setup.named("News").markers(marks("news")).back(MapFixtures.key(Key.ESCAPE))
+                .popup()));
+        Game game = new Game("HOME", ScreenGraph.of(screens));
+        game.popup = "NEWS";
+        game.keyCloses = true;
+
+        ScreenWalk.Result walked = go(game, "CAMPAIGN", new ArrayList<>());
+
+        assertEquals(ScreenWalk.Outcome.ARRIVED, walked.outcome(), walked.why());
+        assertEquals(List.of("key ESCAPE", "click campaign"), game.done);
     }
 
     @Test

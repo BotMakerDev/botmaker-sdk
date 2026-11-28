@@ -55,6 +55,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BiFunction;
+import java.util.function.BooleanSupplier;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
@@ -530,6 +531,10 @@ final class MapTools {
                     + "tell whether " + field + " leaves it. Cut its marker first (crop_pictures, marker true, with "
                     + "screen " + name + "). Nothing was done.");
         }
+        String appBefore = inFront(context);
+        // A switch is a fact: it is read before, flipped by the press, and set back (2026-11-28, the user's call).
+        Readout toggle = button == null || notches != 0 ? null : on.readouts().get(ElementSaves.switchField(field));
+        Optional<Boolean> wasOn = toggle == null ? Optional.empty() : switchOn(context, toggle);
         ActTools.Entered first = base instanceof TextButton words
                 ? ActTools.enterText(context, screen, words, input.desktop(), settle, FrameChange.ANSWER_SHARE)
                 : ActTools.enter(context, screen, byPicture ? what : null, notches, button, pick, strip.orElse(null),
@@ -603,6 +608,12 @@ final class MapTools {
         // Explore, 2026-11-03); a change over much of it with them still there is a popup over it, or the screen
         // changed in place, which landed and stayed tell apart.
         if (!flashed && (left || entered.share() >= SCREEN_SHARE)) {
+            // Another app in front is no screen of this one: Play Protect's ← opened the Play Store, and its page was
+            // recorded as a screen named after the arrow (2026-11-28). Named by opens, it is mapped as the flow's.
+            String app = opens == null ? inFront(context) : "";
+            if (!appBefore.isEmpty() && !app.isEmpty() && !sameApp(appBefore, app)) {
+                return Tried.left(entered.reply().and(AgentReply.text(leftApp(context, field, appBefore, app, name))));
+            }
             // The screen opens names first, when the map has it and its marker shows.
             Optional<String> named = opens == null ? Optional.empty() : ScreenBook.find(graph, opens)
                     .filter(c -> !c.equals(screen));
@@ -645,12 +656,123 @@ final class MapTools {
                         entered.after(), entered.took())));
             }
         }
+        if (wasOn.isPresent()) {
+            Switched switched = switched(context, button, toggle, wasOn.get(), field);
+            if (switched.unrestored() != null) {
+                return Tried.left(entered.reply().and(AgentReply.refused(switched.unrestored())));
+            }
+            AgentReply said = noted(services, screen, field, written.tried(), switched.note(), ask);
+            return new Tried(up(context, entered.reply().and(said), screen, input), true);
+        }
         boolean changed = FrameChange.box(entered.before(), entered.after(), entered.motion()).isPresent();
         AgentReply said = noted(services, screen, field, written.tried(),
                 changed ? "changes this screen in place" : "no visible effect", ask);
         return new Tried(up(context, entered.reply().and(changed ? said.and(AgentReply.text("Cut, with screen " + name
                 + ", each new input it shows (another state of a toggle, a tab's buttons): they are untried in turn."))
                 : said), screen, input), true);
+    }
+
+    /**
+     * What a switch's press did: {@code note} what try_input writes of it, or {@code unrestored} why it stops, the
+     * switch left otherwise than it was.
+     */
+    record Switched(String note, String unrestored) {
+    }
+
+    /** {@code button}'s switch, read by {@code toggle} and {@code was} before its press, flipped and set back. */
+    private static Switched switched(AgentContext context, Button button, Readout toggle, boolean was, String field) {
+        return switched(() -> switchOn(context, toggle), () -> ToolReach.of(context)
+                .flatMap(reach -> reach.look().map(frame -> reach.perform(button, frame))).orElse(false),
+                was, field, OPENS_WAIT_MS);
+    }
+
+    /**
+     * A switch {@code reading} gives, {@code was} before its press: waited on until it flips, then pressed again by
+     * {@code pressAgain} and waited on until it reads {@code was}, each wait up to {@code waitMs}. The device ends as
+     * it started, or the answer says how it is now.
+     */
+    static Switched switched(Supplier<Optional<Boolean>> reading, BooleanSupplier pressAgain, boolean was,
+                             String field, long waitMs) {
+        Optional<Boolean> flipped = switchUntil(reading, !was, waitMs);
+        if (flipped.isEmpty()) {
+            // Unknown is no "did not flip": a flip that lands later would leave it changed.
+            return new Switched(null, field + " was pressed, and its switch is no longer found, so whether it "
+                    + "turned " + onOff(!was) + " is not known. Nothing was written. Look, and set it back to "
+                    + onOff(was) + " before going on.");
+        }
+        if (!flipped.equals(Optional.of(!was))) {
+            return new Switched("pressed, but its switch did not flip: it reads " + reading(flipped), null);
+        }
+        Optional<Boolean> back = pressAgain.getAsBoolean() ? switchUntil(reading, was, waitMs) : flipped;
+        if (!back.equals(Optional.of(was))) {
+            return new Switched(null, field + " turned its switch " + onOff(!was) + ", but pressing it again did not "
+                    + "turn it back: it now reads " + reading(back) + ". Nothing was written. Set it back to "
+                    + onOff(was) + " before going on.");
+        }
+        return new Switched("flips its switch " + onOff(!was) + ", pressed again and back " + onOff(was), null);
+    }
+
+    /** {@code reading} once it reads {@code want}, or its last within {@code waitMs}. */
+    private static Optional<Boolean> switchUntil(Supplier<Optional<Boolean>> reading, boolean want, long waitMs) {
+        long deadline = System.nanoTime() + waitMs * 1_000_000;
+        Optional<Boolean> now = reading.get();
+        while (!now.equals(Optional.of(want)) && System.nanoTime() < deadline) {
+            try {
+                Thread.sleep(POLL_MS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                break;
+            }
+            now = reading.get();
+        }
+        return now;
+    }
+
+    /** Whether {@code toggle}'s switch is on now; empty when it is not found. */
+    private static Optional<Boolean> switchOn(AgentContext context, Readout toggle) {
+        return ToolReach.of(context).flatMap(reach -> reach.look().flatMap(frame -> reach.switchOn(toggle, frame)));
+    }
+
+    private static String onOff(boolean on) {
+        return on ? "on" : "off";
+    }
+
+    private static String reading(Optional<Boolean> on) {
+        return on.map(MapTools::onOff).orElse("nothing, its switch not found");
+    }
+
+    /** The app in front of the game the tools reach, Android's package; {@code ""} where none is read. */
+    private static String inFront(AgentContext context) {
+        return ToolReach.of(context).map(ToolReach::inFront).orElse("");
+    }
+
+    /** Whether {@code now} is {@code was}'s app: the same package, or one under it (Settings' own search). */
+    static boolean sameApp(String was, String now) {
+        return now.equals(was) || now.startsWith(was + ".");
+    }
+
+    /**
+     * What a press that brought {@code app} in front of {@code was} says, nothing written: Android's Back pressed to
+     * come back, and whether it did within {@link #OPENS_WAIT_MS}; then never, or opens to map that app's screen.
+     */
+    private static String leftApp(AgentContext context, String field, String was, String app, String name) {
+        boolean back = ToolReach.of(context).map(ToolReach::systemBack).orElse(false);
+        long deadline = System.nanoTime() + OPENS_WAIT_MS * 1_000_000;
+        boolean home = false;
+        while (back && !home && System.nanoTime() < deadline) {
+            try {
+                Thread.sleep(POLL_MS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                break;
+            }
+            home = sameApp(was, inFront(context));
+        }
+        return "Nothing was written: " + field + " left " + was + " for " + app + ". " + (home
+                ? "Android's Back brought it back; look that it is on " + name + "."
+                : back ? "Android's Back did not bring it back: look where it is." : "Go back to " + name + ".")
+                + " Give never (why) when it is never to be pressed, or opens, the name that app's page shows, to map "
+                + "it as a screen of the flow.";
     }
 
     /**

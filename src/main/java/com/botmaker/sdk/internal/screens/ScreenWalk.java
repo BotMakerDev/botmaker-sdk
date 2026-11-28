@@ -389,7 +389,7 @@ public final class ScreenWalk {
             if (frame.isEmpty()) return new Result(Outcome.STUCK, null, List.of(), "The game shows no frame.");
             if (!perform(edge, frame.get())) {
                 return new Result(Outcome.MISSING, edge.from(), List.of(), edge.label() + " is not on "
-                        + graph.shown(edge.from()) + (edge.via() == null && close == null && !reach.backClosesWindow()
+                        + graph.shown(edge.from()) + (edge.via() == null && close == null && !reach.hasSystemBack()
                         ? ": no close button is "
                         + "mapped for a way back with none." : "."));
             }
@@ -423,6 +423,7 @@ public final class ScreenWalk {
         String unmarked = null;    // a screen reached that has no marker to tell it by
         String left = null;        // the screen the step to it was done on
         String uncovered = null;   // what cleared an overlay the map lacks, said once arrived
+        String keyedFrom = null;   // the key the last step pressed, and on what screen; null for a press
         boolean lookedAgain = false;
         boolean waited = false;    // for a game still opening, once
         // Each step that misses may be tried once more before it counts as landing elsewhere.
@@ -461,6 +462,13 @@ public final class ScreenWalk {
                     here = whereOn(loaded.get(), null);
                 }
             }
+            if (here.isEmpty() && keyedFrom != null) {
+                // A key is the walk's last resort: one that lands off the map is the map's gap, said where it landed.
+                String front = reach.inFront();
+                return new Result(Outcome.MISSING, at, walked, keyedFrom + " left the bot's map"
+                        + (front.isEmpty() ? "" : ": " + front + " is in front") + ". Map where it lands, or map "
+                        + "a button for that way.");
+            }
             if (here.isEmpty()) {
                 return new Result(Outcome.STUCK, at, walked, reach.frozen().orElse("The game shows no screen of the "
                         + "bot's map" + (at == null ? "." : "; it was last on " + graph.shown(at) + ".")));
@@ -494,11 +502,16 @@ public final class ScreenWalk {
             }
             String from = at;
             BufferedImage seen = frame.get();
-            Predicate<ScreenGraph.Edge> known = edge -> !missed.contains(edge) && !strayed.contains(edge)
-                    && allowed.test(edge) && keyless(edge);
+            Predicate<ScreenGraph.Edge> tried = edge -> !missed.contains(edge) && !strayed.contains(edge)
+                    && allowed.test(edge);
+            Predicate<ScreenGraph.Edge> known = tried.and(this::keyless);
+            // A key, or the platform's Back on a page, only when no way without one leads there (2026-11-28, the
+            // user's call: the old no-key rule came from a game whose Escape quit it).
+            Predicate<ScreenGraph.Edge> keyed = tried.and(this::pressable);
             Optional<List<ScreenGraph.Edge>> path = graph.pathTo(at, target,
                             known.and(edge -> open(edge, from, seen, false)))
-                    .or(() -> graph.pathTo(from, target, known.and(edge -> open(edge, from, seen, true))));
+                    .or(() -> graph.pathTo(from, target, known.and(edge -> open(edge, from, seen, true))))
+                    .or(() -> graph.pathTo(from, target, keyed.and(edge -> open(edge, from, seen, true))));
             // A website's page two presses away or more is opened by its address: one load, no slower than one press.
             // A dialog has no route, so it is pressed to; once only, so a page that shows another screen is pressed to.
             // Presses only: what the site does on its own between them (a page loading) costs no press.
@@ -528,11 +541,15 @@ public final class ScreenWalk {
                 return blocked(at, target, missed, strayed, walked);
             }
             ScreenGraph.Edge next = path.get().getFirst();
+            keyedFrom = byKey(next) ? (next.via() == null ? "Back" : next.label()) + " on " + graph.shown(from) : null;
             if (!perform(next, seen)) {
+                keyedFrom = null;
                 missed.add(next);    // another way, or why none
                 continue;
             }
             if (arrives(next, seen)) {
+                // The key landed on the map: a blank look after it is the screen drawing, not the key leaving.
+                keyedFrom = null;
                 // Read again from the next look: a way back may land on another screen than the map's parent.
                 at = next.to();
                 // A tab whose button has no Selected look yet is as unmarked: nothing tells it either.
@@ -1016,7 +1033,7 @@ public final class ScreenWalk {
      * text only a body gives, or the name of the bot's own code, as Studio holds it, which it cannot run.
      */
     public static boolean walkable(Input via) {
-        if (via.locked() != null || via instanceof Hotkey) return false;
+        if (via.locked() != null) return false;
         if (via instanceof Button button && button.isTyped()) return false;
         return !(via instanceof Custom custom && custom.method() instanceof NamedMethod);
     }
@@ -1028,11 +1045,25 @@ public final class ScreenWalk {
     }
 
     /**
-     * A way back with no input: the usual close button, else Android's own Back while a popup or a dialog has the
-     * focus, which it closes. On a page Back is never pressed: it can send the whole app behind the launcher.
+     * Whether {@code edge} can be taken at all, a key or the platform's Back included: a way back with no input needs
+     * the close button or a Back to press. Taken only when no {@link #keyless} way leads on.
+     */
+    private boolean pressable(ScreenGraph.Edge edge) {
+        return keyless(edge) || edge.via() != null || reach.hasSystemBack();
+    }
+
+    /** Whether {@code edge} is pressed by a key: a key way, or a way back with none taken by the platform's Back. */
+    private boolean byKey(ScreenGraph.Edge edge) {
+        return !edge.onItsOwn() && (edge.via() instanceof Hotkey || edge.via() == null && close == null);
+    }
+
+    /**
+     * A way back with no input: the usual close button, else the platform's own Back (Android's). A walk takes it on a
+     * page only when nothing without a key leads on ({@link #keyless}): Back on an app's first page can send the whole
+     * app behind the launcher, which the next look tells as off the map.
      */
     private boolean backWithNone(BufferedImage frame) {
-        return close != null ? reach.perform(close, frame) : reach.backClosesWindow() && reach.systemBack();
+        return close != null ? reach.perform(close, frame) : reach.systemBack();
     }
 
     /** Whether {@code edge} goes through a text field whose text only a body gives: no walk types it. */
@@ -1064,11 +1095,11 @@ public final class ScreenWalk {
                            List<String> walked) {
         Predicate<ScreenGraph.Edge> tried = edge -> !missed.contains(edge) && !strayed.contains(edge)
                 && allowed.test(edge);
-        Predicate<ScreenGraph.Edge> known = tried.and(this::keyless);
+        Predicate<ScreenGraph.Edge> known = tried.and(this::pressable);
         String to = graph.shown(target);
         if (graph.pathTo(at, target, known).isEmpty() && graph.pathTo(at, target, tried).isPresent()) {
-            return new Result(Outcome.MISSING, at, walked, "The way to " + to + " takes a key or a way back with no "
-                    + "button, and a walk presses no key: map the button that does it.");
+            return new Result(Outcome.MISSING, at, walked, "The way to " + to + " takes a way back with no button, "
+                    + "and the game has no Back key: map the button that does it, or use_as_back a key.");
         }
         Predicate<ScreenGraph.Edge> unlocked = edge -> edge.via() == null || edge.via().locked() == null;
         Optional<List<ScreenGraph.Edge>> typing = graph.pathTo(at, target, known.and(unlocked))
@@ -1323,12 +1354,14 @@ public final class ScreenWalk {
     private Optional<BufferedImage> close(String popup, BufferedImage frame) {
         Markers shows = graph.markers(popup);
         // Never the bot's own code either: closing a popup may happen inside any wait, in another input's press.
-        Input way = graph.backOf(popup).map(ScreenGraph.Edge::via)
-                .filter(via -> !(via instanceof Hotkey || via instanceof Custom)).orElse(null);
+        Input mapped = graph.backOf(popup).map(ScreenGraph.Edge::via).orElse(null);
+        Input way = mapped instanceof Hotkey || mapped instanceof Custom ? null : mapped;
         Input pressed = way != null && reach.perform(way, frame) ? way
                 : close != null && reach.perform(close, frame) ? close : null;
         // Android's own Back closes a popup or a dialog that has the focus: pressed when the map has nothing for it.
         if (pressed == null && close == null && reach.backClosesWindow() && reach.systemBack()) return reach.look();
+        // Its key way back last, when nothing without a key closes it (2026-11-28).
+        if (pressed == null && mapped instanceof Hotkey key && reach.perform(key, frame)) pressed = key;
         if (pressed == null) {
             throw new Stayed(graph.shown(popup) + " shows no way out of the map (" + (way == null ? "none mapped"
                     : way.label() + " not found") + "): map its close button.");

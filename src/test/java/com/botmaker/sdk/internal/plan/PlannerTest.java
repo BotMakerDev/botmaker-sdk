@@ -608,7 +608,7 @@ class PlannerTest {
     }
 
     @Test
-    void aKeyOrALockIsNoWayThere() {
+    void aLockIsNoWayThereAndAKeyIs() {
         Goal goal = unmet();
         on("SHOP", "sell", press("sell").serves(goal));
         on("VAULT", "open", press("open").serves(goal));
@@ -620,7 +620,8 @@ class PlannerTest {
 
         Round round = Planner.round(new PlanModel(Plan.of(Plan.tier(goal)), ScreenGraph.of(screens), records(), "HOME"));
 
-        assertEquals(new Why.Blocked(Block.NO_WAY_THERE), why(round, "SHOP.sell"));
+        // A walk takes a key way last (2026-11-28), so a screen only a key leads to is reached.
+        assertEquals(new Why.Ready(), why(round, "SHOP.sell"));
         assertEquals(new Why.Blocked(Block.NO_WAY_THERE), why(round, "VAULT.open"));
     }
 

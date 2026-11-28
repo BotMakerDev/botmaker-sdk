@@ -19,6 +19,20 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **A toggle is a fact; keys come last; a press that leaves the app is said** (2026-11-28, from mapping Android Settings):
+  - `Readout.checked(element)` reads whether the switch in an element's row is on, so a `boolean` fact holds its
+    state. `save_element` on a row holding a switch writes, beside its button, that readout (`<button>On`) and a
+    `Switches` fact read off it.
+  - `try_input` on such a button reads the switch, presses, waits for it to flip, presses again and waits for it to
+    read as before. A switch that does not come back stops the call and says how it reads now.
+  - A walk takes a key (a `Hotkey` way, or a way back by Escape, Android's Back) only when no way without one leads
+    there. A screen only a key reaches is now planned. A key that lands off the map ends the walk saying what is in
+    front.
+  - A popup whose only way out is a key is closed by it, after its buttons and Android's Back.
+  - `edit_map use_as_back` takes `key`: `Escape` makes that key the screen's way back.
+  - `try_input` reads the app in front before and after a press. A press that opens another app writes nothing: it
+    says "left <app> for <package>", presses Android's Back to come back, and offers `never` or `opens`.
+
 - **The assistant's map tools answer more precisely** (2026-11-28, from mapping Android Settings):
   - `read_map` checks a list row against its area's whole content, cut to the content's width, so a row's shot no longer reads as missing.
   - A marker set that sits inside another names every part it could make absent.

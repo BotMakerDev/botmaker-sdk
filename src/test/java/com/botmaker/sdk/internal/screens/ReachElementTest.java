@@ -180,6 +180,41 @@ class ReachElementTest {
     /** Another shape, which no readout of a {@link RecentApp} may mix in. */
     record Badge(String label) {}
 
+    /** A settings row whose switch, a node inside it, is {@code checked}. */
+    static String airplane(boolean checked) {
+        return """
+                <hierarchy rotation="0">
+                  <node text="" resource-id="" class="android.widget.LinearLayout" package="com.android.settings" content-desc="" clickable="true" bounds="[0,600][1080,800]">
+                    <node text="Airplane mode" resource-id="android:id/title" class="android.widget.TextView" package="com.android.settings" content-desc="" clickable="false" bounds="[63,650][700,720]" />
+                    <node text="" resource-id="android:id/switch_widget" class="android.widget.Switch" package="com.android.settings" content-desc="" checkable="true" checked="%s" clickable="false" bounds="[900,650][1000,720]" />
+                  </node>
+                </hierarchy>
+                """.formatted(checked);
+    }
+
+    /** A toggle is a fact: its readout reads "on" while its row's switch is checked, nothing while it is off. */
+    @Test
+    void aSwitchReadsWhetherItIsOn() {
+        Readout airplane = Readout.checked(Element.byText(words("Airplane mode")));
+        App on = new App(UiTree.parse(airplane(true)));
+        App off = new App(UiTree.parse(airplane(false)));
+        assertEquals(Optional.of("on"), on.readout(airplane, frame()));
+        assertEquals(Optional.empty(), off.readout(airplane, frame()), "off reads as nothing shown: a false boolean");
+        assertEquals(Optional.of(true), on.switchOn(airplane, frame()));
+        assertEquals(Optional.of(false), off.switchOn(airplane, frame()));
+        assertEquals(Optional.empty(), on.switchOn(Readout.checked(Element.byText(words("Bluetooth"))), frame()),
+                "a switch not found is unknown, never off");
+        App page = new App(UiTree.parse(airplane(true).replace("<hierarchy rotation=\"0\">", """
+                <hierarchy rotation="0">
+                  <node text="" resource-id="com.android.settings:id/recycler_view" class="androidx.recyclerview.widget.RecyclerView" package="com.android.settings" content-desc="" clickable="false" bounds="[0,500][1080,800]">
+                  <node text="Network" resource-id="android:id/header" class="android.widget.TextView" package="com.android.settings" content-desc="" clickable="false" bounds="[0,500][1080,580]" />""")
+                .replace("</hierarchy>", "</node></hierarchy>")));
+        assertEquals(Optional.empty(), page.switchOn(Readout.checked(Element.byText(words("Network"))), frame()),
+                "a header in no row a person taps holds no other row's switch");
+        assertTrue(airplane.isSwitch());
+        assertEquals("switch " + airplane.element().shown(), airplane.label());
+    }
+
     @Test
     void eachRowIsReadWholeIntoItsShape() {
         App app = new App(UiTree.parse(ElementSectionsTest.APPS));
