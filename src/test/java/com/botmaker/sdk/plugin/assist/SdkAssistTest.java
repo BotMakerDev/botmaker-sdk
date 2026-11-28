@@ -1646,6 +1646,17 @@ class SdkAssistTest {
                 "the way back is no input to try");
     }
 
+    /** A screen that shows by itself after another (a page after a phone's approval) is added with no input. */
+    @Test
+    void aScreenThatFollowsByItselfIsAddedWithNoInput() {
+        put("HOME", MapFixtures.screen(Setup.named("Home")));
+        assertTrue(ScreenEdits.newScreenAfter(host, "HOME", "Terms").startsWith("Added Terms as Screens.TERMS"));
+        assertTrue(screen("TERMS").ways().getFirst().isOnItsOwn(), "it follows Home on its own");
+        assertNull(screen("TERMS").fromInput(), "no input of Home opens it");
+        assertTrue(ScreenEdits.newScreenAfter(host, "HOME", "Terms").startsWith(ScreenEdits.NOT_WRITTEN),
+                "a name the map has is refused");
+    }
+
     /** A card moved on 🗺 Screens keeps its corner in Screens.java; Tidy takes every corner out (2026-10-15). */
     @Test
     void cardsMovedByHandKeepTheirPlace() {

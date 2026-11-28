@@ -332,7 +332,7 @@ final class MapEdits {
     }
 
 
-    @Describe("a new screen an input of screen opens (added untried)")
+    @Describe("a new screen an input of screen opens; no input: shows by itself")
     record NewScreen(String screen, String name,
                      @Describe(value = "", optional = true) String picture,
                      @Describe(value = "", optional = true) Integer scroll,
@@ -1102,6 +1102,10 @@ final class MapEdits {
 
     /** new_screen: a screen under {@code parent}, opened by the input named, put on {@code parent} when it lacks it. */
     private static AgentReply newScreen(NewScreen edit, ScreenGraph graph, String parent, AgentContext context) {
+        // No input at all: it shows by itself after parent (a page after an approval on the user's phone).
+        if (!has(edit.picture()) && !has(edit.key()) && edit.scroll() == null) {
+            return said(ScreenEdits.newScreenAfter(context.services(), parent, edit.name()));
+        }
         String unnamed = unnamed(edit);
         if (unnamed != null) return AgentReply.refused(unnamed);
         Optional<String> held = field(graph.screens().get(parent), edit);

@@ -19,6 +19,8 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **edit_map's new_screen with no input adds a screen that shows by itself** (2026-11-28): one that follows its screen
+  on its own (Google's terms page after the user approves the sign-in on their phone), as add_way's `none` way would.
 - **try_input types into a field that types a parameter** (2026-11-28, the user's call): a step's `types` is typed
   in the field this once and never saved in the map, and its `secret`, a secret's name only (`google:a@b.c`), is
   typed by BotMaker's sign-in door on the instance the bot reads. The tool reads no parameter of the bot: such a field

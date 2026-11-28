@@ -723,6 +723,28 @@ public final class ScreenEdits {
     }
 
     /**
+     * Adds a screen the game calls {@code name} that shows by itself after {@code after}, with no input: a page after
+     * the user's approval elsewhere, a loading screen.
+     */
+    public static String newScreenAfter(StudioServices services, String after, String name) {
+        if (name == null || !MapTools.isName(name.strip())) return NOT_WRITTEN + "name it in plain words, on one line.";
+        ScreenGraph graph = ScreenBook.read(services);
+        if (ScreenBook.find(graph, name.strip()).isPresent()) {
+            return NOT_WRITTEN + "the map has " + name.strip() + " already.";
+        }
+        MapScreen before = graph.screens().get(after);
+        if (before == null) return NOT_WRITTEN + "no screen " + after + " in the map.";
+        if (before.isPopup()) {
+            return NOT_WRITTEN + graph.shown(after) + " is a popup, opened by the game itself: it is followed by no "
+                    + "screen of the tree.";
+        }
+        String constant = ScreenBook.constantFor(graph, name.strip());
+        MapScreen made = MapScreen.of(Setup.named(name.strip()).after(BotConstants.screen(after)));
+        return said(ScreenBook.add(services, constant, made), "Added " + name.strip() + " as Screens." + constant
+                + ", shown by itself after " + graph.shown(after) + ": it owes its marker.");
+    }
+
+    /**
      * Makes {@code to}'s way in through {@code from}'s field {@code viaField} open only while {@code when} answers
      * true — a method reference, {@code Firestone::eventOn}, or a test of a fact ({@link #condition}) — or always,
      * {@code when} {@code null}.
