@@ -19,6 +19,13 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **try_input types into a field that types a parameter** (2026-11-28, the user's call): a step's `types` is typed
+  in the field this once and never saved in the map, and its `secret`, a secret's name only (`google:a@b.c`), is
+  typed by BotMaker's sign-in door on the instance the bot reads. The tool reads no parameter of the bot: such a field
+  pressed with neither is refused instead of clicked untyped and recorded wrong, text into a secret field and a secret
+  into a plain one are refused too (`ActTools.Typing`, `typingRefusal`).
+- **A Google account its instance holds already is dealt last** (2026-11-28, the user's call, `AccountPool.left`):
+  the Google sign-in bot is dealt one Android lacks first, signing in one it holds doing nothing.
 - **The 🗺 Screens window comes back after a reload** (2026-11-28, `SdkWindows`, `ScreenMap.reopen`): a dev Reload
   or a rebuilt SDK jar closes it before the old classes go and opens it again on the view and screen it showed,
   instead of leaving a window that failed at its next view (`NoClassDefFoundError: GoalsView`).

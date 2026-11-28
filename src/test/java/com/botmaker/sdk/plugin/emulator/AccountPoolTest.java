@@ -35,6 +35,20 @@ class AccountPoolTest {
     private static final Account UNLINKED = Account.of(GAME, "third");
 
     /**
+     * The Google sign-in bot is dealt a Google account its instance does not hold yet, one it holds last (2026-11-28,
+     * the user's call): signing in one Android holds already does nothing.
+     */
+    @Test
+    void aGoogleAccountTheInstanceHoldsIsDealtLast() {
+        Account held = Account.google("one@gmail.com");
+        Account fresh = Account.google("new@gmail.com");
+        assertEquals(List.of(fresh, held, Account.none()),
+                AccountPool.left(List.of(held, fresh, Account.none()), Optional.of(ONE), PC));
+        assertEquals(List.of(fresh, held), AccountPool.left(List.of(held, fresh), Optional.of(TWO), PC),
+                "held by another instance: left for it, after the rest");
+    }
+
+    /**
      * The dealer's walk over this one pool: each place in order, dealt the first account left for it that no row before
      * it holds, no account shared by all; a place with none left is no row.
      */

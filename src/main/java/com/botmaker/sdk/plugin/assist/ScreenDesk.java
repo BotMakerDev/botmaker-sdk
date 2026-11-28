@@ -101,7 +101,7 @@ public final class ScreenDesk {
         Integer notches = input instanceof Strip strip && strip.scroll() != null ? strip.scroll().notches() : null;
         String key = input instanceof Hotkey hotkey && hotkey.combo() != null ? hotkey.combo().caps() : null;
         MapTools.Try asked = new MapTools.Try(constant, List.of(new MapTools.Step(picture, notches,
-                key == null ? how.match() : null, key, opens, null, null, input.isInfo() ? true : null)),
+                key == null ? how.match() : null, key, opens, null, null, input.isInfo() ? true : null, null, null)),
                 how.settleMs(), how.stays(), true);
         return text(MapTools.tryInput(asked, context));
     }
@@ -115,7 +115,7 @@ public final class ScreenDesk {
         if (tree.members().isEmpty()) return ScreenEdits.NOT_WRITTEN + "the tree has no node to scroll over.";
         // The sign says which way only: a wheel tree turns by its own notches.
         MapTools.Try asked = new MapTools.Try(constant, List.of(new MapTools.Step(MapTools.shownNode(tree, context),
-                towardStart ? 1 : -1, null, null, null, null, null, null)), null, true, true);
+                towardStart ? 1 : -1, null, null, null, null, null, null, null, null)), null, true, true);
         return text(MapTools.tryInput(asked, context));
     }
 

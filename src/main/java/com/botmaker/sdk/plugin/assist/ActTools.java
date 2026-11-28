@@ -17,16 +17,21 @@ import com.botmaker.sdk.api.screens.Gesture;
 import com.botmaker.sdk.api.screens.Pick;
 import com.botmaker.sdk.api.screens.Strip;
 import com.botmaker.sdk.api.screens.TextButton;
+import com.botmaker.sdk.api.secrets.Secret;
+import com.botmaker.sdk.api.signin.Typed;
 import com.botmaker.sdk.api.text.OcrLanguage;
 import com.botmaker.sdk.api.text.TextMatch;
 import com.botmaker.sdk.api.vision.MatchResult;
+import com.botmaker.sdk.internal.emulator.EmulatorSource;
 import com.botmaker.sdk.internal.emulator.ReadableSource;
 import com.botmaker.sdk.internal.input.Hands;
 import com.botmaker.sdk.internal.input.Hands.InSession;
 import com.botmaker.sdk.internal.input.Hands.OnDesktop;
 import com.botmaker.sdk.internal.input.Hands.OnEmulator;
 import com.botmaker.sdk.internal.screens.Markers;
+import com.botmaker.sdk.internal.screens.ParamTyping;
 import com.botmaker.sdk.internal.screens.Reach;
+import com.botmaker.sdk.internal.signin.SignInClient;
 import com.botmaker.sdk.internal.vision.FrameChange;
 import com.botmaker.sdk.internal.vision.FrameChange.Clock;
 import com.botmaker.sdk.internal.vision.FrameChange.Motion;
@@ -45,6 +50,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * The assistant's hands: a click, a key or a scroll on the game the look tools see, each answered in text — the
@@ -358,6 +364,55 @@ final class ActTools {
      */
     static Entered enter(AgentContext context, String screen, String picture, int notches, Button copy, Pick pick,
                          Strip strip, Combo keys, Boolean desktop, int settleMs, double share) {
+        return enter(context, screen, picture, notches, copy, pick, strip, keys, null, desktop, settleMs, share);
+    }
+
+    /**
+     * What a try_input step types in its field this once, never saved in the map (2026-11-28, the user's call): a text,
+     * or a secret by its name, which BotMaker's sign-in door types. The tool reads no parameter of the bot: a run types
+     * what it is dealt.
+     */
+    record Typing(String text, String secret) {
+
+        /** The step's typing; null when it names none. */
+        static Typing of(String text, String secret) {
+            boolean hasText = text != null && !text.isBlank();
+            boolean hasSecret = secret != null && !secret.isBlank();
+            return hasText || hasSecret ? new Typing(hasText ? text : null, hasSecret ? secret.strip() : null) : null;
+        }
+    }
+
+    /**
+     * Why {@code typing} is not typed in {@code field} (its map copy, null for one not in it yet): text into a secret
+     * field, a secret into one that is not, both at once, or a field typing a parameter given neither. Empty when it
+     * may be pressed.
+     */
+    static Optional<String> typingRefusal(Typing typing, Button field) {
+        boolean secretField = field != null && field.isSecret();
+        if (typing == null) {
+            return field != null && field.types() == null && ParamTyping.typesParameter(field)
+                    ? Optional.of("types a parameter, which only a run is dealt: give types, or secret for a secret "
+                    + "field") : Optional.empty();
+        }
+        if (field == null) return Optional.of("is no input of the map yet: try it once, then type into it");
+        if (typing.text() != null && typing.secret() != null) return Optional.of("give types or secret, not both");
+        if (typing.text() != null && secretField) {
+            return Optional.of("is a secret field: give secret, its name, never its text");
+        }
+        if (typing.secret() != null && !secretField) {
+            return Optional.of("is no secret field: mark it secret first (set_input), or give types");
+        }
+        return Optional.empty();
+    }
+
+    /** The emulator instance the bot reads, where the sign-in door types; blank when it reads none. */
+    private static String emulatorInstance(AgentContext context) {
+        CaptureSource source = Frames.emulator(context);
+        return source != null && source.base() instanceof EmulatorSource emulator ? emulator.instanceName() : "";
+    }
+
+    static Entered enter(AgentContext context, String screen, String picture, int notches, Button copy, Pick pick,
+                         Strip strip, Combo keys, Typing typing, Boolean desktop, int settleMs, double share) {
         if (keys != null) {
             return acted(context, screen, null, null, desktop, settleMs, false, "Pressed " + keys,
                     "key " + keys.caps(), share, hands -> hands.keys(keys));
@@ -390,9 +445,37 @@ final class ActTools {
         }
         // A button of the map is pressed by its gesture, as a run presses it.
         Gesture gesture = copy == null ? Gesture.CLICK : copy.gesture();
+        Optional<String> notTyped = typingRefusal(typing, copy);
+        if (notTyped.isPresent()) {
+            return Entered.no(AgentReply.refused(spotted.name() + " " + notTyped.get() + ". Nothing was done."));
+        }
+        // A secret is typed by BotMaker's sign-in door, which taps the field itself; the tool hands it the name only.
+        if (typing != null && typing.secret() != null) {
+            Secret secret = Secret.of(typing.secret());
+            String instance = emulatorInstance(context);
+            Optional<SignInClient> door = SignInClient.door();
+            if (instance.isBlank() || door.isEmpty()) {
+                return Entered.no(AgentReply.refused(instance.isBlank() ? "\"" + secret.name() + "\" is typed only "
+                        + "into an emulator instance, and the bot reads none. Nothing was done."
+                        : "BotMaker's sign-in door is not open. Nothing was done."));
+            }
+            AtomicReference<Typed> typed = new AtomicReference<>();
+            Entered entered = acted(context, screen, spotted.frame(), at, desktop, settleMs, false, "BotMaker typed "
+                    + "the secret \"" + secret.name() + "\" in " + spotted.name(), "type " + spotted.name(), share,
+                    hands -> {
+                Typed done = door.get().type(secret, new Rect(at.x(), at.y(), 1, 1), instance);
+                typed.set(done);
+                if (done.isTyped() && copy.isSubmitting()) hands.key(Key.ENTER);
+            });
+            return typed.get() == null || typed.get().isTyped() ? entered : Entered.no(AgentReply.refused(
+                    spotted.name() + "'s secret was not typed: " + typed.get().why() + "."));
+        }
+        // The step's text this once, else the field's own text of the map.
+        String text = typing != null ? typing.text() : copy == null || copy.types() == null ? null
+                : copy.types().text();
         // A text field of the map types its text once clicked, as a run types it; one whose body gives it is clicked.
-        if (copy != null && copy.types() != null) {
-            String text = copy.types().text();
+        if (text != null) {
+            String typedText = text;
             return acted(context, screen, spotted.frame(), at, desktop, settleMs, false, "Typed \"" + text + "\" in "
                     + spotted.name() + " at " + at.x() + "," + at.y(), "type " + spotted.name(), share, hands -> {
                 hands.press(at.x(), at.y(), gesture, copy.holdTime().toMillis());
@@ -402,7 +485,7 @@ final class ActTools {
                     Thread.currentThread().interrupt();
                     return;
                 }
-                hands.type(text, copy.isClearing(), copy.isSubmitting());
+                hands.type(typedText, copy.isClearing(), copy.isSubmitting());
             });
         }
         if (gesture != Gesture.CLICK) {

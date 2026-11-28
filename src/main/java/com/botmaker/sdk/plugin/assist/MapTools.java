@@ -117,7 +117,10 @@ final class MapTools {
                 @Describe(value = "the picture proving it locked on this account (a padlock on it): recorded as "
                         + "tried, not clicked", optional = true) String locked,
                 @Describe(value = "true when it only tells (help, rules, a leaderboard): tried last",
-                        optional = true) Boolean info) {
+                        optional = true) Boolean info,
+                @Describe(value = "text typed this once, not saved", optional = true) String types,
+                @Describe(value = "a secret's name, typed by BotMaker: google:a@b.c", optional = true)
+                String secret) {
     }
 
     record Try(@Describe("the screen the inputs are on, as the map names it: Home, or its constant HOME") String screen,
@@ -133,22 +136,24 @@ final class MapTools {
 
     /** One input of a try_input call, with the call's screen and settings: what {@link #tried} tries. */
     private record One(String screen, String picture, Integer scroll, Integer match, String key, String opens,
-                       String never, String locked, Boolean info, Integer settleMs, Boolean stay,
-                       Boolean desktop) {
+                       String never, String locked, Boolean info, ActTools.Typing typing, Integer settleMs,
+                       Boolean stay, Boolean desktop) {
         static One of(Try call, Step step, Boolean stay) {
             return new One(call.screen(), step.picture(), step.scroll(), step.match(), step.key(), step.opens(),
-                    step.never(), step.locked(), step.info(), call.settleMs(), stay, call.desktop());
+                    step.never(), step.locked(), step.info(), ActTools.Typing.of(step.types(), step.secret()),
+                    call.settleMs(), stay, call.desktop());
         }
 
         /** The input that walks the game up from {@code call}'s screen once every input of it was tried. */
         static One after(Try call) {
-            return new One(call.screen(), null, null, null, null, null, null, null, null, null, call.stay(),
+            return new One(call.screen(), null, null, null, null, null, null, null, null, null, null, call.stay(),
                     call.desktop());
         }
 
         /** This input, by {@code picture} scrolled {@code scroll} over, or by {@code key}. */
         One named(String picture, Integer scroll, String key) {
-            return new One(screen, picture, scroll, match, key, opens, never, locked, info, settleMs, stay, desktop);
+            return new One(screen, picture, scroll, match, key, opens, never, locked, info, typing, settleMs, stay,
+                    desktop);
         }
 
         String label() {
@@ -538,7 +543,7 @@ final class MapTools {
         ActTools.Entered first = base instanceof TextButton words
                 ? ActTools.enterText(context, screen, words, input.desktop(), settle, FrameChange.ANSWER_SHARE)
                 : ActTools.enter(context, screen, byPicture ? what : null, notches, button, pick, strip.orElse(null),
-                keys, input.desktop(), settle, FrameChange.ANSWER_SHARE);
+                keys, input.typing(), input.desktop(), settle, FrameChange.ANSWER_SHARE);
         Markers onMarkers = graph.markers(screen);
         // Left or not, told by what marks the screen going and staying gone, never by how much changed.
         long watchStart = System.nanoTime();

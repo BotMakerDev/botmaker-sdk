@@ -73,7 +73,7 @@ public final class AccountPool {
     /**
      * The candidates: the book's launch targets' accounts for the bot's games, else no account, which any run takes.
      */
-    static List<Account> candidates(StudioServices services) {
+    public static List<Account> candidates(StudioServices services) {
         List<AccountRecord> book;
         try {
             book = HostConfig.accounts(services).kept();
@@ -172,10 +172,13 @@ public final class AccountPool {
      *   <li>for an instance, the accounts that play anywhere and sign in with a Google account it last read;</li>
      *   <li>the other accounts that play anywhere, those signing in with a Google account another instance last read
      *       after the rest, so each is left for its instance;</li>
+     *   <li>a Google account the instance holds already, for the Google sign-in bot, whose candidates they are
+     *       (2026-11-28, the user's call): signing it in again does nothing;</li>
      *   <li>no account, when it is a candidate.</li>
      * </ol>
      *
-     * An account that plays at another place is left out. A {@code playsAt} naming an instance this PC does not know
+     * A Google account another instance holds goes with the third group's last. An account that plays at another
+     * place is left out. A {@code playsAt} naming an instance this PC does not know
      * counts as none. With no place dealt, every account is left, those of no place first.
      */
     static List<Account> left(List<Account> free, Optional<Place> at, Pc pc) {
@@ -184,12 +187,20 @@ public final class AccountPool {
         List<Account> anywhere = new ArrayList<>();
         List<Account> elsewhere = new ArrayList<>();
         List<Account> placed = new ArrayList<>();
+        List<Account> held = new ArrayList<>();
         List<Account> none = new ArrayList<>();
         Set<String> readHere = at.filter(Place::namesAndroid).map(place -> pc.reads().get(place.name()))
                 .orElse(Set.of());
         for (Account account : free) {
             if (account.isNone()) {
                 none.add(account);
+                continue;
+            }
+            if (account.kind() == Account.Kind.GOOGLE) {
+                String self = folded(account.login());
+                if (readHere.contains(self)) held.add(account);
+                else if (readElsewhere(self, at, pc)) elsewhere.add(account);
+                else anywhere.add(account);
                 continue;
             }
             Optional<Place> plays = playsAt(account, pc);
@@ -208,6 +219,7 @@ public final class AccountPool {
         out.addAll(anywhere);
         out.addAll(elsewhere);
         out.addAll(placed);
+        out.addAll(held);
         out.addAll(none);
         return out;
     }
