@@ -8,7 +8,6 @@ import com.botmaker.plugin.api.assist.AgentContext;
 import com.botmaker.plugin.api.assist.AgentReply;
 import com.botmaker.plugin.api.assist.AssistantTool;
 import com.botmaker.plugin.api.assist.Describe;
-import com.botmaker.plugin.api.slot.ValueContext;
 import com.botmaker.plugin.api.source.PluginValues;
 import com.botmaker.plugin.api.source.PluginValues.Member;
 import com.botmaker.sdk.api.plan.Goal;
@@ -89,13 +88,13 @@ final class GoalTools {
         }
         Goal goal = Goal.of(new SignedInCheck(ScreenTypes.parameterReference(edit.parameter())));
         Member member = Member.of(name);
-        Optional<ValueContext> now = values.open(SdkValues.GOALS, member);
-        if (now.isPresent()) {
-            return said(ScreenEdits.historyStep(services, "Edit Goals." + name, () -> now.get().write(goal)),
-                    "Goals." + name + " holds while " + edit.parameter().strip() + "'s account is signed in.");
-        }
-        return said(ScreenEdits.historyStep(services, "Add Goals." + name,
-                () -> values.add(SdkValues.GOALS, member, goal)), "Goals." + name + " is added.");
+        boolean had = values.members(SdkValues.GOALS).contains(member);
+        // The holder first: a Goals class written by hand without its mark is marked, and none at all is written.
+        return said(ScreenEdits.historyStep(services, "Edit Goals." + name, () -> values.create(SdkValues.GOALS)
+                        .or(() -> values.open(SdkValues.GOALS, member).map(ctx -> ctx.write(goal))
+                                .orElseGet(() -> values.add(SdkValues.GOALS, member, goal)))),
+                "Goals." + name + (had ? " holds" : " is written, holding") + " while " + edit.parameter().strip()
+                        + "'s account is signed in.");
     }
 
     private static String delete(StudioServices services, String name) {
