@@ -26,7 +26,11 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
   assistant refuses a marker of a part inside an area: it scrolls away. Walking to such a part comes later. Frames
   taken one scroll apart are put back together into the area's whole content (`internal.screens.Stitch`): the box is
   where two frames differ, each crop is placed by phase correlation, a floating button over the list is left out, a
-  list that shows no end within its most scrolls is endless, and a two-way area is put together row by row.
+  list that shows no end within its most scrolls is endless, and a two-way area is put together row by row. The
+  assistant's `survey_area {screen}` maps one: it scrolls the area to its end and back, saves its whole content
+  beside the screen's shot (`screens/SETTINGS@list.png`), writes the `Scrolling` field with its box (from the
+  screen's marker when it shows outside the area, else of the frame) and size, and lists each line of text the content
+  holds with its place in boxes. `read_map` says each area's content size, or that it is not surveyed.
 - **The assistant's `scroll` works on an emulator** (2026-11-28): it swipes 120 pixels per notch at the point, as a
   run scrolls one, instead of refusing with "a scroll needs try_statement".
 - **The assistant walks to a row it picks by a parameter** (2026-11-27): `save_element` with a `shape` and `as:

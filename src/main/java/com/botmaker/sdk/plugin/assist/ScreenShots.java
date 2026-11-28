@@ -6,6 +6,7 @@ package com.botmaker.sdk.plugin.assist;
 import com.botmaker.plugin.api.StudioServices;
 import com.botmaker.sdk.api.geometry.Size;
 import com.botmaker.sdk.api.screens.ScreenVariant;
+import com.botmaker.sdk.api.screens.Scrolling;
 import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
 
@@ -286,8 +287,21 @@ public final class ScreenShots {
         for (MapScreen screen : graph.screens().values()) {
             if (screen.setup().shot() != null) taken.add(screen.setup().shot());
             for (ScreenVariant variant : screen.variants()) if (variant.shot() != null) taken.add(variant.shot());
+            for (Scrolling area : screen.areas().values()) if (area.content() != null) taken.add(area.content());
         }
         return taken;
+    }
+
+    /**
+     * A path for the whole content of {@code constant}'s area {@code field} that no screen, look or area of
+     * {@code graph} names already: {@code screens/SETTINGS@list.png}, then {@code screens/SETTINGS@list_2.png}.
+     */
+    static String content(ScreenGraph graph, String constant, String field) {
+        Set<String> taken = taken(graph);
+        String base = FOLDER + "/" + constant + "@" + field;
+        String path = base + ".png";
+        for (int n = 2; taken.contains(path); n++) path = base + "_" + n + ".png";
+        return path;
     }
 
     /** The path {@code screen}'s Java names for its shot in {@code look}, its own for null or blank; null for none. */

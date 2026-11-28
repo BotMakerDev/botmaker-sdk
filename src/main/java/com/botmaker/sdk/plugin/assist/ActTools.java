@@ -576,7 +576,7 @@ final class ActTools {
     }
 
     /** Every line the OCR reads in {@code area} of {@code frame}, in the frame's pixels. */
-    private static List<Line> lines(BufferedImage frame, Rect area) {
+    static List<Line> lines(BufferedImage frame, Rect area) {
         List<Line> lines = new ArrayList<>();
         for (TextMatch m : LookTools.recognise(Images.cut(frame, area), OcrLanguage.ENGLISH)) {
             String text = m.text().strip();
