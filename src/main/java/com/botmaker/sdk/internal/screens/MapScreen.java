@@ -9,18 +9,21 @@ import com.botmaker.sdk.api.screens.Caption;
 import com.botmaker.sdk.api.screens.Do;
 import com.botmaker.sdk.api.screens.Element;
 import com.botmaker.sdk.api.screens.Input;
+import com.botmaker.sdk.api.screens.Inside;
 import com.botmaker.sdk.api.screens.Mark;
 import com.botmaker.sdk.api.screens.Reached;
 import com.botmaker.sdk.api.screens.Readout;
 import com.botmaker.sdk.api.screens.Screen;
 import com.botmaker.sdk.api.screens.ScreenPart;
 import com.botmaker.sdk.api.screens.ScreenVariant;
+import com.botmaker.sdk.api.screens.Scrolling;
 import com.botmaker.sdk.api.screens.Setup;
 import com.botmaker.sdk.api.screens.Strip;
 import com.botmaker.sdk.api.screens.Tree;
 import com.botmaker.sdk.api.screens.Verdict;
 import com.botmaker.sdk.api.screens.Way;
 import com.botmaker.sdk.api.vision.ImageTemplate;
+import com.botmaker.sdk.internal.bot.BotConstants;
 
 import javax.lang.model.SourceVersion;
 import java.lang.reflect.Field;
@@ -383,6 +386,46 @@ public record MapScreen(Setup setup, Map<String, Input> inputs, Map<String, Read
             if (input instanceof Tree tree) trees.put(field, tree);
         });
         return trees;
+    }
+
+    /** Its scrolling areas, by field name (2026-11-28). */
+    public Map<String, Scrolling> areas() {
+        Map<String, Scrolling> areas = new LinkedHashMap<>();
+        inputs.forEach((field, input) -> {
+            if (input instanceof Scrolling area) areas.put(field, area);
+        });
+        return areas;
+    }
+
+    /**
+     * The field of the area {@code part} sits in ({@link Inside}); empty for a part on what stays, or one whose
+     * {@code in} names no area of this screen, {@code constant}. A run's part holds the area itself; one an editor read
+     * holds a reference to its field, which names its screen too.
+     */
+    public Optional<String> areaFieldOf(String constant, ScreenPart part) {
+        Inside in = insideOf(part);
+        if (in == null) return Optional.empty();
+        BotConstants.InputName named = BotConstants.inputName(in.area());
+        if (named != null) {
+            return named.screen().equals(constant) && areas().containsKey(named.field()) ? Optional.of(named.field())
+                    : Optional.empty();
+        }
+        return areas().entrySet().stream().filter(e -> e.getValue().equals(in.area())).map(Map.Entry::getKey)
+                .findFirst();
+    }
+
+    /** The area {@code part} sits in; empty as for {@link #areaFieldOf}. */
+    public Optional<Scrolling> areaOf(String constant, ScreenPart part) {
+        return areaFieldOf(constant, part).map(field -> areas().get(field));
+    }
+
+    /** Where {@code part} sits in an area, as it says; null for a part of no area. */
+    public static Inside insideOf(ScreenPart part) {
+        return switch (part) {
+            case Button button -> button.in();
+            case Readout readout -> readout.in();
+            default -> null;
+        };
     }
 
     /** The tree {@code input}'s picture is a node of; empty for a button in no tree, a key, a strip or a tree. */

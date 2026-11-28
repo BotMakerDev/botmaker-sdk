@@ -21,7 +21,11 @@ import java.util.Objects;
  * above the anchor. The size is always positive. A run finds the anchor, then reads or acts in {@link #place}; an
  * anchor not shown is an area not there, and a readout of it reads nothing.
  *
- * @param anchor  the picture it is measured from, one of the bot's {@code Pictures}
+ * <p>A screen that is all one scrolling area, a full-screen map, has no picture that stays to measure from: its box is
+ * measured from the frame's own edges, in fractions of the frame ({@link #ofFrame}, 2026-11-28), and placed on the
+ * frame's bounds.
+ *
+ * @param anchor  the picture it is measured from, one of the bot's {@code Pictures}; null for the frame itself
  * @param offsetX how many of the anchor's widths the box's left edge is right of the anchor's
  * @param offsetY how many of the anchor's heights the box's top edge is below the anchor's
  * @param sizeX   the box's width, in the anchor's widths; above zero
@@ -33,18 +37,37 @@ public record Area(ImageTemplate anchor, double offsetX, double offsetY, double 
     private static final double KEPT = 1000;
 
     public Area {
-        Objects.requireNonNull(anchor, "An area is measured from a picture: its anchor");
         if (!Double.isFinite(offsetX) || !Double.isFinite(offsetY)) {
             throw new IllegalArgumentException("An area's offset is a number, not " + offsetX + ", " + offsetY);
         }
         if (!(sizeX > 0) || !(sizeY > 0) || !Double.isFinite(sizeX) || !Double.isFinite(sizeY)) {
             throw new IllegalArgumentException("An area's size is above zero, not " + sizeX + " x " + sizeY);
         }
+        if (anchor == null && (offsetX < 0 || offsetY < 0 || offsetX + sizeX > 1.0005 || offsetY + sizeY > 1.0005)) {
+            throw new IllegalArgumentException("A box of the frame is inside it: " + offsetX + ", " + offsetY + ", "
+                    + sizeX + " x " + sizeY);
+        }
     }
 
     /** The box {@code offsetX, offsetY} of {@code anchor}'s widths and heights from its top-left, {@code sizeX × sizeY}. */
     public static Area of(ImageTemplate anchor, double offsetX, double offsetY, double sizeX, double sizeY) {
+        Objects.requireNonNull(anchor, "An area is measured from a picture: its anchor");
         return new Area(anchor, offsetX, offsetY, sizeX, sizeY);
+    }
+
+    /**
+     * The box {@code offsetX, offsetY} of the frame's width and height from its top-left, {@code sizeX × sizeY} of them,
+     * inside the frame: {@code
+     * Area.ofFrame(0, 0.1, 1, 0.9)}, all but the frame's top tenth. For a screen with no picture that stays.
+     */
+    public static Area ofFrame(double offsetX, double offsetY, double sizeX, double sizeY) {
+        // Named as the record's parts, which the declaration reads back by name (ScreenTypes.AREA_FRAME_SHAPE).
+        return new Area(null, offsetX, offsetY, sizeX, sizeY);
+    }
+
+    /** Whether it is measured from the frame's edges, not from a picture: {@link #ofFrame}. */
+    public boolean isOfFrame() {
+        return anchor == null;
     }
 
     /**
@@ -61,7 +84,10 @@ public record Area(ImageTemplate anchor, double offsetX, double offsetY, double 
                 kept(cut.width() / w), kept(cut.height() / h));
     }
 
-    /** Where the box is while the anchor shows at {@code found}, in the frame's pixels, rounded to whole ones. */
+    /**
+     * Where the box is while the anchor shows at {@code found}, in the frame's pixels, rounded to whole ones; for a box
+     * {@link #ofFrame of the frame}, {@code found} is the frame's bounds.
+     */
     public Rect place(Rect found) {
         int x = found.x() + (int) Math.round(offsetX * found.width());
         int y = found.y() + (int) Math.round(offsetY * found.height());
@@ -76,9 +102,9 @@ public record Area(ImageTemplate anchor, double offsetX, double offsetY, double 
         return rounded == 0 && value > 0 ? 1 / KEPT : rounded;
     }
 
-    /** As a window or a tool names it: {@code "1.2, 0 from gems_icon, 3 x 1"}. */
+    /** As a window or a tool names it: {@code "1.2, 0 from gems_icon, 3 x 1"}, or {@code "0, 0.1 of the frame, 1 x 0.9"}. */
     public String said() {
-        return number(offsetX) + ", " + number(offsetY) + " from " + anchor.id() + ", "
+        return number(offsetX) + ", " + number(offsetY) + (anchor == null ? " of the frame" : " from " + anchor.id()) + ", "
                 + number(sizeX) + " x " + number(sizeY);
     }
 

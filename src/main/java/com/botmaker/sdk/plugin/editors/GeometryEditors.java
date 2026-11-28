@@ -86,6 +86,11 @@ public final class GeometryEditors {
         if (value.isEmpty()) return Pills.bare(Slots.sourceOr(ctx, "An area beside a picture"));
         Area area = value.get();
         Label pill = Pills.value(area.said(), "");
+        if (area.isOfFrame()) {
+            pill.setTooltip(new Tooltip("Measured from the frame's own edges (" + area.said() + "), in fractions of "
+                    + "its width and height: a screen with no picture that stays to measure from."));
+            return pill;
+        }
         ImageView anchor = TemplateEditors.thumbnail(ctx.services(), area.anchor(), TemplateEditors.CHIP);
         pill.setGraphic(anchor);
         pill.setTooltip(new Tooltip(anchor == null

@@ -17,6 +17,7 @@ import com.botmaker.sdk.api.screens.Custom;
 import com.botmaker.sdk.api.screens.Hotkey;
 import com.botmaker.sdk.api.screens.Input;
 import com.botmaker.sdk.api.screens.Screen;
+import com.botmaker.sdk.api.screens.Scrolling;
 import com.botmaker.sdk.api.screens.Strip;
 import com.botmaker.sdk.api.screens.TextButton;
 import com.botmaker.sdk.api.screens.Tree;
@@ -228,6 +229,7 @@ public final class InputPicker {
             case Custom c -> c.label();
             case TextButton t -> t.label();
             case Strip s -> pickable ? "strip of " + s.members().size() : "strip:";
+            case Scrolling a -> a.label();
             case Tree t -> pickable ? "tree of " + t.nodes().size() : "tree:";
         };
         return choice.field() + "  —  " + what + (choice.input().isInfo() ? ", info" : "");
@@ -281,6 +283,7 @@ public final class InputPicker {
             case Button b -> b.picture() == null ? List.of() : List.of(b.picture());
             case Strip s -> s.members();
             case Tree t -> t.members();
+            case Scrolling a -> a.box().isOfFrame() ? List.of() : List.of(a.box().anchor());
             case Hotkey h -> List.of();
             case Custom c -> List.of();
             case TextButton t -> List.of();

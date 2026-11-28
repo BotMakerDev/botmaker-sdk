@@ -11,6 +11,7 @@ import com.botmaker.sdk.api.screens.Custom;
 import com.botmaker.sdk.api.screens.Hotkey;
 import com.botmaker.sdk.api.screens.Input;
 import com.botmaker.sdk.api.screens.Setup;
+import com.botmaker.sdk.api.screens.Scrolling;
 import com.botmaker.sdk.api.screens.Strip;
 import com.botmaker.sdk.api.screens.TextButton;
 import com.botmaker.sdk.api.screens.Tree;
@@ -89,6 +90,7 @@ public final class MapFixtures {
             case Custom ignored -> "custom";
             case Strip strip -> strip.members().getFirst().id() + "_strip";
             case Tree tree -> tree.members().getFirst().id() + "_tree";
+            case Scrolling ignored -> "area";
             case TextButton words -> "text_" + words.caption().words().text().toLowerCase(Locale.ROOT);
         };
     }

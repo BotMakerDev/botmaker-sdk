@@ -15,6 +15,7 @@ import com.botmaker.sdk.api.screens.Readout;
 import com.botmaker.sdk.api.screens.TextButton;
 import com.botmaker.sdk.api.screens.Screen;
 import com.botmaker.sdk.api.screens.ScreenVariant;
+import com.botmaker.sdk.api.screens.Scrolling;
 import com.botmaker.sdk.api.screens.Setup;
 import com.botmaker.sdk.api.screens.ButtonState;
 import com.botmaker.sdk.api.screens.Strip;
@@ -659,7 +660,7 @@ public final class ScreenGraph {
         for (String field : fields(constant)) {
             Input input = input(constant, field).orElseThrow();
             if (input.never() != null || input.locked() != null || input instanceof Strip || input instanceof Tree
-                    || input instanceof Custom && opens(constant, field).isEmpty()
+                    || input instanceof Scrolling || input instanceof Custom && opens(constant, field).isEmpty()
                     || isBack(constant, field)
                     || input.isLeaving() || !tried(constant, field)) {
                 continue;
@@ -869,9 +870,12 @@ public final class ScreenGraph {
         if (screen.back() != null && BotConstants.inputName(screen.back()) == null) named.add(screen.back());
         for (Input input : named) ids.addAll(pictureIds(input));
         // The pictures its areas are measured from: words it is told by, its readouts.
-        for (Caption text : screen.texts()) ids.add(text.in().anchor().id());
+        for (Caption text : screen.texts()) {
+            if (!text.in().isOfFrame()) ids.add(text.in().anchor().id());
+        }
         for (Readout readout : screen.readouts().values()) {
-            if (readout.area() != null) ids.add(readout.area().anchor().id()); // an element's is measured from none
+            // An element's is measured from none, a frame's box from the frame.
+            if (readout.area() != null && !readout.area().isOfFrame()) ids.add(readout.area().anchor().id());
             if (readout.picture() != null) ids.add(readout.picture().id()); // its fields are measured from it too
         }
         return List.copyOf(ids);
@@ -887,12 +891,17 @@ public final class ScreenGraph {
         if (input instanceof Button button && button.isDrag() && button.drag().onto() != null) {
             ids.add(button.drag().onto().id());
         }
-        if (input instanceof Button button && button.isDrag() && button.drag().into() != null) {
+        // A box of the frame is measured from no picture.
+        if (input instanceof Button button && button.isDrag() && button.drag().into() != null
+                && !button.drag().into().isOfFrame()) {
             ids.add(button.drag().into().anchor().id());
         }
-        if (input instanceof TextButton text) ids.add(text.caption().in().anchor().id());
+        if (input instanceof TextButton text && !text.caption().in().isOfFrame()) {
+            ids.add(text.caption().in().anchor().id());
+        }
         if (input instanceof Strip strip) for (ImageTemplate member : strip.members()) ids.add(member.id());
         if (input instanceof Tree tree) for (ImageTemplate member : tree.members()) ids.add(member.id());
+        if (input instanceof Scrolling area && !area.box().isOfFrame()) ids.add(area.box().anchor().id());
         if (input.locked() != null) ids.add(input.locked().id());
         return ids;
     }
@@ -986,8 +995,8 @@ public final class ScreenGraph {
         for (Map.Entry<String, MapScreen> screen : screens.entrySet()) {
             for (String field : screen.getValue().inputs().keySet()) {
                 Input input = screen.getValue().effective(field).orElseThrow();
-                // A strip or a tree is scrolled, never pressed: its members are judged, or take its verdict.
-                if (input instanceof Strip || input instanceof Tree) continue;
+                // A strip, a tree or an area is scrolled, never pressed: its members or parts are judged.
+                if (input instanceof Strip || input instanceof Tree || input instanceof Scrolling) continue;
                 if (!input.isInfo() && input.verdict() instanceof Verdict.None) {
                     untagged.add(new InputName(screen.getKey(), field));
                 }

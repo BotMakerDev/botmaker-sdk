@@ -31,7 +31,8 @@ import java.util.function.BooleanSupplier;
  * <p>Each trait is a {@link Link} written after the input's factory, named as its reader is: {@code .leaving()} is
  * read by {@link #isLeaving()}, {@code .locked(…)} by {@link #locked()} (2026-11-01).
  */
-public sealed interface Input extends ScreenPart permits Button, TextButton, Hotkey, Strip, Tree, Custom {
+public sealed interface Input extends ScreenPart permits Button, TextButton, Hotkey, Strip, Tree, Scrolling,
+        Custom {
 
     /** Whether Discovery tried it and it opened no screen: it changed this one, or nothing visible. */
     boolean isTried();

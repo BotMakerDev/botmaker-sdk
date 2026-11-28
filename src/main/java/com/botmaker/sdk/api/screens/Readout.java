@@ -50,10 +50,11 @@ import java.util.Objects;
  *                   component each; empty to read its text
  * @param picture    the picture each copy of which is one row, on a game drawn as pictures ({@link #each}); null
  *                   for a readout of an area or an element
+ * @param in         where it sits in one of its screen's {@link Scrolling} areas; null when on the part that stays
  */
 public record Readout(Area area, DigitSet digits, boolean isSubject, Element element, boolean isMarking,
                       boolean isAbsent, Params.Of<?, ?> fact, Duration staleAfter, List<ShapeField> fields,
-                      ImageTemplate picture)
+                      ImageTemplate picture, Inside in)
         implements ScreenPart {
 
     /** How long a reading holds when its readout says nothing: one hour. */
@@ -75,7 +76,7 @@ public record Readout(Area area, DigitSet digits, boolean isSubject, Element ele
 
     /** A readout of {@code area}, {@code digits} and {@code element}, telling nothing and feeding no fact. */
     private Readout(Area area, DigitSet digits, Element element) {
-        this(area, digits, false, element, false, false, null, null, List.of(), null);
+        this(area, digits, false, element, false, false, null, null, List.of(), null, null);
     }
 
     /** The words {@code area} shows, read by OCR. */
@@ -103,30 +104,40 @@ public record Readout(Area area, DigitSet digits, boolean isSubject, Element ele
      */
     public static Readout each(ImageTemplate picture) {
         if (picture == null) throw new IllegalArgumentException("A readout of each copy needs the picture");
-        return new Readout(null, null, false, null, false, false, null, null, List.of(), picture);
+        return new Readout(null, null, false, null, false, false, null, null, List.of(), picture, null);
+    }
+
+    /**
+     * This readout, sitting in one of its screen's {@link Scrolling} areas at {@code inside}: a walk scrolls the area
+     * there before it reads (2026-11-28).
+     */
+    @Link
+    public Readout in(Inside inside) {
+        return new Readout(area, digits, isSubject, element, isMarking, isAbsent, fact, staleAfter, fields, picture,
+                inside);
     }
 
     /** This readout, naming which one its screen shows: the hero's name on a hero's page. */
     @Link
     public Readout subject() {
-        return new Readout(area, digits, true, element, isMarking, isAbsent, fact, staleAfter, fields, picture);
+        return new Readout(area, digits, true, element, isMarking, isAbsent, fact, staleAfter, fields, picture, in);
     }
 
     /** This readout of an element, telling its screen: in the tree while the app shows it. An area's stays as it is. */
     @Link
     public Readout marking() {
-        return new Readout(area, digits, isSubject, element, true, false, fact, staleAfter, fields, picture);
+        return new Readout(area, digits, isSubject, element, true, false, fact, staleAfter, fields, picture, in);
     }
 
     /** This readout of an element, telling its screen apart from one alike by never being in the tree there. */
     @Link
     public Readout absent() {
-        return new Readout(area, digits, isSubject, element, false, true, fact, staleAfter, fields, picture);
+        return new Readout(area, digits, isSubject, element, false, true, fact, staleAfter, fields, picture, in);
     }
 
     /** This readout, telling nothing of its screen: neither {@link #marking} nor {@link #absent}. */
     public Readout unmarked() {
-        return new Readout(area, digits, isSubject, element, false, false, fact, staleAfter, fields, picture);
+        return new Readout(area, digits, isSubject, element, false, false, fact, staleAfter, fields, picture, in);
     }
 
     /**
@@ -135,7 +146,7 @@ public record Readout(Area area, DigitSet digits, boolean isSubject, Element ele
      */
     public <G, T> Readout into(Params.Of<G, T> fact) {
         return new Readout(area, digits, isSubject, element, isMarking, isAbsent,
-                Objects.requireNonNull(fact, "fact"), staleAfter, fields, picture);
+                Objects.requireNonNull(fact, "fact"), staleAfter, fields, picture, in);
     }
 
     /** This readout's reading, holding {@code holds} before the fact is unknown again; it means nothing without {@link #into}. */
@@ -143,7 +154,7 @@ public record Readout(Area area, DigitSet digits, boolean isSubject, Element ele
         if (holds != null && (holds.isNegative() || holds.isZero())) {
             throw new IllegalArgumentException("A reading holds a time above zero, not " + holds);
         }
-        return new Readout(area, digits, isSubject, element, isMarking, isAbsent, fact, holds, fields, picture);
+        return new Readout(area, digits, isSubject, element, isMarking, isAbsent, fact, holds, fields, picture, in);
     }
 
     /**
@@ -164,7 +175,8 @@ public record Readout(Area area, DigitSet digits, boolean isSubject, Element ele
             for (ShapeField field : more) {
                 Readout part = field.readout();
                 // Placed on each copy in turn: an area measured from another picture is in no copy.
-                if (part.area() == null || part.isShaped() || !picture.id().equals(part.area().anchor().id())) {
+                if (part.area() == null || part.isShaped() || part.area().isOfFrame()
+                        || !picture.id().equals(part.area().anchor().id())) {
                     throw new IllegalArgumentException("A field of each copy of " + picture.id() + " reads an area"
                             + " measured from " + picture.id() + ", by text or digits");
                 }
@@ -172,7 +184,7 @@ public record Readout(Area area, DigitSet digits, boolean isSubject, Element ele
         }
         List<ShapeField> all = new ArrayList<>(fields);
         all.addAll(Arrays.asList(more));
-        return new Readout(area, digits, isSubject, element, isMarking, isAbsent, fact, staleAfter, all, picture);
+        return new Readout(area, digits, isSubject, element, isMarking, isAbsent, fact, staleAfter, all, picture, in);
     }
 
     /** Whether each row it finds is read whole into a shape: {@link #fields}. */

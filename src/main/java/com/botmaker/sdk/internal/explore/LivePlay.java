@@ -217,6 +217,10 @@ public final class LivePlay implements ExploreLoop.Play {
                 }
             }
             if (readout.area() == null) continue;
+            if (readout.area().isOfFrame()) {
+                covered.add(readout.area().place(new Rect(0, 0, image.getWidth(), image.getHeight())));
+                continue;
+            }
             reach.find(readout.area().anchor(), image).map(readout.area()::place).ifPresent(covered::add);
         }
         ExploreLoop.Look read = new ExploreLoop.Look(texts, covered);

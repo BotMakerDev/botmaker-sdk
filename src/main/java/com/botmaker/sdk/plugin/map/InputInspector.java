@@ -24,6 +24,7 @@ import com.botmaker.sdk.api.screens.Pick;
 import com.botmaker.sdk.api.screens.Place;
 import com.botmaker.sdk.api.screens.Scroll;
 import com.botmaker.sdk.api.screens.State;
+import com.botmaker.sdk.api.screens.Scrolling;
 import com.botmaker.sdk.api.screens.Strip;
 import com.botmaker.sdk.api.screens.TextButton;
 import com.botmaker.sdk.api.screens.Tree;
@@ -221,6 +222,8 @@ final class InputInspector {
                 all.add(PanelParts.of(Part.NODES, input, nodes(constant, field, tree)));
                 all.add(PanelParts.of(Part.TREE_SCROLL, input, treeScroll(constant, field, tree)));
             }
+            // An area's own panel comes with the 🗺 layout (2026-11-28): its traits row says it meanwhile.
+            case Scrolling ignored -> { }
         }
         // The bot's own code runs only in a run: nothing to try here.
         if (!(input instanceof Custom)) all.add(PanelParts.of(Part.TRY, input, trying(constant, row, input)));

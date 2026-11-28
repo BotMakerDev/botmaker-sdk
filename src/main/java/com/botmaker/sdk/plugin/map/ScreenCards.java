@@ -15,6 +15,7 @@ import com.botmaker.sdk.api.screens.Input;
 import com.botmaker.sdk.api.screens.ScreenVariant;
 import com.botmaker.sdk.api.screens.Scroll;
 import com.botmaker.sdk.api.screens.TextButton;
+import com.botmaker.sdk.api.screens.Scrolling;
 import com.botmaker.sdk.api.screens.Tree;
 import com.botmaker.sdk.api.vision.ImageTemplate;
 import com.botmaker.sdk.internal.bot.BotConstants.InputName;
@@ -391,6 +392,7 @@ final class ScreenCards {
             case Tree tree -> (tree.isDragged() ? "dragged, " : tree.wheel() != 0 ? "wheel " + tree.wheel() + ", "
                     : "") + tree.nodes().size() + " nodes" + (tree.unplaced().isEmpty() ? ""
                     : ", " + tree.unplaced().size() + " not placed");
+            case Scrolling area -> area.label() + ", " + scrolled(area.scroll());
             case Hotkey ignored -> "";
             case Custom custom -> ScreenTypes.methodOf(custom);
             case TextButton words -> textTrait(words);
@@ -431,6 +433,7 @@ final class ScreenCards {
             case com.botmaker.sdk.api.screens.Strip strip -> strip.members().isEmpty() ? null
                     : strip.members().getFirst().id();
             case Tree tree -> tree.members().isEmpty() ? null : tree.members().getFirst().id();
+            case Scrolling area -> area.box().isOfFrame() ? null : area.box().anchor().id();
             case Hotkey ignored -> null;
             case Custom ignored -> null;
             case TextButton ignored -> null;

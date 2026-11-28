@@ -11,6 +11,7 @@ import com.botmaker.sdk.api.screens.Button;
 import com.botmaker.sdk.api.screens.Custom;
 import com.botmaker.sdk.api.screens.Hotkey;
 import com.botmaker.sdk.api.screens.Input;
+import com.botmaker.sdk.api.screens.Scrolling;
 import com.botmaker.sdk.api.screens.Strip;
 import com.botmaker.sdk.api.screens.TextButton;
 import com.botmaker.sdk.api.screens.Tree;
@@ -78,6 +79,7 @@ public final class ScreenDesk {
     public static String tryInput(AgentContext context, String constant, Input input, Trying how) {
         String opens = how.opens();
         if (input instanceof Custom) return "A custom input is the bot's own code: only a run of the bot runs it.";
+        if (input instanceof Scrolling) return "An area is scrolled by the scroll tool, or to its part by a run.";
         if (input instanceof Strip strip && strip.scroll() != null && strip.scroll().drag() != null) {
             return "try_input scrolls a strip by the wheel only: a dragged one is scrolled by a run.";
         }
@@ -88,6 +90,7 @@ public final class ScreenDesk {
             // Scrolled over a member that shows, wherever the strip carried it, as try_input scrolls one by its field.
             case Strip strip -> strip.members().isEmpty() ? null : MapTools.shownMember(strip, context);
             case Tree ignored -> null;
+            case Scrolling ignored -> null;
             case Hotkey ignored -> null;
             case Custom ignored -> null;
             // Words have no picture: try_input presses them by their field.

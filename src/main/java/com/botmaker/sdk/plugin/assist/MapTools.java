@@ -20,6 +20,7 @@ import com.botmaker.sdk.api.screens.Pick;
 import com.botmaker.sdk.api.screens.Readout;
 import com.botmaker.sdk.api.screens.ScreenVariant;
 import com.botmaker.sdk.api.screens.Scroll;
+import com.botmaker.sdk.api.screens.Scrolling;
 import com.botmaker.sdk.api.screens.Setup;
 import com.botmaker.sdk.api.screens.ButtonState;
 import com.botmaker.sdk.api.screens.State;
@@ -322,6 +323,8 @@ final class MapTools {
             case TextButton ignored -> input;
             // Refused before this, by namesCustom.
             case Custom ignored -> input;
+            // An area is scrolled by its field, over its box.
+            case Scrolling ignored -> input;
             // A tree scrolled over by its field is scrolled over a node that shows.
             case Tree tree -> tree.members().isEmpty() || input.scroll() == null ? input
                     : input.named(shownNode(tree, context), input.scroll(), null);
@@ -1563,6 +1566,7 @@ final class MapTools {
     static String whyNothing(Area area, BufferedImage frame,
                              BiFunction<ImageTemplate, BufferedImage, Optional<Rect>> find) {
         try {
+            if (area.isOfFrame()) return "";
             Optional<Rect> found = find.apply(area.anchor(), frame);
             if (found.isEmpty()) return " (" + area.anchor().id() + " is not shown)";
             Rect box = area.place(found.get());
@@ -1780,7 +1784,8 @@ final class MapTools {
      * or a click whose picture names no new screen ({@code close_x}, or a screen the map has).
      */
     static boolean asksWhatItOpens(ScreenGraph graph, String screen, Input input) {
-        if (input instanceof Strip || input instanceof Tree || input.never() != null || input.locked() != null) {
+        if (input instanceof Strip || input instanceof Tree || input instanceof Scrolling || input.never() != null
+                || input.locked() != null) {
             return false;
         }
         if (!(input instanceof Button button) || button.picture() == null && !button.isElement()) return true;

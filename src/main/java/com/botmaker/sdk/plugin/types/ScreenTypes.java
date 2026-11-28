@@ -26,6 +26,7 @@ import com.botmaker.sdk.api.screens.Gesture;
 import com.botmaker.sdk.api.screens.Grid;
 import com.botmaker.sdk.api.screens.Hotkey;
 import com.botmaker.sdk.api.screens.Input;
+import com.botmaker.sdk.api.screens.Inside;
 import com.botmaker.sdk.api.screens.Look;
 import com.botmaker.sdk.api.screens.Mark;
 import com.botmaker.sdk.api.screens.Node;
@@ -39,6 +40,7 @@ import com.botmaker.sdk.api.screens.Readout;
 import com.botmaker.sdk.api.screens.ScreenVariant;
 import com.botmaker.sdk.api.screens.Screen;
 import com.botmaker.sdk.api.screens.Scroll;
+import com.botmaker.sdk.api.screens.Scrolling;
 import com.botmaker.sdk.api.screens.Setup;
 import com.botmaker.sdk.api.screens.ButtonState;
 import com.botmaker.sdk.api.screens.Strip;
@@ -86,7 +88,7 @@ public final class ScreenTypes implements TypeHolder {
                 PLACE_RIGHT_OF_WORDS_SHAPE, PLACE_NEAREST_SHAPE, PLACE_NEAREST_WORDS_SHAPE, PLACE_BETWEEN_SHAPE,
                 PLACE_BETWEEN_WORDS_SHAPE, BUTTON_CYCLING_SHAPE, HOTKEY_KEY_SHAPE, HOTKEY_COMBO_SHAPE, CUSTOM_SHAPE, CAPTION_SHAPE,
                 READOUT_TEXT_SHAPE, READOUT_DIGITS_SHAPE, READOUT_ELEMENT_SHAPE, READOUT_EACH_SHAPE, SHAPE_FIELD_SHAPE, MARK_PICTURE_SHAPE, MARK_TEXT_SHAPE,
-                MARK_ELEMENT_SHAPE, TEXT_BUTTON_SHAPE, STRIP_SHAPE,
+                MARK_ELEMENT_SHAPE, TEXT_BUTTON_SHAPE, STRIP_SHAPE, SCROLLING_SHAPE, INSIDE_SHAPE, AREA_FRAME_SHAPE,
                 BESIDE_SHAPE, NODE_SHAPE, TREE_SHAPE, SCROLL_SHAPE, SCROLL_DRAG_SHAPE, PICK_FIRST_SHAPE, PICK_NTH_SHAPE, PICK_EACH_SHAPE,
                 PICK_UNTIL_NONE_SHAPE, PICK_UNTIL_SHAPE, PICK_AT_SHAPE, PICK_CELL_SHAPE, PICK_WHERE_SHAPE, WHEN_SHAPE,
                 AT_LEAST_SHAPE,
@@ -405,6 +407,21 @@ public final class ScreenTypes implements TypeHolder {
             .writtenAs(Strip::of)
             .<BooleanSupplier>with(Strip::when, Parts.INPUT_WHEN.part(ScreenTypes::condition))
             .<Params.Of>with(Strip::spends, Parts.INPUT_SPENDS.part(ScreenTypes::fact));
+
+    /** {@code Scrolling.of(Area, Scroll)} and its links: a part of the screen that scrolls, and its parts' defaults. */
+    public static final DeclaredCall<Scrolling> SCROLLING_SHAPE = ComponentType.part(Scrolling.class)
+            .writtenAs(Scrolling::of)
+            .<BooleanSupplier>with(Scrolling::when, Parts.INPUT_WHEN.part(ScreenTypes::condition))
+            .<Params.Of>with(Scrolling::spends, Parts.INPUT_SPENDS.part(ScreenTypes::fact));
+
+    /**
+     * {@code Inside.of(Input, double, double)}: where a part sits in an area's content, the area a field of the same
+     * screen written back as its name ({@code list}).
+     */
+    public static final DeclaredCall<Inside> INSIDE_SHAPE = ComponentType.part(Inside.class).writtenAs(Inside::of);
+
+    /** {@code Area.ofFrame(double, double, double, double)}: a box of the frame, for a screen that is all one area. */
+    public static final DeclaredCall<Area> AREA_FRAME_SHAPE = ComponentType.part(Area.class).writtenAs(Area::ofFrame);
 
     /** {@code Beside.of(ImageTemplate, double, double)}: a node's offset from a connected one, in that one's size. */
     public static final DeclaredCall<Beside> BESIDE_SHAPE = ComponentType.part(Beside.class).writtenAs(Beside::of);

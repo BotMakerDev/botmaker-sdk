@@ -8,18 +8,22 @@ import com.botmaker.sdk.api.bot.SdkValue;
 import com.botmaker.sdk.api.params.Params;
 import com.botmaker.sdk.api.plan.Reset;
 import com.botmaker.sdk.api.screens.Area;
+import com.botmaker.sdk.api.screens.Axes;
 import com.botmaker.sdk.api.screens.Button;
 import com.botmaker.sdk.api.screens.Caption;
 import com.botmaker.sdk.api.screens.Condition;
 import com.botmaker.sdk.api.screens.Custom;
 import com.botmaker.sdk.api.screens.Do;
 import com.botmaker.sdk.api.screens.Gesture;
+import com.botmaker.sdk.api.screens.Inside;
 import com.botmaker.sdk.api.screens.Look;
 import com.botmaker.sdk.api.screens.Mark;
 import com.botmaker.sdk.api.screens.Place;
 import com.botmaker.sdk.api.screens.Readout;
 import com.botmaker.sdk.api.screens.Retry;
 import com.botmaker.sdk.api.screens.Screen;
+import com.botmaker.sdk.api.screens.Scroll;
+import com.botmaker.sdk.api.screens.Scrolling;
 import com.botmaker.sdk.api.screens.Setup;
 import com.botmaker.sdk.api.screens.ShapeField;
 import com.botmaker.sdk.api.screens.TextButton;
@@ -98,9 +102,13 @@ public final class Screens {
     }
 
     public static final class Settings extends Screen {
+        public final Scrolling apps = Scrolling.of(Area.ofFrame(0, 0.15, 1, 0.85), Scroll.wheel(-3))
+                .axes(Axes.VERTICAL).tall(2.5).element(Elements.SETTINGS_LIST);
         public final Button sound = Button.of(Elements.SOUND).tried().free();
-        public final Readout volume = Readout.element(Elements.VOLUME).into(Progress::soundShown);
-        public final Button recentApp = Button.of(Elements.RECENT_APP).free().repeated();
+        public final Readout volume = Readout.element(Elements.VOLUME).in(Inside.of(apps, 0.5, 1.2))
+                .into(Progress::soundShown);
+        public final Button recentApp = Button.of(Elements.RECENT_APP).in(Inside.of(apps, 0.5, 1.8)).free()
+                .repeated();
         public final Readout recent = Readout.element(Elements.RECENT_APP)
                 .fields(ShapeField.of(Shapes.RecentApp::name, Readout.element(Elements.APP_NAME)),
                         ShapeField.of(Shapes.RecentApp::lastOpened, Readout.element(Elements.APP_SUMMARY)))

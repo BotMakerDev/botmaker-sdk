@@ -27,6 +27,7 @@ import com.botmaker.sdk.api.screens.Pick;
 import com.botmaker.sdk.api.screens.Place;
 import com.botmaker.sdk.api.screens.Readout;
 import com.botmaker.sdk.api.screens.Scroll;
+import com.botmaker.sdk.api.screens.Scrolling;
 import com.botmaker.sdk.api.screens.Shade;
 import com.botmaker.sdk.api.screens.ButtonState;
 import com.botmaker.sdk.api.screens.State;
@@ -258,7 +259,8 @@ public interface Reach {
     static Optional<Rect> onFrame(Area area, BufferedImage frame,
                                   BiFunction<ImageTemplate, BufferedImage, Optional<Rect>> find) {
         if (area == null) return Optional.empty();
-        Optional<Rect> found = find.apply(area.anchor(), frame);
+        Optional<Rect> found = area.isOfFrame() ? Optional.of(new Rect(0, 0, frame.getWidth(), frame.getHeight()))
+                : find.apply(area.anchor(), frame);
         return found.isEmpty() ? Optional.empty() : cut(area.place(found.get()), frame);
     }
 
@@ -975,6 +977,8 @@ public interface Reach {
             }
             // A tree is walked to one of its nodes, never pressed as a whole.
             case Tree ignored -> false;
+            // An area is scrolled to one of its parts by the walk, never pressed as a whole.
+            case Scrolling ignored -> false;
             case Strip scrolled -> {
                 if (scrolled.scroll() == null) yield false;
                 Point over = over(scrolled, members(scrolled, frame), null, frame);

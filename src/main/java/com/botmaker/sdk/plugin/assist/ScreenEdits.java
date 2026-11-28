@@ -26,8 +26,10 @@ import com.botmaker.sdk.api.screens.Node;
 import com.botmaker.sdk.api.screens.Pick;
 import com.botmaker.sdk.api.screens.Place;
 import com.botmaker.sdk.api.screens.Readout;
+import com.botmaker.sdk.api.screens.ScreenPart;
 import com.botmaker.sdk.api.screens.ScreenVariant;
 import com.botmaker.sdk.api.screens.Scroll;
+import com.botmaker.sdk.api.screens.Scrolling;
 import com.botmaker.sdk.api.screens.Setup;
 import com.botmaker.sdk.api.screens.State;
 import com.botmaker.sdk.api.screens.Strip;
@@ -62,9 +64,11 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.BooleanSupplier;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * The map edited by hand from 🗺 Screens' side panel: what the assistant's tools record by trying, set by the user
@@ -102,9 +106,12 @@ public final class ScreenEdits {
             case Button b -> new Button(b.picture(), false, false, b.isInfo(), judged(b), b.isOccasional(), null,
                     b.looks(), b.when(), b.repeats(), b.cycles(), b.gesture(), b.hold(),
                     b.typing(), b.drag(), b.place(), b.beside(), b.grid(), b.element(), b.keeps(),
-                    b.isMarking(), b.isAbsent());
+                    b.isMarking(), b.isAbsent(), null, b.in());
             case Hotkey h -> new Hotkey(h.combo(), false, false, h.isInfo(), judged(h), h.isOccasional(), null,
                     h.when());
+            case Scrolling a -> new Scrolling(a.box(), a.scroll(), a.axes(), a.content(), a.wide(), a.tall(),
+                    a.isEndless(), a.element(), false, false, a.isInfo(), judged(a), a.isOccasional(), null, a.when(),
+                    null);
             case Custom c -> new Custom(c.method(), false, c.isInfo(), judged(c), c.isOccasional(), null, c.when());
             case TextButton t -> new TextButton(t.caption(), false, false, t.isInfo(), judged(t), t.isOccasional(),
                     null, t.when(), t.gesture(), t.hold(), t.isMarking(), t.isAbsent());
@@ -127,7 +134,10 @@ public final class ScreenEdits {
             case Button b -> new Button(b.picture(), b.isTried(), b.isLeaving(), b.isInfo(), b.verdict(), false,
                     b.locked(), b.looks(), null, b.repeats(), b.cycles(), b.gesture(), b.hold(),
                     b.typing(), b.drag(), b.place(), b.beside(), b.grid(), b.element(), b.keeps(),
-                    b.isMarking(), b.isAbsent(), b.failed());
+                    b.isMarking(), b.isAbsent(), b.failed(), b.in());
+            case Scrolling a -> new Scrolling(a.box(), a.scroll(), a.axes(), a.content(), a.wide(), a.tall(),
+                    a.isEndless(), a.element(), a.isTried(), a.isLeaving(), a.isInfo(), a.verdict(), false, a.locked(),
+                    null, a.failed());
             case Hotkey h -> new Hotkey(h.combo(), h.isTried(), h.isLeaving(), h.isInfo(), h.verdict(), false, h.locked(),
                     null, h.failed());
             case Custom c -> new Custom(c.method(), c.isLeaving(), c.isInfo(), c.verdict(), false, c.locked(), null);
@@ -147,7 +157,10 @@ public final class ScreenEdits {
             case Button b -> new Button(b.picture(), b.isTried(), b.isLeaving(), false, b.verdict(), b.isOccasional(),
                     b.locked(), b.looks(), b.when(), b.repeats(), b.cycles(), b.gesture(), b.hold(),
                     b.typing(), b.drag(), b.place(), b.beside(), b.grid(), b.element(), b.keeps(),
-                    b.isMarking(), b.isAbsent(), b.failed());
+                    b.isMarking(), b.isAbsent(), b.failed(), b.in());
+            case Scrolling a -> new Scrolling(a.box(), a.scroll(), a.axes(), a.content(), a.wide(), a.tall(),
+                    a.isEndless(), a.element(), a.isTried(), a.isLeaving(), false, a.verdict(), a.isOccasional(),
+                    a.locked(), a.when(), a.failed());
             case Hotkey h -> new Hotkey(h.combo(), h.isTried(), h.isLeaving(), false, h.verdict(), h.isOccasional(),
                     h.locked(), h.when(), h.failed());
             case Custom c -> new Custom(c.method(), c.isLeaving(), false, c.verdict(), c.isOccasional(), c.locked(),
@@ -704,7 +717,7 @@ public final class ScreenEdits {
                 button.isOccasional(), button.locked(), button.looks(), button.when(), button.repeats(), cycles,
                 button.gesture(), button.hold(), button.typing(), button.drag(), button.place(), button.beside(),
                 button.grid(), button.element(), button.keeps(), button.isMarking(), button.isAbsent(),
-                button.failed());
+                button.failed(), button.in());
     }
 
     /** {@code button} pressed by {@code gesture}, a hold held {@code hold} when given, else as long as it was. */
@@ -807,7 +820,7 @@ public final class ScreenEdits {
             Markers was = graph.markers(constant);
             // The same words beside the same picture: a second cut measures a hair apart, and is the same caption.
             if (was.texts().stream().anyMatch(t -> t.words().equals(caption.words())
-                    && t.in().anchor().id().equals(in.anchor().id()))) {
+                    && Objects.equals(anchorId(t.in()), anchorId(in)))) {
                 return "It is told by " + caption.said() + " already.";
             }
             List<Caption> now = new ArrayList<>(was.texts());
@@ -1167,8 +1180,11 @@ public final class ScreenEdits {
     public static String addMarker(StudioServices services, String constant, ImageTemplate picture, boolean absent) {
         MapScreen screen = FxCall.call(() -> ScreenBook.read(services)).screens().get(constant);
         if (screen == null) return NOT_WRITTEN + "no screen " + constant + " in the map.";
-        Markers was = Markers.of(screen);
         String id = picture.id();
+        Optional<String> scrolls = inArea(constant, screen, part -> part instanceof Button button
+                && button.picture() != null && button.picture().id().equals(id));
+        if (scrolls.isPresent()) return scrollsAway(id, scrolls.get());
+        Markers was = Markers.of(screen);
         if (holds(absent ? was.shown() : was.absent(), id)) {
             return NOT_WRITTEN + id + " is " + (absent ? "one of its markers" : "a picture it never shows")
                     + ": remove it from there first.";
@@ -1188,8 +1204,42 @@ public final class ScreenEdits {
                                           boolean absent) {
         MapScreen screen = FxCall.call(() -> ScreenBook.read(services)).screens().get(constant);
         if (screen == null) return NOT_WRITTEN + "no screen " + constant + " in the map.";
+        Optional<String> scrolls = inArea(constant, screen, part -> element.equals(elementOf(part)));
+        if (scrolls.isPresent()) return scrollsAway("Elements." + name, scrolls.get());
         Marked marked = withElement(Markers.of(screen), name, element, absent);
         return marked.now() == null ? marked.said() : toldBy(services, constant, marked.now());
+    }
+
+    /**
+     * The area field of the first part of {@code screen}, the screen {@code constant}, that {@code is} and that sits in
+     * one of its scrolling areas (2026-11-28); empty when none does.
+     */
+    static Optional<String> inArea(String constant, MapScreen screen, Predicate<ScreenPart> is) {
+        if (screen.areas().isEmpty()) return Optional.empty();
+        return Stream.concat(screen.inputs().values().stream(), screen.readouts().values().stream())
+                .map(ScreenPart.class::cast).filter(is).map(part -> screen.areaFieldOf(constant, part))
+                .flatMap(Optional::stream)
+                .findFirst();
+    }
+
+    /** The id of the picture {@code area} is measured from; null for a box of the frame. */
+    private static String anchorId(Area area) {
+        return area.isOfFrame() ? null : area.anchor().id();
+    }
+
+    /** The element a part is found by in a tree; null for one found by its picture or words. */
+    private static Element elementOf(ScreenPart part) {
+        return switch (part) {
+            case Button button -> button.element();
+            case Readout readout -> readout.element();
+            default -> null;
+        };
+    }
+
+    /** Why a marker of a part inside an area is not written: shown or never shown, it scrolls in and out. */
+    static String scrollsAway(String part, String area) {
+        return NOT_WRITTEN + part + " sits in the scrolling area " + area + ", so it scrolls in and out and tells "
+                + "nothing of the screen: mark a picture of the part that stays instead.";
     }
 
     /** A set with an element added, or, {@code now} null, why it is not: refused, or held already. */
