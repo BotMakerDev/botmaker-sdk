@@ -657,10 +657,12 @@ final class MapEdits {
         if (has(add.element())) {
             if (has(add.picture())) return AgentReply.refused("Give a picture or an element, not both.");
             String name = elementName(add.element());
-            Element element = FxCall.call(() -> ElementSaves.elements(services.pluginValues())).get(name);
+            Map<String, Element> saved = FxCall.call(() -> ElementSaves.elements(services.pluginValues()));
+            Element element = saved.get(name);
             if (element == null) {
-                return AgentReply.refused("The bot has no Elements." + name + ": save_element saves one from the "
-                        + "app's tree. Nothing was written.");
+                String near = Frames.nearest(name, saved.keySet());
+                return AgentReply.refused("The bot has no Elements." + name + (near.isEmpty() ? "" : " (did you mean "
+                        + near + "?)") + ": save_element saves one from the app's tree. Nothing was written.");
             }
             Optional<String> data = dataClash(context, graph.screens().get(screen), element);
             if (data.isPresent()) return AgentReply.refused(ShapeSaves.dataRefusal(data.get()));
@@ -668,7 +670,7 @@ final class MapEdits {
                     Boolean.TRUE.equals(add.absent())));
         }
         String picture = has(add.picture()) ? add.picture().strip() : "";
-        if (!ActTools.exists(context, picture)) return AgentReply.refused(Frames.noPicture(picture));
+        if (!ActTools.exists(context, picture)) return AgentReply.refused(Frames.noPicture(picture, context));
         boolean absent = Boolean.TRUE.equals(add.absent());
         if (absent && !ScreenFit.shownOn(context, screen, List.of(picture)).isEmpty()) {
             return AgentReply.refused(picture + " shows on " + graph.shown(screen) + " now, so it is no picture "
@@ -843,7 +845,7 @@ final class MapEdits {
         }
         if (edit.locked() != null) {
             String lock = edit.locked().strip();
-            if (!lock.isEmpty() && !ActTools.exists(context, lock)) return AgentReply.refused(Frames.noPicture(lock));
+            if (!lock.isEmpty() && !ActTools.exists(context, lock)) return AgentReply.refused(Frames.noPicture(lock, context));
             now = lock.isEmpty() ? ScreenEdits.untried(in)
                     : ScreenEdits.untried(in).locked(ScreenBook.picture(context.services(), lock));
         }
@@ -907,7 +909,7 @@ final class MapEdits {
                     + "Nothing was written."));
         }
         if (has(edit.dragOnto()) && !ActTools.exists(context, edit.dragOnto().strip())) {
-            return Optional.of(AgentReply.refused(Frames.noPicture(edit.dragOnto().strip())));
+            return Optional.of(AgentReply.refused(Frames.noPicture(edit.dragOnto().strip(), context)));
         }
         if (edit.dragBox() != null && !has(edit.dragInto())) {
             return Optional.of(AgentReply.refused("dragBox is dragInto's drop area: give dragInto, the picture beside "
@@ -1105,7 +1107,7 @@ final class MapEdits {
                     Hotkey.of(Combo.named(edit.key()).orElseThrow())));
         }
         String picture = edit.picture().strip();
-        if (!ActTools.exists(context, picture)) return AgentReply.refused(Frames.noPicture(picture));
+        if (!ActTools.exists(context, picture)) return AgentReply.refused(Frames.noPicture(picture, context));
         ImageTemplate cut = ScreenBook.picture(context.services(), picture);
         return said(ScreenEdits.newScreen(context.services(), parent, edit.name(), null,
                 edit.scroll() == null ? Button.of(cut) : Strip.of(Scroll.wheel(edit.scroll()), List.of(cut))));

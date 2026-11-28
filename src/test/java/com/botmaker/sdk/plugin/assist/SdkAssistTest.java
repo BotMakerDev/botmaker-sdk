@@ -146,7 +146,8 @@ class SdkAssistTest {
         agent.frame = new java.awt.image.BufferedImage(1920, 1080, java.awt.image.BufferedImage.TYPE_INT_RGB);
         AgentReply look = run("screenshot");
         assertEquals(new java.awt.Dimension(768, 432), size(look));
-        assertTrue(text(look).contains("Shrunk to 768×432: multiply what you see by 2.5000"), text(look));
+        assertTrue(text(look).contains("Shrunk to 768×432: multiply what you see by 2.5000 (boxes and clicks are in "
+                + "the game's pixels)."), text(look));
         assertEquals(new java.awt.Dimension(1920, 1080), size(run("screenshot", "scale", 1.0)));
         assertEquals(new java.awt.Dimension(1920, 1080), size(run("screenshot", "grid", 100)), "a grid is read whole");
         assertEquals(new java.awt.Dimension(768, 432),

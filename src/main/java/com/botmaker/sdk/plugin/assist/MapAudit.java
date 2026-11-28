@@ -326,7 +326,7 @@ public final class MapAudit {
             String content = contents.get(fit.picture());
             if (where == Where.MISSING && content != null) {
                 BufferedImage whole = read.computeIfAbsent(content, c -> readImage(resources.resolve(c)));
-                if (whole != null && fits(name -> fileOf(resources, name), confidence, Map.of(),
+                if (whole != null && fits(name -> within(fileOf(resources, name), whole), confidence, Map.of(),
                         List.of(fit.picture()), whole).getFirst().where() != Where.MISSING) {
                     where = Where.AT_PLACE;
                 }
@@ -654,6 +654,34 @@ public final class MapAudit {
             }
         }
         return contents;
+    }
+
+    /**
+     * {@code template} as it can be looked for in {@code whole}: itself when it fits, else its centre cut to {@code
+     * whole}'s size and kept in the cache. An element's shot is its bounds on the frame, a row as wide as the screen,
+     * while a surveyed content is the area's box only, narrower: a picture wider than the one searched never matches.
+     */
+    static Path within(Path template, BufferedImage whole) {
+        BufferedImage picture = readImage(template);
+        if (picture == null || picture.getWidth() <= whole.getWidth() && picture.getHeight() <= whole.getHeight()) {
+            return template;
+        }
+        int width = Math.min(picture.getWidth(), whole.getWidth());
+        int height = Math.min(picture.getHeight(), whole.getHeight());
+        try {
+            byte[] hash = MessageDigest.getInstance("SHA-256").digest((template + "@" + modified(template) + "@"
+                    + width + "x" + height).getBytes(StandardCharsets.UTF_8));
+            Path cut = CacheDirs.cacheRoot().resolve("audit-fits").resolve(HexFormat.of().formatHex(hash, 0, 16)
+                    + ".png");
+            if (!Files.isRegularFile(cut)) {
+                Files.createDirectories(cut.getParent());
+                ImageIO.write(picture.getSubimage((picture.getWidth() - width) / 2,
+                        (picture.getHeight() - height) / 2, width, height), "png", cut.toFile());
+            }
+            return cut;
+        } catch (IOException | NoSuchAlgorithmException | RuntimeException unwritable) {
+            return template;
+        }
     }
 
     private static BufferedImage readImage(Path file) {

@@ -1178,6 +1178,20 @@ final class PictureTools {
     }
 
     /**
+     * A box that sits wholly inside the shrunk picture a look showed of {@code shown} may have been read off it: said, as
+     * boxes are in the game's own pixels (a 32 px box read off Play Protect's shrunk shot cut flat dark, 2026-11-28).
+     */
+    static String shrunkHint(BufferedImage shown, Rect asked) {
+        double scale = Frames.fit(shown.getWidth(), shown.getHeight(), Frames.LOOK_EDGE);
+        if (scale >= 1 || asked.x() + asked.width() > shown.getWidth() * scale
+                || asked.y() + asked.height() > shown.getHeight() * scale) {
+            return "";
+        }
+        return " Boxes are in the game's " + shown.getWidth() + "×" + shown.getHeight() + " pixels: one read off the "
+                + "shrunk screenshot is multiplied by " + Frames.undo(scale) + " first.";
+    }
+
+    /**
      * Why {@code asked} is no picture to cut, or empty when a run would find it: the cut is matched, as a run
      * matches a picture ({@link ImageFinder#bestMatch}), around its own place on the {@code live} frames
      * ({@link #liveLooks}), and a score under the bot's confidence on any of them means an animation, a
@@ -1210,7 +1224,7 @@ final class PictureTools {
                     return Optional.of("That box changes: " + (look * STILL_MS / (STILL_LOOKS - 1)) + " ms into "
                             + "the watch a run would score it " + Frames.score(score) + " where it was cut, under the "
                             + Frames.score(needs) + " it needs: it is animated, or the screen moved since the "
-                            + "screenshot (take a new one).");
+                            + "screenshot (take a new one)." + shrunkHint(shown, asked));
                 }
             }
             return Optional.empty();

@@ -175,8 +175,16 @@ class MarkPartsTest {
         screens.put("SHOP", screen("Shop", click("frame").marking(), click("bag").marking()));
         List<String> said = MarkerSets.problems(ScreenGraph.of(screens), null);
         assertEquals(1, said.size(), said.toString());
-        assertTrue(said.getFirst().startsWith("Home:") && said.getFirst().contains("make bag absent"), said.getFirst());
+        assertTrue(said.getFirst().startsWith("Home:") && said.getFirst().contains("make bag absent")
+                && said.getFirst().contains("if Home never shows it"), said.getFirst());
 
+        // The sets cannot say which of Shop's parts Home shows too: each is named, none picked (2026-11-28).
+        screens.put("SHOP", screen("Shop", click("frame").marking(), click("bag").marking(), click("coin").marking()));
+        said = MarkerSets.problems(ScreenGraph.of(screens), null);
+        assertTrue(said.getFirst().contains("make one of ") && said.getFirst().contains("bag")
+                && said.getFirst().contains("coin"), said.getFirst());
+
+        screens.put("SHOP", screen("Shop", click("frame").marking(), click("bag").marking()));
         screens.put("HOME", screens.get("HOME").withMark("noBag", Mark.of(picture("bag")).absent()));
         assertEquals(List.of(), MarkerSets.problems(ScreenGraph.of(screens), null));
     }

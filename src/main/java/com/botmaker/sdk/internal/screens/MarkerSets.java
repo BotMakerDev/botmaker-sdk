@@ -63,10 +63,13 @@ public final class MarkerSets {
         }
         if (keysB.containsAll(keysA) && keysB.size() > keysA.size()
                 && setA.absentKeys().stream().noneMatch(keysB::contains)) {
-            String add = keysB.stream().filter(k -> !keysA.contains(k)).findFirst().orElseThrow();
+            // The sets alone cannot say which of b's parts a shows too (two screens of one app share its frame's ids),
+            // so each is named, and only one a never shows tells them apart (2026-11-28).
+            List<String> extra = keysB.stream().filter(k -> !keysA.contains(k)).toList();
             return Optional.of(graph.shown(a) + ": every part telling it shows on " + graph.shown(b)
-                    + " too, which a run tells only by ranking the larger set first: make " + add + " absent on "
-                    + graph.shown(a) + " to tell them apart.");
+                    + " too, which a run tells only by ranking the larger set first: add a marker only " + graph.shown(a)
+                    + " shows, or make " + (extra.size() == 1 ? extra.getFirst() : "one of " + String.join(", ", extra))
+                    + " absent on " + graph.shown(a) + " if " + graph.shown(a) + " never shows it.");
         }
         return Optional.empty();
     }

@@ -478,6 +478,20 @@ class MapAuditTest {
                 warnings.getFirst());
     }
 
+    /** A row's shot wider than its list's content is matched by its middle: Settings' rows were 1080 px, its list 1038. */
+    @Test
+    void aShotWiderThanTheContentIsCutToIt(@TempDir Path dir) throws IOException {
+        Path row = dir.resolve("row.png");
+        ImageIO.write(new BufferedImage(1080, 231, BufferedImage.TYPE_INT_RGB), "png", row.toFile());
+        BufferedImage content = new BufferedImage(1038, 4884, BufferedImage.TYPE_INT_RGB);
+
+        BufferedImage cut = ImageIO.read(MapAudit.within(row, content).toFile());
+        assertEquals(1038, cut.getWidth());
+        assertEquals(231, cut.getHeight());
+        assertEquals(row, MapAudit.within(row, new BufferedImage(1200, 900, BufferedImage.TYPE_INT_RGB)),
+                "a shot that fits is matched as saved");
+    }
+
     @Test
     void subGoalTooDeep() {
         Map<String, Do> actions = new LinkedHashMap<>();

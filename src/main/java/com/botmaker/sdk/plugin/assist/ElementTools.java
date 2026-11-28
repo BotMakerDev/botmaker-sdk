@@ -9,9 +9,11 @@ import com.botmaker.plugin.api.assist.AssistantTool;
 import com.botmaker.plugin.api.assist.Describe;
 import com.botmaker.plugin.api.StudioServices;
 import com.botmaker.sdk.api.text.OcrLanguage;
+import com.botmaker.sdk.api.screens.Element;
 import com.botmaker.sdk.api.screens.Scrolling;
 import com.botmaker.sdk.internal.emulator.ReadableSource;
 import com.botmaker.sdk.internal.screens.MapScreen;
+import com.botmaker.sdk.internal.screens.Markers;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
 import com.botmaker.sdk.plugin.assist.ElementRows.Row;
 import com.botmaker.sdk.plugin.assist.ElementSaves.As;
@@ -44,7 +46,7 @@ final class ElementTools {
                  @Describe(value = "its kind, when words repeat", optional = true) String kind,
                  @Describe(value = "button, marker or readout", optional = true)
                  String as,
-                 @Describe(value = "true: its words are the user's", optional = true) Boolean data,
+                 @Describe(value = "true: its words are the user's; false: the app's own", optional = true) Boolean data,
                  @Describe(value = "the user's list it is a row of, as JSON {shape:RecentApp,fields:{name:\"Chrome\"}}",
                          optional = true) String shape) {
     }
@@ -151,8 +153,12 @@ final class ElementTools {
         if (shaped) {
             said = ShapeSaves.save(context, screen.get(), tree.get(), row.node(), parsed.spec(), pressed);
         } else {
-            String refused = refusedAsData(saved, row, FxCall.call(() -> ScreenBook.read(services)).screens()
-                    .get(screen.get()), tree.get());
+            ScreenGraph graph = FxCall.call(() -> ScreenBook.read(services));
+            String refused = refusedAsData(saved, row, graph.screens().get(screen.get()), tree.get());
+            if (refused == null) refused = refusedAsCount(saved.data(), row);
+            if (refused == null && chosen.pick().as() == As.MARKER && row.named() != null) {
+                refused = refusedAsFrame(graph, screen.get(), row.named().element());
+            }
             if (refused != null) return AgentReply.refused(refused);
             // The user's words name no field: the readout is called after the element's id, not "brave".
             Pick pick = Boolean.TRUE.equals(saved.data())
@@ -160,6 +166,64 @@ final class ElementTools {
             said = ElementSaves.save(context, screen.get(), tree.get(), frame.get(), List.of(pick));
         }
         return said.startsWith(ScreenEdits.NOT_WRITTEN) ? AgentReply.refused(said) : AgentReply.text(said);
+    }
+
+    /**
+     * Why {@code row} is not saved while {@code data} is not given: its words, which find it, hold a number, most often
+     * the user's count ("See all 29 apps" changes with every app installed, 2026-11-28). Null when they hold none, the
+     * row is found by its id, or {@code data} says whose they are.
+     */
+    static String refusedAsCount(Boolean data, Row row) {
+        if (data != null || row.named() == null || !row.named().byText() || row.words() == null
+                || !row.words().matches("(?s).*\\d.*")) {
+            return null;
+        }
+        return "\"" + row.words() + "\" holds a number, which finds it: if it is the user's (a count, a name, a date), "
+                + "save it with data true; if the app always shows these words, with data false. Nothing was saved.";
+    }
+
+    /**
+     * Ids of an app's frame, held by most of its pages: alone they tell no page. Android Settings' content_parent, title
+     * and main_switch_bar each told several screens apart from none (2026-11-28).
+     */
+    static final Set<String> FRAME_IDS = Set.of("content_parent", "content_frame", "content", "title", "alertTitle",
+            "message", "main_switch_bar", "search_app_list_menu", "action_bar", "toolbar", "recycler_view", "list",
+            "settings_main_pane", "collapsing_toolbar", "app_bar");
+
+    /**
+     * Why {@code element} is not saved as {@code screen}'s only marker: it is found by an id alone, one of an app's frame
+     * ({@link #FRAME_IDS}) or one another screen is told by too, and nothing else tells {@code screen} yet. Null when it
+     * may be: with words, or beside a marker of the screen's own.
+     */
+    static String refusedAsFrame(ScreenGraph graph, String screen, Element element) {
+        if (element == null || element.id() == null || element.words() != null || graph.screens().get(screen) == null) {
+            return null;
+        }
+        String id = bareId(element);
+        List<String> sharing = sharing(graph, screen, id);
+        if (!FRAME_IDS.contains(id) && sharing.isEmpty()) return null;
+        Markers set = graph.markers(screen);
+        boolean ownMarker = !set.shown().isEmpty() || !set.texts().isEmpty() || !set.absent().isEmpty()
+                || !set.absentTexts().isEmpty() || !set.absentElements().isEmpty()
+                || set.elements().stream().anyMatch(e -> e.words() != null || e.id() != null
+                        && !FRAME_IDS.contains(bareId(e)) && sharing(graph, screen, bareId(e)).isEmpty());
+        if (ownMarker) return null;
+        return id + " is found by its id alone, " + (sharing.isEmpty() ? "an id of the app's frame most of its pages hold"
+                : "and tells " + String.join(", ", sharing) + " too") + ": alone it tells " + graph.shown(screen)
+                + " from no other page. Save first a marker only " + graph.shown(screen) + " shows (a row's words, or "
+                + "its title read in a box, edit_map add_text), then " + id + " beside it if needed. Nothing was saved.";
+    }
+
+    private static String bareId(Element element) {
+        return element.id().substring(element.id().lastIndexOf('/') + 1);
+    }
+
+    /** The other screens told by an element found by {@code id} alone. */
+    private static List<String> sharing(ScreenGraph graph, String screen, String id) {
+        return graph.screens().keySet().stream().filter(c -> !c.equals(screen))
+                .filter(c -> graph.markers(c).elements().stream().anyMatch(e -> e.words() == null && e.id() != null
+                        && bareId(e).equals(id)))
+                .map(graph::shown).toList();
     }
 
     /**

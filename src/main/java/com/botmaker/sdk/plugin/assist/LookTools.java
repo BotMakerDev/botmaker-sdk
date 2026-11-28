@@ -223,7 +223,8 @@ final class LookTools {
         }
         if (scale < 1) {
             said.append(" Shrunk to ").append(image.getWidth()).append('×').append(image.getHeight())
-                    .append(": multiply what you see by ").append(Frames.undo(scale)).append('.');
+                    .append(": multiply what you see by ").append(Frames.undo(scale))
+                    .append(" (boxes and clicks are in the game's pixels).");
         }
         // Said, not read: the tree is read when list_elements asks for it, never on every look.
         if (ScreenDesk.readsTree(context)) said.append(' ').append(TREE);
@@ -234,7 +235,7 @@ final class LookTools {
         Optional<Path> resources = Frames.resources(context);
         if (resources.isEmpty()) return AgentReply.refused(Frames.noProject());
         Optional<String> base = Frames.picture(resources.get(), name.picture());
-        if (base.isEmpty()) return AgentReply.refused(Frames.noPicture(name.picture()));
+        if (base.isEmpty()) return AgentReply.refused(Frames.noPicture(name.picture(), context));
         Optional<BufferedImage> frame = Frames.look(context);
         if (frame.isEmpty()) return AgentReply.refused(Frames.noScreen());
         MatchResult best = best(context, resources.get(), base.get(), frame.get());
@@ -316,7 +317,7 @@ final class LookTools {
         Optional<Path> resources = Frames.resources(context);
         if (resources.isEmpty()) return AgentReply.refused(Frames.noProject());
         Optional<String> base = Frames.picture(resources.get(), wait.picture());
-        if (base.isEmpty()) return AgentReply.refused(Frames.noPicture(wait.picture()));
+        if (base.isEmpty()) return AgentReply.refused(Frames.noPicture(wait.picture(), context));
         if (wait.timeoutMs() < 0 || wait.timeoutMs() > LONGEST_WAIT_MS) {
             return AgentReply.refused("Wait between 0 and " + LONGEST_WAIT_MS + " ms; take a screenshot to look again.");
         }

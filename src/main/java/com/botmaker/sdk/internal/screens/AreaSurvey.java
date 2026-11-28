@@ -50,6 +50,10 @@ public final class AreaSurvey {
      * {@code at} (null: the frame's centre), the rest over the box's.
      */
     public static Surveyed of(Reach reach, Scroll scroll, Axes axes, int most, Point at) {
+        return of(reach, scroll, axes, most, at, false);
+    }
+
+    private static Surveyed of(Reach reach, Scroll scroll, Axes axes, int most, Point at, boolean again) {
         Optional<BufferedImage> start = reach.look();
         if (start.isEmpty()) return Surveyed.failed(null, "No frame of the game could be taken.");
         BufferedImage first = start.get();
@@ -63,13 +67,27 @@ public final class AreaSurvey {
         BufferedImage second = Wait.settled(reach, first, QUIET_MS, reach.nowMs() + ahead.settle().toMillis())
                 .orElse(first);
         Optional<Rect> box = Stitch.moved(first, second);
-        if (box.isEmpty()) return Surveyed.failed(first, "Nothing moved when it was scrolled: no area there.");
+        if (box.isEmpty()) {
+            // At its end already (a survey that failed there left it so): scrolled back to its start, surveyed once more.
+            // A list only: a grid left at a corner is back along one axis only, so surveyed from its middle.
+            if (!again && axes != Axes.BOTH && !Wait.stopped(reach) && toStart(reach, centre, ahead.back(), first, most)) {
+                return of(reach, scroll, axes, most, at, true);
+            }
+            return Surveyed.failed(first, "Nothing moved when it was scrolled: no area there.");
+        }
         Point over = box.get().center();
         if (axes != Axes.BOTH) {
             List<BufferedImage> frames = new ArrayList<>(List.of(first, second));
             int scrolls = 1 + toEnd(reach, over, scroll, frames, box.get(), most);
             if (Wait.stopped(reach)) return Surveyed.failed(first, "The survey was stopped.");
-            Optional<Stitch.Stitched> stitched = Stitch.of(frames, axes, most);
+            Optional<Stitch.Stitched> stitched;
+            try {
+                stitched = Stitch.of(frames, axes, most);
+            } catch (RuntimeException | LinkageError broke) {
+                // Never left at its end: the next survey would find nothing moving (2026-11-28).
+                back(reach, over, scroll.back(), frames.getLast(), box.get(), scrolls);
+                throw broke;
+            }
             boolean back = back(reach, over, scroll.back(), frames.getLast(), box.get(), scrolls);
             return stitched.map(s -> new Surveyed(s, first, back, null))
                     .orElseGet(() -> Surveyed.failed(first, "Its frames could not be placed one on the other "
@@ -122,6 +140,18 @@ public final class AreaSurvey {
             if (!moved(was, now, box)) break;
         }
         return made;
+    }
+
+    /**
+     * Whether an area that did not move ahead from {@code first} moves {@code back} over {@code centre}: then it was at its
+     * end, and is scrolled back to its start. False when nothing moves either way.
+     */
+    private static boolean toStart(Reach reach, Point centre, Scroll back, BufferedImage first, int most) {
+        reach.scroll(centre, back);
+        BufferedImage moved = Wait.settled(reach, first, QUIET_MS, reach.nowMs() + back.settle().toMillis())
+                .orElse(first);
+        Optional<Rect> box = Stitch.moved(first, moved);
+        return box.isPresent() && back(reach, box.get().center(), back, moved, box.get(), most);
     }
 
     /**

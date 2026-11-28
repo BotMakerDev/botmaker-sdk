@@ -206,7 +206,7 @@ final class ActTools {
         Optional<ToolReach> reach = ToolReach.of(context);
         if (reach.isEmpty()) return Spotted.no(AgentReply.refused(Frames.noProject()));
         Optional<String> base = Frames.picture(reach.get().resources(), picture);
-        if (base.isEmpty()) return Spotted.no(AgentReply.refused(Frames.noPicture(picture)));
+        if (base.isEmpty()) return Spotted.no(AgentReply.refused(Frames.noPicture(picture, context)));
         Optional<BufferedImage> frame = reach.get().look();
         if (frame.isEmpty()) return Spotted.no(AgentReply.refused(Frames.noScreen()));
         MatchResult match = reach.get().best(base.get(), frame.get());
@@ -228,7 +228,7 @@ final class ActTools {
         Optional<ToolReach> reach = ToolReach.of(context);
         if (reach.isEmpty()) return Spotted.no(AgentReply.refused(Frames.noProject()));
         Optional<String> base = Frames.picture(reach.get().resources(), picture);
-        if (base.isEmpty()) return Spotted.no(AgentReply.refused(Frames.noPicture(picture)));
+        if (base.isEmpty()) return Spotted.no(AgentReply.refused(Frames.noPicture(picture, context)));
         Optional<BufferedImage> frame = reach.get().look();
         if (frame.isEmpty()) return Spotted.no(AgentReply.refused(Frames.noScreen()));
         // A place, a cell, or a button shown once at its spot or place is found as a run finds it.

@@ -19,6 +19,14 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **The assistant's map tools answer more precisely** (2026-11-28, from mapping Android Settings):
+  - `read_map` checks a list row against its area's whole content, cut to the content's width, so a row's shot no longer reads as missing.
+  - A marker set that sits inside another names every part it could make absent.
+  - `survey_area` started at a list's end goes back to its start first, and scrolls back when it fails.
+  - `save_element` refuses an id of the app's frame, or an id another screen is told by, as a screen's only marker.
+  - It asks whether words holding a number are the user's.
+  - A box read off the shrunk screenshot is answered with the factor to multiply by.
+  - A mistyped picture, element or input name gets the names it likely meant.
 - **A screen can hold scrolling areas** (2026-11-28): a `Scrolling` field is a box of the screen that scrolls,
   `Scrolling.of(Area.ofFrame(0, 0.15, 1, 0.85), Scroll.wheel(-3)).tall(2.5)`, its content as wide and tall as
   `wide`/`tall` say in boxes. The area places its buttons and readouts in its content by their finder,

@@ -22,6 +22,7 @@ import com.botmaker.sdk.api.geometry.Size;
 import com.botmaker.sdk.internal.emulator.EmulatorSize;
 import com.botmaker.sdk.internal.emulator.EmulatorSource;
 import com.botmaker.sdk.internal.emulator.ReadableSource;
+import com.botmaker.sdk.internal.ocr.LineMatch;
 import com.botmaker.sdk.internal.vision.Images;
 import com.botmaker.sdk.plugin.pictures.FrameCut;
 import com.botmaker.sdk.plugin.pictures.ResourceMove;
@@ -44,12 +45,14 @@ import java.awt.image.DataBufferInt;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
 
 /**
  * What the assistant's tools share: the last screenshot it was shown, the screen as a source in screenshot
@@ -345,6 +348,41 @@ final class Frames {
 
     static String noPicture(String typed) {
         return "No picture called \"" + typed + "\"; list_pictures names them.";
+    }
+
+    /** {@link #noPicture(String)}, naming the bot's pictures closest to {@code typed} when it has a project. */
+    static String noPicture(String typed, AgentContext context) {
+        Optional<Path> resources = resources(context);
+        if (resources.isEmpty()) return noPicture(typed);
+        List<String> names = TemplateLibrary.list(resources.get()).stream()
+                .map(p -> p.getFileName().toString().replaceFirst("(?i)\\.png$", "")).toList();
+        String near = nearest(typed, names);
+        return "No picture called \"" + typed + "\";" + (near.isEmpty() ? "" : " did you mean " + near + "?")
+                + " list_pictures names them.";
+    }
+
+    /**
+     * Up to three of {@code names} a mistyped {@code typed} most likely meant, closest first, said as {@code a, b}:
+     * one a few letters away, or holding it whole (case and separators ignored). Empty when none is close
+     * (2026-11-28: back2, clearHistory and TITLE were typed for back_2, clear_history and title).
+     */
+    static String nearest(String typed, Collection<String> names) {
+        String key = squashed(typed);
+        if (key.isEmpty()) return "";
+        int most = Math.max(1, key.length() / 3);
+        record Near(String name, int distance) {}
+        return names.stream().distinct().filter(n -> !squashed(n).isEmpty()).map(n -> {
+                    String other = squashed(n);
+                    int distance = LineMatch.distance(key, other);
+                    boolean holds = other.length() >= 3 && (other.contains(key) || key.contains(other));
+                    return new Near(n, distance <= most ? distance : holds ? most + 1 : Integer.MAX_VALUE);
+                }).filter(n -> n.distance() != Integer.MAX_VALUE)
+                .sorted(Comparator.comparingInt(Near::distance).thenComparing(Near::name))
+                .limit(3).map(Near::name).collect(Collectors.joining(", "));
+    }
+
+    private static String squashed(String name) {
+        return name == null ? "" : name.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]", "");
     }
 
     /**

@@ -447,7 +447,11 @@ final class MapTools {
                     + "Nothing was done.");
         }
         if (byPicture && !byWords && !byElement && !ActTools.exists(context, what)) {
-            if (!untried) return Tried.refused(Frames.noPicture(what));
+            if (!untried) {
+                String fields = Frames.nearest(what, on.inputs().keySet());
+                return Tried.refused(Frames.noPicture(what, context) + (fields.isEmpty() ? ""
+                        : " " + name + "'s inputs closest to it: " + fields + "."));
+            }
             Optional<String> failed = write(() -> ScreenBook.update(services, screen, s -> s.withoutInput(held.get())));
             // Nothing clicked: the game is where it was.
             return new Tried(failed.map(AgentReply::refused).orElseGet(() -> AgentReply.text(what + " is no "
@@ -459,7 +463,7 @@ final class MapTools {
                     + name + " first. Nothing was done.");
         }
         if (locked && !ActTools.exists(context, input.locked().strip())) {
-            return Tried.refused(Frames.noPicture(input.locked().strip()));
+            return Tried.refused(Frames.noPicture(input.locked().strip(), context));
         }
         // A hotkey names nothing: when it opens a screen, it is tried again with opens.
         String child = opens != null ? opens : byElement ? nameOf((Button) on.inputs().get(element.get()), what)

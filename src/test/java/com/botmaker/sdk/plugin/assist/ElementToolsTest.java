@@ -9,13 +9,17 @@ import com.botmaker.sdk.api.screens.Element;
 import com.botmaker.sdk.api.screens.Setup;
 import com.botmaker.sdk.api.text.Words;
 import com.botmaker.sdk.api.vision.ImageTemplate;
+import com.botmaker.sdk.internal.screens.MapFixtures;
 import com.botmaker.sdk.internal.screens.MapScreen;
+import com.botmaker.sdk.internal.screens.ScreenGraph;
 import com.botmaker.sdk.plugin.assist.ElementRows.Row;
 import com.botmaker.sdk.plugin.assist.ElementSaves.As;
 import com.botmaker.shared.emulator.tree.UiTree;
 import org.junit.jupiter.api.Test;
 
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import static com.botmaker.sdk.plugin.assist.ElementRowsTest.DOWNLOADS;
@@ -163,5 +167,31 @@ class ElementToolsTest {
         assertEquals("Wifi toggle", MapTools.nameOf(Button.of(Element.byId("wifi")), "wifi_toggle"));
         assertTrue(Protocol.Stage.DISCOVERY.section().contains("list_elements instead: save_element"));
         assertTrue(LookTools.TREE.contains("list_elements"));
+    }
+
+    /**
+     * An element found by a frame's id, or by an id another screen is told by, is no screen's only marker; beside a
+     * marker of the screen's own, or with words, it is (2026-11-28).
+     */
+    @Test
+    void anIdOfTheAppsFrameIsNoScreensOnlyMarker() {
+        Map<String, MapScreen> screens = new LinkedHashMap<>();
+        screens.put("APPS", MapFixtures.screen(Setup.named("Apps").elements(List.of(Element.byId("apps_header")))));
+        screens.put("GAMES", MapFixtures.screen(Setup.named("Games")));
+        ScreenGraph graph = ScreenGraph.of(screens);
+
+        String frame = ElementTools.refusedAsFrame(graph, "GAMES", Element.byId("content_parent"));
+        assertTrue(frame != null && frame.contains("an id of the app's frame"), frame);
+        String shared = ElementTools.refusedAsFrame(graph, "GAMES", Element.byId("apps_header"));
+        assertTrue(shared != null && shared.contains("tells Apps too"), shared);
+        assertNull(ElementTools.refusedAsFrame(graph, "GAMES", Element.byId("games_header")), "an id of its own");
+        assertNull(ElementTools.refusedAsFrame(graph, "GAMES", Element.byText(Words.of("Games"))), "words");
+
+        screens.put("GAMES", MapFixtures.screen(Setup.named("Games").elements(List.of(Element.byText(Words.of("Games"))))));
+        assertNull(ElementTools.refusedAsFrame(ScreenGraph.of(screens), "GAMES", Element.byId("content_parent")),
+                "beside a marker of its own");
+        screens.put("GAMES", MapFixtures.screen(Setup.named("Games").elements(List.of(Element.byId("games_header")))));
+        assertNull(ElementTools.refusedAsFrame(ScreenGraph.of(screens), "GAMES", Element.byId("content_parent")),
+                "beside an id only it holds");
     }
 }

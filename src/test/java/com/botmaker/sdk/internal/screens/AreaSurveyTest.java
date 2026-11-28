@@ -131,6 +131,18 @@ class AreaSurveyTest {
         assertEquals(0, game.y, "back at the top");
     }
 
+    /** A list left at its end (a survey that failed there) is scrolled back to its start and surveyed whole (2026-11-28). */
+    @Test
+    void aListLeftAtItsEndIsSurveyedFromItsStart() {
+        Game game = new Game(plane(W, 1000, 6));
+        game.y = 1000 - (H - TOP);
+        AreaSurvey.Surveyed surveyed = AreaSurvey.of(game, Scroll.wheel(-3), Axes.VERTICAL, 30, null);
+        assertTrue(surveyed.found(), surveyed.why());
+        assertTrue(Math.abs(surveyed.stitched().content().getHeight() - 1000) <= 1,
+                "the whole list: " + surveyed.stitched().content().getHeight());
+        assertEquals(0, game.y, "back at the top");
+    }
+
     @Test
     void aListLongerThanItsMostScrollsIsLeftEndless() {
         Game game = new Game(plane(W, 4000, 3));
