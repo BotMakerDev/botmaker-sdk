@@ -324,14 +324,18 @@ drawn as pictures (the user's rule of 2026-11-28: a screen's structure is BotMak
   (`content("screens/SETTINGS@list.png")`), that content's size in boxes (`wide`, `tall`), `endless()` when the survey
   saw no end, and an `element` that finds the list in an app's tree, a finder beside the box. Its traits are its parts'
   defaults.
-- **A part inside** says where its centre sits in the content, across and down in boxes, never pixels:
-  `Button.of(Pictures.ABOUT_PHONE).in(Inside.of(list, 0.5, 2.7))`, written below the area's field. A density change
-  keeps the place. A marker inside an area is refused at write time: it scrolls away, so a screen is told by what
-  stays only.
+- **The area places its parts** (2026-11-28): a part stays a plain field, `Button.of(Pictures.ABOUT_PHONE)`, and the
+  area keeps where each part's centre sits in its content, across and down in boxes, never pixels:
+  `.places(List.of(Inside.of(Pictures.ABOUT_PHONE, 0.5, 2.7)))`. An `Inside` names the part by its finder, an
+  `Element` or a picture (compared by id), so a readout of the same row shares the place, and field order does not
+  matter: a part naming its area field would read a field not yet set while the screen class loads. An area places a
+  finder once; `MapScreen.placing` moves a place from another area. Removing the last input or readout found by a
+  finder drops its place, and `read_map` names a place no part is found by. A density change keeps the place. A
+  marker inside an area is refused at write time: it scrolls away, so a screen is told by what stays only.
 - **Held pictures** (`holding(List)`): an area may hold pictures with no place yet. A run looks for one by scrolling,
   as for a strip's member, with the area's traits (`MapScreen.held` makes that strip). `survey_area` places each held
-  picture it finds on the content and lets it go; a cut placed inside the area another way (`AreaPlaces.below`), or a
-  strip written over it, lets it go too. An area whose last picture goes stays.
+  picture it finds on the content and lets it go; a cut placed inside the area another way, or a strip written over
+  it, lets it go too. An area whose last picture goes stays.
 - **Stitching** (`internal/screens/Stitch`, pure): frames in, one content picture and each crop's place out. Each frame
   is cropped to the box and placed against the one before by `FrameShift`; a two-way area goes in rows. The end is
   the first scroll that moved less than a quarter of a step; with none within `most` scrolls the area is endless.
@@ -341,7 +345,7 @@ drawn as pictures (the user's rule of 2026-11-28: a screen's structure is BotMak
   writes the field (one history step) and lists each line of text the content holds with its place. 🗺's ⋯ Screen ▸
   *Survey a scrolling area…* is the hand path.
 - **Placing** (`plugin/assist/AreaPlaces`): `save_element` and `crop_pictures` on a surveyed area match the box's view on
-  the content and write the part's `.in(…)` place there, so a row alike to others is placed at its own row.
+  the content and write the part's place in the area's `places`, so a row alike to others is placed at its own row.
   `read_map` checks such a part on the content, not on the screen's shot.
 - **The walk** (`internal/screens/AreaWalk`): before a part placed in an area is pressed, the box's crop is matched on
   the content to say where the view is (else the last place plus each scroll's `FrameShift`), and the area is scrolled

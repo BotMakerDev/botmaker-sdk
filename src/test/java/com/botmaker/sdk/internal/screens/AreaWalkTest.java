@@ -8,9 +8,11 @@ import com.botmaker.sdk.api.geometry.Rect;
 import com.botmaker.sdk.api.input.Combo;
 import com.botmaker.sdk.api.screens.Area;
 import com.botmaker.sdk.api.screens.Button;
+import com.botmaker.sdk.api.screens.Element;
 import com.botmaker.sdk.api.screens.Gesture;
 import com.botmaker.sdk.api.screens.Inside;
 import com.botmaker.sdk.api.screens.Order;
+import com.botmaker.sdk.api.screens.Pick;
 import com.botmaker.sdk.api.screens.Scroll;
 import com.botmaker.sdk.api.screens.Scrolling;
 import com.botmaker.sdk.api.vision.ImageFinder;
@@ -140,7 +142,7 @@ class AreaWalkTest {
 
     /** The place of the content's pixel {@code x}, {@code y} in boxes of the list's box. */
     private static Inside at(Scrolling list, int x, int y) {
-        return Inside.of(list, x / (double) W, y / (double) (H - TOP));
+        return Inside.of(Element.byId("row"), x / (double) W, y / (double) (H - TOP));
     }
 
     @Test
@@ -171,8 +173,13 @@ class AreaWalkTest {
         Game game = new Game(plane(W, TALL, 4));
         Scrolling list = list(Scroll.wheel(-3));
         BufferedImage row = Images.cut(game.content, new Rect(100, 980, 100, 40));
-        Button about = Button.of(ImageTemplate.of("about", row)).in(at(list, 150, 1000));
-        assertTrue(game.perform(about, game.look().orElseThrow()), "pressed once it showed");
+        ImageTemplate picture = ImageTemplate.of("about", row);
+        Inside place = at(list, 150, 1000);
+        Scrolling placing = list.places(List.of(Inside.of(picture, place.across(), place.down())));
+        Button about = Button.of(picture);
+        // A way through an edge names the first copy when it names none: that is the button itself.
+        assertTrue(game.perform(about, null, placing, Pick.first(), game.look().orElseThrow()),
+                "pressed once it showed");
         assertEquals(1, game.pressed.size());
         Point pressed = game.pressed.getFirst();
         assertEquals(150, pressed.x(), 2);

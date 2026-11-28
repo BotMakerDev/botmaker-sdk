@@ -11,11 +11,9 @@ import com.botmaker.plugin.toolkit.ManagedSet;
 import com.botmaker.sdk.api.geometry.Rect;
 import com.botmaker.sdk.api.screens.Button;
 import com.botmaker.sdk.api.screens.Element;
-import com.botmaker.sdk.api.screens.Inside;
 import com.botmaker.sdk.api.screens.Readout;
 import com.botmaker.sdk.api.screens.Scrolling;
 import com.botmaker.sdk.api.text.Words;
-import com.botmaker.sdk.internal.bot.BotConstants;
 import com.botmaker.sdk.internal.bot.SdkValues;
 import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
@@ -93,15 +91,15 @@ public final class ElementSaves {
      * What one pick writes on the screen: its element, read by {@code words} for a field's name; {@code bounds} where it
      * shows on the frame (null: off it), {@code in} its place in one of the screen's scrolling areas (null: none).
      */
-    record Part(As as, String words, Element element, boolean repeated, Rectangle bounds, Inside in) {
+    record Part(As as, String words, Element element, boolean repeated, Rectangle bounds, AreaPlaces.Placed in) {
 
         Part(As as, String words, Element element, boolean repeated) {
             this(as, words, element, repeated, null, null);
         }
 
         /** This part, placed in an area's content. */
-        Part in(Inside inside) {
-            return new Part(as, words, element, repeated, bounds, inside);
+        Part in(AreaPlaces.Placed placed) {
+            return new Part(as, words, element, repeated, bounds, placed);
         }
     }
 
@@ -272,8 +270,8 @@ public final class ElementSaves {
         for (Part part : planned.parts()) {
             Rectangle at = part.bounds();
             parts.add(at == null || part.as() == As.MARKER ? part
-                    : AreaPlaces.of(reach.get(), resources, confidence, constant, on, frame, new Rect(at.x, at.y,
-                    at.width, at.height)).map(p -> part.in(p.inside())).orElse(part));
+                    : AreaPlaces.of(reach.get(), resources, confidence, on, frame, new Rect(at.x, at.y, at.width,
+                    at.height)).map(part::in).orElse(part));
         }
         return new Planned(planned.constants(), List.copyOf(parts), planned.words(), planned.warnings());
     }
@@ -317,31 +315,27 @@ public final class ElementSaves {
         return ScreenBook.update(services, screen, s -> withParts(s, planned.parts()));
     }
 
-    /** {@code screen} with {@code parts} on it: a button and a readout under a field named from their words. */
+    /**
+     * {@code screen} with {@code parts} on it: a button and a readout under a field named from their words, a part
+     * placed in an area held by that area, by its element.
+     */
     static MapScreen withParts(MapScreen screen, List<Part> parts) {
         MapScreen now = screen;
         for (Part part : parts) {
             Element element = part.element();
             Button button = part.repeated() ? Button.of(element).repeated() : Button.of(element);
-            Readout readout = Readout.element(element);
             now = switch (part.as()) {
-                case BUTTON -> {
-                    if (part.in() == null) yield now.withInput(now.fieldFor(field(part)), button);
-                    // A button the screen has already for this element is placed, its traits kept: saved again
-                    // after its area was surveyed, it is the same part, never a second one.
-                    MapScreen before = now;
-                    Optional<String> had = buttonOf(before, element);
-                    String field = had.orElseGet(() -> before.fieldFor(field(part)));
-                    Button placed = had.map(f -> (Button) before.inputs().get(f)).orElse(button).in(part.in());
-                    BotConstants.InputName area = BotConstants.inputName(part.in().area());
-                    MapScreen with = now.withInput(field, placed);
-                    yield area == null ? with : AreaPlaces.below(with, field, area.field());
-                }
-                case READOUT -> now.withReadout(now.fieldFor(field(part)), part.in() == null ? readout
-                        : readout.in(part.in()));
+                // A button the screen has already for this element is kept, its traits too, when the save places it:
+                // saved again once its area was surveyed, it is the same part, never a second one.
+                case BUTTON -> part.in() != null && buttonOf(now, element).isPresent() ? now
+                        : now.withInput(now.fieldFor(field(part)), button);
+                case READOUT -> now.withReadout(now.fieldFor(field(part)), Readout.element(element));
                 case MARKER -> now.setup(x -> x.elements().contains(element) ? x : x.elements(plus(x.elements(),
                         element)));
             };
+            if (part.in() != null && part.as() != As.MARKER) {
+                now = now.placing(part.in().field(), part.in().of(element, null));
+            }
         }
         return now;
     }

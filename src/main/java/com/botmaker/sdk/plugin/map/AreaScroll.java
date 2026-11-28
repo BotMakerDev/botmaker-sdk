@@ -55,11 +55,11 @@ final class AreaScroll {
     record Drawn(String field, Rect box, Path content, List<Placed> parts) {}
 
     /**
-     * Each surveyed area of {@code screen} (the screen {@code constant}) whose box is known on its
+     * Each surveyed area of {@code screen} whose box is known on its
      * {@code shotWidth} × {@code shotHeight} shot and whose content file is there: a box of the frame always is, one
      * measured from a picture where {@code audit} found that picture. {@code rows} whose part sits in it are its parts.
      */
-    static List<Drawn> of(MapScreen screen, String constant, List<Row> rows, Audit audit, int shotWidth,
+    static List<Drawn> of(MapScreen screen, List<Row> rows, Audit audit, int shotWidth,
                           int shotHeight, Path resources) {
         if (screen == null || resources == null || shotWidth <= 0 || shotHeight <= 0) return List.of();
         List<Drawn> drawn = new ArrayList<>();
@@ -73,9 +73,9 @@ final class AreaScroll {
             List<Placed> parts = new ArrayList<>();
             for (Row row : rows) {
                 if (!(row.input() instanceof ScreenPart part)) continue;
-                if (!screen.areaFieldOf(constant, part).filter(held.getKey()::equals).isPresent()) continue;
-                Inside in = MapScreen.insideOf(part);
-                parts.add(new Placed(row, in.across(), in.down()));
+                Optional<Inside> in = area.placeOf(MapScreen.elementOf(part), MapScreen.pictureOf(part));
+                if (in.isEmpty()) continue;
+                parts.add(new Placed(row, in.get().across(), in.get().down()));
             }
             drawn.add(new Drawn(held.getKey(), box.get(), content, List.copyOf(parts)));
         }

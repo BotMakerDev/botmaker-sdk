@@ -156,8 +156,8 @@ class MapAuditTest {
         Scrolling list = Scrolling.of(Area.ofFrame(0, 0.2, 1, 0.8), Scroll.wheel(-3))
                 .content("screens/HOME@list.png").tall(3);
         Element row = Element.byId("about").shot("elements/about.png");
-        MapScreen placed = MapFixtures.screen(Setup.named("Home").shot(SHOT), list,
-                Button.of(row).in(Inside.of(list, 0.3, 2.4)));
+        MapScreen placed = MapFixtures.screen(Setup.named("Home").shot(SHOT),
+                list.places(List.of(Inside.of(row, 0.3, 2.4))), Button.of(row));
         assertEquals(Where.AT_PLACE, MapAudit.of(resources, 0.9, Map.of(), "HOME", placed).orElseThrow()
                 .of("about").orElseThrow().where());
         MapScreen unplaced = MapFixtures.screen(Setup.named("Home").shot(SHOT), list, Button.of(row));

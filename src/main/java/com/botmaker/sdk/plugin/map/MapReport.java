@@ -60,6 +60,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Predicate;
+import java.util.stream.Collectors;
 
 /**
  * read_map: the map as 🗺 Screens shows it, for the assistant, which cannot see the user's window (the user's call,
@@ -478,9 +479,15 @@ public final class MapReport {
     static List<String> misfits(ScreenGraph graph, Map<String, Audit> audits, String only) {
         List<String> lines = new ArrayList<>();
         for (String c : graph.screens().keySet()) {
-            Audit audit = audits.get(c);
-            if (audit == null || only != null && !only.equals(c)) continue;
+            if (only != null && !only.equals(c)) continue;
             String name = graph.shown(c);
+            // A place is of the screen's Java, so it is checked with or without a shot.
+            graph.screens().get(c).unusedPlaces().forEach((area, places) -> lines.add(name + ": " + area
+                    + " places " + places.stream().map(p -> p.element() != null ? "element " + p.element().shown()
+                    : "picture " + p.picture().id()).collect(Collectors.joining(", ")) + ", which no part of " + name
+                    + " is found by: remove " + (places.size() == 1 ? "it" : "them") + " from " + area + "'s places."));
+            Audit audit = audits.get(c);
+            if (audit == null) continue;
             if (!audit.showsMarker()) {
                 List<String> lost = audit.spots().stream().filter(s -> s.marker() && s.where() == Where.MISSING)
                         .map(Spot::picture).toList();

@@ -13,13 +13,13 @@ import com.botmaker.sdk.api.screens.Scrolling;
 import com.botmaker.sdk.api.screens.Setup;
 import com.botmaker.sdk.api.screens.Strip;
 import com.botmaker.sdk.api.vision.ImageTemplate;
-import com.botmaker.sdk.internal.bot.BotConstants;
 import com.botmaker.sdk.internal.screens.MapScreen;
 import org.junit.jupiter.api.Test;
 
 import java.awt.image.BufferedImage;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -66,26 +66,23 @@ class HeldAreaTest {
         MapScreen home = home(Scrolling.of(Area.ofFrame(0, 0.2, 1, 0.8), Scroll.wheel(-3))
                 .holding(List.of(TAVERN, ARENA)));
         // The tavern shows on the content at (40,250)-(120,290); the box is 400 x 100.
-        MapScreen placed = AreaTools.placeHeld(home, "HOME", "list", Map.of("tavern", new Rect(40, 250, 80, 40)),
+        MapScreen placed = AreaTools.placeHeld(home, "list", Map.of("tavern", new Rect(40, 250, 80, 40)),
                 new Rect(0, 80, 400, 100));
-        Inside in = MapScreen.insideOf((Button) placed.input("tavern").orElseThrow());
-        assertEquals(BotConstants.input("HOME", "list"), in.area());
+        Inside in = placed.insideOf((Button) placed.input("tavern").orElseThrow());
+        assertEquals(Optional.of("list"), placed.areaFieldOf((Button) placed.input("tavern").orElseThrow()));
         assertEquals(0.2, in.across());
         assertEquals(2.7, in.down());
         assertEquals(List.of(ARENA), ((Scrolling) placed.input("list").orElseThrow()).members(),
                 "what the content did not show stays held");
-        assertNull(MapScreen.insideOf((Button) placed.input("arena").orElseThrow()));
-        List<String> order = List.copyOf(placed.inputs().keySet());
-        assertTrue(order.indexOf("list") < order.indexOf("tavern"), "a part is written below its area: " + order);
+        assertNull(placed.insideOf((Button) placed.input("arena").orElseThrow()));
     }
 
     @Test
     void aPartPlacedInItsAreaAnotherWayIsLetGoToo() {
         Scrolling list = Scrolling.of(Area.ofFrame(0, 0.2, 1, 0.8), Scroll.wheel(-3)).holding(List.of(TAVERN, ARENA));
-        MapScreen home = MapScreen.of(Setup.named("Home")).withInput("list", list)
-                .withInput("tavern", Button.of(TAVERN).in(Inside.of(BotConstants.input("HOME", "list"), 0.5, 1.5)));
-        // As a cut inside the area places it: below its area, and no more held.
-        MapScreen placed = AreaPlaces.below(home, "tavern", "list");
+        MapScreen home = MapScreen.of(Setup.named("Home")).withInput("list", list).withInput("tavern", Button.of(TAVERN));
+        // As a cut inside the area places it: no more held.
+        MapScreen placed = home.placing("list", Inside.of(TAVERN, 0.5, 1.5));
         assertEquals(List.of(ARENA), ((Scrolling) placed.input("list").orElseThrow()).members());
         // A strip written over a held member takes it from the area.
         MapScreen stripped = ScreenEdits.withStrip(home(list), null, Strip.of(Scroll.wheel(-5), List.of(ARENA)),

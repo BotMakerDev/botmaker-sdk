@@ -13,11 +13,8 @@ import com.botmaker.sdk.api.geometry.Rect;
 import com.botmaker.sdk.api.input.Combo;
 import com.botmaker.sdk.api.screens.Button;
 import com.botmaker.sdk.api.screens.Gesture;
-import com.botmaker.sdk.api.screens.Input;
 import com.botmaker.sdk.api.screens.Scrolling;
 import com.botmaker.sdk.api.screens.Shade;
-import com.botmaker.sdk.internal.bot.BotConstants;
-import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.api.vision.ImageFinder;
 import com.botmaker.sdk.api.vision.ImageTemplate;
 import com.botmaker.sdk.api.vision.MatchResult;
@@ -89,15 +86,6 @@ record ToolReach(AgentContext context, Path resources, double confidence, Hands 
     @Override
     public boolean readsTrees() {
         return readable != null;
-    }
-
-    /** The area field an editor's part names in its {@code in}, read from the bot's Screens (2026-11-28). */
-    @Override
-    public Optional<Scrolling> area(Input named) {
-        BotConstants.InputName name = BotConstants.inputName(named);
-        if (name == null || context.services() == null) return Optional.empty();
-        MapScreen screen = FxCall.call(() -> ScreenBook.read(context.services())).screens().get(name.screen());
-        return screen == null ? Optional.empty() : Optional.ofNullable(screen.areas().get(name.field()));
     }
 
     /** The area's whole content, from the bot's resources where survey_area saved it. */

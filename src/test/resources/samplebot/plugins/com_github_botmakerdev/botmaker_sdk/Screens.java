@@ -103,12 +103,11 @@ public final class Screens {
 
     public static final class Settings extends Screen {
         public final Scrolling apps = Scrolling.of(Area.ofFrame(0, 0.15, 1, 0.85), Scroll.wheel(-3))
-                .axes(Axes.VERTICAL).tall(2.5).element(Elements.SETTINGS_LIST);
+                .axes(Axes.VERTICAL).tall(2.5).element(Elements.SETTINGS_LIST)
+                .places(List.of(Inside.of(Elements.VOLUME, 0.5, 1.2), Inside.of(Elements.RECENT_APP, 0.5, 1.8)));
         public final Button sound = Button.of(Elements.SOUND).tried().free();
-        public final Readout volume = Readout.element(Elements.VOLUME).in(Inside.of(apps, 0.5, 1.2))
-                .into(Progress::soundShown);
-        public final Button recentApp = Button.of(Elements.RECENT_APP).in(Inside.of(apps, 0.5, 1.8)).free()
-                .repeated();
+        public final Readout volume = Readout.element(Elements.VOLUME).into(Progress::soundShown);
+        public final Button recentApp = Button.of(Elements.RECENT_APP).free().repeated();
         public final Readout recent = Readout.element(Elements.RECENT_APP)
                 .fields(ShapeField.of(Shapes.RecentApp::name, Readout.element(Elements.APP_NAME)),
                         ShapeField.of(Shapes.RecentApp::lastOpened, Readout.element(Elements.APP_SUMMARY)))

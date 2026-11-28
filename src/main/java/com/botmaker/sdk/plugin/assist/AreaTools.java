@@ -12,14 +12,12 @@ import com.botmaker.sdk.api.geometry.Point;
 import com.botmaker.sdk.api.geometry.Rect;
 import com.botmaker.sdk.api.screens.Area;
 import com.botmaker.sdk.api.screens.Axes;
-import com.botmaker.sdk.api.screens.Button;
 import com.botmaker.sdk.api.screens.Input;
 import com.botmaker.sdk.api.screens.Inside;
 import com.botmaker.sdk.api.screens.Order;
 import com.botmaker.sdk.api.screens.Scroll;
 import com.botmaker.sdk.api.screens.Scrolling;
 import com.botmaker.sdk.api.vision.ImageTemplate;
-import com.botmaker.sdk.internal.bot.BotConstants;
 import com.botmaker.sdk.internal.screens.AreaSurvey;
 import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
@@ -120,14 +118,14 @@ final class AreaTools {
             Scrolling area = before == null ? Scrolling.of(box, scroll) : before;
             Scrolling surveyedArea = new Scrolling(box, scroll, axes, path, wide, tall, !stitched.ended(),
                     area.element(), true, area.isLeaving(), area.isInfo(), area.verdict(), area.isOccasional(),
-                    area.locked(), area.when(), null, area.members());
+                    area.locked(), area.when(), null, area.members(), area.places());
             // Each member the area held is placed where its picture shows on the content, and let go.
             Map<String, Rect> shown = new LinkedHashMap<>();
             for (ImageTemplate member : surveyedArea.members()) {
                 reach.get().find(member, stitched.content()).ifPresent(spot -> shown.put(member.id(), spot));
             }
             Optional<String> failed = FxCall.call(() -> ScreenBook.update(services, constant,
-                    s -> placeHeld(s.withInput(field, surveyedArea), constant, field, shown, stitched.box())));
+                    s -> placeHeld(s.withInput(field, surveyedArea), field, shown, stitched.box())));
             if (failed.isPresent()) {
                 return AgentReply.refused("The area was surveyed, but the bot's Screens could not be written: "
                         + failed.get());
@@ -198,26 +196,19 @@ final class AreaTools {
 
     /**
      * {@code screen} with each member its area {@code field} held whose picture {@code shown} has on the content (by
-     * id, in content pixels) placed there, in boxes of {@code box}: its button field {@code .in} the area and written
-     * below it, the member let go. A member with no button field, or not shown, stays held.
+     * id, in content pixels) placed there, in boxes of {@code box}: the area holds its place, by its picture, and lets
+     * it go. A member with no button field, or not shown, stays held.
      */
-    static MapScreen placeHeld(MapScreen screen, String constant, String field, Map<String, Rect> shown, Rect box) {
+    static MapScreen placeHeld(MapScreen screen, String field, Map<String, Rect> shown, Rect box) {
         if (!(screen.input(field).orElse(null) instanceof Scrolling area) || shown.isEmpty()) return screen;
         MapScreen now = screen;
-        List<ImageTemplate> kept = new ArrayList<>();
         for (ImageTemplate member : area.members()) {
             Rect at = shown.get(member.id());
-            Optional<String> button = at == null ? Optional.empty() : MapTools.buttonOf(now, member);
-            if (button.isEmpty()) {
-                kept.add(member);
-                continue;
-            }
-            Inside in = Inside.of(BotConstants.input(constant, field), AreaPlaces.boxes(at.center().x(), box.width()),
-                    AreaPlaces.boxes(at.center().y(), box.height()));
-            now = AreaPlaces.below(now.withInput(button.get(), ((Button) now.inputs().get(button.get())).in(in)),
-                    button.get(), field);
+            if (at == null || MapTools.buttonOf(screen, member).isEmpty()) continue;
+            now = now.placing(field, Inside.of(member, AreaPlaces.boxes(at.center().x(), box.width()),
+                    AreaPlaces.boxes(at.center().y(), box.height())));
         }
-        return now.withInput(field, area.holding(kept));
+        return now;
     }
 
     /**

@@ -21,8 +21,9 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 - **A screen can hold scrolling areas** (2026-11-28): a `Scrolling` field is a box of the screen that scrolls,
   `Scrolling.of(Area.ofFrame(0, 0.15, 1, 0.85), Scroll.wheel(-3)).tall(2.5)`, its content as wide and tall as
-  `wide`/`tall` say in boxes. A button or readout sits in it by `.in(Inside.of(apps, 0.5, 1.8))`, its place in the
-  content. `Area.ofFrame` measures a box from the frame's edges, for a screen with no picture that stays. The
+  `wide`/`tall` say in boxes. The area places its buttons and readouts in its content by their finder,
+  `.places(List.of(Inside.of(Elements.RECENT_APP, 0.5, 1.8)))`, the parts themselves plain fields in any order; a
+  place no part is found by is named by `read_map`, and removing a row's last part drops its place. `Area.ofFrame` measures a box from the frame's edges, for a screen with no picture that stays. The
   assistant refuses a marker of a part inside an area: it scrolls away. Walking to such a part comes later. Frames
   taken one scroll apart are put back together into the area's whole content (`internal.screens.Stitch`): the box is
   where two frames differ, each crop is placed by phase correlation, a floating button over the list is left out, a
@@ -31,8 +32,8 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
   beside the screen's shot (`screens/SETTINGS@list.png`), writes the `Scrolling` field with its box (from the
   screen's marker when it shows outside the area, else of the frame) and size, and lists each line of text the content
   holds with its place in boxes. `read_map` says each area's content size, or that it is not surveyed. A button or
-  readout `save_element` saves, and a button `crop_pictures` cuts, inside a surveyed area is written with its
-  `.in(…)` place, found by matching the area's view on its content, and is written below the area's field. `read_map` checks such a part on that content, so a row
+  readout `save_element` saves, and a button `crop_pictures` cuts, inside a surveyed area is placed by the area,
+  found by matching the area's view on its content; saved again, a row keeps its one field. `read_map` checks such a part on that content, so a row
   below the fold is no longer "not on its shot", and `list_elements` reads the content's words too.
   `edit_map remove_marker` now takes one element marker off a screen told by several. A run presses such a part out
   of view by walking to it: the area's view is found on its content and the area scrolled by the difference, a
@@ -43,7 +44,7 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 - **`Strip`, `Tree` and `Node` are deprecated for an area holding its buttons** (2026-11-28): an area may hold
   pictures not yet placed in its content, `Scrolling.of(Area.ofFrame(0, 0, 1, 1), Scroll.wheel(-5)).holding(…)`,
   and a run scrolls to one the way it scrolled to a strip's member, with the area's traits. `survey_area` places
-  each held member it finds on the content (its button `.in(…)` the area) and lets it go. `edit_map group` writes
+  each held member it finds on the content (the area places it) and lets it go. `edit_map group` writes
   such an area for a group that scrolls. Studio's upgrade rewrites a bot's strips and trees by the SDK's `@Migrate`
   rules: a strip is an area over the frame holding its members, a tree one both ways holding its nodes' pictures,
   its links and offsets dropped. The next release deletes the three types.

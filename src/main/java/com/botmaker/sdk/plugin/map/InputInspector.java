@@ -691,10 +691,10 @@ final class InputInspector {
      * 2026-11-28): the area, its place in boxes, and what finds it there; empty for a part on what stays.
      */
     private Optional<Node> inArea(String constant, Button button) {
-        Inside in = button.in();
         MapScreen screen = graph.screens().get(constant);
-        if (in == null || screen == null) return Optional.empty();
-        Optional<String> area = screen.areaFieldOf(constant, button);
+        Inside in = screen == null ? null : screen.insideOf(button);
+        if (in == null) return Optional.empty();
+        Optional<String> area = screen.areaFieldOf(button);
         if (area.isEmpty()) return Optional.empty();
         Label said = new Label(String.format(Locale.ROOT, "In %s, %.2f of its box across, %.2f down; found by %s.",
                 area.get(), in.across(), in.down(), button.isElement() ? "its element" : "its picture"));

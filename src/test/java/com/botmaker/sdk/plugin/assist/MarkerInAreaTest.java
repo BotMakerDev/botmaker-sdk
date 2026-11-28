@@ -12,11 +12,11 @@ import com.botmaker.sdk.api.screens.Scroll;
 import com.botmaker.sdk.api.screens.Scrolling;
 import com.botmaker.sdk.api.screens.Setup;
 import com.botmaker.sdk.api.vision.ImageTemplate;
-import com.botmaker.sdk.internal.bot.BotConstants;
 import com.botmaker.sdk.internal.screens.MapScreen;
 import org.junit.jupiter.api.Test;
 
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -33,9 +33,9 @@ class MarkerInAreaTest {
     private static MapScreen settings() {
         Map<String, Input> inputs = new LinkedHashMap<>();
         inputs.put("search", Button.of(new ImageTemplate("images/search_bar.png")));
-        inputs.put("list", Scrolling.of(Area.ofFrame(0, 0.2, 1, 0.8), Scroll.wheel(-3)).tall(3));
-        inputs.put("about", Button.of(Element.byId("about")).in(Inside.of(BotConstants.input("SETTINGS", "list"),
-                0.5, 2.7)));
+        inputs.put("list", Scrolling.of(Area.ofFrame(0, 0.2, 1, 0.8), Scroll.wheel(-3)).tall(3)
+                .places(List.of(Inside.of(Element.byId("about"), 0.5, 2.7))));
+        inputs.put("about", Button.of(Element.byId("about")));
         return new MapScreen(Setup.named("Settings"), inputs, Map.of());
     }
 

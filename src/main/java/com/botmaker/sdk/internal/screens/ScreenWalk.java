@@ -13,7 +13,9 @@ import com.botmaker.sdk.api.screens.Input;
 import com.botmaker.sdk.api.screens.Pick;
 import com.botmaker.sdk.api.screens.Pressed;
 import com.botmaker.sdk.api.screens.Readout;
+import com.botmaker.sdk.api.screens.ScreenPart;
 import com.botmaker.sdk.api.screens.ScreenVariant;
+import com.botmaker.sdk.api.screens.Scrolling;
 import com.botmaker.sdk.api.screens.ButtonState;
 import com.botmaker.sdk.api.screens.State;
 import com.botmaker.sdk.api.screens.Strip;
@@ -599,7 +601,7 @@ public final class ScreenWalk {
             // Its own method may walk here again, and a flow pressing it walked here to: it is not done twice.
             if (!records.start(action)) continue;
             try {
-                if (!reach.perform(input, strip, null, frame.get())) continue;
+                if (!reach.perform(input, strip, areaOf(screen, input), null, frame.get())) continue;
                 any = true;
                 // Kept before the wait where nothing is to be asked after it: a stop then loses no press.
                 if (action.checks() == null) records.done(key, true);
@@ -759,7 +761,7 @@ public final class ScreenWalk {
                     }
                     look = seen.get().state();
                     pressedIn = look;
-                } else if (!reach.perform(acted, strip, q, frame.get())) {
+                } else if (!reach.perform(acted, strip, areaOf(screen, input), q, frame.get())) {
                     // Every copy greyed out, locked, done or busy is a button showing that look; none at all, an
                     // absent one; one that shows pressable, a drag whose drop is not there.
                     Optional<Reach.Seen> seen = input instanceof Button button
@@ -1116,7 +1118,14 @@ public final class ScreenWalk {
                 ? awaited(f -> copyOf(edge, f).flatMap(copy -> reach.seen(button, null, copy, f)).isPresent(),
                         Optional.of(frame)).orElse(frame)
                 : frame;
-        return copyOf(edge, now).map(copy -> reach.perform(edge.via(), strip.orElse(null), copy, now)).orElse(false);
+        Scrolling area = graph.screen(graph.holder(edge)).map(from -> areaOf(from, edge.via())).orElse(null);
+        return copyOf(edge, now).map(copy -> reach.perform(edge.via(), strip.orElse(null), area, copy, now))
+                .orElse(false);
+    }
+
+    /** The area of {@code screen} that places {@code input} in its content; null for one no area places. */
+    private static Scrolling areaOf(MapScreen screen, Input input) {
+        return input instanceof ScreenPart part ? screen.areaOf(part).orElse(null) : null;
     }
 
     /** The strip of the screen holding {@code edge}'s input that its input is a member of; empty for one at its place. */

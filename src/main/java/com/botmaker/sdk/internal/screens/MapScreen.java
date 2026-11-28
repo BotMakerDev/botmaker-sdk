@@ -35,6 +35,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.UnaryOperator;
+import java.util.stream.Stream;
 
 /**
  * One screen as the map holds it: its {@link Setup} and its inputs by field name, in the order the class declares
@@ -324,7 +325,42 @@ public record MapScreen(Setup setup, Map<String, Input> inputs, Map<String, Read
                 now.put(e.getKey(), area.holding(area.members().stream().filter(m -> !m.id().equals(id)).toList()));
             }
         }
+        return new MapScreen(setup, now, readouts, marks, actions).unplaced(gone);
+    }
+
+    /**
+     * This screen without the place an area holds for {@code gone}'s finder, once no input or readout left is found by
+     * it: a place is of what shows, so a readout of the same row keeps it.
+     */
+    private MapScreen unplaced(Input gone) {
+        if (!(gone instanceof ScreenPart part)) return this;
+        Element element = elementOf(part);
+        ImageTemplate picture = pictureOf(part);
+        if (element == null && picture == null) return this;
+        // Each place is judged by the one finder it names: an element button carries its shot's picture too, and a
+        // picture button of that shot still needs the picture's place.
+        Map<String, Input> now = new LinkedHashMap<>(inputs);
+        areas().forEach((field, area) -> now.put(field, area.places(area.places().stream()
+                .filter(p -> !p.finds(element, picture) || usesFinder(p.element(), p.picture())).toList())));
         return new MapScreen(setup, now, readouts, marks, actions);
+    }
+
+    /** Whether an input or readout of this screen is found by {@code element}, else by {@code picture}. */
+    private boolean usesFinder(Element element, ImageTemplate picture) {
+        return Stream.concat(inputs.values().stream(), readouts.values().stream())
+                .filter(ScreenPart.class::isInstance).map(ScreenPart.class::cast)
+                .anyMatch(p -> element != null ? element.equals(elementOf(p))
+                        : pictureOf(p) != null && pictureOf(p).id().equals(picture.id()));
+    }
+
+    /** Each area's places that no input or readout of this screen is found by, by the area's field; none: empty. */
+    public Map<String, List<Inside>> unusedPlaces() {
+        Map<String, List<Inside>> unused = new LinkedHashMap<>();
+        areas().forEach((field, area) -> {
+            List<Inside> none = area.places().stream().filter(p -> !usesFinder(p.element(), p.picture())).toList();
+            if (!none.isEmpty()) unused.put(field, none);
+        });
+        return unused;
     }
 
     /**
@@ -416,34 +452,58 @@ public record MapScreen(Setup setup, Map<String, Input> inputs, Map<String, Read
     }
 
     /**
-     * The field of the area {@code part} sits in ({@link Inside}); empty for a part on what stays, or one whose
-     * {@code in} names no area of this screen, {@code constant}. A run's part holds the area itself; one an editor read
-     * holds a reference to its field, which names its screen too.
+     * The field of the area that places {@code part} ({@link Scrolling#places}), by what finds it; empty for a part on
+     * what stays, or one found by neither element nor picture.
      */
-    public Optional<String> areaFieldOf(String constant, ScreenPart part) {
-        Inside in = insideOf(part);
-        if (in == null) return Optional.empty();
-        BotConstants.InputName named = BotConstants.inputName(in.area());
-        if (named != null) {
-            return named.screen().equals(constant) && areas().containsKey(named.field()) ? Optional.of(named.field())
-                    : Optional.empty();
-        }
-        return areas().entrySet().stream().filter(e -> e.getValue().equals(in.area())).map(Map.Entry::getKey)
-                .findFirst();
+    public Optional<String> areaFieldOf(ScreenPart part) {
+        Element element = elementOf(part);
+        ImageTemplate picture = pictureOf(part);
+        if (element == null && picture == null) return Optional.empty();
+        return areas().entrySet().stream().filter(e -> e.getValue().placeOf(element, picture).isPresent())
+                .map(Map.Entry::getKey).findFirst();
     }
 
-    /** The area {@code part} sits in; empty as for {@link #areaFieldOf}. */
-    public Optional<Scrolling> areaOf(String constant, ScreenPart part) {
-        return areaFieldOf(constant, part).map(field -> areas().get(field));
+    /** The area that places {@code part}; empty as for {@link #areaFieldOf}. */
+    public Optional<Scrolling> areaOf(ScreenPart part) {
+        return areaFieldOf(part).map(field -> areas().get(field));
     }
 
-    /** Where {@code part} sits in an area, as it says; null for a part of no area. */
-    public static Inside insideOf(ScreenPart part) {
+    /** Where {@code part} sits in one of this screen's areas; null for a part no area places. */
+    public Inside insideOf(ScreenPart part) {
+        return areaOf(part).flatMap(area -> area.placeOf(elementOf(part), pictureOf(part))).orElse(null);
+    }
+
+    /** What finds {@code part} in the screen's tree, which an area's place may name; null for none. */
+    public static Element elementOf(ScreenPart part) {
         return switch (part) {
-            case Button button -> button.in();
-            case Readout readout -> readout.in();
-            default -> null;
+            case Button button -> button.element();
+            case Readout readout -> readout.element();
+            case null, default -> null;
         };
+    }
+
+    /** What finds {@code part} on a frame, which an area's place may name; null for none. */
+    public static ImageTemplate pictureOf(ScreenPart part) {
+        return switch (part) {
+            case Button button -> button.picture();
+            case Readout readout -> readout.picture();
+            case null, default -> null;
+        };
+    }
+
+    /**
+     * This screen with {@code place} in its area {@code area}, in place of any place that area or another had for the
+     * same part: a part sits in one area. Unchanged when {@code area} is none of its areas.
+     */
+    public MapScreen placing(String area, Inside place) {
+        if (!(inputs.get(area) instanceof Scrolling held)) return this;
+        MapScreen screen = this;
+        for (Map.Entry<String, Scrolling> other : areas().entrySet()) {
+            if (other.getKey().equals(area)) continue;
+            Scrolling without = other.getValue().unplacing(place.element(), place.picture());
+            if (without != other.getValue()) screen = screen.withInput(other.getKey(), without);
+        }
+        return screen.withInput(area, held.placing(place));
     }
 
     /** The tree {@code input}'s picture is a node of; empty for a button in no tree, a key, a strip or a tree. */

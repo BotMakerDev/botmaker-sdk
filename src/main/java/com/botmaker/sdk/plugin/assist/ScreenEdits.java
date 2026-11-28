@@ -107,12 +107,12 @@ public final class ScreenEdits {
             case Button b -> new Button(b.picture(), false, false, b.isInfo(), judged(b), b.isOccasional(), null,
                     b.looks(), b.when(), b.repeats(), b.cycles(), b.gesture(), b.hold(),
                     b.typing(), b.drag(), b.place(), b.beside(), b.grid(), b.element(), b.keeps(),
-                    b.isMarking(), b.isAbsent(), null, b.in());
+                    b.isMarking(), b.isAbsent(), null);
             case Hotkey h -> new Hotkey(h.combo(), false, false, h.isInfo(), judged(h), h.isOccasional(), null,
                     h.when());
             case Scrolling a -> new Scrolling(a.box(), a.scroll(), a.axes(), a.content(), a.wide(), a.tall(),
                     a.isEndless(), a.element(), false, false, a.isInfo(), judged(a), a.isOccasional(), null, a.when(),
-                    null, a.members());
+                    null, a.members(), a.places());
             case Custom c -> new Custom(c.method(), false, c.isInfo(), judged(c), c.isOccasional(), null, c.when());
             case TextButton t -> new TextButton(t.caption(), false, false, t.isInfo(), judged(t), t.isOccasional(),
                     null, t.when(), t.gesture(), t.hold(), t.isMarking(), t.isAbsent());
@@ -135,10 +135,10 @@ public final class ScreenEdits {
             case Button b -> new Button(b.picture(), b.isTried(), b.isLeaving(), b.isInfo(), b.verdict(), false,
                     b.locked(), b.looks(), null, b.repeats(), b.cycles(), b.gesture(), b.hold(),
                     b.typing(), b.drag(), b.place(), b.beside(), b.grid(), b.element(), b.keeps(),
-                    b.isMarking(), b.isAbsent(), b.failed(), b.in());
+                    b.isMarking(), b.isAbsent(), b.failed());
             case Scrolling a -> new Scrolling(a.box(), a.scroll(), a.axes(), a.content(), a.wide(), a.tall(),
                     a.isEndless(), a.element(), a.isTried(), a.isLeaving(), a.isInfo(), a.verdict(), false, a.locked(),
-                    null, a.failed(), a.members());
+                    null, a.failed(), a.members(), a.places());
             case Hotkey h -> new Hotkey(h.combo(), h.isTried(), h.isLeaving(), h.isInfo(), h.verdict(), false, h.locked(),
                     null, h.failed());
             case Custom c -> new Custom(c.method(), c.isLeaving(), c.isInfo(), c.verdict(), false, c.locked(), null);
@@ -158,10 +158,10 @@ public final class ScreenEdits {
             case Button b -> new Button(b.picture(), b.isTried(), b.isLeaving(), false, b.verdict(), b.isOccasional(),
                     b.locked(), b.looks(), b.when(), b.repeats(), b.cycles(), b.gesture(), b.hold(),
                     b.typing(), b.drag(), b.place(), b.beside(), b.grid(), b.element(), b.keeps(),
-                    b.isMarking(), b.isAbsent(), b.failed(), b.in());
+                    b.isMarking(), b.isAbsent(), b.failed());
             case Scrolling a -> new Scrolling(a.box(), a.scroll(), a.axes(), a.content(), a.wide(), a.tall(),
                     a.isEndless(), a.element(), a.isTried(), a.isLeaving(), false, a.verdict(), a.isOccasional(),
-                    a.locked(), a.when(), a.failed(), a.members());
+                    a.locked(), a.when(), a.failed(), a.members(), a.places());
             case Hotkey h -> new Hotkey(h.combo(), h.isTried(), h.isLeaving(), false, h.verdict(), h.isOccasional(),
                     h.locked(), h.when(), h.failed());
             case Custom c -> new Custom(c.method(), c.isLeaving(), false, c.verdict(), c.isOccasional(), c.locked(),
@@ -765,7 +765,7 @@ public final class ScreenEdits {
                 button.isOccasional(), button.locked(), button.looks(), button.when(), button.repeats(), cycles,
                 button.gesture(), button.hold(), button.typing(), button.drag(), button.place(), button.beside(),
                 button.grid(), button.element(), button.keeps(), button.isMarking(), button.isAbsent(),
-                button.failed(), button.in());
+                button.failed());
     }
 
     /** {@code button} pressed by {@code gesture}, a hold held {@code hold} when given, else as long as it was. */
@@ -1265,7 +1265,7 @@ public final class ScreenEdits {
     static Optional<String> inArea(String constant, MapScreen screen, Predicate<ScreenPart> is) {
         if (screen.areas().isEmpty()) return Optional.empty();
         return Stream.concat(screen.inputs().values().stream(), screen.readouts().values().stream())
-                .map(ScreenPart.class::cast).filter(is).map(part -> screen.areaFieldOf(constant, part))
+                .map(ScreenPart.class::cast).filter(is).map(screen::areaFieldOf)
                 .flatMap(Optional::stream)
                 .findFirst();
     }

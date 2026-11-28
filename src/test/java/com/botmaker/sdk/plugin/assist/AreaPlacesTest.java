@@ -15,7 +15,6 @@ import com.botmaker.sdk.api.screens.Scroll;
 import com.botmaker.sdk.api.screens.Scrolling;
 import com.botmaker.sdk.api.screens.Setup;
 import com.botmaker.sdk.api.vision.ImageTemplate;
-import com.botmaker.sdk.internal.bot.BotConstants;
 import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.Reach;
 import com.botmaker.shared.opencv.OpenCvNative;
@@ -129,63 +128,66 @@ class AreaPlacesTest {
     @Test
     void aPartInsideTheBoxIsPlacedWhereItSitsInTheViewOnTheContent() throws IOException {
         BufferedImage content = plane(400, 1200, 2);
-        Optional<AreaPlaces.Placed> placed = AreaPlaces.of(new Still(), resources, 0.9, "SETTINGS",
+        Optional<AreaPlaces.Placed> placed = AreaPlaces.of(new Still(), resources, 0.9,
                 settings(content), frame(content, 600), new Rect(20, 200, 100, 40));
         assertTrue(placed.isPresent());
         assertEquals("list", placed.get().field());
-        Inside inside = placed.get().inside();
-        assertEquals(BotConstants.input("SETTINGS", "list"), inside.area());
-        assertEquals(0.18, inside.across(), "its centre 70 px across a 400 px box");
-        assertEquals(2.4, inside.down(), "600 px of content above the view, its centre 120 px into it: 720 of 300");
+        assertEquals(0.18, placed.get().across(), "its centre 70 px across a 400 px box");
+        assertEquals(2.4, placed.get().down(), "600 px of content above the view, its centre 120 px into it: 720 of 300");
     }
 
     @Test
     void aPartOnWhatStaysOrOffTheContentIsNotPlaced() throws IOException {
         BufferedImage content = plane(400, 1200, 3);
         MapScreen settings = settings(content);
-        assertTrue(AreaPlaces.of(new Still(), resources, 0.9, "SETTINGS", settings, frame(content, 300),
+        assertTrue(AreaPlaces.of(new Still(), resources, 0.9, settings, frame(content, 300),
                 new Rect(20, 20, 100, 40)).isEmpty(), "the header above the box");
-        assertTrue(AreaPlaces.of(new Still(), resources, 0.9, "SETTINGS", settings, frame(plane(400, 1200, 4), 0),
+        assertTrue(AreaPlaces.of(new Still(), resources, 0.9, settings, frame(plane(400, 1200, 4), 0),
                 new Rect(20, 200, 100, 40)).isEmpty(), "not on the content: rows the survey did not see");
         MapScreen unsurveyed = MapScreen.of(Setup.named("Settings")).withInput("list",
                 Scrolling.of(Area.ofFrame(0, 0.25, 1, 0.75), Scroll.wheel(-3)));
-        assertTrue(AreaPlaces.of(new Still(), resources, 0.9, "SETTINGS", unsurveyed, frame(content, 0),
+        assertTrue(AreaPlaces.of(new Still(), resources, 0.9, unsurveyed, frame(content, 0),
                 new Rect(20, 200, 100, 40)).isEmpty(), "an area not surveyed holds no content");
     }
 
     @Test
-    void aPartPlacedInAnAreaIsMovedBelowItsField() {
-        Button about = Button.of(ImageTemplate.of("about", new BufferedImage(4, 4, BufferedImage.TYPE_INT_RGB)));
-        MapScreen screen = MapScreen.of(Setup.named("Settings")).withInput("about", about).withInput("list", LIST)
-                .withInput("back", about);
-        assertEquals(List.of("list", "about", "back"),
-                List.copyOf(AreaPlaces.below(screen, "about", "list").inputs().keySet()));
-        MapScreen after = AreaPlaces.below(screen, "back", "list");
-        assertEquals(List.copyOf(screen.inputs().keySet()), List.copyOf(after.inputs().keySet()), "below already");
-    }
-
-    @Test
-    void aSavedPartPlacedInAnAreaIsWrittenInIt() {
+    void aSavedPartPlacedInAnAreaIsPlacedByTheArea() {
         Element about = Element.byId("title").shot("elements/about_phone.png");
-        Inside inside = Inside.of(BotConstants.input("SETTINGS", "list"), 0.5, 2.7);
+        AreaPlaces.Placed in = new AreaPlaces.Placed("list", 0.5, 2.7);
         ElementSaves.Part part = new ElementSaves.Part(ElementSaves.As.BUTTON, "About phone", about, false,
                 new Rectangle(0, 300, 400, 60), null);
-        MapScreen saved = ElementSaves.withParts(MapScreen.of(Setup.named("Settings")), List.of(part.in(inside)));
-        assertEquals(List.of(Button.of(about).in(inside)), List.copyOf(saved.inputs().values()));
-        MapScreen unplaced = ElementSaves.withParts(MapScreen.of(Setup.named("Settings")), List.of(part));
-        assertNull(MapScreen.insideOf(unplaced.inputs().values().iterator().next()), "no area, no place");
+        MapScreen settings = MapScreen.of(Setup.named("Settings")).withInput("list", LIST);
+        MapScreen saved = ElementSaves.withParts(settings, List.of(part.in(in)));
+        Button button = (Button) saved.inputs().values().stream().filter(Button.class::isInstance).findFirst()
+                .orElseThrow();
+        assertEquals(Button.of(about), button, "the button itself holds no place");
+        assertEquals(Inside.of(about, 0.5, 2.7), saved.insideOf(button));
+        MapScreen unplaced = ElementSaves.withParts(settings, List.of(part));
+        assertNull(unplaced.insideOf((Button) unplaced.inputs().values().stream().filter(Button.class::isInstance)
+                .findFirst().orElseThrow()), "no area, no place");
     }
 
     @Test
     void aButtonSavedAgainOnceItsAreaIsSurveyedIsPlacedNotCopied() {
         // Settings' rows were saved before its list was surveyed; saved again, each takes its place (2026-11-28).
         Element about = Element.byId("title").shot("elements/about_phone.png");
-        Inside inside = Inside.of(BotConstants.input("SETTINGS", "list"), 0.5, 2.7);
-        MapScreen before = MapScreen.of(Setup.named("Settings")).withInput("aboutPhone", Button.of(about).free());
+        MapScreen before = MapScreen.of(Setup.named("Settings")).withInput("list", LIST)
+                .withInput("aboutPhone", Button.of(about).free());
         ElementSaves.Part part = new ElementSaves.Part(ElementSaves.As.BUTTON, "About phone", about, false,
                 new Rectangle(0, 300, 400, 60), null);
-        MapScreen saved = ElementSaves.withParts(before, List.of(part.in(inside)));
-        assertEquals(List.of("aboutPhone"), List.copyOf(saved.inputs().keySet()));
-        assertEquals(Button.of(about).free().in(inside), saved.inputs().get("aboutPhone"), "its traits kept");
+        MapScreen saved = ElementSaves.withParts(before, List.of(part.in(new AreaPlaces.Placed("list", 0.5, 2.7))));
+        assertEquals(List.of("list", "aboutPhone"), List.copyOf(saved.inputs().keySet()));
+        assertEquals(Button.of(about).free(), saved.inputs().get("aboutPhone"), "its traits kept");
+        assertEquals(List.of(Inside.of(about, 0.5, 2.7)), ((Scrolling) saved.inputs().get("list")).places());
+    }
+
+    @Test
+    void aButtonSavedAgainInNoAreaIsWrittenAsSaved() {
+        Element claim = Element.byId("claim");
+        MapScreen before = MapScreen.of(Setup.named("Home")).withInput("claim", Button.of(claim));
+        ElementSaves.Part repeated = new ElementSaves.Part(ElementSaves.As.BUTTON, "Claim", claim, true,
+                new Rectangle(0, 300, 400, 60), null);
+        MapScreen saved = ElementSaves.withParts(before, List.of(repeated));
+        assertTrue(saved.inputs().values().contains(Button.of(claim).repeated()), "the new pick is kept");
     }
 }

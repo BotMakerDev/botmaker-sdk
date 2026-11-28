@@ -88,7 +88,8 @@ public final class ScreenTypes implements TypeHolder {
                 PLACE_RIGHT_OF_WORDS_SHAPE, PLACE_NEAREST_SHAPE, PLACE_NEAREST_WORDS_SHAPE, PLACE_BETWEEN_SHAPE,
                 PLACE_BETWEEN_WORDS_SHAPE, BUTTON_CYCLING_SHAPE, HOTKEY_KEY_SHAPE, HOTKEY_COMBO_SHAPE, CUSTOM_SHAPE, CAPTION_SHAPE,
                 READOUT_TEXT_SHAPE, READOUT_DIGITS_SHAPE, READOUT_ELEMENT_SHAPE, READOUT_EACH_SHAPE, SHAPE_FIELD_SHAPE, MARK_PICTURE_SHAPE, MARK_TEXT_SHAPE,
-                MARK_ELEMENT_SHAPE, TEXT_BUTTON_SHAPE, STRIP_SHAPE, SCROLLING_SHAPE, INSIDE_SHAPE, AREA_FRAME_SHAPE,
+                MARK_ELEMENT_SHAPE, TEXT_BUTTON_SHAPE, STRIP_SHAPE, SCROLLING_SHAPE, INSIDE_ELEMENT_SHAPE,
+                INSIDE_PICTURE_SHAPE, AREA_FRAME_SHAPE,
                 BESIDE_SHAPE, NODE_SHAPE, TREE_SHAPE, SCROLL_SHAPE, SCROLL_DRAG_SHAPE, PICK_FIRST_SHAPE, PICK_NTH_SHAPE, PICK_EACH_SHAPE,
                 PICK_UNTIL_NONE_SHAPE, PICK_UNTIL_SHAPE, PICK_AT_SHAPE, PICK_CELL_SHAPE, PICK_WHERE_SHAPE, WHEN_SHAPE,
                 AT_LEAST_SHAPE,
@@ -413,14 +414,22 @@ public final class ScreenTypes implements TypeHolder {
             .writtenAs(Scrolling::of)
             // Its members read by members(), the link written holding(…): they are the buttons it holds unplaced.
             .<List<ImageTemplate>>with(Scrolling::holding, Scrolling::members)
+            // Its parts' places, each naming what finds its part: never a field of the screen (2026-11-28).
+            .<List<Inside>>with(Scrolling::places, Scrolling::places)
             .<BooleanSupplier>with(Scrolling::when, Parts.INPUT_WHEN.part(ScreenTypes::condition))
             .<Params.Of>with(Scrolling::spends, Parts.INPUT_SPENDS.part(ScreenTypes::fact));
 
     /**
-     * {@code Inside.of(Input, double, double)}: where a part sits in an area's content, the area a field of the same
-     * screen written back as its name ({@code list}).
+     * {@code Inside.of(Element, double, double)}: where the part an element finds sits in its area's content, a place
+     * the area holds. Named by the finder, never the part's field: a field naming another of its own screen reads it
+     * before the screen is built (2026-11-28).
      */
-    public static final DeclaredCall<Inside> INSIDE_SHAPE = ComponentType.part(Inside.class).writtenAs(Inside::of);
+    public static final DeclaredCall<Inside> INSIDE_ELEMENT_SHAPE = ComponentType.part(Inside.class)
+            .<Element, Double, Double, Inside>writtenAs(Inside::of);
+
+    /** {@code Inside.of(ImageTemplate, double, double)}: the same, for a part its picture finds. */
+    public static final DeclaredCall<Inside> INSIDE_PICTURE_SHAPE = ComponentType.part(Inside.class)
+            .<ImageTemplate, Double, Double, Inside>writtenAs(Inside::of);
 
     /** {@code Area.ofFrame(double, double, double, double)}: a box of the frame, for a screen that is all one area. */
     public static final DeclaredCall<Area> AREA_FRAME_SHAPE = ComponentType.part(Area.class).writtenAs(Area::ofFrame);

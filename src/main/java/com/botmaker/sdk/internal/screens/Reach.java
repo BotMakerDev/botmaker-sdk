@@ -963,6 +963,14 @@ public interface Reach {
      * and nothing done.
      */
     default boolean perform(Input input, Strip strip, Pick pick, BufferedImage frame) {
+        return perform(input, strip, null, pick, frame);
+    }
+
+    /**
+     * {@link #perform(Input, Strip, Pick, BufferedImage)}, a button that {@code area} places in its content walked to
+     * its place first when it does not show ({@link #inArea}); {@code area} null for a button no area places.
+     */
+    default boolean perform(Input input, Strip strip, Scrolling area, Pick pick, BufferedImage frame) {
         return switch (input) {
             case Custom custom -> {
                 if (custom.method() == null || custom.method() instanceof NamedMethod) yield false;
@@ -993,7 +1001,7 @@ public interface Reach {
                 if (button.repeats() && pick != null && pick.mode() == Pick.Mode.EACH) {
                     yield performEach(button, strip, pick, frame);
                 }
-                BufferedImage on = inArea(button, strip, pick, frame);
+                BufferedImage on = inArea(button, area, strip, pick, frame);
                 Optional<Seen> seen = inView(button, strip, pick, on);
                 if (seen.isEmpty() || seen.get().state().blocks()) yield false;
                 yield press(button, seen.get().place(), on);
@@ -1002,26 +1010,18 @@ public interface Reach {
     }
 
     /**
-     * {@code frame}, or the frame once the surveyed area {@code button} is placed in ({@code .in(…)}) is walked to its
-     * place ({@link AreaWalk}) when it does not show yet (2026-11-28); {@code frame} when it shows, sits in no area,
-     * or the walk could not bring it. {@code strip} and {@code pick} are how it is seen, null for none.
+     * {@code frame}, or the frame once the surveyed {@code area} that places {@code button} ({@link Scrolling#places})
+     * is walked to its place ({@link AreaWalk}) when it does not show yet (2026-11-28); {@code frame} when it shows,
+     * {@code area} is null or places it nowhere, or the walk could not bring it. {@code strip} and {@code pick} are how
+     * it is seen, null for none.
      */
-    default BufferedImage inArea(Button button, Strip strip, Pick pick, BufferedImage frame) {
-        Inside in = MapScreen.insideOf(button);
-        // A pick chooses among copies the walk cannot tell apart: its one place is the surveyed copy's.
-        if (in == null || pick != null) return frame;
-        Optional<Scrolling> area = in.area() instanceof Scrolling run ? Optional.of(run) : area(in.area());
-        if (area.isEmpty() || !area.get().isMapped()) return frame;
-        if (seen(button, strip, pick, frame).isPresent()) return frame;
-        return content(area.get()).flatMap(whole -> AreaWalk.to(this, area.get(), in, frame, whole)).orElse(frame);
-    }
-
-    /**
-     * The area {@code named} refers to, for a part an editor read, whose {@code in} names its area's field rather than
-     * holding it; empty here, where a run's part holds the area itself.
-     */
-    default Optional<Scrolling> area(Input named) {
-        return Optional.empty();
+    default BufferedImage inArea(Button button, Scrolling area, Strip strip, Pick pick, BufferedImage frame) {
+        // A pick chooses among copies the walk cannot tell apart: its one place is the surveyed copy's. The first copy,
+        // which a way through an edge picks when it names none, is the button itself.
+        if (area == null || pick != null && !pick.equals(Pick.first()) || !area.isMapped()) return frame;
+        Optional<Inside> in = area.placeOf(button.element(), button.picture());
+        if (in.isEmpty() || seen(button, strip, pick, frame).isPresent()) return frame;
+        return content(area).flatMap(whole -> AreaWalk.to(this, area, in.get(), frame, whole)).orElse(frame);
     }
 
     /**

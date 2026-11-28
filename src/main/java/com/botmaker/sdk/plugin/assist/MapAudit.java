@@ -296,7 +296,7 @@ public final class MapAudit {
         StringBuilder key = new StringBuilder(resources + "|" + constant + "@" + shotTime + "|" + confidence);
         checks.values().forEach(c -> key.append('|').append(c).append('@')
                 .append(modified(fileOf(resources, c.picture()))).append(cuts.get(c.picture())));
-        Map<String, String> contents = contents(resources, constant, screen);
+        Map<String, String> contents = contents(resources, screen);
         new TreeMap<>(contents).forEach((picture, c) -> key.append('|').append(picture).append('>').append(c)
                 .append('@').append(modified(resources.resolve(c))));
         Audit made = MADE.get(key.toString());
@@ -639,11 +639,11 @@ public final class MapAudit {
      * The content picture, under the bot's resources, of the surveyed area each button of {@code screen} (the screen
      * {@code constant}) is placed in, by its pictures' file names: its element's shot and its looks.
      */
-    private static Map<String, String> contents(Path resources, String constant, MapScreen screen) {
+    private static Map<String, String> contents(Path resources, MapScreen screen) {
         Map<String, String> contents = new HashMap<>();
         for (Input input : screen.inputs().values()) {
             if (!(input instanceof Button button)) continue;
-            Optional<Scrolling> area = screen.areaOf(constant, button).filter(Scrolling::isMapped);
+            Optional<Scrolling> area = screen.areaOf(button).filter(Scrolling::isMapped);
             if (area.isEmpty()) continue;
             List<ImageTemplate> pictures = new ArrayList<>();
             if (button.picture() != null) pictures.add(button.picture());

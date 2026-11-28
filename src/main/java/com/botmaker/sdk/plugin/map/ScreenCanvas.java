@@ -869,7 +869,7 @@ final class ScreenCanvas {
             // A shot whose size is unread has no place for a strip: its members are boxed one by one instead.
             List<Strip> drawn = shotWidth > 0 && shotHeight > 0 ? strips : List.of();
             // A surveyed area is drawn through its whole content, its parts at their places in it (layout B).
-            List<AreaScroll.Drawn> areas = AreaScroll.of(screen, constant, rows, audit, shotWidth,
+            List<AreaScroll.Drawn> areas = AreaScroll.of(screen, rows, audit, shotWidth,
                     (int) Math.round(shotHeight), resources);
             for (AreaScroll.Drawn area : areas) {
                 boxes.getChildren().add(AreaScroll.node(area, boxOn(area.box(), shotWidth, shotHeight, width, height),

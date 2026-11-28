@@ -11,7 +11,6 @@ import com.botmaker.sdk.api.screens.Scroll;
 import com.botmaker.sdk.api.screens.Scrolling;
 import com.botmaker.sdk.api.screens.Setup;
 import com.botmaker.sdk.api.vision.ImageTemplate;
-import com.botmaker.sdk.internal.bot.BotConstants;
 import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.plugin.map.ScreenCards.Row;
 import com.botmaker.sdk.plugin.map.ScreenCards.RowState;
@@ -45,14 +44,16 @@ class AreaScrollTest {
         Path file = resources.resolve(CONTENT);
         Files.createDirectories(file.getParent());
         ImageIO.write(new BufferedImage(400, 1200, BufferedImage.TYPE_INT_RGB), "png", file.toFile());
-        Scrolling list = Scrolling.of(Area.ofFrame(0, 0.25, 1, 0.75), Scroll.wheel(-3)).content(CONTENT).tall(4);
-        Button picture = Button.of(ImageTemplate.of("about", new BufferedImage(4, 4, BufferedImage.TYPE_INT_RGB)));
-        Button about = picture.in(Inside.of(BotConstants.input("SETTINGS", "list"), 0.5, 2.7));
+        ImageTemplate aboutPicture = ImageTemplate.of("about", new BufferedImage(4, 4, BufferedImage.TYPE_INT_RGB));
+        Scrolling list = Scrolling.of(Area.ofFrame(0, 0.25, 1, 0.75), Scroll.wheel(-3)).content(CONTENT).tall(4)
+                .places(List.of(Inside.of(aboutPicture, 0.5, 2.7)));
+        Button about = Button.of(aboutPicture);
+        Button picture = Button.of(ImageTemplate.of("back", new BufferedImage(4, 4, BufferedImage.TYPE_INT_RGB)));
         MapScreen screen = MapScreen.of(Setup.named("Settings")).withInput("list", list).withInput("about", about)
                 .withInput("back", picture);
         List<Row> rows = List.of(row("about", about), row("back", picture));
 
-        List<AreaScroll.Drawn> drawn = AreaScroll.of(screen, "SETTINGS", rows, null, 400, 400, resources);
+        List<AreaScroll.Drawn> drawn = AreaScroll.of(screen, rows, null, 400, 400, resources);
         assertEquals(1, drawn.size());
         assertEquals(new Rect(0, 100, 400, 300), drawn.getFirst().box());
         assertEquals(List.of("about"), drawn.getFirst().parts().stream().map(p -> p.row().field()).toList());
@@ -62,9 +63,9 @@ class AreaScrollTest {
 
         MapScreen unsurveyed = MapScreen.of(Setup.named("Settings")).withInput("list",
                 Scrolling.of(Area.ofFrame(0, 0.25, 1, 0.75), Scroll.wheel(-3)));
-        assertTrue(AreaScroll.of(unsurveyed, "SETTINGS", rows, null, 400, 400, resources).isEmpty());
+        assertTrue(AreaScroll.of(unsurveyed, rows, null, 400, 400, resources).isEmpty());
         MapScreen across = MapScreen.of(Setup.named("Settings")).withInput("list", list.wide(3));
-        assertTrue(AreaScroll.of(across, "SETTINGS", rows, null, 400, 400, resources).isEmpty(),
+        assertTrue(AreaScroll.of(across, rows, null, 400, 400, resources).isEmpty(),
                 "an area that scrolls across is not drawn through its content");
     }
 
