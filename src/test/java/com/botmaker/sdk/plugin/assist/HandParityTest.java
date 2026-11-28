@@ -85,6 +85,7 @@ class HandParityTest {
             entry("try_input", Hand.now("▶, ▶ Try next, and the picked input's ▶ Try: which copy, what it opens, "
                     + "how long, and whether the game stays")),
             entry("go_to_screen", Hand.now("🧭 Go here")),
+            entry("survey_area", Hand.now("⋯ Screen ▸ Survey a scrolling area…")),
             entry("edit_map", Hand.now("its actions, each above")),
             // look, act, picture, notes and setup
             entry("which_screen", Hand.now("● Live's line: On <screen>, lit on the graph and in the outline")),
@@ -103,7 +104,8 @@ class HandParityTest {
     private static Set<String> actions() {
         Set<String> actions = new TreeSet<>();
         Arrays.stream(MapEdits.Edit.class.getPermittedSubclasses()).map(Class::getSimpleName).forEach(actions::add);
-        Stream.concat(MapTools.TOOLS.stream(), MapEdits.TOOLS.stream()).map(AssistantTool::name).forEach(actions::add);
+        Stream.of(MapTools.TOOLS, MapEdits.TOOLS, AreaTools.TOOLS).flatMap(List::stream).map(AssistantTool::name)
+                .forEach(actions::add);
         actions.addAll(MAP_SIDE);
         return actions;
     }

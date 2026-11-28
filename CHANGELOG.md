@@ -37,7 +37,9 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
   `edit_map remove_marker` now takes one element marker off a screen told by several. A run presses such a part out
   of view by walking to it: the area's view is found on its content and the area scrolled by the difference, a
   scroll at a time, until the part's place shows inside the box; `try_input` and `go_to_screen` walk to it the same
-  way.
+  way. 🗺's panel draws a surveyed area through its whole content over its box on the shot, scrolled in place by the
+  wheel with a bar showing where, each part placed in it boxed at its place; the picked part's Where says its area,
+  place and finder; and ⋯ Screen ▸ *Survey a scrolling area…* surveys one by hand.
 - **The assistant's `scroll` works on an emulator** (2026-11-28): it swipes 120 pixels per notch at the point, as a
   run scrolls one, instead of refusing with "a scroll needs try_statement".
 - **The assistant walks to a row it picks by a parameter** (2026-11-27): `save_element` with a `shape` and `as:

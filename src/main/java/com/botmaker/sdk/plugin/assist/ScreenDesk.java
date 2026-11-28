@@ -127,6 +127,16 @@ public final class ScreenDesk {
         return MapTools.asksWhatItOpens(graph, constant, input);
     }
 
+    /**
+     * Surveys {@code constant}'s scrolling area {@code field} (null: {@code list}) as survey_area does, the game on the
+     * screen at the area's start, and says what it found: on the user's own desktop too, since they asked for it.
+     * Off the FX thread.
+     */
+    public static String survey(AgentContext context, String constant, String field) {
+        // By its constant, which the survey finds exactly: two screens may show one name.
+        return text(AreaTools.survey(new AreaTools.Survey(constant, field, null, null, true), context));
+    }
+
     /** Walks the game to {@code constant} as go_to_screen does, and says where it ended. Off the FX thread. */
     public static String goTo(AgentContext context, String constant) {
         return walk(context, constant).said();

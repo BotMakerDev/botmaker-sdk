@@ -137,6 +137,20 @@
     -fx-stroke-width: 3;
 }
 
+/* A surveyed area drawn through its whole content over its box on the shot, scrolled by the wheel (2026-11-28). */
+.screen-area {
+    -fx-border-color: -bm-screen-plain;
+    -fx-border-width: 1;
+    -fx-border-style: dashed;
+}
+
+/* Where the area's view is in its content. */
+.screen-area-bar {
+    -fx-fill: -bm-screen-here;
+    -fx-arc-width: 4;
+    -fx-arc-height: 4;
+}
+
 /* A marker of the screen, on its shot or the live game: what tells the screen, in a colour no input uses. */
 .screen-shot-marker,
 .screen-live-marker {

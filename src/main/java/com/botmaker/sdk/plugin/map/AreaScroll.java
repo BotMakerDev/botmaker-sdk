@@ -1,0 +1,155 @@
+// SPDX-FileCopyrightText: 2026 LiQiyeDev
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+
+package com.botmaker.sdk.plugin.map;
+
+import com.botmaker.sdk.api.geometry.Rect;
+import com.botmaker.sdk.api.screens.Inside;
+import com.botmaker.sdk.api.screens.ScreenPart;
+import com.botmaker.sdk.api.screens.Scrolling;
+import com.botmaker.sdk.internal.screens.MapScreen;
+import com.botmaker.sdk.plugin.assist.MapAudit.Audit;
+import com.botmaker.sdk.plugin.assist.MapAudit.Spot;
+import com.botmaker.sdk.plugin.map.ScreenCanvas.Box;
+import com.botmaker.sdk.plugin.map.ScreenCards.Row;
+import javafx.scene.Group;
+import javafx.scene.Node;
+import javafx.scene.control.Tooltip;
+import javafx.scene.image.Image;
+import javafx.scene.image.ImageView;
+import javafx.scene.input.MouseEvent;
+import javafx.scene.layout.Pane;
+import javafx.scene.shape.Rectangle;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+import java.util.function.BiConsumer;
+
+/**
+ * A screen's surveyed area as 🗺's panel draws it (layout B, 2026-11-28): over the area's box on the shot, the area's
+ * whole content, scrolled in place under the wheel, a thin bar at its side showing where; each part placed in the area
+ * is boxed at its place in that content and scrolls with it. What stays around the box is the shot, drawn still.
+ */
+final class AreaScroll {
+
+    /** A part's box drawn at its place in the content, this many panel pixels a side: an Inside holds no size. */
+    static final double PART = 16;
+
+    /** How wide the bar showing where the view is. */
+    static final double BAR = 4;
+
+    private AreaScroll() {}
+
+    /** A part of the area: its row, and its place in the content in boxes, across and down. */
+    record Placed(Row row, double across, double down) {}
+
+    /**
+     * One surveyed area to draw: its field, its box on the shot in the shot's pixels, its content file, and the parts
+     * placed in it.
+     */
+    record Drawn(String field, Rect box, Path content, List<Placed> parts) {}
+
+    /**
+     * Each surveyed area of {@code screen} (the screen {@code constant}) whose box is known on its
+     * {@code shotWidth} × {@code shotHeight} shot and whose content file is there: a box of the frame always is, one
+     * measured from a picture where {@code audit} found that picture. {@code rows} whose part sits in it are its parts.
+     */
+    static List<Drawn> of(MapScreen screen, String constant, List<Row> rows, Audit audit, int shotWidth,
+                          int shotHeight, Path resources) {
+        if (screen == null || resources == null || shotWidth <= 0 || shotHeight <= 0) return List.of();
+        List<Drawn> drawn = new ArrayList<>();
+        for (Map.Entry<String, Scrolling> held : screen.areas().entrySet()) {
+            Scrolling area = held.getValue();
+            // Only an area that scrolls down is drawn so: its content one box wide, scrolled by the wheel.
+            if (!area.isMapped() || area.wide() > 1.01) continue;
+            Optional<Rect> box = boxOn(area, audit, shotWidth, shotHeight);
+            Path content = resources.resolve(area.content());
+            if (box.isEmpty() || !Files.isRegularFile(content)) continue;
+            List<Placed> parts = new ArrayList<>();
+            for (Row row : rows) {
+                if (!(row.input() instanceof ScreenPart part)) continue;
+                if (!screen.areaFieldOf(constant, part).filter(held.getKey()::equals).isPresent()) continue;
+                Inside in = MapScreen.insideOf(part);
+                parts.add(new Placed(row, in.across(), in.down()));
+            }
+            drawn.add(new Drawn(held.getKey(), box.get(), content, List.copyOf(parts)));
+        }
+        return List.copyOf(drawn);
+    }
+
+    /** Whether {@code row}'s part is one of {@code drawn}'s, so drawn in its area rather than on the shot. */
+    static boolean inOne(List<Drawn> drawn, Row row) {
+        return drawn.stream().anyMatch(d -> d.parts().stream().anyMatch(p -> p.row().field().equals(row.field())));
+    }
+
+    /** Where {@code area}'s box is on the shot: of the frame, or measured from its picture where the audit saw it. */
+    private static Optional<Rect> boxOn(Scrolling area, Audit audit, int shotWidth, int shotHeight) {
+        if (area.box().isOfFrame()) return Optional.of(area.box().place(new Rect(0, 0, shotWidth, shotHeight)));
+        if (audit == null || area.box().anchor() == null) return Optional.empty();
+        return audit.of(area.box().anchor().id()).map(Spot::at).map(area.box()::place);
+    }
+
+    /**
+     * {@code drawn} over {@code at}, its box as the panel draws the shot: the content fitted to the box's width,
+     * scrolled from its top, each part boxed and handed to {@code clicked} on a click, the part whose field is
+     * {@code picked} drawn picked.
+     */
+    static Node node(Drawn drawn, Box at, String picked, BiConsumer<Row, MouseEvent> clicked) {
+        Image content = new Image(drawn.content().toUri().toString(), at.width(), 0, true, true);
+        double tall = content.getHeight();
+        Group plane = new Group(new ImageView(content));
+        for (Placed part : drawn.parts()) {
+            double x = part.across() * at.width();
+            double y = part.down() * at.height();
+            Rectangle box = new Rectangle(x - PART / 2, y - PART / 2, PART, PART);
+            box.getStyleClass().addAll("screen-shot-box", "screen-shot-box-" + part.row().state().name()
+                    .toLowerCase(Locale.ROOT));
+            ScreenCanvas.pickable(box, part.row().field(), "screen-shot-box-picked", picked);
+            Tooltip.install(box, new Tooltip(part.row().label() + ": " + part.row().result() + "\nIn " + drawn.field()
+                    + ", " + part.across() + " across, " + part.down() + " down"));
+            box.setOnMouseClicked(e -> clicked.accept(part.row(), e));
+            plane.getChildren().add(box);
+        }
+        Rectangle bar = new Rectangle(at.width() - BAR, 0, BAR, barHeight(at.height(), tall));
+        bar.getStyleClass().add("screen-area-bar");
+        bar.setMouseTransparent(true);
+        Pane view = new Pane(plane, bar);
+        view.getStyleClass().add("screen-area");
+        view.setLayoutX(at.x());
+        view.setLayoutY(at.y());
+        view.setPrefSize(at.width(), at.height());
+        view.setMinSize(at.width(), at.height());
+        view.setMaxSize(at.width(), at.height());
+        view.setClip(new Rectangle(at.width(), at.height()));
+        double[] offset = {0};
+        view.setOnScroll(e -> {
+            offset[0] = clamp(offset[0] - e.getDeltaY(), at.height(), tall);
+            plane.setTranslateY(-offset[0]);
+            bar.setY(barTop(offset[0], at.height(), tall));
+            e.consume();
+        });
+        Tooltip.install(view, new Tooltip(drawn.field() + ": its whole content, scrolled by the wheel"));
+        return view;
+    }
+
+    /** {@code offset} kept so a {@code view} tall window stays on a {@code tall} plane. */
+    static double clamp(double offset, double view, double tall) {
+        return Math.max(0, Math.min(Math.max(0, tall - view), offset));
+    }
+
+    /** How tall the bar is in a {@code view} tall window over a {@code tall} plane: its share, never under 8. */
+    static double barHeight(double view, double tall) {
+        return tall <= view ? view : Math.max(8, view * view / tall);
+    }
+
+    /** Where the bar's top is, the window {@code offset} down a {@code tall} plane. */
+    static double barTop(double offset, double view, double tall) {
+        if (tall <= view) return 0;
+        return offset / (tall - view) * (view - barHeight(view, tall));
+    }
+}

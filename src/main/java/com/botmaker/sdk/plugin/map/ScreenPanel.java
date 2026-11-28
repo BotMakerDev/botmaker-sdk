@@ -394,7 +394,8 @@ final class ScreenPanel {
         // A website's shot is its whole page: read down it, never shrunk to show it whole.
         board.wholePage(graph.screen(constant).map(s -> s.setup().route() != null).orElse(false));
         // The input picked when it is drawn: a pick since restyles the drawing, and a zoom draws it picked.
-        board.show(constant, graph.shown(constant), shown, width -> canvas.shotWithInputs(constant, width, rows,
+        board.show(constant, graph.shown(constant), shown, width -> canvas.shotWithInputs(constant,
+                graph.screens().get(constant), width, rows,
                 markers, strips, cuts, audit, picked, row -> go(constant, row), row -> picked(row), null));
         board.repick(picked);
     }
@@ -593,7 +594,8 @@ final class ScreenPanel {
         screenMenu.getItems().addAll(new SeparatorMenuItem(),
                 menuItem("＋ Hotkey…", () -> addHotkey(shown)),
                 menuItem("＋ Strip…", () -> inspector().askNewStrip(shown)),
-                menuItem("＋ Tree…", () -> inspector().askNewTree(shown)));
+                menuItem("＋ Tree…", () -> inspector().askNewTree(shown)),
+                menuItem("Survey a scrolling area…", () -> askSurvey(shown)));
         screenMenu.setDisable(busy);
         FlowPane actions = new FlowPane(8, 8, tryNext, go, cutInputs, cutMarker, screenMenu);
 
@@ -1142,6 +1144,21 @@ final class ScreenPanel {
                     showBoard.run();
                     live.cut(opened, true);
                 });
+    }
+
+    /**
+     * Asks the field of the area to survey on {@code constant}, the game on it at the area's start, then surveys it as
+     * survey_area does: scrolled to its end and back, its content stitched and the field written.
+     */
+    private void askSurvey(String constant) {
+        TextField field = new TextField("list");
+        Modals.form(services, "Survey a scrolling area", new VBox(8, new Label("With the game on "
+                + graph.shown(constant) + " at the area's start: the area's field"), field), () -> {
+            PanelContext context = new PanelContext(services, CaptureValue.current(services));
+            String named = field.getText().isBlank() ? null : field.getText().strip();
+            run("Surveying " + (named == null ? "list" : named) + "…", constant,
+                    () -> ScreenDesk.survey(context, constant, named));
+        });
     }
 
     private void goHere(String constant) {

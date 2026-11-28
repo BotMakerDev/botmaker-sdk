@@ -17,6 +17,7 @@ import com.botmaker.sdk.api.geometry.Point;
 import com.botmaker.sdk.api.geometry.Rect;
 import com.botmaker.sdk.api.geometry.Size;
 import com.botmaker.sdk.api.screens.Input;
+import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.ScreenGraph.Presence;
 import com.botmaker.sdk.plugin.assist.ElementSaves;
 import com.botmaker.sdk.plugin.assist.MapAudit.Audit;
@@ -847,9 +848,9 @@ final class ScreenCanvas {
      * whose field is {@code picked} is drawn picked (null: none). Each of {@code markers} (picture ids) is boxed in
      * the markers' colour, under the inputs and not clickable.
      */
-    Optional<Node> shotWithInputs(String constant, double width, List<Row> rows, List<String> markers,
-                                  List<Strip> strips, Map<String, FrameCut> cuts, Audit audit, String picked,
-                                  Consumer<Row> onGo, Consumer<Row> onPick, Runnable onShot) {
+    Optional<Node> shotWithInputs(String constant, MapScreen screen, double width, List<Row> rows,
+                                  List<String> markers, List<Strip> strips, Map<String, FrameCut> cuts, Audit audit,
+                                  String picked, Consumer<Row> onGo, Consumer<Row> onPick, Runnable onShot) {
         BiConsumer<Row, MouseEvent> clicked = (row, e) -> {
             (e.getButton() == MouseButton.SECONDARY ? onPick : onGo).accept(row);
             e.consume();
@@ -867,6 +868,13 @@ final class ScreenCanvas {
             FlowPane missing = new FlowPane(6, 4);
             // A shot whose size is unread has no place for a strip: its members are boxed one by one instead.
             List<Strip> drawn = shotWidth > 0 && shotHeight > 0 ? strips : List.of();
+            // A surveyed area is drawn through its whole content, its parts at their places in it (layout B).
+            List<AreaScroll.Drawn> areas = AreaScroll.of(screen, constant, rows, audit, shotWidth,
+                    (int) Math.round(shotHeight), resources);
+            for (AreaScroll.Drawn area : areas) {
+                boxes.getChildren().add(AreaScroll.node(area, boxOn(area.box(), shotWidth, shotHeight, width, height),
+                        picked, clicked));
+            }
             for (String marker : markers) {
                 Optional<Spot> spot = audit == null ? Optional.empty() : audit.of(marker);
                 Optional<Box> at = spot.isPresent() && spot.get().at() != null && shotWidth > 0 && shotHeight > 0
@@ -880,7 +888,9 @@ final class ScreenCanvas {
                 });
             }
             for (Row row : rows) {
-                if (row.picture() == null || drawn.stream().anyMatch(s -> s.has(row))) continue;
+                if (row.picture() == null || drawn.stream().anyMatch(s -> s.has(row)) || AreaScroll.inOne(areas, row)) {
+                    continue;
+                }
                 Optional<Spot> spot = audit == null ? Optional.empty() : audit.of(row.picture());
                 if (spot.isPresent() && spot.get().where() == Where.MISSING) {
                     Label gone = new Label(row.label());

@@ -18,6 +18,7 @@ import com.botmaker.sdk.api.screens.Custom;
 import com.botmaker.sdk.api.screens.Gesture;
 import com.botmaker.sdk.api.screens.Hotkey;
 import com.botmaker.sdk.api.screens.Input;
+import com.botmaker.sdk.api.screens.Inside;
 import com.botmaker.sdk.api.screens.Look;
 import com.botmaker.sdk.api.screens.Order;
 import com.botmaker.sdk.api.screens.Pick;
@@ -686,11 +687,30 @@ final class InputInspector {
     // --- where a button is found ---
 
     /**
+     * Where {@code button} sits in a surveyed area of {@code constant}, as the panel's side says it (layout B,
+     * 2026-11-28): the area, its place in boxes, and what finds it there; empty for a part on what stays.
+     */
+    private Optional<Node> inArea(String constant, Button button) {
+        Inside in = button.in();
+        MapScreen screen = graph.screens().get(constant);
+        if (in == null || screen == null) return Optional.empty();
+        Optional<String> area = screen.areaFieldOf(constant, button);
+        if (area.isEmpty()) return Optional.empty();
+        Label said = new Label(String.format(Locale.ROOT, "In %s, %.2f of its box across, %.2f down; found by %s.",
+                area.get(), in.across(), in.down(), button.isElement() ? "its element" : "its picture"));
+        said.setWrapText(true);
+        said.setTooltip(new Tooltip("A run scrolls the area through its content until this place shows inside "
+                + "its box, then presses it."));
+        return Optional.of(said);
+    }
+
+    /**
      * Where {@code button} is found: a spot's offset from its anchor (read only, cut again to move it), and the side of
      * a picture it is only ever found at, or anywhere. A place from words is said, and changed by set_place.
      */
     private Node where(String constant, String field, Button button) {
         List<Node> shown = new ArrayList<>();
+        inArea(constant, button).ifPresent(shown::add);
         if (button.isBeside()) {
             Beside b = button.beside();
             Label spot = new Label(button.label() + (b == null ? "" : ", " + b.across() + " of its widths across, "
