@@ -13,6 +13,7 @@ import com.botmaker.sdk.api.plan.Plan;
 import com.botmaker.sdk.api.screens.Button;
 import com.botmaker.sdk.api.screens.Do;
 import com.botmaker.sdk.api.screens.Input;
+import com.botmaker.sdk.api.screens.Scrolling;
 import com.botmaker.sdk.api.screens.Look;
 import com.botmaker.sdk.api.screens.ScreenVariant;
 import com.botmaker.sdk.api.screens.Strip;
@@ -58,6 +59,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.LongAdder;
 import java.util.function.Function;
@@ -294,6 +296,9 @@ public final class MapAudit {
         StringBuilder key = new StringBuilder(resources + "|" + constant + "@" + shotTime + "|" + confidence);
         checks.values().forEach(c -> key.append('|').append(c).append('@')
                 .append(modified(fileOf(resources, c.picture()))).append(cuts.get(c.picture())));
+        Map<String, String> contents = contents(resources, constant, screen);
+        new TreeMap<>(contents).forEach((picture, c) -> key.append('|').append(picture).append('>').append(c)
+                .append('@').append(modified(resources.resolve(c))));
         Audit made = MADE.get(key.toString());
         if (made != null) return Optional.of(made);
         BufferedImage shot;
@@ -308,6 +313,7 @@ public final class MapAudit {
         List<Fit> fits = nth(resources, confidence, nths(screen),
                 fits(name -> fileOf(resources, name), confidence, cuts, names, shot), shot);
         Size live = new Size(shot.getWidth(), shot.getHeight());
+        Map<String, BufferedImage> read = new HashMap<>();
         List<Spot> spots = new ArrayList<>();
         for (Fit fit : fits) {
             Check check = checks.get(fit.picture());
@@ -316,6 +322,15 @@ public final class MapAudit {
             // Anywhere in its list is where it belongs.
             Where where = fit.where() == Where.ELSEWHERE && area != null && area.contains(fit.at().center())
                     ? Where.AT_PLACE : fit.where();
+            // A part placed in a surveyed area's content is checked on that content, not on the shot (2026-11-28).
+            String content = contents.get(fit.picture());
+            if (where == Where.MISSING && content != null) {
+                BufferedImage whole = read.computeIfAbsent(content, c -> readImage(resources.resolve(c)));
+                if (whole != null && fits(name -> fileOf(resources, name), confidence, Map.of(),
+                        List.of(fit.picture()), whole).getFirst().where() != Where.MISSING) {
+                    where = Where.AT_PLACE;
+                }
+            }
             spots.add(new Spot(fit.picture(), check.marker(), check.absent(), check.sure(), where, fit.at(),
                     placeOn(cut, live), area));
         }
@@ -618,6 +633,35 @@ public final class MapAudit {
      * screen always shows it, and the list or column its input is anywhere in (null: none).
      */
     private record Check(String picture, boolean marker, boolean absent, boolean sure, Rect area) {
+    }
+
+    /**
+     * The content picture, under the bot's resources, of the surveyed area each button of {@code screen} (the screen
+     * {@code constant}) is placed in, by its pictures' file names: its element's shot and its looks.
+     */
+    private static Map<String, String> contents(Path resources, String constant, MapScreen screen) {
+        Map<String, String> contents = new HashMap<>();
+        for (Input input : screen.inputs().values()) {
+            if (!(input instanceof Button button)) continue;
+            Optional<Scrolling> area = screen.areaOf(constant, button).filter(Scrolling::isMapped);
+            if (area.isEmpty()) continue;
+            List<ImageTemplate> pictures = new ArrayList<>();
+            if (button.picture() != null) pictures.add(button.picture());
+            button.allLooks().forEach(look -> pictures.add(look.picture()));
+            for (ImageTemplate picture : pictures) {
+                if (picture == null) continue;
+                contents.put(Frames.picture(resources, picture.id()).orElse(picture.id()), area.get().content());
+            }
+        }
+        return contents;
+    }
+
+    private static BufferedImage readImage(Path file) {
+        try {
+            return ImageIO.read(file.toFile());
+        } catch (IOException | RuntimeException unreadable) {
+            return null;
+        }
     }
 
     /**

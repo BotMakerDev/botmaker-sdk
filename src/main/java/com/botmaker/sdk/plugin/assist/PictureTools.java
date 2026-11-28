@@ -407,6 +407,19 @@ final class PictureTools {
             verdicts.put(TemplateLibrary.sanitizeName(box.name()), read.verdict());
         }
         AgentReply cut = cut(crops, context, shown, live, watched, boxes, screen);
+        if (!cut.isRefused() && screen != null && shown.isPresent()) {
+            // A button cut inside a surveyed scrolling area is placed in its content (2026-11-28).
+            Map<String, Rect> inputs = new LinkedHashMap<>();
+            for (Box box : boxes) {
+                Crop crop = Crop.of(box, crops.tags(), screen);
+                if (crop.x() != null && crop.y() != null && crop.width() != null && crop.height() != null
+                        && !crop.alone() && !Boolean.TRUE.equals(crop.back())) {
+                    inputs.put(TemplateLibrary.sanitizeName(crop.name()), crop.box());
+                }
+            }
+            String placed = AreaPlaces.placeCuts(context, screen, shown.get(), inputs);
+            if (!placed.isEmpty()) cut = cut.and(AgentReply.text(placed));
+        }
         return cut.isRefused() || verdicts.isEmpty() ? cut : judged(cut, context, screen, verdicts);
     }
 

@@ -9,7 +9,7 @@ import com.botmaker.plugin.api.assist.AssistantTool;
 import com.botmaker.plugin.api.assist.Describe;
 import com.botmaker.plugin.api.StudioServices;
 import com.botmaker.sdk.api.text.OcrLanguage;
-import com.botmaker.sdk.api.text.TextMatch;
+import com.botmaker.sdk.api.screens.Scrolling;
 import com.botmaker.sdk.internal.emulator.ReadableSource;
 import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
@@ -84,21 +84,32 @@ final class ElementTools {
     }
 
     /**
-     * The words read on {@code constant}'s shot, the frame its screen was mapped on, for {@link #listed(List, String)};
-     * empty when it names no shot, or the shot reads no text.
+     * The words read on {@code constant}'s shot, the frame its screen was mapped on, and on each of its surveyed areas'
+     * whole content (2026-11-28: a row below the fold is on the content, not the shot), for
+     * {@link #listed(List, String)}; empty when it names no shot, or neither reads any text.
      */
     private static Optional<String> shotText(StudioServices services, ScreenGraph graph, String constant) {
         Optional<Path> file = ScreenShots.file(services.resourcesDir(), graph, constant).filter(Files::isRegularFile);
         if (file.isEmpty()) return Optional.empty();
-        try {
-            BufferedImage shot = ImageIO.read(file.get().toFile());
-            if (shot == null) return Optional.empty();
-            String read = LookTools.recognise(shot, OcrLanguage.ENGLISH).stream().map(TextMatch::text)
-                    .collect(Collectors.joining("\n"));
-            return read.isBlank() ? Optional.empty() : Optional.of(read);
-        } catch (IOException | RuntimeException unread) {
-            return Optional.empty();
+        List<Path> pictures = new ArrayList<>(List.of(file.get()));
+        MapScreen screen = graph.screens().get(constant);
+        if (screen != null) {
+            screen.areas().values().stream().filter(Scrolling::isMapped)
+                    .map(area -> services.resourcesDir().resolve(area.content())).filter(Files::isRegularFile)
+                    .forEach(pictures::add);
         }
+        List<String> read = new ArrayList<>();
+        for (Path picture : pictures) {
+            try {
+                BufferedImage image = ImageIO.read(picture.toFile());
+                if (image == null) continue;
+                LookTools.recognise(image, OcrLanguage.ENGLISH).forEach(text -> read.add(text.text()));
+            } catch (IOException | RuntimeException unread) {
+                // A picture that does not read adds no words.
+            }
+        }
+        String said = String.join("\n", read);
+        return said.isBlank() ? Optional.empty() : Optional.of(said);
     }
 
     static AgentReply saveElement(Saved saved, AgentContext context) {

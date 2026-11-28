@@ -44,6 +44,7 @@ import com.botmaker.sdk.api.vision.ImageTemplate;
 import com.botmaker.sdk.internal.bot.SdkValues;
 import com.botmaker.sdk.internal.bot.BotConstants;
 import com.botmaker.sdk.internal.bot.BotConstants.InputName;
+import com.botmaker.sdk.internal.screens.ElementMatch;
 import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.Markers;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
@@ -1269,10 +1270,16 @@ public final class ScreenEdits {
         if (screen == null) return NOT_WRITTEN + "no screen " + constant + " in the map.";
         Markers was = Markers.of(screen);
         String id = picture == null ? "" : picture.strip();
-        if (!holds(was.shown(), id) && !holds(was.absent(), id)) {
+        // An element marker is named as said() names it (its shot's name), a picture by its id (2026-11-28: one of
+        // several element markers could not be taken off).
+        boolean element = was.elements().stream().anyMatch(e -> named(e, id))
+                || was.absentElements().stream().anyMatch(e -> named(e, id));
+        if (!holds(was.shown(), id) && !holds(was.absent(), id) && !element) {
             return NOT_WRITTEN + "it is told by " + was.said() + ", not " + id + ".";
         }
-        Markers now = was.withPictures(minus(was.shown(), id), minus(was.absent(), id));
+        Markers now = was.withPictures(minus(was.shown(), id), minus(was.absent(), id))
+                .withElements(was.elements().stream().filter(e -> !named(e, id)).toList(),
+                        was.absentElements().stream().filter(e -> !named(e, id)).toList());
         if (!now.any()) return NOT_WRITTEN + id + " is its last marker: add another first.";
         return toldBy(services, constant, now);
     }
@@ -1285,6 +1292,10 @@ public final class ScreenEdits {
         if (clash.isPresent()) return NOT_WRITTEN + MapTools.clashSaid(graph, constant, now, clash.get());
         return said(FxCall.call(() -> ScreenBook.update(services, constant, s -> graph.toldBy(constant, s, now))),
                 "Told by " + now.said() + ".");
+    }
+
+    private static boolean named(Element element, String id) {
+        return ElementMatch.named(element).equalsIgnoreCase(id);
     }
 
     private static boolean holds(List<ImageTemplate> pictures, String id) {

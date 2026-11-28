@@ -30,7 +30,11 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
   assistant's `survey_area {screen}` maps one: it scrolls the area to its end and back, saves its whole content
   beside the screen's shot (`screens/SETTINGS@list.png`), writes the `Scrolling` field with its box (from the
   screen's marker when it shows outside the area, else of the frame) and size, and lists each line of text the content
-  holds with its place in boxes. `read_map` says each area's content size, or that it is not surveyed.
+  holds with its place in boxes. `read_map` says each area's content size, or that it is not surveyed. A button or
+  readout `save_element` saves, and a button `crop_pictures` cuts, inside a surveyed area is written with its
+  `.in(…)` place, found by matching the area's view on its content, and is written below the area's field. `read_map` checks such a part on that content, so a row
+  below the fold is no longer "not on its shot", and `list_elements` reads the content's words too.
+  `edit_map remove_marker` now takes one element marker off a screen told by several.
 - **The assistant's `scroll` works on an emulator** (2026-11-28): it swipes 120 pixels per notch at the point, as a
   run scrolls one, instead of refusing with "a scroll needs try_statement".
 - **The assistant walks to a row it picks by a parameter** (2026-11-27): `save_element` with a `shape` and `as:

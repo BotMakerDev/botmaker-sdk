@@ -1,0 +1,178 @@
+// SPDX-FileCopyrightText: 2026 LiQiyeDev
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+
+package com.botmaker.sdk.plugin.assist;
+
+import com.botmaker.sdk.api.geometry.Point;
+import com.botmaker.sdk.api.geometry.Rect;
+import com.botmaker.sdk.api.input.Combo;
+import com.botmaker.sdk.api.screens.Area;
+import com.botmaker.sdk.api.screens.Button;
+import com.botmaker.sdk.api.screens.Element;
+import com.botmaker.sdk.api.screens.Gesture;
+import com.botmaker.sdk.api.screens.Inside;
+import com.botmaker.sdk.api.screens.Scroll;
+import com.botmaker.sdk.api.screens.Scrolling;
+import com.botmaker.sdk.api.screens.Setup;
+import com.botmaker.sdk.api.vision.ImageTemplate;
+import com.botmaker.sdk.internal.bot.BotConstants;
+import com.botmaker.sdk.internal.screens.MapScreen;
+import com.botmaker.sdk.internal.screens.Reach;
+import com.botmaker.shared.opencv.OpenCvNative;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import javax.imageio.ImageIO;
+import java.awt.Rectangle;
+import java.awt.image.BufferedImage;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Duration;
+import java.util.List;
+import java.util.Optional;
+import java.util.Random;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/** A part placed in the content of the surveyed area it shows in (2026-11-28). */
+class AreaPlacesTest {
+
+    private static final String CONTENT = "screens/SETTINGS@list.png";
+    private static final Scrolling LIST = Scrolling.of(Area.ofFrame(0, 0.25, 1, 0.75), Scroll.wheel(-3))
+            .content(CONTENT).tall(4);
+
+    @TempDir
+    Path resources;
+
+    @BeforeAll
+    static void loadOpenCv() {
+        OpenCvNative.ensureLoaded();
+    }
+
+    /** Grey blocks of 8 px, so the matcher has shapes to hold. */
+    private static BufferedImage plane(int width, int height, long seed) {
+        Random random = new Random(seed);
+        int[][] blocks = new int[height / 8 + 1][width / 8 + 1];
+        for (int[] row : blocks) for (int i = 0; i < row.length; i++) row[i] = 20 + random.nextInt(216);
+        BufferedImage plane = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
+        for (int j = 0; j < height; j++) {
+            for (int i = 0; i < width; i++) {
+                int v = blocks[j / 8][i / 8];
+                plane.setRGB(i, j, v << 16 | v << 8 | v);
+            }
+        }
+        return plane;
+    }
+
+    /** A 400 px frame: a header above y 100, under it the box showing {@code content} from {@code y} down. */
+    private static BufferedImage frame(BufferedImage content, int y) {
+        BufferedImage frame = new BufferedImage(400, 400, BufferedImage.TYPE_INT_RGB);
+        frame.getGraphics().drawImage(plane(400, 100, 9), 0, 0, null);
+        frame.getGraphics().drawImage(content.getSubimage(0, y, 400, 300), 0, 100, null);
+        return frame;
+    }
+
+    /** A reach that only says where an area sits on a frame; placing matches the content itself. */
+    private record Still() implements Reach {
+        @Override
+        public Optional<BufferedImage> look() {
+            return Optional.empty();
+        }
+
+        @Override
+        public Optional<Rect> find(ImageTemplate picture, BufferedImage frame) {
+            return Optional.empty();
+        }
+
+        @Override
+        public void press(Point at, Gesture gesture, Duration hold) {
+        }
+
+        @Override
+        public void keys(Combo combo) {
+        }
+
+        @Override
+        public void type(String text, boolean clears, boolean submits) {
+        }
+
+        @Override
+        public void scroll(Point at, int notches) {
+        }
+
+        @Override
+        public void drag(Point from, Point to, Duration time) {
+        }
+
+        @Override
+        public long nowMs() {
+            return 0;
+        }
+
+        @Override
+        public void pause(long ms) {
+        }
+    }
+
+    /** Settings with a list under its top quarter, surveyed into {@link #CONTENT}. */
+    private MapScreen settings(BufferedImage content) throws IOException {
+        Path file = resources.resolve(CONTENT);
+        Files.createDirectories(file.getParent());
+        ImageIO.write(content, "png", file.toFile());
+        return MapScreen.of(Setup.named("Settings")).withInput("list", LIST);
+    }
+
+    @Test
+    void aPartInsideTheBoxIsPlacedWhereItSitsInTheViewOnTheContent() throws IOException {
+        BufferedImage content = plane(400, 1200, 2);
+        Optional<AreaPlaces.Placed> placed = AreaPlaces.of(new Still(), resources, 0.9, "SETTINGS",
+                settings(content), frame(content, 600), new Rect(20, 200, 100, 40));
+        assertTrue(placed.isPresent());
+        assertEquals("list", placed.get().field());
+        Inside inside = placed.get().inside();
+        assertEquals(BotConstants.input("SETTINGS", "list"), inside.area());
+        assertEquals(0.18, inside.across(), "its centre 70 px across a 400 px box");
+        assertEquals(2.4, inside.down(), "600 px of content above the view, its centre 120 px into it: 720 of 300");
+    }
+
+    @Test
+    void aPartOnWhatStaysOrOffTheContentIsNotPlaced() throws IOException {
+        BufferedImage content = plane(400, 1200, 3);
+        MapScreen settings = settings(content);
+        assertTrue(AreaPlaces.of(new Still(), resources, 0.9, "SETTINGS", settings, frame(content, 300),
+                new Rect(20, 20, 100, 40)).isEmpty(), "the header above the box");
+        assertTrue(AreaPlaces.of(new Still(), resources, 0.9, "SETTINGS", settings, frame(plane(400, 1200, 4), 0),
+                new Rect(20, 200, 100, 40)).isEmpty(), "not on the content: rows the survey did not see");
+        MapScreen unsurveyed = MapScreen.of(Setup.named("Settings")).withInput("list",
+                Scrolling.of(Area.ofFrame(0, 0.25, 1, 0.75), Scroll.wheel(-3)));
+        assertTrue(AreaPlaces.of(new Still(), resources, 0.9, "SETTINGS", unsurveyed, frame(content, 0),
+                new Rect(20, 200, 100, 40)).isEmpty(), "an area not surveyed holds no content");
+    }
+
+    @Test
+    void aPartPlacedInAnAreaIsMovedBelowItsField() {
+        Button about = Button.of(ImageTemplate.of("about", new BufferedImage(4, 4, BufferedImage.TYPE_INT_RGB)));
+        MapScreen screen = MapScreen.of(Setup.named("Settings")).withInput("about", about).withInput("list", LIST)
+                .withInput("back", about);
+        assertEquals(List.of("list", "about", "back"),
+                List.copyOf(AreaPlaces.below(screen, "about", "list").inputs().keySet()));
+        MapScreen after = AreaPlaces.below(screen, "back", "list");
+        assertEquals(List.copyOf(screen.inputs().keySet()), List.copyOf(after.inputs().keySet()), "below already");
+    }
+
+    @Test
+    void aSavedPartPlacedInAnAreaIsWrittenInIt() {
+        Element about = Element.byId("title").shot("elements/about_phone.png");
+        Inside inside = Inside.of(BotConstants.input("SETTINGS", "list"), 0.5, 2.7);
+        ElementSaves.Part part = new ElementSaves.Part(ElementSaves.As.BUTTON, "About phone", about, false,
+                new Rectangle(0, 300, 400, 60), null);
+        MapScreen saved = ElementSaves.withParts(MapScreen.of(Setup.named("Settings")), List.of(part.in(inside)));
+        assertEquals(List.of(Button.of(about).in(inside)), List.copyOf(saved.inputs().values()));
+        MapScreen unplaced = ElementSaves.withParts(MapScreen.of(Setup.named("Settings")), List.of(part));
+        assertNull(MapScreen.insideOf(unplaced.inputs().values().iterator().next()), "no area, no place");
+    }
+}

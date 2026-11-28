@@ -8,10 +8,14 @@ import com.botmaker.plugin.api.assist.AgentContext;
 import com.botmaker.plugin.api.source.PluginValues;
 import com.botmaker.plugin.api.source.PluginValues.Member;
 import com.botmaker.plugin.toolkit.ManagedSet;
+import com.botmaker.sdk.api.geometry.Rect;
 import com.botmaker.sdk.api.screens.Button;
 import com.botmaker.sdk.api.screens.Element;
+import com.botmaker.sdk.api.screens.Inside;
 import com.botmaker.sdk.api.screens.Readout;
+import com.botmaker.sdk.api.screens.Scrolling;
 import com.botmaker.sdk.api.text.Words;
+import com.botmaker.sdk.internal.bot.BotConstants;
 import com.botmaker.sdk.internal.bot.SdkValues;
 import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
@@ -85,8 +89,21 @@ public final class ElementSaves {
     /** A constant added to {@code Elements}; {@code cut} where its shot is cut on the frame, null for none. */
     record Constant(String name, Element element, Rectangle cut) {}
 
-    /** What one pick writes on the screen: its element, read by {@code words} for a field's name. */
-    record Part(As as, String words, Element element, boolean repeated) {}
+    /**
+     * What one pick writes on the screen: its element, read by {@code words} for a field's name; {@code bounds} where it
+     * shows on the frame (null: off it), {@code in} its place in one of the screen's scrolling areas (null: none).
+     */
+    record Part(As as, String words, Element element, boolean repeated, Rectangle bounds, Inside in) {
+
+        Part(As as, String words, Element element, boolean repeated) {
+            this(as, words, element, repeated, null, null);
+        }
+
+        /** This part, placed in an area's content. */
+        Part in(Inside inside) {
+            return new Part(as, words, element, repeated, bounds, inside);
+        }
+    }
 
     /**
      * What a save writes: the constants added, in order (an anchor before what names it), the screen's parts, the
@@ -120,7 +137,9 @@ public final class ElementSaves {
                 continue;
             }
             Element element = resolve(named.get().element(), shots, known, added, words);
-            parts.add(new Part(pick.as(), pick.row().words(), element, named.get().repeated()));
+            Rectangle shown = pick.row().node().bounds().intersection(frame);
+            parts.add(new Part(pick.as(), pick.row().words(), element, named.get().repeated(),
+                    shown.isEmpty() ? null : shown, null));
             if (named.get().byText()) warnings.add(pick.row().said() + ": " + ElementRows.byTextWarning());
             if (named.get().byIndex()) {
                 warnings.add(pick.row().said() + ": told apart by its place only, it breaks when the list changes.");
@@ -191,9 +210,11 @@ public final class ElementSaves {
         if (screen != null && !graph.screens().containsKey(screen)) {
             return ScreenEdits.NOT_WRITTEN + "no screen " + screen + " in the map: make it first.";
         }
-        Planned planned = plan(tree, picks, held.elements(), text -> held.texts().getOrDefault(text, Words.of(text)),
+        Planned onFrame = plan(tree, picks, held.elements(), text -> held.texts().getOrDefault(text, Words.of(text)),
                 new Rectangle(0, 0, frame.getWidth(), frame.getHeight()));
-        if (planned.parts().isEmpty()) return ScreenEdits.NOT_WRITTEN + String.join("\n", planned.warnings());
+        if (onFrame.parts().isEmpty()) return ScreenEdits.NOT_WRITTEN + String.join("\n", onFrame.warnings());
+        Planned planned = screen == null ? onFrame
+                : placed(context, resources, screen, graph.screens().get(screen), frame, onFrame);
         // The shots written new, taken off again when nothing is saved: none is left without its constant.
         List<Path> written = new ArrayList<>();
         Optional<String> failed = Optional.empty();
@@ -234,6 +255,27 @@ public final class ElementSaves {
         }
         said.addAll(planned.warnings());
         return String.join("\n", said);
+    }
+
+    /**
+     * {@code planned} with each button and readout shown inside one of {@code on}'s surveyed areas placed in that
+     * area's content (2026-11-28); a marker is the fixed part's, never placed. Unchanged when the screen has no
+     * surveyed area or no project reach.
+     */
+    private static Planned placed(AgentContext context, Path resources, String constant, MapScreen on,
+                                  BufferedImage frame, Planned planned) {
+        if (on.areas().values().stream().noneMatch(Scrolling::isMapped)) return planned;
+        Optional<ToolReach> reach = ToolReach.of(context);
+        if (reach.isEmpty()) return planned;
+        double confidence = Frames.confidence(context.services());
+        List<Part> parts = new ArrayList<>();
+        for (Part part : planned.parts()) {
+            Rectangle at = part.bounds();
+            parts.add(at == null || part.as() == As.MARKER ? part
+                    : AreaPlaces.of(reach.get(), resources, confidence, constant, on, frame, new Rect(at.x, at.y,
+                    at.width, at.height)).map(p -> part.in(p.inside())).orElse(part));
+        }
+        return new Planned(planned.constants(), List.copyOf(parts), planned.words(), planned.warnings());
     }
 
     /** The bot's {@code Elements} by constant name, in the class's order; read on the FX thread. */
@@ -280,10 +322,18 @@ public final class ElementSaves {
         MapScreen now = screen;
         for (Part part : parts) {
             Element element = part.element();
+            Button button = part.repeated() ? Button.of(element).repeated() : Button.of(element);
+            Readout readout = Readout.element(element);
             now = switch (part.as()) {
-                case BUTTON -> now.withInput(now.fieldFor(field(part)),
-                        part.repeated() ? Button.of(element).repeated() : Button.of(element));
-                case READOUT -> now.withReadout(now.fieldFor(field(part)), Readout.element(element));
+                case BUTTON -> {
+                    String field = now.fieldFor(field(part));
+                    if (part.in() == null) yield now.withInput(field, button);
+                    BotConstants.InputName area = BotConstants.inputName(part.in().area());
+                    MapScreen with = now.withInput(field, button.in(part.in()));
+                    yield area == null ? with : AreaPlaces.below(with, field, area.field());
+                }
+                case READOUT -> now.withReadout(now.fieldFor(field(part)), part.in() == null ? readout
+                        : readout.in(part.in()));
                 case MARKER -> now.setup(x -> x.elements().contains(element) ? x : x.elements(plus(x.elements(),
                         element)));
             };
@@ -307,7 +357,7 @@ public final class ElementSaves {
             case BUTTON -> part.repeated() ? " as a repeated button" : " as a button";
             case MARKER -> " tells it";
             case READOUT -> " is read on it";
-        };
+        } + (part.in() == null ? "" : ", placed in its scrolling area");
     }
 
     private static String count(int n) {

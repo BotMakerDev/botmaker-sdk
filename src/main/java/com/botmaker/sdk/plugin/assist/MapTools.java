@@ -1188,7 +1188,7 @@ final class MapTools {
     }
 
     /** The field of {@code screen}'s button clicking {@code picture}; empty when it has none. */
-    private static Optional<String> buttonOf(MapScreen screen, ImageTemplate picture) {
+    static Optional<String> buttonOf(MapScreen screen, ImageTemplate picture) {
         return screen.inputs().entrySet().stream()
                 .filter(e -> e.getValue() instanceof Button b && b.picture() != null
                         && b.picture().id().equals(picture.id()))

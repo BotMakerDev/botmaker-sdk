@@ -6,11 +6,14 @@ package com.botmaker.sdk.plugin.assist;
 import com.botmaker.sdk.api.geometry.Rect;
 import com.botmaker.sdk.api.plan.Goal;
 import com.botmaker.sdk.api.plan.Plan;
+import com.botmaker.sdk.api.screens.Area;
 import com.botmaker.sdk.api.screens.Button;
 import com.botmaker.sdk.api.screens.Do;
 import com.botmaker.sdk.api.screens.Element;
 import com.botmaker.sdk.api.screens.Input;
+import com.botmaker.sdk.api.screens.Inside;
 import com.botmaker.sdk.api.screens.Scroll;
+import com.botmaker.sdk.api.screens.Scrolling;
 import com.botmaker.sdk.api.screens.Setup;
 import com.botmaker.sdk.api.screens.Strip;
 import com.botmaker.sdk.api.vision.ImageTemplate;
@@ -136,6 +139,30 @@ class MapAuditTest {
         assertEquals(Where.AT_PLACE, pricing.where());
         assertEquals(new Rect(120, 80, SIZE, SIZE), pricing.at());
         assertEquals(Where.MISSING, audit.of("gone").orElseThrow().where());
+    }
+
+    /** A row below the fold, placed in a surveyed list, is checked on the list's whole content (2026-11-28). */
+    @Test
+    void aPartPlacedInAnAreaIsFoundOnItsContentNotTheShot() throws IOException {
+        BufferedImage about = noise(SIZE, SIZE, 53);
+        writeShot(SHOT, Map.of(noise(SIZE, SIZE, 54), new Rect(10, 10, SIZE, SIZE)));
+        Path content = resources.resolve("screens/HOME@list.png");
+        BufferedImage whole = noise(300, 900, 55);
+        whole.getGraphics().drawImage(about, 60, 700, null);
+        ImageIO.write(whole, "png", content.toFile());
+        Path file = resources.resolve("elements/about.png");
+        Files.createDirectories(file.getParent());
+        ImageIO.write(about, "png", file.toFile());
+        Scrolling list = Scrolling.of(Area.ofFrame(0, 0.2, 1, 0.8), Scroll.wheel(-3))
+                .content("screens/HOME@list.png").tall(3);
+        Element row = Element.byId("about").shot("elements/about.png");
+        MapScreen placed = MapFixtures.screen(Setup.named("Home").shot(SHOT), list,
+                Button.of(row).in(Inside.of(list, 0.3, 2.4)));
+        assertEquals(Where.AT_PLACE, MapAudit.of(resources, 0.9, Map.of(), "HOME", placed).orElseThrow()
+                .of("about").orElseThrow().where());
+        MapScreen unplaced = MapFixtures.screen(Setup.named("Home").shot(SHOT), list, Button.of(row));
+        assertEquals(Where.MISSING, MapAudit.of(resources, 0.9, Map.of(), "HOME", unplaced).orElseThrow()
+                .of("about").orElseThrow().where(), "on the shot only, it is missing");
     }
 
     /** nunu.ai: "home" in the bar and again in the footer; the footer's, the page's second, is boxed on the footer. */
