@@ -3,6 +3,7 @@
 
 package com.botmaker.sdk.internal.plan;
 
+import com.botmaker.plugin.api.run.RunStatus;
 import com.botmaker.sdk.api.bot.Bot;
 import com.botmaker.sdk.api.bot.BotSettings;
 import com.botmaker.sdk.api.console.Debug;
@@ -201,7 +202,7 @@ public final class RunGame implements PlanRun.Game {
     @Override
     public void needsYou(NeedsYou kind, String shows) {
         if (kind == NeedsYou.LOOK) UnknownPages.now();
-        SdkRun.channel().waiting(kind.displayName(shows));
+        SdkRun.channel().status(RunStatus.of(kind.displayName(shows)).waitsOnYou());
         SignInClient.instance().ifPresent(instance ->
                 SignInClient.door().ifPresent(door -> door.needsYou(kind, shows, instance)));
     }
@@ -209,7 +210,7 @@ public final class RunGame implements PlanRun.Game {
     /** The host takes back what it showed: the run left the screen that needed its user. */
     @Override
     public void answered() {
-        SdkRun.channel().waiting("");
+        SdkRun.channel().status(RunStatus.none());
     }
 
     /** Read off a fresh frame as a readout of the element; a reading that fails reads nothing. */
