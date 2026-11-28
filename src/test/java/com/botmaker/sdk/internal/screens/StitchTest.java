@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Test;
 
 import java.awt.image.BufferedImage;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
 import java.util.Random;
@@ -154,6 +155,101 @@ class StitchTest {
         Stitch.Stitched stitched = Stitch.of(frames, Axes.VERTICAL, 3).orElseThrow();
         near(List.of(0, 170, 340, 510), stitched.places(), true);
         assertFalse(stitched.ended(), "no end in its most scrolls: endless");
+    }
+
+    /**
+     * A list as Android Settings draws one (B4b, 2026-11-28): a dark background, each row a bright title and a dimmer
+     * line under it of its own lengths, mostly background between them.
+     */
+    private static int[][] sparseList(int width, int height, long seed) {
+        Random random = new Random(seed);
+        int[][] plane = new int[height][width];
+        for (int[] row : plane) Arrays.fill(row, 30);
+        for (int top = 10; top + 40 < height; top += 60) {
+            int title = 60 + random.nextInt(width - 80);
+            int line = 40 + random.nextInt(width - 60);
+            int left = 10 + random.nextInt(20);
+            for (int j = top; j < top + 12; j++) {
+                for (int i = left; i < Math.min(width, left + title); i++) plane[j][i] = 220;
+            }
+            for (int j = top + 20; j < top + 28; j++) {
+                for (int i = left; i < Math.min(width, left + line); i++) plane[j][i] = 140;
+            }
+        }
+        return plane;
+    }
+
+    @Test
+    void aSparseListIsTakenFromWhereItShowsClearNotUnderWhatFloatsAtTheBoxEdges() {
+        int[][] list = sparseList(SCREEN_W, 1000, 30);
+        Random noise = new Random(31);
+        int top = 20;
+        List<Integer> offsets = List.of(0, 120, 240, 360, 480, 600, 620, 620);
+        List<BufferedImage> frames = new ArrayList<>();
+        for (int k = 0; k < offsets.size(); k++) {
+            BufferedImage image = new BufferedImage(SCREEN_W, SCREEN_H, BufferedImage.TYPE_INT_RGB);
+            for (int j = 0; j < SCREEN_H; j++) {
+                for (int i = 0; i < SCREEN_W; i++) {
+                    int v = j < top ? 30 : list[offsets.get(k) + j - top][i];
+                    // The bottom strip fades under the navigation bar.
+                    if (j >= SCREEN_H - 40) v = 30 + (v - 30) / 3;
+                    // Once scrolled, the search bar stays pinned at the box's top.
+                    if (k > 0 && j >= top && j < top + 30 && i >= 10 && i < SCREEN_W - 10) v = 90;
+                    // A scroll bar shows a while at the right edge.
+                    if (k >= 2 && k <= 4 && i >= SCREEN_W - 6 && j >= top + 40 * k && j < top + 40 * k + 80) v = 120;
+                    image.setRGB(i, j, grey(v + noise.nextInt(5) - 2));
+                }
+            }
+            // The navigation bar's back arrow, the same in every frame.
+            for (int j = SCREEN_H - 20; j < SCREEN_H - 10; j++) {
+                for (int i = 145; i < 155; i++) image.setRGB(i, j, grey(220));
+            }
+            frames.add(image);
+        }
+        Stitch.Stitched stitched = Stitch.of(frames, Axes.VERTICAL, 20).orElseThrow();
+        near(List.of(0, 120, 240, 360, 480, 600, 620), stitched.places(), true);
+        BufferedImage content = stitched.content();
+        // Every point but the last strip, which no frame shows clear, is the list's own.
+        long shown = 0;
+        long same = 0;
+        for (int j = 0; j < content.getHeight() - 40; j++) {
+            for (int i = 0; i < content.getWidth(); i++) {
+                shown++;
+                int want = list[j + stitched.box().y() - top][i + stitched.box().x()];
+                if (Math.abs((content.getRGB(i, j) & 0xFF) - want) <= 8) same++;
+            }
+        }
+        assertTrue((double) same / shown > 0.995, "the list, not its fade, its pinned bar or its scroll bar: "
+                + same + " of " + shown);
+    }
+
+    @Test
+    void aButtonFloatingMidBoxIsLeftOutWhereEachPointShowsInTwoFramesOnly() {
+        int[][] header = plane(SCREEN_W, 60, 40);
+        // Rows past the last frame's end: a place a pixel off makes the content a pixel taller.
+        int[][] list = plane(SCREEN_W, 1210, 41);
+        Random noise = new Random(42);
+        // A step of half the box: each point shows in two frames, and under the button in the more central of them.
+        List<Integer> offsets = List.of(0, 170, 340, 510, 680, 850, 860, 860);
+        List<BufferedImage> frames = new ArrayList<>();
+        for (int y : offsets) {
+            BufferedImage image = frame(header, 60, list, 0, y, false, noise);
+            for (int j = 180; j < 220; j++) {
+                for (int i = 130; i < 170; i++) image.setRGB(i, j, 0xD03020);
+            }
+            frames.add(image);
+        }
+        Stitch.Stitched stitched = Stitch.of(frames, Axes.VERTICAL, 20).orElseThrow();
+        near(List.of(0, 170, 340, 510, 680, 850, 860), stitched.places(), true);
+        // Under the first frame's button and the last two frames' (one place apart), no frame shows the list clear.
+        int red = 0;
+        for (int j = 200; j < 900; j++) {
+            for (int i = 0; i < stitched.content().getWidth(); i++) {
+                if ((stitched.content().getRGB(i, j) & 0xFFFFFF) == 0xD03020) red++;
+            }
+        }
+        assertEquals(0, red, "the button left out wherever another frame shows the list");
+        assertTrue(matching(stitched.content(), list) > 0.99, "the list, not the button");
     }
 
     @Test

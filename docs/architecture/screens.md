@@ -339,7 +339,11 @@ drawn as pictures (the user's rule of 2026-11-28: a screen's structure is BotMak
 - **Stitching** (`internal/screens/Stitch`, pure): frames in, one content picture and each crop's place out. Each frame
   is cropped to the box and placed against the one before by `FrameShift`; a two-way area goes in rows. The end is
   the first scroll that moved less than a quarter of a step; with none within `most` scrolls the area is endless.
-  Pixels the same at one place of every crop (a floating button) are no content.
+  Each point of the content takes the colour most of its five most central views agree on (central along the ways
+  the crops moved); on a tie a view whose box pixel is not one colour, other than the background's, in every crop wins,
+  then the most central: what floats at one place of the box (a search bar pinned at its top, a
+  fade under the navigation bar, a scroll bar, a button) is outvoted where other crops show the content clear. Taking
+  each point from the first crop to show it put every row a scroll brought in at the box's faded bottom edge (B4b).
 - **Surveying** (`internal/screens/AreaSurvey`, `plugin/assist/AreaTools`): `survey_area {screen}` scrolls once to find
   the box by what moved and what stayed, scrolls to the end and back, saves the content beside the screen's shot,
   writes the field (one history step) and lists each line of text the content holds with its place. 🗺's ⋯ Screen ▸

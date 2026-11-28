@@ -26,7 +26,9 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
   place no part is found by is named by `read_map`, and removing a row's last part drops its place. `Area.ofFrame` measures a box from the frame's edges, for a screen with no picture that stays. The
   assistant refuses a marker of a part inside an area: it scrolls away. Walking to such a part comes later. Frames
   taken one scroll apart are put back together into the area's whole content (`internal.screens.Stitch`): the box is
-  where two frames differ, each crop is placed by phase correlation, a floating button over the list is left out, a
+  where two frames differ, each crop is placed by phase correlation, each point takes the colour its most central
+  views agree on, so a floating button, a search bar pinned over the list and the fade under the navigation bar are
+  left out (no faded row titles or stray bars at each seam), a
   list that shows no end within its most scrolls is endless, and a two-way area is put together row by row. The
   assistant's `survey_area {screen}` maps one: it scrolls the area to its end and back, saves its whole content
   beside the screen's shot (`screens/SETTINGS@list.png`), writes the `Scrolling` field with its box (from the

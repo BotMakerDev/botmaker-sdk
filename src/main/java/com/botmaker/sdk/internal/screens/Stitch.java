@@ -25,9 +25,10 @@ import java.util.Optional;
  * <p>The end is the first scroll that moved the content less than a quarter of the first one's step ({@link
  * com.botmaker.sdk.api.screens.Scroll}'s rule); the frames after it are left out. With no such scroll, a last scroll
  * short of three quarters of the step also ends the run, the content's end come part way through it. A content that
- * never showed its end within {@code most} scrolls is {@link Stitched#ended() not ended}: its area is endless. Pixels
- * the same at the same place of every crop (a floating button over the list) are no content, and are taken from a crop
- * where the content shows there; a point only the floating part ever covered keeps the first crop's colour.
+ * never showed its end within {@code most} scrolls is {@link Stitched#ended() not ended}: its area is endless. Each
+ * point of the content takes the colour its most central views agree on, so what floats over the list at one place of
+ * the box (a pinned bar, a fade at an edge, a button) is outvoted where other crops show the content clear; a point
+ * only ever seen under it keeps it.
  */
 public final class Stitch {
 
@@ -36,6 +37,9 @@ public final class Stitch {
 
     /** How far a box may move before the second scroll's is taken as the area's: under it, the same box. */
     private static final int BOX_SLACK = 4;
+
+    /** How many views of a point, the most central, vote on its colour: a short step shows a point in many crops. */
+    private static final int VIEWS = 5;
 
     private Stitch() {
     }
@@ -320,84 +324,122 @@ public final class Stitch {
     }
 
     /**
-     * The crops laid at their places on one picture, a pixel the same in every crop (a floating part) taken from a
-     * crop where the content shows instead, and clear where none does.
+     * The crops laid at their places on one picture, clear where none shows. Each point takes the colour most of its
+     * {@link #VIEWS} most central views agree on: what floats over the content (a search bar pinned at the box's top, a
+     * fade under the navigation bar, a scroll bar, a button) sits at one place of the box, so it covers a point in one
+     * view of several, and mostly near the box's edges. On a tie, a view whose pixel of the box is not the same in every
+     * crop (a floating part is) wins, then the most central. (B4b, 2026-11-28: the first crop to show a point won
+     * before, which took each row a scroll brought in from the box's bottom edge, faded.)
      */
     private static BufferedImage lay(List<BufferedImage> crops, List<Point> places, Rect box) {
-        boolean[][] fixed = fixed(crops, places);
+        int n = crops.size();
+        int[] px = new int[n];
+        int[] py = new int[n];
         int width = 0;
         int height = 0;
-        for (Point at : places) {
-            width = Math.max(width, at.x() + box.width());
-            height = Math.max(height, at.y() + box.height());
+        for (int c = 0; c < n; c++) {
+            px[c] = places.get(c).x();
+            py[c] = places.get(c).y();
+            width = Math.max(width, px[c] + box.width());
+            height = Math.max(height, py[c] + box.height());
+        }
+        int w = box.width();
+        int h = box.height();
+        // Central along the ways the crops moved: across that way every view of a point sits at one place.
+        boolean across = spread(px) > BOX_SLACK;
+        boolean down = spread(py) > BOX_SLACK;
+        List<int[]> pixels = new ArrayList<>();
+        for (BufferedImage crop : crops) pixels.add(crop.getRGB(0, 0, w, h, null, 0, w));
+        boolean[] steady = steady(pixels, w * h, across || down);
+        int[] laid = new int[width * height];
+        int[] colours = new int[VIEWS];
+        int[] centrality = new int[VIEWS];
+        boolean[] still = new boolean[VIEWS];
+        int[] row = new int[n];
+        for (int y = 0; y < height; y++) {
+            // The crops this row of the content crosses.
+            int crossing = 0;
+            for (int c = 0; c < n; c++) if (y >= py[c] && y < py[c] + h) row[crossing++] = c;
+            for (int x = 0; x < width; x++) {
+                int views = 0;
+                for (int k = 0; k < crossing; k++) {
+                    int c = row[k];
+                    int cx = x - px[c];
+                    int cy = y - py[c];
+                    if (cx < 0 || cx >= w) continue;
+                    int central = Math.min(across ? Math.min(cx, w - 1 - cx) : Integer.MAX_VALUE,
+                            down ? Math.min(cy, h - 1 - cy) : Integer.MAX_VALUE);
+                    // Kept most central first, the VIEWS best only.
+                    int i = Math.min(views, VIEWS - 1);
+                    if (views == VIEWS && central <= centrality[i]) continue;
+                    while (i > 0 && centrality[i - 1] < central) {
+                        colours[i] = colours[i - 1];
+                        centrality[i] = centrality[i - 1];
+                        still[i] = still[i - 1];
+                        i--;
+                    }
+                    colours[i] = pixels.get(c)[cy * w + cx];
+                    centrality[i] = central;
+                    still[i] = steady[cy * w + cx];
+                    views = Math.min(VIEWS, views + 1);
+                }
+                if (views == 0) continue;
+                int best = 0;
+                int agreed = 0;
+                for (int i = 0; i < views; i++) {
+                    int with = 0;
+                    for (int j = 0; j < views; j++) if (same(colours[i], colours[j])) with++;
+                    if (with > agreed || with == agreed && still[best] && !still[i]) {
+                        agreed = with;
+                        best = i;
+                    }
+                }
+                laid[y * width + x] = 0xFF000000 | colours[best];
+            }
         }
         BufferedImage content = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
-        boolean[][] set = new boolean[height][width];
-        for (int c = 0; c < crops.size(); c++) {
-            BufferedImage crop = crops.get(c);
-            Point at = places.get(c);
-            for (int y = 0; y < crop.getHeight(); y++) {
-                for (int x = 0; x < crop.getWidth(); x++) {
-                    if (fixed[y][x] || set[at.y() + y][at.x() + x]) continue;
-                    content.setRGB(at.x() + x, at.y() + y, 0xFF000000 | crop.getRGB(x, y));
-                    set[at.y() + y][at.x() + x] = true;
-                }
-            }
-        }
-        // A point only a floating part covered in every crop that saw it: the first crop's colour, not clear.
-        for (int c = 0; c < crops.size(); c++) {
-            BufferedImage crop = crops.get(c);
-            Point at = places.get(c);
-            for (int y = 0; y < crop.getHeight(); y++) {
-                for (int x = 0; x < crop.getWidth(); x++) {
-                    if (set[at.y() + y][at.x() + x]) continue;
-                    content.setRGB(at.x() + x, at.y() + y, 0xFF000000 | crop.getRGB(x, y));
-                    set[at.y() + y][at.x() + x] = true;
-                }
-            }
-        }
+        content.setRGB(0, 0, width, height, laid, 0, width);
         return content;
     }
 
     /**
-     * The pixels of the box that held the same colour in every crop, though the crops were placed apart: what floats
-     * over the content. None when every crop sits at one place, or there is a single crop.
+     * Which pixels of the box held one colour in every crop, the crops having {@code moved}, that colour not the
+     * background's (the commonest of the first crop): a floating part's. A plain background is one colour in every
+     * crop too, and is content. None when they did not move.
      */
-    private static boolean[][] fixed(List<BufferedImage> crops, List<Point> places) {
-        BufferedImage first = crops.getFirst();
-        boolean[][] fixed = new boolean[first.getHeight()][first.getWidth()];
-        if (crops.size() < 3 || places.stream().distinct().count() < 2) return fixed;
-        for (int y = 0; y < first.getHeight(); y++) {
-            for (int x = 0; x < first.getWidth(); x++) {
-                int colour = first.getRGB(x, y);
-                boolean same = true;
-                for (int c = 1; c < crops.size() && same; c++) same = same(colour, crops.get(c).getRGB(x, y));
-                // Over content that moved: the content under it, a crop apart, differs.
-                fixed[y][x] = same && !flatUnder(crops, places, x, y);
-            }
+    private static boolean[] steady(List<int[]> pixels, int size, boolean moved) {
+        boolean[] steady = new boolean[size];
+        if (!moved || pixels.size() < 2) return steady;
+        int[] first = pixels.getFirst();
+        int background = commonest(first);
+        for (int p = 0; p < size; p++) {
+            if (same(first[p], background)) continue;
+            boolean same = true;
+            for (int c = 1; c < pixels.size() && same; c++) same = same(first[p], pixels.get(c)[p]);
+            steady[p] = same;
         }
-        return fixed;
+        return steady;
     }
 
-    /**
-     * Whether the content under {@code (x, y)} of the first crop is one colour wherever another crop shows it: a plain
-     * background is the same in every crop too, and is content. A point no other crop saw tells nothing, and is not
-     * flat.
-     */
-    private static boolean flatUnder(List<BufferedImage> crops, List<Point> places, int x, int y) {
-        int colour = crops.getFirst().getRGB(x, y);
-        Point origin = places.getFirst();
-        boolean seen = false;
-        for (int c = 1; c < crops.size(); c++) {
-            // The same content point, seen in crop c.
-            int cx = origin.x() + x - places.get(c).x();
-            int cy = origin.y() + y - places.get(c).y();
-            BufferedImage crop = crops.get(c);
-            if (cx < 0 || cy < 0 || cx >= crop.getWidth() || cy >= crop.getHeight()) continue;
-            if (!same(colour, crop.getRGB(cx, cy))) return false;
-            seen = true;
+    /** The commonest colour of {@code pixels}, each channel taken to its nearest eight. */
+    private static int commonest(int[] pixels) {
+        int[] counts = new int[1 << 15];
+        int best = 0;
+        for (int rgb : pixels) {
+            int key = (rgb >> 19 & 0x1F) << 10 | (rgb >> 11 & 0x1F) << 5 | (rgb >> 3 & 0x1F);
+            if (++counts[key] > counts[best]) best = key;
         }
-        return seen;
+        return (best >> 10 & 0x1F) << 19 | (best >> 5 & 0x1F) << 11 | (best & 0x1F) << 3 | 0x040404;
+    }
+
+    private static int spread(int[] values) {
+        int least = Integer.MAX_VALUE;
+        int most = Integer.MIN_VALUE;
+        for (int v : values) {
+            least = Math.min(least, v);
+            most = Math.max(most, v);
+        }
+        return most - least;
     }
 
     /** {@code places} moved so the least x and the least y are 0. */
