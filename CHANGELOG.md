@@ -23,7 +23,10 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
   `Scrolling.of(Area.ofFrame(0, 0.15, 1, 0.85), Scroll.wheel(-3)).tall(2.5)`, its content as wide and tall as
   `wide`/`tall` say in boxes. A button or readout sits in it by `.in(Inside.of(apps, 0.5, 1.8))`, its place in the
   content. `Area.ofFrame` measures a box from the frame's edges, for a screen with no picture that stays. The
-  assistant refuses a marker of a part inside an area: it scrolls away. Walking to such a part comes later.
+  assistant refuses a marker of a part inside an area: it scrolls away. Walking to such a part comes later. Frames
+  taken one scroll apart are put back together into the area's whole content (`internal.screens.Stitch`): the box is
+  where two frames differ, each crop is placed by phase correlation, a floating button over the list is left out, a
+  list that shows no end within its most scrolls is endless, and a two-way area is put together row by row.
 - **The assistant's `scroll` works on an emulator** (2026-11-28): it swipes 120 pixels per notch at the point, as a
   run scrolls one, instead of refusing with "a scroll needs try_statement".
 - **The assistant walks to a row it picks by a parameter** (2026-11-27): `save_element` with a `shape` and `as:
