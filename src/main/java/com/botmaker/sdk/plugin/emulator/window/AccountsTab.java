@@ -221,7 +221,7 @@ final class AccountsTab {
         stale = false;
         int read = ++reads;
         EmulatorConfig config = window.snapshot().config();
-        PasswordStore store = EmulatorsWindow.passwords();
+        PasswordStore store = window.store();
         Book last = recheck ? Book.NONE : book;
         recheck = false;
         Async.load("accounts-grid", () -> {

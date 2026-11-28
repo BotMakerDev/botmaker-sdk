@@ -10,6 +10,7 @@ import com.botmaker.sdk.api.signin.Refusal;
 import com.botmaker.sdk.internal.signin.DoorLines;
 import com.botmaker.sdk.internal.signin.SignInClient;
 import com.botmaker.sdk.plugin.SdkLog;
+import com.botmaker.sdk.plugin.emulator.host.GoogleSecrets;
 import com.botmaker.sdk.plugin.emulator.host.HostSecrets;
 import com.botmaker.sdk.plugin.emulator.host.KeptSecrets;
 import com.botmaker.sdk.plugin.emulator.host.SecretKind;
@@ -76,6 +77,8 @@ public final class SignInDoor implements AutoCloseable {
     /** The open project's index of this PC's secrets, the latest one {@link #serve} was handed. */
     private volatile KeptSecrets.Index index;
     private final PasswordStore store;
+    /** Where Google passwords were remembered before they were secrets: one asked is moved first. None in a test. */
+    private volatile PasswordStore oldGoogle = PasswordStore.NONE;
     private final DeviceFinder devices;
     private final Path doorFile;
     private final Consumer<String> log;
@@ -136,6 +139,7 @@ public final class SignInDoor implements AutoCloseable {
         try {
             SignInDoor door = open(KeptSecrets.index(services), KeptSecrets.store(), running(),
                     SignInClient.doorFile(), SdkLog::info, System::currentTimeMillis);
+            door.oldGoogle = GoogleSecrets.OLD;
             Runtime.getRuntime().addShutdownHook(Thread.ofPlatform().unstarted(door::close));
             serving = door;
         } catch (IOException | RuntimeException e) {
@@ -247,6 +251,7 @@ public final class SignInDoor implements AutoCloseable {
         }
         SecretKind kind;
         try {
+            new GoogleSecrets(index, store, oldGoogle).moveOld(secret);
             kind = kindOf(secret);
         } catch (IOException | RuntimeException unread) {
             return DoorLines.refused("this PC's secrets could not be read");

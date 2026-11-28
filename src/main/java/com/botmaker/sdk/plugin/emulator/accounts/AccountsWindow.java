@@ -312,7 +312,7 @@ public final class AccountsWindow {
     private void load() {
         int read = ++reads;
         Found discovered = found;
-        PasswordStore store = EmulatorsWindow.passwords();
+        PasswordStore store = EmulatorsWindow.passwords(services);
         AuthenticatorKeys authenticator = EmulatorsWindow.authenticatorKeys();
         Async.load("accounts-read", () -> {
             EmulatorConfig config = HostConfig.load(services).config();
@@ -935,7 +935,7 @@ public final class AccountsWindow {
         List<String> addresses = row.account().addresses();
         if (!confirm("Forget the password of " + name + "?", "The next Apply that signs it in asks it again.",
                 "Forget")) return;
-        PasswordStore store = EmulatorsWindow.passwords();
+        PasswordStore store = EmulatorsWindow.passwords(services);
         Async.load("accounts-forget", () -> {
             addresses.forEach(store::forget);
             return addresses.stream().anyMatch(store::remembered);
@@ -951,7 +951,7 @@ public final class AccountsWindow {
         String name = row.account().name();
         char[] password = askPassword(name);
         if (password == null) return;
-        PasswordStore store = EmulatorsWindow.passwords();
+        PasswordStore store = EmulatorsWindow.passwords(services);
         Async.load("accounts-remember", () -> {
             try {
                 return store.remember(name, password);
@@ -1062,7 +1062,7 @@ public final class AccountsWindow {
         if (!confirm("Remove " + account.name() + " from the accounts?", "No configuration lists it."
                 + (forget ? " Its remembered password is forgotten too." : "")
                 + (keyHeld ? " Its authenticator key is forgotten too." : ""), "Remove")) return;
-        PasswordStore store = EmulatorsWindow.passwords();
+        PasswordStore store = EmulatorsWindow.passwords(services);
         AuthenticatorKeys keys = EmulatorsWindow.authenticatorKeys();
         Async.load("accounts-remove", () -> {
             Set<AccountRecord.Key> held = HostBook.held(HostConfig.load(services).config());
@@ -1107,7 +1107,7 @@ public final class AccountsWindow {
      */
     private void merge(AccountsListModel.Row row, AccountRecord into) {
         AccountRecord from = row.account();
-        PasswordStore store = EmulatorsWindow.passwords();
+        PasswordStore store = EmulatorsWindow.passwords(services);
         AuthenticatorKeys keys = EmulatorsWindow.authenticatorKeys();
         Async.load("accounts-merge-read", () -> {
             char[] kept = password(store, into.addresses());

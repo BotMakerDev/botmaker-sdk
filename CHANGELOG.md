@@ -24,6 +24,11 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
   typed by BotMaker's sign-in door on the instance the bot reads. The tool reads no parameter of the bot: such a field
   pressed with neither is refused instead of clicked untyped and recorded wrong, text into a secret field and a secret
   into a plain one are refused too (`ActTools.Typing`, `typingRefusal`).
+- **A Google account's password is the secret its `Account.password()` names** (2026-11-28, the user's call,
+  `GoogleSecrets`): Remember…, Apply and Fill accounts keep and read it as `google:<email>` among this PC's secrets,
+  which the sign-in door types, so a bot's `typesSecret(Account::password)` field signs a book account in. A password
+  the old `BotMaker Google` store kept moves there when first read, by a window or by the door, and leaves the old
+  store only once kept.
 - **A field with no id, words or label is listed and saved** (2026-11-28, `ElementNames`, `ElementRows`): Google's
   sign-in password input on Waydroid was dropped from list_elements, so it could not be saved. It is now the screen's
   one password field (`Element.passwordField()`), or text field, and listed as `"password field"` or `"text field"`,

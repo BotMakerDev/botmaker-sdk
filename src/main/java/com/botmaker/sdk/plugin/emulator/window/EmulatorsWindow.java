@@ -9,9 +9,11 @@ import com.botmaker.plugin.api.toolbar.ActionContext;
 import com.botmaker.plugin.toolkit.Async;
 import com.botmaker.plugin.toolkit.Modals;
 import com.botmaker.plugin.toolkit.Styles;
+import com.botmaker.sdk.plugin.emulator.host.GoogleSecrets;
 import com.botmaker.sdk.plugin.emulator.host.HostBook;
 import com.botmaker.sdk.plugin.emulator.host.HostConfig;
 import com.botmaker.sdk.plugin.emulator.host.HostIds;
+import com.botmaker.sdk.plugin.emulator.host.KeptSecrets;
 import com.botmaker.sdk.plugin.emulator.signin.BotSignInDriver;
 import com.botmaker.sdk.plugin.emulator.signin.SignInBots;
 import com.botmaker.sdk.plugin.settings.LaunchTargetValue;
@@ -97,11 +99,6 @@ public final class EmulatorsWindow {
     /** The operations by id, for Cancel: a snapshot is all the queue's listeners hear. */
     private static final Map<String, Operation> RUNNING = new ConcurrentHashMap<>();
 
-    /**
-     * This PC's credential store, for the Google passwords the user asks to remember; one per process, opened on
-     * first use, and {@code available()} false where the PC has none.
-     */
-    private static final PasswordStore STORE = new KeyringStore();
     /** The authenticator setup keys the user gave BotMaker, in the same store under a service of their own. */
     private static final AuthenticatorKeys KEYS = new AuthenticatorKeys(new KeyringStore(AuthenticatorKeys.SERVICE));
     /** The Applies signing accounts in, by operation id. */
@@ -203,9 +200,13 @@ public final class EmulatorsWindow {
         accounts.showEmulator(product);
     }
 
-    /** This PC's credential store, the one the Applies remember passwords in: it can block, so never asked on FX. */
-    public static PasswordStore passwords() {
-        return STORE;
+    /**
+     * The Google passwords remembered on this PC, by email, each the secret {@code google:<email>} among
+     * {@code services}' secrets of this PC: what the Applies and the sign-in door type. It can block, so never asked
+     * on FX.
+     */
+    public static PasswordStore passwords(StudioServices services) {
+        return GoogleSecrets.of(KeptSecrets.index(services));
     }
 
     /** The authenticator keys the sign-ins make codes from: they can block, so never asked on FX. */
@@ -558,7 +559,7 @@ public final class EmulatorsWindow {
         // the store can block (opening, or asking to be unlocked): asked off the FX thread, once per account; the
         // book's methods are read there too, once for the batch
         Thread.ofVirtual().name("apply-passwords").start(() -> {
-            Set<String> remembered = ApplyPlan.remembered(items, STORE);
+            Set<String> remembered = ApplyPlan.remembered(items, store());
             BookSteps steps = bookSteps();
             Platform.runLater(() -> apply(items, remembered, steps));
         });
@@ -589,7 +590,7 @@ public final class EmulatorsWindow {
         List<ApplyPlan.Item> agreed = ApplyPlan.agreed(items, removals.get());
         if (agreed.isEmpty()) return;
 
-        Passwords passwords = new Passwords(STORE, this::password);
+        Passwords passwords = new Passwords(store(), this::password);
         Set<String> batch = ConcurrentHashMap.newKeySet();
         Consumer<Operation.Snapshot> ended = new Consumer<>() {
             @Override
@@ -712,7 +713,7 @@ public final class EmulatorsWindow {
      */
     private Passwords.Answer password(String email) throws InterruptedException {
         CompletableFuture<Passwords.Answer> answer = new CompletableFuture<>();
-        boolean canRemember = STORE.available(); // here, on the operation's thread: the store can block
+        boolean canRemember = store().available(); // here, on the operation's thread: the store can block
         Platform.runLater(() -> {
             try {
                 answer.complete(askPassword(email, canRemember));
@@ -840,7 +841,7 @@ public final class EmulatorsWindow {
 
     /** This PC's credential store: it can block, so never asked on the FX thread. */
     PasswordStore store() {
-        return STORE;
+        return passwords(services);
     }
 
     /** The password prompt, on the FX thread: what the user typed, or null when they skipped it. */
