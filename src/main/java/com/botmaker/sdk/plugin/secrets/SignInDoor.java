@@ -21,6 +21,7 @@ import com.botmaker.shared.emulator.google.InstanceSignIn;
 import com.botmaker.shared.emulator.google.PasswordStore;
 import com.botmaker.shared.emulator.google.Totp;
 import com.botmaker.shared.emulator.tree.Trait;
+import com.botmaker.shared.emulator.tree.UiNode;
 import com.botmaker.shared.emulator.tree.UiTree;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -296,8 +297,11 @@ public final class SignInDoor implements AutoCloseable {
         if (found.isEmpty()) return DoorLines.refused("the instance \"" + instance + "\" isn't running on this PC");
         try (AccountDevice device = found.get()) {
             device.tap(at);
-            if (kind == SecretKind.PASSWORD && !passwordFocused(device)) {
-                return DoorLines.refused("the focused field isn't a password field");
+            if (kind == SecretKind.PASSWORD) {
+                Optional<String> notFocused = passwordFocused(device);
+                if (notFocused.isPresent()) {
+                    return DoorLines.refused("the focused field isn't a password field (" + notFocused.get() + ")");
+                }
             }
             log.accept(on(instance) + "typing \"" + secret.name() + "\" (" + text.length + " characters)");
             device.type(text);
@@ -309,23 +313,29 @@ public final class SignInDoor implements AutoCloseable {
     }
 
     /** Whether, once tapped, the focused field is a password field, so what is typed shows as dots. */
-    private static boolean passwordFocused(AccountDevice device) {
+    private static Optional<String> passwordFocused(AccountDevice device) {
+        String last = "no screen read";
         for (int read = 0; read < FOCUS_READS; read++) {
             Optional<UiTree> screen = device.screen();
-            if (screen.isPresent() && screen.get().all().stream()
-                    .anyMatch(node -> node.has(Trait.FOCUSED) && node.has(Trait.PASSWORD))) {
-                return true;
+            if (screen.isPresent()) {
+                List<UiNode> all = screen.get().all();
+                if (all.stream().anyMatch(node -> node.has(Trait.FOCUSED) && node.has(Trait.PASSWORD))) {
+                    return Optional.empty();
+                }
+                // counts only, never a node's words: what a refusal says of the screen it read
+                last = all.size() + " nodes read, " + all.stream().filter(node -> node.has(Trait.FOCUSED)).count()
+                        + " focused, " + all.stream().filter(node -> node.has(Trait.PASSWORD)).count() + " password";
             }
             if (read + 1 < FOCUS_READS) {
                 try {
                     Thread.sleep(FOCUS_PAUSE);
                 } catch (InterruptedException e) {
                     Thread.currentThread().interrupt();
-                    return false;
+                    return Optional.of(last);
                 }
             }
         }
-        return false;
+        return Optional.of(last);
     }
 
     /** The current code {@code key} gives; null when it does not read as a setup key. */

@@ -105,7 +105,8 @@ class SignInDoorTest {
         device.focus = Set.of(Trait.FOCUSED);
         Typed typed = client().type(Secret.of("farm password"), FIELD, INSTANCE);
         assertFalse(typed.isTyped());
-        assertEquals("the focused field isn't a password field", typed.why());
+        assertEquals("the focused field isn't a password field (1 nodes read, 1 focused, 0 password)", typed.why(),
+                "the screen it read said by counts, never by words");
         assertEquals(List.of("tap 250,220"), device.done);
     }
 
