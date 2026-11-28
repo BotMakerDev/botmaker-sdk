@@ -23,6 +23,8 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -67,6 +69,16 @@ class AreaScrollTest {
         MapScreen across = MapScreen.of(Setup.named("Settings")).withInput("list", list.wide(3));
         assertTrue(AreaScroll.of(across, rows, null, 400, 400, resources).isEmpty(),
                 "an area that scrolls across is not drawn through its content");
+    }
+
+    @Test
+    void aBoxWhoseCentreIsInsideAnAreaIsOverIt() {
+        Map<String, ScreenCanvas.Box> areas = Map.of("list", new ScreenCanvas.Box(0, 100, 400, 300));
+        assertEquals(Optional.of("list"), AreaScroll.over(areas, new ScreenCanvas.Box(20, 340, 100, 40)),
+                "a row saved before the survey, its centre in the list's box: listed, not boxed still");
+        assertEquals(Optional.empty(), AreaScroll.over(areas, new ScreenCanvas.Box(20, 60, 100, 60)),
+                "its centre above the box: on what stays");
+        assertEquals(Optional.empty(), AreaScroll.over(Map.of(), new ScreenCanvas.Box(20, 200, 10, 10)));
     }
 
     @Test

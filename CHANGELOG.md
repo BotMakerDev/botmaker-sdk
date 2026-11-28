@@ -40,7 +40,10 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
   scroll at a time, until the part's place shows inside the box; `try_input` and `go_to_screen` walk to it the same
   way. 🗺's panel draws a surveyed area through its whole content over its box on the shot, scrolled in place by the
   wheel with a bar showing where, each part placed in it boxed at its place; the picked part's Where says its area,
-  place and finder; and ⋯ Screen ▸ *Survey a scrolling area…* surveys one by hand.
+  place and finder; and ⋯ Screen ▸ *Survey a scrolling area…* surveys one by hand. The wheel over any box drawn
+  over the area scrolls the area, never the panel; a part seen inside a surveyed area but not placed in it (saved
+  before the survey) is no longer boxed still over content that scrolls: it is listed under the shot, *Not placed
+  in list:*, until it is saved again.
 - **`Strip`, `Tree` and `Node` are deprecated for an area holding its buttons** (2026-11-28): an area may hold
   pictures not yet placed in its content, `Scrolling.of(Area.ofFrame(0, 0, 1, 1), Scroll.wheel(-5)).holding(…)`,
   and a run scrolls to one the way it scrolled to a strip's member, with the area's traits. `survey_area` places

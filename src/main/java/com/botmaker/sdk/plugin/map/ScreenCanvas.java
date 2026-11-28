@@ -871,10 +871,16 @@ final class ScreenCanvas {
             // A surveyed area is drawn through its whole content, its parts at their places in it (layout B).
             List<AreaScroll.Drawn> areas = AreaScroll.of(screen, rows, audit, shotWidth,
                     (int) Math.round(shotHeight), resources);
+            Map<String, Box> areaBoxes = new LinkedHashMap<>();
             for (AreaScroll.Drawn area : areas) {
-                boxes.getChildren().add(AreaScroll.node(area, boxOn(area.box(), shotWidth, shotHeight, width, height),
-                        picked, clicked));
+                Box areaBox = boxOn(area.box(), shotWidth, shotHeight, width, height);
+                areaBoxes.put(area.field(), areaBox);
+                boxes.getChildren().add(AreaScroll.node(area, areaBox, picked, clicked));
             }
+            AreaScroll.passWheel(boxes);
+            // A part seen inside a surveyed area but not placed in it (saved before the survey): listed, never boxed
+            // still over content that scrolls under it.
+            Map<String, FlowPane> unplaced = new LinkedHashMap<>();
             for (String marker : markers) {
                 Optional<Spot> spot = audit == null ? Optional.empty() : audit.of(marker);
                 Optional<Box> at = spot.isPresent() && spot.get().at() != null && shotWidth > 0 && shotHeight > 0
@@ -911,6 +917,16 @@ final class ScreenCanvas {
                     if (cut.isEmpty()) continue;
                     at = cut.get();
                 }
+                Optional<String> inArea = AreaScroll.over(areaBoxes, at);
+                if (inArea.isPresent()) {
+                    Label loose = new Label(row.label());
+                    loose.getStyleClass().addAll("screen-shot-missing", "screen-shot-open");
+                    Tooltip.install(loose, new Tooltip(row.label() + ": inside " + inArea.get() + " but not placed in "
+                            + "its content, so a run does not scroll to it. Save it again to place it."));
+                    loose.setOnMouseClicked(e -> clicked.accept(row, e));
+                    unplaced.computeIfAbsent(inArea.get(), k -> new FlowPane(6, 4)).getChildren().add(loose);
+                    continue;
+                }
                 Rectangle box = new Rectangle(at.x(), at.y(), at.width(), at.height());
                 box.getStyleClass().addAll("screen-shot-box", "screen-shot-box-" + row.state().name()
                         .toLowerCase(Locale.ROOT));
@@ -936,15 +952,24 @@ final class ScreenCanvas {
                 layered.setOnMouseClicked(e -> onShot.run());
                 layered.getStyleClass().add("screen-shot-open");
             }
-            if (missing.getChildren().isEmpty()) return layered;
-            Label title = new Label("Not on this shot:");
-            title.getStyleClass().add("screen-shot-missing-title");
-            missing.getChildren().addFirst(title);
-            missing.setMaxWidth(width);
-            VBox shotAndMissing = new VBox(4, layered, missing);
+            if (missing.getChildren().isEmpty() && unplaced.isEmpty()) return layered;
+            VBox shotAndMissing = new VBox(4, layered);
             shotAndMissing.setMaxWidth(width);
+            if (!missing.getChildren().isEmpty()) shotAndMissing.getChildren().add(listed("Not on this shot:", missing,
+                    width));
+            unplaced.forEach((field, list) -> shotAndMissing.getChildren().add(listed("Not placed in " + field + ":",
+                    list, width)));
             return shotAndMissing;
         });
+    }
+
+    /** {@code list} under the shot, headed {@code title}, no wider than {@code width}. */
+    private static FlowPane listed(String title, FlowPane list, double width) {
+        Label head = new Label(title);
+        head.getStyleClass().add("screen-shot-missing-title");
+        list.getChildren().addFirst(head);
+        list.setMaxWidth(width);
+        return list;
     }
 
     /** What a box or a strip member drawn by {@link #shotWithInputs} is of: its input's field, and its style picked. */

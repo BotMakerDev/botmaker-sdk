@@ -18,6 +18,7 @@ import javafx.scene.control.Tooltip;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import javafx.scene.input.MouseEvent;
+import javafx.scene.input.ScrollEvent;
 import javafx.scene.layout.Pane;
 import javafx.scene.shape.Rectangle;
 
@@ -29,6 +30,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.BiConsumer;
+import java.util.function.DoubleConsumer;
 
 /**
  * A screen's surveyed area as 🗺's panel draws it (layout B, 2026-11-28): over the area's box on the shot, the area's
@@ -127,14 +129,48 @@ final class AreaScroll {
         view.setMaxSize(at.width(), at.height());
         view.setClip(new Rectangle(at.width(), at.height()));
         double[] offset = {0};
-        view.setOnScroll(e -> {
-            offset[0] = clamp(offset[0] - e.getDeltaY(), at.height(), tall);
+        Wheel wheel = new Wheel(deltaY -> {
+            offset[0] = clamp(offset[0] - deltaY, at.height(), tall);
             plane.setTranslateY(-offset[0]);
             bar.setY(barTop(offset[0], at.height(), tall));
+        });
+        view.getProperties().put(Wheel.class, wheel);
+        view.setOnScroll(e -> {
+            wheel.turn().accept(e.getDeltaY());
             e.consume();
         });
         Tooltip.install(view, new Tooltip(drawn.field() + ": its whole content, scrolled by the wheel"));
         return view;
+    }
+
+    /** What turns an area's view by the wheel's delta, kept on the view {@link #node} draws. */
+    private record Wheel(DoubleConsumer turn) {}
+
+    /**
+     * The wheel over {@code boxes}, the pane the views {@link #node} drew sit in, scrolls the area under it: a box drawn
+     * over an area (a part saved before its survey, a marker) hands the wheel on to it rather than to the panel.
+     */
+    static void passWheel(Pane boxes) {
+        boxes.addEventHandler(ScrollEvent.SCROLL, e -> {
+            for (Node child : boxes.getChildren()) {
+                if (child.getProperties().get(Wheel.class) instanceof Wheel wheel
+                        && child.getBoundsInParent().contains(e.getX(), e.getY())) {
+                    wheel.turn().accept(e.getDeltaY());
+                    e.consume();
+                    return;
+                }
+            }
+        });
+    }
+
+    /** The field of the area of {@code areas}, each at its box on the panel, whose box holds {@code at}'s centre. */
+    static Optional<String> over(Map<String, Box> areas, Box at) {
+        double x = at.x() + at.width() / 2;
+        double y = at.y() + at.height() / 2;
+        return areas.entrySet().stream()
+                .filter(a -> x >= a.getValue().x() && x < a.getValue().x() + a.getValue().width()
+                        && y >= a.getValue().y() && y < a.getValue().y() + a.getValue().height())
+                .map(Map.Entry::getKey).findFirst();
     }
 
     /** {@code offset} kept so a {@code view} tall window stays on a {@code tall} plane. */
