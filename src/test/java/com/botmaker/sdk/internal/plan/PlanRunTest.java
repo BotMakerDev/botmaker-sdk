@@ -9,6 +9,7 @@ import com.botmaker.sdk.api.plan.Plan;
 import com.botmaker.sdk.api.screens.Answer;
 import com.botmaker.sdk.api.screens.Condition;
 import com.botmaker.sdk.api.screens.Do;
+import com.botmaker.sdk.api.screens.Element;
 import com.botmaker.sdk.api.screens.Input;
 import com.botmaker.sdk.api.screens.Pressed;
 import com.botmaker.sdk.api.screens.Retry;
@@ -97,6 +98,8 @@ class PlanRunTest {
         final List<String> said = new ArrayList<>();
         /** What the run told BotMaker of a marked screen. */
         final List<String> told = new ArrayList<>();
+        /** What each element shows on the screen now. */
+        final Map<Element, String> words = new HashMap<>();
         final Map<String, Pressed.Result> results = new HashMap<>();
         final Map<String, Runnable> effects = new HashMap<>();
         final Map<Method, List<String>> feeds = new HashMap<>();
@@ -193,8 +196,13 @@ class PlanRunTest {
         }
 
         @Override
-        public void needsYou(NeedsYou kind) {
-            told.add("needs-you " + kind.id());
+        public void needsYou(NeedsYou kind, String shows) {
+            told.add("needs-you " + kind.id() + (shows == null ? "" : " " + shows));
+        }
+
+        @Override
+        public Optional<String> words(Element element) {
+            return Optional.ofNullable(words.get(element));
         }
 
         @Override
@@ -871,5 +879,31 @@ class PlanRunTest {
         game.at = "PHONE";
         run.round();
         assertEquals(List.of("needs-you phone", "needs-you phone"), game.told, "told again on a new arrival");
+    }
+
+    /**
+     * A screen that needs the user tells what its element shows (Google's number to tap) with the kind's words, and
+     * tells again only when the words change while it waits: a resent prompt's new number.
+     */
+    @Test
+    void aScreenThatNeedsYouTellsWhatItShowsAndANewReading() {
+        Element number = Element.byId("com.google.android.gms:id/number");
+        marked.put("PHONE", Setup.named("Check your phone").needsYou(NeedsYou.PHONE).shows(number));
+        Goal gold = metWhen(new AtomicBoolean());
+        on("HOME", "sell", Do.press(click("sell")).serves(gold));
+        FakeGame game = new FakeGame();
+        game.at = "PHONE";
+        game.words.put(number, "64");
+        PlanRun run = new PlanRun(Plan.of(Plan.tier(gold)), map(), records(), game, goal -> "GOAL",
+                Duration.ofMinutes(1));
+
+        run.round();
+        run.round();
+        assertEquals(List.of("needs-you phone 64"), game.told, "told once while the words hold");
+        assertTrue(game.said.getFirst().endsWith(NeedsYou.PHONE.displayName() + ": 64"), game.said.getFirst());
+
+        game.words.put(number, "17");
+        run.round();
+        assertEquals(List.of("needs-you phone 64", "needs-you phone 17"), game.told, "a new number told again");
     }
 }

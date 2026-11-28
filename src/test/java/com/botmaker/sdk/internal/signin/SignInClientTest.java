@@ -123,10 +123,11 @@ class SignInClientTest {
     void marksAreToldWithTheInstance() throws IOException {
         host(message -> "{\"ok\":true}");
         SignInClient client = new SignInClient(server.getLocalPort(), TOKEN);
-        client.needsYou(NeedsYou.PHONE, "waydroid");
+        client.needsYou(NeedsYou.PHONE, " 64 ", "waydroid");
         client.refused(Refusal.WRONG_PASSWORD, "waydroid");
         assertEquals("needs-you", heard.get(0).path("op").asText());
         assertEquals("phone", heard.get(0).path("kind").asText());
+        assertEquals("64", heard.get(0).path("shows").asText(), "what the screen shows the user, stripped");
         assertEquals("waydroid", heard.get(0).path("instance").asText());
         assertEquals("refused", heard.get(1).path("op").asText());
         assertEquals("wrong-password", heard.get(1).path("why").asText());

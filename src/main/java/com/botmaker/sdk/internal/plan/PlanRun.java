@@ -9,6 +9,7 @@ import com.botmaker.sdk.api.plan.Goal;
 import com.botmaker.sdk.api.plan.Plan;
 import com.botmaker.sdk.api.screens.Answer;
 import com.botmaker.sdk.api.screens.Do;
+import com.botmaker.sdk.api.screens.Element;
 import com.botmaker.sdk.api.screens.Pressed;
 import com.botmaker.sdk.api.screens.Setup;
 import com.botmaker.sdk.api.signin.NeedsYou;
@@ -114,8 +115,14 @@ public final class PlanRun {
         /** Throws the run's stuck exception when Android owes a restart of the game or the game is frozen. */
         void checkpoint();
 
-        /** Tells BotMaker the game shows a screen only the user can answer, {@code kind}: once per arrival. */
-        void needsYou(NeedsYou kind);
+        /**
+         * Tells BotMaker the game shows a screen only the user can answer, {@code kind}, showing them {@code shows}
+         * (null for nothing): once per arrival, and again when what it shows changes.
+         */
+        void needsYou(NeedsYou kind, String shows);
+
+        /** The words {@code element} shows on the game's screen now; empty when it is not found or says nothing. */
+        Optional<String> words(Element element);
 
         /** Tells BotMaker the game ended the run short of its goal, for {@code why}. */
         void refused(Refusal why);
@@ -146,6 +153,8 @@ public final class PlanRun {
     private Do deferred;
     /** The screen that needs the user the run last told BotMaker of, while the game still shows it; null for none. */
     private String toldNeedsYou;
+    /** The words of its {@code shows} element last told; null for none. */
+    private String toldShows;
     /** How long the run may act with no progress before it is stuck. */
     private final Duration stuckAfter;
     /**
@@ -247,13 +256,21 @@ public final class PlanRun {
         }
         if (setup == null || setup.needsYou() == null) {
             // A frame that shows no screen (a shade pulled down, a transition) is no new arrival.
-            if (at != null) toldNeedsYou = null;
+            if (at != null) {
+                toldNeedsYou = null;
+                toldShows = null;
+            }
             return false;
         }
-        if (!at.equals(toldNeedsYou)) {
+        // What the screen shows the user needs (Google's number to tap), read afresh at each look: a resent prompt's
+        // new words are told again. A look that reads nothing tells nothing, so a reading lost between two frames
+        // (a transition) leaves the last words standing rather than telling the user twice.
+        String shows = setup.shows() == null ? null : game.words(setup.shows()).orElse(null);
+        if (!at.equals(toldNeedsYou) || shows != null && !shows.equals(toldShows)) {
             toldNeedsYou = at;
-            say(map.shown(at) + " needs you: " + setup.needsYou().displayName(), null, null);
-            game.needsYou(setup.needsYou());
+            toldShows = shows;
+            say(map.shown(at) + " needs you: " + setup.needsYou().displayName(shows), null, null);
+            game.needsYou(setup.needsYou(), shows);
         }
         Instant from = records.clock().instant();
         game.idle(NEEDS_YOU_LOOK);

@@ -229,7 +229,8 @@ public final class SignInDoor implements AutoCloseable {
             case TYPE -> type(Secret.of(message.path("secret").asText("")), message.path("field"), instance);
             case SIGNED_IN -> signedIn(message.path("email").asText(""), instance);
             case NEEDS_YOU -> {
-                log.accept(on(instance) + "needs you: " + NeedsYou.fromId(message.path("kind").asText("")).displayName());
+                log.accept(on(instance) + "needs you: " + NeedsYou.fromId(message.path("kind").asText(""))
+                        .displayName(message.path("shows").asText("")));
                 yield DoorLines.ok();
             }
             case REFUSED -> {

@@ -19,6 +19,11 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **A screen that needs you says what it shows** (2026-11-28, the user's call): `Setup.needsYou(NeedsYou.PHONE)
+  .shows(Elements.NUMBER)` names the element whose words the user needs, Google's number to tap on their phone. A run
+  that reaches the screen reads it and says "Approve the sign-in on your phone: 64", to the trace and the sign-in door,
+  and says it again when the words change while it waits (a resent prompt's new number). edit_map's `set_needs_you`
+  sets the kind and the element, or clears both; `NeedsYou.displayName(shows)` words it.
 - **edit_map's new_screen with no input adds a screen that shows by itself** (2026-11-28): one that follows its screen
   on its own (Google's terms page after the user approves the sign-in on their phone), as add_way's `none` way would.
 - **try_input types into a field that types a parameter** (2026-11-28, the user's call): a step's `types` is typed

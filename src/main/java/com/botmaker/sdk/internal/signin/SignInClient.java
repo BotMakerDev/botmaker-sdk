@@ -202,9 +202,14 @@ public final class SignInClient {
         call(message(Op.NEEDS_YOU).put("kind", kind.id()), ANSWER_WAIT);
     }
 
-    /** Tells the door the run on {@code instance} waits for the user to do {@code kind}. */
-    public void needsYou(NeedsYou kind, String instance) {
-        call(message(Op.NEEDS_YOU).put("kind", kind.id()).put("instance", instance), ANSWER_WAIT);
+    /**
+     * Tells the door the run on {@code instance} waits for the user to do {@code kind}, the screen showing them
+     * {@code shows} (Google's number to tap); null or blank for nothing.
+     */
+    public void needsYou(NeedsYou kind, String shows, String instance) {
+        ObjectNode message = message(Op.NEEDS_YOU).put("kind", kind.id()).put("instance", instance);
+        if (shows != null && !shows.isBlank()) message.put("shows", shows.strip());
+        call(message, ANSWER_WAIT);
     }
 
     public void refused(Refusal why) {

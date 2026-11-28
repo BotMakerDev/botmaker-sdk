@@ -238,7 +238,7 @@ public final class SignInHost implements AutoCloseable {
                 NeedsYou kind = NeedsYou.fromId(message.path("kind").asText(""));
                 // Google asks a second step only of a password it took
                 if (passwordTyped && (kind == NeedsYou.PHONE || kind == NeedsYou.CODE)) passwordAccepted = true;
-                context.needsYou(kind.displayName());
+                context.needsYou(kind.displayName(message.path("shows").asText("")));
                 waitingForYou = true;
                 yield ok();
             }

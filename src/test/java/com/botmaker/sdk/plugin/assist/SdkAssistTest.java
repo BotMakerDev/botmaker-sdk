@@ -39,7 +39,9 @@ import com.botmaker.sdk.api.screens.Input;
 import com.botmaker.sdk.api.input.Key;
 import com.botmaker.sdk.api.screens.ScreenVariant;
 import com.botmaker.sdk.api.screens.Scroll;
+import com.botmaker.sdk.api.screens.Element;
 import com.botmaker.sdk.api.screens.Setup;
+import com.botmaker.sdk.api.signin.NeedsYou;
 import com.botmaker.sdk.api.screens.Scrolling;
 import com.botmaker.sdk.api.screens.Strip;
 import com.botmaker.sdk.api.screens.Tree;
@@ -1655,6 +1657,22 @@ class SdkAssistTest {
         assertNull(screen("TERMS").fromInput(), "no input of Home opens it");
         assertTrue(ScreenEdits.newScreenAfter(host, "HOME", "Terms").startsWith(ScreenEdits.NOT_WRITTEN),
                 "a name the map has is refused");
+    }
+
+    /** set_needs_you marks a screen only the user answers, with the element whose words they see; no kind clears both. */
+    @Test
+    void aScreenThatNeedsYouIsMarkedWithWhatItShows() {
+        put("PHONE", MapFixtures.screen(Setup.named("Check your phone")));
+        Element number = Element.byId("number");
+        assertTrue(ScreenEdits.setNeedsYou(host, "PHONE", NeedsYou.PHONE, "NUMBER", number)
+                .contains(NeedsYou.PHONE.displayName() + ": <what Elements.NUMBER reads>"));
+        assertEquals(NeedsYou.PHONE, screen("PHONE").setup().needsYou());
+        assertEquals(number, screen("PHONE").setup().shows());
+
+        ScreenEdits.setNeedsYou(host, "PHONE", null, null, null);
+        assertNull(screen("PHONE").setup().needsYou());
+        assertNull(screen("PHONE").setup().shows(), "the element goes with the kind");
+        assertTrue(ScreenEdits.setNeedsYou(host, "GONE", NeedsYou.PHONE, null, null).startsWith(ScreenEdits.NOT_WRITTEN));
     }
 
     /** A card moved on 🗺 Screens keeps its corner in Screens.java; Tidy takes every corner out (2026-10-15). */

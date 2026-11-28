@@ -8,8 +8,10 @@ import com.botmaker.sdk.api.bot.BotSettings;
 import com.botmaker.sdk.api.console.Debug;
 import com.botmaker.sdk.api.plan.Goal;
 import com.botmaker.sdk.api.plan.Plan;
+import com.botmaker.sdk.api.screens.Element;
 import com.botmaker.sdk.api.screens.Navigate;
 import com.botmaker.sdk.api.screens.Pressed;
+import com.botmaker.sdk.api.screens.Readout;
 import com.botmaker.sdk.api.signin.NeedsYou;
 import com.botmaker.sdk.api.signin.Refusal;
 import com.botmaker.sdk.api.time.Wait;
@@ -193,10 +195,23 @@ public final class RunGame implements PlanRun.Game {
 
     /** Told through this PC's sign-in door, naming the instance; a run no door serves tells nobody. */
     @Override
-    public void needsYou(NeedsYou kind) {
+    public void needsYou(NeedsYou kind, String shows) {
         if (kind == NeedsYou.LOOK) UnknownPages.now();
         SignInClient.instance().ifPresent(instance ->
-                SignInClient.door().ifPresent(door -> door.needsYou(kind, instance)));
+                SignInClient.door().ifPresent(door -> door.needsYou(kind, shows, instance)));
+    }
+
+    /** Read off a fresh frame as a readout of the element; a reading that fails reads nothing. */
+    @Override
+    public Optional<String> words(Element element) {
+        RunReach reach = new RunReach();
+        try {
+            return reach.look().flatMap(frame -> reach.readout(Readout.element(element), frame))
+                    .map(String::strip).filter(words -> !words.isEmpty());
+        } catch (RuntimeException unread) {
+            // Words that do not read leave the user told without them; a run waiting on its user never ends for it.
+            return Optional.empty();
+        }
     }
 
     @Override

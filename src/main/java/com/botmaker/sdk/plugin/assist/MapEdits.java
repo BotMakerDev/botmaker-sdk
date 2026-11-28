@@ -18,6 +18,7 @@ import com.botmaker.sdk.api.screens.Button;
 import com.botmaker.sdk.api.screens.Custom;
 import com.botmaker.sdk.api.screens.ButtonState;
 import com.botmaker.sdk.api.screens.Element;
+import com.botmaker.sdk.api.signin.NeedsYou;
 import com.botmaker.sdk.api.screens.Gesture;
 import com.botmaker.sdk.api.screens.Grid;
 import com.botmaker.sdk.api.screens.Hotkey;
@@ -103,7 +104,7 @@ final class MapEdits {
         TEXT, NUMBER, SHOWN, FLAG
     }
 
-    @Describe("a value a run keeps in params/, read off screen's readout field (flag: a step sets it)")
+    @Describe("a run-kept value in params/, read off screen's readout field (flag: a step sets it)")
     record AddFact(@Describe(value = "", optional = true) String screen,
                    String name,
                    FactKind holds,
@@ -127,9 +128,14 @@ final class MapEdits {
         SCREEN, POPUP, START, PANEL, TAB
     }
 
-    @Describe("screen; popup, the game opens it; start, it opens on it (new if none); panel, in the screen "
-            + "opening it; tab, its button looks selected")
+    @Describe("screen; popup, opens by itself; start, the game opens on it (new if none); panel, in its opener; "
+            + "tab, its button looks selected")
     record SetKind(String screen, Kind as) implements Edit {
+    }
+
+    @Describe("only the user answers; none clears")
+    record SetNeedsYou(String screen, @Describe(value = "", optional = true) NeedsYou needs,
+                       @Describe(value = "", optional = true) String element) implements Edit {
     }
 
     @Describe("an input's result, info, never, lock, sometimes, repeated, gesture, field, drag")
@@ -146,16 +152,16 @@ final class MapEdits {
                     @Describe(value = "how a button is pressed", optional = true) Gesture gesture,
                     @Describe(value = "hold time; a hotkey's held keys", optional = true) Integer holdMs,
                     @Describe(value = "a field's text; blank: the body's", optional = true) String types,
-                    @Describe(value = "a field typing a parameter: Login::email; blank: none", optional = true)
+                    @Describe(value = "types a parameter: Login::email", optional = true)
                     String typesParameter,
-                    @Describe(value = "a password: a Secret BotMaker types", optional = true) Boolean secret,
+                    @Describe(value = "a Secret BotMaker types", optional = true) Boolean secret,
                     @Describe(value = "a field: Enter after", optional = true) Boolean submits,
                     @Describe(value = "a field: Ctrl+A first", optional = true) Boolean clears,
-                    @Describe(value = "dropped on this picture; blank: none", optional = true) String dragOnto,
+                    @Describe(value = "dropped on this picture", optional = true) String dragOnto,
                     @Describe(value = "dropped in dragBox by this picture", optional = true) String dragInto,
                     @Describe(value = "dragInto's drop area", optional = true) AreaBox dragBox,
                     @Describe(value = "a drag's time", optional = true) Integer dragMs,
-                    @Describe(value = "a button found only at this side of anchor; unknown: anywhere", optional = true)
+                    @Describe(value = "only this side of anchor; unknown: anywhere", optional = true)
                     Place.Side side,
                     @Describe(value = "a picture", optional = true) String anchor,
                     @Describe(value = "between's second", optional = true) String other)
@@ -266,8 +272,8 @@ final class MapEdits {
     @Describe("a marker (all show), or absent (never shows); refused if another shot shows the set; an app "
             + "with a tree is marked by element")
     record AddMarker(String screen,
-                     @Describe(value = "a picture the bot has; or element", optional = true) String picture,
-                     @Describe(value = "an element the bot has, Elements.X or X", optional = true) String element,
+                     @Describe(value = "a picture; or element", optional = true) String picture,
+                     @Describe(value = "saved Elements.X", optional = true) String element,
                      @Describe(value = "", optional = true) Boolean absent) implements Edit {
     }
 
@@ -275,7 +281,7 @@ final class MapEdits {
     record RemoveMarker(String screen, String picture) implements Edit {
     }
 
-    @Describe("an element found by text it contains, the user's part left out")
+    @Describe("an element found by text it contains, less the user's part")
     record SetClue(@Describe(value = "", optional = true) String screen,
                    @Describe(value = "", optional = true) String element,
                    @Describe(value = "", optional = true) String text) implements Edit {
@@ -303,9 +309,9 @@ final class MapEdits {
         }
     }
 
-    @Describe("words read in box, measured from the picture anchor: a marker, or with field a text button")
+    @Describe("words in box from the picture anchor: a marker, or with field a text button")
     record AddText(String screen, @Describe("as the screen shows them") String text,
-                   @Describe("a picture beside the words, shown on the screenshot") String anchor,
+                   @Describe("a picture beside the words") String anchor,
                    @Describe("around the words") AreaBox box,
                    @Describe(value = "", optional = true) String field) implements Edit {
     }
@@ -319,7 +325,7 @@ final class MapEdits {
     record AddReadout(String screen, String name,
                       @Describe("a picture beside it, shown on the screenshot: its icon") String anchor,
                       @Describe("around what it reads") AreaBox box,
-                      @Describe(value = "a Digits constant: the number read by it", optional = true) String digits)
+                      @Describe(value = "Digits reading the number", optional = true) String digits)
             implements Edit {
     }
 
@@ -332,7 +338,7 @@ final class MapEdits {
     }
 
 
-    @Describe("a new screen an input of screen opens; no input: shows by itself")
+    @Describe("a screen an input of screen opens; no input: by itself")
     record NewScreen(String screen, String name,
                      @Describe(value = "", optional = true) String picture,
                      @Describe(value = "", optional = true) Integer scroll,
@@ -347,9 +353,9 @@ final class MapEdits {
                   @Describe(Verdicts.SAY) String verdict) implements OfInput {
     }
 
-    @Describe("whether a run exploring alone may press each input; every input needs one (read_map lists the untagged)")
-    record SetVerdict(@Describe(value = "the screen of inputs that name none", optional = true) String screen,
-                      @Describe("the inputs, one or many, each with its verdict") List<Judged> inputs)
+    @Describe("may a run exploring alone press each input; read_map lists untagged")
+    record SetVerdict(@Describe(value = "screen of inputs naming none", optional = true) String screen,
+                      @Describe("each input, its verdict") List<Judged> inputs)
             implements Edit {
     }
 
@@ -496,6 +502,7 @@ final class MapEdits {
             case Rename rename -> said(ScreenEdits.rename(services, screen, rename.name()));
             case Delete ignored -> said(ScreenEdits.delete(services, screen));
             case SetKind set -> said(kind(services, screen, set.as()));
+            case SetNeedsYou set -> needsYou(set, services, screen);
             case RemoveBack ignored -> said(ScreenEdits.removeBack(services, screen));
             case LookWhen look -> when(ScreenEdits.condition(services, look.method(), look.fact(), look.test(),
                     look.value()), when -> ScreenEdits.setLookWhen(services, screen, look.look(), when));
@@ -1179,6 +1186,21 @@ final class MapEdits {
             case TAB -> ScreenEdits.setTab(services, screen, true);
             case SCREEN -> ScreenEdits.ofTheTree(services, screen);
         };
+    }
+
+    /** set_needs_you: the kind, and the element whose words the user is shown, one the bot has saved. */
+    private static AgentReply needsYou(SetNeedsYou set, StudioServices services, String screen) {
+        if (!has(set.element())) return said(ScreenEdits.setNeedsYou(services, screen, set.needs(), null, null));
+        if (set.needs() == null) return AgentReply.refused("An element is shown with what the user does: give needs too.");
+        String name = elementName(set.element());
+        Map<String, Element> saved = ElementSaves.elements(services.pluginValues());
+        Element element = saved.get(name);
+        if (element == null) {
+            String near = Frames.nearest(name, saved.keySet());
+            return AgentReply.refused("The bot has no Elements." + name + (near.isEmpty() ? "" : " (did you mean "
+                    + near + "?)") + ": save_element saves one from the app's tree. Nothing was written.");
+        }
+        return said(ScreenEdits.setNeedsYou(services, screen, set.needs(), name, element));
     }
 
     /** What {@link ScreenEdits} answered: refused when Studio would not write it. */

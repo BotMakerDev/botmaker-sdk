@@ -36,6 +36,14 @@ public enum NeedsYou {
         return displayName;
     }
 
+    /**
+     * The words the host shows the user, then what the screen shows them, when it shows anything ({@code
+     * Setup.shows}): "Approve the sign-in on your phone: 64".
+     */
+    public String displayName(String shows) {
+        return shows == null || shows.isBlank() ? displayName : displayName + ": " + shows.strip();
+    }
+
     /** What {@code id} names; {@link #UNKNOWN} for any other, never a throw. */
     public static NeedsYou fromId(String id) {
         return Arrays.stream(values()).filter(kind -> kind.id.equals(id)).findFirst().orElse(UNKNOWN);

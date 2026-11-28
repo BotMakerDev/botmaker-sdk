@@ -35,6 +35,7 @@ import com.botmaker.sdk.api.screens.Setup;
 import com.botmaker.sdk.api.screens.State;
 import com.botmaker.sdk.api.screens.Strip;
 import com.botmaker.sdk.api.screens.TextButton;
+import com.botmaker.sdk.api.signin.NeedsYou;
 import com.botmaker.sdk.api.screens.Tree;
 import com.botmaker.sdk.api.screens.Verdict;
 import com.botmaker.sdk.api.screens.Typing;
@@ -474,6 +475,29 @@ public final class ScreenEdits {
         }
         return said(ScreenBook.update(services, constant,
                 s -> s.setup(x -> x.notPopup().notStart().panelOf(null).notTab())), "A screen of the tree now.");
+    }
+
+    /**
+     * Marks {@code constant} as a screen only the user can answer, {@code kind}, a run telling them the words of
+     * {@code shows} (the bot's {@code Elements.<name>}) too, read off it when it reaches it and again while it waits;
+     * null {@code shows} keeps the element it had, null {@code kind} clears both (2026-11-28). An unknown kind is
+     * refused: a run would wait on it for nothing it can tell.
+     */
+    public static String setNeedsYou(StudioServices services, String constant, NeedsYou kind, String name,
+                                     Element shows) {
+        ScreenGraph graph = ScreenBook.read(services);
+        MapScreen screen = graph.screens().get(constant);
+        if (screen == null) return NOT_WRITTEN + "no screen " + constant + " in the map.";
+        if (kind == null) {
+            return said(ScreenBook.update(services, constant, s -> s.setup(setup -> setup.needsYou(null).shows(null))),
+                    graph.shown(constant) + " is answered by the bot now.");
+        }
+        if (kind == NeedsYou.UNKNOWN) return NOT_WRITTEN + "no such kind of what the user does.";
+        Element element = shows != null ? shows : screen.setup().shows();
+        return said(ScreenBook.update(services, constant, s -> s.setup(setup -> setup.needsYou(kind).shows(element))),
+                "A run that reaches " + graph.shown(constant) + " tells the user \"" + kind.displayName()
+                        + (element == null ? "" : ": <what " + (shows != null ? "Elements." + name : "its element")
+                        + " reads>") + "\" and waits on them.");
     }
 
     /**
