@@ -3,6 +3,7 @@
 
 package com.botmaker.sdk.internal.vision;
 
+import com.botmaker.shared.opencv.OpenCvNative;
 import org.opencv.core.Mat;
 import org.opencv.core.MatOfByte;
 import org.opencv.imgcodecs.Imgcodecs;
@@ -45,6 +46,10 @@ public final class TemplateCache {
 
     private static final LinkedHashMap<String, Kept> KEPT = new LinkedHashMap<>(64, 0.75f, true);
     private static long bytes;
+
+    static {
+        OpenCvNative.ensureLoaded();
+    }
 
     private TemplateCache() {
     }

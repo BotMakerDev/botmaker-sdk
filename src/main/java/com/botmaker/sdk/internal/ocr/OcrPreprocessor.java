@@ -4,6 +4,7 @@
 package com.botmaker.sdk.internal.ocr;
 
 import com.botmaker.sdk.api.text.OcrOptions;
+import com.botmaker.shared.opencv.OpenCvNative;
 import com.botmaker.shared.opencv.OpencvManager;
 import org.opencv.core.Core;
 import org.opencv.core.Mat;
@@ -22,6 +23,10 @@ import java.awt.image.DataBufferByte;
  * {@code upscale ×} the source's, and {@link OcrEngine} divides bounding boxes back down.
  */
 public final class OcrPreprocessor {
+
+    static {
+        OpenCvNative.ensureLoaded();
+    }
 
     private OcrPreprocessor() {}
 

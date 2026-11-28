@@ -4,6 +4,7 @@
 package com.botmaker.sdk.internal.screens;
 
 import com.botmaker.sdk.api.geometry.Point;
+import com.botmaker.shared.opencv.OpenCvNative;
 import com.botmaker.shared.opencv.OpencvManager;
 import org.opencv.core.CvType;
 import org.opencv.core.Mat;
@@ -20,6 +21,10 @@ final class FrameShift {
 
     /** How sure the correlation must be: a frame of noise or of one flat colour answers below it. */
     static final double LEAST_RESPONSE = 0.2;
+
+    static {
+        OpenCvNative.ensureLoaded();
+    }
 
     private FrameShift() {
     }

@@ -472,6 +472,9 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ### Fixed
 
+- A survey, a picture match or a text read after **Reload plugins** no longer fails with `UnsatisfiedLinkError`
+  (2026-11-28): `FrameShift`, `TemplateCache` and `OcrPreprocessor` load OpenCV themselves, since the reloaded
+  plugin's class loader starts with it unloaded.
 - Remote Pilot never shows your screen in place of the game (2026-11-26): when the game's window is closed or the
   emulator cannot be reached, the phone gets no picture and no input, and is sent the reason. The whole screen
   is shown only when the capture source is the desktop or a monitor, or no game is launched.
