@@ -19,6 +19,9 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **The assistant lists and edits goals** (2026-11-28): `list_goals` says each goal's check; `edit_goals` makes a goal
+  a sign-in check (`Goal.of(Accounts.signedIn(Account::login))`) or deletes one. A reference to the SDK's `Account`
+  (a goal's, a field's `typesParameter`) is now written with its import.
 - **The user's data is masked out of an element's shot; parts keep their size; the tools read text faster**
   (2026-11-28, from mapping Android Settings):
   - `save_element` asks, for a row of several texts, which are the user's (`users`, `[]` for none) and refuses the
