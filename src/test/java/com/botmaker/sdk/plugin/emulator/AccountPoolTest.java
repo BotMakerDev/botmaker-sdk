@@ -118,6 +118,26 @@ class AccountPoolTest {
         assertTrue(AccountPool.left(List.of(Account.none()), Optional.of(ONE), PC).contains(Account.none()));
     }
 
+    /**
+     * A bot that launches Google Play services, the Google sign-in bot, is offered the book's Google accounts
+     * (2026-11-28, the user's call): its account is one the Accounts window keeps, never asked for again.
+     */
+    @Test
+    void aBotThatSignsInToGoogleIsOfferedTheBooksGoogleAccounts() {
+        List<AccountRecord> book = List.of(new AccountRecord(AccountRecord.Kind.GOOGLE, "a@gmail.com"),
+                AccountRecord.ofLaunchTarget(GAME, "main", ""), new AccountRecord(AccountRecord.Kind.GOOGLE, "b@gmail.com"));
+        List<String> signIn = List.of("emu-app:com.google.android.gms@Waydroid#google-sign-in",
+                "emu-app:com.android.settings@Waydroid");
+
+        assertEquals(List.of(Account.google("a@gmail.com"), Account.google("b@gmail.com")),
+                AccountPool.candidates(book, signIn));
+        assertEquals(List.of(Account.of(GAME, "main")), AccountPool.candidates(book, List.of(GAME)),
+                "a bot with a game is offered only its game's accounts");
+        assertEquals(List.of(Account.none()), AccountPool.candidates(book, List.of()),
+                "no target says nothing: a bot may play a game already open, sharing no account");
+        assertEquals(List.of(Account.none()), AccountPool.candidates(List.of(), signIn));
+    }
+
     @Test
     void aPlaysAtThatDoesNotReadIsNone() {
         AccountRecord odd = AccountRecord.ofLaunchTarget(GAME, "main", "").withPlaysAt("elsewhere/android/x");

@@ -291,6 +291,14 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ### Added
 
+- **A Google account of the book for the Google sign-in bot** (2026-11-28, spec
+  `2026-11-28-parameters-side-panel-design.md`): the `account()` pill and the accounts pool offer the book's Google
+  accounts when a launch target is Google Play services (`emu-app:com.google.android.gms`), and a bot with a game
+  still only its game's; a bot with no target still shares no account.
+  The pill ends with *Accounts…*, the book's window, when Studio shows one. A screen's field types the dealt account
+  by its getters: `typesParameter(Account::login)` its address, `typesSecret(Account::password)` the book's password
+  by its key, so a bot keeps no login of its own (`RunParams` reads a part from a value class's public getter, not
+  only a record's component).
 - **Phones in the Emulators window's read** (2026-11-26, spec `2026-11-26-phones-in-emulators-design.md`): a phone
   is an emulator and an instance at once. The window's snapshot has a Phones row (`EmulatorRow.phones()`, its
   configuration `—`, *Running* its phones connected) and a row per phone (`InstanceRow.phone()`), on every OS; the

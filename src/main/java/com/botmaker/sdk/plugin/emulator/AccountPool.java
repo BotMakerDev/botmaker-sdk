@@ -39,6 +39,9 @@ import java.util.stream.Collectors;
  */
 public final class AccountPool {
 
+    /** Google Play services' package: a bot that launches it signs a Google account in. */
+    static final String GOOGLE_PLAY_SERVICES = "com.google.android.gms";
+
     private AccountPool() {}
 
     /**
@@ -112,16 +115,29 @@ public final class AccountPool {
 
     /**
      * The launch targets' accounts of {@code book} whose target is one of {@code targets}, in the book's order, each as
-     * the bot is given it; {@link Account#none()} alone when there is none, so a bot with no account kept is dealt as
-     * before accounts.
+     * the bot is given it, then, when the bot launches Google Play services (the Google sign-in bot), the book's Google
+     * accounts (2026-11-28, the user's call: the account it signs in is the book's, never asked for again; an empty
+     * list of targets says nothing, a bot may play a game already open). {@link Account#none()} alone when there is
+     * none, so a bot with no account kept is dealt as before accounts.
      */
     static List<Account> candidates(List<AccountRecord> book, List<String> targets) {
         Set<String> games = targets.stream().map(AccountPool::game).collect(Collectors.toSet());
+        boolean signsInGoogle = targets.stream().anyMatch(AccountPool::isGoogleSignIn);
         List<Account> out = book.stream()
                 .filter(record -> record.kind() == AccountRecord.Kind.LAUNCH_TARGET
-                        && games.contains(game(record.target())))
-                .map(AccountPool::account).toList();
+                        ? games.contains(game(record.target()))
+                        : signsInGoogle && record.kind() == AccountRecord.Kind.GOOGLE)
+                .map(record -> record.kind() == AccountRecord.Kind.GOOGLE
+                        ? Account.google(record.name()) : account(record))
+                .toList();
         return out.isEmpty() ? List.of(Account.none()) : out;
+    }
+
+    /** Whether {@code target} launches Google Play services, where a Google account is signed in. */
+    private static boolean isGoogleSignIn(String target) {
+        LaunchSpec parsed = LaunchSpec.parse(target == null ? "" : target.strip());
+        return parsed != null && parsed.kind() == LaunchKind.EMULATOR_APP
+                && GOOGLE_PLAY_SERVICES.equals(parsed.emulatorPackage());
     }
 
     /** The game a launch target starts, as accounts are kept for it: an emulator app's without its instance. */

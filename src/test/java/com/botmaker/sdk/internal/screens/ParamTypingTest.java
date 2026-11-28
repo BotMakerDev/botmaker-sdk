@@ -3,12 +3,14 @@
 
 package com.botmaker.sdk.internal.screens;
 
+import com.botmaker.plugin.api.params.Param;
 import com.botmaker.sdk.api.geometry.Point;
 import com.botmaker.sdk.api.geometry.Rect;
 import com.botmaker.sdk.api.input.Combo;
 import com.botmaker.sdk.api.screens.Button;
 import com.botmaker.sdk.api.screens.Gesture;
 import com.botmaker.sdk.api.secrets.Secret;
+import com.botmaker.sdk.api.signin.Account;
 import com.botmaker.sdk.api.signin.Typed;
 import com.botmaker.sdk.api.vision.ImageTemplate;
 import com.botmaker.sdk.internal.params.RecordPartTest.Login;
@@ -157,5 +159,37 @@ class ParamTypingTest {
         assertFalse(typed.isTyped());
         assertTrue(typed.why().contains("farm password"), typed.why());
         assertEquals(List.of(), game.done);
+    }
+
+    /** The SDK's account parameter, as a bot's Game group holds it. */
+    @Param
+    public static class AccountParams {
+        static Account dealt;
+
+        public Account account() {
+            return dealt;
+        }
+    }
+
+    /**
+     * A field types the dealt account of the book (2026-11-28): its address as text, its password by the book's
+     * secret key only, so no bot keeps a login of its own.
+     */
+    @Test
+    void anAccountOfTheBookTypesItsAddressAndItsPasswordByTheBooksKey() {
+        RunParams.groups(List.of(AccountParams.class));
+        AccountParams.dealt = Account.google("a@example.com");
+        try {
+            Button email = Button.of(new ImageTemplate("images/email.png")).typesParameter(Account::login);
+            Typed typed = ParamTyping.press(game, email, FIELD, door);
+            assertTrue(typed.isTyped(), typed.why());
+            assertEquals(List.of("press", "type a@example.com"), game.done);
+
+            Button password = Button.of(new ImageTemplate("images/password.png")).typesSecret(Account::password);
+            assertTrue(ParamTyping.press(game, password, FIELD, door).isTyped());
+            assertEquals(List.of(Account.google("a@example.com") + " at " + FIELD), doorAsked);
+        } finally {
+            AccountParams.dealt = null;
+        }
     }
 }

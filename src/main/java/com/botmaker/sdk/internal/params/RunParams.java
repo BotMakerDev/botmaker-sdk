@@ -239,13 +239,14 @@ public final class RunParams {
     private static Method resolve(Serializable reference) {
         Method method = named(reference);
         Class<?> group = method.getDeclaringClass();
-        if (isPart(method)) {
+        if (isPart(method) && group.isRecord()) {
             throw new IllegalArgumentException(group.getSimpleName() + "::" + method.getName() + " is a part of a "
                     + group.getSimpleName() + " parameter: set or forget the whole parameter.");
         }
         if (!group.isAnnotationPresent(Param.class)) {
             throw new IllegalArgumentException(group.getName() + "." + method.getName() + " is not a parameter: "
-                    + group.getName() + " is not marked @Param. Name a parameter by its method reference.");
+                    + group.getName() + " is not marked @Param. Name a parameter by its method reference"
+                    + (isPart(method) ? ", or set or forget the whole " + group.getSimpleName() + " parameter." : "."));
         }
         return method;
     }
@@ -274,11 +275,19 @@ public final class RunParams {
      */
     public record Part(Method parameter, Method accessor) {}
 
-    /** Whether {@code method} is an accessor of a record's component, not a method of a {@code @Param} group. */
+    /**
+     * Whether {@code method} reads a part of a value, not a method of a {@code @Param} group: a record's component, or a
+     * public getter of a value class with no {@code @Param} (the SDK's {@code Account::login}, 2026-11-28).
+     */
     private static boolean isPart(Method method) {
         Class<?> owner = method.getDeclaringClass();
-        if (!owner.isRecord() || owner.isAnnotationPresent(Param.class)) return false;
-        return Arrays.stream(owner.getRecordComponents()).anyMatch(part -> part.getName().equals(method.getName()));
+        if (owner.isAnnotationPresent(Param.class)) return false;
+        if (owner.isRecord()) {
+            return Arrays.stream(owner.getRecordComponents()).anyMatch(part -> part.getName().equals(method.getName()));
+        }
+        int modifiers = method.getModifiers();
+        return Modifier.isPublic(modifiers) && !Modifier.isStatic(modifiers) && method.getParameterCount() == 0
+                && method.getReturnType() != void.class;
     }
 
     /**
