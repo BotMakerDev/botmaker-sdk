@@ -43,9 +43,10 @@ class SdkToolBudgetTest {
      * save_element took shape, a list of the user's read whole, and data, words that are the user's. Raised to 47,700
      * on 2026-11-27, at 47,549 after their wording was cut, when edit_map took way_pick (a row a parameter picks)
      * and set_clue (an element found by part of its text). Raised to 48,700 on 2026-11-28, at 48,246 after its
-     * wording was cut, when survey_area came for scrolling areas.
+     * wording was cut, when survey_area came for scrolling areas. Raised to 49,500 on 2026-11-28, at 49,322 after
+     * their wording was cut, when list_goals and edit_goals came (a sign-in goal, a delete).
      */
-    static final int CEILING = 48_700;
+    static final int CEILING = 49_500;
 
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final String FROM = " (from BotMaker SDK)";

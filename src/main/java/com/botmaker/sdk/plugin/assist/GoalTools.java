@@ -33,23 +33,22 @@ final class GoalTools {
     sealed interface Edit {
     }
 
-    @Describe("make the goal (new or existing) hold while Android holds the account a parameter names: "
-            + "Goal.of(Accounts.signedIn(parameter))")
+    @Describe("make the goal (new or existing) hold while Android holds the parameter's account")
     record SignedIn(@Describe("the goal, UPPER_SNAKE: SIGNED_IN") String goal,
-                    @Describe("the parameter holding the account's address: Account::login (the account the run is "
-                            + "dealt from the book) or a String parameter") String parameter) implements Edit {
+                    @Describe("the parameter holding the address: Account::login (the account dealt from the book) "
+                            + "or a String parameter") String parameter) implements Edit {
     }
 
-    @Describe("delete a goal; refused while a plan or anything else uses it")
+    @Describe("delete a goal; refused while anything uses it")
     record Delete(String goal) implements Edit {
     }
 
     static final List<AssistantTool<?>> TOOLS = List.of(
             AssistantTool.named("list_goals")
-                    .describedAs("The bot's goals, each with what it checks as the editor reads it")
+                    .describedAs("The bot's goals, each with what it checks")
                     .takesNothing().handledBy(GoalTools::list),
-            ToolTiming.actions("edit_goals", "Makes a goal a sign-in check or deletes one, as the 🎯 Goals "
-                    + "window writes them", Edit.class, GoalTools::edit));
+            ToolTiming.actions("edit_goals", "Makes a goal a sign-in check, or deletes one", Edit.class,
+                    GoalTools::edit));
 
     /** A method reference and nothing else, since it is written into the bot's Java: {@code Account::login}. */
     private static final Pattern REFERENCE = Pattern.compile(
