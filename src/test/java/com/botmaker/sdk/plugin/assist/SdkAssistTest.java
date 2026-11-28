@@ -884,10 +884,11 @@ class SdkAssistTest {
     void everyToolHasADistinctNameAndNoneIsCalledWire() {
         List<String> names = SdkAssist.ALL.stream().map(AssistantTool::name).toList();
         assertEquals(names.size(), names.stream().distinct().count(), names.toString());
-        assertEquals(37, names.size(), "crop_picture and try_inputs merged into crop_pictures and try_input; the flow, "
+        assertEquals(39, names.size(), "crop_picture and try_inputs merged into crop_pictures and try_input; the flow, "
                 + "picture, tag and setup edits into edit_flow, edit_pictures, edit_tags and setup, 2026-10-15; "
                 + "read_flow and edit_flow went with flows, 2026-11-09; save_region with zones, 2026-11-09; "
-                + "explore added for Keep exploring, 2026-11-09; survey_area for scrolling areas, 2026-11-28");
+                + "explore added for Keep exploring, 2026-11-09; survey_area for scrolling areas, 2026-11-28; "
+                + "list_goals and edit_goals, 2026-11-28");
         assertTrue(SdkAssist.ALL.stream().noneMatch(t -> t.paramsType().getSimpleName().contains("Wire")));
     }
 

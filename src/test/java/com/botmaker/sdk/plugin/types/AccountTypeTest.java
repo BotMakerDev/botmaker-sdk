@@ -33,6 +33,13 @@ class AccountTypeTest {
     }
 
     @Test
+    void aReferenceToTheSdksAccountIsWrittenInFullSoTheBotImportsIt() {
+        assertEquals(Account.class.getName() + "::login", ScreenTypes.referenceOf(ScreenTypes.parameterReference(" Account::login ")));
+        assertEquals("Login::email", ScreenTypes.referenceOf(ScreenTypes.parameterReference("Login::email")),
+                "a class of the bot's own stays as written");
+    }
+
+    @Test
     void aLaunchTargetsAccountIsWrittenWithItsLinksAndReadBackEqual() {
         assertEquals(SdkTypes.ACCOUNT, ComponentType.writer(declared(), MAIN));
         assertEquals(MAIN, roundTrip(SdkTypes.ACCOUNT, MAIN));

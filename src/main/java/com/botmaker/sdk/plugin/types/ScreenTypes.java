@@ -47,6 +47,7 @@ import com.botmaker.sdk.api.screens.Strip;
 import com.botmaker.sdk.api.screens.TextButton;
 import com.botmaker.sdk.api.screens.Tree;
 import com.botmaker.sdk.api.screens.Way;
+import com.botmaker.sdk.api.signin.Account;
 import com.botmaker.sdk.api.signin.Accounts;
 import com.botmaker.sdk.api.text.DigitSet;
 import com.botmaker.sdk.api.text.Words;
@@ -59,6 +60,7 @@ import com.botmaker.sdk.internal.signin.SignedInCheck;
 
 import java.time.Duration;
 import java.util.List;
+import java.util.Map;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 import java.util.regex.Pattern;
@@ -642,7 +644,30 @@ public final class ScreenTypes implements TypeHolder {
 
     /** The parameter a {@code Params.when(…)} names, as its method reference's text. */
     private static Params.Of<?, ?> parameter(String reference) {
-        return new NamedParameter(reference.strip());
+        return new NamedParameter(qualified(reference.strip()));
+    }
+
+    /**
+     * {@code reference} as a parameter a sign-in check or a field reads ({@code Account::login}), an SDK class it names
+     * by its simple name written in full, so the bot's file imports it.
+     */
+    public static Params.Of<?, ?> parameterReference(String reference) {
+        return parameter(reference);
+    }
+
+    /** The method reference {@code parameter} is written as, {@code Account::login}, or {@code ""}. */
+    public static String referenceOf(Params.Of<?, ?> parameter) {
+        return parameter instanceof NamedParameter(String source) ? source : "";
+    }
+
+    /** The SDK's value classes a parameter's reference may name by simple name, which the bot does not declare. */
+    private static final Map<String, String> SDK_OWNERS = Map.of(Account.class.getSimpleName(), Account.class.getName());
+
+    private static String qualified(String reference) {
+        int colons = reference.indexOf("::");
+        if (colons < 0) return reference;
+        String owner = SDK_OWNERS.get(reference.substring(0, colons));
+        return owner == null ? reference : owner + reference.substring(colons);
     }
 
     /**

@@ -27,7 +27,7 @@ public final class SdkAssist {
     /** Every tool, by group, each timed ({@link ToolTiming}). */
     public static final List<AssistantTool<?>> ALL = join(LookTools.TOOLS, ActTools.TOOLS, PictureTools.TOOLS,
             ElementTools.TOOLS, TagTools.TOOLS, SetupTools.TOOLS, NotesTools.TOOLS, MapTools.TOOLS,
-            MapEdits.TOOLS, AreaTools.TOOLS, ExploreTools.TOOLS);
+            MapEdits.TOOLS, AreaTools.TOOLS, ExploreTools.TOOLS, GoalTools.TOOLS);
 
     /**
      * How a bot on the SDK is laid out, said to the assistant beside these tools: a bot is its screen map, the
