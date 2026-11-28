@@ -40,6 +40,13 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
   way. 🗺's panel draws a surveyed area through its whole content over its box on the shot, scrolled in place by the
   wheel with a bar showing where, each part placed in it boxed at its place; the picked part's Where says its area,
   place and finder; and ⋯ Screen ▸ *Survey a scrolling area…* surveys one by hand.
+- **`Strip`, `Tree` and `Node` are deprecated for an area holding its buttons** (2026-11-28): an area may hold
+  pictures not yet placed in its content, `Scrolling.of(Area.ofFrame(0, 0, 1, 1), Scroll.wheel(-5)).holding(…)`,
+  and a run scrolls to one the way it scrolled to a strip's member, with the area's traits. `survey_area` places
+  each held member it finds on the content (its button `.in(…)` the area) and lets it go. `edit_map group` writes
+  such an area for a group that scrolls. Studio's upgrade rewrites a bot's strips and trees by the SDK's `@Migrate`
+  rules: a strip is an area over the frame holding its members, a tree one both ways holding its nodes' pictures,
+  its links and offsets dropped. The next release deletes the three types.
 - **The assistant's `scroll` works on an emulator** (2026-11-28): it swipes 120 pixels per notch at the point, as a
   run scrolls one, instead of refusing with "a scroll needs try_statement".
 - **The assistant walks to a row it picks by a parameter** (2026-11-27): `save_element` with a `shape` and `as:

@@ -318,6 +318,11 @@ public record MapScreen(Setup setup, Map<String, Input> inputs, Map<String, Read
                 if (kept.nodes().isEmpty()) now.remove(e.getKey());
                 else now.put(e.getKey(), kept);
             }
+            // An area stays when the last member it held goes: its box and scroll are its own.
+            for (Map.Entry<String, Input> e : inputs.entrySet()) {
+                if (!(e.getValue() instanceof Scrolling area) || !area.has(button.picture())) continue;
+                now.put(e.getKey(), area.holding(area.members().stream().filter(m -> !m.id().equals(id)).toList()));
+            }
         }
         return new MapScreen(setup, now, readouts, marks, actions);
     }
@@ -366,17 +371,30 @@ public record MapScreen(Setup setup, Map<String, Input> inputs, Map<String, Read
         return strips;
     }
 
-    /** The strip {@code input}'s picture is a member of; empty for a button at its place, a key or a strip. */
+    /**
+     * The strip {@code input}'s picture is a member of, or the strip an area holding it unplaced is scrolled as
+     * ({@link Scrolling#holding}); empty for a button at its place, a key or a strip.
+     */
     public Optional<Strip> stripOf(Input input) {
-        if (!(input instanceof Button button) || button.picture() == null) return Optional.empty();
-        return strips().values().stream().filter(strip -> strip.has(button.picture())).findFirst();
+        return stripFieldOf(input).map(field -> inputs.get(field) instanceof Strip strip ? strip
+                : held((Scrolling) inputs.get(field)));
     }
 
-    /** The field of the strip {@code input}'s picture is a member of; empty as for {@link #stripOf}. */
+    /** The field of the strip, or the area holding it, {@code input}'s picture is a member of; as {@link #stripOf}. */
     public Optional<String> stripFieldOf(Input input) {
         if (!(input instanceof Button button) || button.picture() == null) return Optional.empty();
-        return strips().entrySet().stream().filter(e -> e.getValue().has(button.picture())).map(Map.Entry::getKey)
-                .findFirst();
+        for (Map.Entry<String, Input> e : inputs.entrySet()) {
+            boolean holds = e.getValue() instanceof Strip strip ? strip.has(button.picture())
+                    : e.getValue() instanceof Scrolling area && area.has(button.picture());
+            if (holds) return Optional.of(e.getKey());
+        }
+        return Optional.empty();
+    }
+
+    /** {@code area}'s unplaced members as the strip a run scrolls to one of them by: its scroll and its traits. */
+    static Strip held(Scrolling area) {
+        return new Strip(area.scroll(), area.members(), area.isTried(), area.isLeaving(), area.isInfo(),
+                area.verdict(), area.isOccasional(), area.locked(), area.when(), area.failed());
     }
 
     /** Its trees, by field name. */

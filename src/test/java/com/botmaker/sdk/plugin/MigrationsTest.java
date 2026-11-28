@@ -5,9 +5,15 @@ package com.botmaker.sdk.plugin;
 
 import com.botmaker.plugin.api.value.PluginType;
 import com.botmaker.sdk.api.capture.Place;
+import com.botmaker.sdk.api.screens.Area;
+import com.botmaker.sdk.api.screens.Axes;
+import com.botmaker.sdk.api.screens.Scroll;
+import com.botmaker.sdk.api.screens.Scrolling;
+import com.botmaker.sdk.api.vision.ImageTemplate;
 import com.botmaker.sdk.plugin.types.SdkTypes;
 import org.junit.jupiter.api.Test;
 
+import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.lang.reflect.Constructor;
 import java.nio.file.Files;
@@ -34,6 +40,47 @@ class MigrationsTest {
     void theRuleIsATypeRuleOverInstanceInTheSources() throws IOException {
         String source = Files.readString(Path.of("src/main/java/com/botmaker/sdk/plugin/Migrations.java"));
         assertTrue(source.contains("@Migrate(value = Instance.class, kind = Migrate.Kind.TYPE)"), source);
+    }
+
+    @Test
+    void aStripBecomesAnAreaOverTheFrameHoldingItsMembers() {
+        ImageTemplate tavern = ImageTemplate.of("tavern", new BufferedImage(4, 4, BufferedImage.TYPE_INT_RGB));
+        Scrolling area = Migrations.of(Scroll.wheel(-5), List.of(tavern));
+        assertEquals(Scrolling.of(Area.ofFrame(0, 0, 1, 1), Scroll.wheel(-5)).holding(List.of(tavern)), area);
+        // Its traits' calls read the same on an area.
+        assertTrue(area.occasional().never("costs gems").isOccasional());
+        Scrolling made = Migrations.strip(Scroll.wheel(-5), List.of(tavern), true, false, true, null, false, null,
+                null, null);
+        assertTrue(made.isTried() && made.isInfo() && made.members().equals(List.of(tavern)));
+    }
+
+    @Test
+    void aTreeBecomesAnAreaBothWaysAndANodeItsPicture() {
+        ImageTemplate damage = ImageTemplate.of("damage", new BufferedImage(4, 4, BufferedImage.TYPE_INT_RGB));
+        assertEquals(damage, Migrations.of(damage));
+        assertEquals(damage, Migrations.after(damage, List.of()));
+        assertEquals(damage, Migrations.beside(damage, List.of()));
+        Scrolling tree = Migrations.dragged(Migrations.of(List.of(damage)));
+        assertEquals(Axes.BOTH, tree.axes());
+        assertEquals(List.of(damage), tree.members());
+        assertTrue(tree.scroll().drag() != null);
+        assertEquals(Scroll.wheel(-2), Migrations.wheel(tree, 2).scroll(), "a tree's notches say how far only");
+        assertEquals(Scroll.wheel(0), Migrations.of(List.of(damage)).scroll(), "a tree of nodes only fits");
+        Scrolling made = Migrations.tree(List.of(damage), false, 4, false, false, false, null, false, null, null,
+                null);
+        assertEquals(Scroll.wheel(-4), made.scroll());
+        assertEquals(Axes.BOTH, made.axes());
+    }
+
+    @Test
+    void theStripTreeAndNodeRulesAreInTheSources() throws IOException {
+        String source = Files.readString(Path.of("src/main/java/com/botmaker/sdk/plugin/Migrations.java"));
+        for (String rule : List.of("@Migrate(value = Strip.class, kind = Migrate.Kind.TYPE)",
+                "@Migrate(value = Strip.class)", "@Migrate(value = Tree.class, kind = Migrate.Kind.TYPE)",
+                "@Migrate(value = Tree.class)", "@Migrate(value = Node.class, kind = Migrate.Kind.TYPE)",
+                "@Migrate(value = Node.class)")) {
+            assertTrue(source.contains(rule), rule);
+        }
     }
 
     @Test

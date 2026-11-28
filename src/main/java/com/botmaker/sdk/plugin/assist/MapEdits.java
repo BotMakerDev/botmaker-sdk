@@ -13,6 +13,7 @@ import com.botmaker.sdk.api.geometry.Rect;
 import com.botmaker.sdk.api.input.Combo;
 import com.botmaker.sdk.api.params.Facts;
 import com.botmaker.sdk.api.screens.Area;
+import com.botmaker.sdk.api.screens.Axes;
 import com.botmaker.sdk.api.screens.Button;
 import com.botmaker.sdk.api.screens.Custom;
 import com.botmaker.sdk.api.screens.ButtonState;
@@ -239,7 +240,8 @@ final class MapEdits {
         WHEEL, DRAG, NONE
     }
 
-    @Describe("buttons scrolled together: a strip (one line; by none: off) or a tree (linked nodes)")
+    @Describe("buttons scrolled together, written as an area holding them till survey_area places each; by none: "
+            + "a strip off, a tree that fits")
     record Group(String screen, @Describe(value = "", optional = true) GroupKind kind,
                  @Describe(value = "its buttons' pictures, in order", optional = true) List<String> members,
                  @Describe(value = "drag: a tree only", optional = true) GroupScroll by,
@@ -613,19 +615,29 @@ final class MapEdits {
         if (scroll == GroupScroll.WHEEL && notches == 0) {
             return ScreenEdits.NOT_WRITTEN + "a wheel scroll turns by some notches: give notches.";
         }
-        if (group.kind() == GroupKind.TREE) {
-            Tree tree = Tree.of(members.stream().map(Node::of).toList());
-            return ScreenEdits.setTree(context.services(), screen, null, switch (scroll) {
-                case DRAG -> tree.dragged();
-                case WHEEL -> tree.wheel(notches);
-                case NONE -> tree;
-            });
-        }
-        if (scroll == GroupScroll.DRAG) {
+        boolean tree = group.kind() == GroupKind.TREE;
+        if (scroll == GroupScroll.DRAG && !tree) {
             return ScreenEdits.NOT_WRITTEN + "a strip scrolls by the wheel here; one dragged is tried by its members.";
         }
-        return ScreenEdits.setStrip(context.services(), screen, null,
-                Strip.of(Scroll.wheel(scroll == GroupScroll.NONE ? 0 : notches), members));
+        if (scroll == GroupScroll.NONE) {
+            // Nothing scrolls: the strip is off, or the tree fits on the screen.
+            return tree ? ScreenEdits.setTree(context.services(), screen, null,
+                    Tree.of(members.stream().map(Node::of).toList()))
+                    : ScreenEdits.setStrip(context.services(), screen, null, Strip.of(Scroll.wheel(0), members));
+        }
+        // A group that scrolls is an area holding its members (2026-11-28): survey_area then places each.
+        return ScreenEdits.setHeld(context.services(), screen, null, held(tree, scroll, notches, members));
+    }
+
+    /**
+     * The area a group that scrolls is, over the whole frame until a survey finds its box: a strip down the wheel, a
+     * tree both ways, dragged or by the wheel; holding {@code members}.
+     */
+    static Scrolling held(boolean tree, GroupScroll scroll, int notches, List<ImageTemplate> members) {
+        Scroll by = scroll == GroupScroll.DRAG ? Scroll.drag(Order.NORTH, 300, Duration.ofMillis(400))
+                : Scroll.wheel(notches);
+        Scrolling area = Scrolling.of(Area.ofFrame(0, 0, 1, 1), by).holding(members);
+        return tree ? area.axes(Axes.BOTH) : area;
     }
 
     /**

@@ -12,11 +12,14 @@ import com.botmaker.sdk.api.geometry.Point;
 import com.botmaker.sdk.api.geometry.Rect;
 import com.botmaker.sdk.api.screens.Area;
 import com.botmaker.sdk.api.screens.Axes;
+import com.botmaker.sdk.api.screens.Button;
 import com.botmaker.sdk.api.screens.Input;
+import com.botmaker.sdk.api.screens.Inside;
 import com.botmaker.sdk.api.screens.Order;
 import com.botmaker.sdk.api.screens.Scroll;
 import com.botmaker.sdk.api.screens.Scrolling;
 import com.botmaker.sdk.api.vision.ImageTemplate;
+import com.botmaker.sdk.internal.bot.BotConstants;
 import com.botmaker.sdk.internal.screens.AreaSurvey;
 import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
@@ -25,8 +28,10 @@ import com.botmaker.sdk.internal.screens.Stitch;
 import java.awt.image.BufferedImage;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -115,14 +120,20 @@ final class AreaTools {
             Scrolling area = before == null ? Scrolling.of(box, scroll) : before;
             Scrolling surveyedArea = new Scrolling(box, scroll, axes, path, wide, tall, !stitched.ended(),
                     area.element(), true, area.isLeaving(), area.isInfo(), area.verdict(), area.isOccasional(),
-                    area.locked(), area.when(), null);
+                    area.locked(), area.when(), null, area.members());
+            // Each member the area held is placed where its picture shows on the content, and let go.
+            Map<String, Rect> shown = new LinkedHashMap<>();
+            for (ImageTemplate member : surveyedArea.members()) {
+                reach.get().find(member, stitched.content()).ifPresent(spot -> shown.put(member.id(), spot));
+            }
             Optional<String> failed = FxCall.call(() -> ScreenBook.update(services, constant,
-                    s -> s.withInput(field, surveyedArea)));
+                    s -> placeHeld(s.withInput(field, surveyedArea), constant, field, shown, stitched.box())));
             if (failed.isPresent()) {
                 return AgentReply.refused("The area was surveyed, but the bot's Screens could not be written: "
                         + failed.get());
             }
-            return AgentReply.text(said(graph.shown(constant), field, surveyedArea, stitched, surveyed.back()));
+            return AgentReply.text(said(graph.shown(constant), field, surveyedArea, stitched, surveyed.back())
+                    + held(screen, surveyedArea, shown));
         } catch (IllegalStateException busy) {
             return AgentReply.refused("Studio did not answer while reading or writing the bot's Screens: "
                     + busy.getMessage());
@@ -183,6 +194,48 @@ final class AreaTools {
         }
         if (lines.size() > MOST_LINES) said.add("… " + (lines.size() - MOST_LINES) + " more lines.");
         return String.join("\n", said);
+    }
+
+    /**
+     * {@code screen} with each member its area {@code field} held whose picture {@code shown} has on the content (by
+     * id, in content pixels) placed there, in boxes of {@code box}: its button field {@code .in} the area and written
+     * below it, the member let go. A member with no button field, or not shown, stays held.
+     */
+    static MapScreen placeHeld(MapScreen screen, String constant, String field, Map<String, Rect> shown, Rect box) {
+        if (!(screen.input(field).orElse(null) instanceof Scrolling area) || shown.isEmpty()) return screen;
+        MapScreen now = screen;
+        List<ImageTemplate> kept = new ArrayList<>();
+        for (ImageTemplate member : area.members()) {
+            Rect at = shown.get(member.id());
+            Optional<String> button = at == null ? Optional.empty() : MapTools.buttonOf(now, member);
+            if (button.isEmpty()) {
+                kept.add(member);
+                continue;
+            }
+            Inside in = Inside.of(BotConstants.input(constant, field), AreaPlaces.boxes(at.center().x(), box.width()),
+                    AreaPlaces.boxes(at.center().y(), box.height()));
+            now = AreaPlaces.below(now.withInput(button.get(), ((Button) now.inputs().get(button.get())).in(in)),
+                    button.get(), field);
+        }
+        return now.withInput(field, area.holding(kept));
+    }
+
+    /**
+     * What the survey did with the members the area held, as {@link #placeHeld} places them on {@code screen}: blank
+     * when it held none.
+     */
+    private static String held(MapScreen screen, Scrolling area, Map<String, Rect> shown) {
+        if (area.members().isEmpty()) return "";
+        List<String> placed = new ArrayList<>();
+        List<String> not = new ArrayList<>();
+        for (ImageTemplate member : area.members()) {
+            boolean is = shown.containsKey(member.id()) && MapTools.buttonOf(screen, member).isPresent();
+            (is ? placed : not).add(member.id());
+        }
+        return "\nIt held " + area.members().size() + " members: " + (placed.isEmpty() ? "none" : placed.size()
+                + " placed in its content (" + String.join(", ", placed) + ")") + (not.isEmpty() ? ""
+                : "; still held and looked for by scrolling, not found on it or no button of the screen: "
+                + String.join(", ", not)) + ".";
     }
 
     private static String place(int px, int box) {

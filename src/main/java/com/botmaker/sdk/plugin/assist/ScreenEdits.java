@@ -112,7 +112,7 @@ public final class ScreenEdits {
                     h.when());
             case Scrolling a -> new Scrolling(a.box(), a.scroll(), a.axes(), a.content(), a.wide(), a.tall(),
                     a.isEndless(), a.element(), false, false, a.isInfo(), judged(a), a.isOccasional(), null, a.when(),
-                    null);
+                    null, a.members());
             case Custom c -> new Custom(c.method(), false, c.isInfo(), judged(c), c.isOccasional(), null, c.when());
             case TextButton t -> new TextButton(t.caption(), false, false, t.isInfo(), judged(t), t.isOccasional(),
                     null, t.when(), t.gesture(), t.hold(), t.isMarking(), t.isAbsent());
@@ -138,7 +138,7 @@ public final class ScreenEdits {
                     b.isMarking(), b.isAbsent(), b.failed(), b.in());
             case Scrolling a -> new Scrolling(a.box(), a.scroll(), a.axes(), a.content(), a.wide(), a.tall(),
                     a.isEndless(), a.element(), a.isTried(), a.isLeaving(), a.isInfo(), a.verdict(), false, a.locked(),
-                    null, a.failed());
+                    null, a.failed(), a.members());
             case Hotkey h -> new Hotkey(h.combo(), h.isTried(), h.isLeaving(), h.isInfo(), h.verdict(), false, h.locked(),
                     null, h.failed());
             case Custom c -> new Custom(c.method(), c.isLeaving(), c.isInfo(), c.verdict(), false, c.locked(), null);
@@ -161,7 +161,7 @@ public final class ScreenEdits {
                     b.isMarking(), b.isAbsent(), b.failed(), b.in());
             case Scrolling a -> new Scrolling(a.box(), a.scroll(), a.axes(), a.content(), a.wide(), a.tall(),
                     a.isEndless(), a.element(), a.isTried(), a.isLeaving(), false, a.verdict(), a.isOccasional(),
-                    a.locked(), a.when(), a.failed());
+                    a.locked(), a.when(), a.failed(), a.members());
             case Hotkey h -> new Hotkey(h.combo(), h.isTried(), h.isLeaving(), false, h.verdict(), h.isOccasional(),
                     h.locked(), h.when(), h.failed());
             case Custom c -> new Custom(c.method(), c.isLeaving(), false, c.verdict(), c.isOccasional(), c.locked(),
@@ -215,6 +215,7 @@ public final class ScreenEdits {
         for (Map.Entry<String, Tree> held : screen.trees().entrySet()) {
             if (strip.members().stream().anyMatch(held.getValue()::has)) now = now.withoutInput(held.getKey());
         }
+        now = letGo(now, strip.members());
         if (off) return now;
         // The strip it replaces keeps its field and what it says of its members: only its members and scroll change,
         // and a scroll not measured that goes the same way keeps what Discovery measured of the old one.
@@ -222,6 +223,51 @@ public final class ScreenEdits {
         String name = hadField != null ? hadField : field != null && !now.inputs().containsKey(field) ? field
                 : now.fieldFor((strip.members().isEmpty() ? "" : strip.members().getFirst().id()) + " strip");
         return now.withInput(name, made);
+    }
+
+    /**
+     * Makes {@code area} one of {@code constant}'s areas, holding its members until a survey places them (2026-11-28):
+     * as its field {@code field} (null: the area that held one of them already, else one named from its first), in
+     * place of every strip or tree holding one of them. Its buttons are looked for by scrolling it.
+     */
+    public static String setHeld(StudioServices services, String constant, String field, Scrolling area) {
+        String names = area.members().stream().map(ImageTemplate::id).collect(Collectors.joining(", "));
+        return said(ScreenBook.update(services, constant, s -> withHeld(s, field, area)),
+                constant + " has an area holding " + names + ", each looked for by " + area.scroll().label()
+                        + " until survey_area places it in the area's content.");
+    }
+
+    /**
+     * {@code screen} without any strip or tree holding one of {@code area}'s members, and {@code area} holding them.
+     * An area that held one already keeps its field, box and content and holds them now; another lets them go.
+     */
+    static MapScreen withHeld(MapScreen screen, String field, Scrolling area) {
+        // The area that held one of them already, or of that field, before the strips and areas let them go.
+        String hadField = screen.areas().entrySet().stream()
+                .filter(e -> e.getKey().equals(field) || area.members().stream().anyMatch(e.getValue()::has))
+                .map(Map.Entry::getKey).findFirst().orElse(null);
+        MapScreen now = withStrip(screen, field, Strip.of(area.scroll(), area.members()), true);
+        if (hadField != null) {
+            Scrolling had = now.areas().get(hadField);
+            // One not surveyed yet scrolls as asked; a surveyed one keeps the way its content was stitched.
+            Scrolling made = had.isMapped() ? had : had.scroll(kept(had.scroll(), area.scroll())).axes(area.axes());
+            return now.withInput(hadField, made.holding(area.members()));
+        }
+        String name = field != null && !now.inputs().containsKey(field) ? field
+                : now.fieldFor((area.members().isEmpty() ? "" : area.members().getFirst().id()) + " area");
+        return now.withInput(name, area);
+    }
+
+    /** {@code screen} with each area holding one of {@code members} unplaced letting it go: it is grouped elsewhere. */
+    static MapScreen letGo(MapScreen screen, List<ImageTemplate> members) {
+        MapScreen now = screen;
+        for (Map.Entry<String, Scrolling> held : screen.areas().entrySet()) {
+            Scrolling area = held.getValue();
+            if (members.stream().noneMatch(area::has)) continue;
+            now = now.withInput(held.getKey(), area.holding(area.members().stream()
+                    .filter(m -> members.stream().noneMatch(g -> g.id().equals(m.id()))).toList()));
+        }
+        return now;
     }
 
     /** {@code now}, or {@code had} when {@code now} is a scroll not measured yet that goes the way {@code had} goes. */
@@ -274,6 +320,7 @@ public final class ScreenEdits {
             }
             now = now.withoutInput(held.getKey());
         }
+        now = letGo(now, tree.members());
         if (tree.nodes().isEmpty()) return now;
         Tree made = tree.nodes(tree.nodes().stream()
                 .map(n -> n.picture() == null ? n : kept.getOrDefault(n.picture().id(), n)).toList());

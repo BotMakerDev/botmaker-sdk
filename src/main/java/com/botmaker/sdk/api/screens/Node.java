@@ -19,7 +19,10 @@ import java.util.List;
  * @param picture the picture of its button
  * @param after   the nodes whose line leads to it: they unlock it
  * @param beside  where it sits from connected nodes, each in that node's size
+ * @deprecated since 2026-11-28 with {@link Tree}: a node is its picture, held by a {@link Scrolling} area; the next
+ *     release deletes it.
  */
+@Deprecated(forRemoval = true)
 public record Node(ImageTemplate picture, List<ImageTemplate> after, List<Beside> beside) {
 
     public Node {

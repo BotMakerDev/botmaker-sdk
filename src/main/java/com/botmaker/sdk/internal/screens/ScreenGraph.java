@@ -902,6 +902,7 @@ public final class ScreenGraph {
         if (input instanceof Strip strip) for (ImageTemplate member : strip.members()) ids.add(member.id());
         if (input instanceof Tree tree) for (ImageTemplate member : tree.members()) ids.add(member.id());
         if (input instanceof Scrolling area && !area.box().isOfFrame()) ids.add(area.box().anchor().id());
+        if (input instanceof Scrolling area) for (ImageTemplate member : area.members()) ids.add(member.id());
         if (input.locked() != null) ids.add(input.locked().id());
         return ids;
     }
@@ -945,6 +946,7 @@ public final class ScreenGraph {
             }
             if (kept instanceof Strip strip) kept = strip.members(butPicture(strip.members(), id));
             if (kept instanceof Tree tree) kept = tree.without(id);
+            if (kept instanceof Scrolling area) kept = area.holding(butPicture(area.members(), id));
             if (is(kept.locked(), id)) kept = kept.locked(null);
             if (kept instanceof Strip strip && strip.members().isEmpty()
                     || kept instanceof Tree tree && tree.nodes().isEmpty()) {

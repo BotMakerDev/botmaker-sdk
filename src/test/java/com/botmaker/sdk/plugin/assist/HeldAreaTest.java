@@ -1,0 +1,117 @@
+// SPDX-FileCopyrightText: 2026 LiQiyeDev
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+
+package com.botmaker.sdk.plugin.assist;
+
+import com.botmaker.sdk.api.geometry.Rect;
+import com.botmaker.sdk.api.screens.Area;
+import com.botmaker.sdk.api.screens.Axes;
+import com.botmaker.sdk.api.screens.Button;
+import com.botmaker.sdk.api.screens.Inside;
+import com.botmaker.sdk.api.screens.Scroll;
+import com.botmaker.sdk.api.screens.Scrolling;
+import com.botmaker.sdk.api.screens.Setup;
+import com.botmaker.sdk.api.screens.Strip;
+import com.botmaker.sdk.api.vision.ImageTemplate;
+import com.botmaker.sdk.internal.bot.BotConstants;
+import com.botmaker.sdk.internal.screens.MapScreen;
+import org.junit.jupiter.api.Test;
+
+import java.awt.image.BufferedImage;
+import java.util.List;
+import java.util.Map;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/** An area holding its members unplaced (2026-11-28): a strip or a tree become one, a survey places each. */
+@SuppressWarnings("removal")
+class HeldAreaTest {
+
+    private static final ImageTemplate TAVERN = picture("tavern");
+    private static final ImageTemplate ARENA = picture("arena");
+
+    private static ImageTemplate picture(String id) {
+        return ImageTemplate.of(id, new BufferedImage(4, 4, BufferedImage.TYPE_INT_RGB));
+    }
+
+    private static MapScreen home(Scrolling list) {
+        return MapScreen.of(Setup.named("Home")).withInput("tavern", Button.of(TAVERN))
+                .withInput("arena", Button.of(ARENA)).withInput("list", list);
+    }
+
+    @Test
+    void aHeldMemberIsScrolledToAsAStripMemberWithTheAreasTraits() {
+        Scrolling list = Scrolling.of(Area.ofFrame(0, 0, 1, 1), Scroll.wheel(-5)).holding(List.of(TAVERN, ARENA))
+                .occasional();
+        MapScreen home = home(list);
+        Strip strip = home.stripOf(Button.of(TAVERN)).orElseThrow();
+        assertEquals(Scroll.wheel(-5), strip.scroll());
+        assertEquals(List.of(TAVERN, ARENA), strip.members());
+        assertEquals("list", home.stripFieldOf(Button.of(ARENA)).orElseThrow());
+        assertTrue(home.effective("tavern").orElseThrow().isOccasional(), "the area's traits are its members'");
+        assertTrue(home.stripOf(Button.of(picture("other"))).isEmpty());
+
+        MapScreen without = home.withoutInput("tavern");
+        assertEquals(List.of(ARENA), ((Scrolling) without.input("list").orElseThrow()).members());
+        MapScreen none = without.withoutInput("arena");
+        assertTrue(none.input("list").orElseThrow() instanceof Scrolling area && area.members().isEmpty(),
+                "the area stays when its last member goes");
+    }
+
+    @Test
+    void aSurveyPlacesEachHeldMemberItFoundAndLetsItGo() {
+        MapScreen home = home(Scrolling.of(Area.ofFrame(0, 0.2, 1, 0.8), Scroll.wheel(-3))
+                .holding(List.of(TAVERN, ARENA)));
+        // The tavern shows on the content at (40,250)-(120,290); the box is 400 x 100.
+        MapScreen placed = AreaTools.placeHeld(home, "HOME", "list", Map.of("tavern", new Rect(40, 250, 80, 40)),
+                new Rect(0, 80, 400, 100));
+        Inside in = MapScreen.insideOf((Button) placed.input("tavern").orElseThrow());
+        assertEquals(BotConstants.input("HOME", "list"), in.area());
+        assertEquals(0.2, in.across());
+        assertEquals(2.7, in.down());
+        assertEquals(List.of(ARENA), ((Scrolling) placed.input("list").orElseThrow()).members(),
+                "what the content did not show stays held");
+        assertNull(MapScreen.insideOf((Button) placed.input("arena").orElseThrow()));
+        List<String> order = List.copyOf(placed.inputs().keySet());
+        assertTrue(order.indexOf("list") < order.indexOf("tavern"), "a part is written below its area: " + order);
+    }
+
+    @Test
+    void aPartPlacedInItsAreaAnotherWayIsLetGoToo() {
+        Scrolling list = Scrolling.of(Area.ofFrame(0, 0.2, 1, 0.8), Scroll.wheel(-3)).holding(List.of(TAVERN, ARENA));
+        MapScreen home = MapScreen.of(Setup.named("Home")).withInput("list", list)
+                .withInput("tavern", Button.of(TAVERN).in(Inside.of(BotConstants.input("HOME", "list"), 0.5, 1.5)));
+        // As a cut inside the area places it: below its area, and no more held.
+        MapScreen placed = AreaPlaces.below(home, "tavern", "list");
+        assertEquals(List.of(ARENA), ((Scrolling) placed.input("list").orElseThrow()).members());
+        // A strip written over a held member takes it from the area.
+        MapScreen stripped = ScreenEdits.withStrip(home(list), null, Strip.of(Scroll.wheel(-5), List.of(ARENA)),
+                false);
+        assertEquals(List.of(TAVERN), ((Scrolling) stripped.input("list").orElseThrow()).members());
+    }
+
+    @Test
+    void aGroupThatScrollsIsWrittenAsAnAreaInPlaceOfItsStrip() {
+        MapScreen withStrip = MapScreen.of(Setup.named("Home")).withInput("tavern", Button.of(TAVERN))
+                .withInput("arena", Button.of(ARENA))
+                .withInput("tavernStrip", Strip.of(Scroll.wheel(-5), List.of(TAVERN, ARENA)));
+        Scrolling area = MapEdits.held(false, MapEdits.GroupScroll.WHEEL, -5, List.of(TAVERN, ARENA));
+        assertEquals(Axes.VERTICAL, area.axes());
+        assertTrue(area.box().isOfFrame());
+        MapScreen now = ScreenEdits.withHeld(withStrip, null, area);
+        assertTrue(now.strips().isEmpty(), "the strip goes");
+        assertEquals(List.of(TAVERN, ARENA), now.areas().values().iterator().next().members());
+
+        Scrolling tree = MapEdits.held(true, MapEdits.GroupScroll.DRAG, 0, List.of(TAVERN));
+        assertEquals(Axes.BOTH, tree.axes());
+        assertFalse(tree.scroll().drag() == null, "a tree dragged is an area dragged");
+        // An area that held one of them already keeps its field and box.
+        MapScreen again = ScreenEdits.withHeld(now, null, MapEdits.held(false, MapEdits.GroupScroll.WHEEL, -3,
+                List.of(TAVERN)));
+        assertEquals(1, again.areas().size());
+        assertEquals(List.of(TAVERN), again.areas().values().iterator().next().members());
+    }
+}

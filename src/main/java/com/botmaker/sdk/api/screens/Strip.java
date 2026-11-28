@@ -34,7 +34,11 @@ import java.util.function.BooleanSupplier;
  * @param locked       the picture proving it locked on this account; null when it is not
  * @param when         when its members are there; null when not known
  * @param failed       why its last press did not take; null when none did
+ * @deprecated since 2026-11-28: a {@link Scrolling} area {@link Scrolling#holding holding} the members, which a run
+ *     scrolls to the same way and survey_area places in its content; Studio's upgrade rewrites a strip by the SDK's
+ *     {@code @Migrate} rules; the next release deletes it.
  */
+@Deprecated(forRemoval = true)
 public record Strip(Scroll scroll, List<ImageTemplate> members, boolean isTried, boolean isLeaving, boolean isInfo,
                     Verdict verdict, boolean isOccasional, ImageTemplate locked, BooleanSupplier when, String failed)
         implements Input {

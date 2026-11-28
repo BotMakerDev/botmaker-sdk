@@ -108,10 +108,16 @@ final class AreaPlaces {
 
     /**
      * {@code screen} with its input {@code field} after its area {@code area}: a part's {@code .in(Inside.of(list, …))}
-     * names the area's field, which Java declares only above it. Unchanged when it is after it already, or either is
-     * not an input of it.
+     * names the area's field, which Java declares only above it. The area lets the part's picture go if it held it
+     * unplaced: it has its place now. Unchanged when it is after it already, or either is not an input of it.
      */
-    static MapScreen below(MapScreen screen, String field, String area) {
+    static MapScreen below(MapScreen placed, String field, String area) {
+        MapScreen screen = placed;
+        if (screen.inputs().get(area) instanceof Scrolling held && screen.inputs().get(field) instanceof Button part
+                && held.has(part.picture())) {
+            screen = screen.withInput(area, held.holding(held.members().stream()
+                    .filter(m -> !m.id().equals(part.picture().id())).toList()));
+        }
         List<String> order = List.copyOf(screen.inputs().keySet());
         int part = order.indexOf(field);
         int held = order.indexOf(area);

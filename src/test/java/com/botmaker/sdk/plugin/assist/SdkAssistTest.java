@@ -31,6 +31,7 @@ import com.botmaker.sdk.api.bot.Run;
 import com.botmaker.sdk.api.geometry.Point;
 import com.botmaker.sdk.api.geometry.Rect;
 import com.botmaker.sdk.api.geometry.Size;
+import com.botmaker.sdk.api.screens.Axes;
 import com.botmaker.sdk.api.screens.Button;
 import com.botmaker.sdk.api.screens.Custom;
 import com.botmaker.sdk.api.screens.Hotkey;
@@ -39,6 +40,7 @@ import com.botmaker.sdk.api.input.Key;
 import com.botmaker.sdk.api.screens.ScreenVariant;
 import com.botmaker.sdk.api.screens.Scroll;
 import com.botmaker.sdk.api.screens.Setup;
+import com.botmaker.sdk.api.screens.Scrolling;
 import com.botmaker.sdk.api.screens.Strip;
 import com.botmaker.sdk.api.screens.Tree;
 import com.botmaker.sdk.api.screens.Verdict;
@@ -2011,20 +2013,25 @@ class SdkAssistTest {
         AgentReply listed = run("edit_map", "screen", "Home", "action", "group", "members",
                 List.of("tavern", "campaign"), "notches", -5);
         assertFalse(listed.isRefused(), text(listed));
-        assertEquals(1, screen("HOME").strips().size());
-        Strip column = screen("HOME").strips().values().iterator().next();
+        // A group that scrolls is an area holding its members (2026-11-28).
+        assertEquals(Map.of(), screen("HOME").strips());
+        assertEquals(1, screen("HOME").areas().size());
+        Scrolling column = screen("HOME").areas().values().iterator().next();
         assertEquals(-5, column.scroll().notches());
         assertEquals(List.of("tavern", "campaign"), column.members().stream().map(ImageTemplate::id).toList());
-        assertEquals(List.of("tavern", "campaign", "mail", "key_q", "tavernStrip"), fields("HOME"),
+        assertEquals(List.of("tavern", "campaign", "mail", "key_q", "tavernArea"), fields("HOME"),
                 "a field of its own, named after its first member");
 
         assertTrue(text(run("edit_map", "screen", "Home", "action", "group", "members", List.of("gem"),
                 "notches", -5)).startsWith(ScreenEdits.NOT_WRITTEN), "a member is one of the screen's buttons");
         run("edit_map", "screen", "Home", "action", "group", "members", List.of("campaign", "mail"), "notches", -3);
-        assertEquals(List.of("campaign", "mail"), screen("HOME").strips().values().iterator().next().members().stream()
-                .map(ImageTemplate::id).toList(), "a strip holding a member is replaced");
+        Scrolling again = screen("HOME").areas().get("tavernArea");
+        assertEquals(List.of("campaign", "mail"), again.members().stream().map(ImageTemplate::id).toList(),
+                "the area holding a member holds the group now");
+        assertEquals(-3, again.scroll().notches(), "scrolled as asked, not surveyed yet");
         run("edit_map", "screen", "Home", "action", "group", "members", List.of("mail"));
-        assertEquals(Map.of(), screen("HOME").strips(), "no notches: the strip is off");
+        assertEquals(List.of("campaign"), screen("HOME").areas().get("tavernArea").members().stream()
+                .map(ImageTemplate::id).toList(), "no notches: off, its area lets it go");
     }
 
     /** edit_map group kind tree, then link: a tree of the screen's buttons and the lines between its nodes. */
@@ -2033,17 +2040,10 @@ class SdkAssistTest {
         for (String name : List.of("damage", "health", "speed")) TemplateLibrary.saveTemplate(resources, patch(), name);
         put("TREE", MapFixtures.screen(Setup.named("Tree").markers(marks("ore")), Button.of(picture("damage")),
                 Button.of(picture("health")), Button.of(picture("speed"))));
-        run("edit_map", "screen", "Tree", "action", "group", "members", List.of("health", "speed"), "notches", -2);
-        assertEquals(1, screen("TREE").strips().size());
-
-        AgentReply grouped = run("edit_map", "screen", "Tree", "action", "group", "kind", "tree", "members",
-                List.of("damage", "health", "speed"), "by", "drag");
-        assertFalse(grouped.isRefused(), text(grouped));
-        assertEquals(Map.of(), screen("TREE").strips(), "a button is in one strip or one tree");
-        Tree tree = screen("TREE").trees().get("damageTree");
-        assertTrue(tree.isDragged());
-        assertEquals(List.of("damage", "health", "speed"), tree.members().stream().map(ImageTemplate::id).toList());
-
+        // A tree that fits on the screen is still a tree, whose nodes are linked.
+        AgentReply fits = run("edit_map", "screen", "Tree", "action", "group", "kind", "tree", "members",
+                List.of("damage", "health", "speed"), "by", "none");
+        assertFalse(fits.isRefused(), text(fits));
         AgentReply linked = run("edit_map", "screen", "Tree", "action", "link", "picture", "health", "after",
                 List.of("damage"));
         assertFalse(linked.isRefused(), text(linked));
@@ -2054,13 +2054,15 @@ class SdkAssistTest {
         assertTrue(run("edit_map", "screen", "Tree", "action", "link", "picture", "health", "after", List.of("ore"))
                 .isRefused(), "a parent in no tree");
 
-        run("edit_map", "screen", "Tree", "action", "group", "kind", "tree", "members", List.of("damage", "health"),
-                "by", "wheel", "notches", -3);
-        Tree regrouped = screen("TREE").trees().get("damageTree");
-        assertEquals(-3, regrouped.wheel());
-        assertFalse(regrouped.isDragged());
-        assertEquals(List.of("damage"), regrouped.node(picture("health")).orElseThrow().after().stream()
-                .map(ImageTemplate::id).toList(), "a node kept keeps its lines");
+        // One that scrolls is an area both ways holding its nodes' pictures, in place of the tree (2026-11-28).
+        AgentReply grouped = run("edit_map", "screen", "Tree", "action", "group", "kind", "tree", "members",
+                List.of("damage", "health", "speed"), "by", "drag");
+        assertFalse(grouped.isRefused(), text(grouped));
+        assertEquals(Map.of(), screen("TREE").trees(), "a button is in one group");
+        Scrolling area = screen("TREE").areas().get("damageArea");
+        assertEquals(Axes.BOTH, area.axes());
+        assertTrue(area.scroll().drag() != null, "dragged");
+        assertEquals(List.of("damage", "health", "speed"), area.members().stream().map(ImageTemplate::id).toList());
     }
 
     private static ImageTemplate picture(String name) {

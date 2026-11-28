@@ -881,6 +881,12 @@ final class InputInspector {
     private Node inGroup(String constant, Button button) {
         MapScreen screen = graph.screens().get(constant);
         Optional<String> held = screen == null ? Optional.empty() : screen.stripFieldOf(button);
+        if (held.isPresent() && !(screen.inputs().get(held.get()) instanceof Strip)) {
+            // Held by an area, unplaced: survey_area places it in the area's content.
+            Label said = text("In " + held.get() + ", not placed yet: looked for by scrolling until surveyed");
+            HBox.setHgrow(said, Priority.ALWAYS);
+            return line(said);
+        }
         if (held.isPresent()) {
             Strip strip = screen.strips().get(held.get());
             Label said = text("In " + held.get() + ", " + (indexOf(strip.members(), button.picture()) + 1) + " of "

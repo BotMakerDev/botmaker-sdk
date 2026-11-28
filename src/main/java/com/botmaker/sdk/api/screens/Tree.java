@@ -42,7 +42,11 @@ import java.util.function.BooleanSupplier;
  * @param locked       the picture proving it locked on this account; null when it is not
  * @param when         when its nodes are there; null when not known
  * @param failed       why its last press did not take; null when none did
+ * @deprecated since 2026-11-28: a {@link Scrolling} area both ways {@link Scrolling#holding holding} the nodes'
+ *     pictures, which survey_area places in its content; Studio's upgrade rewrites a tree by the SDK's {@code @Migrate}
+ *     rules, its links and offsets dropped; the next release deletes it.
  */
+@Deprecated(forRemoval = true)
 public record Tree(List<Node> nodes, boolean isDragged, int wheel, boolean isTried, boolean isLeaving,
                    boolean isInfo, Verdict verdict, boolean isOccasional, ImageTemplate locked, BooleanSupplier when,
                    String failed)

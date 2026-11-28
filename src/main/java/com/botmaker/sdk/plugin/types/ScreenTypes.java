@@ -411,6 +411,8 @@ public final class ScreenTypes implements TypeHolder {
     /** {@code Scrolling.of(Area, Scroll)} and its links: a part of the screen that scrolls, and its parts' defaults. */
     public static final DeclaredCall<Scrolling> SCROLLING_SHAPE = ComponentType.part(Scrolling.class)
             .writtenAs(Scrolling::of)
+            // Its members read by members(), the link written holding(…): they are the buttons it holds unplaced.
+            .<List<ImageTemplate>>with(Scrolling::holding, Scrolling::members)
             .<BooleanSupplier>with(Scrolling::when, Parts.INPUT_WHEN.part(ScreenTypes::condition))
             .<Params.Of>with(Scrolling::spends, Parts.INPUT_SPENDS.part(ScreenTypes::fact));
 
