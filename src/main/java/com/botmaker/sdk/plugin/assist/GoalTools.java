@@ -19,6 +19,7 @@ import com.botmaker.sdk.plugin.types.ScreenTypes;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.regex.Pattern;
 
 import static com.botmaker.sdk.plugin.assist.ScreenEdits.NOT_WRITTEN;
 
@@ -51,6 +52,10 @@ final class GoalTools {
             ToolTiming.actions("edit_goals", "Makes a goal a sign-in check or deletes one, as the 🎯 Goals "
                     + "window writes them", Edit.class, GoalTools::edit));
 
+    /** A method reference and nothing else, since it is written into the bot's Java: {@code Account::login}. */
+    private static final Pattern REFERENCE = Pattern.compile(
+            "\\p{javaJavaIdentifierStart}[\\p{javaJavaIdentifierPart}.]*::\\p{javaJavaIdentifierStart}\\p{javaJavaIdentifierPart}*");
+
     private GoalTools() {}
 
     static AgentReply list(AssistantTool.None none, AgentContext context) {
@@ -79,7 +84,7 @@ final class GoalTools {
         if (values == null) return NOT_WRITTEN + "Studio has no source tree open.";
         String name = edit.goal() == null ? "" : edit.goal().strip();
         if (!name.matches("[A-Z][A-Z0-9_]*")) return NOT_WRITTEN + "A goal's name is UPPER_SNAKE: SIGNED_IN.";
-        if (edit.parameter() == null || !edit.parameter().contains("::")) {
+        if (edit.parameter() == null || !REFERENCE.matcher(edit.parameter().strip()).matches()) {
             return NOT_WRITTEN + "The parameter is a method reference: Account::login.";
         }
         Goal goal = Goal.of(new SignedInCheck(ScreenTypes.parameterReference(edit.parameter())));
