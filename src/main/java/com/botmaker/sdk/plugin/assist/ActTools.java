@@ -20,6 +20,7 @@ import com.botmaker.sdk.api.screens.TextButton;
 import com.botmaker.sdk.api.text.OcrLanguage;
 import com.botmaker.sdk.api.text.TextMatch;
 import com.botmaker.sdk.api.vision.MatchResult;
+import com.botmaker.sdk.internal.emulator.ReadableSource;
 import com.botmaker.sdk.internal.input.Hands;
 import com.botmaker.sdk.internal.input.Hands.InSession;
 import com.botmaker.sdk.internal.input.Hands.OnDesktop;
@@ -31,7 +32,10 @@ import com.botmaker.sdk.internal.vision.FrameChange.Clock;
 import com.botmaker.sdk.internal.vision.FrameChange.Motion;
 import com.botmaker.sdk.internal.vision.Images;
 import com.botmaker.session.PrivateSession;
+import com.botmaker.shared.emulator.tree.UiNode;
+import com.botmaker.shared.emulator.tree.UiTree;
 
+import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -323,14 +327,14 @@ final class ActTools {
      * {@code tookMs}, how long from the action the screen took to settle on {@code after}.
      */
     record Entered(AgentReply reply, BufferedImage before, BufferedImage after, Motion motion, String how,
-                   String done, long tookMs) {
+                   String done, long tookMs, List<Line> treeBefore) {
         static Entered no(AgentReply reply) {
-            return new Entered(reply, null, null, Motion.NONE, null, null, 0);
+            return new Entered(reply, null, null, Motion.NONE, null, null, 0, null);
         }
 
         /** This, {@code said} added to its answer. */
         Entered and(String said) {
-            return new Entered(reply.and(AgentReply.text(said)), before, after, motion, how, done, tookMs);
+            return new Entered(reply.and(AgentReply.text(said)), before, after, motion, how, done, tookMs, treeBefore);
         }
 
         /** What it took, rounded to 100 ms, as a screen's {@code takes} is written. */
@@ -489,6 +493,9 @@ final class ActTools {
             if (screen != null) ambient = new Ambient(screen, motion, now);
         }
         int quiet = screen == null ? 0 : FrameChange.QUIET_MS;
+        // An app's words are its tree's, exact and at once; only a target with no tree has its words read off the
+        // pixels (2026-11-28, the user's call: OCR of Contributors' word cloud took 30 s for nothing).
+        List<Line> treeBefore = treeLines(context, last);
         try {
             action.on(hands);
         } catch (UnsupportedOperationException cannot) {
@@ -510,8 +517,8 @@ final class ActTools {
         if (after.isEmpty()) return Entered.no(AgentReply.text(done + "; the screen could not be captured after it."));
         // A screen the input changed may move otherwise now (a tab, a toggle): its motion is read again next time.
         if (screen != null && FrameChange.box(last, after.get(), motion).isPresent()) ambient = null;
-        return new Entered(answer(context, done, last, after.get(), motion, Boolean.TRUE.equals(show)), last,
-                after.get(), motion, how, done, Clock.REAL.nowMs() - acted);
+        return new Entered(answer(context, done, last, treeBefore, after.get(), motion, Boolean.TRUE.equals(show)),
+                last, after.get(), motion, how, done, Clock.REAL.nowMs() - acted, treeBefore);
     }
 
     /** {@code entered} read again on {@code after}, a later look: its answer said anew from that frame. */
@@ -521,14 +528,52 @@ final class ActTools {
 
     /** {@code entered} read again on {@code after}, {@code waitedMs} after it settled. */
     static Entered again(AgentContext context, Entered entered, BufferedImage after, long waitedMs) {
-        return new Entered(answer(context, entered.done(), entered.before(), after, entered.motion(), false),
-                entered.before(), after, entered.motion(), entered.how(), entered.done(),
-                entered.tookMs() + waitedMs);
+        return new Entered(answer(context, entered.done(), entered.before(), entered.treeBefore(), after,
+                entered.motion(), false), entered.before(), after, entered.motion(), entered.how(), entered.done(),
+                entered.tookMs() + waitedMs, entered.treeBefore());
     }
 
-    /** What changed from {@code before} to {@code after}, in text, with the changed part's image when asked. */
-    private static AgentReply answer(AgentContext context, String done, BufferedImage before, BufferedImage after,
-                                     Motion motion, boolean show) {
+    /**
+     * Every text the target's tree shows on {@code frame}, a line each in screenshot pixels; null when the target has
+     * no tree or it could not be read, whose words are then read off the pixels.
+     */
+    static List<Line> treeLines(AgentContext context, BufferedImage frame) {
+        Optional<ReadableSource> readable = ScreenDesk.readable(context);
+        if (readable.isEmpty()) return null;
+        return ToolTiming.timed(ToolTiming.Phase.TEXT, () -> readable.get().tree())
+                .map(tree -> treeLines(tree, frame)).orElse(null);
+    }
+
+    /**
+     * Every text of {@code tree} whose box shows on {@code frame}, each once where it is, in the tree's order; null
+     * for none.
+     */
+    static List<Line> treeLines(UiTree tree, BufferedImage frame) {
+        Rect bounds = Images.bounds(frame);
+        List<Line> lines = new ArrayList<>();
+        for (UiNode node : tree.all()) {
+            String text = node.text().strip();
+            Rectangle at = node.bounds();
+            if (text.isEmpty() || at.isEmpty()) continue;
+            Rect box = new Rect(at.x, at.y, at.width, at.height).intersection(bounds);
+            if (box != null && box.width() > 0 && box.height() > 0) lines.add(new Line(text, box));
+        }
+        // A tree with no text (a canvas, a game view) holds its words in its pixels: they are read there.
+        return lines.isEmpty() ? null : List.copyOf(lines);
+    }
+
+    /** The lines of {@code lines} whose centre is inside {@code area}. */
+    static List<Line> within(List<Line> lines, Rect area) {
+        return lines.stream().filter(line -> area.contains(line.bounds().center())).toList();
+    }
+
+    /**
+     * What changed from {@code before} to {@code after}, in text, with the changed part's image when asked: the words
+     * the tree shows in the changed part when {@code treeBefore} holds the tree's before the action and it reads
+     * again after, else those OCR reads there.
+     */
+    private static AgentReply answer(AgentContext context, String done, BufferedImage before, List<Line> treeBefore,
+                                     BufferedImage after, Motion motion, boolean show) {
         Optional<Rect> changed = FrameChange.box(before, after, motion);
         if (changed.isEmpty()) return AgentReply.text(done + "; nothing changed.");
         Rect box = changed.get();
@@ -536,7 +581,9 @@ final class ActTools {
         List<String> said = new ArrayList<>();
         said.add(done + "; changed " + Frames.box(box) + ".");
         said.add("Screen: " + screen(context, after));
-        TextDiff diff = TextDiff.of(lines(before, read), lines(after, read));
+        List<Line> treeAfter = treeBefore == null ? null : treeLines(context, after);
+        TextDiff diff = treeAfter != null ? TextDiff.of(within(treeBefore, read), within(treeAfter, read))
+                : TextDiff.of(lines(before, read), lines(after, read));
         if (diff.appeared().isEmpty() && diff.went().isEmpty()) said.add("No text appeared or went.");
         listed(said, "Appeared:", diff.appeared());
         listed(said, "Went:", diff.went());
@@ -578,7 +625,7 @@ final class ActTools {
     /** Every line the OCR reads in {@code area} of {@code frame}, in the frame's pixels. */
     static List<Line> lines(BufferedImage frame, Rect area) {
         List<Line> lines = new ArrayList<>();
-        for (TextMatch m : LookTools.recognise(Images.cut(frame, area), OcrLanguage.ENGLISH)) {
+        for (TextMatch m : LookTools.recognise(frame, area, OcrLanguage.ENGLISH)) {
             String text = m.text().strip();
             if (!text.isEmpty()) {
                 Rect b = m.bounds();

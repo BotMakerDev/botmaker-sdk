@@ -862,6 +862,24 @@ class SdkAssistTest {
         assertEquals(List.of("Fight"), diff.went().stream().map(ActTools.Line::text).toList());
     }
 
+    /** An app's words after a press are its tree's, never OCR's (2026-11-28, the user's call). */
+    @Test
+    void anAppsTextIsItsTreesKeptToTheFrameAndTheChangedPart() {
+        BufferedImage frame = new BufferedImage(1080, 1920, BufferedImage.TYPE_INT_RGB);
+        List<ActTools.Line> before = ActTools.treeLines(ElementRowsTest.SETTINGS, frame);
+        assertTrue(before.stream().anyMatch(l -> l.text().equals("Battery")
+                && l.bounds().equals(new Rect(108, 306, 192, 32))), before.toString());
+        Rect battery = new Rect(100, 300, 300, 45);
+        List<ActTools.Line> after = List.of(new ActTools.Line("Battery saver", new Rect(108, 306, 250, 32)));
+        ActTools.TextDiff diff = ActTools.TextDiff.of(ActTools.within(before, battery), ActTools.within(after,
+                battery));
+        assertEquals(List.of("Battery saver"), diff.appeared().stream().map(ActTools.Line::text).toList());
+        assertEquals(List.of("Battery"), diff.went().stream().map(ActTools.Line::text).toList(),
+                "only the changed part's lines: Storage below it is neither");
+        assertNull(ActTools.treeLines(ElementRowsTest.SETTINGS, new BufferedImage(100, 100,
+                BufferedImage.TYPE_INT_RGB)), "no text on the frame: its words are read off the pixels");
+    }
+
     @Test
     void everyToolHasADistinctNameAndNoneIsCalledWire() {
         List<String> names = SdkAssist.ALL.stream().map(AssistantTool::name).toList();

@@ -253,6 +253,15 @@ The game's structure lives in the bot, as Java: the `Screens` class beside `Sdk.
   and a row a `RowShapes.Row` of named values. `edit_map set_clue` turns an element's words into `containing`, for a
   label holding a count of the user's. The explore crew's Reader is taught to tell such data apart, and
   `list_elements screen` marks rows the shot lacks.
+- **The user's data is masked, never compared** (2026-11-28, the user's call): judging it is the agent's job, never the
+  tool's. `save_element` on a row of several texts (a title and its summary) takes `users`, those that are the user's
+  (`[]` for none), and refuses the row until it is given (`ElementTools.judged`); a row of one text is judged by
+  `data`. The shot keeps the whole row, those texts' boxes greyed, and a mask beside it, `elements/<name>.mask.png`,
+  white where pixels are compared and black over them (`internal.vision.ShotMask`). `TemplateCache` reads a picture's
+  mask as its alpha, so every match of the shot (a pictures-only target's button, `read_map`'s check on its shot) is
+  the matcher's masked `matchTemplate`, `TM_CCOEFF_NORMED` like every picture with transparency (`OpencvManager.runMatch`
+  says why not `TM_CCORR_NORMED` or `TM_SQDIFF_NORMED`: both score an absent object above the threshold). A tree's
+  element is still found by its id and the app's own words.
 - **`Strip`** (a field of the screen; deprecated 2026-11-28 for an area holding its members, see *Scrolling areas*):
   some of a screen's buttons in one list that scrolls or column whose slots
   shift, named by their pictures and its `Scroll` — never by a rectangle (the user's call, 2026-10-16, after Home's
@@ -328,7 +337,9 @@ drawn as pictures (the user's rule of 2026-11-28: a screen's structure is BotMak
   area keeps where each part's centre sits in its content, across and down in boxes, never pixels:
   `.places(List.of(Inside.of(Pictures.ABOUT_PHONE, 0.5, 2.7)))`. An `Inside` names the part by its finder, an
   `Element` or a picture (compared by id), so a readout of the same row shares the place, and field order does not
-  matter: a part naming its area field would read a field not yet set while the screen class loads. An area places a
+  matter: a part naming its area field would read a field not yet set while the screen class loads. Since 2026-11-28 a
+  place also keeps the part's size, in boxes (`Inside.of(Pictures.ABOUT_PHONE, 0.5, 2.7, 0.96, 0.08)`), measured by the
+  tool that places it, so 🗺 draws the part's real rectangle; a place written without one is drawn as a mark. An area places a
   finder once; `MapScreen.placing` moves a place from another area. Removing the last input or readout found by a
   finder drops its place, and `read_map` names a place no part is found by. A density change keeps the place. A
   marker inside an area is refused at write time: it scrolls away, so a screen is told by what stays only.

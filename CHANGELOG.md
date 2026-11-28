@@ -19,6 +19,17 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **The user's data is masked out of an element's shot; parts keep their size; the tools read text faster**
+  (2026-11-28, from mapping Android Settings):
+  - `save_element` asks, for a row of several texts, which are the user's (`users`, `[]` for none) and refuses the
+    row until it is told. Their boxes are greyed on the shot and masked beside it (`elements/<name>.mask.png`), and
+    every match of the shot compares only the app's own pixels: a row whose count changed still matches.
+  - `Inside.of(part, across, down, wide, tall)` keeps a part's size in boxes; the writers save it, and 🗺's panel
+    draws a part at its real rectangle in its area. `Inside.of(part, across, down)` stays and holds no size.
+  - A click's answer on an app says the words its tree shows where the screen changed, exact and with no OCR (a
+    dense screen such as Contributors took 30 s). On a target with no tree, the tools read a full-size frame's text
+    without the 2× upscale: the same lines, 1.5 to 5 times faster.
+
 - **A toggle is a fact; keys come last; a press that leaves the app is said** (2026-11-28, from mapping Android Settings):
   - `Readout.checked(element)` reads whether the switch in an element's row is on, so a `boolean` fact holds its
     state. `save_element` on a row holding a switch writes, beside its button, that readout (`<button>On`) and a

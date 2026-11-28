@@ -495,7 +495,7 @@ public final class Versions {
         int w = Math.min(frame.getWidth(), box.x() + box.width()) - x;
         int h = Math.min(frame.getHeight(), box.y() + box.height()) - y;
         if (w <= 0 || h <= 0) return "";
-        String said = LookTools.recognise(frame.getSubimage(x, y, w, h), OcrLanguage.ENGLISH).stream()
+        String said = LookTools.recognise(frame, new Rect(x, y, w, h), OcrLanguage.ENGLISH).stream()
                 .map(TextMatch::text).filter(t -> t != null && !t.isBlank()).map(String::strip)
                 .collect(Collectors.joining(" "));
         return said.length() > LONGEST_SAID ? said.substring(0, LONGEST_SAID) : said;

@@ -104,7 +104,7 @@ public final class Screens {
     public static final class Settings extends Screen {
         public final Scrolling apps = Scrolling.of(Area.ofFrame(0, 0.15, 1, 0.85), Scroll.wheel(-3))
                 .axes(Axes.VERTICAL).tall(2.5).element(Elements.SETTINGS_LIST)
-                .places(List.of(Inside.of(Elements.VOLUME, 0.5, 1.2), Inside.of(Elements.RECENT_APP, 0.5, 1.8)));
+                .places(List.of(Inside.of(Elements.VOLUME, 0.5, 1.2), Inside.of(Elements.RECENT_APP, 0.5, 1.8, 0.96, 0.08)));
         public final Button sound = Button.of(Elements.SOUND).tried().free();
         public final Readout volume = Readout.element(Elements.VOLUME).into(Progress::soundShown);
         public final Button recentApp = Button.of(Elements.RECENT_APP).free().repeated();

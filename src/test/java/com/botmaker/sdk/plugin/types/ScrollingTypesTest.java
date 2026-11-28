@@ -78,6 +78,26 @@ class ScrollingTypesTest {
     }
 
     @Test
+    void aPlaceWithItsSizeIsWrittenWithItAndOneWithoutStaysShort() {
+        List<ComponentType<?>> parts = new ArrayList<>(SdkTypes.ELEMENT_BY_OTHER_CLUES);
+        parts.addAll(List.of(ScreenTypes.INSIDE_ELEMENT_SHAPE, ScreenTypes.INSIDE_PICTURE_SHAPE,
+                ScreenTypes.INSIDE_ELEMENT_SIZED_SHAPE, ScreenTypes.INSIDE_PICTURE_SIZED_SHAPE));
+        ValueGrammar grammar = ValueGrammar.of(List.of(SdkTypes.ELEMENT), parts);
+        Inside sized = Inside.of(Element.byId("about"), 0.5, 2.7, 0.96, 0.08);
+        String java = grammar.write(Inside.class, sized).orElseThrow().source();
+        assertEquals("Inside.of(Element.byId(\"about\"), 0.5, 2.7, 0.96, 0.08)", java);
+        String full = java.replaceAll("(?<![.\\w])(Inside|Element)\\.", Inside.class.getPackageName() + ".$1.");
+        assertEquals(sized, grammar.read(Inside.class, full).orElseThrow(() -> new AssertionError(java)));
+        assertEquals("Inside.of(Element.byId(\"about\"), 0.5, 2.7)",
+                grammar.write(Inside.class, Inside.of(Element.byId("about"), 0.5, 2.7)).orElseThrow().source());
+        assertTrue(sized.sized());
+        assertEquals(sized, sized.at(0.5, 1).at(0.5, 2.7), "a move keeps the size");
+        assertThrows(IllegalArgumentException.class, () -> Inside.of(Element.byId("about"), 0, 0, -1, 0.1));
+        assertTrue(new SdkPlugin().componentTypes().containsAll(List.of(ScreenTypes.INSIDE_ELEMENT_SIZED_SHAPE,
+                ScreenTypes.INSIDE_PICTURE_SIZED_SHAPE)));
+    }
+
+    @Test
     void aBoxOfTheFrameIsWrittenByItsOwnFactory() {
         ValueGrammar grammar = ValueGrammar.of(List.of(SdkTypes.AREA), List.of(ScreenTypes.SCROLLING_SHAPE,
                 ScreenTypes.AREA_FRAME_SHAPE, ScreenTypes.SCROLL_SHAPE));

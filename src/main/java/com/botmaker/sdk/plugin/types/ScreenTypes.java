@@ -89,7 +89,7 @@ public final class ScreenTypes implements TypeHolder {
                 PLACE_BETWEEN_WORDS_SHAPE, BUTTON_CYCLING_SHAPE, HOTKEY_KEY_SHAPE, HOTKEY_COMBO_SHAPE, CUSTOM_SHAPE, CAPTION_SHAPE,
                 READOUT_TEXT_SHAPE, READOUT_DIGITS_SHAPE, READOUT_ELEMENT_SHAPE, READOUT_CHECKED_SHAPE, READOUT_EACH_SHAPE, SHAPE_FIELD_SHAPE, MARK_PICTURE_SHAPE, MARK_TEXT_SHAPE,
                 MARK_ELEMENT_SHAPE, TEXT_BUTTON_SHAPE, STRIP_SHAPE, SCROLLING_SHAPE, INSIDE_ELEMENT_SHAPE,
-                INSIDE_PICTURE_SHAPE, AREA_FRAME_SHAPE,
+                INSIDE_PICTURE_SHAPE, INSIDE_ELEMENT_SIZED_SHAPE, INSIDE_PICTURE_SIZED_SHAPE, AREA_FRAME_SHAPE,
                 BESIDE_SHAPE, NODE_SHAPE, TREE_SHAPE, SCROLL_SHAPE, SCROLL_DRAG_SHAPE, PICK_FIRST_SHAPE, PICK_NTH_SHAPE, PICK_EACH_SHAPE,
                 PICK_UNTIL_NONE_SHAPE, PICK_UNTIL_SHAPE, PICK_AT_SHAPE, PICK_CELL_SHAPE, PICK_WHERE_SHAPE, WHEN_SHAPE,
                 AT_LEAST_SHAPE,
@@ -434,6 +434,17 @@ public final class ScreenTypes implements TypeHolder {
     /** {@code Inside.of(ImageTemplate, double, double)}: the same, for a part its picture finds. */
     public static final DeclaredCall<Inside> INSIDE_PICTURE_SHAPE = ComponentType.part(Inside.class)
             .<ImageTemplate, Double, Double, Inside>writtenAs(Inside::of);
+
+    /**
+     * {@code Inside.of(Element, double, double, double, double)}: a place with its part's size, in boxes, which the map
+     * draws (2026-11-28); the three-number factory above stays the one a place without a size is written by.
+     */
+    public static final DeclaredCall<Inside> INSIDE_ELEMENT_SIZED_SHAPE = ComponentType.part(Inside.class)
+            .<Element, Double, Double, Double, Double, Inside>writtenAs(Inside::of);
+
+    /** {@code Inside.of(ImageTemplate, double, double, double, double)}: the same, for a part its picture finds. */
+    public static final DeclaredCall<Inside> INSIDE_PICTURE_SIZED_SHAPE = ComponentType.part(Inside.class)
+            .<ImageTemplate, Double, Double, Double, Double, Inside>writtenAs(Inside::of);
 
     /** {@code Area.ofFrame(double, double, double, double)}: a box of the frame, for a screen that is all one area. */
     public static final DeclaredCall<Area> AREA_FRAME_SHAPE = ComponentType.part(Area.class).writtenAs(Area::ofFrame);

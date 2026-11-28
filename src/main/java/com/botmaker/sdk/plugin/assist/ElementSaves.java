@@ -19,6 +19,7 @@ import com.botmaker.sdk.internal.screens.ElementMatch;
 import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.Reach;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
+import com.botmaker.sdk.internal.vision.ShotMask;
 import com.botmaker.sdk.plugin.assist.ElementNames.Named;
 import com.botmaker.sdk.plugin.assist.ElementRows.Row;
 import com.botmaker.shared.emulator.tree.UiTree;
@@ -40,6 +41,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * The rows ticked in the picker, saved together (spec § The picker, step 5): each a constant of the bot's
@@ -83,11 +85,27 @@ public final class ElementSaves {
         }
     }
 
-    /** A ticked row and what it is saved as. */
-    public record Pick(Row row, As as) {}
+    /**
+     * A ticked row and what it is saved as; {@code users} the boxes, on the frame, of its texts that are the user's,
+     * greyed on its shot and masked out of every match of it ({@link ShotMask}, 2026-11-28).
+     */
+    public record Pick(Row row, As as, List<Rectangle> users) {
 
-    /** A constant added to {@code Elements}; {@code cut} where its shot is cut on the frame, null for none. */
-    record Constant(String name, Element element, Rectangle cut) {}
+        public Pick {
+            users = users == null ? List.of() : users.stream().map(Rectangle::new).toList();
+        }
+
+        /** A pick holding none of the user's data. */
+        public Pick(Row row, As as) {
+            this(row, as, List.of());
+        }
+    }
+
+    /**
+     * A constant added to {@code Elements}; {@code cut} where its shot is cut on the frame, null for none, and
+     * {@code users} the boxes on the frame masked out of it.
+     */
+    record Constant(String name, Element element, Rectangle cut, List<Rectangle> users) {}
 
     /**
      * What one pick writes on the screen: its element, read by {@code words} for a field's name; {@code bounds} where it
@@ -137,9 +155,15 @@ public final class ElementSaves {
         List<Optional<Named>> names = picks.stream().map(p -> ElementNames.name(p.row().node(), tree, texts)).toList();
         // A row ticked is cut a shot even when another ticked row names it as an anchor first.
         Map<Element, Rectangle> shots = new HashMap<>();
+        Map<Element, List<Rectangle>> users = new HashMap<>();
         for (int i = 0; i < picks.size(); i++) {
             Rectangle cut = picks.get(i).row().node().bounds().intersection(frame);
-            if (names.get(i).isPresent() && !cut.isEmpty()) shots.put(names.get(i).get().element(), cut);
+            if (names.get(i).isPresent() && !cut.isEmpty()) {
+                shots.put(names.get(i).get().element(), cut);
+                // Two picks naming one element mask what either judged the user's.
+                users.merge(names.get(i).get().element(), picks.get(i).users(),
+                        (a, b) -> Stream.concat(a.stream(), b.stream()).distinct().toList());
+            }
         }
         for (int i = 0; i < picks.size(); i++) {
             Pick pick = picks.get(i);
@@ -148,7 +172,7 @@ public final class ElementSaves {
                 warnings.add(pick.row().said() + ": no name finds it on this frame; ✂ Cut it as a picture.");
                 continue;
             }
-            Element element = resolve(named.get().element(), shots, known, added, words);
+            Element element = resolve(named.get().element(), shots, users, known, added, words);
             Rectangle shown = pick.row().node().bounds().intersection(frame);
             parts.add(new Part(pick.as(), pick.row().words(), element, named.get().repeated(),
                     shown.isEmpty() ? null : shown, null, Reach.switchOf(nodes, pick.row().node()).isPresent()));
@@ -165,14 +189,17 @@ public final class ElementSaves {
      * itself, the bot's own, or a new one with its shot where {@code shots} cuts it (none: an anchor not ticked, or
      * a row off the frame).
      */
-    private static Element resolve(Element element, Map<Element, Rectangle> shots, Map<String, Element> known,
-                                   List<Constant> added, Set<Words> words) {
+    private static Element resolve(Element element, Map<Element, Rectangle> shots, Map<Element, List<Rectangle>> users,
+                                   Map<String, Element> known, List<Constant> added, Set<Words> words) {
         Rectangle cut = shots.get(element);
-        Element inside = element.inside() == null ? null : resolve(element.inside(), shots, known, added, words);
-        Element below = element.below() == null ? null : resolve(element.below(), shots, known, added, words);
-        Element after = element.after() == null ? null : resolve(element.after(), shots, known, added, words);
-        Element before = element.before() == null ? null : resolve(element.before(), shots, known, added, words);
-        Element having = element.having() == null ? null : resolve(element.having(), shots, known, added, words);
+        Element inside = element.inside() == null ? null
+                : resolve(element.inside(), shots, users, known, added, words);
+        Element below = element.below() == null ? null : resolve(element.below(), shots, users, known, added, words);
+        Element after = element.after() == null ? null : resolve(element.after(), shots, users, known, added, words);
+        Element before = element.before() == null ? null
+                : resolve(element.before(), shots, users, known, added, words);
+        Element having = element.having() == null ? null
+                : resolve(element.having(), shots, users, known, added, words);
         Element clues = new Element(element.id(), element.label(), element.text(), element.holding(),
                 element.containing(), element.isField(), element.isPassword(), inside, below, element.index(), null,
                 element.role(), after, before, having);
@@ -183,7 +210,7 @@ public final class ElementSaves {
         String name = constantName(clues, known.keySet());
         Element saved = cut == null ? clues : clues.shot(FOLDER + "/" + name.toLowerCase(Locale.ROOT) + ".png");
         known.put(name, saved);
-        added.add(new Constant(name, saved, cut));
+        added.add(new Constant(name, saved, cut, cut == null ? List.of() : users.getOrDefault(element, List.of())));
         return saved;
     }
 
@@ -234,10 +261,25 @@ public final class ElementSaves {
             if (constant.cut() == null) continue;
             Rectangle at = constant.cut();
             Path file = resources.resolve(constant.element().shot());
+            Path maskFile = resources.resolve(ShotMask.maskOf(constant.element().shot()));
             try {
                 Files.createDirectories(file.getParent());
                 if (!Files.exists(file)) written.add(file);
-                ImageIO.write(frame.getSubimage(at.x, at.y, at.width, at.height), "png", file.toFile());
+                // The user's texts greyed on the shot, and masked beside it out of every match (2026-11-28); a row
+                // saved again with none drops the mask an earlier save left.
+                // A mask leaving too little to compare is none: the element is found by its tree there, and a shot
+                // all grey would match anywhere. The mask goes first, so a shot read meanwhile is never the new
+                // one with the old mask.
+                List<Rectangle> users = ShotMask.inShot(at, constant.users());
+                if (!ShotMask.leaves(at.width, at.height, users)) users = List.of();
+                BufferedImage shot = frame.getSubimage(at.x, at.y, at.width, at.height);
+                if (users.isEmpty()) {
+                    Files.deleteIfExists(maskFile);
+                } else {
+                    if (!Files.exists(maskFile)) written.add(maskFile);
+                    ImageIO.write(ShotMask.mask(at.width, at.height, users), "png", maskFile.toFile());
+                }
+                ImageIO.write(users.isEmpty() ? shot : ShotMask.greyed(shot, users), "png", file.toFile());
             } catch (IOException | RuntimeException unwritten) {
                 failed = Optional.of(constant.name() + "'s shot could not be written: " + unwritten.getMessage());
                 break;

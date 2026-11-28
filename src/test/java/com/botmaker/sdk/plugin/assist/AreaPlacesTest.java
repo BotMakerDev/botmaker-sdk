@@ -134,6 +134,8 @@ class AreaPlacesTest {
         assertEquals("list", placed.get().field());
         assertEquals(0.18, placed.get().across(), "its centre 70 px across a 400 px box");
         assertEquals(2.4, placed.get().down(), "600 px of content above the view, its centre 120 px into it: 720 of 300");
+        assertEquals(0.25, placed.get().wide(), "100 px of a 400 px box");
+        assertEquals(0.13, placed.get().tall(), "40 px of a 300 px box, to a hundredth");
     }
 
     @Test
@@ -153,7 +155,7 @@ class AreaPlacesTest {
     @Test
     void aSavedPartPlacedInAnAreaIsPlacedByTheArea() {
         Element about = Element.byId("title").shot("elements/about_phone.png");
-        AreaPlaces.Placed in = new AreaPlaces.Placed("list", 0.5, 2.7);
+        AreaPlaces.Placed in = new AreaPlaces.Placed("list", 0.5, 2.7, 0, 0);
         ElementSaves.Part part = new ElementSaves.Part(ElementSaves.As.BUTTON, "About phone", about, false,
                 new Rectangle(0, 300, 400, 60), null);
         MapScreen settings = MapScreen.of(Setup.named("Settings")).withInput("list", LIST);
@@ -175,7 +177,8 @@ class AreaPlacesTest {
                 .withInput("aboutPhone", Button.of(about).free());
         ElementSaves.Part part = new ElementSaves.Part(ElementSaves.As.BUTTON, "About phone", about, false,
                 new Rectangle(0, 300, 400, 60), null);
-        MapScreen saved = ElementSaves.withParts(before, List.of(part.in(new AreaPlaces.Placed("list", 0.5, 2.7))));
+        MapScreen saved = ElementSaves.withParts(before, List.of(part.in(new AreaPlaces.Placed("list", 0.5, 2.7, 0,
+                0))));
         assertEquals(List.of("list", "aboutPhone"), List.copyOf(saved.inputs().keySet()));
         assertEquals(Button.of(about).free(), saved.inputs().get("aboutPhone"), "its traits kept");
         assertEquals(List.of(Inside.of(about, 0.5, 2.7)), ((Scrolling) saved.inputs().get("list")).places());

@@ -24,11 +24,13 @@ import com.botmaker.shared.emulator.tree.UiNode;
 import com.botmaker.shared.emulator.tree.UiTree;
 
 import javax.imageio.ImageIO;
+import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -50,7 +52,14 @@ final class ElementTools {
                  String as,
                  @Describe(value = "true: its words are the user's; false: the app's own", optional = true) Boolean data,
                  @Describe(value = "the user's list it is a row of, as JSON {shape:RecentApp,fields:{name:\"Chrome\"}}",
-                         optional = true) String shape) {
+                         optional = true) String shape,
+                 @Describe(value = "for a row of several texts, those that are the user's (a count, a name, a date, a "
+                         + "state): [\"1 print service on\"]; [] when every one is the app's own", optional = true)
+                 List<String> users) {
+
+        Saved(String screen, String words, String kind, String as, Boolean data, String shape) {
+            this(screen, words, kind, as, data, shape, null);
+        }
     }
 
     record Listed(@Describe(value = "the screen it shows: rows its shot lacks are marked", optional = true)
@@ -107,7 +116,7 @@ final class ElementTools {
             try {
                 BufferedImage image = ImageIO.read(picture.toFile());
                 if (image == null) continue;
-                LookTools.recognise(image, OcrLanguage.ENGLISH).forEach(text -> read.add(text.text()));
+                LookTools.recognise(image, null, OcrLanguage.ENGLISH).forEach(text -> read.add(text.text()));
             } catch (IOException | RuntimeException unread) {
                 // A picture that does not read adds no words.
             }
@@ -161,10 +170,13 @@ final class ElementTools {
             if (refused == null && chosen.pick().as() == As.MARKER && row.named() != null) {
                 refused = refusedAsFrame(graph, screen.get(), row.named().element());
             }
+            Judged judged = judged(row, saved.users(), Boolean.TRUE.equals(saved.data()));
+            if (refused == null) refused = judged.refusal();
             if (refused != null) return AgentReply.refused(refused);
             // The user's words name no field: the readout is called after the element's id, not "brave".
             Pick pick = Boolean.TRUE.equals(saved.data())
-                    ? new Pick(new Row(row.kind(), "", row.node(), row.named()), chosen.pick().as()) : chosen.pick();
+                    ? new Pick(new Row(row.kind(), "", row.node(), row.named()), chosen.pick().as(), judged.boxes())
+                    : new Pick(row, chosen.pick().as(), judged.boxes());
             said = ElementSaves.save(context, screen.get(), tree.get(), frame.get(), List.of(pick));
             if (!said.startsWith(ScreenEdits.NOT_WRITTEN) && pick.as() == As.BUTTON
                     && Reach.switchOf(ElementMatch.in(tree.get()), row.node()).isPresent()) {
@@ -209,6 +221,79 @@ final class ElementTools {
         }
         return "\"" + row.words() + "\" holds a number, which finds it: if it is the user's (a count, a name, a date), "
                 + "save it with data true; if the app always shows these words, with data false. Nothing was saved.";
+    }
+
+    /** The boxes, on the frame, of a row's texts judged the user's; or why the row is not saved. */
+    record Judged(List<Rectangle> boxes, String refusal) {}
+
+    /**
+     * The texts {@code node} shows, its own and its children's, each once by its words, in the tree's order: a row of
+     * Settings shows its title and its summary ("Printing", "1 print service on").
+     */
+    static List<UiNode> texts(UiNode node) {
+        List<UiNode> texts = new ArrayList<>();
+        Set<String> seen = new HashSet<>();
+        collect(node, texts, seen);
+        return List.copyOf(texts);
+    }
+
+    private static void collect(UiNode node, List<UiNode> texts, Set<String> seen) {
+        String text = node.text().strip();
+        if (!text.isEmpty() && seen.add(text.toLowerCase(Locale.ROOT))) texts.add(node);
+        for (UiNode child : node.children()) collect(child, texts, seen);
+    }
+
+    /**
+     * {@code row}'s texts {@code users} names, judged the user's by the agent (2026-11-28, the user's call: telling the
+     * user's data from the app's own is the agent's job, not the tool's). A row of several texts is refused until
+     * {@code users} judges them, [] for none; a name not among them, or the words that find the row, is refused too.
+     * A row of one text is judged by {@code data}, its words' box masked when it is true.
+     */
+    static Judged judged(Row row, List<String> users, boolean data) {
+        List<UiNode> texts = texts(row.node());
+        String listed = texts.stream().map(t -> "\"" + t.text().strip() + "\"").collect(Collectors.joining(", "));
+        List<Rectangle> boxes = new ArrayList<>();
+        if (data) boxes.addAll(boxesOf(row.node(), row.words().strip()));
+        if (users == null) {
+            return texts.size() < 2 ? new Judged(List.copyOf(boxes), null) : new Judged(List.of(), row.said()
+                    + " holds several texts: " + listed + ". Say with users which are the user's (a count, a name, a "
+                    + "date, a state), [] when every one is the app's own: theirs are greyed on its shot and never "
+                    + "compared. Nothing was saved.");
+        }
+        for (String user : users) {
+            String typed = user == null ? "" : user.strip();
+            Optional<UiNode> text = texts.stream().filter(t -> t.text().strip().equalsIgnoreCase(typed)).findFirst();
+            if (text.isEmpty()) {
+                return new Judged(List.of(), "\"" + typed + "\" is not one of " + row.said() + "'s texts: " + listed
+                        + ". Nothing was saved.");
+            }
+            if (typed.equalsIgnoreCase(row.words().strip())) {
+                if (data) continue;   // masked already
+                return new Judged(List.of(), "\"" + typed + "\" are the words that find " + row.said() + ": if they "
+                        + "are the user's, save it with data true; users names its other texts. Nothing was saved.");
+            }
+            boxes.addAll(boxesOf(row.node(), typed));
+        }
+        return new Judged(List.copyOf(boxes), null);
+    }
+
+    /**
+     * The boxes of every node under {@code row} showing {@code text} (any case): a value shown twice is masked twice.
+     * The row itself only when nothing inside it shows the text, so a row whose label repeats its title is not masked
+     * whole.
+     */
+    static List<Rectangle> boxesOf(UiNode row, String text) {
+        List<Rectangle> inside = new ArrayList<>();
+        for (UiNode child : row.children()) inside.addAll(boxesUnder(child, text));
+        if (!inside.isEmpty() || !row.text().strip().equalsIgnoreCase(text)) return List.copyOf(inside);
+        return List.of(row.bounds());
+    }
+
+    private static List<Rectangle> boxesUnder(UiNode node, String text) {
+        List<Rectangle> boxes = new ArrayList<>();
+        if (node.text().strip().equalsIgnoreCase(text) && !node.bounds().isEmpty()) boxes.add(node.bounds());
+        for (UiNode child : node.children()) boxes.addAll(boxesUnder(child, text));
+        return boxes;
     }
 
     /**

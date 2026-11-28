@@ -4,6 +4,7 @@
 package com.botmaker.sdk.internal.vision;
 
 import com.botmaker.shared.opencv.OpenCvNative;
+import org.opencv.core.Core;
 import org.opencv.core.Mat;
 import org.opencv.core.MatOfByte;
 import org.opencv.imgcodecs.Imgcodecs;
@@ -17,6 +18,7 @@ import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * Pictures decoded once: each file's pixels are kept by its place and its modified time and size, so a template
@@ -134,7 +136,31 @@ public final class TemplateCache {
             throw new RuntimeException("Failed to load image template \"" + path + "\": "
                     + found.where() + " is not an image OpenCV can decode");
         }
-        return mat;
+        return masked(path, mat, workingDirectory, loader);
+    }
+
+    /**
+     * {@code mat} with the mask saved beside {@code path} as its alpha ({@link ShotMask}), so the matcher compares only
+     * what the mask keeps; {@code mat} as it is when there is none or it does not decode. The mask is written with its
+     * shot, so the shot's stamp covers both.
+     */
+    private static Mat masked(String path, Mat mat, Path workingDirectory, ClassLoader loader) {
+        if (ShotMask.isMask(path)) return mat;
+        Optional<TemplateSource.Found> found = TemplateSource.read(ShotMask.maskOf(path), workingDirectory, loader,
+                new ArrayList<>());
+        if (found.isEmpty()) return mat;
+        MatOfByte encoded = new MatOfByte(found.get().bytes());
+        Mat mask = Imgcodecs.imdecode(encoded, Imgcodecs.IMREAD_GRAYSCALE);
+        encoded.release();
+        try {
+            // a mask that keeps almost nothing would match anywhere: the shot is matched whole instead
+            if (mask.empty() || Core.countNonZero(mask) < ShotMask.LEAST_KEPT * mask.total()) return mat;
+            Mat merged = ShotMask.withMask(mat, mask);
+            if (merged != mat) mat.release();
+            return merged;
+        } finally {
+            mask.release();
+        }
     }
 
     private static ClassLoader contextLoader() {

@@ -206,7 +206,8 @@ final class AreaTools {
             Rect at = shown.get(member.id());
             if (at == null || MapTools.buttonOf(screen, member).isEmpty()) continue;
             now = now.placing(field, Inside.of(member, AreaPlaces.boxes(at.center().x(), box.width()),
-                    AreaPlaces.boxes(at.center().y(), box.height())));
+                    AreaPlaces.boxes(at.center().y(), box.height()), AreaPlaces.boxes(at.width(), box.width()),
+                    AreaPlaces.boxes(at.height(), box.height())));
         }
         return now;
     }

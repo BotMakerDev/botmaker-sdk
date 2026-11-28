@@ -37,12 +37,13 @@ final class AreaPlaces {
 
     private AreaPlaces() {}
 
-    /** A part's area field and its place in that area's content, in boxes across and down. */
-    record Placed(String field, double across, double down) {
+    /** A part's area field, its place in that area's content and its size, in boxes across and down. */
+    record Placed(String field, double across, double down, double wide, double tall) {
 
         /** This place, of the part {@code element} finds, else {@code picture}: what the area holds. */
         Inside of(Element element, ImageTemplate picture) {
-            return element != null ? Inside.of(element, across, down) : Inside.of(picture, across, down);
+            return element != null ? Inside.of(element, across, down, wide, tall)
+                    : Inside.of(picture, across, down, wide, tall);
         }
     }
 
@@ -66,7 +67,8 @@ final class AreaPlaces {
             if (view.isEmpty()) continue;
             int x = view.get().x() + centre.x() - box.get().x();
             int y = view.get().y() + centre.y() - box.get().y();
-            return Optional.of(new Placed(held.getKey(), boxes(x, box.get().width()), boxes(y, box.get().height())));
+            return Optional.of(new Placed(held.getKey(), boxes(x, box.get().width()), boxes(y, box.get().height()),
+                    boxes(part.width(), box.get().width()), boxes(part.height(), box.get().height())));
         }
         return Optional.empty();
     }

@@ -39,7 +39,7 @@ import java.util.function.DoubleConsumer;
  */
 final class AreaScroll {
 
-    /** A part's box drawn at its place in the content, this many panel pixels a side: an Inside holds no size. */
+    /** A part's box drawn at its place in the content, this many panel pixels a side, when its place holds no size. */
     static final double PART = 16;
 
     /** How wide the bar showing where the view is. */
@@ -47,8 +47,19 @@ final class AreaScroll {
 
     private AreaScroll() {}
 
-    /** A part of the area: its row, and its place in the content in boxes, across and down. */
-    record Placed(Row row, double across, double down) {}
+    /** A part of the area: its row, its place in the content and its size in boxes, across and down (size 0: unknown). */
+    record Placed(Row row, double across, double down, double wide, double tall) {
+
+        /** The part's rectangle in a box {@code width} × {@code height} panel pixels: its size, else a mark. */
+        Rect2D boxIn(double width, double height) {
+            double w = wide > 0 && tall > 0 ? wide * width : PART;
+            double h = wide > 0 && tall > 0 ? tall * height : PART;
+            return new Rect2D(across * width - w / 2, down * height - h / 2, w, h);
+        }
+    }
+
+    /** A rectangle in panel pixels. */
+    record Rect2D(double x, double y, double width, double height) {}
 
     /**
      * One surveyed area to draw: its field, its box on the shot in the shot's pixels, its content file, and the parts
@@ -77,7 +88,7 @@ final class AreaScroll {
                 if (!(row.input() instanceof ScreenPart part)) continue;
                 Optional<Inside> in = area.placeOf(MapScreen.elementOf(part), MapScreen.pictureOf(part));
                 if (in.isEmpty()) continue;
-                parts.add(new Placed(row, in.get().across(), in.get().down()));
+                parts.add(new Placed(row, in.get().across(), in.get().down(), in.get().wide(), in.get().tall()));
             }
             drawn.add(new Drawn(held.getKey(), box.get(), content, List.copyOf(parts)));
         }
@@ -106,9 +117,8 @@ final class AreaScroll {
         double tall = content.getHeight();
         Group plane = new Group(new ImageView(content));
         for (Placed part : drawn.parts()) {
-            double x = part.across() * at.width();
-            double y = part.down() * at.height();
-            Rectangle box = new Rectangle(x - PART / 2, y - PART / 2, PART, PART);
+            Rect2D drawnAt = part.boxIn(at.width(), at.height());
+            Rectangle box = new Rectangle(drawnAt.x(), drawnAt.y(), drawnAt.width(), drawnAt.height());
             box.getStyleClass().addAll("screen-shot-box", "screen-shot-box-" + part.row().state().name()
                     .toLowerCase(Locale.ROOT));
             ScreenCanvas.pickable(box, part.row().field(), "screen-shot-box-picked", picked);

@@ -17,6 +17,7 @@ import com.botmaker.sdk.plugin.assist.ElementSaves.As;
 import com.botmaker.shared.emulator.tree.UiTree;
 import org.junit.jupiter.api.Test;
 
+import java.awt.Rectangle;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -104,6 +105,50 @@ class ElementToolsTest {
                 false, false, false));
         assertNull(ElementTools.refusedAsData(asData, byId, ShapeSavesTest.readingRecentApps(), badges),
                 "its id is the app's own");
+    }
+
+    private static String node(String id, String text, boolean clickable, String bounds, String children) {
+        return "<node index=\"0\" text=\"" + text + "\" resource-id=\"" + id + "\" class=\"android.widget."
+                + (children.isEmpty() ? "TextView" : "LinearLayout") + "\" package=\"com.android.settings\" "
+                + "content-desc=\"\" checkable=\"false\" checked=\"false\" clickable=\"" + clickable + "\" "
+                + "enabled=\"true\" focusable=\"" + clickable + "\" focused=\"false\" scrollable=\"false\" "
+                + "long-clickable=\"false\" password=\"false\" selected=\"false\" bounds=\"" + bounds + "\""
+                + (children.isEmpty() ? " />" : ">" + children + "</node>");
+    }
+
+    /** Settings' Printing row: its title the app's own, its summary the user's (2026-11-28). */
+    private static final UiTree PRINTING = UiTree.parse("<hierarchy rotation=\"0\">"
+            + node("", "", true, "[0,300][1080,420]",
+            node("android:id/title", "Printing", false, "[40,310][600,360]", "")
+                    + node("android:id/summary", "1 print service on", false, "[40,365][700,410]", ""))
+            + "</hierarchy>");
+
+    /** Telling the user's data from the app's own is the agent's: a row of several texts not judged is refused. */
+    @Test
+    void aRowOfSeveralTextsIsSavedOnlyOnceItsTextsAreJudged() {
+        Row printing = ElementTools.chosen(ElementRows.of(PRINTING), "Printing", null, null).pick().row();
+        assertEquals(List.of("Printing", "1 print service on"),
+                ElementTools.texts(printing.node()).stream().map(n -> n.text()).toList());
+
+        ElementTools.Judged unjudged = ElementTools.judged(printing, null, false);
+        assertTrue(unjudged.refusal() != null && unjudged.refusal().contains("\"1 print service on\""),
+                unjudged.refusal());
+        ElementTools.Judged none = ElementTools.judged(printing, List.of(), false);
+        assertNull(none.refusal());
+        assertEquals(List.of(), none.boxes(), "every text the app's own: nothing masked");
+        ElementTools.Judged count = ElementTools.judged(printing, List.of(" 1 Print service on"), false);
+        assertNull(count.refusal());
+        assertEquals(List.of(new Rectangle(40, 365, 660, 45)), count.boxes(), "the summary's box");
+        ElementSaves.Planned planned = ElementSaves.plan(PRINTING, List.of(new ElementSaves.Pick(printing, As.BUTTON,
+                count.boxes())), Map.of(), Words::of, new Rectangle(0, 0, 1080, 1920));
+        assertEquals(count.boxes(), planned.constants().getFirst().users(), "its shot is written with them masked");
+        assertTrue(ElementTools.judged(printing, List.of("2 print services on"), false).refusal()
+                .contains("is not one of"));
+        assertTrue(ElementTools.judged(printing, List.of("Printing"), false).refusal()
+                .contains("the words that find"));
+
+        Row battery = ElementTools.chosen(ElementRows.of(SETTINGS), "Battery", null, null).pick().row();
+        assertNull(ElementTools.judged(battery, null, false).refusal(), "a row of one text is judged by data");
     }
 
     /** Two rows naming one element are one input: Android's permission dialog held its title twice (2026-11-01). */

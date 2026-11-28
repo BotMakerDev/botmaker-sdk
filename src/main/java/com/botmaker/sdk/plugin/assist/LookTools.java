@@ -360,7 +360,7 @@ final class LookTools {
         Optional<Rect> area = Frames.within(frame.get(), read.x(), read.y(), read.width(), read.height());
         if (area.isEmpty()) return AgentReply.refused(Frames.outside(frame.get()));
         OcrLanguage language = read.language() == null ? OcrLanguage.ENGLISH : read.language();
-        List<TextMatch> lines = recognise(Images.cut(frame.get(), area.get()), language);
+        List<TextMatch> lines = recognise(frame.get(), area.get(), language);
         if (lines.isEmpty()) return AgentReply.text("No text could be read there.");
         List<String> said = new ArrayList<>();
         Rect at = area.get();
@@ -378,7 +378,7 @@ final class LookTools {
         String wanted = needle.text().trim().toLowerCase(Locale.ROOT);
         List<Rect> hits = new ArrayList<>();
         List<String> said = new ArrayList<>();
-        for (TextMatch line : recognise(frame.get(), OcrLanguage.ENGLISH)) {
+        for (TextMatch line : recognise(frame.get(), null, OcrLanguage.ENGLISH)) {
             if (!line.text().toLowerCase(Locale.ROOT).contains(wanted)) continue;
             hits.add(line.bounds());
             said.add("\"" + line.text() + "\" at " + Frames.box(line.bounds()));
@@ -528,11 +528,28 @@ final class LookTools {
         });
     }
 
-    /** Every line the SDK's OCR reads on {@code image}, in its pixels; the thread's last match is left clear. */
-    static List<TextMatch> recognise(BufferedImage image, OcrLanguage language) {
+    /**
+     * A frame at least this many pixels on its short side shows its text big enough for the OCR as it is: on
+     * Android Settings' 1080 × 1920 shots the default 2× upscale read the same lines 1.5 to 5 times slower, and
+     * Contributors' word cloud 13.9 s against 0.5 s, read twice by a click's answer (2026-11-28).
+     */
+    static final int FULL_SIZE = 900;
+
+    /** The upscale the OCR reads a part of {@code frame} at: none at {@link #FULL_SIZE}, else the default's. */
+    static double upscaleFor(BufferedImage frame) {
+        return Math.min(frame.getWidth(), frame.getHeight()) >= FULL_SIZE ? 1.0 : Text.DEFAULT_OPTIONS.upscale();
+    }
+
+    /**
+     * Every line the SDK's OCR reads in {@code area} of {@code frame} (all of it when null), in the area's pixels,
+     * upscaled by {@link #upscaleFor the frame's size}; the thread's last match is left clear.
+     */
+    static List<TextMatch> recognise(BufferedImage frame, Rect area, OcrLanguage language) {
+        BufferedImage image = area == null ? frame : Images.cut(frame, area);
+        double upscale = upscaleFor(frame);
         return ToolTiming.timed(ToolTiming.Phase.TEXT, () -> {
             try {
-                Text.readAll(new StillSource(image), Text.DEFAULT_OPTIONS.languages(language));
+                Text.readAll(new StillSource(image), Text.DEFAULT_OPTIONS.languages(language).upscale(upscale));
                 return List.copyOf(Text.lastMatchList());
             } finally {
                 Text.clearLastMatch();
