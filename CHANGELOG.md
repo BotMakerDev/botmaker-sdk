@@ -23,7 +23,9 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
   .shows(Elements.NUMBER)` names the element whose words the user needs, Google's number to tap on their phone. A run
   that reaches the screen reads it and says "Approve the sign-in on your phone: 64", to the trace and the sign-in door,
   and says it again when the words change while it waits (a resent prompt's new number). edit_map's `set_needs_you`
-  sets the kind and the element, or clears both; `NeedsYou.displayName(shows)` words it.
+  sets the kind and the element, or clears both; `NeedsYou.displayName(shows)` words it. The words reach the run's
+  host too, through the contract's `RunChannel.waiting`, and are taken back once the run leaves the screen: the core
+  shows them as a desktop notification.
 - **edit_map's new_screen with no input adds a screen that shows by itself** (2026-11-28): one that follows its screen
   on its own (Google's terms page after the user approves the sign-in on their phone), as add_way's `none` way would.
 - **try_input types into a field that types a parameter** (2026-11-28, the user's call): a step's `types` is typed

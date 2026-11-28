@@ -121,6 +121,9 @@ public final class PlanRun {
          */
         void needsYou(NeedsYou kind, String shows);
 
+        /** Tells BotMaker the user did what {@link #needsYou} asked: the run left that screen. */
+        void answered();
+
         /** The words {@code element} shows on the game's screen now; empty when it is not found or says nothing. */
         Optional<String> words(Element element);
 
@@ -256,9 +259,10 @@ public final class PlanRun {
         }
         if (setup == null || setup.needsYou() == null) {
             // A frame that shows no screen (a shade pulled down, a transition) is no new arrival.
-            if (at != null) {
+            if (at != null && toldNeedsYou != null) {
                 toldNeedsYou = null;
                 toldShows = null;
+                game.answered();
             }
             return false;
         }

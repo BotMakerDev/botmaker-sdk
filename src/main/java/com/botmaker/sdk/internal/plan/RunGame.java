@@ -27,6 +27,7 @@ import com.botmaker.sdk.internal.screens.ScreenWalk;
 import com.botmaker.sdk.internal.screens.UnknownPages;
 import com.botmaker.sdk.internal.signin.SignInClient;
 import com.botmaker.sdk.internal.trace.Say;
+import com.botmaker.sdk.internal.trace.SdkRun;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -193,12 +194,22 @@ public final class RunGame implements PlanRun.Game {
         Watchdog.checkpoint();
     }
 
-    /** Told through this PC's sign-in door, naming the instance; a run no door serves tells nobody. */
+    /**
+     * Told to the host the run goes in (a notification, the run's row, the phone) and through this PC's sign-in door,
+     * naming the instance; a run no door serves tells only its host.
+     */
     @Override
     public void needsYou(NeedsYou kind, String shows) {
         if (kind == NeedsYou.LOOK) UnknownPages.now();
+        SdkRun.channel().waiting(kind.displayName(shows));
         SignInClient.instance().ifPresent(instance ->
                 SignInClient.door().ifPresent(door -> door.needsYou(kind, shows, instance)));
+    }
+
+    /** The host takes back what it showed: the run left the screen that needed its user. */
+    @Override
+    public void answered() {
+        SdkRun.channel().waiting("");
     }
 
     /** Read off a fresh frame as a readout of the element; a reading that fails reads nothing. */

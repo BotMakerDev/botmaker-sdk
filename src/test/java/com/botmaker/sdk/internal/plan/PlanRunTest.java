@@ -201,6 +201,11 @@ class PlanRunTest {
         }
 
         @Override
+        public void answered() {
+            told.add("answered");
+        }
+
+        @Override
         public Optional<String> words(Element element) {
             return Optional.ofNullable(words.get(element));
         }
@@ -878,7 +883,8 @@ class PlanRunTest {
 
         game.at = "PHONE";
         run.round();
-        assertEquals(List.of("needs-you phone", "needs-you phone"), game.told, "told again on a new arrival");
+        assertEquals(List.of("needs-you phone", "answered", "needs-you phone"), game.told,
+                "answered once it left, told again on a new arrival");
     }
 
     /**
@@ -905,5 +911,9 @@ class PlanRunTest {
         game.words.put(number, "17");
         run.round();
         assertEquals(List.of("needs-you phone 64", "needs-you phone 17"), game.told, "a new number told again");
+
+        game.at = "HOME";
+        run.round();
+        assertEquals("answered", game.told.getLast(), "leaving the screen takes the words back");
     }
 }
