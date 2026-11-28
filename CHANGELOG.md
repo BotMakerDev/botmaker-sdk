@@ -19,6 +19,8 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **The assistant's `scroll` works on an emulator** (2026-11-28): it swipes 120 pixels per notch at the point, as a
+  run scrolls one, instead of refusing with "a scroll needs try_statement".
 - **The assistant walks to a row it picks by a parameter** (2026-11-27): `save_element` with a `shape` and `as:
   button` saves the row as a repeated button too, `Button.of(Elements.RECENT_APP).repeated()`. `edit_map way_pick`
   gives a way in through that button a `Pick.where(Shapes.RecentApp::name, Choices::app)`, adding the run parameter

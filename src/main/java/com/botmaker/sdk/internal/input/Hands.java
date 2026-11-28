@@ -200,9 +200,10 @@ public sealed interface Hands permits Hands.InSession, Hands.OnEmulator, Hands.O
             if (submits && emulator.base() instanceof EmulatorSource device) device.key(EmulatorSource.KEYCODE_ENTER);
         }
 
+        /** A swipe per notch, as a run scrolls an emulator: it has no wheel (2026-11-28). */
         @Override
         public void scroll(int x, int y, int amount) {
-            throw new UnsupportedOperationException("The emulator takes clicks here; a scroll needs try_statement.");
+            emulator.scroll(new Point(x, y), amount);
         }
 
         @Override
