@@ -253,7 +253,8 @@ The game's structure lives in the bot, as Java: the `Screens` class beside `Sdk.
   and a row a `RowShapes.Row` of named values. `edit_map set_clue` turns an element's words into `containing`, for a
   label holding a count of the user's. The explore crew's Reader is taught to tell such data apart, and
   `list_elements screen` marks rows the shot lacks.
-- **`Strip`** (a field of the screen): some of a screen's buttons in one list that scrolls or column whose slots
+- **`Strip`** (a field of the screen; deprecated 2026-11-28 for an area holding its members, see *Scrolling areas*):
+  some of a screen's buttons in one list that scrolls or column whose slots
   shift, named by their pictures and its `Scroll` — never by a rectangle (the user's call, 2026-10-16, after Home's
   left column over a moving fight). A member is looked for anywhere in the band its members were cut in
   (`Reach.band`: their places, grown by the largest).
@@ -312,7 +313,50 @@ The game's structure lives in the bot, as Java: the `Screens` class beside `Sdk.
   way past the file's lock (Studio's `ManagedRenames`), so `Screens.MARKET` renamed anywhere renames its class too.
   The shot stays where its Java names it.
 
-## Trees (`api/screens/Tree`, the user's calls of 2026-10-17)
+## Scrolling areas (`api/screens/Scrolling`, spec `../docs/superpowers/specs/2026-11-28-screen-areas-design.md` in the umbrella)
+
+A screen is a part that stays and zero or more areas that scroll, the same for an Android app, a website and a game
+drawn as pictures (the user's rule of 2026-11-28: a screen's structure is BotMaker's own, a UI tree only one finder).
+
+- **`Scrolling`** is an input, a `public final` field of its screen: its box (`Area`, measured from a picture of the part
+  that stays, or `Area.ofFrame(x, y, w, h)` in fractions of the frame for a screen that is all area), how it scrolls
+  (`Scroll`), its `Axes` (vertical when not said, `BOTH` for a research tree), its whole content's shot
+  (`content("screens/SETTINGS@list.png")`), that content's size in boxes (`wide`, `tall`), `endless()` when the survey
+  saw no end, and an `element` that finds the list in an app's tree, a finder beside the box. Its traits are its parts'
+  defaults.
+- **A part inside** says where its centre sits in the content, across and down in boxes, never pixels:
+  `Button.of(Pictures.ABOUT_PHONE).in(Inside.of(list, 0.5, 2.7))`, written below the area's field. A density change
+  keeps the place. A marker inside an area is refused at write time: it scrolls away, so a screen is told by what
+  stays only.
+- **Held pictures** (`holding(List)`): an area may hold pictures with no place yet. A run looks for one by scrolling,
+  as for a strip's member, with the area's traits (`MapScreen.held` makes that strip). `survey_area` places each held
+  picture it finds on the content and lets it go; a cut placed inside the area another way (`AreaPlaces.below`), or a
+  strip written over it, lets it go too. An area whose last picture goes stays.
+- **Stitching** (`internal/screens/Stitch`, pure): frames in, one content picture and each crop's place out. Each frame
+  is cropped to the box and placed against the one before by `FrameShift`; a two-way area goes in rows. The end is
+  the first scroll that moved less than a quarter of a step; with none within `most` scrolls the area is endless.
+  Pixels the same at one place of every crop (a floating button) are no content.
+- **Surveying** (`internal/screens/AreaSurvey`, `plugin/assist/AreaTools`): `survey_area {screen}` scrolls once to find
+  the box by what moved and what stayed, scrolls to the end and back, saves the content beside the screen's shot,
+  writes the field (one history step) and lists each line of text the content holds with its place. 🗺's ⋯ Screen ▸
+  *Survey a scrolling area…* is the hand path.
+- **Placing** (`plugin/assist/AreaPlaces`): `save_element` and `crop_pictures` on a surveyed area match the box's view on
+  the content and write the part's `.in(…)` place there, so a row alike to others is placed at its own row.
+  `read_map` checks such a part on the content, not on the screen's shot.
+- **The walk** (`internal/screens/AreaWalk`): before a part placed in an area is pressed, the box's crop is matched on
+  the content to say where the view is (else the last place plus each scroll's `FrameShift`), and the area is scrolled
+  by the difference, one scroll at a time, the game let settle between. It reads pixels only. `try_input` and
+  `go_to_screen` walk the same way.
+- **🗺** (layout B, `plugin/map/AreaScroll`): the panel draws a surveyed area's content over its box on the shot,
+  scrolled in place by the wheel with a thin bar showing where, each placed part boxed at its place; the picked part's
+  Where says its area, place and finder. Only areas one box wide are drawn so for now.
+- **Strip and Tree go** (`@Deprecated(forRemoval = true)`, rules in `plugin/Migrations`): a strip is an area over the
+  frame holding its members, a tree one both ways holding its nodes' pictures, a node its picture; a tree's links and
+  offsets are dropped. `edit_map group` writes an area named after its first button (`tavernArea`). A tree turned
+  into an area scrolls one way only until it is surveyed. `TreeMeasure`, `TreeView` and `edit_map link` still read
+  trees only.
+
+## Trees (`api/screens/Tree`, the user's calls of 2026-10-17; deprecated 2026-11-28 for an area, above)
 
 - **`Tree`** is an input: linked nodes, each a `Button` field of the one screen it is on, that scroll in two
   dimensions (a research tree). It is generic: another game's tree may have no levels, locks or scroll. It declares
