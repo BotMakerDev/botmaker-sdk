@@ -199,6 +199,9 @@ public final class ElementNames {
                 Words words = Words.of(held.get());
                 return Optional.of(element == null ? Element.byHolding(words) : element.holding(words));
             }
+            // A field with nothing of its own (a web page's password input) is told by being one: the screen's one.
+            if (element == null && node.has(Trait.PASSWORD)) return Optional.of(Element.passwordField());
+            if (element == null && ElementMatch.isField(node)) return Optional.of(Element.textField());
             return Optional.ofNullable(element);
         }
 

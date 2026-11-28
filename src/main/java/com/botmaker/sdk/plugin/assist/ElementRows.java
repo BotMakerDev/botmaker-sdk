@@ -6,6 +6,7 @@ package com.botmaker.sdk.plugin.assist;
 import com.botmaker.sdk.api.screens.Element;
 import com.botmaker.sdk.api.text.Words;
 import com.botmaker.sdk.plugin.assist.ElementNames.Named;
+import com.botmaker.shared.emulator.tree.Trait;
 import com.botmaker.shared.emulator.tree.UiNode;
 import com.botmaker.shared.emulator.tree.UiTree;
 
@@ -186,6 +187,10 @@ public final class ElementRows {
      */
     private static String said(ElementKind kind, UiNode node, UiTree tree) {
         String own = words(node);
+        // A field with no words of its own is said by what it is, which save_element names it by.
+        if (own.isEmpty() && kind == ElementKind.FIELD) {
+            return node.has(Trait.PASSWORD) ? "password field" : "text field";
+        }
         if (!own.isEmpty() || kind != ElementKind.TOGGLE) return own;
         for (UiNode up = tree.parentOf(node); up != null; up = tree.parentOf(up)) {
             if (isList(up)) return "";

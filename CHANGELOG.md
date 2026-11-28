@@ -24,6 +24,10 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
   typed by BotMaker's sign-in door on the instance the bot reads. The tool reads no parameter of the bot: such a field
   pressed with neither is refused instead of clicked untyped and recorded wrong, text into a secret field and a secret
   into a plain one are refused too (`ActTools.Typing`, `typingRefusal`).
+- **A field with no id, words or label is listed and saved** (2026-11-28, `ElementNames`, `ElementRows`): Google's
+  sign-in password input on Waydroid was dropped from list_elements, so it could not be saved. It is now the screen's
+  one password field (`Element.passwordField()`), or text field, and listed as `"password field"` or `"text field"`,
+  the words save_element takes.
 - **A Google account its instance holds already is dealt last** (2026-11-28, the user's call, `AccountPool.left`):
   the Google sign-in bot is dealt one Android lacks first, signing in one it holds doing nothing.
 - **The 🗺 Screens window comes back after a reload** (2026-11-28, `SdkWindows`, `ScreenMap.reopen`): a dev Reload

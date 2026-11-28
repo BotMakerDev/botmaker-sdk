@@ -59,7 +59,8 @@ class ElementRowsTest {
         assertEquals(1, rows.stream().filter(r -> r.kind() == ElementKind.TEXT).count(),
                 "the detail pane's title is a text; the master row's own label is not");
         assertEquals(ElementKind.TOGGLE, row(rows, "Toggle \"Wi‑Fi\"").kind());
-        assertEquals(ElementKind.FIELD, row(rows, "Text field").kind());
+        assertEquals(ElementKind.FIELD, row(rows, "Text field \"password field\"").kind(),
+                "a field with no words is said by what it is, which save_element finds it by");
     }
 
     /** A click on a row's label picks the row: its nearest tappable node from there up. */

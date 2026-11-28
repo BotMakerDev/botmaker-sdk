@@ -48,6 +48,28 @@ class ElementNamesTest {
         return tree.all().stream().filter(which).toList().get(nth);
     }
 
+    /**
+     * A web page's password field with no id, words or label (Google's sign-in, Waydroid 2026-11-28) is the screen's
+     * one password field: named so, and listed as one, rather than dropped.
+     */
+    @Test
+    void aLonePasswordFieldWithNoWordsIsThePasswordField() {
+        String xml = "<hierarchy rotation=\"0\"><node index=\"0\" text=\"\" resource-id=\"\" class=\"android.webkit"
+                + ".WebView\" package=\"com.google.android.gms\" content-desc=\"\" checkable=\"false\" checked=\"false\""
+                + " clickable=\"false\" enabled=\"true\" focusable=\"true\" focused=\"false\" scrollable=\"false\""
+                + " long-clickable=\"false\" password=\"false\" selected=\"false\" bounds=\"[0,0][1080,1920]\">"
+                + "<node index=\"0\" text=\"\" resource-id=\"\" class=\"android.widget.EditText\""
+                + " package=\"com.google.android.gms\" content-desc=\"\" checkable=\"false\" checked=\"false\""
+                + " clickable=\"true\" enabled=\"true\" focusable=\"true\" focused=\"true\" scrollable=\"false\""
+                + " long-clickable=\"false\" password=\"true\" selected=\"false\" bounds=\"[63,570][1017,715]\"/>"
+                + "</node></hierarchy>";
+        UiTree page = UiTree.parse(xml).app("com.google.android.gms");
+        UiNode field = node(page, n -> n.has(Trait.PASSWORD), 0);
+        assertEquals(Element.passwordField(), name(field, page).element());
+        assertTrue(ElementRows.of(page).stream().anyMatch(row -> row.node() == field
+                && row.words().equals("password field")), ElementRows.of(page).toString());
+    }
+
     private static Named name(UiNode picked, UiTree tree) {
         Named named = ElementNames.name(picked, tree, Words::of).orElseThrow();
         assertFinds(picked, named, tree);
