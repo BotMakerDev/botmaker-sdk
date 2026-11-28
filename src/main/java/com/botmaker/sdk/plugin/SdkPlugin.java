@@ -100,6 +100,7 @@ public final class SdkPlugin extends DeclaredPlugin {
                 .runs(SdkRuns.class)
                 .companions(SdkCompanions.class)
                 .views(SdkViews.class)
+                .reopen(SdkWindows.class)
                 .pools(SdkPools.class));
     }
 

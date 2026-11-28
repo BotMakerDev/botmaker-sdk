@@ -554,7 +554,8 @@ public final class ScreenMap {
         }
         ScreenMap map = new ScreenMap(services, true);
         Stage stage = Modals.window(services, Modals.owner(services),
-                Modals.Frame.modeless("Screens", 1180, 720, LEAST_WIDTH, 460), (BorderPane) map.windowNode());
+                Modals.Frame.modeless("Screens", 1180, 720, LEAST_WIDTH, 460), (BorderPane) map.windowNode(),
+                map::reopenKey);
         map.window = stage;
         // On the window, so the keys work wherever its focus is; the overlay's pane leaves them to Studio's.
         stage.addEventHandler(KeyEvent.KEY_PRESSED, key -> HistoryKeys.handle(key, map::step));
@@ -571,6 +572,36 @@ public final class ScreenMap {
         });
         stage.show();
         map.start(constant);
+    }
+
+    /** The first word of the window's key ({@link #reopenKey}): {@code screens <view> [<screen>]}. */
+    private static final String REOPEN = "screens";
+
+    /** What a rebind reopens this window on (2026-11-28): the rail's view and the screen picked. */
+    private String reopenKey() {
+        return REOPEN + " " + viewShown().name() + (selected == null ? "" : " " + selected);
+    }
+
+    /**
+     * The Screens window a rebind of the plugin closed, opened again on the view and screen it showed
+     * ({@code Dialogs.keep}); false for a key that is not this window's.
+     */
+    public static boolean reopen(String key, StudioServices services) {
+        String[] parts = key == null ? new String[0] : key.split(" ");
+        if (parts.length < 2 || !parts[0].equals(REOPEN)) return false;
+        ScreensRail.View view;
+        try {
+            view = ScreensRail.View.valueOf(parts[1]);
+        } catch (IllegalArgumentException gone) {
+            view = ScreensRail.View.MAP;                // a view a later SDK dropped: the map
+        }
+        Path project = services.projectDir();
+        // One the user opened since is theirs: left on what it shows.
+        if (project != null && OPEN.containsKey(project)) return true;
+        open(services, parts.length > 2 ? parts[2] : null);
+        ScreenMap shown = project == null ? null : OPEN.get(project);
+        if (shown != null && view != ScreensRail.View.MAP) shown.showView(view);
+        return true;
     }
 
     /** The overlay editor's tab: the map without its side, and a button opening the window. */

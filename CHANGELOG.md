@@ -19,6 +19,9 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **The 🗺 Screens window comes back after a reload** (2026-11-28, `SdkWindows`, `ScreenMap.reopen`): a dev Reload
+  or a rebuilt SDK jar closes it before the old classes go and opens it again on the view and screen it showed,
+  instead of leaving a window that failed at its next view (`NoClassDefFoundError: GoalsView`).
 - **The assistant lists and edits goals** (2026-11-28): `list_goals` says each goal's check; `edit_goals` makes a goal
   a sign-in check (`Goal.of(Accounts.signedIn(Account::login))`) or deletes one. A reference to the SDK's `Account`
   (a goal's, a field's `typesParameter`) is now written with its import.
