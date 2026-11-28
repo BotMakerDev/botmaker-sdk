@@ -11,15 +11,12 @@ import com.botmaker.sdk.api.screens.Button;
 import com.botmaker.sdk.api.screens.Input;
 import com.botmaker.sdk.api.screens.Inside;
 import com.botmaker.sdk.api.screens.Scrolling;
-import com.botmaker.sdk.api.vision.ImageFinder;
 import com.botmaker.sdk.api.vision.ImageTemplate;
-import com.botmaker.sdk.api.vision.MatchResult;
 import com.botmaker.sdk.internal.bot.BotConstants;
-import com.botmaker.sdk.internal.capture.StillSource;
+import com.botmaker.sdk.internal.screens.AreaWalk;
 import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.Reach;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
-import com.botmaker.sdk.internal.vision.Images;
 
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
@@ -40,12 +37,6 @@ import java.util.Optional;
  */
 final class AreaPlaces {
 
-    /**
-     * The score the box's whole view must reach on the content, at most: a floating button the stitch left out of the
-     * content still shows on the frame.
-     */
-    static final double VIEW_SCORE = 0.8;
-
     private AreaPlaces() {}
 
     /** A part's area field and its place in that area's content. */
@@ -53,7 +44,8 @@ final class AreaPlaces {
 
     /**
      * The area of {@code screen} (the screen {@code constant}) that holds {@code part}, the part's box on {@code frame},
-     * and its place in that area's content, the view matched at {@code confidence} (at most {@link #VIEW_SCORE});
+     * and its place in that area's content, the view matched at {@code confidence} (at most
+     * {@link AreaWalk#VIEW_SCORE});
      * empty when no surveyed area's box holds it, or the view is not on the content (rows the survey did not see).
      */
     static Optional<Placed> of(Reach reach, Path resources, double confidence, String constant, MapScreen screen,
@@ -66,7 +58,8 @@ final class AreaPlaces {
             if (box.isEmpty() || !box.get().contains(centre)) continue;
             Optional<BufferedImage> content = read(resources.resolve(area.content()));
             if (content.isEmpty()) continue;
-            Optional<Point> view = viewOn(frame, box.get(), content.get(), Math.min(confidence, VIEW_SCORE));
+            Optional<Point> view = AreaWalk.view(frame, box.get(), content.get(),
+                    Math.min(confidence, AreaWalk.VIEW_SCORE));
             if (view.isEmpty()) continue;
             int x = view.get().x() + centre.x() - box.get().x();
             int y = view.get().y() + centre.y() - box.get().y();
@@ -75,22 +68,6 @@ final class AreaPlaces {
             return Optional.of(new Placed(held.getKey(), inside));
         }
         return Optional.empty();
-    }
-
-    /**
-     * Where {@code box}'s view on {@code frame} sits on {@code content}, its top left in the content's pixels, matched
-     * as a picture is at {@code score}; empty when it is not there.
-     */
-    static Optional<Point> viewOn(BufferedImage frame, Rect box, BufferedImage content, double score) {
-        if (box.width() > content.getWidth() || box.height() > content.getHeight()) return Optional.empty();
-        ImageTemplate view = ImageTemplate.of("view", Images.cut(frame, box));
-        try {
-            MatchResult best = ImageFinder.bestMatch(view, new StillSource(content));
-            return best.isFound() && best.confidence() >= score
-                    ? Optional.of(new Point(best.rect().x(), best.rect().y())) : Optional.empty();
-        } finally {
-            view.close();
-        }
     }
 
     /**

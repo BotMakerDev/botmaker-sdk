@@ -512,6 +512,10 @@ final class MapTools {
             // A member of a strip out of view is scrolled to first, as a run scrolls to it.
             ToolReach.of(context).ifPresent(reach -> reach.look()
                     .ifPresent(frame -> reach.inView(button, strip.get(), pick, frame)));
+        } else if (notches == 0 && button != null && MapScreen.insideOf(button) != null) {
+            // A part placed in a surveyed area and out of view is walked to first, as a run walks to it.
+            ToolReach.of(context).ifPresent(reach -> reach.look()
+                    .ifPresent(frame -> reach.inArea(button, null, pick, frame)));
         }
         // A hotkey of the map is pressed as it is written, held when it is.
         Combo keys = base instanceof Hotkey hotkey ? hotkey.combo() : key.orElse(null);

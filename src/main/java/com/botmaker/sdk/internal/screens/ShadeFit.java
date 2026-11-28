@@ -758,7 +758,7 @@ public final class ShadeFit {
     }
 
     /** {@code mat}'s pixels, one, three or four channels as decoded (grey, BGR, BGRA), as ARGB. */
-    private static BufferedImage image(Mat mat) {
+    static BufferedImage image(Mat mat) {
         int channels = mat.channels();
         byte[] data = new byte[(int) mat.total() * channels];
         mat.get(0, 0, data);

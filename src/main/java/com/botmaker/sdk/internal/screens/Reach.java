@@ -21,6 +21,7 @@ import com.botmaker.sdk.api.screens.ShapeField;
 import com.botmaker.sdk.api.screens.Gesture;
 import com.botmaker.sdk.api.screens.Hotkey;
 import com.botmaker.sdk.api.screens.Input;
+import com.botmaker.sdk.api.screens.Inside;
 import com.botmaker.sdk.api.screens.Look;
 import com.botmaker.sdk.api.screens.Order;
 import com.botmaker.sdk.api.screens.Pick;
@@ -41,7 +42,9 @@ import com.botmaker.sdk.api.vision.ImageTemplate;
 import com.botmaker.sdk.internal.ocr.LineMatch;
 import com.botmaker.sdk.internal.ocr.OcrEngine;
 import com.botmaker.sdk.internal.vision.DigitReader;
+import com.botmaker.sdk.internal.vision.TemplateCache;
 import com.botmaker.shared.emulator.tree.UiNode;
+import org.opencv.core.Mat;
 
 import java.awt.image.BufferedImage;
 import java.time.Duration;
@@ -990,11 +993,53 @@ public interface Reach {
                 if (button.repeats() && pick != null && pick.mode() == Pick.Mode.EACH) {
                     yield performEach(button, strip, pick, frame);
                 }
-                Optional<Seen> seen = inView(button, strip, pick, frame);
+                BufferedImage on = inArea(button, strip, pick, frame);
+                Optional<Seen> seen = inView(button, strip, pick, on);
                 if (seen.isEmpty() || seen.get().state().blocks()) yield false;
-                yield press(button, seen.get().place(), frame);
+                yield press(button, seen.get().place(), on);
             }
         };
+    }
+
+    /**
+     * {@code frame}, or the frame once the surveyed area {@code button} is placed in ({@code .in(…)}) is walked to its
+     * place ({@link AreaWalk}) when it does not show yet (2026-11-28); {@code frame} when it shows, sits in no area,
+     * or the walk could not bring it. {@code strip} and {@code pick} are how it is seen, null for none.
+     */
+    default BufferedImage inArea(Button button, Strip strip, Pick pick, BufferedImage frame) {
+        Inside in = MapScreen.insideOf(button);
+        // A pick chooses among copies the walk cannot tell apart: its one place is the surveyed copy's.
+        if (in == null || pick != null) return frame;
+        Optional<Scrolling> area = in.area() instanceof Scrolling run ? Optional.of(run) : area(in.area());
+        if (area.isEmpty() || !area.get().isMapped()) return frame;
+        if (seen(button, strip, pick, frame).isPresent()) return frame;
+        return content(area.get()).flatMap(whole -> AreaWalk.to(this, area.get(), in, frame, whole)).orElse(frame);
+    }
+
+    /**
+     * The area {@code named} refers to, for a part an editor read, whose {@code in} names its area's field rather than
+     * holding it; empty here, where a run's part holds the area itself.
+     */
+    default Optional<Scrolling> area(Input named) {
+        return Optional.empty();
+    }
+
+    /**
+     * The whole content a survey saved of {@code area}, read as a run reads a picture; empty when it was not surveyed
+     * or the picture does not read.
+     */
+    default Optional<BufferedImage> content(Scrolling area) {
+        if (!area.isMapped()) return Optional.empty();
+        try {
+            Mat mat = TemplateCache.load(area.content());
+            try {
+                return Optional.of(ShadeFit.image(mat));
+            } finally {
+                mat.release();
+            }
+        } catch (RuntimeException unread) {
+            return Optional.empty();
+        }
     }
 
     /** {@link #perform} of a repeated button on every copy. */

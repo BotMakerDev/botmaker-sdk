@@ -34,7 +34,10 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
   readout `save_element` saves, and a button `crop_pictures` cuts, inside a surveyed area is written with its
   `.in(…)` place, found by matching the area's view on its content, and is written below the area's field. `read_map` checks such a part on that content, so a row
   below the fold is no longer "not on its shot", and `list_elements` reads the content's words too.
-  `edit_map remove_marker` now takes one element marker off a screen told by several.
+  `edit_map remove_marker` now takes one element marker off a screen told by several. A run presses such a part out
+  of view by walking to it: the area's view is found on its content and the area scrolled by the difference, a
+  scroll at a time, until the part's place shows inside the box; `try_input` and `go_to_screen` walk to it the same
+  way.
 - **The assistant's `scroll` works on an emulator** (2026-11-28): it swipes 120 pixels per notch at the point, as a
   run scrolls one, instead of refusing with "a scroll needs try_statement".
 - **The assistant walks to a row it picks by a parameter** (2026-11-27): `save_element` with a `shape` and `as:
