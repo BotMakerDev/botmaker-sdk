@@ -6,6 +6,7 @@ package com.botmaker.sdk.plugin.assist;
 import com.botmaker.plugin.api.assist.AssistantTool;
 import com.botmaker.plugin.api.assist.ToolSchema;
 import com.botmaker.sdk.plugin.map.MapReport;
+import com.botmaker.sdk.plugin.plan.PlanTools;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 
@@ -44,9 +45,11 @@ class SdkToolBudgetTest {
      * on 2026-11-27, at 47,549 after their wording was cut, when edit_map took way_pick (a row a parameter picks)
      * and set_clue (an element found by part of its text). Raised to 48,700 on 2026-11-28, at 48,246 after its
      * wording was cut, when survey_area came for scrolling areas. Raised to 49,500 on 2026-11-28, at 49,322 after
-     * their wording was cut, when list_goals and edit_goals came (a sign-in goal, a delete).
+     * their wording was cut, when list_goals and edit_goals came (a sign-in goal, a delete). Raised to 51,500 on
+     * 2026-11-29, at about 51,000 after their wording was cut, when edit_plan came (an action, a plan, a tier, first)
+     * and edit_goals took done and fact, any goal a bot writes.
      */
-    static final int CEILING = 49_500;
+    static final int CEILING = 51_500;
 
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final String FROM = " (from BotMaker SDK)";
@@ -54,7 +57,7 @@ class SdkToolBudgetTest {
     @Test
     void theSdksToolsStayWithinTheirBudget() throws Exception {
         List<Cost> costs = new ArrayList<>();
-        for (AssistantTool<?> tool : SdkAssist.and(MapReport.TOOLS)) {
+        for (AssistantTool<?> tool : SdkAssist.and(MapReport.TOOLS, PlanTools.TOOLS)) {
             costs.add(new Cost("sdk_" + tool.name(), tool.description().length() + FROM.length(),
                     JSON.writeValueAsString(schema(tool.schema().fields(), tool.schema().actions())).length()));
         }

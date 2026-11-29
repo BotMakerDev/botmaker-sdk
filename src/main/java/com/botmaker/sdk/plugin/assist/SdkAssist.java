@@ -27,7 +27,7 @@ public final class SdkAssist {
     /** Every tool, by group, each timed ({@link ToolTiming}). */
     public static final List<AssistantTool<?>> ALL = join(LookTools.TOOLS, ActTools.TOOLS, PictureTools.TOOLS,
             ElementTools.TOOLS, TagTools.TOOLS, SetupTools.TOOLS, NotesTools.TOOLS, MapTools.TOOLS,
-            MapEdits.TOOLS, AreaTools.TOOLS, ExploreTools.TOOLS, GoalTools.TOOLS);
+            MapEdits.TOOLS, AreaTools.TOOLS, ExploreTools.TOOLS);
 
     /**
      * How a bot on the SDK is laid out, said to the assistant beside these tools: a bot is its screen map, the
@@ -79,8 +79,9 @@ public final class SdkAssist {
 
     private SdkAssist() {}
 
-    /** {@link #ALL} and {@code more}, tools of a package this one cannot name (the map's), each timed alike. */
-    public static List<AssistantTool<?>> and(List<AssistantTool<?>> more) {
+    /** {@link #ALL} and {@code more}, tools of packages this one cannot name (the map's, the plan's), each timed alike. */
+    @SafeVarargs
+    public static List<AssistantTool<?>> and(List<AssistantTool<?>>... more) {
         List<AssistantTool<?>> all = new ArrayList<>(ALL);
         all.addAll(join(more));
         return List.copyOf(all);

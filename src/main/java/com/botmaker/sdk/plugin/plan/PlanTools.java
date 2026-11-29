@@ -1,0 +1,282 @@
+// SPDX-FileCopyrightText: 2026 LiQiyeDev
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+
+package com.botmaker.sdk.plugin.plan;
+
+import com.botmaker.plugin.api.StudioServices;
+import com.botmaker.plugin.api.assist.AgentContext;
+import com.botmaker.plugin.api.assist.AgentReply;
+import com.botmaker.plugin.api.assist.AssistantTool;
+import com.botmaker.plugin.api.assist.Describe;
+import com.botmaker.plugin.api.source.PluginValues;
+import com.botmaker.plugin.api.source.PluginValues.Member;
+import com.botmaker.sdk.api.plan.Goal;
+import com.botmaker.sdk.api.screens.Condition;
+import com.botmaker.sdk.api.screens.Do;
+import com.botmaker.sdk.api.screens.Input;
+import com.botmaker.sdk.internal.bot.SdkValues;
+import com.botmaker.sdk.internal.params.ParamCheck;
+import com.botmaker.sdk.internal.screens.MapScreen;
+import com.botmaker.sdk.internal.screens.ScreenGraph;
+import com.botmaker.sdk.internal.signin.SignedInCheck;
+import com.botmaker.sdk.plugin.assist.FxCall;
+import com.botmaker.sdk.plugin.assist.ScreenEdits;
+import com.botmaker.sdk.plugin.pictures.ScreenMapRead;
+import com.botmaker.sdk.plugin.plan.GoalsViewModel.Mark;
+import com.botmaker.sdk.plugin.plan.PlanEdits.Shortcut;
+import com.botmaker.sdk.plugin.types.ScreenTypes;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
+import java.util.regex.Pattern;
+
+import static com.botmaker.sdk.plugin.assist.ScreenEdits.NOT_WRITTEN;
+
+/**
+ * The assistant's goals and plans (2026-11-28, here since 2026-11-29 so {@code assist} names no {@code plan}): the
+ * bot's {@code Goals} listed; a goal made a sign-in check ({@code Goal.of(Accounts.signedIn(Account::login))}), done
+ * once an action went through ({@code Goal.done(() -> Screens.X.field)}) or a test of a fact of the bot
+ * ({@code Goal.of(Need.is(Progress::guildJoined))}), or deleted; and what serves them: a screen's action pressing one
+ * of its inputs, a plan, a goal's tier, an action tried first. Each write is one step of Studio's history, as the 🎯
+ * Goals window's are ({@link PlanWrites}). A goal written by hand the editor cannot read is listed as such and left
+ * alone.
+ */
+public final class PlanTools {
+
+    /** One edit of the bot's goals. */
+    sealed interface Edit {
+    }
+
+    @Describe("make the goal hold while Android holds the parameter's account")
+    record SignedIn(@Describe("UPPER_SNAKE") String goal,
+                    @Describe("the address's parameter, a method reference: Account::login") String parameter)
+            implements Edit {
+    }
+
+    @Describe("make the goal done once a screen's action went through")
+    record Done(String goal, String screen, @Describe("the action's field") String field)
+            implements Edit {
+    }
+
+    @Describe("make the goal a test of a fact the bot reads")
+    record Fact(String goal,@Describe("method reference: Progress::gold") String fact,
+                @Describe("at_least, at_most, above, below, equal_to, is or not") String test,
+                @Describe("none for is and not") String limit) implements Edit {
+    }
+
+    @Describe("delete a goal; refused while anything uses it")
+    record Delete(String goal) implements Edit {
+    }
+
+    /** One edit of what serves the goals. */
+    sealed interface PlanEdit {
+    }
+
+    @Describe("a screen's action pressing one of its inputs, serving a goal")
+    record Press(String screen, @Describe("the input's field") String input,
+                 @Describe("the action's new field") String name, String goal) implements PlanEdit {
+    }
+
+    @Describe("a new plan, its one tier the goal")
+    record NewPlan(String plan, String goal) implements PlanEdit {
+    }
+
+    @Describe("move a plan's goal into a tier, from 1, or a new tier there")
+    record Tier(String plan, String goal, int tier, boolean newTier) implements PlanEdit {
+    }
+
+    @Describe("try a screen's action first among those serving its goals")
+    record First(String screen, @Describe("the action's field") String field) implements PlanEdit {
+    }
+
+    public static final List<AssistantTool<?>> TOOLS = List.of(
+            AssistantTool.named("list_goals")
+                    .describedAs("The bot's goals, each with what it checks")
+                    .takesNothing().handledBy(PlanTools::list),
+            AssistantTool.named("edit_goals")
+                    .describedAs("Writes a goal: signed in, done after an action, a fact's test; or deletes one")
+                    .takesOneOf(Edit.class).handledBy(PlanTools::edit),
+            AssistantTool.named("edit_plan")
+                    .describedAs("Writes what serves the goals: a screen's action, a plan, a tier")
+                    .takesOneOf(PlanEdit.class).handledBy(PlanTools::plan));
+
+    private static final Pattern NAME = Pattern.compile("[A-Z][A-Z0-9_]*");
+
+    private PlanTools() {}
+
+    static AgentReply list(AssistantTool.None none, AgentContext context) {
+        return FxCall.call(() -> {
+            PluginValues values = context.services().pluginValues();
+            if (values == null) return AgentReply.refused("Studio has no source tree open.");
+            List<String> lines = new ArrayList<>();
+            for (Member member : values.members(SdkValues.GOALS)) {
+                Optional<Goal> goal = values.open(SdkValues.GOALS, member).flatMap(ctx -> ctx.value(Goal.class));
+                lines.add(member.name() + ": " + goal.map(PlanTools::said).orElse("written by hand"));
+            }
+            return AgentReply.text(lines.isEmpty() ? "No goals yet." : String.join("\n", lines));
+        });
+    }
+
+    static AgentReply edit(Edit edit, AgentContext context) {
+        StudioServices services = context.services();
+        String said = FxCall.call(() -> {
+            if (services.pluginValues() == null) return NOT_WRITTEN + "Studio has no source tree open.";
+            return switch (edit) {
+                case SignedIn in -> !ScreenTypes.isMethod(in.parameter())
+                        ? NOT_WRITTEN + "The parameter is a method reference: Account::login."
+                        : write(services, in.goal(), Goal.of(new SignedInCheck(ScreenTypes.parameterReference(
+                                in.parameter()))), "while " + in.parameter().strip() + "'s account is signed in");
+                case Done done -> done(services, done);
+                case Fact fact -> fact(services, fact);
+                case Delete delete -> delete(services, delete.goal() == null ? "" : delete.goal().strip());
+            };
+        });
+        return answer(said);
+    }
+
+    static AgentReply plan(PlanEdit edit, AgentContext context) {
+        StudioServices services = context.services();
+        String said = FxCall.call(() -> switch (edit) {
+            case Press press -> press(services, press);
+            case NewPlan plan -> !named(plan.plan()) || !named(plan.goal())
+                    ? NOT_WRITTEN + "A plan's and a goal's names are UPPER_SNAKE: SIGN_OUT."
+                    : goal(services, plan.goal()).isEmpty() ? NOT_WRITTEN + "No goal Goals." + plan.goal() + "."
+                    : PlanWrites.addPlan(services, plan.plan(), plan.goal());
+            case Tier tier -> tier.tier() < 1 ? NOT_WRITTEN + "A tier is counted from 1."
+                    : !named(tier.plan()) || !named(tier.goal())
+                    ? NOT_WRITTEN + "A plan's and a goal's names are UPPER_SNAKE: SIGN_OUT."
+                    : goal(services, tier.goal()).isEmpty() ? NOT_WRITTEN + "No goal Goals." + tier.goal() + "."
+                    : PlanWrites.setTier(services, tier.plan(), tier.goal(), tier.tier() - 1, tier.newTier());
+            case First first -> find(ScreenMapRead.read(services), first.screen())
+                    .map(constant -> PlanWrites.setMark(services, constant, first.field(), Mark.FIRST))
+                    .orElse(NOT_WRITTEN + "No screen " + first.screen() + " on the map.");
+        });
+        return answer(said);
+    }
+
+    private static AgentReply answer(String said) {
+        return said.startsWith(NOT_WRITTEN) ? AgentReply.refused(said) : AgentReply.text(said);
+    }
+
+    /** {@code Goal.done(() -> Screens.<screen>.<field>)}, the action one of the map's. */
+    private static String done(StudioServices services, Done done) {
+        ScreenGraph graph = ScreenMapRead.read(services);
+        Optional<String> constant = find(graph, done.screen());
+        if (constant.isEmpty()) return NOT_WRITTEN + "No screen " + done.screen() + " on the map.";
+        boolean action = graph.screen(constant.get()).map(s -> s.actions().containsKey(done.field())).orElse(false);
+        if (!action) return NOT_WRITTEN + done.screen() + " has no action " + done.field() + ".";
+        return write(services, done.goal(), Goal.done(PlanEdits.reference(constant.get(), done.field())),
+                "once " + constant.get() + "." + done.field() + " went through");
+    }
+
+    /** {@code Goal.of(Need.…(fact, limit))}, as the 🎯 Goals window's need writes it. */
+    private static String fact(StudioServices services, Fact fact) {
+        if (!ScreenTypes.isMethod(fact.fact())) return NOT_WRITTEN + "A fact is a method reference: Progress::gold.";
+        Shortcut shortcut;
+        try {
+            shortcut = Shortcut.valueOf(fact.test().strip().toUpperCase(Locale.ROOT));
+        } catch (RuntimeException none) {
+            return NOT_WRITTEN + "The test is at_least, at_most, above, below, equal_to, is or not.";
+        }
+        Object limit = null;
+        if (shortcut.takesLimit()) {
+            if (fact.limit() == null || fact.limit().isBlank()) return NOT_WRITTEN + "That test takes a limit.";
+            String text = fact.limit().strip();
+            limit = text.matches("-?\\d{1,9}") ? Integer.valueOf(text) : text;
+        }
+        return write(services, fact.goal(), PlanEdits.fromNeed(fact.fact().strip(), shortcut, limit),
+                "while " + fact.fact().strip() + " " + shortcut.label() + (limit == null ? "" : " " + limit));
+    }
+
+    /** {@code goal} as the constant {@code name} of {@code Goals}, new or rewritten. */
+    private static String write(StudioServices services, String name, Goal goal, String holds) {
+        String constant = name == null ? "" : name.strip();
+        if (!named(constant)) return NOT_WRITTEN + "A goal's name is UPPER_SNAKE: SIGNED_IN.";
+        PluginValues values = services.pluginValues();
+        Member member = Member.of(constant);
+        boolean had = values.members(SdkValues.GOALS).contains(member);
+        // The holder first: a Goals class written by hand without its mark is marked, and none at all is written.
+        return said(ScreenEdits.historyStep(services, "Edit Goals." + constant, () -> values.create(SdkValues.GOALS)
+                        .or(() -> values.open(SdkValues.GOALS, member).map(ctx -> ctx.write(goal))
+                                .orElseGet(() -> values.add(SdkValues.GOALS, member, goal)))),
+                "Goals." + constant + (had ? " holds " : " is written, holding ") + holds + ".");
+    }
+
+    /** {@code Do.press(<input>).serves(Goals.<goal>)} as the field {@code name} of the screen. */
+    private static String press(StudioServices services, Press press) {
+        PluginValues values = services.pluginValues();
+        if (values == null) return NOT_WRITTEN + "Studio has no source tree open.";
+        if (press.name() == null || !press.name().matches("[a-z][A-Za-z0-9]*")) {
+            return NOT_WRITTEN + "An action's name is a field's: remove.";
+        }
+        Optional<Goal> goal = named(press.goal()) ? goal(services, press.goal()) : Optional.empty();
+        if (goal.isEmpty()) return NOT_WRITTEN + "No goal Goals." + press.goal() + ".";
+        ScreenGraph graph = ScreenMapRead.read(services);
+        Optional<String> found = find(graph, press.screen());
+        Optional<MapScreen> screen = found.flatMap(graph::screen);
+        if (screen.isEmpty()) return NOT_WRITTEN + "No screen " + press.screen() + " on the map.";
+        Input input = screen.get().inputs().get(press.input());
+        if (input == null) return NOT_WRITTEN + press.screen() + " has no input " + press.input() + ".";
+        if (screen.get().actions().containsKey(press.name()) || screen.get().inputs().containsKey(press.name())) {
+            return NOT_WRITTEN + press.screen() + " has a field " + press.name() + " already.";
+        }
+        if (ScreenMapRead.setup(values, found.get()).isEmpty()) {
+            return NOT_WRITTEN + "Screens." + found.get() + " is written by hand, so it is left as it is.";
+        }
+        Do action = Do.press(input).serves(goal.get());
+        // A new field: writeAction rewrites only one there already, so the screen is written whole, the field added last.
+        return said(ScreenEdits.historyStep(services, "Add " + found.get() + "." + press.name(),
+                        () -> ScreenMapRead.write(values, found.get(), screen.get(),
+                                screen.get().withAction(press.name(), action))),
+                press.screen() + "." + press.name() + " presses " + press.input() + ", serving Goals." + press.goal()
+                        + ".");
+    }
+
+    /** The constant {@code typed} names: the constant itself, or the name the game shows, in any case. */
+    private static Optional<String> find(ScreenGraph graph, String typed) {
+        if (typed == null || typed.isBlank()) return Optional.empty();
+        String wanted = typed.strip();
+        return graph.screens().keySet().stream().filter(c -> c.equalsIgnoreCase(wanted)).findFirst()
+                .or(() -> graph.screens().keySet().stream().filter(c -> graph.shown(c).equalsIgnoreCase(wanted))
+                        .findFirst());
+    }
+
+    private static Optional<Goal> goal(StudioServices services, String name) {
+        return services.pluginValues().open(SdkValues.GOALS, Member.of(name)).flatMap(ctx -> ctx.value(Goal.class));
+    }
+
+    private static boolean named(String name) {
+        return name != null && NAME.matcher(name).matches();
+    }
+
+    private static String delete(StudioServices services, String name) {
+        PluginValues values = services.pluginValues();
+        Member member = Member.of(name);
+        if (!values.members(SdkValues.GOALS).contains(member)) return NOT_WRITTEN + "No goal Goals." + name + ".";
+        return said(ScreenEdits.historyStep(services, "Delete Goals." + name,
+                () -> values.remove(SdkValues.GOALS, member)), "Goals." + name + " is deleted.");
+    }
+
+    /** A goal as the list says it: a sign-in check by its parameter, a done goal, a fact's test, else its type. */
+    private static String said(Goal goal) {
+        if (goal instanceof Goal.Done) return "done once its action went through";
+        if (!(goal instanceof Goal.Of(var check, var when))) return goal.getClass().getSimpleName();
+        String what = check instanceof Condition.Not(Condition inner) ? "not (" + checked(inner) + ")" : checked(check);
+        return when == null ? what : what + ", while " + when.getClass().getSimpleName();
+    }
+
+    /** A sign-in check by its parameter, a fact's test as Need names it ({@code Progress::gold at_least 100}). */
+    private static String checked(Condition check) {
+        if (check instanceof SignedInCheck signedIn) return "signed in to " + ScreenTypes.referenceOf(signedIn.email());
+        if (!(check instanceof ParamCheck need)) return check.getClass().getSimpleName();
+        String test = need.test() == ParamCheck.Test.IS_TRUE ? "is" : need.test().name().toLowerCase(Locale.ROOT);
+        return ScreenTypes.referenceOf(need.when().parameter()) + " " + test
+                + (need.value() == null ? "" : " " + need.value());
+    }
+
+    private static String said(Optional<String> failed, String done) {
+        return failed.map(why -> NOT_WRITTEN + why).orElse(done);
+    }
+}

@@ -19,6 +19,19 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **The assistant writes any goal and what serves it** (2026-11-29). `edit_goals` gains two actions:
+  - `done`: a goal met once a screen's action went through, `Goal.done(() -> Screens.X.field)`;
+  - `fact`: a goal testing a fact the bot reads, `Goal.of(Need.is(Progress::guildJoined))`, by the 🎯 Goals window's
+    shortcuts (`at_least`, `at_most`, `above`, `below`, `equal_to`, `is`, `not`).
+
+  A sign-out or any other bot-specific state is the bot's own fact, not an SDK check. The three goal tools moved
+  to `plugin.plan.PlanTools`. The new tool `edit_plan` writes what the 🎯 Goals window writes:
+  - `press`: a screen's action that presses one of its inputs and serves a goal, `Do.press(input).serves(Goals.X)`;
+  - `new_plan`: a plan;
+  - `tier`: moves a goal into a tier of a plan;
+  - `first`: an action tried first.
+
+  Before this, an assistant could map a bot but not give it work.
 - **An action calls another bot** (2026-11-29): `Do.press(signIn).then(Calls.bot(Bots.GOOGLE_CHOOSE_ACCOUNT))` runs
   the bot your pom links once the press went as the map says, and waits for its end. A call that fails fails the
   press, kept as one that did not work and tried again by its `onFail`; `Navigate.press` answers `LEFT` for it. A
