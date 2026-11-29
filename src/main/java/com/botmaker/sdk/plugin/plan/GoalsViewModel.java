@@ -227,6 +227,7 @@ public final class GoalsViewModel {
                 case IS -> name + " = " + param.value();
                 case IS_TRUE -> name;
                 case IS_SET -> name + " set";
+                case HAS -> name + " has " + ScreenTypes.rowOf(param);
             };
         }
         String source = ScreenTypes.sourceOf(check);

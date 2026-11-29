@@ -96,7 +96,7 @@ public final class ScreenTypes implements TypeHolder {
                 BESIDE_SHAPE, NODE_SHAPE, TREE_SHAPE, SCROLL_SHAPE, SCROLL_DRAG_SHAPE, PICK_FIRST_SHAPE, PICK_NTH_SHAPE, PICK_EACH_SHAPE,
                 PICK_UNTIL_NONE_SHAPE, PICK_UNTIL_SHAPE, PICK_AT_SHAPE, PICK_CELL_SHAPE, PICK_WHERE_SHAPE, WHEN_SHAPE,
                 AT_LEAST_SHAPE,
-                AT_MOST_SHAPE, IS_SHAPE, IS_TRUE_SHAPE, IS_SET_SHAPE, CONDITION_OF_SHAPE, CONDITION_ALL_SHAPE, CONDITION_ANY_SHAPE,
+                AT_MOST_SHAPE, IS_SHAPE, IS_TRUE_SHAPE, IS_SET_SHAPE, HAS_SHAPE, CONDITION_OF_SHAPE, CONDITION_ALL_SHAPE, CONDITION_ANY_SHAPE,
                 CONDITION_XOR_SHAPE, CONDITION_NOT_SHAPE, SIGNED_IN_SHAPE, FIELD_FILLED_SHAPE, FIELD_VALID_SHAPE,
                 FIELD_HOLDS_SHAPE, FIELD_LACKS_SHAPE, FIELD_AT_LEAST_SHAPE, FIELD_IN_RANGE_SHAPE);
     }
@@ -139,6 +139,10 @@ public final class ScreenTypes implements TypeHolder {
                 pick -> pick.component() instanceof NamedComponent(String source) ? source : null);
         static final Held<Pick, String> PICK_VALUE = Held.as(String.class,
                 pick -> pick.value() instanceof NamedParameter(String source) ? source : null);
+        static final Held<ParamCheck, String> ROW_COMPONENT = Held.as(String.class,
+                check -> check.rowComponent() instanceof NamedComponent(String source) ? source : null);
+        static final Held<ParamCheck, String> ROW_VALUE = Held.as(String.class,
+                check -> check.rowValue() instanceof NamedParameter(String source) ? source : null);
         static final Held<Input, String> INPUT_SPENDS = Held.as(String.class,
                 input -> spentOf(input).isEmpty() ? null : spentOf(input));
         static final Held<Button, String> TYPES_PARAMETER = typedOf(false);
@@ -543,6 +547,14 @@ public final class ScreenTypes implements TypeHolder {
     public static final DeclaredCall<ParamCheck> IS_SET_SHAPE = ComponentType.part(ParamCheck.class)
             .<Need.When, Condition>writtenAs(Need.When::isSet, ParamCheck::when);
 
+    /**
+     * {@code <when>.has(Shapes.GoogleAccount::email, Account::login)} (2026-11-29): a row of a list fact holding a
+     * parameter's value, the accessor and the parameter each crossing as the text it is written as.
+     */
+    public static final DeclaredCall<ParamCheck> HAS_SHAPE = ComponentType.part(ParamCheck.class)
+            .<Need.When, ShapeField.Accessor, Params.Of, Condition>writtenAs(Need.When::has, ParamCheck::when,
+                    Parts.ROW_COMPONENT.part(ScreenTypes::component), Parts.ROW_VALUE.part(ScreenTypes::fact));
+
     /** {@code Accounts.signedIn(Login::email)}: the parameter, as the method reference it is written as. */
     public static final DeclaredCall<SignedInCheck> SIGNED_IN_SHAPE = ComponentType.part(SignedInCheck.class)
             .<Params.Of, Condition>writtenAs(Accounts::signedIn, Parts.SIGNED_IN_EMAIL.part(ScreenTypes::parameter));
@@ -706,6 +718,15 @@ public final class ScreenTypes implements TypeHolder {
     }
 
     /**
+     * What a row test looks for, {@code Shapes.GoogleAccount::email is Account::login}, or {@code ""} for another test
+     * or a live one.
+     */
+    public static String rowOf(ParamCheck check) {
+        return check.rowComponent() instanceof NamedComponent(String component)
+                && check.rowValue() instanceof NamedParameter(String value) ? component + " is " + value : "";
+    }
+
+    /**
      * How {@code condition} reads to a person: a method reference as written, {@code Firestone::eventOn}, a test as
      * {@code Progress::gold at least 5}; {@code ""} for none or a live one.
      */
@@ -719,6 +740,7 @@ public final class ScreenTypes implements TypeHolder {
             case IS -> fact + " is " + (value instanceof String text ? "\"" + text + "\"" : value);
             case IS_TRUE -> fact + " is true";
             case IS_SET -> fact + " is set";
+            case HAS -> fact + " has a row whose " + rowOf((ParamCheck) condition);
         };
     }
 

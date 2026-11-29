@@ -6,6 +6,7 @@ import com.botmaker.sdk.api.plan.Reset;
 import com.botmaker.sdk.api.signin.Accounts;
 import samplebot.Login;
 import samplebot.SampleBot;
+import samplebot.params.bot.Choices;
 import samplebot.params.bot.Progress;
 
 import java.time.Duration;
@@ -28,6 +29,8 @@ public final class Goals {
     public static final Goal GLANCED_LATELY = Goal.done(() -> Screens.HOME.glance).within(Duration.ofHours(4));
     public static final Goal SOLVED = Goal.done(() -> Screens.HOME.solved);
     public static final Goal SIGNED_IN = Goal.of(Accounts.signedIn(Login::email));
+    public static final Goal APP_LISTED = Goal.of(Need.when(Progress::recentApps).has(Shapes.RecentApp::name,
+            Choices::app));
 
     private Goals() {}
 }

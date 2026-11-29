@@ -113,6 +113,7 @@ public final class ServesProposal {
             case IS -> known.equals(check.value());
             case IS_TRUE -> (Boolean) known;
             case IS_SET -> !String.valueOf(known).isBlank();
+            case HAS -> false; // never reached: a row test reads no text
         };
         return holds ? Answer.YES : Answer.NO;
     }

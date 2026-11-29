@@ -510,6 +510,21 @@ class ScreenTypesTest {
         });
     }
 
+    /** A row test, {@code Need.when(Progress::accounts).has(Shapes.Account::email, Login::email)}, goes and comes back. */
+    @Test
+    void aRowTestIsWrittenAndReadAsItsChain() {
+        ValueGrammar grammar = ValueGrammar.of(List.of(), List.of(ScreenTypes.WHEN_SHAPE, ScreenTypes.HAS_SHAPE));
+        ParamCheck check = new ParamCheck(ScreenTypes.test("Progress::accounts", ParamCheck.Test.IS_SET, null).when(),
+                ParamCheck.Test.HAS, new ParamCheck.RowMatch(new ScreenTypes.NamedComponent("Shapes.Account::email"),
+                new ScreenTypes.NamedParameter("Login::email")));
+        String java = "Need.when(Progress::accounts).has(Shapes.Account::email, Login::email)";
+        assertEquals(java, grammar.write(BooleanSupplier.class, check).orElseThrow().source());
+        String qualified = Need.class.getPackageName() + "." + java;
+        assertEquals(check, grammar.read(ParamCheck.class, qualified).orElseThrow(() -> new AssertionError(qualified)));
+        assertEquals("Progress::accounts has a row whose Shapes.Account::email is Login::email",
+                ScreenTypes.sourceOf(check));
+    }
+
     /** {@code Accounts.signedIn(Login::email)} is written by its parameter's method reference and read back equal. */
     @Test
     void aSignedInCheckIsWrittenAndRead() {

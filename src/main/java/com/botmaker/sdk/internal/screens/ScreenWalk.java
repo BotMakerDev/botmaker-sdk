@@ -1234,12 +1234,21 @@ public final class ScreenWalk {
         if (frame.isEmpty()) return Optional.empty();
         Map<String, List<Object>> read = new LinkedHashMap<>();
         for (String field : fields) {
-            graph.screen(constant).flatMap(screen -> screen.readout(field))
-                    .map(readout -> reach.readings(readout, frame.get()))
-                    .filter(readings -> !readings.isEmpty())
-                    .ifPresent(readings -> read.put(field, readings));
+            Optional<Readout> readout = graph.screen(constant).flatMap(screen -> screen.readout(field));
+            if (readout.isEmpty()) continue;
+            List<Object> readings = reach.readings(readout.get(), frame.get());
+            if (!readings.isEmpty() || noRowShown(readout.get(), frame.get())) read.put(field, readings);
         }
         return Optional.of(read);
+    }
+
+    /**
+     * Whether {@code readout}, shaped, found no row on a frame it could read (2026-11-29): its list is kept empty, so
+     * a row test says "not listed". A tree that could not be read is nothing read, never an empty list.
+     */
+    private boolean noRowShown(Readout readout, BufferedImage frame) {
+        if (!readout.isShaped()) return false;
+        return readout.picture() != null || reach.readsTrees() && reach.treeOn(frame).isPresent();
     }
 
     /**

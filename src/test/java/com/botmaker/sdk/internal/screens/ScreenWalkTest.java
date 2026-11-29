@@ -7,10 +7,12 @@ import com.botmaker.sdk.api.geometry.Point;
 import com.botmaker.sdk.api.geometry.Rect;
 import com.botmaker.sdk.api.input.Combo;
 import com.botmaker.sdk.api.input.Key;
+import com.botmaker.sdk.api.screens.Area;
 import com.botmaker.sdk.api.screens.Beside;
 import com.botmaker.sdk.api.screens.Button;
 import com.botmaker.sdk.api.screens.ButtonState;
 import com.botmaker.sdk.api.screens.Custom;
+import com.botmaker.sdk.api.screens.Element;
 import com.botmaker.sdk.api.screens.Gesture;
 import com.botmaker.sdk.api.screens.Look;
 import com.botmaker.sdk.api.screens.Node;
@@ -20,6 +22,7 @@ import com.botmaker.sdk.api.screens.Pressed;
 import com.botmaker.sdk.api.screens.Readout;
 import com.botmaker.sdk.api.screens.Scroll;
 import com.botmaker.sdk.api.screens.Setup;
+import com.botmaker.sdk.api.screens.ShapeField;
 import com.botmaker.sdk.api.screens.State;
 import com.botmaker.sdk.api.screens.Strip;
 import com.botmaker.sdk.api.screens.Tree;
@@ -30,6 +33,7 @@ import com.botmaker.sdk.api.text.Words;
 import com.botmaker.sdk.api.vision.ImageTemplate;
 import com.botmaker.sdk.internal.bot.BotConstants;
 import com.botmaker.sdk.internal.params.RecordPartTest;
+import com.botmaker.sdk.internal.params.fixture.Shapes;
 import com.botmaker.runlog.api.Level;
 import org.junit.jupiter.api.Test;
 
@@ -1316,6 +1320,34 @@ class ScreenWalkTest {
         assertEquals(Optional.of("UPGRADE"),
                 new ScreenWalk(map, new Shows("home", "upgrade_title"), STEP_MS, null).whereOn(frame, "HOME"),
                 "near the screen it is in");
+    }
+
+    /**
+     * A shaped readout that finds no row on a frame it could read keeps an empty list, so a row test says "not
+     * listed"; one whose tree could not be read keeps nothing (2026-11-29).
+     */
+    @Test
+    void noRowShownIsKeptOnlyWhenTheFrameWasRead() {
+        ImageTemplate card = picture("card");
+        Readout copies = Readout.each(card).fields(ShapeField.of(Shapes.Visit::app,
+                Readout.text(Area.of(card, 0, 1, 1, 0.5))));
+        Readout tree = Readout.element(Element.byId("title")).fields(ShapeField.of(Shapes.Visit::app,
+                Readout.element(Element.byId("title"))));
+        ScreenGraph map = ScreenGraph.of(Map.of("HOME", screen(named("Home", "home", null, null))
+                .withReadout("copies", copies).withReadout("tree", tree)));
+        Reach noRows = new Shows("home") {
+            @Override public List<Object> rows(Readout readout, BufferedImage frame) {
+                return List.of();
+            }
+
+            @Override public boolean readsTrees() {
+                return true;
+            }
+        };
+
+        assertEquals(Optional.of(Map.of("copies", List.of())),
+                new ScreenWalk(map, noRows, STEP_MS, null).readAll("HOME", List.of("copies", "tree")),
+                "no copy of the card is no row; a tree not read is nothing read");
     }
 
     /** Under a panel, the screen it is in is not read, its markers in view: its facts wait until the panel is gone. */

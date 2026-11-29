@@ -5,6 +5,7 @@ package com.botmaker.sdk.api.plan;
 
 import com.botmaker.bot.params.Params;
 import com.botmaker.sdk.api.screens.Condition;
+import com.botmaker.sdk.api.screens.ShapeField;
 import com.botmaker.sdk.internal.params.ParamCheck;
 import com.botmaker.sdk.internal.params.ParamCheck.Test;
 import com.botmaker.bot.params.ParamsMemory;
@@ -114,6 +115,15 @@ public final class Need {
          */
         public Condition isSet() {
             return new ParamCheck(this, Test.IS_SET, null);
+        }
+
+        /**
+         * Holds when a row of the list has {@code value}'s value in {@code component} (2026-11-29), the pair {@code
+         * Pick.where} takes: {@code Need.when(Progress::accounts).has(Shapes.GoogleAccount::email, Account::login)}.
+         * Each row's component and the value are compared as text, stripped; unknown while either is.
+         */
+        public <S, U, G> Condition has(ShapeField.Accessor<S, U> component, Params.Of<G, U> value) {
+            return new ParamCheck(this, Test.HAS, new ParamCheck.RowMatch(component, value));
         }
 
         @Override

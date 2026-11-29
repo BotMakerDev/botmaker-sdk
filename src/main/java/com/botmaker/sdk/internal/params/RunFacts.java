@@ -284,13 +284,13 @@ public final class RunFacts {
     /**
      * What a readout showed on its screen, as {@code parameter}'s type: a {@code List} of a shape every row read
      * into it, a shape the first row, else the first reading as {@link #parse(Class, Optional)} reads it. A list of
-     * no row is nothing read, never kept.
+     * no row is kept as one (2026-11-29): its screen showed, so none is listed, which a row test
+     * ({@code Need.when(…).has(…)}) answers no; it was dropped as nothing read before, which left the test unknown.
      */
     static Optional<Object> parse(Method parameter, Optional<List<?>> readings) {
         Class<?> shape = listOf(parameter);
         if (shape != null) {
-            return readings.map(rows -> rows.stream().filter(shape::isInstance).toList())
-                    .filter(rows -> !rows.isEmpty()).map(Object.class::cast);
+            return readings.map(rows -> rows.stream().filter(shape::isInstance).toList()).map(Object.class::cast);
         }
         Class<?> type = parameter.getReturnType();
         Optional<?> first = readings.flatMap(each -> each.stream().findFirst());

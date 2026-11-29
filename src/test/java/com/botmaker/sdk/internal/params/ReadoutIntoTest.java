@@ -6,6 +6,9 @@ package com.botmaker.sdk.internal.params;
 import com.botmaker.java.grammar.ParamsFitter;
 import com.botmaker.bot.params.Params;
 import com.botmaker.bot.params.ParamsMemory;
+import com.botmaker.sdk.api.plan.Need;
+import com.botmaker.sdk.api.screens.Answer;
+import com.botmaker.sdk.api.screens.Condition;
 import com.botmaker.sdk.internal.params.fixture.Screens;
 import com.botmaker.sdk.internal.params.fixture.Shapes;
 import com.botmaker.sdk.internal.params.fixture.params.bot.Wallet;
@@ -81,12 +84,32 @@ class ReadoutIntoTest {
     }
 
     @Test
-    void noRowReadKeepsNothing() {
+    void noRowReadKeepsAnEmptyList() {
         RunFacts.use(List.of(Wallet.class), (constant, fields) -> Optional.of(Map.of("recent", List.of())));
 
         RunFacts.seen("SHOP");
 
-        assertEquals(Optional.empty(), Params.known(Wallet::recent), "an empty list is nothing read");
+        assertEquals(Optional.of(List.of()), Params.known(Wallet::recent), "its screen showed: none is listed");
+    }
+
+    /** A row test over a list fact: yes while a row holds the value, no once none does, unknown before a read. */
+    @Test
+    void aRowTestAnswersByTheRowsRead() {
+        Condition visited = Need.when(Wallet::recent).has(Shapes.Visit::app, Wallet::owner);
+        RunFacts.use(List.of(Wallet.class), (constant, fields) -> Optional.empty());
+        assertEquals(Answer.UNKNOWN, visited.answer(), "nothing read yet");
+
+        RunFacts.use(List.of(Wallet.class), (constant, fields) -> Optional.of(Map.of("recent", ROWS,
+                "owner", List.of(" Chrome "))));
+        RunFacts.seen("SHOP");
+        assertEquals(Answer.YES, visited.answer(), "a row's app is the owner's text, stripped");
+
+        RunParams.startOver(bot);
+        RunFacts.use(List.of(Wallet.class), (constant, fields) -> Optional.of(Map.of("recent", List.of(),
+                "owner", List.of("Chrome"))));
+        RunFacts.seen("SHOP");
+        assertEquals(Answer.NO, visited.answer(), "no row listed");
+        assertEquals(Answer.YES, Condition.not(visited).answer());
     }
 
     private static final List<Shapes.Visit> ROWS = List.of(new Shapes.Visit("Sword x Staff", "Today"),

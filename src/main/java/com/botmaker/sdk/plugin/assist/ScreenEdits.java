@@ -1541,6 +1541,7 @@ public final class ScreenEdits {
         }
         if (!ScreenTypes.isMethod(fact)) return Given.refused("\"" + fact.strip() + "\" is no fact (Progress::gold).");
         if (test == null) return Given.refused("Give the fact's test: at_least, at_most, is, is_true or is_set.");
+        if (test == ParamCheck.Test.HAS) return Given.refused("A row test (has) is not written here yet.");
         String named = fact.strip();
         String group = named.substring(0, named.indexOf("::"));
         String name = named.substring(named.indexOf("::") + 2);
@@ -1551,7 +1552,7 @@ public final class ScreenEdits {
         String wanted = switch (test) {
             case AT_LEAST, AT_MOST -> "int";
             case IS_TRUE -> "boolean";
-            case IS, IS_SET -> type;
+            case IS, IS_SET, HAS -> type;
         };
         if (!wanted.equals(type)) return Given.refused(named + " is a " + type + "; that test needs a " + wanted + ".");
         if (test == ParamCheck.Test.IS_TRUE || test == ParamCheck.Test.IS_SET) {

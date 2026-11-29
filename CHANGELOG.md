@@ -19,6 +19,16 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **A goal tests a list of rows against a parameter** (2026-11-29).
+  `Need.when(Progress::accounts).has(Shapes.GoogleAccount::email, Account::login)` holds while a row read whole into
+  the list fact has that field equal to the parameter's value (text compared, stripped). `Condition.not(…)` of it is
+  "no longer listed". The row test is unknown until the list was read, or while the parameter has no value or a blank
+  one.
+  - A shaped readout that finds no row on a screen it could read now keeps an empty list. Before, it was dropped as
+    nothing read, so a "not listed" goal could never hold once the last row was gone. A tree that could not be read
+    still keeps nothing.
+  - The Goals view and the map's condition text say it as "accounts has Shapes.GoogleAccount::email is Account::login".
+
 - **The assistant writes any goal and what serves it** (2026-11-29). `edit_goals` gains two actions:
   - `done`: a goal met once a screen's action went through, `Goal.done(() -> Screens.X.field)`;
   - `fact`: a goal testing a fact the bot reads, `Goal.of(Need.is(Progress::guildJoined))`, by the 🎯 Goals window's
