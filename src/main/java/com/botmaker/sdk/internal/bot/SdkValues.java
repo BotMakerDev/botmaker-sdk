@@ -26,7 +26,7 @@ import com.botmaker.sdk.api.plan.Plan;
 import com.botmaker.sdk.api.screens.ButtonState;
 import com.botmaker.sdk.api.screens.Element;
 import com.botmaker.sdk.api.screens.Screen;
-import com.botmaker.sdk.api.screens.ScreenPart;
+import com.botmaker.sdk.api.screens.ScreenField;
 import com.botmaker.sdk.api.screens.Shades;
 import com.botmaker.sdk.api.signin.Account;
 import com.botmaker.sdk.api.text.DigitSet;
@@ -199,7 +199,7 @@ public final class SdkValues implements ValueHolder {
      */
     public static final ManagedClasses<Screen> SCREEN_MAP = ManagedValue.openSet(SdkValue.Id.SCREEN_MAP)
             .ofClasses(Screen.class)
-            .fields(ScreenPart.class, BotConstants::input)
+            .fields(ScreenField.class, BotConstants::input)
             .setup(Screen::setup)
             .referredToAs(BotConstants::screen)
             .in(SdkValue.Holder.SCREENS)

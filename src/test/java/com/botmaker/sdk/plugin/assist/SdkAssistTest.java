@@ -34,6 +34,8 @@ import com.botmaker.sdk.api.geometry.Rect;
 import com.botmaker.sdk.api.geometry.Size;
 import com.botmaker.sdk.api.screens.Axes;
 import com.botmaker.sdk.api.screens.Button;
+import com.botmaker.sdk.api.screens.Do;
+import com.botmaker.sdk.internal.bot.SdkValues;
 import com.botmaker.sdk.api.screens.Custom;
 import com.botmaker.sdk.api.screens.Hotkey;
 import com.botmaker.sdk.api.screens.Input;
@@ -107,6 +109,7 @@ import java.util.stream.Collectors;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -2205,6 +2208,36 @@ class SdkAssistTest {
                     "fact", "Progress::accounts", "test", "has", "limit", limit);
             assertTrue(text(refused).contains("row field and a parameter"), limit + ": " + text(refused));
         }
+    }
+
+    /** A new action serving a goal lands in the screen's class (2026-11-29: the reply said so, the file had nothing). */
+    @Test
+    void aPressServingAGoalIsWrittenAsTheScreensField() {
+        ImageTemplate ore = new ImageTemplate(TemplateLibrary.pathForName("ore"));
+        put("HOME", MapFixtures.screen(Setup.named("Home").markers(List.of(ore)), Button.of(ore)));
+        assertFalse(plan("edit_goals", "action", "fact", "goal", "GOT",
+                "fact", "Progress::gold", "test", "at_least", "limit", "1").isRefused());
+
+        AgentReply pressed = plan("edit_plan", "action", "press", "screen", "HOME", "input", "ore",
+                "name", "take", "goal", "GOT");
+        assertFalse(pressed.isRefused(), text(pressed));
+        Do take = screen("HOME").actions().get("take");
+        assertNotNull(take, screen("HOME").actions().toString());
+        // By reference: a run serves Goals.GOT only by its constant, and presses Screens.HOME.ore.
+        assertEquals(Optional.of("GOT"), BotConstants.goalName(take.serves().getFirst()));
+        assertEquals("HOME.ore", String.valueOf(BotConstants.inputName(take.input())));
+        // The host refuses a field the set's field type does not take: an action must join it as a button does.
+        assertTrue(SdkValues.SCREEN_MAP.fieldType().isAssignableFrom(Do.class));
+        assertTrue(SdkValues.SCREEN_MAP.fieldType().isAssignableFrom(Button.class));
+
+        // Pressed again under the same name, the action is rewritten in place, not refused.
+        assertFalse(plan("edit_goals", "action", "fact", "goal", "RICH",
+                "fact", "Progress::gold", "test", "at_least", "limit", "9").isRefused());
+        AgentReply again = plan("edit_plan", "action", "press", "screen", "HOME", "input", "ore",
+                "name", "take", "goal", "RICH");
+        assertFalse(again.isRefused(), text(again));
+        assertEquals(Optional.of("RICH"),
+                BotConstants.goalName(screen("HOME").actions().get("take").serves().getFirst()));
     }
 
     // ── helpers ─────────────────────────────────────────────────────────────────────────────────────────

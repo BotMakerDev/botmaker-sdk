@@ -8,4 +8,4 @@ package com.botmaker.sdk.api.screens;
  * screen. The map holds each kind by field name, each declared {@code public final} in the screen's class
  * (2026-10-22; marks 2026-11-02).
  */
-public sealed interface ScreenPart permits Input, Readout, Mark {}
+public sealed interface ScreenPart extends ScreenField permits Input, Readout, Mark {}

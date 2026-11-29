@@ -14,6 +14,7 @@ import com.botmaker.sdk.api.plan.Goal;
 import com.botmaker.sdk.api.screens.Condition;
 import com.botmaker.sdk.api.screens.Do;
 import com.botmaker.sdk.api.screens.Input;
+import com.botmaker.sdk.internal.bot.BotConstants;
 import com.botmaker.sdk.internal.bot.SdkValues;
 import com.botmaker.sdk.internal.params.ParamCheck;
 import com.botmaker.sdk.internal.screens.MapScreen;
@@ -242,17 +243,22 @@ public final class PlanTools {
         if (screen.isEmpty()) return NOT_WRITTEN + "No screen " + press.screen() + " on the map.";
         Input input = screen.get().inputs().get(press.input());
         if (input == null) return NOT_WRITTEN + press.screen() + " has no input " + press.input() + ".";
-        if (screen.get().actions().containsKey(press.name()) || screen.get().inputs().containsKey(press.name())) {
-            return NOT_WRITTEN + press.screen() + " has a field " + press.name() + " already.";
+        if (screen.get().inputs().containsKey(press.name())) {
+            return NOT_WRITTEN + press.screen() + " has an input " + press.name() + " already.";
         }
+        boolean replaces = screen.get().actions().containsKey(press.name());
         if (ScreenMapRead.setup(values, found.get()).isEmpty()) {
             return NOT_WRITTEN + "Screens." + found.get() + " is written by hand, so it is left as it is.";
         }
-        Do action = Do.press(input).serves(goal.get());
-        // A new field: writeAction rewrites only one there already, so the screen is written whole, the field added last.
-        return said(ScreenEdits.historyStep(services, "Add " + found.get() + "." + press.name(),
-                        () -> ScreenMapRead.write(values, found.get(), screen.get(),
-                                screen.get().withAction(press.name(), action))),
+        // By reference, Screens.X.field and Goals.Y: a run serves the goal only by its constant, and a value written out
+        // in full is another goal (2026-11-29, GoogleSignIn's finishSignIn served nothing).
+        Do action = Do.press(BotConstants.input(found.get(), press.input()))
+                .serves(BotConstants.goal(press.goal().strip()));
+        // An action there already is rewritten; a new field is declared, last in the screen's class, since writeAction
+        // rewrites only one there already.
+        return said(ScreenEdits.historyStep(services, (replaces ? "Change " : "Add ") + found.get() + "." + press.name(),
+                        () -> replaces ? ScreenMapRead.writeAction(values, found.get(), press.name(), action)
+                                : ScreenMapRead.addAction(values, found.get(), press.name(), action)),
                 press.screen() + "." + press.name() + " presses " + press.input() + ", serving Goals." + press.goal()
                         + ".");
     }

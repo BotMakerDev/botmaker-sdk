@@ -128,6 +128,21 @@ public final class ScreenMapRead {
     }
 
     /**
+     * Declares {@code action} as {@code constant}'s new field {@code field}, last in its class. {@link #write} never
+     * does: an action is no part of what the screen shows, so its diff of parts passes it by (2026-11-29). Empty when
+     * written, else why not. On the FX thread.
+     */
+    @SuppressWarnings("unchecked")
+    public static Optional<String> addAction(PluginValues values, String constant, String field, Do action) {
+        try {
+            return values.add((ManagedValue<Object>) (ManagedValue<?>) SdkValues.SCREEN_MAP, Member.of(constant, field),
+                    action);
+        } finally {
+            forget();
+        }
+    }
+
+    /**
      * Writes what differs from {@code was} to {@code now} on {@code constant}'s class: each changed field written,
      * each new one added last, then its setup when it changed, then each field gone removed. In that order a setup
      * names only fields that are there: a new way back is added before the setup names it, and a field the old setup

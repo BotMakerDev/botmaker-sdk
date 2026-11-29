@@ -54,7 +54,8 @@ import java.util.function.Supplier;
  */
 public record Do(Input input, List<Goal> serves, List<Goal> goalNeeds, List<Condition> conditionNeeds, boolean isFirst,
                  boolean isLast, List<Supplier<Do>> over, boolean isOnSight, Duration every, Reset daily,
-                 boolean isOnce, Condition until, Condition checks, Retry onFail, Duration takes, Call then) {
+                 boolean isOnce, Condition until, Condition checks, Retry onFail, Duration takes, Call then)
+        implements ScreenField {
 
     public Do {
         Objects.requireNonNull(input, "A Do presses an input of its screen, declared above it.");

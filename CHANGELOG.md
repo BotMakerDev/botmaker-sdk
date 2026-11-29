@@ -594,6 +594,12 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ### Fixed
 
+- `edit_plan` `press` writes the new action into the screen's class (2026-11-29): it answered "presses …, serving
+  Goals.…" and wrote nothing, since the screen's diff of parts passes actions by; `ScreenMapRead.addAction` declares it.
+  The Screens set's fields are `ScreenField`s, a new sealed `api.screens` type over `ScreenPart` and `Do`, so the host
+  takes an action as it takes a button. The action is written by reference, `Do.press(accept).serves(Goals.X)`: a goal
+  spelled out in full is another goal, which the plan run never served. Pressing again under an action's name rewrites
+  it instead of refusing.
 - A survey, a picture match or a text read after **Reload plugins** no longer fails with `UnsatisfiedLinkError`
   (2026-11-28): `FrameShift`, `TemplateCache` and `OcrPreprocessor` load OpenCV themselves, since the reloaded
   plugin's class loader starts with it unloaded.
