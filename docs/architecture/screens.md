@@ -321,6 +321,17 @@ The game's structure lives in the bot, as Java: the `Screens` class beside `Sdk.
   own rename of a member of any plugin's open set, from the canvas or the assistant's `rename`, is planned the same
   way past the file's lock (Studio's `ManagedRenames`), so `Screens.MARKET` renamed anywhere renames its class too.
   The shot stays where its Java names it.
+- **A screen that needs you** (2026-11-29, spec `../docs/superpowers/specs/2026-11-29-run-waits-on-you-design.md` in
+  the umbrella): `Setup.needsYou(NeedsYou.ELSEWHERE).says("Tap the number on your phone").shows(Elements.NUMBER)`.
+  `api.screens.NeedsYou` is where the user acts, `ON_SCREEN` (a captcha, a code typed on the page) or `ELSEWHERE`
+  (a prompt on their phone); `UNKNOWN` is read only, never written. `says` is the author's sentence and `shows` the
+  element whose words and cut the run adds ("…: 64"); each is its own `@Link`, so `needsYou` sets the where alone.
+  A run on such a screen tells a `RunStatus` that waits on its user: the sentence, the element cut off the frame at
+  full size (the still when the cut fails or is over 512 KB), told again when the element's words change; Studio's
+  Runs card, the editor's waits bar, the notice and the pilot show it amber. The SDK's `StatusView` frames the
+  element's area on the live screen by matching that cut. edit_map's `set_needs_you(screen, where, says, element)`
+  writes all three (no `where` clears them, `unknown` is refused, an element the bot has not saved is refused);
+  read_map prints each wait.
 
 ## Scrolling areas (`api/screens/Scrolling`, spec `../docs/superpowers/specs/2026-11-28-screen-areas-design.md` in the umbrella)
 
