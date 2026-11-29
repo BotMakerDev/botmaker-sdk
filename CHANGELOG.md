@@ -28,6 +28,9 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
     nothing read, so a "not listed" goal could never hold once the last row was gone. A tree that could not be read
     still keeps nothing.
   - The Goals view and the map's condition text say it as "accounts has Shapes.GoogleAccount::email is Account::login".
+  - The assistant writes it: `edit_goals` `fact` with `test` `has` or `lacks` and `limit`
+    `Shapes.GoogleAccount::email=Account::login`. `lacks` writes the `Condition.not(…)`. `list_goals` reads either one
+    back.
 
 - **The assistant writes any goal and what serves it** (2026-11-29). `edit_goals` gains two actions:
   - `done`: a goal met once a screen's action went through, `Goal.done(() -> Screens.X.field)`;

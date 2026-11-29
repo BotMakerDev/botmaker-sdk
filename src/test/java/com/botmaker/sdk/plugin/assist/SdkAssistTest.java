@@ -19,6 +19,7 @@ import com.botmaker.plugin.api.source.ParameterWrite;
 import com.botmaker.plugin.api.source.PluginValues;
 import com.botmaker.plugin.api.source.RunParameter;
 import com.botmaker.sdk.api.params.Facts;
+import com.botmaker.sdk.api.signin.Account;
 import com.botmaker.sdk.api.screens.Readout;
 import com.botmaker.plugin.api.run.RunProperty;
 import com.botmaker.sdk.plugin.SpelledValues;
@@ -68,6 +69,7 @@ import com.botmaker.sdk.plugin.pictures.ScreenMapRead;
 import com.botmaker.sdk.plugin.pictures.TemplateLibrary;
 import com.botmaker.sdk.plugin.pictures.TemplateManifest;
 import com.botmaker.sdk.plugin.screen.CutShape;
+import com.botmaker.sdk.plugin.plan.PlanTools;
 import com.botmaker.sdk.plugin.types.ScreenTypes;
 import com.botmaker.shared.capture.GenericWindow;
 import com.botmaker.shared.capture.NativeControllerFactory;
@@ -2181,7 +2183,39 @@ class SdkAssistTest {
         }
     }
 
+    /** A goal tests a list of rows against a parameter: has a row, or lacks it, read back as it was written. */
+    @Test
+    void aRowGoalIsWrittenAsHasOrLacksAndListed() {
+        AgentReply gone = plan("edit_goals", "action", "fact", "goal", "ACCOUNT_GONE",
+                "fact", "Progress::accounts", "test", "lacks", "limit", "Shapes.GoogleAccount::email=Account::login");
+        assertFalse(gone.isRefused(), text(gone));
+        assertTrue(text(gone).contains("lacks a row whose Shapes.GoogleAccount::email is Account::login"), text(gone));
+        AgentReply listed = plan("edit_goals", "action", "fact", "goal", "LISTED",
+                "fact", "Progress::accounts", "test", "HAS", "limit", " Shapes.GoogleAccount::email = Account::login ");
+        assertFalse(listed.isRefused(), text(listed));
+
+        String goals = text(plan("list_goals"));
+        // The SDK's Account is written in full, so the bot's file imports it.
+        assertTrue(goals.contains("not (Progress::accounts has a row whose Shapes.GoogleAccount::email is "
+                + Account.class.getName() + "::login)"), goals);
+        assertTrue(goals.contains("LISTED"), goals);
+
+        for (String limit : new String[]{"Account::login", "a=b", "Shapes.GoogleAccount::email=Account::login=x"}) {
+            AgentReply refused = plan("edit_goals", "action", "fact", "goal", "BAD",
+                    "fact", "Progress::accounts", "test", "has", "limit", limit);
+            assertTrue(text(refused).contains("row field and a parameter"), limit + ": " + text(refused));
+        }
+    }
+
     // ── helpers ─────────────────────────────────────────────────────────────────────────────────────────
+
+    /** One of the plan's tools (list_goals, edit_goals, edit_plan), which {@link SdkAssist#ALL} does not hold. */
+    private AgentReply plan(String tool, Object... arguments) {
+        Map<String, Object> sent = new LinkedHashMap<>();
+        for (int i = 0; i < arguments.length; i += 2) sent.put((String) arguments[i], arguments[i + 1]);
+        return PlanTools.TOOLS.stream().filter(t -> t.name().equals(tool)).findFirst().orElseThrow()
+                .invoke(sent, agent);
+    }
 
     private AgentReply run(String tool, Object... arguments) {
         Map<String, Object> sent = new LinkedHashMap<>();

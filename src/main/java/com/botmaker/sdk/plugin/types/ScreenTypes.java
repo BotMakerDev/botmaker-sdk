@@ -655,6 +655,15 @@ public final class ScreenTypes implements TypeHolder {
         return new ParamCheck(Need.when(parameter(fact)), test, test == ParamCheck.Test.IS_TRUE || test == ParamCheck.Test.IS_SET ? null : value);
     }
 
+    /**
+     * {@code fact}, a list of rows ({@code Progress::accounts}), tested for a row whose {@code component}
+     * ({@code Shapes.GoogleAccount::email}) is {@code parameter}'s value ({@code Account::login}) (2026-11-29).
+     */
+    public static ParamCheck rowTest(String fact, String component, String parameter) {
+        return new ParamCheck(Need.when(parameter(fact)), ParamCheck.Test.HAS,
+                new ParamCheck.RowMatch(new NamedComponent(component.strip()), parameter(parameter)));
+    }
+
     /** The parameter a {@code Need.when(…)} names, as its method reference's text. */
     private static Params.Of<?, ?> parameter(String reference) {
         return new NamedParameter(qualified(reference.strip()));

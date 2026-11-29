@@ -62,8 +62,10 @@ public final class PlanTools {
 
     @Describe("make the goal a test of a fact the bot reads")
     record Fact(String goal,@Describe("method reference: Progress::gold") String fact,
-                @Describe("at_least, at_most, above, below, equal_to, is or not") String test,
-                @Describe("none for is and not") String limit) implements Edit {
+                @Describe("at_least, at_most, above, below, equal_to, is, not; has or lacks a row") String test,
+                @Describe("none for is and not; has, lacks (a list fact): Shapes.Account::email=Login::email")
+                String limit)
+            implements Edit {
     }
 
     @Describe("delete a goal; refused while anything uses it")
@@ -174,11 +176,13 @@ public final class PlanTools {
     /** {@code Goal.of(Need.…(fact, limit))}, as the 🎯 Goals window's need writes it. */
     private static String fact(StudioServices services, Fact fact) {
         if (!ScreenTypes.isMethod(fact.fact())) return NOT_WRITTEN + "A fact is a method reference: Progress::gold.";
+        String word = fact.test() == null ? "" : fact.test().strip().toLowerCase(Locale.ROOT);
+        if (word.equals("has") || word.equals("lacks")) return row(services, fact, word.equals("lacks"));
         Shortcut shortcut;
         try {
-            shortcut = Shortcut.valueOf(fact.test().strip().toUpperCase(Locale.ROOT));
-        } catch (RuntimeException none) {
-            return NOT_WRITTEN + "The test is at_least, at_most, above, below, equal_to, is or not.";
+            shortcut = Shortcut.valueOf(word.toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException none) {
+            return NOT_WRITTEN + "The test is at_least, at_most, above, below, equal_to, is, not, has or lacks.";
         }
         Object limit = null;
         if (shortcut.takesLimit()) {
@@ -188,6 +192,25 @@ public final class PlanTools {
         }
         return write(services, fact.goal(), PlanEdits.fromNeed(fact.fact().strip(), shortcut, limit),
                 "while " + fact.fact().strip() + " " + shortcut.label() + (limit == null ? "" : " " + limit));
+    }
+
+    /**
+     * {@code Goal.of(Need.when(fact).has(Shapes.X::field, Group::value))}, or its {@code Condition.not} for
+     * {@code lacks}: a row of the list fact whose field is the parameter's value, listed or no longer listed.
+     */
+    private static String row(StudioServices services, Fact fact, boolean lacks) {
+        String[] parts = fact.limit() == null ? new String[0] : fact.limit().split("=", -1);
+        if (parts.length != 2 || !ScreenTypes.isMethod(parts[0].strip()) || !ScreenTypes.isMethod(parts[1].strip())) {
+            return NOT_WRITTEN + "A row test's limit is a row field and a parameter: Shapes.Account::email=Login::email.";
+        }
+        String named = fact.fact().strip();
+        String component = parts[0].strip();
+        String parameter = parts[1].strip();
+        ParamCheck has = ScreenTypes.rowTest(named, component, parameter);
+        Goal goal = Goal.of(lacks ? Condition.not(has) : has);
+        // Said as given: the parameter is written with an SDK class in full, so the file imports it.
+        return write(services, fact.goal(), goal, "while " + named + (lacks ? " lacks" : " has") + " a row whose "
+                + component + " is " + parameter);
     }
 
     /** {@code goal} as the constant {@code name} of {@code Goals}, new or rewritten. */
@@ -271,9 +294,13 @@ public final class PlanTools {
     private static String checked(Condition check) {
         if (check instanceof SignedInCheck signedIn) return "signed in to " + ScreenTypes.referenceOf(signedIn.email());
         if (!(check instanceof ParamCheck need)) return check.getClass().getSimpleName();
+        String fact = ScreenTypes.referenceOf(need.when().parameter());
+        if (need.test() == ParamCheck.Test.HAS) {
+            String row = ScreenTypes.rowOf(need);
+            return fact + (row.isEmpty() ? " has a row" : " has a row whose " + row);
+        }
         String test = need.test() == ParamCheck.Test.IS_TRUE ? "is" : need.test().name().toLowerCase(Locale.ROOT);
-        return ScreenTypes.referenceOf(need.when().parameter()) + " " + test
-                + (need.value() == null ? "" : " " + need.value());
+        return fact + " " + test + (need.value() == null ? "" : " " + need.value());
     }
 
     private static String said(Optional<String> failed, String done) {
