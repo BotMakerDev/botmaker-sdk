@@ -19,13 +19,22 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
-- **A screen that needs you says what it shows** (2026-11-28, the user's call): `Setup.needsYou(NeedsYou.PHONE)
-  .shows(Elements.NUMBER)` names the element whose words the user needs, Google's number to tap on their phone. A run
-  that reaches the screen reads it and says "Approve the sign-in on your phone: 64", to the trace and the sign-in door,
-  and says it again when the words change while it waits (a resent prompt's new number). edit_map's `set_needs_you`
-  sets the kind and the element, or clears both; `NeedsYou.displayName(shows)` words it. The words reach the run's
-  host too, through the contract's `RunChannel.waiting`, and are taken back once the run leaves the screen: the core
-  shows them as a desktop notification.
+- **A screen that needs you says where, in your words, and what it shows** (2026-11-29, the user's call):
+  `Setup.needsYou(NeedsYou.ELSEWHERE).says("Tap the number on your phone").shows(Elements.NUMBER)`. `NeedsYou` moved to
+  `api.screens` and is now where the user acts, `ON_SCREEN` or `ELSEWHERE` (`UNKNOWN` reads only); its old kinds
+  (`PHONE`, `CAPTCHA`, …) and the deprecated `SignIn.needsYou` are gone, and a bot naming them is repaired by Studio's
+  upgrade like any code that no longer compiles. A run that reaches the screen says the sentence (with the element's
+  words, "…: 64") to the trace and the sign-in door, again when the words change while it waits. edit_map's
+  `set_needs_you(screen, where, says, element)` sets them (no `where` clears all three, `unknown` is refused);
+  read_map prints each wait and each screen that ends the run.
+- **A run tells its status** (2026-11-29, spec `2026-11-29-run-waits-on-you-design.md`): the goal at work, the plan's
+  goals met of all, the screen and the place, and a 320 px still on a screen change, at most once each 5 s, never
+  while a password field has focus. A wait tells its sentence with the readout element cut off the frame at full
+  size (the still when the cut fails), and the card turns amber; a game on no screen of the map for 20 s says
+  "A screen BotMaker doesn't know" with the frame. The sign-in door counts a prompt sent elsewhere after the password
+  as Google taking it.
+- **The SDK's own status view**: in Studio's run status, the instance's screen live with the readout framed on it,
+  beside the plan's tiers with the goal at work marked; an ask's pictures become a picker that answers it.
 - **edit_map's new_screen with no input adds a screen that shows by itself** (2026-11-28): one that follows its screen
   on its own (Google's terms page after the user approves the sign-in on their phone), as add_way's `none` way would.
 - **try_input types into a field that types a parameter** (2026-11-28, the user's call): a step's `types` is typed

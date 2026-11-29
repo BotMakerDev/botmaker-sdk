@@ -208,6 +208,15 @@ public final class GoalsView {
     }
 
     /**
+     * The tiers of the bot's first plan that reads, as the plan view shows them now; empty when none reads. Reads the
+     * bot: call it off the JavaFX thread.
+     */
+    public static Optional<PlanViewModel> planNow(StudioServices services) {
+        return Optional.ofNullable(Read.of(services, null).view())
+                .map(view -> PlanViewModel.of(view, ZoneId.systemDefault()));
+    }
+
+    /**
      * What one read found: every plan's name that reads, the one shown and its view, or why there is none; the name of
      * every constant of the bot's {@code Plans} and {@code Goals}, read or not, and its facts, for {@code + Plan} and
      * {@code + Goal}; and what the goals and plans ask that a run cannot do ({@link MapAudit#planWarnings}).

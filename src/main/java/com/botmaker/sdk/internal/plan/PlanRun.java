@@ -3,6 +3,7 @@
 
 package com.botmaker.sdk.internal.plan;
 
+import com.botmaker.plugin.api.run.RunStatus;
 import com.botmaker.sdk.api.bot.Bot;
 import com.botmaker.sdk.api.bot.BotSettings;
 import com.botmaker.sdk.api.plan.Goal;
@@ -12,7 +13,7 @@ import com.botmaker.sdk.api.screens.Do;
 import com.botmaker.sdk.api.screens.Element;
 import com.botmaker.sdk.api.screens.Pressed;
 import com.botmaker.sdk.api.screens.Setup;
-import com.botmaker.sdk.api.signin.NeedsYou;
+import com.botmaker.sdk.api.screens.NeedsYou;
 import com.botmaker.sdk.api.signin.Refusal;
 import com.botmaker.sdk.internal.bot.BotStuckException;
 import com.botmaker.sdk.internal.plan.Round.Considered;
@@ -66,6 +67,18 @@ public final class PlanRun {
     /** How often a screen that needs the user is looked at again, to go on once it is gone. */
     static final Duration NEEDS_YOU_LOOK = Duration.ofSeconds(2);
 
+    /** The fewest seconds between two stills of the frame on the run's status: a still on a screen change only. */
+    static final Duration STILL_EVERY = Duration.ofSeconds(5);
+
+    /** How wide a still of the frame is, in pixels. */
+    static final int STILL_WIDTH = 320;
+
+    /** How long the game may show no screen of the map before the run's status asks its user to look. */
+    static final Duration UNKNOWN_AFTER = Duration.ofSeconds(20);
+
+    /** The headline of a status while the game shows a screen the map does not hold. */
+    static final String UNKNOWN_PAGE = "A screen BotMaker doesn't know";
+
     /** Why a run of a plan ended. */
     public enum End {
         /** Every goal is met and none comes due again. */
@@ -116,13 +129,26 @@ public final class PlanRun {
         void checkpoint();
 
         /**
-         * Tells BotMaker the game shows a screen only the user can answer, {@code kind}, showing them {@code shows}
-         * (null for nothing): once per arrival, and again when what it shows changes.
+         * Tells the sign-in door, when one serves the run, the game shows a screen only the user answers, {@code where}
+         * they act, {@code says} shown them, the screen showing {@code shows} (null for nothing): once per arrival, and
+         * again when what it shows changes.
          */
-        void needsYou(NeedsYou kind, String shows);
+        void needsYou(NeedsYou where, String says, String shows);
 
-        /** Tells BotMaker the user did what {@link #needsYou} asked: the run left that screen. */
-        void answered();
+        /** Tells the run's host how it is going: a new status, never twice the same one in a row. */
+        void tell(RunStatus status);
+
+        /**
+         * A still of the game's frame, PNG, {@link #STILL_WIDTH} pixels wide; empty when no frame reads or a secret
+         * field has focus.
+         */
+        Optional<byte[]> still();
+
+        /** {@code element} cut off the game's frame at full size, PNG; empty when it is not found or cannot be cut. */
+        Optional<byte[]> crop(Element element);
+
+        /** The place the run plays at, as its user names it (the instance); empty when it plays at none. */
+        Optional<String> place();
 
         /** The words {@code element} shows on the game's screen now; empty when it is not found or says nothing. */
         Optional<String> words(Element element);
@@ -158,6 +184,14 @@ public final class PlanRun {
     private String toldNeedsYou;
     /** The words of its {@code shows} element last told; null for none. */
     private String toldShows;
+    /** The status last told the run's host; null before the first. */
+    private RunStatus toldStatus;
+    /** The latest still of the frame, the screen it was taken on, and when; null before the first. */
+    private byte[] still;
+    private String stillAt;
+    private Instant stillTaken;
+    /** Since when the game shows no screen of the map; null while it shows one. */
+    private Instant unknownSince;
     /** How long the run may act with no progress before it is stuck. */
     private final Duration stuckAfter;
     /**
@@ -227,6 +261,7 @@ public final class PlanRun {
         PlanModel model = model(at);
         progressSeen(model, at);
         Round round = Planner.round(model);
+        tellWorking(model, round, at);
         if (round.doing().isEmpty()) {
             idleAt = at;
             Instant from = records.clock().instant();
@@ -258,11 +293,11 @@ public final class PlanRun {
             Bot.stop(why.displayName());
         }
         if (setup == null || setup.needsYou() == null) {
-            // A frame that shows no screen (a shade pulled down, a transition) is no new arrival.
+            // A frame that shows no screen (a shade pulled down, a transition) is no new arrival; the working status
+            // of the round that follows takes the wait's place.
             if (at != null && toldNeedsYou != null) {
                 toldNeedsYou = null;
                 toldShows = null;
-                game.answered();
             }
             return false;
         }
@@ -273,13 +308,82 @@ public final class PlanRun {
         if (!at.equals(toldNeedsYou) || shows != null && !shows.equals(toldShows)) {
             toldNeedsYou = at;
             toldShows = shows;
-            say(map.shown(at) + " needs you: " + setup.needsYou().displayName(shows), null, null);
-            game.needsYou(setup.needsYou(), shows);
+            String says = setup.waitWords();
+            say(map.shown(at) + " needs you: " + says + (shows == null ? "" : ": " + shows), null, null);
+            game.needsYou(setup.needsYou(), says, shows);
+            tell(waiting(setup, at, shows));
+        } else if (toldStatus == null || !toldStatus.isWaiting()) {
+            // Back from a blank frame whose round told the run working: the card waits again, the door told already.
+            tell(waiting(setup, at, shows));
         }
         Instant from = records.clock().instant();
         game.idle(NEEDS_YOU_LOOK);
         progressed = progressed.plus(Duration.between(from, records.clock().instant()));
         return true;
+    }
+
+    /**
+     * The status of a wait on {@code setup}'s screen {@code at}: its sentence, the screen and place, and the element it
+     * shows its user cut off the frame at full size, its words the caption; a cut that fails gives the still instead.
+     */
+    private RunStatus waiting(Setup setup, String at, String shows) {
+        RunStatus status = facts(RunStatus.of(setup.waitWords()).waitsOnYou(), at);
+        Optional<RunStatus> cut = (setup.shows() == null ? Optional.<byte[]>empty() : game.crop(setup.shows()))
+                .map(crop -> status.picture(crop, shows))
+                // a cut over the status's picture size is dropped by it: the still stands in, as for a failed cut
+                .filter(with -> with.pictures().size() > status.pictures().size());
+        return cut.orElseGet(() -> game.still().map(frame -> status.picture(frame, shows)).orElse(status));
+    }
+
+    /**
+     * Tells how the run goes this round: the goal at work, the plan's goals met of all, the screen and the place, and a
+     * still of the frame taken on a screen change, at most once each {@link #STILL_EVERY}. A game on no screen of the
+     * map for {@link #UNKNOWN_AFTER} asks its user to look, with the frame.
+     */
+    private void tellWorking(PlanModel model, Round round, String at) {
+        Instant now = records.clock().instant();
+        if (at != null) unknownSince = null;
+        else if (unknownSince == null) unknownSince = now;
+        if (at == null && !now.isBefore(unknownSince.plus(UNKNOWN_AFTER))) {
+            RunStatus unknown = facts(RunStatus.of(UNKNOWN_PAGE).waitsOnYou(), null);
+            takeStill(UNKNOWN_PAGE, now);
+            tell(still == null ? unknown : unknown.picture(still));
+            return;
+        }
+        Set<Goal> goals = new LinkedHashSet<>();
+        plan.tiers().forEach(tier -> goals.addAll(tier.goals()));
+        int met = (int) goals.stream().filter(goal -> model.read(goal) == Answer.YES).count();
+        Goal working = round.doing().isEmpty() ? null : goalOf(round, round.doing().getFirst());
+        String headline = working != null ? "Working on " + name(working)
+                : met == goals.size() ? "Every goal is met" : "Waiting for a goal to come due";
+        RunStatus status = facts(RunStatus.of(headline).progress(met, goals.size()), at);
+        if (at != null) takeStill(at, now);
+        tell(still == null ? status : status.picture(still));
+    }
+
+    /**
+     * Takes the still of {@code shown} (a screen, or the unknown page) when it is not the one the last still shows, at
+     * most once each {@link #STILL_EVERY}: taken then or not at all, so a still the secret field's focus held back
+     * leaves the card without one.
+     */
+    private void takeStill(String shown, Instant now) {
+        if (shown.equals(stillAt) || stillTaken != null && now.isBefore(stillTaken.plus(STILL_EVERY))) return;
+        still = game.still().orElse(null);
+        stillAt = shown;
+        stillTaken = now;
+    }
+
+    /** {@code status} with the screen {@code at} (when it shows one) and the place the run plays at. */
+    private RunStatus facts(RunStatus status, String at) {
+        RunStatus with = at == null ? status : status.fact("Screen", map.shown(at));
+        return game.place().map(place -> with.fact("Place", place)).orElse(with);
+    }
+
+    /** Tells {@code status} unless it is the one told last. */
+    private void tell(RunStatus status) {
+        if (status.equals(toldStatus)) return;
+        toldStatus = status;
+        game.tell(status);
     }
 
     /**

@@ -5,8 +5,8 @@ package com.botmaker.sdk.internal.signin;
 
 import com.botmaker.sdk.api.capture.Source;
 import com.botmaker.sdk.api.geometry.Rect;
+import com.botmaker.sdk.api.screens.NeedsYou;
 import com.botmaker.sdk.api.secrets.Secret;
-import com.botmaker.sdk.api.signin.NeedsYou;
 import com.botmaker.sdk.api.signin.Refusal;
 import com.botmaker.sdk.api.signin.SecondStep;
 import com.botmaker.sdk.api.signin.SignIn;
@@ -198,16 +198,21 @@ public final class SignInClient {
                 .map(answer -> answer.path("signedIn").asBoolean());
     }
 
-    public void needsYou(NeedsYou kind) {
-        call(message(Op.NEEDS_YOU).put("kind", kind.id()), ANSWER_WAIT);
+    /**
+     * Tells the door the run on {@code instance} waits on its user, who acts {@code where}, shown {@code says}, the
+     * screen showing them {@code shows} (Google's number to tap); null or blank for nothing.
+     */
+    /** What a door's {@code needsYou} message tells its user: its sentence, then what the screen shows, if any. */
+    public static String waitWords(JsonNode message) {
+        String says = message.path("says").asText("").strip();
+        String shows = message.path("shows").asText("").strip();
+        String words = says.isEmpty() ? "A screen only you can answer: look at the instance's screen." : says;
+        return shows.isEmpty() ? words : words + ": " + shows;
     }
 
-    /**
-     * Tells the door the run on {@code instance} waits for the user to do {@code kind}, the screen showing them
-     * {@code shows} (Google's number to tap); null or blank for nothing.
-     */
-    public void needsYou(NeedsYou kind, String shows, String instance) {
-        ObjectNode message = message(Op.NEEDS_YOU).put("kind", kind.id()).put("instance", instance);
+    public void needsYou(NeedsYou where, String says, String shows, String instance) {
+        ObjectNode message = message(Op.NEEDS_YOU).put("where", where.id()).put("says", says)
+                .put("instance", instance);
         if (shows != null && !shows.isBlank()) message.put("shows", shows.strip());
         call(message, ANSWER_WAIT);
     }

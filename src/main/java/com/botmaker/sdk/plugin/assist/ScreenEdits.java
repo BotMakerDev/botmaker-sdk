@@ -31,11 +31,11 @@ import com.botmaker.sdk.api.screens.ScreenPart;
 import com.botmaker.sdk.api.screens.ScreenVariant;
 import com.botmaker.sdk.api.screens.Scroll;
 import com.botmaker.sdk.api.screens.Scrolling;
+import com.botmaker.sdk.api.screens.NeedsYou;
 import com.botmaker.sdk.api.screens.Setup;
 import com.botmaker.sdk.api.screens.State;
 import com.botmaker.sdk.api.screens.Strip;
 import com.botmaker.sdk.api.screens.TextButton;
-import com.botmaker.sdk.api.signin.NeedsYou;
 import com.botmaker.sdk.api.screens.Tree;
 import com.botmaker.sdk.api.screens.Verdict;
 import com.botmaker.sdk.api.screens.Typing;
@@ -478,26 +478,32 @@ public final class ScreenEdits {
     }
 
     /**
-     * Marks {@code constant} as a screen only the user can answer, {@code kind}, a run telling them the words of
-     * {@code shows} (the bot's {@code Elements.<name>}) too, read off it when it reaches it and again while it waits;
-     * null {@code shows} keeps the element it had, null {@code kind} clears both (2026-11-28). An unknown kind is
-     * refused: a run would wait on it for nothing it can tell.
+     * Marks {@code constant} as a screen only the user can answer, acting {@code where}, a run showing them
+     * {@code says} and the element {@code shows} (the bot's {@code Elements.<name>}), cut off the frame and read when
+     * it reaches it and again while it waits; null {@code shows} keeps the element it had, null {@code says} the
+     * sentence it had, null {@code where} clears all three (2026-11-29). {@link NeedsYou#UNKNOWN} is refused: a run
+     * would not know where its user acts.
      */
-    public static String setNeedsYou(StudioServices services, String constant, NeedsYou kind, String name,
-                                     Element shows) {
+    public static String setNeedsYou(StudioServices services, String constant, NeedsYou where, String says,
+                                     String name, Element shows) {
         ScreenGraph graph = ScreenBook.read(services);
         MapScreen screen = graph.screens().get(constant);
         if (screen == null) return NOT_WRITTEN + "no screen " + constant + " in the map.";
-        if (kind == null) {
-            return said(ScreenBook.update(services, constant, s -> s.setup(setup -> setup.needsYou(null).shows(null))),
+        if (where == null) {
+            return said(ScreenBook.update(services, constant,
+                            s -> s.setup(setup -> setup.needsYou(null).says(null).shows(null))),
                     graph.shown(constant) + " is answered by the bot now.");
         }
-        if (kind == NeedsYou.UNKNOWN) return NOT_WRITTEN + "no such kind of what the user does.";
+        if (where == NeedsYou.UNKNOWN) return NOT_WRITTEN + "where is on_screen or elsewhere.";
         Element element = shows != null ? shows : screen.setup().shows();
-        return said(ScreenBook.update(services, constant, s -> s.setup(setup -> setup.needsYou(kind).shows(element))),
-                "A run that reaches " + graph.shown(constant) + " tells the user \"" + kind.displayName()
-                        + (element == null ? "" : ": <what " + (shows != null ? "Elements." + name : "its element")
-                        + " reads>") + "\" and waits on them.");
+        String sentence = says != null && !says.isBlank() ? says : screen.setup().says();
+        Setup told = screen.setup().needsYou(where).says(sentence);
+        return said(ScreenBook.update(services, constant, s -> s.setup(setup -> setup.needsYou(where).says(sentence)
+                        .shows(element))),
+                "A run that reaches " + graph.shown(constant) + " waits on its user, " + where.displayName()
+                        .toLowerCase(Locale.ROOT) + ", telling them \"" + told.waitWords() + "\""
+                        + (element == null ? "" : " with " + (shows != null ? "Elements." + name : "its element")
+                        + "'s picture and words") + ".");
     }
 
     /**

@@ -18,7 +18,7 @@ import com.botmaker.sdk.api.screens.Button;
 import com.botmaker.sdk.api.screens.Custom;
 import com.botmaker.sdk.api.screens.ButtonState;
 import com.botmaker.sdk.api.screens.Element;
-import com.botmaker.sdk.api.signin.NeedsYou;
+import com.botmaker.sdk.api.screens.NeedsYou;
 import com.botmaker.sdk.api.screens.Gesture;
 import com.botmaker.sdk.api.screens.Grid;
 import com.botmaker.sdk.api.screens.Hotkey;
@@ -128,13 +128,14 @@ final class MapEdits {
         SCREEN, POPUP, START, PANEL, TAB
     }
 
-    @Describe("screen; popup, opens by itself; start, the game opens on it (new if none); panel, in its opener; "
+    @Describe("screen; popup, opens by itself; start, game opens on it (new if none); panel, in its opener; "
             + "tab, its button looks selected")
     record SetKind(String screen, Kind as) implements Edit {
     }
 
-    @Describe("only the user answers; none clears")
-    record SetNeedsYou(String screen, @Describe(value = "", optional = true) NeedsYou needs,
+    @Describe("user answers it; no where clears")
+    record SetNeedsYou(String screen, @Describe(value = "", optional = true) NeedsYou where,
+                       @Describe(value = "", optional = true) String says,
                        @Describe(value = "", optional = true) String element) implements Edit {
     }
 
@@ -320,8 +321,7 @@ final class MapEdits {
     record RemoveText(String screen, String text) implements Edit {
     }
 
-    @Describe("a readout the screen shows in box, measured from the picture anchor, as name: words by OCR, or a number "
-            + "by digits; add_fact reads a fact off it")
+    @Describe("a readout in box, measured from picture anchor: words by OCR or a number by digits; add_fact reads it")
     record AddReadout(String screen, String name,
                       @Describe("a picture beside it, shown on the screenshot: its icon") String anchor,
                       @Describe("around what it reads") AreaBox box,
@@ -1188,10 +1188,12 @@ final class MapEdits {
         };
     }
 
-    /** set_needs_you: the kind, and the element whose words the user is shown, one the bot has saved. */
+    /** set_needs_you: where the user acts, their sentence, and the element they are shown, one the bot has saved. */
     private static AgentReply needsYou(SetNeedsYou set, StudioServices services, String screen) {
-        if (!has(set.element())) return said(ScreenEdits.setNeedsYou(services, screen, set.needs(), null, null));
-        if (set.needs() == null) return AgentReply.refused("An element is shown with what the user does: give needs too.");
+        if (!has(set.element())) {
+            return said(ScreenEdits.setNeedsYou(services, screen, set.where(), set.says(), null, null));
+        }
+        if (set.where() == null) return AgentReply.refused("An element is shown with a wait: give where too.");
         String name = elementName(set.element());
         Map<String, Element> saved = ElementSaves.elements(services.pluginValues());
         Element element = saved.get(name);
@@ -1200,7 +1202,7 @@ final class MapEdits {
             return AgentReply.refused("The bot has no Elements." + name + (near.isEmpty() ? "" : " (did you mean "
                     + near + "?)") + ": save_element saves one from the app's tree. Nothing was written.");
         }
-        return said(ScreenEdits.setNeedsYou(services, screen, set.needs(), name, element));
+        return said(ScreenEdits.setNeedsYou(services, screen, set.where(), set.says(), name, element));
     }
 
     /** What {@link ScreenEdits} answered: refused when Studio would not write it. */

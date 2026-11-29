@@ -13,7 +13,7 @@ import com.botmaker.sdk.api.screens.Element;
 import com.botmaker.sdk.api.screens.Navigate;
 import com.botmaker.sdk.api.screens.Pressed;
 import com.botmaker.sdk.api.screens.Readout;
-import com.botmaker.sdk.api.signin.NeedsYou;
+import com.botmaker.sdk.api.screens.NeedsYou;
 import com.botmaker.sdk.api.signin.Refusal;
 import com.botmaker.sdk.api.time.Wait;
 import com.botmaker.sdk.internal.bot.Watchdog;
@@ -21,6 +21,7 @@ import com.botmaker.sdk.internal.config.ParamGroups;
 import com.botmaker.sdk.internal.observe.Bots;
 import com.botmaker.sdk.internal.params.RunFacts;
 import com.botmaker.sdk.internal.plan.Round.Step;
+import com.botmaker.sdk.internal.screens.ElementMatch;
 import com.botmaker.sdk.internal.screens.RunReach;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
 import com.botmaker.sdk.internal.screens.ScreenMaps;
@@ -29,7 +30,9 @@ import com.botmaker.sdk.internal.screens.UnknownPages;
 import com.botmaker.sdk.internal.signin.SignInClient;
 import com.botmaker.sdk.internal.trace.Say;
 import com.botmaker.sdk.internal.trace.SdkRun;
+import com.botmaker.shared.emulator.tree.Trait;
 
+import java.awt.image.BufferedImage;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
@@ -195,22 +198,53 @@ public final class RunGame implements PlanRun.Game {
         Watchdog.checkpoint();
     }
 
-    /**
-     * Told to the host the run goes in (a notification, the run's row, the phone) and through this PC's sign-in door,
-     * naming the instance; a run no door serves tells only its host.
-     */
+    /** Told through this PC's sign-in door, naming the instance; a run no door serves tells only its status. */
     @Override
-    public void needsYou(NeedsYou kind, String shows) {
-        if (kind == NeedsYou.LOOK) UnknownPages.now();
-        SdkRun.channel().status(RunStatus.of(kind.displayName(shows)).waitsOnYou());
+    public void needsYou(NeedsYou where, String says, String shows) {
         SignInClient.instance().ifPresent(instance ->
-                SignInClient.door().ifPresent(door -> door.needsYou(kind, shows, instance)));
+                SignInClient.door().ifPresent(door -> door.needsYou(where, says, shows, instance)));
     }
 
-    /** The host takes back what it showed: the run left the screen that needed its user. */
+    /** Told to the host the run goes in: the Runs window's card, a notification, the phone. */
     @Override
-    public void answered() {
-        SdkRun.channel().status(RunStatus.none());
+    public void tell(RunStatus status) {
+        if (status.headline().equals(PlanRun.UNKNOWN_PAGE)) UnknownPages.now();
+        SdkRun.channel().status(status);
+    }
+
+    @Override
+    public Optional<byte[]> still() {
+        RunReach reach = new RunReach();
+        try {
+            return reach.look().filter(frame -> !secretFocused(reach, frame))
+                    .flatMap(frame -> Stills.png(Stills.scaled(frame, PlanRun.STILL_WIDTH)));
+        } catch (RuntimeException unread) {
+            // A frame that does not read leaves the card without its still; the run goes on.
+            return Optional.empty();
+        }
+    }
+
+    @Override
+    public Optional<byte[]> crop(Element element) {
+        RunReach reach = new RunReach();
+        try {
+            return reach.look().filter(frame -> !secretFocused(reach, frame)).flatMap(frame ->
+                    reach.treeOn(frame).flatMap(tree -> tree.matches(element).stream().findFirst())
+                            .flatMap(node -> Stills.cut(frame, ElementMatch.place(node))).flatMap(Stills::png));
+        } catch (RuntimeException uncut) {
+            return Optional.empty();
+        }
+    }
+
+    @Override
+    public Optional<String> place() {
+        return SignInClient.instance();
+    }
+
+    /** Whether a field of the frame's tree that hides what is typed (a password) has focus: no picture is sent then. */
+    private static boolean secretFocused(RunReach reach, BufferedImage frame) {
+        return reach.readsTrees() && reach.treeOn(frame).map(tree -> tree.nodes().stream()
+                .anyMatch(node -> node.has(Trait.FOCUSED) && node.has(Trait.PASSWORD))).orElse(false);
     }
 
     /** Read off a fresh frame as a readout of the element; a reading that fails reads nothing. */

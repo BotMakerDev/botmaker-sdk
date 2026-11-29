@@ -9,7 +9,6 @@ import com.botmaker.sdk.api.geometry.Rect;
 import com.botmaker.sdk.api.screens.Element;
 import com.botmaker.sdk.internal.screens.ElementMatch;
 import com.botmaker.sdk.internal.screens.RunReach;
-import com.botmaker.sdk.internal.screens.UnknownPages;
 import com.botmaker.sdk.internal.signin.SignInClient;
 import com.botmaker.shared.emulator.tree.UiNode;
 
@@ -82,16 +81,6 @@ public final class SignIn {
         return SignInClient.ofRun().map(SignInClient::signedIn).orElse(false);
     }
 
-    /**
-     * Asks the user, through the host, for what only they can do; it returns at once, the run reading on. Before a
-     * {@link NeedsYou#LOOK} the page is saved, masked, in the run's report, so the bot's author can map it.
-     */
-    @Deprecated(forRemoval = true)
-    @Migrate.Dropped(MAPPED)
-    public static void needsYou(NeedsYou kind) {
-        if (kind == NeedsYou.LOOK) UnknownPages.now();
-        SignInClient.ofRun().ifPresent(client -> client.needsYou(kind));
-    }
 
     /**
      * Tells the host why Google ended the sign-in, so the account is dealt with as that end asks (a refused password

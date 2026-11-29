@@ -5,7 +5,6 @@ package com.botmaker.sdk.plugin.secrets;
 
 import com.botmaker.plugin.api.StudioServices;
 import com.botmaker.sdk.api.secrets.Secret;
-import com.botmaker.sdk.api.signin.NeedsYou;
 import com.botmaker.sdk.api.signin.Refusal;
 import com.botmaker.sdk.internal.signin.DoorLines;
 import com.botmaker.sdk.internal.signin.SignInClient;
@@ -229,8 +228,7 @@ public final class SignInDoor implements AutoCloseable {
             case TYPE -> type(Secret.of(message.path("secret").asText("")), message.path("field"), instance);
             case SIGNED_IN -> signedIn(message.path("email").asText(""), instance);
             case NEEDS_YOU -> {
-                log.accept(on(instance) + "needs you: " + NeedsYou.fromId(message.path("kind").asText(""))
-                        .displayName(message.path("shows").asText("")));
+                log.accept(on(instance) + "needs you: " + SignInClient.waitWords(message));
                 yield DoorLines.ok();
             }
             case REFUSED -> {

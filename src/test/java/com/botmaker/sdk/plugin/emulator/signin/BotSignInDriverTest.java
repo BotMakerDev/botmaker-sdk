@@ -6,7 +6,7 @@ package com.botmaker.sdk.plugin.emulator.signin;
 import com.botmaker.plugin.api.run.SideRun;
 import com.botmaker.plugin.api.run.SideRuns;
 import com.botmaker.sdk.api.geometry.Rect;
-import com.botmaker.sdk.api.signin.NeedsYou;
+import com.botmaker.sdk.api.screens.NeedsYou;
 import com.botmaker.sdk.api.signin.Refusal;
 import com.botmaker.sdk.internal.config.InstalledGame;
 import com.botmaker.sdk.internal.signin.SignInClient;
@@ -112,7 +112,7 @@ class BotSignInDriverTest {
     void aSecondStepAskedAfterThePasswordMeansGoogleTookIt() throws Exception {
         FakeRuns runs = new FakeRuns(client -> {
             client.type(SignInClient.Value.PASSWORD, FIELD);
-            client.needsYou(NeedsYou.PHONE);
+            client.needsYou(NeedsYou.ELSEWHERE, "Tap yes on your phone", null, INSTANCE.name());
             client.refused(Refusal.REFUSED);
         });
 
@@ -120,6 +120,19 @@ class BotSignInDriverTest {
 
         assertEquals(End.REFUSED, attempt.result().end());
         assertTrue(attempt.passwordAccepted());
+    }
+
+    @Test
+    void aScreenToAnswerAfterThePasswordIsNotGoogleTakingIt() throws Exception {
+        FakeRuns runs = new FakeRuns(client -> {
+            client.type(SignInClient.Value.PASSWORD, FIELD);
+            client.needsYou(NeedsYou.ON_SCREEN, "Solve the puzzle", null, INSTANCE.name());
+            client.refused(Refusal.REFUSED);
+        });
+
+        Attempt attempt = driver(runs).signIn(INSTANCE, device, EMAIL, PASSWORD, ASK, context);
+
+        assertFalse(attempt.passwordAccepted(), "a captcha on the screen can come before Google weighs the password");
     }
 
     @Test
@@ -175,7 +188,7 @@ class BotSignInDriverTest {
 
     @Test
     void theUsersTimeIsNotTheRuns() throws Exception {
-        FakeRuns runs = new FakeRuns(client -> client.needsYou(NeedsYou.CAPTCHA));
+        FakeRuns runs = new FakeRuns(client -> client.needsYou(NeedsYou.ON_SCREEN, null, null, INSTANCE.name()));
         runs.endsAfterBody = false;
         // each look is a minute further: past the run's five, short of the user's fifteen, the run goes on
         runs.eachAwait = () -> {

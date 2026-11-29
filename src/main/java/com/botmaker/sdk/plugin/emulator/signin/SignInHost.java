@@ -3,7 +3,7 @@
 
 package com.botmaker.sdk.plugin.emulator.signin;
 
-import com.botmaker.sdk.api.signin.NeedsYou;
+import com.botmaker.sdk.api.screens.NeedsYou;
 import com.botmaker.sdk.api.signin.Refusal;
 import com.botmaker.sdk.api.signin.SecondStep;
 import com.botmaker.sdk.internal.signin.DoorLines;
@@ -235,10 +235,10 @@ public final class SignInHost implements AutoCloseable {
             case REQUEST -> ok().put("id", id).put("method", stepOf(method).id());
             case SIGNED_IN -> ok().put("signedIn", signedIn());
             case NEEDS_YOU -> {
-                NeedsYou kind = NeedsYou.fromId(message.path("kind").asText(""));
-                // Google asks a second step only of a password it took
-                if (passwordTyped && (kind == NeedsYou.PHONE || kind == NeedsYou.CODE)) passwordAccepted = true;
-                context.needsYou(kind.displayName(message.path("shows").asText("")));
+                NeedsYou where = NeedsYou.fromId(message.path("where").asText(""));
+                // Google sends a prompt elsewhere (the phone) only for a password it took
+                if (passwordTyped && where == NeedsYou.ELSEWHERE) passwordAccepted = true;
+                context.needsYou(SignInClient.waitWords(message));
                 waitingForYou = true;
                 yield ok();
             }

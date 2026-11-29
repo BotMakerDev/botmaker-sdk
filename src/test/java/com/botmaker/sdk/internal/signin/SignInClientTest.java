@@ -5,7 +5,7 @@ package com.botmaker.sdk.internal.signin;
 
 import com.botmaker.sdk.api.geometry.Rect;
 import com.botmaker.sdk.api.secrets.Secret;
-import com.botmaker.sdk.api.signin.NeedsYou;
+import com.botmaker.sdk.api.screens.NeedsYou;
 import com.botmaker.sdk.api.signin.Refusal;
 import com.botmaker.sdk.api.signin.SecondStep;
 import com.botmaker.sdk.api.signin.SignIn;
@@ -113,9 +113,11 @@ class SignInClientTest {
         host(message -> "{\"ok\":true,\"signedIn\":true}");
         SignInClient client = new SignInClient(server.getLocalPort(), TOKEN);
         assertTrue(client.signedIn());
-        client.needsYou(NeedsYou.CAPTCHA);
+        client.needsYou(NeedsYou.ON_SCREEN, "Solve the puzzle", null, "waydroid");
         assertEquals("needs-you", heard.get(1).path("op").asText());
-        assertEquals("captcha", heard.get(1).path("kind").asText());
+        assertEquals("on_screen", heard.get(1).path("where").asText());
+        assertEquals("Solve the puzzle", heard.get(1).path("says").asText());
+        assertTrue(heard.get(1).path("shows").isMissingNode(), "no readout, no shows");
     }
 
     /** A mark of the map is told to the door with the run's instance, and only the kind's or reason's id. */
@@ -123,10 +125,11 @@ class SignInClientTest {
     void marksAreToldWithTheInstance() throws IOException {
         host(message -> "{\"ok\":true}");
         SignInClient client = new SignInClient(server.getLocalPort(), TOKEN);
-        client.needsYou(NeedsYou.PHONE, " 64 ", "waydroid");
+        client.needsYou(NeedsYou.ELSEWHERE, "Tap the number", " 64 ", "waydroid");
         client.refused(Refusal.WRONG_PASSWORD, "waydroid");
         assertEquals("needs-you", heard.get(0).path("op").asText());
-        assertEquals("phone", heard.get(0).path("kind").asText());
+        assertEquals("elsewhere", heard.get(0).path("where").asText());
+        assertEquals("Tap the number: 64", SignInClient.waitWords(heard.get(0)), "the door's words of the wait");
         assertEquals("64", heard.get(0).path("shows").asText(), "what the screen shows the user, stripped");
         assertEquals("waydroid", heard.get(0).path("instance").asText());
         assertEquals("refused", heard.get(1).path("op").asText());

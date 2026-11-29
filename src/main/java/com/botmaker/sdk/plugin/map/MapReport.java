@@ -19,6 +19,7 @@ import com.botmaker.sdk.api.screens.Input;
 import com.botmaker.sdk.api.screens.Look;
 import com.botmaker.sdk.api.screens.Node;
 import com.botmaker.sdk.api.screens.ScreenVariant;
+import com.botmaker.sdk.api.screens.Setup;
 import com.botmaker.sdk.api.screens.Tree;
 import com.botmaker.sdk.api.screens.Verdict;
 import com.botmaker.sdk.api.screens.Way;
@@ -26,6 +27,7 @@ import com.botmaker.sdk.api.geometry.Size;
 import com.botmaker.sdk.api.vision.ImageTemplate;
 import com.botmaker.sdk.internal.bot.BotConstants.InputName;
 import com.botmaker.sdk.internal.explore.Journal;
+import com.botmaker.sdk.internal.screens.ElementMatch;
 import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.MarkerSets;
 import com.botmaker.sdk.internal.screens.Markers;
@@ -278,6 +280,15 @@ public final class MapReport {
                 + graph.onScreen(way).map(graph::shown).orElse("?") + " " + way(graph, way)));
         graph.takes(constant).ifPresent(t -> ins.add("shows within " + t.toMillis() / 1000.0 + " s of its way in"));
         if (!ins.isEmpty()) out.append(indent).append("  ").append(String.join("; ", ins)).append('\n');
+        Setup setup = screen.setup();
+        if (setup.needsYou() != null) {
+            out.append(indent).append("  needs you ").append(setup.needsYou().id()).append(": \"")
+                    .append(setup.waitWords()).append('"')
+                    .append(setup.shows() == null ? "" : ", showing " + ElementMatch.named(setup.shows())).append('\n');
+        }
+        if (setup.refuses() != null) {
+            out.append(indent).append("  ends the run: ").append(setup.refuses().displayName()).append('\n');
+        }
         for (ScreenVariant look : screen.variants()) {
             String when = ScreenTypes.sourceOf(look.when());
             out.append(indent).append("  look ").append(look.name()).append(": ")

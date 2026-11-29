@@ -3,6 +3,7 @@
 
 package com.botmaker.sdk.internal.plan;
 
+import com.botmaker.plugin.api.run.RunStatus;
 import com.botmaker.sdk.api.plan.Goal;
 import com.botmaker.sdk.api.plan.Need;
 import com.botmaker.sdk.api.plan.Plan;
@@ -14,7 +15,7 @@ import com.botmaker.sdk.api.screens.Input;
 import com.botmaker.sdk.api.screens.Pressed;
 import com.botmaker.sdk.api.screens.Retry;
 import com.botmaker.sdk.api.screens.Setup;
-import com.botmaker.sdk.api.signin.NeedsYou;
+import com.botmaker.sdk.api.screens.NeedsYou;
 import com.botmaker.sdk.api.signin.Refusal;
 import com.botmaker.sdk.internal.bot.BotStuckException;
 import com.botmaker.sdk.internal.params.fixture.params.bot.Hero;
@@ -33,6 +34,7 @@ import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -45,8 +47,11 @@ import java.util.function.Function;
 
 import static com.botmaker.sdk.internal.screens.MapFixtures.click;
 import static com.botmaker.sdk.internal.screens.MapFixtures.ref;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -98,6 +103,14 @@ class PlanRunTest {
         final List<String> said = new ArrayList<>();
         /** What the run told BotMaker of a marked screen. */
         final List<String> told = new ArrayList<>();
+        /** Each status the run told, in order. */
+        final List<RunStatus> statuses = new ArrayList<>();
+        /** The frame's still; null when none reads. */
+        byte[] still;
+        int stills;
+        /** Each element cut off the frame; absent when its cut fails. */
+        final Map<Element, byte[]> crops = new HashMap<>();
+        String place;
         /** What each element shows on the screen now. */
         final Map<Element, String> words = new HashMap<>();
         final Map<String, Pressed.Result> results = new HashMap<>();
@@ -196,13 +209,29 @@ class PlanRunTest {
         }
 
         @Override
-        public void needsYou(NeedsYou kind, String shows) {
-            told.add("needs-you " + kind.id() + (shows == null ? "" : " " + shows));
+        public void needsYou(NeedsYou where, String says, String shows) {
+            told.add("needs-you " + where.id() + (shows == null ? "" : " " + shows));
         }
 
         @Override
-        public void answered() {
-            told.add("answered");
+        public void tell(RunStatus status) {
+            statuses.add(status);
+        }
+
+        @Override
+        public Optional<byte[]> still() {
+            stills++;
+            return Optional.ofNullable(still);
+        }
+
+        @Override
+        public Optional<byte[]> crop(Element element) {
+            return Optional.ofNullable(crops.get(element));
+        }
+
+        @Override
+        public Optional<String> place() {
+            return Optional.ofNullable(place);
         }
 
         @Override
@@ -859,7 +888,7 @@ class PlanRunTest {
      */
     @Test
     void aScreenThatNeedsYouIsToldOnceAndWaitedOn() {
-        marked.put("PHONE", Setup.named("Check your phone").needsYou(NeedsYou.PHONE));
+        marked.put("PHONE", Setup.named("Check your phone").needsYou(NeedsYou.ELSEWHERE).says("Tap yes on your phone"));
         AtomicBoolean rich = new AtomicBoolean();
         Goal gold = metWhen(rich);
         on("HOME", "sell", Do.press(click("sell")).serves(gold));
@@ -875,16 +904,133 @@ class PlanRunTest {
         game.at = "PHONE";
         game.did.clear();
         run.round();
-        assertEquals(List.of("needs-you phone"), game.told, "told once, not once a look nor after a blank frame");
+        assertEquals(List.of("needs-you elsewhere"), game.told, "told once, not once a look nor after a blank frame");
+        assertTrue(game.statuses.getLast().isWaiting(), "the card waits again after the blank frame's round");
 
         game.at = "HOME";
         run.round();
         assertEquals(List.of("press HOME.sell"), game.did, "goes on once another screen shows");
+        assertFalse(game.statuses.getLast().isWaiting(), "the working status takes the wait's place");
 
         game.at = "PHONE";
         run.round();
-        assertEquals(List.of("needs-you phone", "answered", "needs-you phone"), game.told,
-                "answered once it left, told again on a new arrival");
+        assertEquals(List.of("needs-you elsewhere", "needs-you elsewhere"), game.told, "told again on a new arrival");
+    }
+
+    /**
+     * A wait tells a waiting status: the author's sentence, the screen and the place, and the readout element cut off
+     * the frame at full size, captioned with its words; a cut that fails gives the still and the sentence still holds.
+     */
+    @Test
+    void aWaitTellsItsSentenceWithTheReadoutsCut() {
+        Element number = Element.byId("number");
+        marked.put("PHONE", Setup.named("Check your phone").needsYou(NeedsYou.ELSEWHERE).says("Tap the number on your phone")
+                .shows(number));
+        Goal gold = metWhen(new AtomicBoolean());
+        on("HOME", "sell", Do.press(click("sell")).serves(gold));
+        FakeGame game = new FakeGame();
+        game.at = "PHONE";
+        game.place = "waydroid";
+        game.words.put(number, "64");
+        game.crops.put(number, png(1));
+        game.still = png(2);
+        PlanRun run = new PlanRun(Plan.of(Plan.tier(gold)), map(), records(), game, goal -> "GOAL",
+                Duration.ofMinutes(1));
+
+        run.round();
+        RunStatus waiting = game.statuses.getLast();
+        assertTrue(waiting.isWaiting());
+        assertEquals("Tap the number on your phone", waiting.headline());
+        assertEquals("waydroid", fact(waiting, "Place"));
+        assertNotNull(fact(waiting, "Screen"));
+        assertArrayEquals(png(1), waiting.pictures().getFirst().bytes(), "the readout's cut, not the still");
+        assertEquals("64", waiting.pictures().getFirst().caption());
+
+        game.crops.clear();
+        game.words.put(number, "17");
+        run.round();
+        RunStatus uncut = game.statuses.getLast();
+        assertEquals("Tap the number on your phone", uncut.headline(), "the sentence holds without the cut");
+        assertArrayEquals(png(2), uncut.pictures().getFirst().bytes(), "the still stands in for the cut");
+
+        byte[] huge = Arrays.copyOf(png(3), 600_000);
+        game.crops.put(number, huge);
+        game.words.put(number, "23");
+        run.round();
+        assertArrayEquals(png(2), game.statuses.getLast().pictures().getFirst().bytes(),
+                "a cut too big for the status: the still stands in");
+    }
+
+    /**
+     * A working round tells the goal at work, the goals met of all, the screen and the place, with a still taken on a
+     * screen change at most once each five seconds; an equal status is told once.
+     */
+    @Test
+    void aWorkingRoundTellsItsGoalAndAThrottledStill() {
+        Goal gold = metWhen(new AtomicBoolean());
+        on("HOME", "sell", Do.press(click("sell")).serves(gold));
+        on("SHOP", "buy", Do.press(click("buy")).serves(gold));
+        FakeGame game = new FakeGame();
+        game.at = "HOME";
+        game.place = "waydroid";
+        game.still = png(1);
+        PlanRun run = new PlanRun(Plan.of(Plan.tier(gold)), map(), records(), game, goal -> "GOAL",
+                Duration.ofMinutes(1));
+
+        run.round();
+        RunStatus working = game.statuses.getLast();
+        assertFalse(working.isWaiting());
+        assertEquals("Working on GOAL", working.headline());
+        assertEquals(0, working.done());
+        assertEquals(1, working.total());
+        assertEquals("waydroid", fact(working, "Place"));
+        assertEquals(1, working.pictures().size());
+        assertEquals(1, game.stills);
+
+        game.at = "SHOP";
+        run.round();
+        assertEquals(1, game.stills, "a screen change within five seconds keeps the last still");
+        clock.now = clock.now.plusSeconds(10);
+        run.round();
+        assertEquals(2, game.stills, "the screen it moved to is taken once five seconds have passed");
+        int told = game.statuses.size();
+        run.round();
+        assertEquals(told, game.statuses.size(), "the same status is told once");
+    }
+
+    /** A game on no screen of the map for twenty seconds asks its user to look, with the frame. */
+    @Test
+    void aGameOnNoScreenLongEnoughWaitsOnItsUser() {
+        Goal gold = metWhen(new AtomicBoolean());
+        on("HOME", "sell", Do.press(click("sell")).serves(gold));
+        FakeGame game = new FakeGame();
+        game.at = null;
+        game.still = png(1);
+        PlanRun run = new PlanRun(Plan.of(Plan.tier(gold)), map(), records(), game, goal -> "GOAL",
+                Duration.ofMinutes(1));
+
+        run.round();
+        assertTrue(game.statuses.stream().noneMatch(RunStatus::isWaiting), "not at once");
+        clock.now = clock.now.plusSeconds(21);
+        run.round();
+        RunStatus unknown = game.statuses.getLast();
+        assertEquals(PlanRun.UNKNOWN_PAGE, unknown.headline());
+        assertTrue(unknown.isWaiting());
+        assertEquals(1, unknown.pictures().size());
+        int stills = game.stills;
+        run.round();
+        run.round();
+        assertEquals(stills, game.stills, "the unknown page's still is taken once, not each round");
+    }
+
+    private static String fact(RunStatus status, String name) {
+        return status.facts().stream().filter(fact -> fact.name().equals(name)).map(RunStatus.Fact::value).findFirst()
+                .orElse(null);
+    }
+
+    /** A PNG's signature and one byte of its own: enough for a status's picture. */
+    private static byte[] png(int mark) {
+        return new byte[] {(byte) 0x89, 'P', 'N', 'G', 13, 10, 26, 10, (byte) mark};
     }
 
     /**
@@ -894,7 +1040,7 @@ class PlanRunTest {
     @Test
     void aScreenThatNeedsYouTellsWhatItShowsAndANewReading() {
         Element number = Element.byId("com.google.android.gms:id/number");
-        marked.put("PHONE", Setup.named("Check your phone").needsYou(NeedsYou.PHONE).shows(number));
+        marked.put("PHONE", Setup.named("Check your phone").needsYou(NeedsYou.ELSEWHERE).shows(number));
         Goal gold = metWhen(new AtomicBoolean());
         on("HOME", "sell", Do.press(click("sell")).serves(gold));
         FakeGame game = new FakeGame();
@@ -905,15 +1051,16 @@ class PlanRunTest {
 
         run.round();
         run.round();
-        assertEquals(List.of("needs-you phone 64"), game.told, "told once while the words hold");
-        assertTrue(game.said.getFirst().endsWith(NeedsYou.PHONE.displayName() + ": 64"), game.said.getFirst());
+        assertEquals(List.of("needs-you elsewhere 64"), game.told, "told once while the words hold");
+        assertTrue(game.said.getFirst().endsWith(marked.get("PHONE").waitWords() + ": 64"), game.said.getFirst());
 
         game.words.put(number, "17");
         run.round();
-        assertEquals(List.of("needs-you phone 64", "needs-you phone 17"), game.told, "a new number told again");
+        assertEquals(List.of("needs-you elsewhere 64", "needs-you elsewhere 17"), game.told,
+                "a new number told again");
 
         game.at = "HOME";
         run.round();
-        assertEquals("answered", game.told.getLast(), "leaving the screen takes the words back");
+        assertFalse(game.statuses.getLast().isWaiting(), "leaving the screen takes the wait back");
     }
 }

@@ -4,7 +4,7 @@
 package com.botmaker.sdk.plugin.emulator.signin;
 
 import com.botmaker.sdk.api.geometry.Rect;
-import com.botmaker.sdk.api.signin.NeedsYou;
+import com.botmaker.sdk.api.screens.NeedsYou;
 import com.botmaker.sdk.api.signin.SecondStep;
 import com.botmaker.sdk.api.signin.SignIn;
 import com.botmaker.sdk.internal.signin.SignInClient;
@@ -116,7 +116,7 @@ class SignInHostTest {
                 "{\"token\":\"" + token + "\",\"op\":\"type\",\"value\":\"code\"" + field + "}",
                 "{\"token\":\"" + token + "\",\"op\":\"type\",\"value\":\"password\"}",
                 "{\"token\":\"" + token + "\",\"op\":\"signed-in\"}",
-                "{\"token\":\"" + token + "\",\"op\":\"needs-you\",\"kind\":\"captcha\"}",
+                "{\"token\":\"" + token + "\",\"op\":\"needs-you\",\"where\":\"on_screen\"}",
                 "{\"token\":\"wrong\",\"op\":\"type\",\"value\":\"password\"" + field + "}",
                 "{\"token\":\"" + token + "\",\"op\":\"what\"}",
                 "not json")) {
@@ -236,8 +236,8 @@ class SignInHostTest {
     void signedInOnceAndroidListsTheAccountAndNeedsYouIsEndedByTheNextCall() throws IOException {
         SignInClient client = open(Verification.PHONE);
         assertFalse(client.signedIn());
-        client.needsYou(NeedsYou.CAPTCHA);
-        assertEquals(List.of(NeedsYou.CAPTCHA.displayName()), context.needs);
+        client.needsYou(NeedsYou.ON_SCREEN, "Solve the puzzle", "4 tiles", "waydroid");
+        assertEquals(List.of("Solve the puzzle: 4 tiles"), context.needs, "the author's sentence and the readout");
         device.accounts.add(EMAIL);
         assertTrue(client.signedIn());
         assertEquals(1, context.resumes.get());

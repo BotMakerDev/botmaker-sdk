@@ -41,7 +41,7 @@ import com.botmaker.sdk.api.screens.ScreenVariant;
 import com.botmaker.sdk.api.screens.Scroll;
 import com.botmaker.sdk.api.screens.Element;
 import com.botmaker.sdk.api.screens.Setup;
-import com.botmaker.sdk.api.signin.NeedsYou;
+import com.botmaker.sdk.api.screens.NeedsYou;
 import com.botmaker.sdk.api.screens.Scrolling;
 import com.botmaker.sdk.api.screens.Strip;
 import com.botmaker.sdk.api.screens.Tree;
@@ -1664,15 +1664,26 @@ class SdkAssistTest {
     void aScreenThatNeedsYouIsMarkedWithWhatItShows() {
         put("PHONE", MapFixtures.screen(Setup.named("Check your phone")));
         Element number = Element.byId("number");
-        assertTrue(ScreenEdits.setNeedsYou(host, "PHONE", NeedsYou.PHONE, "NUMBER", number)
-                .contains(NeedsYou.PHONE.displayName() + ": <what Elements.NUMBER reads>"));
-        assertEquals(NeedsYou.PHONE, screen("PHONE").setup().needsYou());
+        assertTrue(ScreenEdits.setNeedsYou(host, "PHONE", NeedsYou.ELSEWHERE, "Tap the number on your phone", "NUMBER",
+                number).contains("\"Tap the number on your phone\" with Elements.NUMBER's picture"));
+        assertEquals(NeedsYou.ELSEWHERE, screen("PHONE").setup().needsYou());
+        assertEquals("Tap the number on your phone", screen("PHONE").setup().says());
         assertEquals(number, screen("PHONE").setup().shows());
 
-        ScreenEdits.setNeedsYou(host, "PHONE", null, null, null);
+        ScreenEdits.setNeedsYou(host, "PHONE", NeedsYou.ON_SCREEN, null, null, null);
+        assertEquals(NeedsYou.ON_SCREEN, screen("PHONE").setup().needsYou());
+        assertEquals("Tap the number on your phone", screen("PHONE").setup().says(), "no sentence keeps the one it had");
+        assertEquals(number, screen("PHONE").setup().shows(), "no element keeps the one it had");
+
+        assertTrue(ScreenEdits.setNeedsYou(host, "PHONE", NeedsYou.UNKNOWN, null, null, null)
+                .startsWith(ScreenEdits.NOT_WRITTEN), "a wait that does not know where its user acts is refused");
+
+        ScreenEdits.setNeedsYou(host, "PHONE", null, null, null, null);
         assertNull(screen("PHONE").setup().needsYou());
-        assertNull(screen("PHONE").setup().shows(), "the element goes with the kind");
-        assertTrue(ScreenEdits.setNeedsYou(host, "GONE", NeedsYou.PHONE, null, null).startsWith(ScreenEdits.NOT_WRITTEN));
+        assertNull(screen("PHONE").setup().says(), "the sentence goes with the wait");
+        assertNull(screen("PHONE").setup().shows(), "the element goes with the wait");
+        assertTrue(ScreenEdits.setNeedsYou(host, "GONE", NeedsYou.ELSEWHERE, null, null, null)
+                .startsWith(ScreenEdits.NOT_WRITTEN));
     }
 
     /** A card moved on 🗺 Screens keeps its corner in Screens.java; Tidy takes every corner out (2026-10-15). */

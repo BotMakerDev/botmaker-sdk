@@ -19,6 +19,7 @@ import com.botmaker.sdk.api.screens.Inside;
 import com.botmaker.sdk.api.screens.Look;
 import com.botmaker.sdk.api.screens.Mark;
 import com.botmaker.sdk.api.screens.Place;
+import com.botmaker.sdk.api.screens.NeedsYou;
 import com.botmaker.sdk.api.screens.Readout;
 import com.botmaker.sdk.api.screens.Retry;
 import com.botmaker.sdk.api.screens.Screen;
@@ -27,7 +28,6 @@ import com.botmaker.sdk.api.screens.Scrolling;
 import com.botmaker.sdk.api.screens.Setup;
 import com.botmaker.sdk.api.screens.ShapeField;
 import com.botmaker.sdk.api.screens.TextButton;
-import com.botmaker.sdk.api.signin.NeedsYou;
 import com.botmaker.sdk.api.signin.Refusal;
 import com.botmaker.sdk.api.text.DigitSet;
 
@@ -123,7 +123,8 @@ public final class Screens {
     public static final class CheckPhone extends Screen {
         @Override
         public Setup setup() {
-            return Setup.named("Check your phone").from(HOME.email).needsYou(NeedsYou.PHONE);
+            return Setup.named("Check your phone").from(HOME.email).needsYou(NeedsYou.ELSEWHERE)
+                    .says("Tap the number on your phone");
         }
     }
 
