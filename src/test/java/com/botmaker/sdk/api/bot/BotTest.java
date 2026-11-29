@@ -3,6 +3,7 @@
 
 package com.botmaker.sdk.api.bot;
 
+import com.botmaker.bot.calls.Ending;
 import com.botmaker.sdk.api.bot.Bot.StartMode;
 import com.botmaker.sdk.internal.bot.BotStuckException;
 import com.botmaker.sdk.internal.bot.Watchdog;
@@ -234,6 +235,21 @@ class BotTest {
                 recovery::incrementAndGet);
         assertEquals(3, body.get(), "body runs until it calls stop()");
         assertEquals(0, recovery.get(), "stop() is a clean exit, not a crash — recovery must not run");
+    }
+
+    @Test
+    void anEndingFailedEndsTheRunWithNoRecovery() {
+        // Ending.fail is the run's end, its words the caller's: no recovery swallows it, in the loop or the start-up.
+        AtomicInteger recovery = new AtomicInteger();
+        Ending.Failed loop = assertThrows(Ending.Failed.class, () -> Bot.supervise(
+                () -> Ending.fail("the plan cannot go on"), recovery::incrementAndGet));
+        assertEquals("the plan cannot go on", loop.why());
+        assertEquals(0, recovery.get(), "not recovered");
+        assertThrows(Ending.Failed.class, () -> Bot.supervise(recovery::incrementAndGet, recovery::incrementAndGet,
+                mode -> Ending.fail("no game")));
+        assertEquals(0, recovery.get(), "nor at the cold start");
+        assertThrows(Ending.Failed.class, () -> Bot.supervise(
+                () -> { throw new IllegalStateException("crash"); }, () -> Ending.fail("cannot get home")));
     }
 
     @Test

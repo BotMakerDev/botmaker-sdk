@@ -3,6 +3,8 @@
 
 package com.botmaker.sdk.internal.plan;
 
+import com.botmaker.bot.calls.CalledBot;
+import com.botmaker.bot.calls.Calls;
 import com.botmaker.plugin.api.run.RunStatus;
 import com.botmaker.sdk.api.plan.Goal;
 import com.botmaker.sdk.api.plan.Need;
@@ -380,6 +382,58 @@ class PlanRunTest {
 
         assertEquals(List.of("press HOME.refill"), game.did, "seen by the second look, long before the chest is due");
         assertEquals(List.of(PlanRun.IDLE_LOOK.multipliedBy(2)), game.idled);
+    }
+
+    @Test
+    void aCallThatDoesNotEndDoneFailsItsPress() {
+        AtomicBoolean signedIn = new AtomicBoolean();
+        Goal in = metWhen(signedIn);
+        // No BotMaker run serves this JVM's calls: the call ends failed, as the run's host would say.
+        on("HOME", "signIn", Do.press(click("signIn")).serves(in).then(Calls.bot(CalledBot.from("com.github.x:picker")))
+                .onFail(Retry.later(Duration.ofMinutes(10))));
+        FakeGame game = new FakeGame();
+        DoneRecords records = records();
+
+        run(Plan.of(Plan.tier(in)), game, records).round();
+
+        assertEquals(List.of("press HOME.signIn"), game.did, "pressed, then nothing read: the press failed");
+        assertTrue(records.last("HOME.signIn").map(done -> !done.held()).orElse(false), "kept as failed");
+        assertTrue(game.said.stream().anyMatch(line -> line.startsWith("HOME.signIn did not work: picker failed: calls"
+                + " are served only in a BotMaker run; tried again at 2026-11-06 12:10")), String.join("\n", game.said));
+    }
+
+    @Test
+    void aCallThatEndsDoneKeepsItsPress() {
+        AtomicBoolean signedIn = new AtomicBoolean();
+        Goal in = metWhen(signedIn);
+        on("HOME", "signIn", Do.press(click("signIn")).serves(in).then(Calls.bot(CalledBot.from("com.github.x:picker"))));
+        List<String> called = new ArrayList<>();
+        FakeGame game = new FakeGame() {
+            @Override
+            public Optional<String> call(Do action) {
+                called.add(action.then().bot().artifactId());
+                signedIn.set(true);
+                return Optional.empty();
+            }
+        };
+        DoneRecords records = records();
+
+        assertEquals(End.MET, run(Plan.of(Plan.tier(in)), game, records).run());
+
+        assertEquals(List.of("picker"), called, "called once, after its press");
+        assertTrue(records.last("HOME.signIn").orElseThrow().held(), "kept as worked");
+    }
+
+    @Test
+    void anActionWithNoCallCallsNothing() {
+        AtomicBoolean rich = new AtomicBoolean();
+        Goal gold = metWhen(rich);
+        on("HOME", "sell", Do.press(click("sell")).serves(gold));
+        FakeGame game = new FakeGame();
+        game.effects.put("HOME.sell", () -> rich.set(true));
+
+        assertEquals(End.MET, run(Plan.of(Plan.tier(gold)), game, records()).run());
+        assertTrue(ThenCall.failed(Do.press(click("sell"))).isEmpty(), "no call, nothing failed");
     }
 
     @Test

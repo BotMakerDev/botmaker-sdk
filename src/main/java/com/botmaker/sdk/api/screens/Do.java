@@ -3,6 +3,7 @@
 
 package com.botmaker.sdk.api.screens;
 
+import com.botmaker.bot.calls.Call;
 import com.botmaker.plugin.api.value.Link;
 import com.botmaker.sdk.api.plan.Goal;
 import com.botmaker.sdk.api.plan.Reset;
@@ -49,10 +50,11 @@ import java.util.function.Supplier;
  * @param onFail         what it does once its check says no
  * @param takes          how long it keeps the game busy once pressed (a fight, an animation), beside the walk there;
  *                       null when it takes no time worth counting
+ * @param then           the bot it calls once pressed, its end the press's; null when it calls none
  */
 public record Do(Input input, List<Goal> serves, List<Goal> goalNeeds, List<Condition> conditionNeeds, boolean isFirst,
                  boolean isLast, List<Supplier<Do>> over, boolean isOnSight, Duration every, Reset daily,
-                 boolean isOnce, Condition until, Condition checks, Retry onFail, Duration takes) {
+                 boolean isOnce, Condition until, Condition checks, Retry onFail, Duration takes, Call then) {
 
     public Do {
         Objects.requireNonNull(input, "A Do presses an input of its screen, declared above it.");
@@ -66,40 +68,40 @@ public record Do(Input input, List<Goal> serves, List<Goal> goalNeeds, List<Cond
     /** The action of pressing {@code input}, a field of its screen declared above it. */
     public static Do press(Input input) {
         return new Do(input, List.of(), List.of(), List.of(), false, false, List.of(), false, null, null, false, null,
-                null, null, null);
+                null, null, null, null);
     }
 
     /** These goals too are what it is meant to meet; the planner chains only through what an action serves. */
     @Link
     public Do serves(Goal... goals) {
         return new Do(input, plus(serves, goals), goalNeeds, conditionNeeds, isFirst, isLast, over, isOnSight, every,
-                daily, isOnce, until, checks, onFail, takes);
+                daily, isOnce, until, checks, onFail, takes, then);
     }
 
     /** These goals must be met first: an unmet one becomes a sub-goal. */
     public Do needs(Goal... goals) {
         return new Do(input, serves, plus(goalNeeds, goals), conditionNeeds, isFirst, isLast, over, isOnSight, every,
-                daily, isOnce, until, checks, onFail, takes);
+                daily, isOnce, until, checks, onFail, takes, then);
     }
 
     /** These must hold first: one that says no only blocks. */
     public Do needs(Condition... conditions) {
         return new Do(input, serves, goalNeeds, plus(conditionNeeds, conditions), isFirst, isLast, over, isOnSight,
-                every, daily, isOnce, until, checks, onFail, takes);
+                every, daily, isOnce, until, checks, onFail, takes, then);
     }
 
     /** Preferred among the actions serving the same goal; no more a {@link #last}. */
     @Link
     public Do first() {
         return new Do(input, serves, goalNeeds, conditionNeeds, true, false, over, isOnSight, every, daily, isOnce,
-                until, checks, onFail, takes);
+                until, checks, onFail, takes, then);
     }
 
     /** The last resort among the actions serving the same goal; no more a {@link #first}. */
     @Link
     public Do last() {
         return new Do(input, serves, goalNeeds, conditionNeeds, false, true, over, isOnSight, every, daily, isOnce,
-                until, checks, onFail, takes);
+                until, checks, onFail, takes, then);
     }
 
     /** Tried before these, for a goal both serve: {@code .over(() -> Screens.ARENA.fight)}. */
@@ -107,7 +109,7 @@ public record Do(Input input, List<Goal> serves, List<Goal> goalNeeds, List<Cond
     @SafeVarargs
     public final Do over(Supplier<Do>... others) {
         return new Do(input, serves, goalNeeds, conditionNeeds, isFirst, isLast, plus(over, others), isOnSight, every,
-                daily, isOnce, until, checks, onFail, takes);
+                daily, isOnce, until, checks, onFail, takes, then);
     }
 
     /**
@@ -117,7 +119,7 @@ public record Do(Input input, List<Goal> serves, List<Goal> goalNeeds, List<Cond
     @Link
     public Do onSight() {
         return new Do(input, serves, goalNeeds, conditionNeeds, isFirst, isLast, over, true, every, daily, isOnce,
-                until, checks, onFail, takes);
+                until, checks, onFail, takes, then);
     }
 
     /** Done again only {@code time} after it was last done, in place of any {@link #daily} or {@link #once}. */
@@ -128,7 +130,7 @@ public record Do(Input input, List<Goal> serves, List<Goal> goalNeeds, List<Cond
             throw new IllegalArgumentException("Do.every takes a time ahead, not " + time + ".");
         }
         return new Do(input, serves, goalNeeds, conditionNeeds, isFirst, isLast, over, isOnSight, time, null, false,
-                until, checks, onFail, takes);
+                until, checks, onFail, takes, then);
     }
 
     /**
@@ -138,33 +140,33 @@ public record Do(Input input, List<Goal> serves, List<Goal> goalNeeds, List<Cond
     @Link
     public Do daily(Reset reset) {
         return new Do(input, serves, goalNeeds, conditionNeeds, isFirst, isLast, over, isOnSight, null,
-                Objects.requireNonNull(reset, "reset"), false, until, checks, onFail, takes);
+                Objects.requireNonNull(reset, "reset"), false, until, checks, onFail, takes, then);
     }
 
     /** Done once for good, in place of any {@link #every} or {@link #daily}. */
     @Link
     public Do once() {
         return new Do(input, serves, goalNeeds, conditionNeeds, isFirst, isLast, over, isOnSight, null, null, true,
-                until, checks, onFail, takes);
+                until, checks, onFail, takes, then);
     }
 
     /** Not done once {@code condition} says yes: "fight until the enemy falls". */
     public Do until(Condition condition) {
         return new Do(input, serves, goalNeeds, conditionNeeds, isFirst, isLast, over, isOnSight, every, daily, isOnce,
-                condition, checks, onFail, takes);
+                condition, checks, onFail, takes, then);
     }
 
     /** How a run knows it worked: it held unless {@code condition} says no. */
     public Do checks(Condition condition) {
         return new Do(input, serves, goalNeeds, conditionNeeds, isFirst, isLast, over, isOnSight, every, daily, isOnce,
-                until, condition, onFail, takes);
+                until, condition, onFail, takes, then);
     }
 
     /** What it does once its check says no, in place of {@link Retry#DEFAULT}. */
     @Link
     public Do onFail(Retry retry) {
         return new Do(input, serves, goalNeeds, conditionNeeds, isFirst, isLast, over, isOnSight, every, daily, isOnce,
-                until, checks, retry, takes);
+                until, checks, retry, takes, then);
     }
 
     /**
@@ -179,7 +181,17 @@ public record Do(Input input, List<Goal> serves, List<Goal> goalNeeds, List<Cond
             throw new IllegalArgumentException("Do.takes takes a length of time up to a day, not " + time + ".");
         }
         return new Do(input, serves, goalNeeds, conditionNeeds, isFirst, isLast, over, isOnSight, every, daily, isOnce,
-                until, checks, onFail, time);
+                until, checks, onFail, time, then);
+    }
+
+    /**
+     * Runs {@code call}, a bot this one links, once the press went as the map says ({@code
+     * .then(Calls.bot(Bots.GOOGLE_CHOOSE_ACCOUNT))}): the run waits for its end. A call that fails fails the press,
+     * kept as one that did not work; one that is stopped stops this run. A press that left elsewhere runs no call.
+     */
+    public Do then(Call call) {
+        return new Do(input, serves, goalNeeds, conditionNeeds, isFirst, isLast, over, isOnSight, every, daily, isOnce,
+                until, checks, onFail, takes, Objects.requireNonNull(call, "call"));
     }
 
     private static <T> List<T> plus(List<T> had, T[] more) {

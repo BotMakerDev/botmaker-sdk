@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 
 package com.botmaker.sdk.api.bot;
+import com.botmaker.bot.calls.Ending;
 import com.botmaker.plugin.api.managed.ManagedValues;
 import com.botmaker.plugin.api.palette.EntryPoint;
 import com.botmaker.plugin.api.palette.Hidden;
@@ -274,7 +275,7 @@ public class Bot {
             goHome.run();
             try {
                 runOwed.run();
-            } catch (BotStoppedException e) {
+            } catch (BotStoppedException | Ending.Failed e) {
                 throw e;
             } catch (RuntimeException e) {
                 Debug.error("setup failed again, still owed: " + e);
@@ -386,6 +387,9 @@ public class Bot {
             } catch (BotStoppedException e) {
                 Debug.log("Stopped by request.");
                 return;
+            } catch (Ending.Failed e) {
+                // The bot said it cannot go on: its run's end, no recovery's.
+                throw e;
             } catch (BotStuckException e) {
                 // The recovery rescues the run: a warning, unless whoever threw said the problem already.
                 String recovering = "Stuck: " + e.getMessage() + " — recovering.";
@@ -420,6 +424,8 @@ public class Bot {
         } catch (BotStoppedException e) {
             Debug.log("Stopped by request during recovery.");
             return false;
+        } catch (Ending.Failed e) {
+            throw e;
         } catch (RuntimeException e) {
             Debug.error("Recovery failed: " + e);
             Watchdog.reset();
@@ -471,7 +477,7 @@ public class Bot {
                 goHome.run();
                 Debug.log("home reached");
                 return;
-            } catch (BotStoppedException e) {
+            } catch (BotStoppedException | Ending.Failed e) {
                 throw e;
             } catch (RuntimeException e) {
                 Debug.error("goHome failed: " + e);
@@ -490,6 +496,8 @@ public class Bot {
         } catch (BotStoppedException e) {
             Debug.log("Stopped by request during start-up.");
             return;
+        } catch (Ending.Failed e) {
+            throw e;
         } catch (BotStuckException e) {
             Debug.error("Stuck during start-up: " + e.getMessage() + " — recovering.");
             Watchdog.reset();

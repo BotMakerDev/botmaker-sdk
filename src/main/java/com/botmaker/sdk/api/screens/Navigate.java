@@ -12,6 +12,7 @@ import com.botmaker.sdk.internal.bot.BotStuckException;
 import com.botmaker.sdk.internal.bot.BotConstants;
 import com.botmaker.sdk.internal.observe.Bots;
 import com.botmaker.sdk.internal.plan.DoneRecords;
+import com.botmaker.sdk.internal.plan.ThenCall;
 import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.Markers;
 import com.botmaker.sdk.internal.screens.Reach;
@@ -151,7 +152,9 @@ public final class Navigate {
     /**
      * Presses {@code action}'s input, as its own {@code press} does, and keeps the action's done-record. A flow says
      * when: nothing here asks whether the action is due or what it needs. {@link Pressed.Result#ABSENT} for one no
-     * screen of the map holds; a press that pressed nothing keeps no record.
+     * screen of the map holds; a press that pressed nothing keeps no record. Its call ({@link Do#then}) runs after a
+     * press that went as the map says; one that did not end done answers {@link Pressed.Result#LEFT}, kept as not
+     * worked.
      *
      * @throws BotStuckException as {@link #to} does, when the walk to its screen gets stuck
      */
@@ -168,9 +171,13 @@ public final class Navigate {
         boolean mine = records.start(action);
         try {
             Pressed pressed = pressed(action.input(), null);
+            String key = DoneRecords.key(name.get().screen(), name.get().field());
+            if (pressed.result() == Pressed.Result.DONE && ThenCall.failed(action).isPresent()) {
+                records.done(key, false);
+                return new Pressed(Pressed.Result.LEFT, pressed.landed(), pressed.times(), pressed.state());
+            }
             if (pressed.result() == Pressed.Result.DONE || pressed.result() == Pressed.Result.LEFT) {
-                records.pressed(DoneRecords.key(name.get().screen(), name.get().field()), action,
-                        pressed.result() == Pressed.Result.DONE);
+                records.pressed(key, action, pressed.result() == Pressed.Result.DONE);
             }
             return pressed;
         } finally {

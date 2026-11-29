@@ -19,6 +19,14 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **An action calls another bot** (2026-11-29): `Do.press(signIn).then(Calls.bot(Bots.GOOGLE_CHOOSE_ACCOUNT))` runs
+  the bot your pom links once the press went as the map says, and waits for its end. A call that fails fails the
+  press, kept as one that did not work and tried again by its `onFail`; `Navigate.press` answers `LEFT` for it. A
+  call that is stopped stops your run too. Studio does not show the call on the canvas yet.
+- **A plan that cannot go on ends the run failed** (2026-11-29): a stuck plan, or one needing goals nested too deep,
+  ends through `Ending.fail` with its words, so a bot calling yours gets them as its call's result. Before, it ended
+  like a stop. `Ending.fail` from a bot's own code ends the run too, past every recovery.
+
 - **`Params` and `Secret` moved to `botmaker-bot-api`** (2026-11-29, spec `2026-11-29-bot-contract-design.md`), with
   `@Param`, `@Pools`, `Pool` and `Claims` from the contract: `com.botmaker.bot.params.Params`,
   `com.botmaker.bot.secrets.Secret`. A condition on a parameter is `Need.when(Progress::level).atLeast(5)` now, was

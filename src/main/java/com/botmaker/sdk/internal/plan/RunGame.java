@@ -3,6 +3,7 @@
 
 package com.botmaker.sdk.internal.plan;
 
+import com.botmaker.bot.calls.Ending;
 import com.botmaker.plugin.api.run.RunStatus;
 import com.botmaker.sdk.api.bot.Bot;
 import com.botmaker.sdk.api.bot.BotSettings;
@@ -60,7 +61,7 @@ public final class RunGame implements PlanRun.Game {
      * The body that runs {@code plan} on the game, over the installed map and the bot's done-records; its goals are
      * named by the constants that hold them in the classes beside {@code holders}. One run of the plan for every time
      * the run's recovery calls the body again, so what it left be stays left be. Every goal met ends the run as a
-     * flow's end does; a plan that cannot go on ends it as an error.
+     * flow's end does; a plan that cannot go on ends it failed ({@link Ending#fail}), its words the run's end.
      */
     public static Runnable body(Plan plan, Class<?>... holders) {
         ScreenGraph map = ScreenMaps.installed();
@@ -70,10 +71,11 @@ public final class RunGame implements PlanRun.Game {
         return () -> {
             switch (run.run()) {
                 case MET -> Bot.stop();
-                case STUCK -> Bot.stop("The plan cannot go on: a goal of its tier has nothing that can be done for it."
-                        + " Give the goal an action, or move it to a tier below.");
-                case TOO_DEEP -> Bot.stop("The plan needs goals nested more than " + Planner.DEEPEST + " deep."
-                        + " Have the action need a goal nearer the plan.");
+                // Ended failed, its words the run's end: a caller of this bot gets them as its call's.
+                case STUCK -> throw Ending.fail("The plan cannot go on: a goal of its tier has nothing that can be"
+                        + " done for it. Give the goal an action, or move it to a tier below.");
+                case TOO_DEEP -> throw Ending.fail("The plan needs goals nested more than " + Planner.DEEPEST
+                        + " deep. Have the action need a goal nearer the plan.");
             }
         };
     }

@@ -3,6 +3,9 @@
 
 package com.botmaker.sdk.api.screens;
 
+import com.botmaker.bot.calls.Call;
+import com.botmaker.bot.calls.CalledBot;
+import com.botmaker.bot.calls.Calls;
 import com.botmaker.sdk.api.plan.Goal;
 import com.botmaker.sdk.api.plan.Reset;
 import org.junit.jupiter.api.Test;
@@ -74,6 +77,16 @@ class DoTest {
         assertNull(Do.press(click("fight")).takes(), "none unless it says");
         assertThrows(IllegalArgumentException.class, () -> fight.takes(Duration.ofSeconds(-1)));
         assertThrows(IllegalArgumentException.class, () -> fight.takes(Duration.ofDays(2)), "past a day is a typo");
+    }
+
+    @Test
+    void itsCallIsKeptByEveryLink() {
+        Call picker = Calls.bot(CalledBot.from("com.github.x:picker"));
+        Do signIn = Do.press(click("sign-in")).then(picker);
+        assertSame(picker, signIn.first().once().takes(Duration.ofSeconds(5)).onFail(Retry.never()).then(),
+                "each link keeps it");
+        assertNull(Do.press(click("sign-in")).then(), "none unless it says");
+        assertThrows(NullPointerException.class, () -> Do.press(click("sign-in")).then(null));
     }
 
     @Test

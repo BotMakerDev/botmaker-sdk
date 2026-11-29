@@ -101,6 +101,14 @@ public final class PlanRun {
         /** Presses {@code step}'s input on its screen, which the game shows: what came of it. */
         Pressed.Result press(Step step);
 
+        /**
+         * Runs the call {@code action} makes once pressed ({@link Do#then}) and waits for its end: empty when it has
+         * none or it ended done, else why not.
+         */
+        default Optional<String> call(Do action) {
+            return ThenCall.failed(action);
+        }
+
         /** Reads again, off the screen {@code screen} shows now, each of {@code facts} it feeds. */
         void readAgain(String screen, Set<Method> facts);
 
@@ -597,6 +605,15 @@ public final class PlanRun {
             Instant pressed = records.clock().instant();
             Pressed.Result result = game.press(next);
             if (result == Pressed.Result.DONE || result == Pressed.Result.LEFT) lastPress = records.clock().instant();
+            if (result == Pressed.Result.DONE) {
+                Optional<String> callFailed = game.call(next.action());
+                // The gap to the next press counts from the call's end: the called bot used the game till then.
+                if (next.action().then() != null) lastPress = records.clock().instant();
+                if (callFailed.isPresent()) {
+                    callFailed(next, goal, callFailed.get(), pressed);
+                    return;
+                }
+            }
             Set<Method> facts = new LinkedHashSet<>(FactsRead.of(next.action()));
             next.action().serves().forEach(served -> facts.addAll(FactsRead.of(served)));
             String here = game.where().orElse(null);
@@ -720,6 +737,15 @@ public final class PlanRun {
         String again = Readiness.dueAt(action, records.last(next.key()), records.clock())
                 .map(at -> "tried again at " + time(at)).orElse("not tried again");
         say(next.key() + " did not work: " + failed + "; " + again + ".", goal, next);
+    }
+
+    /** {@code next} pressed at {@code pressed}, and the call it makes ended otherwise than done: kept as not worked. */
+    private void callFailed(Step next, Goal goal, String why, Instant pressed) {
+        fruitless = null;
+        records.done(next.key(), false, pressed);
+        String again = Readiness.dueAt(next.action(), records.last(next.key()), records.clock())
+                .map(at -> "tried again at " + time(at)).orElse("not tried again");
+        say(next.key() + " did not work: " + why + "; " + again + ".", goal, next);
     }
 
     /**

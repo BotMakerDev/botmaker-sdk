@@ -25,6 +25,7 @@ import com.botmaker.sdk.api.text.Words;
 import com.botmaker.sdk.api.vision.ImageTemplate;
 import com.botmaker.sdk.internal.plan.DoneRecords;
 import com.botmaker.sdk.internal.plan.Readiness;
+import com.botmaker.sdk.internal.plan.ThenCall;
 import com.botmaker.sdk.internal.trace.Say;
 import com.botmaker.runlog.api.Level;
 
@@ -620,10 +621,13 @@ public final class ScreenWalk {
             try {
                 if (!reach.perform(input, strip, areaOf(screen, input), null, frame.get())) continue;
                 any = true;
-                // Kept before the wait where nothing is to be asked after it: a stop then loses no press.
-                if (action.checks() == null) records.done(key, true);
+                // Kept before the wait where nothing is to be asked after it (no check, no call): a stop then loses no
+                // press. One with a call is kept after it, as its end says.
+                boolean asked = action.checks() != null || action.then() != null;
+                if (!asked) records.done(key, true);
                 Wait.settled(reach, frame.get(), Reach.CLICK_SETTLE_MS, within(Wait.SETTLE_MS));
-                if (action.checks() != null) records.pressed(key, action, true);
+                if (ThenCall.failed(action).isPresent()) records.done(key, false);
+                else if (asked) records.pressed(key, action, true);
                 Debug.log("Done on sight: " + graph.shown(at) + "'s " + field.getKey() + ".");
             } finally {
                 records.finish(action);
