@@ -9,10 +9,11 @@ import com.botmaker.plugin.api.value.DeclaredCall;
 import com.botmaker.plugin.api.value.Held;
 import com.botmaker.plugin.api.value.PluginType;
 import com.botmaker.plugin.api.value.Ref;
+import com.botmaker.bot.params.Params;
 import com.botmaker.sdk.api.geometry.Point;
-import com.botmaker.sdk.api.params.Params;
 import com.botmaker.sdk.api.input.Combo;
 import com.botmaker.sdk.api.input.Key;
+import com.botmaker.sdk.api.plan.Need;
 import com.botmaker.sdk.api.screens.Answer;
 import com.botmaker.sdk.api.screens.Area;
 import com.botmaker.sdk.api.screens.Beside;
@@ -126,7 +127,7 @@ public final class ScreenTypes implements TypeHolder {
                 setup -> setup.from() == null ? "" : held(setup.from().when()));
         static final Held<Input, Object> INPUT_WHEN = Held.as(Object.class, input -> held(input.when()));
         static final Held<ScreenVariant, Object> VARIANT_WHEN = Held.as(Object.class, v -> held(v.when()));
-        static final Held<Params.When, String> WHEN_PARAMETER = Held.as(String.class,
+        static final Held<Need.When, String> WHEN_PARAMETER = Held.as(String.class,
                 when -> when.parameter() instanceof NamedParameter(String source) ? source : "");
         static final Held<SignedInCheck, String> SIGNED_IN_EMAIL = Held.as(String.class,
                 check -> check.email() instanceof NamedParameter(String source) ? source : "");
@@ -513,34 +514,34 @@ public final class ScreenTypes implements TypeHolder {
                     Parts.PICK_COMPONENT.part(ScreenTypes::component), Parts.PICK_VALUE.part(ScreenTypes::fact));
 
     /*
-     * A test of a during-a-run parameter, Params.when(Progress::gold).atLeast(5), is a typed chain (2026-11-04): the
-     * When is Params::when of the parameter's method reference, and each link of it a ParamCheck of its own shape,
+     * A test of a during-a-run parameter, Need.when(Progress::gold).atLeast(5), is a typed chain (2026-11-04): the
+     * When is Need::when of the parameter's method reference, and each link of it a ParamCheck of its own shape,
      * written on the When it holds.
      */
 
-    /** {@code Params.when(Progress::gold)}: the parameter, as the method reference it is written as. */
-    public static final DeclaredCall<Params.When> WHEN_SHAPE = ComponentType.part(Params.When.class)
-            .<Params.Of, Params.When>writtenAs(Params::when, Parts.WHEN_PARAMETER.part(ScreenTypes::parameter));
+    /** {@code Need.when(Progress::gold)}: the parameter, as the method reference it is written as. */
+    public static final DeclaredCall<Need.When> WHEN_SHAPE = ComponentType.part(Need.When.class)
+            .<Params.Of, Need.When>writtenAs(Need::when, Parts.WHEN_PARAMETER.part(ScreenTypes::parameter));
 
     /** {@code <when>.atLeast(5)}. */
     public static final DeclaredCall<ParamCheck> AT_LEAST_SHAPE = ComponentType.part(ParamCheck.class)
-            .<Params.When, Object, Condition>writtenAs(Params.When::atLeast, ParamCheck::when, ParamCheck::value);
+            .<Need.When, Object, Condition>writtenAs(Need.When::atLeast, ParamCheck::when, ParamCheck::value);
 
     /** {@code <when>.atMost(5)}. */
     public static final DeclaredCall<ParamCheck> AT_MOST_SHAPE = ComponentType.part(ParamCheck.class)
-            .<Params.When, Object, Condition>writtenAs(Params.When::atMost, ParamCheck::when, ParamCheck::value);
+            .<Need.When, Object, Condition>writtenAs(Need.When::atMost, ParamCheck::when, ParamCheck::value);
 
     /** {@code <when>.is("gold")}. */
     public static final DeclaredCall<ParamCheck> IS_SHAPE = ComponentType.part(ParamCheck.class)
-            .<Params.When, Object, Condition>writtenAs(Params.When::is, ParamCheck::when, ParamCheck::value);
+            .<Need.When, Object, Condition>writtenAs(Need.When::is, ParamCheck::when, ParamCheck::value);
 
     /** {@code <when>.isTrue()}. */
     public static final DeclaredCall<ParamCheck> IS_TRUE_SHAPE = ComponentType.part(ParamCheck.class)
-            .<Params.When, Condition>writtenAs(Params.When::isTrue, ParamCheck::when);
+            .<Need.When, Condition>writtenAs(Need.When::isTrue, ParamCheck::when);
 
     /** {@code <when>.isSet()}. */
     public static final DeclaredCall<ParamCheck> IS_SET_SHAPE = ComponentType.part(ParamCheck.class)
-            .<Params.When, Condition>writtenAs(Params.When::isSet, ParamCheck::when);
+            .<Need.When, Condition>writtenAs(Need.When::isSet, ParamCheck::when);
 
     /** {@code Accounts.signedIn(Login::email)}: the parameter, as the method reference it is written as. */
     public static final DeclaredCall<SignedInCheck> SIGNED_IN_SHAPE = ComponentType.part(SignedInCheck.class)
@@ -639,10 +640,10 @@ public final class ScreenTypes implements TypeHolder {
 
     /** {@code fact}, a parameter's method reference ({@code Progress::gold}), tested by {@code test} against {@code value}. */
     public static ParamCheck test(String fact, ParamCheck.Test test, Object value) {
-        return new ParamCheck(Params.when(parameter(fact)), test, test == ParamCheck.Test.IS_TRUE || test == ParamCheck.Test.IS_SET ? null : value);
+        return new ParamCheck(Need.when(parameter(fact)), test, test == ParamCheck.Test.IS_TRUE || test == ParamCheck.Test.IS_SET ? null : value);
     }
 
-    /** The parameter a {@code Params.when(…)} names, as its method reference's text. */
+    /** The parameter a {@code Need.when(…)} names, as its method reference's text. */
     private static Params.Of<?, ?> parameter(String reference) {
         return new NamedParameter(qualified(reference.strip()));
     }
@@ -700,7 +701,7 @@ public final class ScreenTypes implements TypeHolder {
 
     /** The method reference of the parameter {@code check} tests, {@code Progress::gold}, or {@code ""}. */
     public static String factOf(BooleanSupplier check) {
-        return check instanceof ParamCheck(Params.When<?> when, var test, var value, var byNeed)
+        return check instanceof ParamCheck(Need.When<?> when, var test, var value, var byNeed)
                 && when.parameter() instanceof NamedParameter(String source) ? source : "";
     }
 
@@ -735,7 +736,7 @@ public final class ScreenTypes implements TypeHolder {
 
     /**
      * A parameter as the method reference it is written as, {@code Progress::gold}: what the editor holds of a
-     * {@code Params.when(…)}, with no classpath to call it on.
+     * {@code Need.when(…)}, with no classpath to call it on.
      */
     record NamedParameter(String source) implements Params.Of<Object, Object>, RowShapes.Named {
 

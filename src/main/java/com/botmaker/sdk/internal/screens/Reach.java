@@ -9,7 +9,7 @@ import com.botmaker.sdk.api.geometry.Rect;
 import com.botmaker.sdk.api.geometry.Size;
 import com.botmaker.sdk.api.input.Combo;
 import com.botmaker.sdk.api.input.Key;
-import com.botmaker.sdk.api.params.Params;
+import com.botmaker.bot.params.Params;
 import com.botmaker.sdk.api.screens.Answer;
 import com.botmaker.sdk.api.screens.Area;
 import com.botmaker.sdk.api.screens.Button;

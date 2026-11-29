@@ -4,7 +4,7 @@
 package com.botmaker.sdk.plugin.secrets;
 
 import com.botmaker.sdk.api.geometry.Rect;
-import com.botmaker.sdk.api.secrets.Secret;
+import com.botmaker.bot.secrets.Secret;
 import com.botmaker.sdk.api.signin.Typed;
 import com.botmaker.sdk.internal.signin.SignInClient;
 import com.botmaker.sdk.plugin.emulator.host.HostSecrets;

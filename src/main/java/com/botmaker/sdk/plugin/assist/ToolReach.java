@@ -6,7 +6,7 @@ package com.botmaker.sdk.plugin.assist;
 import com.botmaker.plugin.api.assist.AgentContext;
 import com.botmaker.plugin.api.assist.AgentReply;
 import com.botmaker.plugin.api.source.RunParameter;
-import com.botmaker.sdk.api.params.Params;
+import com.botmaker.bot.params.Params;
 import com.botmaker.sdk.api.capture.CaptureSource;
 import com.botmaker.sdk.api.geometry.Point;
 import com.botmaker.sdk.api.geometry.Rect;

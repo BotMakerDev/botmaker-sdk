@@ -1,6 +1,6 @@
 package samplebot.params.com_github_botmakerdev.botmaker_sdk;
 
-import com.botmaker.plugin.api.params.Param;
+import com.botmaker.bot.params.Param;
 import com.botmaker.sdk.api.bot.SdkValue;
 import com.botmaker.sdk.api.plan.Plan;
 import samplebot.plugins.com_github_botmakerdev.botmaker_sdk.Plans;

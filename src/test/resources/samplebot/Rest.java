@@ -2,7 +2,7 @@ package samplebot;
 
 import samplebot.params.Parameters;
 import samplebot.params.bot.Progress;
-import com.botmaker.sdk.api.params.Params;
+import com.botmaker.bot.params.Params;
 import com.botmaker.sdk.api.time.Wait;
 
 /** Does nothing, for as long as {@link Parameters#restBetween} says, and remembers it rested. */

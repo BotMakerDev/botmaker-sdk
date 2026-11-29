@@ -47,8 +47,8 @@ import com.botmaker.sdk.internal.bot.BotConstants;
 import com.botmaker.sdk.internal.params.ParamCheck;
 import com.botmaker.java.grammar.JavaValue;
 import com.botmaker.java.grammar.ValueGrammar;
-import com.botmaker.sdk.api.params.Params;
-import com.botmaker.sdk.api.secrets.Secret;
+import com.botmaker.bot.params.Params;
+import com.botmaker.bot.secrets.Secret;
 import com.botmaker.sdk.api.signin.Accounts;
 import com.botmaker.sdk.api.screens.NeedsYou;
 import com.botmaker.sdk.api.signin.Refusal;
@@ -493,19 +493,19 @@ class ScreenTypesTest {
         ValueGrammar grammar = ValueGrammar.of(List.of(), List.of(ScreenTypes.WHEN_SHAPE, ScreenTypes.AT_LEAST_SHAPE,
                 ScreenTypes.AT_MOST_SHAPE, ScreenTypes.IS_SHAPE, ScreenTypes.IS_TRUE_SHAPE, ScreenTypes.IS_SET_SHAPE));
         Map<String, ParamCheck> each = Map.of(
-                "Params.when(Login::code).isSet()", ScreenTypes.test("Login::code", ParamCheck.Test.IS_SET, "ignored"),
-                "Params.when(Progress::gold).atLeast(5)", ScreenTypes.test("Progress::gold", ParamCheck.Test.AT_LEAST, 5),
-                "Params.when(Progress::gold).atMost(-2)", ScreenTypes.test("Progress::gold", ParamCheck.Test.AT_MOST, -2),
-                "Params.when(Progress::name).is(\"a \\\"b\\\"\")",
+                "Need.when(Login::code).isSet()", ScreenTypes.test("Login::code", ParamCheck.Test.IS_SET, "ignored"),
+                "Need.when(Progress::gold).atLeast(5)", ScreenTypes.test("Progress::gold", ParamCheck.Test.AT_LEAST, 5),
+                "Need.when(Progress::gold).atMost(-2)", ScreenTypes.test("Progress::gold", ParamCheck.Test.AT_MOST, -2),
+                "Need.when(Progress::name).is(\"a \\\"b\\\"\")",
                 ScreenTypes.test("Progress::name", ParamCheck.Test.IS, "a \"b\""),
-                "Params.when(Progress::open).isTrue()", ScreenTypes.test("Progress::open", ParamCheck.Test.IS_TRUE, null));
+                "Need.when(Progress::open).isTrue()", ScreenTypes.test("Progress::open", ParamCheck.Test.IS_TRUE, null));
         each.forEach((java, check) -> {
             JavaValue written = grammar.write(BooleanSupplier.class, check).orElseThrow(() -> new AssertionError(java));
             assertEquals(java, written.source());
-            assertTrue(written.imports().contains(Params.class.getName()), "the host imports Params");
-            // Read with no file around it, Params is named in full: a file names it by its import. A .when(…) part
+            assertTrue(written.imports().contains(Need.class.getName()), "the host imports Need");
+            // Read with no file around it, Need is named in full: a file names it by its import. A .when(…) part
             // reads it as a BooleanSupplier (SdkAssistTest's facts); alone, an interface nothing declares reads nothing.
-            String qualified = Params.class.getPackageName() + "." + java;
+            String qualified = Need.class.getPackageName() + "." + java;
             assertEquals(check, grammar.read(ParamCheck.class, qualified).orElseThrow(() -> new AssertionError(qualified)));
         });
     }
@@ -586,7 +586,7 @@ class ScreenTypesTest {
         assertEquals("Progress::gold at least 5", ScreenTypes.sourceOf(gold));
         assertEquals("Progress::gold", ScreenTypes.factOf(gold));
         assertTrue(ScreenTypes.isMethod("Firestone::eventOn"));
-        assertFalse(ScreenTypes.isMethod("Params.when(Progress::gold).atLeast(5)"), "a test is no method's name");
+        assertFalse(ScreenTypes.isMethod("Need.when(Progress::gold).atLeast(5)"), "a test is no method's name");
         Button quality = Button.of(picture("quality_low")).keeps(picture("quality_high"));
         assertEquals(quality, roundTrip(ScreenTypes.BUTTON_SHAPE, quality), "a setting kept goes back with its look");
         Button speed = Button.cycling(List.of(picture("x1"), picture("x10"))).keeps(picture("x10"));

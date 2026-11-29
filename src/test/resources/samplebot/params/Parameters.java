@@ -1,6 +1,6 @@
 package samplebot.params;
 
-import com.botmaker.plugin.api.params.Param;
+import com.botmaker.bot.params.Param;
 
 import java.time.Duration;
 

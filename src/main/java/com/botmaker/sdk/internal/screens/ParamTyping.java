@@ -5,9 +5,9 @@ package com.botmaker.sdk.internal.screens;
 
 import com.botmaker.sdk.api.geometry.Rect;
 import com.botmaker.sdk.api.input.Key;
-import com.botmaker.sdk.api.params.Params;
+import com.botmaker.bot.params.Params;
 import com.botmaker.sdk.api.screens.Button;
-import com.botmaker.sdk.api.secrets.Secret;
+import com.botmaker.bot.secrets.Secret;
 import com.botmaker.sdk.api.signin.Typed;
 import com.botmaker.sdk.internal.signin.SignInClient;
 

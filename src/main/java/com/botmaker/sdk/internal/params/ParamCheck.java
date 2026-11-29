@@ -3,7 +3,8 @@
 
 package com.botmaker.sdk.internal.params;
 
-import com.botmaker.sdk.api.params.Params;
+import com.botmaker.bot.params.Params;
+import com.botmaker.sdk.api.plan.Need;
 import com.botmaker.sdk.api.screens.Answer;
 import com.botmaker.sdk.api.screens.Condition;
 
@@ -11,7 +12,7 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * What {@code Params.when(Progress::gold).atLeast(5)} answers: one test of one parameter's value, read each time it
+ * What {@code Need.when(Progress::gold).atLeast(5)} answers: one test of one parameter's value, read each time it
  * is asked. A value that is unknown, stale, {@code null}, cannot be read or cannot be compared answers unknown, which
  * never closes a way.
  *
@@ -21,12 +22,12 @@ import java.util.Optional;
  * @param when   the parameter tested
  * @param test   how its value is tested
  * @param value  the limit, or the value wanted; {@code null} for {@link Test#IS_TRUE}
- * @param byNeed whether it was written {@code Need.atLeast(Progress::gold, 5)} rather than through {@code Params.when}:
+ * @param byNeed whether it was written {@code Need.atLeast(Progress::gold, 5)} rather than through {@code Need.when}:
  *               the same test, kept apart only so each is written back as it was (2026-11-06)
  */
-public record ParamCheck(Params.When<?> when, Test test, Object value, boolean byNeed) implements Condition {
+public record ParamCheck(Need.When<?> when, Test test, Object value, boolean byNeed) implements Condition {
 
-    /** How a parameter's value is tested: one per link of {@code Params.When}. */
+    /** How a parameter's value is tested: one per link of {@code Need.When}. */
     public enum Test { AT_LEAST, AT_MOST, IS, IS_TRUE, IS_SET }
 
     public ParamCheck {
@@ -34,8 +35,8 @@ public record ParamCheck(Params.When<?> when, Test test, Object value, boolean b
         Objects.requireNonNull(test, "test");
     }
 
-    /** A test written through {@code Params.when}. */
-    public ParamCheck(Params.When<?> when, Test test, Object value) {
+    /** A test written through {@code Need.when}. */
+    public ParamCheck(Need.When<?> when, Test test, Object value) {
         this(when, test, value, false);
     }
 

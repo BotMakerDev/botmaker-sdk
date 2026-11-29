@@ -3,7 +3,7 @@
 
 package com.botmaker.sdk.internal.capture;
 
-import com.botmaker.plugin.api.params.Claims;
+import com.botmaker.bot.pools.Claims;
 import com.botmaker.sdk.api.capture.Place;
 import com.botmaker.shared.capture.GenericWindow;
 import com.botmaker.shared.launch.GameWindows;

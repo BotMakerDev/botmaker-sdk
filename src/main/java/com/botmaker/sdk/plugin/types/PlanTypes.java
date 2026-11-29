@@ -9,7 +9,7 @@ import com.botmaker.plugin.api.value.DeclaredCall;
 import com.botmaker.plugin.api.value.Held;
 import com.botmaker.plugin.api.value.PluginType;
 import com.botmaker.plugin.api.value.Ref;
-import com.botmaker.sdk.api.params.Params;
+import com.botmaker.bot.params.Params;
 import com.botmaker.sdk.api.plan.Goal;
 import com.botmaker.sdk.api.plan.Need;
 import com.botmaker.sdk.api.plan.Plan;
@@ -140,7 +140,7 @@ public final class PlanTypes implements TypeHolder {
     // ---- what is needed of a fact ----------------------------------------------------------------------
 
     /*
-     * Need.atLeast(Progress::gold, 100) is the same test as Params.when(Progress::gold).atLeast(100), marked as written
+     * Need.atLeast(Progress::gold, 100) is the same test as Need.when(Progress::gold).atLeast(100), marked as written
      * by Need (ParamCheck.byNeed) so each is written back as it was: the host writes a value by the call that rebuilds
      * it equal. Each is built here, not by calling Need, which refuses a fact that is no method of a parameter — and
      * Studio holds a fact as its method reference's text. Need.above, below and not are a Condition.Not of one.

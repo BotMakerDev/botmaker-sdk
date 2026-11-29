@@ -2009,7 +2009,7 @@ class SdkAssistTest {
         assertTrue(run("edit_map", "screen", "Home", "action", "input_when", "picture", "tab", "fact",
                 "Progress::gold", "test", "at_least", "value", "5").isRefused(), "no such fact yet");
         assertTrue(run("edit_map", "screen", "Home", "action", "input_when", "picture", "tab", "method",
-                "Params.when(Progress::gold).atLeast(5)").isRefused(), "a method is a method reference, never Java");
+                "Need.when(Progress::gold).atLeast(5)").isRefused(), "a method is a method reference, never Java");
         assertTrue(run("edit_map", "screen", "Home", "action", "add_fact", "name", "gold", "holds", "number",
                 "field", "nothing").isRefused(), "no such readout");
         assertTrue(run("edit_map", "screen", "Nowhere", "action", "add_fact", "name", "gold", "holds", "number",
@@ -2048,7 +2048,7 @@ class SdkAssistTest {
                 "Progress::gold", "test", "at_least", "value", "5");
         assertFalse(tested.isRefused(), text(tested));
         assertEquals(ScreenTypes.test("Progress::gold", ParamCheck.Test.AT_LEAST, 5), input("HOME", "tab").when(),
-                "written as Params.when(Progress::gold).atLeast(5) and read back as the value it is");
+                "written as Need.when(Progress::gold).atLeast(5) and read back as the value it is");
         AgentReply wrongType = run("edit_map", "screen", "Home", "action", "input_when", "picture", "tab", "fact",
                 "Progress::gold", "test", "is_true");
         assertTrue(wrongType.isRefused() && text(wrongType).contains("is a int"), text(wrongType));

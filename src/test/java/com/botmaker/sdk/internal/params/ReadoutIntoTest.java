@@ -4,7 +4,7 @@
 package com.botmaker.sdk.internal.params;
 
 import com.botmaker.java.grammar.ParamsFitter;
-import com.botmaker.sdk.api.params.Params;
+import com.botmaker.bot.params.Params;
 import com.botmaker.sdk.internal.params.fixture.Screens;
 import com.botmaker.sdk.internal.params.fixture.Shapes;
 import com.botmaker.sdk.internal.params.fixture.params.bot.Wallet;

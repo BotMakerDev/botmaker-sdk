@@ -6,7 +6,7 @@ package com.botmaker.sdk.internal.signin;
 import com.botmaker.sdk.api.capture.Source;
 import com.botmaker.sdk.api.geometry.Rect;
 import com.botmaker.sdk.api.screens.NeedsYou;
-import com.botmaker.sdk.api.secrets.Secret;
+import com.botmaker.bot.secrets.Secret;
 import com.botmaker.sdk.api.signin.Refusal;
 import com.botmaker.sdk.api.signin.SecondStep;
 import com.botmaker.sdk.api.signin.SignIn;

@@ -3,7 +3,7 @@
 
 package com.botmaker.sdk.api.plan;
 
-import com.botmaker.sdk.api.params.Params;
+import com.botmaker.bot.params.Params;
 import com.botmaker.sdk.api.screens.Condition;
 import com.botmaker.sdk.internal.params.ParamCheck;
 import com.botmaker.sdk.internal.params.ParamCheck.Test;
@@ -16,11 +16,18 @@ import java.util.Objects;
  * limit of another type than the fact's does not compile: a {@code long} fact takes {@code 100L}. A fact unknown or
  * stale answers unknown, and each call refuses what is no parameter at once, a lambda too, which could never answer.
  *
- * <p>For a goal or an action's needs. An input's {@code .when} takes {@code Params.when}, which Studio's map reads.
+ * <p>For a goal or an action's needs. An input's {@code .when} takes {@link #when}, which Studio's map reads:
+ * {@code Shop.buy.when(Need.when(Progress::level).atLeast(5))}. It was {@code Params.when} until 2026-11-29, when
+ * {@code Params} moved to bot-api, which names no {@link Condition}.
  */
 public final class Need {
 
     private Need() {}
+
+    /** Starts a condition on the parameter, for a {@code .when(…)}. */
+    public static <G, T> When<T> when(Params.Of<G, T> parameter) {
+        return new When<>(Objects.requireNonNull(parameter, "parameter"));
+    }
 
     /** Yes when the fact is {@code limit} or more. */
     public static <G, T extends Number & Comparable<T>> Condition atLeast(Params.Of<G, T> fact, T limit) {
@@ -60,6 +67,63 @@ public final class Need {
     /** The test, marked as written by {@code Need} so Studio writes it back so; a fact no parameter names is refused. */
     private static <G, T> Condition test(Params.Of<G, T> fact, Test test, Object value) {
         RunParams.parameterOf(fact);
-        return new ParamCheck(Params.when(fact), test, value, true);
+        return new ParamCheck(when(fact), test, value, true);
+    }
+
+    /**
+     * A condition on one parameter's value, started: each link finishes one, read each time it is asked. A value that
+     * is unknown, stale, {@code null}, cannot be read or cannot be compared answers unknown, which never closes a way.
+     * Equal by the parameter it names.
+     */
+    public static final class When<T> {
+
+        private final Params.Of<?, T> parameter;
+
+        private When(Params.Of<?, T> parameter) {
+            this.parameter = parameter;
+        }
+
+        /** The parameter this condition tests. */
+        public Params.Of<?, T> parameter() {
+            return parameter;
+        }
+
+        /** Holds when the value is {@code limit} or above. */
+        public Condition atLeast(T limit) {
+            return new ParamCheck(this, Test.AT_LEAST, limit);
+        }
+
+        /** Holds when the value is {@code limit} or below. */
+        public Condition atMost(T limit) {
+            return new ParamCheck(this, Test.AT_MOST, limit);
+        }
+
+        /** Holds when the value equals {@code wanted}. */
+        public Condition is(T wanted) {
+            return new ParamCheck(this, Test.IS, wanted);
+        }
+
+        /** Holds when the value is {@code true}. */
+        public Condition isTrue() {
+            return new ParamCheck(this, Test.IS_TRUE, null);
+        }
+
+        /**
+         * Holds when the parameter has a value that is not blank as text: a login dealt, {@code
+         * Need.when(Login::code).isSet()}; no when it is null or blank (2026-11-17).
+         */
+        public Condition isSet() {
+            return new ParamCheck(this, Test.IS_SET, null);
+        }
+
+        @Override
+        public boolean equals(Object other) {
+            return other instanceof When<?> when && parameter.equals(when.parameter);
+        }
+
+        @Override
+        public int hashCode() {
+            return parameter.hashCode();
+        }
     }
 }

@@ -4,7 +4,7 @@
 package com.botmaker.sdk.api.signin;
 
 import com.botmaker.plugin.api.palette.Palette;
-import com.botmaker.sdk.api.params.Params;
+import com.botmaker.bot.params.Params;
 import com.botmaker.sdk.api.screens.Condition;
 import com.botmaker.sdk.internal.signin.SignedInCheck;
 

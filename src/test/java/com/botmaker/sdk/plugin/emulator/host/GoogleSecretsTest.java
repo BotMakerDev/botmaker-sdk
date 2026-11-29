@@ -3,7 +3,7 @@
 
 package com.botmaker.sdk.plugin.emulator.host;
 
-import com.botmaker.sdk.api.secrets.Secret;
+import com.botmaker.bot.secrets.Secret;
 import com.botmaker.sdk.api.signin.Account;
 import com.botmaker.shared.emulator.google.PasswordStore;
 import org.junit.jupiter.api.Test;

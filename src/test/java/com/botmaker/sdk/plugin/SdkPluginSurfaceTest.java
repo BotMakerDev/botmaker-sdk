@@ -128,7 +128,7 @@ class SdkPluginSurfaceTest {
             KeySequence.class, CaptureSource.class, ImageTemplateGroup.class, com.botmaker.sdk.api.bot.Launcher.class,
             com.botmaker.sdk.api.bot.LaunchChoice.class, com.botmaker.sdk.api.bot.GameVm.class,
             com.botmaker.sdk.api.capture.Instance.class, com.botmaker.sdk.api.capture.Place.class,
-            com.botmaker.sdk.api.signin.Account.class, com.botmaker.sdk.api.secrets.Secret.class,
+            com.botmaker.sdk.api.signin.Account.class, com.botmaker.bot.secrets.Secret.class,
             com.botmaker.sdk.api.screens.State.class);
 
     /**

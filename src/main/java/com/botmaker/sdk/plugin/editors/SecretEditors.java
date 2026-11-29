@@ -7,7 +7,7 @@ import com.botmaker.plugin.api.StudioServices;
 import com.botmaker.plugin.api.slot.ValueContext;
 import com.botmaker.plugin.toolkit.Async;
 import com.botmaker.plugin.toolkit.Pills;
-import com.botmaker.sdk.api.secrets.Secret;
+import com.botmaker.bot.secrets.Secret;
 import com.botmaker.sdk.plugin.emulator.host.KeptSecrets;
 import com.botmaker.sdk.plugin.emulator.host.SecretKind;
 import javafx.application.Platform;

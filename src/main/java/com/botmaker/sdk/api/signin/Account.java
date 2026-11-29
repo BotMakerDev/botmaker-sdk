@@ -5,7 +5,7 @@ package com.botmaker.sdk.api.signin;
 
 import com.botmaker.plugin.api.value.Link;
 import com.botmaker.sdk.api.capture.Place;
-import com.botmaker.sdk.api.secrets.Secret;
+import com.botmaker.bot.secrets.Secret;
 
 import java.util.Locale;
 import java.util.Objects;

@@ -3,7 +3,7 @@
 
 package com.botmaker.sdk.internal.params.fixture.params.bot;
 
-import com.botmaker.plugin.api.params.Param;
+import com.botmaker.bot.params.Param;
 import com.botmaker.sdk.api.params.Facts;
 
 /** Game facts a run wrote long ago, as the next run compiles them, for {@code RunFactsTest}. */

@@ -3,7 +3,7 @@
 
 package com.botmaker.sdk.internal.config;
 
-import com.botmaker.plugin.api.params.Param;
+import com.botmaker.bot.params.Param;
 import com.botmaker.sdk.api.bot.SdkValue;
 
 import java.io.File;

@@ -5,7 +5,7 @@ import samplebot.SampleBot;
 import samplebot.params.bot.Progress;
 
 import com.botmaker.sdk.api.bot.SdkValue;
-import com.botmaker.sdk.api.params.Params;
+import com.botmaker.sdk.api.plan.Need;
 import com.botmaker.sdk.api.plan.Reset;
 import com.botmaker.sdk.api.screens.Area;
 import com.botmaker.sdk.api.screens.Axes;
@@ -50,7 +50,7 @@ public final class Screens {
         public final Button search = Button.of(Pictures.SEARCH).types(Texts.GUILD).free().clearing().submitting();
         public final Button email = Button.of(Pictures.SEARCH).typesParameter(Login::email).free().submitting();
         public final Button password = Button.of(Pictures.SEARCH).typesSecret(Login::password).free().submitting()
-                .when(Params.when(Login::password).isSet());
+                .when(Need.when(Login::password).isSet());
         public final Button avatar = Button.beside(Pictures.GOLD_ICON, -1.5, 0).free().hold(Duration.ofMillis(900));
         public final Custom solve = Custom.of(SampleBot::solvePuzzle).free().occasional();
         public final Do claim = Do.press(collect).serves(Goals.CLAIMED_TODAY).first()
@@ -77,7 +77,7 @@ public final class Screens {
         public final Button item = Button.of(Pictures.ITEM).dragsOnto(Pictures.BAG).dragTime(Duration.ofMillis(500))
                 .free();
         public final Button buy = Button.of(Pictures.BUY).place(Place.below(Pictures.ITEM)).repeated()
-                .spends(Progress::gold).when(Params.when(Progress::gold).atLeast(5))
+                .spends(Progress::gold).when(Need.when(Progress::gold).atLeast(5))
                 .looks(List.of(Look.of(Pictures.BUY_MAXED, States.Blocks.MAXED)));
         public final Button itemsTab = Button.of(Pictures.ITEMS_TAB).tried().free();
         public final Mark bag = Mark.of(Pictures.BAG);

@@ -1,7 +1,7 @@
 package samplebot.params.bot;
 
-import com.botmaker.plugin.api.params.Param;
-import com.botmaker.sdk.api.secrets.Secret;
+import com.botmaker.bot.params.Param;
+import com.botmaker.bot.secrets.Secret;
 import samplebot.Login;
 
 /** The game account a run plays: one run alone plays this one, several are each dealt one by {@link FarmPools}. */

@@ -4,7 +4,7 @@
 package com.botmaker.sdk.plugin.secrets;
 
 import com.botmaker.plugin.api.StudioServices;
-import com.botmaker.sdk.api.secrets.Secret;
+import com.botmaker.bot.secrets.Secret;
 import com.botmaker.sdk.api.signin.Refusal;
 import com.botmaker.sdk.internal.signin.DoorLines;
 import com.botmaker.sdk.internal.signin.SignInClient;

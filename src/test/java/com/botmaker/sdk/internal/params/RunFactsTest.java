@@ -3,8 +3,9 @@
 
 package com.botmaker.sdk.internal.params;
 
+import com.botmaker.bot.params.Params;
 import com.botmaker.java.grammar.ParamsFitter;
-import com.botmaker.sdk.api.params.Params;
+import com.botmaker.sdk.api.plan.Need;
 import com.botmaker.sdk.api.screens.Answer;
 import com.botmaker.sdk.internal.config.ParamGroups;
 import com.botmaker.sdk.internal.params.fixture.Screens;
@@ -88,7 +89,7 @@ class RunFactsTest {
 
     @Test
     void anUnknownFactIsUnknown() {
-        var atLeastOne = Params.when(Hero::level).atLeast(1);
+        var atLeastOne = Need.when(Hero::level).atLeast(1);
 
         assertEquals(Optional.empty(), Params.known(Hero::level));
         assertEquals(Answer.UNKNOWN, atLeastOne.answer());

@@ -3,7 +3,7 @@
 
 package com.botmaker.sdk.internal.params;
 
-import com.botmaker.plugin.api.params.Param;
+import com.botmaker.bot.params.Param;
 import com.botmaker.sdk.api.console.Debug;
 import com.botmaker.sdk.api.params.Facts;
 import com.botmaker.sdk.api.screens.Navigate;

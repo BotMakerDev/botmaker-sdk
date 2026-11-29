@@ -19,6 +19,12 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **`Params` and `Secret` moved to `botmaker-bot-api`** (2026-11-29, spec `2026-11-29-bot-contract-design.md`), with
+  `@Param`, `@Pools`, `Pool` and `Claims` from the contract: `com.botmaker.bot.params.Params`,
+  `com.botmaker.bot.secrets.Secret`. A condition on a parameter is `Need.when(Progress::level).atLeast(5)` now, was
+  `Params.when`; `Need.When` was `Params.When`. The SDK answers bot-api's `Params` through `SdkParams`, registered by
+  `ServiceLoader`, so a run reads and writes parameters as before. A bot naming the old ones is repaired by Studio's
+  upgrade like any code that no longer compiles.
 - **A screen that needs you says where, in your words, and what it shows** (2026-11-29, the user's call):
   `Setup.needsYou(NeedsYou.ELSEWHERE).says("Tap the number on your phone").shows(Elements.NUMBER)`. `NeedsYou` moved to
   `api.screens` and is now where the user acts, `ON_SCREEN` or `ELSEWHERE` (`UNKNOWN` reads only); its old kinds

@@ -1,7 +1,7 @@
 package samplebot.params.bot;
 
-import com.botmaker.plugin.api.params.Pool;
-import com.botmaker.plugin.api.params.Pools;
+import com.botmaker.bot.pools.Pool;
+import com.botmaker.bot.pools.Pools;
 
 /** What several runs at once are dealt from: each run its own account. */
 @Pools

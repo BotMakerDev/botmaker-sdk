@@ -114,7 +114,7 @@ class PluginLayersTest {
     /**
      * Rule 5 (2026-11-04): no class under {@code plugin} splices Java text. A value is written by the call
      * that makes it, declared to the host's grammar; a class name joined to {@code ".none()"} or a literal
-     * {@code "Params.when("} joined to a part is Java built by hand, which is what the grammar is for.
+     * {@code "Need.when("} joined to a part is Java built by hand, which is what the grammar is for.
      */
     @Test
     void noPluginClassSplicesJava() {
@@ -132,7 +132,7 @@ class PluginLayersTest {
 
     /**
      * Java joined by hand: a class's name followed by a member ({@code X.class.getName() + ".none()"}), a call's
-     * opening ({@code "Params.when(" + part}), or a statement's ({@code "new Foo(" + …}, {@code "return " + …}).
+     * opening ({@code "Need.when(" + part}), or a statement's ({@code "new Foo(" + …}, {@code "return " + …}).
      */
     private static final Pattern JAVA_SPLICE = Pattern.compile(
             "get(Simple)?Name\\(\\)\\s*\\+\\s*\"[.(:]"
@@ -147,7 +147,7 @@ class PluginLayersTest {
             list.filter(Files::isDirectory).forEach(p -> packages.add(p.getFileName().toString()));
         }
         assertEquals(new TreeSet<>(Set.of("bot", "capture", "console", "geometry", "input", "params", "plan",
-                "random", "screens", "secrets", "signin", "sound", "text", "time", "vision")), packages);
+                "random", "screens", "signin", "sound", "text", "time", "vision")), packages);
     }
 
     /** Rule 4: no public {@code api} member takes, returns or exposes an {@code internal} type. */

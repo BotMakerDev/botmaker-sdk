@@ -16,7 +16,7 @@ import java.util.function.BooleanSupplier;
 
 /**
  * The facts a check reads, each the method of a parameter: what a run can go and read when the check answers unknown.
- * Only a check built of facts tells them ({@code Need}, {@code Params.when}, and {@code Condition.all}, {@code any} and
+ * Only a check built of facts tells them ({@code Need}, {@code Need.when}, and {@code Condition.all}, {@code any} and
  * {@code not} over those); a bot's own method tells none.
  */
 final class FactsRead {

@@ -3,7 +3,7 @@
 
 package com.botmaker.sdk.api.screens;
 
-import com.botmaker.sdk.api.params.Params;
+import com.botmaker.bot.params.Params;
 
 import java.util.Objects;
 

@@ -21,7 +21,7 @@ public final class ScreenClassNames {
     /** What an untitled page is called instead of {@code Screen}. */
     private static final String UNTITLED = "Page";
     /** The SDK types a bot's {@code Screens} file imports: a screen class named so would hide them. */
-    private static final Set<String> IMPORTED = Set.of("Mark", "Do", "Setup", "Button", "Point", "Params", "SdkValue");
+    private static final Set<String> IMPORTED = Set.of("Mark", "Do", "Setup", "Button", "Point", "Params", "Need", "SdkValue");
 
     private ScreenClassNames() {}
 

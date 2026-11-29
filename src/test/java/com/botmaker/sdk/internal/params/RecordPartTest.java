@@ -3,10 +3,11 @@
 
 package com.botmaker.sdk.internal.params;
 
-import com.botmaker.plugin.api.params.Param;
-import com.botmaker.sdk.api.params.Params;
+import com.botmaker.bot.params.Param;
+import com.botmaker.bot.params.Params;
+import com.botmaker.bot.secrets.Secret;
+import com.botmaker.sdk.api.plan.Need;
 import com.botmaker.sdk.api.screens.Answer;
-import com.botmaker.sdk.api.secrets.Secret;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
@@ -82,9 +83,9 @@ public class RecordPartTest {
     void isSetHoldsOnlyForAValueNotBlank() {
         RunParams.groups(List.of(SignInParams.class));
         SignInParams.dealt = new Login("farm@example.com", Secret.of("farm password"), Secret.of(""));
-        assertEquals(Answer.YES, Params.when(Login::password).isSet().answer());
-        assertEquals(Answer.NO, Params.when(Login::code).isSet().answer(), "a blank secret is no code");
+        assertEquals(Answer.YES, Need.when(Login::password).isSet().answer());
+        assertEquals(Answer.NO, Need.when(Login::code).isSet().answer(), "a blank secret is no code");
         SignInParams.dealt = null;
-        assertEquals(Answer.NO, Params.when(Login::email).isSet().answer(), "no login dealt");
+        assertEquals(Answer.NO, Need.when(Login::email).isSet().answer(), "no login dealt");
     }
 }

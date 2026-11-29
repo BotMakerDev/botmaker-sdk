@@ -4,7 +4,7 @@
 package com.botmaker.sdk.api.bot;
 
 import com.botmaker.plugin.api.Runs;
-import com.botmaker.plugin.api.params.Claims;
+import com.botmaker.bot.pools.Claims;
 import com.botmaker.plugin.api.value.Link;
 import com.botmaker.sdk.api.console.Debug;
 import com.botmaker.sdk.internal.config.PointerClaims;

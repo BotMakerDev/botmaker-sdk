@@ -3,7 +3,7 @@
 
 package com.botmaker.sdk.internal.config;
 
-import com.botmaker.plugin.api.params.Claims;
+import com.botmaker.bot.pools.Claims;
 import com.botmaker.sdk.api.bot.BotSettings;
 import com.botmaker.sdk.api.bot.GameVm;
 import com.botmaker.sdk.api.bot.LaunchChoice;

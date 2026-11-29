@@ -3,7 +3,7 @@
 
 package com.botmaker.sdk.internal.params.fixture.params.bot;
 
-import com.botmaker.plugin.api.params.Param;
+import com.botmaker.bot.params.Param;
 import com.botmaker.sdk.api.params.Facts;
 
 /** A bot's game facts, the home screen's readouts feeding them, for {@code RunFactsTest} and {@code NeedTest}. */

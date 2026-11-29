@@ -3,7 +3,7 @@
 
 package com.botmaker.sdk.internal.signin;
 
-import com.botmaker.sdk.api.params.Params;
+import com.botmaker.bot.params.Params;
 import com.botmaker.sdk.api.screens.Answer;
 import com.botmaker.sdk.api.screens.Condition;
 

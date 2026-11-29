@@ -3,7 +3,7 @@
 
 package com.botmaker.sdk.internal.params;
 
-import com.botmaker.plugin.api.params.Param;
+import com.botmaker.bot.params.Param;
 import com.botmaker.plugin.host.ClasspathGrammar;
 import com.botmaker.java.grammar.JavaValue;
 import com.botmaker.java.grammar.ParamValues;

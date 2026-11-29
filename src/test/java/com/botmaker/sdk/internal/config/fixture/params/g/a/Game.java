@@ -3,7 +3,7 @@
 
 package com.botmaker.sdk.internal.config.fixture.params.g.a;
 
-import com.botmaker.plugin.api.params.Param;
+import com.botmaker.bot.params.Param;
 import com.botmaker.sdk.api.bot.LaunchChoice;
 import com.botmaker.sdk.api.bot.SdkValue;
 

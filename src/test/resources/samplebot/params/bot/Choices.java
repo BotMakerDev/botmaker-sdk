@@ -1,6 +1,6 @@
 package samplebot.params.bot;
 
-import com.botmaker.plugin.api.params.Param;
+import com.botmaker.bot.params.Param;
 
 /** What the person running the bot chooses, and may change while it runs. */
 @Param

@@ -3,8 +3,9 @@
 
 package com.botmaker.sdk.internal.params;
 
+import com.botmaker.bot.params.Params;
 import com.botmaker.java.grammar.ParamsFitter;
-import com.botmaker.sdk.api.params.Params;
+import com.botmaker.sdk.api.plan.Need;
 import com.botmaker.sdk.api.screens.Answer;
 import com.botmaker.sdk.internal.params.fixture.params.bot.Progress;
 import org.junit.jupiter.api.BeforeEach;
@@ -130,10 +131,10 @@ class ParamsTest {
 
     @Test
     void aConditionReadsTheValueEachTime() {
-        var atLeastFive = Params.when(Progress::level).atLeast(5);
-        var atMostFive = Params.when(Progress::level).atMost(5);
-        var isRank = Params.when(Progress::rank).is(Progress.Rank.HIGH);
-        var open = Params.when(Progress::open).isTrue();
+        var atLeastFive = Need.when(Progress::level).atLeast(5);
+        var atMostFive = Need.when(Progress::level).atMost(5);
+        var isRank = Need.when(Progress::rank).is(Progress.Rank.HIGH);
+        var open = Need.when(Progress::open).isTrue();
         assertEquals(Answer.NO, atLeastFive.answer());
         assertEquals(Answer.YES, atMostFive.answer());
         assertEquals(Answer.NO, isRank.answer());
@@ -151,8 +152,8 @@ class ParamsTest {
 
     @Test
     void aValueThatCannotBeComparedIsUnknown() {
-        assertEquals(Answer.UNKNOWN, Params.when(Progress::unspellable).is("x").answer());
-        assertEquals(Answer.UNKNOWN, Params.when(Progress::tries).isTrue().answer());
+        assertEquals(Answer.UNKNOWN, Need.when(Progress::unspellable).is("x").answer());
+        assertEquals(Answer.UNKNOWN, Need.when(Progress::tries).isTrue().answer());
     }
 
     @Test
