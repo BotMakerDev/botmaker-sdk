@@ -5,6 +5,7 @@ package com.botmaker.sdk.internal.params;
 
 import com.botmaker.java.grammar.ParamsFitter;
 import com.botmaker.bot.params.Params;
+import com.botmaker.bot.params.ParamsMemory;
 import com.botmaker.sdk.api.plan.Need;
 import com.botmaker.sdk.api.screens.Answer;
 import com.botmaker.sdk.api.screens.Condition;
@@ -51,7 +52,7 @@ class NeedTest {
             }
         }
         RunParams.startOver(bot);
-        RunParams.clock(now::get);
+        ParamsMemory.clock(now::get);
         ScreenMaps.use(ScreenGraph.ofScreens(Map.of("HOME", new Screens.Home())));
         RunFacts.use(List.of(Hero.class, Veteran.class), (constant, fields) -> Optional.empty());
     }

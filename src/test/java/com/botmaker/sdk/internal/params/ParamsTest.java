@@ -4,6 +4,7 @@
 package com.botmaker.sdk.internal.params;
 
 import com.botmaker.bot.params.Params;
+import com.botmaker.bot.params.ParamsMemory;
 import com.botmaker.java.grammar.ParamsFitter;
 import com.botmaker.sdk.api.plan.Need;
 import com.botmaker.sdk.api.screens.Answer;
@@ -160,7 +161,7 @@ class ParamsTest {
     void aValueSetMovesToTheBotLoadedAgain() throws Exception {
         Params.set(Progress::level, 5);
         Params.set(Progress::rank, Progress.Rank.HIGH);
-        long at = RunParams.keptAt(Progress.class.getDeclaredMethod("level")).orElseThrow();
+        long at = ParamsMemory.keptAt(Progress.class.getDeclaredMethod("level")).orElseThrow();
         ClassLoader again = new ClassLoader(getClass().getClassLoader()) {
             @Override
             protected Class<?> loadClass(String name, boolean resolve) throws ClassNotFoundException {
@@ -180,11 +181,11 @@ class ParamsTest {
         Class<?> reloaded = again.loadClass(Progress.class.getName());
         assertFalse(reloaded == Progress.class);
 
-        RunParams.newGeneration(again);
+        ParamsMemory.newGeneration(again);
 
-        assertEquals(at, RunParams.keptAt(reloaded.getDeclaredMethod("level")).orElseThrow(), "the value's time moved");
-        assertTrue(RunParams.keptAt(Progress.class.getDeclaredMethod("level")).isEmpty(), "the old class holds none");
-        Object rank = RunParams.setValue(reloaded.getDeclaredMethod("rank")).orElseThrow();
+        assertEquals(at, ParamsMemory.keptAt(reloaded.getDeclaredMethod("level")).orElseThrow(), "the value's time moved");
+        assertTrue(ParamsMemory.keptAt(Progress.class.getDeclaredMethod("level")).isEmpty(), "the old class holds none");
+        Object rank = ParamsMemory.setValue(reloaded.getDeclaredMethod("rank")).orElseThrow();
         assertEquals("HIGH", ((Enum<?>) rank).name());
         assertSame(again, rank.getClass().getClassLoader(), "the bot's own enum, as the new classes load it");
     }

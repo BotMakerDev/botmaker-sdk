@@ -7,7 +7,7 @@ import com.botmaker.bot.params.Params;
 import com.botmaker.sdk.api.screens.Condition;
 import com.botmaker.sdk.internal.params.ParamCheck;
 import com.botmaker.sdk.internal.params.ParamCheck.Test;
-import com.botmaker.sdk.internal.params.RunParams;
+import com.botmaker.bot.params.ParamsMemory;
 
 import java.util.Objects;
 
@@ -66,7 +66,7 @@ public final class Need {
 
     /** The test, marked as written by {@code Need} so Studio writes it back so; a fact no parameter names is refused. */
     private static <G, T> Condition test(Params.Of<G, T> fact, Test test, Object value) {
-        RunParams.parameterOf(fact);
+        ParamsMemory.parameterOf(fact);
         return new ParamCheck(when(fact), test, value, true);
     }
 

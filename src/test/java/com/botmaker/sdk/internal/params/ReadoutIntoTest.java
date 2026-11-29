@@ -5,6 +5,7 @@ package com.botmaker.sdk.internal.params;
 
 import com.botmaker.java.grammar.ParamsFitter;
 import com.botmaker.bot.params.Params;
+import com.botmaker.bot.params.ParamsMemory;
 import com.botmaker.sdk.internal.params.fixture.Screens;
 import com.botmaker.sdk.internal.params.fixture.Shapes;
 import com.botmaker.sdk.internal.params.fixture.params.bot.Wallet;
@@ -42,7 +43,7 @@ class ReadoutIntoTest {
             Files.writeString(file, source);
         }
         RunParams.startOver(bot);
-        RunParams.clock(() -> Instant.parse("2026-11-06T10:00:00Z").toEpochMilli());
+        ParamsMemory.clock(() -> Instant.parse("2026-11-06T10:00:00Z").toEpochMilli());
         ScreenMaps.use(ScreenGraph.ofScreens(Map.of("SHOP", new Screens.Shop())));
     }
 

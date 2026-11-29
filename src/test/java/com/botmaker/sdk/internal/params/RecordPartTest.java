@@ -5,6 +5,7 @@ package com.botmaker.sdk.internal.params;
 
 import com.botmaker.bot.params.Param;
 import com.botmaker.bot.params.Params;
+import com.botmaker.bot.params.ParamsMemory;
 import com.botmaker.bot.secrets.Secret;
 import com.botmaker.sdk.api.plan.Need;
 import com.botmaker.sdk.api.screens.Answer;
@@ -45,12 +46,12 @@ public class RecordPartTest {
     @AfterEach
     void forget() {
         SignInParams.dealt = null;
-        RunParams.groups(List.of());
+        ParamsMemory.groups(List.of());
     }
 
     @Test
     void aPartReadsTheBotsOneParameterOfItsRecord() {
-        RunParams.groups(List.of(SignInParams.class));
+        ParamsMemory.groups(List.of(SignInParams.class));
         SignInParams.dealt = new Login("farm@example.com", Secret.of("farm password"), Secret.of(""));
         assertEquals("farm@example.com", Params.get(Login::email));
         assertEquals(Secret.of("farm password"), Params.get(Login::password));
@@ -65,7 +66,7 @@ public class RecordPartTest {
         assertTrue(none.getMessage().contains("no parameter of that type"), none.getMessage());
         assertTrue(none.getMessage().contains("Login login()"), none.getMessage());
 
-        RunParams.groups(List.of(SignInParams.class, Other.class));
+        ParamsMemory.groups(List.of(SignInParams.class, Other.class));
         IllegalArgumentException two = assertThrows(IllegalArgumentException.class, () -> Params.get(Login::email));
         assertTrue(two.getMessage().contains("2 parameters"), two.getMessage());
         assertTrue(two.getMessage().contains("SignInParams.login"), two.getMessage());
@@ -73,7 +74,7 @@ public class RecordPartTest {
 
     @Test
     void aPartIsNeverSetAlone() {
-        RunParams.groups(List.of(SignInParams.class));
+        ParamsMemory.groups(List.of(SignInParams.class));
         IllegalArgumentException set = assertThrows(IllegalArgumentException.class,
                 () -> Params.set(Login::email, "x@example.com"));
         assertTrue(set.getMessage().contains("set or forget the whole parameter"), set.getMessage());
@@ -81,7 +82,7 @@ public class RecordPartTest {
 
     @Test
     void isSetHoldsOnlyForAValueNotBlank() {
-        RunParams.groups(List.of(SignInParams.class));
+        ParamsMemory.groups(List.of(SignInParams.class));
         SignInParams.dealt = new Login("farm@example.com", Secret.of("farm password"), Secret.of(""));
         assertEquals(Answer.YES, Need.when(Login::password).isSet().answer());
         assertEquals(Answer.NO, Need.when(Login::code).isSet().answer(), "a blank secret is no code");

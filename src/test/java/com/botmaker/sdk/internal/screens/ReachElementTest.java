@@ -11,6 +11,7 @@ import com.botmaker.sdk.api.screens.Element;
 import com.botmaker.sdk.api.screens.Gesture;
 import com.botmaker.sdk.api.screens.Look;
 import com.botmaker.bot.params.Param;
+import com.botmaker.bot.params.ParamsMemory;
 import com.botmaker.sdk.api.screens.Order;
 import com.botmaker.sdk.api.screens.Pick;
 import com.botmaker.sdk.api.screens.Pressed;
@@ -22,7 +23,6 @@ import com.botmaker.sdk.api.screens.State;
 import com.botmaker.sdk.api.screens.Strip;
 import com.botmaker.sdk.api.text.Words;
 import com.botmaker.sdk.api.vision.ImageTemplate;
-import com.botmaker.sdk.internal.params.RunParams;
 import com.botmaker.shared.emulator.tree.UiTree;
 import org.junit.jupiter.api.Test;
 
@@ -280,7 +280,7 @@ class ReachElementTest {
         App app = new App(UiTree.parse(ElementSectionsTest.APPS));
         Pick named = Pick.where(RecentApp::name, Chosen::app);
         Button row = Button.of(RECENT).repeated();
-        RunParams.groups(List.of(Chosen.class));
+        ParamsMemory.groups(List.of(Chosen.class));
         try {
             Chosen.app = " Brave";
             assertEquals(Optional.of(Pick.nth(2, Order.NORTH)), app.where(named, RECENT_ROWS, frame()),
@@ -294,7 +294,7 @@ class ReachElementTest {
                     "a value pick without its field and parameter is the first");
         } finally {
             Chosen.app = null;
-            RunParams.groups(List.of());
+            ParamsMemory.groups(List.of());
         }
     }
 
@@ -309,7 +309,7 @@ class ReachElementTest {
         ScreenGraph blind = ScreenGraph.of(Map.of("APPS", new MapScreen(Setup.named("Apps"),
                 Map.of("recentApp", row))));
         Pick named = Pick.where(RecentApp::name, Chosen::app);
-        RunParams.groups(List.of(Chosen.class));
+        ParamsMemory.groups(List.of(Chosen.class));
         try {
             Chosen.app = "Brave";
             ScreenWalk.Press none = new ScreenWalk(blind, app, 100, null).press("APPS", "recentApp", named);
@@ -342,7 +342,7 @@ class ReachElementTest {
             assertEquals(List.of(), app.done);
         } finally {
             Chosen.app = null;
-            RunParams.groups(List.of());
+            ParamsMemory.groups(List.of());
         }
     }
 
@@ -361,7 +361,7 @@ class ReachElementTest {
                 "INFO", new MapScreen(Setup.named("App info").from(row).fromPick(named), Map.of())));
         ScreenGraph.Edge way = graph.edges().stream().filter(edge -> "INFO".equals(edge.to())).findFirst()
                 .orElseThrow();
-        RunParams.groups(List.of(Chosen.class));
+        ParamsMemory.groups(List.of(Chosen.class));
         try {
             Chosen.app = "Brave";
             ScreenWalk walk = new ScreenWalk(graph, app, 100, null);
@@ -370,7 +370,7 @@ class ReachElementTest {
             assertEquals(Optional.empty(), walk.copyOf(way, frame()), "no row holds Chrome: the way is not there");
         } finally {
             Chosen.app = null;
-            RunParams.groups(List.of());
+            ParamsMemory.groups(List.of());
         }
         assertTrue(ScreenWalk.sameCopy(null, named), "the first copy's way is any row's");
         assertTrue(ScreenWalk.sameCopy(named, Pick.first()));

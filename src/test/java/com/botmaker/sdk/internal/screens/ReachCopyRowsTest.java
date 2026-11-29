@@ -4,6 +4,7 @@
 package com.botmaker.sdk.internal.screens;
 
 import com.botmaker.bot.params.Param;
+import com.botmaker.bot.params.ParamsMemory;
 import com.botmaker.sdk.api.geometry.Point;
 import com.botmaker.sdk.api.geometry.Rect;
 import com.botmaker.sdk.api.input.Combo;
@@ -22,7 +23,6 @@ import com.botmaker.sdk.api.screens.State;
 import com.botmaker.sdk.api.text.DigitSet;
 import com.botmaker.sdk.api.text.TextResult;
 import com.botmaker.sdk.api.vision.ImageTemplate;
-import com.botmaker.sdk.internal.params.RunParams;
 import org.junit.jupiter.api.Test;
 
 import java.awt.image.BufferedImage;
@@ -187,7 +187,7 @@ class ReachCopyRowsTest {
         ScreenGraph graph = ScreenGraph.of(Map.of("FRIENDS", new MapScreen(Setup.named("Friends"),
                 Map.of("friend", card), Map.of("friends", FRIENDS))));
         Pick named = Pick.where(Friend::name, Chosen::friend);
-        RunParams.groups(List.of(Chosen.class));
+        ParamsMemory.groups(List.of(Chosen.class));
         try {
             Chosen.friend = "Chrome";
             assertEquals(Optional.of(Pick.nth(2, Order.NORTH)), game.where(named, FRIENDS, game.frame));
@@ -208,7 +208,7 @@ class ReachCopyRowsTest {
                     .press("FRIENDS", "friend", named).result(), "its other look's copies are no rows");
         } finally {
             Chosen.friend = null;
-            RunParams.groups(List.of());
+            ParamsMemory.groups(List.of());
         }
     }
 }

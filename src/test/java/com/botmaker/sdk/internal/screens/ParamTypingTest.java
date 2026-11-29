@@ -4,6 +4,7 @@
 package com.botmaker.sdk.internal.screens;
 
 import com.botmaker.bot.params.Param;
+import com.botmaker.bot.params.ParamsMemory;
 import com.botmaker.sdk.api.geometry.Point;
 import com.botmaker.sdk.api.geometry.Rect;
 import com.botmaker.sdk.api.input.Combo;
@@ -15,7 +16,6 @@ import com.botmaker.sdk.api.signin.Typed;
 import com.botmaker.sdk.api.vision.ImageTemplate;
 import com.botmaker.sdk.internal.params.RecordPartTest.Login;
 import com.botmaker.sdk.internal.params.RecordPartTest.SignInParams;
-import com.botmaker.sdk.internal.params.RunParams;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -93,14 +93,14 @@ class ParamTypingTest {
 
     @BeforeEach
     void dealt() {
-        RunParams.groups(List.of(SignInParams.class));
+        ParamsMemory.groups(List.of(SignInParams.class));
         SignInParams.dealt = new Login("farm@example.com", Secret.of("farm password"), Secret.of(""));
     }
 
     @AfterEach
     void forget() {
         SignInParams.dealt = null;
-        RunParams.groups(List.of());
+        ParamsMemory.groups(List.of());
     }
 
     @Test
@@ -144,7 +144,7 @@ class ParamTypingTest {
 
     @Test
     void aPartNoParameterHoldsIsRefusedWithItsWords() {
-        RunParams.groups(List.of());
+        ParamsMemory.groups(List.of());
         Button email = Button.of(new ImageTemplate("images/email.png")).typesParameter(Login::email);
         Typed typed = ParamTyping.press(game, email, FIELD, door);
         assertTrue(typed.why().contains("no parameter of that type"), typed.why());
@@ -177,7 +177,7 @@ class ParamTypingTest {
      */
     @Test
     void anAccountOfTheBookTypesItsAddressAndItsPasswordByTheBooksKey() {
-        RunParams.groups(List.of(AccountParams.class));
+        ParamsMemory.groups(List.of(AccountParams.class));
         AccountParams.dealt = Account.google("a@example.com");
         try {
             Button email = Button.of(new ImageTemplate("images/email.png")).typesParameter(Account::login);

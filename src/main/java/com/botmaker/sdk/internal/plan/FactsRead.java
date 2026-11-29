@@ -7,7 +7,7 @@ import com.botmaker.sdk.api.plan.Goal;
 import com.botmaker.sdk.api.screens.Condition;
 import com.botmaker.sdk.api.screens.Do;
 import com.botmaker.sdk.internal.params.ParamCheck;
-import com.botmaker.sdk.internal.params.RunParams;
+import com.botmaker.bot.params.ParamsMemory;
 
 import java.lang.reflect.Method;
 import java.util.LinkedHashSet;
@@ -55,7 +55,7 @@ final class FactsRead {
             case Goal goal -> read.addAll(of(goal));
             case ParamCheck param -> {
                 try {
-                    read.add(RunParams.parameterOf(param.when().parameter()));
+                    read.add(ParamsMemory.parameterOf(param.when().parameter()));
                 } catch (IllegalArgumentException noParameter) {
                     // A reference to no parameter answers unknown for good: nothing to go and read.
                 }

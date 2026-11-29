@@ -24,12 +24,12 @@ import com.botmaker.sdk.api.screens.State;
 import com.botmaker.sdk.api.screens.Strip;
 import com.botmaker.sdk.api.screens.Tree;
 import com.botmaker.sdk.api.screens.Way;
+import com.botmaker.bot.params.ParamsMemory;
 import com.botmaker.bot.secrets.Secret;
 import com.botmaker.sdk.api.text.Words;
 import com.botmaker.sdk.api.vision.ImageTemplate;
 import com.botmaker.sdk.internal.bot.BotConstants;
 import com.botmaker.sdk.internal.params.RecordPartTest;
-import com.botmaker.sdk.internal.params.RunParams;
 import com.botmaker.runlog.api.Level;
 import org.junit.jupiter.api.Test;
 
@@ -1062,7 +1062,7 @@ class ScreenWalkTest {
         screens.put("NEXT", screen(named("Next", "next_title", "HOME", "email")));
         Game game = new Game("HOME", ScreenGraph.of(screens));
         game.leads.put("HOME type farm@example.com", "NEXT");
-        RunParams.groups(List.of(RecordPartTest.SignInParams.class));
+        ParamsMemory.groups(List.of(RecordPartTest.SignInParams.class));
         try {
             ScreenWalk walk = new ScreenWalk(game.map, game, STEP_MS, null);
             ScreenWalk.Press none = walk.press("HOME", "email", null);
@@ -1081,7 +1081,7 @@ class ScreenWalkTest {
             assertEquals(List.of("click email", "type farm@example.com"), game.done);
         } finally {
             RecordPartTest.SignInParams.dealt = null;
-            RunParams.groups(List.of());
+            ParamsMemory.groups(List.of());
         }
     }
 

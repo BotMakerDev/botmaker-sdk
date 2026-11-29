@@ -28,7 +28,7 @@ import com.botmaker.shared.emulator.tree.UiTree;
 import com.botmaker.shared.web.FormProbe;
 import com.botmaker.shared.web.Guard;
 import com.botmaker.sdk.internal.params.RunFacts;
-import com.botmaker.sdk.internal.params.RunParams;
+import com.botmaker.bot.params.ParamsMemory;
 import com.botmaker.shared.emulator.tree.Trait;
 import com.botmaker.sdk.internal.screens.ElementMatch;
 import com.botmaker.sdk.internal.screens.LiveMoves;
@@ -291,7 +291,7 @@ public final class LivePlay implements ExploreLoop.Play {
     private static String factName(String field, Readout readout) {
         if (readout.fact() == null) return field;
         try {
-            Method parameter = RunParams.parameterOf(readout.fact());
+            Method parameter = ParamsMemory.parameterOf(readout.fact());
             return parameter.getDeclaringClass().getSimpleName() + "." + parameter.getName();
         } catch (RuntimeException | LinkageError unnamed) {
             return field;

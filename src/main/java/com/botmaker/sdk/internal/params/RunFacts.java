@@ -4,6 +4,7 @@
 package com.botmaker.sdk.internal.params;
 
 import com.botmaker.bot.params.Param;
+import com.botmaker.bot.params.ParamsMemory;
 import com.botmaker.sdk.api.console.Debug;
 import com.botmaker.sdk.api.params.Facts;
 import com.botmaker.sdk.api.screens.Navigate;
@@ -19,7 +20,6 @@ import com.botmaker.sdk.internal.screens.ScreenWalk;
 import com.botmaker.sdk.internal.trace.Say;
 import com.botmaker.sdk.internal.vision.DigitReader;
 
-import java.io.Serializable;
 import java.lang.reflect.Method;
 import java.lang.reflect.ParameterizedType;
 import java.time.Duration;
@@ -31,7 +31,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.Set;
-import java.util.function.Function;
 
 /**
  * The running bot's {@link Facts} read off the app (2026-11-04, renamed from {@code GameFacts} on 2026-11-06: a bot
@@ -69,7 +68,7 @@ public final class RunFacts {
      */
     public static void install(Class<?>... holders) {
         List<Class<?>> groups = ParamGroups.allBeside(holders);
-        RunParams.groups(groups);
+        ParamsMemory.groups(groups);
         use(groups, RunFacts::readNow);
     }
 
@@ -131,7 +130,7 @@ public final class RunFacts {
     private static Optional<Fact> fedBy(Screen screen, String field, Readout readout, Set<Class<?>> groups) {
         String where = screen.getClass().getSimpleName() + "." + field;
         try {
-            Method parameter = RunParams.parameterOf(readout.fact());
+            Method parameter = ParamsMemory.parameterOf(readout.fact());
             Class<?> group = parameter.getDeclaringClass();
             if (!groups.contains(group) || !isFactsGroup(group) || !group.isAnnotationPresent(Param.class)) {
                 Say.warn(where + " is read into " + group.getSimpleName() + "." + parameter.getName()
@@ -178,11 +177,13 @@ public final class RunFacts {
         if (!due.isEmpty()) readOn(constant, due);
     }
 
-    /** Goes to the fact's screen and answers it there, read unless arriving read it; see {@code Params.refresh}. */
-    public static <G, T> Optional<T> refresh(Serializable reference, Function<G, T> method) {
-        Method parameter = RunParams.parameterOf(reference);
+    /**
+     * Goes to the fact's screen and reads it there unless arriving read it: whether it may be answered as known now;
+     * see {@code Params.refresh}. A parameter no readout feeds goes nowhere and answers {@code true}.
+     */
+    static boolean refresh(Method parameter) {
         List<Fact> feeds = facts.stream().filter(each -> each.parameter().equals(parameter)).toList();
-        if (feeds.isEmpty()) return RunParams.known(reference, method);
+        if (feeds.isEmpty()) return true;
         ScreenGraph map = ScreenMaps.installed();
         // A fact several screens feed is answered by the first the bot can reach.
         for (Fact fact : feeds) {
@@ -191,9 +192,9 @@ public final class RunFacts {
             if (screen.isEmpty() || !Navigate.to(screen.get())) continue;
             Optional<String> constant = map.constantOf(screen.get());
             if (constant.isPresent() && !fresh(parameter)) readOn(constant.get(), List.of(fact));
-            if (fresh(parameter)) return RunParams.known(reference, method);
+            if (fresh(parameter)) return true;
         }
-        return Optional.empty();
+        return false;
     }
 
     /** The screens of the installed map whose readouts feed {@code parameter}, in the map's order; empty when none does. */
@@ -233,14 +234,14 @@ public final class RunFacts {
 
     /** When {@code parameter}'s reading was taken; empty when it holds none. */
     public static Optional<Instant> readAt(Method parameter) {
-        OptionalLong at = RunParams.keptAt(parameter);
+        OptionalLong at = ParamsMemory.keptAt(parameter);
         return at.isPresent() ? Optional.of(Instant.ofEpochMilli(at.getAsLong())) : Optional.empty();
     }
 
     /** Whether {@code parameter} holds a reading that is not stale. */
     public static boolean fresh(Method parameter) {
-        var at = RunParams.keptAt(parameter);
-        return at.isPresent() && !RunParams.stale(parameter, at.getAsLong());
+        var at = ParamsMemory.keptAt(parameter);
+        return at.isPresent() && !ParamsMemory.stale(parameter, at.getAsLong());
     }
 
     /** Reads {@code due}, all of the screen {@code constant}, off one look, and keeps what reads. */
@@ -256,7 +257,7 @@ public final class RunFacts {
             if (read.isEmpty()) return;
             for (Fact fact : named) {
                 parse(fact.parameter(), Optional.ofNullable(read.get().get(fact.field())))
-                        .ifPresent(value -> RunParams.setParameter(fact.parameter(), value));
+                        .ifPresent(value -> ParamsMemory.setParameter(fact.parameter(), value));
             }
         } catch (RuntimeException unreadable) {
             for (Throwable at = unreadable; at != null; at = at.getCause() == at ? null : at.getCause()) {
