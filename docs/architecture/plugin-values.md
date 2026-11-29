@@ -43,6 +43,15 @@ in `@Param.Kept`, `Params.when(Progress::gold).atLeast(5)` tests it, and the ass
 through `edit_map` `add_fact` and `setup` `game_facts`/`forget`. The assistant never sees a parameter changed outside
 a run. A game account is plain user data, with nothing here around it.
 
+**`Params` is bot-api's; the SDK keeps what needs it** (2026-11-29, spec `2026-11-29-bot-contract-design.md` §5.1): a
+bot with no plugin sets and reads its parameters too, and a called bot's values cross between bots, so `@Param`,
+`Params` and `Secret` live in `botmaker-bot-api` (`com.botmaker.bot.params`, `…secrets`). The memory of a run (values
+set, their kept time, staleness: `ParamsMemory`) is bot-api's, by reflection on JDK types only. What needs the SDK
+stays here, found by bot-api through `ServiceLoader`: `internal.params.RunParams` (bot-api's `ParamsWriter`) writes a
+kept value into `params/`, and `SdkRefresh` (its `Refresh`) reads a fact again on its screen through `RunFacts`. With
+no SDK on the class path, `refresh` answers what `known` does and nothing is written. A call hands the called bot what
+this run set or forgot (`ParamsMemory.setValues()`, `forgotten()`); umbrella `docs/refactor/47-bot-calls.md`.
+
 **Nothing is stored anywhere else.** There is no `activities.json`, `capture.json`, `capture.source`, `Wire`,
 `ProjectData`, parameters JSON, `templates.json` (the picture tags, gone 2026-10-14) or generated source, and
 **no reader of those files**, and nothing deletes anyone's old file. A later change to a managed
