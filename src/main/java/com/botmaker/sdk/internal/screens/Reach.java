@@ -4,6 +4,8 @@
 package com.botmaker.sdk.internal.screens;
 
 import com.botmaker.sdk.api.bot.BotSettings;
+import com.botmaker.sdk.api.console.Debug;
+import com.botmaker.sdk.api.signin.Typed;
 import com.botmaker.sdk.api.geometry.Point;
 import com.botmaker.sdk.api.geometry.Rect;
 import com.botmaker.sdk.api.geometry.Size;
@@ -560,7 +562,10 @@ public interface Reach {
      */
     default boolean press(Button button, Rect place, BufferedImage frame) {
         if (ParamTyping.typesParameter(button)) {
-            return ParamTyping.press(this, button, place, ParamTyping.door()).isTyped();
+            Typed typed = ParamTyping.press(this, button, place, ParamTyping.door());
+            // The walk says only that the way was not found: why the field was not typed is said here (2026-11-29).
+            if (!typed.isTyped()) Debug.log("A field was not typed: " + typed.why() + ".");
+            return typed.isTyped();
         }
         if (button.isDrag()) {
             Optional<Point> drop = dropOn(button, frame);

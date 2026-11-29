@@ -9,7 +9,6 @@ import com.botmaker.sdk.api.capture.CaptureSource;
 import com.botmaker.sdk.api.capture.Source;
 import com.botmaker.sdk.api.geometry.Point;
 import com.botmaker.sdk.api.geometry.Rect;
-import com.botmaker.sdk.api.console.Debug;
 import com.botmaker.sdk.api.input.Combo;
 import com.botmaker.sdk.api.input.Key;
 import com.botmaker.sdk.api.input.Keyboard;
@@ -23,6 +22,7 @@ import com.botmaker.sdk.api.vision.ImageTemplate;
 import com.botmaker.sdk.api.vision.MatchResult;
 import com.botmaker.sdk.internal.bot.Watchdog;
 import com.botmaker.sdk.internal.capture.StillSource;
+import com.botmaker.sdk.internal.emulator.AndroidKeys;
 import com.botmaker.sdk.internal.emulator.EmulatorSource;
 import com.botmaker.sdk.internal.emulator.ReadableSource;
 import com.botmaker.sdk.internal.web.WebSource;
@@ -32,6 +32,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
@@ -374,18 +375,28 @@ public final class RunReach implements Reach {
             web.keys(combo);
             return;
         }
+        // An emulator's key goes over adb: the desktop's keyboard pressed the user's focused window instead, Enter
+        // after a secret typed (2026-11-29). A combo or a key Android lacks is refused rather than sent there.
+        if (Source.current().base() instanceof EmulatorSource emulator) {
+            OptionalInt code = combo.keys().size() == 1 ? AndroidKeys.of(combo.keys().getFirst()) : OptionalInt.empty();
+            if (code.isEmpty()) {
+                throw new UnsupportedOperationException("An emulator takes one key Android has, not " + combo + ".");
+            }
+            emulator.key(code.getAsInt());
+            return;
+        }
         Keyboard.combo(Source.current(), combo.hold().isZero() ? combo.held(KEY_HOLD) : combo);
     }
 
     /**
      * Typed on the source's window, cleared by Ctrl+A; on an emulator through its own text input, which has no
-     * select-all, so a field there keeps what it held.
+     * select-all, so a field there is emptied by deletes first.
      */
     @Override
     public void type(String text, boolean clears, boolean submits) {
         CaptureSource source = Source.current();
         if (source.base() instanceof EmulatorSource emulator) {
-            if (clears) Debug.log("An emulator's field is not cleared before typing: it has no select-all.");
+            if (clears) emulator.clearField();
             emulator.text(text);
             if (submits) emulator.key(EmulatorSource.KEYCODE_ENTER);
             return;

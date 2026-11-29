@@ -600,6 +600,15 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
   takes an action as it takes a button. The action is written by reference, `Do.press(accept).serves(Goals.X)`: a goal
   spelled out in full is another goal, which the plan run never served. Pressing again under an action's name rewrites
   it instead of refusing.
+- A field that clears is emptied on an emulator too (2026-11-29): with no select-all there, a run typed after what the
+  field held (GoogleSignIn's email typed twice); it deletes it first now, by `AdbDevice.clearField`.
+- A secret field on an emulator is typed (2026-11-29): Android grants one screen reader at a time, and the run's own
+  held it, so BotMaker's door could not check that a password field had the focus and refused. The run lets its
+  reader go before the door types.
+- A key a run presses on an emulator goes to the emulator, over adb (2026-11-29): it went to the desktop's focused
+  window, so Enter after a password landed in whatever window you were using. A key Android has no code for is
+  refused.
+- A field typing a parameter that is refused says why in the run's trace, instead of only that its press failed.
 - A survey, a picture match or a text read after **Reload plugins** no longer fails with `UnsatisfiedLinkError`
   (2026-11-28): `FrameShift`, `TemplateCache` and `OcrPreprocessor` load OpenCV themselves, since the reloaded
   plugin's class loader starts with it unloaded.

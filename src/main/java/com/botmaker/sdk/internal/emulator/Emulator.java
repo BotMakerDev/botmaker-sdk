@@ -179,6 +179,13 @@ public final class Emulator implements CaptureSource {
         device.key(KEYCODE_HOME);
     }
 
+    /** Empties the focused field, which typing alone would add to. */
+    public void clearField() {
+        Debug.log("clear field");
+        Watchdog.acted();
+        device.clearField();
+    }
+
     /** Types {@code text} into the focused field. */
     public void text(String text) {
         Debug.log("text \"" + text + "\"");

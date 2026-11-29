@@ -109,10 +109,11 @@ public sealed interface Hands permits Hands.InSession, Hands.OnEmulator, Hands.O
             else session.controller().typeText(window, text);
         }
 
-        /** As a run types: on an emulator by its text input and Enter key, which has no select-all. */
+        /** As a run types: on an emulator by deletes, its text input and Enter key, as it has no select-all. */
         @Override
         public void type(String text, boolean clears, boolean submits) {
             if (emulator != null && emulator.base() instanceof EmulatorSource device) {
+                if (clears) device.clearField();
                 device.text(text);
                 if (submits) device.key(EmulatorSource.KEYCODE_ENTER);
                 return;
@@ -193,9 +194,10 @@ public sealed interface Hands permits Hands.InSession, Hands.OnEmulator, Hands.O
             device.text(text);
         }
 
-        /** Its own text input and Enter key: an emulator has no select-all, so a field there keeps what it held. */
+        /** Its own text input and Enter key, emptied by deletes first: an emulator has no select-all. */
         @Override
         public void type(String text, boolean clears, boolean submits) {
+            if (clears && emulator.base() instanceof EmulatorSource device) device.clearField();
             text(text);
             if (submits && emulator.base() instanceof EmulatorSource device) device.key(EmulatorSource.KEYCODE_ENTER);
         }

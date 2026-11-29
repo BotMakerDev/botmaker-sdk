@@ -120,6 +120,12 @@ public final class EmulatorSource implements CaptureSource, ReadableSource {
         if (emu != null) emu.scroll(at, notches);
     }
 
+    /** Empties the emulator's focused field: its text input has no select-all. */
+    public void clearField() {
+        Emulator emu = resolve();
+        if (emu != null) emu.clearField();
+    }
+
     /** Types {@code text} into the emulator's focused field. */
     public void text(String text) {
         Emulator emu = resolve();
@@ -226,6 +232,16 @@ public final class EmulatorSource implements CaptureSource, ReadableSource {
         return lease().read(emu, true);
     }
 
+    /**
+     * Lets go of {@code instance}'s one UiAutomation, held by this JVM's tree reader, so another process can read the
+     * screen: BotMaker's door, which reads that a password field has the focus before typing a secret into it, read
+     * nothing while a run held it, and refused (2026-11-29). The next read here opens the reader again.
+     */
+    public static void releaseTree(String instance) {
+        TreeLease lease = READERS.get(instance);
+        if (lease != null) lease.release();
+    }
+
     private TreeLease lease() {
         return READERS.computeIfAbsent(instanceName, name -> new TreeLease());
     }
@@ -269,6 +285,12 @@ public final class EmulatorSource implements CaptureSource, ReadableSource {
             } catch (ExecutionException e) {
                 return Optional.empty();
             }
+        }
+
+        /** Closes the reader now; the next read opens one again. */
+        synchronized void release() {
+            if (reader != null) reader.close();
+            reader = null;
         }
 
         /** Closes the reader when no read came after the one at {@code since}; the next read opens one again. */
