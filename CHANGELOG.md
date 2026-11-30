@@ -19,6 +19,8 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **`try_input` never presses an input marked never** (2026-11-30). A run already refused it; the assistant's tool
+  pressed it again, so a "Show password" button could show a typed secret.
 - **🔭 Explore shows the live game with no run going** (2026-11-30). While the view is shown, a frame of the target is
   read once a second, with the screen its markers name and its readouts boxed, whether or not an explore run goes.
   A website's page shows only while a run goes: reading it otherwise would start a browser.

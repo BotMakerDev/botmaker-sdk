@@ -996,6 +996,8 @@ class SdkAssistTest {
         assertFalse(((Button) input("HOME", "pile")).repeats());
         String never = text(tryOne("screen", "Home", "picture", "pile", "never", "spends gems"));
         assertEquals("spends gems", input("HOME", "pile").never(), never);
+        AgentReply again = tryOne("screen", "Home", "picture", "pile");
+        assertTrue(again.isRefused() && text(again).contains("never clicked: spends gems"), text(again));
         assertFalse(run("edit_map", "action", "set_input", "screen", "Home", "picture", "pile", "never", "")
                 .isRefused());
         Input pile = input("HOME", "pile");

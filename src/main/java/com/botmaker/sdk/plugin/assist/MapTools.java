@@ -444,6 +444,12 @@ final class MapTools {
         Optional<String> held = element.or(() -> spot).or(() -> held(on, what, key.orElse(null), notches, graph,
                 screen));
         boolean untried = held.filter(f -> !graph.tried(screen, f)).isPresent();
+        // An input the map marks never is no more pressed here than in a run (2026-11-30): "Show password" on a
+        // filled field would show a typed secret to whoever reads the screen next.
+        Optional<String> forbidden = held.map(on.inputs()::get).map(Input::never);
+        if (!never && forbidden.isPresent()) {
+            return Tried.refused(held.get() + " is never clicked: " + forbidden.get() + ". Nothing was done.");
+        }
         boolean byWords = held.map(on.inputs()::get).filter(TextButton.class::isInstance).isPresent();
         if (byWords && (notches != 0 || match > 0)) {
             return Tried.refused("Words are clicked where they are read: leave scroll and match out. Nothing was done.");
