@@ -13,7 +13,6 @@ import com.botmaker.sdk.api.screens.Input;
 import com.botmaker.sdk.api.screens.Setup;
 import com.botmaker.sdk.api.screens.Scrolling;
 import com.botmaker.sdk.api.screens.Strip;
-import com.botmaker.sdk.api.screens.TextButton;
 import com.botmaker.sdk.api.screens.Tree;
 import com.botmaker.sdk.api.vision.ImageTemplate;
 import com.botmaker.sdk.internal.bot.BotConstants;
@@ -85,13 +84,14 @@ public final class MapFixtures {
     /** The field an input is named by here: its picture's id, {@code key_<key>}, or its first member's {@code _strip}. */
     public static String fieldOf(Input input) {
         return switch (input) {
+            case Button words when words.isWords() ->
+                    "text_" + words.caption().words().text().toLowerCase(Locale.ROOT);
             case Button button -> button.picture().id();
             case Hotkey hotkey -> "key_" + hotkey.key().name().toLowerCase(Locale.ROOT);
             case Custom ignored -> "custom";
             case Strip strip -> strip.members().getFirst().id() + "_strip";
             case Tree tree -> tree.members().getFirst().id() + "_tree";
             case Scrolling ignored -> "area";
-            case TextButton words -> "text_" + words.caption().words().text().toLowerCase(Locale.ROOT);
         };
     }
 

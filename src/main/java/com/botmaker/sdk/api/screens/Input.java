@@ -10,7 +10,7 @@ import com.botmaker.sdk.api.vision.ImageTemplate;
 import java.util.function.BooleanSupplier;
 
 /**
- * One way to act on a {@link Screen}, a field of it: a {@link Button} clicked, a {@link TextButton} clicked on its
+ * One way to act on a {@link Screen}, a field of it: a {@link Button} clicked, on a picture or on its
  * words, a {@link Hotkey} pressed, a {@link Strip} of buttons that scrolls or shifts, a {@link Tree} of linked
  * buttons that scrolls in two dimensions, or the bot's own {@link Custom} Java. The traits here are each kind's.
  *
@@ -31,8 +31,7 @@ import java.util.function.BooleanSupplier;
  * <p>Each trait is a {@link Link} written after the input's factory, named as its reader is: {@code .leaving()} is
  * read by {@link #isLeaving()}, {@code .locked(…)} by {@link #locked()} (2026-11-01).
  */
-public sealed interface Input extends ScreenPart permits Button, TextButton, Hotkey, Strip, Tree, Scrolling,
-        Custom {
+public sealed interface Input extends ScreenPart permits Button, Hotkey, Strip, Tree, Scrolling, Custom {
 
     /** Whether Discovery tried it and it opened no screen: it changed this one, or nothing visible. */
     boolean isTried();

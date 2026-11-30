@@ -21,18 +21,22 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 - **`Finder`: one answer to how a part is found** (2026-11-30, spec `2026-11-30-screen-model-design.md`). `Mark`,
   `Button`, `TextButton`, `Readout` and `Scrolling` each say it with `by()`: a picture, words, a node of the app's tree,
-  a spot beside another finder, or an area. Nothing a bot writes changes yet; readers move to it next.
+  a spot beside another finder, or an area. `Button` and `Mark` now hold it (`Button.picture()`, `beside()`, `element()`
+  and `Mark.picture()`, `caption()`, `element()` are views of it; `readout` and `Scrolling` follow).
+- **`TextButton` is a `Button` found by words** (2026-11-30). `Button.of(Caption)` replaces `TextButton.of(Caption)`,
+  which stays `@Deprecated(forRemoval = true)` with a `@Migrate` rule; the next release deletes both. The sample bot
+  moved.
 - **`read_map` and the audit say a screen mapped by the UI tree** (2026-11-30, the user's rule: a screen is mapped by
   pictures, words and spots; the tree only informs). Each screen with a part found by a node of the tree is listed,
   field by field, with what to put in its place.
 - **The plugin closes quietly in a shutdown** (2026-11-30). Letting go of a screen map that was never opened, from a
   JVM shutdown hook, loaded the map's preferences and failed with `Shutdown in progress`; they now load on first use.
+  Closing with no map open no longer touches JavaFX at all, so a headless core logs neither `No toolkit found` nor
+  a toolkit failure when it ends (2026-11-30, plan `2026-11-30-core-coexistence.md` phase 8).
 
 ## [1.13.0] — 2026-11-30
 
 - **`try_input` types a secret with no run going** (2026-11-30). The assistant's own screen reader kept Android's one
-  Closing with no map open no longer touches JavaFX at all, so a headless core logs neither `No toolkit found` nor
-  a toolkit failure when it ends (2026-11-30, plan `2026-11-30-core-coexistence.md` phase 8).
   UiAutomation, so BotMaker's sign-in door read no screen and refused to type the password.
 - **`try_input` never presses an input marked never** (2026-11-30). A run already refused it; the assistant's tool
   pressed it again, so a "Show password" button could show a typed secret. A member of a strip marked never is

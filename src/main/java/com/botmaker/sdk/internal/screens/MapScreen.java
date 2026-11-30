@@ -237,7 +237,7 @@ public record MapScreen(Setup setup, Map<String, Input> inputs, Map<String, Read
         Map<String, Mark> kept = new LinkedHashMap<>(marks);
         Mark was = kept.remove(field);
         Input placed = input;
-        if (was != null && was.picture() != null && input instanceof Button b && !b.isMarking() && !b.isAbsent()
+        if (was != null && was.picture() != null && input instanceof Button b && b.picture() != null && !b.isMarking() && !b.isAbsent()
                 && b.allLooks().size() == 1 && b.picture().id().equals(was.picture().id())) {
             placed = was.isAbsent() ? b.absent() : b.marking();
         } else if (was != null) {
@@ -516,7 +516,7 @@ public record MapScreen(Setup setup, Map<String, Input> inputs, Map<String, Read
     public Map<String, Button> nodeButtons(Tree tree) {
         Map<String, Button> buttons = new LinkedHashMap<>();
         for (Input input : inputs.values()) {
-            if (input instanceof Button button && tree.has(button.picture())) {
+            if (input instanceof Button button && button.picture() != null && tree.has(button.picture())) {
                 buttons.putIfAbsent(button.picture().id(), button);
             }
         }

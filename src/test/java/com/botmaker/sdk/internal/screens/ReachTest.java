@@ -23,7 +23,6 @@ import com.botmaker.sdk.api.screens.Scroll;
 import com.botmaker.sdk.api.screens.Shade;
 import com.botmaker.sdk.api.screens.State;
 import com.botmaker.sdk.api.screens.Strip;
-import com.botmaker.sdk.api.screens.TextButton;
 import com.botmaker.sdk.api.text.DigitSet;
 import com.botmaker.sdk.api.text.TextResult;
 import com.botmaker.sdk.api.text.Words;
@@ -552,15 +551,15 @@ class ReachTest {
                 new TextResult(" CLAIM! ", new Rect(10, 30, 60, 20), 90f, TextResult.Level.LINE)));
         BufferedImage frame = screen.look().orElseThrow();
         Area quests = QUESTS;
-        TextButton claim = TextButton.of(Caption.of(Words.of("Claim"), quests));
+        Button claim = Button.of(Caption.of(Words.of("Claim"), quests));
         assertTrue(screen.perform(claim, frame));
         assertTrue(screen.perform(claim.hold(Duration.ofMillis(900)), frame));
         assertEquals(List.of("click 240", "hold 240 900"), screen.done);
         assertEquals(List.of("200x100", "200x100"), screen.read, "only the area is read");
-        assertFalse(screen.perform(TextButton.of(Caption.of(Words.of("Collect"), quests)), frame));
-        assertFalse(screen.perform(TextButton.of(Caption.of(Words.of("Claim"), OFF_FRAME)), frame),
+        assertFalse(screen.perform(Button.of(Caption.of(Words.of("Collect"), quests)), frame));
+        assertFalse(screen.perform(Button.of(Caption.of(Words.of("Claim"), OFF_FRAME)), frame),
                 "an area off the frame reads nothing");
-        assertFalse(screen.perform(TextButton.of(Caption.of(Words.of("Claim"), MapFixtures.area("gone", 1, 0, 2, 1))),
+        assertFalse(screen.perform(Button.of(Caption.of(Words.of("Claim"), MapFixtures.area("gone", 1, 0, 2, 1))),
                 frame), "an area whose anchor is not shown reads nothing");
         assertEquals(2, screen.done.size(), "words not read are not pressed");
     }

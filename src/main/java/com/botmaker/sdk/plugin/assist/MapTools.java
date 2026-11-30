@@ -25,7 +25,8 @@ import com.botmaker.sdk.api.screens.Setup;
 import com.botmaker.sdk.api.screens.ButtonState;
 import com.botmaker.sdk.api.screens.State;
 import com.botmaker.sdk.api.screens.Strip;
-import com.botmaker.sdk.api.screens.TextButton;
+import com.botmaker.sdk.api.screens.Caption;
+import com.botmaker.sdk.api.screens.Finder;
 import com.botmaker.sdk.api.screens.Tree;
 import com.botmaker.sdk.api.screens.Verdict;
 import com.botmaker.sdk.api.screens.Way;
@@ -317,7 +318,8 @@ final class MapTools {
                 .flatMap(screen -> graph.input(screen, field));
         return held.map(named -> switch (named) {
             // An app's element is pressed by its field, found in the tree; its picture is a shot, never matched. A spot
-            // by its field too: its picture is its anchor's, whose own button would be pressed instead.
+            // by its field too: its picture is its anchor's, whose own button would be pressed instead. Words, by
+            // their field, where a fresh look reads them.
             case Button button -> button.picture() == null || button.isElement() || button.isBeside() ? input
                     : input.named(shownLook(button, context), input.scroll(), null);
             case Strip strip when strip.scroll() != null && strip.scroll().drag() != null && input.scroll() == null ->
@@ -325,8 +327,6 @@ final class MapTools {
             case Strip strip -> strip.members().isEmpty() ? input : input.named(shownMember(strip, context),
                     input.scroll() != null || strip.scroll() == null ? input.scroll() : strip.scroll().notches(), null);
             case Hotkey hotkey -> hotkey.combo() == null ? input : input.named(null, null, hotkey.combo().caps());
-            // Words are pressed by their field, where a fresh look reads them.
-            case TextButton ignored -> input;
             // Refused before this, by namesCustom.
             case Custom ignored -> input;
             // An area is scrolled by its field, over its box.
@@ -450,7 +450,7 @@ final class MapTools {
         if (!never && forbidden.isPresent()) {
             return Tried.refused(held.get() + " is never clicked: " + forbidden.get() + ". Nothing was done.");
         }
-        boolean byWords = held.map(on.inputs()::get).filter(TextButton.class::isInstance).isPresent();
+        boolean byWords = held.map(on.inputs()::get).filter(i -> i instanceof Button b && b.isWords()).isPresent();
         if (byWords && (notches != 0 || match > 0)) {
             return Tried.refused("Words are clicked where they are read: leave scroll and match out. Nothing was done.");
         }
@@ -551,8 +551,8 @@ final class MapTools {
         // A switch is a fact: it is read before, flipped by the press, and set back (2026-11-28, the user's call).
         Readout toggle = button == null || notches != 0 ? null : on.readouts().get(ElementSaves.switchField(field));
         Optional<Boolean> wasOn = toggle == null ? Optional.empty() : switchOn(context, toggle);
-        ActTools.Entered first = base instanceof TextButton words
-                ? ActTools.enterText(context, screen, words, input.desktop(), settle, FrameChange.ANSWER_SHARE)
+        ActTools.Entered first = base instanceof Button words && words.by() instanceof Finder.Words(Caption said)
+                ? ActTools.enterText(context, screen, words, said, input.desktop(), settle, FrameChange.ANSWER_SHARE)
                 : ActTools.enter(context, screen, byPicture ? what : null, notches, button, pick, strip.orElse(null),
                 keys, input.typing(), input.desktop(), settle, FrameChange.ANSWER_SHARE);
         Markers onMarkers = graph.markers(screen);
@@ -1882,7 +1882,7 @@ final class MapTools {
                             .anyMatch(v -> v.picture().id().equalsIgnoreCase(picture)))
                     .map(Map.Entry::getKey).findFirst())
                     .or(() -> all.entrySet().stream()
-                            .filter(e -> e.getValue() instanceof TextButton && e.getKey().equalsIgnoreCase(picture))
+                            .filter(e -> e.getValue() instanceof Button b && b.isWords() && e.getKey().equalsIgnoreCase(picture))
                             .map(Map.Entry::getKey).findFirst());
         }
         // Over any member it shows, either way and by any notches: a strip is scrolled over the member in view, to

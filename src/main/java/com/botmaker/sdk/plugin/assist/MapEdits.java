@@ -32,7 +32,6 @@ import com.botmaker.sdk.api.screens.Scroll;
 import com.botmaker.sdk.api.screens.ShapeField;
 import com.botmaker.sdk.api.screens.Scrolling;
 import com.botmaker.sdk.api.screens.Strip;
-import com.botmaker.sdk.api.screens.TextButton;
 import com.botmaker.sdk.api.screens.Tree;
 import com.botmaker.sdk.api.screens.Verdict;
 import com.botmaker.sdk.api.screens.Typing;
@@ -1165,7 +1164,6 @@ final class MapEdits {
             case Scrolling ignored -> false;
             case Hotkey ignored -> false;
             case Custom ignored -> false;
-            case TextButton ignored -> false;
         };
     }
 

@@ -37,7 +37,6 @@ import com.botmaker.sdk.api.screens.Shades;
 import com.botmaker.sdk.api.screens.ShapeField;
 import com.botmaker.sdk.api.screens.State;
 import com.botmaker.sdk.api.screens.Strip;
-import com.botmaker.sdk.api.screens.TextButton;
 import com.botmaker.sdk.api.screens.Tree;
 import com.botmaker.sdk.api.screens.Way;
 import com.botmaker.sdk.api.text.DigitSet;
@@ -350,13 +349,11 @@ class ScreenTypesTest {
         assertEquals(told, roundTrip(ScreenTypes.SETUP_SHAPE, told));
         assertTrue(told.hasMarker());
         assertTrue(Setup.named("Profile").texts(List.of(settings)).hasMarker(), "words alone tell a screen");
-        TextButton claim = TextButton.of(settings).hold(Duration.ofSeconds(2)).occasional();
-        assertEquals(claim, roundTrip(ScreenTypes.TEXT_BUTTON_SHAPE, claim));
-        TextButton twice = TextButton.of(settings).gesture(Gesture.DOUBLE).tried();
-        assertEquals(twice, roundTrip(ScreenTypes.TEXT_BUTTON_SHAPE, twice));
-        List<Object> parts = ScreenTypes.TEXT_BUTTON_SHAPE.components(TextButton.of(settings));
-        assertNull(parts.get(parts.size() - 2), "a click is not written");
-        assertNull(TextButton.of(settings).gesture(Gesture.RIGHT).hold(), "only a hold lasts a time");
+        Button claim = Button.of(settings).hold(Duration.ofSeconds(2)).occasional();
+        assertEquals(claim, roundTrip(ScreenTypes.BUTTON_WORDS_SHAPE, claim));
+        Button twice = Button.of(settings).gesture(Gesture.DOUBLE).tried();
+        assertEquals(twice, roundTrip(ScreenTypes.BUTTON_WORDS_SHAPE, twice));
+        assertNull(Button.of(settings).gesture(Gesture.RIGHT).hold(), "only a hold lasts a time");
     }
 
     @Test

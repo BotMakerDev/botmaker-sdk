@@ -644,7 +644,7 @@ final class CutForm {
         void fill() {
             MapScreen on = on();
             input.getItems().setAll(on == null ? List.of() : on.inputs().values().stream()
-                    .flatMap(i -> i instanceof Button b ? Stream.of(b.picture().id()) : Stream.empty()).toList());
+                    .flatMap(i -> i instanceof Button b && b.picture() != null ? Stream.of(b.picture().id()) : Stream.empty()).toList());
             // A button of the screen picked before is no choice on this one.
             if (!input.getItems().contains(input.getValue())) {
                 input.setValue(input.getItems().isEmpty() ? null : input.getItems().getFirst());

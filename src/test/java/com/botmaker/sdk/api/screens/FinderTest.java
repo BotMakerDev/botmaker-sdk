@@ -8,6 +8,7 @@ import com.botmaker.sdk.api.vision.ImageTemplate;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 /** Each part that is found says how in one {@link Finder}, whichever of its fields holds the answer. */
@@ -34,7 +35,20 @@ class FinderTest {
 
     @Test
     void aTextButtonIsFoundByItsWords() {
-        assertEquals(new Finder.Words(CLAIM), TextButton.of(CLAIM).by());
+        assertEquals(new Finder.Words(CLAIM), Button.of(CLAIM).by());
+    }
+
+    @Test
+    void aSpotAndAWordsButtonTellNothingByShowing() {
+        assertFalse(Button.beside(Button.of(SHOW).picture(), 1, 0).marking().isMarking(), "a spot has no look of its own");
+        Button words = Button.of(CLAIM).grid(new Grid(2, 2, 0.1, 0.1)).marking();
+        assertNull(words.grid(), "words are read once, not in cells");
+    }
+
+    @Test
+    @SuppressWarnings("removal")
+    void theDeprecatedTextButtonStillBuilds() {
+        assertEquals(Button.of(CLAIM), TextButton.of(CLAIM));
     }
 
     @Test

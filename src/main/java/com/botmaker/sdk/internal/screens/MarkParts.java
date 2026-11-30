@@ -6,13 +6,13 @@ package com.botmaker.sdk.internal.screens;
 import com.botmaker.sdk.api.screens.Button;
 import com.botmaker.sdk.api.screens.Caption;
 import com.botmaker.sdk.api.screens.Element;
+import com.botmaker.sdk.api.screens.Finder;
 import com.botmaker.sdk.api.screens.Input;
 import com.botmaker.sdk.api.screens.Mark;
 import com.botmaker.sdk.api.screens.Readout;
 import com.botmaker.sdk.api.screens.ScreenPart;
 import com.botmaker.sdk.api.screens.Setup;
 import com.botmaker.sdk.api.screens.State;
-import com.botmaker.sdk.api.screens.TextButton;
 import com.botmaker.sdk.api.vision.ImageTemplate;
 
 import java.util.ArrayList;
@@ -93,7 +93,6 @@ public final class MarkParts {
         return switch (part) {
             case Mark ignored -> true;
             case Button b -> b.isMarking() || b.isAbsent();
-            case TextButton t -> t.isMarking() || t.isAbsent();
             case Readout r -> r.isMarking() || r.isAbsent();
             default -> false;
         };
@@ -129,10 +128,11 @@ public final class MarkParts {
                 case Mark m when m.caption() != null -> (m.isAbsent() ? absentTexts : texts).remove(m.caption());
                 case Mark m -> (m.isAbsent() ? absentElements : elements).remove(m.element());
                 case Button b when b.isElement() -> (b.isAbsent() ? absentElements : elements).remove(b.element());
+                case Button b when b.by() instanceof Finder.Words(Caption words) ->
+                        (b.isAbsent() ? absentTexts : texts).remove(words);
                 case Button b when b.isAbsent() -> takeAll(absent, ids(b));
                 case Button b -> ids(b).size() == 1 ? shown.remove(ids(b).getFirst()) != null
                         : groups.remove(String.join("|", ids(b)));
-                case TextButton t -> (t.isAbsent() ? absentTexts : texts).remove(t.caption());
                 case Readout r -> (r.isAbsent() ? absentElements : elements).remove(r.element());
                 default -> false;
             };
@@ -149,10 +149,10 @@ public final class MarkParts {
                         : absentElements.remove(m.element()) ? Mark.of(m.element()).absent() : null;
                 case Button b when b.isElement() -> elements.remove(b.element()) ? b.marking()
                         : absentElements.remove(b.element()) ? b.absent() : b.unmarked();
+                case Button b when b.by() instanceof Finder.Words(Caption words) -> texts.remove(words) ? b.marking()
+                        : absentTexts.remove(words) ? b.absent() : b.unmarked();
                 case Button b when b.isBeside() || b.picture() == null -> b;
                 case Button b -> claimByPicture(b);
-                case TextButton t when t.caption() != null -> texts.remove(t.caption()) ? t.marking()
-                        : absentTexts.remove(t.caption()) ? t.absent() : t.unmarked();
                 case Readout r when r.element() != null -> elements.remove(r.element()) ? r.marking()
                         : absentElements.remove(r.element()) ? r.absent() : r.unmarked();
                 default -> part;

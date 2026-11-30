@@ -27,7 +27,6 @@ import com.botmaker.sdk.api.screens.Scroll;
 import com.botmaker.sdk.api.screens.State;
 import com.botmaker.sdk.api.screens.Scrolling;
 import com.botmaker.sdk.api.screens.Strip;
-import com.botmaker.sdk.api.screens.TextButton;
 import com.botmaker.sdk.api.screens.Tree;
 import com.botmaker.sdk.api.screens.Verdict;
 import com.botmaker.sdk.api.screens.Typing;
@@ -203,6 +202,7 @@ final class InputInspector {
         List<Node> all = new ArrayList<>();
         all.add(does(constant, field, input));
         switch (input) {
+            case Button words when words.isWords() -> all.add(PanelParts.of(Part.WORDS, input, words(words)));
             case Button button -> {
                 all.add(PanelParts.of(Part.PRESSED_BY, input, gesture(constant, field, button)));
                 all.add(PanelParts.of(Part.TEXT_FIELD, input, typing(constant, field, button)));
@@ -213,7 +213,6 @@ final class InputInspector {
                 all.add(PanelParts.of(Part.GROUP, input, inGroup(constant, button)));
             }
             case Hotkey hotkey -> all.add(PanelParts.of(Part.KEYS, input, key(constant, field, hotkey)));
-            case TextButton words -> all.add(PanelParts.of(Part.WORDS, input, words(words)));
             case Custom custom -> all.add(PanelParts.of(Part.CODE, input, new Label(ScreenTypes.methodOf(custom))));
             case Strip strip -> {
                 all.add(PanelParts.of(Part.MEMBERS, input, members(constant, field, strip)));
@@ -771,7 +770,7 @@ final class InputInspector {
     // --- a text button's words ---
 
     /** The words a text button is clicked on, and the area they are read in, as {@code Screens.java} writes them. */
-    private Node words(TextButton words) {
+    private Node words(Button words) {
         Caption caption = words.caption();
         String in = caption == null || caption.in() == null ? "nowhere" : caption.in().said();
         Label said = new Label((caption == null ? "?" : caption.said()) + ", read in " + in

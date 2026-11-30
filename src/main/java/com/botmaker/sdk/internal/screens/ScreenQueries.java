@@ -6,10 +6,7 @@ package com.botmaker.sdk.internal.screens;
 import com.botmaker.sdk.api.screens.Button;
 import com.botmaker.sdk.api.screens.Finder;
 import com.botmaker.sdk.api.screens.Input;
-import com.botmaker.sdk.api.screens.Mark;
-import com.botmaker.sdk.api.screens.Readout;
 import com.botmaker.sdk.api.screens.Scrolling;
-import com.botmaker.sdk.api.screens.TextButton;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -29,7 +26,6 @@ public final class ScreenQueries {
         for (Map.Entry<String, Input> input : screen.inputs().entrySet()) {
             Finder by = switch (input.getValue()) {
                 case Button button -> button.by();
-                case TextButton words -> words.by();
                 case Scrolling area -> area.by();
                 default -> null;
             };

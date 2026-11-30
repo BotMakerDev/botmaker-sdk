@@ -16,7 +16,7 @@ import com.botmaker.sdk.api.screens.Button;
 import com.botmaker.sdk.api.screens.Gesture;
 import com.botmaker.sdk.api.screens.Pick;
 import com.botmaker.sdk.api.screens.Strip;
-import com.botmaker.sdk.api.screens.TextButton;
+import com.botmaker.sdk.api.screens.Caption;
 import com.botmaker.bot.secrets.Secret;
 import com.botmaker.sdk.api.signin.Typed;
 import com.botmaker.sdk.api.text.OcrLanguage;
@@ -502,12 +502,12 @@ final class ActTools {
      * {@code words} pressed by their gesture where a fresh look reads them, as a run reads and presses them. Nothing
      * pressed when they are not read in their area.
      */
-    static Entered enterText(AgentContext context, String screen, TextButton words, Boolean desktop, int settleMs,
-                             double share) {
+    static Entered enterText(AgentContext context, String screen, Button words, Caption caption, Boolean desktop,
+                             int settleMs, double share) {
         Optional<ToolReach> reach = ToolReach.of(context);
         Optional<BufferedImage> frame = reach.flatMap(Reach::look);
         if (frame.isEmpty()) return Entered.no(AgentReply.refused(Frames.noScreen()));
-        Optional<Rect> place = reach.get().textOrNone(words.caption(), frame.get());
+        Optional<Rect> place = reach.get().textOrNone(caption, frame.get());
         if (place.isEmpty()) {
             return Entered.no(AgentReply.text(words.label() + " is not read in its area on the screen; nothing was "
                     + "clicked."));

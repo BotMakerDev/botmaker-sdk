@@ -14,7 +14,6 @@ import com.botmaker.sdk.api.screens.Hotkey;
 import com.botmaker.sdk.api.screens.Input;
 import com.botmaker.sdk.api.screens.ScreenVariant;
 import com.botmaker.sdk.api.screens.Scroll;
-import com.botmaker.sdk.api.screens.TextButton;
 import com.botmaker.sdk.api.screens.Scrolling;
 import com.botmaker.sdk.api.screens.Tree;
 import com.botmaker.sdk.api.vision.ImageTemplate;
@@ -386,6 +385,7 @@ final class ScreenCards {
                         .map(l -> graph.shown(l.to()) + said(null, l.when())).distinct().toList()))).toList()
                 : List.of();
         String traits = switch (input) {
+            case Button words when words.isWords() -> textTrait(words);
             case Button button -> button.isDrag() ? dragTrait(button) : button.isField() ? fieldTrait(button)
                     : button.cycles() ? "cycling" : button.repeats() ? "repeated" : "";
             case com.botmaker.sdk.api.screens.Strip strip -> strip.scroll() == null ? "" : scrolled(strip.scroll());
@@ -397,7 +397,6 @@ final class ScreenCards {
                     : ", not surveyed");
             case Hotkey ignored -> "";
             case Custom custom -> ScreenTypes.methodOf(custom);
-            case TextButton words -> textTrait(words);
         };
         return new Row(field, input, field, picture(input), state, result, kind, look,
                 ScreenTypes.sourceOf(input.when()), looks, traits);
@@ -410,7 +409,7 @@ final class ScreenCards {
     }
 
     /** Where a text button's words are read: {@code reads "Claim" in quests}, and its gesture when it is no click. */
-    static String textTrait(TextButton words) {
+    static String textTrait(Button words) {
         Caption caption = words.caption();
         return "reads " + (caption == null ? "?" : caption.said()) + (words.gesture() == Gesture.CLICK ? ""
                 : ", " + words.gesture().displayName().toLowerCase(Locale.ROOT));
@@ -438,7 +437,6 @@ final class ScreenCards {
             case Scrolling area -> area.box().isOfFrame() ? null : area.box().anchor().id();
             case Hotkey ignored -> null;
             case Custom ignored -> null;
-            case TextButton ignored -> null;
         };
     }
 

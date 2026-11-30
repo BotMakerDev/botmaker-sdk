@@ -35,7 +35,7 @@ import com.botmaker.sdk.api.screens.Shade;
 import com.botmaker.sdk.api.screens.ButtonState;
 import com.botmaker.sdk.api.screens.State;
 import com.botmaker.sdk.api.screens.Strip;
-import com.botmaker.sdk.api.screens.TextButton;
+import com.botmaker.sdk.api.screens.Finder;
 import com.botmaker.sdk.api.screens.Tree;
 import com.botmaker.sdk.api.text.DigitSet;
 import com.botmaker.sdk.api.text.Text;
@@ -1037,8 +1037,8 @@ public interface Reach {
                 keys(hotkey.combo());
                 yield true;
             }
-            case TextButton words -> {
-                Optional<Rect> place = textOrNone(words.caption(), frame);
+            case Button words when words.by() instanceof Finder.Words(Caption caption) -> {
+                Optional<Rect> place = textOrNone(caption, frame);
                 place.ifPresent(at -> press(pointOn(at), words.gesture(), words.holdTime()));
                 yield place.isPresent();
             }

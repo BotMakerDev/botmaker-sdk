@@ -8,6 +8,7 @@ import com.botmaker.sdk.api.screens.Answer;
 import com.botmaker.sdk.api.screens.Button;
 import com.botmaker.sdk.api.screens.Caption;
 import com.botmaker.sdk.api.screens.Element;
+import com.botmaker.sdk.api.screens.Finder;
 import com.botmaker.sdk.api.screens.Input;
 import com.botmaker.sdk.api.screens.Look;
 import com.botmaker.sdk.api.screens.Mark;
@@ -15,7 +16,6 @@ import com.botmaker.sdk.api.screens.Readout;
 import com.botmaker.sdk.api.screens.ScreenPart;
 import com.botmaker.sdk.api.screens.ScreenVariant;
 import com.botmaker.sdk.api.screens.State;
-import com.botmaker.sdk.api.screens.TextButton;
 import com.botmaker.sdk.api.vision.ImageTemplate;
 
 import java.awt.image.BufferedImage;
@@ -130,7 +130,6 @@ public record Markers(List<ImageTemplate> shown, List<ImageTemplate> absent, Lis
     static boolean marksAtTimes(ScreenPart part) {
         boolean absent = switch (part) {
             case Button b -> b.isAbsent();
-            case TextButton t -> t.isAbsent();
             default -> false;
         };
         return part instanceof Input input && !absent && (input.isOccasional() || input.when() != null);
@@ -167,14 +166,14 @@ public record Markers(List<ImageTemplate> shown, List<ImageTemplate> absent, Lis
                 case Mark m when m.element() != null -> (m.isAbsent() ? absentElements : elements).add(m.element());
                 case Button b when b.isElement() && (b.isMarking() || b.isAbsent()) ->
                         (b.isAbsent() ? absentElements : elements).add(b.element());
+                case Button b when b.by() instanceof Finder.Words(Caption words) && (b.isMarking() || b.isAbsent()) ->
+                        (b.isAbsent() ? absentTexts : texts).add(words);
                 case Button b when b.isMarking() -> {
                     List<ImageTemplate> looks = b.allLooks().stream().map(Look::picture).toList();
                     if (looks.size() == 1) shown.add(looks.getFirst());
                     else either.add(looks);
                 }
                 case Button b when b.isAbsent() -> b.allLooks().stream().map(Look::picture).forEach(absent::add);
-                case TextButton t when t.caption() != null && (t.isMarking() || t.isAbsent()) ->
-                        (t.isAbsent() ? absentTexts : texts).add(t.caption());
                 case Readout r when r.isMarking() || r.isAbsent() ->
                         (r.isAbsent() ? absentElements : elements).add(r.element());
                 default -> {}

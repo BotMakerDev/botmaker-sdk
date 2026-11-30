@@ -45,7 +45,6 @@ import com.botmaker.sdk.api.screens.Scrolling;
 import com.botmaker.sdk.api.screens.Setup;
 import com.botmaker.sdk.api.screens.ButtonState;
 import com.botmaker.sdk.api.screens.Strip;
-import com.botmaker.sdk.api.screens.TextButton;
 import com.botmaker.sdk.api.screens.Tree;
 import com.botmaker.sdk.api.screens.Way;
 import com.botmaker.sdk.api.signin.Account;
@@ -91,7 +90,7 @@ public final class ScreenTypes implements TypeHolder {
                 PLACE_RIGHT_OF_WORDS_SHAPE, PLACE_NEAREST_SHAPE, PLACE_NEAREST_WORDS_SHAPE, PLACE_BETWEEN_SHAPE,
                 PLACE_BETWEEN_WORDS_SHAPE, BUTTON_CYCLING_SHAPE, HOTKEY_KEY_SHAPE, HOTKEY_COMBO_SHAPE, CUSTOM_SHAPE, CAPTION_SHAPE,
                 READOUT_TEXT_SHAPE, READOUT_DIGITS_SHAPE, READOUT_ELEMENT_SHAPE, READOUT_CHECKED_SHAPE, READOUT_EACH_SHAPE, SHAPE_FIELD_SHAPE, MARK_PICTURE_SHAPE, MARK_TEXT_SHAPE,
-                MARK_ELEMENT_SHAPE, TEXT_BUTTON_SHAPE, STRIP_SHAPE, SCROLLING_SHAPE, INSIDE_ELEMENT_SHAPE,
+                MARK_ELEMENT_SHAPE, BUTTON_WORDS_SHAPE, STRIP_SHAPE, SCROLLING_SHAPE, INSIDE_ELEMENT_SHAPE,
                 INSIDE_PICTURE_SHAPE, INSIDE_ELEMENT_SIZED_SHAPE, INSIDE_PICTURE_SIZED_SHAPE, AREA_FRAME_SHAPE,
                 BESIDE_SHAPE, NODE_SHAPE, TREE_SHAPE, SCROLL_SHAPE, SCROLL_DRAG_SHAPE, PICK_FIRST_SHAPE, PICK_NTH_SHAPE, PICK_EACH_SHAPE,
                 PICK_UNTIL_NONE_SHAPE, PICK_UNTIL_SHAPE, PICK_AT_SHAPE, PICK_CELL_SHAPE, PICK_WHERE_SHAPE, WHEN_SHAPE,
@@ -206,7 +205,12 @@ public final class ScreenTypes implements TypeHolder {
             .<ImageTemplate, Button>writtenAs(Button::of))
             .<Grid>with(Button::grid, Button::grid)
             .when(button -> BotConstants.inputName(button) == null && !button.cycles() && button.beside() == null
-                    && !button.isElement());
+                    && !button.isElement() && !button.isWords());
+
+    /** {@code Button.of(Caption)} and the same links: words clicked where they are read, pressed by a gesture. */
+    public static final DeclaredCall<Button> BUTTON_WORDS_SHAPE = pressed(ComponentType.part(Button.class)
+            .<Caption, Button>writtenAs(Button::of))
+            .when(Button::isWords);
 
     /**
      * {@code Button.of(Element)} and the links an element keeps: an app's input found in the screen's tree. Its
@@ -399,19 +403,6 @@ public final class ScreenTypes implements TypeHolder {
     /** The accessor {@code field} names, {@code Shapes.RecentApp::name}, or {@code ""} for a live one. */
     public static String componentOf(ShapeField field) {
         return field.component() instanceof NamedComponent(String source) ? source : "";
-    }
-
-    /** {@code TextButton.of(Caption)} and its links: words clicked, pressed by a gesture as a button is. */
-    public static final DeclaredCall<TextButton> TEXT_BUTTON_SHAPE = ComponentType.part(TextButton.class)
-            .writtenAs(TextButton::of)
-            .<BooleanSupplier>with(TextButton::when, Parts.INPUT_WHEN.part(ScreenTypes::condition))
-            .<Params.Of>with(TextButton::spends, Parts.INPUT_SPENDS.part(ScreenTypes::fact))
-            .<Gesture>with(TextButton::gesture, ScreenTypes::gestureWritten)
-            .<Duration>with(TextButton::hold, TextButton::hold);
-
-    /** A text button's gesture as written: none for a click, nor for a hold of its own time, which says it. */
-    private static Gesture gestureWritten(TextButton button) {
-        return button.gesture() == Gesture.CLICK || button.hold() != null ? null : button.gesture();
     }
 
     /** {@code Strip.of(Scroll, List<ImageTemplate>)} and its links: its members' defaults. */

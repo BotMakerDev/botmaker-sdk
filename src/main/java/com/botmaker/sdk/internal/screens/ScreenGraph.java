@@ -12,7 +12,7 @@ import com.botmaker.sdk.api.screens.Mark;
 import com.botmaker.sdk.api.screens.Pick;
 import com.botmaker.sdk.api.screens.Caption;
 import com.botmaker.sdk.api.screens.Readout;
-import com.botmaker.sdk.api.screens.TextButton;
+import com.botmaker.sdk.api.screens.Finder;
 import com.botmaker.sdk.api.screens.Screen;
 import com.botmaker.sdk.api.screens.ScreenVariant;
 import com.botmaker.sdk.api.screens.Scrolling;
@@ -896,8 +896,9 @@ public final class ScreenGraph {
                 && !button.drag().into().isOfFrame()) {
             ids.add(button.drag().into().anchor().id());
         }
-        if (input instanceof TextButton text && !text.caption().in().isOfFrame()) {
-            ids.add(text.caption().in().anchor().id());
+        if (input instanceof Button text && text.by() instanceof Finder.Words(Caption caption)
+                && !caption.in().isOfFrame()) {
+            ids.add(caption.in().anchor().id());
         }
         if (input instanceof Strip strip) for (ImageTemplate member : strip.members()) ids.add(member.id());
         if (input instanceof Tree tree) for (ImageTemplate member : tree.members()) ids.add(member.id());

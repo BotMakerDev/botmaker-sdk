@@ -9,11 +9,14 @@ import com.botmaker.sdk.api.capture.Place;
 import com.botmaker.sdk.api.screens.Area;
 import com.botmaker.sdk.api.screens.Axes;
 import com.botmaker.sdk.api.screens.Beside;
+import com.botmaker.sdk.api.screens.Button;
+import com.botmaker.sdk.api.screens.Caption;
 import com.botmaker.sdk.api.screens.Node;
 import com.botmaker.sdk.api.screens.Order;
 import com.botmaker.sdk.api.screens.Scroll;
 import com.botmaker.sdk.api.screens.Scrolling;
 import com.botmaker.sdk.api.screens.Strip;
+import com.botmaker.sdk.api.screens.TextButton;
 import com.botmaker.sdk.api.screens.Tree;
 import com.botmaker.sdk.api.screens.Verdict;
 import com.botmaker.sdk.api.vision.ImageTemplate;
@@ -48,6 +51,13 @@ final class Migrations {
     @Migrate(value = Instance.class, kind = Migrate.Kind.TYPE)
     static Place instance(String name) {
         return Place.android(name);
+    }
+
+    /** 2026-11-30: a button of words is a button found by them. */
+    @SuppressWarnings("removal")
+    @Migrate(value = TextButton.class)
+    static Button of(Caption caption) {
+        return Button.of(caption);
     }
 
     // 2026-11-28: a strip and a tree are each an area over the whole frame holding their buttons' pictures, which a run
