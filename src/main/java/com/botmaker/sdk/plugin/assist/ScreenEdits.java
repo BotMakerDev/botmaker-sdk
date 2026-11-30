@@ -22,6 +22,7 @@ import com.botmaker.sdk.api.screens.Gesture;
 import com.botmaker.sdk.api.screens.Grid;
 import com.botmaker.sdk.api.screens.Hotkey;
 import com.botmaker.sdk.api.screens.Input;
+import com.botmaker.sdk.api.screens.TextField;
 import com.botmaker.sdk.api.screens.Node;
 import com.botmaker.sdk.api.screens.Pick;
 import com.botmaker.sdk.api.screens.Place;
@@ -824,10 +825,23 @@ public final class ScreenEdits {
             return NOT_WRITTEN + "a field types at most " + LONGEST_TEXT + " characters.";
         }
         ScreenGraph graph = ScreenBook.read(services);
-        if (!(graph.input(constant, field).orElse(null) instanceof Button button)) {
+        Input typed = typing(graph.input(constant, field).orElse(null), typing);
+        if (typed == null) {
             return NOT_WRITTEN + field + " is no button of " + graph.shown(constant) + ": only a button is typed into.";
         }
-        return setField(services, constant, field, button.typing(typing));
+        return setField(services, constant, field, typed);
+    }
+
+    /**
+     * {@code in} typing {@code typing} says: a text field; null typing: a button only clicked. Null for an input that
+     * is neither a button nor a text field.
+     */
+    static Input typing(Input in, Typing typing) {
+        return switch (in) {
+            case Button button -> typing == null ? button.typing(null) : button.field(typing);
+            case TextField field -> typing == null ? field.button().typing(null) : field.typing(typing);
+            case null, default -> null;
+        };
     }
 
     /**
@@ -1070,10 +1084,11 @@ public final class ScreenEdits {
      * {@code constant}'s field {@code field} written as {@code now}, its text kept in the bot's {@code Texts} in the
      * same step: what {@link #setTyping} and the assistant's set_input write.
      */
-    static String setField(StudioServices services, String constant, String field, Button now) {
-        Typing typing = now.typing();
+    static String setField(StudioServices services, String constant, String field, Input now) {
+        Typing typing = now instanceof TextField text ? text.typing() : null;
         Optional<String> failed = ScreenBook.step(services, "Type in " + field,
-                () -> (now.types() == null ? Optional.<String>empty() : keptText(services, now.types()))
+                () -> (typing == null || typing.text() == null ? Optional.<String>empty()
+                        : keptText(services, typing.text()))
                         .or(() -> ScreenBook.update(services, constant, s -> s.withInput(field, now))));
         return said(failed, typing == null ? field + " is only clicked now."
                 : field + " types " + (typing.text() == null ? "the text its body gives (Navigate.type)"

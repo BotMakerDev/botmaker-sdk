@@ -26,7 +26,7 @@ class TextFieldTest {
     void aTextFieldIsPressedAsTheButtonItsTypingIsKeptOn() {
         TextField field = TextField.of(SEARCH).types(Words.of("Dragons")).clearing().submitting().free();
 
-        assertEquals(Button.of(SEARCH).types(Words.of("Dragons")).clearing().submitting().free(), field.button());
+        assertEquals(Button.of(SEARCH).typing(new Typing(Words.of("Dragons"), true, true)).free(), field.button());
         assertEquals(SEARCH, field.picture());
         assertTrue(field.isClearing());
         assertTrue(field.isSubmitting());

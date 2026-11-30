@@ -3,6 +3,8 @@
 
 package com.botmaker.sdk.plugin;
 
+import com.botmaker.bot.params.Params;
+import com.botmaker.bot.secrets.Secret;
 import com.botmaker.plugin.api.meta.Migrate;
 import com.botmaker.sdk.api.capture.Instance;
 import com.botmaker.sdk.api.capture.Place;
@@ -17,6 +19,8 @@ import com.botmaker.sdk.api.screens.Scroll;
 import com.botmaker.sdk.api.screens.Scrolling;
 import com.botmaker.sdk.api.screens.Strip;
 import com.botmaker.sdk.api.screens.TextButton;
+import com.botmaker.sdk.api.screens.TextField;
+import com.botmaker.sdk.api.text.Words;
 import com.botmaker.sdk.api.screens.Traits;
 import com.botmaker.sdk.api.screens.Tree;
 import com.botmaker.sdk.api.screens.Verdict;
@@ -59,6 +63,50 @@ final class Migrations {
     @Migrate(value = TextButton.class)
     static Button of(Caption caption) {
         return Button.of(caption);
+    }
+
+    // 2026-11-30: typing left Button: a button that types is a text field, which reads the same chain.
+
+    /** A button that types one of the bot's texts: the text field. */
+    @SuppressWarnings("removal")
+    @Migrate(value = Button.class)
+    static TextField types(@Migrate.Self Button self, Words text) {
+        return self.types(text);
+    }
+
+    /** A button typing what the body gives: the text field. */
+    @SuppressWarnings("removal")
+    @Migrate(value = Button.class)
+    static TextField typed(@Migrate.Self Button self) {
+        return self.typed();
+    }
+
+    /** A button typing a parameter's value: the text field. */
+    @SuppressWarnings("removal")
+    @Migrate(value = Button.class)
+    static <G> TextField typesParameter(@Migrate.Self Button self, Params.Of<G, ?> parameter) {
+        return self.typesParameter(parameter);
+    }
+
+    /** A button typing a secret: the text field. */
+    @SuppressWarnings("removal")
+    @Migrate(value = Button.class)
+    static <G> TextField typesSecret(@Migrate.Self Button self, Params.Of<G, Secret> secret) {
+        return self.typesSecret(secret);
+    }
+
+    /** A button pressing Enter after its text: the text field. */
+    @SuppressWarnings("removal")
+    @Migrate(value = Button.class)
+    static TextField submitting(@Migrate.Self Button self) {
+        return self.submitting();
+    }
+
+    /** A button emptied before its text: the text field. */
+    @SuppressWarnings("removal")
+    @Migrate(value = Button.class)
+    static TextField clearing(@Migrate.Self Button self) {
+        return self.clearing();
     }
 
     // 2026-11-28: a strip and a tree are each an area over the whole frame holding their buttons' pictures, which a run

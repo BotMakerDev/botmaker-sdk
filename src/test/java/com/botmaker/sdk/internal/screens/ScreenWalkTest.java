@@ -14,6 +14,7 @@ import com.botmaker.sdk.api.screens.ButtonState;
 import com.botmaker.sdk.api.screens.Custom;
 import com.botmaker.sdk.api.screens.Element;
 import com.botmaker.sdk.api.screens.Gesture;
+import com.botmaker.sdk.api.screens.Input;
 import com.botmaker.sdk.api.screens.Look;
 import com.botmaker.sdk.api.screens.NeedsYou;
 import com.botmaker.sdk.api.screens.Node;
@@ -151,8 +152,8 @@ class ScreenWalkTest {
             map.screens().forEach((c, s) -> {
                 Set<String> on = new HashSet<>();
                 s.markers().forEach(m -> on.add(m.id()));
-                s.inputs().values().stream().filter(i -> i instanceof Button && !i.isOccasional())
-                        .forEach(i -> on.add(((Button) i).picture().id()));
+                s.inputs().values().stream().filter(i -> Input.buttonOf(i) != null && !i.isOccasional())
+                        .forEach(i -> on.add(Input.buttonOf(i).picture().id()));
                 if (s.back() instanceof Button back && BotConstants.inputName(back) == null) {
                     on.add(back.picture().id());
                 }

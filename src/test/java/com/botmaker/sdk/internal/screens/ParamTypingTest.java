@@ -10,6 +10,7 @@ import com.botmaker.sdk.api.geometry.Rect;
 import com.botmaker.sdk.api.input.Combo;
 import com.botmaker.sdk.api.screens.Button;
 import com.botmaker.sdk.api.screens.Gesture;
+import com.botmaker.sdk.api.screens.TextField;
 import com.botmaker.bot.secrets.Secret;
 import com.botmaker.sdk.api.signin.Account;
 import com.botmaker.sdk.api.signin.Typed;
@@ -105,7 +106,8 @@ class ParamTypingTest {
 
     @Test
     void aValueIsTypedAsText() {
-        Button email = Button.of(new ImageTemplate("images/email.png")).typesParameter(Login::email).submitting();
+        Button email = TextField.of(new ImageTemplate("images/email.png")).typesParameter(Login::email).submitting()
+                .button();
         assertTrue(ParamTyping.press(game, email, FIELD, door).isTyped());
         assertEquals(List.of("press", "type farm@example.com ⏎"), game.done);
         assertEquals(List.of(), doorAsked);
@@ -113,7 +115,8 @@ class ParamTypingTest {
 
     @Test
     void aSecretOnlyGoesThroughTheDoorByName() {
-        Button password = Button.of(new ImageTemplate("images/password.png")).typesSecret(Login::password).submitting();
+        Button password = TextField.of(new ImageTemplate("images/password.png")).typesSecret(Login::password)
+                .submitting().button();
         assertTrue(ParamTyping.press(game, password, FIELD, door).isTyped());
         assertEquals(List.of("farm password at " + FIELD), doorAsked);
         assertTrue(game.done.stream().noneMatch(each -> each.startsWith("type")), "the run types no secret: " + game.done);
@@ -122,12 +125,12 @@ class ParamTypingTest {
 
     @Test
     void aBlankValuePressesNothing() {
-        Button code = Button.of(new ImageTemplate("images/code.png")).typesSecret(Login::code);
+        Button code = TextField.of(new ImageTemplate("images/code.png")).typesSecret(Login::code).button();
         Typed typed = ParamTyping.press(game, code, FIELD, door);
         assertFalse(typed.isTyped());
         assertEquals(ParamTyping.NO_VALUE, typed.why());
         SignInParams.dealt = null;
-        Button email = Button.of(new ImageTemplate("images/email.png")).typesParameter(Login::email);
+        Button email = TextField.of(new ImageTemplate("images/email.png")).typesParameter(Login::email).button();
         assertEquals(ParamTyping.NO_VALUE, ParamTyping.press(game, email, FIELD, door).why());
         assertEquals(List.of(), game.done);
         assertEquals(List.of(), doorAsked);
@@ -135,7 +138,8 @@ class ParamTypingTest {
 
     @Test
     void aSecretIsNeverTypedAsText() {
-        Button password = Button.of(new ImageTemplate("images/password.png")).typesParameter(Login::password);
+        Button password = TextField.of(new ImageTemplate("images/password.png")).typesParameter(Login::password)
+                .button();
         Typed typed = ParamTyping.press(game, password, FIELD, door);
         assertFalse(typed.isTyped());
         assertTrue(typed.why().contains("typesSecret"), typed.why());
@@ -145,7 +149,7 @@ class ParamTypingTest {
     @Test
     void aPartNoParameterHoldsIsRefusedWithItsWords() {
         ParamsMemory.groups(List.of());
-        Button email = Button.of(new ImageTemplate("images/email.png")).typesParameter(Login::email);
+        Button email = TextField.of(new ImageTemplate("images/email.png")).typesParameter(Login::email).button();
         Typed typed = ParamTyping.press(game, email, FIELD, door);
         assertTrue(typed.why().contains("no parameter of that type"), typed.why());
         assertTrue(ParamTyping.dealt(email).isEmpty(), "Discovery leaves it untried");
@@ -154,7 +158,8 @@ class ParamTypingTest {
 
     @Test
     void theDoorsRefusalIsTheFieldsAndEnterIsNotPressed() {
-        Button password = Button.of(new ImageTemplate("images/password.png")).typesSecret(Login::password).submitting();
+        Button password = TextField.of(new ImageTemplate("images/password.png")).typesSecret(Login::password)
+                .submitting().button();
         Typed typed = ParamTyping.press(game, password, FIELD, ParamTyping.door());
         assertFalse(typed.isTyped());
         assertTrue(typed.why().contains("farm password"), typed.why());
@@ -180,12 +185,13 @@ class ParamTypingTest {
         ParamsMemory.groups(List.of(AccountParams.class));
         AccountParams.dealt = Account.google("a@example.com");
         try {
-            Button email = Button.of(new ImageTemplate("images/email.png")).typesParameter(Account::login);
+            Button email = TextField.of(new ImageTemplate("images/email.png")).typesParameter(Account::login).button();
             Typed typed = ParamTyping.press(game, email, FIELD, door);
             assertTrue(typed.isTyped(), typed.why());
             assertEquals(List.of("press", "type a@example.com"), game.done);
 
-            Button password = Button.of(new ImageTemplate("images/password.png")).typesSecret(Account::password);
+            Button password = TextField.of(new ImageTemplate("images/password.png")).typesSecret(Account::password)
+                    .button();
             assertTrue(ParamTyping.press(game, password, FIELD, door).isTyped());
             assertEquals(List.of(Account.google("a@example.com") + " at " + FIELD), doorAsked);
         } finally {

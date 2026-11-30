@@ -306,7 +306,7 @@ public record MapScreen(Setup setup, Map<String, Input> inputs, Map<String, Read
     public MapScreen withoutInput(String field) {
         Map<String, Input> now = new LinkedHashMap<>(inputs);
         Input gone = now.remove(field);
-        if (gone instanceof Button button && button.picture() != null) {
+        if (Input.buttonOf(gone) instanceof Button button && button.picture() != null) {
             String id = button.picture().id();
             for (Map.Entry<String, Input> e : inputs.entrySet()) {
                 if (!(e.getValue() instanceof Strip strip) || !strip.has(button.picture())) continue;
@@ -419,7 +419,7 @@ public record MapScreen(Setup setup, Map<String, Input> inputs, Map<String, Read
 
     /** The field of the strip, or the area holding it, {@code input}'s picture is a member of; as {@link #stripOf}. */
     public Optional<String> stripFieldOf(Input input) {
-        if (!(input instanceof Button button) || button.picture() == null) return Optional.empty();
+        if (!(Input.buttonOf(input) instanceof Button button) || button.picture() == null) return Optional.empty();
         for (Map.Entry<String, Input> e : inputs.entrySet()) {
             boolean holds = e.getValue() instanceof Strip strip ? strip.has(button.picture())
                     : e.getValue() instanceof Scrolling area && area.has(button.picture());
@@ -510,7 +510,7 @@ public record MapScreen(Setup setup, Map<String, Input> inputs, Map<String, Read
 
     /** The tree {@code input}'s picture is a node of; empty for a button in no tree, a key, a strip or a tree. */
     public Optional<Tree> treeOf(Input input) {
-        if (!(input instanceof Button button) || button.picture() == null) return Optional.empty();
+        if (!(Input.buttonOf(input) instanceof Button button) || button.picture() == null) return Optional.empty();
         return trees().values().stream().filter(tree -> tree.has(button.picture())).findFirst();
     }
 

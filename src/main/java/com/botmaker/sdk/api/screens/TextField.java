@@ -40,6 +40,12 @@ public record TextField(Finder by, Typing typing, Traits traits, boolean repeats
         return of(new Finder.Picture(picture));
     }
 
+    /** A field found by the words {@code caption} says. */
+    public static TextField of(Caption caption) {
+        if (caption == null) throw new IllegalArgumentException("A text field of words needs the caption");
+        return of(new Finder.Words(caption));
+    }
+
     /** A field found by {@code by}. */
     public static TextField of(Finder by) {
         return new TextField(by, null, Traits.NONE, false, null);
@@ -54,6 +60,11 @@ public record TextField(Finder by, Typing typing, Traits traits, boolean repeats
     /** The picture it is found by, or anchored on; null for words, a spot or an element with no shot. */
     public ImageTemplate picture() {
         return button().picture();
+    }
+
+    /** The words it is found by; null when it is found another way. */
+    public Caption caption() {
+        return by instanceof Finder.Words w ? w.caption() : null;
     }
 
     /** What it types, one of the bot's {@code Texts}; null when its body or a parameter gives the text. */
@@ -97,8 +108,10 @@ public record TextField(Finder by, Typing typing, Traits traits, boolean repeats
         return typing(new Typing(text, isSubmitting(), isClearing()));
     }
 
-    /** This field, typing what the body gives: {@code Navigate.type(Screens.GUILD.search, name)}. */
-    @Link
+    /**
+     * This field, typing what the body gives: {@code Navigate.type(Screens.GUILD.search, name)}. A field is typed by
+     * its body until it says otherwise, so this is no link: {@code TextField.of(…)} alone writes it.
+     */
     public TextField typed() {
         return typing(new Typing(null, isSubmitting(), isClearing()));
     }

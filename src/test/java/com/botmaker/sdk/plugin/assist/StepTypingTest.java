@@ -4,6 +4,7 @@
 package com.botmaker.sdk.plugin.assist;
 
 import com.botmaker.sdk.api.screens.Button;
+import com.botmaker.sdk.api.screens.TextField;
 import com.botmaker.sdk.api.signin.Account;
 import com.botmaker.sdk.api.vision.ImageTemplate;
 import com.botmaker.sdk.plugin.assist.ActTools.Typing;
@@ -21,10 +22,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class StepTypingTest {
 
-    private static final Button LOGIN = Button.of(new ImageTemplate("images/email.png"))
-            .typesParameter(Account::login).submitting();
-    private static final Button PASSWORD = Button.of(new ImageTemplate("images/password.png"))
-            .typesSecret(Account::password).submitting();
+    private static final Button LOGIN = TextField.of(new ImageTemplate("images/email.png"))
+            .typesParameter(Account::login).submitting().button();
+    private static final Button PASSWORD = TextField.of(new ImageTemplate("images/password.png"))
+            .typesSecret(Account::password).submitting().button();
     private static final Button PLAIN = Button.of(new ImageTemplate("images/next.png"));
 
     @Test

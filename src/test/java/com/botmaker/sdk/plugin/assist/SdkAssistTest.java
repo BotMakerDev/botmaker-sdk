@@ -39,6 +39,7 @@ import com.botmaker.sdk.internal.bot.SdkValues;
 import com.botmaker.sdk.api.screens.Custom;
 import com.botmaker.sdk.api.screens.Hotkey;
 import com.botmaker.sdk.api.screens.Input;
+import com.botmaker.sdk.api.screens.TextField;
 import com.botmaker.sdk.api.input.Key;
 import com.botmaker.sdk.api.screens.ScreenVariant;
 import com.botmaker.sdk.api.screens.Scroll;
@@ -1609,18 +1610,18 @@ class SdkAssistTest {
                 "typesParameter", "the email").isRefused(), "no method reference");
         assertTrue(run("edit_map", "screen", "Home", "action", "set_input", "picture", "email",
                 "typesParameter", "").isRefused(), "a blank one is none: no text field made");
-        assertFalse(((Button) input("HOME", "email")).isField());
+        assertFalse(input("HOME", "email") instanceof TextField);
 
         assertFalse(run("edit_map", "screen", "Home", "action", "set_input", "picture", "email",
                 "typesParameter", "Login::email", "submits", true).isRefused());
-        Button field = assertInstanceOf(Button.class, input("HOME", "email"));
+        TextField field = assertInstanceOf(TextField.class, input("HOME", "email"));
         assertEquals(ScreenTypes.fact("Login::email"), field.typedParameter());
         assertTrue(field.isSubmitting());
         assertFalse(field.isSecret());
 
         assertFalse(run("edit_map", "screen", "Home", "action", "set_input", "picture", "email",
                 "typesParameter", "Login::password", "secret", true).isRefused());
-        Button password = assertInstanceOf(Button.class, input("HOME", "email"));
+        TextField password = assertInstanceOf(TextField.class, input("HOME", "email"));
         assertEquals(ScreenTypes.fact("Login::password"), password.typedParameter());
         assertTrue(password.isSecret() && password.isSubmitting(), "Enter kept");
         assertTrue(run("edit_map", "screen", "Home", "action", "set_input", "picture", "email",
@@ -1628,7 +1629,7 @@ class SdkAssistTest {
 
         assertFalse(run("edit_map", "screen", "Home", "action", "set_input", "picture", "email",
                 "types", "").isRefused());
-        Button plain = assertInstanceOf(Button.class, input("HOME", "email"));
+        TextField plain = assertInstanceOf(TextField.class, input("HOME", "email"));
         assertNull(plain.typedParameter(), "a text in its place drops the parameter");
     }
 

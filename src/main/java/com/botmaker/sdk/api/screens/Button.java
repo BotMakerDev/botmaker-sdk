@@ -373,45 +373,69 @@ public record Button(Finder by, Traits traits, List<Look> looks, boolean repeats
                 gesture, hold, typing, drag, place, grid, keeps, isMarking, isAbsent);
     }
 
-    /** This button, a text field: clicked, then {@code text} typed into it, one of the bot's {@code Texts}. */
-    @Link
-    public Button types(Words text) {
-        return typing(new Typing(text, isSubmitting(), isClearing()));
-    }
-
-    /** This button, a text field whose text the body gives: {@code Navigate.type(Screens.GUILD.search, name)}. */
-    @Link
-    public Button typed() {
-        return typing(new Typing(null, isSubmitting(), isClearing()));
+    /** This button as the text field {@link TextField} is, typing as {@code typing} says; its looks and gesture go. */
+    public TextField field(Typing typing) {
+        return new TextField(by, typing, traits, repeats, place);
     }
 
     /**
-     * This button, a text field: clicked, then {@code parameter}'s value typed as this run reads it, as text,
-     * {@code .typesParameter(Login::email)}. With no value dealt it is not pressed (2026-11-17).
+     * A text field now.
+     *
+     * @deprecated typing left {@code Button} (2026-11-30): a field is a {@link TextField}; Studio's upgrade rewrites it
      */
-    public <G> Button typesParameter(Params.Of<G, ?> parameter) {
-        return typing(new Typing(null, parameter, false, isSubmitting(), isClearing()));
+    @Deprecated(forRemoval = true)
+    public TextField types(Words text) {
+        return field(new Typing(text, isSubmitting(), isClearing()));
     }
 
     /**
-     * This button, a field of a secret: clicked, then the {@link Secret} {@code secret} names typed by BotMaker from this
-     * PC's credential store, {@code .typesSecret(Login::password)}; the run never holds it. With no secret dealt it is
-     * not pressed (2026-11-17).
+     * A text field now, typing what the body gives.
+     *
+     * @deprecated see {@link #types}
      */
-    public <G> Button typesSecret(Params.Of<G, Secret> secret) {
-        return typing(new Typing(null, secret, true, isSubmitting(), isClearing()));
+    @Deprecated(forRemoval = true)
+    public TextField typed() {
+        return field(new Typing(null, isSubmitting(), isClearing()));
     }
 
-    /** This button, a text field Enter is pressed in once its text is typed. */
-    @Link
-    public Button submitting() {
-        return typing(typing == null ? new Typing(null, true, false) : typing.with(true, typing.clears()));
+    /**
+     * A text field now, typing {@code parameter}'s value.
+     *
+     * @deprecated see {@link #types}
+     */
+    @Deprecated(forRemoval = true)
+    public <G> TextField typesParameter(Params.Of<G, ?> parameter) {
+        return field(new Typing(null, parameter, false, isSubmitting(), isClearing()));
     }
 
-    /** This button, a text field emptied before its text is typed. */
-    @Link
-    public Button clearing() {
-        return typing(typing == null ? new Typing(null, false, true) : typing.with(typing.submits(), true));
+    /**
+     * A text field now, typing the {@link Secret} {@code secret} names.
+     *
+     * @deprecated see {@link #types}
+     */
+    @Deprecated(forRemoval = true)
+    public <G> TextField typesSecret(Params.Of<G, Secret> secret) {
+        return field(new Typing(null, secret, true, isSubmitting(), isClearing()));
+    }
+
+    /**
+     * A text field now, Enter pressed once its text is typed.
+     *
+     * @deprecated see {@link #types}
+     */
+    @Deprecated(forRemoval = true)
+    public TextField submitting() {
+        return field(typing == null ? new Typing(null, true, false) : typing.with(true, typing.clears()));
+    }
+
+    /**
+     * A text field now, emptied before its text is typed.
+     *
+     * @deprecated see {@link #types}
+     */
+    @Deprecated(forRemoval = true)
+    public TextField clearing() {
+        return field(typing == null ? new Typing(null, false, true) : typing.with(typing.submits(), true));
     }
 
     /** This button, typing as {@code typing} says once clicked, a drag clicked again; null: typing nothing. */

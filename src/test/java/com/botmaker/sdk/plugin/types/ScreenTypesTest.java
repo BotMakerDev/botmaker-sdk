@@ -32,6 +32,8 @@ import com.botmaker.sdk.plugin.SdkPlugin;
 import com.botmaker.sdk.plugin.assist.ScreenEdits;
 import com.botmaker.sdk.api.screens.Scroll;
 import com.botmaker.sdk.api.screens.Setup;
+import com.botmaker.sdk.api.screens.TextField;
+import com.botmaker.sdk.api.screens.Typing;
 import com.botmaker.sdk.api.screens.Shade;
 import com.botmaker.sdk.api.screens.Shades;
 import com.botmaker.sdk.api.screens.ShapeField;
@@ -94,6 +96,14 @@ class ScreenTypesTest {
                 .filter(wither -> wither.method().getName().equals(method))
                 .findFirst().orElseThrow()
                 .part(button);
+    }
+
+    /** The part a text field's link {@code method} writes for {@code field}. */
+    private static Object link(TextField field, String method) {
+        return ScreenTypes.TEXT_FIELD_SHAPE.withers().stream()
+                .filter(wither -> wither.method().getName().equals(method))
+                .findFirst().orElseThrow()
+                .part(field);
     }
 
     private static Setup campaign() {
@@ -227,23 +237,25 @@ class ScreenTypesTest {
     }
 
     /**
-     * A text field is a button and its typing links: a text of the bot's, or {@code .typed()} for the body's,
-     * cleared and submitted when it says. A button of a map written before fields types nothing.
+     * A text field and its typing links: a text of the bot's, or {@code .typed()} for the body's, cleared and
+     * submitted when it says. A button of a map written before fields types nothing, and the button's shape never
+     * writes a field.
      */
     @Test
     void aTextFieldIsWrittenByItsTextAndItsTraits() {
-        Button search = Button.of(picture("search")).types(Words.of("Dragons")).clearing().submitting();
-        Button byBody = Button.of(picture("search")).typed().submitting();
-        assertEquals(search, roundTrip(ScreenTypes.BUTTON_SHAPE, search));
-        assertEquals(byBody, roundTrip(ScreenTypes.BUTTON_SHAPE, byBody));
-        assertTrue(ScreenTypes.BUTTON_SHAPE.components(search).contains(Words.of("Dragons")));
+        TextField search = TextField.of(picture("search")).types(Words.of("Dragons")).clearing().submitting();
+        TextField byBody = TextField.of(picture("search")).typed().submitting();
+        assertEquals(search, roundTrip(ScreenTypes.TEXT_FIELD_SHAPE, search));
+        assertEquals(byBody, roundTrip(ScreenTypes.TEXT_FIELD_SHAPE, byBody));
+        assertTrue(ScreenTypes.TEXT_FIELD_SHAPE.components(search).contains(Words.of("Dragons")));
         assertTrue(byBody.isTyped());
         assertFalse(search.isTyped(), "a text of its own is walked through");
         Button old = Button.of(picture("claim")).tried();
         assertEquals(old, roundTrip(ScreenTypes.BUTTON_SHAPE, old));
         assertFalse(old.isField());
-        Button cycling = Button.cycling(List.of(picture("x1"), picture("x10"))).types(Words.of("a"));
-        assertEquals(cycling, roundTrip(ScreenTypes.BUTTON_CYCLING_SHAPE, cycling), "no link is lost to a cycle");
+        TextField worded = TextField.of(Caption.of(Words.of("Search"), MapFixtures.area(100, 20, 300, 40)))
+                .typed().occasional();
+        assertEquals(worded, roundTrip(ScreenTypes.TEXT_FIELD_WORDS_SHAPE, worded));
     }
 
     /**
@@ -252,10 +264,10 @@ class ScreenTypesTest {
      */
     @Test
     void aFieldTypingAParameterIsWrittenByItsReference() {
-        Button email = Button.of(picture("email")).typesParameter(ScreenTypes.fact("Login::email")).submitting();
-        Button password = Button.of(picture("password")).submitting().typesSecret(secret("Login::password"));
-        assertEquals(email, roundTrip(ScreenTypes.BUTTON_SHAPE, email));
-        assertEquals(password, roundTrip(ScreenTypes.BUTTON_SHAPE, password));
+        TextField email = TextField.of(picture("email")).typesParameter(ScreenTypes.fact("Login::email")).submitting();
+        TextField password = TextField.of(picture("password")).submitting().typesSecret(secret("Login::password"));
+        assertEquals(email, roundTrip(ScreenTypes.TEXT_FIELD_SHAPE, email));
+        assertEquals(password, roundTrip(ScreenTypes.TEXT_FIELD_SHAPE, password));
         assertEquals("Login::email", link(email, "typesParameter"));
         assertNull(link(email, "typesSecret"));
         assertEquals("Login::password", link(password, "typesSecret"));
@@ -264,9 +276,10 @@ class ScreenTypesTest {
         assertTrue(password.isSecret());
         assertFalse(email.isTyped() || password.isTyped(), "a parameter is walked through, not the body's");
 
-        Button worded = Button.of(picture("email")).types(Words.of("a")).typesParameter(ScreenTypes.fact("Login::email"));
+        TextField worded = TextField.of(picture("email")).types(Words.of("a"))
+                .typesParameter(ScreenTypes.fact("Login::email"));
         assertNull(worded.types(), "the parameter takes the text's place");
-        Button back = worded.types(Words.of("a"));
+        TextField back = worded.types(Words.of("a"));
         assertNull(back.typedParameter(), "and a text the parameter's");
         assertFalse(back.isSecret());
     }
@@ -289,7 +302,8 @@ class ScreenTypesTest {
         assertEquals(MapFixtures.area(600, 300, 40, 40), link(into, "dragsInto"));
         assertNull(link(into, "dragTime"), "the usual time is not written");
         assertNull(Button.of(picture("knob")).dragsInto(MapFixtures.area(0, 0, 1, 1)).dragTime(Button.DRAG_TIME).drag().time());
-        Button typed = Button.of(picture("search")).types(Words.of("a")).dragsOnto(picture("slot"));
+        Button typed = Button.of(picture("search")).typing(new Typing(Words.of("a"), false, false))
+                .dragsOnto(picture("slot"));
         assertNull(typed.typing(), "a drag types nothing");
         assertFalse(Button.of(picture("card")).dragsOnto(picture("slot")).gesture(Gesture.DOUBLE).isDrag(),
                 "a gesture presses it again");

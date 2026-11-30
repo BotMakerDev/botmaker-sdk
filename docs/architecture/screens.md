@@ -86,7 +86,7 @@ The game's structure lives in the bot, as Java: the `Screens` class beside `Sdk.
   pressed by its `Gesture` (`.gesture(Gesture.DOUBLE)`, right, middle, hover; `.hold(Duration)` a hold, else
   `Button.HOLD_TIME`), a click when it says none; a `Hotkey` is a `Combo`, keys together or held
   (`Hotkey.of(Key)` stays the one-key spelling, its own shape). An emulator takes a tap, a double tap and a long
-  press; the rest are a mouse's (2026-10-22). A text field is a button that types once clicked (`Typing`):
+  press; the rest are a mouse's (2026-10-22). A text field is a `TextField` (2026-11-30; a button that types until then), found as a button is and typing once clicked (`Typing`):
   `.types(Texts.GUILD)`, a `Words` constant of the bot's `Texts` class (`@SdkValue(TEXTS)`, the user's call: texts
   kept as pictures are), which a walk types on its way through; or `.typed()`, the text a body gives
   (`Navigate.type(field, text)`, a `@Param` when the runner picks it), which `ScreenWalk` never walks through and

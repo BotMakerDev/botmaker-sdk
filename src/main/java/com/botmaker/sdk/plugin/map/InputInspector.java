@@ -212,9 +212,9 @@ final class InputInspector {
                 all.add(PanelParts.of(Part.WHERE, input, where(constant, field, button)));
                 all.add(PanelParts.of(Part.GROUP, input, inGroup(constant, button)));
             }
-            // Read only until its editor comes: an edit written as a button's would turn the field into a button.
+            // The typing editor reads the field as the button its walk presses; a write turns it back into a field.
             case com.botmaker.sdk.api.screens.TextField typed -> all.add(PanelParts.of(Part.TEXT_FIELD, input,
-                    new Label(ScreenCards.fieldTrait(typed.button()))));
+                    typing(constant, field, typed.button())));
             case Hotkey hotkey -> all.add(PanelParts.of(Part.KEYS, input, key(constant, field, hotkey)));
             case Custom custom -> all.add(PanelParts.of(Part.CODE, input, new Label(ScreenTypes.methodOf(custom))));
             case Strip strip -> {

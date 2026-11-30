@@ -19,6 +19,7 @@ import com.botmaker.sdk.api.screens.Area;
 import com.botmaker.sdk.api.screens.Beside;
 import com.botmaker.sdk.api.screens.Button;
 import com.botmaker.sdk.api.screens.Caption;
+import com.botmaker.sdk.api.screens.Finder;
 import com.botmaker.sdk.api.screens.Condition;
 import com.botmaker.sdk.api.screens.Custom;
 import com.botmaker.sdk.api.screens.Element;
@@ -45,6 +46,7 @@ import com.botmaker.sdk.api.screens.Scrolling;
 import com.botmaker.sdk.api.screens.Setup;
 import com.botmaker.sdk.api.screens.ButtonState;
 import com.botmaker.sdk.api.screens.Strip;
+import com.botmaker.sdk.api.screens.TextField;
 import com.botmaker.sdk.api.screens.Tree;
 import com.botmaker.sdk.api.screens.Way;
 import com.botmaker.sdk.api.signin.Account;
@@ -88,7 +90,7 @@ public final class ScreenTypes implements TypeHolder {
                 BUTTON_BESIDE_SHAPE, BUTTON_ELEMENT_SHAPE, GRID_SHAPE, PLACE_ABOVE_SHAPE, PLACE_ABOVE_WORDS_SHAPE,
                 PLACE_BELOW_SHAPE, PLACE_BELOW_WORDS_SHAPE, PLACE_LEFT_OF_SHAPE, PLACE_LEFT_OF_WORDS_SHAPE, PLACE_RIGHT_OF_SHAPE,
                 PLACE_RIGHT_OF_WORDS_SHAPE, PLACE_NEAREST_SHAPE, PLACE_NEAREST_WORDS_SHAPE, PLACE_BETWEEN_SHAPE,
-                PLACE_BETWEEN_WORDS_SHAPE, BUTTON_CYCLING_SHAPE, HOTKEY_KEY_SHAPE, HOTKEY_COMBO_SHAPE, CUSTOM_SHAPE, CAPTION_SHAPE,
+                PLACE_BETWEEN_WORDS_SHAPE, BUTTON_CYCLING_SHAPE, TEXT_FIELD_SHAPE, TEXT_FIELD_WORDS_SHAPE, HOTKEY_KEY_SHAPE, HOTKEY_COMBO_SHAPE, CUSTOM_SHAPE, CAPTION_SHAPE,
                 READOUT_TEXT_SHAPE, READOUT_DIGITS_SHAPE, READOUT_ELEMENT_SHAPE, READOUT_CHECKED_SHAPE, READOUT_EACH_SHAPE, SHAPE_FIELD_SHAPE, MARK_PICTURE_SHAPE, MARK_TEXT_SHAPE,
                 MARK_ELEMENT_SHAPE, BUTTON_WORDS_SHAPE, STRIP_SHAPE, SCROLLING_SHAPE, INSIDE_ELEMENT_SHAPE,
                 INSIDE_PICTURE_SHAPE, INSIDE_ELEMENT_SIZED_SHAPE, INSIDE_PICTURE_SIZED_SHAPE, AREA_FRAME_SHAPE,
@@ -144,14 +146,14 @@ public final class ScreenTypes implements TypeHolder {
                 check -> check.rowValue() instanceof NamedParameter(String source) ? source : null);
         static final Held<Input, String> INPUT_SPENDS = Held.as(String.class,
                 input -> spentOf(input).isEmpty() ? null : spentOf(input));
-        static final Held<Button, String> TYPES_PARAMETER = typedOf(false);
-        static final Held<Button, String> TYPES_SECRET = typedOf(true);
+        static final Held<TextField, String> TYPES_PARAMETER = typedOf(false);
+        static final Held<TextField, String> TYPES_SECRET = typedOf(true);
         static final Held<Custom, String> CUSTOM_METHOD = Held.as(String.class, ScreenTypes::methodOf);
 
         /** The parameter a field types, a secret's when {@code secret}, as its method reference's text; else null. */
-        private static Held<Button, String> typedOf(boolean secret) {
-            return Held.as(String.class, button -> button.isSecret() == secret
-                    && button.typedParameter() instanceof NamedParameter(String source) ? source : null);
+        private static Held<TextField, String> typedOf(boolean secret) {
+            return Held.as(String.class, field -> field.isSecret() == secret
+                    && field.typedParameter() instanceof NamedParameter(String source) ? source : null);
         }
         static final Held<Condition.Of, Object> OF_METHOD = Held.as(Object.class, of -> held(of.method()));
     }
@@ -239,13 +241,34 @@ public final class ScreenTypes implements TypeHolder {
         return button
                 .<BooleanSupplier>with(Button::when, Parts.INPUT_WHEN.part(ScreenTypes::condition))
                 .<Params.Of>with(Button::spends, Parts.INPUT_SPENDS.part(ScreenTypes::fact))
-                .<Params.Of>with(Button::typesParameter, Parts.TYPES_PARAMETER.part(ScreenTypes::fact))
-                .<Params.Of>with(Button::typesSecret, Parts.TYPES_SECRET.part(ScreenTypes::fact))
                 .flag(Button::repeated, ScreenTypes::repeatedWritten)
                 .<Gesture>with(Button::gesture, ScreenTypes::gestureWritten)
                 .<ImageTemplate>with(Button::dragsOnto, ScreenTypes::dropPicture)
                 .<Area>with(Button::dragsInto, ScreenTypes::dropArea)
                 .<Duration>with(Button::dragTime, ScreenTypes::dragTimeWritten);
+    }
+
+    /**
+     * {@code TextField.of(ImageTemplate)} and its links: what it types ({@code .types(Texts.X)}, {@code .typed()},
+     * a parameter's or a secret's method reference), cleared and submitted when it says, then its traits.
+     */
+    public static final DeclaredCall<TextField> TEXT_FIELD_SHAPE = fielded(ComponentType.part(TextField.class)
+            .<ImageTemplate, TextField>writtenAs(TextField::of))
+            .when(field -> BotConstants.inputName(field) == null && field.by() instanceof Finder.Picture);
+
+    /** {@code TextField.of(Caption)} and the same links: a field found by the words beside it. */
+    public static final DeclaredCall<TextField> TEXT_FIELD_WORDS_SHAPE = fielded(ComponentType.part(TextField.class)
+            .<Caption, TextField>writtenAs(TextField::of))
+            .when(field -> field.by() instanceof Finder.Words);
+
+    /** A text field's links past its marked ones: a condition, a fact it spends, a parameter it types. */
+    private static DeclaredCall<TextField> fielded(DeclaredCall<TextField> field) {
+        return field
+                .<BooleanSupplier>with(TextField::when, Parts.INPUT_WHEN.part(ScreenTypes::condition))
+                .<Params.Of>with(TextField::spends, Parts.INPUT_SPENDS.part(ScreenTypes::fact))
+                .<Params.Of>with(TextField::typesParameter, Parts.TYPES_PARAMETER.part(ScreenTypes::fact))
+                .<Params.Of>with(TextField::typesSecret, Parts.TYPES_SECRET.part(ScreenTypes::fact))
+                .flag(TextField::repeated, TextField::repeats);
     }
 
     /** Whether a button is written repeated: a grid's cells are its copies, which {@code .grid(…)} says alone. */

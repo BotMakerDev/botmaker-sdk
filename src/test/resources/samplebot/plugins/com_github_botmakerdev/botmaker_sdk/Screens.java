@@ -28,6 +28,7 @@ import com.botmaker.sdk.api.screens.Screen;
 import com.botmaker.sdk.api.screens.Scroll;
 import com.botmaker.sdk.api.screens.Scrolling;
 import com.botmaker.sdk.api.screens.Setup;
+import com.botmaker.sdk.api.screens.TextField;
 import com.botmaker.sdk.api.screens.ShapeField;
 import com.botmaker.sdk.api.signin.Refusal;
 import com.botmaker.sdk.api.text.DigitSet;
@@ -48,9 +49,9 @@ public final class Screens {
         public final Button collect = Button.of(Pictures.COLLECT).tried().free().occasional()
                 .looks(List.of(Look.of(Pictures.COLLECT_BADGE, States.Presses.BADGE)));
         public final Button battle = Button.of(Pictures.BATTLE).tried().free().gesture(Gesture.DOUBLE).marking();
-        public final Button search = Button.of(Pictures.SEARCH).types(Texts.GUILD).free().clearing().submitting();
-        public final Button email = Button.of(Pictures.SEARCH).typesParameter(Login::email).free().submitting();
-        public final Button password = Button.of(Pictures.SEARCH).typesSecret(Login::password).free().submitting()
+        public final TextField search = TextField.of(Pictures.SEARCH).types(Texts.GUILD).free().clearing().submitting();
+        public final TextField email = TextField.of(Pictures.SEARCH).typesParameter(Login::email).free().submitting();
+        public final TextField password = TextField.of(Pictures.SEARCH).typesSecret(Login::password).free().submitting()
                 .when(Need.when(Login::password).isSet());
         public final Button avatar = Button.beside(Pictures.GOLD_ICON, -1.5, 0).free().hold(Duration.ofMillis(900));
         public final Custom solve = Custom.of(SampleBot::solvePuzzle).free().occasional();

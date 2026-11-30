@@ -809,7 +809,7 @@ final class MapEdits {
         if (edit.holdMs() != null && edit.gesture() != null && edit.gesture() != Gesture.HOLD) {
             return AgentReply.refused("holdMs goes with gesture hold, or alone. Nothing was written.");
         }
-        if (typed && !(in instanceof Button)) {
+        if (typed && Input.buttonOf(in) == null) {
             return AgentReply.refused(field + " is no button: only a button is a text field. Nothing was written.");
         }
         // Enter and Ctrl+A belong to a field: a plain button made one by them would close every way through it.
@@ -824,12 +824,12 @@ final class MapEdits {
                     + parameter + "\". Nothing was written.");
         }
         boolean typesParameter = parameter != null
-                || edit.types() == null && in instanceof Button b && b.typedParameter() != null;
+                || edit.types() == null && Input.buttonOf(in) instanceof Button b && b.typedParameter() != null;
         if (Boolean.TRUE.equals(edit.secret()) && !typesParameter) {
             return AgentReply.refused("secret goes with typesParameter: a Secret is a parameter's, never a text. "
                     + "Nothing was written.");
         }
-        if (edit.types() == null && parameter == null && typed && !(in instanceof Button b && b.isField())) {
+        if (edit.types() == null && parameter == null && typed && !(Input.buttonOf(in) instanceof Button b && b.isField())) {
             return AgentReply.refused(field + " is no text field yet: give types (blank: the body's text) or "
                     + "typesParameter, with submits or clears. Nothing was written.");
         }
@@ -871,7 +871,7 @@ final class MapEdits {
         }
         if (hold != null && now instanceof Hotkey h) now = h.combo(h.combo().held(hold));
         if (drags && now instanceof Button b) now = dragged(context, b, edit, drop);
-        if (typed && now instanceof Button b) {
+        if (typed && Input.buttonOf(now) instanceof Button b) {
             boolean submits = edit.submits() == null ? b.isSubmitting() : edit.submits();
             boolean clears = edit.clears() == null ? b.isClearing() : edit.clears();
             // A parameter given replaces what it typed; a field typing one keeps it unless a text is given in its place.
@@ -886,7 +886,7 @@ final class MapEdits {
                 typing = new Typing(edit.types() == null ? b.types() : edit.types().isBlank() ? null
                         : Words.of(edit.types()), submits, clears);
             }
-            return said(ScreenEdits.setField(context.services(), screen, field, b.typing(typing)));
+            return said(ScreenEdits.setField(context.services(), screen, field, b.field(typing)));
         }
         return said(ScreenEdits.setInput(context.services(), screen, field, now));
     }

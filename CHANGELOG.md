@@ -23,8 +23,11 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
   `TextField.of(picture)` finds its field as a button is found, then types: `.types(Words)`, `.typed()`,
   `.typesParameter(…)`, `.typesSecret(…)`, `.submitting()`, `.clearing()`, with the same traits and `.place(…)` as a
   button. `Input` permits it, walks, the explorer and the map tools read it as the button it is pressed by
-  (`TextField.button()`, `Input.buttonOf`). Nothing writes one yet: `Button.types(…)` keeps returning a `Button`
-  until the next step moves it, with a `@Migrate` rule.
+  (`TextField.button()`, `Input.buttonOf`). Typing leaves `Button`: `types`, `typed`, `typesParameter`, `typesSecret`,
+  `submitting` and `clearing` on a `Button` are `@Deprecated(forRemoval = true)`, return a `TextField`, and have a
+  `@Migrate` rule; the next release deletes them with `Button.typing`. Studio writes a field as `TextField.of(…)`
+  (picture or words), and *Types text* in the map window and `set_input` turn a button into one. A field found beside a
+  picture or by an element is not written as a field yet.
 
 - **`Traits`: what every input says besides how it acts, in one record** (2026-11-30). `Button`, `Hotkey`, `Scrolling`,
   `Custom` and the deprecated `Strip` and `Tree` each hold one `Traits` (tried, leaving, info, verdict, occasional,
