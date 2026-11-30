@@ -67,8 +67,8 @@ import java.util.function.Supplier;
  * <em>For you</em> (the user's stops, {@link ExploreYoursTab}) and <em>Summary</em> (findings left open, the goal's
  * witness, the Mechanic's branches).
  *
- * <p>The latest run's journal ({@link Journal}, {@code events.jsonl}), the selected agent's worker logs and, while a
- * run goes, a frame of the game are read once a second off the FX thread, only while the view is shown; the journal
+ * <p>The latest run's journal ({@link Journal}, {@code events.jsonl}), the selected agent's worker logs and a frame
+ * of the game, run or no run, are read once a second off the FX thread, only while the view is shown; the journal
  * and the logs only what was added since. <b>Start</b> starts <em>Keep exploring</em> (its menu: <em>Explore
  * map</em>) through {@link com.botmaker.plugin.api.Runs#start(RunEntry, Map)}, while no run goes, toward the goal typed
  * beside it (kept per bot, {@link ExploreAim}; empty: no goal, no crew); <b>Stop</b> ends the run going.
@@ -284,27 +284,28 @@ final class ExploreView {
     }
 
     /**
-     * Reads the journal, the selected agent's logs while the Crew tab shows, and a frame while an explore run goes, off
-     * the FX thread; one read at a time.
+     * Reads the journal, the selected agent's logs while the Crew tab shows, and a frame of the game, run or no run,
+     * off the FX thread; one read at a time.
      */
     private void tick() {
         buttons();
         if (journals == null || closed || !reading.compareAndSet(false, true)) return;
         ScreenGraph map = graph.get();
         boolean running = live(last);
-        PanelContext context = running ? context() : null;
+        PanelContext context = context();
         if (context == null) forgetFrame();
         Agent agent = tabs.getSelectionModel().getSelectedItem() == crew ? crewTab.selected() : null;
         boolean whole = !crewTab.filled();
+        JournalView shownLast = last;
         Thread.ofVirtual().name("explore-view").start(() -> {
             try {
                 Journal journal = journals.get().orElse(null);
-                if (journal == null) return;
-                journalFolder = journal.folder();
-                JournalView read = read(journal);
-                Seen seen = !running ? null : page(journal, read)
+                if (journal != null) journalFolder = journal.folder();
+                JournalView read = journal == null ? shownLast : read(journal);
+                // A website run's browser is its own: its page stands in while it goes.
+                Seen seen = (running && journal != null ? page(journal, read) : Optional.<Seen>empty())
                         .orElseGet(() -> context == null ? null : look(context, map));
-                Optional<List<CrewSessions.Session>> sessions = agent == null ? Optional.empty()
+                Optional<List<CrewSessions.Session>> sessions = agent == null || journal == null ? Optional.empty()
                         : crewSessions.read(journal, read, agent, whole);
                 Platform.runLater(() -> {
                     if (closed) return;
@@ -354,7 +355,7 @@ final class ExploreView {
         return stamp.toString();
     }
 
-    /** No run goes: the screen a frame showed is not where the game is any more. The frame stays, as last seen. */
+    /** No frame can be read: the screen one showed may not be where the game is. The frame stays, as last seen. */
     private void forgetFrame() {
         if (liveScreen == null && (showing == null || showing.areas().isEmpty())) return;
         liveScreen = null;
@@ -392,6 +393,8 @@ final class ExploreView {
     private static Seen look(PanelContext context, ScreenGraph map) {
         try {
             PanelContext found = context.found();
+            // A look at a website starts a browser when none is up; this view only watches.
+            if (found.isUnopenedWebsite()) return null;
             BufferedImage image = ScreenDesk.look(found).orElse(null);
             if (image == null) return null;
             String screen = ScreenDesk.here(found, image).map(ScreenDesk.Here::screen).orElse(null);
@@ -445,7 +448,8 @@ final class ExploreView {
             List<String> lines = ExploreLines.summaryLines(read, live);
             if (!lines.equals(summary.getItems())) summary.getItems().setAll(lines);
         }
-        String on = liveScreen != null ? liveScreen : read.where().orElse(null);
+        // With no run, a frame no marker names is not where the last run ended.
+        String on = liveScreen != null ? liveScreen : live || showing == null ? read.where().orElse(null) : null;
         runTab.screen(on, factLines(on));
         buttons();
     }

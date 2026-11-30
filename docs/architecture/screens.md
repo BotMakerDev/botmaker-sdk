@@ -211,8 +211,9 @@ The game's structure lives in the bot, as Java: the `Screens` class beside `Sdk.
   its field (`MapTools.spotField`), never by its anchor's picture, which names the anchor's own button.
   `.grid(Grid.of(rows, columns, across, down))` makes the spots a grid's cells, repeated, their steps in the anchor's
   size, `Pick.cell(row, column)` one of them. `Reach.copies` maps each copy of the picture to its spots, then filters
-  by the place; `Reach.seen` takes the nearest for a place, the cell for a cell. 🗺's board still boxes a spot on its
-  anchor (`ScreenCanvas` was another session's at the time).
+  by the place; `Reach.seen` takes the nearest for a place, the cell for a cell. 🗺 boxes a spot, and each of a grid's
+  cells, where it is pressed (`ScreenCanvas.pressed`, 2026-11-30); its anchor is boxed only if it is a marker or an
+  input too.
 - **Readouts and results** (2026-10-22): a `Readout` is a field of its screen beside its inputs, never pressed,
   `public final Readout gold = Readout.digits(Area.of(Pictures.GOLD_ICON, 1.2, 0, 3, 1), Digits.GOLD);` or
   `Readout.text(Area.of(Pictures.HERO_FRAME, 0, 1, 1, 0.3))` by OCR.

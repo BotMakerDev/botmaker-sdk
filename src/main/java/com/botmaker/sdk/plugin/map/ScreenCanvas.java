@@ -16,6 +16,7 @@ import com.botmaker.plugin.toolkit.graph.Routes;
 import com.botmaker.sdk.api.geometry.Point;
 import com.botmaker.sdk.api.geometry.Rect;
 import com.botmaker.sdk.api.geometry.Size;
+import com.botmaker.sdk.api.screens.Button;
 import com.botmaker.sdk.api.screens.Input;
 import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.ScreenGraph.Presence;
@@ -838,9 +839,21 @@ final class ScreenCanvas {
                 Math.max(4, place.height() * scale));
     }
 
+    /** The places {@code input} is pressed, its picture boxed at {@code at}: there, or beside it, a spot or cells. */
+    static List<Box> pressed(Input input, Box at) {
+        if (!(input instanceof Button button) || !button.isBeside()) return List.of(at);
+        // Offsets are in the picture's own size, so they hold at any scale; a large one loses nothing to whole pixels.
+        double fine = 100;
+        Rect found = new Rect((int) Math.round(at.x() * fine), (int) Math.round(at.y() * fine),
+                (int) Math.round(at.width() * fine), (int) Math.round(at.height() * fine));
+        return button.spots(found).stream().map(spot -> new Box(spot.x() / fine, spot.y() / fine,
+                spot.width() / fine, spot.height() / fine)).toList();
+    }
+
     /**
-     * {@link #shot} with each of {@code rows} boxed where its picture is on the shot ({@code audit}), else, before the
-     * audit is made or for a picture it has not checked, where it was cut ({@code cuts}, by picture); each box hands its
+     * {@link #shot} with each of {@code rows} boxed where it is pressed ({@link #pressed}), its picture found on the
+     * shot ({@code audit}), else, before the audit is made or for a picture it has not checked, where it was cut
+     * ({@code cuts}, by picture); each box hands its
      * row to {@code onGo} when clicked, to {@code onPick} when right-clicked. A box away from its picture's place is
      * dashed; a picture not on the shot is
      * listed under it. A member of one of {@code strips} is drawn in its strip instead, every member of the list in
@@ -917,7 +930,9 @@ final class ScreenCanvas {
                     if (cut.isEmpty()) continue;
                     at = cut.get();
                 }
-                Optional<String> inArea = AreaScroll.over(areaBoxes, at);
+                List<Box> places = pressed(row.input(), at);
+                Optional<String> inArea = places.stream().map(place -> AreaScroll.over(areaBoxes, place))
+                        .flatMap(Optional::stream).findFirst();
                 if (inArea.isPresent()) {
                     Label loose = new Label(row.label());
                     loose.getStyleClass().addAll("screen-shot-missing", "screen-shot-open");
@@ -927,20 +942,23 @@ final class ScreenCanvas {
                     unplaced.computeIfAbsent(inArea.get(), k -> new FlowPane(6, 4)).getChildren().add(loose);
                     continue;
                 }
-                Rectangle box = new Rectangle(at.x(), at.y(), at.width(), at.height());
-                box.getStyleClass().addAll("screen-shot-box", "screen-shot-box-" + row.state().name()
-                        .toLowerCase(Locale.ROOT));
-                pickable(box, row.field(), "screen-shot-box-picked", picked);
                 String tip = row.label() + ": " + row.result();
-                if (spot.isPresent() && spot.get().where() == Where.ELSEWHERE) {
-                    box.getStyleClass().add("screen-shot-box-away");
+                boolean away = spot.isPresent() && spot.get().where() == Where.ELSEWHERE;
+                if (away) {
                     tip += "\nIt sits " + (spot.get().place() == null ? "here"
                             : spot.get().dx() + "," + spot.get().dy() + " px from its place") + ": its picture's place "
                             + "is elsewhere.";
                 }
-                Tooltip.install(box, new Tooltip(tip));
-                box.setOnMouseClicked(e -> clicked.accept(row, e));
-                boxes.getChildren().add(box);
+                for (Box place : places) {
+                    Rectangle box = new Rectangle(place.x(), place.y(), place.width(), place.height());
+                    box.getStyleClass().addAll("screen-shot-box", "screen-shot-box-" + row.state().name()
+                            .toLowerCase(Locale.ROOT));
+                    if (away) box.getStyleClass().add("screen-shot-box-away");
+                    pickable(box, row.field(), "screen-shot-box-picked", picked);
+                    Tooltip.install(box, new Tooltip(tip));
+                    box.setOnMouseClicked(e -> clicked.accept(row, e));
+                    boxes.getChildren().add(box);
+                }
             }
             for (Strip strip : drawn) {
                 boxes.getChildren().add(strip(strip, boxOn(strip.place(), shotWidth, shotHeight, width, height),

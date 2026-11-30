@@ -233,6 +233,14 @@ class ScreenCardsTest {
     }
 
     @Test
+    void aSpotIsBoxedWhereItIsPressedNotOnItsAnchor() {
+        ScreenCanvas.Box anchor = new ScreenCanvas.Box(10, 20, 40, 10);
+        assertEquals(List.of(new ScreenCanvas.Box(30, 90, 40, 10)),
+                ScreenCanvas.pressed(Button.beside(picture("title"), 0.5, 7), anchor), "in the anchor's size");
+        assertEquals(List.of(anchor), ScreenCanvas.pressed(click("title"), anchor));
+    }
+
+    @Test
     void theConstantViewFindsItsScreenOnlyOnAMapThatRead() {
         Setup campaign = map().screens().get("CAMPAIGN").setup();
         assertEquals(Optional.of("CAMPAIGN"), ScreenConstantView.constantOf(map(), Optional.of(campaign)));

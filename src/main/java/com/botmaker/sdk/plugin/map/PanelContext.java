@@ -11,6 +11,7 @@ import com.botmaker.sdk.api.geometry.Point;
 import com.botmaker.sdk.internal.capture.NamedWindow;
 import com.botmaker.sdk.internal.capture.Window;
 import com.botmaker.sdk.internal.capture.WindowHandles;
+import com.botmaker.sdk.internal.web.WebSource;
 import com.botmaker.sdk.plugin.assist.ScreenDesk;
 import com.botmaker.session.PrivateSession;
 import com.botmaker.shared.capture.FrameGrab;
@@ -54,6 +55,11 @@ final class PanelContext implements AgentContext {
     PanelContext found() {
         return source instanceof NamedWindow named && named.base() instanceof Window open
                 ? new PanelContext(services, open, last) : this;
+    }
+
+    /** Whether the source is a website with no browser up, which a read would start. */
+    boolean isUnopenedWebsite() {
+        return source != null && source.base() instanceof WebSource web && !web.isOpen();
     }
 
     /**

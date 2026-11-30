@@ -19,6 +19,11 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **🔭 Explore shows the live game with no run going** (2026-11-30). While the view is shown, a frame of the target is
+  read once a second, with the screen its markers name and its readouts boxed, whether or not an explore run goes.
+  A website's page shows only while a run goes: reading it otherwise would start a browser.
+- **🗺 Screens boxes a spot where it is pressed** (2026-11-30). A button beside a picture, and each cell of a grid, was
+  boxed on that picture, hidden over its box: a screen whose marker anchors its field showed one box.
 - **A run asks you on a screen it passes through** (2026-11-30). A walk that came to a screen only you answer
   (`needsYou`) and led on from it on its own waited there as on a loading screen, then called itself stuck and never
   asked. The walk now ends on such a screen: a plan asks at once and holds nothing off, and `Navigate.to` answers
