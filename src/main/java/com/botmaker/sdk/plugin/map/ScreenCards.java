@@ -3,6 +3,7 @@
 
 package com.botmaker.sdk.plugin.map;
 
+import com.botmaker.bot.params.Params;
 import com.botmaker.sdk.api.geometry.Point;
 import com.botmaker.sdk.api.geometry.Rect;
 import com.botmaker.sdk.api.screens.Button;
@@ -17,6 +18,7 @@ import com.botmaker.sdk.api.screens.Scroll;
 import com.botmaker.sdk.api.screens.Scrolling;
 import com.botmaker.sdk.api.screens.TextField;
 import com.botmaker.sdk.api.screens.Tree;
+import com.botmaker.sdk.api.text.Words;
 import com.botmaker.sdk.api.vision.ImageTemplate;
 import com.botmaker.sdk.internal.bot.BotConstants.InputName;
 import com.botmaker.sdk.internal.screens.MapScreen;
@@ -406,8 +408,23 @@ final class ScreenCards {
 
     /** What a text field types: {@code types "Dragons", then Enter}, or {@code types the body's text}. */
     static String fieldTrait(Button field) {
-        return "types " + (field.types() == null ? "the body's text" : "\"" + field.types().text() + "\"")
-                + (field.isSubmitting() ? ", then Enter" : "");
+        return typingTrait(field.types(), field.typedParameter(), field.isSecret(), field.isSubmitting());
+    }
+
+    /**
+     * What a field types, by name: a parameter by its reference ({@code types the secret Login::password}), never a
+     * value, then the bot's text, else the body's.
+     */
+    static String typingTrait(Words text, Params.Of<?, ?> parameter, boolean secret, boolean submits) {
+        String what;
+        if (parameter != null) {
+            String reference = ScreenTypes.referenceOf(parameter);
+            what = (reference.isEmpty() ? "a " : "the ") + (secret ? "secret" : "parameter")
+                    + (reference.isEmpty() ? "" : " " + reference);
+        } else {
+            what = text == null ? "the body's text" : "\"" + text.text() + "\"";
+        }
+        return "types " + what + (submits ? ", then Enter" : "");
     }
 
     /** Where a text button's words are read: {@code reads "Claim" in quests}, and its gesture when it is no click. */

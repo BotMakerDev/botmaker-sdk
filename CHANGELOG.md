@@ -19,6 +19,12 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **`read_map` shows one screen whole** (2026-12-01). With `screen`, it lists the screen's marks (field, finder, absent)
+  and its actions (each `Do` by field: the input it presses, goals, needs, order, retry), beside its inputs and
+  readouts. A text field's trait names what it types by its reference (`types the secret Login::password`), never a
+  value, and no longer says it types the body's text when a parameter or secret is typed. New `live` (with `screen`):
+  which marks and pictured inputs the game shows now, and what each readout reads, by the map's own finders, never
+  the UI tree. A text field is only looked for, never read.
 - **`Setup` tells a screen by its parts only** (2026-11-30). The four lists deprecated since v1.10.0 are deleted:
   `Setup.markers`, `absent`, `texts` and `elements`, with `Setup.firstMarker` and the `edit_map` `move_markers` edit.
   A screen is told by its `Mark` fields and by inputs or readouts made `.marking()` or `.absent()`. A bot still

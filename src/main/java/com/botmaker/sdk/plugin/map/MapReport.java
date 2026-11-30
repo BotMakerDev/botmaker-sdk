@@ -39,6 +39,7 @@ import com.botmaker.sdk.plugin.assist.MapAudit.Spot;
 import com.botmaker.sdk.plugin.assist.MapAudit.Where;
 import com.botmaker.sdk.plugin.assist.ScreenDesk;
 import com.botmaker.sdk.plugin.assist.ScreenEdits;
+import com.botmaker.sdk.plugin.assist.ScreenLive;
 import com.botmaker.sdk.plugin.assist.ScreenShots;
 import com.botmaker.sdk.plugin.assist.ServesProposal;
 import com.botmaker.sdk.plugin.assist.ShapeSaves;
@@ -74,15 +75,17 @@ public final class MapReport {
     record Ask(@Describe(value = "a screen, as the map names it: only it, with every input; left out, the whole map",
                        optional = true) String screen,
                @Describe(value = "true adds a picture of the map as 🗺 Screens draws it", optional = true)
-               Boolean show) {
+               Boolean show,
+               @Describe(value = "true, with screen: which of its marks and inputs the game shows now, and what its "
+                       + "readouts read", optional = true) Boolean live) {
     }
 
     public static final List<AssistantTool<?>> TOOLS = List.of(
             AssistantTool.named("read_map")
                     .describedAs("The bot's Screens in text: each under the one it opens from, its stage, marker, way "
-                            + "back and shot, what each input does; then what the map cannot do (a screen no way "
-                            + "reaches, an input never seen, a picture with no file or off its place or shot). show "
-                            + "adds the drawing")
+                            + "back and shot, what each input does, its marks and actions; then what the map cannot "
+                            + "do (a screen no way reaches, an input never seen, a picture with no file or off its "
+                            + "place or shot). show adds the drawing; live, with screen, what the game shows of it")
                     .takes(Ask.class).handledBy(MapReport::read));
 
     private MapReport() {}
@@ -107,6 +110,9 @@ public final class MapReport {
                             || read.graph().shown(c).equalsIgnoreCase(ask.screen().strip()))
                     .findFirst().orElse(null);
             if (only == null) return AgentReply.refused("No screen of the map is called " + ask.screen() + ".");
+        }
+        if (Boolean.TRUE.equals(ask.live()) && only == null) {
+            return AgentReply.refused("live needs a screen: name one in screen.");
         }
         Path resources = services.resourcesDir();
         Predicate<String> file = id -> resources != null && Files.isRegularFile(TemplateLibrary.fileForName(resources,
@@ -137,8 +143,11 @@ public final class MapReport {
         }
         // Kept for Studio's next start, which matches only the shots and pictures changed since.
         MapAudit.keep(resources);
-        AgentReply said = AgentReply.text(text(read.graph(), read.stages(), read.pictures()::contains, file, shot,
-                audits, clashes, only, Journal.liveAt(services.projectDir())));
+        String map = text(read.graph(), read.stages(), read.pictures()::contains, file, shot, audits, clashes, only,
+                Journal.liveAt(services.projectDir()));
+        // The game's frame now, by the map's own finders: asked, never on every read.
+        AgentReply said = AgentReply.text(Boolean.TRUE.equals(ask.live())
+                ? map + "\n" + String.join("\n", ScreenLive.of(context, read.graph(), only)) : map);
         if (!Boolean.TRUE.equals(ask.show())) return said;
         BufferedImage drawn = FxCall.call(() -> MapDrawing.of(services, read.graph(), read.stages()));
         return said.and(AgentReply.image(drawn));
@@ -321,6 +330,7 @@ public final class MapReport {
         screen.readouts().forEach((field, readout) -> out.append(indent).append("  reads ").append(field).append(": ")
                 .append(readout.isShaped() ? "rows " + ShapeSaves.json(readout) : readout.label() + " in "
                         + (readout.area() == null ? "nowhere" : readout.area().said())).append('\n'));
+        for (String line : ScreenDetail.lines(screen)) out.append(indent).append("  ").append(line).append('\n');
         screen.trees().forEach((field, tree) -> nodes(out, indent + "  ", screen, field, tree));
         for (String what : screen.owes()) out.append(indent).append("  owes: ").append(what).append('\n');
         if (screen.notes() != null) {
