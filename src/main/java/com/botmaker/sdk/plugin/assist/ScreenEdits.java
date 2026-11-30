@@ -17,7 +17,6 @@ import com.botmaker.sdk.api.screens.Area;
 import com.botmaker.sdk.api.screens.Beside;
 import com.botmaker.sdk.api.screens.Button;
 import com.botmaker.sdk.api.screens.Caption;
-import com.botmaker.sdk.api.screens.Custom;
 import com.botmaker.sdk.api.screens.Element;
 import com.botmaker.sdk.api.screens.Gesture;
 import com.botmaker.sdk.api.screens.Grid;
@@ -35,6 +34,7 @@ import com.botmaker.sdk.api.screens.NeedsYou;
 import com.botmaker.sdk.api.screens.Setup;
 import com.botmaker.sdk.api.screens.State;
 import com.botmaker.sdk.api.screens.Strip;
+import com.botmaker.sdk.api.screens.Traits;
 import com.botmaker.sdk.api.screens.Tree;
 import com.botmaker.sdk.api.screens.Verdict;
 import com.botmaker.sdk.api.screens.Typing;
@@ -104,22 +104,9 @@ public final class ScreenEdits {
 
     /** {@code input} as it was cut, untried: tried, leaving, never and lock cleared, the rest kept. */
     public static Input untried(Input input) {
-        return switch (input) {
-            case Button b -> new Button(b.by(), false, false, b.isInfo(), judged(b), b.isOccasional(), null,
-                    b.looks(), b.when(), b.repeats(), b.cycles(), b.gesture(), b.hold(),
-                    b.typing(), b.drag(), b.place(), b.grid(), b.keeps(),
-                    b.isMarking(), b.isAbsent(), null);
-            case Hotkey h -> new Hotkey(h.combo(), false, false, h.isInfo(), judged(h), h.isOccasional(), null,
-                    h.when());
-            case Scrolling a -> new Scrolling(a.box(), a.scroll(), a.axes(), a.content(), a.wide(), a.tall(),
-                    a.isEndless(), a.element(), false, false, a.isInfo(), judged(a), a.isOccasional(), null, a.when(),
-                    null, a.members(), a.places());
-            case Custom c -> new Custom(c.method(), false, c.isInfo(), judged(c), c.isOccasional(), null, c.when());
-            case Strip s -> new Strip(s.scroll(), s.members(), false, false, s.isInfo(), judged(s), s.isOccasional(),
-                    null, s.when());
-            case Tree t -> new Tree(t.nodes(), t.isDragged(), t.wheel(), false, false, t.isInfo(), judged(t),
-                    t.isOccasional(), null, t.when());
-        };
+        Traits was = input.traits();
+        return input.with(new Traits(false, false, was.isInfo(), judged(input), was.isOccasional(), null, was.when(),
+                null));
     }
 
     /** What an input untried again keeps of its verdict: free or spends, which say what it costs; never goes. */
@@ -130,44 +117,17 @@ public final class ScreenEdits {
     /** {@code input} shown only at times, or always ({@code sometimes} false: when it is there goes too). */
     public static Input sometimes(Input input, boolean sometimes) {
         if (sometimes) return input.occasional();
-        return switch (input) {
-            case Button b -> new Button(b.by(), b.isTried(), b.isLeaving(), b.isInfo(), b.verdict(), false,
-                    b.locked(), b.looks(), null, b.repeats(), b.cycles(), b.gesture(), b.hold(),
-                    b.typing(), b.drag(), b.place(), b.grid(), b.keeps(),
-                    b.isMarking(), b.isAbsent(), b.failed());
-            case Scrolling a -> new Scrolling(a.box(), a.scroll(), a.axes(), a.content(), a.wide(), a.tall(),
-                    a.isEndless(), a.element(), a.isTried(), a.isLeaving(), a.isInfo(), a.verdict(), false, a.locked(),
-                    null, a.failed(), a.members(), a.places());
-            case Hotkey h -> new Hotkey(h.combo(), h.isTried(), h.isLeaving(), h.isInfo(), h.verdict(), false, h.locked(),
-                    null, h.failed());
-            case Custom c -> new Custom(c.method(), c.isLeaving(), c.isInfo(), c.verdict(), false, c.locked(), null);
-            case Strip s -> new Strip(s.scroll(), s.members(), s.isTried(), s.isLeaving(), s.isInfo(), s.verdict(),
-                    false, s.locked(), null, s.failed());
-            case Tree t -> new Tree(t.nodes(), t.isDragged(), t.wheel(), t.isTried(), t.isLeaving(), t.isInfo(),
-                    t.verdict(), false, t.locked(), null, t.failed());
-        };
+        Traits was = input.traits();
+        return input.with(new Traits(was.isTried(), was.isLeaving(), was.isInfo(), was.verdict(), false, was.locked(),
+                null, was.failed()));
     }
 
     /** {@code input} only telling, or not ({@code info} false). */
     public static Input info(Input input, boolean info) {
         if (info) return input.info();
-        return switch (input) {
-            case Button b -> new Button(b.by(), b.isTried(), b.isLeaving(), false, b.verdict(), b.isOccasional(),
-                    b.locked(), b.looks(), b.when(), b.repeats(), b.cycles(), b.gesture(), b.hold(),
-                    b.typing(), b.drag(), b.place(), b.grid(), b.keeps(),
-                    b.isMarking(), b.isAbsent(), b.failed());
-            case Scrolling a -> new Scrolling(a.box(), a.scroll(), a.axes(), a.content(), a.wide(), a.tall(),
-                    a.isEndless(), a.element(), a.isTried(), a.isLeaving(), false, a.verdict(), a.isOccasional(),
-                    a.locked(), a.when(), a.failed(), a.members(), a.places());
-            case Hotkey h -> new Hotkey(h.combo(), h.isTried(), h.isLeaving(), false, h.verdict(), h.isOccasional(),
-                    h.locked(), h.when(), h.failed());
-            case Custom c -> new Custom(c.method(), c.isLeaving(), false, c.verdict(), c.isOccasional(), c.locked(),
-                    c.when());
-            case Strip s -> new Strip(s.scroll(), s.members(), s.isTried(), s.isLeaving(), false, s.verdict(),
-                    s.isOccasional(), s.locked(), s.when(), s.failed());
-            case Tree t -> new Tree(t.nodes(), t.isDragged(), t.wheel(), t.isTried(), t.isLeaving(), false,
-                    t.verdict(), t.isOccasional(), t.locked(), t.when(), t.failed());
-        };
+        Traits was = input.traits();
+        return input.with(new Traits(was.isTried(), was.isLeaving(), false, was.verdict(), was.isOccasional(),
+                was.locked(), was.when(), was.failed()));
     }
 
     /** Puts {@code now} as {@code constant}'s field {@code field}; {@code now} null removes it. */
@@ -319,8 +279,7 @@ public final class ScreenEdits {
         Tree made = tree.nodes(tree.nodes().stream()
                 .map(n -> n.picture() == null ? n : kept.getOrDefault(n.picture().id(), n)).toList());
         if (had != null) {
-            made = new Tree(made.nodes(), tree.isDragged(), tree.wheel(), had.isTried(), had.isLeaving(),
-                    had.isInfo(), had.verdict(), had.isOccasional(), had.locked(), had.when(), had.failed());
+            made = new Tree(made.nodes(), tree.isDragged(), tree.wheel(), had.traits());
         }
         for (String gone : kept.keySet()) {
             if (made.members().stream().noneMatch(p -> p != null && p.id().equals(gone))) made = made.without(gone);
@@ -824,11 +783,9 @@ public final class ScreenEdits {
 
     /** {@code button} stepping through its looks on each press ({@link Button#cycling}), or not. */
     public static Button cycles(Button button, boolean cycles) {
-        return new Button(button.by(), button.isTried(), button.isLeaving(), button.isInfo(), button.verdict(),
-                button.isOccasional(), button.locked(), button.looks(), button.when(), button.repeats(), cycles,
+        return new Button(button.by(), button.traits(), button.looks(), button.repeats(), cycles,
                 button.gesture(), button.hold(), button.typing(), button.drag(), button.place(),
-                button.grid(), button.keeps(), button.isMarking(), button.isAbsent(),
-                button.failed());
+                button.grid(), button.keeps(), button.isMarking(), button.isAbsent());
     }
 
     /** {@code button} pressed by {@code gesture}, a hold held {@code hold} when given, else as long as it was. */

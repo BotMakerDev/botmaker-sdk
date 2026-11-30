@@ -34,34 +34,17 @@ import java.util.function.BooleanSupplier;
  * @param nodes        its nodes, in the order they are written
  * @param isDragged    whether the view is dragged to scroll it
  * @param wheel        how many notches one wheel scroll turns, for a tree the wheel scrolls; 0 when it does not
- * @param isTried      whether Discovery scrolled it
- * @param isLeaving    whether its nodes go to screens mapped already that they are no way into
- * @param isInfo       whether its nodes only tell
- * @param verdict      whether a run exploring on its own may press its nodes; {@link Verdict#NONE} when null
- * @param isOccasional whether its nodes each show only at times
- * @param locked       the picture proving it locked on this account; null when it is not
- * @param when         when its nodes are there; null when not known
- * @param failed       why its last press did not take; null when none did
+ * @param traits       what it says besides how it acts, for its nodes; {@link Traits#NONE} when null
  * @deprecated since 2026-11-28: a {@link Scrolling} area both ways {@link Scrolling#holding holding} the nodes'
  *     pictures, which survey_area places in its content; Studio's upgrade rewrites a tree by the SDK's {@code @Migrate}
  *     rules, its links and offsets dropped; the next release deletes it.
  */
 @Deprecated(forRemoval = true)
-public record Tree(List<Node> nodes, boolean isDragged, int wheel, boolean isTried, boolean isLeaving,
-                   boolean isInfo, Verdict verdict, boolean isOccasional, ImageTemplate locked, BooleanSupplier when,
-                   String failed)
-        implements Input {
-
-    /** A tree whose presses all took, or none was made. */
-    public Tree(List<Node> nodes, boolean isDragged, int wheel, boolean isTried, boolean isLeaving, boolean isInfo,
-                Verdict verdict, boolean isOccasional, ImageTemplate locked, BooleanSupplier when) {
-        this(nodes, isDragged, wheel, isTried, isLeaving, isInfo, verdict, isOccasional, locked, when, null);
-    }
+public record Tree(List<Node> nodes, boolean isDragged, int wheel, Traits traits) implements Input {
 
     public Tree {
-        verdict = verdict == null ? Verdict.NONE : verdict;
         nodes = nodes == null ? List.of() : List.copyOf(nodes);
-        isOccasional = isOccasional || when != null;
+        traits = traits == null ? Traits.NONE : traits;
     }
 
     /** One step of a walk from a node to a connected one, by the offset written on either. */
@@ -69,79 +52,84 @@ public record Tree(List<Node> nodes, boolean isDragged, int wheel, boolean isTri
 
     /** The buttons {@code nodes}, fitting on the screen until {@link #dragged} or {@link #wheel}. */
     public static Tree of(List<Node> nodes) {
-        return new Tree(nodes, false, 0, false, false, false, null, false, null, null);
+        return new Tree(nodes, false, 0, Traits.NONE);
     }
 
     /** This tree, scrolled by dragging its view. */
     @Link
     public Tree dragged() {
-        return new Tree(nodes, true, wheel, isTried, isLeaving, isInfo, verdict, isOccasional, locked, when, failed);
+        return new Tree(nodes, true, wheel, traits);
     }
 
     /** This tree, scrolled by the wheel, {@code notches} a scroll: how far only, a walk turns it the way a node lies. */
     @Link
     public Tree wheel(int notches) {
-        return new Tree(nodes, isDragged, notches, isTried, isLeaving, isInfo, verdict, isOccasional, locked, when, failed);
+        return new Tree(nodes, isDragged, notches, traits);
+    }
+
+    @Override
+    public Tree with(Traits traits) {
+        return new Tree(nodes, isDragged, wheel, traits);
     }
 
     @Override
     public Tree tried() {
-        return new Tree(nodes, isDragged, wheel, true, isLeaving, isInfo, verdict, isOccasional, locked, when, null);
+        return new Tree(nodes, isDragged, wheel, traits.tried());
     }
 
     @Override
     public Tree failed(String why) {
-        return new Tree(nodes, isDragged, wheel, isTried, isLeaving, isInfo, verdict, isOccasional, locked, when, why);
+        return new Tree(nodes, isDragged, wheel, traits.failed(why));
     }
 
     @Override
     public Tree leaving() {
-        return new Tree(nodes, isDragged, wheel, isTried, true, isInfo, verdict, isOccasional, locked, when, failed);
+        return new Tree(nodes, isDragged, wheel, traits.leaving());
     }
 
     @Override
     public Tree info() {
-        return new Tree(nodes, isDragged, wheel, isTried, isLeaving, true, verdict, isOccasional, locked, when, failed);
+        return new Tree(nodes, isDragged, wheel, traits.info());
     }
 
     @Override
     public Tree never(String why) {
-        return verdict(Verdict.never(why));
+        return new Tree(nodes, isDragged, wheel, traits.never(why));
     }
 
     @Override
     public Tree free() {
-        return verdict(Verdict.FREE);
+        return new Tree(nodes, isDragged, wheel, traits.free());
     }
 
     @Override
     public <G, T> Tree spends(Params.Of<G, T> fact) {
-        return verdict(new Verdict.Spends(fact));
+        return new Tree(nodes, isDragged, wheel, traits.spends(fact));
     }
 
     @Override
     public Tree verdict(Verdict verdict) {
-        return new Tree(nodes, isDragged, wheel, isTried, isLeaving, isInfo, verdict, isOccasional, locked, when, failed);
+        return new Tree(nodes, isDragged, wheel, traits.verdict(verdict));
     }
 
     @Override
     public Tree occasional() {
-        return new Tree(nodes, isDragged, wheel, isTried, isLeaving, isInfo, verdict, true, locked, when, failed);
+        return new Tree(nodes, isDragged, wheel, traits.occasional());
     }
 
     @Override
     public Tree locked(ImageTemplate proof) {
-        return new Tree(nodes, isDragged, wheel, isTried, isLeaving, isInfo, verdict, isOccasional, proof, when, failed);
+        return new Tree(nodes, isDragged, wheel, traits.locked(proof));
     }
 
     @Override
     public Tree when(BooleanSupplier condition) {
-        return new Tree(nodes, isDragged, wheel, isTried, isLeaving, isInfo, verdict, isOccasional, locked, condition, failed);
+        return new Tree(nodes, isDragged, wheel, traits.when(condition));
     }
 
     /** This tree, its nodes {@code nodes}. */
     public Tree nodes(List<Node> nodes) {
-        return new Tree(nodes, isDragged, wheel, isTried, isLeaving, isInfo, verdict, isOccasional, locked, when, failed);
+        return new Tree(nodes, isDragged, wheel, traits);
     }
 
     /** This tree without the node whose picture is {@code id}, and with no unlock line or offset naming it. */

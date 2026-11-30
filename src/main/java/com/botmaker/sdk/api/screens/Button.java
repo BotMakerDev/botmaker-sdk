@@ -63,15 +63,9 @@ import java.util.function.BooleanSupplier;
  * a screen alike: {@link #absent} (2026-11-02).
  *
  * @param by           how it is found; for a button of looks, a grid or a spot, the picture it is anchored by
- * @param isTried      whether Discovery tried it and it opened no screen
- * @param isLeaving    whether it goes to a screen mapped already that it is no way into
- * @param isInfo       whether it only tells
- * @param verdict      whether a run exploring on its own may press it; {@link Verdict#NONE} when null
- * @param isOccasional whether it shows only at times
- * @param locked       the picture proving it locked on this account; null when it is not
+ * @param traits       what it says besides how it acts; {@link Traits#NONE} when null
  * @param looks        the button's other looks, each with what it means
- * @param when         when it is there, for one that comes and goes; null when not known
- * @param repeats      whether the screen shows it more than once: copies a body picks among; a grid always does
+ * @param repeats     whether the screen shows it more than once: copies a body picks among; a grid always does
  * @param cycles       whether each press shows its next look, its picture then {@code looks} in turn
  * @param gesture      how it is pressed; {@link Gesture#CLICK} when null
  * @param hold         how long a {@link Gesture#HOLD} is held; {@link #HOLD_TIME} when null, none for any other
@@ -82,22 +76,11 @@ import java.util.function.BooleanSupplier;
  * @param keeps        the look a run makes it show before anything else, one of its looks; null when any will do
  * @param isMarking    whether it tells its screen: shown in any of its looks while the game shows it
  * @param isAbsent     whether none of its looks shows while the game shows its screen
- * @param failed       why its last press did not take; null when none did
  */
-public record Button(Finder by, boolean isTried, boolean isLeaving, boolean isInfo, Verdict verdict,
-                     boolean isOccasional, ImageTemplate locked, List<Look> looks, BooleanSupplier when,
-                     boolean repeats, boolean cycles, Gesture gesture, Duration hold, Typing typing, Drag drag,
-                     Place place, Grid grid, ImageTemplate keeps, boolean isMarking, boolean isAbsent, String failed)
+public record Button(Finder by, Traits traits, List<Look> looks, boolean repeats, boolean cycles, Gesture gesture,
+                     Duration hold, Typing typing, Drag drag, Place place, Grid grid, ImageTemplate keeps,
+                     boolean isMarking, boolean isAbsent)
         implements Input {
-
-    /** A button whose presses all took, or none was made. */
-    public Button(Finder by, boolean isTried, boolean isLeaving, boolean isInfo, Verdict verdict,
-                  boolean isOccasional, ImageTemplate locked, List<Look> looks, BooleanSupplier when, boolean repeats,
-                  boolean cycles, Gesture gesture, Duration hold, Typing typing, Drag drag, Place place, Grid grid,
-                  ImageTemplate keeps, boolean isMarking, boolean isAbsent) {
-        this(by, isTried, isLeaving, isInfo, verdict, isOccasional, locked, looks, when, repeats, cycles, gesture,
-                hold, typing, drag, place, grid, keeps, isMarking, isAbsent, null);
-    }
 
     /** How long a button held for no time of its own is held: a long press on most phones and games. */
     public static final Duration HOLD_TIME = Duration.ofMillis(800);
@@ -106,10 +89,8 @@ public record Button(Finder by, boolean isTried, boolean isLeaving, boolean isIn
     public static final Duration DRAG_TIME = Duration.ofMillis(400);
 
     public Button {
-        verdict = verdict == null ? Verdict.NONE : verdict;
+        traits = traits == null ? Traits.NONE : traits;
         looks = looks == null ? List.of() : List.copyOf(looks);
-        // When it is there is said only of what comes and goes.
-        isOccasional = isOccasional || when != null;
         // A drag with nowhere to go is none; a drag is its own press: no gesture, nothing typed.
         if (drag != null && drag.onto() == null && drag.into() == null) drag = null;
         if (drag != null) {
@@ -196,8 +177,8 @@ public record Button(Finder by, boolean isTried, boolean isLeaving, boolean isIn
 
     /** A button found by {@code by}, clicked at its best match. */
     public static Button of(Finder by) {
-        return new Button(by, false, false, false, null, false, null, List.of(), null, false, false, null, null,
-                null, null, null, null, null, false, false);
+        return new Button(by, Traits.NONE, List.of(), false, false, null, null, null, null, null, null, null, false,
+                false);
     }
 
     /**
@@ -225,8 +206,8 @@ public record Button(Finder by, boolean isTried, boolean isLeaving, boolean isIn
      */
     public static Button cycling(List<ImageTemplate> looks) {
         List<Look> rest = looks.stream().skip(1).map(look -> Look.of(look, State.NORMAL)).toList();
-        return new Button(looks.isEmpty() ? null : new Finder.Picture(looks.getFirst()), false, false, false, null,
-                false, null, rest, null, false, true, null, null, null, null, null, null, null, false, false);
+        return new Button(looks.isEmpty() ? null : new Finder.Picture(looks.getFirst()), Traits.NONE,
+                rest, false, true, null, null, null, null, null, null, null, false, false);
     }
 
     /** The looks a {@link #cycling} button shows in turn, its usual picture first. */
@@ -240,79 +221,77 @@ public record Button(Finder by, boolean isTried, boolean isLeaving, boolean isIn
     }
 
     @Override
+    public Button with(Traits traits) {
+        return new Button(by, traits, looks, repeats, cycles, gesture, hold, typing, drag, place, grid, keeps,
+                isMarking, isAbsent);
+    }
+
+    @Override
     public Button tried() {
-        return new Button(by, true, isLeaving, isInfo, verdict, isOccasional, locked, looks, when, repeats, cycles,
-                gesture, hold, typing, drag, place, grid, keeps, isMarking, isAbsent, null);
+        return with(traits.tried());
     }
 
     @Override
     public Button failed(String why) {
-        return new Button(by, isTried, isLeaving, isInfo, verdict, isOccasional, locked, looks, when, repeats,
-                cycles, gesture, hold, typing, drag, place, grid, keeps, isMarking, isAbsent, why);
+        return with(traits.failed(why));
     }
 
     @Override
     public Button leaving() {
-        return new Button(by, isTried, true, isInfo, verdict, isOccasional, locked, looks, when, repeats, cycles,
-                gesture, hold, typing, drag, place, grid, keeps, isMarking, isAbsent, failed);
+        return with(traits.leaving());
     }
 
     @Override
     public Button info() {
-        return new Button(by, isTried, isLeaving, true, verdict, isOccasional, locked, looks, when, repeats, cycles,
-                gesture, hold, typing, drag, place, grid, keeps, isMarking, isAbsent, failed);
+        return with(traits.info());
     }
 
     @Override
     public Button never(String why) {
-        return verdict(Verdict.never(why));
+        return with(traits.never(why));
     }
 
     @Override
     public Button free() {
-        return verdict(Verdict.FREE);
+        return with(traits.free());
     }
 
     @Override
     public <G, T> Button spends(Params.Of<G, T> fact) {
-        return verdict(new Verdict.Spends(fact));
+        return with(traits.spends(fact));
     }
 
     @Override
     public Button verdict(Verdict verdict) {
-        return new Button(by, isTried, isLeaving, isInfo, verdict, isOccasional, locked, looks, when, repeats,
-                cycles, gesture, hold, typing, drag, place, grid, keeps, isMarking, isAbsent, failed);
+        return with(traits.verdict(verdict));
     }
 
     @Override
     public Button occasional() {
-        return new Button(by, isTried, isLeaving, isInfo, verdict, true, locked, looks, when, repeats, cycles,
-                gesture, hold, typing, drag, place, grid, keeps, isMarking, isAbsent, failed);
+        return with(traits.occasional());
     }
 
     @Override
     public Button locked(ImageTemplate proof) {
-        return new Button(by, isTried, isLeaving, isInfo, verdict, isOccasional, proof, looks, when, repeats, cycles,
-                gesture, hold, typing, drag, place, grid, keeps, isMarking, isAbsent, failed);
+        return with(traits.locked(proof));
     }
 
     @Override
     public Button when(BooleanSupplier condition) {
-        return new Button(by, isTried, isLeaving, isInfo, verdict, isOccasional, locked, looks, condition, repeats,
-                cycles, gesture, hold, typing, drag, place, grid, keeps, isMarking, isAbsent, failed);
+        return with(traits.when(condition));
     }
 
     /** This button, found by {@code by} instead; every other trait stays. */
     public Button by(Finder by) {
-        return new Button(by, isTried, isLeaving, isInfo, verdict, isOccasional, locked, looks, when, repeats, cycles,
-                gesture, hold, typing, drag, place, grid, keeps, isMarking, isAbsent, failed);
+        return new Button(by, traits, looks, repeats, cycles,
+                gesture, hold, typing, drag, place, grid, keeps, isMarking, isAbsent);
     }
 
     /** This button, also looking as each of {@code looks} says. */
     @Link
     public Button looks(List<Look> looks) {
-        return new Button(by, isTried, isLeaving, isInfo, verdict, isOccasional, locked, looks, when, repeats, cycles,
-                gesture, hold, typing, drag, place, grid, keeps, isMarking, isAbsent, failed);
+        return new Button(by, traits, looks, repeats, cycles,
+                gesture, hold, typing, drag, place, grid, keeps, isMarking, isAbsent);
     }
 
     /**
@@ -322,28 +301,28 @@ public record Button(Finder by, boolean isTried, boolean isLeaving, boolean isIn
      */
     @Link
     public Button keeps(ImageTemplate look) {
-        return new Button(by, isTried, isLeaving, isInfo, verdict, isOccasional, locked, looks, when, repeats, cycles,
-                gesture, hold, typing, drag, place, grid, look, isMarking, isAbsent, failed);
+        return new Button(by, traits, looks, repeats, cycles,
+                gesture, hold, typing, drag, place, grid, look, isMarking, isAbsent);
     }
 
     /** This button, telling its screen: shown in any of its looks while the game shows it. */
     @Link
     public Button marking() {
-        return new Button(by, isTried, isLeaving, isInfo, verdict, isOccasional, locked, looks, when, repeats, cycles,
-                gesture, hold, typing, drag, place, grid, keeps, true, false, failed);
+        return new Button(by, traits, looks, repeats, cycles,
+                gesture, hold, typing, drag, place, grid, keeps, true, false);
     }
 
     /** This button, telling its screen apart from one alike by never showing on it, in any of its looks. */
     @Link
     public Button absent() {
-        return new Button(by, isTried, isLeaving, isInfo, verdict, isOccasional, locked, looks, when, repeats, cycles,
-                gesture, hold, typing, drag, place, grid, keeps, false, true, failed);
+        return new Button(by, traits, looks, repeats, cycles,
+                gesture, hold, typing, drag, place, grid, keeps, false, true);
     }
 
     /** This button, telling nothing of its screen: neither {@link #marking} nor {@link #absent}. */
     public Button unmarked() {
-        return new Button(by, isTried, isLeaving, isInfo, verdict, isOccasional, locked, looks, when, repeats, cycles,
-                gesture, hold, typing, drag, place, grid, keeps, false, false, failed);
+        return new Button(by, traits, looks, repeats, cycles,
+                gesture, hold, typing, drag, place, grid, keeps, false, false);
     }
 
     /** This button, shown more than once on its screen: Claim on each mission card. */
@@ -353,8 +332,8 @@ public record Button(Finder by, boolean isTried, boolean isLeaving, boolean isIn
 
     /** This button, shown more than once on its screen or not. */
     public Button repeats(boolean repeats) {
-        return new Button(by, isTried, isLeaving, isInfo, verdict, isOccasional, locked, looks, when, repeats, cycles,
-                gesture, hold, typing, drag, place, grid, keeps, isMarking, isAbsent, failed);
+        return new Button(by, traits, looks, repeats, cycles,
+                gesture, hold, typing, drag, place, grid, keeps, isMarking, isAbsent);
     }
 
     /**
@@ -362,15 +341,15 @@ public record Button(Finder by, boolean isTried, boolean isLeaving, boolean isIn
      * pressed by a gesture no more.
      */
     public Button gesture(Gesture gesture) {
-        return new Button(by, isTried, isLeaving, isInfo, verdict, isOccasional, locked, looks, when, repeats, cycles,
-                gesture, hold, typing, null, place, grid, keeps, isMarking, isAbsent, failed);
+        return new Button(by, traits, looks, repeats, cycles,
+                gesture, hold, typing, null, place, grid, keeps, isMarking, isAbsent);
     }
 
     /** This button, held down {@code time} then let go: {@code .hold(Duration.ofSeconds(2))}. */
     @Link
     public Button hold(Duration time) {
-        return new Button(by, isTried, isLeaving, isInfo, verdict, isOccasional, locked, looks, when, repeats, cycles,
-                Gesture.HOLD, time, typing, null, place, grid, keeps, isMarking, isAbsent, failed);
+        return new Button(by, traits, looks, repeats, cycles,
+                Gesture.HOLD, time, typing, null, place, grid, keeps, isMarking, isAbsent);
     }
 
     /** This button, dragged onto {@code target}, a picture the screen shows: a card onto its slot. */
@@ -390,8 +369,8 @@ public record Button(Finder by, boolean isTried, boolean isLeaving, boolean isIn
 
     /** This button, dragged as {@code drag} says once pressed, in place of its gesture and typing; null: pressed. */
     public Button drag(Drag drag) {
-        return new Button(by, isTried, isLeaving, isInfo, verdict, isOccasional, locked, looks, when, repeats, cycles,
-                gesture, hold, typing, drag, place, grid, keeps, isMarking, isAbsent, failed);
+        return new Button(by, traits, looks, repeats, cycles,
+                gesture, hold, typing, drag, place, grid, keeps, isMarking, isAbsent);
     }
 
     /** This button, a text field: clicked, then {@code text} typed into it, one of the bot's {@code Texts}. */
@@ -437,15 +416,15 @@ public record Button(Finder by, boolean isTried, boolean isLeaving, boolean isIn
 
     /** This button, typing as {@code typing} says once clicked, a drag clicked again; null: typing nothing. */
     public Button typing(Typing typing) {
-        return new Button(by, isTried, isLeaving, isInfo, verdict, isOccasional, locked, looks, when, repeats, cycles,
-                gesture, hold, typing, typing == null ? drag : null, place, grid, keeps, isMarking, isAbsent, failed);
+        return new Button(by, traits, looks, repeats, cycles,
+                gesture, hold, typing, typing == null ? drag : null, place, grid, keeps, isMarking, isAbsent);
     }
 
     /** This button, only ever found where {@code place} says: the Claim right of a row's title; null: anywhere. */
     @Link
     public Button place(Place place) {
-        return new Button(by, isTried, isLeaving, isInfo, verdict, isOccasional, locked, looks, when, repeats, cycles,
-                gesture, hold, typing, drag, place, grid, keeps, isMarking, isAbsent, failed);
+        return new Button(by, traits, looks, repeats, cycles,
+                gesture, hold, typing, drag, place, grid, keeps, isMarking, isAbsent);
     }
 
     /**
@@ -453,9 +432,8 @@ public record Button(Finder by, boolean isTried, boolean isLeaving, boolean isIn
      * {@link #beside} puts it (else on the anchor), the others as {@code grid} steps; null: one spot.
      */
     public Button grid(Grid grid) {
-        return new Button(by, isTried, isLeaving, isInfo, verdict, isOccasional, locked, looks, when,
-                grid == null && this.grid != null ? false : repeats, cycles, gesture, hold, typing, drag, place,
-                grid, keeps, isMarking, isAbsent, failed);
+        return new Button(by, traits, looks, grid == null && this.grid != null ? false : repeats, cycles, gesture,
+                hold, typing, drag, place, grid, keeps, isMarking, isAbsent);
     }
 
     /** Whether it is pressed beside its picture, an anchor, not on it: a spot, or a grid's cells. */

@@ -17,6 +17,7 @@ import com.botmaker.sdk.api.screens.Scroll;
 import com.botmaker.sdk.api.screens.Scrolling;
 import com.botmaker.sdk.api.screens.Strip;
 import com.botmaker.sdk.api.screens.TextButton;
+import com.botmaker.sdk.api.screens.Traits;
 import com.botmaker.sdk.api.screens.Tree;
 import com.botmaker.sdk.api.screens.Verdict;
 import com.botmaker.sdk.api.vision.ImageTemplate;
@@ -70,8 +71,8 @@ final class Migrations {
     static Scrolling strip(Scroll scroll, List<ImageTemplate> members, boolean isTried, boolean isLeaving,
                            boolean isInfo, Verdict verdict, boolean isOccasional, ImageTemplate locked,
                            BooleanSupplier when, String failed) {
-        return new Scrolling(Area.ofFrame(0, 0, 1, 1), scroll, null, null, 1, 1, false, null, isTried, isLeaving,
-                isInfo, verdict, isOccasional, locked, when, failed, members, null);
+        return new Scrolling(Area.ofFrame(0, 0, 1, 1), scroll, null, null, 1, 1, false, null,
+                new Traits(isTried, isLeaving, isInfo, verdict, isOccasional, locked, when, failed), members, null);
     }
 
     /** {@code Strip.of(scroll, members)}: the area holding them; its traits' calls read the same on an area. */
@@ -95,8 +96,8 @@ final class Migrations {
                           boolean isInfo, Verdict verdict, boolean isOccasional, ImageTemplate locked,
                           BooleanSupplier when, String failed) {
         return new Scrolling(Area.ofFrame(0, 0, 1, 1), isDragged ? Scroll.drag(Order.NORTH, 300,
-                Duration.ofMillis(400)) : Scroll.wheel(-Math.abs(wheel)), Axes.BOTH, null, 1, 1, false, null, isTried, isLeaving,
-                isInfo, verdict, isOccasional, locked, when, failed, nodes, null);
+                Duration.ofMillis(400)) : Scroll.wheel(-Math.abs(wheel)), Axes.BOTH, null, 1, 1, false, null,
+                new Traits(isTried, isLeaving, isInfo, verdict, isOccasional, locked, when, failed), nodes, null);
     }
 
     /**

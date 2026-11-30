@@ -47,22 +47,14 @@ import java.util.function.BooleanSupplier;
  * @param tall         how many of its box's heights its content is down; 1 when not mapped
  * @param isEndless    whether the stitch stopped at its scroll's most steps before it met an end
  * @param element      what finds the list in the screen's tree; null on a target with no tree
- * @param isTried      whether Discovery scrolled it
- * @param isLeaving    whether its parts go to screens mapped already that they are no way into
- * @param isInfo       whether its parts only tell
- * @param verdict      whether a run exploring on its own may press its parts; {@link Verdict#NONE} when null
- * @param isOccasional whether it shows only at times
- * @param locked       the picture proving it locked on this account; null when it is not
- * @param when         when it is there; null when not known
- * @param failed       why its last scroll did not take; null when none did
+ * @param traits       what it says besides how it acts, for its parts; {@link Traits#NONE} when null
  * @param members      the pictures of its buttons not placed in its content yet, looked for by scrolling; none when
  *                     null
  * @param places       where each of its parts sits in its content, by what finds the part, one each; none when null
  */
 public record Scrolling(Area box, Scroll scroll, Axes axes, String content, double wide, double tall,
-                        boolean isEndless, Element element, boolean isTried, boolean isLeaving, boolean isInfo,
-                        Verdict verdict, boolean isOccasional, ImageTemplate locked, BooleanSupplier when,
-                        String failed, List<ImageTemplate> members, List<Inside> places)
+                        boolean isEndless, Element element, Traits traits, List<ImageTemplate> members,
+                        List<Inside> places)
         implements Input {
 
     public Scrolling {
@@ -74,8 +66,7 @@ public record Scrolling(Area box, Scroll scroll, Axes axes, String content, doub
             throw new IllegalArgumentException("An area's content is at least its box each way, not " + wide + " x "
                     + tall);
         }
-        verdict = verdict == null ? Verdict.NONE : verdict;
-        isOccasional = isOccasional || when != null;
+        traits = traits == null ? Traits.NONE : traits;
         members = members == null ? List.of() : List.copyOf(members);
         places = places == null ? List.of() : List.copyOf(places);
         for (int i = 0; i < places.size(); i++) {
@@ -94,50 +85,43 @@ public record Scrolling(Area box, Scroll scroll, Axes axes, String content, doub
 
     /** The area showing in {@code box}, moved by {@code scroll} up and down, its content not mapped yet. */
     public static Scrolling of(Area box, Scroll scroll) {
-        return new Scrolling(box, scroll, null, null, 1, 1, false, null, false, false, false, null, false, null, null,
-                null, null, null);
+        return new Scrolling(box, scroll, null, null, 1, 1, false, null, Traits.NONE, null, null);
     }
 
     /** This area, moving {@code axes}. */
     @Link
     public Scrolling axes(Axes axes) {
-        return new Scrolling(box, scroll, axes, content, wide, tall, isEndless, element, isTried, isLeaving, isInfo,
-                verdict, isOccasional, locked, when, failed, members, places);
+        return new Scrolling(box, scroll, axes, content, wide, tall, isEndless, element, traits, members, places);
     }
 
     /** This area, its whole content stitched into {@code shot}, a path in the bot's resources. */
     @Link
     public Scrolling content(String shot) {
-        return new Scrolling(box, scroll, axes, shot, wide, tall, isEndless, element, isTried, isLeaving, isInfo,
-                verdict, isOccasional, locked, when, failed, members, places);
+        return new Scrolling(box, scroll, axes, shot, wide, tall, isEndless, element, traits, members, places);
     }
 
     /** This area, its content {@code boxes} of its box's widths across. */
     @Link
     public Scrolling wide(double boxes) {
-        return new Scrolling(box, scroll, axes, content, boxes, tall, isEndless, element, isTried, isLeaving, isInfo,
-                verdict, isOccasional, locked, when, failed, members, places);
+        return new Scrolling(box, scroll, axes, content, boxes, tall, isEndless, element, traits, members, places);
     }
 
     /** This area, its content {@code boxes} of its box's heights down. */
     @Link
     public Scrolling tall(double boxes) {
-        return new Scrolling(box, scroll, axes, content, wide, boxes, isEndless, element, isTried, isLeaving, isInfo,
-                verdict, isOccasional, locked, when, failed, members, places);
+        return new Scrolling(box, scroll, axes, content, wide, boxes, isEndless, element, traits, members, places);
     }
 
     /** This area, its stitch stopped at its scroll's most steps before it met an end: a feed, a long log. */
     @Link
     public Scrolling endless() {
-        return new Scrolling(box, scroll, axes, content, wide, tall, true, element, isTried, isLeaving, isInfo,
-                verdict, isOccasional, locked, when, failed, members, places);
+        return new Scrolling(box, scroll, axes, content, wide, tall, true, element, traits, members, places);
     }
 
     /** This area, its list found in the screen's tree by {@code list} too. */
     @Link
     public Scrolling element(Element list) {
-        return new Scrolling(box, scroll, axes, content, wide, tall, isEndless, list, isTried, isLeaving, isInfo,
-                verdict, isOccasional, locked, when, failed, members, places);
+        return new Scrolling(box, scroll, axes, content, wide, tall, isEndless, list, traits, members, places);
     }
 
     /**
@@ -145,8 +129,7 @@ public record Scrolling(Area box, Scroll scroll, Axes axes, String content, doub
      * places it in the content.
      */
     public Scrolling holding(List<ImageTemplate> members) {
-        return new Scrolling(box, scroll, axes, content, wide, tall, isEndless, element, isTried, isLeaving, isInfo,
-                verdict, isOccasional, locked, when, failed, members, places);
+        return new Scrolling(box, scroll, axes, content, wide, tall, isEndless, element, traits, members, places);
     }
 
     /**
@@ -155,8 +138,7 @@ public record Scrolling(Area box, Scroll scroll, Axes axes, String content, doub
      * presses it; a readout is read off the view as it is.
      */
     public Scrolling places(List<Inside> places) {
-        return new Scrolling(box, scroll, axes, content, wide, tall, isEndless, element, isTried, isLeaving, isInfo,
-                verdict, isOccasional, locked, when, failed, members, places);
+        return new Scrolling(box, scroll, axes, content, wide, tall, isEndless, element, traits, members, places);
     }
 
     /**
@@ -170,8 +152,7 @@ public record Scrolling(Area box, Scroll scroll, Axes axes, String content, doub
         else placed.set(had, place);
         List<ImageTemplate> held = place.picture() == null ? members
                 : members.stream().filter(m -> !m.id().equals(place.picture().id())).toList();
-        return new Scrolling(box, scroll, axes, content, wide, tall, isEndless, element, isTried, isLeaving, isInfo,
-                verdict, isOccasional, locked, when, failed, held, placed);
+        return new Scrolling(box, scroll, axes, content, wide, tall, isEndless, element, traits, held, placed);
     }
 
     /** This area without the place of the part {@code element} or {@code picture} finds; unchanged when it has none. */
@@ -196,71 +177,67 @@ public record Scrolling(Area box, Scroll scroll, Axes axes, String content, doub
 
     /** This area, scrolled by {@code scroll}. */
     public Scrolling scroll(Scroll scroll) {
-        return new Scrolling(box, scroll, axes, content, wide, tall, isEndless, element, isTried, isLeaving, isInfo,
-                verdict, isOccasional, locked, when, failed, members, places);
+        return new Scrolling(box, scroll, axes, content, wide, tall, isEndless, element, traits, members, places);
+    }
+
+    @Override
+    public Scrolling with(Traits traits) {
+        return new Scrolling(box, scroll, axes, content, wide, tall, isEndless, element, traits, members, places);
     }
 
     @Override
     public Scrolling tried() {
-        return new Scrolling(box, scroll, axes, content, wide, tall, isEndless, element, true, isLeaving, isInfo,
-                verdict, isOccasional, locked, when, null, members, places);
+        return with(traits.tried());
     }
 
     @Override
     public Scrolling failed(String why) {
-        return new Scrolling(box, scroll, axes, content, wide, tall, isEndless, element, isTried, isLeaving, isInfo,
-                verdict, isOccasional, locked, when, why, members, places);
+        return with(traits.failed(why));
     }
 
     @Override
     public Scrolling leaving() {
-        return new Scrolling(box, scroll, axes, content, wide, tall, isEndless, element, isTried, true, isInfo,
-                verdict, isOccasional, locked, when, failed, members, places);
+        return with(traits.leaving());
     }
 
     @Override
     public Scrolling info() {
-        return new Scrolling(box, scroll, axes, content, wide, tall, isEndless, element, isTried, isLeaving, true,
-                verdict, isOccasional, locked, when, failed, members, places);
+        return with(traits.info());
     }
 
     @Override
     public Scrolling never(String why) {
-        return verdict(Verdict.never(why));
+        return with(traits.never(why));
     }
 
     @Override
     public Scrolling free() {
-        return verdict(Verdict.FREE);
+        return with(traits.free());
     }
 
     @Override
     public <G, T> Scrolling spends(Params.Of<G, T> fact) {
-        return verdict(new Verdict.Spends(fact));
+        return with(traits.spends(fact));
     }
 
     @Override
     public Scrolling verdict(Verdict verdict) {
-        return new Scrolling(box, scroll, axes, content, wide, tall, isEndless, element, isTried, isLeaving, isInfo,
-                verdict, isOccasional, locked, when, failed, members, places);
+        return with(traits.verdict(verdict));
     }
 
     @Override
     public Scrolling occasional() {
-        return new Scrolling(box, scroll, axes, content, wide, tall, isEndless, element, isTried, isLeaving, isInfo,
-                verdict, true, locked, when, failed, members, places);
+        return with(traits.occasional());
     }
 
     @Override
     public Scrolling locked(ImageTemplate proof) {
-        return new Scrolling(box, scroll, axes, content, wide, tall, isEndless, element, isTried, isLeaving, isInfo,
-                verdict, isOccasional, proof, when, failed, members, places);
+        return with(traits.locked(proof));
     }
 
     @Override
     public Scrolling when(BooleanSupplier condition) {
-        return new Scrolling(box, scroll, axes, content, wide, tall, isEndless, element, isTried, isLeaving, isInfo,
-                verdict, isOccasional, locked, condition, failed, members, places);
+        return with(traits.when(condition));
     }
 
     /** Whether its whole content was stitched: a part inside it has a place to be scrolled to. */

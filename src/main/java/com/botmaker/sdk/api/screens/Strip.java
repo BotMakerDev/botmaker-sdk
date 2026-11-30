@@ -24,105 +24,94 @@ import java.util.function.BooleanSupplier;
  * <p>Its traits are its members' defaults: a strip that {@link #occasional is occasional} is one whose members each
  * may be absent. Its {@link #isTried} is the strip's own, scrolled when Discovery tried it.
  *
- * @param scroll       how it is scrolled
- * @param members      the pictures of its buttons, in the strip's order
- * @param isTried      whether Discovery scrolled it
- * @param isLeaving    whether its members go to screens mapped already that they are no way into
- * @param isInfo       whether its members only tell
- * @param verdict      whether a run exploring on its own may press its members; {@link Verdict#NONE} when null
- * @param isOccasional whether its members each show only at times
- * @param locked       the picture proving it locked on this account; null when it is not
- * @param when         when its members are there; null when not known
- * @param failed       why its last press did not take; null when none did
+ * @param scroll  how it is scrolled
+ * @param members the pictures of its buttons, in the strip's order
+ * @param traits  what it says besides how it acts, for its members; {@link Traits#NONE} when null
  * @deprecated since 2026-11-28: a {@link Scrolling} area {@link Scrolling#holding holding} the members, which a run
  *     scrolls to the same way and survey_area places in its content; Studio's upgrade rewrites a strip by the SDK's
  *     {@code @Migrate} rules; the next release deletes it.
  */
 @Deprecated(forRemoval = true)
-public record Strip(Scroll scroll, List<ImageTemplate> members, boolean isTried, boolean isLeaving, boolean isInfo,
-                    Verdict verdict, boolean isOccasional, ImageTemplate locked, BooleanSupplier when, String failed)
-        implements Input {
-
-    /** A strip whose presses all took, or none was made. */
-    public Strip(Scroll scroll, List<ImageTemplate> members, boolean isTried, boolean isLeaving, boolean isInfo,
-                 Verdict verdict, boolean isOccasional, ImageTemplate locked, BooleanSupplier when) {
-        this(scroll, members, isTried, isLeaving, isInfo, verdict, isOccasional, locked, when, null);
-    }
+public record Strip(Scroll scroll, List<ImageTemplate> members, Traits traits) implements Input {
 
     public Strip {
-        verdict = verdict == null ? Verdict.NONE : verdict;
         members = members == null ? List.of() : List.copyOf(members);
-        isOccasional = isOccasional || when != null;
+        traits = traits == null ? Traits.NONE : traits;
     }
 
     /** The buttons {@code members}, by their pictures, scrolled by {@code scroll}. */
     public static Strip of(Scroll scroll, List<ImageTemplate> members) {
-        return new Strip(scroll, members, false, false, false, null, false, null, null);
+        return new Strip(scroll, members, Traits.NONE);
+    }
+
+    @Override
+    public Strip with(Traits traits) {
+        return new Strip(scroll, members, traits);
     }
 
     @Override
     public Strip tried() {
-        return new Strip(scroll, members, true, isLeaving, isInfo, verdict, isOccasional, locked, when, null);
+        return new Strip(scroll, members, traits.tried());
     }
 
     @Override
     public Strip failed(String why) {
-        return new Strip(scroll, members, isTried, isLeaving, isInfo, verdict, isOccasional, locked, when, why);
+        return new Strip(scroll, members, traits.failed(why));
     }
 
     @Override
     public Strip leaving() {
-        return new Strip(scroll, members, isTried, true, isInfo, verdict, isOccasional, locked, when, failed);
+        return new Strip(scroll, members, traits.leaving());
     }
 
     @Override
     public Strip info() {
-        return new Strip(scroll, members, isTried, isLeaving, true, verdict, isOccasional, locked, when, failed);
+        return new Strip(scroll, members, traits.info());
     }
 
     @Override
     public Strip never(String why) {
-        return verdict(Verdict.never(why));
+        return new Strip(scroll, members, traits.never(why));
     }
 
     @Override
     public Strip free() {
-        return verdict(Verdict.FREE);
+        return new Strip(scroll, members, traits.free());
     }
 
     @Override
     public <G, T> Strip spends(Params.Of<G, T> fact) {
-        return verdict(new Verdict.Spends(fact));
+        return new Strip(scroll, members, traits.spends(fact));
     }
 
     @Override
     public Strip verdict(Verdict verdict) {
-        return new Strip(scroll, members, isTried, isLeaving, isInfo, verdict, isOccasional, locked, when, failed);
+        return new Strip(scroll, members, traits.verdict(verdict));
     }
 
     @Override
     public Strip occasional() {
-        return new Strip(scroll, members, isTried, isLeaving, isInfo, verdict, true, locked, when, failed);
+        return new Strip(scroll, members, traits.occasional());
     }
 
     @Override
     public Strip locked(ImageTemplate proof) {
-        return new Strip(scroll, members, isTried, isLeaving, isInfo, verdict, isOccasional, proof, when, failed);
+        return new Strip(scroll, members, traits.locked(proof));
     }
 
     @Override
     public Strip when(BooleanSupplier condition) {
-        return new Strip(scroll, members, isTried, isLeaving, isInfo, verdict, isOccasional, locked, condition, failed);
+        return new Strip(scroll, members, traits.when(condition));
     }
 
     /** This strip, its members {@code members}. */
     public Strip members(List<ImageTemplate> members) {
-        return new Strip(scroll, members, isTried, isLeaving, isInfo, verdict, isOccasional, locked, when, failed);
+        return new Strip(scroll, members, traits);
     }
 
     /** This strip, scrolled by {@code scroll}. */
     public Strip scroll(Scroll scroll) {
-        return new Strip(scroll, members, isTried, isLeaving, isInfo, verdict, isOccasional, locked, when, failed);
+        return new Strip(scroll, members, traits);
     }
 
     /** Whether {@code picture} is one of its members, by its id. */

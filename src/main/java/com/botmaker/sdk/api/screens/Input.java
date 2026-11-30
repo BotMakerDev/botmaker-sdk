@@ -33,20 +33,34 @@ import java.util.function.BooleanSupplier;
  */
 public sealed interface Input extends ScreenPart permits Button, Hotkey, Strip, Tree, Scrolling, Custom {
 
+    /** What it says besides how it acts: tried, leaving, info, verdict, occasional, locked, when, failed. */
+    Traits traits();
+
+    /** This input, saying {@code traits} instead; how it acts stays. */
+    Input with(Traits traits);
+
     /** Whether Discovery tried it and it opened no screen: it changed this one, or nothing visible. */
-    boolean isTried();
+    default boolean isTried() {
+        return traits().isTried();
+    }
 
     /**
      * Whether it goes to a screen mapped already, one it is no way into since that screen is reached otherwise: a
      * Home button deep down. A screen whose every other input opens one is still a menu.
      */
-    boolean isLeaving();
+    default boolean isLeaving() {
+        return traits().isLeaving();
+    }
 
     /** Whether it only tells: help, rules, a leaderboard. Discovery tries it last, and what it opens after the rest. */
-    boolean isInfo();
+    default boolean isInfo() {
+        return traits().isInfo();
+    }
 
     /** Whether a run exploring on its own may press it: free, spending a fact, never, or none said yet. */
-    Verdict verdict();
+    default Verdict verdict() {
+        return traits().verdict();
+    }
 
     /** Why it is never done (it spends premium currency or real money); null when it may be. */
     default String never() {
@@ -64,19 +78,27 @@ public sealed interface Input extends ScreenPart permits Button, Hotkey, Strip, 
     }
 
     /** Whether it shows only at times: a Claim when loot is ready, an event's icon. */
-    boolean isOccasional();
+    default boolean isOccasional() {
+        return traits().isOccasional();
+    }
 
     /** The picture proving it locked on this account; null when it is not. */
-    ImageTemplate locked();
+    default ImageTemplate locked() {
+        return traits().locked();
+    }
 
     /** When it is there, for an occasional one: a method answering whether it is; null when not known. */
-    BooleanSupplier when();
+    default BooleanSupplier when() {
+        return traits().when();
+    }
 
     /**
      * Why its last press did not take, a run's words: {@code "the page answered HTTP 404"}; null when none did. An
      * input that failed is pressed once more by the next run, and its screen is not done until it takes (2026-11-20).
      */
-    String failed();
+    default String failed() {
+        return traits().failed();
+    }
 
     /** This input, tried, opening no screen: its press took, so a failure said before is gone. */
     @Link

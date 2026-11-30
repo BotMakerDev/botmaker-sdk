@@ -1377,8 +1377,7 @@ final class InputInspector {
     /** {@code tree} scrolled as its editor sets it: {@code notches} only by the wheel. */
     static Tree scrolled(Tree tree, TreeScroll kind, int notches) {
         TreeScroll by = kind == null ? TreeScroll.NONE : kind;
-        return new Tree(tree.nodes(), by == TreeScroll.DRAG, by == TreeScroll.WHEEL ? notches : 0, tree.isTried(),
-                tree.isLeaving(), tree.isInfo(), tree.verdict(), tree.isOccasional(), tree.locked(), tree.when());
+        return new Tree(tree.nodes(), by == TreeScroll.DRAG, by == TreeScroll.WHEEL ? notches : 0, tree.traits());
     }
 
     // --- ▶ Try ---

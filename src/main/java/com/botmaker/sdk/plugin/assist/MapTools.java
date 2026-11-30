@@ -27,6 +27,7 @@ import com.botmaker.sdk.api.screens.State;
 import com.botmaker.sdk.api.screens.Strip;
 import com.botmaker.sdk.api.screens.Caption;
 import com.botmaker.sdk.api.screens.Finder;
+import com.botmaker.sdk.api.screens.Traits;
 import com.botmaker.sdk.api.screens.Tree;
 import com.botmaker.sdk.api.screens.Verdict;
 import com.botmaker.sdk.api.screens.Way;
@@ -1904,8 +1905,8 @@ final class MapTools {
         ImageTemplate cut = FxCall.call(() -> ScreenBook.picture(services, picture));
         if (notches == 0) return Button.of(cut);
         Strip strip = Strip.of(Scroll.wheel(notches), List.of(cut));
-        return held.map(button -> (Input) new Strip(strip.scroll(), strip.members(), false, false, button.isInfo(),
-                null, button.isOccasional(), null, button.when())).orElse(strip);
+        return held.map(button -> (Input) new Strip(strip.scroll(), strip.members(), new Traits(false, false,
+                button.isInfo(), null, button.isOccasional(), null, button.when(), null))).orElse(strip);
     }
 
     /** A write's failure, Studio's own refusal or its being busy; empty when written. */

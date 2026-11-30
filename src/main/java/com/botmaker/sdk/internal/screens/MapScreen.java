@@ -429,8 +429,7 @@ public record MapScreen(Setup setup, Map<String, Input> inputs, Map<String, Read
 
     /** {@code area}'s unplaced members as the strip a run scrolls to one of them by: its scroll and its traits. */
     static Strip held(Scrolling area) {
-        return new Strip(area.scroll(), area.members(), area.isTried(), area.isLeaving(), area.isInfo(),
-                area.verdict(), area.isOccasional(), area.locked(), area.when(), area.failed());
+        return new Strip(area.scroll(), area.members(), area.traits());
     }
 
     /** Its trees, by field name. */

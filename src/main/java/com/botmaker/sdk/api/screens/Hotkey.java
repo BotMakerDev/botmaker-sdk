@@ -14,29 +14,13 @@ import java.util.function.BooleanSupplier;
  * Keys a {@link Screen} answers — {@code Hotkey.of(Key.Q)}, or keys pressed together or held,
  * {@code Hotkey.of(Combo.of(Key.CTRL, Key.S))} (2026-10-22).
  *
- * @param combo        the keys pressed together, held as long as the combo says
- * @param isTried      whether Discovery tried it and it opened no screen
- * @param isLeaving    whether it goes to a screen mapped already that it is no way into
- * @param isInfo       whether it only tells
- * @param verdict      whether a run exploring on its own may press it; {@link Verdict#NONE} when null
- * @param isOccasional whether it works only at times
- * @param locked       the picture proving it locked on this account; null when it is not
- * @param when         when it works, for one that comes and goes; null when not known
- * @param failed       why its last press did not take; null when none did
+ * @param combo  the keys pressed together, held as long as the combo says
+ * @param traits what it says besides how it acts; {@link Traits#NONE} when null
  */
-public record Hotkey(Combo combo, boolean isTried, boolean isLeaving, boolean isInfo, Verdict verdict,
-                     boolean isOccasional, ImageTemplate locked, BooleanSupplier when, String failed)
-        implements Input {
-
-    /** A key whose presses all took, or none was made. */
-    public Hotkey(Combo combo, boolean isTried, boolean isLeaving, boolean isInfo, Verdict verdict,
-                  boolean isOccasional, ImageTemplate locked, BooleanSupplier when) {
-        this(combo, isTried, isLeaving, isInfo, verdict, isOccasional, locked, when, null);
-    }
+public record Hotkey(Combo combo, Traits traits) implements Input {
 
     public Hotkey {
-        verdict = verdict == null ? Verdict.NONE : verdict;
-        isOccasional = isOccasional || when != null;
+        traits = traits == null ? Traits.NONE : traits;
     }
 
     /** {@code key} pressed. */
@@ -46,7 +30,7 @@ public record Hotkey(Combo combo, boolean isTried, boolean isLeaving, boolean is
 
     /** {@code combo}'s keys pressed together, held as long as it says. */
     public static Hotkey of(Combo combo) {
-        return new Hotkey(combo, false, false, false, null, false, null, null);
+        return new Hotkey(combo, Traits.NONE);
     }
 
     /** The one key it presses with no hold, as {@link #of(Key)} writes it; null for keys together or held. */
@@ -60,63 +44,68 @@ public record Hotkey(Combo combo, boolean isTried, boolean isLeaving, boolean is
     }
 
     @Override
+    public Hotkey with(Traits traits) {
+        return new Hotkey(combo, traits);
+    }
+
+    @Override
     public Hotkey tried() {
-        return new Hotkey(combo, true, isLeaving, isInfo, verdict, isOccasional, locked, when, null);
+        return new Hotkey(combo, traits.tried());
     }
 
     @Override
     public Hotkey failed(String why) {
-        return new Hotkey(combo, isTried, isLeaving, isInfo, verdict, isOccasional, locked, when, why);
+        return new Hotkey(combo, traits.failed(why));
     }
 
     @Override
     public Hotkey leaving() {
-        return new Hotkey(combo, isTried, true, isInfo, verdict, isOccasional, locked, when, failed);
+        return new Hotkey(combo, traits.leaving());
     }
 
     @Override
     public Hotkey info() {
-        return new Hotkey(combo, isTried, isLeaving, true, verdict, isOccasional, locked, when, failed);
+        return new Hotkey(combo, traits.info());
     }
 
     @Override
     public Hotkey never(String why) {
-        return verdict(Verdict.never(why));
+        return new Hotkey(combo, traits.never(why));
     }
 
     @Override
     public Hotkey free() {
-        return verdict(Verdict.FREE);
+        return new Hotkey(combo, traits.free());
     }
 
     @Override
     public <G, T> Hotkey spends(Params.Of<G, T> fact) {
-        return verdict(new Verdict.Spends(fact));
+        return new Hotkey(combo, traits.spends(fact));
     }
 
     @Override
     public Hotkey verdict(Verdict verdict) {
-        return new Hotkey(combo, isTried, isLeaving, isInfo, verdict, isOccasional, locked, when, failed);
+        return new Hotkey(combo, traits.verdict(verdict));
     }
 
     @Override
     public Hotkey occasional() {
-        return new Hotkey(combo, isTried, isLeaving, isInfo, verdict, true, locked, when, failed);
+        return new Hotkey(combo, traits.occasional());
     }
 
     @Override
     public Hotkey locked(ImageTemplate proof) {
-        return new Hotkey(combo, isTried, isLeaving, isInfo, verdict, isOccasional, proof, when, failed);
+        return new Hotkey(combo, traits.locked(proof));
     }
 
     @Override
     public Hotkey when(BooleanSupplier condition) {
-        return new Hotkey(combo, isTried, isLeaving, isInfo, verdict, isOccasional, locked, condition, failed);
+        return new Hotkey(combo, traits.when(condition));
     }
 
     /** This hotkey, pressing {@code combo} instead. */
     public Hotkey combo(Combo combo) {
-        return new Hotkey(combo, isTried, isLeaving, isInfo, verdict, isOccasional, locked, when, failed);
+        return new Hotkey(combo, traits);
     }
 
     @Override

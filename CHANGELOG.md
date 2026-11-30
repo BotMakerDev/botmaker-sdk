@@ -19,6 +19,13 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **`Traits`: what every input says besides how it acts, in one record** (2026-11-30). `Button`, `Hotkey`, `Scrolling`,
+  `Custom` and the deprecated `Strip` and `Tree` each hold one `Traits` (tried, leaving, info, verdict, occasional,
+  locked, when, failed) in place of eight components, so a trait is written once. `Input` gains `traits()` and
+  `with(Traits)`; `isTried()`, `verdict()`, `locked()` and the rest still read the same, and `.leaving()`,
+  `.never(…)`, `.when(…)` and the other chain calls are unchanged, so a bot's Java reads as before. Only code that
+  called a record's canonical constructor with the eight traits (`new Hotkey(combo, false, …)`) changes.
+
 - **`Finder`: one answer to how a part is found** (2026-11-30, spec `2026-11-30-screen-model-design.md`). `Mark`,
   `Button`, `TextButton`, `Readout` and `Scrolling` each say it with `by()`: a picture, words, a node of the app's tree,
   a spot beside another finder, or an area. `Button` and `Mark` now hold it (`Button.picture()`, `beside()`, `element()`
