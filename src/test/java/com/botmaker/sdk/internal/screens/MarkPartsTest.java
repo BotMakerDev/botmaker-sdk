@@ -8,11 +8,9 @@ import com.botmaker.sdk.api.geometry.Rect;
 import com.botmaker.sdk.api.input.Combo;
 import com.botmaker.sdk.api.screens.Button;
 import com.botmaker.sdk.api.screens.Caption;
-import com.botmaker.sdk.api.screens.Element;
 import com.botmaker.sdk.api.screens.Gesture;
 import com.botmaker.sdk.api.screens.Look;
 import com.botmaker.sdk.api.screens.Mark;
-import com.botmaker.sdk.api.screens.Setup;
 import com.botmaker.sdk.api.screens.State;
 import com.botmaker.sdk.api.text.TextResult;
 import com.botmaker.sdk.api.text.Words;
@@ -28,7 +26,6 @@ import java.util.Optional;
 import java.util.Set;
 
 import static com.botmaker.sdk.internal.screens.MapFixtures.click;
-import static com.botmaker.sdk.internal.screens.MapFixtures.marks;
 import static com.botmaker.sdk.internal.screens.MapFixtures.picture;
 import static com.botmaker.sdk.internal.screens.MapFixtures.screen;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -121,19 +118,6 @@ class MarkPartsTest {
         assertFalse(on(set, Set.of(), ""));
     }
 
-    /** A setup's old markers move to parts: the input showing one marks, the rest become Marks; the lists empty. */
-    @Test
-    void oldMarkersMoveToParts() {
-        MapScreen home = screen(Setup.named("Home").markers(marks("battle", "logo")).absent(marks("close_x")),
-                click("battle"));
-        assertTrue(MarkParts.old(home));
-        MapScreen moved = MarkParts.move(home);
-        assertFalse(MarkParts.old(moved));
-        assertTrue(moved.setup().markers().isEmpty() && moved.setup().absent().isEmpty());
-        assertTrue(((Button) moved.inputs().get("battle")).isMarking(), "the button showing it marks");
-        assertTrue(Markers.of(home).same(Markers.of(moved)), "the screen is told as before");
-    }
-
     /** A marking button that comes and goes is in no set, yet a screen written back as parts keeps it marking. */
     @Test
     void aMarkingButtonThatComesAndGoesStaysMarkingWhenWrittenBack() {
@@ -142,13 +126,6 @@ class MarkPartsTest {
         assertTrue(((Button) written.inputs().get("claim")).isMarking());
         assertTrue(((Button) written.inputs().get("hero")).isMarking());
         assertEquals(Set.of("hero"), Markers.of(written).keys());
-    }
-
-    /** An element marker found by its words is named by them, not {@code input}. */
-    @Test
-    void anElementMarkIsNamedByItsWords() {
-        MapScreen policy = screen(Setup.named("Policy").elements(List.of(Element.byText(Words.of("Privacy Policy")))));
-        assertEquals(Set.of("privacyPolicy"), MarkParts.move(policy).marks().keySet());
     }
 
     /** Two screens told by the same parts are said; a part they share, on its own, is not. */

@@ -134,7 +134,7 @@ class MarkersTest {
     /** A marking button that comes and goes tells nothing while it is away, so it is never required. */
     @Test
     void aMarkingInputThatComesAndGoesIsNotRequired() {
-        MapScreen home = screen(Setup.named("Home").markers(marks("home_title")), click("hero").marking(),
+        MapScreen home = screen(marks("home_title"), Setup.named("Home"), click("hero").marking(),
                 click("claim").marking().occasional(), click("guild").marking().when(() -> true),
                 click("offer").absent().occasional());
         Markers markers = Markers.of(home);
@@ -156,7 +156,7 @@ class MarkersTest {
         };
         BufferedImage frame = game.look().orElseThrow();
         Markers settings = new Markers(marks("menu_frame"), List.of(), List.of(SETTINGS));
-        Markers notProfile = Markers.of(screen(Setup.named("Settings").markers(marks("menu_frame")))
+        Markers notProfile = Markers.of(screen(marks("menu_frame"), Setup.named("Settings"))
                 .withMark("not_profile", Mark.of(PROFILE).absent()));
 
         assertEquals(Answer.UNKNOWN, game.shows(SETTINGS, frame));
@@ -173,7 +173,7 @@ class MarkersTest {
         Button skillsTab = click("skills_tab").looks(List.of(Look.of(picture("skills_tab_on"), State.SELECTED),
                 Look.of(picture("skills_tab_new"), MapFixtures.BADGE)));
         Map<String, MapScreen> screens = new LinkedHashMap<>();
-        screens.put("HERO", screen(Setup.named("Hero").markers(marks("hero_title")), gearTab, skillsTab,
+        screens.put("HERO", screen(marks("hero_title"), Setup.named("Hero"), gearTab, skillsTab,
                 click("info")));
         screens.put("GEAR", screen(Setup.named("Gear").from(ref("HERO", "gear_tab")).tab()));
         screens.put("SKILLS", screen(Setup.named("Skills").from(ref("HERO", "skills_tab")).tab()));

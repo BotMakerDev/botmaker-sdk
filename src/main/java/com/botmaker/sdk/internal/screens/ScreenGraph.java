@@ -925,7 +925,7 @@ public final class ScreenGraph {
             if (input instanceof Button button && is(button.picture(), id)) gone.add(field);
         });
         MapScreen now = screen.setup(s -> {
-            Setup kept = s.markers(butPicture(s.markers(), id)).absent(butPicture(s.absent(), id));
+            Setup kept = s;
             // A way back of the picture's, or one naming a field that goes with it: the default one, then.
             if (kept.back() instanceof Button back && (is(back.picture(), id) || named(back, gone))) {
                 kept = kept.back(null);

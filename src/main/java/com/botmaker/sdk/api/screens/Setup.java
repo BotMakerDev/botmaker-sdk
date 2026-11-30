@@ -3,11 +3,9 @@
 
 package com.botmaker.sdk.api.screens;
 
-import com.botmaker.plugin.api.meta.Migrate;
 import com.botmaker.plugin.api.value.Link;
 import com.botmaker.sdk.api.geometry.Point;
 import com.botmaker.sdk.api.signin.Refusal;
-import com.botmaker.sdk.api.vision.ImageTemplate;
 
 import java.time.Duration;
 import java.util.ArrayList;
@@ -15,13 +13,13 @@ import java.util.List;
 import java.util.function.BooleanSupplier;
 
 /**
- * Everything about a {@link Screen} but its inputs, as its {@link Screen#setup} returns it: its {@link #markers},
- * the {@link #from way in} that made it known, any {@link #alsoFrom other way}, its {@link #back way out}, its
+ * Everything about a {@link Screen} but its inputs and its marks, as its {@link Screen#setup} returns it: the
+ * {@link #from way in} that made it known, any {@link #alsoFrom other way}, its {@link #back way out}, its
  * {@link #variants looks}, and what automating it taught: its {@link #notes}, how far it got ({@link #reached}) and
  * what it still {@link #owes}.
  *
  * <pre>{@code
- * return Setup.named("Campaign").markers(List.of(Pictures.CAMPAIGN_TITLE)).from(HOME.campaign)
+ * return Setup.named("Campaign").from(HOME.campaign)
  *         .back(CAMPAIGN.close).notes("Loot fills over 8 h; Claim takes it.").reached(Reached.SURVEYED);
  * }</pre>
  *
@@ -30,15 +28,12 @@ import java.util.function.BooleanSupplier;
  * (what automating it taught). The accessors a flat record had ({@link #from()}, {@link #loads()}, {@link #notes()},
  * {@link #isPopup()}…) read through them (2026-11-30, the user's call).
  *
- * <p>The game shows a screen when every one of its {@link #markers} shows and none of its {@link #absent} pictures
- * does. One picture is enough when only this screen shows it; a screen that shares its title or its frame with
- * another (a window's tabs, a dialog of one style) is told by a set, or by a button that is missing (the user's call,
- * 2026-10-16). Words it shows tell it too ({@link #texts}), read only once its pictures say it may be this screen:
- * reading text costs many times a picture's look (2026-10-22).
+ * <p>What tells the game is on a screen is its parts that mark ({@link Mark}, or an input that is {@code .marking()}),
+ * not its setup: every one of them shows and none of its absent ones does (2026-10-16, 2026-11-02).
  *
  * <p>The screens are a graph, and its tree is the {@code from} of each: a screen names the input it is reached
  * through, never the screens it leads to. A {@link #popup} opens on its own (a reward, a level up) and is in no tree:
- * it has markers and a way out only. The {@link #start start screen} is the one the game opens on, its loading
+ * it has marks and a way out only. The {@link #start start screen} is the one the game opens on, its loading
  * screen: it has no way in, and the screen after it follows {@link #after on its own} (the user's call, 2026-10-18).
  * So does the screen after a transition, Battle {@code .after(ENTERING_BATTLE)}: a splash, a loading screen between
  * two others, each a screen of its own that the next follows, given its {@link #loads} to show.
@@ -58,11 +53,6 @@ import java.util.function.BooleanSupplier;
  * reads.
  *
  * @param name     the name the game shows for it, in plain words
- * @param markers  pictures that all show while the game shows this screen; empty until one is cut
- * @param absent   pictures none of which shows while the game shows this screen
- * @param texts    words that all show while the game shows this screen, each read in its area: what tells apart
- *                 screens whose pictures are alike, or one with no picture of its own (2026-10-22)
- * @param elements the app's elements that all show in the screen's tree while it shows this screen (2026-10-31)
  * @param kind     what kind of screen it is: a page, the start, a popup, or one inside another ({@link Kind})
  * @param access   how it is reached and left ({@link Ways}): the way in that made it known, other ways in, the way out
  * @param variants its looks, each with its own markers: the event screen dressed for an event
@@ -74,8 +64,7 @@ import java.util.function.BooleanSupplier;
  *                 no website (2026-11-18, spec {@code 2026-11-18-web-discovery-design.md})
  * @param examples paths its route was seen at, at most {@value #EXAMPLES}; a walk opens the first to reach it
  */
-public record Setup(String name, List<ImageTemplate> markers, List<ImageTemplate> absent, List<Caption> texts,
-                    List<Element> elements, Kind kind, Ways access, List<ScreenVariant> variants, RunBehaviour run,
+public record Setup(String name, Kind kind, Ways access, List<ScreenVariant> variants, RunBehaviour run,
                     ExploreNotes explore, String route, List<String> examples) {
 
     /** How many of its route's pages a screen keeps ({@link #examples}). */
@@ -87,15 +76,7 @@ public record Setup(String name, List<ImageTemplate> markers, List<ImageTemplate
      */
     public static final Duration LOADS = Duration.ofSeconds(60);
 
-    /** Why the old markers have no rule: a rule cannot add a field to the screen's class (2026-11-02). */
-    private static final String MOVED = "markers are parts: a Mark field, or an input's .marking()/.absent(); "
-            + "Studio moves them when it saves a screen, or all at once with edit_map move_markers";
-
     public Setup {
-        markers = markers == null ? List.of() : List.copyOf(markers);
-        absent = absent == null ? List.of() : List.copyOf(absent);
-        texts = texts == null ? List.of() : List.copyOf(texts);
-        elements = elements == null ? List.of() : List.copyOf(elements);
         kind = kind == null ? Kind.PAGE : kind;
         access = access == null ? Ways.NONE : access;
         variants = variants == null ? List.of() : List.copyOf(variants);
@@ -107,8 +88,7 @@ public record Setup(String name, List<ImageTemplate> markers, List<ImageTemplate
 
     /** A screen called {@code name}, nothing known of it yet. */
     public static Setup named(String name) {
-        return new Setup(name, List.of(), List.of(), List.of(), List.of(), Kind.PAGE, Ways.NONE, List.of(),
-                RunBehaviour.NONE, ExploreNotes.NONE, null, List.of());
+        return new Setup(name, Kind.PAGE, Ways.NONE, List.of(), RunBehaviour.NONE, ExploreNotes.NONE, null, List.of());
     }
 
     // ---- derived readers: what a flat record answered ----
@@ -211,66 +191,24 @@ public record Setup(String name, List<ImageTemplate> markers, List<ImageTemplate
     // ---- chain ----
 
     private Setup with(Kind kind) {
-        return new Setup(name, markers, absent, texts, elements, kind, access, variants, run, explore, route, examples);
+        return new Setup(name, kind, access, variants, run, explore, route, examples);
     }
 
     private Setup with(Ways access) {
-        return new Setup(name, markers, absent, texts, elements, kind, access, variants, run, explore, route, examples);
+        return new Setup(name, kind, access, variants, run, explore, route, examples);
     }
 
     private Setup with(RunBehaviour run) {
-        return new Setup(name, markers, absent, texts, elements, kind, access, variants, run, explore, route, examples);
+        return new Setup(name, kind, access, variants, run, explore, route, examples);
     }
 
     private Setup with(ExploreNotes explore) {
-        return new Setup(name, markers, absent, texts, elements, kind, access, variants, run, explore, route, examples);
+        return new Setup(name, kind, access, variants, run, explore, route, examples);
     }
 
     /** This screen, the game showing it as {@code name}. */
     public Setup name(String name) {
-        return new Setup(name, markers, absent, texts, elements, kind, access, variants, run, explore, route, examples);
-    }
-
-    /**
-     * This screen, told by {@code markers}: all of them show while the game shows it. Was how a screen was told: its
-     * parts that mark tell it now, a {@link Mark} or an input that is {@code .marking()}.
-     */
-    @Link
-    @Deprecated(forRemoval = true)
-    @Migrate.Dropped(MOVED)
-    public Setup markers(List<ImageTemplate> markers) {
-        return new Setup(name, markers, absent, texts, elements, kind, access, variants, run, explore, route, examples);
-    }
-
-    /** This screen, told apart by {@code absent}: none of them shows while the game shows it. Parts are {@code .absent()} now. */
-    @Link
-    @Deprecated(forRemoval = true)
-    @Migrate.Dropped(MOVED)
-    public Setup absent(List<ImageTemplate> absent) {
-        return new Setup(name, markers, absent, texts, elements, kind, access, variants, run, explore, route, examples);
-    }
-
-    /**
-     * This screen, told by {@code texts} too: all of them show, each in its area, while the game shows it. A
-     * {@code Mark.of(Caption)} or a text button that is {@code .marking()} tells it now.
-     */
-    @Link
-    @Deprecated(forRemoval = true)
-    @Migrate.Dropped(MOVED)
-    public Setup texts(List<Caption> texts) {
-        return new Setup(name, markers, absent, texts, elements, kind, access, variants, run, explore, route, examples);
-    }
-
-    /**
-     * This screen, told by {@code elements} too: each found in the screen's tree, once or more, while the app shows
-     * it. A tree is read once per look, so they cost little beside a picture. A {@code Mark.of(Element)}, or a button or
-     * readout of an element that is {@code .marking()}, tells it now.
-     */
-    @Link
-    @Deprecated(forRemoval = true)
-    @Migrate.Dropped(MOVED)
-    public Setup elements(List<Element> elements) {
-        return new Setup(name, markers, absent, texts, elements, kind, access, variants, run, explore, route, examples);
+        return new Setup(name, kind, access, variants, run, explore, route, examples);
     }
 
     /** This screen, made known through {@code via}, an input of another screen: {@code HOME.market}. */
@@ -328,7 +266,7 @@ public record Setup(String name, List<ImageTemplate> markers, List<ImageTemplate
     /** This screen, looking as each of {@code variants} at times. */
     @Link
     public Setup variants(List<ScreenVariant> variants) {
-        return new Setup(name, markers, absent, texts, elements, kind, access, variants, run, explore, route, examples);
+        return new Setup(name, kind, access, variants, run, explore, route, examples);
     }
 
     /** This screen, opening on its own: a reward, a level up, an offer. It is no start screen, panel or tab then. */
@@ -498,7 +436,7 @@ public record Setup(String name, List<ImageTemplate> markers, List<ImageTemplate
      */
     @Link
     public Setup route(String pattern) {
-        return new Setup(name, markers, absent, texts, elements, kind, access, variants, run, explore, pattern, examples);
+        return new Setup(name, kind, access, variants, run, explore, pattern, examples);
     }
 
     /**
@@ -507,17 +445,12 @@ public record Setup(String name, List<ImageTemplate> markers, List<ImageTemplate
      */
     @Link
     public Setup examples(List<String> paths) {
-        return new Setup(name, markers, absent, texts, elements, kind, access, variants, run, explore, route, paths);
+        return new Setup(name, kind, access, variants, run, explore, route, paths);
     }
 
-    /** Whether it has a marker to tell it by: a picture, words, or, for a tab, its button picked. */
+    /** Whether its setup tells it: a tab, by its button picked, or a website's page, by its route. Its parts tell it too. */
     public boolean hasMarker() {
-        return !markers.isEmpty() || !texts.isEmpty() || !elements.isEmpty() || isTab() || route != null;
-    }
-
-    /** Its first marker, the picture that stands for it on a card or a button; null when it has none. */
-    public ImageTemplate firstMarker() {
-        return markers.isEmpty() ? null : markers.getFirst();
+        return isTab() || route != null;
     }
 
     /** Its ways in: its {@code from}, then each {@code alsoFrom}. */

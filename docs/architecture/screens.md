@@ -14,9 +14,9 @@ The game's structure lives in the bot, as Java: the `Screens` class beside `Sdk.
 - **A screen is told by its parts that mark** (2026-11-02): a field `Mark.of(picture | Caption | Element)`, or an
   input or element readout made `.marking()`; a part `.absent()` never shows while it does. A marking button is
   found by any of its looks, so one shown dimmed or Disabled still tells its screen. A part two screens share is no
-  problem: the set tells a screen. `Markers.of` merges the parts with the setup's old lists, which are deprecated and
-  moved to parts on any save (`MarkParts.move`) or all at once by `edit_map` `move_markers`, each new `Mark` named from
-  its picture, words or element's words (`MapScreen.fieldFor`, which keeps a camelCase name's words). `MarkerSets` says, in
+  problem: the set tells a screen. `Markers.of` merges the parts and nothing else: the setup's old lists (`markers`, `absent`, `texts`,
+  `elements`) and `edit_map` `move_markers` were deleted (2026-11-30). A new `Mark` is named from its picture, words or
+  element's words (`MapScreen.fieldFor`, which keeps a camelCase name's words). `MarkerSets` says, in
   `read_map`, two screens with equal sets and a set inside another with no absent part between them, naming the part
   to add. A look's (`ScreenVariant`) markers are still lists.
 - **An app's screens are marked by elements first** (2026-11-27): an app lays itself out by density, and a density

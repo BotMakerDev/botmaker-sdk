@@ -133,7 +133,7 @@ class ElementSavesTest {
         assertEquals(List.of(), planned.constants());
         assertSame(held, planned.parts().getFirst().element());
         MapScreen settings = ElementSaves.withParts(MapScreen.of(Setup.named("Settings")), planned.parts());
-        assertEquals(List.of(held), settings.setup().elements(), "a marker");
+        assertEquals(List.of(held), settings.marks().values().stream().map(m -> m.element()).toList(), "a marker");
         assertEquals(settings, ElementSaves.withParts(settings, planned.parts()), "told by it once");
     }
 

@@ -10,6 +10,7 @@ import com.botmaker.sdk.api.screens.ButtonState;
 import com.botmaker.sdk.api.screens.Custom;
 import com.botmaker.sdk.api.screens.Hotkey;
 import com.botmaker.sdk.api.screens.Input;
+import com.botmaker.sdk.api.screens.Mark;
 import com.botmaker.sdk.api.screens.Setup;
 import com.botmaker.sdk.api.screens.Scrolling;
 import com.botmaker.sdk.api.screens.Strip;
@@ -75,6 +76,18 @@ public final class MapFixtures {
         Map<String, Input> fields = new LinkedHashMap<>();
         for (Input input : inputs) fields.put(fieldOf(input), input);
         return new MapScreen(setup, fields);
+    }
+
+    /** A screen of {@code setup} told by {@code marks}, each a {@code Mark} field {@code mark_<id>}, holding {@code inputs}. */
+    public static MapScreen screen(List<ImageTemplate> marks, Setup setup, Input... inputs) {
+        return told(marks, screen(setup, inputs));
+    }
+
+    /** {@code screen} told by {@code marks} too, each a {@code Mark} field {@code mark_<id>}. */
+    public static MapScreen told(List<ImageTemplate> marks, MapScreen screen) {
+        MapScreen now = screen;
+        for (ImageTemplate mark : marks) now = now.withMark("mark_" + mark.id(), Mark.of(mark));
+        return now;
     }
 
     /** A screen called {@code name} holding {@code inputs}. */

@@ -17,6 +17,7 @@ import com.botmaker.sdk.api.screens.Navigate;
 import com.botmaker.sdk.api.screens.Pick;
 import com.botmaker.sdk.api.screens.Screen;
 import com.botmaker.sdk.api.screens.Scroll;
+import com.botmaker.sdk.api.screens.Mark;
 import com.botmaker.sdk.api.screens.Setup;
 import com.botmaker.sdk.api.screens.Strip;
 import com.botmaker.sdk.api.vision.ImageTemplate;
@@ -143,9 +144,10 @@ class ScreenEditorsTest {
     @Test
     void the_picker_lists_the_maps_screens_in_order_and_its_popups_only_when_asked() {
         Map<String, MapScreen> screens = new LinkedHashMap<>();
-        screens.put("HOME", MapScreen.of(Setup.named("Home").markers(List.of(new ImageTemplate("images/home_map.png")))));
-        screens.put("REWARD", MapScreen.of(Setup.named("Reward")
-                .markers(List.of(new ImageTemplate("images/reward.png"))).popup()));
+        screens.put("HOME", MapScreen.of(Setup.named("Home"))
+                .withMark("homeMap", Mark.of(new ImageTemplate("images/home_map.png"))));
+        screens.put("REWARD", MapScreen.of(Setup.named("Reward").popup())
+                .withMark("reward", Mark.of(new ImageTemplate("images/reward.png"))));
         screens.put("CAMPAIGN", MapScreen.of(Setup.named("Campaign").from(BotConstants.input("HOME", "campaign"))));
 
         ScreenGraph graph = ScreenGraph.of(screens);

@@ -8,6 +8,7 @@ import com.botmaker.sdk.api.console.Debug;
 import com.botmaker.sdk.api.capture.CaptureSource;
 import com.botmaker.sdk.api.capture.Source;
 import com.botmaker.sdk.api.screens.Button;
+import com.botmaker.sdk.api.screens.Mark;
 import com.botmaker.sdk.api.screens.Setup;
 import com.botmaker.sdk.api.vision.ImageFinder;
 import com.botmaker.sdk.api.vision.ImageTemplate;
@@ -115,8 +116,8 @@ class DebugTraceTest {
         Path closeFile = dir.resolve("trace_close.png");
         ImageIO.write(patch, "png", closeFile.toFile());
         Map<String, MapScreen> screens = new LinkedHashMap<>();
-        screens.put("OFFER", MapScreen.of(Setup.named("Offer").markers(List.of(offer))
-                .back(Button.of(new ImageTemplate(closeFile.toString()))).popup()));
+        screens.put("OFFER", MapScreen.of(Setup.named("Offer")
+                .back(Button.of(new ImageTemplate(closeFile.toString()))).popup()).withMark("offer", Mark.of(offer)));
         ScreenMaps.use(ScreenGraph.of(screens));
         BufferedImage popup = noise();
         popup.getGraphics().drawImage(ImageIO.read(dir.resolve("trace_probe.png").toFile()), 40, 40, null);

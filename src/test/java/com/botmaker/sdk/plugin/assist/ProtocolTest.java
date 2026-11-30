@@ -51,13 +51,13 @@ class ProtocolTest {
     /** Home, its Quests and Tavern each opened and finished, and an Offer popup. */
     private static ScreenGraph finished() {
         Map<String, MapScreen> screens = new LinkedHashMap<>();
-        screens.put("HOME", MapFixtures.screen(Setup.named("Home").markers(marks("home")).allCut(),
+        screens.put("HOME", MapFixtures.screen(marks("home"), Setup.named("Home").allCut(),
                 Button.of(picture("quests")), Button.of(picture("tavern"))));
-        screens.put("QUESTS", MapFixtures.screen(Setup.named("Quests").markers(marks("quests_title"))
+        screens.put("QUESTS", MapFixtures.screen(marks("quests_title"), Setup.named("Quests")
                 .from(BotConstants.input("HOME", "quests")).allCut(), Button.of(picture("claim")).tried()));
-        screens.put("TAVERN", MapFixtures.screen(Setup.named("Tavern").markers(marks("tavern_title"))
+        screens.put("TAVERN", MapFixtures.screen(marks("tavern_title"), Setup.named("Tavern")
                 .from(BotConstants.input("HOME", "tavern")).allCut(), Button.of(picture("drink")).tried()));
-        screens.put("OFFER", MapScreen.of(Setup.named("Offer").markers(marks("offer")).popup()));
+        screens.put("OFFER", MapFixtures.screen(marks("offer"), Setup.named("Offer").popup()));
         return ScreenGraph.of(screens);
     }
 

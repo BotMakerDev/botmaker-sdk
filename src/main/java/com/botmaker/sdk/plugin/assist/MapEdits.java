@@ -288,10 +288,6 @@ final class MapEdits {
                    @Describe(value = "", optional = true) String text) implements Edit {
     }
 
-    @Describe("setup markers made parts, all screens")
-    record MoveMarkers(@Describe(value = "", optional = true) String screen) implements Edit {
-    }
-
     @Describe("learn a fit which_screen proposes")
     record LearnShade(@Describe(value = "", optional = true) String screen, String fit,
                       @Describe(value = "", optional = true) String state)
@@ -371,11 +367,6 @@ final class MapEdits {
         try {
             // Off the FX thread: what tells a screen apart is matched over every other screen's shot first.
             if (edit instanceof AddMarker || edit instanceof RemoveMarker) return marker(edit, context);
-            if (edit instanceof MoveMarkers) {
-                return FxCall.call(() -> said(ScreenBook.moveMarkers(context.services())
-                        .map(why -> ScreenEdits.NOT_WRITTEN + why)
-                        .orElse("Every screen is told by its parts: what a setup named moved to marks and marking inputs.")));
-            }
             if (edit instanceof SetClue clue) return FxCall.call(() -> said(ElementClues.containing(context.services(),
                     clue.element(), clue.text())));
             if (edit instanceof LearnInteractions on) {
@@ -514,7 +505,6 @@ final class MapEdits {
             case NewScreen opened -> newScreen(opened, graph, screen, context);
             case AddMarker ignored -> marker(edit, context);
             case RemoveMarker ignored -> marker(edit, context);
-            case MoveMarkers ignored -> AgentReply.refused("move_markers runs on the whole map.");
             case SetClue ignored -> AgentReply.refused("set_clue changes an element, on every screen.");
             case LearnShade ignored -> AgentReply.refused("learn_shade runs on the whole bot.");
             case LearnInteractions ignored -> AgentReply.refused("learn_interactions acts on the game.");

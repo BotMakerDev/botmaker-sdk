@@ -16,6 +16,7 @@ import com.botmaker.sdk.api.vision.ImageTemplateGroup;
 import com.botmaker.sdk.api.vision.ImageWaiter;
 import com.botmaker.sdk.api.vision.MatchResult;
 import com.botmaker.sdk.api.vision.Matches;
+import com.botmaker.sdk.api.screens.Mark;
 import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
 import com.botmaker.sdk.internal.screens.ScreenMaps;
@@ -150,9 +151,9 @@ class PopupGuardTest {
     /** Home, and the offer popup closed by its close button. */
     private ScreenGraph withOffer() {
         Map<String, MapScreen> screens = new LinkedHashMap<>();
-        screens.put("HOME", MapScreen.of(Setup.named("Home").markers(List.of(home))));
-        screens.put("OFFER", MapScreen.of(Setup.named("Offer").markers(List.of(offer)).back(Button.of(close))
-                .popup()));
+        screens.put("HOME", MapScreen.of(Setup.named("Home")).withMark("home", Mark.of(home)));
+        screens.put("OFFER", MapScreen.of(Setup.named("Offer").back(Button.of(close)).popup())
+                .withMark("offer", Mark.of(offer)));
         return ScreenGraph.of(screens);
     }
 
@@ -241,8 +242,9 @@ class PopupGuardTest {
     @Test
     void anOverlayTheMapLacksIsClearedByTheMapsCloseButtons() {
         Map<String, MapScreen> screens = new LinkedHashMap<>();
-        screens.put("HOME", MapScreen.of(Setup.named("Home").markers(List.of(home))));
-        screens.put("SHOP", MapScreen.of(Setup.named("Shop").markers(List.of(absent)).back(Button.of(close))));
+        screens.put("HOME", MapScreen.of(Setup.named("Home")).withMark("home", Mark.of(home)));
+        screens.put("SHOP", MapScreen.of(Setup.named("Shop").back(Button.of(close)))
+                .withMark("absent", Mark.of(absent)));
         BufferedImage overlay = frame(false);
         draw(overlay, "close", CLOSE_AT);
         Game game = play(ScreenGraph.of(screens), overlay, CLOSE_AT);

@@ -9,6 +9,7 @@ import com.botmaker.sdk.api.screens.Button;
 import com.botmaker.sdk.api.screens.Element;
 import com.botmaker.sdk.api.text.Words;
 import com.botmaker.sdk.api.screens.Look;
+import com.botmaker.sdk.api.screens.Mark;
 import com.botmaker.sdk.api.screens.Node;
 import com.botmaker.sdk.api.screens.Readout;
 import com.botmaker.sdk.api.screens.ScreenVariant;
@@ -52,9 +53,9 @@ class MapReportTest {
     @Test
     void anAppsElementsAreItsMarkerAndNoMissingPicture() {
         Map<String, MapScreen> screens = new LinkedHashMap<>();
-        screens.put("CONSENT", screen(Setup.named("Consent").elements(List.of(Element.byLabel(
-                Words.of("User Agreement")))).start(), Button.of(Element.byText(Words.of("Confirm"))
-                .shot("elements/confirm.png")).free()));
+        screens.put("CONSENT", screen(Setup.named("Consent").start(), Button.of(Element.byText(Words.of("Confirm"))
+                .shot("elements/confirm.png")).free())
+                .withMark("userAgreement", Mark.of(Element.byLabel(Words.of("User Agreement")))));
         ScreenGraph graph = ScreenGraph.of(screens);
         String text = MapReport.text(graph, Map.of(), id -> false, id -> false, id -> false, "CONSENT");
         assertTrue(text.contains("marker element \"User Agreement\""), text);
@@ -64,14 +65,14 @@ class MapReportTest {
 
     private static Map<String, MapScreen> screens() {
         Map<String, MapScreen> screens = new LinkedHashMap<>();
-        screens.put("HOME", screen(Setup.named("Home").markers(marks("home")), click("tavern"),
+        screens.put("HOME", screen(marks("home"), Setup.named("Home"), click("tavern"),
                 click("event").occasional()));
-        screens.put("TAVERN", screen(Setup.named("Tavern").markers(marks("tavern_title")).from(ref("HOME", "tavern"))
+        screens.put("TAVERN", screen(marks("tavern_title"), Setup.named("Tavern").from(ref("HOME", "tavern"))
                         .back(ref("TAVERN", "close")),
                 click("market"), click("play").tried(), click("close")));
-        screens.put("MARKET", screen(Setup.named("Market").markers(marks("market_title")).from(ref("TAVERN", "market")),
+        screens.put("MARKET", screen(marks("market_title"), Setup.named("Market").from(ref("TAVERN", "market")),
                 click("gems").never("spends gems")));
-        screens.put("REWARD", screen(Setup.named("Reward").markers(marks("reward")).back(click("claim_inline"))
+        screens.put("REWARD", screen(marks("reward"), Setup.named("Reward").back(click("claim_inline"))
                 .popup()));
         return screens;
     }
@@ -101,7 +102,7 @@ class MapReportTest {
     @Test
     void readMapNamesEachInputsStatus() {
         Map<String, MapScreen> screens = screens();
-        screens.put("MARKET", screen(Setup.named("Market").markers(marks("market_title")).from(ref("TAVERN", "market")),
+        screens.put("MARKET", screen(marks("market_title"), Setup.named("Market").from(ref("TAVERN", "market")),
                 click("gems").never("spends gems"), click("buy").failed("no reply"), click("sort")));
         String text = MapReport.text(ScreenGraph.of(screens), Map.of(), NAMED::contains, id -> true, id -> true,
                 "MARKET");
@@ -117,7 +118,7 @@ class MapReportTest {
     void theNextScreenIsTheRunsWhileARunIsLive() {
         // Home's tavern and Market's gems: Home is the shallowest not done, Market where a run stands.
         Map<String, MapScreen> screens = screens();
-        screens.put("MARKET", screen(Setup.named("Market").markers(marks("market_title")).from(ref("TAVERN", "market")),
+        screens.put("MARKET", screen(marks("market_title"), Setup.named("Market").from(ref("TAVERN", "market")),
                 click("sort").free()));
         ScreenGraph graph = ScreenGraph.of(screens);
         assertEquals("Next to explore: Home, the shallowest screen not done.", MapReport.next(graph, Optional.empty()));
@@ -153,7 +154,7 @@ class MapReportTest {
     void aPopupWithNoWayOutIsSaid() {
         // Logging in: a loading popup with no input, where a walk stopped and read_map said nothing (2026-11-09).
         Map<String, MapScreen> screens = screens();
-        screens.put("LOADING", screen(Setup.named("Logging in").markers(marks("reward")).popup()));
+        screens.put("LOADING", screen(marks("reward"), Setup.named("Logging in").popup()));
         List<String> problems = MapReport.problems(ScreenGraph.of(screens), id -> true, id -> true, "LOADING");
         assertEquals(List.of("Logging in: a popup with no way out mapped, so a walk that meets it stops unless the "
                 + "usual close button shows: map its close button, or set_kind screen when it goes by itself."),
@@ -191,8 +192,9 @@ class MapReportTest {
         Readout rows = Readout.element(Element.byId("title")).fields(new ShapeField(
                 ScreenTypes.component("Shapes.RecentApp::name"), Readout.element(Element.byId("title"))));
         Map<String, MapScreen> screens = new LinkedHashMap<>();
-        screens.put("SETTINGS", screen(Setup.named("Settings").elements(List.of(Element.byLabel(
-                Words.of("Recent apps")))).start()).withReadout("recentAppRows", rows));
+        screens.put("SETTINGS", screen(Setup.named("Settings").start())
+                .withMark("recentApps", Mark.of(Element.byLabel(Words.of("Recent apps"))))
+                .withReadout("recentAppRows", rows));
         String text = MapReport.text(ScreenGraph.of(screens), Map.of(), id -> true, id -> true, id -> true, null);
         assertTrue(text.contains("  reads recentAppRows: rows {\"shape\":\"RecentApp\",\"each\":"), text);
         assertTrue(text.contains("\"fields\":{\"name\":"), text);
@@ -249,7 +251,7 @@ class MapReportTest {
     @Test
     void aScreenNoWayReachesIsSaid() {
         Map<String, MapScreen> screens = screens();
-        screens.put("LOST", screen(Setup.named("Lost").markers(marks("gems")).from(ref("NOWHERE", "tavern"))));
+        screens.put("LOST", screen(marks("gems"), Setup.named("Lost").from(ref("NOWHERE", "tavern"))));
         List<String> problems = MapReport.problems(ScreenGraph.of(screens), NAMED::contains, id -> true, "LOST");
         assertEquals(List.of("Lost: no way from Home reaches it, so a run cannot go there."), problems);
     }
@@ -261,7 +263,7 @@ class MapReportTest {
                 Node.of(picture("health")).after(List.of(picture("damage")))
                         .beside(List.of(Beside.of(picture("damage"), 1.2, -0.6))),
                 Node.of(picture("speed")).after(List.of(picture("health"))))).dragged();
-        screens.put("RESEARCH", screen(Setup.named("Research").markers(marks("research")).from(ref("HOME", "tavern")),
+        screens.put("RESEARCH", screen(marks("research"), Setup.named("Research").from(ref("HOME", "tavern")),
                 click("damage"), click("health").looks(List.of(Look.of(picture("health_max"), MapFixtures.MAXED))),
                 click("speed"), tree));
         ScreenGraph graph = ScreenGraph.of(screens).withClose(click("close_x"));
@@ -284,9 +286,9 @@ class MapReportTest {
      */
     @Test
     void anAppIsAMapThatFindsSomethingByAnElement() {
-        ScreenGraph game = ScreenGraph.of(Map.of("HOME", screen(Setup.named("Home").markers(marks("home")),
+        ScreenGraph game = ScreenGraph.of(Map.of("HOME", screen(marks("home"), Setup.named("Home"),
                 Button.of(picture("play")))));
-        ScreenGraph app = ScreenGraph.of(Map.of("HOME", screen(Setup.named("Home").markers(marks("home")))
+        ScreenGraph app = ScreenGraph.of(Map.of("HOME", screen(marks("home"), Setup.named("Home"))
                 .withInput("wifi", Button.of(Element.byId("wifi")))));
 
         assertFalse(MapReport.usesTree(game));

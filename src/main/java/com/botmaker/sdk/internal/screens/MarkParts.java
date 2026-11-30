@@ -11,7 +11,6 @@ import com.botmaker.sdk.api.screens.Input;
 import com.botmaker.sdk.api.screens.Mark;
 import com.botmaker.sdk.api.screens.Readout;
 import com.botmaker.sdk.api.screens.ScreenPart;
-import com.botmaker.sdk.api.screens.Setup;
 import com.botmaker.sdk.api.screens.State;
 import com.botmaker.sdk.api.vision.ImageTemplate;
 
@@ -22,28 +21,14 @@ import java.util.Map;
 
 /**
  * What tells a screen, written as its parts (2026-11-02): a part that tells it already keeps doing so, a button, text
- * button or readout of the same picture, words or element is marked, and anything left is a new {@link Mark}. A
- * setup naming its markers the old way ({@code Setup.markers}, {@code absent}, {@code texts}, {@code elements}) is
- * moved so whenever 🗺 Screens or the assistant saves the screen.
+ * button or readout of the same picture, words or element is marked, and anything left is a new {@link Mark}.
  */
 public final class MarkParts {
 
     private MarkParts() {}
 
-    /** Whether {@code screen}'s setup still names what tells it, the way parts replace. */
-    @SuppressWarnings("removal")
-    public static boolean old(MapScreen screen) {
-        Setup s = screen.setup();
-        return !s.markers().isEmpty() || !s.absent().isEmpty() || !s.texts().isEmpty() || !s.elements().isEmpty();
-    }
-
-    /** {@code screen} with what its setup names moved to its parts; itself when its setup names none. */
-    public static MapScreen move(MapScreen screen) {
-        return old(screen) ? toldBy(screen, Markers.of(screen, null)) : screen;
-    }
-
     /**
-     * {@code screen} told by {@code now} and nothing else, as parts: its setup names no marker after. A part is kept,
+     * {@code screen} told by {@code now} and nothing else, as parts. A part is kept,
      * marked, made absent or unmarked; a mark nothing holds is dropped. A group of pictures no button has is lost, as
      * no mark is found by any of several pictures; a tab's picked button is its way in's, never written.
      */
@@ -55,7 +40,6 @@ public final class MarkParts {
      * {@link #toldBy(MapScreen, Markers)} for a tab told by {@code tab} picked, null for none: what that button adds
      * to the set, its picked looks, is the tab's and never a part of the screen.
      */
-    @SuppressWarnings("removal")
     public static MapScreen toldBy(MapScreen screen, Markers now, Button tab) {
         Left left = new Left(now);
         if (tab != null) {
@@ -68,8 +52,7 @@ public final class MarkParts {
         parts.forEach((field, part) -> {
             if (left.keeps(part)) settled.put(field, part);
         });
-        MapScreen next = new MapScreen(screen.setup().markers(List.of()).absent(List.of()).texts(List.of())
-                .elements(List.of()), Map.of(), Map.of(), Map.of(), screen.actions());
+        MapScreen next = new MapScreen(screen.setup(), Map.of(), Map.of(), Map.of(), screen.actions());
         for (Map.Entry<String, ScreenPart> e : parts.entrySet()) {
             ScreenPart part = settled.containsKey(e.getKey()) ? e.getValue() : left.claim(e.getValue());
             next = switch (part) {

@@ -196,11 +196,10 @@ public record MapScreen(Setup setup, Map<String, Input> inputs, Map<String, Read
     }
 
     /**
-     * The picture that stands for it on a card or a button: its setup's first marker, else its first part that marks
-     * by a picture; null when none does.
+     * The picture that stands for it on a card or a button: its first part that marks by a picture; null when none
+     * does.
      */
     public ImageTemplate firstMarker() {
-        if (setup.firstMarker() != null) return setup.firstMarker();
         Markers own = Markers.of(this);
         if (!own.shown().isEmpty()) return own.shown().getFirst();
         return own.either().isEmpty() ? null : own.either().getFirst().getFirst();

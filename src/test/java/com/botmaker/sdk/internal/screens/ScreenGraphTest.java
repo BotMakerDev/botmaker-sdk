@@ -57,12 +57,12 @@ class ScreenGraphTest {
      */
     private static Map<String, MapScreen> firestone() {
         Map<String, MapScreen> screens = new LinkedHashMap<>();
-        screens.put("HOME", screen(Setup.named("Home").markers(marks("home")), click("campaign"), click("engineer"),
+        screens.put("HOME", screen(marks("home"), Setup.named("Home"), click("campaign"), click("engineer"),
                 click("gold")));
-        screens.put("CAMPAIGN", screen(Setup.named("Campaign").markers(marks("campaign_title"))
+        screens.put("CAMPAIGN", screen(marks("campaign_title"), Setup.named("Campaign")
                         .from(ref("HOME", "campaign")),
                 click("claim").tried(), click("map"), click("gems").never("spends gems")));
-        screens.put("MAP", screen(Setup.named("Map").markers(marks("map_title")).from(ref("CAMPAIGN", "map")),
+        screens.put("MAP", screen(marks("map_title"), Setup.named("Map").from(ref("CAMPAIGN", "map")),
                 key(Key.ESCAPE).tried()));
         screens.put("ENGINEER", screen(Setup.named("Engineer").from(ref("HOME", "engineer"))));
         return screens;
@@ -71,7 +71,8 @@ class ScreenGraphTest {
     @Test
     void aScreensPicturesAreItsMarkerItsInputsTheirLocksAndItsWayBackEachOnce() {
         Map<String, MapScreen> screens = firestone();
-        screens.put("CAMPAIGN", screen(screens.get("CAMPAIGN").setup().back(click("close_x")), click("claim"),
+        screens.put("CAMPAIGN", screen(marks("campaign_title"), screens.get("CAMPAIGN").setup().back(click("close_x")),
+                click("claim"),
                 click("arena").locked(picture("padlock")), key(Key.ESCAPE)));
         ScreenGraph graph = ScreenGraph.of(screens);
 
@@ -93,8 +94,9 @@ class ScreenGraphTest {
     void aScreensLooksAreItsToo_andAPictureGoingTakesItOffTheScreenButNotOffAWayIn() {
         Map<String, MapScreen> screens = firestone();
         Button claim = click("claim").looks(List.of(Look.of(picture("claim_badge"), MapFixtures.BADGE)));
-        screens.put("CAMPAIGN", screen(screens.get("CAMPAIGN").setup().variants(List.of(ScreenVariant.named("Halloween")
-                .markers(marks("pumpkin")).inputs(List.of(ref("CAMPAIGN", "candy"))))), claim, click("map"),
+        screens.put("CAMPAIGN", screen(marks("campaign_title"), screens.get("CAMPAIGN").setup()
+                .variants(List.of(ScreenVariant.named("Halloween").markers(marks("pumpkin"))
+                        .inputs(List.of(ref("CAMPAIGN", "candy"))))), claim, click("map"),
                 click("candy").occasional()));
         ScreenGraph graph = ScreenGraph.of(screens);
 
@@ -229,7 +231,7 @@ class ScreenGraphTest {
     @Test
     void aScreenOfOnlyNeverAndLockedInputsIsDone() {
         Map<String, MapScreen> screens = firestone();
-        screens.put("SHOP", screen(Setup.named("Shop").markers(marks("shop_title")).from(ref("HOME", "gold"))
+        screens.put("SHOP", screen(marks("shop_title"), Setup.named("Shop").from(ref("HOME", "gold"))
                 .allCut(), click("buy_gems").never("real money"), click("vip").locked(picture("padlock"))));
         ScreenGraph graph = ScreenGraph.of(screens);
 
@@ -405,7 +407,7 @@ class ScreenGraphTest {
     @Test
     void untaggedListsOnlyInputsWithNoVerdict() {
         Map<String, MapScreen> screens = firestone();
-        screens.put("HOME", screen(Setup.named("Home").markers(marks("home")), click("campaign").free(),
+        screens.put("HOME", screen(marks("home"), Setup.named("Home"), click("campaign").free(),
                 click("engineer"), click("gold").info(), click("chest").spends(ScreenTypes.fact("Progress::gems")),
                 Strip.of(Scroll.wheel(-5), marks("engineer")).free()));
         ScreenGraph graph = ScreenGraph.of(screens);
@@ -577,7 +579,7 @@ class ScreenGraphTest {
     @Test
     void aPopupIsNoScreenToExploreNext() {
         Map<String, MapScreen> screens = new LinkedHashMap<>(upMap(click("mail").tried()).screens());
-        screens.put("OFFER", screen(Setup.named("Offer").markers(marks("offer")).popup(), click("buy")));
+        screens.put("OFFER", screen(marks("offer"), Setup.named("Offer").popup(), click("buy")));
         assertEquals(Optional.empty(), ScreenGraph.of(screens).nextToExplore());
     }
 
@@ -615,10 +617,10 @@ class ScreenGraphTest {
     /** Home ▸ Campaign ▸ Map, each tried out but Home's {@code mail}. */
     private static ScreenGraph upMap(Input mail) {
         Map<String, MapScreen> screens = new LinkedHashMap<>();
-        screens.put("HOME", screen(Setup.named("Home").markers(marks("home")), click("campaign"), mail));
-        screens.put("CAMPAIGN", screen(Setup.named("Campaign").markers(marks("campaign_title"))
+        screens.put("HOME", screen(marks("home"), Setup.named("Home"), click("campaign"), mail));
+        screens.put("CAMPAIGN", screen(marks("campaign_title"), Setup.named("Campaign")
                 .from(ref("HOME", "campaign")), click("map"), click("claim").tried()));
-        screens.put("MAP", screen(Setup.named("Map").markers(marks("map_title")).from(ref("CAMPAIGN", "map")),
+        screens.put("MAP", screen(marks("map_title"), Setup.named("Map").from(ref("CAMPAIGN", "map")),
                 click("x").tried()));
         return ScreenGraph.of(allCut(screens));
     }
@@ -636,12 +638,12 @@ class ScreenGraphTest {
      */
     static Map<String, MapScreen> loading() {
         Map<String, MapScreen> screens = new LinkedHashMap<>();
-        screens.put("LOADING", screen(Setup.named("Loading").markers(marks("loading")).start()));
-        screens.put("HOME", screen(Setup.named("Home").markers(marks("home")).after(BotConstants.screen("LOADING")),
+        screens.put("LOADING", screen(marks("loading"), Setup.named("Loading").start()));
+        screens.put("HOME", screen(marks("home"), Setup.named("Home").after(BotConstants.screen("LOADING")),
                 click("fight")));
-        screens.put("ENTERING", screen(Setup.named("Entering battle").markers(marks("entering"))
+        screens.put("ENTERING", screen(marks("entering"), Setup.named("Entering battle")
                 .from(ref("HOME", "fight")).loads(Duration.ofSeconds(30))));
-        screens.put("BATTLE", screen(Setup.named("Battle").markers(marks("battle"))
+        screens.put("BATTLE", screen(marks("battle"), Setup.named("Battle")
                 .after(BotConstants.screen("ENTERING"))));
         return screens;
     }
@@ -652,15 +654,15 @@ class ScreenGraphTest {
      */
     static Map<String, MapScreen> fight() {
         Map<String, MapScreen> screens = new LinkedHashMap<>();
-        screens.put("HOME", screen(Setup.named("Home").markers(marks("home")), click("fight"))
+        screens.put("HOME", screen(marks("home"), Setup.named("Home"), click("fight"))
                 .withReadout("gold", Readout.digits(MapFixtures.area(10, 10, 80, 20), new DigitSet("digits/gold"))));
-        screens.put("BATTLE", screen(Setup.named("Battle").markers(marks("battle")).from(ref("HOME", "fight"))
+        screens.put("BATTLE", screen(marks("battle"), Setup.named("Battle").from(ref("HOME", "fight"))
                 .loads(Duration.ofSeconds(30))));
-        screens.put("VICTORY", screen(Setup.named("Victory").markers(marks("victory"))
+        screens.put("VICTORY", screen(marks("victory"), Setup.named("Victory")
                 .after(BotConstants.screen("BATTLE"))));
-        screens.put("DEFEAT", screen(Setup.named("Defeat").markers(marks("defeat"))
+        screens.put("DEFEAT", screen(marks("defeat"), Setup.named("Defeat")
                 .after(BotConstants.screen("BATTLE"))));
-        screens.put("OFFER", screen(Setup.named("Offer").markers(marks("offer")).back(click("close_x")).popup()));
+        screens.put("OFFER", screen(marks("offer"), Setup.named("Offer").back(click("close_x")).popup()));
         return screens;
     }
 
@@ -717,9 +719,9 @@ class ScreenGraphTest {
                 "Battle goes back to Home, which opened Entering battle");
         assertEquals(Optional.of("HOME"), graph.home());
         Map<String, MapScreen> splash = loading();
-        splash.put("SPLASH", screen(Setup.named("Splash").markers(marks("splash"))
+        splash.put("SPLASH", screen(marks("splash"), Setup.named("Splash")
                 .after(BotConstants.screen("LOADING"))));
-        splash.put("HOME", screen(Setup.named("Home").markers(marks("home")).after(BotConstants.screen("SPLASH")),
+        splash.put("HOME", screen(marks("home"), Setup.named("Home").after(BotConstants.screen("SPLASH")),
                 click("fight")));
         assertEquals(Optional.of("HOME"), ScreenGraph.of(splash).home(), "through Splash");
         assertEquals(Optional.of("HOME"), ScreenGraph.of(firestone()).home(), "no start screen: the root");

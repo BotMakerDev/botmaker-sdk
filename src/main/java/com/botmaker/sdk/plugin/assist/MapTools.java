@@ -1272,9 +1272,11 @@ final class MapTools {
             return FxCall.call(() -> {
                 ImageTemplate cut = ScreenBook.picture(services, picture);
                 if (at.starts()) {
-                    Setup setup = Setup.named(at.name()).markers(List.of(cut));
+                    Setup setup = Setup.named(at.name());
+                    MapScreen added = MapScreen.of(at.popup() ? setup.popup() : setup);
                     Optional<String> failed = ScreenBook.add(services, at.constant(),
-                            MapScreen.of(at.popup() ? setup.popup() : setup));
+                            added.withMark(added.fieldFor(cut.id()),
+                            com.botmaker.sdk.api.screens.Mark.of(cut)));
                     return failed.map(why -> " It could not be added to the map: " + why).orElse(" Added "
                             + at.name() + " to the map as Screens." + at.constant() + ", this its marker" + (at.popup()
                             ? "; a popup: cut its close button with back true, as a walk presses no key."

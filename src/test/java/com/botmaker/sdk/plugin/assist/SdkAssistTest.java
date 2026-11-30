@@ -614,7 +614,7 @@ class SdkAssistTest {
     @Test
     void aPictureOnlyTheMapUsesLeavesItWithItsFile() {
         ImageTemplate ore = new ImageTemplate(TemplateLibrary.pathForName("ore"));
-        put("HOME", MapFixtures.screen(Setup.named("Home").markers(List.of(ore)), Button.of(ore)));
+        put("HOME", MapFixtures.screen(List.of(ore), Setup.named("Home"), Button.of(ore)));
         host.uses.put("ORE", List.of(new PluginValues.Use(Path.of("Screens.java"), 40, "helper(Pictures.ORE);")));
 
         AgentReply kept = run("edit_pictures", "action", "delete", "picture", "ore");
@@ -1419,9 +1419,8 @@ class SdkAssistTest {
         BufferedImage sign = noise(SIZE, SIZE, 99);
         TemplateLibrary.saveTemplate(resources, sign, "guild");
         put("HOME", screen("HOME").withInput("home", Button.of(screen("HOME").firstMarker())));
-        put("GUILD", MapScreen.of(Setup.named("Guild")
-                .markers(List.of(new ImageTemplate(TemplateLibrary.pathForName("guild"))))
-                .from(BotConstants.input("HOME", "home"))));
+        put("GUILD", MapFixtures.told(List.of(new ImageTemplate(TemplateLibrary.pathForName("guild"))),
+                MapScreen.of(Setup.named("Guild").from(BotConstants.input("HOME", "home")))));
         BufferedImage guild = noise(WATCHED.width(), WATCHED.height(), 23);
         guild.getGraphics().drawImage(sign, 10, 10, null);
         agent.frame = guild;
@@ -1580,7 +1579,7 @@ class SdkAssistTest {
     @Test
     void aCustomInputIsTheBotsAndNoToolTriesIt() {
         ImageTemplate title = new ImageTemplate(TemplateLibrary.pathForName("title"));
-        put("HOME", MapFixtures.screen(Setup.named("Home").markers(List.of(title)),
+        put("HOME", MapFixtures.screen(List.of(title), Setup.named("Home"),
                 Custom.of(ScreenTypes.method("Puzzles::solve"))));
 
         Custom held = assertInstanceOf(Custom.class, input("HOME", "custom"));
@@ -1600,7 +1599,7 @@ class SdkAssistTest {
     void aFieldTypesAParameterOrASecret() {
         ImageTemplate title = new ImageTemplate(TemplateLibrary.pathForName("title"));
         ImageTemplate email = new ImageTemplate(TemplateLibrary.pathForName("email"));
-        put("HOME", MapFixtures.screen(Setup.named("Home").markers(List.of(title)), Button.of(email).free()));
+        put("HOME", MapFixtures.screen(List.of(title), Setup.named("Home"), Button.of(email).free()));
 
         assertTrue(run("edit_map", "screen", "Home", "action", "set_input", "picture", "email",
                 "types", "x", "typesParameter", "Login::email").isRefused(), "one source");
@@ -1638,7 +1637,7 @@ class SdkAssistTest {
     void theMapIsEditedByHand() {
         ImageTemplate ore = new ImageTemplate(TemplateLibrary.pathForName("ore"));
         Button click = Button.of(ore);
-        put("HOME", MapFixtures.screen(Setup.named("Home").markers(List.of(ore)), click));
+        put("HOME", MapFixtures.screen(List.of(ore), Setup.named("Home"), click));
 
         assertEquals("Noted: ore.", ScreenEdits.setInput(host, "HOME", "ore", click.tried()));
         assertTrue(input("HOME", "ore").isTried());
@@ -1751,10 +1750,10 @@ class SdkAssistTest {
         for (String name : List.of("gem", "tab", "coin", "close", "lock")) {
             TemplateLibrary.saveTemplate(resources, patch(), name);
         }
-        put("HOME", MapFixtures.screen(Setup.named("Home").markers(marks("ore"))
+        put("HOME", MapFixtures.screen(marks("ore"), Setup.named("Home")
                         .variants(List.of(ScreenVariant.named("Event").markers(marks("coin")))),
                 Button.of(picture("gem")), Hotkey.of(Key.named("Q").orElseThrow()), Button.of(picture("tab"))));
-        put("SHOP", MapFixtures.screen(Setup.named("Shop").markers(marks("coin")).from(BotConstants.input("HOME", "key_q")),
+        put("SHOP", MapFixtures.screen(marks("coin"), Setup.named("Shop").from(BotConstants.input("HOME", "key_q")),
                 Button.of(picture("close")), Button.of(picture("coin"))));
         put("MINE", MapScreen.of(Setup.named("Mine").from(BotConstants.input("HOME", "gem"))
                 .alsoFrom(List.of(Way.of(BotConstants.input("SHOP", "coin"))))));
@@ -1859,7 +1858,7 @@ class SdkAssistTest {
     /** edit_map's start screen, the screen after it on its own, and how long it may take (2026-10-18). */
     @Test
     void editMapMakesTheStartScreenAndTheScreenAfterIt() {
-        put("HOME", MapFixtures.screen(Setup.named("Home").markers(marks("ore")), Button.of(picture("gem"))));
+        put("HOME", MapFixtures.screen(marks("ore"), Setup.named("Home"), Button.of(picture("gem"))));
         put("MINE", MapScreen.of(Setup.named("Mine").from(BotConstants.input("HOME", "gem"))));
 
         assertTrue(text(run("edit_map", "action", "set_kind", "screen", "Loading", "as", "start"))
@@ -1905,7 +1904,7 @@ class SdkAssistTest {
     /** edit_map set_kind panel: a screen opened by an input of another, shown inside it (2026-10-18). */
     @Test
     void editMapMakesAPanelOfTheScreenItOpensFrom() {
-        put("HOME", MapFixtures.screen(Setup.named("Home").markers(marks("ore")), Button.of(picture("gem"))));
+        put("HOME", MapFixtures.screen(marks("ore"), Setup.named("Home"), Button.of(picture("gem"))));
         put("UPGRADE", MapScreen.of(Setup.named("Upgrade").from(BotConstants.input("HOME", "gem"))));
 
         assertEquals("A panel of Home now.", text(run("edit_map", "screen", "Upgrade", "action", "set_kind",
@@ -1943,7 +1942,7 @@ class SdkAssistTest {
      */
     @Test
     void aReadoutIsMeasuredFromItsAnchorOnTheScreenshot() {
-        put("HOME", MapFixtures.screen(Setup.named("Home").markers(marks("ore"))));
+        put("HOME", MapFixtures.screen(marks("ore"), Setup.named("Home")));
         agent.frame = withPatchAt(120, 80);
         assertFalse(run("screenshot").isRefused());
         // ore shows at 120,80 (48x48): the box starts 60 px right of it, 96x24.
@@ -1966,9 +1965,9 @@ class SdkAssistTest {
     /** set_verdict judges inputs of several screens in one call, or none of them when one is wrong. */
     @Test
     void setVerdictTagsSeveral() {
-        put("HOME", MapFixtures.screen(Setup.named("Home").markers(marks("ore")), Button.of(picture("tab")),
+        put("HOME", MapFixtures.screen(marks("ore"), Setup.named("Home"), Button.of(picture("tab")),
                 Button.of(picture("chest")), Hotkey.of(Key.ESCAPE)));
-        put("SHOP", MapFixtures.screen(Setup.named("Shop").markers(marks("shop")), Button.of(picture("buy"))));
+        put("SHOP", MapFixtures.screen(marks("shop"), Setup.named("Shop"), Button.of(picture("buy"))));
         host.parameters.add(ParameterWrite.of("Progress", "gems", 0));
 
         AgentReply wrong = run("edit_map", "action", "set_verdict", "screen", "Home", "inputs", List.of(
@@ -2023,7 +2022,7 @@ class SdkAssistTest {
 
     @Test
     void aFactIsAddedTestedListedAndForgotten() {
-        put("HOME", MapFixtures.screen(Setup.named("Home").markers(marks("ore")), Button.of(picture("tab")))
+        put("HOME", MapFixtures.screen(marks("ore"), Setup.named("Home"), Button.of(picture("tab")))
                 .withReadout("gold", Readout.digits(MapFixtures.area(0, 0, 10, 10), new DigitSet("digits/gold"))));
 
         assertTrue(run("edit_map", "screen", "Home", "action", "input_when", "picture", "tab", "fact",
@@ -2094,7 +2093,7 @@ class SdkAssistTest {
     @Test
     void editMapMakesAStripOfTheScreensButtons() throws IOException {
         for (String name : List.of("tavern", "campaign", "mail")) TemplateLibrary.saveTemplate(resources, patch(), name);
-        put("HOME", MapFixtures.screen(Setup.named("Home").markers(marks("ore")), Button.of(picture("tavern")),
+        put("HOME", MapFixtures.screen(marks("ore"), Setup.named("Home"), Button.of(picture("tavern")),
                 Button.of(picture("campaign")), Button.of(picture("mail")), Hotkey.of(Key.named("Q").orElseThrow())));
 
         AgentReply listed = run("edit_map", "screen", "Home", "action", "group", "members",
@@ -2125,7 +2124,7 @@ class SdkAssistTest {
     @Test
     void editMapMakesATreeOfTheScreensButtonsAndLinksItsNodes() throws IOException {
         for (String name : List.of("damage", "health", "speed")) TemplateLibrary.saveTemplate(resources, patch(), name);
-        put("TREE", MapFixtures.screen(Setup.named("Tree").markers(marks("ore")), Button.of(picture("damage")),
+        put("TREE", MapFixtures.screen(marks("ore"), Setup.named("Tree"), Button.of(picture("damage")),
                 Button.of(picture("health")), Button.of(picture("speed"))));
         // A tree that fits on the screen is still a tree, whose nodes are linked.
         AgentReply fits = run("edit_map", "screen", "Tree", "action", "group", "kind", "tree", "members",
@@ -2188,6 +2187,8 @@ class SdkAssistTest {
                 TestContexts.row(Object.class, "").withValue(input)));
         screen.readouts().forEach((field, readout) -> host.set("screen_map").put(constant + "." + field,
                 TestContexts.row(Object.class, "").withValue(readout)));
+        screen.marks().forEach((field, mark) -> host.set("screen_map").put(constant + "." + field,
+                TestContexts.row(Object.class, "").withValue(mark)));
     }
 
     @Test
@@ -2229,7 +2230,7 @@ class SdkAssistTest {
     @Test
     void aPressServingAGoalIsWrittenAsTheScreensField() {
         ImageTemplate ore = new ImageTemplate(TemplateLibrary.pathForName("ore"));
-        put("HOME", MapFixtures.screen(Setup.named("Home").markers(List.of(ore)), Button.of(ore)));
+        put("HOME", MapFixtures.screen(List.of(ore), Setup.named("Home"), Button.of(ore)));
         assertFalse(plan("edit_goals", "action", "fact", "goal", "GOT",
                 "fact", "Progress::gold", "test", "at_least", "limit", "1").isRefused());
 

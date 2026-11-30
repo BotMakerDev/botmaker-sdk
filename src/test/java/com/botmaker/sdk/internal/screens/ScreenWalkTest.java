@@ -15,6 +15,7 @@ import com.botmaker.sdk.api.screens.Custom;
 import com.botmaker.sdk.api.screens.Element;
 import com.botmaker.sdk.api.screens.Gesture;
 import com.botmaker.sdk.api.screens.Input;
+import com.botmaker.sdk.api.screens.Mark;
 import com.botmaker.sdk.api.screens.Look;
 import com.botmaker.sdk.api.screens.NeedsYou;
 import com.botmaker.sdk.api.screens.Node;
@@ -57,7 +58,6 @@ import static com.botmaker.sdk.internal.screens.MapFixtures.click;
 import static com.botmaker.sdk.internal.screens.MapFixtures.marks;
 import static com.botmaker.sdk.internal.screens.MapFixtures.picture;
 import static com.botmaker.sdk.internal.screens.MapFixtures.ref;
-import static com.botmaker.sdk.internal.screens.MapFixtures.screen;
 import static com.botmaker.sdk.internal.screens.MapFixtures.with;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -73,9 +73,45 @@ class ScreenWalkTest {
 
     private static final long STEP_MS = 2_000;
 
-    private static Setup named(String name, String marker, String fromScreen, String fromField) {
-        Setup setup = Setup.named(name).markers(marker == null ? List.of() : marks(marker));
-        return fromScreen == null ? setup : setup.from(ref(fromScreen, fromField)).back(click("back"));
+    /** A setup and the pictures that tell it, which {@link #screen(Told, Input...)} makes marks of. */
+    private record Told(Setup setup, List<ImageTemplate> shown, List<ImageTemplate> absent) {
+        Told absent(List<ImageTemplate> pictures) {
+            return new Told(setup, shown, pictures);
+        }
+
+        Told alsoFrom(List<Way> ways) {
+            return new Told(setup.alsoFrom(ways), shown, absent);
+        }
+
+        Told panelOf(com.botmaker.sdk.api.screens.Screen screen) {
+            return new Told(setup.panelOf(screen), shown, absent);
+        }
+
+        Told examples(List<String> paths) {
+            return new Told(setup.examples(paths), shown, absent);
+        }
+    }
+
+    private static Told named(String name, String marker, String fromScreen, String fromField) {
+        Setup setup = Setup.named(name);
+        List<ImageTemplate> shown = marker == null ? List.of() : marks(marker);
+        return new Told(fromScreen == null ? setup : setup.from(ref(fromScreen, fromField)).back(click("back")), shown,
+                List.of());
+    }
+
+    // This class's own screen(...) hides MapFixtures', so the shapes it uses are forwarded.
+    private static MapScreen screen(List<ImageTemplate> shown, Setup setup, Input... inputs) {
+        return MapFixtures.screen(shown, setup, inputs);
+    }
+
+    private static MapScreen screen(Setup setup, Input... inputs) {
+        return MapFixtures.screen(setup, inputs);
+    }
+
+    private static MapScreen screen(Told told, Input... inputs) {
+        MapScreen made = screen(told.shown(), told.setup(), inputs);
+        for (ImageTemplate gone : told.absent()) made = made.withMark("absent_" + gone.id(), Mark.of(gone).absent());
+        return made;
     }
 
     private static Map<String, MapScreen> screens() {
@@ -92,8 +128,8 @@ class ScreenWalkTest {
         screens.put("MAIL", screen(named("Mail", "mail_title", "HOME", "mail"), click("mail_campaign")));
         screens.put("EVENT", screen(named("Event", "event_title", "HOME", "event")));
         screens.put("ARENA", screen(named("Arena", "arena_title", "HOME", "arena")));
-        screens.put("OFFER", screen(Setup.named("Offer").markers(marks("offer")).back(click("close_x")).popup()));
-        screens.put("NEWS", screen(Setup.named("News").markers(marks("news")).popup()));
+        screens.put("OFFER", screen(marks("offer"), Setup.named("Offer").back(click("close_x")).popup()));
+        screens.put("NEWS", screen(marks("news"), Setup.named("News").popup()));
         return screens;
     }
 
@@ -459,7 +495,7 @@ class ScreenWalkTest {
     @Test
     void aLeadThatIsAPopupIsSeenBeforeItIsClosed() {
         Map<String, MapScreen> screens = new LinkedHashMap<>(withClaim().screens());
-        screens.put("OFFER", screen(Setup.named("Offer").markers(marks("offer")).back(click("close_x")).popup()
+        screens.put("OFFER", screen(marks("offer"), Setup.named("Offer").back(click("close_x")).popup()
                 .from(ref("HOME", "claim"))));
         Game game = claiming(5);
         game.leads.put("HOME click claim", "popup:OFFER");
@@ -655,7 +691,7 @@ class ScreenWalkTest {
     /** Campaign with no way back of its own: its parent is reached only by the game's usual close button. */
     private static ScreenGraph campaignWithNoBack() {
         Map<String, MapScreen> screens = screens();
-        screens.put("CAMPAIGN", screen(Setup.named("Campaign").markers(marks("campaign_title"))
+        screens.put("CAMPAIGN", screen(marks("campaign_title"), Setup.named("Campaign")
                         .from(ref("HOME", "campaign")).alsoFrom(List.of(Way.of(ref("MAIL", "mail_campaign")))),
                 click("map"), click("bonus").occasional()));
         return ScreenGraph.of(screens);
@@ -772,7 +808,7 @@ class ScreenWalkTest {
 
     private static ScreenGraph mapBackByEscape() {
         Map<String, MapScreen> screens = screens();
-        screens.put("MAP", screen(Setup.named("Map").markers(marks("map_title")).from(ref("CAMPAIGN", "map"))
+        screens.put("MAP", screen(marks("map_title"), Setup.named("Map").from(ref("CAMPAIGN", "map"))
                 .back(MapFixtures.key(Key.ESCAPE))));
         return ScreenGraph.of(screens);
     }
@@ -822,7 +858,7 @@ class ScreenWalkTest {
     @Test
     void aPopupWhoseOnlyWayOutIsAKeyIsClosedByIt() {
         Map<String, MapScreen> screens = screens();
-        screens.put("NEWS", screen(Setup.named("News").markers(marks("news")).back(MapFixtures.key(Key.ESCAPE))
+        screens.put("NEWS", screen(marks("news"), Setup.named("News").back(MapFixtures.key(Key.ESCAPE))
                 .popup()));
         Game game = new Game("HOME", ScreenGraph.of(screens));
         game.popup = "NEWS";
@@ -1285,7 +1321,7 @@ class ScreenWalkTest {
         screens.put("HOME", screen(named("Home", "home", null, null), click("window"), click("tab_b"),
                 click("dialog"), click("shop")));
         screens.put("WINDOW", screen(named("Window", "window_title", "HOME", "window")));
-        screens.put("TAB_B", screen(Setup.named("Tab B").markers(marks("window_title", "tab_b_lit"))
+        screens.put("TAB_B", screen(marks("window_title", "tab_b_lit"), Setup.named("Tab B")
                 .from(ref("HOME", "tab_b"))));
         screens.put("DIALOG", screen(named("Dialog", "dialog_title", "HOME", "dialog").absent(marks("close_x"))));
         screens.put("SHOP", screen(named("Shop", "dialog_title", "HOME", "shop")));
@@ -1594,10 +1630,10 @@ class ScreenWalkTest {
     @Test
     void aWalkHandsBackOnAScreenThatNeedsTheUser() {
         Map<String, MapScreen> screens = new LinkedHashMap<>();
-        screens.put("HOME", screen(Setup.named("Home").markers(marks("home")), click("sign_in")));
-        screens.put("PHONE", screen(Setup.named("Check your phone").markers(marks("phone"))
+        screens.put("HOME", screen(marks("home"), Setup.named("Home"), click("sign_in")));
+        screens.put("PHONE", screen(marks("phone"), Setup.named("Check your phone")
                 .from(ref("HOME", "sign_in")).needsYou(NeedsYou.ELSEWHERE)));
-        screens.put("TERMS", screen(Setup.named("Terms").markers(marks("terms"))
+        screens.put("TERMS", screen(marks("terms"), Setup.named("Terms")
                 .after(BotConstants.screen("PHONE"))));
         Game game = new Game("HOME", ScreenGraph.of(screens));
         game.leads.put("HOME click sign_in", "PHONE");
@@ -1695,8 +1731,8 @@ class ScreenWalkTest {
     @Test
     void aTabIsWalkedByPressingIt() {
         Map<String, MapScreen> screens = new LinkedHashMap<>();
-        screens.put("HOME", screen(Setup.named("Home").markers(marks("home_title")), click("hero")));
-        screens.put("HERO", screen(Setup.named("Hero").markers(marks("hero_title")).from(ref("HOME", "hero"))
+        screens.put("HOME", screen(marks("home_title"), Setup.named("Home"), click("hero")));
+        screens.put("HERO", screen(marks("hero_title"), Setup.named("Hero").from(ref("HOME", "hero"))
                         .back(click("back")),
                 click("gear_tab").looks(List.of(Look.of(picture("gear_tab_on"), State.SELECTED))),
                 click("skills_tab").looks(List.of(Look.of(picture("skills_tab_on"), State.SELECTED)))));
@@ -1738,8 +1774,8 @@ class ScreenWalkTest {
     @Test
     void exploringPressesACopiedWayOnTheScreenHoldingIt() {
         Map<String, MapScreen> screens = new LinkedHashMap<>();
-        screens.put("HOME", screen(Setup.named("Home").markers(marks("home_title")), click("hero")));
-        screens.put("HERO", screen(Setup.named("Hero").markers(marks("hero_title")).from(ref("HOME", "hero"))
+        screens.put("HOME", screen(marks("home_title"), Setup.named("Home"), click("hero")));
+        screens.put("HERO", screen(marks("hero_title"), Setup.named("Hero").from(ref("HOME", "hero"))
                         .back(click("back")),
                 click("gear_tab").looks(List.of(Look.of(picture("gear_tab_on"), State.SELECTED))),
                 click("skills_tab").looks(List.of(Look.of(picture("skills_tab_on"), State.SELECTED)))));
@@ -1766,8 +1802,8 @@ class ScreenWalkTest {
     @Test
     void aWayBackWithNoInputIsTakenByTheMapsCloseButton() {
         Map<String, MapScreen> screens = new LinkedHashMap<>();
-        screens.put("HOME", screen(Setup.named("Home").markers(marks("home_title")), click("info")));
-        screens.put("INFO", screen(Setup.named("Info").markers(marks("info_title")).from(ref("HOME", "info"))));
+        screens.put("HOME", screen(marks("home_title"), Setup.named("Home"), click("info")));
+        screens.put("INFO", screen(marks("info_title"), Setup.named("Info").from(ref("HOME", "info"))));
         Game game = new Game("INFO", ScreenGraph.of(screens));
         game.shows.get("INFO").add("close_x");
         game.leads.put("INFO click close_x", "HOME");

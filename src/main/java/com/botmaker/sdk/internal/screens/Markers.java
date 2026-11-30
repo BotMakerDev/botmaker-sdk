@@ -149,11 +149,11 @@ public record Markers(List<ImageTemplate> shown, List<ImageTemplate> absent, Lis
 
         Sets(MapScreen screen) {
             route = screen.setup().route();
-            // The setup's own lists: the screen's accessors are this merge.
-            shown = new ArrayList<>(screen.setup().markers());
-            absent = new ArrayList<>(screen.setup().absent());
-            texts = new ArrayList<>(screen.setup().texts());
-            elements = new ArrayList<>(screen.setup().elements());
+            // The screen's parts only: the setup names none.
+            shown = new ArrayList<>();
+            absent = new ArrayList<>();
+            texts = new ArrayList<>();
+            elements = new ArrayList<>();
             for (ScreenPart part : screen.parts().values()) add(part);
         }
 

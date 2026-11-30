@@ -12,6 +12,7 @@ import com.botmaker.sdk.api.screens.Button;
 import com.botmaker.sdk.api.screens.Condition;
 import com.botmaker.sdk.api.screens.Element;
 import com.botmaker.sdk.api.screens.Input;
+import com.botmaker.sdk.api.screens.Mark;
 import com.botmaker.sdk.api.screens.Setup;
 import com.botmaker.sdk.api.screens.Way;
 import com.botmaker.sdk.api.text.Words;
@@ -112,7 +113,7 @@ final class TreeAnswers {
             newConstants.put(screen.name(), constant);
             List<Element> markers = screen.markers().stream()
                     .map(locator -> kept(locator.element(), known, made, words)).toList();
-            Setup setup = Setup.named(screen.name()).elements(markers);
+            Setup setup = Setup.named(screen.name());
             if (screen.route() != null) setup = setup.route(screen.route()).examples(screen.examples());
             if (screen.panelOf() != null) {
                 Optional<String> holder = constantOf(graph, newConstants, screen.panelOf());
@@ -124,7 +125,9 @@ final class TreeAnswers {
             // A map's first screen is the one the game opens on; an overlay no press opened is the game's own popup.
             if (empty && screens.isEmpty()) setup = setup.start();
             else if (!screen.overlay().none() && !wayTargets.contains(screen.name())) setup = setup.popup();
-            screens.put(constant, MapScreen.of(setup));
+            MapScreen drawn = MapScreen.of(setup);
+            for (Element marker : markers) drawn = drawn.withMark(drawn.fieldFor(marker.shown()), Mark.of(marker));
+            screens.put(constant, drawn);
         }
 
         List<Change> changes = new ArrayList<>();

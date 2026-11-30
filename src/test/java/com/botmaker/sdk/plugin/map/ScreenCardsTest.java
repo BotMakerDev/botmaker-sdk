@@ -52,17 +52,17 @@ class ScreenCardsTest {
      */
     private static Map<String, MapScreen> screens() {
         Map<String, MapScreen> screens = new LinkedHashMap<>();
-        screens.put("HOME", screen(Setup.named("Home").markers(marks("home")), click("campaign"), click("engineer"),
+        screens.put("HOME", screen(marks("home"), Setup.named("Home"), click("campaign"), click("engineer"),
                 click("gold"), Hotkey.of(Key.M), click("arena").locked(picture("padlock")), click("event").occasional()));
-        screens.put("CAMPAIGN", screen(Setup.named("Campaign").markers(marks("campaign_title"))
+        screens.put("CAMPAIGN", screen(marks("campaign_title"), Setup.named("Campaign")
                         .from(ref("HOME", "campaign")).allCut(),
                 click("claim").tried(), click("map"),
                 click("gems").never("spends gems")));
-        screens.put("MAP", screen(Setup.named("Map").markers(marks("map_title")).from(ref("CAMPAIGN", "map"))
+        screens.put("MAP", screen(marks("map_title"), Setup.named("Map").from(ref("CAMPAIGN", "map"))
                 .alsoFrom(List.of(Way.of(ref("HOME", "key_m")))), Hotkey.of(Key.ESCAPE).tried()));
         screens.put("ENGINEER", screen(Setup.named("Engineer").from(ref("HOME", "engineer"))));
-        screens.put("ARENA", screen(Setup.named("Arena").markers(marks("arena_title")).from(ref("HOME", "arena"))));
-        screens.put("REWARD", screen(Setup.named("Reward").markers(marks("reward")).back(click("close_x")).popup()));
+        screens.put("ARENA", screen(marks("arena_title"), Setup.named("Arena").from(ref("HOME", "arena"))));
+        screens.put("REWARD", screen(marks("reward"), Setup.named("Reward").back(click("close_x")).popup()));
         return screens;
     }
 
@@ -187,7 +187,7 @@ class ScreenCardsTest {
     @Test
     void aPopupWithNothingCutIsFinishedAsTheGraphCountsIt() {
         Map<String, MapScreen> screens = screens();
-        screens.put("OFFER", MapScreen.of(Setup.named("Offer").markers(marks("offer")).popup()));
+        screens.put("OFFER", MapFixtures.told(marks("offer"), MapScreen.of(Setup.named("Offer").popup())));
         ScreenGraph graph = ScreenGraph.of(screens);
         assertFalse(graph.noneCut("OFFER"), "its default way back is its way out");
         assertTrue(graph.done("OFFER"));
@@ -273,8 +273,8 @@ class ScreenCardsTest {
         ImageTemplate tavern = picture("tavern").at(new Rect(10, 240, 100, 100));
         ImageTemplate arena = picture("arena").at(new Rect(12, 340, 100, 100));
         ImageTemplate library = picture("library");
-        Setup setup = Setup.named("Home").markers(marks("home"));
-        MapScreen home = screen(setup, Button.of(tavern), Button.of(arena), Button.of(library).occasional(),
+        Setup setup = Setup.named("Home");
+        MapScreen home = screen(marks("home"), setup, Button.of(tavern), Button.of(arena), Button.of(library).occasional(),
                 click("mail"), Strip.of(Scroll.wheel(-5), List.of(arena, tavern, library)));
         ScreenGraph graph = ScreenGraph.of(Map.of("HOME", home));
         List<ScreenCards.Row> rows = ScreenCards.rows(graph, "HOME");
@@ -298,8 +298,8 @@ class ScreenCardsTest {
     /** What the class form says beyond what an input did: a button's copies, a strip's scroll as measured. */
     @Test
     void aRowSaysAButtonsCopiesAndAStripsScroll() {
-        Setup setup = Setup.named("Home").markers(marks("home"));
-        MapScreen home = screen(setup, Button.of(picture("claim")).repeated(), click("mail"),
+        Setup setup = Setup.named("Home");
+        MapScreen home = screen(marks("home"), setup, Button.of(picture("claim")).repeated(), click("mail"),
                 Strip.of(Scroll.wheel(-5), List.of(picture("tavern"))),
                 Strip.of(Scroll.wheel(3).step(120).settle(Duration.ofMillis(400)), List.of(picture("arena"))));
         List<String> traits = ScreenCards.rows(ScreenGraph.of(Map.of("HOME", home)), "HOME").stream()
@@ -356,7 +356,7 @@ class ScreenCardsTest {
     @Test
     void rowsFilterToThePickedLook() {
         Map<String, MapScreen> screens = new LinkedHashMap<>();
-        screens.put("EVENT", screen(Setup.named("Event").markers(marks("event_title")).variants(List.of(
+        screens.put("EVENT", screen(marks("event_title"), Setup.named("Event").variants(List.of(
                 ScreenVariant.named("Halloween").markers(marks("event_pumpkins"))
                         .inputs(List.of(ref("EVENT", "pumpkin"))))), click("claim"), click("pumpkin")));
         ScreenGraph graph = ScreenGraph.of(screens);

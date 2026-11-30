@@ -6,6 +6,7 @@ package com.botmaker.sdk.plugin.assist;
 import com.botmaker.plugin.api.assist.AgentReply;
 import com.botmaker.sdk.api.screens.Button;
 import com.botmaker.sdk.api.screens.Element;
+import com.botmaker.sdk.api.screens.Mark;
 import com.botmaker.sdk.api.screens.Setup;
 import com.botmaker.sdk.api.text.Words;
 import com.botmaker.sdk.api.vision.ImageTemplate;
@@ -221,7 +222,8 @@ class ElementToolsTest {
     @Test
     void anIdOfTheAppsFrameIsNoScreensOnlyMarker() {
         Map<String, MapScreen> screens = new LinkedHashMap<>();
-        screens.put("APPS", MapFixtures.screen(Setup.named("Apps").elements(List.of(Element.byId("apps_header")))));
+        screens.put("APPS", MapFixtures.screen(Setup.named("Apps"))
+                .withMark("appsHeader", Mark.of(Element.byId("apps_header"))));
         screens.put("GAMES", MapFixtures.screen(Setup.named("Games")));
         ScreenGraph graph = ScreenGraph.of(screens);
 
@@ -232,10 +234,12 @@ class ElementToolsTest {
         assertNull(ElementTools.refusedAsFrame(graph, "GAMES", Element.byId("games_header")), "an id of its own");
         assertNull(ElementTools.refusedAsFrame(graph, "GAMES", Element.byText(Words.of("Games"))), "words");
 
-        screens.put("GAMES", MapFixtures.screen(Setup.named("Games").elements(List.of(Element.byText(Words.of("Games"))))));
+        screens.put("GAMES", MapFixtures.screen(Setup.named("Games"))
+                .withMark("games", Mark.of(Element.byText(Words.of("Games")))));
         assertNull(ElementTools.refusedAsFrame(ScreenGraph.of(screens), "GAMES", Element.byId("content_parent")),
                 "beside a marker of its own");
-        screens.put("GAMES", MapFixtures.screen(Setup.named("Games").elements(List.of(Element.byId("games_header")))));
+        screens.put("GAMES", MapFixtures.screen(Setup.named("Games"))
+                .withMark("gamesHeader", Mark.of(Element.byId("games_header"))));
         assertNull(ElementTools.refusedAsFrame(ScreenGraph.of(screens), "GAMES", Element.byId("content_parent")),
                 "beside an id only it holds");
     }

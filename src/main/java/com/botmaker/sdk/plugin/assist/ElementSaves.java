@@ -11,6 +11,7 @@ import com.botmaker.plugin.toolkit.ManagedSet;
 import com.botmaker.sdk.api.geometry.Rect;
 import com.botmaker.sdk.api.screens.Button;
 import com.botmaker.sdk.api.screens.Element;
+import com.botmaker.sdk.api.screens.Mark;
 import com.botmaker.sdk.api.screens.Readout;
 import com.botmaker.sdk.api.screens.Scrolling;
 import com.botmaker.sdk.api.text.Words;
@@ -386,8 +387,8 @@ public final class ElementSaves {
                 case BUTTON -> part.in() != null && buttonOf(now, element).isPresent() ? now
                         : switched(now.withInput(now.fieldFor(field(part)), button), part);
                 case READOUT -> now.withReadout(now.fieldFor(field(part)), Readout.element(element));
-                case MARKER -> now.setup(x -> x.elements().contains(element) ? x : x.elements(plus(x.elements(),
-                        element)));
+                case MARKER -> now.marks().values().stream().anyMatch(m -> element.equals(m.element())) ? now
+                        : now.withMark(now.fieldFor(element.shown()), Mark.of(element));
             };
             if (part.in() != null && part.as() != As.MARKER) {
                 now = now.placing(part.in().field(), part.in().of(element, null));

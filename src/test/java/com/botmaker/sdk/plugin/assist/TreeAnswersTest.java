@@ -67,7 +67,8 @@ class TreeAnswersTest {
         Setup setup = added.screen().setup();
         assertTrue(setup.isStart(), "a map's first screen");
         assertEquals("/pricing", setup.route());
-        assertEquals(List.of(HEADING.element()), setup.elements());
+        assertEquals(List.of(HEADING.element()),
+                added.screen().marks().values().stream().map(m -> m.element()).toList());
         Button buy = (Button) added.screen().input("buyNow").orElseThrow();
         assertEquals(Verdict.never("a buy"), buy.verdict());
         assertInstanceOf(Verdict.Free.class, added.screen().input("docs").orElseThrow().verdict());

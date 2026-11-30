@@ -39,6 +39,7 @@ import java.util.Set;
 import static com.botmaker.sdk.internal.screens.MapFixtures.click;
 import static com.botmaker.sdk.internal.screens.MapFixtures.marks;
 import static com.botmaker.sdk.internal.screens.MapFixtures.ref;
+import static com.botmaker.sdk.internal.screens.MapFixtures.told;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -131,9 +132,9 @@ class OnSightTest {
         inputs.put("shop", SHOP);
         for (Input input : more) inputs.put("more" + inputs.size(), input);
         Map<String, MapScreen> screens = new LinkedHashMap<>();
-        screens.put("HOME", new MapScreen(Setup.named("Home").markers(marks("home")), inputs, Map.of(), Map.of(), onHome));
-        screens.put("SHOP", new MapScreen(Setup.named("Shop").markers(marks("shop_title")).from(ref("HOME", "shop")),
-                Map.of()));
+        screens.put("HOME", told(marks("home"), new MapScreen(Setup.named("Home"), inputs, Map.of(), Map.of(), onHome)));
+        screens.put("SHOP", told(marks("shop_title"), new MapScreen(Setup.named("Shop").from(ref("HOME", "shop")),
+                Map.of())));
         return ScreenGraph.of(screens);
     }
 
@@ -251,7 +252,7 @@ class OnSightTest {
         game.also = true;
         Button also = click("also");
         Map<String, MapScreen> screens = new LinkedHashMap<>();
-        screens.put("HOME", new MapScreen(Setup.named("Home").markers(marks("home")), Map.of("shop", SHOP)));
+        screens.put("HOME", told(marks("home"), new MapScreen(Setup.named("Home"), Map.of("shop", SHOP))));
         Do action = Do.press(also).onSight();
         screens.put("SHOP", new MapScreen(Setup.named("Shop").from(ref("HOME", "shop")), Map.of("also", also), Map.of(),
                 Map.of(), Map.of("alsoDo", action)));
@@ -290,8 +291,8 @@ class OnSightTest {
         Map<String, Input> inputs = new LinkedHashMap<>();
         inputs.put("adClose", member);
         inputs.put("list", never);
-        ScreenGraph map = ScreenGraph.of(Map.of("HOME", new MapScreen(Setup.named("Home").markers(marks("home")), inputs,
-                Map.of(), Map.of(), Map.of("closeAd", Do.press(member).onSight()))));
+        ScreenGraph map = ScreenGraph.of(Map.of("HOME", told(marks("home"), new MapScreen(Setup.named("Home"), inputs,
+                Map.of(), Map.of(), Map.of("closeAd", Do.press(member).onSight())))));
 
         assertTrue(go(map, game, records, "HOME").arrived());
 
@@ -302,9 +303,10 @@ class OnSightTest {
     void anInputOfAnotherScreenIsNotDoneHere(@TempDir Path dir) {
         Game game = new Game();
         Map<String, MapScreen> screens = new LinkedHashMap<>();
-        screens.put("HOME", new MapScreen(Setup.named("Home").markers(marks("home")), Map.of(), Map.of(), Map.of(),
-                Map.of("closeAd", Do.press(AD_CLOSE).onSight())));
-        screens.put("SHOP", new MapScreen(Setup.named("Shop").markers(marks("shop_title")), Map.of("adClose", AD_CLOSE)));
+        screens.put("HOME", told(marks("home"), new MapScreen(Setup.named("Home"), Map.of(), Map.of(), Map.of(),
+                Map.of("closeAd", Do.press(AD_CLOSE).onSight()))));
+        screens.put("SHOP", told(marks("shop_title"), new MapScreen(Setup.named("Shop"),
+                Map.of("adClose", AD_CLOSE))));
 
         assertTrue(go(ScreenGraph.of(screens), game, records(dir), "HOME").arrived());
 

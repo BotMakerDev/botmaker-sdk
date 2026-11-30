@@ -10,6 +10,7 @@ import com.botmaker.sdk.api.screens.Area;
 import com.botmaker.sdk.api.screens.Button;
 import com.botmaker.sdk.api.screens.Do;
 import com.botmaker.sdk.api.screens.Element;
+import com.botmaker.sdk.api.screens.Mark;
 import com.botmaker.sdk.api.screens.Input;
 import com.botmaker.sdk.api.screens.Inside;
 import com.botmaker.sdk.api.screens.Scroll;
@@ -92,7 +93,7 @@ class MapAuditTest {
     }
 
     private static MapScreen screen() {
-        return MapFixtures.screen(Setup.named("Home").markers(marks("home")).shot(SHOT), Button.of(picture("here")),
+        return MapFixtures.screen(marks("home"), Setup.named("Home").shot(SHOT), Button.of(picture("here")),
                 Button.of(picture("moved")), Button.of(picture("gone")), Button.of(picture("event")).occasional());
     }
 
@@ -202,9 +203,9 @@ class MapAuditTest {
         writeShot("screens/SAVE_SLOTS.png", Map.of(skull, new Rect(300, 10, SIZE, SIZE),
                 choose, new Rect(200, 100, SIZE, SIZE)));
         Map<String, MapScreen> screens = new LinkedHashMap<>();
-        screens.put("OPTIONS", MapFixtures.screen(Setup.named("Options").markers(marks("skull"))
+        screens.put("OPTIONS", MapFixtures.screen(marks("skull"), Setup.named("Options")
                 .shot("screens/OPTIONS.png")));
-        screens.put("SAVE_SLOTS", MapFixtures.screen(Setup.named("Save slots").markers(marks("choose"))
+        screens.put("SAVE_SLOTS", MapFixtures.screen(marks("choose"), Setup.named("Save slots")
                 .shot("screens/SAVE_SLOTS.png")));
 
         List<String> said = MapAudit.clashes(resources, 0.9, Map.of(), ScreenGraph.of(screens), null);
@@ -235,13 +236,13 @@ class MapAuditTest {
                 title, new Rect(200, 100, SIZE, SIZE)));
         Map<String, FrameCut> cuts = Map.of("badge", FrameCut.of(WIDTH, HEIGHT, place));
         Map<String, MapScreen> screens = new LinkedHashMap<>();
-        screens.put("MENU", MapFixtures.screen(Setup.named("Menu").markers(marks("badge"))
+        screens.put("MENU", MapFixtures.screen(marks("badge"), Setup.named("Menu")
                 .shot("screens/MENU.png")));
-        screens.put("FAR", MapFixtures.screen(Setup.named("Far").markers(marks("title")).shot("screens/FAR.png")));
+        screens.put("FAR", MapFixtures.screen(marks("title"), Setup.named("Far").shot("screens/FAR.png")));
 
         assertEquals(List.of(), MapAudit.clashes(resources, 0.9, cuts, ScreenGraph.of(screens), null));
 
-        screens.put("FAR", MapFixtures.screen(Setup.named("Near").markers(marks("title"))
+        screens.put("FAR", MapFixtures.screen(marks("title"), Setup.named("Near")
                 .shot("screens/NEAR.png")));
         List<String> said = MapAudit.clashes(resources, 0.9, cuts, ScreenGraph.of(screens), null);
         assertEquals(1, said.size(), said.toString());
@@ -276,12 +277,12 @@ class MapAuditTest {
         writeShot("screens/A.png", Map.of(skull, new Rect(300, 10, SIZE, SIZE)));
         writeShot("screens/B.png", Map.of(choose, new Rect(200, 100, SIZE, SIZE)));
         Map<String, MapScreen> screens = new LinkedHashMap<>();
-        screens.put("A", MapFixtures.screen(Setup.named("A").markers(marks("skull2")).shot("screens/A.png")));
-        screens.put("B", MapFixtures.screen(Setup.named("B").markers(marks("choose2")).shot("screens/B.png")));
+        screens.put("A", MapFixtures.screen(marks("skull2"), Setup.named("A").shot("screens/A.png")));
+        screens.put("B", MapFixtures.screen(marks("choose2"), Setup.named("B").shot("screens/B.png")));
         Path third = TemplateLibrary.fileForName(resources, "third2");
         ImageIO.write(noise(SIZE, SIZE, 42), "png", third.toFile());
         writeShot("screens/C.png", Map.of());
-        screens.put("C", MapFixtures.screen(Setup.named("C").markers(marks("third2")).shot("screens/C.png")));
+        screens.put("C", MapFixtures.screen(marks("third2"), Setup.named("C").shot("screens/C.png")));
         ScreenGraph graph = ScreenGraph.of(screens);
 
         long batches = MapAudit.BATCHES.sum();
@@ -351,7 +352,7 @@ class MapAuditTest {
         ImageTemplate moved = picture("moved").at(new Rect(400, 200, SIZE, SIZE));
         ImageTemplate out = picture("gone").at(new Rect(560, 250, SIZE, SIZE));
         Rect column = new Rect(360, 160, 280, 170);
-        MapScreen listed = MapFixtures.screen(Setup.named("Home").markers(marks("home")).shot(SHOT), Button.of(moved),
+        MapScreen listed = MapFixtures.screen(marks("home"), Setup.named("Home").shot(SHOT), Button.of(moved),
                 Button.of(out), Strip.of(Scroll.wheel(-3), List.of(moved, out)));
         Audit audit = MapAudit.of(resources, 0.9, cuts, "HOME", listed).orElseThrow();
         assertEquals(Where.AT_PLACE, audit.of("moved").orElseThrow().where(), "another slot of its list");
@@ -361,7 +362,7 @@ class MapAuditTest {
         assertEquals(column, gone.area());
         // Out of a list that does not hold it, it sits elsewhere again.
         ImageTemplate atHome = picture("moved").at(new Rect(20, 20, SIZE, SIZE));
-        MapScreen narrow = MapFixtures.screen(Setup.named("Home").markers(marks("home")).shot(SHOT), Button.of(atHome),
+        MapScreen narrow = MapFixtures.screen(marks("home"), Setup.named("Home").shot(SHOT), Button.of(atHome),
                 Strip.of(Scroll.wheel(-3), List.of(atHome)));
         assertEquals(Where.ELSEWHERE,
                 MapAudit.of(resources, 0.9, cuts, "HOME", narrow).orElseThrow().of("moved").orElseThrow().where());
@@ -392,10 +393,11 @@ class MapAuditTest {
     @Test
     void anAppsScreenMarkedByPicturesOnlyIsSaid() {
         Map<String, MapScreen> screens = new LinkedHashMap<>();
-        screens.put("WIFI", MapFixtures.screen(Setup.named("Wi-Fi").markers(marks("wifi_title"))));
-        screens.put("BLUETOOTH", MapFixtures.screen(Setup.named("Bluetooth").markers(marks("bt_title"))
-                .elements(List.of(Element.byId("bt_header")))));
-        screens.put("DISPLAY", MapFixtures.screen(Setup.named("Display").elements(List.of(Element.byId("display")))));
+        screens.put("WIFI", MapFixtures.screen(marks("wifi_title"), Setup.named("Wi-Fi")));
+        screens.put("BLUETOOTH", MapFixtures.screen(marks("bt_title"), Setup.named("Bluetooth"))
+                .withMark("btHeader", Mark.of(Element.byId("bt_header"))));
+        screens.put("DISPLAY", MapFixtures.screen(Setup.named("Display"))
+                .withMark("display", Mark.of(Element.byId("display"))));
         ScreenGraph graph = ScreenGraph.of(screens);
 
         assertEquals(List.of("Wi-Fi is marked by pictures only: a density change loses it; mark it by an element."),

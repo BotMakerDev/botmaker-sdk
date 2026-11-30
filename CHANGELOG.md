@@ -19,6 +19,11 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **`Setup` tells a screen by its parts only** (2026-11-30). The four lists deprecated since v1.10.0 are deleted:
+  `Setup.markers`, `absent`, `texts` and `elements`, with `Setup.firstMarker` and the `edit_map` `move_markers` edit.
+  A screen is told by its `Mark` fields and by inputs or readouts made `.marking()` or `.absent()`. A bot still
+  calling a deleted list stops compiling there; give that screen `Mark` fields instead. `ScreenVariant.markers` is
+  unchanged.
 - **`Setup` states its kind once** (2026-11-30, spec `2026-11-30-screen-model-design.md`). `Setup.kind()` answers
   one `Kind` (`Page`, `Start`, `Popup`, or `Inside(panelOf, tab)`) in place of four flags that could disagree; the
   rest is held in three groups, `Ways` (way in, other ways, way out), `RunBehaviour` (loads, takes, needs you, says,

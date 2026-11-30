@@ -44,9 +44,9 @@ class ScreenGroupsTest {
     @Test
     void eachScreenGroupsThePicturesItsMarkerAndInputsNameAndAPictureMayBeUnderTwo() {
         Map<String, MapScreen> screens = new LinkedHashMap<>();
-        screens.put("HOME", MapFixtures.screen(Setup.named("Home").markers(marks("home")),
+        screens.put("HOME", MapFixtures.screen(marks("home"), Setup.named("Home"),
                 Button.of(picture("campaign_title")), Button.of(picture("close_x"))));
-        screens.put("CAMPAIGN", MapFixtures.screen(Setup.named("Campaign").markers(marks("campaign_title"))
+        screens.put("CAMPAIGN", MapFixtures.screen(marks("campaign_title"), Setup.named("Campaign")
                 .from(BotConstants.input("HOME", "campaign_title")).back(BotConstants.input("CAMPAIGN", "close_x")),
                 Button.of(picture("close_x"))));
         screens.put("ENGINEER", MapScreen.of(Setup.named("Engineer")));

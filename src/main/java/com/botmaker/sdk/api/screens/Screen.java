@@ -15,8 +15,7 @@ package com.botmaker.sdk.api.screens;
  *
  *     @Override
  *     public Setup setup() {
- *         return Setup.named("Market").markers(List.of(Pictures.MARKET_TITLE_TAVERN)).from(HOME.market)
- *                 .back(MARKET.close);
+ *         return Setup.named("Market").from(HOME.market).back(MARKET.close);
  *     }
  * }
  *
@@ -35,7 +34,7 @@ public abstract class Screen {
 
     protected Screen() {}
 
-    /** Everything about the screen but its inputs, as one chain: {@code Setup.named("Market").markers(…)…}. */
+    /** Everything about the screen but its inputs, as one chain: {@code Setup.named("Market").from(…)…}. */
     public abstract Setup setup();
 
     /**

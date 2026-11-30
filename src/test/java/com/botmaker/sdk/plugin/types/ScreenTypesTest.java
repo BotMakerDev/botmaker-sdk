@@ -107,7 +107,7 @@ class ScreenTypesTest {
     }
 
     private static Setup campaign() {
-        return Setup.named("Campaign").markers(marks("campaign_title"))
+        return Setup.named("Campaign")
                 .from(BotConstants.input("HOME", "campaign"))
                 .alsoFrom(List.of(Way.of(BotConstants.input("MAP", "keyEscape"))))
                 .back(BotConstants.input("CAMPAIGN", "close"));
@@ -116,7 +116,7 @@ class ScreenTypesTest {
     @Test
     void aSetupComesApartAndGoesBackTogetherWhole() {
         assertEquals(campaign(), roundTrip(ScreenTypes.SETUP_SHAPE, campaign()));
-        Setup offer = Setup.named("Offer").markers(marks("offer")).popup();
+        Setup offer = Setup.named("Offer").popup();
         assertEquals(offer, roundTrip(ScreenTypes.SETUP_SHAPE, offer));
         Setup noted = campaign().notes("Loot fills over 8 h.\nIts badge shows on Home.")
                 .reached(Reached.SURVEYED).owes(List.of("marker — every icon here animates"));
@@ -130,8 +130,6 @@ class ScreenTypesTest {
         assertEquals(unsaid, roundTrip(ScreenTypes.SETUP_SHAPE, unsaid), "with or without its sentence");
         Setup wrong = campaign().refuses(Refusal.WRONG_PASSWORD);
         assertEquals(wrong, roundTrip(ScreenTypes.SETUP_SHAPE, wrong), "a screen that ends the run says why");
-        Setup told = campaign().markers(marks("window_title", "campaign_tab")).absent(marks("gems"));
-        assertEquals(told, roundTrip(ScreenTypes.SETUP_SHAPE, told), "a set of markers and an absent picture go with it");
     }
 
     /** The tree's way in is its input, then the copy, the look and the method it needs, each written after it. */
@@ -148,7 +146,7 @@ class ScreenTypesTest {
     /** The start screen and its load time, and a way on its own naming the screen it follows, go back together. */
     @Test
     void aStartScreenAndAWayOnItsOwnComeApartAndGoBackTogether() {
-        Setup loading = Setup.named("Loading").markers(marks("loading")).start().loads(Duration.ofSeconds(90));
+        Setup loading = Setup.named("Loading").start().loads(Duration.ofSeconds(90));
         assertEquals(loading, roundTrip(ScreenTypes.SETUP_SHAPE, loading));
         Setup home = Setup.named("Home").after(BotConstants.screen("LOADING"))
                 .alsoFrom(List.of(Way.onItsOwn(BotConstants.screen("SPLASH"))));
@@ -359,10 +357,6 @@ class ScreenTypesTest {
     void wordsAreWrittenAsTheirTextAndTheirArea() {
         Caption settings = Caption.of(Words.of("Settings"), MapFixtures.area(100, 20, 300, 40));
         assertEquals(settings, roundTrip(ScreenTypes.CAPTION_SHAPE, settings));
-        Setup told = Setup.named("Settings").markers(marks("menu_frame")).texts(List.of(settings));
-        assertEquals(told, roundTrip(ScreenTypes.SETUP_SHAPE, told));
-        assertTrue(told.hasMarker());
-        assertTrue(Setup.named("Profile").texts(List.of(settings)).hasMarker(), "words alone tell a screen");
         Button claim = Button.of(settings).hold(Duration.ofSeconds(2)).occasional();
         assertEquals(claim, roundTrip(ScreenTypes.BUTTON_WORDS_SHAPE, claim));
         Button twice = Button.of(settings).gesture(Gesture.DOUBLE).tried();
@@ -624,7 +618,7 @@ class ScreenTypesTest {
                 .when(ScreenTypes.condition("Firestone::eventOn"));
         assertEquals(way, roundTrip(ScreenTypes.WAY_SHAPE, way));
 
-        Setup event = Setup.named("Event").markers(marks("event_title"))
+        Setup event = Setup.named("Event")
                 .variants(List.of(ScreenVariant.named("Halloween").markers(marks("pumpkin"))
                         .inputs(List.of(BotConstants.input("EVENT", "candy")))
                         .when(ScreenTypes.condition("Firestone::halloween"))));
@@ -688,7 +682,7 @@ class ScreenTypesTest {
                 .replace("Element.", Element.class.getName() + ".")).orElseThrow(() -> new AssertionError(nested)));
         Scroll drag = Scroll.drag(Order.NORTH, 400, Duration.ofMillis(100)).in(list);
         assertEquals(drag, roundTrip(ScreenTypes.SCROLL_DRAG_SHAPE, drag));
-        Setup settings = Setup.named("Settings").elements(List.of(list));
+        Setup settings = Setup.named("Settings");
         assertEquals(settings, roundTrip(ScreenTypes.SETUP_SHAPE, settings));
     }
 

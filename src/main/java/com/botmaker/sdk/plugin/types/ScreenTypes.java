@@ -104,7 +104,7 @@ public final class ScreenTypes implements TypeHolder {
 
     /**
      * {@code Setup.named(String)} and its links, each written only when the screen has it: {@code .panelOf(…)},
-     * {@code .markers(List.of(…))}, {@code .absent(List.of(…))}, {@code .texts(List.of(…))}, {@code .from(…)} (then {@code .fromPick(…)},
+     * {@code .from(…)} (then {@code .fromPick(…)},
      * {@code .fromLooks(…)}, {@code .fromWhen(…)} when its way needs them) or {@code .after(…)} on its own,
      * {@code .alsoFrom(List.of(…))}, {@code .back(…)}, {@code .variants(List.of(…))}, {@code .popup()},
      * {@code .start()}, {@code .loads(…)}, … and {@code .at(new Point(…))} once its card was moved on 🗺 Screens' map.
