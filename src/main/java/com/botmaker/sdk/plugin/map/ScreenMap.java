@@ -96,7 +96,10 @@ public final class ScreenMap {
     /** A search hit's marker. */
     private static final double HIT_THUMB = 26;
     /** Whether the panel shows and every link is drawn: per viewer, not per project. */
-    private static final Preferences PREFS = Preferences.userNodeForPackage(ScreenMap.class);
+    private static final class Prefs {
+        /** Loaded on first use: the preferences' own shutdown hook cannot be added once a shutdown began, and a plugin closing in one only lets go. */
+        static final Preferences NODE = Preferences.userNodeForPackage(ScreenMap.class);
+    }
     private static final String PANEL_KEY = "map.panel";
     private static final String LAYOUT_KEY = "map.layout";
     private static final String ALL_LINKS_KEY = "map.allLinks";
@@ -266,10 +269,10 @@ public final class ScreenMap {
 
     /** {@code toggle} shown as this computer last left it, and each change applied and kept. */
     private static void remembered(BooleanProperty toggle, String key, boolean fallback, Consumer<Boolean> apply) {
-        toggle.set(PREFS.getBoolean(key, fallback));
+        toggle.set(Prefs.NODE.getBoolean(key, fallback));
         apply.accept(toggle.get());
         toggle.addListener((o, was, is) -> {
-            PREFS.putBoolean(key, is);
+            Prefs.NODE.putBoolean(key, is);
             apply.accept(is);
         });
     }
@@ -938,14 +941,14 @@ public final class ScreenMap {
             MenuButton layout = new MenuButton("Layout");
             layout.setTooltip(new Tooltip(MapGuide.LAYOUT));
             ToggleGroup modes = new ToggleGroup();
-            LayoutMode kept = LayoutMode.fromId(PREFS.get(LAYOUT_KEY, LayoutMode.LAYERED.id()));
+            LayoutMode kept = LayoutMode.fromId(Prefs.NODE.get(LAYOUT_KEY, LayoutMode.LAYERED.id()));
             canvas.setMode(kept);
             for (LayoutMode mode : LayoutMode.values()) {
                 RadioMenuItem item = new RadioMenuItem(mode.displayName());
                 item.setToggleGroup(modes);
                 item.setSelected(mode == kept);
                 item.setOnAction(e -> {
-                    PREFS.put(LAYOUT_KEY, mode.id());
+                    Prefs.NODE.put(LAYOUT_KEY, mode.id());
                     canvas.setMode(mode);
                     // The places the user gave cards are theirs: a layout never takes them away, Tidy does.
                     if (cards != null && cards.stream().anyMatch(card -> card.at() != null)) {

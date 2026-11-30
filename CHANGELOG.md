@@ -22,6 +22,8 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 - **`Finder`: one answer to how a part is found** (2026-11-30, spec `2026-11-30-screen-model-design.md`). `Mark`,
   `Button`, `TextButton`, `Readout` and `Scrolling` each say it with `by()`: a picture, words, a node of the app's tree,
   a spot beside another finder, or an area. Nothing a bot writes changes yet; readers move to it next.
+- **The plugin closes quietly in a shutdown** (2026-11-30). Letting go of a screen map that was never opened, from a
+  JVM shutdown hook, loaded the map's preferences and failed with `Shutdown in progress`; they now load on first use.
 
 ## [1.13.0] — 2026-11-30
 
