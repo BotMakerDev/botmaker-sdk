@@ -52,6 +52,11 @@ public record TextButton(Caption caption, boolean isTried, boolean isLeaving, bo
         if (isAbsent) isMarking = false;
     }
 
+    /** How it is found: by its words. */
+    public Finder by() {
+        return new Finder.Words(caption);
+    }
+
     /** {@code caption}'s words clicked where they are read. */
     public static TextButton of(Caption caption) {
         return new TextButton(caption, false, false, false, null, false, null, null, null, null, false, false);

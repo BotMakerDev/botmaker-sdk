@@ -17,6 +17,12 @@ bullets per version, and it is read by two things besides you:
 Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from this file predate it; see
 `ROADMAP.md` for those.
 
+## [Unreleased]
+
+- **`Finder`: one answer to how a part is found** (2026-11-30, spec `2026-11-30-screen-model-design.md`). `Mark`,
+  `Button`, `TextButton`, `Readout` and `Scrolling` each say it with `by()`: a picture, words, a node of the app's tree,
+  a spot beside another finder, or an area. Nothing a bot writes changes yet; readers move to it next.
+
 ## [1.13.0] — 2026-11-30
 
 - **`try_input` types a secret with no run going** (2026-11-30). The assistant's own screen reader kept Android's one

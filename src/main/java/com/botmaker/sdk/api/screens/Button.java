@@ -101,6 +101,18 @@ public record Button(ImageTemplate picture, boolean isTried, boolean isLeaving, 
                 hold, typing, drag, place, beside, grid, element, keeps, isMarking, isAbsent, null);
     }
 
+    /**
+     * How it is found: by its element when it has one, else beside its anchor picture, else by its picture; null when
+     * it holds none.
+     */
+    public Finder by() {
+        if (element != null) return new Finder.Query(element);
+        if (beside != null && beside.other() != null) {
+            return new Finder.Beside(new Finder.Picture(beside.other()), beside.across(), beside.down());
+        }
+        return picture == null ? null : new Finder.Picture(picture);
+    }
+
     /** How long a button held for no time of its own is held: a long press on most phones and games. */
     public static final Duration HOLD_TIME = Duration.ofMillis(800);
 

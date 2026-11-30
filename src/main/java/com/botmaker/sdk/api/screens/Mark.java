@@ -52,6 +52,12 @@ public record Mark(ImageTemplate picture, Caption caption, Element element, bool
         return !isAbsent;
     }
 
+    /** How it is found, by whichever of its picture, words or element it holds; null when it holds none. */
+    public Finder by() {
+        return picture != null ? new Finder.Picture(picture) : caption != null ? new Finder.Words(caption)
+                : element != null ? new Finder.Query(element) : null;
+    }
+
     /** What a window or a tool calls it: {@code shop_title}, {@code "Shop"} or {@code element "Battery"}, then {@code , absent}. */
     public String label() {
         String what = picture != null ? picture.id() : caption != null ? caption.said()

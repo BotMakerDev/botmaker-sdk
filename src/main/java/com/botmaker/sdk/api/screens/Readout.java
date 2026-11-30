@@ -75,6 +75,15 @@ public record Readout(Area area, DigitSet digits, boolean isSubject, Element ele
         }
     }
 
+    /**
+     * How it is found: by its element, else by the picture each copy of which is a row, else by the spot it reads;
+     * null for a readout of nowhere.
+     */
+    public Finder by() {
+        return element != null ? new Finder.Query(element) : picture != null ? new Finder.Picture(picture)
+                : area != null ? new Finder.Spot(area) : null;
+    }
+
     /** A readout of {@code area}, {@code digits} and {@code element}, telling nothing and feeding no fact. */
     private Readout(Area area, DigitSet digits, Element element) {
         this(area, digits, false, element, false, false, null, null, List.of(), null, false);

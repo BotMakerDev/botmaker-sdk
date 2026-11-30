@@ -87,6 +87,11 @@ public record Scrolling(Area box, Scroll scroll, Axes axes, String content, doub
         }
     }
 
+    /** How it is found: by its element when it has one, else by the spot of its box; null for neither. */
+    public Finder by() {
+        return element != null ? new Finder.Query(element) : box != null ? new Finder.Spot(box) : null;
+    }
+
     /** The area showing in {@code box}, moved by {@code scroll} up and down, its content not mapped yet. */
     public static Scrolling of(Area box, Scroll scroll) {
         return new Scrolling(box, scroll, null, null, 1, 1, false, null, false, false, false, null, false, null, null,
