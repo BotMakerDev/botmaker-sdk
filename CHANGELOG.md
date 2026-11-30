@@ -17,7 +17,7 @@ bullets per version, and it is read by two things besides you:
 Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from this file predate it; see
 `ROADMAP.md` for those.
 
-## [Unreleased]
+## [1.13.0] — 2026-11-30
 
 - **`try_input` types a secret with no run going** (2026-11-30). The assistant's own screen reader kept Android's one
   UiAutomation, so BotMaker's sign-in door read no screen and refused to type the password.
@@ -611,6 +611,12 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 - **`edit_map set_kind start` takes the screen's ways in off** (2026-11-25), in the same undo step, and says which:
   a launch target that now opens on a deeper page (Google's sign-in) makes that page the start screen, and the
   screens that led to it can then be deleted. It refused before, and a screen's only way in could not be taken off.
+- Built against botmaker-shared 0.12.0 (was 0.10.1).
+- Built against botmaker-session 0.10.0 (was 0.9.1).
+- Built against botmaker-plugin-host 0.15.0 (was 0.14.2).
+- Built against botmaker-plugin-basics 0.13.0 (was 0.11.2).
+- Built against botmaker-plugin-parent 0.8.0.
+- Built against botmaker-java 0.5.0 (was 0.4.2).
 
 ### Fixed
 
