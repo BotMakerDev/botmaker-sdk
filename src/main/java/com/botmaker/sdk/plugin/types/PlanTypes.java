@@ -6,6 +6,7 @@ package com.botmaker.sdk.plugin.types;
 import com.botmaker.plugin.api.TypeHolder;
 import com.botmaker.plugin.api.value.ComponentType;
 import com.botmaker.plugin.api.value.DeclaredCall;
+import com.botmaker.plugin.api.value.DeclaredCallType;
 import com.botmaker.plugin.api.value.Held;
 import com.botmaker.plugin.api.value.PluginType;
 import com.botmaker.plugin.api.value.Ref;
@@ -18,6 +19,7 @@ import com.botmaker.sdk.api.screens.Condition;
 import com.botmaker.sdk.api.screens.Do;
 import com.botmaker.sdk.api.screens.Retry;
 import com.botmaker.sdk.internal.params.ParamCheck;
+import com.botmaker.sdk.plugin.editors.ZoneEditors;
 import com.botmaker.sdk.internal.params.ParamCheck.Test;
 
 import java.time.ZoneId;
@@ -40,16 +42,20 @@ public final class PlanTypes implements TypeHolder {
 
     @Override
     public List<PluginType<?>> types() {
-        return List.of();
+        return List.of(ZONE_ID);
     }
 
     // ---- a game's day ----------------------------------------------------------------------------------
 
     /**
      * A time zone, {@code ZoneId.of("Europe/Paris")}: what a {@link Reset} is read in. No JDK plugin declares it, and
-     * the SDK's resets are its only use. A part, edited as the call holding it is: no editor of its own.
+     * the SDK's resets and the {@code gameZone()} parameter are its uses. A value of its own since 2026-11-30, so that
+     * parameter's card says {@code Europe/Warsaw} and its panel searches the zones ({@link ZoneEditors}).
      */
-    public static final DeclaredCall<ZoneId> ZONE_ID = ComponentType.part(ZoneId.class)
+    public static final DeclaredCallType<ZoneId> ZONE_ID = PluginType.value(ZoneId.class)
+            .fresh(() -> ZoneId.of("UTC"))
+            .editor(() -> ZoneEditors::zone)
+            .preview(() -> ZoneEditors::preview)
             .writtenAs((Ref.Of1<String, ZoneId>) ZoneId::of, ZoneId::getId);
 
     /**
@@ -64,7 +70,7 @@ public final class PlanTypes implements TypeHolder {
     public List<ComponentType<?>> components() {
         return List.of(PLAN_SHAPE, TIER_SHAPE, GOAL_OF_SHAPE, GOAL_DONE_SHAPE, DO_SHAPE, RETRY_AGAIN_SHAPE,
                 RETRY_LATER_SHAPE, RETRY_NEVER_SHAPE, NEED_AT_LEAST_SHAPE, NEED_AT_MOST_SHAPE, NEED_EQUAL_TO_SHAPE,
-                NEED_IS_SHAPE, NEED_ABOVE_SHAPE, NEED_BELOW_SHAPE, NEED_NOT_SHAPE, ZONE_ID, RESET);
+                NEED_IS_SHAPE, NEED_ABOVE_SHAPE, NEED_BELOW_SHAPE, NEED_NOT_SHAPE, RESET);
     }
 
     /** The parts held as something the factory or the link does not take: a condition as its text, a fact as its. */

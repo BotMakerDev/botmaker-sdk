@@ -19,6 +19,9 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **Where and how the game runs, and its time zone, are picked, not read as Java** (2026-11-30). `BotSettings.Where`,
+  `DisplayBackend` and `InputBackend` are declared types, each a pill of its constants by display name; `ZoneId` is a
+  value of its own, its card saying `Europe/Warsaw` and its editor a search over every zone the JDK knows.
 - **A goal tests a list of rows against a parameter** (2026-11-29).
   `Need.when(Progress::accounts).has(Shapes.GoogleAccount::email, Account::login)` holds while a row read whole into
   the list fact has that field equal to the parameter's value (text compared, stripped). `Condition.not(…)` of it is

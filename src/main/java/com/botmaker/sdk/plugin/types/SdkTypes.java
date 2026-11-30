@@ -9,6 +9,7 @@ import com.botmaker.plugin.api.value.DeclaredCall;
 import com.botmaker.plugin.api.value.DeclaredCallType;
 import com.botmaker.plugin.api.value.DeclaredType;
 import com.botmaker.plugin.api.value.PluginType;
+import com.botmaker.sdk.api.bot.BotSettings;
 import com.botmaker.sdk.api.bot.GameVm;
 import com.botmaker.sdk.api.bot.LaunchChoice;
 import com.botmaker.sdk.api.bot.Launcher;
@@ -41,6 +42,7 @@ import com.botmaker.sdk.internal.capture.CurrentSource;
 import com.botmaker.sdk.internal.bot.BotConstants;
 import com.botmaker.sdk.internal.vision.TemplateNames;
 import com.botmaker.sdk.plugin.editors.AccountEditors;
+import com.botmaker.sdk.plugin.editors.BackendEditors;
 import com.botmaker.sdk.plugin.editors.CaptureSourceEditors;
 import com.botmaker.sdk.plugin.editors.GeometryEditors;
 import com.botmaker.sdk.plugin.editors.InputEditors;
@@ -97,7 +99,7 @@ public final class SdkTypes implements TypeHolder {
     public List<PluginType<?>> types() {
         return List.of(IMAGE_TEMPLATE, PRECISION, OCR_OPTIONS, DIGIT_SET, WORDS, ELEMENT, POINT, RECT, SIZE, AREA,
                 KEY, MOUSE_BUTTON, COMBO, KEY_SEQUENCE, CAPTURE_SOURCE, IMAGE_TEMPLATE_GROUP, LAUNCHER, LAUNCH_CHOICE,
-                GAME_VM, INSTANCE, PLACE, ACCOUNT, SECRET, STATE);
+                GAME_VM, INSTANCE, PLACE, ACCOUNT, SECRET, STATE, WHERE, DISPLAY_BACKEND, INPUT_BACKEND);
     }
 
     @Override
@@ -280,6 +282,29 @@ public final class SdkTypes implements TypeHolder {
             .firstConstant()
             .editor(() -> InputEditors::mouseButton)
             .writtenAsConstant();
+
+    /**
+     * Where the game runs, {@code gameRunsIn()}: declared so the host knows its class and the Parameters window picks a
+     * constant on the card, rather than showing it as read-only Java (2026-11-30).
+     */
+    public static final PluginType<BotSettings.Where> WHERE = PluginType.value(BotSettings.Where.class)
+            .firstConstant()
+            .editor(() -> BackendEditors::where)
+            .writtenAsConstant();
+
+    /** Which private display hosts the game, {@code displayBackend()}; declared as {@link #WHERE} is. */
+    public static final PluginType<BotSettings.DisplayBackend> DISPLAY_BACKEND =
+            PluginType.value(BotSettings.DisplayBackend.class)
+                    .firstConstant()
+                    .editor(() -> BackendEditors::displayBackend)
+                    .writtenAsConstant();
+
+    /** How input reaches the game, {@code inputBackend()}; declared as {@link #WHERE} is. */
+    public static final PluginType<BotSettings.InputBackend> INPUT_BACKEND =
+            PluginType.value(BotSettings.InputBackend.class)
+                    .firstConstant()
+                    .editor(() -> BackendEditors::inputBackend)
+                    .writtenAsConstant();
 
     /**
      * Keys pressed together, written {@code Combo.of(Key.CTRL, Key.S)}: a run of keys, as

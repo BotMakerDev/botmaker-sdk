@@ -164,8 +164,8 @@ class PlanTypesTest {
     /** A daily by the game's reset, its zone the game's or its own, read off the bot and written back the same. */
     @Test
     void aResetReadsWithItsZoneAndIsWrittenBackTheSame() {
-        ValueGrammar grammar = ValueGrammar.of(List.of(BasicsTypes.TIME),
-                List.of(PlanTypes.GOAL_DONE_SHAPE, PlanTypes.DO_SHAPE, PlanTypes.ZONE_ID, PlanTypes.RESET));
+        ValueGrammar grammar = ValueGrammar.of(List.of(BasicsTypes.TIME, PlanTypes.ZONE_ID),
+                List.of(PlanTypes.GOAL_DONE_SHAPE, PlanTypes.DO_SHAPE, PlanTypes.RESET));
         String time = "java.time.LocalTime.of(5, 0, 0)";
         Goal.Done goal = (Goal.Done) grammar.read(Goal.class, SourceNode.parse(PLAN + "Goal.done(() -> Screens.ARENA.fight)"
                 + ".since(" + PLAN + "Reset.daily(" + time + ").in(java.time.ZoneId.of(\"Europe/Paris\")))").orElseThrow(),
@@ -187,7 +187,7 @@ class PlanTypesTest {
      */
     @Test
     void theGameZonesFirstValueIsWrittenAsTheZoneItIs() {
-        ValueGrammar grammar = ValueGrammar.of(List.of(), List.of(PlanTypes.ZONE_ID));
+        ValueGrammar grammar = ValueGrammar.of(List.of(PlanTypes.ZONE_ID), List.of());
         ZoneId first = SdkValues.GAME_ZONE.initial();
         assertEquals(ZoneId.systemDefault(), first);
         JavaValue java = grammar.spell(ZoneId.class, first).orElseThrow();
