@@ -19,6 +19,12 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **`Setup` states its kind once** (2026-11-30, spec `2026-11-30-screen-model-design.md`). `Setup.kind()` answers
+  one `Kind` (`Page`, `Start`, `Popup`, or `Inside(panelOf, tab)`) in place of four flags that could disagree; the
+  rest is held in three groups, `Ways` (way in, other ways, way out), `RunBehaviour` (loads, takes, needs you, says,
+  shows, refuses) and `ExploreNotes` (notes, reached, owes, card, picture, all cut). `isPopup()`, `isStart()`,
+  `panelOf()`, `isTab()`, `from()`, `loads()`, `notes()`… still answer, and every chain method keeps its name and
+  clearing rule. A bot's `Setup.named(…)` chains need no change.
 - **`TextField`: a field you type into is an input of its own** (2026-11-30, spec `2026-11-30-screen-model-design.md`).
   `TextField.of(picture)` finds its field as a button is found, then types: `.types(Words)`, `.typed()`,
   `.typesParameter(…)`, `.typesSecret(…)`, `.submitting()`, `.clearing()`, with the same traits and `.place(…)` as a

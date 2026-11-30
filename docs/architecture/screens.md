@@ -6,6 +6,7 @@ The game's structure lives in the bot, as Java: the `Screens` class beside `Sdk.
 
 ## The model (`api/screens`)
 
+- **`Setup` states its kind once** (2026-11-30): `Setup.kind()` is a sealed `Kind` (`Page`, `Start`, `Popup`, `Inside(panelOf, tab)`), and its other components are three groups (`Ways`, `RunBehaviour`, `ExploreNotes`); the flat accessors (`isPopup()`, `from()`, `notes()`…) read through them.
 - **`Screen`**: its inputs are its fields, the rest is its `Setup`: a name, `markers` (pictures that all show while the game shows it) and `absent` (pictures none of
   which shows: what tells it from a screen showing the same markers; `internal/screens/Markers` is the one rule every
   reader tells a screen by, 2026-10-16), a `from` way (the tree), `alsoFrom`

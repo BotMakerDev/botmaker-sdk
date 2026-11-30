@@ -25,6 +25,11 @@ import java.util.function.BooleanSupplier;
  *         .back(CAMPAIGN.close).notes("Loot fills over 8 h; Claim takes it.").reached(Reached.SURVEYED);
  * }</pre>
  *
+ * <p>It states what kind of screen it is once, as a {@link Kind} ({@link #kind()}), and holds the rest in three groups:
+ * {@link Ways} (how it is reached and left), {@link RunBehaviour} (what a run does on it) and {@link ExploreNotes}
+ * (what automating it taught). The accessors a flat record had ({@link #from()}, {@link #loads()}, {@link #notes()},
+ * {@link #isPopup()}…) read through them (2026-11-30, the user's call).
+ *
  * <p>The game shows a screen when every one of its {@link #markers} shows and none of its {@link #absent} pictures
  * does. One picture is enough when only this screen shows it; a screen that shares its title or its frame with
  * another (a window's tabs, a dialog of one style) is told by a set, or by a button that is missing (the user's call,
@@ -58,45 +63,20 @@ import java.util.function.BooleanSupplier;
  * @param texts    words that all show while the game shows this screen, each read in its area: what tells apart
  *                 screens whose pictures are alike, or one with no picture of its own (2026-10-22)
  * @param elements the app's elements that all show in the screen's tree while it shows this screen (2026-10-31)
- * @param from    the way in that made it known, through an input of another screen ({@code .from(HOME.market)},
- *                 then {@code .fromPick}, {@code .fromLooks} or {@code .fromWhen} when it needs them), or on its own
- *                 after another ({@code .after(LOADING)}); null for the first screen and for a popup
- * @param alsoFrom other ways in
- * @param back     the way out to where it was opened from, usually one of its own inputs; null for the default: the
- *                 game's usual close button (a walk presses no key)
+ * @param kind     what kind of screen it is: a page, the start, a popup, or one inside another ({@link Kind})
+ * @param access   how it is reached and left ({@link Ways}): the way in that made it known, other ways in, the way out
  * @param variants its looks, each with its own markers: the event screen dressed for an event
- * @param isPopup  whether it opens on its own rather than from an input
- * @param isStart  whether the game opens on it: its loading screen, with no way in
- * @param loads    how long the screen that follows it on its own may take to show, for a start screen or a
- *                 transition; null for {@link #LOADS}
- * @param panelOf  the screen it is a panel of, shown inside it; null for a screen of its own
- * @param notes    what automating it taught, in plain lines; null for none
- * @param reached  how far automating it got; null while it is not surveyed
- * @param owes     what is still to cut or find on it, one thing each: {@code marker — every icon here animates}
- * @param at       the top-left corner of its card on 🗺 Screens' map, in the map's own units; null for wherever the
- *                 map's layout puts it
- * @param isTab    whether it is a {@link #tab tab} of the screen its way in is on, told by that button picked
- * @param takes    how long it takes to show once its way in is done, as ▶ Try measured it; null while not measured
- * @param shot     its picture of the whole screen for 🗺 Screens, a path in the bot's resources
- *                 ({@code "screens/HOME.png"}); null while it has none. Named here rather than by the screen's
- *                 constant, so a rename, by any tool, leaves the file where it is (the user's call, 2026-10-22)
- * @param needsYou where the user acts on a screen only they answer, a run telling its status waiting on them until
- *                 another screen shows ({@link #needsYou(NeedsYou)}); null for a screen the bot answers itself
- * @param says     the sentence a run shows its user while it waits here ({@link #says(String)}); null for BotMaker's own ({@link #waitWords})
- * @param refuses  why reaching this screen ends the run short of its goal ({@link #refuses(Refusal)}); null for none
+ * @param run      what a run does on it ({@link RunBehaviour}): how long the screen after it may take, how long it
+ *                 takes, where the user acts, what it says, shows, or refuses
+ * @param explore  what automating it taught ({@link ExploreNotes}): notes, how far it got, what it owes, where its
+ *                 card sits, its picture, whether every input is cut
  * @param route    a website's page: the path pattern it is at, {@code "/case-studies/{slug}"}; null for a screen of
  *                 no website (2026-11-18, spec {@code 2026-11-18-web-discovery-design.md})
  * @param examples paths its route was seen at, at most {@value #EXAMPLES}; a walk opens the first to reach it
- * @param isAllCut whether every input it shows is in the map ({@link #allCut()}): the opposite of {@code owes}; a
- *                 screen is done only once it is (2026-11-20, spec {@code 2026-11-20-explore-screen-done-design.md})
- * @param shows    the element a {@code needsYou} screen shows its user, cut off the frame as the status's picture and
- *                 read as its caption ({@link #shows}); null for none
  */
 public record Setup(String name, List<ImageTemplate> markers, List<ImageTemplate> absent, List<Caption> texts,
-                    List<Element> elements, Way from, List<Way> alsoFrom, Input back, List<ScreenVariant> variants,
-                    boolean isPopup, boolean isStart, Duration loads, Screen panelOf, String notes, Reached reached,
-                    List<String> owes, Point at, boolean isTab, Duration takes, String shot, NeedsYou needsYou,
-                    String says, Refusal refuses, String route, List<String> examples, boolean isAllCut, Element shows) {
+                    List<Element> elements, Kind kind, Ways access, List<ScreenVariant> variants, RunBehaviour run,
+                    ExploreNotes explore, String route, List<String> examples) {
 
     /** How many of its route's pages a screen keeps ({@link #examples}). */
     public static final int EXAMPLES = 3;
@@ -116,37 +96,139 @@ public record Setup(String name, List<ImageTemplate> markers, List<ImageTemplate
         absent = absent == null ? List.of() : List.copyOf(absent);
         texts = texts == null ? List.of() : List.copyOf(texts);
         elements = elements == null ? List.of() : List.copyOf(elements);
-        alsoFrom = alsoFrom == null ? List.of() : List.copyOf(alsoFrom);
+        kind = kind == null ? Kind.PAGE : kind;
+        access = access == null ? Ways.NONE : access;
         variants = variants == null ? List.of() : List.copyOf(variants);
-        notes = notes == null || notes.isBlank() ? null : notes;
-        owes = owes == null ? List.of() : List.copyOf(owes);
-        shot = shot == null || shot.isBlank() ? null : shot;
+        run = run == null ? RunBehaviour.NONE : run;
+        explore = explore == null ? ExploreNotes.NONE : explore;
         route = route == null || route.isBlank() ? null : route.strip();
-        says = says == null || says.isBlank() ? null : says.strip();
         examples = examples == null ? List.of() : List.copyOf(examples.subList(0, Math.min(EXAMPLES, examples.size())));
-    }
-
-    /** A screen of a game or an app: no route nor example page, which only a website's screen has. */
-    public Setup(String name, List<ImageTemplate> markers, List<ImageTemplate> absent, List<Caption> texts,
-                 List<Element> elements, Way from, List<Way> alsoFrom, Input back, List<ScreenVariant> variants,
-                 boolean isPopup, boolean isStart, Duration loads, Screen panelOf, String notes, Reached reached,
-                 List<String> owes, Point at, boolean isTab, Duration takes, String shot, NeedsYou needsYou,
-                 Refusal refuses) {
-        this(name, markers, absent, texts, elements, from, alsoFrom, back, variants, isPopup, isStart, loads, panelOf,
-                notes, reached, owes, at, isTab, takes, shot, needsYou, null, refuses, null, List.of(), false, null);
     }
 
     /** A screen called {@code name}, nothing known of it yet. */
     public static Setup named(String name) {
-        return new Setup(name, List.of(), List.of(), List.of(), List.of(), null, List.of(), null, List.of(), false,
-                false, null, null, null, null, List.of(), null, false, null, null, null, null, null, null, List.of(),
-                false, null);
+        return new Setup(name, List.of(), List.of(), List.of(), List.of(), Kind.PAGE, Ways.NONE, List.of(),
+                RunBehaviour.NONE, ExploreNotes.NONE, null, List.of());
+    }
+
+    // ---- derived readers: what a flat record answered ----
+
+    /** The way in that made it known, through an input of another screen or on its own; null for none. */
+    public Way from() {
+        return access.from();
+    }
+
+    /** Other ways in. */
+    public List<Way> alsoFrom() {
+        return access.alsoFrom();
+    }
+
+    /** The way out to where it was opened from; null for the game's usual close button. */
+    public Input back() {
+        return access.back();
+    }
+
+    /** Whether it opens on its own rather than from an input. */
+    public boolean isPopup() {
+        return kind instanceof Kind.Popup;
+    }
+
+    /** Whether the game opens on it: its loading screen, with no way in. */
+    public boolean isStart() {
+        return kind instanceof Kind.Start;
+    }
+
+    /** The screen it is a panel of, shown inside it; null for a screen of its own and for a tab alone. */
+    public Screen panelOf() {
+        return kind instanceof Kind.Inside in ? in.panelOf() : null;
+    }
+
+    /** Whether it is a tab of the screen its way in is on, told by that button picked. */
+    public boolean isTab() {
+        return kind instanceof Kind.Inside in && in.tab();
+    }
+
+    /** How long the screen after it may take to show; null for {@link #LOADS}. */
+    public Duration loads() {
+        return run.loads();
+    }
+
+    /** How long it takes to show once its way in is done; null while not measured. */
+    public Duration takes() {
+        return run.takes();
+    }
+
+    /** Where the user acts on a screen only they answer; null for a screen the bot answers itself. */
+    public NeedsYou needsYou() {
+        return run.needsYou();
+    }
+
+    /** The sentence shown while a run waits here; null for BotMaker's own ({@link #waitWords}). */
+    public String says() {
+        return run.says();
+    }
+
+    /** The element a {@code needsYou} screen shows its user; null for none. */
+    public Element shows() {
+        return run.shows();
+    }
+
+    /** Why reaching this screen ends the run short of its goal; null for none. */
+    public Refusal refuses() {
+        return run.refuses();
+    }
+
+    /** What automating it taught, in plain lines; null for none. */
+    public String notes() {
+        return explore.notes();
+    }
+
+    /** How far automating it got; null while it is not surveyed. */
+    public Reached reached() {
+        return explore.reached();
+    }
+
+    /** What is still to cut or find on it, one thing each. */
+    public List<String> owes() {
+        return explore.owes();
+    }
+
+    /** The top-left corner of its card on 🗺 Screens' map; null for wherever the layout puts it. */
+    public Point at() {
+        return explore.at();
+    }
+
+    /** Its picture of the whole screen, a path in the bot's resources; null while it has none. */
+    public String shot() {
+        return explore.shot();
+    }
+
+    /** Whether every input it shows is in the map ({@link #allCut()}). */
+    public boolean isAllCut() {
+        return explore.isAllCut();
+    }
+
+    // ---- chain ----
+
+    private Setup with(Kind kind) {
+        return new Setup(name, markers, absent, texts, elements, kind, access, variants, run, explore, route, examples);
+    }
+
+    private Setup with(Ways access) {
+        return new Setup(name, markers, absent, texts, elements, kind, access, variants, run, explore, route, examples);
+    }
+
+    private Setup with(RunBehaviour run) {
+        return new Setup(name, markers, absent, texts, elements, kind, access, variants, run, explore, route, examples);
+    }
+
+    private Setup with(ExploreNotes explore) {
+        return new Setup(name, markers, absent, texts, elements, kind, access, variants, run, explore, route, examples);
     }
 
     /** This screen, the game showing it as {@code name}. */
     public Setup name(String name) {
-        return new Setup(name, markers, absent, texts, elements, from, alsoFrom, back, variants, isPopup, isStart,
-                loads, panelOf, notes, reached, owes, at, isTab, takes, shot, needsYou, says, refuses, route, examples, isAllCut, shows);
+        return new Setup(name, markers, absent, texts, elements, kind, access, variants, run, explore, route, examples);
     }
 
     /**
@@ -157,8 +239,7 @@ public record Setup(String name, List<ImageTemplate> markers, List<ImageTemplate
     @Deprecated(forRemoval = true)
     @Migrate.Dropped(MOVED)
     public Setup markers(List<ImageTemplate> markers) {
-        return new Setup(name, markers, absent, texts, elements, from, alsoFrom, back, variants, isPopup, isStart,
-                loads, panelOf, notes, reached, owes, at, isTab, takes, shot, needsYou, says, refuses, route, examples, isAllCut, shows);
+        return new Setup(name, markers, absent, texts, elements, kind, access, variants, run, explore, route, examples);
     }
 
     /** This screen, told apart by {@code absent}: none of them shows while the game shows it. Parts are {@code .absent()} now. */
@@ -166,8 +247,7 @@ public record Setup(String name, List<ImageTemplate> markers, List<ImageTemplate
     @Deprecated(forRemoval = true)
     @Migrate.Dropped(MOVED)
     public Setup absent(List<ImageTemplate> absent) {
-        return new Setup(name, markers, absent, texts, elements, from, alsoFrom, back, variants, isPopup, isStart,
-                loads, panelOf, notes, reached, owes, at, isTab, takes, shot, needsYou, says, refuses, route, examples, isAllCut, shows);
+        return new Setup(name, markers, absent, texts, elements, kind, access, variants, run, explore, route, examples);
     }
 
     /**
@@ -178,8 +258,7 @@ public record Setup(String name, List<ImageTemplate> markers, List<ImageTemplate
     @Deprecated(forRemoval = true)
     @Migrate.Dropped(MOVED)
     public Setup texts(List<Caption> texts) {
-        return new Setup(name, markers, absent, texts, elements, from, alsoFrom, back, variants, isPopup, isStart,
-                loads, panelOf, notes, reached, owes, at, isTab, takes, shot, needsYou, says, refuses, route, examples, isAllCut, shows);
+        return new Setup(name, markers, absent, texts, elements, kind, access, variants, run, explore, route, examples);
     }
 
     /**
@@ -191,8 +270,7 @@ public record Setup(String name, List<ImageTemplate> markers, List<ImageTemplate
     @Deprecated(forRemoval = true)
     @Migrate.Dropped(MOVED)
     public Setup elements(List<Element> elements) {
-        return new Setup(name, markers, absent, texts, elements, from, alsoFrom, back, variants, isPopup, isStart,
-                loads, panelOf, notes, reached, owes, at, isTab, takes, shot, needsYou, says, refuses, route, examples, isAllCut, shows);
+        return new Setup(name, markers, absent, texts, elements, kind, access, variants, run, explore, route, examples);
     }
 
     /** This screen, made known through {@code via}, an input of another screen: {@code HOME.market}. */
@@ -207,129 +285,116 @@ public record Setup(String name, List<ImageTemplate> markers, List<ImageTemplate
 
     /** This screen, made known by {@code way}; null for none. */
     public Setup fromWay(Way way) {
-        return new Setup(name, markers, absent, texts, elements, way, alsoFrom, back, variants, isPopup, isStart,
-                loads, panelOf, notes, reached, owes, at, isTab, takes, shot, needsYou, says, refuses, route, examples, isAllCut, shows);
+        return with(access.from(way));
     }
 
     /** This screen, its way in going through the copy of a repeated button {@code pick} names. */
     public Setup fromPick(Pick pick) {
-        return from == null ? this : fromWay(from.pick(pick));
+        return from() == null ? this : fromWay(from().pick(pick));
     }
 
     /** This screen, its way in taken only while its button looks as {@code state} says. */
     public Setup fromLooks(ButtonState state) {
-        return from == null ? this : fromWay(from.whenLooks(state));
+        return from() == null ? this : fromWay(from().whenLooks(state));
     }
 
     /** This screen, its way in taken only while {@code condition} answers true: {@code Firestone::eventOn}. */
     public Setup fromWhen(BooleanSupplier condition) {
-        return from == null ? this : fromWay(from.when(condition));
+        return from() == null ? this : fromWay(from().when(condition));
     }
 
     /** The input its way in goes through; null for none, and for a way on its own. */
     public Input fromInput() {
-        return from == null ? null : from.via();
+        return from() == null ? null : from().via();
     }
 
     /** The screen it follows on its own ({@link #after}); null when its way in is an input, or it has none. */
     public Screen fromAfter() {
-        return from == null ? null : from.after();
+        return from() == null ? null : from().after();
     }
 
     /** This screen, reached by {@code ways} too. */
     @Link
     public Setup alsoFrom(List<Way> ways) {
-        return new Setup(name, markers, absent, texts, elements, from, ways, back, variants, isPopup, isStart,
-                loads, panelOf, notes, reached, owes, at, isTab, takes, shot, needsYou, says, refuses, route, examples, isAllCut, shows);
+        return with(access.alsoFrom(ways));
     }
 
     /** This screen, left by {@code back}: {@code MARKET.close}. */
     @Link
     public Setup back(Input back) {
-        return new Setup(name, markers, absent, texts, elements, from, alsoFrom, back, variants, isPopup, isStart,
-                loads, panelOf, notes, reached, owes, at, isTab, takes, shot, needsYou, says, refuses, route, examples, isAllCut, shows);
+        return with(access.back(back));
     }
 
     /** This screen, looking as each of {@code variants} at times. */
     @Link
     public Setup variants(List<ScreenVariant> variants) {
-        return new Setup(name, markers, absent, texts, elements, from, alsoFrom, back, variants, isPopup, isStart,
-                loads, panelOf, notes, reached, owes, at, isTab, takes, shot, needsYou, says, refuses, route, examples, isAllCut, shows);
+        return new Setup(name, markers, absent, texts, elements, kind, access, variants, run, explore, route, examples);
     }
 
-    /** This screen, opening on its own: a reward, a level up, an offer. It is no start screen or panel then. */
+    /** This screen, opening on its own: a reward, a level up, an offer. It is no start screen, panel or tab then. */
     @Link
     public Setup popup() {
-        return new Setup(name, markers, absent, texts, elements, from, alsoFrom, back, variants, true, false, loads,
-                null, notes, reached, owes, at, false, takes, shot, needsYou, says, refuses, route, examples, isAllCut, shows);
+        return with(Kind.POPUP);
     }
 
     /** This screen, a screen of the tree again: opened by an input, not on its own. */
     public Setup notPopup() {
-        return new Setup(name, markers, absent, texts, elements, from, alsoFrom, back, variants, false, isStart, loads,
-                panelOf, notes, reached, owes, at, isTab, takes, shot, needsYou, says, refuses, route, examples, isAllCut, shows);
+        return isPopup() ? with(Kind.PAGE) : this;
     }
 
-    /** This screen, the one the game opens on: its loading screen, with no way in. It is no popup or panel then. */
+    /** This screen, the one the game opens on: its loading screen, with no way in. It is no popup, panel or tab then. */
     @Link
     public Setup start() {
-        return new Setup(name, markers, absent, texts, elements, from, alsoFrom, back, variants, false, true, loads,
-                null, notes, reached, owes, at, false, takes, shot, needsYou, says, refuses, route, examples, isAllCut, shows);
+        return with(Kind.START);
     }
 
     /** This screen, no start screen any more. */
     public Setup notStart() {
-        return new Setup(name, markers, absent, texts, elements, from, alsoFrom, back, variants, isPopup, false, loads,
-                panelOf, notes, reached, owes, at, isTab, takes, shot, needsYou, says, refuses, route, examples, isAllCut, shows);
+        return isStart() ? with(Kind.PAGE) : this;
     }
 
     /** This screen, giving the screen after it {@code loads} to show; null for {@link #LOADS}. */
     @Link
     public Setup loads(Duration loads) {
-        return new Setup(name, markers, absent, texts, elements, from, alsoFrom, back, variants, isPopup, isStart,
-                loads, panelOf, notes, reached, owes, at, isTab, takes, shot, needsYou, says, refuses, route, examples, isAllCut, shows);
+        return with(run.loads(loads));
     }
 
     /** How long the screen after it may take to show: its {@link #loads}, else {@link #LOADS}. */
     public Duration loadTime() {
-        return loads == null ? LOADS : loads;
+        return loads() == null ? LOADS : loads();
     }
 
     /**
      * This screen, a panel shown inside {@code screen}: {@code .panelOf(HOME)}; null for a screen of its own. It is no
-     * popup or start screen then.
+     * popup or start screen then; a tab it was stays one.
      */
     @Link
     public Setup panelOf(Screen screen) {
-        return new Setup(name, markers, absent, texts, elements, from, alsoFrom, back, variants,
-                screen == null && isPopup, screen == null && isStart, loads, screen, notes, reached, owes, at, isTab,
-                takes, shot, needsYou, says, refuses, route, examples, isAllCut, shows);
+        if (screen != null) return with(new Kind.Inside(screen, isTab()));
+        return isTab() ? with(new Kind.Inside(null, true)) : kind instanceof Kind.Inside ? with(Kind.PAGE) : this;
     }
 
     /** Whether it is a panel of another screen ({@link #panelOf}). */
     public boolean isPanel() {
-        return panelOf != null;
+        return panelOf() != null;
     }
 
     /** This screen, with {@code notes} on it; blank for none. */
     @Link
     public Setup notes(String notes) {
-        return new Setup(name, markers, absent, texts, elements, from, alsoFrom, back, variants, isPopup, isStart,
-                loads, panelOf, notes, reached, owes, at, isTab, takes, shot, needsYou, says, refuses, route, examples, isAllCut, shows);
+        return with(explore.notes(notes));
     }
 
     /** This screen, automated as far as {@code reached}; null while it is not surveyed. */
     @Link
     public Setup reached(Reached reached) {
-        return new Setup(name, markers, absent, texts, elements, from, alsoFrom, back, variants, isPopup, isStart,
-                loads, panelOf, notes, reached, owes, at, isTab, takes, shot, needsYou, says, refuses, route, examples, isAllCut, shows);
+        return with(explore.reached(reached));
     }
 
     /** This screen, still owing {@code owes}. */
     @Link
     public Setup owes(List<String> owes) {
-        return new Setup(name, markers, absent, texts, elements, from, alsoFrom, back, variants, isPopup, isStart,
-                loads, panelOf, notes, reached, owes, at, isTab, takes, shot, needsYou, says, refuses, route, examples, isAllCut, shows);
+        return with(explore.owes(owes));
     }
 
     /**
@@ -338,31 +403,28 @@ public record Setup(String name, List<ImageTemplate> markers, List<ImageTemplate
      */
     @Link
     public Setup allCut() {
-        return new Setup(name, markers, absent, texts, elements, from, alsoFrom, back, variants, isPopup, isStart,
-                loads, panelOf, notes, reached, owes, at, isTab, takes, shot, needsYou, says, refuses, route, examples, true, shows);
+        return with(explore.allCut());
     }
 
     /** This screen, its card on 🗺 Screens' map with its top-left corner at {@code at}; null: where the layout puts it. */
     @Link
     public Setup at(Point at) {
-        return new Setup(name, markers, absent, texts, elements, from, alsoFrom, back, variants, isPopup, isStart,
-                loads, panelOf, notes, reached, owes, at, isTab, takes, shot, needsYou, says, refuses, route, examples, isAllCut, shows);
+        return with(explore.at(at));
     }
 
     /**
      * This screen, a tab of the screen its way in is on: told by the tab button its way in presses, in that button's
-     * {@link State#SELECTED} look. It is no popup or start screen then.
+     * {@link State#SELECTED} look. It is no popup or start screen then; a panel it was stays one.
      */
     @Link
     public Setup tab() {
-        return new Setup(name, markers, absent, texts, elements, from, alsoFrom, back, variants, false, false, loads,
-                panelOf, notes, reached, owes, at, true, takes, shot, needsYou, says, refuses, route, examples, isAllCut, shows);
+        return with(new Kind.Inside(panelOf(), true));
     }
 
     /** This screen, no tab any more: told by its own markers only. */
     public Setup notTab() {
-        return new Setup(name, markers, absent, texts, elements, from, alsoFrom, back, variants, isPopup, isStart,
-                loads, panelOf, notes, reached, owes, at, false, takes, shot, needsYou, says, refuses, route, examples, isAllCut, shows);
+        if (!isTab()) return this;
+        return with(panelOf() == null ? Kind.PAGE : new Kind.Inside(panelOf(), false));
     }
 
     /**
@@ -371,8 +433,7 @@ public record Setup(String name, List<ImageTemplate> markers, List<ImageTemplate
      */
     @Link
     public Setup takes(Duration takes) {
-        return new Setup(name, markers, absent, texts, elements, from, alsoFrom, back, variants, isPopup, isStart,
-                loads, panelOf, notes, reached, owes, at, isTab, takes, shot, needsYou, says, refuses, route, examples, isAllCut, shows);
+        return with(run.takes(takes));
     }
 
     /**
@@ -381,8 +442,7 @@ public record Setup(String name, List<ImageTemplate> markers, List<ImageTemplate
      */
     @Link
     public Setup shot(String shot) {
-        return new Setup(name, markers, absent, texts, elements, from, alsoFrom, back, variants, isPopup, isStart,
-                loads, panelOf, notes, reached, owes, at, isTab, takes, shot, needsYou, says, refuses, route, examples, isAllCut, shows);
+        return with(explore.shot(shot));
     }
 
     /**
@@ -393,9 +453,7 @@ public record Setup(String name, List<ImageTemplate> markers, List<ImageTemplate
      */
     @Link
     public Setup needsYou(NeedsYou where) {
-        return new Setup(name, markers, absent, texts, elements, from, alsoFrom, back, variants, isPopup, isStart,
-                loads, panelOf, notes, reached, owes, at, isTab, takes, shot, where, says, refuses, route, examples,
-                isAllCut, shows);
+        return with(run.needsYou(where));
     }
 
     /**
@@ -404,15 +462,13 @@ public record Setup(String name, List<ImageTemplate> markers, List<ImageTemplate
      */
     @Link
     public Setup says(String sentence) {
-        return new Setup(name, markers, absent, texts, elements, from, alsoFrom, back, variants, isPopup, isStart,
-                loads, panelOf, notes, reached, owes, at, isTab, takes, shot, needsYou, sentence, refuses, route,
-                examples, isAllCut, shows);
+        return with(run.says(sentence));
     }
 
     /** The sentence its user is shown while a run waits on them here: its {@link #says}, else one of BotMaker's. */
     public String waitWords() {
-        if (says != null) return says;
-        return needsYou == NeedsYou.ELSEWHERE ? "Answer the prompt the game sent you elsewhere, then the run goes on."
+        if (says() != null) return says();
+        return needsYou() == NeedsYou.ELSEWHERE ? "Answer the prompt the game sent you elsewhere, then the run goes on."
                 : "Answer this screen on the game, then the run goes on.";
     }
 
@@ -423,9 +479,7 @@ public record Setup(String name, List<ImageTemplate> markers, List<ImageTemplate
      */
     @Link
     public Setup shows(Element element) {
-        return new Setup(name, markers, absent, texts, elements, from, alsoFrom, back, variants, isPopup, isStart,
-                loads, panelOf, notes, reached, owes, at, isTab, takes, shot, needsYou, says, refuses, route, examples, isAllCut,
-                element);
+        return with(run.shows(element));
     }
 
     /**
@@ -434,8 +488,7 @@ public record Setup(String name, List<ImageTemplate> markers, List<ImageTemplate
      */
     @Link
     public Setup refuses(Refusal why) {
-        return new Setup(name, markers, absent, texts, elements, from, alsoFrom, back, variants, isPopup, isStart,
-                loads, panelOf, notes, reached, owes, at, isTab, takes, shot, needsYou, says, why, route, examples, isAllCut, shows);
+        return with(run.refuses(why));
     }
 
     /**
@@ -445,8 +498,7 @@ public record Setup(String name, List<ImageTemplate> markers, List<ImageTemplate
      */
     @Link
     public Setup route(String pattern) {
-        return new Setup(name, markers, absent, texts, elements, from, alsoFrom, back, variants, isPopup, isStart,
-                loads, panelOf, notes, reached, owes, at, isTab, takes, shot, needsYou, says, refuses, pattern, examples, isAllCut, shows);
+        return new Setup(name, markers, absent, texts, elements, kind, access, variants, run, explore, pattern, examples);
     }
 
     /**
@@ -455,13 +507,12 @@ public record Setup(String name, List<ImageTemplate> markers, List<ImageTemplate
      */
     @Link
     public Setup examples(List<String> paths) {
-        return new Setup(name, markers, absent, texts, elements, from, alsoFrom, back, variants, isPopup, isStart,
-                loads, panelOf, notes, reached, owes, at, isTab, takes, shot, needsYou, says, refuses, route, paths, isAllCut, shows);
+        return new Setup(name, markers, absent, texts, elements, kind, access, variants, run, explore, route, paths);
     }
 
     /** Whether it has a marker to tell it by: a picture, words, or, for a tab, its button picked. */
     public boolean hasMarker() {
-        return !markers.isEmpty() || !texts.isEmpty() || !elements.isEmpty() || isTab || route != null;
+        return !markers.isEmpty() || !texts.isEmpty() || !elements.isEmpty() || isTab() || route != null;
     }
 
     /** Its first marker, the picture that stands for it on a card or a button; null when it has none. */
@@ -471,10 +522,10 @@ public record Setup(String name, List<ImageTemplate> markers, List<ImageTemplate
 
     /** Its ways in: its {@code from}, then each {@code alsoFrom}. */
     public List<Way> ways() {
-        List<Way> ways = new ArrayList<>();
-        if (from != null) ways.add(from);
-        ways.addAll(alsoFrom);
-        return ways;
+        List<Way> all = new ArrayList<>();
+        if (from() != null) all.add(from());
+        all.addAll(alsoFrom());
+        return all;
     }
 
     /** This screen with {@code variant} put in place of the one of the same name, or added last. */
