@@ -31,6 +31,8 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 ## [1.13.0] — 2026-11-30
 
 - **`try_input` types a secret with no run going** (2026-11-30). The assistant's own screen reader kept Android's one
+  Closing with no map open no longer touches JavaFX at all, so a headless core logs neither `No toolkit found` nor
+  a toolkit failure when it ends (2026-11-30, plan `2026-11-30-core-coexistence.md` phase 8).
   UiAutomation, so BotMaker's sign-in door read no screen and refused to type the password.
 - **`try_input` never presses an input marked never** (2026-11-30). A run already refused it; the assistant's tool
   pressed it again, so a "Show password" button could show a typed secret. A member of a strip marked never is

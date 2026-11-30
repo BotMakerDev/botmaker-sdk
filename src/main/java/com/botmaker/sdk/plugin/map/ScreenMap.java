@@ -70,6 +70,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
@@ -104,8 +105,8 @@ public final class ScreenMap {
     private static final String LAYOUT_KEY = "map.layout";
     private static final String ALL_LINKS_KEY = "map.allLinks";
 
-    /** The window open on each project, by its folder. On the FX thread. */
-    private static final Map<Path, ScreenMap> OPEN = new HashMap<>();
+    /** The window open on each project, by its folder. Changed on the FX thread, read empty from any. */
+    private static final Map<Path, ScreenMap> OPEN = new ConcurrentHashMap<>();
     /**
      * The projects whose shots taken before their Java named them were looked for (2026-10-30): once a Studio
      * session, by whichever window or pane read first, so a ↶ of it stays taken back. On the FX thread.
@@ -802,7 +803,14 @@ public final class ScreenMap {
      * go, since the loader is closed right after.
      */
     public static void letGoAll() {
-        if (Platform.isFxApplicationThread()) {
+        if (OPEN.isEmpty()) return;    // no window: a headless core must not start the toolkit just to close nothing
+        boolean onFx;
+        try {
+            onFx = Platform.isFxApplicationThread();
+        } catch (RuntimeException noToolkit) {
+            return;    // the core is headless and has no toolkit at all: no window was open
+        }
+        if (onFx) {
             List.copyOf(OPEN.values()).forEach(ScreenMap::letGo);
             return;
         }
