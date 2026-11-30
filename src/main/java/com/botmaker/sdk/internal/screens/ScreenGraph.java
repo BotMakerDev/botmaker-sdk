@@ -333,7 +333,9 @@ public final class ScreenGraph {
     /** The button a tab is told by picked, found through the reference its way in names it by; null for none. */
     private Button tab(MapScreen screen) {
         if (!screen.isTab()) return null;
-        if (screen.fromInput() instanceof Button button && BotConstants.inputName(button) == null) return button;
+        if (Input.buttonOf(screen.fromInput()) instanceof Button button && BotConstants.inputName(button) == null) {
+            return button;
+        }
         return nameOf(screen.fromInput()).flatMap(n -> input(n.screen(), n.field()))
                 .filter(Button.class::isInstance).map(Button.class::cast).orElse(null);
     }
@@ -462,7 +464,8 @@ public final class ScreenGraph {
      */
     public static boolean isInfo(String field, Input input) {
         if (input != null && input.isInfo()) return true;
-        if (input instanceof Button button && button.picture() != null && INFO.matcher(button.picture().id()).find()) {
+        if (Input.buttonOf(input) instanceof Button button && button.picture() != null
+                && INFO.matcher(button.picture().id()).find()) {
             return true;
         }
         return field != null && INFO.matcher(snake(field)).find();
@@ -887,16 +890,18 @@ public final class ScreenGraph {
      */
     public static List<String> pictureIds(Input input) {
         List<String> ids = new ArrayList<>();
-        if (input instanceof Button button) for (Look look : button.allLooks()) ids.add(look.picture().id());
-        if (input instanceof Button button && button.isDrag() && button.drag().onto() != null) {
+        if (Input.buttonOf(input) instanceof Button button) {
+            for (Look look : button.allLooks()) ids.add(look.picture().id());
+        }
+        if (Input.buttonOf(input) instanceof Button button && button.isDrag() && button.drag().onto() != null) {
             ids.add(button.drag().onto().id());
         }
         // A box of the frame is measured from no picture.
-        if (input instanceof Button button && button.isDrag() && button.drag().into() != null
+        if (Input.buttonOf(input) instanceof Button button && button.isDrag() && button.drag().into() != null
                 && !button.drag().into().isOfFrame()) {
             ids.add(button.drag().into().anchor().id());
         }
-        if (input instanceof Button text && text.by() instanceof Finder.Words(Caption caption)
+        if (Input.buttonOf(input) instanceof Button text && text.by() instanceof Finder.Words(Caption caption)
                 && !caption.in().isOfFrame()) {
             ids.add(caption.in().anchor().id());
         }

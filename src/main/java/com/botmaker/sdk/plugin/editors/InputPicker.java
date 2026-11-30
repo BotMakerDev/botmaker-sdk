@@ -19,6 +19,7 @@ import com.botmaker.sdk.api.screens.Input;
 import com.botmaker.sdk.api.screens.Screen;
 import com.botmaker.sdk.api.screens.Scrolling;
 import com.botmaker.sdk.api.screens.Strip;
+import com.botmaker.sdk.api.screens.TextField;
 import com.botmaker.sdk.api.screens.Tree;
 import com.botmaker.sdk.api.vision.ImageTemplate;
 import com.botmaker.sdk.internal.bot.SdkValues;
@@ -225,6 +226,7 @@ public final class InputPicker {
             case Button words when words.isWords() -> words.label();
             case Button b -> (b.isDrag() ? "drag" : b.isField() ? "text field" : "button")
                     + (b.repeats() ? ", repeated" : "");
+            case TextField f -> "text field" + (f.repeats() ? ", repeated" : "");
             case Hotkey h -> h.label();
             case Custom c -> c.label();
             case Strip s -> pickable ? "strip of " + s.members().size() : "strip:";
@@ -280,6 +282,7 @@ public final class InputPicker {
     static Optional<Cut> place(Input input, Map<String, FrameCut> cuts, Size shot) {
         List<ImageTemplate> pictures = switch (input) {
             case Button b -> b.picture() == null ? List.of() : List.of(b.picture());
+            case TextField f -> f.picture() == null ? List.of() : List.of(f.picture());
             case Strip s -> s.members();
             case Tree t -> t.members();
             case Scrolling a -> a.box().isOfFrame() ? List.of() : List.of(a.box().anchor());

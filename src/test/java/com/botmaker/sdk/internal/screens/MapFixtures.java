@@ -13,6 +13,7 @@ import com.botmaker.sdk.api.screens.Input;
 import com.botmaker.sdk.api.screens.Setup;
 import com.botmaker.sdk.api.screens.Scrolling;
 import com.botmaker.sdk.api.screens.Strip;
+import com.botmaker.sdk.api.screens.TextField;
 import com.botmaker.sdk.api.screens.Tree;
 import com.botmaker.sdk.api.vision.ImageTemplate;
 import com.botmaker.sdk.internal.bot.BotConstants;
@@ -87,6 +88,7 @@ public final class MapFixtures {
             case Button words when words.isWords() ->
                     "text_" + words.caption().words().text().toLowerCase(Locale.ROOT);
             case Button button -> button.picture().id();
+            case TextField field -> field.picture().id();
             case Hotkey hotkey -> "key_" + hotkey.key().name().toLowerCase(Locale.ROOT);
             case Custom ignored -> "custom";
             case Strip strip -> strip.members().getFirst().id() + "_strip";

@@ -19,6 +19,13 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **`TextField`: a field you type into is an input of its own** (2026-11-30, spec `2026-11-30-screen-model-design.md`).
+  `TextField.of(picture)` finds its field as a button is found, then types: `.types(Words)`, `.typed()`,
+  `.typesParameter(…)`, `.typesSecret(…)`, `.submitting()`, `.clearing()`, with the same traits and `.place(…)` as a
+  button. `Input` permits it, walks, the explorer and the map tools read it as the button it is pressed by
+  (`TextField.button()`, `Input.buttonOf`). Nothing writes one yet: `Button.types(…)` keeps returning a `Button`
+  until the next step moves it, with a `@Migrate` rule.
+
 - **`Traits`: what every input says besides how it acts, in one record** (2026-11-30). `Button`, `Hotkey`, `Scrolling`,
   `Custom` and the deprecated `Strip` and `Tree` each hold one `Traits` (tried, leaving, info, verdict, occasional,
   locked, when, failed) in place of eight components, so a trait is written once. `Input` gains `traits()` and

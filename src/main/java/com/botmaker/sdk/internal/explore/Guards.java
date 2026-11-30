@@ -115,7 +115,7 @@ public final class Guards {
         if (front.refused()) return front;
         // A field typing a secret is BotMaker's to fill, the run never holding it: the one press a password field takes.
         // A payment field refuses it still.
-        boolean typesSecret = input instanceof Button button && button.isSecret();
+        boolean typesSecret = Input.buttonOf(input) instanceof Button button && button.isSecret();
         Optional<String> field = around.at().stream().filter(node -> !(typesSecret && node.has(Trait.PASSWORD)))
                 .map(Guards::sensitive).flatMap(Optional::stream).findFirst();
         if (field.isPresent()) return new Refusal(Kind.SENSITIVE_FIELD, field.get());

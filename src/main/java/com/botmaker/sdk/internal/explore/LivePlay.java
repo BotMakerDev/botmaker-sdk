@@ -328,7 +328,7 @@ public final class LivePlay implements ExploreLoop.Play {
         Optional<BufferedImage> frame = reach.look();
         if (input == null || frame.isEmpty()) return new Guards.Around(List.of(), Foreground.now(), List.of());
         List<TextResult> text = read(reach, frame.get());
-        if (!(input instanceof Button button)) return new Guards.Around(text, Foreground.now(), List.of());
+        if (!(Input.buttonOf(input) instanceof Button button)) return new Guards.Around(text, Foreground.now(), List.of());
         List<UiNode> at = nodes(reach, button, frame.get());
         return new Guards.Around(Guards.near(box(reach, button, frame.get(), at), text), Foreground.now(), at);
     }

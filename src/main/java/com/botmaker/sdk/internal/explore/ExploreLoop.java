@@ -1630,7 +1630,7 @@ public final class ExploreLoop {
         if (press.times() == 0) {
             emit(new ExploreEvent.Tried(screen, field, Mode.UNTRIED, Arrival.NOT_NOW, nowMs.getAsLong()));
             passedCrash(key);
-            if (press.result() == Pressed.Result.NOT_NOW && input instanceof Button typing
+            if (press.result() == Pressed.Result.NOT_NOW && Input.buttonOf(input) instanceof Button typing
                     && ParamTyping.typesParameter(typing) && !ParamTyping.typeable(typing)) {
                 return stop(StopKind.EMPTY_PARAMETER, screen, key, look, press.why() + " Fill it in in the Parameters "
                         + "window, then resume", false) != Paused.END;
@@ -1660,7 +1660,8 @@ public final class ExploreLoop {
             return settleUnknown(after, new InputName(screen, field)) != Paused.END;
         }
         // Part of the screen swapped for another page (a tablet's right pane) while its own markers still show.
-        if (appChanged && screen.equals(to) && input instanceof Button pressed && pressed.element() != null) {
+        if (appChanged && screen.equals(to) && Input.buttonOf(input) instanceof Button pressed
+                && pressed.element() != null) {
             Optional<TreeAnswer.NewScreen> panel = TreeAnswer.panel(before.tree(), after.tree(), pressed.element(),
                     screen, shownNames());
             if (panel.isPresent()) {

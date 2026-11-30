@@ -27,6 +27,7 @@ import com.botmaker.sdk.api.screens.State;
 import com.botmaker.sdk.api.screens.Strip;
 import com.botmaker.sdk.api.screens.Caption;
 import com.botmaker.sdk.api.screens.Finder;
+import com.botmaker.sdk.api.screens.TextField;
 import com.botmaker.sdk.api.screens.Traits;
 import com.botmaker.sdk.api.screens.Tree;
 import com.botmaker.sdk.api.screens.Verdict;
@@ -323,6 +324,8 @@ final class MapTools {
             // their field, where a fresh look reads them.
             case Button button -> button.picture() == null || button.isElement() || button.isBeside() ? input
                     : input.named(shownLook(button, context), input.scroll(), null);
+            case TextField typed -> typed.picture() == null || typed.button().isElement() || typed.button().isBeside()
+                    ? input : input.named(shownLook(typed.button(), context), input.scroll(), null);
             case Strip strip when strip.scroll() != null && strip.scroll().drag() != null && input.scroll() == null ->
                     null;
             case Strip strip -> strip.members().isEmpty() ? input : input.named(shownMember(strip, context),

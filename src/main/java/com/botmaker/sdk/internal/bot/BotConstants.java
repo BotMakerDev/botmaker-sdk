@@ -179,7 +179,7 @@ public final class BotConstants {
 
     /** What {@code input} refers to when it is an {@link #input} reference; else null. */
     public static InputName inputName(Input input) {
-        if (!(input instanceof Button button) || button.picture() == null) return null;
+        if (!(Input.buttonOf(input) instanceof Button button) || button.picture() == null) return null;
         String path = button.picture().filePath();
         if (!path.startsWith(REFERENCE) || !button.equals(Button.of(button.picture()))) return null;
         String[] parts = path.substring(REFERENCE.length()).split(REFERENCE, -1);

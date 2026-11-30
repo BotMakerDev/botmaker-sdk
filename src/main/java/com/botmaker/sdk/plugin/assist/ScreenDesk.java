@@ -13,6 +13,7 @@ import com.botmaker.sdk.api.screens.Hotkey;
 import com.botmaker.sdk.api.screens.Input;
 import com.botmaker.sdk.api.screens.Scrolling;
 import com.botmaker.sdk.api.screens.Strip;
+import com.botmaker.sdk.api.screens.TextField;
 import com.botmaker.sdk.api.screens.Tree;
 import com.botmaker.sdk.internal.emulator.ReadableSource;
 import com.botmaker.sdk.internal.input.Hands;
@@ -91,6 +92,7 @@ public final class ScreenDesk {
                             .filter(e -> e.getValue().equals(words)).map(Map.Entry::getKey).findFirst())
                     .orElse(null);
             case Button button -> button.picture() == null ? null : button.picture().id();
+            case TextField typed -> typed.picture() == null ? null : typed.picture().id();
             // Scrolled over a member that shows, wherever the strip carried it, as try_input scrolls one by its field.
             case Strip strip -> strip.members().isEmpty() ? null : MapTools.shownMember(strip, context);
             case Tree ignored -> null;

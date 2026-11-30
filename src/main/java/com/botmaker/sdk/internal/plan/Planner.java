@@ -224,7 +224,7 @@ public final class Planner {
         ScreenGraph map = model.map();
         Optional<Input> input = map.nameOf(action.input()).filter(name -> name.screen().equals(step.screen()))
                 .flatMap(name -> map.input(name.screen(), name.field()));
-        if (input.isEmpty() || input.get() instanceof Button typed && typed.isTyped()) {
+        if (input.isEmpty() || Input.buttonOf(input.get()) instanceof Button typed && typed.isTyped()) {
             return Option.none(step, new Why.Blocked(Block.NO_INPUT));
         }
         if (input.get().never() != null) return Option.none(step, new Why.Blocked(Block.NEVER));

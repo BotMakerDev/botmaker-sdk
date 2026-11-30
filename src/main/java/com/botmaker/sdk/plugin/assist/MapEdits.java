@@ -32,6 +32,7 @@ import com.botmaker.sdk.api.screens.Scroll;
 import com.botmaker.sdk.api.screens.ShapeField;
 import com.botmaker.sdk.api.screens.Scrolling;
 import com.botmaker.sdk.api.screens.Strip;
+import com.botmaker.sdk.api.screens.TextField;
 import com.botmaker.sdk.api.screens.Tree;
 import com.botmaker.sdk.api.screens.Verdict;
 import com.botmaker.sdk.api.screens.Typing;
@@ -1156,6 +1157,8 @@ final class MapEdits {
         return switch (input) {
             case Button button -> edit.scroll() == null && button.picture() != null
                     && button.picture().id().equalsIgnoreCase(picture);
+            case TextField typed -> edit.scroll() == null && typed.picture() != null
+                    && typed.picture().id().equalsIgnoreCase(picture);
             case Strip strip -> edit.scroll() != null && !strip.members().isEmpty()
                     && strip.members().getFirst().id().equalsIgnoreCase(picture)
                     && strip.scroll() != null && strip.scroll().notches() == edit.scroll();

@@ -36,6 +36,7 @@ import com.botmaker.sdk.api.screens.ButtonState;
 import com.botmaker.sdk.api.screens.State;
 import com.botmaker.sdk.api.screens.Strip;
 import com.botmaker.sdk.api.screens.Finder;
+import com.botmaker.sdk.api.screens.TextField;
 import com.botmaker.sdk.api.screens.Tree;
 import com.botmaker.sdk.api.text.DigitSet;
 import com.botmaker.sdk.api.text.Text;
@@ -1042,6 +1043,8 @@ public interface Reach {
                 place.ifPresent(at -> press(pointOn(at), words.gesture(), words.holdTime()));
                 yield place.isPresent();
             }
+            // A text field is pressed as its button, typing kept.
+            case TextField field -> perform(field.button(), strip, area, pick, frame);
             // A tree is walked to one of its nodes, never pressed as a whole.
             case Tree ignored -> false;
             // An area is scrolled to one of its parts by the walk, never pressed as a whole.

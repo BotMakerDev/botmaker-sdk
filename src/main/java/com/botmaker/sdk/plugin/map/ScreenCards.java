@@ -15,6 +15,7 @@ import com.botmaker.sdk.api.screens.Input;
 import com.botmaker.sdk.api.screens.ScreenVariant;
 import com.botmaker.sdk.api.screens.Scroll;
 import com.botmaker.sdk.api.screens.Scrolling;
+import com.botmaker.sdk.api.screens.TextField;
 import com.botmaker.sdk.api.screens.Tree;
 import com.botmaker.sdk.api.vision.ImageTemplate;
 import com.botmaker.sdk.internal.bot.BotConstants.InputName;
@@ -388,6 +389,7 @@ final class ScreenCards {
             case Button words when words.isWords() -> textTrait(words);
             case Button button -> button.isDrag() ? dragTrait(button) : button.isField() ? fieldTrait(button)
                     : button.cycles() ? "cycling" : button.repeats() ? "repeated" : "";
+            case TextField typed -> fieldTrait(typed.button());
             case com.botmaker.sdk.api.screens.Strip strip -> strip.scroll() == null ? "" : scrolled(strip.scroll());
             case Tree tree -> (tree.isDragged() ? "dragged, " : tree.wheel() != 0 ? "wheel " + tree.wheel() + ", "
                     : "") + tree.nodes().size() + " nodes" + (tree.unplaced().isEmpty() ? ""
@@ -431,6 +433,7 @@ final class ScreenCards {
     static String picture(Input input) {
         return switch (input) {
             case Button button -> button.picture() == null ? null : button.picture().id();
+            case TextField typed -> typed.picture() == null ? null : typed.picture().id();
             case com.botmaker.sdk.api.screens.Strip strip -> strip.members().isEmpty() ? null
                     : strip.members().getFirst().id();
             case Tree tree -> tree.members().isEmpty() ? null : tree.members().getFirst().id();

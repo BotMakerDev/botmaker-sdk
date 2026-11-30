@@ -31,7 +31,24 @@ import java.util.function.BooleanSupplier;
  * <p>Each trait is a {@link Link} written after the input's factory, named as its reader is: {@code .leaving()} is
  * read by {@link #isLeaving()}, {@code .locked(…)} by {@link #locked()} (2026-11-01).
  */
-public sealed interface Input extends ScreenPart permits Button, Hotkey, Strip, Tree, Scrolling, Custom {
+public sealed interface Input extends ScreenPart permits Button, TextField, Hotkey, Strip, Tree, Scrolling, Custom {
+
+    /** {@link #pressed()} of {@code input}, null for none: what {@code instanceof Button} asked of a maybe-null input. */
+    static Button buttonOf(Input input) {
+        return input == null ? null : input.pressed();
+    }
+
+    /**
+     * The button a walk presses to act on it: a button itself, a text field as its button with the typing kept; null
+     * for a key, an area or the bot's own Java, which no click finds.
+     */
+    default Button pressed() {
+        return switch (this) {
+            case Button button -> button;
+            case TextField field -> field.button();
+            default -> null;
+        };
+    }
 
     /** What it says besides how it acts: tried, leaving, info, verdict, occasional, locked, when, failed. */
     Traits traits();

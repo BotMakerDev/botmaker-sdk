@@ -19,6 +19,7 @@ import com.botmaker.sdk.api.screens.ScreenVariant;
 import com.botmaker.sdk.api.screens.Scrolling;
 import com.botmaker.sdk.api.screens.Setup;
 import com.botmaker.sdk.api.screens.Strip;
+import com.botmaker.sdk.api.screens.TextField;
 import com.botmaker.sdk.api.screens.Tree;
 import com.botmaker.sdk.api.screens.Verdict;
 import com.botmaker.sdk.api.screens.Way;
@@ -476,6 +477,7 @@ public record MapScreen(Setup setup, Map<String, Input> inputs, Map<String, Read
     public static Element elementOf(ScreenPart part) {
         return switch (part) {
             case Button button -> button.element();
+            case TextField field -> field.button().element();
             case Readout readout -> readout.element();
             case null, default -> null;
         };
@@ -485,6 +487,7 @@ public record MapScreen(Setup setup, Map<String, Input> inputs, Map<String, Read
     public static ImageTemplate pictureOf(ScreenPart part) {
         return switch (part) {
             case Button button -> button.picture();
+            case TextField field -> field.picture();
             case Readout readout -> readout.picture();
             case null, default -> null;
         };

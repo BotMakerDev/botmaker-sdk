@@ -7,6 +7,7 @@ import com.botmaker.sdk.api.screens.Button;
 import com.botmaker.sdk.api.screens.Finder;
 import com.botmaker.sdk.api.screens.Input;
 import com.botmaker.sdk.api.screens.Scrolling;
+import com.botmaker.sdk.api.screens.TextField;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -26,6 +27,7 @@ public final class ScreenQueries {
         for (Map.Entry<String, Input> input : screen.inputs().entrySet()) {
             Finder by = switch (input.getValue()) {
                 case Button button -> button.by();
+                case TextField field -> field.by();
                 case Scrolling area -> area.by();
                 default -> null;
             };
