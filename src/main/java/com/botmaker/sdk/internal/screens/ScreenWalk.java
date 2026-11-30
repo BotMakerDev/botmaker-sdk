@@ -62,6 +62,8 @@ import java.util.stream.Collectors;
  * <p>A way on its own presses nothing: the walk waits for the screen after a loading screen or a transition, up to the
  * time that one {@link ScreenGraph#loadMs loads in}, and ends {@link Outcome#STUCK} "stuck loading" when it is still
  * shown then. A game just opened, showing no screen yet, is waited for as long as its start screen loads.
+ * A screen only the user answers ({@code Setup.needsYou}) ends the walk there {@link Outcome#NEEDS_YOU}, unless it is
+ * the target: nothing is pressed or waited for on it, so whoever walks can ask them.
  *
  * <p>What is not always there decides the answer when no way is open now: one only through an input that comes and
  * goes is {@link Outcome#NOT_NOW}, one only through a locked input {@link Outcome#LOCKED}, and none at all — the map
@@ -72,17 +74,18 @@ public final class ScreenWalk {
 
     /** How a walk ended. */
     public enum Outcome {
-        ARRIVED, NOT_NOW, LOCKED, MISSING, STUCK, STOPPED;
+        ARRIVED, NOT_NOW, LOCKED, NEEDS_YOU, MISSING, STUCK, STOPPED;
 
         /**
          * The level a run says it at, by who handles it (spec {@code 2026-11-03-run-reports-design.md} §1): the bot's
-         * code acts on a closed way ({@code NOT_NOW}, {@code LOCKED}); the run's recovery rescues a stuck walk; nobody
-         * fixes a map that names a picture the game no longer shows ({@code MISSING}) but its Upkeep.
+         * code acts on a closed way ({@code NOT_NOW}, {@code LOCKED}) and on a screen only the user answers
+         * ({@code NEEDS_YOU}); the run's recovery rescues a stuck walk; nobody fixes a map that names a picture the
+         * game no longer shows ({@code MISSING}) but its Upkeep.
          */
         public Level level() {
             return switch (this) {
                 case ARRIVED, STOPPED -> Level.DEBUG;
-                case NOT_NOW, LOCKED -> Level.INFO;
+                case NOT_NOW, LOCKED, NEEDS_YOU -> Level.INFO;
                 case STUCK -> Level.WARN;
                 case MISSING -> Level.ERROR;
             };
@@ -495,6 +498,11 @@ public final class ScreenWalk {
             if (at.equals(target) || graph.tabOf(at, target)) {
                 return new Result(Outcome.ARRIVED, at, walked, "On " + graph.shown(at) + "."
                         + (uncovered == null ? "" : " " + uncovered));
+            }
+            // Only the user answers it (2026-11-30: waited past as a loading screen, they were never asked).
+            if (graph.screen(at).map(screen -> screen.setup().needsYou()).isPresent()) {
+                return new Result(Outcome.NEEDS_YOU, at, walked, graph.shown(at) + " needs you before "
+                        + graph.shown(target) + " can show.");
             }
             // Read after the arrival: a last step that got there just past the deadline still arrived.
             if (reach.nowMs() >= deadline) {

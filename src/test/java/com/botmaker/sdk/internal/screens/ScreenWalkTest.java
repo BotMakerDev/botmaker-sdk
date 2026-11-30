@@ -15,6 +15,7 @@ import com.botmaker.sdk.api.screens.Custom;
 import com.botmaker.sdk.api.screens.Element;
 import com.botmaker.sdk.api.screens.Gesture;
 import com.botmaker.sdk.api.screens.Look;
+import com.botmaker.sdk.api.screens.NeedsYou;
 import com.botmaker.sdk.api.screens.Node;
 import com.botmaker.sdk.api.screens.Order;
 import com.botmaker.sdk.api.screens.Pick;
@@ -1586,6 +1587,32 @@ class ScreenWalkTest {
         assertEquals(ScreenWalk.Outcome.STUCK, result.outcome());
         assertEquals("Stuck loading on Loading: Home did not show in 60 s.", result.why());
         assertEquals(List.of(), game.done);
+    }
+
+    /** A walk through a screen only the user answers ends on it, so whoever walks can ask them. */
+    @Test
+    void aWalkHandsBackOnAScreenThatNeedsTheUser() {
+        Map<String, MapScreen> screens = new LinkedHashMap<>();
+        screens.put("HOME", screen(Setup.named("Home").markers(marks("home")), click("sign_in")));
+        screens.put("PHONE", screen(Setup.named("Check your phone").markers(marks("phone"))
+                .from(ref("HOME", "sign_in")).needsYou(NeedsYou.ELSEWHERE)));
+        screens.put("TERMS", screen(Setup.named("Terms").markers(marks("terms"))
+                .after(BotConstants.screen("PHONE"))));
+        Game game = new Game("HOME", ScreenGraph.of(screens));
+        game.leads.put("HOME click sign_in", "PHONE");
+
+        ScreenWalk.Result result = go(game, "TERMS", new ArrayList<>());
+
+        assertEquals(ScreenWalk.Outcome.NEEDS_YOU, result.outcome(), result.why());
+        assertEquals("PHONE", result.at());
+        assertEquals("Check your phone needs you before Terms can show.", result.why());
+        assertEquals(List.of("click sign_in"), game.done);
+        assertTrue(game.now < STEP_MS * 2, "the user's answer is not waited for here: " + game.now);
+
+        // Walked to, it is an arrival like any other.
+        Game there = new Game("HOME", ScreenGraph.of(screens));
+        there.leads.put("HOME click sign_in", "PHONE");
+        assertTrue(go(there, "PHONE", new ArrayList<>()).arrived());
     }
 
     @Test

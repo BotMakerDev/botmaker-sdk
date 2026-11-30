@@ -563,7 +563,11 @@ public final class PlanRun {
                 if (screen.equals(next.screen()) || screen.equals(model.at())) break;
                 if (!Planner.near(model, round.crossed(), screen)) continue;
                 wentToRead.put(fact, now);
-                if (!game.walk(screen)) continue;
+                if (!game.walk(screen)) {
+                    if (!waitsOnUser()) continue;
+                    wentToRead.remove(fact);
+                    return true;
+                }
                 say(fact.getName() + " is unknown: read it on " + map.shown(screen) + " first.", null, next);
                 return true;
             }
@@ -578,6 +582,8 @@ public final class PlanRun {
         boolean mine = records.start(next.action());
         try {
             if (!next.screen().equals(model.at()) && !walk(next)) {
+                // Handed back on a screen only the user answers: the next round asks, and the action stays a choice.
+                if (waitsOnUser()) return;
                 holdOff(next);
                 say(next.key() + ": " + map.shown(next.screen()) + " cannot be reached now; tried again in "
                         + HELD_OFF.toMinutes() + " min.", goal, next);
@@ -630,6 +636,11 @@ public final class PlanRun {
         } finally {
             if (mine) records.finish(next.action());
         }
+    }
+
+    /** Whether the game shows a screen only the user answers. */
+    private boolean waitsOnUser() {
+        return game.where().flatMap(map::screen).map(screen -> screen.setup().needsYou() != null).orElse(false);
     }
 
     /**

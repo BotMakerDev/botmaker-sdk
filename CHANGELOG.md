@@ -19,6 +19,10 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **A run asks you on a screen it passes through** (2026-11-30). A walk that came to a screen only you answer
+  (`needsYou`) and led on from it on its own waited there as on a loading screen, then called itself stuck and never
+  asked. The walk now ends on such a screen: a plan asks at once and holds nothing off, and `Navigate.to` answers
+  false.
 - **Where and how the game runs, and its time zone, are picked, not read as Java** (2026-11-30). `BotSettings.Where`,
   `DisplayBackend` and `InputBackend` are declared types, each a pill of its constants by display name; `ZoneId` is a
   value of its own, its card saying `Europe/Warsaw` and its editor a search over every zone the JDK knows.

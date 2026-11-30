@@ -596,6 +596,38 @@ class PlanRunTest {
         assertEquals(List.of(PlanRun.IDLE_LOOK), game.idled, "it waits out the hold instead, looking again meanwhile");
     }
 
+    /** A walk handed back on a screen only the user answers holds nothing off: the next round asks them. */
+    @Test
+    void aWalkStoppedByAScreenThatNeedsTheUserHoldsNothingOff() {
+        marked.put("PHONE", Setup.named("Check your phone").needsYou(NeedsYou.ELSEWHERE));
+        AtomicBoolean rich = new AtomicBoolean();
+        Goal gold = metWhen(rich);
+        on("SHOP", "sell", Do.press(click("sell")).serves(gold));
+        AtomicBoolean answered = new AtomicBoolean();
+        FakeGame game = new FakeGame() {
+            @Override
+            public boolean walk(String screen) {
+                if (answered.get()) return super.walk(screen);
+                did.add("walk " + screen);
+                at = "PHONE";
+                return false;
+            }
+        };
+        PlanRun run = run(Plan.of(Plan.tier(gold)), game, records());
+
+        run.round();
+        run.round();
+
+        assertEquals(List.of("needs-you elsewhere"), game.told, "asked on the round after the walk");
+
+        answered.set(true);
+        game.at = "HOME";
+        run.round();
+
+        assertEquals(List.of("walk SHOP", "walk SHOP", "press SHOP.sell"), game.did.subList(0, 3),
+                "walked to again at once, not held off");
+    }
+
     /** The user moved the game on while the run waited out a hold: the hold was about a page no longer up. */
     @Test
     void whatWasLeftBeIsChosenAgainOnceTheGameMovesWhileTheRunWaits() {
