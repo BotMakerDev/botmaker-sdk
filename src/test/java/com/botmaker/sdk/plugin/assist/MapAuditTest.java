@@ -378,6 +378,18 @@ class MapAuditTest {
 
     /** An app's screen told by pictures alone is said; one told by an element too, or by an element only, is not. */
     @Test
+    void queryFinderIsAudited() {
+        Map<String, MapScreen> screens = new LinkedHashMap<>();
+        screens.put("HOME", MapFixtures.screen("Home", MapFixtures.click("home")));
+        screens.put("BATTERY", new MapScreen(Setup.named("Battery"), Map.of("on", Button.of(Element.byId("on")))));
+        ScreenGraph graph = ScreenGraph.of(screens);
+
+        assertEquals(List.of("Battery is mapped by the UI tree (on (button)): replace each with a picture, words or a "
+                + "spot."), MapAudit.treeFinders(graph, null));
+        assertEquals(List.of(), MapAudit.treeFinders(graph, "HOME"), "only the screen asked");
+    }
+
+    @Test
     void anAppsScreenMarkedByPicturesOnlyIsSaid() {
         Map<String, MapScreen> screens = new LinkedHashMap<>();
         screens.put("WIFI", MapFixtures.screen(Setup.named("Wi-Fi").markers(marks("wifi_title"))));

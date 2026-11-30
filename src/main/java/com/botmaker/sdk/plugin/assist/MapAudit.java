@@ -31,6 +31,7 @@ import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.Markers;
 import com.botmaker.sdk.internal.screens.Reach;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
+import com.botmaker.sdk.internal.screens.ScreenQueries;
 import com.botmaker.sdk.internal.vision.Places;
 import com.botmaker.sdk.plugin.pictures.FrameCut;
 import com.botmaker.sdk.plugin.pictures.TemplateLibrary;
@@ -841,6 +842,23 @@ public final class MapAudit {
         } catch (IOException gone) {
             return "";
         }
+    }
+
+    /**
+     * Each screen ({@code only}, or every one) with a part found by a query of the UI tree, one line each
+     * (2026-11-30, the user's rule): a screen is mapped by pictures, words and spots; the tree may only inform.
+     */
+    public static List<String> treeFinders(ScreenGraph graph, String only) {
+        List<String> said = new ArrayList<>();
+        graph.screens().forEach((constant, screen) -> {
+            if (only != null && !only.equals(constant)) return;
+            List<String> parts = ScreenQueries.in(screen);
+            if (!parts.isEmpty()) {
+                said.add(graph.shown(constant) + " is mapped by the UI tree (" + String.join(", ", parts)
+                        + "): replace each with a picture, words or a spot.");
+            }
+        });
+        return said;
     }
 
     /**

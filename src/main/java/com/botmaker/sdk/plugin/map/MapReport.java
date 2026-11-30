@@ -124,6 +124,7 @@ public final class MapReport {
         Optional<Size> bot = FxCall.call(() -> ScreenSize.read(services));
         String one = only;
         bot.ifPresent(size -> clashes.addAll(ScreenShots.offSize(resources, read.graph(), one, size)));
+        clashes.addAll(MapAudit.treeFinders(read.graph(), only));
         // An app's tree survives a density change; its pictures do not. Any emulator gives a tree, a game's an empty
         // one, so the app is one whose map already finds something by an element.
         if (usesTree(read.graph())) {
