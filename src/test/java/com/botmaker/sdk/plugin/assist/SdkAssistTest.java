@@ -998,6 +998,18 @@ class SdkAssistTest {
         assertEquals("spends gems", input("HOME", "pile").never(), never);
         AgentReply again = tryOne("screen", "Home", "picture", "pile");
         assertTrue(again.isRefused() && text(again).contains("never clicked: spends gems"), text(again));
+        // A strip's never reaches its members, one with a field of its own and one with none.
+        MapScreen noted = screen("HOME");
+        Button member = (Button) input("HOME", "pile");
+        put("HOME", noted.withInput("pile", member.verdict(Verdict.NONE)).withInput("row",
+                Strip.of(Scroll.wheel(-5), List.of(member.picture())).never("deletes")));
+        AgentReply inStrip = tryOne("screen", "Home", "picture", "pile");
+        assertTrue(inStrip.isRefused() && text(inStrip).contains("never clicked: deletes"), text(inStrip));
+        host.set("screen_map").remove("HOME.pile");
+        AgentReply unfielded = tryOne("screen", "Home", "picture", "gold", "desktop", true, "settleMs", 0);
+        assertTrue(unfielded.isRefused() && text(unfielded).contains("never clicked: deletes"), text(unfielded));
+        host.set("screen_map").remove("HOME.row");
+        put("HOME", screen("HOME").withInput("pile", member));
         assertFalse(run("edit_map", "action", "set_input", "screen", "Home", "picture", "pile", "never", "")
                 .isRefused());
         Input pile = input("HOME", "pile");

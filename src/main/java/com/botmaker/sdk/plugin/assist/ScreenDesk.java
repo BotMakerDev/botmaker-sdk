@@ -172,6 +172,26 @@ public final class ScreenDesk {
     /** Which screen of the map a frame shows, by its markers, and the popup over it; each null for none. */
     public record Here(String screen, String popup) {}
 
+    /** What a frame shows a view that only watches: the screen its markers name (null for none) and its readouts' boxes. */
+    public record Watched(String screen, Map<String, Rect> areas) {}
+
+    /**
+     * {@link #look} changing nothing, for a view that only watches (Explore): an emulator is captured as it shows, its
+     * size and density not held at the bot's. Off the FX thread.
+     */
+    public static Optional<BufferedImage> watch(AgentContext context) {
+        return Frames.watch(context);
+    }
+
+    /**
+     * Which screen of {@code graph} {@code frame} shows and where its readouts read, for a view that only watches: no
+     * tree is read (Android has one UiAutomation, which a run and its secret door need) and no shot is kept. Off the
+     * FX thread.
+     */
+    public static Watched watched(AgentContext context, ScreenGraph graph, BufferedImage frame) {
+        return MapTools.watched(context, graph, frame);
+    }
+
     /**
      * What the game shows now, as the look tools read it and in their pixels: the private display, the emulator, else
      * the screen Studio watches. Lossless. Off the FX thread: it reads the game.

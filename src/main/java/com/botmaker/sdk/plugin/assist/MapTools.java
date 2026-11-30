@@ -446,7 +446,7 @@ final class MapTools {
         boolean untried = held.filter(f -> !graph.tried(screen, f)).isPresent();
         // An input the map marks never is no more pressed here than in a run (2026-11-30): "Show password" on a
         // filled field would show a typed secret to whoever reads the screen next.
-        Optional<String> forbidden = held.map(on.inputs()::get).map(Input::never);
+        Optional<String> forbidden = held.flatMap(on::effective).map(Input::never);
         if (!never && forbidden.isPresent()) {
             return Tried.refused(held.get() + " is never clicked: " + forbidden.get() + ". Nothing was done.");
         }
@@ -510,6 +510,11 @@ final class MapTools {
         // through that copy.
         Pick pick = match > 0 ? Pick.nth(match, Order.NORTH) : null;
         Input base = match > 0 && made instanceof Button once && !once.repeats() ? once.repeated() : made;
+        // A new field for a member of a strip marked never takes the strip's verdict, so it is not clicked either.
+        String banned = on.effective(base).never();
+        if (!never && banned != null) {
+            return Tried.refused(field + " is never clicked: " + banned + ". Nothing was clicked.");
+        }
         // A button with looks leads where the look clicked says: the way it opens names that look, and its usual
         // look none (a way taken whatever the button looks).
         ButtonState look = what == null || !(base instanceof Button looked) ? null : looked.looks().stream()
@@ -1637,6 +1642,16 @@ final class MapTools {
     static Optional<ScreenDesk.Here> here(AgentContext context, BufferedImage frame) {
         return read(context, frame).map(seen -> new ScreenDesk.Here(seen.here().orElse(null),
                 seen.over().orElse(null)));
+    }
+
+    /** {@link ScreenDesk#watched}: {@code frame} read against {@code graph}, nothing of the game or the bot touched. */
+    static ScreenDesk.Watched watched(AgentContext context, ScreenGraph graph, BufferedImage frame) {
+        Optional<ToolReach> reach = graph.screens().isEmpty() ? Optional.empty() : ToolReach.watching(context);
+        Optional<String> here = reach.flatMap(r -> new ScreenWalk(graph, r, STEP_MS, null).whereOn(frame, lastSeen));
+        Map<String, Rect> areas = here
+                .map(c -> areasOn(graph.screens().get(c).readouts(), frame, reach.orElseThrow()::find))
+                .orElse(Map.of());
+        return new ScreenDesk.Watched(here.orElse(null), areas);
     }
 
     /** A frame read against the map: the screen whose markers it shows, and the popup over it. */

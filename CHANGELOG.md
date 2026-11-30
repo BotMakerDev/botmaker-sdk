@@ -22,10 +22,14 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 - **`try_input` types a secret with no run going** (2026-11-30). The assistant's own screen reader kept Android's one
   UiAutomation, so BotMaker's sign-in door read no screen and refused to type the password.
 - **`try_input` never presses an input marked never** (2026-11-30). A run already refused it; the assistant's tool
-  pressed it again, so a "Show password" button could show a typed secret.
+  pressed it again, so a "Show password" button could show a typed secret. A member of a strip marked never is
+  refused too.
 - **🔭 Explore shows the live game with no run going** (2026-11-30). While the view is shown, a frame of the target is
   read once a second, with the screen its markers name and its readouts boxed, whether or not an explore run goes.
-  A website's page shows only while a run goes: reading it otherwise would start a browser.
+  The view only watches: an emulator keeps the size and density it shows, no app tree is read (so a run's secret
+  typing keeps Android's reader) and no screen shot is saved. A screen is therefore named only by picture and word
+  markers, at the size they were cut at. A website's page shows only while a run goes: reading it otherwise would
+  start a browser.
 - **🗺 Screens boxes a spot where it is pressed** (2026-11-30). A button beside a picture, and each cell of a grid, was
   boxed on that picture, hidden over its box: a screen whose marker anchors its field showed one box.
 - **A run asks you on a screen it passes through** (2026-11-30). A walk that came to a screen only you answer

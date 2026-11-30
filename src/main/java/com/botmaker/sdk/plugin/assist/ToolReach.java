@@ -64,6 +64,15 @@ record ToolReach(AgentContext context, Path resources, double confidence, Hands 
         });
     }
 
+    /**
+     * A reach that only matches the frames handed to it, for a view that watches: no tree is read and the emulator is
+     * left as it shows. Nothing may call its {@link #look}, which holds the emulator at the bot's size.
+     */
+    static Optional<ToolReach> watching(AgentContext context) {
+        return Frames.resources(context).map(resources -> new ToolReach(context, resources,
+                Frames.confidence(context.services()), ActTools.hands(context, null), null, new FrameTree()));
+    }
+
     @Override
     public Optional<BufferedImage> look() {
         return Frames.look(context);

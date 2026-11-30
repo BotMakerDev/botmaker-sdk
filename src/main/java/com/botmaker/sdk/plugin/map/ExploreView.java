@@ -293,7 +293,6 @@ final class ExploreView {
         ScreenGraph map = graph.get();
         boolean running = live(last);
         PanelContext context = context();
-        if (context == null) forgetFrame();
         Agent agent = tabs.getSelectionModel().getSelectedItem() == crew ? crewTab.selected() : null;
         boolean whole = !crewTab.filled();
         JournalView shownLast = last;
@@ -310,6 +309,7 @@ final class ExploreView {
                 Platform.runLater(() -> {
                     if (closed) return;
                     if (seen != null) shown(seen);
+                    else forgetFrame();
                     show(read);
                     // A read for an agent no longer selected is dropped: the next tick reads the one that is.
                     if (sessions.isPresent() && agent == crewTab.selected()) crewTab.sessions(sessions.get());
@@ -395,16 +395,15 @@ final class ExploreView {
             PanelContext found = context.found();
             // A look at a website starts a browser when none is up; this view only watches.
             if (found.isUnopenedWebsite()) return null;
-            BufferedImage image = ScreenDesk.look(found).orElse(null);
+            BufferedImage image = ScreenDesk.watch(found).orElse(null);
             if (image == null) return null;
-            String screen = ScreenDesk.here(found, image).map(ScreenDesk.Here::screen).orElse(null);
-            Map<String, Rect> placed;
             try {
-                placed = ScreenDesk.readoutAreas(found, map, screen, image);
-            } catch (RuntimeException unplaced) {
-                placed = Map.of();
+                ScreenDesk.Watched watched = ScreenDesk.watched(found, map, image);
+                return new Seen(image, watched.screen(), watched.areas());
+            } catch (RuntimeException unread) {
+                // A marker this view cannot look for (an app's element) names no screen; the frame still shows.
+                return new Seen(image, null, Map.of());
             }
-            return new Seen(image, screen, placed);
         } catch (RuntimeException unread) {
             return null;
         }

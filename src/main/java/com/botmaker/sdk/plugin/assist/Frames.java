@@ -257,6 +257,14 @@ final class Frames {
         return Optional.empty();
     }
 
+    /** {@link #look} changing nothing: an emulator is captured at the size it shows, which {@link #emulator} holds. */
+    static Optional<BufferedImage> watch(AgentContext context) {
+        if (session(context) != null) return look(context);
+        CaptureSource source = FxCall.call(() -> CaptureValue.current(context.services()));
+        if (source == null || !(source.base() instanceof EmulatorSource)) return context.frame();
+        return source.isPresent() ? Optional.ofNullable(source.capture()) : Optional.empty();
+    }
+
     /**
      * Where {@link #look}'s frame sits on this desktop; empty when it is a display of its own — the private
      * display, an emulator — which no box on the desktop lands on.
