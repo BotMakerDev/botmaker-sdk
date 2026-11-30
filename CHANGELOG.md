@@ -19,6 +19,8 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **`try_input` types a secret with no run going** (2026-11-30). The assistant's own screen reader kept Android's one
+  UiAutomation, so BotMaker's sign-in door read no screen and refused to type the password.
 - **`try_input` never presses an input marked never** (2026-11-30). A run already refused it; the assistant's tool
   pressed it again, so a "Show password" button could show a typed secret.
 - **🔭 Explore shows the live game with no run going** (2026-11-30). While the view is shown, a frame of the target is

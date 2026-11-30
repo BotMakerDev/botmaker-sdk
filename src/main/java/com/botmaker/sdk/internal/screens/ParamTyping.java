@@ -9,7 +9,6 @@ import com.botmaker.bot.params.Params;
 import com.botmaker.sdk.api.screens.Button;
 import com.botmaker.bot.secrets.Secret;
 import com.botmaker.sdk.api.signin.Typed;
-import com.botmaker.sdk.internal.emulator.EmulatorSource;
 import com.botmaker.sdk.internal.signin.SignInClient;
 
 import java.util.Optional;
@@ -55,9 +54,6 @@ public final class ParamTyping {
                     return Typed.refused("\"" + secret.name() + "\" is typed only into an emulator instance, and this "
                             + "run reads none");
                 }
-                // Android grants one UiAutomation: the door reads that a password field has the focus, which it could
-                // not while this run's reader held it (2026-11-29).
-                EmulatorSource.releaseTree(instance.get());
                 return client.get().type(secret, field, instance.get());
             }
 

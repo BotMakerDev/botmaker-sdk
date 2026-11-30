@@ -163,9 +163,13 @@ public final class SignInClient {
 
     /**
      * Asks the door to tap the middle of {@code field} on {@code instance} and type what {@code secret} names, as its
-     * kind says: a password as kept, an authenticator's current code. Only the secret's name goes out.
+     * kind says: a password as kept, an authenticator's current code. Only the secret's name goes out. This process's
+     * tree reader of {@code instance} is let go of first: Android grants one UiAutomation, and the door reads that a
+     * password field has the focus, which it cannot while a reader here holds it, a run's (2026-11-29) or the
+     * assistant's (2026-11-30).
      */
     public Typed type(Secret secret, Rect field, String instance) {
+        EmulatorSource.releaseTree(instance);
         ObjectNode message = message(Op.TYPE).put("secret", secret.name()).put("instance", instance);
         return typed(placed(message, field), ANSWER_WAIT);
     }
