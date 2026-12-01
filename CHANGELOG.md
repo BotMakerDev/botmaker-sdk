@@ -22,9 +22,10 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 - **A row of the user's own is picked without the tree** (2026-12-01). `edit_map add_readout` takes `shape` and
   `component`: each copy of its anchor picture becomes one row of that `Shapes` record, the words in its box read by
   OCR on each copy (`Readout.each`), the record declared when the bot lacks it. `way_pick` then takes a repeated
-  picture button whose screen reads such rows, and `Game::account`, the account a run is dealt, whose row is the one
-  showing its login. `read_map live` says a shaped readout's rows, and `edit_goals signed_out` writes
-  `Goal.of(Condition.not(Accounts.signedIn(…)))`, a sign-out bot's goal.
+  picture button whose screen reads such rows, and a part of a record parameter (`Account::login`, the dealt account's
+  login) names the row to press. `read_map live` says a shaped readout's rows. `edit_map add_fact` with `holds rows`
+  keeps those rows as a list fact (`List<Shapes.X>` in `params/`), which `edit_goals fact` tests with `has` or `lacks`
+  (`Shapes.GoogleAccount::email=Account::login`): a sign-out goal stays a plain fact's test.
 - **A bot names its emulator's whole look** (2026-12-01). `Sdk.java` gains `locale()` (`"en-US"`, set on each emulator
   app of `launchTargets`), `fontScale()` (1.0), `darkTheme()` (true), `rotation()` (a new `Rotation`, `PORTRAIT`,
   auto-rotate off), `animations()` (1.0) and `clock24h()` (false). A map cut under one look misses under another, so a

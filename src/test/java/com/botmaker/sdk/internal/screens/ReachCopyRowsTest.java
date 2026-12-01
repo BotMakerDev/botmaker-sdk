@@ -191,11 +191,11 @@ class ReachCopyRowsTest {
         }
     }
 
-    /** A dealt account picks the row showing its login, not its key (google:a@b.c), 2026-12-01. */
+    /** A part of a record parameter picks a row, Account::login the dealt account's (2026-12-01). */
     @Test
-    void aDealtAccountPicksTheRowOfItsLogin() {
+    void aPartOfTheDealtAccountPicksItsRow() {
         Game game = new Game(BRAVE, CHROME);
-        Pick named = Pick.where(Friend::name, Dealt::account);
+        Pick named = Pick.where(Friend::name, Account::login);
         ParamsMemory.groups(List.of(Dealt.class));
         try {
             Dealt.account = Account.of("", "Chrome");

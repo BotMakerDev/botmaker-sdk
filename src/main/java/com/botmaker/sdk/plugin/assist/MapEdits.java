@@ -10,6 +10,7 @@ import com.botmaker.plugin.api.assist.AssistantTool;
 import com.botmaker.plugin.api.assist.Describe;
 import com.botmaker.plugin.api.source.ParameterWrite;
 import com.botmaker.sdk.api.geometry.Rect;
+import com.botmaker.sdk.api.signin.Account;
 import com.botmaker.sdk.api.input.Combo;
 import com.botmaker.sdk.api.params.Facts;
 import com.botmaker.sdk.api.screens.Area;
@@ -40,6 +41,7 @@ import com.botmaker.sdk.api.screens.Way;
 import com.botmaker.sdk.api.text.Words;
 import com.botmaker.sdk.api.vision.ImageTemplate;
 import com.botmaker.sdk.internal.bot.BotConstants.InputName;
+import com.botmaker.sdk.internal.bot.SdkValues;
 import com.botmaker.sdk.internal.emulator.ReadableSource;
 import com.botmaker.sdk.internal.params.ParamCheck;
 import com.botmaker.sdk.internal.screens.MapScreen;
@@ -101,7 +103,7 @@ final class MapEdits {
 
     /** What a fact is and how a run learns it: read off a readout, or set by a step of the bot. */
     enum FactKind {
-        TEXT, NUMBER, SHOWN, FLAG
+        TEXT, NUMBER, SHOWN, FLAG, ROWS
     }
 
     @Describe("a run-kept value in params/, read off screen's readout field (flag: a step sets it)")
@@ -416,8 +418,8 @@ final class MapEdits {
             case TEXT -> ParameterWrite.of(group, name, "");
             case NUMBER -> ParameterWrite.of(group, name, 0);
             case SHOWN, FLAG -> ParameterWrite.of(group, name, false);
+            case ROWS -> null;
         };
-        write = write.groupMarked(ParameterWrite.Mark.of(Facts.class));
         String read = "a step sets it; until one does it is unknown, and a way or input under it stays open";
         String readScreen = null;
         String readField = null;
@@ -439,6 +441,14 @@ final class MapEdits {
             }
             String field = fact.field().strip();
             if (fact.minutes() != null && fact.minutes() <= 0) return AgentReply.refused("minutes is above 0.");
+            // Rows are the list a shaped readout reads, each a record of the bot's Shapes (2026-12-01).
+            String shape = ShapeSaves.shapeOf(on.readouts().get(field));
+            if ((fact.holds() == FactKind.ROWS) != (shape != null)) {
+                return AgentReply.refused(screen.get() + "." + field + (shape == null ? " reads no rows: rows come"
+                        + " from a shaped readout (add_readout shape)." : " reads rows of Shapes." + shape
+                        + ": its fact holds rows.") + " Nothing was written.");
+            }
+            if (shape != null) write = ParameterWrite.rows(group, name, SdkValues.SHAPES, shape);
             String feeds = ScreenTypes.factOf(on.readouts().get(field));
             if (!feeds.isEmpty() && !feeds.equals(group + "::" + name)) {
                 return AgentReply.refused(screen.get() + "." + field + " already reads into " + feeds
@@ -450,6 +460,7 @@ final class MapEdits {
             readField = field;
             read = "read off " + readScreen + "." + readField;
         }
+        write = write.groupMarked(ParameterWrite.Mark.of(Facts.class));
         // A fact that is already there only needs its readout: an earlier add that stopped halfway.
         boolean there = feeding != null && services.pluginValues().runParameters().stream()
                 .anyMatch(parameter -> parameter.group().equals(group) && parameter.name().equals(name));
@@ -470,6 +481,7 @@ final class MapEdits {
             case TEXT -> "test is, value the text";
             case NUMBER -> "test at_least or at_most, value 5";
             case SHOWN, FLAG -> "test is_true";
+            case ROWS -> "edit_goals fact test has or lacks";
         };
         return AgentReply.text(group + "." + name + " added, " + read + ". Test it in way_when, input_when or look_when: "
                 + "fact " + group + "::" + name + ", " + test + ".");
@@ -1054,10 +1066,10 @@ final class MapEdits {
                     + ": save the list as a shape first (save_element shape, or add_readout shape for a picture's"
                     + " copies). Nothing was written.");
         }
-        // Only a during-a-run parameter reaches the plugin, so the walk can read the row it names; the account a run
-        // is dealt is the SDK's own, read in the run, and compared by its login.
+        // Only a during-a-run parameter reaches the plugin, so the walk can read the row it names; a part of the
+        // account a run is dealt (Account::login) is read in the run, as any record parameter's part.
         String[] parameter = edit.parameter().strip().split("::");
-        boolean there = isDealtAccount(parameter) || services.pluginValues().runParameters().stream()
+        boolean there = isAccountPart(parameter) || services.pluginValues().runParameters().stream()
                 .anyMatch(p -> p.group().equals(parameter[0]) && p.name().equals(parameter[1]));
         if (!there) {
             Optional<String> refused = services.pluginValues()
@@ -1077,9 +1089,9 @@ final class MapEdits {
         return said(said);
     }
 
-    /** Whether {@code parameter}, {@code Game::account}, names the account the SDK deals each run. */
-    static boolean isDealtAccount(String[] parameter) {
-        return parameter.length == 2 && parameter[0].equals("Game") && parameter[1].equals("account");
+    /** Whether {@code parameter}, {@code Account::login}, names a part of the account the SDK deals each run. */
+    static boolean isAccountPart(String[] parameter) {
+        return parameter.length == 2 && parameter[0].equals(Account.class.getSimpleName());
     }
 
     /** Whether {@code field} reads {@code component}; a field naming no component reads none. */
