@@ -22,7 +22,7 @@ import java.util.Optional;
 
 /**
  * The editor of the bot's {@code Account account()} (2026-11-27): a pill offering no account and every account of this
- * PC's book for the bot's games, or its Google accounts when the bot plays no game ({@link SdkPools#accounts}), and
+ * PC's book (2026-12-01, {@link SdkPools#accounts}), and
  * last <i>Accounts…</i>, the book's window, where they are kept. Several runs at once are each dealt one instead of
  * this value.
  */

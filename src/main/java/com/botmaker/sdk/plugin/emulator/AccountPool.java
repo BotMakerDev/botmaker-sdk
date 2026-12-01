@@ -12,10 +12,7 @@ import com.botmaker.sdk.internal.config.GoogleReads;
 import com.botmaker.sdk.internal.config.HostGoogleReads;
 import com.botmaker.sdk.internal.config.PlaceKeys;
 import com.botmaker.sdk.plugin.emulator.host.HostConfig;
-import com.botmaker.sdk.plugin.params.LaunchTargets;
 import com.botmaker.shared.emulator.config.AccountRecord;
-import com.botmaker.shared.launch.LaunchKind;
-import com.botmaker.shared.launch.LaunchSpec;
 import com.botmaker.shared.vm.VmInventory;
 import com.botmaker.shared.vm.VmRecord;
 
@@ -33,14 +30,11 @@ import java.util.stream.Collectors;
 
 /**
  * The SDK's second pool, {@code SdkPools.ACCOUNTS} (spec {@code 2026-11-27-claimed-accounts-design.md} § Dealing): each
- * of several runs is dealt one of this PC's book's accounts for the bot's launch targets into its {@code account()},
+ * of several runs is dealt one of this PC's book's accounts into its {@code account()},
  * after its place, and the account follows the place. It reads the book and each instance's last-read Google accounts,
  * never a device.
  */
 public final class AccountPool {
-
-    /** Google Play services' package: a bot that launches it signs a Google account in. */
-    static final String GOOGLE_PLAY_SERVICES = "com.google.android.gms";
 
     private AccountPool() {}
 
@@ -70,9 +64,7 @@ public final class AccountPool {
 
     // ---- through the host ----
 
-    /**
-     * The candidates: the book's launch targets' accounts for the bot's games, else no account, which any run takes.
-     */
+    /** The candidates: every account of the book, else no account, which any run takes. */
     public static List<Account> candidates(StudioServices services) {
         List<AccountRecord> book;
         try {
@@ -80,7 +72,7 @@ public final class AccountPool {
         } catch (IOException unread) {
             book = List.of();
         }
-        return candidates(book, LaunchTargets.all(services));
+        return candidates(book);
     }
 
     /** The accounts {@code picks}' place can play, linked first ({@link #left(List, Optional, Pc)}). */
@@ -114,37 +106,24 @@ public final class AccountPool {
     // ---- pure ----
 
     /**
-     * The launch targets' accounts of {@code book} whose target is one of {@code targets}, in the book's order, each as
-     * the bot is given it, then, when the bot launches Google Play services (the Google sign-in bot), the book's Google
-     * accounts (2026-11-28, the user's call: the account it signs in is the book's, never asked for again; an empty
-     * list of targets says nothing, a bot may play a game already open). {@link Account#none()} alone when there is
-     * none, so a bot with no account kept is dealt as before accounts.
+     * Every account of {@code book}, in its order, each as the bot is given it, whatever the bot plays (2026-12-01, the
+     * user's call: until then a bot was offered only its games' accounts, and the Google ones only when it launched
+     * Google Play services, so GoogleSignOut, which launches Android Settings, was offered none). {@link Account#none()}
+     * alone when the book is empty, so a bot with no account kept is dealt as before accounts.
      */
-    static List<Account> candidates(List<AccountRecord> book, List<String> targets) {
-        Set<String> games = targets.stream().map(AccountPool::game).collect(Collectors.toSet());
-        boolean signsInGoogle = targets.stream().anyMatch(AccountPool::isGoogleSignIn);
+    static List<Account> candidates(List<AccountRecord> book) {
         List<Account> out = book.stream()
-                .filter(record -> record.kind() == AccountRecord.Kind.LAUNCH_TARGET
-                        ? games.contains(game(record.target()))
-                        : signsInGoogle && record.kind() == AccountRecord.Kind.GOOGLE)
-                .map(record -> record.kind() == AccountRecord.Kind.GOOGLE
-                        ? Account.google(record.name()) : account(record))
+                .<Account>mapMulti((record, into) -> {
+                    switch (record.kind()) {
+                        case LAUNCH_TARGET -> into.accept(account(record));
+                        case GOOGLE -> into.accept(Account.google(record.name()));
+                        case FACEBOOK -> into.accept(Account.facebook(record.name()));
+                        case MAIL -> into.accept(Account.mail(record.name()));
+                        case UNKNOWN -> { }
+                    }
+                })
                 .toList();
         return out.isEmpty() ? List.of(Account.none()) : out;
-    }
-
-    /** Whether {@code target} launches Google Play services, where a Google account is signed in. */
-    private static boolean isGoogleSignIn(String target) {
-        LaunchSpec parsed = LaunchSpec.parse(target == null ? "" : target.strip());
-        return parsed != null && parsed.kind() == LaunchKind.EMULATOR_APP
-                && GOOGLE_PLAY_SERVICES.equals(parsed.emulatorPackage());
-    }
-
-    /** The game a launch target starts, as accounts are kept for it: an emulator app's without its instance. */
-    private static String game(String target) {
-        String spec = target == null ? "" : target.strip();
-        LaunchSpec parsed = LaunchSpec.parse(spec);
-        return parsed != null && parsed.kind() == LaunchKind.EMULATOR_APP ? parsed.withoutInstance().spec() : spec;
     }
 
     /**

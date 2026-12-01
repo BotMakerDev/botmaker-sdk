@@ -19,6 +19,10 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **Every account of the book is offered** (2026-12-01, the user's call): the `account()` pill lists, and several runs
+  are dealt, every account the Accounts window keeps (game, Google, Facebook, mail), whatever the bot plays. Until
+  then a bot got only its games' accounts, and the Google ones only when it launched Google Play services, so a bot
+  of Android Settings was offered none.
 - **A row of the user's own is picked without the tree** (2026-12-01). `edit_map add_readout` takes `shape` and
   `component`: each copy of its anchor picture becomes one row of that `Shapes` record, the words in its box read by
   OCR on each copy (`Readout.each`), the record declared when the bot lacks it. `way_pick` then takes a repeated

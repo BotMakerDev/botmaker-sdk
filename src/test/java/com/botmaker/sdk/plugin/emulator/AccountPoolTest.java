@@ -116,40 +116,25 @@ class AccountPoolTest {
         assertEquals(Optional.of("lost plays at MEmu_9, which is gone"), AccountPool.note(lost, Optional.of(ONE), PC));
     }
 
+    /**
+     * Every account of the book is a candidate, in its order, whatever the bot plays (2026-12-01, the user's call:
+     * GoogleSignOut, which launches Android Settings, was offered none); no account when the book is empty.
+     */
     @Test
-    void theCandidatesAreTheBooksAccountsForTheBotsGamesElseNoAccountWhichEveryRunShares() {
+    void theCandidatesAreEveryAccountOfTheBookElseNoAccountWhichEveryRunShares() {
         AccountRecord kept = AccountRecord.ofLaunchTarget(GAME, "main", "farm")
                 .withSignsInWith(Optional.of(new AccountRecord.Key(AccountRecord.Kind.GOOGLE, "Main@gmail.com")))
                 .withPlaysAt("this-pc/android/MEmu_1");
         List<AccountRecord> book = List.of(new AccountRecord(AccountRecord.Kind.GOOGLE, "main@gmail.com"), kept,
                 AccountRecord.ofLaunchTarget("steam:1", "alt", ""));
 
-        assertEquals(List.of(Account.of(GAME, "main").note("farm").signsInWith(Account.google("main@gmail.com"))
-                .playsAt(ONE)), AccountPool.candidates(book, List.of(GAME)));
-        assertEquals(List.of(Account.none()), AccountPool.candidates(book, List.of("emu-app:com.other")));
+        assertEquals(List.of(Account.google("main@gmail.com"), Account.of(GAME, "main").note("farm")
+                        .signsInWith(Account.google("main@gmail.com")).playsAt(ONE), Account.of("steam:1", "alt")),
+                AccountPool.candidates(book));
+        assertEquals(List.of(Account.none()), AccountPool.candidates(List.of()));
         assertEquals(PluginPool.Sharing.ANY, SdkPools.ACCOUNTS.sharedBy(Account.none()));
         assertEquals(1, SdkPools.ACCOUNTS.sharedBy(Account.of(GAME, "main")));
         assertTrue(AccountPool.left(List.of(Account.none()), Optional.of(ONE), PC).contains(Account.none()));
-    }
-
-    /**
-     * A bot that launches Google Play services, the Google sign-in bot, is offered the book's Google accounts
-     * (2026-11-28, the user's call): its account is one the Accounts window keeps, never asked for again.
-     */
-    @Test
-    void aBotThatSignsInToGoogleIsOfferedTheBooksGoogleAccounts() {
-        List<AccountRecord> book = List.of(new AccountRecord(AccountRecord.Kind.GOOGLE, "a@gmail.com"),
-                AccountRecord.ofLaunchTarget(GAME, "main", ""), new AccountRecord(AccountRecord.Kind.GOOGLE, "b@gmail.com"));
-        List<String> signIn = List.of("emu-app:com.google.android.gms@Waydroid#google-sign-in",
-                "emu-app:com.android.settings@Waydroid");
-
-        assertEquals(List.of(Account.google("a@gmail.com"), Account.google("b@gmail.com")),
-                AccountPool.candidates(book, signIn));
-        assertEquals(List.of(Account.of(GAME, "main")), AccountPool.candidates(book, List.of(GAME)),
-                "a bot with a game is offered only its game's accounts");
-        assertEquals(List.of(Account.none()), AccountPool.candidates(book, List.of()),
-                "no target says nothing: a bot may play a game already open, sharing no account");
-        assertEquals(List.of(Account.none()), AccountPool.candidates(List.of(), signIn));
     }
 
     @Test
@@ -158,15 +143,6 @@ class AccountPoolTest {
         assertEquals(Optional.empty(), AccountPool.account(odd).playsAt());
         AccountRecord blank = AccountRecord.ofLaunchTarget(GAME, "main", "").withPlaysAt("this-pc/android/");
         assertEquals(Optional.empty(), AccountPool.account(blank).playsAt());
-    }
-
-    @Test
-    void aTargetOnAnInstanceIsTheSameGameAsWithout() {
-        List<AccountRecord> book = List.of(AccountRecord.ofLaunchTarget(GAME + "@MEmu_1", "main", ""),
-                AccountRecord.ofLaunchTarget(" " + GAME, "alt", ""));
-
-        assertEquals(List.of(Account.of(GAME + "@MEmu_1", "main"), Account.of(" " + GAME, "alt")),
-                AccountPool.candidates(book, List.of(GAME + "@MEmu_2")));
     }
 
     @Test
