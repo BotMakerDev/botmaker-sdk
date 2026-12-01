@@ -60,6 +60,18 @@ class DeviceLookTest {
                 "cmd uimode night no")), back.toString());
     }
 
+    /** A locale or package that is not one never reaches the emulator's shell. */
+    @Test
+    void shellTextInALocaleOrPackageIsNeverSaid() {
+        FakeShell display = new FakeShell(Map.of());
+        DeviceLook.show(display, new DeviceLook.Look("en-US; reboot", 1.0, true, Rotation.PORTRAIT, 1.0, false,
+                List.of("com.android.settings")));
+        DeviceLook.show(display, new DeviceLook.Look("en-US", 1.0, true, Rotation.PORTRAIT, 1.0, false,
+                List.of("com.x;reboot")));
+        assertTrue(display.said.stream().noneMatch(said -> said.contains("reboot") || said.contains("locale")),
+                display.said.toString());
+    }
+
     /** The tools set a look once, however many looks follow, and the close puts the first one's back. */
     @Test
     void theToolsSetTheLookOnceAndPutItBackOnClose() {

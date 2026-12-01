@@ -31,6 +31,10 @@ public final class DeviceLook {
     private static final String SOURCE = "Screen";
     private static final Pattern NIGHT = Pattern.compile("Night mode:\\s*(\\w+)");
     private static final Pattern APP_LOCALES = Pattern.compile("are \\[([^]]*)]");
+    /** A BCP 47 tag, or a comma list of them: all a locale may be, since it reaches the emulator's shell. */
+    static final Pattern LOCALE_TAGS = Pattern.compile("[A-Za-z]{2,8}(-[A-Za-z0-9]{1,8})*(,[A-Za-z]{2,8}(-[A-Za-z0-9]{1,8})*)*");
+    /** An Android package name: all an app may be, for the same reason. */
+    static final Pattern PACKAGE = Pattern.compile("[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z0-9_]+)+");
     private static final String[] ANIMATION_SCALES =
             {"window_animation_scale", "transition_animation_scale", "animator_duration_scale"};
     /** The devices whose restore already waits for the bot's end. */
@@ -168,11 +172,14 @@ public final class DeviceLook {
     static List<String> show(EmulatorSize.Display display, Look look) {
         List<String> back = new ArrayList<>();
         List<String> set = new ArrayList<>();
-        if (!look.locale().isEmpty()) {
+        // Only a well-formed tag and package reach the shell: a bot's Java names them, and a bot may be anyone's.
+        if (LOCALE_TAGS.matcher(look.locale()).matches()) {
             for (String app : look.apps()) {
+                if (!PACKAGE.matcher(app).matches()) continue;
                 Matcher had = APP_LOCALES.matcher(answer(display, "cmd locale get-app-locales " + app));
                 String was = had.find() ? had.group(1).replace(" ", "") : "";
-                back.add("cmd locale set-app-locales " + app + " --locales " + (was.isEmpty() ? "''" : was));
+                back.add("cmd locale set-app-locales " + app + " --locales "
+                        + (LOCALE_TAGS.matcher(was).matches() ? was : "''"));
                 set.add("cmd locale set-app-locales " + app + " --locales " + look.locale());
             }
         }
@@ -198,7 +205,8 @@ public final class DeviceLook {
     /** The command that puts a setting back as {@code settings get} says it is now: deleted when it was unset. */
     static String settingBack(EmulatorSize.Display display, String namespace, String key) {
         String was = answer(display, "settings get " + namespace + " " + key).trim();
-        return was.isEmpty() || was.equals("null") ? "settings delete " + namespace + " " + key
+        // Every setting held here is a number: anything else the device says is not written back to its shell.
+        return !was.matches("-?[0-9]+(\\.[0-9]+)?") ? "settings delete " + namespace + " " + key
                 : "settings put " + namespace + " " + key + " " + was;
     }
 
