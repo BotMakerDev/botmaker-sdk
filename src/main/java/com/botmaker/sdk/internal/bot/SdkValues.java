@@ -226,7 +226,7 @@ public final class SdkValues implements ValueHolder {
      */
     public static final ManagedMethod<Integer> DENSITY = ManagedValue.method(SdkValue.Id.DENSITY)
             .in(SdkValue.Holder.SDK)
-            .holds(Integer.class, 0)
+            .holds(Integer.class, 420)
             .because("This is the emulator's density, in dpi, that the app is laid out at; 0 scales it with the"
                     + " screen size. A run and the tools set it, and put yours back when they end.");
 

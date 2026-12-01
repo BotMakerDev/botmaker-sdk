@@ -31,4 +31,9 @@ class SdkHoldersTest {
 
         names.forEach((expected, actual) -> assertEquals(expected, actual));
     }
+
+    @Test
+    void aNewBotLaysItsAppOutAtPhoneDensity() {
+        assertEquals(420, SdkValues.DENSITY.initial());
+    }
 }

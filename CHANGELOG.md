@@ -19,6 +19,9 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **A new bot's `Sdk.density()` is 420** (2026-12-01). It was 0 (the density scaled with the screen), so an Android app
+  read by its tree could open in its tablet layout, and a map cut before `set_density` was cut at the wrong one. Set
+  the density before mapping. An existing bot keeps what it has; `setup set_density` changes it.
 - **`read_map` shows one screen whole** (2026-12-01). With `screen`, it lists the screen's marks (field, finder, absent)
   and its actions (each `Do` by field: the input it presses, goals, needs, order, retry), beside its inputs and
   readouts. A text field's trait names what it types by its reference (`types the secret Login::password`), never a
