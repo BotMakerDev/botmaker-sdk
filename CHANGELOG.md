@@ -19,6 +19,12 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **A row of the user's own is picked without the tree** (2026-12-01). `edit_map add_readout` takes `shape` and
+  `component`: each copy of its anchor picture becomes one row of that `Shapes` record, the words in its box read by
+  OCR on each copy (`Readout.each`), the record declared when the bot lacks it. `way_pick` then takes a repeated
+  picture button whose screen reads such rows, and `Game::account`, the account a run is dealt, whose row is the one
+  showing its login. `read_map live` says a shaped readout's rows, and `edit_goals signed_out` writes
+  `Goal.of(Condition.not(Accounts.signedIn(…)))`, a sign-out bot's goal.
 - **A bot names its emulator's whole look** (2026-12-01). `Sdk.java` gains `locale()` (`"en-US"`, set on each emulator
   app of `launchTargets`), `fontScale()` (1.0), `darkTheme()` (true), `rotation()` (a new `Rotation`, `PORTRAIT`,
   auto-rotate off), `animations()` (1.0) and `clock24h()` (false). A map cut under one look misses under another, so a

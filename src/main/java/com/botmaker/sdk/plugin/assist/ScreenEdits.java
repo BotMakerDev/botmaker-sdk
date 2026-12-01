@@ -6,7 +6,9 @@ package com.botmaker.sdk.plugin.assist;
 import com.botmaker.plugin.api.StudioServices;
 import com.botmaker.plugin.api.assist.AgentContext;
 import com.botmaker.plugin.api.source.PluginValues;
+import com.botmaker.plugin.api.source.PluginValues.Component;
 import com.botmaker.plugin.api.source.PluginValues.Member;
+import com.botmaker.plugin.api.source.PluginValues.RecordOf;
 import com.botmaker.plugin.api.source.RunParameter;
 import com.botmaker.sdk.internal.params.ParamCheck;
 import com.botmaker.plugin.toolkit.ManagedSet;
@@ -29,6 +31,7 @@ import com.botmaker.sdk.api.screens.Place;
 import com.botmaker.sdk.api.screens.Readout;
 import com.botmaker.sdk.api.screens.ScreenPart;
 import com.botmaker.sdk.api.screens.ScreenVariant;
+import com.botmaker.sdk.api.screens.ShapeField;
 import com.botmaker.sdk.api.screens.Scroll;
 import com.botmaker.sdk.api.screens.Scrolling;
 import com.botmaker.sdk.api.screens.NeedsYou;
@@ -70,6 +73,7 @@ import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.function.UnaryOperator;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -940,6 +944,49 @@ public final class ScreenEdits {
         return said(ScreenBook.update(services, constant, s -> s.withReadout(named, readout)),
                 named + " reads " + in.said() + set.map(s -> " with Digits." + digits.strip()).orElse("")
                         + " on " + graph.shown(constant) + (subject ? ", naming which one it shows." : "."));
+    }
+
+    private static final Pattern SHAPE_NAME = Pattern.compile("[A-Z][A-Za-z0-9]*");
+    private static final Pattern COMPONENT_NAME = Pattern.compile("[a-z][A-Za-z0-9]*");
+
+    /**
+     * A readout of {@code constant} reading each copy of {@code in}'s anchor picture as one row of the bot's shape
+     * {@code shape}, its words in {@code in}, placed on each copy, its {@code component} (2026-12-01): {@code
+     * Readout.each(Pictures.ACCOUNT_ROW_ICON).fields(ShapeField.of(Shapes.GoogleAccount::email, Readout.text(…)))}.
+     * The user's own rows found by pictures and words, never by the tree, which a way picks by a parameter (way_pick).
+     * The record is declared when the bot lacks it; one that lacks the component is refused. On the FX thread.
+     */
+    public static String addRowReadout(StudioServices services, String constant, String field, Area in, String shape,
+                                       String component) {
+        if (in == null) return NOT_WRITTEN + "a readout reads an area: give its anchor picture and its box.";
+        String record = shape == null ? "" : shape.strip();
+        String part = component == null ? "" : component.strip();
+        if (!SHAPE_NAME.matcher(record).matches() || !COMPONENT_NAME.matcher(part).matches()) {
+            return NOT_WRITTEN + "shape is a record's name (GoogleAccount) and component one of its parts (email).";
+        }
+        ScreenGraph graph = ScreenBook.read(services);
+        MapScreen on = graph.screens().get(constant);
+        if (on == null) return NOT_WRITTEN + "no screen " + constant + ".";
+        PluginValues values = services.pluginValues();
+        Optional<RecordOf> held = values.records(SdkValues.SHAPES).stream()
+                .filter(r -> r.name().equals(record)).findFirst();
+        if (held.isPresent() && held.get().components().stream().noneMatch(c -> c.name().equals(part))) {
+            return NOT_WRITTEN + "Shapes." + record + " has no " + part + ".";
+        }
+        if (held.isEmpty()) {
+            Optional<String> failed = values.create(SdkValues.SHAPES)
+                    .or(() -> values.addRecord(SdkValues.SHAPES, record,
+                            List.of(Component.of(part, String.class))));
+            if (failed.isPresent()) return NOT_WRITTEN + failed.get();
+        }
+        String accessor = "Shapes." + record + "::" + part;
+        Readout readout = Readout.each(in.anchor())
+                .fields(new ShapeField(ScreenTypes.component(accessor), Readout.text(in)));
+        String named = on.fieldFor(field);
+        return said(ScreenBook.update(services, constant, s -> s.withReadout(named, readout)),
+                named + " reads each " + in.anchor().id() + " as a row of Shapes." + record + ", its " + part
+                        + " in " + in.said() + " on " + graph.shown(constant)
+                        + (held.isEmpty() ? "; declared Shapes." + record + "." : "."));
     }
 
     /** {@code constant} told by its words {@code text} no more; the {@code Texts} constant stays for its other uses. */

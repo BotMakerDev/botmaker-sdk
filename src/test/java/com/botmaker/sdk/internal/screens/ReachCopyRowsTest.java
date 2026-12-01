@@ -20,6 +20,7 @@ import com.botmaker.sdk.api.screens.Readout;
 import com.botmaker.sdk.api.screens.Setup;
 import com.botmaker.sdk.api.screens.ShapeField;
 import com.botmaker.sdk.api.screens.State;
+import com.botmaker.sdk.api.signin.Account;
 import com.botmaker.sdk.api.text.DigitSet;
 import com.botmaker.sdk.api.text.TextResult;
 import com.botmaker.sdk.api.vision.ImageTemplate;
@@ -178,6 +179,31 @@ class ReachCopyRowsTest {
                 .fields(ShapeField.of(Friend::name, Readout.element(Element.byId("name")))), "a tree's element");
         assertThrows(IllegalArgumentException.class, () -> Readout.each(null));
         assertEquals("each " + CARD.id() + ", each row in 2 fields", FRIENDS.label());
+    }
+
+    /** The test's dealt account, whose login names the row. */
+    @Param
+    public static class Dealt {
+        static Account account = Account.none();
+
+        public Account account() {
+            return account;
+        }
+    }
+
+    /** A dealt account picks the row showing its login, not its key (google:a@b.c), 2026-12-01. */
+    @Test
+    void aDealtAccountPicksTheRowOfItsLogin() {
+        Game game = new Game(BRAVE, CHROME);
+        Pick named = Pick.where(Friend::name, Dealt::account);
+        ParamsMemory.groups(List.of(Dealt.class));
+        try {
+            Dealt.account = Account.of("", "Chrome");
+            assertEquals(Optional.of(Pick.nth(2, Order.NORTH)), game.where(named, FRIENDS, game.frame));
+        } finally {
+            Dealt.account = Account.none();
+            ParamsMemory.groups(List.of());
+        }
     }
 
     @Test

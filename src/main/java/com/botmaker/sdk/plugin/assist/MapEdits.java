@@ -321,7 +321,10 @@ final class MapEdits {
     record AddReadout(String screen, String name,
                       @Describe("a picture beside it, shown on the screenshot: its icon") String anchor,
                       @Describe("around what it reads") AreaBox box,
-                      @Describe(value = "Digits reading the number", optional = true) String digits)
+                      @Describe(value = "Digits reading the number", optional = true) String digits,
+                      @Describe(value = "each anchor copy a row of this Shapes record",
+                              optional = true) String shape,
+                      @Describe(value = "email", optional = true) String component)
             implements Edit {
     }
 
@@ -511,6 +514,10 @@ final class MapEdits {
             case AddText add -> said(beside(services, add.anchor(), add.box(),
                     in -> ScreenEdits.addText(services, screen, in, add.text(), add.field())));
             case RemoveText remove -> said(ScreenEdits.removeText(services, screen, remove.text()));
+            case AddReadout readout when has(readout.shape()) || has(readout.component()) ->
+                    said(beside(services, readout.anchor(), readout.box(),
+                            in -> ScreenEdits.addRowReadout(services, screen, readout.name(), in, readout.shape(),
+                                    readout.component())));
             case AddReadout readout -> said(beside(services, readout.anchor(), readout.box(),
                     in -> ScreenEdits.addReadout(services, screen, readout.name(), in,
                             has(readout.digits()) ? readout.digits() : null, false)));
@@ -1031,20 +1038,26 @@ final class MapEdits {
         // By shape and component, however the map writes the accessor; a field with fields of its own reads no text.
         RowShapes.Component compared = RowShapes.componentOf(ScreenTypes.component(written));
         Input pressed = graph.input(from.get(), via.get()).orElse(null);
-        if (!(pressed instanceof Button button) || !button.isElement()) {
-            return AgentReply.refused(via.get() + " is no button found by an element: a row is pressed by the element"
-                    + " its shaped readout reads rows of. Nothing was written.");
+        // A row is found by the element its shaped readout reads rows of, or, without the tree, by the picture each
+        // of whose copies it reads as a row (Readout.each, 2026-12-01).
+        boolean byPicture = pressed instanceof Button b && !b.isElement() && b.picture() != null && b.repeats();
+        if (!(pressed instanceof Button button) || !button.isElement() && !byPicture) {
+            return AgentReply.refused(via.get() + " is no row button: a row is pressed by the element, or the repeated"
+                    + " picture, its shaped readout reads rows of. Nothing was written.");
         }
         boolean read = graph.screens().get(from.get()).readouts().values().stream()
-                .anyMatch(r -> r.isShaped() && button.element().equals(r.element()) && r.fields().stream()
-                        .anyMatch(f -> !f.readout().isShaped() && sameComponent(f, compared)));
+                .anyMatch(r -> r.isShaped() && (button.isElement() ? button.element().equals(r.element())
+                        : r.picture() != null && r.picture().id().equals(button.picture().id()))
+                        && r.fields().stream().anyMatch(f -> !f.readout().isShaped() && sameComponent(f, compared)));
         if (!read) {
-            return AgentReply.refused(graph.shown(from.get()) + " reads no rows of " + via.get() + "'s element with "
-                    + written + ": save the list as a shape first (save_element shape). Nothing was written.");
+            return AgentReply.refused(graph.shown(from.get()) + " reads no rows of " + via.get() + " with " + written
+                    + ": save the list as a shape first (save_element shape, or add_readout shape for a picture's"
+                    + " copies). Nothing was written.");
         }
-        // Only a during-a-run parameter reaches the plugin, so the walk can read the row it names.
+        // Only a during-a-run parameter reaches the plugin, so the walk can read the row it names; the account a run
+        // is dealt is the SDK's own, read in the run, and compared by its login.
         String[] parameter = edit.parameter().strip().split("::");
-        boolean there = services.pluginValues().runParameters().stream()
+        boolean there = isDealtAccount(parameter) || services.pluginValues().runParameters().stream()
                 .anyMatch(p -> p.group().equals(parameter[0]) && p.name().equals(parameter[1]));
         if (!there) {
             Optional<String> refused = services.pluginValues()
@@ -1062,6 +1075,11 @@ final class MapEdits {
             services.pluginValues().forgetRunParameter(parameter[0], parameter[1]);
         }
         return said(said);
+    }
+
+    /** Whether {@code parameter}, {@code Game::account}, names the account the SDK deals each run. */
+    static boolean isDealtAccount(String[] parameter) {
+        return parameter.length == 2 && parameter[0].equals("Game") && parameter[1].equals("account");
     }
 
     /** Whether {@code field} reads {@code component}; a field naming no component reads none. */

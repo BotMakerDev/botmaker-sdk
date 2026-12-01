@@ -39,7 +39,10 @@ public final class ScreenLive {
         if (reach.isEmpty()) return List.of("live: no capture to look through.");
         MapScreen screen = graph.screens().get(constant);
         ToolReach finder = reach.get();
-        return lines(screen, frame.get(), finder::find, readout -> finder.readout(readout, frame.get()),
+        // A shaped readout says its rows, as which_screen does (2026-12-01).
+        return lines(screen, frame.get(), finder::find, readout -> readout.isShaped()
+                        ? Optional.of(MapTools.rowsSaid(finder.rows(readout, frame.get())))
+                        : finder.readout(readout, frame.get()),
                 area -> MapTools.whyNothing(area, frame.get(), finder::find));
     }
 

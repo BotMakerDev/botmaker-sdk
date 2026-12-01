@@ -4,6 +4,7 @@
 package com.botmaker.sdk.internal.screens;
 
 import com.botmaker.sdk.api.bot.BotSettings;
+import com.botmaker.sdk.api.signin.Account;
 import com.botmaker.sdk.api.console.Debug;
 import com.botmaker.sdk.api.signin.Typed;
 import com.botmaker.sdk.api.geometry.Point;
@@ -399,7 +400,9 @@ public interface Reach {
      * the parameter's value, its text stripped. Empty when no row does, or the parameter holds no value.
      */
     default Optional<Pick> where(Pick pick, Readout rows, BufferedImage frame) {
-        Object wanted = valueOf(pick.value());
+        Object held = valueOf(pick.value());
+        // The account a run is dealt shows on screen as its login, not as its key (google:a@b.c).
+        Object wanted = held instanceof Account account ? account.login() : held;
         if (wanted == null || String.valueOf(wanted).isBlank()) return Optional.empty();
         RowShapes.Component component = RowShapes.componentOf(pick.component());
         List<Object> read = rows(rows, frame);

@@ -56,6 +56,10 @@ public final class PlanTools {
             implements Edit {
     }
 
+    @Describe("signed_in's opposite")
+    record SignedOut(String goal, String parameter) implements Edit {
+    }
+
     @Describe("make the goal done once a screen's action went through")
     record Done(String goal, String screen, @Describe("the action's field") String field)
             implements Edit {
@@ -131,6 +135,12 @@ public final class PlanTools {
                         ? NOT_WRITTEN + "The parameter is a method reference: Account::login."
                         : write(services, in.goal(), Goal.of(new SignedInCheck(ScreenTypes.parameterReference(
                                 in.parameter()))), "while " + in.parameter().strip() + "'s account is signed in");
+                // The sign-out bot's goal (2026-12-01): the dealt account gone from the instance.
+                case SignedOut out -> !ScreenTypes.isMethod(out.parameter())
+                        ? NOT_WRITTEN + "The parameter is a method reference: Account::login."
+                        : write(services, out.goal(), Goal.of(Condition.not(new SignedInCheck(
+                                ScreenTypes.parameterReference(out.parameter())))),
+                                "once " + out.parameter().strip() + "'s account is signed out");
                 case Done done -> done(services, done);
                 case Fact fact -> fact(services, fact);
                 case Delete delete -> delete(services, delete.goal() == null ? "" : delete.goal().strip());
