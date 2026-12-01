@@ -3,6 +3,7 @@
 
 package com.botmaker.sdk.internal.bot;
 
+import com.botmaker.sdk.api.bot.Rotation;
 import com.botmaker.sdk.internal.screens.ScreenMaps;
 import com.botmaker.sdk.internal.vision.TemplateNames;
 import org.junit.jupiter.api.Test;
@@ -35,5 +36,15 @@ class SdkHoldersTest {
     @Test
     void aNewBotLaysItsAppOutAtPhoneDensity() {
         assertEquals(420, SdkValues.DENSITY.initial());
+    }
+
+    /** A new bot names the emulator look its maps are cut at: English, plain fonts, dark, portrait (2026-12-01). */
+    @Test
+    void aNewBotNamesItsEmulatorLook() {
+        assertEquals("en-US", SdkValues.LOCALE.initial());
+        assertEquals(1.0, SdkValues.FONT_SCALE.initial());
+        assertEquals(true, SdkValues.DARK_THEME.initial());
+        assertEquals(Rotation.PORTRAIT, SdkValues.ROTATION.initial());
+        assertEquals(false, SdkValues.CLOCK_24H.initial());
     }
 }

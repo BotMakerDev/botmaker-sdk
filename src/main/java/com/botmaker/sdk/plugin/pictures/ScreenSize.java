@@ -12,7 +12,10 @@ import com.botmaker.plugin.toolkit.ManagedSet;
 import com.botmaker.sdk.api.geometry.Size;
 import com.botmaker.sdk.api.text.DigitSet;
 import com.botmaker.sdk.api.vision.ImageTemplate;
+import com.botmaker.sdk.api.bot.Rotation;
 import com.botmaker.sdk.internal.bot.SdkValues;
+import com.botmaker.sdk.internal.emulator.DeviceLook;
+import com.botmaker.sdk.plugin.params.LaunchTargets;
 import com.botmaker.session.display.SessionBackends;
 
 import java.util.ArrayList;
@@ -29,7 +32,30 @@ public final class ScreenSize {
     public static final ManagedHandle<Size> SCREEN = ManagedHandle.of(SdkValues.SCREEN);
     private static final ManagedHandle<Integer> DENSITY = ManagedHandle.of(SdkValues.DENSITY);
 
+    private static final ManagedHandle<String> LOCALE = ManagedHandle.of(SdkValues.LOCALE);
+    private static final ManagedHandle<Double> FONT_SCALE = ManagedHandle.of(SdkValues.FONT_SCALE);
+    private static final ManagedHandle<Boolean> DARK_THEME = ManagedHandle.of(SdkValues.DARK_THEME);
+    private static final ManagedHandle<Rotation> ROTATION = ManagedHandle.of(SdkValues.ROTATION);
+    private static final ManagedHandle<Double> ANIMATIONS = ManagedHandle.of(SdkValues.ANIMATIONS);
+    private static final ManagedHandle<Boolean> CLOCK_24H = ManagedHandle.of(SdkValues.CLOCK_24H);
+
     private ScreenSize() {}
+
+    /**
+     * The emulator look the bot names in {@code Sdk.java} (2026-12-01), each value its first one when the bot lacks
+     * it, with the emulator apps of its launch targets. On the FX thread.
+     */
+    public static DeviceLook.Look look(StudioServices services) {
+        if (services == null) return DeviceLook.current();
+        return new DeviceLook.Look(
+                LOCALE.read(services).orElse(SdkValues.LOCALE.initial()),
+                FONT_SCALE.read(services).orElse(SdkValues.FONT_SCALE.initial()),
+                DARK_THEME.read(services).orElse(SdkValues.DARK_THEME.initial()),
+                ROTATION.read(services).orElse(SdkValues.ROTATION.initial()),
+                ANIMATIONS.read(services).orElse(SdkValues.ANIMATIONS.initial()),
+                CLOCK_24H.read(services).orElse(SdkValues.CLOCK_24H.initial()),
+                DeviceLook.appsOf(LaunchTargets.all(services)));
+    }
 
     /** The size the bot names, when it names one ({@code 0×0} is none). On the FX thread. */
     public static Optional<Size> read(StudioServices services) {

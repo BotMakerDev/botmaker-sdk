@@ -11,6 +11,7 @@ import com.botmaker.plugin.api.value.DeclaredType;
 import com.botmaker.plugin.api.value.PluginType;
 import com.botmaker.sdk.api.bot.BotSettings;
 import com.botmaker.sdk.api.bot.GameVm;
+import com.botmaker.sdk.api.bot.Rotation;
 import com.botmaker.sdk.api.bot.LaunchChoice;
 import com.botmaker.sdk.api.bot.Launcher;
 import com.botmaker.sdk.api.capture.CaptureSource;
@@ -99,7 +100,7 @@ public final class SdkTypes implements TypeHolder {
     public List<PluginType<?>> types() {
         return List.of(IMAGE_TEMPLATE, PRECISION, OCR_OPTIONS, DIGIT_SET, WORDS, ELEMENT, POINT, RECT, SIZE, AREA,
                 KEY, MOUSE_BUTTON, COMBO, KEY_SEQUENCE, CAPTURE_SOURCE, IMAGE_TEMPLATE_GROUP, LAUNCHER, LAUNCH_CHOICE,
-                GAME_VM, INSTANCE, PLACE, ACCOUNT, SECRET, STATE, WHERE, DISPLAY_BACKEND, INPUT_BACKEND);
+                GAME_VM, INSTANCE, PLACE, ACCOUNT, SECRET, STATE, WHERE, ROTATION, DISPLAY_BACKEND, INPUT_BACKEND);
     }
 
     @Override
@@ -290,6 +291,12 @@ public final class SdkTypes implements TypeHolder {
     public static final PluginType<BotSettings.Where> WHERE = PluginType.value(BotSettings.Where.class)
             .firstConstant()
             .editor(() -> BackendEditors::where)
+            .writtenAsConstant();
+
+    /** How the emulator's display is turned, {@code Sdk.rotation()}; declared as {@link #WHERE} is (2026-12-01). */
+    public static final PluginType<Rotation> ROTATION = PluginType.value(Rotation.class)
+            .firstConstant()
+            .editor(() -> BackendEditors::rotation)
             .writtenAsConstant();
 
     /** Which private display hosts the game, {@code displayBackend()}; declared as {@link #WHERE} is. */

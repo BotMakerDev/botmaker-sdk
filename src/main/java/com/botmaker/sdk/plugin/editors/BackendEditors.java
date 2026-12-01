@@ -6,6 +6,7 @@ package com.botmaker.sdk.plugin.editors;
 import com.botmaker.plugin.api.slot.ValueContext;
 import com.botmaker.plugin.toolkit.Pills;
 import com.botmaker.sdk.api.bot.BotSettings;
+import com.botmaker.sdk.api.bot.Rotation;
 import javafx.scene.Node;
 import javafx.scene.control.MenuButton;
 import javafx.scene.control.MenuItem;
@@ -26,6 +27,10 @@ public final class BackendEditors {
 
     public static Node where(ValueContext ctx) {
         return pick(ctx, BotSettings.Where.class, BotSettings.Where::displayName);
+    }
+
+    public static Node rotation(ValueContext ctx) {
+        return pick(ctx, Rotation.class, Rotation::displayName);
     }
 
     public static Node displayBackend(ValueContext ctx) {

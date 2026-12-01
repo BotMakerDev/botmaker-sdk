@@ -6,6 +6,7 @@ package com.botmaker.sdk.internal.vision;
 import com.botmaker.sdk.api.capture.CaptureSource;
 import com.botmaker.sdk.api.geometry.Size;
 import com.botmaker.sdk.internal.capture.WindowBacked;
+import com.botmaker.sdk.internal.emulator.DeviceLook;
 import com.botmaker.sdk.internal.emulator.EmulatorSize;
 import com.botmaker.sdk.internal.trace.SdkRun;
 import com.botmaker.shared.capture.GenericWindow;
@@ -73,9 +74,12 @@ public final class BotScreen {
     public static Optional<Size> fit(CaptureSource source) {
         Size wanted = size;
         int dpi = density;
-        if (source == null || wanted == null && dpi < 1) return Optional.empty();
+        if (source == null) return Optional.empty();
         // The whole surface: a region of it is never the size its pictures' frame was.
         CaptureSource whole = source.base();
+        // The emulator's look besides its size: language, font, theme, turn, animations, clock (2026-12-01).
+        DeviceLook.showAt(whole, DeviceLook.current());
+        if (wanted == null && dpi < 1) return Optional.empty();
         // A density the bot names is set whatever the size shows: an app may lay itself out by it (2026-11-27).
         if (dpi > 0 && EmulatorSize.showAt(whole, wanted, dpi)) settle();
         Optional<Size> live = measure(whole);

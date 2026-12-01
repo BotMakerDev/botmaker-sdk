@@ -133,6 +133,21 @@ public @interface SdkValue {
          */
         DENSITY,
         /**
+         * The language the bot's app shows its words in, as a BCP 47 tag — a {@code String} method, {@code "en-US"}:
+         * set on each app of the emulator launch targets (2026-12-01).
+         */
+        LOCALE,
+        /** The emulator's font scale — a {@code double} method, {@code 1.0} (2026-12-01). */
+        FONT_SCALE,
+        /** Whether the emulator shows its dark theme — a {@code boolean} method (2026-12-01). */
+        DARK_THEME,
+        /** How the emulator's display is turned, auto-rotate off — a {@code Rotation} method (2026-12-01). */
+        ROTATION,
+        /** The emulator's animation scales, {@code 0} for none — a {@code double} method (2026-12-01). */
+        ANIMATIONS,
+        /** Whether the emulator's clock reads 24 hours — a {@code boolean} method (2026-12-01). */
+        CLOCK_24H,
+        /**
          * What a run runs, one of the {@code Plans} — the {@code Plan} parameter {@code plan}, set in the Runner;
          * {@code Plan.NONE} runs nothing.
          */

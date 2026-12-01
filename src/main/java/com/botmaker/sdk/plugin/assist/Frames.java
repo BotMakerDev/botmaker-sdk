@@ -19,6 +19,7 @@ import com.botmaker.sdk.api.vision.MatchResult;
 import com.botmaker.sdk.internal.capture.StillSource;
 import com.botmaker.sdk.internal.bot.SdkValues;
 import com.botmaker.sdk.api.geometry.Size;
+import com.botmaker.sdk.internal.emulator.DeviceLook;
 import com.botmaker.sdk.internal.emulator.EmulatorSize;
 import com.botmaker.sdk.internal.emulator.EmulatorSource;
 import com.botmaker.sdk.internal.emulator.ReadableSource;
@@ -295,11 +296,13 @@ final class Frames {
      * said once per emulator and size; the project's close puts the user's back.
      */
     static CaptureSource emulator(AgentContext context) {
-        record Read(CaptureSource source, Size size, int dpi) {}
+        record Read(CaptureSource source, Size size, int dpi, DeviceLook.Look look) {}
         Read read = FxCall.call(() -> new Read(CaptureValue.current(context.services()),
-                ScreenSize.read(context.services()).orElse(null), ScreenSize.density(context.services())));
+                ScreenSize.read(context.services()).orElse(null), ScreenSize.density(context.services()),
+                ScreenSize.look(context.services())));
         CaptureSource source = read.source();
         if (source == null || !(source.base() instanceof EmulatorSource)) return null;
+        DeviceLook.holdAt(source, read.look());
         EmulatorSize.holdAt(source, read.size(), read.dpi());
         return source;
     }

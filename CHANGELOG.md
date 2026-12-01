@@ -19,6 +19,12 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **A bot names its emulator's whole look** (2026-12-01). `Sdk.java` gains `locale()` (`"en-US"`, set on each emulator
+  app of `launchTargets`), `fontScale()` (1.0), `darkTheme()` (true), `rotation()` (a new `Rotation`, `PORTRAIT`,
+  auto-rotate off), `animations()` (1.0) and `clock24h()` (false). A map cut under one look misses under another, so a
+  run sets them at its start, and the look and act tools before they read or press, and each puts the user's own back
+  after (`internal.emulator.DeviceLook`, as `EmulatorSize` does for size and density). A bind writes them into an
+  existing bot.
 - **A new bot's `Sdk.density()` is 420** (2026-12-01). It was 0 (the density scaled with the screen), so an Android app
   read by its tree could open in its tablet layout, and a map cut before `set_density` was cut at the wrong one. Set
   the density before mapping. An existing bot keeps what it has; `setup set_density` changes it.
