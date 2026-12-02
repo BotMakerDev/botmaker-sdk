@@ -790,7 +790,7 @@ public final class ScreenEdits {
     public static Button cycles(Button button, boolean cycles) {
         return new Button(button.by(), button.traits(), button.looks(), button.repeats(), cycles,
                 button.gesture(), button.hold(), button.typing(), button.drag(), button.place(),
-                button.grid(), button.keeps(), button.isMarking(), button.isAbsent());
+                button.grid(), button.keeps(), button.isMarking(), button.isAbsent(), button.unlike());
     }
 
     /** {@code button} pressed by {@code gesture}, a hold held {@code hold} when given, else as long as it was. */

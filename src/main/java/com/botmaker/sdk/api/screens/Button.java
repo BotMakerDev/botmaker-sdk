@@ -62,6 +62,10 @@ import java.util.function.BooleanSupplier;
  * by any of its looks, so a tab shown picked or dimmed still tells it. One that never shows there tells it apart from
  * a screen alike: {@link #absent} (2026-11-02).
  *
+ * <p>Another button that looks like this one, Try again beside Accept, is one it is {@link #unlike}: a spot where the
+ * other matches as well as this one, within the compare margin, is not this button. It is no look of it: it tells
+ * nothing of the screen and gives no state (2026-12-02).
+ *
  * @param by           how it is found; for a button of looks, a grid or a spot, the picture it is anchored by
  * @param traits       what it says besides how it acts; {@link Traits#NONE} when null
  * @param looks        the button's other looks, each with what it means
@@ -76,10 +80,11 @@ import java.util.function.BooleanSupplier;
  * @param keeps        the look a run makes it show before anything else, one of its looks; null when any will do
  * @param isMarking    whether it tells its screen: shown in any of its looks while the game shows it
  * @param isAbsent     whether none of its looks shows while the game shows its screen
+ * @param unlike       other buttons' pictures it must not be taken for where it matched; none when null
  */
 public record Button(Finder by, Traits traits, List<Look> looks, boolean repeats, boolean cycles, Gesture gesture,
                      Duration hold, Typing typing, Drag drag, Place place, Grid grid, ImageTemplate keeps,
-                     boolean isMarking, boolean isAbsent)
+                     boolean isMarking, boolean isAbsent, List<ImageTemplate> unlike)
         implements Input {
 
     /** How long a button held for no time of its own is held: a long press on most phones and games. */
@@ -91,6 +96,20 @@ public record Button(Finder by, Traits traits, List<Look> looks, boolean repeats
     public Button {
         traits = traits == null ? Traits.NONE : traits;
         looks = looks == null ? List.of() : List.copyOf(looks);
+        unlike = unlike == null ? List.of() : List.copyOf(unlike);
+        // A look-alike that is one of its own looks would hold every spot it matches: the button never found.
+        if (!unlike.isEmpty()) {
+            List<String> own = new ArrayList<>(looks.stream().map(look -> look.picture().id()).toList());
+            if (keeps != null) own.add(keeps.id());
+            Finder anchor = by instanceof Finder.Beside(Finder of, double across, double down) ? of : by;
+            if (anchor instanceof Finder.Picture(ImageTemplate picture)) own.add(picture.id());
+            for (ImageTemplate other : unlike) {
+                if (own.contains(other.id())) {
+                    throw new IllegalArgumentException("A button cannot be unlike " + other.id()
+                            + ": it is one of its own looks");
+                }
+            }
+        }
         // A drag with nowhere to go is none; a drag is its own press: no gesture, nothing typed.
         if (drag != null && drag.onto() == null && drag.into() == null) drag = null;
         if (drag != null) {
@@ -178,7 +197,7 @@ public record Button(Finder by, Traits traits, List<Look> looks, boolean repeats
     /** A button found by {@code by}, clicked at its best match. */
     public static Button of(Finder by) {
         return new Button(by, Traits.NONE, List.of(), false, false, null, null, null, null, null, null, null, false,
-                false);
+                false, List.of());
     }
 
     /**
@@ -207,7 +226,7 @@ public record Button(Finder by, Traits traits, List<Look> looks, boolean repeats
     public static Button cycling(List<ImageTemplate> looks) {
         List<Look> rest = looks.stream().skip(1).map(look -> Look.of(look, State.NORMAL)).toList();
         return new Button(looks.isEmpty() ? null : new Finder.Picture(looks.getFirst()), Traits.NONE,
-                rest, false, true, null, null, null, null, null, null, null, false, false);
+                rest, false, true, null, null, null, null, null, null, null, false, false, List.of());
     }
 
     /** The looks a {@link #cycling} button shows in turn, its usual picture first. */
@@ -223,7 +242,7 @@ public record Button(Finder by, Traits traits, List<Look> looks, boolean repeats
     @Override
     public Button with(Traits traits) {
         return new Button(by, traits, looks, repeats, cycles, gesture, hold, typing, drag, place, grid, keeps,
-                isMarking, isAbsent);
+                isMarking, isAbsent, unlike);
     }
 
     @Override
@@ -284,14 +303,14 @@ public record Button(Finder by, Traits traits, List<Look> looks, boolean repeats
     /** This button, found by {@code by} instead; every other trait stays. */
     public Button by(Finder by) {
         return new Button(by, traits, looks, repeats, cycles,
-                gesture, hold, typing, drag, place, grid, keeps, isMarking, isAbsent);
+                gesture, hold, typing, drag, place, grid, keeps, isMarking, isAbsent, unlike);
     }
 
     /** This button, also looking as each of {@code looks} says. */
     @Link
     public Button looks(List<Look> looks) {
         return new Button(by, traits, looks, repeats, cycles,
-                gesture, hold, typing, drag, place, grid, keeps, isMarking, isAbsent);
+                gesture, hold, typing, drag, place, grid, keeps, isMarking, isAbsent, unlike);
     }
 
     /**
@@ -302,27 +321,38 @@ public record Button(Finder by, Traits traits, List<Look> looks, boolean repeats
     @Link
     public Button keeps(ImageTemplate look) {
         return new Button(by, traits, looks, repeats, cycles,
-                gesture, hold, typing, drag, place, grid, look, isMarking, isAbsent);
+                gesture, hold, typing, drag, place, grid, look, isMarking, isAbsent, unlike);
     }
 
     /** This button, telling its screen: shown in any of its looks while the game shows it. */
     @Link
     public Button marking() {
         return new Button(by, traits, looks, repeats, cycles,
-                gesture, hold, typing, drag, place, grid, keeps, true, false);
+                gesture, hold, typing, drag, place, grid, keeps, true, false, unlike);
     }
 
     /** This button, telling its screen apart from one alike by never showing on it, in any of its looks. */
     @Link
     public Button absent() {
         return new Button(by, traits, looks, repeats, cycles,
-                gesture, hold, typing, drag, place, grid, keeps, false, true);
+                gesture, hold, typing, drag, place, grid, keeps, false, true, unlike);
+    }
+
+    /**
+     * This button, never taken for any of {@code others}, other buttons that look like it: where one matches as well as
+     * it does, within the compare margin, it is not there — {@code .unlike(List.of(Pictures.TRY_AGAIN))}; empty: none.
+     * Its own picture or one of its looks is refused: the button could never be found.
+     */
+    @Link
+    public Button unlike(List<ImageTemplate> others) {
+        return new Button(by, traits, looks, repeats, cycles,
+                gesture, hold, typing, drag, place, grid, keeps, isMarking, isAbsent, others);
     }
 
     /** This button, telling nothing of its screen: neither {@link #marking} nor {@link #absent}. */
     public Button unmarked() {
         return new Button(by, traits, looks, repeats, cycles,
-                gesture, hold, typing, drag, place, grid, keeps, false, false);
+                gesture, hold, typing, drag, place, grid, keeps, false, false, unlike);
     }
 
     /** This button, shown more than once on its screen: Claim on each mission card. */
@@ -333,7 +363,7 @@ public record Button(Finder by, Traits traits, List<Look> looks, boolean repeats
     /** This button, shown more than once on its screen or not. */
     public Button repeats(boolean repeats) {
         return new Button(by, traits, looks, repeats, cycles,
-                gesture, hold, typing, drag, place, grid, keeps, isMarking, isAbsent);
+                gesture, hold, typing, drag, place, grid, keeps, isMarking, isAbsent, unlike);
     }
 
     /**
@@ -342,14 +372,14 @@ public record Button(Finder by, Traits traits, List<Look> looks, boolean repeats
      */
     public Button gesture(Gesture gesture) {
         return new Button(by, traits, looks, repeats, cycles,
-                gesture, hold, typing, null, place, grid, keeps, isMarking, isAbsent);
+                gesture, hold, typing, null, place, grid, keeps, isMarking, isAbsent, unlike);
     }
 
     /** This button, held down {@code time} then let go: {@code .hold(Duration.ofSeconds(2))}. */
     @Link
     public Button hold(Duration time) {
         return new Button(by, traits, looks, repeats, cycles,
-                Gesture.HOLD, time, typing, null, place, grid, keeps, isMarking, isAbsent);
+                Gesture.HOLD, time, typing, null, place, grid, keeps, isMarking, isAbsent, unlike);
     }
 
     /** This button, dragged onto {@code target}, a picture the screen shows: a card onto its slot. */
@@ -370,7 +400,7 @@ public record Button(Finder by, Traits traits, List<Look> looks, boolean repeats
     /** This button, dragged as {@code drag} says once pressed, in place of its gesture and typing; null: pressed. */
     public Button drag(Drag drag) {
         return new Button(by, traits, looks, repeats, cycles,
-                gesture, hold, typing, drag, place, grid, keeps, isMarking, isAbsent);
+                gesture, hold, typing, drag, place, grid, keeps, isMarking, isAbsent, unlike);
     }
 
     /** This button as the text field {@link TextField} is, typing as {@code typing} says; its looks and gesture go. */
@@ -441,14 +471,14 @@ public record Button(Finder by, Traits traits, List<Look> looks, boolean repeats
     /** This button, typing as {@code typing} says once clicked, a drag clicked again; null: typing nothing. */
     public Button typing(Typing typing) {
         return new Button(by, traits, looks, repeats, cycles,
-                gesture, hold, typing, typing == null ? drag : null, place, grid, keeps, isMarking, isAbsent);
+                gesture, hold, typing, typing == null ? drag : null, place, grid, keeps, isMarking, isAbsent, unlike);
     }
 
     /** This button, only ever found where {@code place} says: the Claim right of a row's title; null: anywhere. */
     @Link
     public Button place(Place place) {
         return new Button(by, traits, looks, repeats, cycles,
-                gesture, hold, typing, drag, place, grid, keeps, isMarking, isAbsent);
+                gesture, hold, typing, drag, place, grid, keeps, isMarking, isAbsent, unlike);
     }
 
     /**
@@ -457,7 +487,7 @@ public record Button(Finder by, Traits traits, List<Look> looks, boolean repeats
      */
     public Button grid(Grid grid) {
         return new Button(by, traits, looks, grid == null && this.grid != null ? false : repeats, cycles, gesture,
-                hold, typing, drag, place, grid, keeps, isMarking, isAbsent);
+                hold, typing, drag, place, grid, keeps, isMarking, isAbsent, unlike);
     }
 
     /** Whether it is pressed beside its picture, an anchor, not on it: a spot, or a grid's cells. */

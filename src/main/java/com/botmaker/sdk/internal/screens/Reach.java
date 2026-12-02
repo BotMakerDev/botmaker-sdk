@@ -660,6 +660,24 @@ public interface Reach {
         return find(picture, frame).filter(at -> area.contains(at.center()));
     }
 
+    /** How much better a button must match than a look-alike it is {@link Button#unlike} at its spot: the bot's. */
+    default double compareMargin() {
+        return BotSettings.current().compareMargin();
+    }
+
+    /**
+     * Whether a look-alike {@code button} is {@link Button#unlike} holds the spot {@code at}, where the button matched
+     * with {@code score}: it matches there within {@link #compareMargin} of that, so the spot is the other button's
+     * (Google's Accept passed for Try again at 0.82, 2026-12-02).
+     */
+    private boolean twinHolds(Button button, Rect at, double score, BufferedImage frame) {
+        double margin = compareMargin();
+        for (ImageTemplate other : button.unlike()) {
+            if (findWithinScored(other, at, frame).filter(f -> f.score() >= score - margin).isPresent()) return true;
+        }
+        return false;
+    }
+
     /** {@link #findWithin} with the match's score; by default it scores 1. */
     default Optional<Found> findWithinScored(ImageTemplate picture, Rect area, BufferedImage frame) {
         return findWithin(picture, area, frame).map(place -> new Found(place, 1));
@@ -769,10 +787,12 @@ public interface Reach {
                 best = i;
             }
         }
-        return best < 0 ? Optional.empty()
-                : Optional.of(new Seen(stateOf(order.get(best), found.get(best).get().place(), frame),
-                button.spots(placeOf(button, order.get(best),
-                found.get(best).get().place())).getFirst(), order.get(best).picture()));
+        if (best < 0) return Optional.empty();
+        Found match = found.get(best).get();
+        Rect at = placeOf(button, order.get(best), match.place());
+        if (twinHolds(button, at, match.score(), frame)) return Optional.empty();
+        return Optional.of(new Seen(stateOf(order.get(best), match.place(), frame), button.spots(at).getFirst(),
+                order.get(best).picture()));
     }
 
     /**
@@ -911,7 +931,12 @@ public interface Reach {
                 }
             }
         }
-        return all;
+        if (button.unlike().isEmpty()) return all;
+        List<Seen> kept = new ArrayList<>();
+        for (int i = 0; i < all.size(); i++) {
+            if (!twinHolds(button, all.get(i).place(), scores.get(i), frame)) kept.add(all.get(i));
+        }
+        return kept;
     }
 
     /** {@code button}'s looks in the order they are looked for: a badge or a grey copy also passes for the button. */

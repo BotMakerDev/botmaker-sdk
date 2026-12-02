@@ -54,7 +54,7 @@ public record TextField(Finder by, Typing typing, Traits traits, boolean repeats
     /** This field as the button its walk presses: the same finder, traits, copies and place, typing kept. */
     public Button button() {
         return new Button(by, traits, List.of(), repeats, false, null, null, typing, null, place, null, null, false,
-                false);
+                false, List.of());
     }
 
     /** The picture it is found by, or anchored on; null for words, a spot or an element with no shot. */

@@ -82,7 +82,7 @@ public final class Screens {
         public final Button buy = Button.of(Pictures.BUY).place(Place.below(Pictures.ITEM)).repeated()
                 .spends(Progress::gold).when(Need.when(Progress::gold).atLeast(5))
                 .looks(List.of(Look.of(Pictures.BUY_MAXED, States.Blocks.MAXED)));
-        public final Button itemsTab = Button.of(Pictures.ITEMS_TAB).tried().free();
+        public final Button itemsTab = Button.of(Pictures.ITEMS_TAB).tried().free().unlike(List.of(Pictures.BUY));
         public final Mark bag = Mark.of(Pictures.BAG);
         public final Mark title = Mark.of(Caption.of(Texts.SHOP, Area.of(Pictures.ITEMS_TAB, -3, 0, 2.5, 1)));
         public final Mark noBattle = Mark.of(Pictures.BATTLE).absent();

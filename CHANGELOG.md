@@ -19,6 +19,10 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **A button is never taken for one that looks like it** (2026-12-02): `Button.unlike(List.of(Pictures.TRY_AGAIN))`
+  names other buttons' pictures. At the spot where the button matched, each is scored, and when one matches as well,
+  within the bot's compare margin, that spot is not the button: Google's Accept no longer passes for Try again (0.82).
+  Each copy of a repeated button is judged on its own spot. It is no look: no marker, no state, no `allLooks()`.
 - **A run that walks round screens it has seen is stuck** (2026-12-02). Reaching any other screen than the last one
   counted as progress, so a run going email, password, 2-Step page and back again never reached its stuck time and
   retried for good. Now only a screen not reached since the last goal met restarts the clock.
