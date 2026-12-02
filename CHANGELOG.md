@@ -19,6 +19,10 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **An absent marker may be cut on the page it tells apart** (2026-12-02): `edit_map add_marker … absent` and
+  `crop_pictures` with `marker: absent` refused a picture the game showed, even when the game showed another screen
+  that picture marks, whose markers the target's fit too (Wrong password over Enter password). It is now kept then,
+  and refused only when no such other screen shows.
 - **A button is never taken for one that looks like it** (2026-12-02): `Button.unlike(List.of(Pictures.TRY_AGAIN))`
   names other buttons' pictures. At the spot where the button matched, each is scored, and when one matches as well,
   within the bot's compare margin, that spot is not the button: Google's Accept no longer passes for Try again (0.82).

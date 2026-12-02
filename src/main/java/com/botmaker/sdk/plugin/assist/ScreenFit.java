@@ -29,6 +29,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Predicate;
 
 /**
  * Whether the game shows a screen, and where a picture sits on it, before the picture is put on that screen. A picture
@@ -164,6 +165,35 @@ final class ScreenFit {
                 .distinct().toList();
         return fits(reach.get(), LookTools.cuts(context), known, frame.get()).stream()
                 .filter(f -> f.where() != Where.MISSING).map(Fit::picture).toList();
+    }
+
+    /**
+     * The other screen the game shows now that {@code picture} marks, for an absent picture put on {@code typed}: the
+     * one it tells {@code typed} apart from, Wrong password's error on Enter password, whose markers fit Wrong password
+     * too (2026-12-02). Empty when none, or when no frame or no screen {@code typed}.
+     */
+    static Optional<String> twinShown(AgentContext context, String typed, String picture) {
+        ScreenGraph graph = FxCall.call(() -> ScreenBook.read(context.services()));
+        Optional<String> constant = ScreenBook.find(graph, typed);
+        Optional<ToolReach> reach = ToolReach.of(context);
+        Optional<BufferedImage> frame = Frames.look(context);
+        if (constant.isEmpty() || reach.isEmpty() || frame.isEmpty()) return Optional.empty();
+        String id = Frames.picture(reach.get().resources(), picture).orElse(picture);
+        return twinShown(graph, constant.get(), id, c -> shows(reach.get(), graph, c, frame.get()));
+    }
+
+    /**
+     * The first screen of {@code graph} but {@code target} that {@code picture} (an id) is a marker of and that
+     * {@code shown} holds for; empty when none. A popup is no twin (it opens over {@code target}, which still shows
+     * under it), and nothing is when the picture marks {@code target} itself.
+     */
+    static Optional<String> twinShown(ScreenGraph graph, String target, String picture, Predicate<String> shown) {
+        MapScreen own = graph.screens().get(target);
+        if (own == null || own.markers().stream().anyMatch(m -> m.id().equals(picture))) return Optional.empty();
+        return graph.screens().entrySet().stream()
+                .filter(e -> !e.getKey().equals(target) && !e.getValue().isPopup())
+                .filter(e -> e.getValue().markers().stream().anyMatch(m -> m.id().equals(picture)))
+                .map(Map.Entry::getKey).filter(shown).findFirst();
     }
 
     /**

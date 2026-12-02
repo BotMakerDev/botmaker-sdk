@@ -574,7 +574,9 @@ final class PictureTools {
             }
         }
         List<String> shownAbsent = ScreenFit.shownOn(context, screen, cuts.stream()
-                .filter(c -> c.kept() && c.marker() == Mark.ABSENT).map(Crop::name).toList());
+                .filter(c -> c.kept() && c.marker() == Mark.ABSENT).map(Crop::name).toList()).stream()
+                // One that marks another screen the game shows now is what tells the two apart.
+                .filter(p -> ScreenFit.twinShown(context, screen, p).isEmpty()).toList();
         if (!shownAbsent.isEmpty()) {
             return new Checked(String.join(", ", shownAbsent) + (shownAbsent.size() == 1 ? " shows" : " show") + " on "
                     + screen + " now, so it is no picture " + screen + " never shows.", "");

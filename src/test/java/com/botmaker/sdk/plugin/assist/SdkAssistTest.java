@@ -1557,9 +1557,7 @@ class SdkAssistTest {
                 "its last marker");
         AgentReply lone = run("edit_map", "action", "remove_marker", "screen", "Tab", "picture", "tab_title");
         assertTrue(lone.isRefused() && text(lone).contains("home shows on Home's shot too"), text(lone));
-        assertTrue(run("edit_map", "action", "add_marker", "screen", "Home", "picture", "tab_title", "absent", true)
-                .isRefused(), "the game shows Tab, which Home's lone marker matches: tab_title shows there");
-        agent.frame = home;
+        // The game shows Tab, which Home's lone marker matches too: tab_title, a marker of Tab, tells them apart.
         assertEquals("Told by home, not tab_title.", text(run("edit_map", "action", "add_marker", "screen", "Home",
                 "picture", "tab_title", "absent", true)));
     }

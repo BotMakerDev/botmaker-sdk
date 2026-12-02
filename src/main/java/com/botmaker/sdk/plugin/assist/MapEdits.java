@@ -665,7 +665,8 @@ final class MapEdits {
 
     /**
      * add_marker and remove_marker. An absent picture the game shows on the screen now is refused: it would not tell
-     * the screen apart, it would hide it.
+     * the screen apart, it would hide it. It is kept when another screen it marks shows too: then the game shows that
+     * one, and the picture is what tells the two apart.
      */
     private static AgentReply marker(Edit edit, AgentContext context) {
         StudioServices services = context.services();
@@ -695,9 +696,11 @@ final class MapEdits {
         String picture = has(add.picture()) ? add.picture().strip() : "";
         if (!ActTools.exists(context, picture)) return AgentReply.refused(Frames.noPicture(picture, context));
         boolean absent = Boolean.TRUE.equals(add.absent());
-        if (absent && !ScreenFit.shownOn(context, screen, List.of(picture)).isEmpty()) {
+        // Shown here, it hides the screen, unless it is what tells it from another screen the game shows now.
+        if (absent && !ScreenFit.shownOn(context, screen, List.of(picture)).isEmpty()
+                && ScreenFit.twinShown(context, screen, picture).isEmpty()) {
             return AgentReply.refused(picture + " shows on " + graph.shown(screen) + " now, so it is no picture "
-                    + graph.shown(screen) + " never shows. Nothing was written.");
+                    + graph.shown(screen) + " never shows, and no other screen it marks shows. Nothing was written.");
         }
         return said(ScreenEdits.addMarker(services, screen, FxCall.call(() -> ScreenBook.picture(services, picture)),
                 absent));
