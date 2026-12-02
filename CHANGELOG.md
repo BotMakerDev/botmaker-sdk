@@ -19,6 +19,9 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **A run that walks round screens it has seen is stuck** (2026-12-02). Reaching any other screen than the last one
+  counted as progress, so a run going email, password, 2-Step page and back again never reached its stuck time and
+  retried for good. Now only a screen not reached since the last goal met restarts the clock.
 - **Every account of the book is offered** (2026-12-01, the user's call): the `account()` pill lists, and several runs
   are dealt, every account the Accounts window keeps (game, Google, Facebook, mail), whatever the bot plays. Until
   then a bot got only its games' accounts, and the Google ones only when it launched Google Play services, so a bot

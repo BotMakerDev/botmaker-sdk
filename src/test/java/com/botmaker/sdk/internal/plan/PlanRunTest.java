@@ -800,6 +800,19 @@ class PlanRunTest {
     }
 
     @Test
+    void walkingARoundOfScreensAlreadySeenIsNoProgress() {
+        FakeGame game = new FakeGame();
+        PlanRun run = trainingNothingProves(game, Duration.ofSeconds(3));
+
+        assertThrows(BotStuckException.class, () -> {
+            for (int round = 0; round < 8; round++) {
+                game.at = round % 2 == 0 ? "HOME" : "SHOP";
+                run.round();
+            }
+        }, "HOME, SHOP, HOME, SHOP…: each screen seen since the last progress, so the clock runs on");
+    }
+
+    @Test
     void aRestartOwedWhileIdlingIsTakenAtOnce() {
         AtomicBoolean claimed = new AtomicBoolean();
         Goal chest = metWhen(claimed);

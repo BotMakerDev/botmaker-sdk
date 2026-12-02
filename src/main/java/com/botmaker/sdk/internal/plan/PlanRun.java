@@ -406,7 +406,9 @@ public final class PlanRun {
                 .forEach(nowMet::add));
         boolean moved = at != null && !screensSince.contains(at);
         boolean cameMet = !metSince.containsAll(nowMet);
-        if (moved || cameMet) progressed();
+        if (cameMet) progressed();
+        // a screen first reached restarts the clock but is remembered, so a round of screens seen counts once
+        else if (moved) progressed = records.clock().instant();
         if (at != null) screensSince.add(at);
         metSince.addAll(nowMet);
     }
