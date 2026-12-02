@@ -750,6 +750,14 @@ public final class ScreenWalk {
                     return new Press(times > 0 ? Pressed.Result.DONE : Pressed.Result.ABSENT, constant, times,
                             "The screen could not be captured.");
                 }
+                // Nothing of a screen the game has left is pressed: a page the map lacks may show a look-alike of its
+                // button (GoogleSignIn's Sign-in stopped, its Try again where Enter password's Next is, 2026-12-02).
+                // A later press follows one the landing found still here. A key or the bot's own code matches no
+                // picture, so no look-alike takes it.
+                if (times == 0 && Input.buttonOf(input) != null && !showsOn(constant, frame.get())) {
+                    return new Press(Pressed.Result.NOT_NOW, null, 0, name + " is not pressed: the game shows no "
+                            + graph.shown(constant) + " now, nor any screen of the map.");
+                }
                 // A row named by a value is the copy that holds it on this frame; none holds it: not shown.
                 Optional<Pick> copy = copyOn(p, rows, frame.get());
                 if (copy.isEmpty()) {
@@ -1486,6 +1494,18 @@ public final class ScreenWalk {
     /** Those of {@code constants} whose markers are on {@code frame}, in their order, all looked for on that frame. */
     private List<String> shown(List<String> constants, BufferedImage frame) {
         return shown(constants, frame, true);
+    }
+
+    /**
+     * Whether {@code frame} may hold {@code constant}'s inputs: it shows its markers, near where they were cut or, a
+     * window of another shape having moved them, anywhere; or it shows another screen of the map, as a tab or a way back
+     * pressed by a field of the screen holding it. Only a frame of no screen of the map holds none. A screen told by no
+     * marker shows wherever it is pressed.
+     */
+    private boolean showsOn(String constant, BufferedImage frame) {
+        if (!graph.markers(constant).any()) return true;
+        // whereOn looks for it first, and over the whole frame last: the near look alone is the quick answer.
+        return !shown(List.of(constant), frame).isEmpty() || whereOn(frame, constant).isPresent();
     }
 
     /** The same, each marker looked for over the whole frame unless {@code near}. */

@@ -391,6 +391,22 @@ class ScreenWalkTest {
         assertEquals(List.of("click campaign"), game.done);
     }
 
+    /**
+     * GoogleSignIn, run 20261202-211742: the game showed Sign-in stopped, a page of no screen of the map, and a step of
+     * Enter password clicked its Try again, which looked like Enter password's Next. A press confirms its screen first.
+     */
+    @Test
+    void aStepOnAFrameOfNoScreenPressesNothing() {
+        Game game = new Game("STOPPED");
+        game.shows.put("STOPPED", new HashSet<>(Set.of("campaign")));
+
+        ScreenWalk.Press press = new ScreenWalk(game.map, game, STEP_MS, null).press("HOME", "campaign", null);
+
+        assertEquals(Pressed.Result.NOT_NOW, press.result(), press.toString());
+        assertEquals(List.of(), game.done, "nothing of Home is pressed on a page that is not Home");
+        assertTrue(press.why().contains("Home"), press.why());
+    }
+
     @Test
     void aChoreThatStaysOnItsScreenIsDone() {
         Game game = claiming(5);

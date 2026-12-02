@@ -19,6 +19,11 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **A run presses nothing of a screen it has left** (2026-12-02): a step's press clicked its button wherever its
+  picture matched, so a page the map lacks with a look-alike in that spot took the click (GoogleSignIn's Sign-in
+  stopped, whose Try again a step of Enter password pressed). A press now first looks at the frame it presses on:
+  when it shows neither its screen's markers nor any other screen of the map, it presses nothing and answers not now,
+  and the run treats the page as unknown. A tab's or a way back's press on the screen holding its field still goes.
 - **An absent marker may be cut on the page it tells apart** (2026-12-02): `edit_map add_marker … absent` and
   `crop_pictures` with `marker: absent` refused a picture the game showed, even when the game showed another screen
   that picture marks, whose markers the target's fit too (Wrong password over Enter password). It is now kept then,
