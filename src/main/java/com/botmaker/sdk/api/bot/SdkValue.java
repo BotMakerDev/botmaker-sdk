@@ -81,8 +81,12 @@ public @interface SdkValue {
         PLACE,
         /**
          * The game account a run plays — the {@code Account} parameter {@code account}, which several runs at once are
-         * each dealt one of this PC's account book's, following their place (2026-11-27).
+         * each dealt one of this PC's account book's, following their place (2026-11-27). Deprecated since 2026-11-30:
+         * a bot declares its own {@code GoogleAccount} parameter in {@code params/bot/}, which the SDK deals into and a
+         * caller may link; the value stays declared until the bots move off it, and the release after deletes it.
          */
+        @Deprecated(forRemoval = true)
+        @Migrate.Dropped("Declare a GoogleAccount parameter of the bot")
         ACCOUNT,
         /**
          * The emulator instance a run played on, before places — the {@code Instance} parameter {@code instance}. No

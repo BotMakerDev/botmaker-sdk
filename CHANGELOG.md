@@ -19,6 +19,15 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **A Google account is the bot's own parameter** (2026-12-02, spec `2026-11-30-linked-parameters-design.md`):
+  `api.signin.GoogleAccount` (`GoogleAccount.of("a@gmail.com")`, `none()`, `login()`, `password()`, the same secret
+  as the book's `Account.google`). Declare `public GoogleAccount account()` in a group of `params/bot/`: its editor
+  offers the account book's Google accounts, and several runs at once are each dealt a different one
+  (`SdkPools.GOOGLE_ACCOUNTS`, after the place, the one a launch target's account playing there signs in with
+  first). A bot that calls another may link its own to the called bot's. `SdkValue.Id.ACCOUNT` is deprecated for
+  it; the SDK still declares and deals `account()` until the bots move off it, and the release after deletes both.
+- **A called bot plays where its caller plays**: `place()` and `captureSource()` follow the caller into a called
+  run; the launch target stays the called bot's.
 - **A run presses nothing of a screen it has left** (2026-12-02): a step's press clicked its button wherever its
   picture matched, so a page the map lacks with a look-alike in that spot took the click (GoogleSignIn's Sign-in
   stopped, whose Try again a step of Enter password pressed). A press now first looks at the frame it presses on:

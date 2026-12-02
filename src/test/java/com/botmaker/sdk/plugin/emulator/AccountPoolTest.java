@@ -6,6 +6,7 @@ package com.botmaker.sdk.plugin.emulator;
 import com.botmaker.plugin.api.run.PluginPool;
 import com.botmaker.sdk.api.capture.Place;
 import com.botmaker.sdk.api.signin.Account;
+import com.botmaker.sdk.api.signin.GoogleAccount;
 import com.botmaker.sdk.internal.config.PlaceKeys;
 import com.botmaker.shared.emulator.config.AccountRecord;
 import org.junit.jupiter.api.Test;
@@ -46,6 +47,32 @@ class AccountPoolTest {
                 AccountPool.left(List.of(held, fresh, Account.none()), Optional.of(ONE), PC));
         assertEquals(List.of(fresh, held), AccountPool.left(List.of(held, fresh), Optional.of(TWO), PC),
                 "held by another instance: left for it, after the rest");
+    }
+
+    /**
+     * A bot's own {@code GoogleAccount} parameter is dealt after the place: the Google account a launch target's account
+     * playing at the row's place signs in with comes first, then as the book's Google accounts are dealt.
+     */
+    @Test
+    void theGoogleAccountPoolDealsAfterThePlace() {
+        GoogleAccount held = GoogleAccount.of("one@gmail.com");
+        GoogleAccount fresh = GoogleAccount.of("new@gmail.com");
+        GoogleAccount linked = GoogleAccount.of("linked@gmail.com");
+        List<Account> book = List.of(Account.google("one@gmail.com"), Account.google("new@gmail.com"),
+                Account.google("linked@gmail.com"),
+                Account.of(GAME, "first").signsInWith(Account.google("Linked@gmail.com")).playsAt(ONE));
+        assertEquals(List.of(held, fresh, linked), AccountPool.googleCandidates(book));
+        assertEquals(List.of(GoogleAccount.none()), AccountPool.googleCandidates(List.of(Account.of(GAME, "x"))));
+
+        assertEquals(List.of(linked, fresh, held, GoogleAccount.none()),
+                AccountPool.googleLeft(List.of(held, fresh, linked, GoogleAccount.none()), Optional.of(ONE), PC,
+                        book));
+        assertEquals(List.of(fresh, linked, held),
+                AccountPool.googleLeft(List.of(held, fresh, linked), Optional.of(TWO), PC, book),
+                "linked to another place: dealt as any other");
+        assertEquals(PluginPool.Sharing.ANY, SdkPools.GOOGLE_ACCOUNTS.sharedBy(GoogleAccount.none()));
+        assertEquals(1, SdkPools.GOOGLE_ACCOUNTS.sharedBy(fresh));
+        assertEquals(GoogleAccount.class, SdkPools.GOOGLE_ACCOUNTS.type());
     }
 
     /**

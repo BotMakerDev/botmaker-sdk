@@ -7,6 +7,7 @@ import com.botmaker.plugin.api.run.PluginPool;
 import com.botmaker.plugin.api.run.PoolOffer;
 import com.botmaker.sdk.api.bot.BotSettings;
 import com.botmaker.sdk.api.capture.Place;
+import com.botmaker.sdk.internal.bot.SdkValues;
 import com.botmaker.sdk.internal.config.PointerClaims;
 import com.botmaker.sdk.plugin.emulator.host.HostConfig;
 import com.botmaker.shared.emulator.PlatformId;
@@ -22,6 +23,7 @@ import java.util.Optional;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class SdkPoolsTest {
@@ -40,6 +42,16 @@ class SdkPoolsTest {
         assertEquals(List.of(Place.android("LDPlayer-1"), Place.android("LDPlayer-2")),
                 SdkPools.candidates(new HostConfig.State(EmulatorConfig.EMPTY, usedBy), ANDROID, LINUX).places());
         assertEquals(List.of(), SdkPools.candidates(HostConfig.State.EMPTY, ANDROID, LINUX).places());
+    }
+
+    /** A called bot plays where its caller plays and reads the same window; its game is its own. */
+    @Test
+    void thePlaceAndTheCaptureFollowTheCallerAndTheLaunchTargetDoesNot() {
+        assertTrue(SdkValues.PLACE.followsCaller());
+        assertTrue(SdkValues.CAPTURE.followsCaller());
+        assertFalse(SdkValues.LAUNCH_TARGET.followsCaller());
+        assertEquals(List.of(SdkPools.PLACES, SdkPools.ACCOUNTS, SdkPools.GOOGLE_ACCOUNTS), new SdkPools().pools(),
+                "the Google accounts are dealt after the place, which narrows them");
     }
 
     @Test

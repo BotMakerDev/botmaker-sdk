@@ -31,6 +31,7 @@ import com.botmaker.sdk.api.screens.Role;
 import com.botmaker.sdk.api.screens.State;
 import com.botmaker.bot.secrets.Secret;
 import com.botmaker.sdk.api.signin.Account;
+import com.botmaker.sdk.api.signin.GoogleAccount;
 import com.botmaker.sdk.api.text.DigitSet;
 import com.botmaker.sdk.api.text.Words;
 import com.botmaker.sdk.api.text.OcrOptions;
@@ -100,7 +101,7 @@ public final class SdkTypes implements TypeHolder {
     public List<PluginType<?>> types() {
         return List.of(IMAGE_TEMPLATE, PRECISION, OCR_OPTIONS, DIGIT_SET, WORDS, ELEMENT, POINT, RECT, SIZE, AREA,
                 KEY, MOUSE_BUTTON, COMBO, KEY_SEQUENCE, CAPTURE_SOURCE, IMAGE_TEMPLATE_GROUP, LAUNCHER, LAUNCH_CHOICE,
-                GAME_VM, INSTANCE, PLACE, ACCOUNT, SECRET, STATE, WHERE, ROTATION, DISPLAY_BACKEND, INPUT_BACKEND);
+                GAME_VM, INSTANCE, PLACE, ACCOUNT, GOOGLE_ACCOUNT, SECRET, STATE, WHERE, ROTATION, DISPLAY_BACKEND, INPUT_BACKEND);
     }
 
     @Override
@@ -445,6 +446,16 @@ public final class SdkTypes implements TypeHolder {
             .with(Account::signsInWith, account -> account.signsInWith().orElse(null))
             .with(Account::playsAt, account -> account.playsAt().orElse(null))
             .when(account -> account.kind() == Account.Kind.LAUNCH_TARGET);
+
+    /**
+     * A Google account of this PC's book as a bot's own parameter holds it (2026-11-30):
+     * {@code GoogleAccount.of("a@gmail.com")}. A fresh one names none; its editor offers the book's Google accounts.
+     */
+    public static final DeclaredCallType<GoogleAccount> GOOGLE_ACCOUNT = PluginType.value(GoogleAccount.class)
+            .fresh(GoogleAccount::none)
+            .editor(() -> AccountEditors::googleAccount)
+            .preview(() -> AccountEditors::googlePreview)
+            .writtenAs(GoogleAccount::of);
 
     /** {@link #ACCOUNT} of another kind: {@code Account.google("a@gmail.com")}, {@code .facebook(…)}, {@code .mail(…)}. */
     public static final List<DeclaredCall<Account>> ACCOUNT_OTHERS = List.of(

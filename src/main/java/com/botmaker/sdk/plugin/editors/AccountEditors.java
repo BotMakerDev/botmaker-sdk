@@ -7,7 +7,9 @@ import com.botmaker.plugin.api.StudioServices;
 import com.botmaker.plugin.api.slot.ValueContext;
 import com.botmaker.plugin.toolkit.Pills;
 import com.botmaker.sdk.api.signin.Account;
+import com.botmaker.sdk.api.signin.GoogleAccount;
 import com.botmaker.sdk.internal.config.PlaceKeys;
+import com.botmaker.sdk.plugin.emulator.AccountPool;
 import com.botmaker.sdk.plugin.emulator.SdkPools;
 import com.botmaker.sdk.plugin.emulator.accounts.AccountsWindow;
 import javafx.scene.Node;
@@ -50,6 +52,51 @@ public final class AccountEditors {
             return items;
         });
         return pill;
+    }
+
+    /**
+     * The editor of a bot's own {@code GoogleAccount} parameter (2026-11-30): a pill offering no account and the book's
+     * Google accounts only, then <i>Accounts…</i>.
+     */
+    public static Node googleAccount(ValueContext ctx) {
+        MenuButton pill = Pills.bare(googleLabel(ctx.value(GoogleAccount.class).orElse(null)));
+        Pills.onOpen(pill, () -> {
+            List<MenuItem> items = new ArrayList<>();
+            items.add(Pills.item(NONE, () -> chooseGoogle(ctx, pill, GoogleAccount.none())));
+            for (GoogleAccount each : googleOffered(ctx.services())) {
+                items.add(Pills.item(googleLabel(each), () -> chooseGoogle(ctx, pill, each)));
+            }
+            StudioServices services = ctx.services();
+            if (services != null && services.hasUi()) {
+                items.add(new SeparatorMenuItem());
+                items.add(Pills.item(ACCOUNTS, () -> AccountsWindow.open(services)));
+            }
+            return items;
+        });
+        return pill;
+    }
+
+    /** A Google account beside a declared value, as the pill says it. */
+    public static Node googlePreview(ValueContext ctx) {
+        return ctx.value(GoogleAccount.class).map(account -> (Node) new Label(googleLabel(account))).orElse(null);
+    }
+
+    /** What the Google account pill offers besides none: the book's Google accounts, in its order. */
+    static List<GoogleAccount> googleOffered(StudioServices services) {
+        return AccountPool.googleCandidates(services).stream().filter(account -> !account.isNone()).toList();
+    }
+
+    private static void chooseGoogle(ValueContext ctx, MenuButton pill, GoogleAccount picked) {
+        Optional<String> refused = ctx.write(picked);
+        if (refused.isPresent()) {
+            if (ctx.services() != null) ctx.services().status(refused.get());
+            return;
+        }
+        pill.setText(googleLabel(picked));
+    }
+
+    private static String googleLabel(GoogleAccount account) {
+        return account == null || account.isNone() ? NONE : account.login();
     }
 
     /** The account beside a declared value, as the pill says it. */

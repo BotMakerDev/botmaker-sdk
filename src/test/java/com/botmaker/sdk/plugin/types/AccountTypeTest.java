@@ -6,6 +6,7 @@ package com.botmaker.sdk.plugin.types;
 import com.botmaker.plugin.api.value.ComponentType;
 import com.botmaker.sdk.api.capture.Place;
 import com.botmaker.sdk.api.signin.Account;
+import com.botmaker.sdk.api.signin.GoogleAccount;
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -66,6 +67,27 @@ class AccountTypeTest {
         assertTrue(Account.none().isNone());
         assertNotEquals(MAIN, MAIN.playsAt(null), "the links are parts of the value");
         assertEquals("", Account.google("a@gmail.com").target(), "only a launch target's account has one");
+    }
+
+    @Test
+    void aGoogleAccountNamesTheSameSecretAsTheBooksAccount() {
+        assertEquals(Account.google("Main@gmail.com").password(), GoogleAccount.of(" Main@gmail.com ").password());
+        assertEquals("google:main@gmail.com", GoogleAccount.of("Main@gmail.com").password().name());
+    }
+
+    @Test
+    void noneHasAnEmptySecretName() {
+        assertTrue(GoogleAccount.none().isNone());
+        assertEquals("", GoogleAccount.none().password().name());
+        assertEquals(GoogleAccount.none(), GoogleAccount.of(" "));
+    }
+
+    @Test
+    void aGoogleAccountIsWrittenByItsFactoryAndReadBackEqual() {
+        GoogleAccount main = GoogleAccount.of("a@b.c");
+        assertEquals(main, roundTrip(SdkTypes.GOOGLE_ACCOUNT, main));
+        assertEquals(GoogleAccount.none(), roundTrip(SdkTypes.GOOGLE_ACCOUNT, GoogleAccount.none()));
+        assertEquals(List.of("a@b.c"), SdkTypes.GOOGLE_ACCOUNT.components(main));
     }
 
     @Test

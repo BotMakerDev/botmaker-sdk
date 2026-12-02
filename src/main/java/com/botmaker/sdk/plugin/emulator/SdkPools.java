@@ -10,6 +10,7 @@ import com.botmaker.plugin.api.run.PoolOffer;
 import com.botmaker.sdk.api.bot.BotSettings;
 import com.botmaker.sdk.api.capture.Place;
 import com.botmaker.sdk.api.signin.Account;
+import com.botmaker.sdk.api.signin.GoogleAccount;
 import com.botmaker.sdk.internal.bot.SdkValues;
 import com.botmaker.sdk.internal.config.PointerClaims;
 import com.botmaker.sdk.internal.session.SessionBootstrap;
@@ -63,11 +64,23 @@ public final class SdkPools implements PoolHolder {
      * that signs in with a Google account the instance last read, then one of no place. A bot with none kept is dealt
      * no account, which every run shares. The row says with ⚠ when an account's links disagree or name a place gone.
      */
+    @SuppressWarnings("removal")
     public static final PluginPool<Account> ACCOUNTS = PluginPool.fills(SdkValues.ACCOUNT)
             .from(AccountPool::candidates)
             .narrowedBy(AccountPool::left)
             .sharing(AccountPool::runsOf)
             .noting(AccountPool::note);
+
+    /**
+     * Every {@code GoogleAccount} parameter of the bot's own (2026-11-30, spec
+     * {@code 2026-11-30-linked-parameters-design.md}), dealt after the place: this PC's book's Google accounts, one run
+     * each, the one a launch target's account playing at the row's place signs in with first. A book with none deals
+     * no account, which every run shares.
+     */
+    public static final PluginPool<GoogleAccount> GOOGLE_ACCOUNTS = PluginPool.fills(GoogleAccount.class)
+            .from(AccountPool::googleCandidates)
+            .narrowedBy(AccountPool::googleLeft)
+            .sharing(AccountPool::runsOf);
 
     /**
      * What a run dealt {@code place} holds alone: this desktop's pointer when the bot takes over the mouse and keyboard
@@ -95,7 +108,7 @@ public final class SdkPools implements PoolHolder {
 
     @Override
     public List<PluginPool<?>> pools() {
-        return List.of(PLACES, ACCOUNTS);
+        return List.of(PLACES, ACCOUNTS, GOOGLE_ACCOUNTS);
     }
 
     /** This PC's places that can play the bot's game: the pool's candidates and the place pill's list. */

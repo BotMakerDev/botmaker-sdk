@@ -7,6 +7,7 @@ import com.botmaker.plugin.api.StudioServices;
 import com.botmaker.plugin.api.run.PluginPool;
 import com.botmaker.sdk.api.capture.Place;
 import com.botmaker.sdk.api.signin.Account;
+import com.botmaker.sdk.api.signin.GoogleAccount;
 import com.botmaker.sdk.internal.bot.SdkValues;
 import com.botmaker.sdk.internal.config.GoogleReads;
 import com.botmaker.sdk.internal.config.HostGoogleReads;
@@ -88,6 +89,57 @@ public final class AccountPool {
     /** As many runs as ask share no account; each other one is one run's. */
     static int runsOf(Account account) {
         return account.isNone() ? PluginPool.Sharing.ANY : 1;
+    }
+
+    // ---- a bot's own GoogleAccount parameters (spec 2026-11-30-linked-parameters) ----
+
+    /** The book's Google accounts, else no account: {@code SdkPools.GOOGLE_ACCOUNTS}' candidates. */
+    public static List<GoogleAccount> googleCandidates(StudioServices services) {
+        return googleCandidates(candidates(services));
+    }
+
+    /** The Google accounts {@code picks}' place can play, linked first ({@link #googleLeft}). */
+    static List<GoogleAccount> googleLeft(List<GoogleAccount> free, PluginPool.Picks picks, StudioServices services) {
+        return googleLeft(free, picks.of(SdkValues.PLACE), pc(services), candidates(services));
+    }
+
+    /** As many runs as ask share no account; each Google account is one run's. */
+    static int runsOf(GoogleAccount account) {
+        return account.isNone() ? PluginPool.Sharing.ANY : 1;
+    }
+
+    /** {@code book}'s Google accounts in its order; {@link GoogleAccount#none()} alone when it holds none. */
+    static List<GoogleAccount> googleCandidates(List<Account> book) {
+        List<GoogleAccount> out = book.stream().filter(account -> account.kind() == Account.Kind.GOOGLE)
+                .map(account -> GoogleAccount.of(account.login())).toList();
+        return out.isEmpty() ? List.of(GoogleAccount.none()) : out;
+    }
+
+    /**
+     * Those of {@code free} to try for a row dealt {@code at}: first each one a launch target's account of
+     * {@code book} that plays at {@code at} signs in with, then in the order {@link #left(List, Optional, Pc)} deals
+     * the book's Google accounts (one the instance holds already late, no account last).
+     */
+    static List<GoogleAccount> googleLeft(List<GoogleAccount> free, Optional<Place> at, Pc pc, List<Account> book) {
+        Map<Account, GoogleAccount> back = new HashMap<>();
+        List<Account> asBook = new ArrayList<>();
+        for (GoogleAccount each : free) {
+            Account account = each.isNone() ? Account.none() : Account.google(each.login());
+            back.put(account, each);
+            asBook.add(account);
+        }
+        Set<String> linked = at.isEmpty() ? Set.of() : book.stream()
+                .filter(account -> account.playsAt().equals(at))
+                .flatMap(account -> google(account).stream()).collect(Collectors.toSet());
+        List<GoogleAccount> first = new ArrayList<>();
+        List<GoogleAccount> rest = new ArrayList<>();
+        for (Account account : left(asBook, at, pc)) {
+            GoogleAccount each = back.get(account);
+            if (linked.contains(folded(each.login()))) first.add(each);
+            else rest.add(each);
+        }
+        first.addAll(rest);
+        return first;
     }
 
     /** This PC as a deal and the Accounts window read it. Reads its values and lists its VMs, so never on FX. */

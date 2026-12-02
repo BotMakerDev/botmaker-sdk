@@ -328,6 +328,7 @@ public final class SdkValues implements ValueHolder {
             .in(SdkValue.Holder.GAME)
             .startsAs(SdkValues::automaticCapture)
             .shown("The game's window: where the bot reads pixels from")
+            .followsCaller()
             .because("This is where the bot reads pixels from. Choose it in the Runner or in Project ▸ Parameters.");
 
     /**
@@ -343,6 +344,7 @@ public final class SdkValues implements ValueHolder {
             .startsAs(SdkValues::noPlace)
             .shown("Where this run plays")
             .when(SdkValues::playsSomewhere)
+            .followsCaller()
             .because("This is where the bot plays. Several runs at once are each given their own place.");
 
     /**
@@ -350,8 +352,10 @@ public final class SdkValues implements ValueHolder {
      * {@code 2026-11-27-claimed-accounts-design.md}), declared while a run has a place to be dealt
      * ({@link #playsSomewhere}): an account follows its place. The SDK's second pool ({@code SdkPools.ACCOUNTS}) deals
      * each of several runs one of this PC's account book's accounts for the bot's launch targets; one run uses its
-     * value, which starts naming none.
+     * value, which starts naming none. Its id is deprecated (2026-11-30): a bot's own {@code GoogleAccount} parameter,
+     * which {@code SdkPools.GOOGLE_ACCOUNTS} deals, replaces it once the bots move off it.
      */
+    @SuppressWarnings("removal")
     public static final ManagedParam<Account> ACCOUNT = ManagedValue.param(SdkValue.Id.ACCOUNT)
             .in(SdkValue.Holder.GAME)
             .startsAs(Account::none)
