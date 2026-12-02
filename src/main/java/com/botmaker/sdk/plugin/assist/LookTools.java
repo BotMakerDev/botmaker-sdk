@@ -21,7 +21,11 @@ import com.botmaker.sdk.api.vision.Pixel;
 import com.botmaker.sdk.api.vision.Precision;
 import com.botmaker.sdk.api.vision.Vision;
 import com.botmaker.sdk.internal.capture.StillSource;
+import com.botmaker.sdk.api.screens.Button;
 import com.botmaker.sdk.api.screens.Shade;
+import com.botmaker.sdk.api.screens.TextField;
+import com.botmaker.sdk.internal.screens.MapScreen;
+import com.botmaker.sdk.internal.screens.ScreenGraph;
 import com.botmaker.sdk.internal.screens.ShadeFit;
 import com.botmaker.sdk.internal.screens.Reach;
 import com.botmaker.sdk.internal.trace.MissFrames;
@@ -42,13 +46,17 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.stream.Stream;
 
 /**
  * The assistant's eyes: what the bot sees, which pictures are on it, its text and its colours. Each reads a
@@ -266,6 +274,8 @@ final class LookTools {
         Optional<ToolReach> reach = Boolean.TRUE.equals(shown.everywhere()) ? ToolReach.of(context) : Optional.empty();
         List<Shade> shades = Frames.shades(context.services());
         Map<String, Rect> matched = new LinkedHashMap<>();
+        Twins twins = scored.stream().anyMatch(s -> s.match().confidence() >= needs) ? Twins.of(context, frame.get())
+                : Twins.NONE;
         for (Scored s : scored) {
             boolean on = s.match().confidence() >= needs;
             if (on) {
@@ -277,7 +287,9 @@ final class LookTools {
                 lines.add((on ? "✓ " : "  ") + s.name() + " " + Frames.score(s.match().confidence()) + " at "
                         + Frames.box(s.match().rect())
                         + (on ? shade(resources.get(), s, frame.get(), shades) : "")
-                        + (on ? reach.map(r -> copies(r, s.name(), frame.get())).orElse("") : ""));
+                        + (on ? reach.map(r -> copies(r, s.name(), frame.get())).orElse("") : "")
+                        + (on ? ShotTwins.foreign(s.name(), twins.owners().getOrDefault(s.name(), Set.of()),
+                                twins.shown()).orElse("") : ""));
             }
         }
         String head = found.isEmpty() ? "None of the pictures is on screen (a run needs " + Frames.score(needs) + ")."
@@ -286,6 +298,42 @@ final class LookTools {
         String versions = Versions.seen(context, resources.get(), matched, frame.get(), shades);
         return Frames.found(onMap + head + "\n" + String.join("\n", lines) + (versions.isEmpty() ? "" : "\n"
                 + versions), frame.get(), found, Frames.FOUND, shown.show());
+    }
+
+    /**
+     * What which_screen flags a twin by: each button picture's screens, by name, and the screens {@code frame} shows
+     * (the one under and the popup over), all as the map shows them. {@link #NONE} with no map or no screen shown.
+     */
+    private record Twins(Map<String, Set<String>> owners, Set<String> shown) {
+        static final Twins NONE = new Twins(Map.of(), Set.of());
+
+        static Twins of(AgentContext context, BufferedImage frame) {
+            Optional<ScreenDesk.Here> here = MapTools.here(context, frame);
+            if (here.isEmpty() || here.get().screen() == null && here.get().popup() == null) return NONE;
+            ScreenGraph graph;
+            try {
+                graph = FxCall.call(() -> ScreenBook.read(context.services()));
+            } catch (RuntimeException unanswered) {
+                return NONE;
+            }
+            Set<String> shown = new HashSet<>();
+            Stream.of(here.get().screen(), here.get().popup()).filter(Objects::nonNull)
+                    .forEach(c -> shown.add(graph.shown(c)));
+            Map<String, Set<String>> owners = new HashMap<>();
+            graph.screens().forEach((c, screen) -> screen.inputs().values().stream()
+                    .filter(Button.class::isInstance).map(Button.class::cast).filter(b -> b.picture() != null)
+                    .forEach(b -> owners.computeIfAbsent(b.picture().id(), k -> new HashSet<>()).add(graph.shown(c))));
+            // A picture a screen shown is told by, or types beside, is its own there: a shared close is no twin.
+            Stream.of(here.get().screen(), here.get().popup()).filter(Objects::nonNull).forEach(c -> {
+                MapScreen screen = graph.screens().get(c);
+                if (screen == null) return;
+                Stream.concat(screen.markers().stream(), screen.inputs().values().stream()
+                                .filter(TextField.class::isInstance).map(t -> ((TextField) t).picture())
+                                .filter(Objects::nonNull))
+                        .forEach(p -> owners.computeIfAbsent(p.id(), k -> new HashSet<>()).add(graph.shown(c)));
+            });
+            return new Twins(owners, shown);
+        }
     }
 
     /**

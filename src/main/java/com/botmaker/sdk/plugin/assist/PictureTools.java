@@ -16,6 +16,7 @@ import com.botmaker.plugin.toolkit.ManagedSet;
 import com.botmaker.sdk.api.geometry.Point;
 import com.botmaker.sdk.api.geometry.Rect;
 import com.botmaker.sdk.api.geometry.Size;
+import com.botmaker.sdk.api.screens.Button;
 import com.botmaker.sdk.api.screens.ButtonState;
 import com.botmaker.sdk.api.screens.State;
 import com.botmaker.sdk.api.screens.Verdict;
@@ -26,8 +27,11 @@ import com.botmaker.sdk.api.vision.MatchResult;
 import com.botmaker.sdk.api.vision.Vision;
 import com.botmaker.sdk.internal.bot.SdkValues;
 import com.botmaker.sdk.internal.capture.StillSource;
+import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.Markers;
+import com.botmaker.sdk.internal.screens.ScreenGraph;
 import com.botmaker.sdk.internal.vision.DigitReader;
+import com.botmaker.sdk.internal.vision.Places;
 import com.botmaker.sdk.internal.vision.Images;
 import com.botmaker.sdk.internal.vision.TemplateNames;
 import com.botmaker.sdk.internal.bot.ConstantNames;
@@ -773,11 +777,13 @@ final class PictureTools {
         MapTools.Look look = new MapTools.Look(variantOf, state.orElse(null), when, screenLook);
         String noted = section.map(s -> MapTools.noteCut(context.services(), s, saved.name(), mark, back,
                 comes, look)).orElse("");
+        String twins = section.map(s -> shotTwins(context, s, saved.name(), picture.get().image(), place, screenSize))
+                .filter(lines -> !lines.isEmpty()).map(lines -> " " + String.join(" ", lines)).orElse("");
         String seen = watched == null ? "" : watchSaid(watched) + " ";
         return AgentReply.text(seen + "Saved " + saved.name() + (constant == null ? "" : " as "
                         + TemplateNames.CLASS_NAME + "." + constant) + (tags.isEmpty() || !untagged.isEmpty() ? ""
                         : ", tagged " + String.join(", ", tags))
-                        + saved.note().map(n -> " — " + n).orElse("") + "." + noted + alike
+                        + saved.note().map(n -> " — " + n).orElse("") + "." + noted + alike + twins
                         + (untagged.isEmpty() ? "" : " Not tagged: " + String.join(" ", untagged)))
                 .and(frames == null || frames.size() == 1 ? preview(picture.get())
                         : AgentReply.image(PictureCuts.checkered(FrameStrip.join(frames))));
@@ -971,9 +977,59 @@ final class PictureTools {
             if (elsewhere.isEmpty()) return Optional.empty();
             return Optional.of("A run also finds it at " + String.join(", ", elsewhere) + ", over the "
                     + Frames.score(needs) + " it needs: matching ignores colour, so a greyed-out twin counts. "
-                    + "If those are not the same thing, cut one as its look-alike and act with "
-                    + "ImageFinder.whileFindCompare or ImageClicker.clickCompare, this as good and it as bad.");
+                    + "If those are not the same thing, cut the other one too, then edit_map set_input this "
+                    + "picture with unlike [its name].");
         }
+    }
+
+    /**
+     * {@link ShotTwins#said} of {@code name}, just cut on the screen {@code at} names, over every other screen's shot
+     * but a popup's; none when the map or the FX thread does not answer. A twin its button already is unlike is not
+     * said again.
+     */
+    private static List<String> shotTwins(AgentContext context, MapTools.Placing at, String name, BufferedImage cut,
+                                          Rect place, Size frame) {
+        Path resources = context.services().resourcesDir();
+        if (resources == null || at.constant() == null) return List.of();
+        ScreenGraph graph;
+        try {
+            graph = FxCall.call(() -> ScreenBook.read(context.services()));
+        } catch (RuntimeException unanswered) {
+            return List.of();
+        }
+        Set<String> unliked = new HashSet<>();
+        MapScreen own = graph.screens().get(at.constant());
+        if (own != null) {
+            buttons(own).filter(b -> b.picture().id().equals(name))
+                    .forEach(b -> b.unlike().forEach(u -> unliked.add(u.id())));
+        }
+        double confidence = Frames.confidence(context.services());
+        List<String> lines = new ArrayList<>();
+        try {
+            // One shot read at a time: a map of fifty screens holds hundreds of MB of shots.
+            graph.screens().forEach((constant, screen) -> {
+                if (constant.equals(at.constant()) || screen.isPopup()) return;
+                MapAudit.shot(resources, screen).ifPresent(shot -> {
+                    Map<String, Rect> places = new LinkedHashMap<>();
+                    buttons(screen).filter(b -> b.picture().place() != null).forEach(b -> places.putIfAbsent(
+                            b.picture().id(), Places.scaled(b.picture().place(),
+                                    b.picture().frame() == null ? frame : b.picture().frame(), frame)));
+                    lines.addAll(ToolTiming.timed(ToolTiming.Phase.MATCH, () -> ShotTwins.said(
+                            List.of(new ShotTwins.Other(graph.shown(constant), shot, places)), unliked, at.name(),
+                            name, cut, place, frame, confidence)));
+                });
+            });
+        } catch (RuntimeException unmatched) {
+            // The picture is saved by now: a warning that cannot be made must not lose the reply that says so.
+            return lines;
+        }
+        return lines;
+    }
+
+    /** {@code screen}'s buttons found by a picture. */
+    private static Stream<Button> buttons(MapScreen screen) {
+        return screen.inputs().values().stream().filter(Button.class::isInstance).map(Button.class::cast)
+                .filter(b -> b.picture() != null);
     }
 
     static AgentReply showPicture(PictureName name, AgentContext context) {

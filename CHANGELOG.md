@@ -25,6 +25,11 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
   Each copy of a repeated button is judged on its own spot. It is no look: no marker, no state, no `allLooks()`.
   Discovery writes it too: `edit_map set_input` takes `unlike` (picture names; `[]` clears), refusing a picture the
   bot lacks or one of the button's own, and `read_map` shows it as `unlike try_again`.
+- **A cut says its look-alikes on the other screens** (2026-12-02). `crop_pictures` with a screen also scores the new
+  picture on every other screen's shot, near its place, and names each twin found over the run's confidence (`try_again
+  on Try again (0.82)`) with the ready `set_input … unlike [try_again]` call; a twin the button is already unlike is not
+  said again. `which_screen` flags a found picture that is a button only of screens not shown. The advice to hand-write
+  `whileFindCompare`/`clickCompare` is gone from the tools and the guide.
 - **A run that walks round screens it has seen is stuck** (2026-12-02). Reaching any other screen than the last one
   counted as progress, so a run going email, password, 2-Step page and back again never reached its stuck time and
   retried for good. Now only a screen not reached since the last goal met restarts the clock.

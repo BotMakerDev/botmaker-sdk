@@ -549,7 +549,8 @@ public final class MapAudit {
                 .toList();
     }
 
-    private static Optional<BufferedImage> shot(Path resources, MapScreen screen) {
+    /** {@code screen}'s shot, read; empty while it has none or it does not read. */
+    static Optional<BufferedImage> shot(Path resources, MapScreen screen) {
         Optional<Path> file = ScreenShots.file(resources, screen).filter(Files::isRegularFile);
         if (file.isEmpty()) return Optional.empty();
         try {

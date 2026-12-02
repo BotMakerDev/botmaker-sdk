@@ -181,9 +181,8 @@ final class Protocol {
                   close button is on every screen: not a marker). ScreenWait.waitStable and Wait guess, they prove
                   nothing.
                 - A button's greyed or dimmed version is its state, from the shades and looks Discovery learned:
-                  a run never presses one shown Disabled. Two different things that look alike are acted on with
-                  the compare forms, the right one as good: ImageFinder.whileFindCompare(good, bad, action),
-                  clickCompare.
+                  a run never presses one shown Disabled. Two different things that look alike: cut both, then
+                  edit_map set_input the one with unlike [the other]; a run then never takes one for the other.
                 - Done when each of the screen's actions went through once: write_notes its screen with reached
                   built.
                 """),
