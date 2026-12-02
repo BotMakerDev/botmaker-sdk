@@ -90,7 +90,7 @@ public final class ScreenTypes implements TypeHolder {
                 BUTTON_BESIDE_SHAPE, BUTTON_ELEMENT_SHAPE, GRID_SHAPE, PLACE_ABOVE_SHAPE, PLACE_ABOVE_WORDS_SHAPE,
                 PLACE_BELOW_SHAPE, PLACE_BELOW_WORDS_SHAPE, PLACE_LEFT_OF_SHAPE, PLACE_LEFT_OF_WORDS_SHAPE, PLACE_RIGHT_OF_SHAPE,
                 PLACE_RIGHT_OF_WORDS_SHAPE, PLACE_NEAREST_SHAPE, PLACE_NEAREST_WORDS_SHAPE, PLACE_BETWEEN_SHAPE,
-                PLACE_BETWEEN_WORDS_SHAPE, BUTTON_CYCLING_SHAPE, TEXT_FIELD_SHAPE, TEXT_FIELD_WORDS_SHAPE, HOTKEY_KEY_SHAPE, HOTKEY_COMBO_SHAPE, CUSTOM_SHAPE, CAPTION_SHAPE,
+                PLACE_BETWEEN_WORDS_SHAPE, BUTTON_CYCLING_SHAPE, TEXT_FIELD_SHAPE, TEXT_FIELD_WORDS_SHAPE, TEXT_FIELD_BESIDE_SHAPE, HOTKEY_KEY_SHAPE, HOTKEY_COMBO_SHAPE, CUSTOM_SHAPE, CAPTION_SHAPE,
                 READOUT_TEXT_SHAPE, READOUT_DIGITS_SHAPE, READOUT_ELEMENT_SHAPE, READOUT_CHECKED_SHAPE, READOUT_EACH_SHAPE, SHAPE_FIELD_SHAPE, MARK_PICTURE_SHAPE, MARK_TEXT_SHAPE,
                 MARK_ELEMENT_SHAPE, BUTTON_WORDS_SHAPE, STRIP_SHAPE, SCROLLING_SHAPE, INSIDE_ELEMENT_SHAPE,
                 INSIDE_PICTURE_SHAPE, INSIDE_ELEMENT_SIZED_SHAPE, INSIDE_PICTURE_SIZED_SHAPE, AREA_FRAME_SHAPE,
@@ -255,6 +255,15 @@ public final class ScreenTypes implements TypeHolder {
     public static final DeclaredCall<TextField> TEXT_FIELD_SHAPE = fielded(ComponentType.part(TextField.class)
             .<ImageTemplate, TextField>writtenAs(TextField::of))
             .when(field -> BotConstants.inputName(field) == null && field.by() instanceof Finder.Picture);
+
+    /**
+     * {@code TextField.beside(ImageTemplate, double, double)} and the same links: a field with no picture of its own,
+     * pressed at an offset from an anchor (2026-12-03).
+     */
+    public static final DeclaredCall<TextField> TEXT_FIELD_BESIDE_SHAPE = fielded(ComponentType.part(TextField.class)
+            .<ImageTemplate, Double, Double, TextField>writtenAs(TextField::beside, TextField::picture,
+                    field -> field.button().beside().across(), field -> field.button().beside().down()))
+            .when(field -> BotConstants.inputName(field) == null && field.button().beside() != null);
 
     /** {@code TextField.of(Caption)} and the same links: a field found by the words beside it. */
     public static final DeclaredCall<TextField> TEXT_FIELD_WORDS_SHAPE = fielded(ComponentType.part(TextField.class)

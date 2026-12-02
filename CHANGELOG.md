@@ -19,6 +19,10 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **A text field beside a picture** (2026-12-03): `TextField.beside(Pictures.TITLE, 0.0, 7.6)`, a field with no
+  picture of its own pressed at an offset from an anchor, as `Button.beside` is. The map reads and edits it, and
+  Studio's upgrade now rewrites a deprecated `Button.beside(…).clearing()`, `.submitting()`, `.typesParameter(…)` or
+  `.typesSecret(…)` into it: before, that field was missing from the map and its rule had nothing to write it with.
 - **A Google account is the bot's own parameter** (2026-12-02, spec `2026-11-30-linked-parameters-design.md`):
   `api.signin.GoogleAccount` (`GoogleAccount.of("a@gmail.com")`, `none()`, `login()`, `password()`, the same secret
   as the book's `Account.google`). Declare `public GoogleAccount account()` in a group of `params/bot/`: its editor

@@ -46,6 +46,14 @@ public record TextField(Finder by, Typing typing, Traits traits, boolean repeats
         return of(new Finder.Words(caption));
     }
 
+    /**
+     * A field pressed beside {@code anchor}, a picture with no field of its own: {@code across} widths and {@code down}
+     * heights from its centre, as {@link Button#beside} is.
+     */
+    public static TextField beside(ImageTemplate anchor, double across, double down) {
+        return of(new Finder.Beside(new Finder.Picture(anchor), across, down));
+    }
+
     /** A field found by {@code by}. */
     public static TextField of(Finder by) {
         return new TextField(by, null, Traits.NONE, false, null);

@@ -257,6 +257,21 @@ class ScreenTypesTest {
     }
 
     /**
+     * A field pressed beside a picture is written {@code TextField.beside(picture, across, down)} (2026-12-03): what a
+     * deprecated {@code Button.beside(…).clearing()} rebuilds to, so its {@code @Migrate} rule can write it.
+     */
+    @SuppressWarnings("removal")
+    @Test
+    void aFieldBesideAPictureIsWrittenByItsAnchorAndItsOffset() {
+        TextField email = TextField.beside(picture("title"), 0.0, 7.6).clearing().submitting()
+                .typesParameter(ScreenTypes.fact("Login::email"));
+        assertEquals(email, roundTrip(ScreenTypes.TEXT_FIELD_BESIDE_SHAPE, email));
+        assertEquals(email, Button.beside(picture("title"), 0.0, 7.6).clearing().submitting()
+                .typesParameter(ScreenTypes.fact("Login::email")), "the deprecated chain builds the same field");
+        assertEquals("title", email.picture().id());
+    }
+
+    /**
      * A field typing a parameter is written by its parameter's method reference, a value's or a secret's, its traits
      * in any order; one source, the last given (2026-11-17).
      */
