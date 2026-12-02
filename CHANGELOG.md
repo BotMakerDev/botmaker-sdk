@@ -25,6 +25,9 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
   Each copy of a repeated button is judged on its own spot. It is no look: no marker, no state, no `allLooks()`.
   Discovery writes it too: `edit_map set_input` takes `unlike` (picture names; `[]` clears), refusing a picture the
   bot lacks or one of the button's own, and `read_map` shows it as `unlike try_again`.
+- **A field typed beside a picture is tried by its field** (2026-12-02). `try_input passwordField` answered "No
+  picture called" for Google's password field, `Button.beside(SHOW_PASSWORD, …).clearing().submitting()`: a field it
+  types into is a `TextField`, which the spot lookup skipped (and the anchor's cast would have thrown on).
 - **A cut says its look-alikes on the other screens** (2026-12-02). `crop_pictures` with a screen also scores the new
   picture on every other screen's shot, near its place, and names each twin found over the run's confidence (`try_again
   on Try again (0.82)`) with the ready `set_input … unlike [try_again]` call; a twin the button is already unlike is not

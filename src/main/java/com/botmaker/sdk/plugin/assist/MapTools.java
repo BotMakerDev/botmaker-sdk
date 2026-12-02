@@ -442,7 +442,7 @@ final class MapTools {
         String typed = byPicture ? input.picture().strip() : null;
         // A spot is pressed by its field beside its anchor, which is the picture looked for.
         Optional<String> spot = spotField(on, typed);
-        String what = spot.map(f -> ((Button) on.inputs().get(f)).picture().id()).orElse(typed);
+        String what = spotPicture(on, typed).orElse(typed);
         Optional<String> element = elementField(on, what);
         boolean byElement = element.isPresent();
         Optional<String> held = element.or(() -> spot).or(() -> held(on, what, key.orElse(null), notches, graph,
@@ -1970,9 +1970,23 @@ final class MapTools {
     static Optional<String> spotField(MapScreen on, String typed) {
         if (typed == null || typed.isBlank()) return Optional.empty();
         return on.inputs().entrySet().stream()
-                .filter(e -> e.getKey().equalsIgnoreCase(typed.strip()) && e.getValue() instanceof Button b
+                .filter(e -> e.getKey().equalsIgnoreCase(typed.strip()) && asButton(e.getValue()) instanceof Button b
                         && b.isBeside() && b.picture() != null)
                 .map(Map.Entry::getKey).findFirst();
+    }
+
+    /** The anchor's picture of the spot {@link #spotField} finds for {@code typed}: the picture a run looks for. */
+    static Optional<String> spotPicture(MapScreen on, String typed) {
+        return spotField(on, typed).map(f -> asButton(on.inputs().get(f)).picture().id());
+    }
+
+    /** {@code input} as the button it presses: a field typed into is pressed as one; null for any other input. */
+    private static Button asButton(Input input) {
+        return switch (input) {
+            case Button b -> b;
+            case TextField t -> t.button();
+            default -> null;
+        };
     }
 
     /**
