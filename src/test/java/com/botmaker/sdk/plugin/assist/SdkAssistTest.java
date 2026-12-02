@@ -57,6 +57,7 @@ import com.botmaker.sdk.api.vision.PictureTag;
 import com.botmaker.sdk.internal.capture.AutomaticSource;
 import com.botmaker.sdk.internal.capture.core.RecordingNativeController;
 import com.botmaker.sdk.internal.emulator.EmulatorSource;
+import com.botmaker.sdk.plugin.map.MapReport;
 import com.botmaker.sdk.plugin.screen.CaptureLabels;
 import com.botmaker.sdk.plugin.screen.CaptureValue;
 import com.botmaker.sdk.internal.bot.BotConstants;
@@ -951,6 +952,40 @@ class SdkAssistTest {
         assertFalse(text(run("read_guide")).startsWith("The bot is at " + Protocol.Stage.SETUP.title()),
                 "a home moves the bot past Setup");
         assertEquals("The bot has no setup now.", text(run("setup", "action", "set_run_method", "which", "setup")));
+    }
+
+    @Test
+    void setInputWritesTheButtonsLookAlikesItIsUnlike() {
+        agent.frame = withPatchAt(120, 80);
+        run("screenshot");
+        cropOne("name", "home", "x", 120, "y", 80, "width", SIZE, "height", SIZE, "screen", "Home", "marker", "set");
+        cropOne("name", "accept", "x", 10, "y", 10, "width", SIZE, "height", SIZE, "screen", "Home");
+        cropOne("name", "try_again", "x", 40, "y", 10, "width", SIZE, "height", SIZE);
+
+        String set = text(run("edit_map", "action", "set_input", "screen", "Home", "picture", "accept",
+                "unlike", List.of("try_again")));
+        assertEquals(List.of("try_again"), ((Button) input("HOME", "accept")).unlike().stream()
+                .map(ImageTemplate::id).toList(), set);
+        String map = text(MapReport.TOOLS.getFirst().invoke(Map.of("screen", "Home"), agent));
+        assertTrue(map.contains("unlike try_again"), map);
+
+        AgentReply unknown = run("edit_map", "action", "set_input", "screen", "Home", "picture", "accept",
+                "unlike", List.of("nope"));
+        assertTrue(unknown.isRefused() && text(unknown).contains("nope"), text(unknown));
+        AgentReply own = run("edit_map", "action", "set_input", "screen", "Home", "picture", "accept",
+                "unlike", List.of("accept"));
+        assertTrue(own.isRefused(), text(own));
+        assertEquals(1, ((Button) input("HOME", "accept")).unlike().size(), "a refusal writes nothing");
+        // A text field keeps no look-alikes: made one, the button would lose them unsaid.
+        assertTrue(run("edit_map", "action", "set_input", "screen", "Home", "picture", "accept",
+                "types", "x").isRefused());
+        assertTrue(run("edit_map", "action", "set_input", "screen", "Home", "picture", "accept",
+                "types", "x", "unlike", List.of("try_again")).isRefused());
+        assertEquals(1, ((Button) input("HOME", "accept")).unlike().size(), "still a button that is unlike");
+
+        assertFalse(run("edit_map", "action", "set_input", "screen", "Home", "picture", "accept",
+                "unlike", List.of()).isRefused());
+        assertTrue(((Button) input("HOME", "accept")).unlike().isEmpty(), "an empty list clears it");
     }
 
     @Test

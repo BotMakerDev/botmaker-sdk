@@ -402,6 +402,10 @@ final class ScreenCards {
             case Hotkey ignored -> "";
             case Custom custom -> ScreenTypes.methodOf(custom);
         };
+        if (input instanceof Button button && !button.unlike().isEmpty()) {
+            String unlike = "unlike " + String.join(", ", button.unlike().stream().map(ImageTemplate::id).toList());
+            traits = traits.isEmpty() ? unlike : traits + ", " + unlike;
+        }
         return new Row(field, input, field, picture(input), state, result, kind, look,
                 ScreenTypes.sourceOf(input.when()), looks, traits);
     }

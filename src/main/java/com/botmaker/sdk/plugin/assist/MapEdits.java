@@ -146,8 +146,8 @@ final class MapEdits {
                     @Describe(value = PICTURE, optional = true) String picture,
                     @Describe(value = SCROLL, optional = true) Integer scroll,
                     @Describe(value = KEY, optional = true) String key,
-                    @Describe(value = "what it does when it opens nothing", optional = true) Result did,
-                    @Describe(value = "true: only tells (help), tried last", optional = true) Boolean info,
+                    @Describe(value = "if it opens nothing", optional = true) Result did,
+                    @Describe(value = "true: only tells, tried last", optional = true) Boolean info,
                     @Describe(value = "why never clicked; blank clears", optional = true) String never,
                     @Describe(value = "picture proving the lock; blank clears", optional = true) String locked,
                     @Describe(value = "true: shown at times", optional = true) Boolean sometimes,
@@ -164,10 +164,11 @@ final class MapEdits {
                     @Describe(value = "dropped in dragBox by this picture", optional = true) String dragInto,
                     @Describe(value = "dragInto's drop area", optional = true) AreaBox dragBox,
                     @Describe(value = "a drag's time", optional = true) Integer dragMs,
-                    @Describe(value = "only this side of anchor; unknown: anywhere", optional = true)
+                    @Describe(value = "this side of anchor; unknown: anywhere", optional = true)
                     Place.Side side,
                     @Describe(value = "a picture", optional = true) String anchor,
-                    @Describe(value = "between's second", optional = true) String other)
+                    @Describe(value = "between's second", optional = true) String other,
+                    @Describe(value = "twins it is not; [] clears", optional = true) List<String> unlike)
             implements Edit, OfInput {
     }
 
@@ -784,7 +785,7 @@ final class MapEdits {
         boolean drags = edit.dragOnto() != null || edit.dragInto() != null || edit.dragMs() != null
                 || edit.dragBox() != null;
         boolean others = settles > 0 || edit.info() != null || edit.sometimes() != null || edit.repeated() != null
-                || edit.gesture() != null || edit.holdMs() != null || typed || drags;
+                || edit.gesture() != null || edit.holdMs() != null || typed || drags || edit.unlike() != null;
         if (edit.side() != null || edit.anchor() != null || edit.other() != null) {
             if (others) return AgentReply.refused("Give side, anchor and other on their own. Nothing was written.");
             // Only side unknown, alone, clears a place: an anchor with no side, or a side misspelt, writes nothing.
@@ -798,12 +799,29 @@ final class MapEdits {
         }
         if (!others) {
             return AgentReply.refused("Say what to set: did, info, never, locked, sometimes, repeated, gesture, "
-                    + "holdMs, types, typesParameter, secret, submits, clears, dragOnto, dragInto, dragMs or side. "
-                    + "Nothing was written.");
+                    + "holdMs, types, typesParameter, secret, submits, clears, dragOnto, dragInto, dragMs, unlike or "
+                    + "side. Nothing was written.");
         }
         Input in = on.inputs().get(field);
         if (edit.repeated() != null && !(in instanceof Button)) {
             return AgentReply.refused(field + " is no button: only a button has copies. Nothing was written.");
+        }
+        if (edit.unlike() != null && !(in instanceof Button)) {
+            return AgentReply.refused(field + " is no button: only a button is told from its look-alikes. Nothing "
+                    + "was written.");
+        }
+        // A text field keeps no look-alikes: made one, the button would lose them unsaid.
+        boolean unliked = edit.unlike() != null ? !edit.unlike().isEmpty()
+                : in instanceof Button b && !b.unlike().isEmpty();
+        if (typed && unliked) {
+            return AgentReply.refused("A text field is never told from look-alikes: clear unlike ([]) before it "
+                    + "types. Nothing was written.");
+        }
+        List<ImageTemplate> unlike = new ArrayList<>();
+        for (String id : edit.unlike() == null ? List.<String>of() : edit.unlike()) {
+            String picture = id == null ? "" : id.strip();
+            if (!ActTools.exists(context, picture)) return AgentReply.refused(Frames.noPicture(picture, context));
+            unlike.add(ScreenBook.picture(context.services(), picture));
         }
         boolean gestured = edit.gesture() != null || edit.holdMs() != null;
         if (gestured && !(in instanceof Button || in instanceof Hotkey && edit.gesture() == null)) {
@@ -874,6 +892,13 @@ final class MapEdits {
         if (edit.info() != null) now = ScreenEdits.info(now, edit.info());
         if (edit.sometimes() != null) now = ScreenEdits.sometimes(now, edit.sometimes());
         if (edit.repeated() != null && now instanceof Button b) now = b.repeats(edit.repeated());
+        if (edit.unlike() != null && now instanceof Button b) {
+            try {
+                now = b.unlike(unlike);
+            } catch (IllegalArgumentException e) {
+                return AgentReply.refused(e.getMessage() + ". Nothing was written.");
+            }
+        }
         Duration hold = edit.holdMs() == null ? null : Duration.ofMillis(edit.holdMs());
         if (gestured && now instanceof Button b) {
             now = ScreenEdits.gestured(b, edit.gesture() == null ? Gesture.HOLD : edit.gesture(), hold);

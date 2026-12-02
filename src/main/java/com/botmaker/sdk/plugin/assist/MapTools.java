@@ -1373,8 +1373,12 @@ final class MapTools {
                 if (undeclared.isPresent()) {
                     return " " + look.state().id() + " could not be added to States: " + undeclared.get();
                 }
-                Button now = ((Button) screen.inputs().get(of.get()))
-                        .withLook(com.botmaker.sdk.api.screens.Look.of(cut, look.state()));
+                Button was = (Button) screen.inputs().get(of.get());
+                if (was.unlike().stream().anyMatch(t -> t.id().equals(cut.id()))) {
+                    return " " + of.get() + " is unlike " + cut.id() + ": a look-alike is no look of it. Clear it "
+                            + "from unlike (set_input) first.";
+                }
+                Button now = was.withLook(com.botmaker.sdk.api.screens.Look.of(cut, look.state()));
                 Optional<String> failed = ScreenBook.update(services, at.constant(), s -> s.withInput(of.get(), now));
                 if (failed.isPresent()) return " It could not be noted in " + at.name() + ": " + failed.get();
                 String label = look.state().id();
