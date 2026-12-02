@@ -2,9 +2,6 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 
 package com.botmaker.sdk.api.bot;
-import com.botmaker.bot.calls.CallResult;
-import com.botmaker.bot.calls.CalledBot;
-import com.botmaker.bot.calls.Calls;
 import com.botmaker.bot.calls.Ending;
 import com.botmaker.plugin.api.managed.ManagedValues;
 import com.botmaker.plugin.api.palette.EntryPoint;
@@ -245,38 +242,6 @@ public class Bot {
     public static void stop(String whatToChange) {
         Debug.error(whatToChange);
         stop();
-    }
-
-    /**
-     * Runs {@code bot}, one this bot links (a constant of its {@code calls/Bots.java}), and waits for its end: the
-     * block a bot's own code calls another with ({@code Bot.call(Bots.GOOGLE_SIGN_OUT)}). A call that failed fails
-     * this run, saying which bot and why; one that was stopped stops this run. Bot-api's {@code Calls.bot(…).run()}
-     * is the same call for code that wants its {@code CallResult}.
-     */
-    @PaletteLabel("Call a bot")
-    public static void call(CalledBot bot) {
-        String why = callFailed(bot);
-        if (why != null) Ending.fail(why);
-    }
-
-    /**
-     * Runs {@code bot} as {@link #call} does, answering whether it did what it is for: false when it failed, which
-     * this run goes on from. One that was stopped still stops this run.
-     */
-    @PaletteLabel("Call a bot: did it work?")
-    public static boolean called(CalledBot bot) {
-        return callFailed(bot) == null;
-    }
-
-    /** Runs {@code bot}'s call: null when it is done, else why not, said; a stop stops this run. */
-    private static String callFailed(CalledBot bot) {
-        Say.info("Calling " + bot.artifactId() + ".");
-        CallResult result = Calls.bot(bot).run();
-        if (result instanceof CallResult.Done) return null;
-        if (result instanceof CallResult.Stopped) stop();
-        String why = bot.artifactId() + " " + result.words();
-        Say.warn(why);
-        return why;
     }
 
     /**

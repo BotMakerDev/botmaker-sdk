@@ -19,10 +19,6 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
-- **Call a bot from the blocks** (2026-12-02): `Bot.call(Bots.X)` (*Call a bot*) runs a bot this one links and
-  waits for its end, failing this run with the called bot's name and words when it failed, and stopping it when it
-  was stopped; `Bot.called(Bots.X)` (*Call a bot: did it work?*) answers false on a failure instead. Until now a
-  call was only `Do.then` or bot-api's `Calls.bot(…).run()` typed in Java, which the palette did not offer.
 - **A run presses nothing of a screen it has left** (2026-12-02): a step's press clicked its button wherever its
   picture matched, so a page the map lacks with a look-alike in that spot took the click (GoogleSignIn's Sign-in
   stopped, whose Try again a step of Enter password pressed). A press now first looks at the frame it presses on:
