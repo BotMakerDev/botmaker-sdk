@@ -128,7 +128,8 @@ class SdkPluginSurfaceTest {
             KeySequence.class, CaptureSource.class, ImageTemplateGroup.class, com.botmaker.sdk.api.bot.Launcher.class,
             com.botmaker.sdk.api.bot.LaunchChoice.class, com.botmaker.sdk.api.bot.GameVm.class,
             com.botmaker.sdk.api.capture.Instance.class, com.botmaker.sdk.api.capture.Place.class,
-            com.botmaker.sdk.api.signin.Account.class, com.botmaker.bot.secrets.Secret.class,
+            com.botmaker.sdk.api.signin.Account.class, com.botmaker.sdk.api.signin.GoogleAccount.class,
+            com.botmaker.bot.secrets.Secret.class,
             com.botmaker.sdk.api.screens.State.class, com.botmaker.sdk.api.bot.BotSettings.Where.class,
             com.botmaker.sdk.api.bot.Rotation.class, com.botmaker.sdk.api.bot.BotSettings.DisplayBackend.class,
             com.botmaker.sdk.api.bot.BotSettings.InputBackend.class, java.time.ZoneId.class);
@@ -208,8 +209,10 @@ class SdkPluginSurfaceTest {
         assertEquals(com.botmaker.sdk.api.text.Words.class, byId.get(SdkValue.Id.TEXTS).type());
         assertEquals("Elements", byId.get(SdkValue.Id.ELEMENTS).holder());
         assertEquals(Element.class, byId.get(SdkValue.Id.ELEMENTS).type());
-        // One declaration per constant but the deprecated ones, and nothing else.
-        long live = Arrays.stream(SdkValue.Id.values()).filter(id -> !deprecated(id)).count();
+        // One declaration per constant but the deprecated ones, and nothing else. ACCOUNT, deprecated 2026-12-02, is
+        // still declared while bots move to their own Google.account (linked parameters, phase 5).
+        long live = Arrays.stream(SdkValue.Id.values())
+                .filter(id -> !deprecated(id) || id == SdkValue.Id.ACCOUNT).count();
         assertEquals(live, byId.size());
         // ...of the bot's; this PC's are counted the same way, by their own marker.
         assertEquals(live, plugin.managedValues().stream().filter(value -> !value.onHost()).count());
@@ -398,7 +401,7 @@ class SdkPluginSurfaceTest {
             if (!(type instanceof EditableType<?>)) plain.add(type.type().getSimpleName());
         }
         assertEquals(List.of(), plain);
-        assertEquals(29, plugin.types().size(),"Direction went on 2026-10-01; Activity and Outcome came 2026-10-02;"
+        assertEquals(30, plugin.types().size(),"Direction went on 2026-10-01; Activity and Outcome came 2026-10-02;"
                 + " Spot, Zone and DigitSet 2026-10-11; Launcher 2026-10-13; Spot went 2026-10-15; the four"
                 + " vision results became @Fills 2026-10-19; LaunchChoice came 2026-10-19; Words 2026-10-22;"
                 + " Element 2026-10-31; State 2026-11-02, once a look's state became a ButtonState; Activity and"
@@ -408,7 +411,8 @@ class SdkPluginSurfaceTest {
                 + " secret this PC keeps, by name; Place 2026-11-26, where a run plays, Instance kept one release;"
                 + " Account 2026-11-27, the game account each of several runs is dealt; Where, DisplayBackend,"
                 + " InputBackend and ZoneId 2026-11-30, so the Parameters window picks them rather than showing Java;"
-                + " Rotation 2026-12-01, the emulator's turn a bot's look names");
+                + " Rotation 2026-12-01, the emulator's turn a bot's look names; GoogleAccount 2026-12-02, the Google"
+                + " account a bot declares as its own parameter");
     }
 
     /**
