@@ -5,7 +5,7 @@ meta-annotated `@ManagedMarker`), so a misspelt id is a compile error. A project
 `src/main/java/<bot package>/plugins/sdk/`; the core writes, from what the plugin declares, each one a project lacks
 when it opens it (templates are gone since 2026-10-23): **`Sdk.java`** — `RUN` returning a `Run` (the game's
 home and setup, whichever plan runs), `LAUNCH_TARGETS` the games the bot supports,
-`VM` its virtual machine (a `GameVm`; the settings are parameters of the `Settings` group since 2026-11-09), each written as a chain of named calls — then
+`VM` its virtual machine (a `GameVm`; the settings are parameters of the `Settings` group since 2026-11-09, but the 11 tuning ones, `foundDelay` to `restartsWithin`, are static methods of `Sdk.java` since 2026-12-03), each written as a chain of named calls — then
 **`Pictures.java`**, `PICTURES` on the type, one `ImageTemplate` constant per picture, filed under its tags by its own
 chain (`.tags(List.of(Tags.UI))`, 2026-10-14),
 **`Tags.java`** (`TAGS`: one `PictureTag.named("UI")` per custom tag 🗺 Screens ▸ 🖼 Pictures groups pictures under,

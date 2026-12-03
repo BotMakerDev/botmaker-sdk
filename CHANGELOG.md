@@ -19,6 +19,12 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **The 11 tuning settings are values of `Sdk.java`** (2026-12-03): `foundDelay`, `notFoundDelay`, `randomClicks`,
+  `confidence`, `compareMargin`, `maxRounds`, `patience`, `frozenAfter`, `stuckAfter`, `restartCap` and
+  `restartsWithin` are `public static` methods of the bot's `Sdk.java`, no longer `@Param`s of the `Settings` group.
+  `gameRunsIn`, `takeOver`, `displayBackend` and `inputBackend` stay parameters. Nothing converts a value: a bot that
+  tuned `Settings.confidence()` runs on the default until it sets `Sdk.confidence()`. `set_setting` names the new place.
+
 - **The game's `account` is no longer listed** (2026-12-03): the deprecated SDK parameter `Game ▸ account` showed in
   the Parameters window although nothing reads it, so a value set there reached no bot. A bot's own `GoogleAccount`
   parameter is the one its runs and the bots it calls take.

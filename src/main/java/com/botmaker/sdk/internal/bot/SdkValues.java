@@ -440,7 +440,7 @@ public final class SdkValues implements ValueHolder {
                     + " as Buy or Delete in the app's language. Currency signs are refused without being listed.");
 
     private static final String SETTING = "The SDK reads this parameter when the bot starts. Change its value in the"
-            + " Runner or in Project ▸ Parameters ▸ Settings.";
+            + " Runner or in Project ▸ Parameters ▸ Settings. (The tuning values are in Sdk.java.)";
 
     /*
      * How the bot clicks, looks and recovers (2026-12-03, the user's call): the author tunes each against the game,

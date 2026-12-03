@@ -19,16 +19,16 @@ import java.util.function.Predicate;
 
 /**
  * The bot's runtime tuning — how long it pauses around a match, how sure it has to be, and where the game runs:
- * on a private display of its own, or on the user's desktop, where it may take over the mouse and keyboard. Each
- * setting is a parameter of the SDK's Settings group, one method each, in the bot's private {@code params/}
+ * on a private display of its own, or on the user's desktop, where it may take over the mouse and keyboard. How the
+ * bot clicks, looks and recovers ({@code foundDelay} to {@code restartsWithin}) are static methods of the bot's
+ * {@code Sdk.java} (2026-12-03, the author tunes them against the game); where its game runs ({@code gameRunsIn} to
+ * {@code inputBackend}) are parameters of the SDK's Settings group in the bot's private {@code params/}
  * (2026-11-09; until then one {@code Sdk.settings()} method held them all):
  *
  * <pre>{@code
- * @Param
- * public class Settings {
+ * public class Sdk {
  *     @SdkValue(SdkValue.Id.CONFIDENCE)
- *     @Param.Shown(description = "How sure a picture match has to be, 0 to 1")
- *     public double confidence() {
+ *     public static double confidence() {
  *         return 0.85;
  *     }
  * }

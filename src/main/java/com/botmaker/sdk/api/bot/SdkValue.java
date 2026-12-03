@@ -183,31 +183,32 @@ public @interface SdkValue {
          */
         GUARD_WORDS,
         /*
-         * How the bot clicks, looks and recovers, and where its game runs: one parameter each in the Settings group
-         * (2026-11-09, the user's call; was one BotSettings method, SETTINGS). Bot.run reads them into
-         * BotSettings.current(); a bot that marks none runs on BotSettings.DEFAULTS.
+         * How the bot clicks, looks and recovers (FOUND_DELAY to RESTARTS_WITHIN) is one static method each of the
+         * bot's Sdk.java (2026-12-03, the user's call); where its game runs (GAME_RUNS_IN to INPUT_BACKEND) is one
+         * parameter each in the Settings group (2026-11-09; was one BotSettings method, SETTINGS). Bot.run reads
+         * them into BotSettings.current(); a bot that marks none runs on BotSettings.DEFAULTS.
          */
-        /** The pause after a match is found, in ms — the {@code int} parameter {@code foundDelay}. */
+        /** The pause after a match is found, in ms — the {@code int} method {@code Sdk.foundDelay()}. */
         FOUND_DELAY,
-        /** The pause after a match is not found, in ms — the {@code int} parameter {@code notFoundDelay}. */
+        /** The pause after a match is not found, in ms — the {@code int} method {@code Sdk.notFoundDelay()}. */
         NOT_FOUND_DELAY,
-        /** Whether a click lands on a random point of the match — the {@code boolean} parameter {@code randomClicks}. */
+        /** Whether a click lands on a random point of the match — the {@code boolean} method {@code Sdk.randomClicks()}. */
         RANDOM_CLICKS,
-        /** How sure a match has to be, 0..1 — the {@code double} parameter {@code confidence}. */
+        /** How sure a match has to be, 0..1 — the {@code double} method {@code Sdk.confidence()}. */
         CONFIDENCE,
-        /** How far a good picture must beat a look-alike, 0..1 — the {@code double} parameter {@code compareMargin}. */
+        /** How far a good picture must beat a look-alike, 0..1 — the {@code double} method {@code Sdk.compareMargin()}. */
         COMPARE_MARGIN,
-        /** The rounds a vision loop runs before the bot is stuck — the {@code int} parameter {@code maxRounds}. */
+        /** The rounds a vision loop runs before the bot is stuck — the {@code int} method {@code Sdk.maxRounds()}. */
         MAX_ROUNDS,
-        /** How long, in ms, a loop's round gives its action to show — the {@code int} parameter {@code patience}. */
+        /** How long, in ms, a loop's round gives its action to show — the {@code int} method {@code Sdk.patience()}. */
         PATIENCE,
-        /** How long, in ms, the screen may stay still while the bot acts — the {@code int} parameter {@code frozenAfter}. */
+        /** How long, in ms, the screen may stay still while the bot acts — the {@code int} method {@code Sdk.frozenAfter()}. */
         FROZEN_AFTER,
-        /** How long a plan run may act with no progress — the {@code Duration} parameter {@code stuckAfter}. */
+        /** How long a plan run may act with no progress — the {@code Duration} method {@code Sdk.stuckAfter()}. */
         STUCK_AFTER,
-        /** The game restarts allowed within {@link #RESTARTS_WITHIN} — the {@code int} parameter {@code restartCap}. */
+        /** The game restarts allowed within {@link #RESTARTS_WITHIN} — the {@code int} method {@code Sdk.restartCap()}. */
         RESTART_CAP,
-        /** The time {@link #RESTART_CAP} counts over — the {@code Duration} parameter {@code restartsWithin}. */
+        /** The time {@link #RESTART_CAP} counts over — the {@code Duration} method {@code Sdk.restartsWithin()}. */
         RESTARTS_WITHIN,
         /** Where the game runs — the {@link BotSettings.Where} parameter {@code gameRunsIn}. */
         GAME_RUNS_IN,

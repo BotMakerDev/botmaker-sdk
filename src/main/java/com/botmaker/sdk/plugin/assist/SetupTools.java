@@ -167,7 +167,7 @@ final class SetupTools {
     record SetCaptureSource(@Describe("its title in list_windows") String window) implements Step {
     }
 
-    @Describe("change one of the bot's settings, a parameter of its Settings group")
+    @Describe("change one of the bot's settings, a method of its Sdk.java or a parameter of its Settings group")
     record SetSetting(@Describe("which setting; read lists them") Setting setting,
                       @Describe("a number, true or false, or an id")
                       String value) implements Step {
@@ -609,7 +609,7 @@ final class SetupTools {
     static AgentReply setSetting(SetSetting change, AgentContext context) {
         StudioServices services = context.services();
         return FxCall.call(() -> {
-            // One parameter of the Settings group, its method written first when the project lacks it.
+            // One method of Sdk.java or parameter of the Settings group, written first when the project lacks it.
             BotSettings before = SettingsValue.current(services);
             BotSettings after;
             try {
