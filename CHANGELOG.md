@@ -19,6 +19,9 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **The game's `account` is no longer listed** (2026-12-03): the deprecated SDK parameter `Game ▸ account` showed in
+  the Parameters window although nothing reads it, so a value set there reached no bot. A bot's own `GoogleAccount`
+  parameter is the one its runs and the bots it calls take.
 - **An account no run is dealt** (2026-12-03): the user's own account stays in the account book, to sign in with by
   hand, but no pool deals it, nor a game's account that signs in with it, and the account pill no longer lists it. The
   `accounts` tool's `deal` sets it (`dealt: false`) and `list` says `never dealt`; the Accounts window's Save of a

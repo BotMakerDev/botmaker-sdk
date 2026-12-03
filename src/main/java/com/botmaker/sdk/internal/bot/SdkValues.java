@@ -360,7 +360,8 @@ public final class SdkValues implements ValueHolder {
             .in(SdkValue.Holder.GAME)
             .startsAs(Account::none)
             .shown("The game account this run plays")
-            .when(SdkValues::playsSomewhere)
+            // Never listed (2026-12-03, the user's call): nothing reads it since a bot's own GoogleAccount replaced it.
+            .when(scope -> false)
             .because("This is the account the bot plays the game as. Several runs at once are each given one of this"
                     + " PC's accounts, kept in the Emulators window's Accounts.");
 

@@ -65,6 +65,13 @@ class PlaysOnEmulatorTest {
     }
 
     @Test
+    void theDeprecatedAccountIsNeverListedEvenWhereAPlaceIs() {
+        // A bot's own GoogleAccount replaced it (2026-12-03): listed, it was set and read by nothing.
+        assertTrue(SdkValues.PLACE.appliesIn(scope(CaptureSource.emulator("Waydroid"))));
+        assertFalse(SdkValues.ACCOUNT.appliesIn(scope(CaptureSource.emulator("Waydroid"))));
+    }
+
+    @Test
     void aWindowSetByHandDoesNot() {
         assertFalse(SdkValues.playsOnEmulator(scope(CaptureSource.window("game", ""), "emu-app:com.foo@Main")));
     }
