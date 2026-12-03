@@ -4,6 +4,7 @@
 package com.botmaker.sdk.plugin.settings;
 
 import com.botmaker.plugin.api.StudioServices;
+import com.botmaker.plugin.api.source.ManagedMethod;
 import com.botmaker.sdk.api.bot.BotSettings;
 import com.botmaker.sdk.internal.bot.SdkValues;
 import com.botmaker.sdk.internal.bot.SettingParams;
@@ -50,14 +51,14 @@ public final class SettingsValue {
         return Optional.empty();
     }
 
-    /** How a sentence names {@code field}'s parameter: {@code Settings.confidence()}. */
+    /** How a sentence names {@code field}: {@code Sdk.confidence()}, or {@code Settings.takeOver()} for a parameter. */
     public static String named(SettingParams.Field<?> field) {
         String[] words = field.id().name().toLowerCase(Locale.ROOT).split("_");
         StringBuilder method = new StringBuilder(words[0]);
         for (int i = 1; i < words.length; i++) {
             method.append(Character.toUpperCase(words[i].charAt(0))).append(words[i].substring(1));
         }
-        return "Settings." + method + "()";
+        return (field.param() instanceof ManagedMethod<?> ? "Sdk." : "Settings.") + method + "()";
     }
 
     private static <T> Optional<String> changed(StudioServices services, SettingParams.Field<T> field,

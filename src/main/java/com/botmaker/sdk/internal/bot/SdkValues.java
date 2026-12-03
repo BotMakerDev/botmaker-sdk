@@ -62,9 +62,10 @@ import java.util.List;
  * {@code LAUNCH_TARGET} and {@code CAPTURE} (where pixels are read from) the game's, in {@code Game.java} beside it
  * (2026-11-05: a group per holder, which is its category); {@code Bot.run} reads them by their marks and nothing
  * claims them. {@code LAUNCH_TARGETS} and {@code VM} are the author's game data in
- * {@code Sdk.java}. How the bot clicks, looks and recovers, and where its game runs, are one parameter each in
- * {@code Settings.java} ({@code FOUND_DELAY} to {@code INPUT_BACKEND}, 2026-11-09: they were one {@code BotSettings}
- * method), which {@link SettingParams} reads into {@code BotSettings.current()}.
+ * {@code Sdk.java}. How the bot clicks, looks and recovers ({@code FOUND_DELAY} to {@code RESTARTS_WITHIN}) are the
+ * author's own methods of {@code Sdk.java} (2026-12-03, the user's call); where its game runs ({@code GAME_RUNS_IN} to
+ * {@code INPUT_BACKEND}) is one parameter each in {@code Settings.java} (2026-11-09: they were one {@code BotSettings}
+ * method). {@link SettingParams} reads both into {@code BotSettings.current()}.
  *
  * <p><b>It is {@code internal} because a bot never names it</b>, and the plugin half may. It names contract,
  * {@code api} and shared types only — no toolkit — so it is safe in a bot. {@link com.botmaker.sdk.api.bot.Bot#run} calls
@@ -441,82 +442,81 @@ public final class SdkValues implements ValueHolder {
     private static final String SETTING = "The SDK reads this parameter when the bot starts. Change its value in the"
             + " Runner or in Project ▸ Parameters ▸ Settings.";
 
-    /** The pause after a match is found — {@code public int foundDelay()}, in ms. */
-    public static final ManagedParam<Integer> FOUND_DELAY = ManagedValue.param(SdkValue.Id.FOUND_DELAY)
-            .in(SdkValue.Holder.SETTINGS)
-            .startsAs(SdkValues::foundDelay)
-            .shown("Pause after a picture is found, in ms: long enough for the game's animation to settle")
-            .because(SETTING);
+    /*
+     * How the bot clicks, looks and recovers (2026-12-03, the user's call): the author tunes each against the game,
+     * so each is the bot's own Java in Sdk.java, the same for every user and every caller, not a private parameter.
+     * The run reads them as it always did (InstalledGame.settings, by their marks).
+     */
 
-    /** The pause after a match is not found — {@code public int notFoundDelay()}, in ms. */
-    public static final ManagedParam<Integer> NOT_FOUND_DELAY = ManagedValue.param(SdkValue.Id.NOT_FOUND_DELAY)
-            .in(SdkValue.Holder.SETTINGS)
-            .startsAs(SdkValues::notFoundDelay)
-            .shown("Pause after a picture is not found, in ms: how fast the bot looks again")
-            .because(SETTING);
+    private static final String TUNED = "The SDK reads this when the bot starts. The author tunes it against the game:"
+            + " it is part of the bot, not a setting of whoever runs it.";
 
-    /** Whether a click lands on a random point of the match — {@code public boolean randomClicks()}. */
-    public static final ManagedParam<Boolean> RANDOM_CLICKS = ManagedValue.param(SdkValue.Id.RANDOM_CLICKS)
-            .in(SdkValue.Holder.SETTINGS)
-            .startsAs(SdkValues::randomClicks)
-            .shown("Click a random point of what was found rather than its centre")
-            .because(SETTING);
+    /** The pause after a match is found — {@code public static int foundDelay()}, in ms. */
+    public static final ManagedMethod<Integer> FOUND_DELAY = ManagedValue.method(SdkValue.Id.FOUND_DELAY)
+            .in(SdkValue.Holder.SDK)
+            .holds(Integer.class, BotSettings.DEFAULT_FOUND_DELAY)
+            .because("Pause after a picture is found, in ms: long enough for the game's animation to settle. " + TUNED);
 
-    /** How sure a match has to be — {@code public double confidence()}, 0..1. */
-    public static final ManagedParam<Double> CONFIDENCE = ManagedValue.param(SdkValue.Id.CONFIDENCE)
-            .in(SdkValue.Holder.SETTINGS)
-            .startsAs(SdkValues::confidence)
-            .shown("How sure a match has to be, from 0 to 1: lower finds more, and finds wrong things more")
-            .because(SETTING);
+    /** The pause after a match is not found — {@code public static int notFoundDelay()}, in ms. */
+    public static final ManagedMethod<Integer> NOT_FOUND_DELAY = ManagedValue.method(SdkValue.Id.NOT_FOUND_DELAY)
+            .in(SdkValue.Holder.SDK)
+            .holds(Integer.class, BotSettings.DEFAULT_NOT_FOUND_DELAY)
+            .because("Pause after a picture is not found, in ms: how fast the bot looks again. " + TUNED);
 
-    /** How far a good picture must beat a look-alike — {@code public double compareMargin()}, 0..1. */
-    public static final ManagedParam<Double> COMPARE_MARGIN = ManagedValue.param(SdkValue.Id.COMPARE_MARGIN)
-            .in(SdkValue.Holder.SETTINGS)
-            .startsAs(SdkValues::compareMargin)
-            .shown("How far a picture must beat its look-alike, from 0 to 1")
-            .because(SETTING);
+    /** Whether a click lands on a random point of the match — {@code public static boolean randomClicks()}. */
+    public static final ManagedMethod<Boolean> RANDOM_CLICKS = ManagedValue.method(SdkValue.Id.RANDOM_CLICKS)
+            .in(SdkValue.Holder.SDK)
+            .holds(Boolean.class, BotSettings.DEFAULT_RANDOMIZE_CLICKS)
+            .because("Click a random point of what was found rather than its centre. " + TUNED);
 
-    /** The rounds a vision loop runs before the bot is stuck — {@code public int maxRounds()}. */
-    public static final ManagedParam<Integer> MAX_ROUNDS = ManagedValue.param(SdkValue.Id.MAX_ROUNDS)
-            .in(SdkValue.Holder.SETTINGS)
-            .startsAs(SdkValues::maxRounds)
-            .shown("Rounds a repeated look runs before the bot counts as stuck")
-            .because(SETTING);
+    /** How sure a match has to be — {@code public static double confidence()}, 0..1. */
+    public static final ManagedMethod<Double> CONFIDENCE = ManagedValue.method(SdkValue.Id.CONFIDENCE)
+            .in(SdkValue.Holder.SDK)
+            .holds(Double.class, BotSettings.DEFAULT_CONFIDENCE)
+            .because("How sure a match has to be, from 0 to 1: lower finds more, and finds wrong things more. " + TUNED);
 
-    /** How long a loop's round gives its action to show — {@code public int patience()}, in ms. */
-    public static final ManagedParam<Integer> PATIENCE = ManagedValue.param(SdkValue.Id.PATIENCE)
-            .in(SdkValue.Holder.SETTINGS)
-            .startsAs(SdkValues::patience)
-            .shown("How long, in ms, the bot waits for a press to show before it acts again")
-            .because(SETTING);
+    /** How far a good picture must beat a look-alike — {@code public static double compareMargin()}, 0..1. */
+    public static final ManagedMethod<Double> COMPARE_MARGIN = ManagedValue.method(SdkValue.Id.COMPARE_MARGIN)
+            .in(SdkValue.Holder.SDK)
+            .holds(Double.class, BotSettings.DEFAULT_COMPARE_MARGIN)
+            .because("How far a picture must beat its look-alike, from 0 to 1. " + TUNED);
 
-    /** How long the screen may stay still while the bot acts — {@code public int frozenAfter()}, in ms. */
-    public static final ManagedParam<Integer> FROZEN_AFTER = ManagedValue.param(SdkValue.Id.FROZEN_AFTER)
-            .in(SdkValue.Holder.SETTINGS)
-            .startsAs(SdkValues::frozenAfter)
-            .shown("How long, in ms, the screen may stay still while the bot acts before the game counts as frozen")
-            .because(SETTING);
+    /** The rounds a vision loop runs before the bot is stuck — {@code public static int maxRounds()}. */
+    public static final ManagedMethod<Integer> MAX_ROUNDS = ManagedValue.method(SdkValue.Id.MAX_ROUNDS)
+            .in(SdkValue.Holder.SDK)
+            .holds(Integer.class, BotSettings.DEFAULT_MAX_ROUNDS)
+            .because("Rounds a repeated look runs before the bot counts as stuck. " + TUNED);
 
-    /** How long a plan run may act with no progress — {@code public Duration stuckAfter()}. */
-    public static final ManagedParam<Duration> STUCK_AFTER = ManagedValue.param(SdkValue.Id.STUCK_AFTER)
-            .in(SdkValue.Holder.SETTINGS)
-            .startsAs(SdkValues::stuckAfter)
-            .shown("How long a run may act with no progress before it goes home or restarts the game")
-            .because(SETTING);
+    /** How long a loop's round gives its action to show — {@code public static int patience()}, in ms. */
+    public static final ManagedMethod<Integer> PATIENCE = ManagedValue.method(SdkValue.Id.PATIENCE)
+            .in(SdkValue.Holder.SDK)
+            .holds(Integer.class, BotSettings.DEFAULT_PATIENCE)
+            .because("How long, in ms, the bot waits for a press to show before it acts again. " + TUNED);
 
-    /** The game restarts a run allows within {@link #RESTARTS_WITHIN} — {@code public int restartCap()}. */
-    public static final ManagedParam<Integer> RESTART_CAP = ManagedValue.param(SdkValue.Id.RESTART_CAP)
-            .in(SdkValue.Holder.SETTINGS)
-            .startsAs(SdkValues::restartCap)
-            .shown("Game restarts allowed in a while before the bot stops instead")
-            .because(SETTING);
+    /** How long the screen may stay still while the bot acts — {@code public static int frozenAfter()}, in ms. */
+    public static final ManagedMethod<Integer> FROZEN_AFTER = ManagedValue.method(SdkValue.Id.FROZEN_AFTER)
+            .in(SdkValue.Holder.SDK)
+            .holds(Integer.class, BotSettings.DEFAULT_FROZEN_AFTER)
+            .because("How long, in ms, the screen may stay still while the bot acts before the game counts as frozen. "
+                    + TUNED);
 
-    /** The time {@link #RESTART_CAP} counts over — {@code public Duration restartsWithin()}. */
-    public static final ManagedParam<Duration> RESTARTS_WITHIN = ManagedValue.param(SdkValue.Id.RESTARTS_WITHIN)
-            .in(SdkValue.Holder.SETTINGS)
-            .startsAs(SdkValues::restartsWithin)
-            .shown("The while the game restarts are counted over")
-            .because(SETTING);
+    /** How long a plan run may act with no progress — {@code public static Duration stuckAfter()}. */
+    public static final ManagedMethod<Duration> STUCK_AFTER = ManagedValue.method(SdkValue.Id.STUCK_AFTER)
+            .in(SdkValue.Holder.SDK)
+            .holds(Duration.class, BotSettings.DEFAULT_STUCK_AFTER)
+            .because("How long a run may act with no progress before it goes home or restarts the game. " + TUNED);
+
+    /** The game restarts a run allows within {@link #RESTARTS_WITHIN} — {@code public static int restartCap()}. */
+    public static final ManagedMethod<Integer> RESTART_CAP = ManagedValue.method(SdkValue.Id.RESTART_CAP)
+            .in(SdkValue.Holder.SDK)
+            .holds(Integer.class, BotSettings.DEFAULT_RESTART_CAP)
+            .because("Game restarts allowed in a while before the bot stops instead. " + TUNED);
+
+    /** The time {@link #RESTART_CAP} counts over — {@code public static Duration restartsWithin()}. */
+    public static final ManagedMethod<Duration> RESTARTS_WITHIN = ManagedValue.method(SdkValue.Id.RESTARTS_WITHIN)
+            .in(SdkValue.Holder.SDK)
+            .holds(Duration.class, BotSettings.DEFAULT_RESTARTS_WITHIN)
+            .because("The while the game restarts are counted over. " + TUNED);
 
     /** Where the game runs — {@code public BotSettings.Where gameRunsIn()}. */
     public static final ManagedParam<BotSettings.Where> GAME_RUNS_IN = ManagedValue.param(SdkValue.Id.GAME_RUNS_IN)
@@ -562,51 +562,7 @@ public final class SdkValues implements ValueHolder {
                 INPUT_BACKEND);
     }
 
-    // The settings' first values: BotSettings.DEFAULTS, field by field.
-
-    private static int foundDelay() {
-        return BotSettings.DEFAULT_FOUND_DELAY;
-    }
-
-    private static int notFoundDelay() {
-        return BotSettings.DEFAULT_NOT_FOUND_DELAY;
-    }
-
-    private static boolean randomClicks() {
-        return BotSettings.DEFAULT_RANDOMIZE_CLICKS;
-    }
-
-    private static double confidence() {
-        return BotSettings.DEFAULT_CONFIDENCE;
-    }
-
-    private static double compareMargin() {
-        return BotSettings.DEFAULT_COMPARE_MARGIN;
-    }
-
-    private static int maxRounds() {
-        return BotSettings.DEFAULT_MAX_ROUNDS;
-    }
-
-    private static int patience() {
-        return BotSettings.DEFAULT_PATIENCE;
-    }
-
-    private static int frozenAfter() {
-        return BotSettings.DEFAULT_FROZEN_AFTER;
-    }
-
-    private static Duration stuckAfter() {
-        return BotSettings.DEFAULT_STUCK_AFTER;
-    }
-
-    private static int restartCap() {
-        return BotSettings.DEFAULT_RESTART_CAP;
-    }
-
-    private static Duration restartsWithin() {
-        return BotSettings.DEFAULT_RESTARTS_WITHIN;
-    }
+    // The settings that stay parameters, first values: BotSettings.DEFAULTS, field by field.
 
     private static BotSettings.Where gameRunsIn() {
         return BotSettings.DEFAULTS.where();

@@ -745,7 +745,7 @@ class SdkAssistTest {
         assertTrue(all.contains("confidence = 0.8 — "), all);
         assertTrue(all.contains("input_backend = auto"), all);
 
-        assertEquals("confidence is now 0.9 in Settings.confidence().", text(run("setup", "action", "set_setting",
+        assertEquals("confidence is now 0.9 in Sdk.confidence().",text(run("setup", "action", "set_setting",
                 "setting", "confidence", "value", "0.9")));
         assertEquals(0.9, host.values.get("confidence").value(), "the one parameter, written");
         assertFalse(run("setup", "action", "set_setting", "setting", "INPUT_BACKEND", "value", "xtest").isRefused());

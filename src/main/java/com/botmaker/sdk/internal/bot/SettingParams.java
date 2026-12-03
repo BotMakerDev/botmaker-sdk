@@ -3,7 +3,7 @@
 
 package com.botmaker.sdk.internal.bot;
 
-import com.botmaker.plugin.api.source.ManagedParam;
+import com.botmaker.plugin.api.source.ManagedValue;
 import com.botmaker.sdk.api.bot.BotSettings;
 import com.botmaker.sdk.api.bot.SdkValue;
 
@@ -14,15 +14,17 @@ import java.util.function.BiFunction;
 import java.util.function.Function;
 
 /**
- * The settings parameters as one {@link BotSettings}: each of the Settings group's methods ({@code foundDelay()} to
- * {@code inputBackend()}, 2026-11-09) is one field, and a field the bot marks none of, or marks with a value of
- * another type, keeps {@link BotSettings#DEFAULTS}'. The one reading a run ({@code InstalledGame}) and the plugin's
- * windows share, each handing how it reads one parameter.
+ * The settings as one {@link BotSettings}: each is one field, and a field the bot marks none of, or marks with a value
+ * of another type, keeps {@link BotSettings#DEFAULTS}'. How the bot clicks, looks and recovers
+ * ({@code foundDelay()} to {@code restartsWithin()}) are the bot's own values, static methods of {@code Sdk.java}
+ * (2026-12-03); where its game runs ({@code gameRunsIn()} to {@code inputBackend()}) are parameters of the
+ * Settings group (2026-11-09). The one reading a run ({@code InstalledGame}) and the plugin's windows share, each
+ * handing how it reads one.
  */
 public final class SettingParams {
 
-    /** One parameter: how it is read off a {@link BotSettings}, and the copy it makes with another value. */
-    public record Field<T>(ManagedParam<T> param, Function<BotSettings, T> read,
+    /** One setting: how it is read off a {@link BotSettings}, and the copy it makes with another value. */
+    public record Field<T>(ManagedValue<T> param, Function<BotSettings, T> read,
                            BiFunction<BotSettings, T, BotSettings> apply) {
 
         /** The mark a bot's method carries: the constant the parameter's id ends with. */
