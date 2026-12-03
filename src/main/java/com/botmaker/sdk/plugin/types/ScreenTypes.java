@@ -51,6 +51,7 @@ import com.botmaker.sdk.api.screens.Tree;
 import com.botmaker.sdk.api.screens.Way;
 import com.botmaker.sdk.api.signin.Account;
 import com.botmaker.sdk.api.signin.Accounts;
+import com.botmaker.sdk.api.signin.GoogleAccount;
 import com.botmaker.sdk.api.text.DigitSet;
 import com.botmaker.sdk.api.text.Words;
 import com.botmaker.sdk.api.vision.ImageTemplate;
@@ -706,7 +707,13 @@ public final class ScreenTypes implements TypeHolder {
     }
 
     /** The SDK's value classes a parameter's reference may name by simple name, which the bot does not declare. */
-    private static final Map<String, String> SDK_OWNERS = Map.of(Account.class.getSimpleName(), Account.class.getName());
+    private static final Map<String, String> SDK_OWNERS = Map.of(Account.class.getSimpleName(), Account.class.getName(),
+            GoogleAccount.class.getSimpleName(), GoogleAccount.class.getName());
+
+    /** Whether {@code simpleName} is one of the SDK's value classes a parameter's reference may name, not the bot's. */
+    public static boolean isSdkOwner(String simpleName) {
+        return SDK_OWNERS.containsKey(simpleName);
+    }
 
     private static String qualified(String reference) {
         int colons = reference.indexOf("::");

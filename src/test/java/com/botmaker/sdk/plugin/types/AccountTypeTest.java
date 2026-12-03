@@ -40,6 +40,13 @@ class AccountTypeTest {
                 "a class of the bot's own stays as written");
     }
 
+    /** The Google account a bot declares ({@code Google.account()}) is the SDK's too, never a group of the bot's. */
+    @Test
+    void aReferenceToTheSdksGoogleAccountIsWrittenInFullSoTheBotImportsIt() {
+        assertEquals(GoogleAccount.class.getName() + "::login",
+                ScreenTypes.referenceOf(ScreenTypes.parameterReference("GoogleAccount::login")));
+    }
+
     @Test
     void aLaunchTargetsAccountIsWrittenWithItsLinksAndReadBackEqual() {
         assertEquals(SdkTypes.ACCOUNT, ComponentType.writer(declared(), MAIN));

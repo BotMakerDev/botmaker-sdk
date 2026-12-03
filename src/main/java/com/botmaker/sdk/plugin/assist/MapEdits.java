@@ -10,7 +10,6 @@ import com.botmaker.plugin.api.assist.AssistantTool;
 import com.botmaker.plugin.api.assist.Describe;
 import com.botmaker.plugin.api.source.ParameterWrite;
 import com.botmaker.sdk.api.geometry.Rect;
-import com.botmaker.sdk.api.signin.Account;
 import com.botmaker.sdk.api.input.Combo;
 import com.botmaker.sdk.api.params.Facts;
 import com.botmaker.sdk.api.screens.Area;
@@ -1117,9 +1116,12 @@ final class MapEdits {
         return said(said);
     }
 
-    /** Whether {@code parameter}, {@code Account::login}, names a part of the account the SDK deals each run. */
+    /**
+     * Whether {@code parameter}, {@code Account::login} or {@code GoogleAccount::login}, names a part of an account the
+     * SDK deals each run: one of its own value classes, never a parameter group of the bot's.
+     */
     static boolean isAccountPart(String[] parameter) {
-        return parameter.length == 2 && parameter[0].equals(Account.class.getSimpleName());
+        return parameter.length == 2 && ScreenTypes.isSdkOwner(parameter[0]);
     }
 
     /** Whether {@code field} reads {@code component}; a field naming no component reads none. */

@@ -348,4 +348,12 @@ class MapToolsTest {
         assertEquals(null, gone.note(), "unknown is never a switch that did not flip");
         assertTrue(gone.unrestored().contains("whether it turned on is not known"), gone.unrestored());
     }
+
+    /** A pick by the dealt Google account's login adds no parameter group of the bot's named GoogleAccount. */
+    @Test
+    void aPartOfTheSdksGoogleAccountIsAnAccountPart() {
+        assertTrue(MapEdits.isAccountPart(new String[] {"GoogleAccount", "login"}));
+        assertTrue(MapEdits.isAccountPart(new String[] {"Account", "login"}));
+        assertFalse(MapEdits.isAccountPart(new String[] {"Login", "email"}));
+    }
 }
