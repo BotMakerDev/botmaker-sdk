@@ -19,6 +19,12 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **The assistant keeps this PC's account book** (2026-12-03): the `accounts` tool lists the book in its order, each
+  account by its ref (`google:main@gmail.com`, `launch-target:<target>/<name>`), and adds, moves one first, links a
+  launch target's account, records or takes off a Google account's alias and sets its verification, as the Accounts
+  window does, each change one step of this PC's undo. It removes only a Facebook or mail account no configuration
+  lists: one that may have a remembered password is removed in the window, which forgets that too. It never reads or
+  takes a password. `first` decides which account a single run is dealt: a deal follows the book's order.
 - **A text field beside a picture** (2026-12-03): `TextField.beside(Pictures.TITLE, 0.0, 7.6)`, a field with no
   picture of its own pressed at an offset from an anchor, as `Button.beside` is. The map reads and edits it. A field
   still written `Button.beside(…).clearing()…typesParameter(…)` is missing from the map, and no `@Migrate` rule

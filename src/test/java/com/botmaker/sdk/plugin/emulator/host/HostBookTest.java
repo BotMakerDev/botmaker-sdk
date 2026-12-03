@@ -3,14 +3,7 @@
 
 package com.botmaker.sdk.plugin.emulator.host;
 
-import com.botmaker.plugin.api.Dialogs;
-import com.botmaker.plugin.api.History;
 import com.botmaker.plugin.api.StudioServices;
-import com.botmaker.plugin.api.Theme;
-import com.botmaker.plugin.api.slot.TypeRef;
-import com.botmaker.plugin.api.slot.ValueContext;
-import com.botmaker.plugin.api.source.ManagedValue;
-import com.botmaker.plugin.api.source.PluginValues;
 import com.botmaker.sdk.internal.config.GoogleReads;
 import com.botmaker.sdk.internal.config.HostGoogleReads;
 import com.botmaker.shared.emulator.PlatformId;
@@ -29,9 +22,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
-import java.util.ArrayList;
 import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -57,68 +48,7 @@ class HostBookTest {
     @TempDir
     Path state;
 
-    /** The host's values of this PC in memory: each write counted, each batch's label noted. */
-    private static final class Host implements PluginValues {
-        final Map<String, Object> values = new LinkedHashMap<>();
-        final List<String> steps = new ArrayList<>();
-        int writes;
-
-        @Override
-        public List<String> ids() {
-            return List.copyOf(values.keySet());
-        }
-
-        @Override
-        public Optional<ValueContext> open(ManagedValue<?> value) {
-            if (!values.containsKey(value.id())) return Optional.empty();
-            return Optional.of(new ValueContext() {
-                public TypeRef type() { return null; }
-                public <T> Optional<T> value(Class<T> type) {
-                    Object held = values.get(value.id());
-                    return type.isInstance(held) ? Optional.of(type.cast(held)) : Optional.empty();
-                }
-                public void set(Object next) {
-                    writes++;
-                    values.put(value.id(), next);
-                }
-                public String source() { return ""; }
-                public StudioServices services() { return null; }
-            });
-        }
-
-        @Override
-        public Optional<String> create(ManagedValue<?> value) {
-            values.put(value.id(), new Object());
-            return Optional.empty();
-        }
-
-        StudioServices services() {
-            History recording = new History() {
-                public boolean canUndo() { return false; }
-                public boolean canRedo() { return false; }
-                public String undoLabel() { return ""; }
-                public String redoLabel() { return ""; }
-                public void undo() {}
-                public void redo() {}
-                public AutoCloseable onChanged(Runnable listener) { return () -> {}; }
-                public void batch(String label, Runnable writes) {
-                    steps.add(label);
-                    writes.run();
-                }
-            };
-            PluginValues host = this;
-            return new StudioServices() {
-                public Path projectDir() { return null; }
-                public Path resourcesDir() { return null; }
-                public Theme theme() { return null; }
-                public Dialogs dialogs() { return null; }
-                @Override public PluginValues hostValues() { return host; }
-                @Override public History hostHistory() { return recording; }
-            };
-        }
-    }
-
-    private final Host host = new Host();
+    private final MemoryHost host = new MemoryHost();
 
     private HostBook book(Optional<String> pc) {
         return new HostBook(host.services(), state, () -> pc);
@@ -148,6 +78,19 @@ class HostBookTest {
         List<AccountRecord> later = book.known(config().withInstance(LD1, Layer.EMPTY.withAccount(added)));
         assertEquals(List.of("farm@example.com", "alt@example.com", "a player", "mail@example.com"), names(later),
                 "the PC's account is offered when the book starts only");
+    }
+
+    @Test
+    void firstMovesAnAccountToTheTopInOneStepAndRefusesOneTheBookLacks() throws IOException {
+        HostBook book = book(Optional.empty());
+        book.add(FARM);
+        book.add(ALT);
+        book.add(FB);
+        int steps = host.steps.size();
+        assertEquals(List.of("alt@example.com", "farm@example.com", "a player"), names(book.first(ALT.key())));
+        assertEquals(steps + 1, host.steps.size(), "one step of undo");
+        assertEquals(List.of("alt@example.com", "farm@example.com", "a player"), names(book.kept()));
+        assertThrows(IOException.class, () -> book.first(new AccountRecord.Key(AccountRecord.Kind.MAIL, "x")));
     }
 
     @Test

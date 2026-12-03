@@ -205,6 +205,27 @@ public final class HostBook {
         return after;
     }
 
+    /**
+     * Moves the account to the top of the book (2026-12-03): a deal offers the book's accounts in its order, so the
+     * first is the one a single run is dealt. Refused for an account the book lacks.
+     */
+    public List<AccountRecord> first(AccountRecord.Key key) throws IOException {
+        AtomicReference<String> refused = new AtomicReference<>();
+        List<AccountRecord> after = change("Move an account first", book -> {
+            AccountRecord account = book.remove(key);
+            if (account == null) {
+                refused.set(key.name() + " is not in this PC's account book.");
+                return;
+            }
+            Map<AccountRecord.Key, AccountRecord> rest = new LinkedHashMap<>(book);
+            book.clear();
+            book.put(key, account);
+            book.putAll(rest);
+        });
+        if (refused.get() != null) throw new IOException(refused.get());
+        return after;
+    }
+
     /** Takes the account out of the book; the caller offers it only for one no configuration lists. */
     public List<AccountRecord> remove(AccountRecord.Key key) throws IOException {
         return change("Remove an account", book -> book.remove(key));
