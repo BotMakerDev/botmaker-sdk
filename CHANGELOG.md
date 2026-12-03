@@ -19,6 +19,9 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **A call can set a called bot's parameter to a value of the SDK's types** (2026-12-03), such as
+  `Bots.googleSignOut().account(me)`.
+
 - **The 11 tuning settings are values of `Sdk.java`** (2026-12-03): `foundDelay`, `notFoundDelay`, `randomClicks`,
   `confidence`, `compareMargin`, `maxRounds`, `patience`, `frozenAfter`, `stuckAfter`, `restartCap` and
   `restartsWithin` are `public static` methods of the bot's `Sdk.java`, no longer `@Param`s of the `Settings` group.

@@ -22,6 +22,7 @@ import java.nio.file.StandardCopyOption;
 import java.time.Instant;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -65,6 +66,17 @@ public final class RunParams implements ParamsWriter {
             write(parameter, value, at);
         } catch (IOException | RuntimeException | LinkageError unwritable) {
             warnOnce(parameter, " stays in memory for this run: " + unwritable.getMessage());
+        }
+    }
+
+    @Override
+    public Optional<String> java(Object value) {
+        try {
+            return grammar().initializerOfAny(value).map(written -> written.node().toString());
+        } catch (RuntimeException | LinkageError unwritable) {
+            Say.warn("a " + value.getClass().getSimpleName() + " could not be written for a call: "
+                    + unwritable.getMessage());
+            return Optional.empty();
         }
     }
 
