@@ -164,6 +164,26 @@ class AccountPoolTest {
         assertTrue(AccountPool.left(List.of(Account.none()), Optional.of(ONE), PC).contains(Account.none()));
     }
 
+    /** The user's own account stays in the book, dealt to no run, nor is a game's account that signs in with it. */
+    @Test
+    void anAccountKeptFromDealsIsNoCandidateNorIsOneThatSignsInWithIt() {
+        AccountRecord.Key own = new AccountRecord.Key(AccountRecord.Kind.GOOGLE, "own@gmail.com");
+        List<AccountRecord> book = List.of(new AccountRecord(AccountRecord.Kind.GOOGLE, "Own@gmail.com")
+                        .withNeverDealt(true),
+                AccountRecord.ofLaunchTarget(GAME, "mine", "").withSignsInWith(Optional.of(own)),
+                new AccountRecord(AccountRecord.Kind.GOOGLE, "farm@gmail.com"));
+
+        assertEquals(List.of(Account.google("farm@gmail.com")), AccountPool.candidates(book));
+        assertEquals(List.of(GoogleAccount.of("farm@gmail.com")),
+                AccountPool.googleCandidates(AccountPool.candidates(book)));
+        assertEquals(List.of(Account.none()), AccountPool.candidates(List.of(book.getFirst())),
+                "a book of the user's own only deals no account");
+        List<AccountRecord> merged = List.of(book.getFirst().withAlias("own.old@gmail.com"),
+                AccountRecord.ofLaunchTarget(GAME, "mine", "").withSignsInWith(Optional.of(
+                        new AccountRecord.Key(AccountRecord.Kind.GOOGLE, "own.old@gmail.com"))));
+        assertEquals(List.of(Account.none()), AccountPool.candidates(merged), "a link left on the user's alias");
+    }
+
     @Test
     void aPlaysAtThatDoesNotReadIsNone() {
         AccountRecord odd = AccountRecord.ofLaunchTarget(GAME, "main", "").withPlaysAt("elsewhere/android/x");

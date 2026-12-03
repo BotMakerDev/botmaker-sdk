@@ -183,13 +183,14 @@ class HostConfigTest {
     @Test
     void aRenameTakesEachAccountThatPlaysAtTheInstanceWithIt() {
         HostKnown.Entry atFarm = new HostKnown.Entry("launch-target", "main", "", "", "", "emu-app:com.game", "",
-                "this-pc/android/LDPlayer-1");
+                "this-pc/android/LDPlayer-1", true);
         HostKnown.Entry elsewhere = new HostKnown.Entry("launch-target", "farm", "", "", "", "emu-app:com.game", "",
                 "this-pc/android/MuMu-0");
         HostKnown.Entry google = new HostKnown.Entry("google", "main@gmail.com", "");
         HostKnown book = HostKnown.of(atFarm, elsewhere, google);
         HostKnown after = HostConfig.movedPlaysAt(book, FARM, new InstanceKey(PlatformId.LDPLAYER, "Farm 1"));
         assertEquals("this-pc/android/Farm 1", after.list().getFirst().playsAt());
+        assertTrue(after.list().getFirst().neverDealt(), "kept from deals through the rename");
         assertEquals(List.of(elsewhere, google), after.list().subList(1, 3), "the others stay as they are");
         assertEquals(book, HostConfig.movedPlaysAt(book, FARM, FARM));
     }
@@ -293,16 +294,20 @@ class HostConfigTest {
     @Test
     void aLaunchTargetsEntryAndTheGoogleReadsAreJavaTheGrammarWritesAndReads() {
         ValueGrammar grammar = ValueGrammar.of(List.of(), List.of(HostTypes.KNOWN, HostTypes.KNOWN_PLAIN,
-                HostTypes.KNOWN_ALIASED, HostTypes.KNOWN_ENTRY, HostTypes.GOOGLE_READS, HostTypes.GOOGLE_READ));
+                HostTypes.KNOWN_ALIASED, HostTypes.KNOWN_LINKED, HostTypes.KNOWN_ENTRY, HostTypes.GOOGLE_READS,
+                HostTypes.GOOGLE_READ));
         HostKnown book = HostKnown.of(new HostKnown.Entry("google", "main@example.com", "the main one"),
                 new HostKnown.Entry("google", "alt@example.com", "", "a.lt@example.com", "code"),
                 new HostKnown.Entry("launch-target", "main", "", "", "", "emu-app:com.game", "google:main@example.com",
-                        "this-pc/android/MEmu_1"));
+                        "this-pc/android/MEmu_1"),
+                new HostKnown.Entry("google", "own@example.com", "", "", "", "", "", "", true));
         String java = grammar.write(HostKnown.class, book).orElseThrow().source();
         assertEquals("HostKnown.of(new HostKnown.Entry(\"google\", \"main@example.com\", \"the main one\"), "
                 + "new HostKnown.Entry(\"google\", \"alt@example.com\", \"\", \"a.lt@example.com\", \"code\"), "
                 + "new HostKnown.Entry(\"launch-target\", \"main\", \"\", \"\", \"\", \"emu-app:com.game\", "
-                + "\"google:main@example.com\", \"this-pc/android/MEmu_1\"))", java);
+                + "\"google:main@example.com\", \"this-pc/android/MEmu_1\"), "
+                + "new HostKnown.Entry(\"google\", \"own@example.com\", \"\", \"\", \"\", \"\", \"\", \"\", true))",
+                java);
         assertEquals(book, grammar.read(HostKnown.class, qualified(java)).orElseThrow());
 
         HostGoogleReads reads = HostGoogleReads.of(new HostGoogleReads.Row("MEmu_1", "a@example.com b@example.com",

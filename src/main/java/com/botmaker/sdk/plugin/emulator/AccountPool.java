@@ -161,10 +161,17 @@ public final class AccountPool {
      * Every account of {@code book}, in its order, each as the bot is given it, whatever the bot plays (2026-12-01, the
      * user's call: until then a bot was offered only its games' accounts, and the Google ones only when it launched
      * Google Play services, so GoogleSignOut, which launches Android Settings, was offered none). {@link Account#none()}
-     * alone when the book is empty, so a bot with no account kept is dealt as before accounts.
+     * alone when the book is empty, so a bot with no account kept is dealt as before accounts. An account kept from
+     * every deal is none of them, nor a launch target's account that signs in with one (2026-12-03, the user's call:
+     * the user's own account stays in the book to sign in with by hand).
      */
     static List<Account> candidates(List<AccountRecord> book) {
+        // a link names its account by any of its addresses: one merged away leaves the link on an alias
+        List<AccountRecord> kept = book.stream().filter(AccountRecord::neverDealt).toList();
         List<Account> out = book.stream()
+                .filter(record -> !record.neverDealt() && record.signsInWith()
+                        .filter(with -> kept.stream().anyMatch(own -> own.kind() == with.kind()
+                                && own.answersTo(with.name()))).isEmpty())
                 .<Account>mapMulti((record, into) -> {
                     switch (record.kind()) {
                         case LAUNCH_TARGET -> into.accept(account(record));

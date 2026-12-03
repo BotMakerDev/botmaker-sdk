@@ -37,7 +37,7 @@ public final class HostTypes implements TypeHolder {
     @Override
     public List<ComponentType<?>> components() {
         return List.of(SETTINGS, SETTING, GAMES, GAME, ACCOUNTS, ACCOUNT, LABELS, LABEL, KNOWN, KNOWN_PLAIN,
-                KNOWN_ALIASED, KNOWN_ENTRY, SECRETS, SECRET, DONE, DONE_ROW, WINDOWS, WINDOW, GOOGLE_READS, GOOGLE_READ);
+                KNOWN_ALIASED, KNOWN_LINKED, KNOWN_ENTRY, SECRETS, SECRET, DONE, DONE_ROW, WINDOWS, WINDOW, GOOGLE_READS, GOOGLE_READ);
     }
 
     /** The windows the runs picked for their games, which a run writes ({@code AutoPicks}). */
@@ -110,7 +110,16 @@ public final class HostTypes implements TypeHolder {
             .writtenAs(HostKnown.Entry::new, HostKnown.Entry::kind, HostKnown.Entry::name, HostKnown.Entry::note,
                     HostKnown.Entry::aliases, HostKnown.Entry::verify);
 
-    /** An entry with a launch target and its links. */
+    /**
+     * {@code new HostKnown.Entry(kind, name, note, aliases, verify, target, signsInWith, playsAt)}: an entry with a
+     * launch target and its links that any run may be dealt, the form a book written before 2026-12-03 holds.
+     */
+    public static final DeclaredCall<HostKnown.Entry> KNOWN_LINKED = ComponentType.part(HostKnown.Entry.class)
+            .writtenAs(HostKnown.Entry::new, HostKnown.Entry::kind, HostKnown.Entry::name, HostKnown.Entry::note,
+                    HostKnown.Entry::aliases, HostKnown.Entry::verify, HostKnown.Entry::target,
+                    HostKnown.Entry::signsInWith, HostKnown.Entry::playsAt);
+
+    /** An entry kept from every run's deal. */
     public static final DeclaredCall<HostKnown.Entry> KNOWN_ENTRY = ComponentType.part(HostKnown.Entry.class)
             .writtenAsRecord();
 }

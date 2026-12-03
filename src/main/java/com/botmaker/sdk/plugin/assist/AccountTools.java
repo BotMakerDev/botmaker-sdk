@@ -58,6 +58,12 @@ final class AccountTools {
     record First(@Describe(ACCOUNT) String account) implements Action {
     }
 
+    @Describe("keep an account from every run's deal (the user's own), or deal it again")
+    record Deal(@Describe(ACCOUNT) String account,
+                @Describe("false: no run is ever dealt it, nor a game's account that signs in with it; true: dealt")
+                Boolean dealt) implements Action {
+    }
+
     @Describe("set a launch-target account's links; each left out is cleared")
     record Link(@Describe(ACCOUNT) String account,
                 @Describe(value = "the account it signs in with", optional = true) String signsInWith,
@@ -104,6 +110,7 @@ final class AccountTools {
             String typed = switch (action) {
                 case Remove remove -> remove.account();
                 case First first -> first.account();
+                case Deal deal -> deal.account();
                 case Link link -> link.account();
                 case Alias alias -> alias.account();
                 case Unalias unalias -> unalias.account();
@@ -119,6 +126,12 @@ final class AccountTools {
                 case First first -> {
                     book.first(account.key());
                     yield AgentReply.text(ref(account) + " is first.");
+                }
+                case Deal deal -> {
+                    if (deal.dealt() == null) yield AgentReply.refused("Say dealt: true or false.");
+                    book.neverDealt(account.key(), !deal.dealt());
+                    yield AgentReply.text(ref(account) + (deal.dealt() ? " is dealt to runs again."
+                            : " is kept from every run's deal."));
                 }
                 case Link link -> link(link, account, kept, book);
                 case Alias alias -> alias(alias.address(), account, book, true);
@@ -224,6 +237,7 @@ final class AccountTools {
         lines.add("Verification by default: " + byDefault.displayName() + ".");
         for (AccountRecord account : kept) {
             java.util.List<String> said = new ArrayList<>();
+            if (account.neverDealt()) said.add("never dealt");
             if (!account.note().isEmpty()) said.add(account.note());
             if (!account.aliases().isEmpty()) said.add("aliases " + String.join(" ", account.aliases()));
             if (account.kind() == Kind.GOOGLE && account.verify() != Verification.DEFAULT) {

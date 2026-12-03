@@ -19,6 +19,10 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **An account no run is dealt** (2026-12-03): the user's own account stays in the account book, to sign in with by
+  hand, but no pool deals it, nor a game's account that signs in with it, and the account pill no longer lists it. The
+  `accounts` tool's `deal` sets it (`dealt: false`) and `list` says `never dealt`; the Accounts window's Save of a
+  launch target's account keeps it. A book written before reads as before: every account dealt.
 - **The assistant keeps this PC's account book** (2026-12-03): the `accounts` tool lists the book in its order, each
   account by its ref (`google:main@gmail.com`, `launch-target:<target>/<name>`), and adds, moves one first, links a
   launch target's account, records or takes off a Google account's alias and sets its verification, as the Accounts

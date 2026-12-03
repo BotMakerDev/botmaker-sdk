@@ -197,8 +197,9 @@ public final class HostBook {
             } else if (!linkKept && next.signsInWith().isPresent() && !book.containsKey(next.signsInWith().get())) {
                 refused.set(next.signsInWith().get().name() + " is not in this PC's account book.");
             } else {
-                if (was != null) book.remove(was);
-                book.put(next.key(), next);
+                // the window has no say in deals: an account kept from them stays so through its edit
+                AccountRecord before = was == null ? null : book.remove(was);
+                book.put(next.key(), before != null && before.neverDealt() ? next.withNeverDealt(true) : next);
             }
         });
         if (refused.get() != null) throw new IOException(refused.get());
@@ -229,6 +230,21 @@ public final class HostBook {
     /** Takes the account out of the book; the caller offers it only for one no configuration lists. */
     public List<AccountRecord> remove(AccountRecord.Key key) throws IOException {
         return change("Remove an account", book -> book.remove(key));
+    }
+
+    /**
+     * Keeps the account from every run's deal, or deals it again (2026-12-03): the user's own account stays in the
+     * book to sign in with by hand and no run is dealt it. Refused for an account the book lacks.
+     */
+    public List<AccountRecord> neverDealt(AccountRecord.Key key, boolean never) throws IOException {
+        AtomicReference<String> refused = new AtomicReference<>();
+        List<AccountRecord> after = change(never ? "Keep an account from runs" : "Deal an account to runs", book -> {
+            if (book.computeIfPresent(key, (k, account) -> account.withNeverDealt(never)) == null) {
+                refused.set(key.name() + " is not in this PC's account book.");
+            }
+        });
+        if (refused.get() != null) throw new IOException(refused.get());
+        return after;
     }
 
     /** Sets the verification the account's sign-in follows; {@link Verification#DEFAULT} follows the book's. */
@@ -338,7 +354,8 @@ public final class HostBook {
                 : into.note() + " · " + from.note();
         Verification verify = into.verify() == Verification.DEFAULT && from.verify().isMethod() ? from.verify()
                 : into.verify();
-        AccountRecord out = into.withNote(note).withAliases(aliases).withVerify(verify);
+        AccountRecord out = into.withNote(note).withAliases(aliases).withVerify(verify)
+                .withNeverDealt(into.neverDealt() || from.neverDealt());
         if (out.signsInWith().isEmpty()) out = out.withSignsInWith(from.signsInWith());
         return out.playsAt().isEmpty() ? out.withPlaysAt(from.playsAt()) : out;
     }
@@ -447,7 +464,8 @@ public final class HostBook {
                 List<String> aliases = new ArrayList<>(was.aliases());
                 aliases.addAll(free);
                 AccountRecord merged = was.withNote(was.note().isEmpty() ? account.note() : was.note())
-                        .withAliases(aliases).withVerify(was.verify() == Verification.DEFAULT ? account.verify() : was.verify());
+                        .withAliases(aliases).withVerify(was.verify() == Verification.DEFAULT ? account.verify() : was.verify())
+                        .withNeverDealt(was.neverDealt() || account.neverDealt());
                 book.put(key, merged.signsInWith().isEmpty() ? merged.withSignsInWith(account.signsInWith()) : merged);
             });
             // A link the file brought to an entry neither it nor the book holds is dropped, as link() refuses one.
@@ -459,8 +477,9 @@ public final class HostBook {
 
     /**
      * Writes {@code accounts} to {@code target} for another PC: {@code kind}, {@code name}, {@code note},
-     * {@code aliases} and {@code verify} per account, and a launch target's {@code target} and {@code signsInWith},
-     * and nothing else, so no password, instance or place ever leaves this PC this way.
+     * {@code aliases} and {@code verify} per account, {@code neverDealt} on one kept from every run's deal, and a launch
+     * target's {@code target} and {@code signsInWith}, and nothing else, so no password, instance or place ever leaves
+     * this PC this way.
      */
     public static void export(List<AccountRecord> accounts, Path target) throws IOException {
         ObjectNode root = JSON.createObjectNode();
@@ -474,6 +493,7 @@ public final class HostBook {
             ArrayNode aliases = entry.putArray("aliases");
             account.aliases().forEach(aliases::add);
             entry.put("verify", account.verify().id());
+            if (account.neverDealt()) entry.put("neverDealt", true);
             if (account.kind() == AccountRecord.Kind.LAUNCH_TARGET) {
                 entry.put("target", account.target());
                 account.signsInWith().ifPresent(with -> entry.put("signsInWith", with.text()));
@@ -656,7 +676,8 @@ public final class HostBook {
         };
         return new HostKnown.Entry(account.kind().id(), account.name(), account.note(),
                 String.join(" ", account.aliases()), verify, account.target(),
-                account.signsInWith().map(AccountRecord.Key::text).orElse(""), account.playsAt());
+                account.signsInWith().map(AccountRecord.Key::text).orElse(""), account.playsAt(),
+                account.neverDealt());
     }
 
     /**
@@ -668,7 +689,7 @@ public final class HostBook {
         if (kind == AccountRecord.Kind.UNKNOWN || row.name().isBlank()) return null;
         if (kind == AccountRecord.Kind.LAUNCH_TARGET && row.target().isBlank()) return null;
         return new AccountRecord(kind, row.name(), row.note(), row.aliasList(), Verification.fromId(row.verify()),
-                row.target(), AccountRecord.Key.parse(row.signsInWith()), row.playsAt());
+                row.target(), AccountRecord.Key.parse(row.signsInWith()), row.playsAt(), row.neverDealt());
     }
 
     private static Map<AccountRecord.Key, AccountRecord> understood(List<HostKnown.Entry> rows) {
@@ -702,7 +723,7 @@ public final class HostBook {
                     : entry.path("verify").asText("");
             HostKnown.Entry row = new HostKnown.Entry(entry.path("kind").asText(""), entry.path("name").asText(""),
                     entry.path("note").asText(""), aliases.apply(entry), verify, entry.path("target").asText(""),
-                    entry.path("signsInWith").asText(""), "");
+                    entry.path("signsInWith").asText(""), "", entry.path("neverDealt").asBoolean(false));
             if (!row.name().isBlank()) out.add(row);
         }
         return out;

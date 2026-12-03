@@ -542,7 +542,8 @@ public final class HostConfig {
         return new HostKnown(book.list().stream()
                 .map(entry -> PlaceKeys.parse(entry.playsAt()).filter(old::equals).isEmpty() ? entry
                         : new HostKnown.Entry(entry.kind(), entry.name(), entry.note(), entry.aliases(),
-                                entry.verify(), entry.target(), entry.signsInWith(), now.toString()))
+                                entry.verify(), entry.target(), entry.signsInWith(), now.toString(),
+                                entry.neverDealt()))
                 .toList());
     }
 

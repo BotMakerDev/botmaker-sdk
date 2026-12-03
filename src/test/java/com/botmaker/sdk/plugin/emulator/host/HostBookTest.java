@@ -256,6 +256,17 @@ class HostBookTest {
     }
 
     @Test
+    void anAccountKeptFromDealsIsKeptSoThroughAnExportAndItsImport(@TempDir Path dir) throws IOException {
+        Path exported = dir.resolve("export.json");
+        HostBook.export(List.of(FARM.withNeverDealt(true), ALT), exported);
+        HostBook book = book(Optional.empty());
+        book.add(FARM);
+        book.importFrom(exported);
+        assertEquals(List.of(true, false), book.kept().stream().map(AccountRecord::neverDealt).toList(),
+                "the book's own account takes the file's flag, a new one comes with its own");
+    }
+
+    @Test
     void theExportHoldsKindNameNoteAliasesAndVerificationOnly(@TempDir Path dir) throws IOException {
         Path exported = dir.resolve("export.json");
         HostBook.export(List.of(FARM.withAlias("f@example.com").withVerify(Verification.CODE), FB), exported);
@@ -502,6 +513,22 @@ class HostBookTest {
                 Optional.of(new AccountRecord.Key(AccountRecord.Kind.GOOGLE, "nobody@example.com")), ""));
         assertEquals("nobody@example.com is not in this PC's account book.", gone.getMessage());
         assertThrows(IOException.class, () -> book.link(FARM.key(), Optional.empty(), "this-pc/desktop"));
+    }
+
+    @Test
+    void anAccountKeptFromDealsIsWrittenSoAndStaysSoThroughTheWindowsEdit() throws IOException {
+        HostBook book = book(Optional.empty());
+        book.add(FARM);
+        book.keep(null, GAME_MAIN);
+        int steps = host.steps.size();
+        book.neverDealt(FARM.key(), true);
+        book.neverDealt(GAME_MAIN.key(), true);
+        assertEquals(steps + 2, host.steps.size(), "one step of undo each");
+        assertEquals(List.of(true, true), book.kept().stream().map(AccountRecord::neverDealt).toList(),
+                "read back from what was written");
+        book.keep(GAME_MAIN.key(), GAME_MAIN.withNote("renamed note"));
+        assertTrue(book.kept().get(1).neverDealt(), "the window's Save has no say in deals");
+        assertThrows(IOException.class, () -> book.neverDealt(ALT.key(), true));
     }
 
     @Test

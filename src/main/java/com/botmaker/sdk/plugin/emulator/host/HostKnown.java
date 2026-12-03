@@ -38,9 +38,10 @@ public record HostKnown(List<Entry> list) {
      * @param signsInWith the entry a launch target's account signs in with, {@code google:main@gmail.com}, or empty
      * @param playsAt     the key of the place a launch target's account plays at, {@code this-pc/android/MEmu_1}, or
      *                    empty for any free place
+     * @param neverDealt  whether no run is ever dealt the account: the user's own, signed in with by hand
      */
     public record Entry(String kind, String name, String note, String aliases, String verify, String target,
-                        String signsInWith, String playsAt) {
+                        String signsInWith, String playsAt, boolean neverDealt) {
         public Entry {
             kind = kind == null ? "" : kind.strip();
             name = name == null ? "" : name.strip();
@@ -50,6 +51,12 @@ public record HostKnown(List<Entry> list) {
             target = target == null ? "" : target.strip();
             signsInWith = signsInWith == null ? "" : signsInWith.strip();
             playsAt = playsAt == null ? "" : playsAt.strip();
+        }
+
+        /** An entry any run may be dealt, as the book was written before 2026-12-03. */
+        public Entry(String kind, String name, String note, String aliases, String verify, String target,
+                     String signsInWith, String playsAt) {
+            this(kind, name, note, aliases, verify, target, signsInWith, playsAt, false);
         }
 
         /** A Google, Facebook or mail entry, as the book was written before 2026-11-27. */

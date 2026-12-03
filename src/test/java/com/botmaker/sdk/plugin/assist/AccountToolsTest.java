@@ -67,6 +67,17 @@ class AccountToolsTest {
     }
 
     @Test
+    void dealKeepsAnAccountFromRunsAndListSaysSo() throws IOException {
+        act(new AccountTools.Add("google", "own@example.com", null, null));
+        assertFalse(act(new AccountTools.Deal("own@example.com", false)).isRefused());
+        assertTrue(book().kept().getFirst().neverDealt());
+        assertTrue(text(act(new AccountTools.List())).contains("never dealt"));
+        assertTrue(act(new AccountTools.Deal("own@example.com", null)).isRefused());
+        assertFalse(act(new AccountTools.Deal("own@example.com", true)).isRefused());
+        assertFalse(book().kept().getFirst().neverDealt());
+    }
+
+    @Test
     void linkRefusesAPlaceThisBotMakerDoesNotRead() {
         act(new AccountTools.Add("launch-target", "player1", null, "emu-app:com.game"));
         assertTrue(act(new AccountTools.Link("player1", null, "this-pc/androdi/MEmu_1")).isRefused());
