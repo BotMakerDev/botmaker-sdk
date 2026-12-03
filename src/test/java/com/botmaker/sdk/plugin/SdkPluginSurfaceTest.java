@@ -195,7 +195,8 @@ class SdkPluginSurfaceTest {
         assertEquals(CaptureSource.class, capture.type());
         assertEquals(CaptureSource.automatic().getClass(),
                 assertInstanceOf(ManagedParam.class, capture).initial().getClass());
-        assertEquals("Settings", byId.get(SdkValue.Id.CONFIDENCE).holder(), "a setting is a parameter of its own");
+        assertEquals("Sdk", byId.get(SdkValue.Id.CONFIDENCE).holder(), "a tuning setting is a method of Sdk.java");
+        assertEquals("Settings", byId.get(SdkValue.Id.GAME_RUNS_IN).holder(), "where the game runs is a parameter");
         assertEquals(Double.class, byId.get(SdkValue.Id.CONFIDENCE).type());
         assertEquals(java.time.Duration.class, byId.get(SdkValue.Id.STUCK_AFTER).type());
         assertEquals(com.botmaker.sdk.api.bot.BotSettings.Where.class, byId.get(SdkValue.Id.GAME_RUNS_IN).type());
