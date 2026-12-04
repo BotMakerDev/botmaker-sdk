@@ -4,7 +4,8 @@
 package com.botmaker.sdk.api.bot;
 
 import com.botmaker.plugin.api.Runs;
-import com.botmaker.bot.pools.Claims;
+import com.botmaker.plugin.api.run.Lock;
+import com.botmaker.plugin.api.run.RunLocks;
 import com.botmaker.plugin.api.value.Link;
 import com.botmaker.sdk.api.console.Debug;
 import com.botmaker.sdk.internal.config.PointerClaims;
@@ -389,7 +390,7 @@ public record BotSettings(Clicks clicks, Vision vision, Loops loops, RunIn runIn
                 Debug.log("[Input] taking over the mouse and keyboard: "
                         + (ok ? "active" : "UNAVAILABLE — clicks may not register"));
                 // Nothing was taken over: the run still posts its input, so another run may take the mouse.
-                if (!ok) pointerReleases.accept(PointerClaims.KEY);
+                if (!ok) pointerReleases.accept(PointerClaims.LOCK);
             } else if (takenOver && !next.runIn.takeOver) {
                 // Kept on: the backend it swapped in cannot be swapped back, and saying otherwise would lie.
                 current = next.takeOver(true);
@@ -405,11 +406,11 @@ public record BotSettings(Clicks clicks, Vision vision, Loops loops, RunIn runIn
     /** Whether this process has swapped in the take-over backend — once, for good. Guarded by the class lock. */
     private static boolean takenOver;
 
-    /** What claims this desktop's pointer before a take-over: the run's claims, which a test stands in for. */
-    private static Predicate<String> pointerClaims = Claims::claim;
+    /** What takes this desktop's pointer before a take-over: the run's locks, which a test stands in for. */
+    private static Predicate<Lock> pointerClaims = RunLocks::take;
 
     /** What gives the pointer back when the swap found no real input to use. */
-    private static Consumer<String> pointerReleases = Claims::release;
+    private static Consumer<Lock> pointerReleases = RunLocks::release;
 
     /**
      * Whether the game runs on the user's desktop: unless the bot's resolved choice is a private display on
@@ -427,12 +428,12 @@ public record BotSettings(Clicks clicks, Vision vision, Loops loops, RunIn runIn
     static synchronized void resetForTesting() {
         current = DEFAULTS;
         takenOver = false;
-        pointerClaims = Claims::claim;
-        pointerReleases = Claims::release;
+        pointerClaims = RunLocks::take;
+        pointerReleases = RunLocks::release;
     }
 
-    /** Test seam: {@code claims} answers this run's claim of the desktop pointer; {@code releases} hears it go back. */
-    static synchronized void claimPointerWithForTesting(Predicate<String> claims, Consumer<String> releases) {
+    /** Test seam: {@code claims} answers this run's take of the desktop pointer; {@code releases} hears it go back. */
+    static synchronized void claimPointerWithForTesting(Predicate<Lock> claims, Consumer<Lock> releases) {
         pointerClaims = claims;
         pointerReleases = releases;
     }

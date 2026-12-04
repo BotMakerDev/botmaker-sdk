@@ -3,7 +3,7 @@
 
 package com.botmaker.sdk.internal.config;
 
-import com.botmaker.bot.pools.Claims;
+import com.botmaker.plugin.api.run.RunLocks;
 import com.botmaker.sdk.api.bot.BotSettings;
 import com.botmaker.sdk.api.bot.GameVm;
 import com.botmaker.sdk.api.bot.LaunchChoice;
@@ -83,7 +83,7 @@ public final class InstalledGame {
                 marked(SdkValue.Id.PLACE, values), saved, InstalledGame::runningInstances);
         AutoCapture.Decision decision = AutoCapture.decide(inputs);
         // Before the first click: an instance another run plays is refused here, not fought over.
-        PlaceClaims.toClaim(inputs, decision).ifPresent(instance -> PlaceClaims.claim(instance, Claims::claim));
+        PlaceClaims.toClaim(inputs, decision).ifPresent(instance -> PlaceClaims.claim(instance, RunLocks::take));
         switch (decision) {
             case AutoCapture.Decision.Fixed fixed -> {
                 // The game is launched and restarted where the run plays: the dealt instance, not the author's.

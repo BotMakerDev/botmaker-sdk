@@ -4,6 +4,8 @@
 package com.botmaker.sdk.api.bot;
 
 import com.botmaker.plugin.api.Runs;
+import com.botmaker.plugin.api.run.Lock;
+import com.botmaker.sdk.internal.config.PointerClaims;
 import com.botmaker.sdk.internal.bot.Session;
 import com.botmaker.sdk.internal.config.InstalledGame;
 import com.botmaker.sdk.internal.capture.core.RecordingNativeController;
@@ -143,19 +145,19 @@ class BotSettingsTest {
     void aTakeOverClaimsTheDesktopPointerAndStopsWithWordsWhenAnotherRunHoldsIt() {
         RecordingInput input = new RecordingInput();
         NativeControllerFactory.setForTesting(input);
-        List<String> asked = new ArrayList<>();
-        BotSettings.claimPointerWithForTesting(key -> asked.add(key) && false, key -> fail("nothing was claimed"));
+        List<Lock> asked = new ArrayList<>();
+        BotSettings.claimPointerWithForTesting(lock -> asked.add(lock) && false, lock -> fail("nothing was claimed"));
 
         IllegalStateException refused = assertThrows(IllegalStateException.class,
                 () -> BotSettings.use(onDesktop(true)));
-        assertEquals(List.of("pointer:this-pc/desktop"), asked);
+        assertEquals(List.of(PointerClaims.LOCK), asked);
         assertTrue(refused.getMessage().startsWith("This run now needs the mouse and keyboard, which another run"
                 + " holds"), refused.getMessage());
         assertTrue(refused.getMessage().endsWith("give it a private display or run it alone"));
         assertEquals(0, input.escalations, "nothing is taken over");
         assertFalse(BotSettings.current().takeOver(), "the settings stay as they were");
 
-        BotSettings.claimPointerWithForTesting(key -> asked.add(key), key -> fail("it took over: the pointer is kept"));
+        BotSettings.claimPointerWithForTesting(asked::add, lock -> fail("it took over: the pointer is kept"));
         BotSettings.use(onDesktop(true));
         assertEquals(1, input.escalations, "granted, it takes over");
         BotSettings.use(BotSettings.current().confidence(0.9));
@@ -167,12 +169,12 @@ class BotSettingsTest {
         RecordingInput input = new RecordingInput();
         input.available = false;
         NativeControllerFactory.setForTesting(input);
-        List<String> released = new ArrayList<>();
-        BotSettings.claimPointerWithForTesting(key -> true, released::add);
+        List<Lock> released = new ArrayList<>();
+        BotSettings.claimPointerWithForTesting(lock -> true, released::add);
 
         BotSettings.use(onDesktop(true));
 
-        assertEquals(List.of("pointer:this-pc/desktop"), released, "it still posts its input: another run may take over");
+        assertEquals(List.of(PointerClaims.LOCK), released, "it still posts its input: another run may take over");
     }
 
     @Test

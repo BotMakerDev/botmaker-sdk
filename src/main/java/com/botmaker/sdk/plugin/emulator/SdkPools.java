@@ -5,6 +5,7 @@ package com.botmaker.sdk.plugin.emulator;
 
 import com.botmaker.plugin.api.PoolHolder;
 import com.botmaker.plugin.api.StudioServices;
+import com.botmaker.plugin.api.run.Lock;
 import com.botmaker.plugin.api.run.PluginPool;
 import com.botmaker.plugin.api.run.PoolOffer;
 import com.botmaker.sdk.api.bot.BotSettings;
@@ -83,12 +84,13 @@ public final class SdkPools implements PoolHolder {
             .sharing(AccountPool::runsOf);
 
     /**
-     * What a run dealt {@code place} holds alone: this desktop's pointer when the bot takes over the mouse and keyboard
-     * ({@code RunIn.takeOver}, read from its settings group), so a second such run is no row, and nothing else. A run
-     * whose code turns take-over on later claims the pointer then, in {@code BotSettings.use}, and stops when it is
-     * held: the deal reads what the bot declares, not what its code may do.
+     * The locks a run dealt {@code place} holds: this desktop's pointer when the bot takes over the mouse and keyboard
+     * ({@code RunIn.takeOver}, read from its settings group), so a second such run is no row, and an Android place's
+     * instance, so a lone run there is refused. A run whose code turns take-over on later takes the pointer then, in
+     * {@code BotSettings.use}, and stops when it is held: the deal reads what the bot declares, not what its code may
+     * do.
      */
-    static List<String> heldWith(Place place, StudioServices services) {
+    static List<Lock> heldWith(Place place, StudioServices services) {
         return PointerClaims.heldWith(place, SettingsValue.current(services).takeOver());
     }
 

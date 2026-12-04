@@ -3,7 +3,11 @@
 
 package com.botmaker.sdk.plugin.emulator;
 
+import com.botmaker.plugin.api.run.Lock;
 import com.botmaker.plugin.api.run.PluginPool;
+import com.botmaker.plugin.api.run.Scope;
+import com.botmaker.sdk.internal.config.HostAxis;
+import com.botmaker.sdk.internal.config.PlaceClaims;
 import com.botmaker.plugin.api.run.PoolOffer;
 import com.botmaker.sdk.api.bot.BotSettings;
 import com.botmaker.sdk.api.capture.Place;
@@ -138,14 +142,16 @@ class SdkPoolsTest {
     }
 
     @Test
-    void aRunThatTakesOverThisDesktopHoldsItsPointerAndNoOtherPlaceHoldsOne() {
-        assertEquals(List.of("pointer:this-pc/desktop"), PointerClaims.heldWith(Place.desktop(), true));
-        assertEquals(PointerClaims.KEY, PointerClaims.heldWith(Place.desktop(), true).getFirst());
+    void aRunThatTakesOverThisDesktopHoldsItsPointerAndAnInstanceRunHoldsItsInstance() {
+        assertEquals(List.of(Lock.alone(Scope.of(HostAxis.POINTER, "this-pc"))),
+                PointerClaims.heldWith(Place.desktop(), true));
+        assertEquals(PointerClaims.LOCK, PointerClaims.heldWith(Place.desktop(), true).getFirst());
         assertEquals(List.of(), PointerClaims.heldWith(Place.desktop(), false), "posted input shares this desktop");
         assertEquals(List.of(), PointerClaims.heldWith(Place.privateDisplay(1), true),
                 "a display's pointer is its own");
         assertEquals(List.of(), PointerClaims.heldWith(Place.vm("Win11"), true));
-        assertEquals(List.of(), PointerClaims.heldWith(Place.android("Pixel 9"), true));
+        assertEquals(List.of(PlaceClaims.lock("Pixel 9")), PointerClaims.heldWith(Place.android("Pixel 9"), true),
+                "a lone run on it is refused");
     }
 
     @Test

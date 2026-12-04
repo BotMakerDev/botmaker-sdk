@@ -3,9 +3,10 @@
 
 package com.botmaker.sdk.internal.config;
 
+import com.botmaker.plugin.api.run.Lock;
+import com.botmaker.plugin.api.run.Scope;
 import com.botmaker.sdk.api.capture.CaptureSource;
 import com.botmaker.sdk.api.capture.Place;
-import com.botmaker.sdk.internal.bot.SdkValues;
 import com.botmaker.sdk.internal.capture.AutoCapture;
 import com.botmaker.shared.launch.LaunchSpec;
 import org.junit.jupiter.api.Test;
@@ -32,15 +33,11 @@ class PlaceClaimsTest {
     }
 
     @Test
-    void theKeyIsTheSdkPoolsHoldOfTheInstance() {
-        // RunRegistryTest pins the core's side of the same text, Hold.key over the canonical Place.android.
-        assertEquals("com.botmaker.sdk.api.bot.SdkValue$Id.PLACE", SdkValues.PLACE.id());
-        assertEquals("com.github.BotMakerDev:botmaker-sdk/com.botmaker.sdk.api.bot.SdkValue$Id.PLACE"
-                + "/com.botmaker.sdk.api.capture.Place.android(\"Pixel 10\")", PlaceClaims.key("Pixel 10"));
-        assertEquals("\"a\\\"b\\\\c\\u00e9\"", PlaceClaims.quoted("a\"b\\cé"));
-        assertEquals("com.github.BotMakerDev:botmaker-sdk/com.botmaker.sdk.api.bot.SdkValue$Id.INSTANCE"
-                + "/com.botmaker.sdk.api.capture.Instance.named(\"Pixel 10\")", PlaceClaims.oldKey("Pixel 10"),
-                "an SDK before places holds an instance by this key");
+    void theLockIsTheOneTheSdkPoolsRowOfTheInstanceHolds() {
+        Lock lock = PlaceClaims.lock("Pixel 10");
+        assertEquals(Scope.of(HostAxis.INSTANCE, "Pixel 10"), lock.scope());
+        assertEquals(1, lock.capacity());
+        assertEquals(List.of(lock), PointerClaims.heldWith(Place.android("Pixel 10"), false));
     }
 
     @Test
@@ -61,14 +58,12 @@ class PlaceClaimsTest {
 
     @Test
     void aRefusedClaimStopsTheRunWithWords() {
-        List<String> asked = new ArrayList<>();
-        PlaceClaims.claim("Pixel 10", key -> asked.add(key));
-        assertEquals(List.of(PlaceClaims.key("Pixel 10"), PlaceClaims.oldKey("Pixel 10")), asked);
+        List<Lock> asked = new ArrayList<>();
+        PlaceClaims.claim("Pixel 10", asked::add);
+        assertEquals(List.of(PlaceClaims.lock("Pixel 10")), asked);
 
         IllegalStateException refused = assertThrows(IllegalStateException.class,
-                () -> PlaceClaims.claim("Pixel 10", key -> false));
-        assertThrows(IllegalStateException.class, () -> PlaceClaims.claim("Pixel 10",
-                key -> !key.equals(PlaceClaims.oldKey("Pixel 10"))), "an old SDK's run holds it");
+                () -> PlaceClaims.claim("Pixel 10", lock -> false));
         assertEquals("Pixel 10 is played by another run, or this PC's runs could not be read; stop it, or run on"
                 + " another instance", refused.getMessage());
     }

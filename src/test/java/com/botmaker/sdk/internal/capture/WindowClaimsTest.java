@@ -3,6 +3,9 @@
 
 package com.botmaker.sdk.internal.capture;
 
+import com.botmaker.plugin.api.run.Lock;
+import com.botmaker.plugin.api.run.Scope;
+import com.botmaker.sdk.internal.config.HostAxis;
 import com.botmaker.shared.capture.GenericWindow;
 import com.botmaker.shared.launch.WindowIdentity;
 import org.junit.jupiter.api.AfterEach;
@@ -27,6 +30,11 @@ class WindowClaimsTest {
         return new GenericWindow(id, title, new Rectangle(0, 0, 800, 600), 90, "game.exe");
     }
 
+    /** The lock of this desktop's window {@code id}. */
+    private static Lock of(String id) {
+        return Lock.alone(Scope.of(HostAxis.PC, "this-pc").and(HostAxis.WINDOW, id));
+    }
+
     @AfterEach
     void tearDown() {
         WindowClaims.resetForTesting();
@@ -34,43 +42,43 @@ class WindowClaimsTest {
 
     @Test
     void thePickClaimsItsWindowOnceAndKeepsItWhileItIsOpen() {
-        List<String> asked = new ArrayList<>();
-        WindowClaims.claimWithForTesting(asked::add, key -> {});
+        List<Lock> asked = new ArrayList<>();
+        WindowClaims.claimWithForTesting(asked::add, lock -> {});
 
         assertSame(FIRST, WindowClaims.pick(GAME, List.of(FIRST, SECOND)).orElseThrow());
         assertSame(FIRST, WindowClaims.pick(GAME, List.of(SECOND, FIRST)).orElseThrow());
-        assertEquals(List.of("window:this-pc/3a00007"), asked, "claimed once, not on every capture");
+        assertEquals(List.of(of("3a00007")), asked, "taken once, not on every capture");
     }
 
     @Test
     void aWindowAnotherRunClaimedIsPassedForTheNext() {
-        List<String> asked = new ArrayList<>();
-        WindowClaims.claimWithForTesting(key -> asked.add(key) && !key.endsWith("3a00007"), key -> {});
+        List<Lock> asked = new ArrayList<>();
+        WindowClaims.claimWithForTesting(lock -> asked.add(lock) && !lock.equals(of("3a00007")), lock -> {});
 
         assertSame(SECOND, WindowClaims.pick(GAME, List.of(FIRST, SECOND)).orElseThrow());
-        assertEquals(List.of("window:this-pc/3a00007", "window:this-pc/3c00004"), asked);
+        assertEquals(List.of(of("3a00007"), of("3c00004")), asked);
     }
 
     @Test
     void everyWindowAnotherRunsGivesNoneAndAClosedPickIsReplacedAndFreed() {
-        WindowClaims.claimWithForTesting(key -> false, key -> {});
+        WindowClaims.claimWithForTesting(lock -> false, lock -> {});
         assertEquals(Optional.empty(), WindowClaims.pick(GAME, List.of(FIRST, SECOND)));
 
-        List<String> released = new ArrayList<>();
-        WindowClaims.claimWithForTesting(key -> true, released::add);
+        List<Lock> released = new ArrayList<>();
+        WindowClaims.claimWithForTesting(lock -> true, released::add);
         WindowClaims.pick(GAME, List.of(FIRST));
         assertSame(SECOND, WindowClaims.pick(GAME, List.of(SECOND)).orElseThrow(), "its window closed: pick again");
-        assertEquals(List.of("window:this-pc/3a00007"), released);
+        assertEquals(List.of(of("3a00007")), released);
     }
 
     @Test
     void aClosedPickIsFreedEvenWhenNoOtherWindowIsOpen() {
-        List<String> released = new ArrayList<>();
-        WindowClaims.claimWithForTesting(key -> true, released::add);
+        List<Lock> released = new ArrayList<>();
+        WindowClaims.claimWithForTesting(lock -> true, released::add);
         WindowClaims.pick(GAME, List.of(FIRST));
 
         assertEquals(Optional.empty(), WindowClaims.pick(GAME, List.of()));
-        assertEquals(List.of("window:this-pc/3a00007"), released, "X11 reuses ids: another run's new window may get it");
+        assertEquals(List.of(of("3a00007")), released, "X11 reuses ids: another run's new window may get it");
         WindowClaims.pick(GAME, List.of());
         assertEquals(1, released.size(), "freed once");
     }

@@ -19,6 +19,11 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- What a run holds on this PC is a typed lock (2026-12-04, plan `2026-12-04-params-variants.md` phase 5c): the
+  desktop's pointer `(POINTER=pc)`, an emulator instance `(INSTANCE=name)` and a desktop window `(PC, WINDOW)`,
+  axes of the SDK's `HostAxis`, taken through the contract's `RunLocks`. A run dealt an Android place holds its
+  instance's lock, so a lone run there is refused by the same lock. The instance's old key of an SDK before places is
+  no longer taken.
 - A bot another bot calls no longer takes the caller's place and capture (2026-12-04, plan
   `2026-12-04-params-variants.md` phase 5): the values it runs on when called are kept for it by the top bot, and the
   top run's pool row reaches it through the plugin parameters both have.
