@@ -7,5 +7,6 @@ import com.botmaker.sdk.api.signin.GoogleAccount;
 @Param
 public class Google {
 
+    @SampleBotParam(SampleBotParam.Id.GOOGLE_ACCOUNT)
     public GoogleAccount account() { return GoogleAccount.of("farm@gmail.com"); }
 }

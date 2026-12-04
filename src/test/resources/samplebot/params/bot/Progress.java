@@ -11,19 +11,24 @@ import java.util.List;
 @Facts
 public class Progress {
 
+    @SampleBotParam(SampleBotParam.Id.GOLD)
     @Param.Shown(changes = Param.Changes.DURING_RUN)
     public int gold() { return 0; }
 
+    @SampleBotParam(SampleBotParam.Id.PLAYER)
     @Param.Shown(changes = Param.Changes.DURING_RUN)
     public String player() { return ""; }
 
+    @SampleBotParam(SampleBotParam.Id.SOUND_SHOWN)
     @Param.Shown(changes = Param.Changes.DURING_RUN)
     public boolean soundShown() { return false; }
 
+    @SampleBotParam(SampleBotParam.Id.RESTED)
     @Param.Shown(changes = Param.Changes.DURING_RUN)
     public boolean rested() { return false; }
 
     /** The user's own: each recent app, its row read whole. */
+    @SampleBotParam(SampleBotParam.Id.RECENT_APPS)
     @Param.Shown(changes = Param.Changes.DURING_RUN)
     public List<Shapes.RecentApp> recentApps() { return List.of(); }
 }
