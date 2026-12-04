@@ -5,20 +5,13 @@ package com.botmaker.sdk.internal.params;
 
 import com.botmaker.bot.params.Params;
 import com.botmaker.bot.params.ParamsMemory;
-import com.botmaker.plugin.host.RunParams;
-import com.botmaker.java.grammar.ParamsFitter;
 import com.botmaker.sdk.api.plan.Need;
 import com.botmaker.sdk.api.screens.Answer;
 import com.botmaker.sdk.internal.params.fixture.params.bot.Progress;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.time.Duration;
-import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -26,94 +19,36 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** A run writes its own during-a-run parameters (2026-11-04). */
+/** A run's during-a-run parameters, held for the run (2026-11-04; written to no file since 2026-12-04). */
 class ParamsTest {
 
-    private static final String RELATIVE = "bot/Progress.java";
-    private static final String PACKAGE = "com/botmaker/sdk/internal/params/fixture/params";
-
-    @TempDir
-    Path bot;
-
-    private Path file;
-
     @BeforeEach
-    void aBotWithItsGroup() throws IOException {
-        String source = Files.readString(Path.of("src/test/java", PACKAGE, RELATIVE));
-        file = bot.resolve("src/main/java").resolve(PACKAGE).resolve(RELATIVE);
-        Files.createDirectories(file.getParent());
-        Files.writeString(file, source);
-        Path starting = bot.resolve(ParamsFitter.STARTING).resolve(RELATIVE);
-        Files.createDirectories(starting.getParent());
-        Files.writeString(starting, source);
-        RunParams.startOver(bot);
+    void aNewRun() {
+        ParamsMemory.startOver();
     }
 
     @Test
-    void aSetValueIsReadBackNextRun() throws IOException {
+    void aSetValueIsReadBack() {
         Params.set(Progress::level, 5);
 
         assertEquals(5, Params.get(Progress::level));
-        String written = Files.readString(file);
-        assertTrue(written.contains("return 5;"), written);
-        assertTrue(written.contains("return 10;"), written);
-        String starting = Files.readString(bot.resolve(ParamsFitter.STARTING).resolve(RELATIVE));
-        assertTrue(starting.contains("return 1;"), "a value never reaches the starting copy");
-        assertFalse(Files.exists(file.resolveSibling("Progress.java.tmp")));
     }
 
     @Test
-    void aValueOfAnotherTypeIsRefusedAndNeverWritten() throws IOException {
-        String before = Files.readString(file);
-
+    void aValueOfAnotherTypeIsRefused() {
         assertThrows(IllegalArgumentException.class, () -> Params.set(Progress::level, "System.exit(0)"));
         assertThrows(IllegalArgumentException.class, () -> Params.set(Progress::level, null));
 
-        assertEquals(before, Files.readString(file));
+        assertEquals(1, Params.get(Progress::level));
     }
 
     @Test
-    void valuesOfEveryKindAreSpelled() throws IOException {
-        Params.set(Progress::rank, Progress.Rank.HIGH);
-        Params.set(Progress::open, true);
-        Params.set(Progress::rest, Duration.ofSeconds(30));
-
-        String written = Files.readString(file);
-        assertTrue(written.contains("Rank.HIGH"), written);
-        assertTrue(written.contains("return true;"), written);
-        assertTrue(written.contains("Duration.ofMillis(30000L)"), written);
-    }
-
-    @Test
-    void anUnwritableValueStaysInMemory() throws IOException {
-        String before = Files.readString(file);
+    void aValueNoPluginSpellsIsHeld() {
         Object value = new Object();
 
         Params.set(Progress::unspellable, value);
 
         assertEquals(value, Params.get(Progress::unspellable));
-        assertEquals(before, Files.readString(file));
-    }
-
-    /** Text a run read off a game is never written as Java, under a type that takes its source elsewhere. */
-    @Test
-    void aRunsTextIsNeverWrittenAsJava() throws IOException {
-        String before = Files.readString(file);
-        Params.Of<Progress, Object> sources = Progress::sources;
-
-        Params.set(sources, List.of("System.exit(0)"));
-
-        assertEquals(before, Files.readString(file));
-    }
-
-    @Test
-    void aMissingFileLeavesTheValueInMemory() throws IOException {
-        Files.delete(file);
-        Files.delete(bot.resolve(ParamsFitter.STARTING).resolve(RELATIVE));
-
-        Params.set(Progress::level, 9);
-
-        assertEquals(9, Params.get(Progress::level));
     }
 
     @Test

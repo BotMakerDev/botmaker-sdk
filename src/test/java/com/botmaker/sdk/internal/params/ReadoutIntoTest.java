@@ -3,10 +3,8 @@
 
 package com.botmaker.sdk.internal.params;
 
-import com.botmaker.java.grammar.ParamsFitter;
 import com.botmaker.bot.params.Params;
 import com.botmaker.bot.params.ParamsMemory;
-import com.botmaker.plugin.host.RunParams;
 import com.botmaker.sdk.api.plan.Need;
 import com.botmaker.sdk.api.screens.Answer;
 import com.botmaker.sdk.api.screens.Condition;
@@ -18,11 +16,7 @@ import com.botmaker.sdk.internal.screens.ScreenMaps;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -33,20 +27,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 /** A readout that names a fact, {@code Readout.into(Wallet::coins)}, is read into it as the fact's type says. */
 class ReadoutIntoTest {
 
-    private static final String GROUP = "com/botmaker/sdk/internal/params/fixture/params/bot/Wallet.java";
-
-    @TempDir
-    Path bot;
-
     @BeforeEach
-    void aBotWithItsFacts() throws IOException {
-        String source = Files.readString(Path.of("src/test/java", GROUP));
-        for (Path file : List.of(bot.resolve("src/main/java").resolve(GROUP),
-                bot.resolve(ParamsFitter.STARTING).resolve("bot/Wallet.java"))) {
-            Files.createDirectories(file.getParent());
-            Files.writeString(file, source);
-        }
-        RunParams.startOver(bot);
+    void aBotWithItsFacts() {
+        ParamsMemory.startOver();
         ParamsMemory.clock(() -> Instant.parse("2026-11-06T10:00:00Z").toEpochMilli());
         ScreenMaps.use(ScreenGraph.ofScreens(Map.of("SHOP", new Screens.Shop())));
     }
@@ -55,7 +38,7 @@ class ReadoutIntoTest {
     void noMapLeft() {
         RunFacts.use(List.of(), (constant, fields) -> Optional.empty());
         ScreenMaps.use(null);
-        RunParams.startOver(bot);
+        ParamsMemory.startOver();
     }
 
     @Test
@@ -71,17 +54,6 @@ class ReadoutIntoTest {
         assertEquals(Optional.of(false), Params.known(Wallet::sale), "a boolean whether anything shows");
         assertEquals(Optional.of(ROWS), Params.known(Wallet::recent), "a List of a shape every row, in order");
         assertEquals(Optional.of(ROWS.getFirst()), Params.known(Wallet::last), "a shape the first row");
-    }
-
-    @Test
-    void aListOfShapesIsKeptInTheBotsPrivateParams() throws IOException {
-        RunFacts.use(List.of(Wallet.class), (constant, fields) -> Optional.of(Map.of("recent", ROWS)));
-
-        RunFacts.seen("SHOP");
-
-        String kept = Files.readString(bot.resolve("src/main/java").resolve(GROUP));
-        assertEquals(true, kept.contains("new Shapes.Visit(\"Sword x Staff\", \"Today\")")
-                && kept.contains("new Shapes.Visit(\"Chrome\", \"\")"), kept);
     }
 
     @Test
@@ -105,7 +77,7 @@ class ReadoutIntoTest {
         RunFacts.seen("SHOP");
         assertEquals(Answer.YES, visited.answer(), "a row's app is the owner's text, stripped");
 
-        RunParams.startOver(bot);
+        ParamsMemory.startOver();
         RunFacts.use(List.of(Wallet.class), (constant, fields) -> Optional.of(Map.of("recent", List.of(),
                 "owner", List.of("Chrome"))));
         RunFacts.seen("SHOP");

@@ -35,8 +35,8 @@ import java.util.Set;
 /**
  * The running bot's {@link Facts} read off the app (2026-11-04, renamed from {@code GameFacts} on 2026-11-06: a bot
  * need not be a game): each fact a screen's readout names, {@code Readout.into(Progress::gold)}, read on the frame
- * its screen is seen, when its value is unknown or stale. Each value read is a parameter's value like any other
- * (plugin-host's {@code RunParams}). A fact that cannot be read is left as it was; only a stop goes on.
+ * its screen is seen, when its value is unknown or stale. Each value read is a parameter's value like any other,
+ * held by bot-api's {@code ParamsMemory} for the run. A fact that cannot be read is left as it was; only a stop goes on.
  */
 public final class RunFacts {
 

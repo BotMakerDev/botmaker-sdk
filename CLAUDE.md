@@ -7,8 +7,8 @@ The sibling **botmaker-studio** app (`../botmaker-studio`) loads it as a plugin 
 classpath and never depends on it. The SDK depends on **botmaker-shared** (`../botmaker-shared`,
 cross-platform native window plumbing), **botmaker-session**, the contract (`botmaker-studio-api`, at
 `compile` so a bot has `@Param` and `@SdkValue`'s `@ManagedMarker`), **botmaker-plugin-basics**,
-**botmaker-plugin-host** and **botmaker-java**, which brings JDT (2026-11-04: a during-a-run parameter bot-api's `Params` keeps is
-written through the value grammar, in the bot's own JVM, by plugin-host's `RunParams`, bot-api's `ParamsWriter`) and, for its plugin half only, **botmaker-plugin-toolkit**.
+**botmaker-plugin-host** and **botmaker-java**, which brings JDT (a call's values are spelled as Java through the value
+grammar, in the bot's own JVM, by plugin-host's `RunSpeller`, bot-api's `ValueSpeller`) and, for its plugin half only, **botmaker-plugin-toolkit**.
 
 This file states what is true now. How it got here — the generated sources, `activities.json`, `Wire`,
 `capture.json`, the seeds, the codecs, and every dated section this file carried until 2026-09-28 — is in

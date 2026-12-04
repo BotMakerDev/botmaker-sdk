@@ -3,10 +3,8 @@
 
 package com.botmaker.sdk.internal.params;
 
-import com.botmaker.java.grammar.ParamsFitter;
 import com.botmaker.bot.params.Params;
 import com.botmaker.bot.params.ParamsMemory;
-import com.botmaker.plugin.host.RunParams;
 import com.botmaker.sdk.api.plan.Need;
 import com.botmaker.sdk.api.screens.Answer;
 import com.botmaker.sdk.api.screens.Condition;
@@ -19,11 +17,7 @@ import com.botmaker.sdk.internal.screens.ScreenMaps;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -35,24 +29,11 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 /** {@link Need} answers in three, over a bot's parameters and its facts. */
 class NeedTest {
 
-    private static final String PACKAGE = "com/botmaker/sdk/internal/params/fixture/params";
-
-    @TempDir
-    Path bot;
-
     private final AtomicLong now = new AtomicLong(1_000_000L);
 
     @BeforeEach
-    void aBotWithItsGroups() throws IOException {
-        for (String group : List.of("bot/Progress.java", "bot/Hero.java")) {
-            String source = Files.readString(Path.of("src/test/java", PACKAGE, group));
-            for (Path root : List.of(bot.resolve("src/main/java").resolve(PACKAGE), bot.resolve(ParamsFitter.STARTING))) {
-                Path file = root.resolve(group);
-                Files.createDirectories(file.getParent());
-                Files.writeString(file, source);
-            }
-        }
-        RunParams.startOver(bot);
+    void aBotWithItsGroups() {
+        ParamsMemory.startOver();
         ParamsMemory.clock(now::get);
         ScreenMaps.use(ScreenGraph.ofScreens(Map.of("HOME", new Screens.Home())));
         RunFacts.use(List.of(Hero.class, Veteran.class), (constant, fields) -> Optional.empty());
@@ -62,7 +43,7 @@ class NeedTest {
     void noMapLeft() {
         RunFacts.use(List.of(), (constant, fields) -> Optional.empty());
         ScreenMaps.use(null);
-        RunParams.startOver(bot);
+        ParamsMemory.startOver();
     }
 
     @Test

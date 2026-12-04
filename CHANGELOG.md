@@ -19,6 +19,9 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- A fact read or a value set during a run is kept for the run only (2026-12-04): nothing writes it into the bot's
+  `params/` any more (plugin-host's `RunParams` is gone).
+
 - **A call can set a called bot's parameter to a value of the SDK's types** (2026-12-03), such as
   `Bots.googleSignOut().account(me)`.
 

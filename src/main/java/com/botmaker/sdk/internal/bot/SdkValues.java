@@ -277,8 +277,7 @@ public final class SdkValues implements ValueHolder {
 
     /**
      * What a run runs — {@code public Plan plan()} in the SDK's parameter group, one of the {@code Plans}, read by
-     * {@code Bot.run} by its mark. Like each parameter below, the host writes it there and in {@code starting-params/}
-     * on bind.
+     * {@code Bot.run} by its mark. Like each parameter below, the host writes it there on bind.
      */
     public static final ManagedParam<Plan> PLAN = ManagedValue.param(SdkValue.Id.PLAN)
             .in(SdkValue.Holder.RUNNING)

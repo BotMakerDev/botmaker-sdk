@@ -5,8 +5,6 @@ package com.botmaker.sdk.internal.params;
 
 import com.botmaker.bot.params.Params;
 import com.botmaker.bot.params.ParamsMemory;
-import com.botmaker.plugin.host.RunParams;
-import com.botmaker.java.grammar.ParamsFitter;
 import com.botmaker.sdk.api.plan.Need;
 import com.botmaker.sdk.api.screens.Answer;
 import com.botmaker.sdk.internal.config.ParamGroups;
@@ -22,11 +20,7 @@ import com.botmaker.sdk.internal.screens.ScreenMaps;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
 
-import java.io.IOException;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -45,31 +39,16 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class RunFactsTest {
 
-    private static final String PACKAGE = "com/botmaker/sdk/internal/params/fixture/params";
     private static final Instant NOW = Instant.parse("2026-11-04T10:00:00Z");
     private static final Map<String, List<String>> SHOWN = Map.of("level", List.of("Lv 12"),
             "player", List.of("Fire mage"));
 
-    @TempDir
-    Path bot;
-
     private final AtomicLong now = new AtomicLong(NOW.toEpochMilli());
     private final List<List<String>> reads = new ArrayList<>();
-    private Path heroFile;
 
     @BeforeEach
-    void aBotWithItsFacts() throws IOException {
-        for (String group : List.of("bot/Hero.java", "bot/Veteran.java", "bot/Wallet.java")) {
-            String source = Files.readString(Path.of("src/test/java", PACKAGE, group));
-            Path file = bot.resolve("src/main/java").resolve(PACKAGE).resolve(group);
-            Files.createDirectories(file.getParent());
-            Files.writeString(file, source);
-            Path starting = bot.resolve(ParamsFitter.STARTING).resolve(group);
-            Files.createDirectories(starting.getParent());
-            Files.writeString(starting, source);
-        }
-        heroFile = bot.resolve("src/main/java").resolve(PACKAGE).resolve("bot/Hero.java");
-        RunParams.startOver(bot);
+    void aBotWithItsFacts() {
+        ParamsMemory.startOver();
         ParamsMemory.clock(now::get);
         ScreenMaps.use(ScreenGraph.ofScreens(Map.of("HOME", new Screens.Home(), "SHOP", new Screens.Shop())));
         showing(Optional.of(SHOWN));
@@ -79,7 +58,7 @@ class RunFactsTest {
     void noMapLeft() {
         RunFacts.use(List.of(), (constant, fields) -> Optional.empty());
         ScreenMaps.use(null);
-        RunParams.startOver(bot);
+        ParamsMemory.startOver();
     }
 
     private void showing(Optional<? extends Map<String, ? extends List<?>>> look) {
@@ -128,15 +107,13 @@ class RunFactsTest {
     }
 
     @Test
-    void theSameValueReadAgainSoonIsFreshThoughNotWritten() throws IOException, NoSuchMethodException {
+    void theSameValueReadAgainSoonIsFresh() throws NoSuchMethodException {
         RunFacts.seen("HOME");
         now.addAndGet(10_000);
         RunFacts.readAgain("HOME", Set.of(Hero.class.getMethod("level")));
 
         assertEquals(Optional.of(NOW.plusSeconds(10)), RunFacts.readAt(Hero.class.getMethod("level")),
                 "the run knows the second reading's time");
-        assertTrue(Files.readString(heroFile).contains("@Param.Kept(at = \"2026-11-04T10:00:00Z\")"),
-                "the file keeps the first: only a time would change");
     }
 
     @Test
@@ -153,14 +130,12 @@ class RunFactsTest {
     }
 
     @Test
-    void forgetRemovesTheValue() throws IOException {
+    void forgetRemovesTheValue() {
         Params.set(Hero::level, 9);
-        String written = Files.readString(heroFile);
-        assertTrue(written.contains("return 9;") && written.contains("Param.Kept"), written);
+        assertEquals(Optional.of(9), Params.known(Hero::level));
 
         Params.forget(Hero::level);
 
-        // The writer resets nothing on disk any more (no starting copy to reset from): the run just stops knowing it.
         assertEquals(Optional.empty(), Params.known(Hero::level));
     }
 
@@ -215,13 +190,11 @@ class RunFactsTest {
     }
 
     @Test
-    void aReadValueIsWrittenWithItsTime() throws IOException {
+    void aReadValueIsKeptWithItsTime() throws NoSuchMethodException {
         RunFacts.seen("HOME");
 
-        String written = Files.readString(heroFile);
-        assertTrue(written.contains("return 12;"), written);
-        assertTrue(written.contains("@Param.Kept(at = \"2026-11-04T10:00:00Z\")"), written);
-        assertTrue(written.contains("Kind.FIRE_MAGE"), written);
+        assertEquals(Optional.of(12), Params.known(Hero::level));
+        assertEquals(Optional.of(NOW), RunFacts.readAt(Hero.class.getMethod("level")));
     }
 
     /** Wallet's coins is fed by the shop's readout: it is read there, never on the home screen. */
