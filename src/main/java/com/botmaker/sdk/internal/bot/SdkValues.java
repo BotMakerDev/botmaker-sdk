@@ -328,7 +328,6 @@ public final class SdkValues implements ValueHolder {
             .in(SdkValue.Holder.GAME)
             .startsAs(SdkValues::automaticCapture)
             .shown("The game's window: where the bot reads pixels from")
-            .followsCaller()
             .because("This is where the bot reads pixels from. Choose it in the Runner or in Project ▸ Parameters.");
 
     /**
@@ -344,7 +343,6 @@ public final class SdkValues implements ValueHolder {
             .startsAs(SdkValues::noPlace)
             .shown("Where this run plays")
             .when(SdkValues::playsSomewhere)
-            .followsCaller()
             .because("This is where the bot plays. Several runs at once are each given their own place.");
 
     /**
