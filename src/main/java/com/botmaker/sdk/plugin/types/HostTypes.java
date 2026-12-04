@@ -14,6 +14,7 @@ import com.botmaker.sdk.plugin.emulator.host.HostAccounts;
 import com.botmaker.sdk.plugin.emulator.host.HostGames;
 import com.botmaker.sdk.plugin.emulator.host.HostKnown;
 import com.botmaker.sdk.plugin.emulator.host.HostLabels;
+import com.botmaker.sdk.plugin.emulator.host.HostWorlds;
 import com.botmaker.sdk.plugin.emulator.host.HostSecrets;
 import com.botmaker.sdk.plugin.emulator.host.HostSettings;
 
@@ -37,8 +38,16 @@ public final class HostTypes implements TypeHolder {
     @Override
     public List<ComponentType<?>> components() {
         return List.of(SETTINGS, SETTING, GAMES, GAME, ACCOUNTS, ACCOUNT, LABELS, LABEL, KNOWN, KNOWN_PLAIN,
-                KNOWN_ALIASED, KNOWN_LINKED, KNOWN_ENTRY, SECRETS, SECRET, DONE, DONE_ROW, WINDOWS, WINDOW, GOOGLE_READS, GOOGLE_READ);
+                KNOWN_ALIASED, KNOWN_LINKED, KNOWN_ENTRY, SECRETS, SECRET, DONE, DONE_ROW, WINDOWS, WINDOW, GOOGLE_READS, GOOGLE_READ,
+                WORLDS, WORLD);
     }
+
+    /** The launch targets that share a world ({@code SdkHostValues.WORLDS}). */
+    public static final DeclaredCall<HostWorlds> WORLDS = ComponentType.part(HostWorlds.class)
+            .writtenAsEach(HostWorlds::of, HostWorlds::list);
+
+    public static final DeclaredCall<HostWorlds.Member> WORLD = ComponentType.part(HostWorlds.Member.class)
+            .writtenAsRecord();
 
     /** The windows the runs picked for their games, which a run writes ({@code AutoPicks}). */
     public static final DeclaredCall<HostWindows> WINDOWS = ComponentType.part(HostWindows.class)

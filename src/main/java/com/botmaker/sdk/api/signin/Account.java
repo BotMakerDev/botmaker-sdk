@@ -5,6 +5,7 @@ package com.botmaker.sdk.api.signin;
 
 import com.botmaker.plugin.api.value.Link;
 import com.botmaker.sdk.api.capture.Place;
+import com.botmaker.bot.keys.Key;
 import com.botmaker.bot.secrets.Secret;
 
 import java.util.Locale;
@@ -25,8 +26,11 @@ import java.util.Optional;
  * }</pre>
  *
  * <p>Its password is never in it: {@link #password()} names the secret this PC keeps for it.
+ *
+ * <p>It is the run's identity ({@link Key.Identity}): a world's session is one identity by default, {@link #none()} is
+ * none, and the host keeps only a hash of the account's written value, never its login.
  */
-public final class Account {
+public final class Account implements Key.Identity {
 
     /** What kind of account it is, as the book files it. */
     public enum Kind {

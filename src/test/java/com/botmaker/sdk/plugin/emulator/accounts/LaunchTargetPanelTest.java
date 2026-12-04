@@ -4,6 +4,8 @@
 package com.botmaker.sdk.plugin.emulator.accounts;
 
 import com.botmaker.sdk.plugin.emulator.AccountPool;
+import com.botmaker.sdk.plugin.emulator.host.HostWorlds;
+import com.botmaker.sdk.plugin.emulator.worlds.Worlds;
 import com.botmaker.shared.emulator.config.AccountRecord;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
@@ -56,10 +58,28 @@ class LaunchTargetPanelTest extends ApplicationTest {
         stage.show();
     }
 
+    private final List<String> linked = new ArrayList<>();
+
     private void show(AccountsListModel.Row row) {
-        interact(() -> root.getChildren().setAll(LaunchTargetPanel.of(GAME, row, BOOK, PC, Optional.empty(),
-                new LaunchTargetPanel.Actions(saved::add, () -> {}, () -> {}, () -> {}))));
+        LaunchTargetPanel.World world = new LaunchTargetPanel.World(Worlds.of(HostWorlds.none(), GAME),
+                LaunchTargetPanel.otherTargets(GAME, BOOK, List.of(GAME, "pc-app:game.exe")));
+        interact(() -> root.getChildren().setAll(LaunchTargetPanel.of(GAME, row, BOOK, PC, Optional.empty(), world,
+                new LaunchTargetPanel.Actions(saved::add, () -> {}, () -> {}, () -> {}, linked::add, () -> {}))));
         WaitForAsyncUtils.waitForFxEvents();
+    }
+
+    @Test
+    void linkAsksForTheTargetPicked() {
+        show(null);
+        Button link = lookup("#lt-world-link").queryButton();
+        assertTrue(link.isDisabled(), "no target picked yet");
+        assertTrue(lookup("#lt-world-unlink").tryQuery().isEmpty(), "a world of one has nothing to unlink");
+        ComboBox<String> other = lookup("#lt-world-other").query();
+        assertFalse(other.getItems().contains(GAME), "never the target itself");
+        interact(() -> other.setValue("pc-app:game.exe"));
+        clickOn(link);
+
+        assertEquals(List.of("pc-app:game.exe"), linked);
     }
 
     @Test

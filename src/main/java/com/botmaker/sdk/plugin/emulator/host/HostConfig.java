@@ -247,6 +247,25 @@ public final class HostConfig {
         });
     }
 
+    /** The worlds of this PC's launch targets; none kept when they cannot be read. */
+    public static HostWorlds worlds(StudioServices services) {
+        return read(services, SdkHostValues.WORLDS, HostWorlds.class, HostWorlds.none());
+    }
+
+    /**
+     * Changes the worlds by {@code edit}, read and written under one lock; one step of this PC's undo named
+     * {@code label}.
+     *
+     * @return why the host refused, or empty
+     */
+    public static Optional<String> changeWorlds(StudioServices services, String label,
+                                                UnaryOperator<HostWorlds> edit) {
+        return step(services, label, () -> {
+            HostWorlds before = worlds(services);
+            return write(services, SdkHostValues.WORLDS, HostWorlds.class, before, edit.apply(before));
+        });
+    }
+
     /** The instances renamed on this PC, each row old key → new key ({@link InstanceRenames}). */
     public static HostLabels renames(StudioServices services) {
         return read(services, SdkHostValues.INSTANCE_RENAMES, HostLabels.class, HostLabels.none());

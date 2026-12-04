@@ -18,6 +18,7 @@ import com.botmaker.sdk.plugin.assist.SdkCompanions;
 import com.botmaker.sdk.plugin.view.SdkStatusViews;
 import com.botmaker.sdk.plugin.view.SdkViews;
 import com.botmaker.sdk.plugin.emulator.SdkPools;
+import com.botmaker.sdk.plugin.emulator.SdkStarts;
 import com.botmaker.sdk.plugin.emulator.host.HostIds;
 import com.botmaker.sdk.plugin.emulator.host.SdkHostValues;
 import com.botmaker.sdk.plugin.emulator.host.UsedBy;
@@ -104,7 +105,8 @@ public final class SdkPlugin extends DeclaredPlugin {
                 .views(SdkViews.class)
                 .statusViews(SdkStatusViews.class)
                 .reopen(SdkWindows.class)
-                .pools(SdkPools.class));
+                .pools(SdkPools.class)
+                .starts(SdkStarts.class));
     }
 
     /** Whether the window-doubt picker listens to this project's runs: in a process with a screen only. */

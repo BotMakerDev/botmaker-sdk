@@ -7,18 +7,23 @@ import com.botmaker.plugin.toolkit.Styles;
 import com.botmaker.plugin.api.StyleClasses;
 import com.botmaker.sdk.plugin.emulator.AccountPool;
 import com.botmaker.sdk.plugin.emulator.window.Look;
+import com.botmaker.sdk.plugin.emulator.worlds.Worlds;
 import com.botmaker.shared.emulator.config.AccountRecord;
 import javafx.geometry.Pos;
+import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.TextField;
 import javafx.scene.layout.HBox;
+import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
 
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -36,16 +41,32 @@ final class LaunchTargetPanel {
     /** What Add or Save asks: {@code next} in place of the account {@code was} keys, {@code null} for a new one. */
     record Edit(AccountRecord.Key was, AccountRecord next) {}
 
-    /** What the panel's buttons ask of the window. */
-    record Actions(Consumer<Edit> save, Runnable setPassword, Runnable forgetPassword, Runnable remove) {}
+    /** What the panel's buttons ask of the window: {@code link} takes the other target to link. */
+    record Actions(Consumer<Edit> save, Runnable setPassword, Runnable forgetPassword, Runnable remove,
+                   Consumer<String> link, Runnable unlink) {}
+
+    /** The target's world and the other launch targets it may be linked to. */
+    record World(Worlds.World world, List<String> others) {}
+
+    /** The launch targets but {@code target}: the book's and the open bot's, each once, in that order. */
+    static List<String> otherTargets(String target, List<AccountRecord> book, List<String> botTargets) {
+        Set<String> out = new LinkedHashSet<>();
+        book.stream().filter(account -> account.kind() == AccountRecord.Kind.LAUNCH_TARGET)
+                .map(AccountRecord::target).forEach(out::add);
+        out.addAll(botTargets);
+        out.remove(target);
+        out.remove("");
+        return List.copyOf(out);
+    }
 
     /**
      * The panel for {@code row}'s account of {@code target}, or for a new one when {@code row} is null.
      *
      * @param warning what the list's ⚠ says of the row, shown above the links
+     * @param world   the target's world, shown below the account
      */
     static VBox of(String target, AccountsListModel.Row row, List<AccountRecord> book, AccountPool.Pc pc,
-                   Optional<String> warning, Actions actions) {
+                   Optional<String> warning, World world, Actions actions) {
         AccountRecord account = row == null ? null : row.account();
         AccountRecord.Key was = account == null ? null : account.key();
         VBox panel = new VBox(6);
@@ -146,7 +167,42 @@ final class LaunchTargetPanel {
             buttons.getChildren().add(remove);
         }
         panel.getChildren().add(buttons);
+        panel.getChildren().addAll(worldPart(target, world, actions));
         return panel;
+    }
+
+    /**
+     * The World part: the targets that share this one's accounts and data, a pick of another to link, and Unlink for a
+     * world of several (plan {@code 2026-12-04-params-variants.md} phase 5d).
+     */
+    private static List<Node> worldPart(String target, World world, Actions actions) {
+        List<String> shared = world.world().targets().stream().filter(each -> !each.equals(target)).toList();
+        Label with = Look.line(shared.isEmpty() ? "Its own world" : "Shares its world with " + String.join(", ", shared));
+        with.setId("lt-world");
+        with.setWrapText(true);
+
+        ComboBox<String> other = new ComboBox<>();
+        other.setId("lt-world-other");
+        other.getItems().setAll(world.others().stream().filter(each -> !shared.contains(each)).toList());
+        other.setPromptText("Another launch target");
+        other.setMaxWidth(Double.MAX_VALUE);
+        Button link = new Button("Link");
+        link.setId("lt-world-link");
+        link.disableProperty().bind(other.valueProperty().isNull());
+        link.setOnAction(e -> actions.link().accept(other.getValue()));
+        HBox linking = new HBox(6, other, link);
+        linking.setAlignment(Pos.CENTER_LEFT);
+        HBox.setHgrow(other, Priority.ALWAYS);
+        if (!shared.isEmpty()) {
+            Button unlink = new Button("Unlink");
+            unlink.setId("lt-world-unlink");
+            unlink.setOnAction(e -> actions.unlink().run());
+            linking.getChildren().add(unlink);
+        }
+        return List.of(Look.cap("World"), with, linking,
+                Look.muted("Linked launch targets share accounts and what runs learn of the game, and one session of"
+                        + " the world admits " + world.world().capacity() + " run" + (world.world().capacity() == 1 ? ""
+                        : "s") + " at a time."));
     }
 
     private static <T> void cells(ComboBox<T> pick, Function<T, String> said) {

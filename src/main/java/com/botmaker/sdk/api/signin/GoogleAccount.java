@@ -3,6 +3,7 @@
 
 package com.botmaker.sdk.api.signin;
 
+import com.botmaker.bot.keys.Key;
 import com.botmaker.bot.secrets.Secret;
 
 /**
@@ -14,8 +15,11 @@ import com.botmaker.bot.secrets.Secret;
  *
  * <p>Its password is never in it: {@link #password()} names the secret this PC keeps for it, the same one the book's
  * {@code Account.google(login)} names.
+ *
+ * <p>It is the run's identity ({@link Key.Identity}): a world's session is one identity by default, the bot's first
+ * such parameter, and {@link #none()} is none. The host keeps only a hash of the value as written.
  */
-public final class GoogleAccount {
+public final class GoogleAccount implements Key.Identity {
 
     private static final GoogleAccount NONE = new GoogleAccount("");
 

@@ -19,6 +19,12 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- Worlds (2026-12-05, plan `2026-12-04-params-variants.md` phase 5d): launch targets that share accounts and data are
+  one world, kept as this PC's value `WORLDS` beside the account book, and linked or unlinked in the Accounts window's
+  launch-target panel. A run's scope is its world (`GameAxis.WORLD`), and it holds the world's session lock: the world
+  and the rule's keys, the run's identity by default (`Account` and `GoogleAccount` are now `Key.Identity`s, and a
+  `none()` value is no identity), one run per session unless the rule admits more. A key is any type the bot's author
+  makes, so the SDK knows no server.
 - What a run holds on this PC is a typed lock (2026-12-04, plan `2026-12-04-params-variants.md` phase 5c): the
   desktop's pointer `(POINTER=pc)`, an emulator instance `(INSTANCE=name)` and a desktop window `(PC, WINDOW)`,
   axes of the SDK's `HostAxis`, taken through the contract's `RunLocks`. A run dealt an Android place holds its

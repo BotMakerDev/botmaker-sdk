@@ -50,7 +50,9 @@ public @interface SdkHostValue {
         /** The second step a Google sign-in follows for an account that picks none of its own. */
         DEFAULT_VERIFICATION,
         /** The secrets this PC keeps, by name and kind, never a value (2026-11-17). */
-        SECRETS
+        SECRETS,
+        /** The launch targets that share a world, and each world's session rule (2026-12-05). */
+        WORLDS
     }
 
     /**

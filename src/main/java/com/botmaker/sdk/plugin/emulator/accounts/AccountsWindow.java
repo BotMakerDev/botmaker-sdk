@@ -13,6 +13,8 @@ import com.botmaker.bot.secrets.Secret;
 import com.botmaker.sdk.plugin.emulator.AccountPool;
 import com.botmaker.sdk.plugin.emulator.host.HostBook;
 import com.botmaker.sdk.plugin.emulator.host.HostConfig;
+import com.botmaker.sdk.plugin.emulator.host.HostWorlds;
+import com.botmaker.sdk.plugin.emulator.worlds.Worlds;
 import com.botmaker.sdk.plugin.emulator.host.HostIds;
 import com.botmaker.sdk.plugin.emulator.host.KeptSecrets;
 import com.botmaker.sdk.plugin.emulator.host.SecretKind;
@@ -82,6 +84,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
 
 /**
@@ -127,6 +130,8 @@ public final class AccountsWindow {
     private AccountRecord.Kind kind;
     private List<AccountsListModel.Row> all = List.of();
     private List<AccountRecord> book = List.of();
+    /** The worlds of the launch targets, as last read. */
+    private HostWorlds worlds = HostWorlds.none();
     private boolean storeAvailable;
     /** The book's default verification, as last read. */
     private Verification byDefault = Verification.FIRST_DEFAULT;
@@ -344,13 +349,14 @@ public final class AccountsWindow {
             return new Read(now, known, AccountsListModel.rows(known, HostBook.onInstances(config, now.keys()),
                     HostBook.held(config), remembered), available, method, Set.copyOf(keys), here,
                     pcRead.map(pc -> AccountsListModel.warnings(known, pc)).orElse(Map.of()),
-                    botTargets(services));
+                    botTargets(services), HostConfig.worlds(services));
         }, done -> {
             if (read != reads) return;
             found = done.found();
             pc = done.pc();
             warnings = done.warnings();
             botTargets = done.botTargets();
+            worlds = done.worlds();
             book = done.book();
             all = done.rows();
             storeAvailable = done.storeAvailable();
@@ -364,7 +370,8 @@ public final class AccountsWindow {
 
     private record Read(Found found, List<AccountRecord> book, List<AccountsListModel.Row> rows,
                         boolean storeAvailable, Verification byDefault, Set<AccountRecord.Key> keyed,
-                        AccountPool.Pc pc, Map<AccountRecord.Key, String> warnings, List<String> botTargets) {
+                        AccountPool.Pc pc, Map<AccountRecord.Key, String> warnings, List<String> botTargets,
+                        HostWorlds worlds) {
     }
 
     /**
@@ -547,7 +554,7 @@ public final class AccountsWindow {
      */
     private void launchTargetDetail(AccountsListModel.Row row) {
         AccountsListModel.Row of = adding != null ? null : row;
-        List<Object> state = Arrays.asList(of, adding, book, pc, warnings);
+        List<Object> state = Arrays.asList(of, adding, book, pc, warnings, worlds);
         if (state.equals(shownLaunch)) return;
         shownLaunch = state;
         shown = null;
@@ -557,8 +564,23 @@ public final class AccountsWindow {
         rest.getChildren().clear();
         String target = of == null ? adding : of.account().target();
         Optional<String> warned = of == null ? Optional.empty() : Optional.ofNullable(warnings.get(of.account().key()));
-        top.getChildren().setAll(LaunchTargetPanel.of(target, of, book, pc, warned, new LaunchTargetPanel.Actions(
-                this::keepLaunchTarget, () -> setSecret(of), () -> forgetSecret(of), () -> remove(of))));
+        LaunchTargetPanel.World world = new LaunchTargetPanel.World(Worlds.of(worlds, target),
+                LaunchTargetPanel.otherTargets(target, book, botTargets));
+        top.getChildren().setAll(LaunchTargetPanel.of(target, of, book, pc, warned, world, new LaunchTargetPanel.Actions(
+                this::keepLaunchTarget, () -> setSecret(of), () -> forgetSecret(of), () -> remove(of),
+                other -> changeWorlds("Link " + other + " to " + target, all -> Worlds.link(all, target, other)),
+                () -> changeWorlds("Unlink " + target, all -> Worlds.unlink(all, target)))));
+    }
+
+    /** Link or Unlink: the worlds changed by {@code edit}, as one step of this PC's undo named {@code label}. */
+    private void changeWorlds(String label, UnaryOperator<HostWorlds> edit) {
+        Async.load("accounts-worlds", () -> HostConfig.changeWorlds(services, label, edit), refused -> {
+            say(refused.map(why -> "The worlds were not changed: " + why).orElse(label + "."));
+            load();
+        }, failed -> {
+            say("The worlds were not changed: " + failed);
+            load();
+        });
     }
 
     /**

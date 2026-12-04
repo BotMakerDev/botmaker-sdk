@@ -91,12 +91,19 @@ public final class SdkHostValues implements ValueHolder {
             .because("These are the secrets this PC keeps, by name and kind, never a value: only this PC's"
                     + " credential store holds that. Add one from a secret's picker.");
 
+    public static final ManagedMethod<HostWorlds> WORLDS = ManagedValue.method(SdkHostValue.Id.WORLDS)
+            .in(SdkHostValue.Holder.ACCOUNTS)
+            .holds(HostWorlds.class, HostWorlds.none())
+            .because("These are the launch targets that share a world, and what one session of each world is."
+                    + " Change them in the Accounts window.");
+
     private SdkHostValues() {}
 
     @Override
     public List<ManagedValue<?>> values() {
         return List.of(EMULATOR_SETTINGS, EMULATOR_GAMES, INSTANCE_SETTINGS, INSTANCE_GAMES, INSTANCE_TAGS,
-                INSTANCE_USED_BY, INSTANCE_RENAMES, ACCOUNTS, BOOK, DEFAULT_VERIFICATION, SECRETS, DoneRecords.VALUE,
+                INSTANCE_USED_BY, INSTANCE_RENAMES, ACCOUNTS, BOOK, DEFAULT_VERIFICATION, SECRETS, WORLDS,
+                DoneRecords.VALUE,
                 AutoPicks.VALUE, GoogleReads.VALUE);
     }
 }
