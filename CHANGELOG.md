@@ -19,8 +19,10 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
-- A fact read or a value set during a run is kept for the run only (2026-12-04): nothing writes it into the bot's
-  `params/` any more (plugin-host's `RunParams` is gone).
+- A fact outlives its run again (2026-12-04, plan `2026-12-04-params-variants.md` phase 4): BotMaker keeps it on this
+  PC with the time it was read, filed by the run's `Account` (`@Facts` is `@Param.KeyedBy(Account.class)`), and the
+  next run with that account starts knowing it; a run with another account does not. A group keyed by something else
+  says so itself, `@Param.KeyedBy(…)`. Nothing writes into the bot's `params/` (plugin-host's `RunParams` is gone).
 
 - **A call can set a called bot's parameter to a value of the SDK's types** (2026-12-03), such as
   `Bots.googleSignOut().account(me)`.
