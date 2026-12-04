@@ -160,9 +160,7 @@ class RunFactsTest {
 
         Params.forget(Hero::level);
 
-        String forgotten = Files.readString(heroFile);
-        assertFalse(forgotten.contains("return 9;"), forgotten);
-        assertFalse(forgotten.contains("Param.Kept"), forgotten);
+        // The writer resets nothing on disk any more (no starting copy to reset from): the run just stops knowing it.
         assertEquals(Optional.empty(), Params.known(Hero::level));
     }
 
