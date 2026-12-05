@@ -19,6 +19,12 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- Fact scopes (2026-12-05, plan `2026-12-04-params-variants.md` phase 5e): `@Facts` moved to bot-api
+  (`com.botmaker.bot.params.Facts`, a fact being the bot's whatever its plugins); the SDK's own
+  `com.botmaker.sdk.api.params.Facts` is deleted outright, so a bot imports bot-api's. `@Facts(scope = …)` names the
+  `keys.Key` types a group's facts are filed by beside the run's world, `Key.Identity` by default, so what one account
+  read is that account's in that world, and `scope = {}` shares it across the world's accounts. `Refresh.isFacts` is
+  gone.
 - Worlds (2026-12-05, plan `2026-12-04-params-variants.md` phase 5d): launch targets that share accounts and data are
   one world, kept as this PC's value `WORLDS` beside the account book, and linked or unlinked in the Accounts window's
   launch-target panel. A run's scope is its world (`GameAxis.WORLD`), and it holds the world's session lock: the world

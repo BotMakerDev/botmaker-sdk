@@ -1,7 +1,7 @@
 package samplebot.params.bot;
 
+import com.botmaker.bot.params.Facts;
 import com.botmaker.bot.params.Param;
-import com.botmaker.sdk.api.params.Facts;
 import samplebot.plugins.com_github_botmakerdev.botmaker_sdk.Shapes;
 
 import java.util.List;

@@ -18,7 +18,7 @@ import com.botmaker.plugin.api.source.ManagedValue;
 import com.botmaker.plugin.api.source.ParameterWrite;
 import com.botmaker.plugin.api.source.PluginValues;
 import com.botmaker.plugin.api.source.RunParameter;
-import com.botmaker.sdk.api.params.Facts;
+import com.botmaker.bot.params.Facts;
 import com.botmaker.sdk.api.signin.Account;
 import com.botmaker.sdk.api.screens.Readout;
 import com.botmaker.plugin.api.run.RunProperty;
