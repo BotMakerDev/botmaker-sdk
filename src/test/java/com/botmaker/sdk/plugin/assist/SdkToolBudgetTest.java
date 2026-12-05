@@ -47,9 +47,10 @@ class SdkToolBudgetTest {
      * wording was cut, when survey_area came for scrolling areas. Raised to 49,500 on 2026-11-28, at 49,322 after
      * their wording was cut, when list_goals and edit_goals came (a sign-in goal, a delete). Raised to 51,500 on
      * 2026-11-29, at about 51,000 after their wording was cut, when edit_plan came (an action, a plan, a tier, first)
-     * and edit_goals took done and fact, any goal a bot writes.
+     * and edit_goals took done and fact, any goal a bot writes. Raised to 54,000 on 2026-12-06, the user's call, at
+     * 53,701 after accounts, worlds and a look's standalone flag, with every description kept as written.
      */
-    static final int CEILING = 51_500;
+    static final int CEILING = 54_000;
 
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final String FROM = " (from BotMaker SDK)";
