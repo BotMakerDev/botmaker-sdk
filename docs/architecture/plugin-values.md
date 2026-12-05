@@ -32,8 +32,8 @@ moving a bot's pick) and `DO_SETUP` are methods of
 `params/com_github_botmakerdev/botmaker_sdk/Running.java`, `LAUNCH_TARGET` and `CAPTURE` of `Game.java` beside it
 (`Holder.RUNNING`, `Holder.GAME`, 2026-11-05; each group is a category; `CAPTURE` starts as
 `CaptureSource.automatic()`, 2026-11-25, and the window a run picks for a desktop game is a value of this PC in
-`Runs.java`, never the parameter), this computer's and never committed, with the
-author's starting values in `starting-params/` at the same paths; `ParamGroups` finds the groups from the holder
+`Runs.java`, never the parameter), committed with the author's defaults, the user's values kept by the core on this
+computer (2026-12-04); `ParamGroups` finds the groups from the holder
 (`…plugins.<g>.<a>.Sdk` reads every `@Param` class of `…params.<g>.<a>`). What the author alone sets (`LAUNCH_TARGETS`, `VM`) is a marked
 method above, in the committed holder. A fact is a method of the bot's own `@Facts` group in `params/bot/`,
 `@Param.Shown(changes = DURING_RUN)`, holding its value only; a screen's readout says where it is read and how long a
