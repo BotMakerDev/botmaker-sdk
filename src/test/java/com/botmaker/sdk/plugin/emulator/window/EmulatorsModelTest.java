@@ -369,8 +369,8 @@ class EmulatorsModelTest {
 
     @Test
     void eachOsListsOnlyTheEmulatorThatRunsOnIt() {
-        assertEquals(Set.of(PlatformId.LDPLAYER), EmulatorsModel.shownOn(Os.WINDOWS));
-        assertEquals(Set.of(PlatformId.WAYDROID), EmulatorsModel.shownOn(Os.LINUX));
+        assertEquals(Set.of(PlatformId.LDPLAYER, PlatformId.AVD), EmulatorsModel.shownOn(Os.WINDOWS));
+        assertEquals(Set.of(PlatformId.WAYDROID, PlatformId.AVD), EmulatorsModel.shownOn(Os.LINUX));
         assertEquals(Set.of(), EmulatorsModel.shownOn(Os.MAC));
     }
 }

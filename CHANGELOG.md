@@ -19,6 +19,9 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- Android Studio's emulator is listed again (2026-12-05): the Emulators and Accounts windows show its virtual
+  devices on Windows and Linux beside LDPlayer or Waydroid, so one can be configured as an instance and serve as a run's
+  place.
 - Fact scopes (2026-12-05, plan `2026-12-04-params-variants.md` phase 5e): `@Facts` moved to bot-api
   (`com.botmaker.bot.params.Facts`, a fact being the bot's whatever its plugins); the SDK's own
   `com.botmaker.sdk.api.params.Facts` is deleted outright, so a bot imports bot-api's. `@Facts(scope = …)` names the

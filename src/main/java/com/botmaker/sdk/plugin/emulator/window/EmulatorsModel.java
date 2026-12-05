@@ -119,13 +119,13 @@ public final class EmulatorsModel {
     /**
      * The products the windows list on {@code os} (2026-11-23, the user's call; LDPlayer alone everywhere since
      * 2026-11-14): on Windows LDPlayer, the one that numbers its instances' ports itself and whose console makes and
-     * copies them; on Linux Waydroid, the one container of the machine; elsewhere none yet. The code for the others
-     * stays.
+     * copies them; on Linux Waydroid, the one container of the machine; and on both Android Studio's emulator, whose
+     * virtual devices are places too (2026-12-05, the user's call); elsewhere none yet. The code for the others stays.
      */
     static Set<PlatformId> shownOn(Os os) {
         return switch (os) {
-            case WINDOWS -> Set.of(PlatformId.LDPLAYER);
-            case LINUX -> Set.of(PlatformId.WAYDROID);
+            case WINDOWS -> Set.of(PlatformId.LDPLAYER, PlatformId.AVD);
+            case LINUX -> Set.of(PlatformId.WAYDROID, PlatformId.AVD);
             case MAC, UNKNOWN -> Set.of();
         };
     }
