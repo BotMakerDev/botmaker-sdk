@@ -3,7 +3,7 @@
 
 package com.botmaker.sdk.internal.bot;
 
-import com.botmaker.sdk.api.bot.Rotation;
+import com.botmaker.sdk.api.bot.ReferenceVersion;
 import com.botmaker.sdk.internal.screens.ScreenMaps;
 import com.botmaker.sdk.internal.vision.TemplateNames;
 import org.junit.jupiter.api.Test;
@@ -33,18 +33,9 @@ class SdkHoldersTest {
         names.forEach((expected, actual) -> assertEquals(expected, actual));
     }
 
+    /** A new bot names no reference device until an Android launch target is given it (2026-12-06). */
     @Test
-    void aNewBotLaysItsAppOutAtPhoneDensity() {
-        assertEquals(420, SdkValues.DENSITY.initial());
-    }
-
-    /** A new bot names the emulator look its maps are cut at: English, plain fonts, dark, portrait (2026-12-01). */
-    @Test
-    void aNewBotNamesItsEmulatorLook() {
-        assertEquals("en-US", SdkValues.LOCALE.initial());
-        assertEquals(1.0, SdkValues.FONT_SCALE.initial());
-        assertEquals(true, SdkValues.DARK_THEME.initial());
-        assertEquals(Rotation.PORTRAIT, SdkValues.ROTATION.initial());
-        assertEquals(false, SdkValues.CLOCK_24H.initial());
+    void aNewBotNamesNoReference() {
+        assertEquals(ReferenceVersion.NONE, SdkValues.REFERENCE_DEVICE.initial());
     }
 }

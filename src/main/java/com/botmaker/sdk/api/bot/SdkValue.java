@@ -132,25 +132,11 @@ public @interface SdkValue {
          */
         SCREEN,
         /**
-         * The emulator's density, in dpi, that the bot's app is laid out at — an {@code int} method; {@code 0} keeps
-         * the density scaled with {@link #SCREEN}, as before (2026-11-27).
+         * The reference device the bot's map was made on — a {@link ReferenceVersion} method (2026-12-06). Its recipe
+         * holds the emulator's size, density, language, theme, font scale, turn, animations and clock, which the bot
+         * named one by one before; a run of a bot naming one is refused on any other device.
          */
-        DENSITY,
-        /**
-         * The language the bot's app shows its words in, as a BCP 47 tag — a {@code String} method, {@code "en-US"}:
-         * set on each app of the emulator launch targets (2026-12-01).
-         */
-        LOCALE,
-        /** The emulator's font scale — a {@code double} method, {@code 1.0} (2026-12-01). */
-        FONT_SCALE,
-        /** Whether the emulator shows its dark theme — a {@code boolean} method (2026-12-01). */
-        DARK_THEME,
-        /** How the emulator's display is turned, auto-rotate off — a {@code Rotation} method (2026-12-01). */
-        ROTATION,
-        /** The emulator's animation scales, {@code 0} for none — a {@code double} method (2026-12-01). */
-        ANIMATIONS,
-        /** Whether the emulator's clock reads 24 hours — a {@code boolean} method (2026-12-01). */
-        CLOCK_24H,
+        REFERENCE_DEVICE,
         /**
          * What a run runs, one of the {@code Plans} — the {@code Plan} parameter {@code plan}, set in the Runner;
          * {@code Plan.NONE} runs nothing.

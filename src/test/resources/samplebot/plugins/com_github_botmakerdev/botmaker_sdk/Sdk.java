@@ -3,6 +3,7 @@ package samplebot.plugins.com_github_botmakerdev.botmaker_sdk;
 import samplebot.SampleBot;
 import com.botmaker.sdk.api.bot.GameVm;
 import com.botmaker.sdk.api.bot.Launcher;
+import com.botmaker.sdk.api.bot.ReferenceVersion;
 import com.botmaker.sdk.api.bot.SdkValue;
 import com.botmaker.sdk.api.bot.Run;
 import com.botmaker.sdk.api.screens.Shade;
@@ -17,6 +18,11 @@ public final class Sdk {
     @SdkValue(SdkValue.Id.LAUNCH_TARGETS)
     public static List<Launcher> launchTargets() {
         return List.of(Launcher.of("steam:1145350"));
+    }
+
+    @SdkValue(SdkValue.Id.REFERENCE_DEVICE)
+    public static ReferenceVersion referenceDevice() {
+        return ReferenceVersion.NONE;
     }
 
     @SdkValue(SdkValue.Id.VM)

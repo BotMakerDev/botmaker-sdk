@@ -19,6 +19,14 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- A bot names its reference device (2026-12-06): `@SdkValue(SdkValue.Id.REFERENCE_DEVICE)`, a `ReferenceVersion`
+  method in `Sdk.java`, `ANDROID_34_V1` or `NONE`. Picking an emulator app as the launch target names
+  `ANDROID_34_V1` when the bot named none. The emulator's look, size and density now come from that reference's
+  recipe, not the bot, and a run of a bot naming one is refused on any other device, naming the reference it needs.
+  **Breaking:** the ids `DENSITY`, `LOCALE`, `FONT_SCALE`, `DARK_THEME`, `ROTATION`, `ANIMATIONS` and `CLOCK_24H`,
+  the `Rotation` type and the assistant's `setup set_density` are gone, with no deprecated release; Studio's upgrade
+  keeps a bot's old methods unmarked while it names them.
+
 - A standalone look's markers tell its screen (2026-12-05, the user's call): a look marked `standalone()`
   (`edit_map look_when standalone`) shows its screen by its own markers, the screen's absent markers ruling it out.
   A page another device draws otherwise is a standalone look of one screen; a decoration look keeps needing the

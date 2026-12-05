@@ -36,6 +36,7 @@ import com.botmaker.sdk.plugin.launch.SessionHandoff;
 import com.botmaker.session.PrivateSession;
 import com.botmaker.shared.capture.FrameGrab;
 import com.botmaker.shared.capture.GenericWindow;
+import com.botmaker.shared.emulator.reference.ReferenceDevice;
 import com.botmaker.session.launch.BackgroundLauncher;
 
 import java.awt.BasicStroke;
@@ -291,19 +292,27 @@ final class Frames {
     }
 
     /**
-     * The capture source when it names an emulator, or null; its display brought to the bot's screen size and density
-     * first, as a run's is, so a picture is read at the density it was cut at (2026-11-27). The {@code wm} commands are
+     * The capture source when it names an emulator, or null; its display brought to the look, size and density of the
+     * bot's reference device first, as a run's is, so a picture is read as it was cut (2026-12-06). The {@code wm} commands are
      * said once per emulator and size; the project's close puts the user's back.
      */
     static CaptureSource emulator(AgentContext context) {
-        record Read(CaptureSource source, Size size, int dpi, DeviceLook.Look look) {}
+        record Read(CaptureSource source, Size size, Optional<ReferenceDevice> reference,
+                    Optional<DeviceLook.Look> look) {}
         Read read = FxCall.call(() -> new Read(CaptureValue.current(context.services()),
-                ScreenSize.read(context.services()).orElse(null), ScreenSize.density(context.services()),
+                ScreenSize.read(context.services()).orElse(null), ScreenSize.recipe(context.services()),
                 ScreenSize.look(context.services())));
         CaptureSource source = read.source();
         if (source == null || !(source.base() instanceof EmulatorSource)) return null;
-        DeviceLook.holdAt(source, read.look());
-        EmulatorSize.holdAt(source, read.size(), read.dpi());
+        // A bot's reference holds the emulator's look, size and density (2026-12-06); one naming none keeps the
+        // device's look, its display brought to the pictures' size.
+        read.look().ifPresent(look -> DeviceLook.holdAt(source, look));
+        if (read.reference().isPresent()) {
+            ReferenceDevice.Screen screen = read.reference().get().screen();
+            EmulatorSize.holdAt(source, new Size(screen.width(), screen.height()), screen.dpi());
+        } else {
+            EmulatorSize.holdAt(source, read.size(), 0);
+        }
         return source;
     }
 

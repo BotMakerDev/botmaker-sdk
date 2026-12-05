@@ -121,7 +121,8 @@ public final class EmulatorSize {
     }
 
     /**
-     * Shows {@code source}'s display at the bot's {@code size} and {@code dpi} ({@link #showAt}'s) for the look and act
+     * Shows {@code source}'s display at {@code size} and {@code dpi} ({@link #showAt}'s; a reference's own, when the bot
+     * names one) for the look and act
      * tools, when it is an emulator, until {@link #releaseAll}: the {@code wm} commands are said once per emulator,
      * size and density, never on each look. False when it is not one, it names neither, it is down (never launched
      * here), or the guest did not say its size. Blocking: it may connect to the emulator.

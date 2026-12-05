@@ -3,7 +3,9 @@
 
 package com.botmaker.sdk.internal.emulator;
 
-import com.botmaker.sdk.api.bot.Rotation;
+import com.botmaker.sdk.api.bot.ReferenceVersion;
+import com.botmaker.shared.emulator.reference.ReferenceDevices;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 import java.awt.image.BufferedImage;
@@ -16,8 +18,28 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class DeviceLookTest {
 
-    private static final DeviceLook.Look LOOK = new DeviceLook.Look("en-US", 1.0, true, Rotation.PORTRAIT, 0.0,
+    private static final DeviceLook.Look LOOK = new DeviceLook.Look("en-US", 1.0, true, 0, 0.0,
             true, List.of("com.android.settings"));
+
+    @AfterEach
+    void noReference() {
+        BotReference.use(ReferenceVersion.NONE);
+    }
+
+    /** The look comes from the bot's reference recipe, never the bot (2026-12-06): android-34 v1 is light, 12 h, still. */
+    @Test
+    void theLookIsTheReferenceRecipes() {
+        DeviceLook.Look look = DeviceLook.Look.of(ReferenceDevices.ANDROID_34_V1.recipe(), List.of("com.game"));
+        assertEquals(new DeviceLook.Look("en-US", 1.0, false, 0, 0.0, false, List.of("com.game")), look);
+    }
+
+    /** A bot naming no reference has no look to set: the device keeps its own. */
+    @Test
+    void aBotNamingNoReferenceSetsNoLook() {
+        assertTrue(DeviceLook.current().isEmpty());
+        BotReference.use(ReferenceVersion.ANDROID_34_V1);
+        assertEquals("en-US", DeviceLook.current().orElseThrow().locale());
+    }
 
     /** Only the emulator apps of the launch targets get the bot's language, each once. */
     @Test
@@ -64,9 +86,9 @@ class DeviceLookTest {
     @Test
     void shellTextInALocaleOrPackageIsNeverSaid() {
         FakeShell display = new FakeShell(Map.of());
-        DeviceLook.show(display, new DeviceLook.Look("en-US; reboot", 1.0, true, Rotation.PORTRAIT, 1.0, false,
+        DeviceLook.show(display, new DeviceLook.Look("en-US; reboot", 1.0, true, 0, 1.0, false,
                 List.of("com.android.settings")));
-        DeviceLook.show(display, new DeviceLook.Look("en-US", 1.0, true, Rotation.PORTRAIT, 1.0, false,
+        DeviceLook.show(display, new DeviceLook.Look("en-US", 1.0, true, 0, 1.0, false,
                 List.of("com.x;reboot")));
         assertTrue(display.said.stream().noneMatch(said -> said.contains("reboot") || said.contains("locale")),
                 display.said.toString());

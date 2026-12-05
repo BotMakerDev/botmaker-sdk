@@ -6,8 +6,10 @@ package com.botmaker.sdk.plugin.settings;
 import com.botmaker.plugin.api.StudioServices;
 import com.botmaker.plugin.api.run.RunProperty;
 import com.botmaker.plugin.api.slot.ValueContext;
+import com.botmaker.plugin.toolkit.ManagedHandle;
 import com.botmaker.sdk.api.bot.LaunchChoice;
 import com.botmaker.sdk.api.bot.Launcher;
+import com.botmaker.sdk.api.bot.ReferenceVersion;
 import com.botmaker.sdk.api.capture.Place;
 import com.botmaker.sdk.internal.bot.SdkValues;
 import com.botmaker.sdk.internal.config.InstalledGame;
@@ -90,8 +92,26 @@ public final class LaunchTargetValue {
         // The place first: refused, the list keeps the target as it was, instance and all.
         Optional<String> refused = instance == null ? Optional.empty() : placeOn(services, instance);
         if (refused.isEmpty()) refused = write(services, bare(spec), true);
+        // An Android app is mapped on a reference device: a bot naming none yet names the newest (2026-12-06).
+        if (refused.isEmpty() && parsed != null && parsed.kind() == LaunchKind.EMULATOR_APP) {
+            refused = seedReference(services);
+        }
         if (refused.isEmpty()) CaptureValue.follow(services, played(services));
         return refused;
+    }
+
+    /**
+     * Names {@link ReferenceVersion#ANDROID_34_V1}, the newest, in {@code Sdk.referenceDevice()} when the bot names none
+     * yet: an Android launch target was given it (2026-12-06). A bot naming one, or whose method is written by hand,
+     * keeps it.
+     *
+     * @return the host's sentence when it was not written
+     */
+    static Optional<String> seedReference(StudioServices services) {
+        ManagedHandle<ReferenceVersion> reference = ManagedHandle.of(SdkValues.REFERENCE_DEVICE);
+        if (reference.read(services).filter(named -> named != ReferenceVersion.NONE).isPresent()) return Optional.empty();
+        if (reference.open(services).filter(ctx -> !reference.readable(ctx)).isPresent()) return Optional.empty();
+        return reference.write(services, ReferenceVersion.ANDROID_34_V1);
     }
 
     /** Makes {@code instance} the bot's {@code place()}, written first when the bot lacks it; kept when it is already. */

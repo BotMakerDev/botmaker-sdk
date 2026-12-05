@@ -15,7 +15,7 @@ import com.botmaker.sdk.api.bot.BotSettings;
 import com.botmaker.sdk.api.bot.GameVm;
 import com.botmaker.sdk.api.bot.LaunchChoice;
 import com.botmaker.sdk.api.bot.Launcher;
-import com.botmaker.sdk.api.bot.Rotation;
+import com.botmaker.sdk.api.bot.ReferenceVersion;
 import com.botmaker.sdk.api.bot.Run;
 import com.botmaker.sdk.api.bot.SdkValue;
 import com.botmaker.sdk.api.capture.CaptureSource;
@@ -38,6 +38,7 @@ import com.botmaker.sdk.internal.capture.AmbientSource;
 import com.botmaker.sdk.internal.capture.AutoCapture;
 import com.botmaker.sdk.internal.config.InstalledGame;
 import com.botmaker.sdk.internal.screens.ShadeFit;
+import com.botmaker.sdk.internal.emulator.BotReference;
 import com.botmaker.sdk.internal.emulator.DeviceLook;
 import com.botmaker.sdk.internal.vision.BotScreen;
 import com.botmaker.shared.launch.LaunchKind;
@@ -222,55 +223,18 @@ public final class SdkValues implements ValueHolder {
                     + " display is made at it and a game window is resized to it when the bot starts.");
 
     /**
-     * The emulator's density the bot's app is laid out at — {@code 420} (2026-11-27): an app read by its tree may lay
-     * itself out by density (Settings shows one pane at 420 and two at 180 on a 1080-pixel-wide Waydroid). A run and
-     * the look and act tools set it with {@code wm density} and put the user's back as they do the size. {@code 0}
-     * keeps the density scaled with {@link #SCREEN}, so a picture-only game is read as its pictures were cut.
+     * The reference device the bot's map was made on — {@code ReferenceVersion.NONE} until an Android launch target
+     * names one (2026-12-06). Its recipe, not the bot, holds the emulator's size, density and look: a run and the look
+     * and act tools confirm them on the device ({@code internal.emulator.BotReference}), and a run is refused on any
+     * device but a copy of it.
      */
-    public static final ManagedMethod<Integer> DENSITY = ManagedValue.method(SdkValue.Id.DENSITY)
-            .in(SdkValue.Holder.SDK)
-            .holds(Integer.class, 420)
-            .because("This is the emulator's density, in dpi, that the app is laid out at; 0 scales it with the"
-                    + " screen size. A run and the tools set it, and put yours back when they end.");
-
-    /*
-     * The emulator's look besides its size and density (2026-12-01, the user's call: a map cut under one look misses
-     * under another). A run and the look and act tools set each and put the user's back when they end
-     * (internal.emulator.DeviceLook). Their first values are the look the SDK's maps were cut at.
-     */
-
-    public static final ManagedMethod<String> LOCALE = ManagedValue.method(SdkValue.Id.LOCALE)
-            .in(SdkValue.Holder.SDK)
-            .holds(String.class, "en-US")
-            .because("This is the language the bot's app shows its words in, set on each emulator app it launches;"
-                    + " \"\" leaves it as it is. Its words and pictures of words were read in it.");
-
-    public static final ManagedMethod<Double> FONT_SCALE = ManagedValue.method(SdkValue.Id.FONT_SCALE)
-            .in(SdkValue.Holder.SDK)
-            .holds(Double.class, 1.0)
-            .because("This is the emulator's font scale while the bot works; its pictures of words were cut at it.");
-
-    public static final ManagedMethod<Boolean> DARK_THEME = ManagedValue.method(SdkValue.Id.DARK_THEME)
-            .in(SdkValue.Holder.SDK)
-            .holds(Boolean.class, true)
-            .because("This is whether the emulator shows its dark theme while the bot works; its pictures' colours"
-                    + " were cut in it.");
-
-    public static final ManagedMethod<Rotation> ROTATION = ManagedValue.method(SdkValue.Id.ROTATION)
-            .in(SdkValue.Holder.SDK)
-            .holds(Rotation.class, Rotation.PORTRAIT)
-            .because("This is how the emulator's display is turned while the bot works, auto-rotate off.");
-
-    public static final ManagedMethod<Double> ANIMATIONS = ManagedValue.method(SdkValue.Id.ANIMATIONS)
-            .in(SdkValue.Holder.SDK)
-            .holds(Double.class, 1.0)
-            .because("This is the emulator's animation scale while the bot works; 0 turns animations off.");
-
-    public static final ManagedMethod<Boolean> CLOCK_24H = ManagedValue.method(SdkValue.Id.CLOCK_24H)
-            .in(SdkValue.Holder.SDK)
-            .holds(Boolean.class, false)
-            .because("This is whether the emulator's clock reads 24 hours while the bot works; times it reads are"
-                    + " written so.");
+    public static final ManagedMethod<ReferenceVersion> REFERENCE_DEVICE =
+            ManagedValue.method(SdkValue.Id.REFERENCE_DEVICE)
+                    .in(SdkValue.Holder.SDK)
+                    .holds(ReferenceVersion.class, ReferenceVersion.NONE)
+                    .because("This is the reference device the bot's map was made on. BotMaker builds it on each PC"
+                            + " from the SDK's recipe, so the bot's pictures and words hold everywhere; a run plays on"
+                            + " a copy of it, and on no other device.");
 
     private static final String RUN_PARAM ="The SDK reads this parameter in the bot's main. Change its value in the"
             + " Runner or in Project ▸ Parameters.";
@@ -552,7 +516,7 @@ public final class SdkValues implements ValueHolder {
     @Override
     public List<ManagedValue<?>> values() {
         return List.of(PLANS, GOALS, RUN, PICTURES, TAGS, DIGITS, TEXTS, ELEMENTS, SHAPES, STATES, SCREEN_MAP,
-                SCREEN, DENSITY, LOCALE, FONT_SCALE, DARK_THEME, ROTATION, ANIMATIONS, CLOCK_24H, SHADES, PLAN, DO_SETUP, LAUNCH_TARGETS, LAUNCH_TARGET, CAPTURE, PLACE, ACCOUNT, VM, GAME_ZONE,
+                SCREEN, REFERENCE_DEVICE, SHADES, PLAN, DO_SETUP, LAUNCH_TARGETS, LAUNCH_TARGET, CAPTURE, PLACE, ACCOUNT, VM, GAME_ZONE,
                 GUARD_WORDS,
                 FOUND_DELAY, NOT_FOUND_DELAY, RANDOM_CLICKS, CONFIDENCE, COMPARE_MARGIN, MAX_ROUNDS, PATIENCE,
                 FROZEN_AFTER, STUCK_AFTER, RESTART_CAP, RESTARTS_WITHIN, GAME_RUNS_IN, TAKE_OVER, DISPLAY_BACKEND,
@@ -628,13 +592,7 @@ public final class SdkValues implements ValueHolder {
         claimed = true;
         ManagedValues.claim(RUN, InstalledRun::use);
         ManagedValues.claim(SCREEN, BotScreen::use);
-        ManagedValues.claim(DENSITY, BotScreen::useDensity);
-        ManagedValues.claim(LOCALE, DeviceLook::useLocale);
-        ManagedValues.claim(FONT_SCALE, DeviceLook::useFontScale);
-        ManagedValues.claim(DARK_THEME, DeviceLook::useDarkTheme);
-        ManagedValues.claim(ROTATION, DeviceLook::useRotation);
-        ManagedValues.claim(ANIMATIONS, DeviceLook::useAnimations);
-        ManagedValues.claim(CLOCK_24H, DeviceLook::useClock24h);
+        ManagedValues.claim(REFERENCE_DEVICE, BotReference::use);
         ManagedValues.claim(SHADES, ShadeFit::use);
         // The launchers and the VM: InstalledGame reads them by their marks, with the parameters beside them; the
         // guard words, Explore's LivePlay by theirs. Unclaimed, a run said every bot's guardWords() was ignored.

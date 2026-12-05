@@ -12,11 +12,13 @@ import com.botmaker.plugin.toolkit.ManagedSet;
 import com.botmaker.sdk.api.geometry.Size;
 import com.botmaker.sdk.api.text.DigitSet;
 import com.botmaker.sdk.api.vision.ImageTemplate;
-import com.botmaker.sdk.api.bot.Rotation;
+import com.botmaker.sdk.api.bot.ReferenceVersion;
 import com.botmaker.sdk.internal.bot.SdkValues;
+import com.botmaker.sdk.internal.emulator.BotReference;
 import com.botmaker.sdk.internal.emulator.DeviceLook;
 import com.botmaker.sdk.plugin.params.LaunchTargets;
 import com.botmaker.session.display.SessionBackends;
+import com.botmaker.shared.emulator.reference.ReferenceDevice;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -30,55 +32,33 @@ import java.util.Optional;
 public final class ScreenSize {
 
     public static final ManagedHandle<Size> SCREEN = ManagedHandle.of(SdkValues.SCREEN);
-    private static final ManagedHandle<Integer> DENSITY = ManagedHandle.of(SdkValues.DENSITY);
-
-    private static final ManagedHandle<String> LOCALE = ManagedHandle.of(SdkValues.LOCALE);
-    private static final ManagedHandle<Double> FONT_SCALE = ManagedHandle.of(SdkValues.FONT_SCALE);
-    private static final ManagedHandle<Boolean> DARK_THEME = ManagedHandle.of(SdkValues.DARK_THEME);
-    private static final ManagedHandle<Rotation> ROTATION = ManagedHandle.of(SdkValues.ROTATION);
-    private static final ManagedHandle<Double> ANIMATIONS = ManagedHandle.of(SdkValues.ANIMATIONS);
-    private static final ManagedHandle<Boolean> CLOCK_24H = ManagedHandle.of(SdkValues.CLOCK_24H);
+    private static final ManagedHandle<ReferenceVersion> REFERENCE = ManagedHandle.of(SdkValues.REFERENCE_DEVICE);
 
     private ScreenSize() {}
 
+    /** The reference device the bot names ({@code Sdk.referenceDevice()}), {@code NONE} when it names none. On the FX thread. */
+    public static ReferenceVersion reference(StudioServices services) {
+        return services == null ? BotReference.version()
+                : REFERENCE.read(services).orElse(SdkValues.REFERENCE_DEVICE.initial());
+    }
+
+    /** The recipe of the reference the bot names; empty when it names none. On the FX thread. */
+    public static Optional<ReferenceDevice> recipe(StudioServices services) {
+        return BotReference.recipeOf(reference(services));
+    }
+
     /**
-     * The emulator look the bot names in {@code Sdk.java} (2026-12-01), each value its first one when the bot lacks
-     * it, with the emulator apps of its launch targets. On the FX thread.
+     * The emulator look of the bot's reference device (2026-12-06), with the emulator apps of its launch targets;
+     * empty when it names none, so the tools leave the device's look as it is. On the FX thread.
      */
-    public static DeviceLook.Look look(StudioServices services) {
+    public static Optional<DeviceLook.Look> look(StudioServices services) {
         if (services == null) return DeviceLook.current();
-        return new DeviceLook.Look(
-                LOCALE.read(services).orElse(SdkValues.LOCALE.initial()),
-                FONT_SCALE.read(services).orElse(SdkValues.FONT_SCALE.initial()),
-                DARK_THEME.read(services).orElse(SdkValues.DARK_THEME.initial()),
-                ROTATION.read(services).orElse(SdkValues.ROTATION.initial()),
-                ANIMATIONS.read(services).orElse(SdkValues.ANIMATIONS.initial()),
-                CLOCK_24H.read(services).orElse(SdkValues.CLOCK_24H.initial()),
-                DeviceLook.appsOf(LaunchTargets.all(services)));
+        return recipe(services).map(recipe -> DeviceLook.Look.of(recipe, DeviceLook.appsOf(LaunchTargets.all(services))));
     }
 
     /** The size the bot names, when it names one ({@code 0×0} is none). On the FX thread. */
     public static Optional<Size> read(StudioServices services) {
         return services == null ? Optional.empty() : SCREEN.read(services).filter(size -> !size.empty());
-    }
-
-    /** The emulator density the bot names ({@code Sdk.density()}), or 0 when it names none. On the FX thread. */
-    public static int density(StudioServices services) {
-        return services == null ? 0 : DENSITY.read(services).filter(dpi -> dpi > 0).orElse(0);
-    }
-
-    /**
-     * Sets {@code Sdk.density()} to {@code dpi}, 0 for none (2026-11-27). On the FX thread, since it writes
-     * {@code Sdk.java}.
-     *
-     * @return the host's sentence when it was not written
-     */
-    public static Optional<String> changeDensity(StudioServices services, int dpi) {
-        if (dpi < 0) throw new IllegalArgumentException("a density is 0, for none, or a dpi above 0");
-        if (DENSITY.open(services).filter(ctx -> !DENSITY.readable(ctx)).isPresent()) {
-            throw new IllegalStateException("Sdk.density() is written by hand, so it is left as you wrote it.");
-        }
-        return DENSITY.write(services, dpi);
     }
 
     /** The size a private display for this bot is made at, and whether it is the bot's or the default. */

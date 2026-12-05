@@ -131,7 +131,7 @@ class SdkPluginSurfaceTest {
             com.botmaker.sdk.api.signin.Account.class, com.botmaker.sdk.api.signin.GoogleAccount.class,
             com.botmaker.bot.secrets.Secret.class,
             com.botmaker.sdk.api.screens.State.class, com.botmaker.sdk.api.bot.BotSettings.Where.class,
-            com.botmaker.sdk.api.bot.Rotation.class, com.botmaker.sdk.api.bot.BotSettings.DisplayBackend.class,
+            com.botmaker.sdk.api.bot.ReferenceVersion.class, com.botmaker.sdk.api.bot.BotSettings.DisplayBackend.class,
             com.botmaker.sdk.api.bot.BotSettings.InputBackend.class, java.time.ZoneId.class);
 
     /**
@@ -413,7 +413,8 @@ class SdkPluginSurfaceTest {
                 + " Account 2026-11-27, the game account each of several runs is dealt; Where, DisplayBackend,"
                 + " InputBackend and ZoneId 2026-11-30, so the Parameters window picks them rather than showing Java;"
                 + " Rotation 2026-12-01, the emulator's turn a bot's look names; GoogleAccount 2026-12-02, the Google"
-                + " account a bot declares as its own parameter");
+                + " account a bot declares as its own parameter; ReferenceVersion replaced Rotation 2026-12-06, the"
+                + " reference device's recipe holding the look");
     }
 
     /**

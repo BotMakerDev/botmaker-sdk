@@ -6,6 +6,15 @@ The game's structure lives in the bot, as Java: the `Screens` class beside `Sdk.
 
 ## The model (`api/screens`)
 
+**The map holds on its reference device** (2026-12-06, spec `../docs/superpowers/specs/2026-12-05-reference-device-design.md`
+in the umbrella). An Android bot names in `Sdk.referenceDevice()` the reference its map was made on
+(`ReferenceVersion.ANDROID_34_V1`, seeded when an emulator app becomes its launch target). The SDK's recipe of that
+version pins every setting that changes how an app draws — size, density, language, theme, font scale, turn,
+animations, clock — and a run plays on a read-only copy of it, so the same pictures and words hold on every PC. A run
+of such a bot dealt any other device (Waydroid, a phone, the desktop) is refused before its first click, naming the
+reference it needs (`internal.emulator.BotReference.refusal`, from `InstalledGame.install`). A bot naming `NONE`, a PC
+game's, plays where it is placed with the device's own look.
+
 - **`Setup` states its kind once** (2026-11-30): `Setup.kind()` is a sealed `Kind` (`Page`, `Start`, `Popup`, `Inside(panelOf, tab)`), and its other components are three groups (`Ways`, `RunBehaviour`, `ExploreNotes`); the flat accessors (`isPopup()`, `from()`, `notes()`…) read through them.
 - **`Screen`**: its inputs are its fields, the rest is its `Setup`: a name, `markers` (pictures that all show while the game shows it) and `absent` (pictures none of
   which shows: what tells it from a screen showing the same markers; `internal/screens/Markers` is the one rule every

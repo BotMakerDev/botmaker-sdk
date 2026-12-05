@@ -16,7 +16,9 @@ import com.botmaker.sdk.internal.bot.SettingParams;
 import com.botmaker.sdk.internal.capture.AutoCapture;
 import com.botmaker.sdk.internal.capture.AutoCapture.Decision.WatchLaunch;
 import com.botmaker.sdk.internal.capture.AutoPicks;
+import com.botmaker.sdk.internal.emulator.BotReference;
 import com.botmaker.sdk.internal.emulator.EmulatorRef;
+import com.botmaker.sdk.internal.emulator.EmulatorSource;
 import com.botmaker.sdk.internal.emulator.Emulators;
 import com.botmaker.sdk.internal.trace.Say;
 import com.botmaker.shared.launch.LaunchKind;
@@ -82,6 +84,15 @@ public final class InstalledGame {
         AutoCapture.Inputs inputs = new AutoCapture.Inputs(System.getProperty(CAPTURE_EMULATOR), target, capture,
                 marked(SdkValue.Id.PLACE, values), saved, InstalledGame::runningInstances);
         AutoCapture.Decision decision = AutoCapture.decide(inputs);
+        // A bot mapped on a reference device plays on a copy of it or not at all (2026-12-06): its map holds there only.
+        if (!(decision instanceof AutoCapture.Decision.Fail)) {
+            // Where it reads, not where an app is launched: playsOn is "" when the target names its instance itself.
+            String on = decision instanceof AutoCapture.Decision.Fixed fixed && fixed.source() != null
+                    && fixed.source().base() instanceof EmulatorSource device ? device.instanceName() : "";
+            BotReference.refusal(BotReference.version(), on).ifPresent(why -> {
+                throw new IllegalStateException(why);
+            });
+        }
         // Before the first click: an instance another run plays is refused here, not fought over.
         PlaceClaims.toClaim(inputs, decision).ifPresent(instance -> PlaceClaims.claim(instance, RunLocks::take));
         switch (decision) {

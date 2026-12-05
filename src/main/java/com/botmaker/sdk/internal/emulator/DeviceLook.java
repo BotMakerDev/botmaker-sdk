@@ -4,15 +4,18 @@
 package com.botmaker.sdk.internal.emulator;
 
 import com.botmaker.sdk.api.bot.Launcher;
-import com.botmaker.sdk.api.bot.Rotation;
 import com.botmaker.sdk.api.capture.CaptureSource;
 import com.botmaker.sdk.internal.trace.SdkRun;
+import com.botmaker.shared.emulator.reference.DeviceSetting;
+import com.botmaker.shared.emulator.reference.DeviceSetting.Namespace;
+import com.botmaker.shared.emulator.reference.ReferenceDevice;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Matcher;
@@ -20,8 +23,9 @@ import java.util.regex.Pattern;
 
 /**
  * The emulator settings that change what the bot's app shows, besides its size and density ({@link EmulatorSize}),
- * held as the bot names them (2026-12-01): the app's language, the font scale, the dark theme, the display's turn,
- * the animation scales and the clock. A map cut under one look misses under another, so a run sets them at its start
+ * as the recipe of the bot's reference device holds them (2026-12-06; the bot named each until then): the app's
+ * language, the font scale, the theme, the display's turn, the animation scales and the clock. The reference's
+ * snapshot already holds them, so setting them confirms it and catches drift. A run sets them at its start
  * and puts the user's back when the bot's process ends ({@link #showAt}); the look and act tools set them before they
  * read or press and put them back when the project closes ({@link #holdAt}, {@link #releaseAll}). What goes back is
  * read before the first change.
@@ -42,64 +46,62 @@ public final class DeviceLook {
     /** What the tools set, by emulator, and what goes back when the project closes. */
     private static final Map<String, Held> HELD = new ConcurrentHashMap<>();
 
-    private static volatile String locale = "en-US";
-    private static volatile double fontScale = 1.0;
-    private static volatile boolean dark = true;
-    private static volatile Rotation rotation = Rotation.PORTRAIT;
-    private static volatile double animations = 1.0;
-    private static volatile boolean clock24h;
     private static volatile List<String> apps = List.of();
 
     private DeviceLook() {}
 
     /**
-     * What the bot names: {@code locale} set on each of {@code apps}, the emulator apps it launches ({@code ""} leaves
-     * their language as it is).
+     * What the reference's recipe holds: {@code locale} set on each of {@code apps}, the emulator apps the bot launches
+     * ({@code ""} leaves their language as it is), the display turned {@code quarterTurns} from its own.
      */
-    public record Look(String locale, double fontScale, boolean dark, Rotation rotation, double animations,
+    public record Look(String locale, double fontScale, boolean dark, int quarterTurns, double animations,
                        boolean clock24h, List<String> apps) {
         public Look {
             locale = locale == null ? "" : locale.trim();
-            rotation = rotation == null ? Rotation.PORTRAIT : rotation;
+            quarterTurns = Math.floorMod(quarterTurns, 4);
             apps = apps == null ? List.of() : List.copyOf(apps);
+        }
+
+        /**
+         * The look {@code recipe} holds (2026-12-06): its language, and its settings of font scale, night mode
+         * ({@code ui_night_mode} 2 is dark), turn, animation scale and clock; a setting it lacks keeps Android's own.
+         */
+        public static Look of(ReferenceDevice recipe, List<String> apps) {
+            return new Look(recipe.locale(),
+                    number(setting(recipe, Namespace.SYSTEM, "font_scale"), 1.0),
+                    "2".equals(setting(recipe, Namespace.SECURE, "ui_night_mode")),
+                    (int) number(setting(recipe, Namespace.SYSTEM, "user_rotation"), 0),
+                    number(setting(recipe, Namespace.GLOBAL, "window_animation_scale"), 1.0),
+                    "24".equals(setting(recipe, Namespace.SYSTEM, "time_12_24")),
+                    apps);
+        }
+
+        private static String setting(ReferenceDevice recipe, Namespace namespace, String name) {
+            DeviceSetting.Key key = new DeviceSetting.Key(namespace, name);
+            return recipe.settings().stream().filter(setting -> setting.key().equals(key))
+                    .map(DeviceSetting::value).findFirst().orElse("");
+        }
+
+        private static double number(String value, double otherwise) {
+            try {
+                return value.isEmpty() ? otherwise : Double.parseDouble(value);
+            } catch (NumberFormatException notOne) {
+                return otherwise;
+            }
         }
     }
 
     private record Held(EmulatorSize.Display display, Look look, List<String> back) {}
 
-    public static void useLocale(String tag) {
-        locale = tag == null ? "" : tag.trim();
-    }
-
-    public static void useFontScale(Double scale) {
-        fontScale = scale == null || scale <= 0 ? 1.0 : scale;
-    }
-
-    public static void useDarkTheme(Boolean on) {
-        dark = on == null || on;
-    }
-
-    public static void useRotation(Rotation turn) {
-        rotation = turn == null ? Rotation.PORTRAIT : turn;
-    }
-
-    public static void useAnimations(Double scale) {
-        animations = scale == null || scale < 0 ? 1.0 : scale;
-    }
-
-    public static void useClock24h(Boolean on) {
-        clock24h = on != null && on;
-    }
-
-    /** Takes the bot's launch targets, as the run hands them over: their emulator apps get its language. */
+    /** Takes the bot's launch targets, as the run hands them over: their emulator apps get the reference's language. */
     public static void useTargets(List<Launcher> targets) {
         apps = appsOf(targets == null ? List.of()
                 : targets.stream().filter(Objects::nonNull).map(Launcher::spec).toList());
     }
 
-    /** The look a run hands over, by the values the bot names. */
-    public static Look current() {
-        return new Look(locale, fontScale, dark, rotation, animations, clock24h, apps);
+    /** The look a run confirms: its reference's ({@link BotReference}); empty when the bot names none. */
+    public static Optional<Look> current() {
+        return BotReference.recipe().map(recipe -> Look.of(recipe, apps));
     }
 
     /** The emulator apps among launcher {@code specs}: {@code emu-app:<package>[@instance][#page]}. */
@@ -191,7 +193,7 @@ public final class DeviceLook {
         back.add(settingBack(display, "system", "accelerometer_rotation"));
         back.add(settingBack(display, "system", "user_rotation"));
         set.add("settings put system accelerometer_rotation 0");
-        set.add("settings put system user_rotation " + look.rotation().quarterTurns());
+        set.add("settings put system user_rotation " + look.quarterTurns());
         for (String scale : ANIMATION_SCALES) {
             back.add(settingBack(display, "global", scale));
             set.add("settings put global " + scale + " " + number(look.animations()));
@@ -233,7 +235,8 @@ public final class DeviceLook {
 
     private static String said(Look look) {
         return (look.locale().isEmpty() ? "its language" : look.locale()) + ", font " + number(look.fontScale())
-                + (look.dark() ? ", dark" : ", light") + ", " + look.rotation().displayName().toLowerCase(Locale.ROOT)
+                + (look.dark() ? ", dark" : ", light")
+                + (look.quarterTurns() == 0 ? ", upright" : ", turned " + look.quarterTurns() + " quarter(s)")
                 + ", animations " + number(look.animations()) + (look.clock24h() ? ", 24 h" : ", 12 h");
     }
 }

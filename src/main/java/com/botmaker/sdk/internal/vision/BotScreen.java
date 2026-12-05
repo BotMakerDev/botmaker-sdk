@@ -6,11 +6,13 @@ package com.botmaker.sdk.internal.vision;
 import com.botmaker.sdk.api.capture.CaptureSource;
 import com.botmaker.sdk.api.geometry.Size;
 import com.botmaker.sdk.internal.capture.WindowBacked;
+import com.botmaker.sdk.internal.emulator.BotReference;
 import com.botmaker.sdk.internal.emulator.DeviceLook;
 import com.botmaker.sdk.internal.emulator.EmulatorSize;
 import com.botmaker.sdk.internal.trace.SdkRun;
 import com.botmaker.shared.capture.GenericWindow;
 import com.botmaker.shared.capture.NativeControllerFactory;
+import com.botmaker.shared.emulator.reference.ReferenceDevice;
 
 import java.awt.Dimension;
 import java.awt.Rectangle;
@@ -33,24 +35,12 @@ public final class BotScreen {
     private static final long SETTLE_MS = 500;
 
     private static volatile Size size;
-    /** The emulator density the bot names ({@code Sdk.density()}), or 0: scaled with the size. */
-    private static volatile int density;
 
     private BotScreen() {}
 
     /** Takes the bot's size, as the run hands it over; an empty one ({@code 0×0}) is no size. */
     public static void use(Size screen) {
         size = screen == null || screen.empty() ? null : screen;
-    }
-
-    /** Takes the bot's emulator density, as the run hands it over; null or below 1 is none. */
-    public static void useDensity(Integer dpi) {
-        density = dpi == null || dpi < 1 ? 0 : dpi;
-    }
-
-    /** The emulator density the bot names, or 0 when it names none. */
-    public static int density() {
-        return density;
     }
 
     /** The bot's screen size, when it names one. */
@@ -73,15 +63,18 @@ public final class BotScreen {
      */
     public static Optional<Size> fit(CaptureSource source) {
         Size wanted = size;
-        int dpi = density;
         if (source == null) return Optional.empty();
         // The whole surface: a region of it is never the size its pictures' frame was.
         CaptureSource whole = source.base();
-        // The emulator's look besides its size: language, font, theme, turn, animations, clock (2026-12-01).
-        DeviceLook.showAt(whole, DeviceLook.current());
-        if (wanted == null && dpi < 1) return Optional.empty();
-        // A density the bot names is set whatever the size shows: an app may lay itself out by it (2026-11-27).
-        if (dpi > 0 && EmulatorSize.showAt(whole, wanted, dpi)) settle();
+        // A bot's reference holds the emulator's look, size and density: set to confirm what its snapshot holds and
+        // catch drift (2026-12-06). Its display is never resized to the pictures' frame.
+        Optional<ReferenceDevice> reference = BotReference.recipe();
+        if (reference.isPresent()) {
+            DeviceLook.current().ifPresent(look -> DeviceLook.showAt(whole, look));
+            ReferenceDevice.Screen screen = reference.get().screen();
+            if (EmulatorSize.showAt(whole, new Size(screen.width(), screen.height()), screen.dpi())) settle();
+        }
+        if (wanted == null) return reference.isPresent() ? measure(whole) : Optional.empty();
         Optional<Size> live = measure(whole);
         if (wanted == null || live.isEmpty() || live.get().equals(wanted)) return live;
         GenericWindow window = WindowBacked.of(whole);
@@ -103,7 +96,7 @@ public final class BotScreen {
             live = measure(whole);
             if (live.isEmpty() || live.get().equals(wanted)) return live;
         }
-        if (EmulatorSize.showAt(whole, wanted, dpi)) {
+        if (reference.isEmpty() && EmulatorSize.showAt(whole, wanted, 0)) {
             settle();
             live = measure(whole);
             if (live.isEmpty() || live.get().equals(wanted)) return live;
