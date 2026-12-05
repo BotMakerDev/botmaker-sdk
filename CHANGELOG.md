@@ -19,6 +19,10 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- An emulator's frame starts below its status bar (2026-12-05, the user's call): `EmulatorSource` cuts the bar off
+  each frame it hands out (`internal/emulator/ContentTop`, the height asked every 1.5 s) and moves taps, drags,
+  scrolls and the tree back down. The same page sat 63 px lower on an Android Studio emulator than on Waydroid, so
+  every marker was looked for outside its 60 px margin; a picture cut on one now holds on the other.
 - Android Studio's emulator is listed again (2026-12-05): the Emulators and Accounts windows show its virtual
   devices on Windows and Linux beside LDPlayer or Waydroid, so one can be configured as an instance and serve as a run's
   place.

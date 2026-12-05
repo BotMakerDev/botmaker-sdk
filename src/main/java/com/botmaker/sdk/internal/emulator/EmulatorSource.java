@@ -79,7 +79,25 @@ public final class EmulatorSource implements CaptureSource, ReadableSource {
         if (emu == null) return null;
         // A run answers Android's own dialogs over the game; Studio's look tools never do.
         if (Watchdog.isEnabled()) SystemDialogs.watch(emu, () -> lease().read(emu, false));
-        return emu.capture();
+        return ContentTop.raised(emu.capture(), top(emu));
+    }
+
+    /**
+     * How many rows the status bar takes off the top of the frames this source hands out, read at most every
+     * {@link ContentTop#FRESH}: a frame starts at the app's own top, so a picture cut on Waydroid, which draws no
+     * status bar, is found at its place on an emulator that does (2026-12-05, the user's call). Input and the tree
+     * are moved back by the same rows.
+     */
+    private final ContentTop contentTop = new ContentTop();
+
+    private int top(Emulator emu) {
+        return contentTop.of(() -> emu.device().statusBarHeight());
+    }
+
+    /** {@code p} of a frame this source handed out, on the device's own screen. */
+    private Point onDevice(Point p) {
+        int top = contentTop.last();
+        return top == 0 ? p : new Point(p.x(), p.y() + top);
     }
 
     /** The emulator a capture has already connected to, or null: never connects or launches one. */
@@ -104,20 +122,20 @@ public final class EmulatorSource implements CaptureSource, ReadableSource {
     public void click(Point p) {
         Emulator emu = resolve();
         if (emu != null) {
-            emu.click(p);
+            emu.click(onDevice(p));
         }
     }
 
     @Override
     public void drag(Point from, Point to, long durationMs) {
         Emulator emu = resolve();
-        if (emu != null) emu.drag(from, to, durationMs);
+        if (emu != null) emu.drag(onDevice(from), onDevice(to), durationMs);
     }
 
     @Override
     public void scroll(Point at, int notches) {
         Emulator emu = resolve();
-        if (emu != null) emu.scroll(at, notches);
+        if (emu != null) emu.scroll(onDevice(at), notches);
     }
 
     /** Empties the emulator's focused field: its text input has no select-all. */
@@ -229,7 +247,8 @@ public final class EmulatorSource implements CaptureSource, ReadableSource {
     public Optional<UiTree> tree() {
         Emulator emu = resolve();
         if (emu == null) return Optional.empty();
-        return lease().read(emu, true);
+        int top = contentTop.last();
+        return lease().read(emu, true).map(tree -> tree.raised(top));
     }
 
     /**
