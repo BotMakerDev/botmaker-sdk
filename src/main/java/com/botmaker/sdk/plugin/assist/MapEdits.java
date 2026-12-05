@@ -270,8 +270,8 @@ final class MapEdits {
                     @Describe(value = "", optional = true) String fact,
                     @Describe(value = "", optional = true) ParamCheck.Test test,
                     @Describe(value = "", optional = true) String value,
-                    @Describe(value = "true: its markers tell the screen alone, another device's page; given "
-                            + "alone, the condition stays", optional = true) Boolean standalone) implements Edit {
+                    @Describe(value = "true: its markers alone tell the screen", optional = true)
+                    Boolean standalone) implements Edit {
     }
 
     @Describe("a marker (all show), or absent (never shows); refused if another shot shows the set; an app "
