@@ -29,12 +29,14 @@ import com.botmaker.sdk.internal.bot.BotConstants;
 import javax.lang.model.SourceVersion;
 import java.lang.reflect.Field;
 import java.lang.reflect.Modifier;
+import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Predicate;
 import java.util.function.UnaryOperator;
 import java.util.stream.Stream;
 
@@ -248,8 +250,29 @@ public record MapScreen(Setup setup, Map<String, Input> inputs, Map<String, Read
             kept.put(free, was);
         }
         Map<String, Input> now = new LinkedHashMap<>(inputs);
-        now.put(field, placed);
-        return new MapScreen(setup, now, readouts, kept, actions);
+        Input had = now.put(field, placed);
+        return new MapScreen(looksSwapping(field, had, placed), now, readouts, kept, actions);
+    }
+
+    /**
+     * The setup with {@code had}, the field {@code field} a look names as one only it shows, as {@code now} in that
+     * look's list, or off it for null: a field reshaped or removed must not leave a look naming the old one
+     * (2026-12-05). An editor's read names it by reference ({@link BotConstants#input}), which still names the field
+     * reshaped and goes only with it.
+     */
+    private Setup looksSwapping(String field, Input had, Input now) {
+        if (had == null || had == now) return setup;
+        Predicate<Input> names = input -> input.equals(had)
+                || BotConstants.inputName(input) instanceof BotConstants.InputName name && name.field().equals(field);
+        if (setup.variants().stream().noneMatch(v -> v.inputs().stream().anyMatch(names))) return setup;
+        return setup.variants(setup.variants().stream().map(look -> {
+            List<Input> kept = new ArrayList<>();
+            for (Input input : look.inputs()) {
+                if (!names.test(input)) kept.add(input);
+                else if (now != null) kept.add(input.equals(had) ? now : input);
+            }
+            return look.inputs(kept);
+        }).toList());
     }
 
     /** This screen with {@code mark} as its field {@code field}: in its place, or added last. */
@@ -325,7 +348,7 @@ public record MapScreen(Setup setup, Map<String, Input> inputs, Map<String, Read
                 now.put(e.getKey(), area.holding(area.members().stream().filter(m -> !m.id().equals(id)).toList()));
             }
         }
-        return new MapScreen(setup, now, readouts, marks, actions).unplaced(gone);
+        return new MapScreen(looksSwapping(field, gone, null), now, readouts, marks, actions).unplaced(gone);
     }
 
     /**

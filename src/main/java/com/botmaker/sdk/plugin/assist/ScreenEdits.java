@@ -70,6 +70,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.BooleanSupplier;
+import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.function.UnaryOperator;
@@ -1443,6 +1444,33 @@ public final class ScreenEdits {
 
     /** {@code constant}'s look {@code look} shown only while {@code when} answers true; {@code null}: nothing says. */
     public static String setLookWhen(StudioServices services, String constant, String look, BooleanSupplier when) {
+        return withLook(services, constant, look, had -> had.when(when), name -> when == null
+                ? "No method says when " + name + " shows." : name + " shows only while " + ScreenTypes.sourceOf(when)
+                + ".");
+    }
+
+    /**
+     * {@code constant}'s look {@code look}, its markers telling the screen alone when {@code standalone}: the page
+     * another device draws otherwise (2026-12-05, the user's call).
+     */
+    public static String setLookStandalone(StudioServices services, String constant, String look, boolean standalone) {
+        return withLook(services, constant, look, had -> standalone ? had.standalone()
+                        : new ScreenVariant(had.name(), had.markers(), had.absent(), had.inputs(), had.when(), had.shot(),
+                        false),
+                name -> standalone ? name + "'s markers tell the screen alone" + (looksMarked(services, constant, look)
+                        ? "." : ", once it has one: cut it with screenLook " + name + " and marker.")
+                        : name + "'s markers tell it apart only once the screen's own showed.");
+    }
+
+    private static boolean looksMarked(StudioServices services, String constant, String look) {
+        MapScreen screen = ScreenBook.read(services).screens().get(constant);
+        return screen != null && screen.variants().stream()
+                .anyMatch(v -> v.name().equalsIgnoreCase(look.strip()) && v.hasMarker());
+    }
+
+    /** {@code constant}'s look {@code look} as {@code change} makes it, {@code done} saying so; why not otherwise. */
+    private static String withLook(StudioServices services, String constant, String look,
+                                   UnaryOperator<ScreenVariant> change, Function<String, String> done) {
         MapScreen screen = ScreenBook.read(services).screens().get(constant);
         Optional<ScreenVariant> had = screen == null || look == null ? Optional.empty() : screen.variants().stream()
                 .filter(v -> v.name().equalsIgnoreCase(look.strip())).findFirst();
@@ -1451,10 +1479,8 @@ public final class ScreenEdits {
                     : ": its looks are " + String.join(", ", screen.variants().stream().map(ScreenVariant::name)
                     .toList())) + ".";
         }
-        String name = had.get().name();
-        return said(ScreenBook.update(services, constant, s -> s.setup(x -> x.withVariant(had.get().when(when)))),
-                when == null ? "No method says when " + name + " shows." : name + " shows only while "
-                        + ScreenTypes.sourceOf(when) + ".");
+        return said(ScreenBook.update(services, constant, s -> s.setup(x -> x.withVariant(change.apply(had.get())))),
+                done.apply(had.get().name()));
     }
 
     /** {@code constant}'s field {@code field} there only while {@code when} answers true; {@code null}: nothing says. */

@@ -14,6 +14,7 @@ import com.botmaker.sdk.api.screens.Mark;
 import com.botmaker.sdk.api.screens.Readout;
 import com.botmaker.sdk.api.screens.ScreenPart;
 import com.botmaker.sdk.api.screens.Setup;
+import com.botmaker.sdk.internal.bot.BotConstants;
 import com.botmaker.sdk.internal.bot.SdkValues;
 import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
@@ -29,6 +30,8 @@ import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -156,6 +159,16 @@ public final class ScreenMapRead {
     }
 
     private static Optional<String> written(PluginValues values, String constant, MapScreen was, MapScreen now) {
+        // A look naming a field that goes, or is declared again as another kind, lets it go first: the host refuses to
+        // remove a field still used, and the setup is written after the fields (2026-12-05).
+        Setup unnamed = withoutLookInputs(constant, was, now);
+        if (!unnamed.equals(was.setup())) {
+            Optional<String> refused = values.open(SdkValues.SCREEN_MAP, Member.of(constant))
+                    .map(ctx -> ctx.write(unnamed))
+                    .orElse(Optional.of(HOLDER + "." + constant + "'s setup is written by hand, so it is left as it is."));
+            if (refused.isPresent()) return refused;
+            was = new MapScreen(unnamed, was.inputs(), was.readouts(), was.marks(), was.actions());
+        }
         Optional<String> fields = writeFields(values, constant, was, now);
         if (fields.isPresent()) return fields;
         if (!now.setup().equals(was.setup())) {
@@ -171,6 +184,26 @@ public final class ScreenMapRead {
             if (refused.isPresent()) return refused;
         }
         return Optional.empty();
+    }
+
+    /**
+     * {@code was}'s setup, its looks naming none of its fields that {@code now} lacks or declares again as another kind:
+     * a look names a field by reference ({@link BotConstants#input}), and {@code now}'s setup names it again once it
+     * is declared anew.
+     */
+    private static Setup withoutLookInputs(String constant, MapScreen was, MapScreen now) {
+        Map<String, ScreenPart> kept = now.parts();
+        Set<String> going = was.inputs().entrySet().stream()
+                .filter(e -> !(kept.get(e.getKey()) instanceof ScreenPart part)
+                        || part.getClass() != e.getValue().getClass())
+                .map(Map.Entry::getKey).collect(Collectors.toSet());
+        Predicate<Input> named = input -> BotConstants.inputName(input) instanceof BotConstants.InputName name
+                && name.screen().equals(constant) && going.contains(name.field());
+        if (going.isEmpty() || was.setup().variants().stream().noneMatch(v -> v.inputs().stream().anyMatch(named))) {
+            return was.setup();
+        }
+        return was.setup().variants(was.setup().variants().stream()
+                .map(look -> look.inputs(look.inputs().stream().filter(named.negate()).toList())).toList());
     }
 
     /** Each field of {@code now} that {@code was} holds otherwise written, then each new one added. */

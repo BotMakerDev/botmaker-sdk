@@ -19,6 +19,12 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- A standalone look's markers tell its screen (2026-12-05, the user's call): a look marked `standalone()`
+  (`edit_map look_when standalone`) shows its screen by its own markers, the screen's absent markers ruling it out.
+  A page another device draws otherwise is a standalone look of one screen; a decoration look keeps needing the
+  screen's own markers.
+  A field only a look shows can be reshaped (a button made a text field) or removed: the look's reference to it is
+  let go first, so the host no longer refuses the field as "still used".
 - An emulator's frame starts below its status bar (2026-12-05, the user's call): `EmulatorSource` cuts the bar off
   each frame it hands out (`internal/emulator/ContentTop`, the height asked every 1.5 s) and moves taps, drags,
   scrolls and the tree back down. The same page sat 63 px lower on an Android Studio emulator than on Waydroid, so

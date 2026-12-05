@@ -269,7 +269,9 @@ final class MapEdits {
                     @Describe(value = "", optional = true) String method,
                     @Describe(value = "", optional = true) String fact,
                     @Describe(value = "", optional = true) ParamCheck.Test test,
-                    @Describe(value = "", optional = true) String value) implements Edit {
+                    @Describe(value = "", optional = true) String value,
+                    @Describe(value = "true: its markers tell the screen alone, another device's page; given "
+                            + "alone, the condition stays", optional = true) Boolean standalone) implements Edit {
     }
 
     @Describe("a marker (all show), or absent (never shows); refused if another shot shows the set; an app "
@@ -510,6 +512,10 @@ final class MapEdits {
             case SetKind set -> said(kind(services, screen, set.as()));
             case SetNeedsYou set -> needsYou(set, services, screen);
             case RemoveBack ignored -> said(ScreenEdits.removeBack(services, screen));
+            case LookWhen look when look.standalone() != null && look.method() == null && look.fact() == null ->
+                    said(ScreenEdits.setLookStandalone(services, screen, look.look(), look.standalone()));
+            case LookWhen look when look.standalone() != null ->
+                    AgentReply.refused("Give standalone alone, or a method or fact alone. Nothing was written.");
             case LookWhen look -> when(ScreenEdits.condition(services, look.method(), look.fact(), look.test(),
                     look.value()), when -> ScreenEdits.setLookWhen(services, screen, look.look(), when));
             case AddWay way -> addWay(way, graph, screen, context);

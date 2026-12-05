@@ -18,7 +18,11 @@ The game's structure lives in the bot, as Java: the `Screens` class beside `Sdk.
   `elements`) and `edit_map` `move_markers` were deleted (2026-11-30). A new `Mark` is named from its picture, words or
   element's words (`MapScreen.fieldFor`, which keeps a camelCase name's words). `MarkerSets` says, in
   `read_map`, two screens with equal sets and a set inside another with no absent part between them, naming the part
-  to add. A look's (`ScreenVariant`) markers are still lists.
+  to add. A look's (`ScreenVariant`) markers are still lists. **A standalone look's markers tell its screen too**
+  (2026-12-05, the user's call): a look marked `standalone()` (`ScreenVariant.tellsScreen`) is one set of
+  `Markers.looks`, with the tab's pictures and the screen's absent markers, and a screen shows when its own set or
+  such a look's does. A look not marked (a decoration, Halloween) still needs the screen's own markers. The same page drawn otherwise on another device (Google's sign-in,
+  its title left on an old WebView) is a look of one screen, never a second screen.
 - **An app's screens are marked by elements first** (2026-11-27): an app lays itself out by density, and a density
   change moves every picture, so a screen of an app with a tree is told by an `Element` mark (`edit_map add_marker`
   with `element`; the crew's `save_element`). `read_map` says of such a screen told by pictures alone that a density

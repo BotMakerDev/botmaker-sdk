@@ -13,6 +13,7 @@ import com.botmaker.sdk.api.screens.Caption;
 import com.botmaker.sdk.api.screens.Gesture;
 import com.botmaker.sdk.api.screens.Look;
 import com.botmaker.sdk.api.screens.Mark;
+import com.botmaker.sdk.api.screens.ScreenVariant;
 import com.botmaker.sdk.api.screens.Setup;
 import com.botmaker.sdk.api.screens.State;
 import com.botmaker.sdk.api.text.TextResult;
@@ -143,6 +144,60 @@ class MarkersTest {
         assertTrue(markers.on(game, game.look().orElseThrow()), "told with its Claim and Guild away");
         assertFalse(markers.on(new Game(Set.of("home_title", "hero", "offer"), ""), game.look().orElseThrow()),
                 "an absent marker that comes and goes still rules its screen out while it shows");
+    }
+
+    /**
+     * A standalone look's markers tell its screen too: the same page drawn otherwise on another device, its title moved
+     * (2026-12-05). The screen's absent markers still rule it out, and its own set still tells it. A decoration look,
+     * not standalone, tells nothing alone: it may show on other screens too.
+     */
+    @Test
+    void aStandaloneLookTellsItsScreen() {
+        MapScreen signIn = screen(marks("sign_in_title"), Setup.named("Sign in").variants(List.of(
+                        ScreenVariant.named("Left title").markers(marks("sign_in_title_left")).standalone(),
+                        ScreenVariant.named("Halloween").markers(marks("pumpkin")))),
+                click("not_found").absent());
+        Markers markers = Markers.of(signIn);
+        BufferedImage frame = new Game(Set.of(), "").look().orElseThrow();
+
+        assertTrue(markers.on(new Game(Set.of("sign_in_title"), ""), frame), "its own set");
+        assertTrue(markers.on(new Game(Set.of("sign_in_title_left"), ""), frame), "its look's");
+        assertFalse(markers.on(new Game(Set.of("sign_in_title_left", "not_found"), ""), frame),
+                "the screen's absent marker rules the look out too");
+        assertFalse(markers.on(new Game(Set.of("other"), ""), frame));
+        assertEquals(List.of(true, false), Markers.onEach(new Game(Set.of("sign_in_title_left"), ""),
+                List.of(markers, new Markers(marks("home_title"), List.of())), frame), "one set beside another");
+        assertTrue(markers.pictures().stream().anyMatch(p -> p.id().equals("sign_in_title_left")));
+        assertFalse(markers.on(new Game(Set.of("pumpkin"), ""), frame), "a decoration tells nothing alone");
+        assertEquals("sign_in_title or sign_in_title_left, not not_found", markers.said());
+
+        Markers lookOnly = Markers.of(screen(Setup.named("Sign in").variants(List.of(
+                ScreenVariant.named("Left title").markers(marks("sign_in_title_left")).standalone()))));
+        assertEquals(Set.of("sign_in_title_left"), lookOnly.keys(), "named by its look, never by nothing");
+        assertFalse(lookOnly.withPictures(List.of(), List.of(picture("gone"))).on(new Game(Set.of("sign_in_title_left",
+                "gone"), ""), frame), "an absent marker added reaches the look");
+    }
+
+    /** A field only a look shows, reshaped or removed, leaves the look naming the new one or none (2026-12-05). */
+    @Test
+    void aLooksOwnFieldFollowsItsReshapeAndRemoval() {
+        Button field = click("email_field_left");
+        MapScreen signIn = screen(marks("sign_in_title"), Setup.named("Sign in").variants(List.of(
+                ScreenVariant.named("Left title").markers(marks("sign_in_title_left")).inputs(List.of(field)))))
+                .withInput("emailFieldLeft", field);
+        Button reshaped = field.repeated();
+
+        MapScreen now = signIn.withInput("emailFieldLeft", reshaped);
+        assertEquals(List.of(reshaped), now.variants().getFirst().inputs());
+        assertEquals(List.of(), now.withoutInput("emailFieldLeft").variants().getFirst().inputs());
+
+        // An editor's read names the field by reference: reshaped, the reference still names it; removed, it goes.
+        Button named = ref("SIGN_IN", "emailFieldLeft");
+        MapScreen read = screen(marks("sign_in_title"), Setup.named("Sign in").variants(List.of(
+                ScreenVariant.named("Left title").markers(marks("sign_in_title_left")).inputs(List.of(named)))))
+                .withInput("emailFieldLeft", field);
+        assertEquals(List.of(named), read.withInput("emailFieldLeft", reshaped).variants().getFirst().inputs());
+        assertEquals(List.of(), read.withoutInput("emailFieldLeft").variants().getFirst().inputs());
     }
 
     /** A read of words that failed is unknown: a marker by words is not told, and an absent one does not pass. */

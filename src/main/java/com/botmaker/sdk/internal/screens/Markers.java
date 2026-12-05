@@ -49,10 +49,20 @@ import java.util.function.Predicate;
  * @param absentTexts    words none of which may be read, each in its area
  * @param absentElements elements the screen's tree may not hold
  * @param route          a website's page: the path pattern the page is at ({@link Routes}); null for none
+ * @param looks          sets that tell it as well, one per look with markers ({@code ScreenVariant}): the same page
+ *                       drawn otherwise on another device, its title moved (2026-12-05). Each holds the screen's absent
+ *                       markers too; it shows when its own set or any of these does
  */
 public record Markers(List<ImageTemplate> shown, List<ImageTemplate> absent, List<Caption> texts,
                       List<Element> elements, List<Element> picked, List<List<ImageTemplate>> either,
-                      List<Caption> absentTexts, List<Element> absentElements, String route) {
+                      List<Caption> absentTexts, List<Element> absentElements, String route, List<Markers> looks) {
+
+    /** Every kind of marker, told by no look. */
+    public Markers(List<ImageTemplate> shown, List<ImageTemplate> absent, List<Caption> texts,
+                   List<Element> elements, List<Element> picked, List<List<ImageTemplate>> either,
+                   List<Caption> absentTexts, List<Element> absentElements, String route) {
+        this(shown, absent, texts, elements, picked, either, absentTexts, absentElements, route, List.of());
+    }
 
     /** Every kind of marker, at no route: a screen of no website. */
     public Markers(List<ImageTemplate> shown, List<ImageTemplate> absent, List<Caption> texts,
@@ -72,6 +82,7 @@ public record Markers(List<ImageTemplate> shown, List<ImageTemplate> absent, Lis
         absentTexts = absentTexts == null ? List.of() : List.copyOf(absentTexts);
         absentElements = absentElements == null ? List.of() : List.copyOf(absentElements);
         route = route == null || route.isBlank() ? null : route;
+        looks = looks == null ? List.of() : looks.stream().filter(Markers::any).toList();
     }
 
     /** Pictures, words and elements, some picked; nothing in groups, nothing but pictures absent. */
@@ -114,7 +125,8 @@ public record Markers(List<ImageTemplate> shown, List<ImageTemplate> absent, Lis
         if (tab != null && tab.isElement()) sets.picked.add(tab.element());
         else if (tab != null) {
             tab.looks().stream().filter(look -> look.state() == State.SELECTED).map(Look::picture)
-                    .forEach(sets.shown::add);
+                    .forEach(sets.tabbed::add);
+            sets.shown.addAll(sets.tabbed);
         }
         return sets.markers();
     }
@@ -142,13 +154,17 @@ public record Markers(List<ImageTemplate> shown, List<ImageTemplate> absent, Lis
         final List<Caption> texts;
         final List<Element> elements;
         final List<Element> picked = new ArrayList<>();
+        /** The tab's own button, picked, as its pictures: every look of a tab needs it too. */
+        final List<ImageTemplate> tabbed = new ArrayList<>();
         final List<List<ImageTemplate>> either = new ArrayList<>();
         final List<Caption> absentTexts = new ArrayList<>();
         final List<Element> absentElements = new ArrayList<>();
         final String route;
+        final List<ScreenVariant> looks;
 
         Sets(MapScreen screen) {
             route = screen.setup().route();
+            looks = screen.variants().stream().filter(ScreenVariant::tellsScreen).toList();
             // The screen's parts only: the setup names none.
             shown = new ArrayList<>();
             absent = new ArrayList<>();
@@ -181,29 +197,59 @@ public record Markers(List<ImageTemplate> shown, List<ImageTemplate> absent, Lis
         }
 
         Markers markers() {
-            return new Markers(shown, absent, texts, elements, picked, either, absentTexts, absentElements, route);
+            // A standalone look tells the screen too, the screen's absent markers still away and a tab's button still
+            // picked.
+            List<Markers> told = looks.stream().map(look -> new Markers(joined(look.markers(), tabbed),
+                    joined(absent, look.absent()), List.of(), List.of(), picked, List.of(), absentTexts,
+                    absentElements, route)).toList();
+            return new Markers(shown, absent, texts, elements, picked, either, absentTexts, absentElements, route,
+                    told);
+        }
+
+        private static List<ImageTemplate> joined(List<ImageTemplate> a, List<ImageTemplate> b) {
+            List<ImageTemplate> all = new ArrayList<>(a);
+            all.addAll(b);
+            return all;
         }
     }
 
     /** This set with {@code shown} and {@code absent} as its pictures, the rest as it is. */
     public Markers withPictures(List<ImageTemplate> shown, List<ImageTemplate> absent) {
-        return new Markers(shown, absent, texts, elements, picked, either, absentTexts, absentElements, route);
+        List<Markers> told = looks.stream().map(look -> new Markers(look.shown, swapped(look.absent, this.absent, absent),
+                look.texts, look.elements, look.picked, look.either, look.absentTexts, look.absentElements, look.route))
+                .toList();
+        return new Markers(shown, absent, texts, elements, picked, either, absentTexts, absentElements, route, told);
+    }
+
+    /** This set with {@code elements} the tree holds and {@code absentElements} it may not hold instead of its own. */
+    public Markers withElements(List<Element> elements, List<Element> absentElements) {
+        List<Markers> told = looks.stream().map(look -> new Markers(look.shown, look.absent, look.texts, look.elements,
+                look.picked, look.either, look.absentTexts, swapped(look.absentElements, this.absentElements,
+                absentElements), look.route)).toList();
+        return new Markers(shown, absent, texts, elements, picked, either, absentTexts, absentElements, route, told);
+    }
+
+    /** A look's {@code held}, which starts with the screen's {@code was}, starting with {@code now} instead. */
+    private static <T> List<T> swapped(List<T> held, List<T> was, List<T> now) {
+        List<T> all = new ArrayList<>(now);
+        all.addAll(held.subList(Math.min(was.size(), held.size()), held.size()));
+        return all;
     }
 
     /** This set with {@code texts} as its words, the rest as it is. */
-    /** This set with {@code elements} the tree holds and {@code absentElements} it may not hold instead of its own. */
-    public Markers withElements(List<Element> elements, List<Element> absentElements) {
-        return new Markers(shown, absent, texts, elements, picked, either, absentTexts, absentElements, route);
-    }
-
     public Markers withTexts(List<Caption> texts) {
-        return new Markers(shown, absent, texts, elements, picked, either, absentTexts, absentElements, route);
+        return new Markers(shown, absent, texts, elements, picked, either, absentTexts, absentElements, route, looks);
     }
 
-    /** Whether anything tells it: at least one marker, a picture, words, an element or a website's route. */
-    public boolean any() {
+    /** Whether its own set names anything: at least one marker, a picture, words, an element or a website's route. */
+    private boolean own() {
         return !shown.isEmpty() || !texts.isEmpty() || !elements.isEmpty() || !picked.isEmpty() || !either.isEmpty()
                 || route != null;
+    }
+
+    /** Whether anything tells it: its own markers or a look's. */
+    public boolean any() {
+        return own() || !looks.isEmpty();
     }
 
     /** How many things tell it, each picture, group, words and element once: of two sets shown, the larger wins. */
@@ -216,6 +262,15 @@ public record Markers(List<ImageTemplate> shown, List<ImageTemplate> absent, Lis
      * an element by what finds it. One set holds another's when its keys hold all of them.
      */
     public Set<String> keys() {
+        if (own()) return ownKeys();
+        // A screen only its looks tell is named by theirs: no keys would read as held by every other set.
+        Set<String> keys = new LinkedHashSet<>();
+        looks.forEach(look -> keys.addAll(look.keys()));
+        return keys;
+    }
+
+    /** What its own set names, as {@link #keys} names it. */
+    private Set<String> ownKeys() {
         Set<String> keys = new LinkedHashSet<>(ids(shown));
         either.forEach(group -> keys.add(String.join("|", ids(group))));
         texts.forEach(words -> keys.add(words.said()));
@@ -247,7 +302,8 @@ public record Markers(List<ImageTemplate> shown, List<ImageTemplate> absent, Lis
                 && either.stream().map(Markers::ids).toList().equals(other.either.stream().map(Markers::ids).toList())
                 && texts.equals(other.texts) && elements.equals(other.elements) && picked.equals(other.picked)
                 && absentTexts.equals(other.absentTexts) && absentElements.equals(other.absentElements)
-                && Objects.equals(route, other.route);
+                && Objects.equals(route, other.route)
+                && looks.stream().map(Markers::said).toList().equals(other.looks.stream().map(Markers::said).toList());
     }
 
     private static List<String> ids(List<ImageTemplate> pictures) {
@@ -257,7 +313,11 @@ public record Markers(List<ImageTemplate> shown, List<ImageTemplate> absent, Lis
     /** Its markers and what tells it apart as a reply names them: {@code shop_title + shop_tab, not gems}. */
     public String said() {
         Set<String> not = absentKeys();
-        return (any() ? ids() : "no marker") + (not.isEmpty() ? "" : ", not " + String.join(", ", not));
+        List<String> sets = new ArrayList<>();
+        if (own()) sets.add(String.join(" + ", ownKeys()));
+        looks.forEach(look -> sets.add(look.ids()));
+        String told = String.join(" or ", sets);
+        return (told.isEmpty() ? "no marker" : told) + (not.isEmpty() ? "" : ", not " + String.join(", ", not));
     }
 
     /** Its markers, its groups' pictures and its absent pictures, each once. */
@@ -266,6 +326,7 @@ public record Markers(List<ImageTemplate> shown, List<ImageTemplate> absent, Lis
         for (ImageTemplate p : shown) all.putIfAbsent(p.id(), p);
         for (List<ImageTemplate> group : either) for (ImageTemplate p : group) all.putIfAbsent(p.id(), p);
         for (ImageTemplate p : absent) all.putIfAbsent(p.id(), p);
+        for (Markers look : looks) for (ImageTemplate p : look.pictures()) all.putIfAbsent(p.id(), p);
         return List.copyOf(all.values());
     }
 
@@ -276,7 +337,11 @@ public record Markers(List<ImageTemplate> shown, List<ImageTemplate> absent, Lis
      * with a route, which only the page says.
      */
     public boolean on(Predicate<ImageTemplate> found, Predicate<Caption> read) {
-        return any() && elements.isEmpty() && picked.isEmpty() && absentElements.isEmpty() && route == null
+        return ownOn(found, read) || looks.stream().anyMatch(look -> look.on(found, read));
+    }
+
+    private boolean ownOn(Predicate<ImageTemplate> found, Predicate<Caption> read) {
+        return own() && elements.isEmpty() && picked.isEmpty() && absentElements.isEmpty() && route == null
                 && shown.stream().allMatch(found) && either.stream().allMatch(group -> group.stream().anyMatch(found))
                 && absent.stream().noneMatch(found) && texts.stream().allMatch(read)
                 && absentTexts.stream().noneMatch(read);
@@ -306,6 +371,29 @@ public record Markers(List<ImageTemplate> shown, List<ImageTemplate> absent, Lis
      * picture's look, so the pictures decide whenever they can. Words several sets name are read once.
      */
     public static List<Boolean> onEach(Reach reach, List<Markers> sets, BufferedImage frame, boolean near) {
+        if (sets.stream().allMatch(set -> set.looks.isEmpty())) return ownEach(reach, sets, frame, near);
+        // Each set and its looks are looked for together, on the one frame, and a set shows when any of them does.
+        List<Markers> flat = new ArrayList<>();
+        for (Markers set : sets) {
+            flat.add(set.withLooks(List.of()));
+            flat.addAll(set.looks);
+        }
+        List<Boolean> on = ownEach(reach, flat, frame, near);
+        List<Boolean> shown = new ArrayList<>();
+        int at = 0;
+        for (Markers set : sets) {
+            boolean any = false;
+            for (int i = 0; i <= set.looks.size(); i++) any |= on.get(at++);
+            shown.add(any);
+        }
+        return shown;
+    }
+
+    private Markers withLooks(List<Markers> looks) {
+        return new Markers(shown, absent, texts, elements, picked, either, absentTexts, absentElements, route, looks);
+    }
+
+    private static List<Boolean> ownEach(Reach reach, List<Markers> sets, BufferedImage frame, boolean near) {
         Map<String, ImageTemplate> markers = new LinkedHashMap<>();
         Map<String, ImageTemplate> absents = new LinkedHashMap<>();
         for (Markers set : sets) {
