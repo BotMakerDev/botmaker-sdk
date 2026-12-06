@@ -5,7 +5,9 @@ package com.botmaker.sdk.plugin.assist;
 
 import com.botmaker.plugin.api.Runs;
 import com.botmaker.plugin.api.TraceLine;
+import com.botmaker.plugin.api.run.Pin;
 import com.botmaker.plugin.api.run.RunEntry;
+import com.botmaker.sdk.api.capture.Place;
 import com.botmaker.sdk.internal.bot.SdkValues;
 import com.botmaker.sdk.internal.screens.WalkWords;
 import com.botmaker.sdk.plugin.run.SdkRuns;
@@ -33,7 +35,7 @@ class RunWalksTest {
         final List<Consumer<TraceLine>> traces = new ArrayList<>();
         final List<String> lines;
         final boolean starts;
-        List<String> pinned;
+        List<Pin> pinned;
         Map<String, ?> given;
 
         Host(boolean starts, String... lines) {
@@ -42,7 +44,7 @@ class RunWalksTest {
         }
 
         @Override
-        public void start(RunEntry entry, Map<String, ?> arguments, List<String> pins) {
+        public void start(RunEntry entry, Map<String, ?> arguments, List<Pin> pins) {
             given = arguments;
             pinned = pins;
             if (!starts) return;
@@ -96,7 +98,7 @@ class RunWalksTest {
     @Test
     void theWalksRunAnswersWithItsLastLine() {
         Host host = new Host(true, "On Home.", WalkWords.ENDED + "On Choose an account. Walked: Home › Choose an account.");
-        List<String> pins = List.of("place=x");
+        List<Pin> pins = List.of(Pin.written("place=x"));
         RunWalks.Ended ended = RunWalks.await(host, WALK, Map.of("screen", "CHOOSE"), pins, Duration.ofSeconds(5),
                 Duration.ofSeconds(5));
         assertEquals(new RunWalks.Ended("On Choose an account. Walked: Home › Choose an account.", true), ended);
@@ -118,11 +120,12 @@ class RunWalksTest {
     }
 
     @Test
-    void thePlaceIsPinnedAsTheDealingWritesIt() {
-        assertEquals(Optional.of(SdkValues.PLACE.id() + "=com.botmaker.sdk.api.capture.Place.android("
-                + "\"BotMaker_android-34_v1 (2)\")"), RunWalks.placePin(" BotMaker_android-34_v1 (2) "));
+    void thePlaceIsPinnedAsAValueTheHostWrites() {
+        Pin pin = RunWalks.placePin(" BotMaker_android-34_v1 (2) ").orElseThrow();
+        assertEquals(SdkValues.PLACE.id(), pin.pool());
+        assertEquals(Place.android("BotMaker_android-34_v1 (2)"), pin.value());
+        assertTrue(pin.written().isEmpty(), "the SDK writes no Java");
         assertEquals(Optional.empty(), RunWalks.placePin(""));
-        assertEquals("\"Pixel \\u00e9 \\\"x\\\"\"", RunWalks.quoted("Pixel é \"x\""), "as the core's Canonical writes it");
     }
 
     @Test

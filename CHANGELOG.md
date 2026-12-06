@@ -19,6 +19,9 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **The walk tools pin their place as a value** (2026-12-06): `go_to_screen` and `try_input` hand the core the place
+  they look at as `Pin.of(place pool, Place.android(name))`, which the core writes; the SDK no longer writes the pin
+  as Java text.
 - **A run types each secret once** (2026-12-06): a run that comes back to a field typing a secret it already typed has
   gone round its sign-in, so it ends, failed, saying so, instead of signing in again. A recovering GoogleSignIn run had
   signed one account in seven times, each sending a prompt to the user's phone. A secret the door refused is not
