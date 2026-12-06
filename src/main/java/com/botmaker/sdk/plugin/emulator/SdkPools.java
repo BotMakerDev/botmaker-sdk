@@ -18,10 +18,15 @@ import com.botmaker.sdk.internal.session.SessionBootstrap;
 import com.botmaker.sdk.plugin.emulator.host.HostConfig;
 import com.botmaker.sdk.plugin.emulator.window.EmulatorsWindow;
 import com.botmaker.sdk.plugin.params.LaunchTargets;
+import com.botmaker.sdk.plugin.pictures.ScreenSize;
 import com.botmaker.sdk.plugin.settings.SettingsValue;
 import com.botmaker.shared.emulator.config.InstanceKey;
 import com.botmaker.shared.emulator.config.InstanceMemory;
 import com.botmaker.shared.emulator.config.LightProfile;
+import com.botmaker.shared.emulator.reference.ReferenceBuild;
+import com.botmaker.shared.emulator.reference.ReferenceDevice;
+import com.botmaker.shared.emulator.reference.ReferenceDevice.Gpu;
+import com.botmaker.shared.emulator.reference.ReferenceDevices;
 import com.botmaker.shared.host.MemoryBudget;
 import com.botmaker.shared.launch.LaunchKind;
 import com.botmaker.shared.launch.LaunchSpec;
@@ -150,15 +155,26 @@ public final class SdkPools implements PoolHolder {
      * @param vmRefusal      why the game cannot play in a game VM here, empty when it can
      * @param packages       by instance name, the packages Android last said it has; an instance never read is absent
      * @param where          the runner's {@code RunIn.where}: which kind of this PC's places is dealt first
+     * @param references     the reference devices built on this PC that the bot may be dealt, by AVD name: the one it
+     *                       names, else every version not retired, each renderer
+     * @param named          whether the bot names its reference, so that device comes before every other instance: its
+     *                       map holds there alone; a bot naming none gets the references after its instances
      */
     record Pc(Os os, Optional<String> displayRefusal, int displayRoom, List<String> vms, Optional<String> vmRefusal,
-              Map<String, Set<String>> packages, BotSettings.Where where) {
+              Map<String, Set<String>> packages, BotSettings.Where where, List<String> references, boolean named) {
         Pc {
             vms = List.copyOf(vms);
             Map<String, Set<String>> copy = new HashMap<>();
             packages.forEach((name, read) -> copy.put(name, Set.copyOf(read)));
             packages = Map.copyOf(copy);
             Objects.requireNonNull(where, "where");
+            references = List.copyOf(references);
+        }
+
+        /** A PC with no reference device built. */
+        Pc(Os os, Optional<String> displayRefusal, int displayRoom, List<String> vms, Optional<String> vmRefusal,
+           Map<String, Set<String>> packages, BotSettings.Where where) {
+            this(os, displayRefusal, displayRoom, vms, vmRefusal, packages, where, List.of(), false);
         }
 
         /** A PC that prefers private displays, the settings' default. */
@@ -187,10 +203,28 @@ public final class SdkPools implements PoolHolder {
                 : List.of();
         Optional<String> vmRefusal = vmsHere ? SessionBootstrap.placeRefusal(pcGame, BotSettings.Where.VM)
                 : Optional.empty();
+        Optional<ReferenceDevice> playsOn = ScreenSize.playsOn(services);
         // Android's packages are read only while the Emulators window shows an instance, and kept nowhere: every
         // instance counts as never read, a candidate whose launch installs the game or fails as it does today.
         return candidates(state, targets, new Pc(os, refusal, room, vms, vmRefusal, Map.of(),
-                SettingsValue.current(services).where()));
+                SettingsValue.current(services).where(), references(playsOn), playsOn.isPresent()));
+    }
+
+    /**
+     * The AVD names of the reference devices built on this PC a run may be dealt: {@code playsOn}, the device the bot
+     * names, alone; else every version not retired, by each renderer. Reads files.
+     */
+    static List<String> references(Optional<ReferenceDevice> playsOn) {
+        List<ReferenceDevice> recipes = new ArrayList<>();
+        if (playsOn.isPresent()) {
+            recipes.add(playsOn.get());
+        } else {
+            for (ReferenceDevices version : ReferenceDevices.values()) {
+                if (version == ReferenceDevices.UNKNOWN || version.deprecated()) continue;
+                for (Gpu gpu : List.of(Gpu.SOFTWARE, Gpu.HOST)) recipes.add(version.recipe().drawnBy(gpu));
+            }
+        }
+        return recipes.stream().filter(ReferenceBuild::isBuilt).map(ReferenceDevice::avdName).toList();
     }
 
     /**
@@ -224,7 +258,11 @@ public final class SdkPools implements PoolHolder {
         List<Place> places = new ArrayList<>();
         List<String> leftOut = new ArrayList<>();
         if (android) {
+            // The bot's reference device first: its map holds there alone. A reference's package is read nowhere, so
+            // it is never left out for one.
+            if (pc.named()) pc.references().stream().map(Place::android).forEach(places::add);
             for (String name : instances(state)) {
+                if (pc.references().contains(name)) continue;
                 Set<String> read = pc.packages().get(name);
                 if (read == null || packages.isEmpty() || packages.stream().anyMatch(read::contains)) {
                     places.add(Place.android(name));
@@ -232,6 +270,7 @@ public final class SdkPools implements PoolHolder {
                     leftOut.add(name + ": " + String.join(" or ", packages) + " is not installed");
                 }
             }
+            if (!pc.named()) pc.references().stream().map(Place::android).forEach(places::add);
         }
         if (pcGame(specs, pc.os()) != null) {
             List<Place> displays = new ArrayList<>();

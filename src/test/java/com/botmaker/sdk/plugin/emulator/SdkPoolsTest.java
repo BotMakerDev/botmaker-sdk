@@ -47,6 +47,25 @@ class SdkPoolsTest {
     }
 
     @Test
+    void theBotsOwnReferenceIsDealtFirstAndOnceAnyOtherAfterTheInstances() {
+        SdkPools.Pc built = new SdkPools.Pc(Os.LINUX, Optional.empty(), 2, List.of(), Optional.empty(), Map.of(),
+                BotSettings.Where.PRIVATE_DISPLAY, List.of("BotMaker_android-34_v1"), true);
+        SdkPools.Pc unnamed = new SdkPools.Pc(Os.LINUX, Optional.empty(), 2, List.of(), Optional.empty(), Map.of(),
+                BotSettings.Where.PRIVATE_DISPLAY, List.of("BotMaker_android-34_v1"), false);
+        Map<InstanceKey, List<String>> usedBy = new LinkedHashMap<>();
+        usedBy.put(new InstanceKey(PlatformId.AVD, "BotMaker_android-34_v1"), List.of("farm"));
+        usedBy.put(new InstanceKey(PlatformId.AVD, "Phone_33"), List.of("farm"));
+        HostConfig.State state = new HostConfig.State(EmulatorConfig.EMPTY, usedBy);
+
+        assertEquals(List.of(Place.android("BotMaker_android-34_v1"), Place.android("Phone_33")),
+                SdkPools.candidates(state, ANDROID, built).places());
+        assertEquals(List.of(Place.android("Phone_33"), Place.android("BotMaker_android-34_v1")),
+                SdkPools.candidates(state, ANDROID, unnamed).places(), "a bot naming no reference prefers its own");
+        assertEquals(List.of(), SdkPools.candidates(HostConfig.State.EMPTY, STEAM, built).places().stream()
+                .filter(place -> place.kind() == Place.Kind.ANDROID).toList(), "a PC game gets no reference");
+    }
+
+    @Test
     void theGoogleAccountsAreDealtAfterThePlace() {
         assertEquals(List.of(SdkPools.PLACES, SdkPools.ACCOUNTS, SdkPools.GOOGLE_ACCOUNTS), new SdkPools().pools(),
                 "the Google accounts are dealt after the place, which narrows them");

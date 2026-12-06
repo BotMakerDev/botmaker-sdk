@@ -932,6 +932,8 @@ public final class ScreenGraph {
             }
             List<ScreenVariant> looks = new ArrayList<>();
             for (ScreenVariant look : kept.variants()) {
+                // A look told by the picture alone goes with it: one with no marker left would match every frame.
+                if (!look.markers().isEmpty() && butPicture(look.markers(), id).isEmpty()) continue;
                 looks.add(look.markers(butPicture(look.markers(), id)).absent(butPicture(look.absent(), id))
                         .inputs(look.inputs().stream().filter(i -> !(i instanceof Button b && is(b.picture(), id))
                                 && !named(i, gone)).toList()));

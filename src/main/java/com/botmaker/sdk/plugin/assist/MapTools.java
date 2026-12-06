@@ -531,7 +531,8 @@ final class MapTools {
             return new Tried(up(context, noted(services, screen, field, settled, never ? "never, " + input.never()
                     .strip() : "locked by " + input.locked().strip(), ask), screen, input), true);
         }
-        Button button = base instanceof Button b ? b : null;
+        // A field typed into is pressed as its button, which carries its typing: a secret field takes its secret.
+        Button button = asButton(base);
         Optional<Strip> strip = notches == 0 ? on.stripOf(base) : Optional.empty();
         if (strip.isPresent() && button != null) {
             // A member of a strip out of view is scrolled to first, as a run scrolls to it.
@@ -573,7 +574,7 @@ final class MapTools {
         // showed that blocks is cut as its Disabled look, which the input is written with. A spot is pressed beside
         // its anchor: what it opened is no answer of the anchor's look.
         boolean pressedPlain = notches == 0 && shown.after() != null && !shown.reply().isRefused() && byPicture
-                && button != null && !button.isBeside() && pick == null && (look == null || look == State.NORMAL);
+                && base instanceof Button && !button.isBeside() && pick == null && (look == null || look == State.NORMAL);
         Versions.Pressing pressing = !pressedPlain ? Versions.Pressing.NONE : foundOn(context, what, shown.before())
                 .map(at -> Versions.pressed(context, new Versions.Pressed(screen, held.orElse(null), button, what, at,
                         shown.before(), shown.after(), shown.motion(),

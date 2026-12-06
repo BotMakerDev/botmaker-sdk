@@ -13,6 +13,7 @@ import com.botmaker.sdk.internal.config.GoogleReads;
 import com.botmaker.sdk.internal.config.HostGoogleReads;
 import com.botmaker.sdk.internal.config.PlaceKeys;
 import com.botmaker.sdk.plugin.emulator.host.HostConfig;
+import com.botmaker.sdk.plugin.pictures.ScreenSize;
 import com.botmaker.shared.emulator.config.AccountRecord;
 import com.botmaker.shared.vm.VmInventory;
 import com.botmaker.shared.vm.VmRecord;
@@ -144,7 +145,9 @@ public final class AccountPool {
 
     /** This PC as a deal and the Accounts window read it. Reads its values and lists its VMs, so never on FX. */
     public static Pc pc(StudioServices services) {
+        // A reference device the bot may be dealt is a place an account plays at too, never one gone.
         Set<String> instances = SdkPools.instances(HostConfig.load(services));
+        instances.addAll(SdkPools.references(ScreenSize.playsOn(services)));
         Set<String> vms = VmInventory.list().stream().filter(vm -> vm.stage() == VmRecord.Stage.READY)
                 .map(VmRecord::name).collect(Collectors.toSet());
         HostGoogleReads kept = HostConfig.googleReads(services);

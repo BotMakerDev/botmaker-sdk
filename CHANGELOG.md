@@ -19,6 +19,17 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **A run can be dealt a reference device** (2026-12-06): the place pool listed only the Emulators window's instances,
+  so an Android bot's runs were never dealt a reference device, the one place its map holds. The device the bot names,
+  once built on this PC, is now dealt before every other instance; a bot naming none may be dealt any built reference
+  not retired, after its instances. An account linked to a reference device no longer reads as gone.
+- **A run's log keeps no typed address** (2026-12-06): the emulator's "text" line wrote what was typed, an account's
+  email included; a word holding an `@` is now logged as `•••@•••`.
+- **The assistant types into a field placed beside another** (2026-12-06): `try_input` on a text field placed beside
+  an anchor clicked the anchor and refused the secret. It now presses the field's own button, which carries its
+  typing, and a field never learns a pressed look.
+- **A look that loses its last marker is dropped** (2026-12-06): removing a picture that was a look's only marker left
+  an empty look in the map.
 - **This PC's reference settings are kept** (2026-12-06): *Apply* in *On this PC* said "BotMaker could not open its
   values of this PC", since their type was never declared to the host, which wrote their first value but could not
   open it again. A test now checks that every value of this PC of the SDK's own types is declared. Typing a number into

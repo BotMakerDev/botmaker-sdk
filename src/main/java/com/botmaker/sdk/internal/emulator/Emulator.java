@@ -19,6 +19,7 @@ import com.botmaker.shared.emulator.PlatformId;
 
 import java.awt.image.BufferedImage;
 import java.util.List;
+import java.util.regex.Pattern;
 
 /**
  * A connected Android emulator, exposed as a {@link CaptureSource} so the whole vision stack
@@ -186,9 +187,9 @@ public final class Emulator implements CaptureSource {
         device.clearField();
     }
 
-    /** Types {@code text} into the focused field. */
+    /** Types {@code text} into the focused field; an address in it is logged with its part before the {@code @} masked. */
     public void text(String text) {
-        Debug.log("text \"" + text + "\"");
+        Debug.log("text \"" + masked(text) + "\"");
         Watchdog.acted();
         device.text(text);
     }
@@ -326,4 +327,11 @@ public final class Emulator implements CaptureSource {
     public String toString() {
         return "Emulator[" + instance.platformId().id() + ":" + instance.name() + " @ " + device.endpoint() + "]";
     }
+
+    /** {@code text} with each word holding an {@code @} as {@code •••@•••}: a run's log keeps no address, whole. */
+    static String masked(String text) {
+        return text == null ? null : ADDRESS.matcher(text).replaceAll("•••@•••");
+    }
+
+    private static final Pattern ADDRESS = Pattern.compile("[^\\s\"]*@[^\\s\"]*");
 }

@@ -110,7 +110,8 @@ class ScreenGraphTest {
         MapScreen candyless = ScreenGraph.without(campaign, "candy");
         assertFalse(candyless.inputs().containsKey("candy"));
         assertEquals(List.of(), candyless.variants().getFirst().inputs(), "the look names it no more");
-        assertEquals(List.of(), ScreenGraph.without(campaign, "pumpkin").variants().getFirst().markers());
+        assertEquals(List.of(), ScreenGraph.without(campaign, "pumpkin").variants(),
+                "a look told by the picture alone goes with it, or it would match every frame");
         assertEquals(campaign.from(), ScreenGraph.without(campaign, "campaign").from(), "a way in is kept");
         assertTrue(graph.enteredBy("CAMPAIGN", "campaign"), "so the picture it opens by stays used");
         assertFalse(graph.enteredBy("CAMPAIGN", "candy"));
