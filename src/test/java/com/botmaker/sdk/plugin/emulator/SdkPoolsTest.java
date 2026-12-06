@@ -38,9 +38,9 @@ class SdkPoolsTest {
     @Test
     void eachCopyOfAReferenceIsAPlaceOfItsOwn() {
         String ref = "BotMaker_android-34_v1";
-        assertEquals(List.of(ref, ref + " #2", "Other", "Other #2"), SdkPools.copies(List.of(ref, "Other"), 2));
+        assertEquals(List.of(ref, ref + " (2)", "Other", "Other (2)"), SdkPools.copies(List.of(ref, "Other"), 2));
         assertEquals(List.of(ref), SdkPools.copies(List.of(ref), 1));
-        assertEquals(1, SdkPools.runsAt(Place.android(ref + " #2")));
+        assertEquals(1, SdkPools.runsAt(Place.android(ref + " (2)")));
     }
 
     @Test

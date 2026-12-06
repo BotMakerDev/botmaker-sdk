@@ -25,11 +25,6 @@ public record HostReferencePc(int ramMb, int cores, String scale, boolean sound,
         copies = Math.clamp(copies, 1, PcSettings.MAX_COPIES);
     }
 
-    /** The value a BotMaker before copies wrote: one copy, so the stored memory and cores still read. */
-    public HostReferencePc(int ramMb, int cores, String scale, boolean sound) {
-        this(ramMb, cores, scale, sound, 1);
-    }
-
     /** Nothing kept:the recipe's memory and cores, the window at 75 %, no sound, one copy. */
     public static HostReferencePc none() {
         return of(PcSettings.defaults());

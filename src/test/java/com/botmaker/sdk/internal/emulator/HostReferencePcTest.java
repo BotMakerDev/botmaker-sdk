@@ -27,7 +27,6 @@ class HostReferencePcTest {
 
         assertEquals(WindowScale.P75, read.scale());
         assertEquals(1, read.copies());
-        assertEquals(1, new HostReferencePc(2048, 0, "75", false).copies());
         assertEquals(0, read.ramMb());
         assertEquals(3, read.cores());
     }
