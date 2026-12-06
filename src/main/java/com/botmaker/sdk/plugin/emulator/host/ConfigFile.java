@@ -29,7 +29,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * The Configurations tab's <i>Export…</i> and <i>Import…</i> (2026-11-14): this PC's configuration as a file for another
+ * The configuration grid's <i>Export…</i> and <i>Import…</i> (2026-11-14): this PC's configuration as a file for another
  * PC, each emulator's layer and each instance's own, with their settings, games, tags and listed accounts (kind, name,
  * note). No password, no Android state and no device id is in it: a layer holds none.
  */

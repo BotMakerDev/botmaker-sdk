@@ -248,7 +248,7 @@ final class ConfigDialogs {
 
     static Dialog<ButtonType> dialog(EmulatorsWindow window, String title, String header) {
         Dialog<ButtonType> dialog = new Dialog<>();
-        dialog.initOwner(window.stage());
+        dialog.initOwner(window.owner());
         dialog.setTitle(title);
         dialog.setHeaderText(header);
         window.services().theme().apply(dialog);

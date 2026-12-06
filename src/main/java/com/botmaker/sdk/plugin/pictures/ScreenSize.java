@@ -13,6 +13,7 @@ import com.botmaker.sdk.api.geometry.Size;
 import com.botmaker.sdk.api.text.DigitSet;
 import com.botmaker.sdk.api.vision.ImageTemplate;
 import com.botmaker.sdk.api.bot.ReferenceVersion;
+import com.botmaker.sdk.api.bot.Renderer;
 import com.botmaker.sdk.internal.bot.SdkValues;
 import com.botmaker.sdk.internal.emulator.BotReference;
 import com.botmaker.sdk.internal.emulator.DeviceLook;
@@ -33,6 +34,7 @@ public final class ScreenSize {
 
     public static final ManagedHandle<Size> SCREEN = ManagedHandle.of(SdkValues.SCREEN);
     private static final ManagedHandle<ReferenceVersion> REFERENCE = ManagedHandle.of(SdkValues.REFERENCE_DEVICE);
+    private static final ManagedHandle<Renderer> RENDERER = ManagedHandle.of(SdkValues.RENDERER);
 
     private ScreenSize() {}
 
@@ -45,6 +47,13 @@ public final class ScreenSize {
     /** The recipe of the reference the bot names; empty when it names none. On the FX thread. */
     public static Optional<ReferenceDevice> recipe(StudioServices services) {
         return BotReference.recipeOf(reference(services));
+    }
+
+    /** The device the bot plays on: its reference drawn by its renderer; empty when it names none. On the FX thread. */
+    public static Optional<ReferenceDevice> playsOn(StudioServices services) {
+        Renderer renderer = services == null ? BotReference.renderer()
+                : RENDERER.read(services).orElse(SdkValues.RENDERER.initial());
+        return recipe(services).map(recipe -> recipe.drawnBy(BotReference.gpu(renderer)));
     }
 
     /**

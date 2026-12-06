@@ -26,15 +26,18 @@ Spec `../docs/superpowers/specs/2026-11-12-emulators-window-design.md`, plan `�
   instances its `launchTargets` name each time one is opened in a host with a screen (the user's call).
 - **The window** (`plugin/emulator/window`): `EmulatorsModel` has no JavaFX and owns the rows, the columns' text
   and order, the filters and their saved form; `EmulatorsWindow`, `EmulatorsTab` and `InstancesTab` draw one
-  `Snapshot`, read again by Refresh and after each operation. `ApplyPlan` says what an Apply would do and is its
+  `Snapshot`, read again by Refresh and after each operation. The window opens on `ReferenceDevicesTab`
+  (2026-12-06): a card per reference version and renderer (`ReferenceDevicesModel`, no JavaFX), this PC's settings
+  for all of them (`HostConfig.changeReferencePc`), and `EmulatorsTab`, the other emulators, folded at its bottom. `ApplyPlan` says what an Apply would do and is its
   operation: shared's `Apply`, then `InstanceChanges` (accounts, games), queued on shared's `EmulatorOperations`,
   which is the process's and outlives the window. A batch's `Passwords` are asked in the window's own dialog and
   cleared when its last operation ends.
-- **A layer's view and the Configurations tab**: `ConfigViews` (no JavaFX) turns one `Target` (an emulator or an
+- **A layer's view and the configuration grid**: `ConfigViews` (no JavaFX) turns one `Target` (an emulator or an
   instance) into its setting, account and game rows, each with where its value comes from and, for an instance, what
   it holds now; every change is a pure `EmulatorConfig` → `EmulatorConfig` written through `window.change`. The same
   class lays out the Configurations grid (a column per layer, the configured instances not found last), `compare` and
-  `copy`. `ConfigView` draws a layer over the tab it was opened from, `ConfigurationsTab` the grid, and
+  `copy`. `ConfigView` draws a layer over the tab it was opened from, `ConfigurationsGrid` the grid, in a window of its own
+  that an other emulator's *Configure…* opens (the Configurations tab until 2026-12-06), and
   `ConfigDialogs` asks a value, an account (a name and a note, never a password) or a game. A value is typed as it is
   shown (`1080x1920@320`, `4 GB`, `on`), not through the SDK's slot editors: these are not a bot's values. No export
   or import: a PC's configuration is that PC's (the user's call).

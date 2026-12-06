@@ -53,10 +53,12 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
- * The Configurations tab: every layer on one grid, rows the fields and columns each emulator's configuration and
- * each instance's own values. A cell edits its field; a column's menu opens its view or copies it to another.
+ * The configuration grid of the emulators other than the reference devices, in a window of its own that their
+ * <i>Configure…</i> opens (2026-12-06, spec {@code 2026-12-06-reference-pc-settings-design.md}; it was the window's
+ * Configurations tab): every layer on one grid, rows the fields and columns each emulator's configuration and each
+ * instance's own values. A cell edits its field; a column's menu opens its view or copies it to another.
  */
-final class ConfigurationsTab {
+final class ConfigurationsGrid {
 
     private static final String ANY_TAG = "Any tag";
 
@@ -72,7 +74,7 @@ final class ConfigurationsTab {
     private ConfigViews.Grid grid = new ConfigViews.Grid(List.of(), List.of());
     private boolean filling;
 
-    ConfigurationsTab(EmulatorsWindow window) {
+    ConfigurationsGrid(EmulatorsWindow window) {
         this.window = window;
         text.setPromptText("Field or value");
         text.setPrefColumnCount(12);
@@ -109,7 +111,7 @@ final class ConfigurationsTab {
         importButton.setTooltip(new Tooltip("Read a file Export… wrote: each emulator and instance it holds takes its"
                 + " configuration; the others stay"));
         importButton.setOnAction(e -> importConfig());
-        FlowPane bar = new FlowPane(8, 6, section, emulator, tag, overridden, compare, copy, export,
+        FlowPane bar = new FlowPane(8, 6, text, section, emulator, tag, overridden, compare, copy, export,
                 importButton);
         bar.setAlignment(Pos.CENTER_LEFT);
         for (Node node : bar.getChildren()) {
@@ -140,9 +142,11 @@ final class ConfigurationsTab {
         return root;
     }
 
-    /** The text filter, which the window's Find shows and types into; the tab does not show it itself. */
-    TextField findField() {
-        return text;
+    /** Shows only {@code platform}'s column and its instances', the <i>Configure…</i> it was opened by. */
+    void showOnly(PlatformId platform) {
+        Optional<PlatformId> wanted = Optional.ofNullable(platform);
+        // an emulator with no column (not installed, nothing set) has nothing to show alone: every column shows
+        emulator.setValue(emulator.getItems().contains(wanted) ? wanted : Optional.empty());
     }
 
     /** Writes the configuration as it is when the export runs, not as this window last read it. */
@@ -190,7 +194,7 @@ final class ConfigurationsTab {
                     + " matched by name: each takes the file's configuration in place of its own, accounts too, and"
                     + " the others stay." + missing + " ↶ Undo takes it back. Nothing is applied to an instance until"
                     + " you Apply.", replace, ButtonType.CANCEL);
-            alert.initOwner(window.stage());
+            alert.initOwner(window.owner());
             alert.setTitle("Emulators");
             alert.setHeaderText("Import " + file + "?");
             window.services().theme().apply(alert);

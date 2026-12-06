@@ -31,7 +31,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * What a configuration view and the Configurations tab show and change, with no JavaFX: the rows of one layer's view,
+ * What a configuration view and the configuration grid show and change, with no JavaFX: the rows of one layer's view,
  * the grid of every layer, comparing two instances and copying a layer. Every change is a function of the
  * configuration, which the window writes as the SDK's values of this PC.
  */
@@ -456,7 +456,7 @@ public final class ConfigViews {
         };
     }
 
-    // ---- the Configurations tab ----
+    // ---- the configuration grid ----
 
     /** Where a grid row is listed, and what the section filter picks. */
     public enum GridSection {

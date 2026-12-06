@@ -124,18 +124,21 @@ public final class EmulatorsWindow {
     private TextField findBound;
     /** Set while Find moves to another tab's filter, so taking that filter's text does not switch tabs. */
     private boolean binding;
-    private final Tab emulatorsTab = new Tab("Emulators");
+    private final Tab referenceTab = new Tab("Reference devices");
     private final Tab instancesTab = new Tab("Instances");
     private final Tab accountsTab = new Tab("Accounts");
-    private final Tab configurationsTab = new Tab("Configurations");
     private final Tab runningTab = new Tab("Running");
     private final TabPane tabs;
     private final VBox strip = new VBox(4);
+    /** The other emulators' rows, folded at the bottom of the Reference devices tab. */
     private final EmulatorsTab emulators;
+    private final ReferenceDevicesTab reference;
     private final InstancesTab instances;
     private final AccountsTab accounts;
-    private final ConfigurationsTab configurations;
     private final RunningTab running;
+    /** The other emulators' configuration grid, in a window of its own while open; null when closed. */
+    private ConfigurationsGrid grid;
+    private Stage gridStage;
     /** The operations whose live screen was opened for them once already. */
     private final Set<String> shownNeedsYou = ConcurrentHashMap.newKeySet();
     /** The codes whose dialog is open now: one dialog per code asked. */
@@ -217,17 +220,16 @@ public final class EmulatorsWindow {
     private EmulatorsWindow(StudioServices services) {
         this.services = services;
         this.emulators = new EmulatorsTab(this);
+        this.reference = new ReferenceDevicesTab(this, emulators);
         this.instances = new InstancesTab(this);
         this.accounts = new AccountsTab(this);
-        this.configurations = new ConfigurationsTab(this);
         this.running = new RunningTab(this);
 
-        emulatorsTab.setContent(emulators.node());
+        referenceTab.setContent(reference.node());
         instancesTab.setContent(instances.node());
         accountsTab.setContent(accounts.node());
-        configurationsTab.setContent(configurations.node());
         runningTab.setContent(running.node());
-        tabs = new TabPane(emulatorsTab, instancesTab, accountsTab, configurationsTab, runningTab);
+        tabs = new TabPane(referenceTab, instancesTab, accountsTab, runningTab);
         tabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
 
         refresh.setOnAction(e -> refresh());
@@ -329,7 +331,7 @@ public final class EmulatorsWindow {
 
     /** Whether {@code tab} has a text filter of its own, which the header's Find types into. */
     private boolean filters(Tab tab) {
-        return tab == instancesTab || tab == configurationsTab;
+        return tab == instancesTab;
     }
 
     /**
@@ -338,8 +340,7 @@ public final class EmulatorsWindow {
      * to the Instances tab. Off while a configuration's view is open, whose table it would filter unseen.
      */
     private void bindFind(Tab shown) {
-        TextField field = shown == configurationsTab ? configurations.findField()
-                : shown == instancesTab ? instances.findField() : null;
+        TextField field = shown == instancesTab ? instances.findField() : null;
         find.setDisable(open != null && shown != null && shown.getContent() == open.node());
         if (field == findBound) return;
         binding = true;
@@ -347,7 +348,7 @@ public final class EmulatorsWindow {
         findBound = field;
         if (field == null) find.clear();
         else find.textProperty().bindBidirectional(field.textProperty());
-        find.setPromptText((shown == configurationsTab ? "Find a field or value" : "Find instances") + " (Ctrl+F)");
+        find.setPromptText("Find instances (Ctrl+F)");
         binding = false;
     }
 
@@ -400,6 +401,11 @@ public final class EmulatorsWindow {
         return stage;
     }
 
+    /** What a dialog opens over: the configuration grid's window while it has the focus, else this window. */
+    Stage owner() {
+        return gridStage != null && gridStage.isFocused() ? gridStage : stage;
+    }
+
     EmulatorsModel.Snapshot snapshot() {
         return snapshot;
     }
@@ -442,14 +448,13 @@ public final class EmulatorsWindow {
     private void show(EmulatorsModel.Snapshot read) {
         snapshot = read;
         readAt.setText("Read at " + TIME.format(read.readAt()));
-        emulatorsTab.setText("Emulators (" + read.emulators().stream()
-                .filter(row -> row.installed() && !row.phones()).count() + ")");
         instancesTab.setText("Instances (" + read.instances().size() + ", " + read.running() + " running)");
         runningTab.setText("Running (" + read.running() + ")");
         emulators.show(read);
+        reference.refresh();
         instances.show(read);
         accounts.show(read);
-        configurations.show(read);
+        if (grid != null) grid.show(read);
         running.show(read);
         if (open != null) open.show(read);
         LiveScreenDialog.redrawAll();
@@ -458,10 +463,33 @@ public final class EmulatorsWindow {
 
     // ---- a configuration's view ----
 
-    /** Opens a layer's view over its tab: an instance's over Instances, an emulator's over Emulators. */
+    /**
+     * Opens the other emulators' configuration grid in a window of its own, showing only {@code platform}'s column and
+     * its instances'; the one open already when there is one.
+     */
+    void configureGrid(PlatformId platform) {
+        if (gridStage == null) {
+            grid = new ConfigurationsGrid(this);
+            BorderPane body = new BorderPane(grid.node());
+            body.getStyleClass().add(Look.WINDOW);
+            body.getStylesheets().add(Look.SHEET);
+            gridStage = Modals.window(services, stage, Modals.Frame.modeless("Emulator configurations", 1000, 620,
+                    700, 380), body);
+            gridStage.setOnHidden(e -> {
+                grid = null;
+                gridStage = null;
+            });
+            grid.show(snapshot);
+        }
+        grid.showOnly(platform);
+        gridStage.show();
+        gridStage.toFront();
+    }
+
+    /** Opens a layer's view over its tab: an instance's over Instances, an emulator's over Reference devices. */
     void configure(ConfigViews.Target target) {
         back();
-        Tab tab = target instanceof ConfigViews.Target.Instance ? instancesTab : emulatorsTab;
+        Tab tab = target instanceof ConfigViews.Target.Instance ? instancesTab : referenceTab;
         open = new ConfigView(this, target, this::back);
         tab.setContent(open.node());
         tabs.getSelectionModel().select(tab);
@@ -473,7 +501,7 @@ public final class EmulatorsWindow {
     private void back() {
         if (open == null) return;
         if (open.target() instanceof ConfigViews.Target.Instance) instancesTab.setContent(instances.node());
-        else emulatorsTab.setContent(emulators.node());
+        else referenceTab.setContent(reference.node());
         open = null;
         bindFind(tabs.getSelectionModel().getSelectedItem());
     }

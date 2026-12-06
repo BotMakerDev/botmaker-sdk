@@ -30,8 +30,10 @@ import static com.botmaker.sdk.plugin.emulator.window.Look.line;
 import static com.botmaker.sdk.plugin.emulator.window.Look.muted;
 
 /**
- * The Emulators tab: every product BotMaker knows, installed or not, and beside the one picked what its instances
- * start from, with <i>Apply to N</i> for those that differ. <i>Configure…</i> opens the emulator's own view.
+ * The other emulators, folded at the bottom of the Reference devices tab for bots naming no reference device (it was
+ * the window's Emulators tab until 2026-12-06): every product BotMaker knows, installed or not, and beside the one
+ * picked what its instances start from, with <i>Apply to N</i> for those that differ. <i>Configure…</i> opens the
+ * configuration grid in a window of its own, on that emulator.
  */
 final class EmulatorsTab {
 
@@ -113,7 +115,7 @@ final class EmulatorsTab {
 
         Button configure = new Button(layer.isEmpty() ? "Configure…" : "Change…");
         configure.setMinWidth(Region.USE_PREF_SIZE);
-        configure.setOnAction(e -> window.configure(new ConfigViews.Target.Emulator(row.platform())));
+        configure.setOnAction(e -> window.configureGrid(row.platform()));
         side.getChildren().add(configure);
 
         int applicable = window.snapshot().applicable(row.platform()).size();

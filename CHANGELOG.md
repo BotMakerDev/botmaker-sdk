@@ -19,6 +19,14 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **The Emulators window opens on its Reference devices tab** (2026-12-06), in place of the Emulators tab. Each
+  version and renderer has a card: whether it is built, its emulator build, its game layers, the copies running,
+  whether the open bot plays on it, a rebuild that waits for its copies to stop, and *Rebuild…*. Beside the cards,
+  *On this PC* sets memory, cores, window scale and sound for every reference device. A memory or cores change says
+  what it rebuilds; *Apply* keeps it and rebuilds at once each device that no copy runs, and *Undo* puts the kept
+  values back. The other emulators, for bots naming no reference device, are folded at the bottom. Their
+  *Configure…* opens the configuration grid in a window of its own. The Configurations tab is gone, and Find types
+  only into the Instances tab's filter.
 - **This PC's settings for the reference devices are kept** (2026-12-06): one of the SDK's values of this PC
   (`ReferencePc.VALUE`, in `Runs.java`) holds the memory, cores, window scale and sound every reference device boots
   with. `HostConfig.referencePc` reads them, and `changeReferencePc` keeps them once they fit this PC, as one undo

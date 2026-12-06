@@ -75,7 +75,7 @@ final class ConfigView {
         this.target = target;
         boolean instance = target instanceof ConfigViews.Target.Instance;
 
-        Hyperlink backLink = new Hyperlink(instance ? "‹ Instances" : "‹ Emulators");
+        Hyperlink backLink = new Hyperlink(instance ? "‹ Instances" : "‹ Reference devices");
         backLink.setOnAction(e -> back.run());
         Label title = Styles.on(new Label(target.title()), StyleClasses.DIALOG_SUBHEADING);
         title.setMinWidth(Region.USE_PREF_SIZE);
