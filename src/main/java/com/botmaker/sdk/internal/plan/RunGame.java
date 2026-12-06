@@ -4,6 +4,7 @@
 package com.botmaker.sdk.internal.plan;
 
 import com.botmaker.bot.calls.Ending;
+import com.botmaker.bot.pools.Rests;
 import com.botmaker.plugin.api.run.RunStatus;
 import com.botmaker.sdk.api.bot.Bot;
 import com.botmaker.sdk.api.bot.BotSettings;
@@ -26,6 +27,7 @@ import com.botmaker.sdk.internal.observe.Bots;
 import com.botmaker.sdk.internal.params.RunFacts;
 import com.botmaker.sdk.internal.plan.Round.Step;
 import com.botmaker.sdk.internal.screens.ElementMatch;
+import com.botmaker.sdk.internal.screens.RestTime;
 import com.botmaker.sdk.internal.screens.RunReach;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
 import com.botmaker.sdk.internal.screens.ScreenMaps;
@@ -273,6 +275,14 @@ public final class RunGame implements PlanRun.Game {
     public void refused(Refusal why) {
         SignInClient.instance().ifPresent(instance ->
                 SignInClient.door().ifPresent(door -> door.refused(why, instance)));
+    }
+
+    @Override
+    public String rest(Duration time, String why) {
+        // The host knows the run's identity and what it was dealt; the run only asks.
+        return Rests.restIdentity(time, why)
+                ? "Rested the run's account for " + RestTime.words(time) + "."
+                : "Nothing rested: the run's error stream says why.";
     }
 
     @Override

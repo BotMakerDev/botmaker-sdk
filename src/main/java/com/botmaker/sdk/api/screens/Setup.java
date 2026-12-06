@@ -158,6 +158,11 @@ public record Setup(String name, Kind kind, Ways access, List<ScreenVariant> var
         return run.refuses();
     }
 
+    /** How long a run ending on this screen ({@link #refuses()}) rests its identity; null for none. */
+    public Duration rests() {
+        return run.rests();
+    }
+
     /** Whether this is the game's own forced-update screen ({@link #forcedUpdate()}). */
     public boolean isForcedUpdate() {
         return run.updatesGame();
@@ -432,6 +437,17 @@ public record Setup(String name, Kind kind, Ways access, List<ScreenVariant> var
     @Link
     public Setup refuses(Refusal why) {
         return with(run.refuses(why));
+    }
+
+    /**
+     * This screen, resting the run's identity for {@code time} when it {@link #refuses} (2026-12-06): the account
+     * BotMaker dealt the bot's first parameter of a {@code Key.Identity} type is dealt to no run on this computer until then,
+     * the refusal's words saying why. Google's "Too many attempts" locks an account for hours. Null or not positive
+     * for none.
+     */
+    @Link
+    public Setup rests(Duration time) {
+        return with(run.rests(time));
     }
 
     /**

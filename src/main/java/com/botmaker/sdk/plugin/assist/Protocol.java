@@ -45,7 +45,9 @@ final class Protocol {
                   PC. Never map it on Waydroid or another emulator. Sdk.renderer() stays EXACT; FAST (the
                   graphics card) only for a 3D game too slow on EXACT, and then prefer words and tolerant
                   matches. The game's version the map is made on is written as you cut (Sdk.mappedOn()); the
-                  game's forced-update screen, once mapped, is marked Setup.forcedUpdate().
+                  game's forced-update screen, once mapped, is marked Setup.forcedUpdate(). A screen that ends
+                  the run short of its goal (a lock-out) is marked by edit_map set_end, with hours when the
+                  account must rest that long.
                 - Make the home method (add_method, then setup's set_run_method home). Its marker is a picture no other
                   screen shows (a sidebar icon shown everywhere is not one), and it stays visible under a popup.
                   untilFind(marker, action) presses Escape and gives the game the bot's patience

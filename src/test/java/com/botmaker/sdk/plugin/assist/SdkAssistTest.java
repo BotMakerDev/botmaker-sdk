@@ -20,6 +20,7 @@ import com.botmaker.plugin.api.source.PluginValues;
 import com.botmaker.plugin.api.source.RunParameter;
 import com.botmaker.bot.params.Facts;
 import com.botmaker.sdk.api.signin.Account;
+import com.botmaker.sdk.api.signin.Refusal;
 import com.botmaker.sdk.api.screens.Readout;
 import com.botmaker.plugin.api.run.RunProperty;
 import com.botmaker.sdk.plugin.SpelledValues;
@@ -1737,6 +1738,26 @@ class SdkAssistTest {
         assertNull(screen("PHONE").setup().shows(), "the element goes with the wait");
         assertTrue(ScreenEdits.setNeedsYou(host, "GONE", NeedsYou.ELSEWHERE, null, null, null)
                 .startsWith(ScreenEdits.NOT_WRITTEN));
+    }
+
+    /** set_end makes a screen end the run and rest its account; no refusal clears both, unknown is refused. */
+    @Test
+    void anEndScreenEndsTheRunAndRestsItsAccount() {
+        put("LOCKED", MapFixtures.screen(Setup.named("Too many attempts")));
+        assertTrue(ScreenEdits.setEnd(host, "LOCKED", Refusal.REFUSED, 3).contains("ends and rests its account 3 h"));
+        assertEquals(Refusal.REFUSED, screen("LOCKED").setup().refuses());
+        assertEquals(Duration.ofHours(3), screen("LOCKED").setup().rests());
+
+        ScreenEdits.setEnd(host, "LOCKED", Refusal.WRONG_PASSWORD, null);
+        assertEquals(Duration.ofHours(3), screen("LOCKED").setup().rests(), "no hours keeps the rest it had");
+        ScreenEdits.setEnd(host, "LOCKED", Refusal.WRONG_PASSWORD, 0);
+        assertNull(screen("LOCKED").setup().rests(), "0 hours rests nothing");
+
+        assertTrue(ScreenEdits.setEnd(host, "LOCKED", Refusal.UNKNOWN, 3).startsWith(ScreenEdits.NOT_WRITTEN));
+        ScreenEdits.setEnd(host, "LOCKED", null, 3);
+        assertNull(screen("LOCKED").setup().refuses());
+        assertNull(screen("LOCKED").setup().rests());
+        assertTrue(ScreenEdits.setEnd(host, "GONE", Refusal.REFUSED, 3).startsWith(ScreenEdits.NOT_WRITTEN));
     }
 
     /** A card moved on 🗺 Screens keeps its corner in Screens.java; Tidy takes every corner out (2026-10-15). */

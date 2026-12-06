@@ -35,6 +35,7 @@ import com.botmaker.sdk.api.screens.ShapeField;
 import com.botmaker.sdk.api.screens.Scroll;
 import com.botmaker.sdk.api.screens.Scrolling;
 import com.botmaker.sdk.api.screens.NeedsYou;
+import com.botmaker.sdk.api.signin.Refusal;
 import com.botmaker.sdk.api.screens.Setup;
 import com.botmaker.sdk.api.screens.State;
 import com.botmaker.sdk.api.screens.Strip;
@@ -52,6 +53,7 @@ import com.botmaker.sdk.internal.bot.BotConstants.InputName;
 import com.botmaker.sdk.internal.screens.ElementMatch;
 import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.Markers;
+import com.botmaker.sdk.internal.screens.RestTime;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
 import com.botmaker.sdk.plugin.pictures.TemplateLibrary;
 import com.botmaker.sdk.plugin.types.ScreenTypes;
@@ -461,6 +463,26 @@ public final class ScreenEdits {
                         .toLowerCase(Locale.ROOT) + ", telling them \"" + told.waitWords() + "\""
                         + (element == null ? "" : " with " + (shows != null ? "Elements." + name : "its element")
                         + "'s picture and words") + ".");
+    }
+
+    /**
+     * Makes {@code constant} a screen that ends the run for {@code refusal}, resting the run's identity {@code hours}
+     * (2026-12-06, {@code Setup.rests}); null {@code hours} keeps the rest it had, not positive rests nothing, null
+     * {@code refusal} clears both. {@link Refusal#UNKNOWN} is refused: it is only what a newer bot's id reads as.
+     */
+    public static String setEnd(StudioServices services, String constant, Refusal refusal, Integer hours) {
+        ScreenGraph graph = ScreenBook.read(services);
+        MapScreen screen = graph.screens().get(constant);
+        if (screen == null) return NOT_WRITTEN + "no screen " + constant + " in the map.";
+        if (refusal == null) {
+            return said(ScreenBook.update(services, constant, s -> s.setup(setup -> setup.refuses(null).rests(null))),
+                    graph.shown(constant) + " ends no run now.");
+        }
+        if (refusal == Refusal.UNKNOWN) return NOT_WRITTEN + "name the refusal: unknown is no refusal of its own.";
+        Duration rests = hours == null ? screen.setup().rests() : hours <= 0 ? null : Duration.ofHours(hours);
+        return said(ScreenBook.update(services, constant, s -> s.setup(setup -> setup.refuses(refusal).rests(rests))),
+                "A run that reaches " + graph.shown(constant) + " ends" + (rests == null ? ""
+                        : " and rests its account " + RestTime.words(rests)) + ": " + refusal.displayName());
     }
 
     /**

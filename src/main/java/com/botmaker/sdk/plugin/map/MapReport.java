@@ -28,6 +28,7 @@ import com.botmaker.sdk.api.vision.ImageTemplate;
 import com.botmaker.sdk.internal.bot.BotConstants.InputName;
 import com.botmaker.sdk.internal.explore.Journal;
 import com.botmaker.sdk.internal.screens.ElementMatch;
+import com.botmaker.sdk.internal.screens.RestTime;
 import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.MarkerSets;
 import com.botmaker.sdk.internal.screens.Markers;
@@ -297,7 +298,9 @@ public final class MapReport {
                     .append(setup.shows() == null ? "" : ", showing " + ElementMatch.named(setup.shows())).append('\n');
         }
         if (setup.refuses() != null) {
-            out.append(indent).append("  ends the run: ").append(setup.refuses().displayName()).append('\n');
+            out.append(indent).append("  ends the run").append(setup.rests() == null ? ""
+                    : " and rests its account " + RestTime.words(setup.rests()))
+                    .append(": ").append(setup.refuses().displayName()).append('\n');
         }
         if (setup.isForcedUpdate()) {
             out.append(indent).append("  the game's forced update: ends the run, the game updated when it follows the"

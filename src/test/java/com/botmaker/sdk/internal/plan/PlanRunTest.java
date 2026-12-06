@@ -52,6 +52,7 @@ import static com.botmaker.sdk.internal.screens.MapFixtures.ref;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -244,6 +245,12 @@ class PlanRunTest {
         @Override
         public void refused(Refusal why) {
             told.add("refused " + why.id());
+        }
+
+        @Override
+        public String rest(Duration time, String why) {
+            told.add("rest " + time + " " + why);
+            return "rested.";
         }
 
         @Override
@@ -985,6 +992,22 @@ class PlanRunTest {
         assertEquals(List.of("refused wrong-password"), game.told);
         assertEquals(List.of(), game.did, "nothing walked or pressed");
         assertTrue(game.said.getFirst().endsWith(Refusal.WRONG_PASSWORD.displayName()), game.said.getFirst());
+    }
+
+    /** An end screen that rests rests the run's identity, its refusal's words the reason, before it tells BotMaker. */
+    @Test
+    void aRestingEndScreenRestsTheIdentityThenStops() {
+        marked.put("LOCKED", Setup.named("Too many attempts").refuses(Refusal.REFUSED).rests(Duration.ofHours(3)));
+        AtomicBoolean rich = new AtomicBoolean();
+        on("HOME", "sell", Do.press(click("sell")).serves(metWhen(rich)));
+        FakeGame game = new FakeGame();
+        game.at = "LOCKED";
+
+        assertThrows(RuntimeException.class, () -> run(Plan.of(Plan.tier(metWhen(rich))), game, records()).round());
+        assertEquals(List.of("rest PT3H " + Refusal.REFUSED.displayName(), "refused refused"), game.told);
+        assertEquals("rested.", game.said.get(1));
+        assertEquals(Duration.ofHours(3), Setup.named("x").rests(Duration.ofHours(3)).rests());
+        assertNull(Setup.named("x").rests(Duration.ZERO).rests(), "a time not positive rests nothing");
     }
 
     /** The game's forced-update screen has the game updated, by the bot's mark, and stops the run with what was done. */

@@ -19,6 +19,7 @@ import com.botmaker.sdk.api.screens.Custom;
 import com.botmaker.sdk.api.screens.ButtonState;
 import com.botmaker.sdk.api.screens.Element;
 import com.botmaker.sdk.api.screens.NeedsYou;
+import com.botmaker.sdk.api.signin.Refusal;
 import com.botmaker.sdk.api.screens.Gesture;
 import com.botmaker.sdk.api.screens.Grid;
 import com.botmaker.sdk.api.screens.Hotkey;
@@ -138,6 +139,11 @@ final class MapEdits {
     record SetNeedsYou(String screen, @Describe(value = "", optional = true) NeedsYou where,
                        @Describe(value = "", optional = true) String says,
                        @Describe(value = "", optional = true) String element) implements Edit {
+    }
+
+    @Describe("reaching it ends the run, resting its account hours; no refusal clears")
+    record SetEnd(String screen, @Describe(value = "", optional = true) Refusal refusal,
+                  @Describe(value = "rests the run's account; 0 clears", optional = true) Integer hours) implements Edit {
     }
 
     @Describe("an input's result, info, never, lock, sometimes, repeated, gesture, field, drag")
@@ -511,6 +517,7 @@ final class MapEdits {
             case Delete ignored -> said(ScreenEdits.delete(services, screen));
             case SetKind set -> said(kind(services, screen, set.as()));
             case SetNeedsYou set -> needsYou(set, services, screen);
+            case SetEnd set -> said(ScreenEdits.setEnd(services, screen, set.refusal(), set.hours()));
             case RemoveBack ignored -> said(ScreenEdits.removeBack(services, screen));
             case LookWhen look when look.standalone() != null && look.method() == null && look.fact() == null ->
                     said(ScreenEdits.setLookStandalone(services, screen, look.look(), look.standalone()));

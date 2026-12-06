@@ -19,6 +19,11 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **An end screen can rest the run's account** (2026-12-06, plan `2026-12-06-tool-walks-and-rests.md` phase 3):
+  `Setup.refuses(Refusal.REFUSED).rests(Duration.ofHours(3))` ends the run there and rests what the bot's first
+  parameter of a `Key.Identity` type was dealt, so no run on this computer is dealt that account until then (Google's
+  "Too many attempts"). `read_map` says "ends the run and rests its account 3 h"; the assistant sets both with
+  `edit_map set_end(screen, refusal, hours)`, no refusal clearing them.
 - **Several runs at once on one reference device** (2026-12-06, plan `2026-12-06-reference-copies.md`): the
   Emulators window's *Reference devices* tab sets *Copies at once* (1 to 8, kept in `HostReferencePc.copies`), and
   the place pool offers each copy as a place of its own (`BotMaker_android-34_v1`, `BotMaker_android-34_v1 (2)`, …),

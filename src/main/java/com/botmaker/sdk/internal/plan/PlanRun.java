@@ -166,6 +166,12 @@ public final class PlanRun {
         void refused(Refusal why);
 
         /**
+         * Rests the run's identity, as the host names it ({@code Rests.restIdentity}), for {@code time}, {@code why} the
+         * words every starter shows meanwhile. What was done, in the user's words.
+         */
+        String rest(Duration time, String why);
+
+        /**
          * The game showed its forced-update screen: updated when the bot follows its latest version, never when it pins
          * it ({@code GameUpdate}). What was done, in the user's words.
          */
@@ -305,6 +311,7 @@ public final class PlanRun {
         if (setup != null && setup.refuses() != null) {
             Refusal why = setup.refuses();
             say(map.shown(at) + " ends the run: " + why.displayName(), null, null);
+            if (setup.rests() != null) say(game.rest(setup.rests(), why.displayName()), null, null);
             game.refused(why);
             Bot.stop(why.displayName());
         }
