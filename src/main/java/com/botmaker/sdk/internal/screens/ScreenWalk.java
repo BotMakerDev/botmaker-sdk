@@ -69,12 +69,16 @@ import java.util.stream.Collectors;
  * goes is {@link Outcome#NOT_NOW}, one only through a locked input {@link Outcome#LOCKED}, and none at all — the map
  * names a picture the game no longer shows — {@link Outcome#MISSING}, the sign the bot needs its Upkeep. Steps that
  * keep landing elsewhere are {@link Outcome#STUCK}: the map may be right and the game slow or in another state.
+ *
+ * <p>A walk of the assistant's tools, whose map holds a parameter by its name, ends {@link Outcome#RUN_TYPES} at a way
+ * through a field typing one ({@link ParamTyping#onlyARunTypes}): only a run of the bot is dealt it, so the tool hands
+ * the walk to one (spec {@code 2026-12-06-tool-walks-and-rests-design.md}).
  */
 public final class ScreenWalk {
 
     /** How a walk ended. */
     public enum Outcome {
-        ARRIVED, NOT_NOW, LOCKED, NEEDS_YOU, MISSING, STUCK, STOPPED;
+        ARRIVED, NOT_NOW, LOCKED, NEEDS_YOU, RUN_TYPES, MISSING, STUCK, STOPPED;
 
         /**
          * The level a run says it at, by who handles it (spec {@code 2026-11-03-run-reports-design.md} §1): the bot's
@@ -85,7 +89,7 @@ public final class ScreenWalk {
         public Level level() {
             return switch (this) {
                 case ARRIVED, STOPPED -> Level.DEBUG;
-                case NOT_NOW, LOCKED, NEEDS_YOU -> Level.INFO;
+                case NOT_NOW, LOCKED, NEEDS_YOU, RUN_TYPES -> Level.INFO;
                 case STUCK -> Level.WARN;
                 case MISSING -> Level.ERROR;
             };
@@ -382,6 +386,8 @@ public final class ScreenWalk {
      */
     public Result take(ScreenGraph.Edge edge) {
         try {
+            Optional<Result> runTypes = runTypes(edge, edge.from(), List.of());
+            if (runTypes.isPresent()) return runTypes.get();
             // A field typing a parameter with no value, or a secret no door would type, is a closed way, not a map
             // naming a picture the game no longer shows; told before anything is looked at or closed.
             if (Input.buttonOf(edge.via()) instanceof Button field && ParamTyping.typesParameter(field)
@@ -550,6 +556,8 @@ public final class ScreenWalk {
                 return blocked(at, target, missed, strayed, walked);
             }
             ScreenGraph.Edge next = path.get().getFirst();
+            Optional<Result> runTypes = runTypes(next, from, walked);
+            if (runTypes.isPresent()) return runTypes.get();
             keyedFrom = byKey(next) ? (next.via() == null ? "Back" : next.label()) + " on " + graph.shown(from) : null;
             if (!perform(next, seen)) {
                 keyedFrom = null;
@@ -1086,6 +1094,17 @@ public final class ScreenWalk {
      */
     private boolean backWithNone(BufferedImage frame) {
         return close != null ? reach.perform(close, frame) : reach.systemBack();
+    }
+
+    /**
+     * The walk's end at {@code edge}, from {@code at}, when it goes through a field only a run types
+     * ({@link Outcome#RUN_TYPES}): said before anything is pressed, never a picture "not found".
+     */
+    private Optional<Result> runTypes(ScreenGraph.Edge edge, String at, List<String> walked) {
+        if (!(Input.buttonOf(edge.via()) instanceof Button field)) return Optional.empty();
+        return ParamTyping.onlyARunTypes(field).map(parameter -> new Result(Outcome.RUN_TYPES, at, walked,
+                graph.shown(edge.from()) + "'s " + edge.input() + " types " + parameter + ", which only a run of "
+                        + "the bot is dealt."));
     }
 
     /** Whether {@code edge} goes through a text field whose text only a body gives: no walk types it. */

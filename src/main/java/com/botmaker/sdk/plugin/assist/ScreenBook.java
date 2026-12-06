@@ -46,12 +46,7 @@ final class ScreenBook {
 
     /** The constant {@code typed} names: the constant itself, or the name the game shows, in any case. */
     static Optional<String> find(ScreenGraph graph, String typed) {
-        if (typed == null || typed.isBlank()) return Optional.empty();
-        String wanted = typed.strip();
-        Optional<String> constant = graph.screens().keySet().stream().filter(c -> c.equalsIgnoreCase(wanted))
-                .findFirst();
-        return constant.or(() -> graph.screens().keySet().stream()
-                .filter(c -> graph.shown(c).equalsIgnoreCase(wanted)).findFirst());
+        return graph.named(typed);
     }
 
     /** A free constant for a screen the game calls {@code name}: {@code Guild hall} is {@code GUILD_HALL}. */

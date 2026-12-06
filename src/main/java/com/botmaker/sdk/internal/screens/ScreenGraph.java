@@ -218,6 +218,14 @@ public final class ScreenGraph {
         return screen == null || screen.name() == null || screen.name().isBlank() ? constant : screen.name();
     }
 
+    /** The constant {@code typed} names: the constant itself, or the name the game shows, in any case. */
+    public Optional<String> named(String typed) {
+        if (typed == null || typed.isBlank()) return Optional.empty();
+        String wanted = typed.strip();
+        return screens.keySet().stream().filter(c -> c.equalsIgnoreCase(wanted)).findFirst()
+                .or(() -> screens.keySet().stream().filter(c -> shown(c).equalsIgnoreCase(wanted)).findFirst());
+    }
+
     /**
      * The constant {@code screen} is: the one a reference names ({@code BotConstants.screen}), else the constant
      * holding this very screen.

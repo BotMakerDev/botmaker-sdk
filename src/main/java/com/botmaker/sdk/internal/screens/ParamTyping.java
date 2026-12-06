@@ -78,10 +78,21 @@ public final class ParamTyping {
     }
 
     /**
+     * The parameter {@code button} types, as it is written ({@code GoogleAccount::password}), when only a run of the bot
+     * could type it: the map was read by the plugin, which holds a parameter by its name and is dealt no value (spec
+     * {@code 2026-12-06-tool-walks-and-rests-design.md}, the walk entry). Empty in a run, and for a field typing none.
+     */
+    public static Optional<String> onlyARunTypes(Button button) {
+        return button.typedParameter() instanceof RowShapes.Named named ? Optional.of(named.source())
+                : Optional.empty();
+    }
+
+    /**
      * The value {@code button}'s parameter holds as this run reads it; empty when it is none, its text blank (a login
      * not dealt), or it cannot be read.
      */
     public static Optional<Object> dealt(Button button) {
+        if (onlyARunTypes(button).isPresent()) return Optional.empty();
         try {
             return read(button);
         } catch (RuntimeException unread) {
@@ -94,6 +105,8 @@ public final class ParamTyping {
      * no parameter of the bot holds is refused with; empty when it can.
      */
     public static Optional<String> unready(Button button) {
+        Optional<String> named = onlyARunTypes(button);
+        if (named.isPresent()) return Optional.of(named.get() + " is dealt only to a run of the bot");
         try {
             return read(button).isPresent() ? Optional.empty() : Optional.of(NO_VALUE);
         } catch (RuntimeException unread) {

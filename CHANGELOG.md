@@ -19,6 +19,13 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **The assistant's walks type a parameter through a run** (2026-12-06, plan `2026-12-06-tool-walks-and-rests.md`
+  phase 4): a new run, *Walk to screen* (off the toolbar), walks the game to one screen as a run of the bot does, with
+  its dealt values and its secret door. When `go_to_screen`'s way, or the one field `try_input` is given, goes
+  through a field typing a parameter (a login, a password), the tool starts that run on the instance it looks at,
+  plus its new `pins` (`pool=value`, such as the account), waits up to 3 minutes and answers with the walk's words.
+  Such a field is no longer "not found": the walk says "Sign in's email types Login::email, which only a run of the
+  bot is dealt."
 - **An end screen can rest the run's account** (2026-12-06, plan `2026-12-06-tool-walks-and-rests.md` phase 3):
   `Setup.refuses(Refusal.REFUSED).rests(Duration.ofHours(3))` ends the run there and rests what the bot's first
   parameter of a `Key.Identity` type was dealt, so no run on this computer is dealt that account until then (Google's

@@ -40,7 +40,9 @@ import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.Markers;
 import com.botmaker.sdk.internal.screens.Reach;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
+import com.botmaker.sdk.internal.screens.ParamTyping;
 import com.botmaker.sdk.internal.screens.ScreenWalk;
+import com.botmaker.sdk.internal.screens.WalkWords;
 import com.botmaker.sdk.internal.vision.FrameChange;
 import com.botmaker.sdk.plugin.types.ScreenTypes;
 
@@ -79,7 +81,7 @@ final class MapTools {
 
     /** The share of the still screen an input must change to have opened a screen: Firestone's side panels. */
     /** How go_to_screen's answer starts when the walk did not arrive. */
-    static final String NOT_THERE = "Not there";
+    static final String NOT_THERE = WalkWords.NOT_THERE;
 
     static final double SCREEN_SHARE = 0.15;
     /** How often the screen is read while waiting for a screen's marker. */
@@ -134,7 +136,13 @@ final class MapTools {
                        optional = true) Integer settleMs,
                @Describe(value = STAY, optional = true) Boolean stay,
                @Describe(value = "true to act on the user's own desktop, taking their mouse; refused there "
-                       + "otherwise", optional = true) Boolean desktop) {
+                       + "otherwise", optional = true) Boolean desktop,
+               @Describe(value = PINS, optional = true) List<String> pins) {
+
+        /** These inputs, pinning nothing more than the place the tools look at. */
+        Try(String screen, List<Step> inputs, Integer settleMs, Boolean stay, Boolean desktop) {
+            this(screen, inputs, settleMs, stay, desktop, null);
+        }
     }
 
     /** One input of a try_input call, with the call's screen and settings: what {@link #tried} tries. */
@@ -170,8 +178,18 @@ final class MapTools {
 
     record Goal(@Describe("the screen to go to, as the map names it: Campaign, or its constant CAMPAIGN") String screen,
                 @Describe(value = "true to act on the user's own desktop, taking their mouse; refused there "
-                        + "otherwise", optional = true) Boolean desktop) {
+                        + "otherwise", optional = true) Boolean desktop,
+                @Describe(value = PINS, optional = true) List<String> pins) {
+
+        /** A walk to {@code screen}, pinning nothing more than the place the tools look at. */
+        Goal(String screen, Boolean desktop) {
+            this(screen, desktop, null);
+        }
     }
+
+    private static final String PINS = "when the way types a parameter (a field typing a login or a password), a run "
+            + "of the bot walks it, on the instance this looks at; fixed picks of its other pools, pool=value as "
+            + "run_bot's dry run writes them, such as the account to sign in with";
 
     record Places(@Describe("the screen they are on, as the map names it, or a new one its marker starts") String screen,
                   @Describe(value = "pictures the bot has, each noted as an untried input of that screen",
@@ -246,6 +264,10 @@ final class MapTools {
     static AgentReply tryInput(Try call, AgentContext context) {
         List<Step> steps = call.inputs() == null ? List.of() : call.inputs();
         if (steps.isEmpty()) return AgentReply.refused("Give the inputs to try, in order. Nothing was done.");
+        if (steps.size() == 1) {
+            Optional<AgentReply> handed = handedToRun(call, steps.getFirst(), context);
+            if (handed.isPresent()) return handed.get();
+        }
         if (steps.size() == 1) return attempt(One.of(call, steps.getFirst(), call.stay()), context).reply();
         AgentReply all = null;
         for (int i = 0; i < steps.size(); i++) {
@@ -1625,10 +1647,52 @@ final class MapTools {
                 lastSeen);
         seen(graph, walked.at());
         if (walked.arrived()) retakeShot(context, reach.get(), graph, walked.at());
-        String path =walked.walked().isEmpty() ? "" : " Walked: " + String.join(" › ",
-                walked.walked().stream().map(graph::shown).toList()) + ".";
-        return AgentReply.text((walked.arrived() ? "" : NOT_THERE + " (" + walked.outcome().name().toLowerCase(Locale.ROOT)
-                .replace('_', ' ') + "): ") + walked.why() + path);
+        // A way only a run types: the rest of the walk is a run's, from where this one stopped.
+        if (walked.outcome() == ScreenWalk.Outcome.RUN_TYPES) {
+            // The run moved the game: the next look reads where it is, with no hint of where it was.
+            lastSeen = null;
+            return RunWalks.walk(context, target.get(), goal.pins(), walked.why());
+        }
+        return AgentReply.text(WalkWords.said(graph, walked));
+    }
+
+    /**
+     * The single input of {@code call} handed to a run of the bot: a field typing a parameter, given nothing to type,
+     * whose way is mapped, walked by the run to the screen it opens. Empty for any other input, which the tool tries.
+     */
+    private static Optional<AgentReply> handedToRun(Try call, Step step, AgentContext context) {
+        if (step.picture() == null || step.picture().isBlank() || ActTools.Typing.of(step.types(), step.secret()) != null
+                || context.services().projectDir() == null) {
+            return Optional.empty();
+        }
+        ScreenGraph graph;
+        try {
+            graph = FxCall.call(() -> ScreenBook.read(context.services()));
+        } catch (IllegalStateException busy) {
+            return Optional.empty();
+        }
+        Optional<String> screen = ScreenBook.find(graph, call.screen());
+        String field = step.picture().strip();
+        Optional<String> parameter = screen.flatMap(graph::screen).flatMap(s -> s.effective(field))
+                .map(Input::buttonOf).flatMap(button -> button == null ? Optional.empty()
+                        : ParamTyping.onlyARunTypes(button));
+        if (parameter.isEmpty()) return Optional.empty();
+        Optional<ScreenGraph.Edge> way = graph.edges().stream()
+                .filter(edge -> edge.from().equals(screen.get()) && field.equals(edge.input())).findFirst();
+        String why = graph.shown(screen.get()) + "'s " + field + " types " + parameter.get() + ", which only a run of "
+                + "the bot is dealt.";
+        if (way.isEmpty()) {
+            return Optional.of(AgentReply.refused(why + " Give types or secret to try it now; once it leads to a "
+                    + "mapped screen, go_to_screen walks through it in a run. Nothing was done."));
+        }
+        String to = way.get().to();
+        if (to.equals(screen.get()) || graph.screen(to).filter(MapScreen::isPopup).isPresent()) {
+            return Optional.of(AgentReply.refused(why + " Its way leads to " + graph.shown(to) + ", which opens over "
+                    + graph.shown(screen.get()) + ": a run walks to a screen, not through a field to the screen it "
+                    + "stands on. Give types or secret to try it now. Nothing was done."));
+        }
+        lastSeen = null;
+        return Optional.of(RunWalks.walk(context, to, call.pins(), why));
     }
 
     /** Which screen of the map {@code frame} shows, as which_screen says it first; empty with no map. */

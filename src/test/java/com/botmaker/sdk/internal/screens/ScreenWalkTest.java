@@ -30,6 +30,7 @@ import com.botmaker.sdk.api.screens.State;
 import com.botmaker.sdk.api.screens.Strip;
 import com.botmaker.sdk.api.screens.Tree;
 import com.botmaker.sdk.api.screens.Way;
+import com.botmaker.bot.params.Params;
 import com.botmaker.bot.params.ParamsMemory;
 import com.botmaker.bot.secrets.Secret;
 import com.botmaker.sdk.api.text.Words;
@@ -1141,6 +1142,42 @@ class ScreenWalkTest {
             RecordPartTest.SignInParams.dealt = null;
             ParamsMemory.groups(List.of());
         }
+    }
+
+    /** A parameter as the plugin's map holds it: its name only, dealt to no tool. */
+    record Named(String source) implements Params.Of<Object, Object>, RowShapes.Named {
+        @Override
+        public Object apply(Object group) {
+            throw new UnsupportedOperationException(source + " is only its name here");
+        }
+    }
+
+    /**
+     * A tool's walk through a field typing a parameter it holds by name ends there, saying only a run types it: the
+     * tool hands the walk to one. Nothing is pressed, and no picture is "not found".
+     */
+    @Test
+    void aToolsWalkThroughAParameterFieldIsARunsToWalk() {
+        Map<String, MapScreen> screens = screens();
+        screens.put("HOME", with(screens.get("HOME"),
+                click("email").typesParameter(new Named("Login::email")).submitting()));
+        screens.put("NEXT", screen(named("Next", "next_title", "HOME", "email")));
+        Game game = new Game("HOME", ScreenGraph.of(screens));
+        ScreenWalk walk = new ScreenWalk(game.map, game, STEP_MS, null);
+
+        ScreenWalk.Result walked = walk.go("NEXT", null);
+        assertEquals(ScreenWalk.Outcome.RUN_TYPES, walked.outcome(), walked.toString());
+        assertEquals("HOME", walked.at());
+        assertTrue(walked.why().contains("email types Login::email, which only a run of the bot is dealt"),
+                walked.why());
+        assertTrue(WalkWords.said(game.map, walked).startsWith(WalkWords.NOT_THERE + " (run types): "));
+        assertEquals(List.of(), game.done);
+
+        ScreenGraph.Edge typing = game.map.edges().stream().filter(e -> "email".equals(e.input())).findFirst()
+                .orElseThrow();
+        assertEquals(ScreenWalk.Outcome.RUN_TYPES, walk.take(typing).outcome());
+        ScreenWalk.Press pressed = walk.press("HOME", "email", null);
+        assertTrue(pressed.why().contains("Login::email is dealt only to a run of the bot"), pressed.why());
     }
 
     /** A field with a text of its own is walked through like a button, typing its text on the way. */

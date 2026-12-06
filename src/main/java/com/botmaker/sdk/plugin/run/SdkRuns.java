@@ -8,11 +8,14 @@ import com.botmaker.plugin.api.run.RunEntry;
 import com.botmaker.sdk.api.bot.Discover;
 import com.botmaker.sdk.api.bot.ExploreMap;
 import com.botmaker.sdk.api.bot.KeepExploring;
+import com.botmaker.sdk.api.bot.WalkToScreen;
 import com.botmaker.sdk.internal.explore.DiscoverArgs;
 import com.botmaker.sdk.internal.explore.ExploreBudget;
 import com.botmaker.sdk.internal.screens.MapCheckBudget;
+import com.botmaker.sdk.internal.screens.WalkArgs;
 
 import java.util.List;
+import java.util.Optional;
 
 /**
  * The SDK's runs beside the bot's own: <em>Explore map</em>, a walk over the bot's whole screen map
@@ -32,12 +35,26 @@ public final class SdkRuns implements RunEntryHolder {
      */
     public static final String DISCOVER = "Discover";
 
+    /**
+     * The title of the run that walks the game to one screen as a run of the bot does ({@link WalkToScreen}): what
+     * {@code go_to_screen} hands a way through a field only a run types (spec
+     * {@code 2026-12-06-tool-walks-and-rests-design.md}).
+     */
+    public static final String WALK_TO_SCREEN = "Walk to screen";
+
+    /** The entry titled {@code title}; empty for a title this holder declares none of. */
+    public static Optional<RunEntry> entry(String title) {
+        return new SdkRuns().runs().stream().filter(entry -> entry.title().equals(title)).findFirst();
+    }
+
     @Override
     public List<RunEntry> runs() {
         // Started from 🗺 Screens ▸ 🔭 Explore, not the toolbar (2026-11-09, spec screens-rail goal 9).
         // Each takes its budget, all optional, so the window's start with none still runs (web discovery phase 4).
         return List.of(RunEntry.of(EXPLORE_MAP, ExploreMap::main).takes(MapCheckBudget.class).offBar(),
                 RunEntry.of(KEEP_EXPLORING, KeepExploring::main).takes(ExploreBudget.class).offBar(),
+                // Started by the map tools, never by a button: a walk to one screen means nothing on its own.
+                RunEntry.of(WALK_TO_SCREEN, WalkToScreen::main).takes(WalkArgs.class).offBar(),
                 // Its button is the toolbar's: a blank bot has no map to open the Explore window on.
                 RunEntry.of(DISCOVER, Discover::main).takes(DiscoverArgs.class));
     }
