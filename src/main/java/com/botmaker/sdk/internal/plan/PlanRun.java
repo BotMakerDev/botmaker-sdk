@@ -69,6 +69,9 @@ public final class PlanRun {
      */
     static final Duration IDLE_LOOK = Duration.ofSeconds(30);
 
+    /** The most looks a met plan takes before it ends, each doing what its screen does on sight. */
+    static final int END_LOOKS = 5;
+
     /** How often a screen that needs the user is looked at again, to go on once it is gone. */
     static final Duration NEEDS_YOU_LOOK = Duration.ofSeconds(2);
 
@@ -211,6 +214,11 @@ public final class PlanRun {
     private Unproven unproven;
     /** The due time the run last said it idles until; null when it is not idling. */
     private Instant idling;
+    /**
+     * How many looks a met plan took that did something on sight since the last planned press, at most
+     * {@link #END_LOOKS}.
+     */
+    private int endLooks;
     /** The screen the last round that only waited was on; null when it was on none. */
     private String idleAt;
     /** The action last put after another on arrival, with nothing pressed since; null otherwise. */
@@ -567,6 +575,13 @@ public final class PlanRun {
                         + " only as assumed after a press: planned again from what the game says.", null, null);
                 return Optional.empty();
             }
+            // What the screen it ends on does on sight is done first, as an idle look would: a run leaves no page it
+            // answers half done (Google services after a sign-in). Bounded, for a press that never leaves its screen.
+            if (endLooks < END_LOOKS && game.look()) {
+                endLooks++;
+                lastPress = records.clock().instant();
+                return Optional.empty();
+            }
             say("Every goal of the plan is met, and none comes due again: the plan is done.", null, null);
             return Optional.of(End.MET);
         }
@@ -690,7 +705,11 @@ public final class PlanRun {
             }
             Instant pressed = records.clock().instant();
             Pressed.Result result = game.press(next);
-            if (result == Pressed.Result.DONE || result == Pressed.Result.LEFT) lastPress = records.clock().instant();
+            if (result == Pressed.Result.DONE || result == Pressed.Result.LEFT) {
+                lastPress = records.clock().instant();
+                // Planned work went on: the next time the plan is met, its screen gets its looks afresh.
+                endLooks = 0;
+            }
             if (result == Pressed.Result.DONE) {
                 Optional<String> callFailed = game.call(next.action());
                 // The gap to the next press counts from the call's end: the called bot used the game till then.

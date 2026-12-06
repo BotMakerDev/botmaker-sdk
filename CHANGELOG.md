@@ -19,6 +19,9 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **A met plan finishes its screen first** (2026-12-07): before it ends, a run whose goals are all met looks once more
+  and does what the screen it stands on does on sight, as an idle look does, planning again after each look that did
+  something, at most 5 times; it ended at once, leaving such a page half answered (Google services after a sign-in).
 - **A run tries every action afresh** (2026-12-07): the fails an earlier run counted no longer give an action up in the
   next one, so an action with no cadence that failed past its `Again` (on a map since fixed) is tried again; within a
   run the count works as before, and the stored count, which Studio shows, is kept until the action is done again.

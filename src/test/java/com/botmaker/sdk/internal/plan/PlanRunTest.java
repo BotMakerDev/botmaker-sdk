@@ -351,6 +351,42 @@ class PlanRunTest {
                 String.join("\n", game.said));
     }
 
+    /** A met plan ends only once its screen has nothing left to do on sight: Google services after a sign-in. */
+    @Test
+    void aMetPlanFinishesWhatItsScreenDoesOnSight() {
+        AtomicBoolean rich = new AtomicBoolean();
+        Goal gold = metWhen(rich);
+        on("SHOP", "sell", Do.press(click("sell")).serves(gold));
+        FakeGame game = new FakeGame() {
+            @Override
+            public boolean look() {
+                super.look();
+                return looks <= 2;
+            }
+        };
+        game.effects.put("SHOP.sell", () -> rich.set(true));
+
+        assertEquals(End.MET, run(Plan.of(Plan.tier(gold)), game, records()).run());
+
+        assertEquals(3, game.looks, "two looks pressed something, the third found nothing left");
+        assertEquals(1, game.said.stream().filter(line -> line.startsWith("Every goal of the plan is met")).count());
+    }
+
+    @Test
+    void aMetPlanStopsLookingOnAScreenThatNeverLetsGo() {
+        FakeGame game = new FakeGame() {
+            @Override
+            public boolean look() {
+                super.look();
+                return true;
+            }
+        };
+
+        assertEquals(End.MET, run(Plan.of(Plan.tier(metWhen(new AtomicBoolean(true)))), game, records()).run());
+
+        assertEquals(PlanRun.END_LOOKS, game.looks, "bounded, not a loop");
+    }
+
     @Test
     void idlesUntilDue() {
         AtomicBoolean claimed = new AtomicBoolean();
@@ -370,7 +406,8 @@ class PlanRunTest {
         assertEquals(End.MET, run.run());
         assertEquals(List.of("press HOME.chest"), game.did);
         assertEquals(List.of(Duration.ofHours(2)), game.idled, "one wait in all, until the chest comes due");
-        assertEquals(Duration.ofHours(2).dividedBy(PlanRun.IDLE_LOOK), game.looks, "looked again every slice");
+        assertEquals(Duration.ofHours(2).dividedBy(PlanRun.IDLE_LOOK) + 1, game.looks,
+                "looked again every slice, and once more as the plan was met");
         assertEquals(1, game.said.stream().filter(line -> line.startsWith("Every goal is met or waiting")).count(),
                 "the idle said once, not each slice: " + game.said);
     }
