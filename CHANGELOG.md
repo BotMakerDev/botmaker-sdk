@@ -19,6 +19,9 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- An APK installed on the reference device from the Games tab is kept as a game layer (2026-12-06, shared's
+  `Layers.fromFile`): it outlives the read-only copy it was installed on. The install waits until no copy of the
+  reference runs.
 - A bot names its reference device (2026-12-06): `@SdkValue(SdkValue.Id.REFERENCE_DEVICE)`, a `ReferenceVersion`
   method in `Sdk.java`, `ANDROID_34_V1` or `NONE`. Picking an emulator app as the launch target names
   `ANDROID_34_V1` when the bot named none. The emulator's look, size and density now come from that reference's

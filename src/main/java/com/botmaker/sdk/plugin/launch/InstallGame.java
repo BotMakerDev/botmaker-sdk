@@ -13,6 +13,7 @@ import com.botmaker.shared.emulator.EmulatorInstance;
 import com.botmaker.shared.emulator.EmulatorLiveness;
 import com.botmaker.shared.emulator.NewInstance;
 import com.botmaker.shared.emulator.Platforms;
+import com.botmaker.shared.emulator.reference.Layers;
 import com.botmaker.shared.launch.LaunchKind;
 import com.botmaker.shared.launch.LaunchSpec;
 import javafx.application.Platform;
@@ -62,7 +63,8 @@ final class InstallGame {
                                 } catch (IOException e) {
                                     return new EmulatorInstall.Result(false, null, null, e.getMessage());
                                 }
-                                return EmulatorInstall.fromFile(instance, kept,
+                                // A reference device keeps it as a game layer (Layers), any other device plainly.
+                                return Layers.fromFile(instance, kept,
                                         line -> Platform.runLater(() -> report.say(true, line)));
                             },
                             result -> finished(result, instance, report, onInstalled),
