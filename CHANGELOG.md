@@ -19,6 +19,13 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **The renderer, Exact or Fast** (2026-12-06): `@SdkValue(RENDERER)`, a `Renderer` method in `Sdk.java` beside
+  `referenceDevice()`. `EXACT` (the default) draws in software, the same pixels on every PC; `FAST` draws on the
+  graphics card, for 3D games too slow otherwise, and its editor says pictures may differ slightly on other graphics
+  cards. Each is a reference device of its own on a PC, and a run of a `FAST` bot plays only on the fast copy. On
+  `FAST`, a picture that only just failed to match (within 0.15 of the confidence asked) is a warning carrying its
+  screen, picture and score, once per picture per run; the Reports tab lists them in *Pictures the graphics card
+  moved*, and the run goes on.
 - An APK installed on the reference device from the Games tab is kept as a game layer (2026-12-06, shared's
   `Layers.fromFile`): it outlives the read-only copy it was installed on. The install waits until no copy of the
   reference runs.

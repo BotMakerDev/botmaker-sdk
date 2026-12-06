@@ -138,6 +138,11 @@ public @interface SdkValue {
          */
         REFERENCE_DEVICE,
         /**
+         * How the reference device draws — a {@link Renderer} method (2026-12-06): {@code EXACT}, the same pixels on
+         * every PC, or {@code FAST}, on the graphics card for 3D games; each its own reference device on a PC.
+         */
+        RENDERER,
+        /**
          * What a run runs, one of the {@code Plans} — the {@code Plan} parameter {@code plan}, set in the Runner;
          * {@code Plan.NONE} runs nothing.
          */

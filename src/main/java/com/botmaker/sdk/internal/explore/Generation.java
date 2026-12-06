@@ -7,6 +7,7 @@ import com.botmaker.plugin.api.managed.ManagedValues;
 import com.botmaker.sdk.api.bot.SdkValue;
 import com.botmaker.sdk.api.plan.Plan;
 import com.botmaker.sdk.internal.config.InstalledGame;
+import com.botmaker.sdk.internal.emulator.BotReference;
 import com.botmaker.sdk.internal.params.RunFacts;
 import com.botmaker.bot.params.ParamsMemory;
 import com.botmaker.sdk.internal.screens.ScreenMaps;
@@ -227,6 +228,7 @@ public final class Generation {
         Thread.currentThread().setContextClassLoader(loader);
         // The run's values first, so nothing installed after reads a fact as compiled rather than as the run knows it.
         ParamsMemory.newGeneration(loader);
+        BotReference.reset();
         ManagedValues.install(holders);
         InstalledGame.settings(holders);
         ScreenMaps.install(holders);

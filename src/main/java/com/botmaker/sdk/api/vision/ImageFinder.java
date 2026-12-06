@@ -15,6 +15,7 @@ import com.botmaker.sdk.api.geometry.Rect;
 import com.botmaker.sdk.internal.observe.Bots;
 import com.botmaker.sdk.internal.observe.MatchEvent;
 import com.botmaker.sdk.internal.observe.Surface;
+import com.botmaker.sdk.internal.vision.FastMisses;
 import com.botmaker.sdk.internal.trace.Trace;
 import com.botmaker.sdk.internal.vision.Coarse;
 import com.botmaker.shared.opencv.OpencvManager;
@@ -463,7 +464,7 @@ public class ImageFinder {
                     results.add(result);
                 } else {
                     emitMatch(source, MatchResult.miss(best != null ? best.score() : 0.0));
-                    traceMiss(template);
+                    traceMiss(template, best != null ? best.score() : 0.0, confidence);
                 }
             }
             return new Vision.Frame(Matches.of(results), source, screenshot, group);
@@ -515,7 +516,7 @@ public class ImageFinder {
                 } else {
                     // Seen but out-scored by a look-alike is a miss here too: the frame's matches hold winners only.
                     emitMatch(source, MatchResult.miss(gm != null ? gm.score() : 0.0));
-                    traceMiss(template);
+                    traceMiss(template, gm != null ? gm.score() : 0.0, confidence);
                 }
             }
             return new Vision.Frame(Matches.of(results), source, screenshot, good, bad);
@@ -564,7 +565,7 @@ public class ImageFinder {
             // borderline), but return not-found result.
             MatchResult missResult = MatchResult.miss(best != null ? best.score() : 0.0);
             emitMatch(source, missResult);
-            traceMiss(template);
+            traceMiss(template, missResult.confidence(), confidence);
             return MatchResult.notFound();
 
         } catch (Exception e) {
@@ -1069,8 +1070,12 @@ public class ImageFinder {
                 + String.format(Locale.ROOT, "%.2f", result.confidence()), result.rect());
     }
 
-    /** Records a miss, printing only when its run has gone on long enough to be worth saying so. */
-    private static void traceMiss(ImageTemplate template) {
+    /**
+     * Records a miss scoring {@code score} against {@code confidence}: listed on a {@code FAST} reference
+     * ({@link FastMisses}), printed when debugging only once its run has gone on long enough to be worth saying so.
+     */
+    private static void traceMiss(ImageTemplate template, double score, double confidence) {
+        FastMisses.missed(template.id(), score, confidence);
         if (!Debug.isEnabled()) return;
         reportMisses(template.id(), MISSES.tick(template.id()));
     }

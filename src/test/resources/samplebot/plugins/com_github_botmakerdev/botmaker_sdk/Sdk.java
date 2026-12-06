@@ -4,6 +4,7 @@ import samplebot.SampleBot;
 import com.botmaker.sdk.api.bot.GameVm;
 import com.botmaker.sdk.api.bot.Launcher;
 import com.botmaker.sdk.api.bot.ReferenceVersion;
+import com.botmaker.sdk.api.bot.Renderer;
 import com.botmaker.sdk.api.bot.SdkValue;
 import com.botmaker.sdk.api.bot.Run;
 import com.botmaker.sdk.api.screens.Shade;
@@ -23,6 +24,11 @@ public final class Sdk {
     @SdkValue(SdkValue.Id.REFERENCE_DEVICE)
     public static ReferenceVersion referenceDevice() {
         return ReferenceVersion.NONE;
+    }
+
+    @SdkValue(SdkValue.Id.RENDERER)
+    public static Renderer renderer() {
+        return Renderer.EXACT;
     }
 
     @SdkValue(SdkValue.Id.VM)

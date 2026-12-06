@@ -12,6 +12,7 @@ import com.botmaker.plugin.api.palette.Untraced;
 import com.botmaker.sdk.api.capture.Source;
 import com.botmaker.sdk.api.console.Debug;
 import com.botmaker.sdk.internal.bot.BotStuckException;
+import com.botmaker.sdk.internal.emulator.BotReference;
 import com.botmaker.sdk.api.plan.Plan;
 import com.botmaker.sdk.internal.plan.RunGame;
 import com.botmaker.sdk.internal.bot.RestartCap;
@@ -112,6 +113,7 @@ public class Bot {
         observe();
         MissFrames.start();
         SdkValues.claim();
+        BotReference.reset();
         ManagedValues.install(values);
         InstalledGame.install(values);
         ScreenMaps.install(values);
@@ -192,6 +194,7 @@ public class Bot {
         observe();
         MissFrames.start();
         SdkValues.claim();
+        BotReference.reset();
         ManagedValues.install(values);
         InstalledGame.install(values);
         ScreenMaps.install(values);

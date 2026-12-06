@@ -7,13 +7,17 @@ import com.botmaker.plugin.api.slot.ValueContext;
 import com.botmaker.plugin.toolkit.Pills;
 import com.botmaker.sdk.api.bot.BotSettings;
 import com.botmaker.sdk.api.bot.ReferenceVersion;
+import com.botmaker.sdk.api.bot.Renderer;
 import javafx.scene.Node;
+import javafx.scene.control.Label;
 import javafx.scene.control.MenuButton;
 import javafx.scene.control.MenuItem;
+import javafx.scene.layout.VBox;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Consumer;
 import java.util.function.Function;
 
 /**
@@ -33,6 +37,20 @@ public final class BackendEditors {
         return pick(ctx, ReferenceVersion.class, ReferenceVersion::displayName);
     }
 
+    /** The renderer pill, and below it, while {@code FAST} is held, what that costs ({@link Renderer#FAST_WARNING}). */
+    public static Node renderer(ValueContext ctx) {
+        Label warning = new Label(Renderer.FAST_WARNING);
+        warning.setWrapText(true);
+        warning.getStyleClass().add("dialog-hint-text");
+        Consumer<Renderer> shown = held -> {
+            warning.setVisible(held == Renderer.FAST);
+            warning.setManaged(held == Renderer.FAST);
+        };
+        shown.accept(ctx.value(Renderer.class).orElse(Renderer.EXACT));
+        Node pill = pick(ctx, Renderer.class, Renderer::displayName, shown);
+        return new VBox(4, pill, warning);
+    }
+
     public static Node displayBackend(ValueContext ctx) {
         return pick(ctx, BotSettings.DisplayBackend.class, BotSettings.DisplayBackend::displayName);
     }
@@ -43,6 +61,12 @@ public final class BackendEditors {
 
     /** A pill naming the held constant, its menu every constant of {@code type}; a pick writes it. */
     private static <E extends Enum<E>> Node pick(ValueContext ctx, Class<E> type, Function<E, String> said) {
+        return pick(ctx, type, said, written -> {});
+    }
+
+    /** {@link #pick(ValueContext, Class, Function)}, telling {@code picked} each constant written. */
+    private static <E extends Enum<E>> Node pick(ValueContext ctx, Class<E> type, Function<E, String> said,
+                                                 Consumer<E> picked) {
         E held = ctx.value(type).orElse(type.getEnumConstants()[0]);
         MenuButton pill = Pills.bare(said.apply(held));
         Pills.onOpen(pill, () -> {
@@ -55,6 +79,7 @@ public final class BackendEditors {
                         return;
                     }
                     pill.setText(said.apply(constant));
+                    picked.accept(constant);
                 }));
             }
             return items;

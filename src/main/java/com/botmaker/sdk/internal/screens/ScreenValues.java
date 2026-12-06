@@ -30,6 +30,9 @@ public final class ScreenValues {
     public static final String EDGES = "edges";
     public static final String OK = "ok";
     public static final String NOT_TRIED = "not_tried";
+    /** A picture a run on a {@code FAST} reference only just failed to match, and its score ({@code FastMisses}). */
+    public static final String PICTURE = "picture";
+    public static final String SCORE = "score";
     /** No screen of the map: where a walk set out from, or the game is, when none matched. */
     public static final String NONE = "none";
 

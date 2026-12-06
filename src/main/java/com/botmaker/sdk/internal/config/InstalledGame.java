@@ -89,7 +89,7 @@ public final class InstalledGame {
             // Where it reads, not where an app is launched: playsOn is "" when the target names its instance itself.
             String on = decision instanceof AutoCapture.Decision.Fixed fixed && fixed.source() != null
                     && fixed.source().base() instanceof EmulatorSource device ? device.instanceName() : "";
-            BotReference.refusal(BotReference.version(), on).ifPresent(why -> {
+            BotReference.refusal(BotReference.version(), BotReference.renderer(), on).ifPresent(why -> {
                 throw new IllegalStateException(why);
             });
         }

@@ -16,6 +16,7 @@ import com.botmaker.sdk.api.bot.GameVm;
 import com.botmaker.sdk.api.bot.LaunchChoice;
 import com.botmaker.sdk.api.bot.Launcher;
 import com.botmaker.sdk.api.bot.ReferenceVersion;
+import com.botmaker.sdk.api.bot.Renderer;
 import com.botmaker.sdk.api.bot.Run;
 import com.botmaker.sdk.api.bot.SdkValue;
 import com.botmaker.sdk.api.capture.CaptureSource;
@@ -235,6 +236,17 @@ public final class SdkValues implements ValueHolder {
                     .because("This is the reference device the bot's map was made on. BotMaker builds it on each PC"
                             + " from the SDK's recipe, so the bot's pictures and words hold everywhere; a run plays on"
                             + " a copy of it, and on no other device.");
+
+    /**
+     * How the reference device draws — {@code Renderer.EXACT} until the author picks {@code FAST} (2026-12-06). Each is a
+     * reference device of its own on a PC ({@code internal.emulator.BotReference}); a runner cannot switch it.
+     */
+    public static final ManagedMethod<Renderer> RENDERER = ManagedValue.method(SdkValue.Id.RENDERER)
+            .in(SdkValue.Holder.SDK)
+            .holds(Renderer.class, Renderer.EXACT)
+            .because("This is how the reference device draws: Exact gives the same pixels on every PC, Fast draws on"
+                    + " the graphics card for 3D games too slow otherwise, its pictures differing slightly between"
+                    + " cards.");
 
     private static final String RUN_PARAM ="The SDK reads this parameter in the bot's main. Change its value in the"
             + " Runner or in Project ▸ Parameters.";
@@ -516,7 +528,7 @@ public final class SdkValues implements ValueHolder {
     @Override
     public List<ManagedValue<?>> values() {
         return List.of(PLANS, GOALS, RUN, PICTURES, TAGS, DIGITS, TEXTS, ELEMENTS, SHAPES, STATES, SCREEN_MAP,
-                SCREEN, REFERENCE_DEVICE, SHADES, PLAN, DO_SETUP, LAUNCH_TARGETS, LAUNCH_TARGET, CAPTURE, PLACE, ACCOUNT, VM, GAME_ZONE,
+                SCREEN, REFERENCE_DEVICE, RENDERER, SHADES, PLAN, DO_SETUP, LAUNCH_TARGETS, LAUNCH_TARGET, CAPTURE, PLACE, ACCOUNT, VM, GAME_ZONE,
                 GUARD_WORDS,
                 FOUND_DELAY, NOT_FOUND_DELAY, RANDOM_CLICKS, CONFIDENCE, COMPARE_MARGIN, MAX_ROUNDS, PATIENCE,
                 FROZEN_AFTER, STUCK_AFTER, RESTART_CAP, RESTARTS_WITHIN, GAME_RUNS_IN, TAKE_OVER, DISPLAY_BACKEND,
@@ -593,6 +605,7 @@ public final class SdkValues implements ValueHolder {
         ManagedValues.claim(RUN, InstalledRun::use);
         ManagedValues.claim(SCREEN, BotScreen::use);
         ManagedValues.claim(REFERENCE_DEVICE, BotReference::use);
+        ManagedValues.claim(RENDERER, BotReference::drawnBy);
         ManagedValues.claim(SHADES, ShadeFit::use);
         // The launchers and the VM: InstalledGame reads them by their marks, with the parameters beside them; the
         // guard words, Explore's LivePlay by theirs. Unclaimed, a run said every bot's guardWords() was ignored.
