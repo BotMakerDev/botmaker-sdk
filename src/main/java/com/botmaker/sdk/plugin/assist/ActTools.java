@@ -455,13 +455,13 @@ final class ActTools {
             String instance = emulatorInstance(context);
             Optional<SignInClient> door = SignInClient.door();
             if (instance.isBlank() || door.isEmpty()) {
-                return Entered.no(AgentReply.refused(instance.isBlank() ? "\"" + secret.name() + "\" is typed only "
+                return Entered.no(AgentReply.refused(instance.isBlank() ? "\"" + SignInClient.shown(secret) + "\" is typed only "
                         + "into an emulator instance, and the bot reads none. Nothing was done."
                         : "BotMaker's sign-in door is not open. Nothing was done."));
             }
             AtomicReference<Typed> typed = new AtomicReference<>();
             Entered entered = acted(context, screen, spotted.frame(), at, desktop, settleMs, false, "BotMaker typed "
-                    + "the secret \"" + secret.name() + "\" in " + spotted.name(), "type " + spotted.name(), share,
+                    + "the secret \"" + SignInClient.shown(secret) + "\" in " + spotted.name(), "type " + spotted.name(), share,
                     hands -> {
                 Typed done = door.get().type(secret, new Rect(at.x(), at.y(), 1, 1), instance);
                 typed.set(done);

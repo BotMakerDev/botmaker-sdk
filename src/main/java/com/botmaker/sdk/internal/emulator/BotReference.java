@@ -113,7 +113,7 @@ public final class BotReference {
 
     /** The emulator's GPU mode of {@code renderer}: {@code FAST} the graphics card, anything else software. */
     public static Gpu gpu(Renderer renderer) {
-        return renderer == Renderer.FAST ? Gpu.HOST : Gpu.SWIFTSHADER;
+        return renderer == Renderer.FAST ? Gpu.HOST : Gpu.SOFTWARE;
     }
 
     /**

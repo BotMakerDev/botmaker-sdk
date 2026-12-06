@@ -110,6 +110,14 @@ public final class SignInClient {
     }
 
     /**
+     * A secret's name as a log line, a refusal or an assistant's answer shows it: the part before an address's {@code @}
+     * masked, since a name such as {@code google:<address>} holds the account's address, which none of them carries.
+     */
+    public static String shown(Secret secret) {
+        return secret.name().replaceAll("[^:@\\s]+@", "•••@");
+    }
+
+    /**
      * The door that types this run's secrets: this PC's, by {@link #doorFile()}, even for a run a sign-in host started,
      * which types only its own account's values; none without one, so a call refuses at once rather than wait on
      * nobody.

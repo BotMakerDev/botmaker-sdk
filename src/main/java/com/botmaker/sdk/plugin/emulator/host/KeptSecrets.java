@@ -5,6 +5,7 @@ package com.botmaker.sdk.plugin.emulator.host;
 
 import com.botmaker.plugin.api.StudioServices;
 import com.botmaker.bot.secrets.Secret;
+import com.botmaker.sdk.internal.signin.SignInClient;
 import com.botmaker.shared.emulator.google.KeyringStore;
 import com.botmaker.shared.emulator.google.PasswordStore;
 import com.botmaker.shared.emulator.google.Totp;
@@ -197,7 +198,8 @@ public final class KeptSecrets {
      */
     public static void forget(Index index, PasswordStore store, Secret secret) throws IOException {
         store.forget(secret.key());
-        if (store.remembered(secret.key())) throw new IOException("this PC's credential store kept " + secret.name());
+        if (store.remembered(secret.key())) throw new IOException("this PC's credential store kept "
+                + SignInClient.shown(secret));
         if (!listed(index.read(), secret)) return;
         index.change("Forget the secret " + secret.name(), was -> new HostSecrets(was.list().stream()
                 .filter(row -> !Secret.of(row.name()).equals(secret)).toList()));

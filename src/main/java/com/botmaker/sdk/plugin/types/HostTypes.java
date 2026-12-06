@@ -9,6 +9,7 @@ import com.botmaker.plugin.api.value.DeclaredCall;
 import com.botmaker.plugin.api.value.PluginType;
 import com.botmaker.sdk.internal.capture.HostWindows;
 import com.botmaker.sdk.internal.config.HostGoogleReads;
+import com.botmaker.sdk.internal.emulator.HostReferencePc;
 import com.botmaker.sdk.internal.plan.HostDone;
 import com.botmaker.sdk.plugin.emulator.host.HostAccounts;
 import com.botmaker.sdk.plugin.emulator.host.HostGames;
@@ -39,8 +40,12 @@ public final class HostTypes implements TypeHolder {
     public List<ComponentType<?>> components() {
         return List.of(SETTINGS, SETTING, GAMES, GAME, ACCOUNTS, ACCOUNT, LABELS, LABEL, KNOWN, KNOWN_PLAIN,
                 KNOWN_ALIASED, KNOWN_LINKED, KNOWN_ENTRY, SECRETS, SECRET, DONE, DONE_ROW, WINDOWS, WINDOW, GOOGLE_READS, GOOGLE_READ,
-                WORLDS, WORLD);
+                WORLDS, WORLD, REFERENCE_PC);
     }
+
+    /** This PC's settings for every reference device ({@code ReferencePc.VALUE}), which the Emulators window writes. */
+    public static final DeclaredCall<HostReferencePc> REFERENCE_PC = ComponentType.part(HostReferencePc.class)
+            .writtenAsRecord();
 
     /** The launch targets that share a world ({@code SdkHostValues.WORLDS}). */
     public static final DeclaredCall<HostWorlds> WORLDS = ComponentType.part(HostWorlds.class)

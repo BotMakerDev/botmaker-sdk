@@ -113,6 +113,9 @@ final class ReferenceDevicesTab {
         scale.setButtonCell(scaleCell());
         memory.valueProperty().addListener((o, was, now) -> edited());
         cores.valueProperty().addListener((o, was, now) -> edited());
+        // a spinner takes typed text only on Enter or leaving it: a number in its bounds counts as typed at once
+        memory.getEditor().textProperty().addListener((o, was, now) -> typedInto(memory, now));
+        cores.getEditor().textProperty().addListener((o, was, now) -> typedInto(cores, now));
         scale.valueProperty().addListener((o, was, now) -> edited());
         sound.selectedProperty().addListener((o, was, now) -> edited());
 
@@ -180,6 +183,19 @@ final class ReferenceDevicesTab {
         sound.setSelected(settings.sound());
         filling = false;
         edited();
+    }
+
+    /** Gives {@code spinner} the number typed in its field once it is whole and within bounds, without Enter. */
+    private static void typedInto(Spinner<Integer> spinner, String text) {
+        if (!(spinner.getValueFactory() instanceof IntegerSpinnerValueFactory factory)) return;
+        try {
+            int typed = Integer.parseInt(text.strip());
+            if (typed >= factory.getMin() && typed <= factory.getMax() && !Integer.valueOf(typed).equals(factory.getValue())) {
+                factory.setValue(typed);
+            }
+        } catch (NumberFormatException notYet) {
+            // half typed: Enter or leaving the field settles it
+        }
     }
 
     /** Says what the typed settings would rebuild, and offers Apply and Undo while they differ from the kept. */

@@ -19,6 +19,14 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **This PC's reference settings are kept** (2026-12-06): *Apply* in *On this PC* said "BotMaker could not open its
+  values of this PC", since their type was never declared to the host, which wrote their first value but could not
+  open it again. A test now checks that every value of this PC of the SDK's own types is declared. Typing a number into
+  memory or cores now counts at once, without Enter.
+- **A sign-in no longer logs an account's address** (2026-12-06): the line "typing …" and the sign-in's refusals name
+  a secret with the address before its `@` masked (`google:•••@example.com`, `SignInClient.shown`), as do a run's
+  typing refusals, the assistant's typing answers and the credential store's failure.
+
 - **The Emulators window opens on its Reference devices tab** (2026-12-06), in place of the Emulators tab. Each
   version and renderer has a card: whether it is built, its emulator build, its game layers, the copies running,
   whether the open bot plays on it, a rebuild that waits for its copies to stop, and *Rebuild…*. Beside the cards,

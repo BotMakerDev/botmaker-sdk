@@ -83,6 +83,12 @@ class SignInDoorTest {
     }
 
     @Test
+    void aSecretsAddressIsMaskedWhereItIsShown() {
+        assertEquals("google:•••@example.com", SignInDoor.shown(Secret.of("google:some.one@example.com")));
+        assertEquals("farm password", SignInDoor.shown(Secret.of("farm password")));
+    }
+
+    @Test
     void typesTheKeptPasswordOnTheNamedDevicesPasswordField() throws IOException {
         device.focus = Set.of(Trait.FOCUSED, Trait.PASSWORD);
         Typed typed = client().type(Secret.of("farm password"), FIELD, INSTANCE);

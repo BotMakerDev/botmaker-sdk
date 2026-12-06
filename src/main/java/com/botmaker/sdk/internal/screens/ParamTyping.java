@@ -47,11 +47,11 @@ public final class ParamTyping {
                 Optional<SignInClient> client = SignInClient.door();
                 if (client.isEmpty()) {
                     return Typed.refused("nothing types this run's secrets: start it from BotMaker, which keeps \""
-                            + secret.name() + "\"");
+                            + SignInClient.shown(secret) + "\"");
                 }
                 Optional<String> instance = SignInClient.instance();
                 if (instance.isEmpty()) {
-                    return Typed.refused("\"" + secret.name() + "\" is typed only into an emulator instance, and this "
+                    return Typed.refused("\"" + SignInClient.shown(secret) + "\" is typed only into an emulator instance, and this "
                             + "run reads none");
                 }
                 return client.get().type(secret, field, instance.get());

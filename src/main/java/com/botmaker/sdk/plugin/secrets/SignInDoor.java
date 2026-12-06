@@ -246,7 +246,7 @@ public final class SignInDoor implements AutoCloseable {
         Optional<Rectangle> at = DoorLines.place(field);
         if (at.isEmpty()) return DoorLines.refused("the field has no place");
         if (instance.isEmpty()) {
-            return DoorLines.refused("\"" + secret.name() + "\" is typed only into an emulator instance, and the run "
+            return DoorLines.refused("\"" + shown(secret) + "\" is typed only into an emulator instance, and the run "
                     + "named none");
         }
         SecretKind kind;
@@ -258,7 +258,7 @@ public final class SignInDoor implements AutoCloseable {
         }
         if (kind == null) return DoorLines.refused(notKept(secret));
         if (kind == SecretKind.UNKNOWN) {
-            return DoorLines.refused("\"" + secret.name() + "\" is of a kind BotMaker doesn't type: add it again in "
+            return DoorLines.refused("\"" + shown(secret) + "\" is of a kind BotMaker doesn't type: add it again in "
                     + "the secret picker");
         }
         Optional<char[]> kept;
@@ -272,12 +272,12 @@ public final class SignInDoor implements AutoCloseable {
         try {
             text = kind == SecretKind.AUTHENTICATOR ? code(kept.get()) : kept.get();
             if (text == null) {
-                return DoorLines.refused("\"" + secret.name() + "\" holds no authenticator key: add it again in the "
+                return DoorLines.refused("\"" + shown(secret) + "\" holds no authenticator key: add it again in the "
                         + "secret picker");
             }
             if (!InstanceSignIn.typeable(text)) {
                 return DoorLines.refused("BotMaker types only plain letters, digits and signs (ASCII): \""
-                        + secret.name() + "\" has others");
+                        + shown(secret) + "\" has others");
             }
             return typeOn(instance, at.get(), secret, kind, text);
         } finally {
@@ -302,7 +302,7 @@ public final class SignInDoor implements AutoCloseable {
                     return DoorLines.refused("the focused field isn't a password field (" + notFocused.get() + ")");
                 }
             }
-            log.accept(on(instance) + "typing \"" + secret.name() + "\" (" + text.length + " characters)");
+            log.accept(on(instance) + "typing \"" + shown(secret) + "\" (" + text.length + " characters)");
             device.type(text);
             return DoorLines.ok();
         } catch (RuntimeException | Error e) {
@@ -375,7 +375,12 @@ public final class SignInDoor implements AutoCloseable {
     }
 
     private static String notKept(Secret secret) {
-        return "no secret \"" + secret.name() + "\" kept on this PC: add it in the secret picker";
+        return "no secret \"" + shown(secret) + "\" kept on this PC: add it in the secret picker";
+    }
+
+    /** @see SignInClient#shown */
+    static String shown(Secret secret) {
+        return SignInClient.shown(secret);
     }
 
     private static String on(String instance) {

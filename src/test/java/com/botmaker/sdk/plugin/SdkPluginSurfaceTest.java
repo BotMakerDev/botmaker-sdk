@@ -64,6 +64,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -226,6 +227,14 @@ class SdkPluginSurfaceTest {
                 .filter(value -> value.onHost() && value.marker().equals(SdkRunValue.class.getName())).count());
         assertEquals(SdkHostValue.Id.values().length + SdkRunValue.Id.values().length,
                 plugin.managedValues().stream().filter(ManagedValue::onHost).count());
+        // Each of this PC's values of the SDK's own types is of a type HostTypes declares (a JDK type needs none): the host writes an undeclared one's first value
+        // but never opens it again (ReferencePc, 2026-12-06).
+        Set<Class<?>> declared = plugin.componentTypes().stream()
+                .map(component -> (Class<?>) component.type()).collect(Collectors.toSet());
+        plugin.managedValues().stream().filter(ManagedValue::onHost)
+                .filter(value -> value.type().getName().startsWith("com.botmaker."))
+                .forEach(value -> assertTrue(declared.contains(value.type()), value.id() + " is of a type HostTypes "
+                        + "does not declare: " + value.type().getName()));
     }
 
     private static boolean deprecated(SdkValue.Id id) {

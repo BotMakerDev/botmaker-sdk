@@ -83,7 +83,7 @@ final class ReferenceDevicesModel {
         List<Card> out = new ArrayList<>();
         for (ReferenceDevices version : ReferenceDevices.values()) {
             if (version == ReferenceDevices.UNKNOWN) continue;
-            for (Gpu gpu : List.of(Gpu.SWIFTSHADER, Gpu.HOST)) {
+            for (Gpu gpu : List.of(Gpu.SOFTWARE, Gpu.HOST)) {
                 ReferenceDevice recipe = version.recipe().drawnBy(gpu);
                 boolean built = ReferenceBuild.isBuilt(recipe);
                 out.add(new Card(version, recipe, built, built ? Layers.games(recipe) : List.of(),
