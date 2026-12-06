@@ -19,6 +19,11 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **A run types each secret once** (2026-12-06): a run that comes back to a field typing a secret it already typed has
+  gone round its sign-in, so it ends, failed, saying so, instead of signing in again. A recovering GoogleSignIn run had
+  signed one account in seven times, each sending a prompt to the user's phone. A secret the door refused is not
+  counted as typed; each run and each ▶ Try starts with none typed. A flow that must type one secret twice in a run
+  cannot, for now. *Walk to screen* says why it ended in its last line.
 - **The assistant's walks type a parameter through a run** (2026-12-06, plan `2026-12-06-tool-walks-and-rests.md`
   phase 4): a new run, *Walk to screen* (off the toolbar), walks the game to one screen as a run of the bot does, with
   its dealt values and its secret door. When `go_to_screen`'s way, or the one field `try_input` is given, goes

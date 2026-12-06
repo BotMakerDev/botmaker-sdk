@@ -34,6 +34,7 @@ import com.botmaker.sdk.internal.launch.Target;
 import com.botmaker.sdk.api.screens.Navigate;
 import com.botmaker.sdk.api.time.Wait;
 import com.botmaker.sdk.internal.screens.KeptLooks;
+import com.botmaker.sdk.internal.screens.ParamTyping;
 import com.botmaker.sdk.internal.screens.ScreenMaps;
 import com.botmaker.sdk.internal.session.SessionBootstrap;
 import com.botmaker.sdk.internal.trace.MissFrames;
@@ -118,6 +119,7 @@ public class Bot {
         BotReference.reset();
         ReferencePc.forRun();
         GameVersions.reset();
+        ParamTyping.forgetTyped();
         ManagedValues.install(values);
         InstalledGame.install(values);
         ScreenMaps.install(values);
@@ -201,6 +203,8 @@ public class Bot {
         BotReference.reset();
         ReferencePc.forRun();
         GameVersions.reset();
+        // A warm JVM keeps the secrets a try before typed: each try types its own once.
+        ParamTyping.forgetTyped();
         ManagedValues.install(values);
         InstalledGame.install(values);
         ScreenMaps.install(values);

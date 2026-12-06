@@ -3,6 +3,7 @@
 
 package com.botmaker.sdk.api.bot;
 
+import com.botmaker.bot.calls.Ending;
 import com.botmaker.plugin.api.palette.Hidden;
 import com.botmaker.plugin.api.run.RunArguments;
 import com.botmaker.sdk.api.console.Debug;
@@ -65,8 +66,15 @@ public final class WalkToScreen {
             return;
         }
         Bot.launchConfiguredTarget(Bot.StartMode.COLD);
-        ScreenWalk.Result walked = new ScreenWalk(map, new RunReach(), ScreenWalk.STEP_MS, ScreenMaps::seen)
-                .uncovering().doing(DoneRecords.run()).go(target.get(), ScreenMaps.lastSeen());
+        ScreenWalk.Result walked;
+        try {
+            walked = new ScreenWalk(map, new RunReach(), ScreenWalk.STEP_MS, ScreenMaps::seen)
+                    .uncovering().doing(DoneRecords.run()).go(target.get(), ScreenMaps.lastSeen());
+        } catch (Ending.Failed ended) {
+            // A secret typed twice ends the run: the walk's words say why, then the run ends as it would.
+            Say.info(WalkWords.ENDED + WalkWords.NOT_THERE + ": " + ended.getMessage());
+            throw ended;
+        }
         Say.info(WalkWords.ENDED + WalkWords.said(map, walked));
     }
 }

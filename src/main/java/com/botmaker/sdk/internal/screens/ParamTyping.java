@@ -3,6 +3,7 @@
 
 package com.botmaker.sdk.internal.screens;
 
+import com.botmaker.bot.calls.Ending;
 import com.botmaker.sdk.api.geometry.Rect;
 import com.botmaker.sdk.api.input.Key;
 import com.botmaker.bot.params.Params;
@@ -12,6 +13,8 @@ import com.botmaker.sdk.api.signin.Typed;
 import com.botmaker.sdk.internal.signin.SignInClient;
 
 import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * A field typing a parameter (2026-11-17, spec {@code 2026-11-17-google-sign-in-map-design.md} §2): its value as this
@@ -22,6 +25,9 @@ public final class ParamTyping {
 
     /** Why a field typing a parameter was not pressed: the run holds no value of it. */
     public static final String NO_VALUE = "no value dealt";
+
+    /** The secrets this run typed: each is typed once per run; {@link #forgetTyped} at each run's start. */
+    private static final Set<Secret> TYPED = ConcurrentHashMap.newKeySet();
 
     /** What types a secret: BotMaker taps {@code field} and types what {@code secret} names. Never the value. */
     @FunctionalInterface
@@ -140,8 +146,20 @@ public final class ParamTyping {
             return Typed.typed();
         }
         if (!(value.get() instanceof Secret secret)) return Typed.refused("its parameter holds no secret");
+        if (TYPED.contains(secret)) {
+            // A run that comes back to a secret's field went round its sign-in: typing it again signs in again, and
+            // an account signed in again and again is locked out (2026-12-06, seven rounds on one account).
+            throw Ending.fail("\"" + SignInClient.shown(secret) + "\" was typed once in this run already, and the run "
+                    + "came back to its field: the sign-in goes round, so the run ends rather than sign in again.");
+        }
         Typed typed = door.type(secret, place);
+        if (typed.isTyped()) TYPED.add(secret);
         if (typed.isTyped() && button.isSubmitting()) reach.key(Key.ENTER);
         return typed;
+    }
+
+    /** Forgets the secrets typed so far: a run starts with none typed, a try in a warm JVM included. */
+    public static void forgetTyped() {
+        TYPED.clear();
     }
 }

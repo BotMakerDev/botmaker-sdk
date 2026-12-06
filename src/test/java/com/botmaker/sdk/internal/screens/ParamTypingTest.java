@@ -3,6 +3,7 @@
 
 package com.botmaker.sdk.internal.screens;
 
+import com.botmaker.bot.calls.Ending;
 import com.botmaker.bot.params.Param;
 import com.botmaker.bot.params.ParamsMemory;
 import com.botmaker.sdk.api.geometry.Point;
@@ -29,6 +30,7 @@ import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** A field typing a parameter: a value typed by the run as text, a secret only ever handed to the door by name. */
@@ -94,6 +96,7 @@ class ParamTypingTest {
 
     @BeforeEach
     void dealt() {
+        ParamTyping.forgetTyped();
         ParamsMemory.groups(List.of(SignInParams.class));
         SignInParams.dealt = new Login("farm@example.com", Secret.of("farm password"), Secret.of(""));
     }
@@ -121,6 +124,26 @@ class ParamTypingTest {
         assertEquals(List.of("farm password at " + FIELD), doorAsked);
         assertTrue(game.done.stream().noneMatch(each -> each.startsWith("type")), "the run types no secret: " + game.done);
         assertTrue(game.done.getLast().startsWith("keys"), "Enter after: " + game.done);
+    }
+
+    @Test
+    void aSecretIsTypedOncePerRunAndASecondTypingEndsTheRun() {
+        Button password = TextField.of(new ImageTemplate("images/password.png")).typesSecret(Login::password)
+                .submitting().button();
+        assertTrue(ParamTyping.press(game, password, FIELD, door).isTyped());
+        Ending.Failed ended = assertThrows(Ending.Failed.class,
+                () -> ParamTyping.press(game, password, FIELD, door));
+        assertTrue(ended.getMessage().contains("goes round"), ended.getMessage());
+        assertEquals(List.of("farm password at " + FIELD), doorAsked, "the door is asked once");
+    }
+
+    @Test
+    void aRefusedSecretIsNotCountedAsTyped() {
+        Button password = TextField.of(new ImageTemplate("images/password.png")).typesSecret(Login::password)
+                .button();
+        ParamTyping.Door refusing = (secret, field) -> Typed.refused("nothing answers");
+        assertFalse(ParamTyping.press(game, password, FIELD, refusing).isTyped());
+        assertTrue(ParamTyping.press(game, password, FIELD, door).isTyped(), "a refusal typed nothing");
     }
 
     @Test
