@@ -16,6 +16,7 @@ import java.time.Instant;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -92,14 +93,27 @@ public final class DoneRecords {
     private final Store store;
     private final Clock clock;
     private final Map<String, Done> done;
+    /** Actions an earlier run counted fails of that this run has not done yet: read as no fails, kept as stored. */
+    private final Set<String> untried = new HashSet<>();
     /** What is being done now, which a walk under it leaves alone. */
     private final Set<Do> doing = Collections.newSetFromMap(new IdentityHashMap<>());
 
-    /** The records {@code store} keeps, each new one timed by {@code clock}. */
+    /**
+     * A run's records: those {@code store} keeps, each new one timed by {@code clock}. A run starts every action's
+     * tries afresh (2026-12-07, the user's call): the fails an earlier run counted give nothing up in this one, so an
+     * action without a cadence that failed once too often (a map since fixed) is tried again by the next run.
+     */
     public DoneRecords(Store store, Clock clock) {
+        this(store, clock, true);
+    }
+
+    private DoneRecords(Store store, Clock clock, boolean freshTries) {
         this.store = store;
         this.clock = clock;
         this.done = new LinkedHashMap<>(store == null ? Map.of() : store.read());
+        if (freshTries) done.forEach((key, d) -> {
+            if (d.fails() > 0) untried.add(key);
+        });
     }
 
     /** The running bot's. */
@@ -120,7 +134,7 @@ public final class DoneRecords {
             public void write(Map<String, Done> all) {
                 // Studio shows them; only a run records.
             }
-        }, clock);
+        }, clock, false);
     }
 
     /** No records, kept nowhere: what a check that only reads the map plans with. */
@@ -135,7 +149,9 @@ public final class DoneRecords {
 
     /** {@code key}'s last time; empty when it was never done. */
     public synchronized Optional<Done> last(String key) {
-        return Optional.ofNullable(done.get(key));
+        Done d = done.get(key);
+        if (d != null && untried.contains(key)) return Optional.of(new Done(d.at(), d.held(), 0));
+        return Optional.ofNullable(d);
     }
 
     /** Records {@code key} done now, its check having {@code held} or not, and keeps it. */
@@ -147,6 +163,7 @@ public final class DoneRecords {
     public synchronized void done(String key, boolean held, Instant at) {
         int fails = held ? 0 : last(key).map(Done::fails).orElse(0) + 1;
         done.put(key, new Done(at, held, fails));
+        untried.remove(key);
         if (store != null) store.write(Map.copyOf(done));
     }
 

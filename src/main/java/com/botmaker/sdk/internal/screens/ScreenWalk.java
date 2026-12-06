@@ -836,7 +836,9 @@ public final class ScreenWalk {
                 // 2026-10-17).
                 if (most > 1 && landed.flatMap(graph::screen).filter(MapScreen::isPopup).isPresent()) continue;
                 if (landed.isEmpty() || !landed.get().equals(constant)) {
-                    boolean led = landed.isPresent() && leads.contains(landed.get());
+                    // A leaving input goes to a screen mapped already that it is no way into: any of them is what
+                    // the map says (Remove account's confirm lands on Accounts, the screen the game opens on).
+                    boolean led = landed.isPresent() && (leads.contains(landed.get()) || leads.isEmpty() && input.isLeaving());
                     return new Press(led ? Pressed.Result.DONE : Pressed.Result.LEFT, landed.orElse(null), times,
                             name + " led to " + landed.map(graph::shown).orElse("no screen of the map") + ".",
                             pressedIn);

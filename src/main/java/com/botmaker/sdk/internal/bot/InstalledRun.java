@@ -42,16 +42,23 @@ public final class InstalledRun {
      * What gets the game home: the run's {@link Run#home()}, else a {@code Navigate.to} the map's home screen
      * (2026-10-16; past a start screen, the one its loading ends on), else {@code null} for nothing. Read at each
      * call, so a map installed later counts. A walk home that does not arrive throws, so the run's recovery restarts
-     * the game rather than taking it as home.
+     * the game rather than taking it as home; one stopped by a screen only the user answers (a prompt sent to their
+     * phone) leaves the game there, for the plan to wait on them: a restart would lose what they were asked.
      */
     public static Runnable home() {
         if (current.home() != null) return current.home();
         ScreenGraph map = ScreenMaps.installed();
         return map.home().flatMap(root -> map.instance(root).<Runnable>map(screen -> () -> {
-            if (!Navigate.to(screen)) {
+            // Looked at again, not read from the last screen seen: a walk that lost the game keeps that one.
+            if (!Navigate.to(screen) && !waitsOnUser(map, Navigate.where().flatMap(map::constantOf).orElse(null))) {
                 throw new BotStuckException("The run could not walk home to " + map.shown(root) + ".");
             }
         })).orElse(null);
+    }
+
+    /** Whether {@code at} is a screen of {@code map} only the user answers. */
+    static boolean waitsOnUser(ScreenGraph map, String at) {
+        return at != null && map.screen(at).map(screen -> screen.setup().needsYou()).isPresent();
     }
 
     /**

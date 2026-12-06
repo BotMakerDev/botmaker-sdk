@@ -508,6 +508,19 @@ class ScreenWalkTest {
         assertEquals(new ScreenWalk.Press(Pressed.Result.LEFT, "ENGINEER", 1, left.why()), left);
     }
 
+    /** A leaving input goes to a screen mapped already that it is no way into: landing on one is what the map says. */
+    @Test
+    void aLeavingInputThatLandsOnAMappedScreenIsDone() {
+        Map<String, MapScreen> screens = screens();
+        screens.put("HOME", with(screens.get("HOME"), click("claim").leaving()));
+        Game game = claiming(5);
+        game.leads.put("HOME click claim", "ENGINEER");
+
+        ScreenWalk.Press press = new ScreenWalk(ScreenGraph.of(screens), game, STEP_MS, null).press("HOME", "claim", null);
+
+        assertEquals(new ScreenWalk.Press(Pressed.Result.DONE, "ENGINEER", 1, press.why()), press);
+    }
+
     /** A Claim that opens a popup the map leads to: seen before the run's popup closing would shut it. */
     @Test
     void aLeadThatIsAPopupIsSeenBeforeItIsClosed() {

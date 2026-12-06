@@ -19,6 +19,15 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **A run tries every action afresh** (2026-12-07): the fails an earlier run counted no longer give an action up in the
+  next one, so an action with no cadence that failed past its `Again` (on a map since fixed) is tried again; within a
+  run the count works as before, and the stored count, which Studio shows, is kept until the action is done again.
+- **A press that leaves goes anywhere mapped** (2026-12-07): an input marked leaving (`did: leaves`), with no way of
+  its own, that lands on a screen of the map, the screen the game opens on included, did what the map says; it was taken as having left the
+  map, and its action as not working (GoogleSignOut's Remove account confirm landing on Accounts).
+- **A run that starts on a screen only you answer waits there** (2026-12-07): a walk home stopped by a `needsYou`
+  screen (a prompt sent to your phone) leaves the game on it for the plan's wait, rather than restarting the game and
+  signing in again.
 - **A wait on the user asks again by itself** (2026-12-06): `Setup.resends(Resend.of(input, after, times))` has a run
   waiting on a `needsYou` screen press that screen's own input once it has shown `after` unanswered, then each `after`
   again, at most `times` on one arrival, saying so each press; a new arrival counts afresh. Google's "Resend it" when

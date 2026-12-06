@@ -44,9 +44,11 @@ class DoneRecordsTest {
         records.done(DoneRecords.key("ARENA", "fight"), false);
         records.done(DoneRecords.key("ARENA", "fight"), false);
 
+        assertEquals(new DoneRecords.Done(NOON, false, 2), records.last("ARENA.fight").orElseThrow(), "counted in a row");
         DoneRecords again = DoneStores.at(dir, CLOCK);
         assertEquals(new DoneRecords.Done(NOON, true, 0), again.last("MARKET.claim").orElseThrow());
-        assertEquals(new DoneRecords.Done(NOON, false, 2), again.last("ARENA.fight").orElseThrow(), "counted in a row");
+        assertEquals(new DoneRecords.Done(NOON, false, 0), again.last("ARENA.fight").orElseThrow(),
+                "the next run tries it afresh");
 
         records.done("ARENA.fight", true);
         assertEquals(0, DoneStores.at(dir, CLOCK).last("ARENA.fight").orElseThrow().fails(), "a hold ends the count");
@@ -99,6 +101,23 @@ class DoneRecordsTest {
                 DoneRecords.rows(service.value, "ld/2", GAME));
         DoneRecords again = new DoneRecords(new DoneRecords.HostStore("ld/1", GAME), CLOCK);
         assertTrue(again.last("ARENA.fight").orElseThrow().held(), "the next run on the instance reads it");
+    }
+
+    /** The fails an earlier run counted give nothing up in the next one; Studio still shows them. */
+    @Test
+    void aRunStartsEveryActionsTriesAfresh() {
+        Kept service = new Kept();
+        RunHostValues.serve(service);
+        DoneRecords first = new DoneRecords(new DoneRecords.HostStore("ld/1", GAME), CLOCK);
+        first.done("REMOVE.removeIt", false);
+        first.done("REMOVE.removeIt", false);
+        assertEquals(2, first.last("REMOVE.removeIt").orElseThrow().fails(), "counted within the run");
+
+        DoneRecords next = new DoneRecords(new DoneRecords.HostStore("ld/1", GAME), CLOCK);
+        assertEquals(new DoneRecords.Done(NOON, false, 0), next.last("REMOVE.removeIt").orElseThrow());
+        next.done("HOME.claim", true);
+        assertEquals(2, DoneRecords.shown(service.value, "ld/1", GAME, CLOCK).last("REMOVE.removeIt").orElseThrow()
+                .fails());
     }
 
     @Test
