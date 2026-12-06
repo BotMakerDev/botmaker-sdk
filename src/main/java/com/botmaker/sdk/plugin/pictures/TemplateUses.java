@@ -174,6 +174,8 @@ public final class TemplateUses {
         PluginValues values = services.pluginValues();
         Member constant = constantFor(baseName);
         if (constant == null) return Optional.empty();
+        // The game version the map is made on goes with each picture cut on a reference device (2026-12-06).
+        MappedOn.record(services);
         try {
             if (!SET.contains(values, constant)) {
                 return SET.add(values, constant, ScreenSize.cut(services, picture(baseName), cut));

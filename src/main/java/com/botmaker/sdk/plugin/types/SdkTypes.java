@@ -10,6 +10,8 @@ import com.botmaker.plugin.api.value.DeclaredCallType;
 import com.botmaker.plugin.api.value.DeclaredType;
 import com.botmaker.plugin.api.value.PluginType;
 import com.botmaker.sdk.api.bot.BotSettings;
+import com.botmaker.sdk.api.bot.GameUpdates;
+import com.botmaker.sdk.api.bot.GameVersion;
 import com.botmaker.sdk.api.bot.GameVm;
 import com.botmaker.sdk.api.bot.ReferenceVersion;
 import com.botmaker.sdk.api.bot.Renderer;
@@ -102,7 +104,8 @@ public final class SdkTypes implements TypeHolder {
     public List<PluginType<?>> types() {
         return List.of(IMAGE_TEMPLATE, PRECISION, OCR_OPTIONS, DIGIT_SET, WORDS, ELEMENT, POINT, RECT, SIZE, AREA,
                 KEY, MOUSE_BUTTON, COMBO, KEY_SEQUENCE, CAPTURE_SOURCE, IMAGE_TEMPLATE_GROUP, LAUNCHER, LAUNCH_CHOICE,
-                GAME_VM, INSTANCE, PLACE, ACCOUNT, GOOGLE_ACCOUNT, SECRET, STATE, WHERE, REFERENCE_VERSION, RENDERER, DISPLAY_BACKEND, INPUT_BACKEND);
+                GAME_VM, INSTANCE, PLACE, ACCOUNT, GOOGLE_ACCOUNT, SECRET, STATE, WHERE, REFERENCE_VERSION, RENDERER, GAME_UPDATES, GAME_VERSION, DISPLAY_BACKEND,
+                INPUT_BACKEND);
     }
 
     @Override
@@ -306,6 +309,21 @@ public final class SdkTypes implements TypeHolder {
             .firstConstant()
             .editor(() -> BackendEditors::renderer)
             .writtenAsConstant();
+
+    /** Whether BotMaker updates the bot's games, {@code Sdk.gameUpdates()}; declared as {@link #WHERE} is (2026-12-06). */
+    public static final PluginType<GameUpdates> GAME_UPDATES = PluginType.value(GameUpdates.class)
+            .firstConstant()
+            .editor(() -> BackendEditors::gameUpdates)
+            .writtenAsConstant();
+
+    /**
+     * One game version the map was made on, {@code GameVersion.of("com.example.game", 41, "1.4.1")} in
+     * {@code Sdk.mappedOn()}: BotMaker writes it, so its editor only says it (2026-12-06).
+     */
+    public static final DeclaredCallType<GameVersion> GAME_VERSION = PluginType.value(GameVersion.class)
+            .fresh(() -> GameVersion.of("", 0, ""))
+            .editor(() -> BackendEditors::gameVersion)
+            .writtenAs(GameVersion::of);
 
     /** Which private display hosts the game, {@code displayBackend()}; declared as {@link #WHERE} is. */
     public static final PluginType<BotSettings.DisplayBackend> DISPLAY_BACKEND =

@@ -6,6 +6,8 @@ package com.botmaker.sdk.plugin.editors;
 import com.botmaker.plugin.api.slot.ValueContext;
 import com.botmaker.plugin.toolkit.Pills;
 import com.botmaker.sdk.api.bot.BotSettings;
+import com.botmaker.sdk.api.bot.GameUpdates;
+import com.botmaker.sdk.api.bot.GameVersion;
 import com.botmaker.sdk.api.bot.ReferenceVersion;
 import com.botmaker.sdk.api.bot.Renderer;
 import javafx.scene.Node;
@@ -35,6 +37,15 @@ public final class BackendEditors {
 
     public static Node referenceVersion(ValueContext ctx) {
         return pick(ctx, ReferenceVersion.class, ReferenceVersion::displayName);
+    }
+
+    public static Node gameUpdates(ValueContext ctx) {
+        return pick(ctx, GameUpdates.class, GameUpdates::displayName);
+    }
+
+    /** A game version the map was made on, said as it is: BotMaker writes it, the author does not (2026-12-06). */
+    public static Node gameVersion(ValueContext ctx) {
+        return new Label(ctx.value(GameVersion.class).map(GameVersion::toString).orElse("no version"));
     }
 
     /** The renderer pill, and below it, while {@code FAST} is held, what that costs ({@link Renderer#FAST_WARNING}). */

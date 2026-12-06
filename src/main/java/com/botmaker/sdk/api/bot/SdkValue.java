@@ -143,6 +143,17 @@ public @interface SdkValue {
          */
         RENDERER,
         /**
+         * The game versions the bot's map was made on, one per Android app it launches — a {@code List} of
+         * {@link GameVersion} (2026-12-06), written by BotMaker as pictures are cut on a reference device. A run on
+         * another version warns and goes on.
+         */
+        MAPPED_ON,
+        /**
+         * Whether BotMaker updates the bot's Android games — a {@link GameUpdates} method (2026-12-06):
+         * {@code FOLLOWS_LATEST} when the game's forced-update screen shows, {@code PINNED} never.
+         */
+        GAME_UPDATES,
+        /**
          * What a run runs, one of the {@code Plans} — the {@code Plan} parameter {@code plan}, set in the Runner;
          * {@code Plan.NONE} runs nothing.
          */

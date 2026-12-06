@@ -246,6 +246,12 @@ class PlanRunTest {
             told.add("refused " + why.id());
         }
 
+        @Override
+        public String updateGame() {
+            told.add("update");
+            return "updated.";
+        }
+
         private void tick() {
             clock.now = clock.now.plusSeconds(1);
         }
@@ -979,6 +985,21 @@ class PlanRunTest {
         assertEquals(List.of("refused wrong-password"), game.told);
         assertEquals(List.of(), game.did, "nothing walked or pressed");
         assertTrue(game.said.getFirst().endsWith(Refusal.WRONG_PASSWORD.displayName()), game.said.getFirst());
+    }
+
+    /** The game's forced-update screen has the game updated, by the bot's mark, and stops the run with what was done. */
+    @Test
+    void aForcedUpdateScreenUpdatesAndStops() {
+        marked.put("UPDATE", Setup.named("Update required").forcedUpdate());
+        AtomicBoolean rich = new AtomicBoolean();
+        on("HOME", "sell", Do.press(click("sell")).serves(metWhen(rich)));
+        FakeGame game = new FakeGame();
+        game.at = "UPDATE";
+
+        assertThrows(RuntimeException.class, () -> run(Plan.of(Plan.tier(metWhen(rich))), game, records()).round());
+        assertEquals(List.of("update"), game.told);
+        assertEquals(List.of(), game.did, "nothing walked or pressed");
+        assertTrue(game.said.getFirst().endsWith("forced update: updated."), game.said.getFirst());
     }
 
     /**

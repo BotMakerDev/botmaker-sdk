@@ -299,6 +299,10 @@ public final class MapReport {
         if (setup.refuses() != null) {
             out.append(indent).append("  ends the run: ").append(setup.refuses().displayName()).append('\n');
         }
+        if (setup.isForcedUpdate()) {
+            out.append(indent).append("  the game's forced update: ends the run, the game updated when it follows the"
+                    + " latest\n");
+        }
         for (ScreenVariant look : screen.variants()) {
             String when = ScreenTypes.sourceOf(look.when());
             out.append(indent).append("  look ").append(look.name()).append(": ")

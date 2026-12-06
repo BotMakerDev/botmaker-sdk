@@ -12,6 +12,8 @@ import com.botmaker.plugin.api.source.ManagedParam;
 import com.botmaker.plugin.api.source.ParamScope;
 import com.botmaker.plugin.api.source.ManagedValue;
 import com.botmaker.sdk.api.bot.BotSettings;
+import com.botmaker.sdk.api.bot.GameUpdates;
+import com.botmaker.sdk.api.bot.GameVersion;
 import com.botmaker.sdk.api.bot.GameVm;
 import com.botmaker.sdk.api.bot.LaunchChoice;
 import com.botmaker.sdk.api.bot.Launcher;
@@ -41,6 +43,7 @@ import com.botmaker.sdk.internal.config.InstalledGame;
 import com.botmaker.sdk.internal.screens.ShadeFit;
 import com.botmaker.sdk.internal.emulator.BotReference;
 import com.botmaker.sdk.internal.emulator.DeviceLook;
+import com.botmaker.sdk.internal.emulator.GameVersions;
 import com.botmaker.sdk.internal.vision.BotScreen;
 import com.botmaker.shared.launch.LaunchKind;
 import com.botmaker.shared.launch.LaunchSpec;
@@ -247,6 +250,27 @@ public final class SdkValues implements ValueHolder {
             .because("This is how the reference device draws: Exact gives the same pixels on every PC, Fast draws on"
                     + " the graphics card for 3D games too slow otherwise, its pictures differing slightly between"
                     + " cards.");
+
+    /**
+     * The game versions the map was made on — none until a picture is cut on a reference device, which writes the
+     * version of each Android app the bot launches there (2026-12-06). A run reads them by mark
+     * ({@code internal.emulator.GameVersions}): one on another version warns, and goes on.
+     */
+    public static final ManagedMethod<List<GameVersion>> MAPPED_ON = ManagedValue.method(SdkValue.Id.MAPPED_ON)
+            .in(SdkValue.Holder.SDK)
+            .startsAs(SdkValues::noVersions)
+            .because("These are the game versions the bot's map was made on. BotMaker writes them as pictures are cut"
+                    + " on the reference device; a run on another version says so, and goes on.");
+
+    /**
+     * Whether BotMaker updates the bot's Android games — {@code GameUpdates.FOLLOWS_LATEST} until the author pins them
+     * (2026-12-06): read when a run reaches the game's forced-update screen ({@code Setup.forcedUpdate()}).
+     */
+    public static final ManagedMethod<GameUpdates> GAME_UPDATES = ManagedValue.method(SdkValue.Id.GAME_UPDATES)
+            .in(SdkValue.Holder.SDK)
+            .holds(GameUpdates.class, GameUpdates.FOLLOWS_LATEST)
+            .because("This says whether BotMaker updates the bot's games: following the latest, an update the game"
+                    + " forces is installed; pinned, this PC never updates them.");
 
     private static final String RUN_PARAM ="The SDK reads this parameter in the bot's main. Change its value in the"
             + " Runner or in Project ▸ Parameters.";
@@ -528,7 +552,7 @@ public final class SdkValues implements ValueHolder {
     @Override
     public List<ManagedValue<?>> values() {
         return List.of(PLANS, GOALS, RUN, PICTURES, TAGS, DIGITS, TEXTS, ELEMENTS, SHAPES, STATES, SCREEN_MAP,
-                SCREEN, REFERENCE_DEVICE, RENDERER, SHADES, PLAN, DO_SETUP, LAUNCH_TARGETS, LAUNCH_TARGET, CAPTURE, PLACE, ACCOUNT, VM, GAME_ZONE,
+                SCREEN, REFERENCE_DEVICE, RENDERER, MAPPED_ON, GAME_UPDATES, SHADES, PLAN, DO_SETUP, LAUNCH_TARGETS, LAUNCH_TARGET, CAPTURE, PLACE, ACCOUNT, VM, GAME_ZONE,
                 GUARD_WORDS,
                 FOUND_DELAY, NOT_FOUND_DELAY, RANDOM_CLICKS, CONFIDENCE, COMPARE_MARGIN, MAX_ROUNDS, PATIENCE,
                 FROZEN_AFTER, STUCK_AFTER, RESTART_CAP, RESTARTS_WITHIN, GAME_RUNS_IN, TAKE_OVER, DISPLAY_BACKEND,
@@ -588,6 +612,11 @@ public final class SdkValues implements ValueHolder {
         return List.of();
     }
 
+    /** {@link #MAPPED_ON}'s: none, until a picture is cut on a reference device. */
+    private static List<GameVersion> noVersions() {
+        return List.of();
+    }
+
     /** {@link #GUARD_WORDS}': none, until the author lists the app's own words. */
     private static List<String> noWords() {
         return List.of();
@@ -606,6 +635,8 @@ public final class SdkValues implements ValueHolder {
         ManagedValues.claim(SCREEN, BotScreen::use);
         ManagedValues.claim(REFERENCE_DEVICE, BotReference::use);
         ManagedValues.claim(RENDERER, BotReference::drawnBy);
+        ManagedValues.claim(MAPPED_ON, GameVersions::mappedOn);
+        ManagedValues.claim(GAME_UPDATES, GameVersions::updates);
         ManagedValues.claim(SHADES, ShadeFit::use);
         // The launchers and the VM: InstalledGame reads them by their marks, with the parameters beside them; the
         // guard words, Explore's LivePlay by theirs. Unclaimed, a run said every bot's guardWords() was ignored.

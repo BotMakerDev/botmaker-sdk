@@ -13,6 +13,7 @@ import com.botmaker.sdk.api.capture.Source;
 import com.botmaker.sdk.api.console.Debug;
 import com.botmaker.sdk.internal.bot.BotStuckException;
 import com.botmaker.sdk.internal.emulator.BotReference;
+import com.botmaker.sdk.internal.emulator.GameVersions;
 import com.botmaker.sdk.api.plan.Plan;
 import com.botmaker.sdk.internal.plan.RunGame;
 import com.botmaker.sdk.internal.bot.RestartCap;
@@ -114,6 +115,7 @@ public class Bot {
         MissFrames.start();
         SdkValues.claim();
         BotReference.reset();
+        GameVersions.reset();
         ManagedValues.install(values);
         InstalledGame.install(values);
         ScreenMaps.install(values);
@@ -195,6 +197,7 @@ public class Bot {
         MissFrames.start();
         SdkValues.claim();
         BotReference.reset();
+        GameVersions.reset();
         ManagedValues.install(values);
         InstalledGame.install(values);
         ScreenMaps.install(values);
@@ -324,6 +327,8 @@ public class Bot {
                 watchLaunch(again.get());
             }
         }
+        // The game is up: its version is compared with the map's once a run (2026-12-06), on an emulator.
+        GameVersions.checkLaunched();
         // The game is up: a window of another size than the pictures were cut at is resized, else the trace says.
         BotScreen.fit(Source.current());
         // An emulator's other apps are kept off it: no notification covers the game, and it asks no permission.

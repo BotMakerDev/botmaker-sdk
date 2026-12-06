@@ -20,6 +20,7 @@ import com.botmaker.sdk.internal.emulator.BotReference;
 import com.botmaker.sdk.internal.emulator.EmulatorRef;
 import com.botmaker.sdk.internal.emulator.EmulatorSource;
 import com.botmaker.sdk.internal.emulator.Emulators;
+import com.botmaker.sdk.internal.emulator.GameVersions;
 import com.botmaker.sdk.internal.trace.Say;
 import com.botmaker.shared.launch.LaunchKind;
 import com.botmaker.shared.launch.LaunchSpec;
@@ -92,6 +93,10 @@ public final class InstalledGame {
             BotReference.refusal(BotReference.version(), BotReference.renderer(), on).ifPresent(why -> {
                 throw new IllegalStateException(why);
             });
+            // A game on another version than the map's warns and runs (2026-12-06): the report lists what to remap.
+            String device = on.isEmpty() && decision instanceof AutoCapture.Decision.Fixed fixed
+                    && fixed.playsOn() != null ? fixed.playsOn() : on;
+            GameVersions.playsOn(device);
         }
         // Before the first click: an instance another run plays is refused here, not fought over.
         PlaceClaims.toClaim(inputs, decision).ifPresent(instance -> PlaceClaims.claim(instance, RunLocks::take));

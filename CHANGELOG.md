@@ -19,6 +19,18 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **Game versions** (2026-12-06), Android games only. `@SdkValue(MAPPED_ON)`, a `List<GameVersion>` method in
+  `Sdk.java`, holds the version of each game the map was made on (`GameVersion.of(package, versionCode, versionName)`);
+  BotMaker writes it as pictures are cut on a reference device. The author may widen one to a range,
+  `.upTo(43).upToName("1.4.3")`. A run whose game is outside the version, or the range, warns "the map was made on
+  v1.4.1, the game is v1.4.2: screens may differ" once its game is up, and goes on; each screen it then cannot reach,
+  or whose press it cannot prove, is warned once, and the Reports tab lists them in *Screens the game's update moved*.
+  A run that meets its plan on a newer game with no screen warned says "the map held on v1.4.2: add it to the range".
+  A picture cut within the range keeps it; one cut outside resets it to the version cut on.
+  `@SdkValue(GAME_UPDATES)`, a `GameUpdates` method: `FOLLOWS_LATEST` (the default) or `PINNED`. A screen marked
+  `Setup.forcedUpdate()` is the game's own forced-update screen: a run that reaches it stops, and, when the bot follows
+  the latest version, BotMaker updates the game (on a reference device as a new game layer, the run's copy stopped
+  first); a pinned game is never updated. `RunBehaviour` gains its `updatesGame` component.
 - **The renderer, Exact or Fast** (2026-12-06): `@SdkValue(RENDERER)`, a `Renderer` method in `Sdk.java` beside
   `referenceDevice()`. `EXACT` (the default) draws in software, the same pixels on every PC; `FAST` draws on the
   graphics card, for 3D games too slow otherwise, and its editor says pictures may differ slightly on other graphics

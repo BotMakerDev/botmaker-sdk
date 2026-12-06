@@ -158,6 +158,11 @@ public record Setup(String name, Kind kind, Ways access, List<ScreenVariant> var
         return run.refuses();
     }
 
+    /** Whether this is the game's own forced-update screen ({@link #forcedUpdate()}). */
+    public boolean isForcedUpdate() {
+        return run.updatesGame();
+    }
+
     /** What automating it taught, in plain lines; null for none. */
     public String notes() {
         return explore.notes();
@@ -427,6 +432,15 @@ public record Setup(String name, Kind kind, Ways access, List<ScreenVariant> var
     @Link
     public Setup refuses(Refusal why) {
         return with(run.refuses(why));
+    }
+
+    /**
+     * This screen, the game's own forced-update screen (2026-12-06): a run that reaches it stops, and BotMaker updates
+     * the game when the bot follows its latest version ({@code Sdk.gameUpdates()}), never when it pins it.
+     */
+    @Link
+    public Setup forcedUpdate() {
+        return with(run.forcesUpdate());
     }
 
     /**

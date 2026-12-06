@@ -18,7 +18,10 @@ import com.botmaker.sdk.api.screens.NeedsYou;
 import com.botmaker.sdk.api.signin.Refusal;
 import com.botmaker.sdk.api.time.Wait;
 import com.botmaker.sdk.internal.bot.Watchdog;
+import com.botmaker.sdk.internal.config.InstalledGame;
 import com.botmaker.sdk.internal.config.ParamGroups;
+import com.botmaker.sdk.internal.emulator.GameUpdate;
+import com.botmaker.sdk.internal.emulator.GameVersions;
 import com.botmaker.sdk.internal.observe.Bots;
 import com.botmaker.sdk.internal.params.RunFacts;
 import com.botmaker.sdk.internal.plan.Round.Step;
@@ -70,7 +73,11 @@ public final class RunGame implements PlanRun.Game {
                 BotSettings.current().stuckAfter());
         return () -> {
             switch (run.run()) {
-                case MET -> Bot.stop();
+                case MET -> {
+                    // Met on a game newer than the map's range with no screen said: the map held, the range may widen.
+                    GameVersions.ended();
+                    Bot.stop();
+                }
                 // Ended failed, its words the run's end: a caller of this bot gets them as its call's.
                 case STUCK -> throw Ending.fail("The plan cannot go on: a goal of its tier has nothing that can be"
                         + " done for it. Give the goal an action, or move it to a tier below.");
@@ -266,5 +273,10 @@ public final class RunGame implements PlanRun.Game {
     public void refused(Refusal why) {
         SignInClient.instance().ifPresent(instance ->
                 SignInClient.door().ifPresent(door -> door.refused(why, instance)));
+    }
+
+    @Override
+    public String updateGame() {
+        return GameUpdate.forced(InstalledGame.launchTarget());
     }
 }

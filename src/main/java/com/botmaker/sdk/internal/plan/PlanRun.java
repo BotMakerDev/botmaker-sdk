@@ -16,6 +16,7 @@ import com.botmaker.sdk.api.screens.Setup;
 import com.botmaker.sdk.api.screens.NeedsYou;
 import com.botmaker.sdk.api.signin.Refusal;
 import com.botmaker.sdk.internal.bot.BotStuckException;
+import com.botmaker.sdk.internal.emulator.GameVersions;
 import com.botmaker.sdk.internal.plan.Round.Considered;
 import com.botmaker.sdk.internal.plan.Round.Step;
 import com.botmaker.sdk.internal.plan.Round.Why;
@@ -163,6 +164,12 @@ public final class PlanRun {
 
         /** Tells BotMaker the game ended the run short of its goal, for {@code why}. */
         void refused(Refusal why);
+
+        /**
+         * The game showed its forced-update screen: updated when the bot follows its latest version, never when it pins
+         * it ({@code GameUpdate}). What was done, in the user's words.
+         */
+        String updateGame();
     }
 
     private final Plan plan;
@@ -290,7 +297,8 @@ public final class PlanRun {
      * Acts on the marks of the screen {@code at}, before any goal is weighed: a screen that {@link Setup#refuses}
      * is told once and stops the run with its words; one that {@link Setup#needsYou} is told once per arrival and
      * waited on, {@link #NEEDS_YOU_LOOK} at a time, pressing nothing, until another screen shows. The wait is not
-     * acting, so the progress clock leaves it out. True when the round waited.
+     * acting, so the progress clock leaves it out. The game's forced-update screen ({@link Setup#isForcedUpdate}) has the
+     * game updated by the bot's mark and stops the run. True when the round waited.
      */
     private boolean marked(String at) {
         Setup setup = at == null ? null : map.screen(at).map(MapScreen::setup).orElse(null);
@@ -299,6 +307,11 @@ public final class PlanRun {
             say(map.shown(at) + " ends the run: " + why.displayName(), null, null);
             game.refused(why);
             Bot.stop(why.displayName());
+        }
+        if (setup != null && setup.isForcedUpdate()) {
+            String done = game.updateGame();
+            say(map.shown(at) + " is the game's forced update: " + done, null, null);
+            Bot.stop(done);
         }
         if (setup == null || setup.needsYou() == null) {
             // A frame that shows no screen (a shade pulled down, a transition) is no new arrival; the working status
@@ -587,6 +600,7 @@ public final class PlanRun {
                 // Handed back on a screen only the user answers: the next round asks, and the action stays a choice.
                 if (waitsOnUser()) return;
                 holdOff(next);
+                GameVersions.unmatched(map.shown(next.screen()));
                 say(next.key() + ": " + map.shown(next.screen()) + " cannot be reached now; tried again in "
                         + HELD_OFF.toMinutes() + " min.", goal, next);
                 return;
@@ -749,6 +763,7 @@ public final class PlanRun {
                 : "its check said no";
         String again = Readiness.dueAt(action, records.last(next.key()), records.clock())
                 .map(at -> "tried again at " + time(at)).orElse("not tried again");
+        GameVersions.unmatched(map.shown(next.screen()));
         say(next.key() + " did not work: " + failed + "; " + again + ".", goal, next);
     }
 

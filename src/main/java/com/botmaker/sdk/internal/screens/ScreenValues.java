@@ -33,6 +33,11 @@ public final class ScreenValues {
     /** A picture a run on a {@code FAST} reference only just failed to match, and its score ({@code FastMisses}). */
     public static final String PICTURE = "picture";
     public static final String SCORE = "score";
+    /** The game's version and the map's, when a run found them differ ({@code GameVersions}). */
+    public static final String GAME_VERSION = "game_version";
+    public static final String MAP_VERSION = "map_version";
+    /** A screen a run on another game version than the map's could not reach or prove ({@code GameVersions}). */
+    public static final String UPDATED_SCREEN = "updated_screen";
     /** No screen of the map: where a walk set out from, or the game is, when none matched. */
     public static final String NONE = "none";
 

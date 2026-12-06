@@ -24,6 +24,8 @@ public final class SdkReportViews implements ReportViewHolder {
                 ReportView.of("Unrecognised screens", ReportView.Chart.TABLE, ScreenValues.TARGET),
                 ReportView.of("Pictures the graphics card moved", ReportView.Chart.TABLE, ScreenValues.PICTURE)
                         .against(ScreenValues.SCREEN),
+                ReportView.of("Screens the game's update moved", ReportView.Chart.TABLE, ScreenValues.UPDATED_SCREEN)
+                        .against(ScreenValues.GAME_VERSION),
                 ReportView.of("Time on screens", ReportView.Chart.DONUT, ScreenValues.SCREEN)
                         .counting(ReportView.Lines.EVERY_LINE).weighedBy(ScreenValues.MILLIS));
     }

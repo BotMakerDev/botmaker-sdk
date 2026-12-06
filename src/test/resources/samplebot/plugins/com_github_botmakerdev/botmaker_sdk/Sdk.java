@@ -1,6 +1,8 @@
 package samplebot.plugins.com_github_botmakerdev.botmaker_sdk;
 
 import samplebot.SampleBot;
+import com.botmaker.sdk.api.bot.GameUpdates;
+import com.botmaker.sdk.api.bot.GameVersion;
 import com.botmaker.sdk.api.bot.GameVm;
 import com.botmaker.sdk.api.bot.Launcher;
 import com.botmaker.sdk.api.bot.ReferenceVersion;
@@ -29,6 +31,16 @@ public final class Sdk {
     @SdkValue(SdkValue.Id.RENDERER)
     public static Renderer renderer() {
         return Renderer.EXACT;
+    }
+
+    @SdkValue(SdkValue.Id.MAPPED_ON)
+    public static List<GameVersion> mappedOn() {
+        return List.of(GameVersion.of("com.example.game", 41, "1.4.1").upTo(43).upToName("1.4.3"));
+    }
+
+    @SdkValue(SdkValue.Id.GAME_UPDATES)
+    public static GameUpdates gameUpdates() {
+        return GameUpdates.FOLLOWS_LATEST;
     }
 
     @SdkValue(SdkValue.Id.VM)
