@@ -19,6 +19,10 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **Several runs at once on one reference device** (2026-12-06, plan `2026-12-06-reference-copies.md`): the
+  Emulators window's *Reference devices* tab sets *Copies at once* (1 to 8, kept in `HostReferencePc.copies`), and
+  the place pool offers each copy as a place of its own (`BotMaker_android-34_v1`, `BotMaker_android-34_v1 #2`, …),
+  each dealt to one run and booted read-only on its own port.
 - **The assistant's guide says to map an Android game on its reference device** (2026-12-06): `read_guide`'s Setup
   stage says that `set_launch_target` names the newest reference device, that every capture and run boots a copy of
   it, that the renderer stays `EXACT` unless a 3D game is too slow, and that the game's version is written as

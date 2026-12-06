@@ -27,6 +27,7 @@ import com.botmaker.shared.emulator.reference.ReferenceBuild;
 import com.botmaker.shared.emulator.reference.ReferenceDevice;
 import com.botmaker.shared.emulator.reference.ReferenceDevice.Gpu;
 import com.botmaker.shared.emulator.reference.ReferenceDevices;
+import com.botmaker.shared.emulator.reference.ThisPc;
 import com.botmaker.shared.host.MemoryBudget;
 import com.botmaker.shared.launch.LaunchKind;
 import com.botmaker.shared.launch.LaunchSpec;
@@ -212,9 +213,23 @@ public final class SdkPools implements PoolHolder {
 
     /**
      * The AVD names of the reference devices built on this PC a run may be dealt: {@code playsOn}, the device the bot
-     * names, alone; else every version not retired, by each renderer. Reads files.
+     * names, alone; else every version not retired, by each renderer; each followed by its other copies this PC runs
+     * at once ({@link ReferenceDevices#copyName}), one more place each. Reads files.
      */
     static List<String> references(Optional<ReferenceDevice> playsOn) {
+        return copies(builtReferences(playsOn), ThisPc.settings().copies());
+    }
+
+    /** Each of {@code avds} followed by its copies 2…{@code copies}. */
+    static List<String> copies(List<String> avds, int copies) {
+        List<String> out = new ArrayList<>();
+        for (String avd : avds) {
+            for (int copy = 1; copy <= copies; copy++) out.add(ReferenceDevices.copyName(avd, copy));
+        }
+        return out;
+    }
+
+    private static List<String> builtReferences(Optional<ReferenceDevice> playsOn) {
         List<ReferenceDevice> recipes = new ArrayList<>();
         if (playsOn.isPresent()) {
             recipes.add(playsOn.get());

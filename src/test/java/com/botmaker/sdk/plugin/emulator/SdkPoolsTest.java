@@ -34,6 +34,15 @@ class SdkPoolsTest {
     private static final List<String> STEAM = List.of("steam:1145350");
     private static final SdkPools.Pc LINUX = new SdkPools.Pc(Os.LINUX, Optional.empty(), 2, List.of(), Optional.empty(), Map.of());
 
+    /** Two copies at once: each reference is two places, the copy right after its AVD, each dealt to one run. */
+    @Test
+    void eachCopyOfAReferenceIsAPlaceOfItsOwn() {
+        String ref = "BotMaker_android-34_v1";
+        assertEquals(List.of(ref, ref + " #2", "Other", "Other #2"), SdkPools.copies(List.of(ref, "Other"), 2));
+        assertEquals(List.of(ref), SdkPools.copies(List.of(ref), 1));
+        assertEquals(1, SdkPools.runsAt(Place.android(ref + " #2")));
+    }
+
     @Test
     void theAndroidCandidatesAreThisPcsInstancesByNameEachOnce() {
         Map<InstanceKey, List<String>> usedBy = new LinkedHashMap<>();

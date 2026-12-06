@@ -30,6 +30,7 @@ class BotReferenceTest {
     @Test
     void aCopyOfTheReferenceIsAccepted() {
         assertTrue(BotReference.refusal(ReferenceVersion.ANDROID_34_V1, Renderer.EXACT, AVD).isEmpty());
+        assertTrue(BotReference.refusal(ReferenceVersion.ANDROID_34_V1, Renderer.EXACT, AVD + " #2").isEmpty());
     }
 
     /** A FAST bot plays on the graphics card's AVD only: the software one draws other pixels, and the reverse. */

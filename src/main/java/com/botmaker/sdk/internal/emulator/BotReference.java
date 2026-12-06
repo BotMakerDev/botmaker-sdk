@@ -139,7 +139,7 @@ public final class BotReference {
         if (playsOn == null || playsOn.isBlank()) {
             return Optional.of(mapped + ", and no emulator runs: start the reference device first.");
         }
-        if (avd.equals(playsOn.strip())) return Optional.empty();
+        if (avd.equals(ReferenceDevices.avdOf(playsOn.strip()))) return Optional.empty();
         return Optional.of(mapped + "; it was given " + playsOn.strip() + ". Run it on the reference device.");
     }
 }

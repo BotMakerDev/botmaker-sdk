@@ -63,6 +63,7 @@ final class ReferenceDevicesTab {
     private final Spinner<Integer> cores = new Spinner<>();
     private final ComboBox<WindowScale> scale = new ComboBox<>();
     private final CheckBox sound = new CheckBox("Play the game's sound");
+    private final Spinner<Integer> copies = new Spinner<>(1, PcSettings.MAX_COPIES, 1);
     private final Label rebuildsNote = Styles.on(new Label(), StyleClasses.WARNING_TEXT);
     private final Button apply = Styles.on(new Button("Apply"), StyleClasses.PRIMARY_BUTTON);
     private final Button undo = new Button("Undo");
@@ -118,6 +119,11 @@ final class ReferenceDevicesTab {
         cores.getEditor().textProperty().addListener((o, was, now) -> typedInto(cores, now));
         scale.valueProperty().addListener((o, was, now) -> edited());
         sound.selectedProperty().addListener((o, was, now) -> edited());
+        copies.setEditable(true);
+        copies.setPrefWidth(110);
+        copies.valueProperty().addListener((o, was, now) -> edited());
+        copies.getEditor().textProperty().addListener((o, was, now) -> typedInto(copies, now));
+        copies.setTooltip(new Tooltip("How many runs may play on one reference device at once, each on its own copy"));
 
         GridPane grid = new GridPane();
         grid.setHgap(8);
@@ -125,7 +131,8 @@ final class ReferenceDevicesTab {
         grid.addRow(0, new Label("Memory (MB)"), memory);
         grid.addRow(1, new Label("Cores"), cores);
         grid.addRow(2, new Label("Window scale"), scale);
-        grid.add(sound, 0, 3, 2, 1);
+        grid.addRow(3, new Label("Copies at once"), copies);
+        grid.add(sound, 0, 4, 2, 1);
 
         rebuildsNote.setWrapText(true);
         rebuildsNote.managedProperty().bind(rebuildsNote.textProperty().isNotEmpty());
@@ -139,7 +146,8 @@ final class ReferenceDevicesTab {
 
         VBox side = new VBox(10, Look.cap("On this PC"),
                 muted("For every reference device on this PC. Memory and cores change nothing on the screen; a change"
-                        + " rebuilds the devices. Scale and sound are read at each start."),
+                        + " rebuilds the devices. Scale and sound are read at each start. Each copy is one more"
+                        + " place a run plays at, booted read-only: two copies, two runs at once."),
                 grid, limits, rebuildsNote, new HBox(8, apply, undo));
         side.setPadding(new Insets(10));
         side.setPrefWidth(290);
@@ -159,8 +167,11 @@ final class ReferenceDevicesTab {
 
     /** The settings the fields hold now; null before the kept ones are read. */
     private PcSettings typed() {
-        if (kept == null || memory.getValue() == null || cores.getValue() == null) return null;
-        return new PcSettings(memory.getValue(), cores.getValue(), scale.getValue(), sound.isSelected());
+        if (kept == null || memory.getValue() == null || cores.getValue() == null || copies.getValue() == null) {
+            return null;
+        }
+        return new PcSettings(memory.getValue(), cores.getValue(), scale.getValue(), sound.isSelected(),
+                copies.getValue());
     }
 
     /**
@@ -171,7 +182,7 @@ final class ReferenceDevicesTab {
         ReferenceDevice newest = ReferenceDevices.newest().recipe();
         return new PcSettings(stored.ramMb() == 0 && typed.ramMb() == newest.ramMb() ? 0 : typed.ramMb(),
                 stored.cores() == 0 && typed.cores() == newest.cores() ? 0 : typed.cores(), typed.scale(),
-                typed.sound());
+                typed.sound(), typed.copies());
     }
 
     private void fill(PcSettings settings) {
@@ -181,6 +192,7 @@ final class ReferenceDevicesTab {
         cores.getValueFactory().setValue(settings.cores());
         scale.setValue(settings.scale());
         sound.setSelected(settings.sound());
+        copies.getValueFactory().setValue(settings.copies());
         filling = false;
         edited();
     }
@@ -285,8 +297,8 @@ final class ReferenceDevicesTab {
         ReferenceDevice newest = ReferenceDevices.newest().recipe();
         boolean editing = kept != null && !kept.equals(typed());
         stored = now.pc().orElse(null);
-        kept = now.pc().map(pc -> new PcSettings(pc.ramMb(newest), pc.cores(newest), pc.scale(), pc.sound()))
-                .orElse(null);
+        kept = now.pc().map(pc -> new PcSettings(pc.ramMb(newest), pc.cores(newest), pc.scale(), pc.sound(),
+                pc.copies())).orElse(null);
         if (!now.limits().equals(shownLimits)) {
             // only when the bounds change: a new factory would drop what is being typed
             shownLimits = now.limits();
@@ -301,7 +313,7 @@ final class ReferenceDevicesTab {
         }
         limits.setText("This PC: memory up to " + now.limits().maxRamMb() + " MB (it keeps "
                 + PcSettings.PC_KEEPS_MB + " MB for itself), " + now.limits().cores() + " cores.");
-        for (Node field : List.of(memory, cores, scale, sound)) field.setDisable(kept == null);
+        for (Node field : List.of(memory, cores, scale, sound, copies)) field.setDisable(kept == null);
         if (kept == null) {
             window.say("This PC's settings for the reference devices could not be read; Refresh to try again.");
         } else if (!editing) {
