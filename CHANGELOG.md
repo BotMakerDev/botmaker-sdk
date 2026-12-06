@@ -19,6 +19,10 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **The assistant's guide says to map an Android game on its reference device** (2026-12-06): `read_guide`'s Setup
+  stage says that `set_launch_target` names the newest reference device, that every capture and run boots a copy of
+  it, that the renderer stays `EXACT` unless a 3D game is too slow, and that the game's version is written as
+  pictures are cut.
 - **A run can be dealt a reference device** (2026-12-06): the place pool listed only the Emulators window's instances,
   so an Android bot's runs were never dealt a reference device, the one place its map holds. The device the bot names,
   once built on this PC, is now dealt before every other instance; a bot naming none may be dealt any built reference

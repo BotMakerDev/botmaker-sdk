@@ -40,6 +40,12 @@ final class Protocol {
     enum Stage {
         SETUP("Stage 0, Setup: the game in view and a way home", """
                 - setup's set_launch_target and launch_game, then screenshot.
+                - An Android game is mapped on its reference device: set_launch_target names the newest one in
+                  Sdk.referenceDevice(), and every capture and run boots a copy of it, so the map holds on every
+                  PC. Never map it on Waydroid or another emulator. Sdk.renderer() stays EXACT; FAST (the
+                  graphics card) only for a 3D game too slow on EXACT, and then prefer words and tolerant
+                  matches. The game's version the map is made on is written as you cut (Sdk.mappedOn()); the
+                  game's forced-update screen, once mapped, is marked Setup.forcedUpdate().
                 - Make the home method (add_method, then setup's set_run_method home). Its marker is a picture no other
                   screen shows (a sidebar icon shown everywhere is not one), and it stays visible under a popup.
                   untilFind(marker, action) presses Escape and gives the game the bot's patience
