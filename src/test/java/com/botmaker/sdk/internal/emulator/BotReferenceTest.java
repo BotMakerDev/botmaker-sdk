@@ -63,6 +63,26 @@ class BotReferenceTest {
         assertEquals(ReferenceVersion.NONE, BotReference.version());
     }
 
+    /**
+     * "Try on v2": a run inside the scope plays on the version tried, whatever the bot names, through every run's reset;
+     * closed, the bot's own again. The newest offered version is the one a new bot is given.
+     */
+    @Test
+    void aTriedVersionPlaysInPlaceOfTheBots() {
+        BotReference.reset();
+        BotReference.use(ReferenceVersion.NONE);
+        try (BotReference.Trying ignored = BotReference.tryOn(ReferenceVersion.ANDROID_34_V1)) {
+            BotReference.reset();
+            BotReference.use(ReferenceVersion.NONE);
+            assertEquals(ReferenceVersion.ANDROID_34_V1, BotReference.version());
+            assertEquals(ReferenceVersion.NONE, BotReference.named());
+            assertTrue(BotReference.recipe().isPresent());
+            assertTrue(BotReference.refusal(BotReference.version(), Renderer.EXACT, "Phone_33").isPresent());
+        }
+        assertEquals(ReferenceVersion.NONE, BotReference.version());
+        assertEquals(ReferenceVersion.ANDROID_34_V1, BotReference.newest());
+    }
+
     /** Each SDK version mirrors a shared recipe by id, so the api names no shared type. */
     @Test
     void everyVersionHasItsRecipe() {

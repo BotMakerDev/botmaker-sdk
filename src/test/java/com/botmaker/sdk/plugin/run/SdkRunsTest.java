@@ -40,7 +40,7 @@ class SdkRunsTest {
     void eachTakesItsBudgetAndNeedsNone() {
         List<RunEntry> entries = new SdkPlugin().runEntries();
 
-        assertEquals(List.of(List.of("minutes"), List.of("minutes", "maxScreens", "maxPresses", "maxCalls", "goal"),
+        assertEquals(List.of(List.of("minutes", "tryOn"), List.of("minutes", "maxScreens", "maxPresses", "maxCalls", "goal"),
                 List.of("url", "minutes", "maxPages", "show", "goal", "goalScreen", "maxPresses")), entries.stream()
                 .map(e -> e.schema().fields().stream().map(ToolSchema.Field::name).toList()).toList());
         assertEquals(List.of(false, false, false), entries.stream().map(RunEntry::needsArguments).toList(),

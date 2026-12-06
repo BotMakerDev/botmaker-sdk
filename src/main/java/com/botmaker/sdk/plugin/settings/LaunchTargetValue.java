@@ -10,6 +10,7 @@ import com.botmaker.plugin.toolkit.ManagedHandle;
 import com.botmaker.sdk.api.bot.LaunchChoice;
 import com.botmaker.sdk.api.bot.Launcher;
 import com.botmaker.sdk.api.bot.ReferenceVersion;
+import com.botmaker.sdk.internal.emulator.BotReference;
 import com.botmaker.sdk.api.capture.Place;
 import com.botmaker.sdk.internal.bot.SdkValues;
 import com.botmaker.sdk.internal.config.InstalledGame;
@@ -101,9 +102,9 @@ public final class LaunchTargetValue {
     }
 
     /**
-     * Names {@link ReferenceVersion#ANDROID_34_V1}, the newest, in {@code Sdk.referenceDevice()} when the bot names none
-     * yet: an Android launch target was given it (2026-12-06). A bot naming one, or whose method is written by hand,
-     * keeps it.
+     * Names the newest version offered ({@link BotReference#newest}, never a deprecated one) in
+     * {@code Sdk.referenceDevice()} when the bot names none yet: an Android launch target was given it (2026-12-06). A
+     * bot naming one, or whose method is written by hand, keeps it; with no version offered, nothing is written.
      *
      * @return the host's sentence when it was not written
      */
@@ -111,7 +112,9 @@ public final class LaunchTargetValue {
         ManagedHandle<ReferenceVersion> reference = ManagedHandle.of(SdkValues.REFERENCE_DEVICE);
         if (reference.read(services).filter(named -> named != ReferenceVersion.NONE).isPresent()) return Optional.empty();
         if (reference.open(services).filter(ctx -> !reference.readable(ctx)).isPresent()) return Optional.empty();
-        return reference.write(services, ReferenceVersion.ANDROID_34_V1);
+        ReferenceVersion newest = BotReference.newest();
+        if (newest == ReferenceVersion.UNKNOWN) return Optional.empty();
+        return reference.write(services, newest);
     }
 
     /** Makes {@code instance} the bot's {@code place()}, written first when the bot lacks it; kept when it is already. */

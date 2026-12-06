@@ -22,6 +22,7 @@ public final class BotReference {
 
     private static volatile ReferenceVersion version = ReferenceVersion.NONE;
     private static volatile Renderer renderer = Renderer.EXACT;
+    private static volatile ReferenceVersion tried;
 
     private BotReference() {}
 
@@ -49,9 +50,42 @@ public final class BotReference {
         FastMisses.reset();
     }
 
-    /** The reference the bot names, {@link ReferenceVersion#NONE} when it names none. */
+    /**
+     * Plays the runs started until the scope closes on {@code tried} in place of the reference the bot names: Explore
+     * map tries a bot's map on a newer version (spec {@code 2026-12-06-reference-versions-design.md}, "Try on v2").
+     * {@link #reset} leaves it, since each run resets before it installs the bot's values; closing the scope gives back
+     * what was tried before it, nothing for an outermost scope.
+     */
+    public static Trying tryOn(ReferenceVersion tried) {
+        ReferenceVersion before = BotReference.tried;
+        BotReference.tried = tried;
+        return () -> BotReference.tried = before;
+    }
+
+    /** The scope of {@link #tryOn}; closing it plays runs on the bot's own reference again. */
+    @FunctionalInterface
+    public interface Trying extends AutoCloseable {
+        @Override
+        void close();
+    }
+
+    /** The reference the run plays on: the one tried ({@link #tryOn}), else the bot's, {@link ReferenceVersion#NONE} when none. */
     public static ReferenceVersion version() {
+        ReferenceVersion trying = tried;
+        return trying != null ? trying : version;
+    }
+
+    /** The reference the bot itself names, whatever is tried on. */
+    public static ReferenceVersion named() {
         return version;
+    }
+
+    /**
+     * The SDK's version of the newest reference offered ({@link ReferenceDevices#newest}), the one a new bot is given;
+     * {@link ReferenceVersion#UNKNOWN} when this SDK does not mirror it.
+     */
+    public static ReferenceVersion newest() {
+        return ReferenceVersion.fromId(ReferenceDevices.newest().id());
     }
 
     /** How the bot's reference draws, {@link Renderer#EXACT} unless its author picked {@link Renderer#FAST}. */
@@ -59,9 +93,12 @@ public final class BotReference {
         return renderer;
     }
 
-    /** The recipe of the reference the bot names, drawn by its renderer; empty for none, or one this SDK does not know. */
+    /**
+     * The recipe of the reference the run plays on ({@link #version}, the tried one first), drawn by the bot's renderer;
+     * empty for none, or one this SDK does not know.
+     */
     public static Optional<ReferenceDevice> recipe() {
-        return recipeOf(version).map(recipe -> recipe.drawnBy(gpu(renderer)));
+        return recipeOf(version()).map(recipe -> recipe.drawnBy(gpu(renderer)));
     }
 
     /**

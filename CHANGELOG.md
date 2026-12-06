@@ -19,6 +19,12 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **Explore map can try the map on another reference version** (2026-12-06): its arguments take `tryOn`, a
+  `ReferenceVersion`, and the walk then plays on that version in place of the one the bot names (the game installed
+  and the pictures matched there), saying so first; the screens it lists as no longer matching are the ones to recut
+  before the bot switches `Sdk.referenceDevice()`. `tryOn` refuses `NONE` and `UNKNOWN`. Studio has no button for it
+  yet: the assistant or the shell starts it. An Android launch target now seeds the newest reference version offered
+  (`ReferenceDevices.newest()`, never a deprecated one) rather than naming v1.
 - **Game versions** (2026-12-06), Android games only. `@SdkValue(MAPPED_ON)`, a `List<GameVersion>` method in
   `Sdk.java`, holds the version of each game the map was made on (`GameVersion.of(package, versionCode, versionName)`);
   BotMaker writes it as pictures are cut on a reference device. The author may widen one to a range,

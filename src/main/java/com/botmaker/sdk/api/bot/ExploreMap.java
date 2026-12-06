@@ -13,6 +13,7 @@ import com.botmaker.sdk.internal.screens.MapWalk;
 import com.botmaker.sdk.internal.screens.RunReach;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
 import com.botmaker.sdk.internal.screens.ScreenMaps;
+import com.botmaker.sdk.internal.emulator.BotReference;
 import com.botmaker.sdk.internal.trace.Say;
 
 import java.util.ArrayList;
@@ -54,7 +55,21 @@ public final class ExploreMap {
                 return;
             }
         }
-        Bot.trial(() -> explore(budget), holders.toArray(Class<?>[]::new));
+        if (budget.tryOn() == null) {
+            Bot.trial(() -> explore(budget), holders.toArray(Class<?>[]::new));
+            return;
+        }
+        // "Try on v2": the run plays on the version tried, so the game installs and the walk matches there.
+        try (BotReference.Trying ignored = BotReference.tryOn(budget.tryOn())) {
+            Bot.trial(() -> {
+                ReferenceVersion own = BotReference.named();
+                Say.info("Explore map tries the map on the " + budget.tryOn().displayName()
+                        + (own == ReferenceVersion.NONE ? ", though the bot names no reference device"
+                        : " in place of the bot's " + own.displayName())
+                        + ": a screen that no longer matches needs recutting there before the bot names it.");
+                explore(budget);
+            }, holders.toArray(Class<?>[]::new));
+        }
     }
 
     /** Starts the game as a run's cold start does, then walks the map within {@code budget} and says what it found. */
