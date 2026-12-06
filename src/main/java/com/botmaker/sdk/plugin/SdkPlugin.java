@@ -18,6 +18,7 @@ import com.botmaker.sdk.plugin.assist.SdkCompanions;
 import com.botmaker.sdk.plugin.view.SdkStatusViews;
 import com.botmaker.sdk.plugin.view.SdkViews;
 import com.botmaker.sdk.plugin.emulator.SdkPools;
+import com.botmaker.sdk.plugin.emulator.host.HostConfig;
 import com.botmaker.sdk.plugin.emulator.SdkStarts;
 import com.botmaker.sdk.plugin.emulator.host.HostIds;
 import com.botmaker.sdk.plugin.emulator.host.SdkHostValues;
@@ -33,6 +34,7 @@ import com.botmaker.sdk.plugin.run.SdkRunOverlay;
 import com.botmaker.sdk.plugin.run.SdkRuns;
 import com.botmaker.sdk.plugin.settings.VmKeeper;
 import com.botmaker.sdk.plugin.source.WindowDoubtPicker;
+import com.botmaker.shared.emulator.reference.ThisPc;
 import com.botmaker.shared.platform.Os;
 import com.botmaker.sdk.plugin.types.CaptureTypes;
 import com.botmaker.sdk.plugin.types.PlanTypes;
@@ -127,6 +129,8 @@ public final class SdkPlugin extends DeclaredPlugin {
         GameButton.bind(services);
         GameReady.bind(services);
         HostIds.bind(services);
+        // every reference device this process boots or builds reads this PC's memory, cores, scale and sound
+        ThisPc.readFrom(() -> HostConfig.referencePc(services));
         // the door every run of this PC types its secrets through, open until the process exits
         SignInDoor.serve(services);
         if (!services.hasUi()) return;

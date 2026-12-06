@@ -1,0 +1,40 @@
+// SPDX-FileCopyrightText: 2026 LiQiyeDev
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+
+package com.botmaker.sdk.internal.emulator;
+
+import com.botmaker.shared.emulator.reference.PcSettings;
+import com.botmaker.shared.emulator.reference.PcSettings.WindowScale;
+
+/**
+ * This PC's settings for every reference device on it (spec {@code 2026-12-06-reference-pc-settings-design.md}): the
+ * {@link ReferencePc#VALUE} value, shared's {@link PcSettings} as the host keeps it.
+ *
+ * @param ramMb the memory, in megabytes; 0 for the recipe's own
+ * @param cores the processor cores; 0 for the recipe's own
+ * @param scale the window scale's id ({@link WindowScale#id})
+ * @param sound whether the emulator plays sound
+ */
+public record HostReferencePc(int ramMb, int cores, String scale, boolean sound) {
+
+    public HostReferencePc {
+        ramMb = Math.max(0, ramMb);
+        cores = Math.max(0, cores);
+        scale = scale == null || scale.isBlank() ? WindowScale.P75.id() : scale.strip();
+    }
+
+    /** Nothing kept: the recipe's memory and cores, the window at 75 %, no sound. */
+    public static HostReferencePc none() {
+        return of(PcSettings.defaults());
+    }
+
+    public static HostReferencePc of(PcSettings settings) {
+        return new HostReferencePc(settings.ramMb(), settings.cores(), settings.scale().id(), settings.sound());
+    }
+
+    /** The settings; a scale this version does not know reads as the default 75 %. */
+    public PcSettings settings() {
+        WindowScale known = WindowScale.fromId(scale);
+        return new PcSettings(ramMb, cores, known == WindowScale.UNKNOWN ? WindowScale.P75 : known, sound);
+    }
+}

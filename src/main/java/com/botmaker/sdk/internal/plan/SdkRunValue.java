@@ -35,7 +35,12 @@ public @interface SdkRunValue {
         /** The window a run picked for each desktop game it launched, by launch target ({@code AutoPicks}). */
         WINDOWS,
         /** The Google accounts each emulator instance last said it holds, and since when ({@code GoogleReads}). */
-        GOOGLE_READS
+        GOOGLE_READS,
+        /**
+         * This PC's memory, cores, window scale and sound for every reference device ({@code ReferencePc}): the
+         * Emulators window writes them, a run reads them to boot its device.
+         */
+        REFERENCE_PC
     }
 
     /** This PC's class the values live in: {@code Runs.java}. */

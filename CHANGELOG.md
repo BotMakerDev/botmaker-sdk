@@ -19,6 +19,11 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **This PC's settings for the reference devices are kept** (2026-12-06): one of the SDK's values of this PC
+  (`ReferencePc.VALUE`, in `Runs.java`) holds the memory, cores, window scale and sound every reference device boots
+  with. `HostConfig.referencePc` reads them, and `changeReferencePc` keeps them once they fit this PC, as one undo
+  step. The host's boots read them as soon as a project is open, and a run's boots read them when it starts. The
+  Emulators window has no controls for them yet (phase 11b of the plan).
 - **Explore map can try the map on another reference version** (2026-12-06): its arguments take `tryOn`, a
   `ReferenceVersion`, and the walk then plays on that version in place of the one the bot names (the game installed
   and the pictures matched there), saying so first; the screens it lists as no longer matching are the ones to recut

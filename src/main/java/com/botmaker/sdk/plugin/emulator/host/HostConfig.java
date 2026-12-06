@@ -11,6 +11,8 @@ import com.botmaker.sdk.api.capture.Place;
 import com.botmaker.sdk.internal.config.GoogleReads;
 import com.botmaker.sdk.internal.config.HostGoogleReads;
 import com.botmaker.sdk.internal.config.PlaceKeys;
+import com.botmaker.sdk.internal.emulator.HostReferencePc;
+import com.botmaker.sdk.internal.emulator.ReferencePc;
 import com.botmaker.shared.emulator.GoogleAccount;
 import com.botmaker.shared.emulator.PlatformId;
 import com.botmaker.shared.emulator.config.AccountRecord;
@@ -20,6 +22,8 @@ import com.botmaker.shared.emulator.config.EmulatorConfig;
 import com.botmaker.shared.emulator.config.GameRecord;
 import com.botmaker.shared.emulator.config.InstanceKey;
 import com.botmaker.shared.emulator.config.Layer;
+import com.botmaker.shared.emulator.reference.PcSettings;
+import com.botmaker.shared.emulator.reference.PcSettings.Limits;
 import com.botmaker.shared.tools.UserDirs;
 
 import java.io.IOException;
@@ -264,6 +268,35 @@ public final class HostConfig {
             HostWorlds before = worlds(services);
             return write(services, SdkHostValues.WORLDS, HostWorlds.class, before, edit.apply(before));
         });
+    }
+
+    /**
+     * This PC's settings for every reference device, the defaults when none are kept; empty when they cannot be read,
+     * which a boot must not take for the defaults (it would rebuild a device built with other ones).
+     */
+    public static Optional<PcSettings> referencePc(StudioServices services) {
+        if (services == null) return Optional.empty();
+        try {
+            return Optional.of(services.hostValues().open(ReferencePc.VALUE)
+                    .flatMap(ctx -> ctx.value(HostReferencePc.class)).orElseGet(HostReferencePc::none).settings());
+        } catch (RuntimeException unreadable) {
+            return Optional.empty();
+        }
+    }
+
+    /**
+     * Keeps {@code settings} as this PC's for every reference device, once they fit this PC ({@link Limits#host}); one
+     * step of this PC's undo named {@code label}. A memory or cores change rebuilds each built device at its next boot
+     * that finds no copy running.
+     *
+     * @return why they do not fit or the host refused, or empty
+     */
+    public static Optional<String> changeReferencePc(StudioServices services, String label, PcSettings settings) {
+        Optional<String> unfit = settings.refusal(Limits.host());
+        if (unfit.isPresent()) return unfit;
+        return step(services, label, () -> write(services, ReferencePc.VALUE, HostReferencePc.class,
+                read(services, ReferencePc.VALUE, HostReferencePc.class, HostReferencePc.none()),
+                HostReferencePc.of(settings)));
     }
 
     /** The instances renamed on this PC, each row old key → new key ({@link InstanceRenames}). */
