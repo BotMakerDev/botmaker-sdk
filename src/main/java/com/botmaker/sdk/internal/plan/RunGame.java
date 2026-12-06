@@ -12,6 +12,7 @@ import com.botmaker.sdk.api.console.Debug;
 import com.botmaker.sdk.api.plan.Goal;
 import com.botmaker.sdk.api.plan.Plan;
 import com.botmaker.sdk.api.screens.Element;
+import com.botmaker.sdk.api.screens.Input;
 import com.botmaker.sdk.api.screens.Navigate;
 import com.botmaker.sdk.api.screens.Pressed;
 import com.botmaker.sdk.api.screens.Readout;
@@ -135,17 +136,22 @@ public final class RunGame implements PlanRun.Game {
      */
     @Override
     public Pressed.Result press(Step step) {
+        return press(step.screen(), inputField(map, step));
+    }
+
+    /** {@link #press(Step)} of {@code screen}'s input {@code field}. */
+    private Pressed.Result press(String screen, String field) {
         RunReach reach = new RunReach();
         // Its own record is the run's to write, once the facts it changed are read again.
         ScreenWalk walk = new ScreenWalk(map, reach, ScreenWalk.STEP_MS, null).uncovering();
-        ScreenWalk.Press press = walk.press(step.screen(), inputField(map, step), null);
+        ScreenWalk.Press press = walk.press(screen, field, null);
         if (press.result() != Pressed.Result.DONE) Debug.log(press.why());
         String at = press.at();
         if (at == null) {
-            Optional<ScreenWalk.Uncovered> cleared = reach.look().flatMap(frame -> walk.uncover(frame, step.screen()));
+            Optional<ScreenWalk.Uncovered> cleared = reach.look().flatMap(frame -> walk.uncover(frame, screen));
             if (cleared.isPresent()) {
                 at = cleared.get().at();
-                Debug.log(walk.covered(step.screen(), cleared.get()));
+                Debug.log(walk.covered(screen, cleared.get()));
             }
         }
         if (at != null) {
@@ -153,6 +159,16 @@ public final class RunGame implements PlanRun.Game {
             ScreenMaps.seen(at);
         }
         return press.result();
+    }
+
+    @Override
+    public Pressed.Result resend(String screen, Input input) {
+        Optional<String> field = Optional.ofNullable(map.screens().get(screen)).flatMap(s -> s.fieldOf(input));
+        if (field.isEmpty()) {
+            Debug.log(map.shown(screen) + " holds no input its resend names: nothing pressed.");
+            return Pressed.Result.ABSENT;
+        }
+        return press(screen, field.get());
     }
 
     @Override

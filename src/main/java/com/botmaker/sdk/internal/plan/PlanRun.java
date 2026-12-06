@@ -11,7 +11,9 @@ import com.botmaker.sdk.api.plan.Plan;
 import com.botmaker.sdk.api.screens.Answer;
 import com.botmaker.sdk.api.screens.Do;
 import com.botmaker.sdk.api.screens.Element;
+import com.botmaker.sdk.api.screens.Input;
 import com.botmaker.sdk.api.screens.Pressed;
+import com.botmaker.sdk.api.screens.Resend;
 import com.botmaker.sdk.api.screens.Setup;
 import com.botmaker.sdk.api.screens.NeedsYou;
 import com.botmaker.sdk.api.signin.Refusal;
@@ -35,6 +37,7 @@ import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -145,6 +148,9 @@ public final class PlanRun {
          */
         void needsYou(NeedsYou where, String says, String shows);
 
+        /** Presses {@code input} of {@code screen}, a wait's {@code Resend}: what the screen shows next is the next look's. */
+        Pressed.Result resend(String screen, Input input);
+
         /** Tells the run's host how it is going: a new status, never twice the same one in a row. */
         void tell(RunStatus status);
 
@@ -213,6 +219,13 @@ public final class PlanRun {
     private String toldNeedsYou;
     /** The words of its {@code shows} element last told; null for none. */
     private String toldShows;
+    /** When the wait on {@link #toldNeedsYou} next presses its {@code Resend}; null for no press owed. */
+    private Instant resendAt;
+    /** How many times the wait on {@link #toldNeedsYou} pressed its {@code Resend} since its arrival. */
+    private int resent;
+    /** The screen and time of the last {@code Resend} press; null before the first. */
+    private String resentOn;
+    private Instant resentLast;
     /** The status last told the run's host; null before the first. */
     private RunStatus toldStatus;
     /** The latest still of the frame, the screen it was taken on, and when; null before the first. */
@@ -341,6 +354,10 @@ public final class PlanRun {
         // new words are told again. A look that reads nothing tells nothing, so a reading lost between two frames
         // (a transition) leaves the last words standing rather than telling the user twice.
         String shows = setup.shows() == null ? null : game.words(setup.shows()).orElse(null);
+        if (!at.equals(toldNeedsYou) && !backSoonAfterResend(setup, at)) {
+            resent = 0;
+            resendAt = setup.resends() == null ? null : records.clock().instant().plus(setup.resends().after());
+        }
         if (!at.equals(toldNeedsYou) || shows != null && !shows.equals(toldShows)) {
             toldNeedsYou = at;
             toldShows = shows;
@@ -352,10 +369,37 @@ public final class PlanRun {
             // Back from a blank frame whose round told the run working: the card waits again, the door told already.
             tell(waiting(setup, at, shows));
         }
+        resend(setup, at);
         Instant from = records.clock().instant();
         game.idle(NEEDS_YOU_LOOK);
         progressed = progressed.plus(Duration.between(from, records.clock().instant()));
         return true;
+    }
+
+    /**
+     * Presses the {@code Resend} of the wait on {@code setup}'s screen {@code at} once its time came unanswered, at most
+     * its times on one arrival, saying so each press; the screen's next look tells what it shows afresh.
+     */
+    private void resend(Setup setup, String at) {
+        Resend resend = setup.resends();
+        if (resend == null || resendAt == null || records.clock().instant().isBefore(resendAt)) return;
+        resent++;
+        resentOn = at;
+        resentLast = records.clock().instant();
+        resendAt = resent < resend.times() ? records.clock().instant().plus(resend.after()) : null;
+        Pressed.Result result = game.resend(at, resend.input());
+        say(map.shown(at) + " had no answer in " + resend.after().toSeconds() + " s: asked again ("
+                + resent + " of " + resend.times() + ")" + (result == Pressed.Result.DONE ? "" : ", but its press "
+                + result.name().toLowerCase(Locale.ROOT)), null, null);
+    }
+
+    /**
+     * Whether the run is back on {@code at} within its resend's time of pressing it there: what the press showed
+     * between (a "code sent" note) was no answer, so the count goes on rather than starting afresh.
+     */
+    private boolean backSoonAfterResend(Setup setup, String at) {
+        return setup.resends() != null && at.equals(resentOn) && resentLast != null
+                && records.clock().instant().isBefore(resentLast.plus(setup.resends().after()));
     }
 
     /**

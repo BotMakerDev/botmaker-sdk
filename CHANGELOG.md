@@ -19,6 +19,12 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **A wait on the user asks again by itself** (2026-12-06): `Setup.resends(Resend.of(input, after, times))` has a run
+  waiting on a `needsYou` screen press that screen's own input once it has shown `after` unanswered, then each `after`
+  again, at most `times` on one arrival, saying so each press; a new arrival counts afresh. Google's "Resend it" when
+  the phone prompt never came. The assistant sets it with `edit_map set_needs_you`'s `resend` (an input field;
+  `seconds`, 45 if none; `times`, 1 if none; blank clears), and `read_map` shows it. An input marked never is refused,
+  since a never input is not pressed.
 - **A stuck walk's hold ends on a new screen** (2026-12-06): a plan's action whose walk got stuck is left be until the
   run stands on a screen it had not stood on before, at most 5 min as before. A game still loading when the run
   starts no longer keeps the run off its first choice: Google's sign-in on a copy still booting held `agreeFirst` off,

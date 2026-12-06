@@ -27,6 +27,7 @@ import com.botmaker.sdk.api.screens.Pick;
 import com.botmaker.sdk.api.screens.Place;
 import com.botmaker.sdk.api.screens.Reached;
 import com.botmaker.sdk.api.screens.Readout;
+import com.botmaker.sdk.api.screens.Resend;
 import com.botmaker.sdk.api.screens.ScreenVariant;
 import com.botmaker.sdk.plugin.SdkPlugin;
 import com.botmaker.sdk.plugin.assist.ScreenEdits;
@@ -128,6 +129,8 @@ class ScreenTypesTest {
         assertEquals(phone, roundTrip(ScreenTypes.SETUP_SHAPE, phone), "a screen that needs the user says so");
         Setup unsaid = campaign().needsYou(NeedsYou.ON_SCREEN);
         assertEquals(unsaid, roundTrip(ScreenTypes.SETUP_SHAPE, unsaid), "with or without its sentence");
+        Setup resends = phone.resends(Resend.of(BotConstants.input("CAMPAIGN", "resend"), Duration.ofSeconds(45), 2));
+        assertEquals(resends, roundTrip(ScreenTypes.SETUP_SHAPE, resends), "what its wait presses goes with it");
         Setup wrong = campaign().refuses(Refusal.WRONG_PASSWORD);
         assertEquals(wrong, roundTrip(ScreenTypes.SETUP_SHAPE, wrong), "a screen that ends the run says why");
     }

@@ -39,6 +39,7 @@ import com.botmaker.sdk.api.screens.ShapeField;
 import com.botmaker.sdk.api.screens.Pick;
 import com.botmaker.sdk.api.screens.Place;
 import com.botmaker.sdk.api.screens.Readout;
+import com.botmaker.sdk.api.screens.Resend;
 import com.botmaker.sdk.api.screens.ScreenVariant;
 import com.botmaker.sdk.api.screens.Screen;
 import com.botmaker.sdk.api.screens.Scroll;
@@ -86,7 +87,8 @@ public final class ScreenTypes implements TypeHolder {
 
     @Override
     public List<ComponentType<?>> components() {
-        return List.of(SETUP_SHAPE, WAY_SHAPE, WAY_ON_ITS_OWN_SHAPE, SCREEN_VARIANT_SHAPE, LOOK_SHAPE, SHADES_SHAPE,
+        return List.of(SETUP_SHAPE, WAY_SHAPE, WAY_ON_ITS_OWN_SHAPE, SCREEN_VARIANT_SHAPE, LOOK_SHAPE, RESEND_SHAPE,
+                SHADES_SHAPE,
                 SHADE_SHAPE, CHANNELS_SHAPE, GEOMETRY_SHAPE, BUTTON_SHAPE,
                 BUTTON_BESIDE_SHAPE, BUTTON_ELEMENT_SHAPE, GRID_SHAPE, PLACE_ABOVE_SHAPE, PLACE_ABOVE_WORDS_SHAPE,
                 PLACE_BELOW_SHAPE, PLACE_BELOW_WORDS_SHAPE, PLACE_LEFT_OF_SHAPE, PLACE_LEFT_OF_WORDS_SHAPE, PLACE_RIGHT_OF_SHAPE,
@@ -184,6 +186,9 @@ public final class ScreenTypes implements TypeHolder {
 
     /** {@code Look.of(ImageTemplate, ButtonState)}: another look of a button, the SDK's state or the bot's. */
     public static final DeclaredCall<Look> LOOK_SHAPE = ComponentType.part(Look.class).writtenAs(Look::of);
+
+    /** {@code Resend.of(Input, Duration, int)}: what a wait on the user presses when no answer comes. */
+    public static final DeclaredCall<Resend> RESEND_SHAPE = ComponentType.part(Resend.class).writtenAs(Resend::of);
 
     /** {@code Shades.of(Shade...)}: the {@code SHADES} value, the shades the bot learned. */
     public static final DeclaredCall<Shades> SHADES_SHAPE = ComponentType.part(Shades.class)

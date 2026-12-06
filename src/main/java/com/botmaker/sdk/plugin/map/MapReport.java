@@ -11,6 +11,7 @@ import com.botmaker.plugin.api.assist.Describe;
 import com.botmaker.sdk.api.screens.Beside;
 import com.botmaker.sdk.api.screens.Button;
 import com.botmaker.sdk.api.screens.Readout;
+import com.botmaker.sdk.api.screens.Resend;
 import com.botmaker.sdk.api.screens.Caption;
 import com.botmaker.sdk.api.screens.Custom;
 import com.botmaker.sdk.api.screens.Element;
@@ -296,6 +297,13 @@ public final class MapReport {
             out.append(indent).append("  needs you ").append(setup.needsYou().id()).append(": \"")
                     .append(setup.waitWords()).append('"')
                     .append(setup.shows() == null ? "" : ", showing " + ElementMatch.named(setup.shows())).append('\n');
+        }
+        if (setup.resends() != null) {
+            Resend resend = setup.resends();
+            out.append(indent).append("  resends ")
+                    .append(graph.nameOf(resend.input()).map(n -> n.field()).orElse(resend.input().label()))
+                    .append(" after ").append(resend.after().toSeconds()).append(" s unanswered, at most ")
+                    .append(resend.times()).append(resend.times() == 1 ? " time" : " times").append('\n');
         }
         if (setup.refuses() != null) {
             out.append(indent).append("  ends the run").append(setup.rests() == null ? ""

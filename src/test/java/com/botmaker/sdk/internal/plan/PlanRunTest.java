@@ -15,6 +15,7 @@ import com.botmaker.sdk.api.screens.Do;
 import com.botmaker.sdk.api.screens.Element;
 import com.botmaker.sdk.api.screens.Input;
 import com.botmaker.sdk.api.screens.Pressed;
+import com.botmaker.sdk.api.screens.Resend;
 import com.botmaker.sdk.api.screens.Retry;
 import com.botmaker.sdk.api.screens.Setup;
 import com.botmaker.sdk.api.screens.NeedsYou;
@@ -214,6 +215,13 @@ class PlanRunTest {
         @Override
         public void needsYou(NeedsYou where, String says, String shows) {
             told.add("needs-you " + where.id() + (shows == null ? "" : " " + shows));
+        }
+
+        @Override
+        public Pressed.Result resend(String screen, Input input) {
+            did.add("resend " + screen);
+            tick();
+            return Pressed.Result.DONE;
         }
 
         @Override
@@ -1109,6 +1117,57 @@ class PlanRunTest {
         game.at = "PHONE";
         run.round();
         assertEquals(List.of("needs-you elsewhere", "needs-you elsewhere"), game.told, "told again on a new arrival");
+    }
+
+    /**
+     * A wait whose screen resends presses its input once the screen showed its time unanswered, then each such time
+     * again, at most its times on one arrival; a new arrival counts afresh.
+     */
+    @Test
+    void aWaitThatResendsPressesItsInputAtMostItsTimes() {
+        marked.put("PHONE", Setup.named("Check your phone").needsYou(NeedsYou.ELSEWHERE)
+                .resends(Resend.of(click("resend"), Duration.ofSeconds(10), 2)));
+        Goal gold = metWhen(new AtomicBoolean());
+        on("HOME", "sell", Do.press(click("sell")).serves(gold));
+        FakeGame game = new FakeGame();
+        game.at = "PHONE";
+        PlanRun run = new PlanRun(Plan.of(Plan.tier(gold)), map(), records(), game, goal -> "GOAL",
+                Duration.ofMinutes(1));
+
+        for (int i = 0; i < 4; i++) run.round();
+        assertEquals(List.of(), game.did, "nothing pressed before its time");
+        for (int i = 0; i < 40; i++) run.round();
+        assertEquals(List.of("resend PHONE", "resend PHONE"), game.did, "pressed at most its times");
+        assertTrue(game.said.stream().anyMatch(line -> line.endsWith("asked again (1 of 2)")), game.said.toString());
+
+        game.at = "HOME";
+        run.round();
+        game.at = "PHONE";
+        game.did.clear();
+        for (int i = 0; i < 8; i++) run.round();
+        assertEquals(List.of("resend PHONE"), game.did, "a new arrival counts afresh");
+    }
+
+    /** A screen the resend's press showed for a moment is no answer: back on the wait, the count goes on. */
+    @Test
+    void aBounceAfterAResendKeepsTheCount() {
+        marked.put("PHONE", Setup.named("Check your phone").needsYou(NeedsYou.ELSEWHERE)
+                .resends(Resend.of(click("resend"), Duration.ofSeconds(10), 1)));
+        marked.put("SENT", Setup.named("Code sent").needsYou(NeedsYou.ELSEWHERE));
+        Goal gold = metWhen(new AtomicBoolean());
+        on("HOME", "sell", Do.press(click("sell")).serves(gold));
+        FakeGame game = new FakeGame();
+        game.at = "PHONE";
+        PlanRun run = new PlanRun(Plan.of(Plan.tier(gold)), map(), records(), game, goal -> "GOAL",
+                Duration.ofMinutes(1));
+
+        for (int i = 0; i < 6; i++) run.round();
+        assertEquals(List.of("resend PHONE"), game.did);
+        game.at = "SENT";
+        run.round();
+        game.at = "PHONE";
+        for (int i = 0; i < 20; i++) run.round();
+        assertEquals(List.of("resend PHONE"), game.did, "the bounce back is no new arrival: still at most once");
     }
 
     /**

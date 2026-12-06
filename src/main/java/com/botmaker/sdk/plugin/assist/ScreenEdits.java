@@ -29,6 +29,7 @@ import com.botmaker.sdk.api.screens.Node;
 import com.botmaker.sdk.api.screens.Pick;
 import com.botmaker.sdk.api.screens.Place;
 import com.botmaker.sdk.api.screens.Readout;
+import com.botmaker.sdk.api.screens.Resend;
 import com.botmaker.sdk.api.screens.ScreenPart;
 import com.botmaker.sdk.api.screens.ScreenVariant;
 import com.botmaker.sdk.api.screens.ShapeField;
@@ -440,7 +441,7 @@ public final class ScreenEdits {
      * Marks {@code constant} as a screen only the user can answer, acting {@code where}, a run showing them
      * {@code says} and the element {@code shows} (the bot's {@code Elements.<name>}), cut off the frame and read when
      * it reaches it and again while it waits; null {@code shows} keeps the element it had, null {@code says} the
-     * sentence it had, null {@code where} clears all three (2026-11-29). {@link NeedsYou#UNKNOWN} is refused: a run
+     * sentence it had, null {@code where} clears all three and its resend (2026-11-29). {@link NeedsYou#UNKNOWN} is refused: a run
      * would not know where its user acts.
      */
     public static String setNeedsYou(StudioServices services, String constant, NeedsYou where, String says,
@@ -450,7 +451,7 @@ public final class ScreenEdits {
         if (screen == null) return NOT_WRITTEN + "no screen " + constant + " in the map.";
         if (where == null) {
             return said(ScreenBook.update(services, constant,
-                            s -> s.setup(setup -> setup.needsYou(null).says(null).shows(null))),
+                            s -> s.setup(setup -> setup.needsYou(null).says(null).shows(null).resends(null))),
                     graph.shown(constant) + " is answered by the bot now.");
         }
         if (where == NeedsYou.UNKNOWN) return NOT_WRITTEN + "where is on_screen or elsewhere.";
@@ -463,6 +464,51 @@ public final class ScreenEdits {
                         .toLowerCase(Locale.ROOT) + ", telling them \"" + told.waitWords() + "\""
                         + (element == null ? "" : " with " + (shows != null ? "Elements." + name : "its element")
                         + "'s picture and words") + ".");
+    }
+
+    /**
+     * Has the wait on {@code constant} press its input {@code field} after {@code seconds} unanswered, at most
+     * {@code times} on one arrival ({@code Setup.resends}, 2026-12-06); a null {@code field} clears it. Refused on a
+     * screen that waits on no user, and for times below 1.
+     */
+    public static String setResends(StudioServices services, String constant, String field, int seconds, int times) {
+        ScreenGraph graph = ScreenBook.read(services);
+        MapScreen screen = graph.screens().get(constant);
+        if (screen == null) return NOT_WRITTEN + "no screen " + constant + " in the map.";
+        if (field == null) {
+            return said(ScreenBook.update(services, constant, s -> s.setup(setup -> setup.resends(null))),
+                    graph.shown(constant) + "'s wait presses nothing now.");
+        }
+        if (screen.setup().needsYou() == null) {
+            return NOT_WRITTEN + graph.shown(constant) + " waits on no user: set_needs_you first.";
+        }
+        Optional<String> wrong = resendProblem(graph, constant, field, seconds, times);
+        if (wrong.isPresent()) return NOT_WRITTEN + wrong.get();
+        Resend resend = Resend.of(BotConstants.input(constant, field), Duration.ofSeconds(seconds), times);
+        return said(ScreenBook.update(services, constant, s -> s.setup(setup -> setup.resends(resend))),
+                "A run waiting on " + graph.shown(constant) + " presses " + field + " after " + seconds
+                        + " s unanswered, at most " + times + (times == 1 ? " time." : " times."));
+    }
+
+    /**
+     * Why {@code constant}'s input {@code field} cannot be its wait's resend, pressed after {@code seconds} at most
+     * {@code times}: a time or count below 1, no such input, or one a walk never presses (never or locked, its own or
+     * its strip's or tree's). Empty when it can.
+     */
+    public static Optional<String> resendProblem(ScreenGraph graph, String constant, String field, int seconds,
+                                                 int times) {
+        MapScreen screen = graph.screens().get(constant);
+        if (screen == null) return Optional.of("no screen " + constant + " in the map.");
+        if (times < 1 || seconds < 1) return Optional.of("seconds and times are at least 1.");
+        Optional<Input> input = screen.effective(field);
+        if (input.isEmpty()) {
+            return Optional.of(graph.shown(constant) + " has no input " + field + "; its inputs: "
+                    + String.join(", ", graph.fields(constant)) + ".");
+        }
+        if (input.get().never() != null || input.get().locked() != null) {
+            return Optional.of(field + " is marked never or locked, and such an input is not pressed: clear it first.");
+        }
+        return Optional.empty();
     }
 
     /**

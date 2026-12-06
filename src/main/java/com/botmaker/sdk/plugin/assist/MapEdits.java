@@ -138,7 +138,10 @@ final class MapEdits {
     @Describe("user answers it; no where clears")
     record SetNeedsYou(String screen, @Describe(value = "", optional = true) NeedsYou where,
                        @Describe(value = "", optional = true) String says,
-                       @Describe(value = "", optional = true) String element) implements Edit {
+                       @Describe(value = "", optional = true) String element,
+                       @Describe(value = "input pressed if unanswered; blank clears", optional = true) String resend,
+                       @Describe(value = "", optional = true) Integer seconds,
+                       @Describe(value = "", optional = true) Integer times) implements Edit {
     }
 
     @Describe("reaching it ends the run, resting its account hours; no refusal clears")
@@ -1252,8 +1255,38 @@ final class MapEdits {
         };
     }
 
-    /** set_needs_you: where the user acts, their sentence, and the element they are shown, one the bot has saved. */
+    /**
+     * set_needs_you: where the user acts, their sentence, the element they are shown (one the bot has saved), and the
+     * input its wait presses when no answer comes, after {@code seconds} (45 if none), at most {@code times} (1 if
+     * none). A resend given alone changes only the resend; a blank one clears it.
+     */
     private static AgentReply needsYou(SetNeedsYou set, StudioServices services, String screen) {
+        if (set.resend() == null) {
+            if (set.seconds() != null || set.times() != null) {
+                return AgentReply.refused("seconds and times go with resend. Nothing was written.");
+            }
+            return waitOn(set, services, screen);
+        }
+        boolean waitAsked = set.where() != null || has(set.says()) || has(set.element());
+        if (waitAsked && set.where() == null) {
+            return AgentReply.refused("A resend with a sentence or an element needs where too. Nothing was written.");
+        }
+        String field = set.resend().strip();
+        int seconds = set.seconds() == null ? 45 : set.seconds();
+        int times = set.times() == null ? 1 : set.times();
+        if (!field.isEmpty()) {
+            Optional<String> wrong = ScreenEdits.resendProblem(ScreenBook.read(services), screen, field, seconds, times);
+            if (wrong.isPresent()) return AgentReply.refused(wrong.get() + " Nothing was written.");
+        }
+        AgentReply wait = waitAsked ? waitOn(set, services, screen) : null;
+        if (wait != null && wait.isRefused()) return wait;
+        AgentReply resend = said(ScreenEdits.setResends(services, screen, field.isEmpty() ? null : field, seconds,
+                times));
+        return wait == null ? resend : wait.and(resend);
+    }
+
+    /** {@link #needsYou}'s wait: where, the sentence and the element. */
+    private static AgentReply waitOn(SetNeedsYou set, StudioServices services, String screen) {
         if (!has(set.element())) {
             return said(ScreenEdits.setNeedsYou(services, screen, set.where(), set.says(), null, null));
         }

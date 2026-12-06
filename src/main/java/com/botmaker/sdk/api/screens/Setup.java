@@ -153,6 +153,11 @@ public record Setup(String name, Kind kind, Ways access, List<ScreenVariant> var
         return run.shows();
     }
 
+    /** What a {@code needsYou} wait presses here when no answer comes; null for nothing. */
+    public Resend resends() {
+        return run.resends();
+    }
+
     /** Why reaching this screen ends the run short of its goal; null for none. */
     public Refusal refuses() {
         return run.refuses();
@@ -428,6 +433,16 @@ public record Setup(String name, Kind kind, Ways access, List<ScreenVariant> var
     @Link
     public Setup shows(Element element) {
         return with(run.shows(element));
+    }
+
+    /**
+     * This screen, its {@link #needsYou} wait pressing {@code resend}'s input when no answer comes: after the screen
+     * has shown its time unanswered, then each such time again, at most its times on one arrival, the user told each
+     * press (2026-12-06, the user's call). Google's "Resend it" when the phone prompt never came. Null for nothing.
+     */
+    @Link
+    public Setup resends(Resend resend) {
+        return with(run.resends(resend));
     }
 
     /**
