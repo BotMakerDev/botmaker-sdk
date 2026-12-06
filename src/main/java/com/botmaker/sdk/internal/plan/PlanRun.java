@@ -29,6 +29,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
@@ -185,6 +186,13 @@ public final class PlanRun {
     private final Function<Goal, String> names;
     /** What was found not doable on arrival, by identity, and until when it is left be. */
     private final Map<Do, Instant> heldOff = new IdentityHashMap<>();
+    /**
+     * Of {@link #heldOff}, those a stuck walk held: the hold ends early on a screen the run first stands on, from which
+     * the way there is not the one that got stuck.
+     */
+    private final Set<Do> stuckHeld = Collections.newSetFromMap(new IdentityHashMap<>());
+    /** Every screen the run has stood on at a round. */
+    private final Set<String> stoodOn = new LinkedHashSet<>();
     /** Each fact gone to read, and when: not gone to again before {@link #HELD_OFF} has passed. */
     private final Map<Method, Instant> wentToRead = new HashMap<>();
     /** The action of the last press, when it held and met none of its goals; null otherwise. */
@@ -460,6 +468,11 @@ public final class PlanRun {
     private PlanModel model(String at) {
         Instant now = records.clock().instant();
         heldOff.values().removeIf(until -> !until.isAfter(now));
+        stuckHeld.retainAll(heldOff.keySet());
+        if (at != null && stoodOn.add(at)) {
+            heldOff.keySet().removeAll(stuckHeld);
+            stuckHeld.clear();
+        }
         assumed.values().removeIf(held -> held.facts().isEmpty() ? !held.until().isAfter(now)
                 : held.facts().stream().anyMatch(fact -> game.readAt(fact).filter(read -> !read.isBefore(held.settled()))
                         .isPresent()));
@@ -674,7 +687,7 @@ public final class PlanRun {
         try {
             return game.walk(step.screen());
         } catch (RuntimeException stuck) {
-            holdOff(step);
+            holdOffStuck(step);
             throw stuck;
         }
     }
@@ -724,7 +737,7 @@ public final class PlanRun {
                     try {
                         if (!game.walk(screen)) continue;
                     } catch (RuntimeException stuck) {
-                        holdOff(step);
+                        holdOffStuck(step);
                         throw stuck;
                     }
                     at = screen;
@@ -841,6 +854,17 @@ public final class PlanRun {
 
     private void holdOff(Step step) {
         heldOff.put(step.action(), records.clock().instant().plus(HELD_OFF));
+        stuckHeld.remove(step.action());
+    }
+
+    /**
+     * {@link #holdOff} after a walk got stuck: until a screen the run first stands on, at most {@link #HELD_OFF}. The
+     * screen the walk got stuck on counts as stood on, so the run's next round there keeps the hold.
+     */
+    private void holdOffStuck(Step step) {
+        holdOff(step);
+        stuckHeld.add(step.action());
+        game.where().ifPresent(stoodOn::add);
     }
 
     /** The goal {@code step} was chosen for: the first it is a choice of, in the round's order. */

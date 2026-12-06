@@ -19,6 +19,10 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **A stuck walk's hold ends on a new screen** (2026-12-06): a plan's action whose walk got stuck is left be until the
+  run stands on a screen it had not stood on before, at most 5 min as before. A game still loading when the run
+  starts no longer keeps the run off its first choice: Google's sign-in on a copy still booting held `agreeFirst` off,
+  and the run went back to the password from Two step choice instead of on to the phone prompt.
 - **The walk tools pin their place as a value** (2026-12-06): `go_to_screen` and `try_input` hand the core the place
   they look at as `Pin.of(place pool, Place.android(name))`, which the core writes; the SDK no longer writes the pin
   as Java text.

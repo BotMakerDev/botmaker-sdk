@@ -558,6 +558,57 @@ class PlanRunTest {
         assertEquals(List.of(PlanRun.IDLE_LOOK), game.idled, "it waits out the hold, looking again meanwhile");
     }
 
+    /**
+     * A walk that got stuck says nothing of the way from a screen the run had not reached when it held the action off:
+     * the game loading at the start (2026-12-06, Google's sign-in on a copy still booting) must not keep the run off
+     * its first choice once it stands somewhere new.
+     */
+    @Test
+    void aStuckWalksHoldEndsOnAScreenNewSinceIt() {
+        AtomicBoolean rich = new AtomicBoolean();
+        Goal gold = metWhen(rich);
+        on("SHOP", "sell", Do.press(click("sell")).serves(gold));
+        AtomicBoolean stuckOnce = new AtomicBoolean(true);
+        FakeGame game = new FakeGame() {
+            @Override
+            public boolean walk(String screen) {
+                if (stuckOnce.getAndSet(false)) {
+                    did.add("stuck " + screen);
+                    throw new IllegalStateException("stuck");
+                }
+                return super.walk(screen);
+            }
+        };
+        PlanRun run = run(Plan.of(Plan.tier(gold)), game, records());
+
+        assertThrows(IllegalStateException.class, run::round);
+        game.at = "ARENA";
+        run.round();
+
+        assertEquals(List.of("stuck SHOP", "walk SHOP"), game.did.subList(0, 2), "walked to again from a new screen");
+    }
+
+    @Test
+    void aStuckWalksHoldStaysOnTheScreenItGotStuckOn() {
+        AtomicBoolean rich = new AtomicBoolean();
+        Goal gold = metWhen(rich);
+        on("SHOP", "sell", Do.press(click("sell")).serves(gold));
+        FakeGame game = new FakeGame() {
+            @Override
+            public boolean walk(String screen) {
+                did.add("stuck " + screen);
+                at = "ARENA";
+                throw new IllegalStateException("stuck on the way");
+            }
+        };
+        PlanRun run = run(Plan.of(Plan.tier(gold)), game, records());
+
+        assertThrows(IllegalStateException.class, run::round);
+        run.round();
+
+        assertEquals(List.of("stuck SHOP"), game.did, "the screen it got stuck on lifts nothing");
+    }
+
     @Test
     void aReadingNotReachedIsNoDetour() {
         Goal hero = Goal.of(Condition.any(() -> Answer.UNKNOWN, Need.atLeast(Hero::level, 1_000_000)));
