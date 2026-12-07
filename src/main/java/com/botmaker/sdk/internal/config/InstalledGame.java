@@ -21,6 +21,7 @@ import com.botmaker.sdk.internal.emulator.EmulatorRef;
 import com.botmaker.sdk.internal.emulator.EmulatorSource;
 import com.botmaker.sdk.internal.emulator.Emulators;
 import com.botmaker.sdk.internal.emulator.GameVersions;
+import com.botmaker.sdk.internal.emulator.LayerWatch;
 import com.botmaker.sdk.internal.trace.Say;
 import com.botmaker.shared.launch.LaunchKind;
 import com.botmaker.shared.launch.LaunchSpec;
@@ -97,6 +98,7 @@ public final class InstalledGame {
             String device = on.isEmpty() && decision instanceof AutoCapture.Decision.Fixed fixed
                     && fixed.playsOn() != null ? fixed.playsOn() : on;
             GameVersions.playsOn(device);
+            LayerWatch.playsOn(device);
         }
         // Before the first click: an instance another run plays is refused here, not fought over.
         PlaceClaims.toClaim(inputs, decision).ifPresent(instance -> PlaceClaims.claim(instance, RunLocks::take));

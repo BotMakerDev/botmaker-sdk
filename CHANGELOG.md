@@ -19,6 +19,13 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **A stale setup layer is rebuilt on its own** (2026-12-07, plan `2026-12-07-game-setup-layer.md` phase 5): a run
+  on a reference copy marks its game layer stale when the bot that set it up reaches a screen marked
+  `Setup.setupOnly()` or runs a changed setup (`internal.emulator.LayerWatch`); a run of another bot whose setup
+  differs is warned, "The game was set up by <bot>; this bot's setup differs, pictures may fail". While a project is
+  open, the plugin looks once a minute and walks a stale layer of its game again once no copy of the device runs and
+  no run of the bot goes (`plugin.emulator.StaleRebuilds`); a layer whose last walk failed waits for a changed setup.
+
 - **The setup walk** (2026-12-07, plan `2026-12-07-game-setup-layer.md` phase 4): a game layer on the reference
   device is saved set up. The SDK's *Set up the game* run (`api.bot.SetupWalk`, off the bar) plays the author's setup
   plan and then the ready screen on the bare reference, for 20 minutes at most. Every goal that applies must be met.

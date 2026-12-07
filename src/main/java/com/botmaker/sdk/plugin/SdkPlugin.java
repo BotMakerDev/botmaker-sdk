@@ -20,6 +20,13 @@ import com.botmaker.sdk.plugin.view.SdkViews;
 import com.botmaker.sdk.plugin.emulator.SdkPools;
 import com.botmaker.sdk.plugin.emulator.host.HostConfig;
 import com.botmaker.sdk.plugin.emulator.SdkStarts;
+import com.botmaker.sdk.plugin.emulator.StaleRebuilds;
+import com.botmaker.sdk.plugin.assist.FxCall;
+import com.botmaker.sdk.plugin.pictures.ScreenSize;
+import com.botmaker.sdk.plugin.settings.LaunchTargetValue;
+import com.botmaker.shared.launch.LaunchSpec;
+
+import java.util.Optional;
 import com.botmaker.sdk.plugin.emulator.host.HostIds;
 import com.botmaker.sdk.plugin.emulator.host.SdkHostValues;
 import com.botmaker.sdk.plugin.emulator.host.UsedBy;
@@ -133,6 +140,8 @@ public final class SdkPlugin extends DeclaredPlugin {
         ThisPc.readFrom(() -> HostConfig.referencePc(services));
         // the door every run of this PC types its secrets through, open until the process exits
         SignInDoor.serve(services);
+        // a stale game setup layer of the open bot's game is walked again once nothing plays on its device
+        StaleRebuilds.start(services, () -> FxCall.call(() -> staleGame(services)));
         if (!services.hasUi()) return;
         UsedBy.remember(services);
         MoveOffer.offer(services);
@@ -142,8 +151,17 @@ public final class SdkPlugin extends DeclaredPlugin {
         if (Os.current() == Os.WINDOWS) VmKeeper.start(services);
     }
 
+    /** The open bot's game on its reference device, as the stale layer watch reads it; empty for any other. On FX. */
+    private static Optional<StaleRebuilds.Game> staleGame(StudioServices services) {
+        String played = LaunchTargetValue.played(services);
+        if (played == null) return Optional.empty();
+        LaunchSpec target = LaunchSpec.parse(played);
+        return ScreenSize.recipe(services).map(recipe -> new StaleRebuilds.Game(target, recipe, services.projectDir()));
+    }
+
     /** Releases what this plugin bound to the project that is being left; the instance is reused for the next. */
     private static void closing() {
+        StaleRebuilds.stop();
         GameButton.unbind();
         GameReady.unbind();
         VmKeeper.stop();

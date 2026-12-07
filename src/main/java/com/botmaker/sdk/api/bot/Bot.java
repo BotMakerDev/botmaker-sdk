@@ -14,9 +14,12 @@ import com.botmaker.sdk.api.console.Debug;
 import com.botmaker.sdk.internal.bot.BotStuckException;
 import com.botmaker.sdk.internal.emulator.BotReference;
 import com.botmaker.sdk.internal.emulator.GameVersions;
+import com.botmaker.sdk.internal.emulator.LayerWatch;
 import com.botmaker.sdk.internal.emulator.ReferencePc;
 import com.botmaker.sdk.api.plan.Plan;
 import com.botmaker.sdk.internal.plan.RunGame;
+import com.botmaker.sdk.internal.plan.SetupRun;
+import com.botmaker.bot.params.ParamKey;
 import com.botmaker.sdk.internal.bot.RestartCap;
 import com.botmaker.sdk.internal.bot.RunDetails;
 import com.botmaker.sdk.internal.bot.SdkValues;
@@ -118,11 +121,13 @@ public class Bot {
         BotReference.reset();
         ReferencePc.forRun();
         GameVersions.reset();
+        LayerWatch.reset();
         ParamTyping.forgetTyped();
         ManagedValues.install(values);
         InstalledGame.install(values);
         ScreenMaps.install(values);
         RunFacts.install(values);
+        watchLayer(values);
         Plan plan = plan(values);
         RunDetails.start(values);
         if (plan == null) {
@@ -159,6 +164,20 @@ public class Bot {
             Wait.time(WATCH_EVERY);
             Watchdog.owedRestart();
         };
+    }
+
+    /**
+     * Watches the game's setup layer for this run (2026-12-07): the fingerprint of the bot's setup, taken now, and the
+     * bot it is. A setup that does not read watches nothing.
+     */
+    private static void watchLayer(Class<?>... values) {
+        try {
+            Plan setup = InstalledGame.marked(SdkValue.Id.SETUP_PLAN, values) instanceof Plan marked ? marked
+                    : Plan.NONE;
+            LayerWatch.arm(SetupRun.fingerprint(setup, values), System.getProperty(ParamKey.BOT_PROPERTY));
+        } catch (RuntimeException unread) {
+            Debug.log("the bot's setup not read, its game layer not watched: " + unread.getMessage());
+        }
     }
 
     /** What a run runs: the {@code plan} parameter; null when the bot has none, or it is {@link Plan#NONE}. */
@@ -200,6 +219,7 @@ public class Bot {
         BotReference.reset();
         ReferencePc.forRun();
         GameVersions.reset();
+        LayerWatch.reset();
         // A warm JVM keeps the secrets a try before typed: each try types its own once.
         ParamTyping.forgetTyped();
         ManagedValues.install(values);
@@ -333,6 +353,8 @@ public class Bot {
         }
         // The game is up: its version is compared with the map's once a run (2026-12-06), on an emulator.
         GameVersions.checkLaunched();
+        // The game is up on its copy: the setup layer it booted is told of a changed setup, or warns a second bot.
+        LayerWatch.checkLaunched(InstalledGame.launchTarget());
         // The game is up: a window of another size than the pictures were cut at is resized, else the trace says.
         BotScreen.fit(Source.current());
         // An emulator's other apps are kept off it: no notification covers the game, and it asks no permission.

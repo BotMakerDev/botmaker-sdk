@@ -7,6 +7,7 @@ import com.botmaker.sdk.api.console.Debug;
 import com.botmaker.sdk.api.screens.Button;
 import com.botmaker.sdk.api.screens.Screen;
 import com.botmaker.sdk.api.vision.ImageTemplate;
+import com.botmaker.sdk.internal.emulator.LayerWatch;
 import com.botmaker.sdk.internal.trace.SdkRun;
 import com.botmaker.sdk.internal.vision.TemplateNames;
 
@@ -106,7 +107,10 @@ public final class ScreenMaps {
      */
     public static void seen(String constant) {
         ScreenGraph map = installed;
-        if (constant == null || map.screen(constant).filter(s -> !s.isPopup()).isEmpty()) return;
+        if (constant == null) return;
+        // A screen only a fresh install shows, a popup's too: the game's setup layer no longer holds it set up.
+        map.screen(constant).ifPresent(screen -> LayerWatch.setupOnlyReached(screen.setup()));
+        if (map.screen(constant).filter(s -> !s.isPopup()).isEmpty()) return;
         last = constant;
         String shown = map.shown(constant);
         SdkRun.screen(shown);
