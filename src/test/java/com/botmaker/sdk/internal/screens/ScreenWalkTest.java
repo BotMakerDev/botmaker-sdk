@@ -64,6 +64,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -1458,6 +1459,25 @@ class ScreenWalkTest {
         assertEquals(Optional.of("UPGRADE"),
                 new ScreenWalk(map, new Shows("home", "upgrade_title"), STEP_MS, null).whereOn(frame, "HOME"),
                 "near the screen it is in");
+    }
+
+    /**
+     * Screens whose parents lead back to each other (two tabs of a bar, each opened by its own) end the climb that
+     * asks whether one stands above another: the setup walk spun on it for minutes (2026-12-08).
+     */
+    @Test
+    void parentsThatLeadBackToEachOtherEndTheClimb() {
+        Map<String, MapScreen> screens = new LinkedHashMap<>();
+        screens.put("HOME", screen(named("Home", "home", null, null)));
+        screens.put("WORLD", screen(named("World", "world_title", "HERO", "world"), click("hero"), click("bag")));
+        screens.put("HERO", screen(named("Hero", "hero_title", "WORLD", "hero"), click("world")));
+        screens.put("BAG", screen(named("Bag", "bag_title", "WORLD", "bag")));
+        ScreenGraph map = ScreenGraph.of(screens);
+        BufferedImage frame = new BufferedImage(1, 1, BufferedImage.TYPE_INT_RGB);
+
+        Optional<String> where = assertTimeoutPreemptively(Duration.ofSeconds(5),
+                () -> new ScreenWalk(map, new Shows("home"), STEP_MS, null).whereOn(frame, "HOME"));
+        assertEquals(Optional.of("HOME"), where);
     }
 
     /**

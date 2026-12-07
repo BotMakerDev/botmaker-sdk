@@ -19,6 +19,10 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **A walk no longer spins on a map whose screens lead back to each other** (2026-12-08): asking whether one
+  screen stands above another climbed each screen's parent until it met one of the two. Screens whose parents lead
+  back to each other (two tabs of a bar, each opened by its own) made that climb endless, and the setup walk burned
+  a core for minutes on a popup it should have closed. Each screen is now climbed once.
 - **A loading screen that comes back is waited for again, not stuck** (2026-12-07): a screen showing meanwhile ends
   the wait on a way on its own; when the game is back on the loading screen before its time ran out (Sword x Staff's
   Consent after its download, then its restart), the walk waits again instead of saying "did not show in 600 s" after

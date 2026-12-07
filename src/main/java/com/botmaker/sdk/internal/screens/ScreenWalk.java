@@ -321,7 +321,10 @@ public final class ScreenWalk {
         if (graph.panelOf(over).filter(under::equals).isPresent()) return true;
         for (String from : graph.opensFrom(over)) {
             if (from.equals(over)) continue;
-            for (Optional<String> up = Optional.of(from); up.isPresent(); up = graph.parent(up.get())) {
+            // Parents may lead back to each other (two tabs of a bar, each opened by its own): each climbed once.
+            Set<String> climbed = new HashSet<>();
+            for (Optional<String> up = Optional.of(from); up.isPresent() && climbed.add(up.get());
+                    up = graph.parent(up.get())) {
                 if (up.get().equals(under)) return true;
                 if (up.get().equals(over)) break;
             }
