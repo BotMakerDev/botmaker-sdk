@@ -90,6 +90,11 @@ public final class RunGame implements PlanRun.Game {
         };
     }
 
+    /** The game the run plays, as a plan run acts on it over {@code map} (the setup walk's, 2026-12-07). */
+    static PlanRun.Game on(ScreenGraph map) {
+        return new RunGame(map);
+    }
+
     /** Each {@code public static final Goal} of the classes beside {@code holders}, by its field's name. */
     static Map<Goal, String> names(Class<?>... holders) {
         Map<Goal, String> names = new IdentityHashMap<>();

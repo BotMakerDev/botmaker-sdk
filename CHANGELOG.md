@@ -19,6 +19,15 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **The setup walk** (2026-12-07, plan `2026-12-07-game-setup-layer.md` phase 4): a game layer on the reference
+  device is saved set up. The SDK's *Set up the game* run (`api.bot.SetupWalk`, off the bar) plays the author's setup
+  plan and then the ready screen on the bare reference, for 20 minutes at most. Every goal that applies must be met.
+  A typed parameter or a bot call fails the walk, because a setup never signs in. The run's last line carries the
+  verdict, the setup's fingerprint and the bot. `plugin.emulator.SetupLayers` installs the game's app at the layer's
+  version, walks, then force-stops the game and saves the layer with its record. A walk that ends short saves
+  nothing and notes why on the kept layer. `install_game` sets the game up after an install when the map marks a
+  ready screen. Setup's new `rebuild_setup_layer` action and the Reference devices tab's *Set the game up again* do
+  it on demand.
 - **The setup's fingerprint** (2026-12-07, plan `2026-12-07-game-setup-layer.md` phase 2):
   `internal.plan.SetupFingerprint` hashes, into 16 hex digits of a SHA-256, the setup plan's tiers as goal names
   with each goal's data parts (`.within`, `.since`, a `.when`) and the screens the map marks ready or setup-only,

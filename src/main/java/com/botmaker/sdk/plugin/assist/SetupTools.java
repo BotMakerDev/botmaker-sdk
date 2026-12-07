@@ -16,7 +16,9 @@ import com.botmaker.sdk.plugin.launch.GameCatalog;
 import com.botmaker.sdk.plugin.launch.QuickLaunch;
 import com.botmaker.sdk.plugin.launch.SessionHandoff;
 import com.botmaker.sdk.api.geometry.Size;
+import com.botmaker.sdk.plugin.emulator.SetupLayers;
 import com.botmaker.sdk.plugin.pictures.ResourceMove;
+import com.botmaker.sdk.plugin.pictures.ScreenMapRead;
 import com.botmaker.sdk.plugin.pictures.ScreenSize;
 import com.botmaker.sdk.plugin.screen.CaptureLabels;
 import com.botmaker.sdk.plugin.screen.CaptureValue;
@@ -31,6 +33,7 @@ import com.botmaker.shared.emulator.EmulatorInstance;
 import com.botmaker.shared.emulator.EmulatorInstanceScanner;
 import com.botmaker.shared.emulator.EmulatorLiveness;
 import com.botmaker.shared.emulator.Platforms.PlatformStatus;
+import com.botmaker.shared.emulator.reference.ReferenceDevice;
 import com.botmaker.shared.launch.AndroidInstall;
 import com.botmaker.shared.launch.GameInstall;
 import com.botmaker.shared.launch.GameReadiness;
@@ -194,9 +197,12 @@ final class SetupTools {
     record UpdateGame() implements Step {
     }
 
-    @Describe("only when the user asks: open a browser window where the user signs in to the Google account Google "
-            + "Play's files are downloaded with, for every emulator; runs on in the background, google_status says how "
-            + "it went; no answer carries the password or the token")
+    @Describe("walk the setup plan on the reference device and keep it as the game's layer; readiness says how")
+    record RebuildSetupLayer() implements Step {
+    }
+
+    @Describe("only when the user asks: a browser window to sign in to the Google account Play's files download "
+            + "with; google_status says how it went; no answer carries the password or token")
     record GoogleSignIn() implements Step {
     }
 
@@ -277,6 +283,7 @@ final class SetupTools {
             case Readiness readiness -> readiness(context);
             case InstallGame install -> install(install.file(), false, context);
             case UpdateGame update -> install(null, true, context);
+            case RebuildSetupLayer ignored -> rebuildSetupLayer(context);
             case GoogleSignIn ignored -> AgentReply.text(GoogleSignIns.SHARED.start());
             case GoogleStatus ignored -> AgentReply.text(GoogleSignIns.SHARED.status());
             case GoogleSignOut ignored -> AgentReply.text(GoogleSignIns.SHARED.signOut());
@@ -394,8 +401,9 @@ final class SetupTools {
             // The result line is written before the future completes, so a done future always has it.
             started = CompletableFuture.supplyAsync(() -> {
                 try {
-                    GameInstall.Result result = named != null ? ((AndroidInstall) game).fromFile(named, progress)
-                            : update ? game.update(progress) : game.install(progress);
+                    GameInstall.Result result = setUpAfter(named != null
+                            ? ((AndroidInstall) game).fromFile(named, progress)
+                            : update ? game.update(progress) : game.install(progress), spec, context, progress);
                     INSTALL_LINE.set(result.outcome().displayName() + ": " + result.message());
                     return result;
                 } catch (RuntimeException e) {
@@ -419,6 +427,58 @@ final class SetupTools {
         } catch (ExecutionException e) {
             return AgentReply.refused(doing + " failed: " + e.getCause());
         }
+    }
+
+    /**
+     * {@code installed}, followed by the game's setup layer when it installed an Android game of a bot mapped on a
+     * reference device whose map marks a ready screen (2026-12-07): the setup is walked and kept at once, so the first
+     * run does not download the game's content again.
+     */
+    private static GameInstall.Result setUpAfter(GameInstall.Result installed, LaunchSpec spec, AgentContext context,
+                                                 Consumer<String> progress) {
+        if (installed.outcome() != GameInstall.Outcome.INSTALLED && installed.outcome() != GameInstall.Outcome.UPDATED
+                || spec.kind() != LaunchKind.EMULATOR_APP) {
+            return installed;
+        }
+        Optional<ReferenceDevice> recipe = FxCall.call(() -> ScreenSize.recipe(context.services()));
+        boolean ready = FxCall.call(() -> ScreenMapRead.orEmpty(context.services()).ready().isPresent());
+        if (recipe.isEmpty() || !ready) return installed;
+        String setUp;
+        try {
+            setUp = SetupLayers.rebuild(context.services(), spec, recipe.get(), progress).words();
+        } catch (RuntimeException e) {
+            // The install stands whatever the setup does.
+            setUp = "The game was not set up: " + e.getMessage();
+        }
+        return new GameInstall.Result(installed.outcome(), installed.message() + " " + setUp);
+    }
+
+    /** rebuild_setup_layer: the game set up again on its reference device, in the background as an install is. */
+    static AgentReply rebuildSetupLayer(AgentContext context) {
+        LaunchSpec spec = launchSpec(context);
+        if (spec == null) return AgentReply.refused(NOTHING_LAUNCHED);
+        Optional<ReferenceDevice> recipe = FxCall.call(() -> ScreenSize.recipe(context.services()));
+        if (spec.kind() != LaunchKind.EMULATOR_APP || recipe.isEmpty()) {
+            return AgentReply.refused("Only an Android game of a bot mapped on a reference device gets a setup layer.");
+        }
+        synchronized (INSTALLING) {
+            CompletableFuture<GameInstall.Result> running = INSTALLING.get();
+            if (running != null && !running.isDone()) {
+                return AgentReply.text("An install is still running: " + INSTALL_LINE.get() + " setup's readiness "
+                        + "says when it ends.");
+            }
+            INSTALL_LINE.set("Setting " + spec.describe() + " up on the reference device…");
+            INSTALLING.set(CompletableFuture.supplyAsync(() -> {
+                SetupLayers.Verdict verdict = SetupLayers.rebuild(context.services(), spec, recipe.get(),
+                        INSTALL_LINE::set);
+                INSTALL_LINE.set(verdict.words());
+                return new GameInstall.Result(verdict instanceof SetupLayers.Saved ? GameInstall.Outcome.INSTALLED
+                        : GameInstall.Outcome.FAILED, verdict.words());
+            }, INSTALLS));
+        }
+        return AgentReply.text("Setting the game up on the reference device in the background (up to "
+                + SetupLayers.WALK_WAIT.toMinutes() + " minutes of walking, plus its boot): setup's readiness says how "
+                + "it went.");
     }
 
     private static final String NOTHING_LAUNCHED = "The bot launches nothing on this computer. list_games and "

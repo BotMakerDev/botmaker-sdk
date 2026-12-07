@@ -3,17 +3,22 @@
 
 package com.botmaker.sdk.plugin.emulator.window;
 
+import com.botmaker.plugin.api.StudioServices;
 import com.botmaker.plugin.api.StyleClasses;
 import com.botmaker.plugin.toolkit.Async;
 import com.botmaker.plugin.toolkit.Styles;
 import com.botmaker.sdk.plugin.emulator.host.HostConfig;
+import com.botmaker.sdk.plugin.emulator.SetupLayers;
 import com.botmaker.sdk.plugin.pictures.ScreenSize;
+import com.botmaker.sdk.plugin.settings.LaunchTargetValue;
 import com.botmaker.shared.emulator.reference.PcSettings;
 import com.botmaker.shared.emulator.reference.PcSettings.Limits;
 import com.botmaker.shared.emulator.reference.PcSettings.WindowScale;
 import com.botmaker.shared.emulator.reference.ReferenceBoot;
 import com.botmaker.shared.emulator.reference.ReferenceDevice;
 import com.botmaker.shared.emulator.reference.ReferenceDevices;
+import com.botmaker.shared.launch.LaunchKind;
+import com.botmaker.shared.launch.LaunchSpec;
 import javafx.application.Platform;
 import javafx.geometry.Insets;
 import javafx.scene.Node;
@@ -56,6 +61,8 @@ final class ReferenceDevicesTab {
     private static final String CHANGED = "Change this PC's reference settings";
     /** The devices being rebuilt from this window, by AVD name; the process's, so a rebuild survives the window. */
     private static final Set<String> REBUILDING = ConcurrentHashMap.newKeySet();
+    /** The devices whose game setup layer is being rebuilt from this window, by AVD name (2026-12-07). */
+    private static final Set<String> SETTING_UP = ConcurrentHashMap.newKeySet();
 
     private final EmulatorsWindow window;
     private final FlowPane cards = new FlowPane(10, 10);
@@ -327,6 +334,7 @@ final class ReferenceDevicesTab {
     private Node card(ReferenceDevicesModel.Card card) {
         ReferenceDevice recipe = card.recipe();
         boolean rebuilding = REBUILDING.contains(recipe.avdName());
+        boolean settingUp = SETTING_UP.contains(recipe.avdName());
         List<Node> lines = new ArrayList<>(List.of(Look.heading(card.title(), null),
                 muted(card.version().displayName() + " · " + card.renderer()),
                 line(rebuilding ? "Being built now…" : card.built() ? "Built on this PC"
@@ -343,7 +351,7 @@ final class ReferenceDevicesTab {
         });
         Button rebuild = new Button(card.built() ? "Rebuild…" : "Build…");
         rebuild.setMinWidth(Region.USE_PREF_SIZE);
-        rebuild.setDisable(rebuilding || card.running() > 0);
+        rebuild.setDisable(rebuilding || settingUp || card.running() > 0);
         if (card.running() > 0) {
             rebuild.setTooltip(new Tooltip("Copies of it run: stop them first"));
             // a disabled button shows no tooltip of its own: its wrapper does
@@ -351,6 +359,15 @@ final class ReferenceDevicesTab {
         }
         rebuild.setOnAction(e -> askRebuild(card));
         lines.add(rebuild);
+        if (card.thisBot() && card.built()) {
+            Button setUp = new Button(settingUp ? "Setting the game up…" : "Set the game up again");
+            setUp.setMinWidth(Region.USE_PREF_SIZE);
+            setUp.setDisable(rebuilding || settingUp || card.running() > 0);
+            setUp.setTooltip(new Tooltip("Installs the open bot's game on the bare device, walks its setup plan to "
+                    + "the ready screen and keeps it as the game's layer"));
+            setUp.setOnAction(e -> setUp(recipe));
+            lines.add(setUp);
+        }
         VBox box = new VBox(6);
         box.getChildren().setAll(lines);
         box.getStyleClass().add("em-device-card");
@@ -372,9 +389,41 @@ final class ReferenceDevicesTab {
         if (alert.showAndWait().filter(go::equals).isPresent()) rebuild(List.of(card.recipe()));
     }
 
+    /**
+     * Rebuilds the open bot's game setup layer on {@code recipe} on a thread of its own (spec
+     * {@code 2026-12-07-game-setup-layer-design.md}), saying each step and the verdict in the header.
+     */
+    private void setUp(ReferenceDevice recipe) {
+        StudioServices services = window.services();
+        String played = LaunchTargetValue.played(services);
+        LaunchSpec target = played == null ? null : LaunchSpec.parse(played);
+        if (target == null || target.kind() != LaunchKind.EMULATOR_APP) {
+            window.say("Only an Android game gets a setup layer: the open bot's launch target is no such game.");
+            return;
+        }
+        if (!SETTING_UP.add(recipe.avdName())) return;
+        Thread thread = new Thread(() -> {
+            try {
+                SetupLayers.Verdict verdict = SetupLayers.rebuild(services, target, recipe,
+                        step -> Platform.runLater(() -> window.say(recipe.displayName() + ": " + step)));
+                Platform.runLater(() -> window.say(recipe.displayName() + ": " + verdict.words()));
+            } catch (RuntimeException failed) {
+                Platform.runLater(() -> window.say(recipe.displayName() + ": the game was not set up: "
+                        + failed.getMessage()));
+            } finally {
+                SETTING_UP.remove(recipe.avdName());
+                Platform.runLater(window::refresh);
+            }
+        }, "reference-setup");
+        thread.setDaemon(true);
+        thread.start();
+        window.refresh();
+    }
+
     /** Rebuilds {@code recipes} one after the other on a thread of their own, saying each step in the header. */
     private void rebuild(List<ReferenceDevice> recipes) {
-        List<ReferenceDevice> fresh = recipes.stream().filter(recipe -> REBUILDING.add(recipe.avdName())).toList();
+        List<ReferenceDevice> fresh = recipes.stream().filter(recipe -> !SETTING_UP.contains(recipe.avdName()))
+                .filter(recipe -> REBUILDING.add(recipe.avdName())).toList();
         if (fresh.isEmpty()) return;
         Thread thread = new Thread(() -> {
             for (ReferenceDevice recipe : fresh) {

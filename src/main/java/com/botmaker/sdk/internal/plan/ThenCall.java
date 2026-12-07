@@ -29,6 +29,8 @@ public final class ThenCall {
     public static Optional<String> failed(Do action) {
         Call call = action.then();
         if (call == null) return Optional.empty();
+        // A called bot is lent this run's claims, its account among them: a setup walk is dealt none.
+        SetupRun.refuseAccount();
         Say.info("Calling " + call.bot().artifactId() + ".");
         CallResult result = call.run();
         // The game stood still or moved while another bot had it: neither is this run's input left unanswered.

@@ -10,6 +10,7 @@ import com.botmaker.plugin.api.run.RunEntry;
 import com.botmaker.sdk.api.capture.Place;
 import com.botmaker.sdk.internal.bot.SdkValues;
 import com.botmaker.sdk.internal.screens.WalkWords;
+import com.botmaker.sdk.plugin.run.RunAwait;
 import com.botmaker.sdk.plugin.run.SdkRuns;
 import org.junit.jupiter.api.Test;
 
@@ -99,21 +100,21 @@ class RunWalksTest {
     void theWalksRunAnswersWithItsLastLine() {
         Host host = new Host(true, "On Home.", WalkWords.ENDED + "On Choose an account. Walked: Home › Choose an account.");
         List<Pin> pins = List.of(Pin.written("place=x"));
-        RunWalks.Ended ended = RunWalks.await(host, WALK, Map.of("screen", "CHOOSE"), pins, Duration.ofSeconds(5),
+        RunAwait.Ended ended = RunWalks.await(host, WALK, Map.of("screen", "CHOOSE"), pins, Duration.ofSeconds(5),
                 Duration.ofSeconds(5));
-        assertEquals(new RunWalks.Ended("On Choose an account. Walked: Home › Choose an account.", true), ended);
+        assertEquals(new RunAwait.Ended("On Choose an account. Walked: Home › Choose an account.", true), ended);
         assertEquals(pins, host.pinned);
         assertEquals(Map.of("screen", "CHOOSE"), host.given);
         assertTrue(host.states.isEmpty() && host.traces.isEmpty(), "its listeners are closed");
 
-        RunWalks.Ended silent = RunWalks.await(new Host(true, "Started."), WALK, Map.of(), List.of(),
+        RunAwait.Ended silent = RunWalks.await(new Host(true, "Started."), WALK, Map.of(), List.of(),
                 Duration.ofSeconds(5), Duration.ofSeconds(5));
         assertTrue(!silent.walked() && silent.words().contains("ended without saying"), silent.toString());
     }
 
     @Test
     void aRunThatNeverStartsSaysWhereToLook() {
-        RunWalks.Ended ended = RunWalks.await(new Host(false), WALK, Map.of(), List.of(), Duration.ofMillis(50),
+        RunAwait.Ended ended = RunWalks.await(new Host(false), WALK, Map.of(), List.of(), Duration.ofMillis(50),
                 Duration.ofSeconds(1));
         assertFalse(ended.walked());
         assertTrue(ended.words().contains("did not start") && ended.words().contains("status line"), ended.words());

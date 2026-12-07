@@ -13,6 +13,7 @@ import com.botmaker.sdk.api.capture.Place;
 import com.botmaker.sdk.internal.bot.SdkValues;
 import com.botmaker.sdk.internal.emulator.EmulatorSource;
 import com.botmaker.sdk.internal.screens.WalkWords;
+import com.botmaker.sdk.plugin.run.RunAwait;
 import com.botmaker.sdk.plugin.run.SdkRuns;
 
 import java.time.Duration;
@@ -20,9 +21,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * A walk the map tools hand to a run of the bot (spec {@code 2026-12-06-tool-walks-and-rests-design.md}, the walk
@@ -36,8 +34,6 @@ final class RunWalks {
     static final Duration START_WAIT = Duration.ofSeconds(30);
     /** How long the walk is given, its start included: a game brought up, then every step of the way. */
     static final Duration WALK_WAIT = Duration.ofMinutes(3);
-    /** How long the walk's last line is waited for once the run ended: a line may come in after its end. */
-    private static final long LAST_LINE_MS = 2_000;
 
     private RunWalks() {}
 
@@ -60,7 +56,7 @@ final class RunWalks {
         }
         if (pins != null) pins.stream().filter(pin -> pin != null && !pin.isBlank()).map(Pin::written)
                 .forEach(all::add);
-        Ended ended = await(runs, entry.get(), Map.of("screen", screen), all, START_WAIT, WALK_WAIT);
+        RunAwait.Ended ended = await(runs, entry.get(), Map.of("screen", screen), all, START_WAIT, WALK_WAIT);
         String said = ended.words() + " (" + why + " A run of the bot walked it.)";
         return ended.walked() && !ended.words().startsWith(WalkWords.NOT_THERE) ? AgentReply.text(said)
                 : AgentReply.refused(said);
@@ -73,61 +69,11 @@ final class RunWalks {
     }
 
     /**
-     * How a handed walk ended: its words, and whether the walk said its end (false: never started, still going, or
-     * ended saying nothing).
-     */
-    record Ended(String words, boolean walked) {}
-
-    /**
      * Starts {@code entry} with {@code arguments} and {@code pins} on {@code runs} and waits for its end: the walk's
      * words from its last line ({@link WalkWords#ENDED}), or why there are none.
      */
-    static Ended await(Runs runs, RunEntry entry, Map<String, ?> arguments, List<Pin> pins, Duration start,
-                       Duration end) {
-        CountDownLatch started = new CountDownLatch(1);
-        CountDownLatch stopped = new CountDownLatch(1);
-        AtomicReference<String> words = new AtomicReference<>();
-        AutoCloseable state = runs.onStateChanged(running -> {
-            if (running) {
-                // A late line of an earlier run is not this walk's words.
-                words.set(null);
-                started.countDown();
-            }
-            else if (started.getCount() == 0) stopped.countDown();
-        });
-        AutoCloseable trace = runs.onTrace(line -> WalkWords.ended(line.text()).ifPresent(words::set));
-        try {
-            long from = System.nanoTime();
-            runs.start(entry, arguments, pins);
-            if (!started.await(start.toMillis(), TimeUnit.MILLISECONDS)) {
-                return new Ended("The " + SdkRuns.WALK_TO_SCREEN + " run did not start in " + start.toSeconds()
-                        + " s: the status line says why (a pin naming no free place or account, a resting one, "
-                        + "another run going).", false);
-            }
-            long left = end.toMillis() - TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - from);
-            if (!stopped.await(Math.max(0, left), TimeUnit.MILLISECONDS)) {
-                return new Ended("The " + SdkRuns.WALK_TO_SCREEN + " run still goes after " + end.toSeconds()
-                        + " s: read_trace says where it is, and stop ends it.", false);
-            }
-            long until = System.currentTimeMillis() + LAST_LINE_MS;
-            while (words.get() == null && System.currentTimeMillis() < until) Thread.sleep(50);
-        } catch (InterruptedException interrupted) {
-            Thread.currentThread().interrupt();
-            return new Ended("Stopped while waiting for the " + SdkRuns.WALK_TO_SCREEN + " run.", false);
-        } finally {
-            close(state);
-            close(trace);
-        }
-        String said = words.get();
-        return said == null ? new Ended("The " + SdkRuns.WALK_TO_SCREEN + " run ended without saying where it "
-                + "arrived: read_trace with level warn says why.", false) : new Ended(said, true);
-    }
-
-    private static void close(AutoCloseable handle) {
-        try {
-            handle.close();
-        } catch (Exception ignored) {
-            // A listener that will not close hears nothing more of this walk: the next one registers its own.
-        }
+    static RunAwait.Ended await(Runs runs, RunEntry entry, Map<String, ?> arguments, List<Pin> pins, Duration start,
+                                Duration end) {
+        return RunAwait.await(runs, entry, arguments, pins, start, end, WalkWords::ended);
     }
 }

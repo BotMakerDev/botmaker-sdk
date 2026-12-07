@@ -8,9 +8,11 @@ import com.botmaker.plugin.api.run.RunEntry;
 import com.botmaker.sdk.api.bot.Discover;
 import com.botmaker.sdk.api.bot.ExploreMap;
 import com.botmaker.sdk.api.bot.KeepExploring;
+import com.botmaker.sdk.api.bot.SetupWalk;
 import com.botmaker.sdk.api.bot.WalkToScreen;
 import com.botmaker.sdk.internal.explore.DiscoverArgs;
 import com.botmaker.sdk.internal.explore.ExploreBudget;
+import com.botmaker.sdk.internal.plan.SetupArgs;
 import com.botmaker.sdk.internal.screens.MapCheckBudget;
 import com.botmaker.sdk.internal.screens.WalkArgs;
 
@@ -42,6 +44,12 @@ public final class SdkRuns implements RunEntryHolder {
      */
     public static final String WALK_TO_SCREEN = "Walk to screen";
 
+    /**
+     * The title of the run that sets the game up on a writable reference device and has its layer saved
+     * ({@link SetupWalk}, spec {@code 2026-12-07-game-setup-layer-design.md}).
+     */
+    public static final String SETUP_WALK = "Set up the game";
+
     /** The entry titled {@code title}; empty for a title this holder declares none of. */
     public static Optional<RunEntry> entry(String title) {
         return new SdkRuns().runs().stream().filter(entry -> entry.title().equals(title)).findFirst();
@@ -55,6 +63,8 @@ public final class SdkRuns implements RunEntryHolder {
                 RunEntry.of(KEEP_EXPLORING, KeepExploring::main).takes(ExploreBudget.class).offBar(),
                 // Started by the map tools, never by a button: a walk to one screen means nothing on its own.
                 RunEntry.of(WALK_TO_SCREEN, WalkToScreen::main).takes(WalkArgs.class).offBar(),
+                // Started by the reference device's setup layer, which boots the device it walks on.
+                RunEntry.of(SETUP_WALK, SetupWalk::main).takes(SetupArgs.class).offBar(),
                 // Its button is the toolbar's: a blank bot has no map to open the Explore window on.
                 RunEntry.of(DISCOVER, Discover::main).takes(DiscoverArgs.class));
     }

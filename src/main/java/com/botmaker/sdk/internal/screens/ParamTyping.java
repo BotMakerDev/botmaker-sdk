@@ -10,6 +10,7 @@ import com.botmaker.bot.params.Params;
 import com.botmaker.sdk.api.screens.Button;
 import com.botmaker.bot.secrets.Secret;
 import com.botmaker.sdk.api.signin.Typed;
+import com.botmaker.sdk.internal.plan.SetupRun;
 import com.botmaker.sdk.internal.signin.SignInClient;
 
 import java.util.Optional;
@@ -133,6 +134,8 @@ public final class ParamTyping {
      * field whose parameter is no {@link Secret}, or the door's refusal.
      */
     public static Typed press(Reach reach, Button button, Rect place, Door door) {
+        // A typed parameter is a login or a secret the run was dealt: a setup walk is dealt none.
+        SetupRun.refuseAccount();
         Optional<String> why = unready(button);
         if (why.isPresent()) return Typed.refused(why.get());
         Optional<Object> value = dealt(button);
