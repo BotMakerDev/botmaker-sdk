@@ -19,6 +19,10 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **The setup walk goes to the ready screen by the map** (2026-12-07, plan `2026-12-07-game-setup-layer.md` phase 6):
+  no action serves `SetupGoal.READY`, so a walk that opened elsewhere (Sword x Staff's Consent) stopped at once; once
+  the author's goals leave nothing else, `SetupRun` walks the map to the ready screen (up to three times) and asks the
+  plan again. `Sdk.setupPlan()` is claimed, so a run no longer says it is ignored.
 - **Rebuilding a setup layer finds an ARM game's file** (2026-12-07, plan `2026-12-07-game-setup-layer.md` phase 6):
   `SetupLayers.rebuild` picks the app file by the processors the reference device lists, not the PC's alone, so an
   arm64-only game (Sword x Staff) the image runs translated installs; no file of the layer's version at all still

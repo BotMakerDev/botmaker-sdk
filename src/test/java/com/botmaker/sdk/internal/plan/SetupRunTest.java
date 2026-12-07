@@ -77,7 +77,7 @@ class SetupRunTest {
     }
 
     /** The game: walks and presses move the clock by {@link #step}; a press runs its effect. */
-    private final class FakeGame implements PlanRun.Game {
+    private class FakeGame implements PlanRun.Game {
         String at = "HOME";
         Duration step = Duration.ofSeconds(1);
         final Map<String, Runnable> effects = new HashMap<>();
@@ -189,21 +189,77 @@ class SetupRunTest {
         });
     }
 
-    /** HOME opens SHOP, which holds what {@link #shop} puts there. */
-    private ScreenGraph map() {
+    /** HOME opens SHOP, which holds what {@link #shop} puts there; SHOP is the ready screen when {@code shopReady}. */
+    private ScreenGraph map(boolean shopReady) {
         Map<String, MapScreen> screens = new LinkedHashMap<>();
         screens.put("HOME", new MapScreen(Setup.named("HOME").start(), Map.of("shop", click("shop")), Map.of(),
                 Map.of(), Map.of()));
         Map<String, Input> inputs = new LinkedHashMap<>();
         shop.forEach((field, action) -> inputs.put(field, action.input()));
-        screens.put("SHOP", new MapScreen(Setup.named("SHOP").from(ref("HOME", "shop")), inputs, Map.of(), Map.of(),
+        Setup shopSetup = Setup.named("SHOP").from(ref("HOME", "shop"));
+        screens.put("SHOP", new MapScreen(shopReady ? shopSetup.ready() : shopSetup, inputs, Map.of(), Map.of(),
                 shop));
         return ScreenGraph.of(screens);
+    }
+
+    private ScreenGraph map() {
+        return map(false);
     }
 
     private SetupRun.Verdict walk(Plan authors, FakeGame game, Duration stuckAfter) {
         return SetupRun.walk(authors, readyGoal, map(), DoneStores.at(dir.resolve("done.json"), clock), game,
                 goal -> "GRAPHICS", stuckAfter);
+    }
+
+    /**
+     * No action serves the ready screen: the walk goes there by the map, from wherever the game opened (Sword x Staff's
+     * Consent, 2026-12-07), once the author's goals leave nothing else to do.
+     */
+    @Test
+    void theWalkGoesToTheReadyScreenByTheMap() {
+        FakeGame game = new FakeGame();
+        Goal onShop = Goal.of(Condition.of(() -> game.at.equals("SHOP")));
+
+        SetupRun.Verdict verdict = SetupRun.walk(Plan.NONE, onShop, map(true),
+                DoneStores.at(dir.resolve("done.json"), clock), game, goal -> "GRAPHICS", Duration.ofHours(1));
+
+        assertEquals(new SetupRun.Met(), verdict);
+        assertEquals("SHOP", game.at);
+    }
+
+    @Test
+    void aReadyScreenTheWalkCannotReachIsUnmet() {
+        FakeGame game = new FakeGame() {
+            @Override
+            public boolean walk(String screen) {
+                return false;
+            }
+        };
+        Goal onShop = Goal.of(Condition.of(() -> game.at.equals("SHOP")));
+
+        SetupRun.Unmet unmet = assertInstanceOf(SetupRun.Unmet.class, SetupRun.walk(Plan.NONE, onShop, map(true),
+                DoneStores.at(dir.resolve("done.json"), clock), game, goal -> "GRAPHICS", Duration.ofHours(1)));
+
+        assertTrue(unmet.why().contains("the ready screen is not met"), unmet.why());
+    }
+
+    @Test
+    void aWalkThatNeverMeetsTheReadyScreenStopsAfterThreeTries() {
+        int[] walks = {0};
+        FakeGame game = new FakeGame() {
+            @Override
+            public boolean walk(String screen) {
+                walks[0]++;
+                return true;
+            }
+        };
+        Goal never = Goal.of(Condition.of(() -> false));
+
+        SetupRun.Unmet unmet = assertInstanceOf(SetupRun.Unmet.class, SetupRun.walk(Plan.NONE, never, map(true),
+                DoneStores.at(dir.resolve("done.json"), clock), game, goal -> "GRAPHICS", Duration.ofHours(1)));
+
+        assertEquals(3, walks[0]);
+        assertTrue(unmet.why().contains("the ready screen is not met"), unmet.why());
     }
 
     @Test

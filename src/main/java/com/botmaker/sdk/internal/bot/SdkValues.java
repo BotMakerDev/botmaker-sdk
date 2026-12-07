@@ -640,9 +640,11 @@ public final class SdkValues implements ValueHolder {
         ManagedValues.claim(GAME_UPDATES, GameVersions::updates);
         ManagedValues.claim(SHADES, ShadeFit::use);
         // The launchers and the VM: InstalledGame reads them by their marks, with the parameters beside them; the
-        // guard words, Explore's LivePlay by theirs. Unclaimed, a run said every bot's guardWords() was ignored.
+        // guard words, Explore's LivePlay by theirs; the setup plan, SetupWalk and Bot by its. Unclaimed, a run said
+        // every bot's guardWords() (and setupPlan(), 2026-12-07) was ignored.
         ManagedValues.claim(LAUNCH_TARGETS, DeviceLook::useTargets);
         ManagedValues.claim(VM, vm -> { });
         ManagedValues.claim(GUARD_WORDS, words -> { });
+        ManagedValues.claim(SETUP_PLAN, plan -> { });
     }
 }

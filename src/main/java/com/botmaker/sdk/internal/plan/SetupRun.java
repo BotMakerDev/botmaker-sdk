@@ -47,6 +47,8 @@ public final class SetupRun {
     private static final String MET = "met";
     private static final String UNMET = "unmet";
     private static final String READY_NAME = "the ready screen";
+    /** How many times a walk goes to the ready screen by the map before it says the screen is not met. */
+    private static final int WALKS_TO_READY = 3;
     private static final AtomicBoolean WALKING = new AtomicBoolean();
 
     private SetupRun() {}
@@ -103,12 +105,22 @@ public final class SetupRun {
         Function<Goal, String> named = goal -> goal == ready ? READY_NAME
                 : Objects.requireNonNullElse(names.apply(goal), "a goal");
         PlanRun run = new PlanRun(plan, map, records, game, named, stuckAfter);
+        Plan theAuthors = authors == null ? Plan.NONE : authors;
         Instant until = records.clock().instant().plus(LIMIT);
+        int walksToReady = 0;
         WALKING.set(true);
         try {
             while (records.clock().instant().isBefore(until)) {
                 Optional<PlanRun.End> end = run.round();
                 if (end.isEmpty()) continue;
+                // No action serves the ready screen: once the author's goals leave nothing else, the map walks there
+                // (from Consent, past the download, 2026-12-07), and the plan is asked again.
+                Optional<String> readyScreen = map.ready();
+                if (end.get() == PlanRun.End.STUCK && readyScreen.isPresent() && walksToReady < WALKS_TO_READY
+                        && unmet(theAuthors, map, records, named).isEmpty()) {
+                    walksToReady++;
+                    if (game.walk(readyScreen.get())) continue;
+                }
                 List<String> unmet = unmet(plan, map, records, named);
                 return switch (end.get()) {
                     case MET -> unmet.isEmpty() ? new Met() : new Unmet(String.join("; ", unmet));
