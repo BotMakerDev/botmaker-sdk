@@ -26,7 +26,8 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
   The setup layer an install walks, and the stale-layer watch, now boot the AVD of the bot's renderer; they took
   the software one, so a FAST bot's setup was kept on the EXACT AVD. A try of the bot (`Bot.trial`: ▶ Try, the setup
   walk) answers Android's own dialogs as a supervised run does: a fresh boot's "System UI isn't responding" over the
-  game's consent stopped the setup walk.
+  game's consent stopped the setup walk. `edit_map add_way` with an input takes `seconds` too: how long the screen
+  the press lands on may take to draw, the from screen's load time; a way the map has already only gets its time.
 - **A screen's group parts are keyed by type, not by text** (2026-12-07): a part a screen shows through a group is
   the group's own part (`PartKey.OfGroup`, printed `NAV_BAR.home`), never a field of the screen spelt
   `"NAV_BAR.home"`. A way, a back or a selected tab through it writes `Groups.NAV_BAR.home`, the group's reference,

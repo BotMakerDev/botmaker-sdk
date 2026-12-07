@@ -219,7 +219,7 @@ final class MapEdits {
                      @Describe(value = "", optional = true) String key) implements Edit, OfInput {
     }
 
-    @Describe("a way in by from's input; or none + seconds (from's load, 0: 60): shows by itself after from")
+    @Describe("a way in by from's input, + seconds: from's load (0: 60); or none + seconds: shows by itself after from")
     record AddWay(String screen, String from,
                   @Describe(value = "", optional = true) String picture,
                   @Describe(value = "", optional = true) Integer scroll,
@@ -1237,9 +1237,6 @@ final class MapEdits {
         // no seconds either, it is an input left out, refused below.
         boolean input = has(edit.picture()) || has(edit.key()) || edit.scroll() != null;
         if (!input && edit.seconds() != null) return onItsOwn(edit, graph, screen, from.get(), services);
-        if (input && edit.seconds() != null) {
-            return AgentReply.refused("seconds go with no input: a way that shows by itself. Nothing was written.");
-        }
         MapScreen on = graph.screens().get(from.get());
         String unnamed = unnamed(edit);
         if (unnamed != null) return AgentReply.refused(unnamed);
@@ -1248,8 +1245,15 @@ final class MapEdits {
         if (part.isEmpty()) return AgentReply.refused(noInput(graph, from.get(), edit));
         Optional<String> data = on.input(part.get()).orElse(null) instanceof Button button
                 ? dataClash(context, on, button.element()) : Optional.empty();
-        return data.isPresent() ? AgentReply.refused(ShapeSaves.dataRefusal(data.get()))
-                : said(ScreenEdits.addWay(context.services(), screen, from.get(), part.get()));
+        if (data.isPresent()) return AgentReply.refused(ShapeSaves.dataRefusal(data.get()));
+        // Seconds with an input: how long the screen the press lands on may take to draw (black for over a minute
+        // after Sword x Staff's Consent on a first boot drawn by the graphics card, 2026-12-07); a way the map has
+        // already only gets its time.
+        boolean has = graph.opens(from.get(), part.get()).filter(screen::equals).isPresent();
+        if (edit.seconds() != null && has) return said(ScreenEdits.setLoads(services, from.get(), edit.seconds()));
+        String added = ScreenEdits.addWay(context.services(), screen, from.get(), part.get());
+        if (edit.seconds() == null || added.startsWith(ScreenEdits.NOT_WRITTEN)) return said(added);
+        return said(added + " " + ScreenEdits.setLoads(services, from.get(), edit.seconds()));
     }
 
     /** The part of one of {@code on}'s groups that {@code named} names, by its picture or key, else by its field. */

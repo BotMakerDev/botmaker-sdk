@@ -1947,8 +1947,11 @@ class SdkAssistTest {
         assertEquals(BotConstants.screen("LOADING"), screen("HOME").setup().fromAfter());
         assertTrue(run("edit_map", "screen", "Loading", "action", "add_way", "from", "Home", "seconds", 0)
                 .isRefused(), "nothing leads into the start screen");
-        assertTrue(run("edit_map", "screen", "Mine", "action", "add_way", "from", "Home", "picture", "gem",
-                "seconds", 5).isRefused(), "seconds go with no input");
+        assertFalse(run("edit_map", "screen", "Mine", "action", "add_way", "from", "Home", "picture", "gem",
+                "seconds", 75).isRefused(), "a way the map has: only Home's load time is set");
+        assertEquals(Duration.ofSeconds(75), screen("HOME").setup().loads());
+        run("edit_map", "screen", "Mine", "action", "add_way", "from", "Home", "picture", "gem", "seconds", 0);
+        assertNull(screen("HOME").setup().loads(), "the default");
         assertTrue(run("edit_map", "screen", "Mine", "action", "add_way", "from", "Home", "picture", "gem")
                 .isRefused());
 
