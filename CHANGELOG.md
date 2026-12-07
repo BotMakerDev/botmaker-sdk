@@ -19,6 +19,11 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **The setup's fingerprint** (2026-12-07, plan `2026-12-07-game-setup-layer.md` phase 2):
+  `internal.plan.SetupFingerprint` hashes, into 16 hex digits of a SHA-256, the setup plan's tiers as goal names
+  with each goal's data parts (`.within`, `.since`, a `.when`) and the screens the map marks ready or setup-only,
+  each by name, kind and marker pictures. A goal's check or a `Do`'s Java changes nothing, nor does any other
+  screen. Nothing uses it yet: the setup walk records it on the layer it saves.
 - **The game's setup is a plan, and the map marks where it ends** (2026-12-07, spec
   `2026-12-07-game-setup-layer-design.md`): `Setup.ready()` marks the screen where the game is ready to play, and
   `Setup.setupOnly()` each screen only a fresh install shows (edit_map's `set_setup`). `Sdk.setupPlan()`
