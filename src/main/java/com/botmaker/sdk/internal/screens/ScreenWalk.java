@@ -436,6 +436,7 @@ public final class ScreenWalk {
         String keyedFrom = null;   // the key the last step pressed, and on what screen; null for a press
         boolean lookedAgain = false;
         boolean waited = false;    // for a game still opening, once
+        String drawing = null;     // the screen a press left whose way did not arrive in its time, its load not waited
         // Each step that misses may be tried once more before it counts as landing elsewhere.
         int most = graph.screens().size() * 2 + MOST_REPLANS * 2 + 1;
         for (int step = 0; step < most; step++) {
@@ -449,6 +450,17 @@ public final class ScreenWalk {
             // under it, or none shows.
             if (unmarked != null && (here.isEmpty() || here.get().equals(left))) here = Optional.of(unmarked);
             unmarked = null;
+            if (here.isEmpty() && drawing != null) {
+                // A press whose screen did not show in a step's time, and nothing of the map shows: the game may still
+                // be drawing (black for 20 s after Sword x Staff's Consent on a slow renderer, 2026-12-07). Waited
+                // for, up to the time the screen it left loads in, before anything is pressed to uncover it.
+                Optional<BufferedImage> loaded = shows(graph.loadMs(drawing));
+                if (loaded.isPresent()) {
+                    frame = loaded;
+                    here = whereOn(loaded.get(), at);
+                }
+            }
+            drawing = null;     // said of the look right after the press only
             if (here.isEmpty() && uncovers && uncovered == null) {
                 if (!lookedAgain) {
                     // A frame caught mid-transition shows no screen either: one more look before pressing anything.
@@ -587,7 +599,10 @@ public final class ScreenWalk {
             // Planned once more from a fresh look before it counts as landing elsewhere: a click lost to lag, or one
             // the game took to pan its view (Firestone's Town, its first Tavern click after a start, 2026-10-17).
             // Never the bot's own code: no one knows what a second run of it spends.
-            if (!(next.via() instanceof Custom) && retried.add(next)) continue;
+            if (!(next.via() instanceof Custom) && retried.add(next)) {
+                if (keyedFrom == null) drawing = from;    // a key that lands off the map is said at once
+                continue;
+            }
             strayed.add(next);
             if (strayed.size() > MOST_REPLANS) {
                 return new Result(Outcome.STUCK, at, walked, graph.shown(next.to()) + " did not show after "
@@ -1231,10 +1246,17 @@ public final class ScreenWalk {
         }
         List<Markers> after = edge.back() ? List.of() : graph.followers(edge.to()).stream()
                 .map(graph::markers).filter(Markers::any).toList();
+        Predicate<BufferedImage> arrived = frame -> edge.back() ? !left.on(reach, frame) && (!screen.hasMarker()
+                || whereOn(frame, edge.to()).filter(c -> !c.equals(edge.from())).isPresent())
+                : shows.on(reach, frame) || after.stream().anyMatch(m -> m.on(reach, frame));
+        // A way on its own is waited for long (a download): another screen of the map showing meanwhile ends the
+        // wait, the game moved on elsewhere (Sword x Staff's restart onto Consent, 2026-12-07), and the walk plans
+        // from there. Only a screen with a marker can be seen gone: one without may show over the screen before it.
+        Predicate<BufferedImage> elsewhere = frame -> edge.onItsOwn() && left.any() && !left.on(reach, frame)
+                && whereOn(frame, edge.from()).filter(c -> !c.equals(edge.from()) && !c.equals(edge.to()))
+                .isPresent();
         return Wait.until(reach, within(waitMs(edge)), () -> closePopups(reach.look())
-                .filter(frame -> edge.back() ? !left.on(reach, frame) && (!screen.hasMarker()
-                        || whereOn(frame, edge.to()).filter(c -> !c.equals(edge.from())).isPresent())
-                        : shows.on(reach, frame) || after.stream().anyMatch(m -> m.on(reach, frame)))).isPresent();
+                .filter(frame -> arrived.test(frame) || elsewhere.test(frame))).filter(arrived).isPresent();
     }
 
     /**

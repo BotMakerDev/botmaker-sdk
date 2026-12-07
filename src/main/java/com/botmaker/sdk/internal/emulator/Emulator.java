@@ -204,7 +204,7 @@ public final class Emulator implements CaptureSource {
     /** Launches an installed app by package name (its launcher activity). */
     public void startApp(String packageName) {
         Debug.log("startApp " + packageName);
-        device.startApp(packageName);
+        device.bringToFront(packageName);
     }
 
     /** Force-stops an app by package name ({@code am force-stop}) — the "close it" half of a restart. */

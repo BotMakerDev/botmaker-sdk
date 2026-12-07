@@ -19,6 +19,14 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **A walk waits for a game still drawing after a press** (2026-12-07): a step whose screen did not show in its time,
+  followed by a look showing nothing of the map, is waited for up to the time the screen it left loads in (60 s by
+  default) before anything is pressed to uncover it; Sword x Staff stays black for 20 s after its Consent on the
+  reference device's software renderer, and the walk said "no screen of the bot's map" at once. A way the game
+  takes on its own (a download) stops being waited for when another screen of the map shows: Sword x Staff's restart
+  onto Consent waited out its 600 s.
+- **`Emulator.startApp` starts the app by its launcher activity** (2026-12-07): shared's `AdbDevice.startApp`, monkey
+  only when nothing resolves, since monkey turns auto-rotate back on.
 - **The setup walk goes to the ready screen by the map** (2026-12-07, plan `2026-12-07-game-setup-layer.md` phase 6):
   no action serves `SetupGoal.READY`, so a walk that opened elsewhere (Sword x Staff's Consent) stopped at once; once
   the author's goals leave nothing else, `SetupRun` walks the map to the ready screen (up to three times) and asks the

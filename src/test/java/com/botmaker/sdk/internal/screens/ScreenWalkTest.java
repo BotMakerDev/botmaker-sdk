@@ -843,6 +843,22 @@ class ScreenWalkTest {
         return ScreenGraph.of(screens);
     }
 
+    /**
+     * A step after which the game draws nothing of the map for a while (Sword x Staff's Consent, black for 20 s on a
+     * slow renderer, 2026-12-07) is waited for, up to the time the screen it left loads in, before anything is pressed.
+     */
+    @Test
+    void aStepFollowedByABlankGameWaitsForTheScreenToDraw() {
+        Game game = new Game("HOME");
+        game.leads.put("HOME click campaign", "BLANK");
+        game.timeline.put(20_000L, "CAMPAIGN");
+
+        ScreenWalk.Result walked = go(game, "CAMPAIGN", new ArrayList<>());
+
+        assertEquals(ScreenWalk.Outcome.ARRIVED, walked.outcome(), walked.why());
+        assertEquals(List.of("click campaign"), game.done, "nothing pressed while the game drew");
+    }
+
     @Test
     void aStepThatLandsElsewhereIsReadAgainAndPlannedFromThere() {
         Game game = new Game("HOME");
@@ -1690,6 +1706,21 @@ class ScreenWalkTest {
         assertEquals(ScreenWalk.Outcome.STUCK, result.outcome());
         assertEquals("Stuck loading on Loading: Home did not show in 60 s.", result.why());
         assertEquals(List.of(), game.done);
+    }
+
+    /**
+     * A wait for the screen after a loading one ends once the game shows another screen of the map: Sword x Staff's
+     * restart lands on Consent while the walk waited for Title (2026-12-07), and the walk goes on from there.
+     */
+    @Test
+    void aWaitOnItsOwnEndsWhenTheGameShowsAnotherScreen() {
+        Game game = loading("ENTERING");
+        game.timeline.put(5_000L, "HOME");
+
+        go(game, "BATTLE", new ArrayList<>());
+
+        assertEquals(List.of("click fight"), game.done, "pressed from Home once it showed");
+        assertTrue(game.now < 50_000, "Home was not waited past Entering's 30 s: " + game.now);
     }
 
     /** A walk through a screen only the user answers ends on it, so whoever walks can ask them. */
