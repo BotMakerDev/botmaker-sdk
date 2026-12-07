@@ -42,9 +42,9 @@ final class Protocol {
                 - setup's set_launch_target and launch_game, then screenshot.
                 - An Android game is mapped on its reference device: set_launch_target names the newest one in
                   Sdk.referenceDevice(), and every capture and run boots a copy of it, so the map holds on every
-                  PC. Never map it on Waydroid or another emulator. Sdk.renderer() stays EXACT; FAST (the
-                  graphics card) only for a 3D game too slow on EXACT, and then prefer words and tolerant
-                  matches. The game's version the map is made on is written as you cut (Sdk.mappedOn()); the
+                  PC. Never map it on Waydroid or another emulator. Sdk.renderer() is FAST, the graphics card
+                  (setup set_renderer fast): EXACT draws in software and makes every capture slow. Prefer words
+                  and tolerant matches, as pictures may differ slightly on another card. The game's version the map is made on is written as you cut (Sdk.mappedOn()); the
                   game's forced-update screen, once mapped, is marked Setup.forcedUpdate(). A screen that ends
                   the run short of its goal (a lock-out) is marked by edit_map set_end, with hours when the
                   account must rest that long.

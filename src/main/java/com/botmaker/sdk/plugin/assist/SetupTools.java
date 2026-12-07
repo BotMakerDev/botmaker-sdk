@@ -9,7 +9,9 @@ import com.botmaker.plugin.api.assist.AgentReply;
 import com.botmaker.plugin.api.assist.AssistantTool;
 import com.botmaker.plugin.api.assist.Describe;
 import com.botmaker.plugin.api.source.RunParameter;
+import com.botmaker.plugin.toolkit.ManagedHandle;
 import com.botmaker.sdk.api.bot.BotSettings;
+import com.botmaker.sdk.api.bot.Renderer;
 import com.botmaker.sdk.api.capture.CaptureSource;
 import com.botmaker.sdk.plugin.emulator.window.EmulatorsModel;
 import com.botmaker.sdk.plugin.launch.GameCatalog;
@@ -25,6 +27,7 @@ import com.botmaker.sdk.plugin.screen.CaptureValue;
 import com.botmaker.sdk.plugin.screen.OpenWindows;
 import com.botmaker.sdk.plugin.settings.LaunchTargetValue;
 import com.botmaker.sdk.plugin.settings.SettingsValue;
+import com.botmaker.sdk.internal.bot.SdkValues;
 import com.botmaker.sdk.internal.bot.SettingParams;
 import com.botmaker.shared.capture.GenericWindow;
 import com.botmaker.shared.capture.NativeControllerFactory;
@@ -219,6 +222,11 @@ final class SetupTools {
             implements Step {
     }
 
+    @Describe("set Sdk.renderer(), how the reference device draws: fast, the graphics card, or exact, the same "
+            + "pixels on every PC; each is an AVD of its own")
+    record SetRenderer(@Describe("fast or exact") Renderer renderer) implements Step {
+    }
+
     @Describe("the values a run keeps and their age")
     record GameFacts() implements Step {
     }
@@ -278,6 +286,7 @@ final class SetupTools {
             case SetCaptureSource window -> setCaptureSource(window, context);
             case SetSetting setting -> setSetting(setting, context);
             case SetScreenSize size -> setScreenSize(size, context);
+            case SetRenderer renderer -> setRenderer(renderer.renderer(), context);
             case UseEmulator emulator -> useEmulator(emulator, context);
             case SetLaunchTarget target -> setLaunchTarget(target, context);
             case Readiness readiness -> readiness(context);
@@ -647,6 +656,21 @@ final class SetupTools {
      * set_screen_size: {@code Sdk.screen()} set, the pictures cut at the old size marked as such
      * ({@link ScreenSize#change}). Areas and spots are measured from their anchor picture, so they follow it.
      */
+    /** Sdk.java is the plugin's, read-only on the canvas: its renderer changes here, as the screen size does. */
+    static AgentReply setRenderer(Renderer renderer, AgentContext context) {
+        if (renderer == null || renderer == Renderer.UNKNOWN) return AgentReply.refused("A renderer is fast or exact.");
+        return FxCall.call(() -> {
+            ManagedHandle<Renderer> handle = ManagedHandle.of(SdkValues.RENDERER);
+            if (handle.read(context.services()).filter(renderer::equals).isPresent()) {
+                return AgentReply.text("Sdk.renderer() is already " + renderer.displayName() + ".");
+            }
+            Optional<String> refused = handle.write(context.services(), renderer);
+            if (refused.isPresent()) return AgentReply.refused(refused.get());
+            return AgentReply.text("Sdk.renderer() is now " + renderer.displayName() + ": captures and runs boot "
+                    + "its own reference AVD, whose game and setup layer readiness says.");
+        });
+    }
+
     static AgentReply setScreenSize(SetScreenSize change, AgentContext context) {
         if (change.width() <= 0 || change.height() <= 0) {
             return AgentReply.refused("A screen size is a width and a height above 0.");

@@ -10,6 +10,7 @@ import com.botmaker.sdk.api.bot.GameUpdates;
 import com.botmaker.sdk.api.bot.GameVersion;
 import com.botmaker.sdk.api.bot.ReferenceVersion;
 import com.botmaker.sdk.api.bot.Renderer;
+import com.botmaker.sdk.internal.bot.SdkValues;
 import javafx.scene.Node;
 import javafx.scene.control.Label;
 import javafx.scene.control.MenuButton;
@@ -57,7 +58,7 @@ public final class BackendEditors {
             warning.setVisible(held == Renderer.FAST);
             warning.setManaged(held == Renderer.FAST);
         };
-        shown.accept(ctx.value(Renderer.class).orElse(Renderer.EXACT));
+        shown.accept(ctx.value(Renderer.class).orElse(SdkValues.RENDERER.initial()));
         Node pill = pick(ctx, Renderer.class, Renderer::displayName, shown);
         return new VBox(4, pill, warning);
     }

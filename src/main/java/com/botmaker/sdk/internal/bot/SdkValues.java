@@ -259,15 +259,16 @@ public final class SdkValues implements ValueHolder {
                             + " a copy of it, and on no other device.");
 
     /**
-     * How the reference device draws — {@code Renderer.EXACT} until the author picks {@code FAST} (2026-12-06). Each is a
-     * reference device of its own on a PC ({@code internal.emulator.BotReference}); a runner cannot switch it.
+     * How the reference device draws: {@code Renderer.FAST} unless the author picks {@code EXACT} (2026-12-07, the
+     * user's call; EXACT until then). Each is a reference device of its own on a PC
+     * ({@code internal.emulator.BotReference}); a runner cannot switch it.
      */
     public static final ManagedMethod<Renderer> RENDERER = ManagedValue.method(SdkValue.Id.RENDERER)
             .in(SdkValue.Holder.SDK)
-            .holds(Renderer.class, Renderer.EXACT)
-            .because("This is how the reference device draws: Exact gives the same pixels on every PC, Fast draws on"
-                    + " the graphics card for 3D games too slow otherwise, its pictures differing slightly between"
-                    + " cards.");
+            .holds(Renderer.class, Renderer.FAST)
+            .because("This is how the reference device draws: Fast draws on the graphics card, its pictures "
+                    + "differing slightly between cards; Exact gives the same pixels on every PC, drawn slowly in "
+                    + "software.");
 
     /**
      * The game versions the map was made on — none until a picture is cut on a reference device, which writes the

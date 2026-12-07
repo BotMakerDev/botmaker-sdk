@@ -296,11 +296,9 @@ public final class MapReport {
                     + graph.loadMs(constant) / 1000 + " s to show");
         }
         if (screen.from() != null && (screen.from().via() != null || screen.from().isOnItsOwn())) {
-            ins.add("in " + (screen.from().isOnItsOwn() ? "after " : "from ")
-                    + graph.parent(constant).map(graph::shown).orElse("?") + " " + way(graph, screen.from()));
+            ins.add("in " + wayIn(graph, constant, screen.from(), graph.parent(constant)));
         }
-        screen.alsoFrom().forEach(way -> ins.add("also " + (way.isOnItsOwn() ? "after " : "from ")
-                + graph.onScreen(way).map(graph::shown).orElse("?") + " " + way(graph, way)));
+        screen.alsoFrom().forEach(way -> ins.add("also " + wayIn(graph, constant, way, graph.onScreen(way))));
         graph.takes(constant).ifPresent(t -> ins.add("shows within " + t.toMillis() / 1000.0 + " s of its way in"));
         if (!ins.isEmpty()) out.append(indent).append("  ").append(String.join("; ", ins)).append('\n');
         List<String> has = screen.groupConstants().stream().filter(graph.groups()::containsKey).toList();
@@ -481,7 +479,25 @@ public final class MapReport {
      * How a way in reads: by its input's field, and the copy, the look and the method it needs: {@code by shop (badge,
      * while F::on)}; {@code on its own} for one with no input.
      */
+    /**
+     * A way into {@code constant}, after {@code from} that it leaves: a group's part leaves every screen showing the
+     * group, which the group's own line lists, so it is named by its group rather than by one of them.
+     */
+    private static String wayIn(ScreenGraph graph, String constant, Way way, Optional<String> from) {
+        Optional<PartKey.OfGroup> group = way.isOnItsOwn() ? Optional.empty() : graph.groupKey(way.via());
+        if (group.isPresent()) {
+            return way(graph, way, graph.groupShown(group.get().constant()) + "'s " + group.get().field());
+        }
+        return (way.isOnItsOwn() ? "after " : "from ") + from.map(graph::shown).orElse("?") + " " + way(graph, way);
+    }
+
     private static String way(ScreenGraph graph, Way way) {
+        return way(graph, way, graph.nameOf(way.via()).map(n -> n.field())
+                .orElse(way.via() == null ? "?" : way.via().label()));
+    }
+
+    /** {@code way}, pressing {@code via}, with what else it needs. */
+    private static String way(ScreenGraph graph, Way way, String via) {
         if (way.isOnItsOwn()) {
             String when = ScreenTypes.sourceOf(way.when());
             return "on its own" + (when.isEmpty() ? "" : " (while " + when + ")");
@@ -491,7 +507,6 @@ public final class MapReport {
         if (way.state() != null) needs.add(way.state().id());
         String when = ScreenTypes.sourceOf(way.when());
         if (!when.isEmpty()) needs.add("while " + when);
-        String via = graph.nameOf(way.via()).map(n -> n.field()).orElse(way.via() == null ? "?" : way.via().label());
         return "by " + via + (needs.isEmpty() ? "" : " (" + String.join(", ", needs) + ")");
     }
 

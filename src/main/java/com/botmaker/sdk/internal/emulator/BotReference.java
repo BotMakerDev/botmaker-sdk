@@ -5,6 +5,7 @@ package com.botmaker.sdk.internal.emulator;
 
 import com.botmaker.sdk.api.bot.ReferenceVersion;
 import com.botmaker.sdk.api.bot.Renderer;
+import com.botmaker.sdk.internal.bot.SdkValues;
 import com.botmaker.sdk.internal.vision.FastMisses;
 import com.botmaker.shared.emulator.reference.ReferenceDevice;
 import com.botmaker.shared.emulator.reference.ReferenceDevice.Gpu;
@@ -21,18 +22,19 @@ import java.util.Optional;
 public final class BotReference {
 
     private static volatile ReferenceVersion version = ReferenceVersion.NONE;
-    private static volatile Renderer renderer = Renderer.EXACT;
+    private static volatile Renderer renderer = SdkValues.RENDERER.initial();
     private static volatile ReferenceVersion tried;
 
     private BotReference() {}
 
     /**
-     * Back to no reference, drawn {@code EXACT}, no picture said: called before a run installs its values, which hand
-     * over only what the bot holds, so a bot naming none does not keep the last run's in a warm JVM (▶ Try).
+     * Back to no reference, drawn as {@link SdkValues#RENDERER} starts, no picture said: called before a run installs
+     * its values, which hand over only what the bot holds, so a bot naming none does not keep the last run's in a warm
+     * JVM (▶ Try).
      */
     public static void reset() {
         version = ReferenceVersion.NONE;
-        renderer = Renderer.EXACT;
+        renderer = SdkValues.RENDERER.initial();
         FastMisses.reset();
     }
 
@@ -42,11 +44,11 @@ public final class BotReference {
     }
 
     /**
-     * Takes the bot's renderer, as the run hands it over; null is {@code EXACT}. One this SDK does not know is kept, and
-     * the run refused ({@link #refusal}).
+     * Takes the bot's renderer, as the run hands it over; null is the starting one. One this SDK does not know is kept,
+     * and the run refused ({@link #refusal}).
      */
     public static void drawnBy(Renderer named) {
-        renderer = named == null ? Renderer.EXACT : named;
+        renderer = named == null ? SdkValues.RENDERER.initial() : named;
         FastMisses.reset();
     }
 
@@ -88,7 +90,7 @@ public final class BotReference {
         return ReferenceVersion.fromId(ReferenceDevices.newest().id());
     }
 
-    /** How the bot's reference draws, {@link Renderer#EXACT} unless its author picked {@link Renderer#FAST}. */
+    /** How the bot's reference draws, {@link Renderer#FAST} unless its author picked {@link Renderer#EXACT}. */
     public static Renderer renderer() {
         return renderer;
     }

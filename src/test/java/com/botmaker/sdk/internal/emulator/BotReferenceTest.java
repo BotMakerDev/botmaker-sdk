@@ -53,14 +53,14 @@ class BotReferenceTest {
                 .contains("renderer this BotMaker does not know"));
     }
 
-    /** A run hands over only what the bot holds: the last run's FAST is not kept by a bot naming no renderer. */
+    /** A run hands over only what the bot holds: the last run's EXACT is not kept by a bot naming no renderer. */
     @Test
-    void aRunStartsDrawnExact() {
-        BotReference.drawnBy(Renderer.FAST);
+    void aRunStartsDrawnFast() {
+        BotReference.drawnBy(Renderer.EXACT);
 
         BotReference.reset();
 
-        assertEquals(Renderer.EXACT, BotReference.renderer());
+        assertEquals(Renderer.FAST, BotReference.renderer());
         assertEquals(ReferenceVersion.NONE, BotReference.version());
     }
 
