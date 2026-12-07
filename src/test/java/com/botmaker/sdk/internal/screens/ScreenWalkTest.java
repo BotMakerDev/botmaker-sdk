@@ -1779,6 +1779,26 @@ class ScreenWalkTest {
         assertEquals(List.of(), game.done, "nothing pressed");
     }
 
+    /**
+     * A loading screen a press leads to, past the start, is given its whole load though where the walk began is not
+     * known: Sword x Staff's Startup loading (600 s) was cut at about 100 s by the walk's own deadline (2026-12-08).
+     */
+    @Test
+    void aLoadingScreenPastTheStartIsGivenItsWholeLoad() {
+        Map<String, MapScreen> screens = new LinkedHashMap<>();
+        screens.put("CONSENT", screen(marks("consent"), Setup.named("Consent").start(), click("ok")));
+        screens.put("LOADING", screen(marks("loading"), Setup.named("Startup loading").from(ref("CONSENT", "ok"))
+                .loads(Duration.ofSeconds(600))));
+        screens.put("TITLE", screen(marks("title"), Setup.named("Title").after(BotConstants.screen("LOADING"))));
+        Game game = new Game("CONSENT", ScreenGraph.of(screens));
+        game.leads.put("CONSENT click ok", "LOADING");
+        game.timeline.put(300_000L, "TITLE");
+
+        ScreenWalk.Result result = go(game, "TITLE", new ArrayList<>());
+
+        assertTrue(result.arrived(), result.why());
+    }
+
     /** A walk through a screen only the user answers ends on it, so whoever walks can ask them. */
     @Test
     void aWalkHandsBackOnAScreenThatNeedsTheUser() {

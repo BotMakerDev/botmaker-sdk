@@ -208,12 +208,22 @@ public final class ScreenWalk {
      * replan and for each popup closed, on top. Where the game is is not known ({@code near} null or not in the map),
      * or no way leads there: a step for each screen of the map, and the start's load.
      */
+    /**
+     * The longest load of a screen another follows on its own, the start's included: where the walk began is not known,
+     * so any loading screen may lie on its way (Sword x Staff's Startup loading, 600 s, past Consent).
+     */
+    private long longestLoadMs() {
+        return graph.screens().keySet().stream()
+                .filter(screen -> graph.start().filter(screen::equals).isPresent() || !graph.followers(screen).isEmpty())
+                .mapToLong(graph::loadMs).max().orElse(0L);
+    }
+
     long walkMs(String target, String near) {
         Optional<List<ScreenGraph.Edge>> path = near != null && graph.screens().containsKey(near)
                 ? graph.pathTo(near, target, e -> true) : Optional.empty();
         long steps = path.map(edges -> edges.stream()
                         .mapToLong(edge -> waitMs(edge) + onSightOn(edge.to()) * Wait.SETTLE_MS).sum())
-                .orElse(stepMs * graph.screens().size() + graph.start().map(graph::loadMs).orElse(0L));
+                .orElse(stepMs * graph.screens().size() + longestLoadMs());
         return 2 * steps + stepMs * (MOST_REPLANS + MOST_POPUPS);
     }
 
