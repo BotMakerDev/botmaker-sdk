@@ -19,6 +19,21 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **Mapping Sword x Staff's tutorial on the reference copy** (2026-12-07) found five ways the map tools named or kept
+  the wrong thing:
+  - *A picture a screen never shows is away only when it scores well under the bar*: Home's nav, half covered by
+    Android's own nav bar, scored 0.76 and the house view it is never shown on was named in its place. An absent
+    marker now counts while it scores within 0.15 of the run's confidence (`Reach.mayShowEach`).
+  - *A popup opened over another is the one shown*: a reply bar over the dialogue it answers showed both popups'
+    markers, and which_screen and a walk's popup closing took the dialogue, the first in the map's order. The one a
+    way leads to from the other shown now wins (`ScreenWalk`).
+  - *A text field tried by its picture is that field*: try_input on a `TextField` matched no input, so it recorded a
+    second, plain button beside it and only clicked. It now types the field's text.
+  - *A marker change is refused only for a clash it adds*: a popup's new marker that shows on another screen's shot
+    the old marker showed on too (a shot kept with the popup over it) is no longer put back (`MapAudit.newClash`).
+  - *A button told apart by `unlike` is no twin*: which_screen kept flagging another screen's button as a twin after
+    `set_input unlike` named a picture of the screen shown; nor is a button of the screen a panel shown is a panel
+    of, or of the popup that opened the popup shown, both showing under it (a dialogue under its choice).
 - **A walk waits for a game still drawing after a press** (2026-12-07): a step whose screen did not show in its time,
   followed by a look showing nothing of the map, is waited for up to the time the screen it left loads in (60 s by
   default) before anything is pressed to uncover it; Sword x Staff stays black for 20 s after its Consent on the

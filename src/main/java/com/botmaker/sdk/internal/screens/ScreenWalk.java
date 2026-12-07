@@ -1531,7 +1531,14 @@ public final class ScreenWalk {
 
     /** The first of {@code constants} whose markers are on {@code frame}, all looked for on that one frame. */
     private Optional<String> first(List<String> constants, BufferedImage frame) {
-        return shown(constants, frame).stream().findFirst();
+        List<String> shown = shown(constants, frame);
+        if (shown.size() < 2) return shown.stream().findFirst();
+        // One opened over another that shows too is on top: a reply bar over the dialogue it answers (2026-12-07).
+        Set<List<String>> ways = graph.edges().stream().filter(e -> !e.back())
+                .map(e -> List.of(e.from(), e.to())).collect(Collectors.toSet());
+        return shown.stream().filter(under -> shown.stream().noneMatch(over -> !over.equals(under)
+                        && ways.contains(List.of(under, over))))
+                .findFirst().or(() -> shown.stream().findFirst());
     }
 
     /** Those of {@code constants} whose markers are on {@code frame}, in their order, all looked for on that frame. */

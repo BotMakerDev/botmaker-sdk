@@ -22,6 +22,7 @@ import com.botmaker.sdk.api.vision.Precision;
 import com.botmaker.sdk.api.vision.Vision;
 import com.botmaker.sdk.internal.capture.StillSource;
 import com.botmaker.sdk.api.screens.Button;
+import com.botmaker.sdk.api.screens.Input;
 import com.botmaker.sdk.api.screens.Shade;
 import com.botmaker.sdk.api.screens.TextField;
 import com.botmaker.sdk.internal.screens.MapScreen;
@@ -304,7 +305,7 @@ final class LookTools {
      * What which_screen flags a twin by: each button picture's screens, by name, and the screens {@code frame} shows
      * (the one under and the popup over), all as the map shows them. {@link #NONE} with no map or no screen shown.
      */
-    private record Twins(Map<String, Set<String>> owners, Set<String> shown) {
+    record Twins(Map<String, Set<String>> owners, Set<String> shown) {
         static final Twins NONE = new Twins(Map.of(), Set.of());
 
         static Twins of(AgentContext context, BufferedImage frame) {
@@ -316,15 +317,24 @@ final class LookTools {
             } catch (RuntimeException unanswered) {
                 return NONE;
             }
+            List<String> on = on(graph, here.get());
             Set<String> shown = new HashSet<>();
-            Stream.of(here.get().screen(), here.get().popup()).filter(Objects::nonNull)
-                    .forEach(c -> shown.add(graph.shown(c)));
+            on.forEach(c -> shown.add(graph.shown(c)));
+            return new Twins(owners(graph, on), shown);
+        }
+
+        /** Each button picture's screens, by name, as the screens {@code on} are shown. */
+        static Map<String, Set<String>> owners(ScreenGraph graph, List<String> on) {
+            Set<String> ownPictures = pictures(graph, on);
             Map<String, Set<String>> owners = new HashMap<>();
+            // Another screen's button already told apart from a picture of the screen shown (unlike) is no twin
+            // there; a shown screen's own button stays its own whatever it is told apart from.
             graph.screens().forEach((c, screen) -> screen.inputs().values().stream()
                     .filter(Button.class::isInstance).map(Button.class::cast).filter(b -> b.picture() != null)
+                    .filter(b -> on.contains(c) || b.unlike().stream().noneMatch(u -> ownPictures.contains(u.id())))
                     .forEach(b -> owners.computeIfAbsent(b.picture().id(), k -> new HashSet<>()).add(graph.shown(c))));
             // A picture a screen shown is told by, or types beside, is its own there: a shared close is no twin.
-            Stream.of(here.get().screen(), here.get().popup()).filter(Objects::nonNull).forEach(c -> {
+            on.forEach(c -> {
                 MapScreen screen = graph.screens().get(c);
                 if (screen == null) return;
                 Stream.concat(screen.markers().stream(), screen.inputs().values().stream()
@@ -332,7 +342,39 @@ final class LookTools {
                                 .filter(Objects::nonNull))
                         .forEach(p -> owners.computeIfAbsent(p.id(), k -> new HashSet<>()).add(graph.shown(c)));
             });
-            return new Twins(owners, shown);
+            return owners;
+        }
+
+        /**
+         * The screens {@code here} shows: its screen and popup, the popups that open the popup shown, which stay
+         * under it (Tutorial dialogue under its Dialogue choice), and the screens each is a panel of, which show
+         * under it (Cart under the You received its Claim All opens, 2026-12-07).
+         */
+        static List<String> on(ScreenGraph graph, ScreenDesk.Here here) {
+            List<String> on = new ArrayList<>();
+            List<String> openers = here.popup() == null ? List.of() : graph.edges().stream()
+                    .filter(e -> !e.back() && here.popup().equals(e.to()) && e.from() != null
+                            && !e.from().equals(here.popup()))
+                    .map(ScreenGraph.Edge::from).filter(c -> graph.screen(c).filter(MapScreen::isPopup).isPresent())
+                    .distinct().toList();
+            Stream.concat(Stream.of(here.screen(), here.popup()), openers.stream()).filter(Objects::nonNull).forEach(c -> {
+                for (Optional<String> at = Optional.of(c); at.isPresent() && !on.contains(at.get());
+                     at = graph.panelOf(at.get())) {
+                    on.add(at.get());
+                }
+            });
+            return on;
+        }
+
+        /** The pictures of the screens {@code on}: their markers and their buttons' pictures. */
+        static Set<String> pictures(ScreenGraph graph, List<String> on) {
+            Set<String> pictures = new HashSet<>();
+            on.stream().map(graph.screens()::get).filter(Objects::nonNull).forEach(screen -> {
+                screen.markers().forEach(p -> pictures.add(p.id()));
+                screen.inputs().values().stream().map(Input::buttonOf).filter(Objects::nonNull)
+                        .filter(b -> b.picture() != null).forEach(b -> pictures.add(b.picture().id()));
+            });
+            return pictures;
         }
     }
 

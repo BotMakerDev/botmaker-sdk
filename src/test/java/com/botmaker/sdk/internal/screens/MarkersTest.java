@@ -248,4 +248,22 @@ class MarkersTest {
         assertEquals(Optional.of("HERO"), graph.tabParent("GEAR"));
         assertTrue(graph.tabOf("GEAR", "HERO"));
     }
+
+    /**
+     * A picture a screen never shows, dimmed under the run's confidence by a shade over the whole screen, still may
+     * show: the house view is not told while Home's nav is there, dimmed (2026-12-07).
+     */
+    @Test
+    void aDimmedAbsentPictureStillTellsTheScreenIsNotShown() {
+        Game game = new Game(Set.of("house"), "") {
+            @Override
+            public List<Boolean> mayShowEach(List<ImageTemplate> pictures, BufferedImage frame) {
+                return pictures.stream().map(p -> p.id().equals("nav") || shown.contains(p.id())).toList();
+            }
+        };
+        Markers houseView = new Markers(marks("house"), marks("nav"));
+        Markers bare = new Markers(marks("house"), marks("chat"));
+
+        assertEquals(List.of(false, true), Markers.onEach(game, List.of(houseView, bare), game.look().orElseThrow()));
+    }
 }

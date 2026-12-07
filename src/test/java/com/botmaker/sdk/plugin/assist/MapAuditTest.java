@@ -21,6 +21,7 @@ import com.botmaker.sdk.api.vision.ImageTemplate;
 import com.botmaker.sdk.internal.bot.BotConstants;
 import com.botmaker.sdk.internal.screens.MapFixtures;
 import com.botmaker.sdk.internal.screens.MapScreen;
+import com.botmaker.sdk.internal.screens.Markers;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
 import com.botmaker.sdk.plugin.assist.MapAudit.Audit;
 import com.botmaker.sdk.plugin.assist.MapAudit.Spot;
@@ -40,6 +41,7 @@ import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Random;
 import java.util.function.Supplier;
 
@@ -213,6 +215,37 @@ class MapAuditTest {
         assertEquals(1, said.size(), said.toString());
         assertTrue(said.getFirst().startsWith("Options: "), said.toString());
         assertTrue(said.getFirst().contains("Save slots's shot too"), said.toString());
+    }
+
+    /**
+     * New markers that show on a shot the old ones showed on too add no clash: that shot holds the screen itself (a
+     * dialogue's shot kept under it, Sword x Staff, 2026-12-07), and refusing them would keep the old ones it clashes
+     * with as much.
+     */
+    @Test
+    void aClashTheMarkersBeforeHadTooIsNoNewClash() throws IOException {
+        BufferedImage panel = noise(SIZE, SIZE, 30);
+        BufferedImage tag = noise(SIZE, SIZE, 31);
+        BufferedImage fight = noise(SIZE, SIZE, 32);
+        for (Map.Entry<String, BufferedImage> picture : Map.of("panel", panel, "tag", tag, "fight", fight).entrySet()) {
+            Path file = TemplateLibrary.fileForName(resources, picture.getKey());
+            Files.createDirectories(file.getParent());
+            ImageIO.write(picture.getValue(), "png", file.toFile());
+        }
+        writeShot("screens/BATTLE.png", Map.of(panel, new Rect(300, 10, SIZE, SIZE), tag, new Rect(200, 10, SIZE, SIZE),
+                fight, new Rect(200, 100, SIZE, SIZE)));
+        Map<String, MapScreen> screens = new LinkedHashMap<>();
+        screens.put("DIALOGUE", MapFixtures.screen(marks("tag"), Setup.named("Dialogue").popup()));
+        screens.put("BATTLE", MapFixtures.screen(marks("fight"), Setup.named("Battle").shot("screens/BATTLE.png")));
+        ScreenGraph graph = ScreenGraph.of(screens);
+        Markers tagged = graph.markers("DIALOGUE");
+        Markers paneled = Markers.of(MapFixtures.screen(marks("panel"), Setup.named("Dialogue").popup()));
+
+        assertTrue(MapAudit.clash(resources, 0.9, Map.of(), graph, "DIALOGUE", tagged).isPresent(), "the shot shows both");
+        assertEquals(Optional.empty(), MapAudit.newClash(resources, 0.9, Map.of(), graph, "DIALOGUE", tagged, paneled));
+        assertEquals("BATTLE", MapAudit.newClash(resources, 0.9, Map.of(), graph, "DIALOGUE", tagged,
+                Markers.of(MapFixtures.screen(marks("nowhere"), Setup.named("Dialogue").popup()))).orElseThrow().screen(),
+                "old markers that clashed nowhere leave the new clash said");
     }
 
     /**

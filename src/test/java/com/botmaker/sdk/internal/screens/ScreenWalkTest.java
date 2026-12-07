@@ -1065,6 +1065,21 @@ class ScreenWalkTest {
         assertEquals(Optional.empty(), walk.whereOn(frame, null), "a popup is no place on the map");
     }
 
+    /** A popup opened over another, both their markers shown: the one on top is said (Sword x Staff, 2026-12-07). */
+    @Test
+    void aPopupOpenedOverAnotherIsTheOneShown() {
+        Map<String, MapScreen> screens = new LinkedHashMap<>(screens());
+        screens.put("OFFER", screen(marks("offer"), Setup.named("Offer").back(click("close_x")).popup(), click("next")));
+        screens.put("REPLY", screen(marks("reply"), Setup.named("Reply").from(ref("OFFER", "next"))
+                .back(click("reply")).popup()));
+        Game game = new Game("HOME", ScreenGraph.of(screens));
+        game.popup = "OFFER";
+        game.shows.get("OFFER").add("reply");
+        ScreenWalk walk = new ScreenWalk(game.map, game, STEP_MS, null);
+
+        assertEquals(Optional.of("REPLY"), walk.popupOn(game.look().orElseThrow()));
+    }
+
     @Test
     void aWayThroughWhatComesAndGoesIsTakenOnlyWhileItShows() {
         Game game = new Game("HOME");

@@ -1255,8 +1255,8 @@ final class MapTools {
         if (constant.isEmpty()) return "";
         Markers now = graph.markers(constant.get());
         if (now.same(before)) return "";
-        Optional<MapAudit.Clash> clash = MapAudit.clash(services.resourcesDir(), MapAudit.confidence(services),
-                MapAudit.cuts(services, graph), graph, constant.get(), now);
+        Optional<MapAudit.Clash> clash = MapAudit.newClash(services.resourcesDir(), MapAudit.confidence(services),
+                MapAudit.cuts(services, graph), graph, constant.get(), now, before);
         if (clash.isEmpty()) return "";
         Optional<String> failed = FxCall.call(() -> ScreenBook.update(services, constant.get(),
                 s -> graph.toldBy(constant.get(), s, before)));
@@ -1938,16 +1938,21 @@ final class MapTools {
      * The field of {@code on} this try is: the key's, the picture's button (by any of its looks), or for a scroll the
      * strip over that picture by those notches, else the picture's untried button, which the scroll then stands for.
      */
-    private static Optional<String> held(MapScreen on, String picture, Combo key, int notches, ScreenGraph graph,
+    static Optional<String> held(MapScreen on, String picture, Combo key, int notches, ScreenGraph graph,
                                          String screen) {
         Map<String, Input> all = on.inputs();
         if (key != null) {
             return all.entrySet().stream().filter(e -> e.getValue() instanceof Hotkey h && h.presses(key))
                     .map(Map.Entry::getKey).findFirst();
         }
+        // A text field is clicked by its picture too: missed here, a second, plain button was recorded beside it
+        // (2026-12-07, Sword x Staff's name field).
         Optional<String> button = all.entrySet().stream()
-                .filter(e -> e.getValue() instanceof Button b && b.picture() != null
-                        && b.picture().id().equalsIgnoreCase(picture))
+                .filter(e -> switch (e.getValue()) {
+                    case Button b -> b.picture() != null && b.picture().id().equalsIgnoreCase(picture);
+                    case TextField t -> t.picture() != null && t.picture().id().equalsIgnoreCase(picture);
+                    default -> false;
+                })
                 .map(Map.Entry::getKey).findFirst();
         if (notches == 0) {
             // A button's other look is that button: clicking its badge copy tries the same input. Words, which have no
@@ -1966,7 +1971,7 @@ final class MapTools {
                 .filter(e -> e.getValue() instanceof Strip s
                         && s.members().stream().anyMatch(m -> m.id().equalsIgnoreCase(picture)))
                 .map(Map.Entry::getKey).findFirst()
-                .or(() -> button.filter(f -> !graph.tried(screen, f)));
+                .or(() -> button.filter(f -> all.get(f) instanceof Button && !graph.tried(screen, f)));
     }
 
     /**

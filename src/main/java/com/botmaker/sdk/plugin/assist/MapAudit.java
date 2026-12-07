@@ -65,6 +65,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.LongAdder;
 import java.util.function.Function;
 import java.util.function.IntPredicate;
+import java.util.stream.Collectors;
 
 /**
  * Whether each screen's shot shows what the screen names: its marker, and each input's and its way back's picture, at
@@ -371,6 +372,21 @@ public final class MapAudit {
     }
 
     /**
+     * {@link #clash} of {@code now}, unless {@code before}, the markers it replaces, showed on that screen's shot too:
+     * that shot holds {@code constant} itself (a dialogue's shot kept under it), and refusing the change would keep
+     * markers that clash there as much.
+     */
+    public static Optional<Clash> newClash(Path resources, double confidence, Map<String, FrameCut> cuts,
+                                           ScreenGraph graph, String constant, Markers now, Markers before) {
+        Optional<Clash> clash = clash(resources, confidence, cuts, graph, constant, now);
+        if (clash.isEmpty() || before.shown().isEmpty()) return clash;
+        Set<String> was = clashes(resources, confidence, cuts, graph, constant, before, Set.of(), Integer.MAX_VALUE,
+                screen -> shot(resources, screen)).stream().map(Clash::screen).collect(Collectors.toSet());
+        return clashes(resources, confidence, cuts, graph, constant, now, was, 1, screen -> shot(resources, screen))
+                .stream().findFirst();
+    }
+
+    /**
      * Every picture's cut, its place among them, as {@link #clash} looks near it, read on the FX thread: none while
      * Studio has no values or the FX thread does not answer (a dialog holds it).
      */
@@ -408,19 +424,28 @@ public final class MapAudit {
     private static Optional<Clash> clash(Path resources, double confidence, Map<String, FrameCut> cuts,
                                          ScreenGraph graph, String constant, Markers set,
                                          Function<MapScreen, Optional<BufferedImage>> shots) {
-        if (resources == null || !set.any()) return Optional.empty();
+        return clashes(resources, confidence, cuts, graph, constant, set, Set.of(), 1, shots).stream().findFirst();
+    }
+
+    /** Up to {@code most} screens {@code set} clashes with, in the map's order, {@code skip} not looked at. */
+    private static List<Clash> clashes(Path resources, double confidence, Map<String, FrameCut> cuts,
+                                       ScreenGraph graph, String constant, Markers set, Set<String> skip, int most,
+                                       Function<MapScreen, Optional<BufferedImage>> shots) {
+        List<Clash> clashes = new ArrayList<>();
+        if (resources == null || !set.any()) return clashes;
         // Told by no picture and no words that all show (a group any look of which tells it, an element): a shot alone
         // cannot say, and an empty set would be found on every one.
-        if (set.shown().isEmpty() && set.texts().isEmpty()) return Optional.empty();
+        if (set.shown().isEmpty() && set.texts().isEmpty()) return clashes;
         List<String> shown = files(resources, set.shown());
         List<String> absent = files(resources, set.absent());
-        if (shown.size() < set.shown().size()) return Optional.empty();
+        if (shown.size() < set.shown().size()) return clashes;
         List<Sought> sought = new ArrayList<>();
         shown.forEach(p -> sought.add(new Sought(p, true)));
         absent.forEach(p -> sought.add(new Sought(p, false)));
         for (Map.Entry<String, MapScreen> other : graph.screens().entrySet()) {
             String c = other.getKey();
-            if (c.equals(constant) || other.getValue().isPopup() || graph.dependsOn(c).contains(constant)) continue;
+            if (c.equals(constant) || skip.contains(c) || other.getValue().isPopup()
+                    || graph.dependsOn(c).contains(constant)) continue;
             Optional<List<Fit>> fitted = fitted(resources, confidence, cuts, sought, other.getValue(), shots);
             if (fitted.isEmpty()) continue;
             List<Fit> fits = fitted.get();
@@ -430,11 +455,12 @@ public final class MapAudit {
             if (all && none && set.texts().stream().allMatch(words -> shots.apply(other.getValue())
                     .flatMap(shot -> Reach.findText(words, shot, Reach::ocr,
                             (anchor, on) -> Frames.found(resources, confidence, anchor, on))).isPresent())) {
-                return Optional.of(new Clash(c, apart(resources, confidence, cuts, graph.screens().get(constant),
+                clashes.add(new Clash(c, apart(resources, confidence, cuts, graph.screens().get(constant),
                         other.getValue(), shots)));
+                if (clashes.size() >= most) return clashes;
             }
         }
-        return Optional.empty();
+        return clashes;
     }
 
     /** A picture as {@link #clash} looks for it: within {@link Reach#MARKER_MARGIN} of its place, or anywhere. */

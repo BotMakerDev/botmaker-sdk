@@ -189,12 +189,22 @@ record ToolReach(AgentContext context, Path resources, double confidence, Hands 
         return places(matched(pictures, frame, true));
     }
 
+    @Override
+    public List<Boolean> mayShowEach(List<ImageTemplate> pictures, BufferedImage frame) {
+        return matched(pictures, frame, false, confidence - ABSENT_SLACK).stream().map(Optional::isPresent).toList();
+    }
+
     private static List<Optional<Rect>> places(List<Optional<Found>> found) {
         return found.stream().map(at -> at.map(Found::place)).toList();
     }
 
     /** {@link #findEachScored}, each picture looked for within {@link #MARKER_MARGIN} of its place when {@code near}. */
     private List<Optional<Found>> matched(List<ImageTemplate> pictures, BufferedImage frame, boolean near) {
+        return matched(pictures, frame, near, confidence);
+    }
+
+    /** {@link #matched}, a picture found when it scores {@code bar} or more. */
+    private List<Optional<Found>> matched(List<ImageTemplate> pictures, BufferedImage frame, boolean near, double bar) {
         List<ImageTemplate> files = new ArrayList<>();
         try {
             for (ImageTemplate picture : pictures) {
@@ -208,8 +218,8 @@ record ToolReach(AgentContext context, Path resources, double confidence, Hands 
             int next = 0;
             for (ImageTemplate file : files) {
                 MatchResult best = file == null ? null : bests.get(next++);
-                found.add(best != null && clears(best) ? Optional.of(new Found(best.rect(), best.confidence()))
-                        : Optional.empty());
+                found.add(best != null && best.isFound() && best.confidence() >= bar
+                        ? Optional.of(new Found(best.rect(), best.confidence())) : Optional.empty());
             }
             return found;
         } finally {

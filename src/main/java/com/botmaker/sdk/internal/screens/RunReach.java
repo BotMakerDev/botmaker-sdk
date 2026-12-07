@@ -111,6 +111,13 @@ public final class RunReach implements Reach {
     }
 
     @Override
+    public List<Boolean> mayShowEach(List<ImageTemplate> pictures, BufferedImage frame) {
+        double may = BotSettings.current().confidence() - ABSENT_SLACK;
+        return ImageFinder.bestMatches(pictures, new StillSource(frame)).stream()
+                .map(best -> best.isFound() && best.confidence() >= may).toList();
+    }
+
+    @Override
     public List<Optional<Found>> findEachScored(List<ImageTemplate> pictures, BufferedImage frame) {
         double needs = BotSettings.current().confidence();
         List<Optional<Found>> found = new ArrayList<>(ImageFinder.bestMatches(pictures, new StillSource(frame)).stream()

@@ -152,6 +152,21 @@ public interface Reach {
     }
 
     /**
+     * How far under the run's confidence a picture still may show: a screen told apart by a picture it never shows is
+     * not told while that picture scores this close. A tutorial's shade over the whole screen dims Home's nav to 0.76,
+     * and Home read as the house view it never shows on (2026-12-07, Sword x Staff).
+     */
+    double ABSENT_SLACK = 0.15;
+
+    /**
+     * For each of {@code pictures}, whether it may show on {@code frame}: found, or scored within {@link #ABSENT_SLACK}
+     * of the confidence. An absent marker is away only when it is not. By default, whether it is found.
+     */
+    default List<Boolean> mayShowEach(List<ImageTemplate> pictures, BufferedImage frame) {
+        return findEach(pictures, frame).stream().map(Optional::isPresent).toList();
+    }
+
+    /**
      * How far from its cut place a marker is looked for, in the pixels of the frame it was cut from, scaled with the
      * frame: a title moves a few pixels at most.
      */

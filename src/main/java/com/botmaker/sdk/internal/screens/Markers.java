@@ -404,8 +404,11 @@ public record Markers(List<ImageTemplate> shown, List<ImageTemplate> absent, Lis
         List<ImageTemplate> looked = List.copyOf(markers.values());
         Map<String, Boolean> shownNear = looked.isEmpty() ? Map.of() : seen(markers,
                 near ? reach.findEachNear(looked, frame) : reach.findEach(looked, frame));
-        Map<String, Boolean> anywhere = absents.isEmpty() ? Map.of()
-                : seen(absents, reach.findEach(List.copyOf(absents.values()), frame));
+        // An absent picture is away only when it scores well under the confidence: a shade over the screen dims it.
+        List<Boolean> mayShow = absents.isEmpty() ? List.of() : reach.mayShowEach(List.copyOf(absents.values()), frame);
+        List<String> absentIds = new ArrayList<>(absents.keySet());
+        Map<String, Boolean> anywhere = new HashMap<>();
+        for (int i = 0; i < absentIds.size(); i++) anywhere.put(absentIds.get(i), mayShow.get(i));
         Map<Element, Boolean> inTree = new IdentityHashMap<>();
         Map<Element, Boolean> pickedInTree = new IdentityHashMap<>();
         // Words a read failed on are unknown: neither a marker that shows nor an absent one that is away.
