@@ -8,6 +8,7 @@ import com.botmaker.sdk.api.screens.Button;
 import com.botmaker.sdk.api.screens.Caption;
 import com.botmaker.sdk.api.screens.Do;
 import com.botmaker.sdk.api.screens.Element;
+import com.botmaker.sdk.api.screens.Group;
 import com.botmaker.sdk.api.screens.Input;
 import com.botmaker.sdk.api.screens.Inside;
 import com.botmaker.sdk.api.screens.Mark;
@@ -90,35 +91,76 @@ public record MapScreen(Setup setup, Map<String, Input> inputs, Map<String, Read
      * @throws IllegalStateException when its setup throws, so the bot's author sees why rather than a screen missing
      */
     public static MapScreen of(Screen screen) {
-        Map<String, Input> inputs = new LinkedHashMap<>();
-        Map<String, Readout> readouts = new LinkedHashMap<>();
-        Map<String, Mark> marks = new LinkedHashMap<>();
-        Map<String, Do> actions = new LinkedHashMap<>();
-        for (Field field : screen.getClass().getDeclaredFields()) {
-            int modifiers = field.getModifiers();
-            if (Modifier.isStatic(modifiers) || !Modifier.isPublic(modifiers)
-                    || !ScreenPart.class.isAssignableFrom(field.getType()) && field.getType() != Do.class) {
-                continue;
-            }
-            try {
-                switch (field.get(screen)) {
-                    case Input input -> inputs.put(field.getName(), input);
-                    case Readout readout -> readouts.put(field.getName(), readout);
-                    case Mark mark -> marks.put(field.getName(), mark);
-                    case Do action -> actions.put(field.getName(), action);
-                    case null, default -> {}
-                }
-            } catch (IllegalAccessException | LinkageError unreadable) {
-                // Not the bot's to read here: the screen lacks that field, and a walk through it says so.
-            }
-        }
+        return of(screen, Map.of());
+    }
+
+    /**
+     * {@code screen} as {@link #of(Screen)} reads it, each group its setup {@link Setup#has has} folded in after its own
+     * fields, in group then field order, under {@code <GROUP_CONSTANT>.<field>}: {@code groups} names each group's
+     * constant, by identity.
+     *
+     * @throws IllegalStateException when its setup throws, or has a group that is no constant of {@code groups} (an
+     *                               empty {@code groups} folds nothing)
+     */
+    public static MapScreen of(Screen screen, Map<Group, String> groups) {
+        Parts parts = Parts.of(screen);
         Setup setup;
         try {
             setup = screen.setup();
         } catch (RuntimeException failed) {
             throw new IllegalStateException(screen.getClass().getSimpleName() + ".setup() failed: " + failed, failed);
         }
-        return new MapScreen(setup, inputs, readouts, marks, actions);
+        Map<String, Input> inputs = new LinkedHashMap<>(parts.inputs());
+        Map<String, Readout> readouts = new LinkedHashMap<>(parts.readouts());
+        Map<String, Mark> marks = new LinkedHashMap<>(parts.marks());
+        for (Group group : setup.groups()) {
+            String constant = groups.get(group);
+            if (constant == null) {
+                // Read alone, by of(Screen), a screen folds nothing.
+                if (groups.isEmpty()) continue;
+                // A group built in the setup rather than held by a constant: its parts would have no name.
+                throw new IllegalStateException(screen.getClass().getSimpleName() + ".setup() has " + group
+                        + ", which is no static final constant of Screens.");
+            }
+            Parts its = Parts.of(group);
+            its.inputs().forEach((field, input) -> inputs.put(MapGroup.key(constant, field), input));
+            its.readouts().forEach((field, readout) -> readouts.put(MapGroup.key(constant, field), readout));
+            its.marks().forEach((field, mark) -> marks.put(MapGroup.key(constant, field), mark));
+        }
+        return new MapScreen(setup, inputs, readouts, marks, parts.actions());
+    }
+
+    /**
+     * The {@code public final} parts of a bot's screen or group object, by field name, in the order declared.
+     *
+     * @param actions what is done on it; a group has none
+     */
+    record Parts(Map<String, Input> inputs, Map<String, Readout> readouts, Map<String, Mark> marks,
+                 Map<String, Do> actions) {
+
+        static Parts of(Object owner) {
+            Parts parts = new Parts(new LinkedHashMap<>(), new LinkedHashMap<>(), new LinkedHashMap<>(),
+                    new LinkedHashMap<>());
+            for (Field field : owner.getClass().getDeclaredFields()) {
+                int modifiers = field.getModifiers();
+                if (Modifier.isStatic(modifiers) || !Modifier.isPublic(modifiers)
+                        || !ScreenPart.class.isAssignableFrom(field.getType()) && field.getType() != Do.class) {
+                    continue;
+                }
+                try {
+                    switch (field.get(owner)) {
+                        case Input input -> parts.inputs().put(field.getName(), input);
+                        case Readout readout -> parts.readouts().put(field.getName(), readout);
+                        case Mark mark -> parts.marks().put(field.getName(), mark);
+                        case Do action -> parts.actions().put(field.getName(), action);
+                        case null, default -> {}
+                    }
+                } catch (IllegalAccessException | LinkageError unreadable) {
+                    // Not the bot's to read here: the screen lacks that field, and a walk through it says so.
+                }
+            }
+            return parts;
+        }
     }
 
     public String name() {

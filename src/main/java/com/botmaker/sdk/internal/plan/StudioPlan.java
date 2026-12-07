@@ -58,7 +58,7 @@ public record StudioPlan(Plan plan, ScreenGraph map, Map<Goal, String> names) {
         Plan tiers = new Plan(plan.tiers().stream()
                 .map(tier -> new Plan.Tier(tier.goals().stream().map(goal -> goal(goal, resolved, names)).toList()))
                 .toList());
-        return new StudioPlan(tiers, ScreenGraph.of(screens), names);
+        return new StudioPlan(tiers, ScreenGraph.of(screens, map.groups()), names);
     }
 
     /** {@code goal}'s constant: its name, else what its reference names, else empty. */

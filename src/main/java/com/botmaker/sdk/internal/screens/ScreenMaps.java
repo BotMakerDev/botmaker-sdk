@@ -5,6 +5,7 @@ package com.botmaker.sdk.internal.screens;
 
 import com.botmaker.sdk.api.console.Debug;
 import com.botmaker.sdk.api.screens.Button;
+import com.botmaker.sdk.api.screens.Group;
 import com.botmaker.sdk.api.screens.Screen;
 import com.botmaker.sdk.api.vision.ImageTemplate;
 import com.botmaker.sdk.internal.emulator.LayerWatch;
@@ -148,23 +149,30 @@ public final class ScreenMaps {
 
     /**
      * {@code holder}'s {@code static final} {@link Screen} constants, in the order it declares them, each read once
-     * every constant is set: a setup names any screen's inputs.
+     * every constant is set: a setup names any screen's inputs. Its {@link Group} constants beside them are read too,
+     * and each screen holds the parts of the groups it has.
      */
     public static ScreenGraph read(Class<?> holder) {
         Map<String, Screen> screens = new LinkedHashMap<>();
+        Map<String, Group> groups = new LinkedHashMap<>();
         for (Field field : holder.getDeclaredFields()) {
             int modifiers = field.getModifiers();
-            if (!Screen.class.isAssignableFrom(field.getType()) || !Modifier.isStatic(modifiers)
+            boolean screen = Screen.class.isAssignableFrom(field.getType());
+            if (!screen && !Group.class.isAssignableFrom(field.getType()) || !Modifier.isStatic(modifiers)
                     || !Modifier.isFinal(modifiers)) {
                 continue;
             }
             try {
-                if (field.get(null) instanceof Screen screen) screens.put(field.getName(), screen);
+                switch (field.get(null)) {
+                    case Screen s -> screens.put(field.getName(), s);
+                    case Group g -> groups.put(field.getName(), g);
+                    case null, default -> {}
+                }
             } catch (IllegalAccessException | LinkageError unreadable) {
-                // Not the bot's to read here: the map lacks that screen, and a walk to it says so.
+                // Not the bot's to read here: the map lacks that screen or group, and a walk to it says so.
             }
         }
-        return ScreenGraph.ofScreens(screens).withClose(close(holder));
+        return ScreenGraph.ofScreens(screens, groups).withClose(close(holder));
     }
 
     /**

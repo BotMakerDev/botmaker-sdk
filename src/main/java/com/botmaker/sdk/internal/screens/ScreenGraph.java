@@ -7,6 +7,7 @@ import com.botmaker.sdk.api.screens.Button;
 import com.botmaker.sdk.api.screens.Custom;
 import com.botmaker.sdk.api.input.Key;
 import com.botmaker.sdk.api.screens.Do;
+import com.botmaker.sdk.api.screens.Group;
 import com.botmaker.sdk.api.screens.Hotkey;
 import com.botmaker.sdk.api.screens.Input;
 import com.botmaker.sdk.api.screens.Look;
@@ -106,6 +107,8 @@ public final class ScreenGraph {
     public record Lead(Pick pick, ButtonState state, BooleanSupplier when, String to) {}
 
     private final Map<String, MapScreen> screens;
+    /** The groups many screens show, by constant; each screen holds its groups' parts already. */
+    private final Map<String, MapGroup> groups;
     /** The bot's own screens by the constant holding each, at run time; empty for a map read by Studio's tools. */
     private final Map<Screen, String> instances;
     /**
@@ -121,15 +124,26 @@ public final class ScreenGraph {
     /** The picture name of the game's usual close button, the one a way back with no input clicks: Firestone's. */
     public static final String CLOSE = "close_x";
 
-    private ScreenGraph(Map<String, MapScreen> screens, Map<Screen, String> instances, Button close) {
+    private ScreenGraph(Map<String, MapScreen> screens, Map<String, MapGroup> groups, Map<Screen, String> instances,
+                        Button close) {
         this.screens = Collections.unmodifiableMap(new LinkedHashMap<>(screens));
+        this.groups = Collections.unmodifiableMap(new LinkedHashMap<>(groups));
         this.instances = instances;
         this.close = close;
     }
 
     /** The graph of {@code screens}, constant name to screen, in the order the bot declares them. */
     public static ScreenGraph of(Map<String, MapScreen> screens) {
-        return new ScreenGraph(screens == null ? Map.of() : screens, Map.of(), null);
+        return of(screens, Map.of());
+    }
+
+    /**
+     * The graph of {@code screens} and {@code groups}, constant name to each, in the order the bot declares them; each
+     * screen holds its groups' parts already ({@link MapScreen#of(Screen, Map)}).
+     */
+    public static ScreenGraph of(Map<String, MapScreen> screens, Map<String, MapGroup> groups) {
+        return new ScreenGraph(screens == null ? Map.of() : screens, groups == null ? Map.of() : groups, Map.of(),
+                null);
     }
 
     /**
@@ -137,7 +151,23 @@ public final class ScreenGraph {
      * and the assistant's, takes its close button from here, so the two never disagree on one map.
      */
     public ScreenGraph withClose(Button close) {
-        return new ScreenGraph(screens, instances, close);
+        return new ScreenGraph(screens, groups, instances, close);
+    }
+
+    /** The map's groups, constant name to group, in the order the bot declares them; empty for a map with none. */
+    public Map<String, MapGroup> groups() {
+        return groups;
+    }
+
+    /**
+     * The group constant the part {@code key} of the screen {@code constant} comes from: {@code NAV_BAR} for
+     * {@code NAV_BAR.character} on a screen that has that group; empty for a screen's own field, or none.
+     */
+    public Optional<String> groupOf(String constant, String key) {
+        String group = MapGroup.constantOf(key);
+        if (group == null || !groups.containsKey(group)) return Optional.empty();
+        return screen(constant).filter(s -> s.inputs().containsKey(key) || s.marks().containsKey(key)
+                || s.readouts().containsKey(key)).map(s -> group);
     }
 
     /** The game's usual close button, set by {@link #withClose}; null when the bot has none. */
@@ -147,13 +177,27 @@ public final class ScreenGraph {
 
     /** The graph of the bot's own {@code screens}, constant name to screen, in the order the bot declares them. */
     public static ScreenGraph ofScreens(Map<String, Screen> screens) {
+        return ofScreens(screens, Map.of());
+    }
+
+    /**
+     * The graph of the bot's own {@code screens} and {@code groups}, constant name to each, in the order the bot
+     * declares them; each screen folds in the parts of the groups it has.
+     */
+    public static ScreenGraph ofScreens(Map<String, Screen> screens, Map<String, Group> groups) {
+        Map<Group, String> named = new IdentityHashMap<>();
+        Map<String, MapGroup> readGroups = new LinkedHashMap<>();
+        groups.forEach((constant, group) -> {
+            // One group held by two constants is the first one's: a second name would split its screens.
+            if (named.putIfAbsent(group, constant) == null) readGroups.put(constant, MapGroup.of(group));
+        });
         Map<String, MapScreen> read = new LinkedHashMap<>();
         Map<Screen, String> instances = new IdentityHashMap<>();
         screens.forEach((constant, screen) -> {
-            read.put(constant, MapScreen.of(screen));
+            read.put(constant, MapScreen.of(screen, named));
             instances.put(screen, constant);
         });
-        return new ScreenGraph(read, Collections.unmodifiableMap(instances), null);
+        return new ScreenGraph(read, readGroups, Collections.unmodifiableMap(instances), null);
     }
 
     public Map<String, MapScreen> screens() {

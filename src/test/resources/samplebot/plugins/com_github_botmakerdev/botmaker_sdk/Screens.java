@@ -17,6 +17,8 @@ import com.botmaker.sdk.api.screens.Condition;
 import com.botmaker.sdk.api.screens.Custom;
 import com.botmaker.sdk.api.screens.Do;
 import com.botmaker.sdk.api.screens.Gesture;
+import com.botmaker.sdk.api.screens.Group;
+import com.botmaker.sdk.api.screens.GroupSetup;
 import com.botmaker.sdk.api.screens.Inside;
 import com.botmaker.sdk.api.screens.Look;
 import com.botmaker.sdk.api.screens.Mark;
@@ -30,6 +32,7 @@ import com.botmaker.sdk.api.screens.Scrolling;
 import com.botmaker.sdk.api.screens.Setup;
 import com.botmaker.sdk.api.screens.TextField;
 import com.botmaker.sdk.api.screens.ShapeField;
+import com.botmaker.sdk.api.screens.State;
 import com.botmaker.sdk.api.signin.Refusal;
 import com.botmaker.sdk.api.text.DigitSet;
 
@@ -119,7 +122,18 @@ public final class Screens {
 
         @Override
         public Setup setup() {
-            return Setup.named("Settings").from(HOME.collect).allCut();
+            return Setup.named("Settings").from(HOME.collect).allCut().has(List.of(NAV_BAR)).selected(NAV_BAR.home);
+        }
+    }
+
+    public static final class NavBar extends Group {
+        public final Button home = Button.of(Pictures.GOLD_ICON)
+                .looks(List.of(Look.of(Pictures.COLLECT_BADGE, State.SELECTED)));
+        public final Mark bar = Mark.of(Pictures.BAG);
+
+        @Override
+        public GroupSetup setup() {
+            return GroupSetup.named("Nav bar").back(NAV_BAR.home).notes("Shown under every page.");
         }
     }
 
@@ -142,6 +156,7 @@ public final class Screens {
     public static final Shop SHOP = new Shop();
     public static final Items ITEMS = new Items();
     public static final Settings SETTINGS = new Settings();
+    public static final NavBar NAV_BAR = new NavBar();
     public static final CheckPhone CHECK_PHONE = new CheckPhone();
     public static final WrongPassword WRONG_PASSWORD = new WrongPassword();
 

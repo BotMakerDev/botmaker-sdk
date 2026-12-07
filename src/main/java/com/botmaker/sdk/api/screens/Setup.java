@@ -10,6 +10,7 @@ import com.botmaker.sdk.api.signin.Refusal;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.function.BooleanSupplier;
 
 /**
@@ -63,9 +64,11 @@ import java.util.function.BooleanSupplier;
  * @param route    a website's page: the path pattern it is at, {@code "/case-studies/{slug}"}; null for a screen of
  *                 no website (2026-11-18, spec {@code 2026-11-18-web-discovery-design.md})
  * @param examples paths its route was seen at, at most {@value #EXAMPLES}; a walk opens the first to reach it
+ * @param groups   the {@link Group}s it shows, in order, whose parts are its parts too (2026-12-07)
+ * @param selected the button of one of its groups selected on it, which tells it; null for none
  */
 public record Setup(String name, Kind kind, Ways access, List<ScreenVariant> variants, RunBehaviour run,
-                    ExploreNotes explore, String route, List<String> examples) {
+                    ExploreNotes explore, String route, List<String> examples, List<Group> groups, Input selected) {
 
     /** How many of its route's pages a screen keeps ({@link #examples}). */
     public static final int EXAMPLES = 3;
@@ -84,11 +87,13 @@ public record Setup(String name, Kind kind, Ways access, List<ScreenVariant> var
         explore = explore == null ? ExploreNotes.NONE : explore;
         route = route == null || route.isBlank() ? null : route.strip();
         examples = examples == null ? List.of() : List.copyOf(examples.subList(0, Math.min(EXAMPLES, examples.size())));
+        groups = groups == null ? List.of() : groups.stream().filter(Objects::nonNull).distinct().toList();
     }
 
     /** A screen called {@code name}, nothing known of it yet. */
     public static Setup named(String name) {
-        return new Setup(name, Kind.PAGE, Ways.NONE, List.of(), RunBehaviour.NONE, ExploreNotes.NONE, null, List.of());
+        return new Setup(name, Kind.PAGE, Ways.NONE, List.of(), RunBehaviour.NONE, ExploreNotes.NONE, null, List.of(),
+                List.of(), null);
     }
 
     // ---- derived readers: what a flat record answered ----
@@ -216,24 +221,40 @@ public record Setup(String name, Kind kind, Ways access, List<ScreenVariant> var
     // ---- chain ----
 
     private Setup with(Kind kind) {
-        return new Setup(name, kind, access, variants, run, explore, route, examples);
+        return new Setup(name, kind, access, variants, run, explore, route, examples, groups, selected);
     }
 
     private Setup with(Ways access) {
-        return new Setup(name, kind, access, variants, run, explore, route, examples);
+        return new Setup(name, kind, access, variants, run, explore, route, examples, groups, selected);
     }
 
     private Setup with(RunBehaviour run) {
-        return new Setup(name, kind, access, variants, run, explore, route, examples);
+        return new Setup(name, kind, access, variants, run, explore, route, examples, groups, selected);
     }
 
     private Setup with(ExploreNotes explore) {
-        return new Setup(name, kind, access, variants, run, explore, route, examples);
+        return new Setup(name, kind, access, variants, run, explore, route, examples, groups, selected);
     }
 
     /** This screen, the game showing it as {@code name}. */
     public Setup name(String name) {
-        return new Setup(name, kind, access, variants, run, explore, route, examples);
+        return new Setup(name, kind, access, variants, run, explore, route, examples, groups, selected);
+    }
+
+    /**
+     * This screen, showing each of {@code groups}, in order: {@code .has(List.of(NAV_BAR))}. Their parts are its parts
+     * too, named {@code NAV_BAR.character}.
+     */
+    public Setup has(List<Group> groups) {
+        return new Setup(name, kind, access, variants, run, explore, route, examples, groups, selected);
+    }
+
+    /**
+     * This screen, {@code tab} selected on it: a button of one of its groups, whose {@link State#SELECTED} look tells
+     * it, {@code .selected(NAV_BAR.home)}; null for none.
+     */
+    public Setup selected(Input tab) {
+        return new Setup(name, kind, access, variants, run, explore, route, examples, groups, tab);
     }
 
     /** This screen, made known through {@code via}, an input of another screen: {@code HOME.market}. */
@@ -291,7 +312,7 @@ public record Setup(String name, Kind kind, Ways access, List<ScreenVariant> var
     /** This screen, looking as each of {@code variants} at times. */
     @Link
     public Setup variants(List<ScreenVariant> variants) {
-        return new Setup(name, kind, access, variants, run, explore, route, examples);
+        return new Setup(name, kind, access, variants, run, explore, route, examples, groups, selected);
     }
 
     /** This screen, opening on its own: a reward, a level up, an offer. It is no start screen, panel or tab then. */
@@ -520,7 +541,7 @@ public record Setup(String name, Kind kind, Ways access, List<ScreenVariant> var
      */
     @Link
     public Setup route(String pattern) {
-        return new Setup(name, kind, access, variants, run, explore, pattern, examples);
+        return new Setup(name, kind, access, variants, run, explore, pattern, examples, groups, selected);
     }
 
     /**
@@ -529,7 +550,7 @@ public record Setup(String name, Kind kind, Ways access, List<ScreenVariant> var
      */
     @Link
     public Setup examples(List<String> paths) {
-        return new Setup(name, kind, access, variants, run, explore, route, paths);
+        return new Setup(name, kind, access, variants, run, explore, route, paths, groups, selected);
     }
 
     /** Whether its setup tells it: a tab, by its button picked, or a website's page, by its route. Its parts tell it too. */
