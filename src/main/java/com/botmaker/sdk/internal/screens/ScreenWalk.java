@@ -205,26 +205,27 @@ public final class ScreenWalk {
     /**
      * How long {@link #go} is given to {@code target} from {@code near}: twice the time the map's shortest way from it
      * gives its steps ({@link #waitMs}) and the settle of each press done on sight on the way, then a step for each
-     * replan and for each popup closed, on top. Where the game is is not known ({@code near} null or not in the map),
-     * or no way leads there: a step for each screen of the map, and the start's load.
+     * replan and for each popup closed, and the longest load of the map ({@link #longestLoadMs}), on top. Where the game
+     * is is not known ({@code near} null or not in the map), or no way leads there: a step for each screen of the map.
      */
-    /**
-     * The longest load of a screen another follows on its own, the start's included: where the walk began is not known,
-     * so any loading screen may lie on its way (Sword x Staff's Startup loading, 600 s, past Consent).
-     */
-    private long longestLoadMs() {
-        return graph.screens().keySet().stream()
-                .filter(screen -> graph.start().filter(screen::equals).isPresent() || !graph.followers(screen).isEmpty())
-                .mapToLong(graph::loadMs).max().orElse(0L);
-    }
-
     long walkMs(String target, String near) {
         Optional<List<ScreenGraph.Edge>> path = near != null && graph.screens().containsKey(near)
                 ? graph.pathTo(near, target, e -> true) : Optional.empty();
         long steps = path.map(edges -> edges.stream()
                         .mapToLong(edge -> waitMs(edge) + onSightOn(edge.to()) * Wait.SETTLE_MS).sum())
-                .orElse(stepMs * graph.screens().size() + longestLoadMs());
-        return 2 * steps + stepMs * (MOST_REPLANS + MOST_POPUPS);
+                .orElse(stepMs * graph.screens().size());
+        return 2 * steps + stepMs * (MOST_REPLANS + MOST_POPUPS) + longestLoadMs();
+    }
+
+    /**
+     * The longest load of a screen another follows on its own, the start's included. A walk may meet any loading
+     * screen, on its way or off it: Sword x Staff's Consent confirm is planned straight to Title, and the game shows
+     * Startup loading (600 s) first.
+     */
+    private long longestLoadMs() {
+        return graph.screens().keySet().stream()
+                .filter(screen -> graph.start().filter(screen::equals).isPresent() || !graph.followers(screen).isEmpty())
+                .mapToLong(graph::loadMs).max().orElse(0L);
     }
 
     /** How many of {@code constant}'s actions are done on sight: each may be pressed, and settled, as a walk passes. */

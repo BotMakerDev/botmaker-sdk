@@ -1799,6 +1799,27 @@ class ScreenWalkTest {
         assertTrue(result.arrived(), result.why());
     }
 
+    /**
+     * A press planned to reach the target at once may show a loading screen first, its whole load given: Sword x
+     * Staff's Title is also reached by Consent's confirm, and the walk planned that one step (2026-12-08).
+     */
+    @Test
+    void aLoadingScreenOffThePlannedWayIsGivenItsWholeLoad() {
+        Map<String, MapScreen> screens = new LinkedHashMap<>();
+        screens.put("CONSENT", screen(marks("consent"), Setup.named("Consent").start(), click("ok")));
+        screens.put("LOADING", screen(marks("loading"), Setup.named("Startup loading").from(ref("CONSENT", "ok"))
+                .loads(Duration.ofSeconds(600))));
+        screens.put("TITLE", screen(marks("title"), Setup.named("Title").after(BotConstants.screen("LOADING"))
+                .alsoFrom(List.of(Way.of(ref("CONSENT", "ok"))))));
+        Game game = new Game("CONSENT", ScreenGraph.of(screens));
+        game.leads.put("CONSENT click ok", "LOADING");
+        game.timeline.put(300_000L, "TITLE");
+
+        ScreenWalk.Result result = new ScreenWalk(game.map, game, STEP_MS, s -> { }).go("TITLE", "CONSENT");
+
+        assertTrue(result.arrived(), result.why());
+    }
+
     /** A walk through a screen only the user answers ends on it, so whoever walks can ask them. */
     @Test
     void aWalkHandsBackOnAScreenThatNeedsTheUser() {

@@ -19,10 +19,10 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
-- **A walk gives a loading screen its whole load** (2026-12-08): a walk that did not know where it began gave
-  itself the start screen's load and a step per screen, and that deadline cut every later wait. Sword x Staff's
-  Startup loading, past Consent, may take 600 s and was called stuck after 75 s. Such a walk now counts the longest
-  load of any screen another follows on its own.
+- **A walk gives a loading screen its whole load** (2026-12-08): a walk's deadline counted only the loads on the
+  way it planned, and it cut every later wait. Sword x Staff's Consent confirm is planned straight to Title, the game
+  shows Startup loading (up to 600 s) first, and the walk called it stuck after 75 s. Every walk's deadline now counts
+  the longest load of any screen another follows on its own.
 - **A walk no longer spins on a map whose screens lead back to each other** (2026-12-08): asking whether one
   screen stands above another climbed each screen's parent until it met one of the two. Screens whose parents lead
   back to each other (two tabs of a bar, each opened by its own) made that climb endless, and the setup walk burned
