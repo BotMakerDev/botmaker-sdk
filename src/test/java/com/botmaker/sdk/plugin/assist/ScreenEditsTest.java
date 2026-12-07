@@ -5,13 +5,17 @@ package com.botmaker.sdk.plugin.assist;
 
 import com.botmaker.sdk.api.screens.Element;
 import com.botmaker.sdk.api.vision.ImageTemplate;
+import com.botmaker.sdk.internal.screens.GroupFixtures;
+import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.Markers;
+import com.botmaker.sdk.internal.screens.ScreenMaps;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -55,5 +59,16 @@ class ScreenEditsTest {
 
         assertEquals("WIFI_TITLE", MapEdits.elementName(" Elements.WIFI_TITLE "));
         assertEquals("WIFI_TITLE", MapEdits.elementName("WIFI_TITLE"));
+    }
+
+    /** A screen told by its selected tab is said so, never by each look of its group's tabs (spec 2026-12-07). */
+    @Test
+    void aSelectedTabIsNamedNotItsGroupsLooks() {
+        MapScreen home = ScreenMaps.read(GroupFixtures.Bar.class).screen("HOME").orElseThrow();
+
+        String said = ScreenEdits.toldSaid(home, Markers.of(home));
+
+        assertEquals("its selected tab NAV_BAR.home", said);
+        assertFalse(ScreenEdits.ownMarkers(home, Markers.of(home)).any(), "its tab's looks are the tab's");
     }
 }

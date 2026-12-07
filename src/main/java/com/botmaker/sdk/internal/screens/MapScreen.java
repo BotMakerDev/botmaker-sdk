@@ -244,6 +244,18 @@ public record MapScreen(Setup setup, Map<String, Input> inputs, Map<String, Read
         return new MapScreen(setup, in, read, marked, actions);
     }
 
+    /** This screen with its own parts only: none of a group's, folded in under {@code NAV_BAR.home}. */
+    public MapScreen own() {
+        Predicate<String> mine = key -> MapGroup.constantOf(key) == null;
+        Map<String, Input> in = new LinkedHashMap<>();
+        Map<String, Readout> read = new LinkedHashMap<>();
+        Map<String, Mark> marked = new LinkedHashMap<>();
+        inputs.forEach((key, input) -> { if (mine.test(key)) in.put(key, input); });
+        readouts.forEach((key, readout) -> { if (mine.test(key)) read.put(key, readout); });
+        marks.forEach((key, mark) -> { if (mine.test(key)) marked.put(key, mark); });
+        return new MapScreen(setup, in, read, marked, actions);
+    }
+
     public List<ScreenVariant> variants() {
         return setup.variants();
     }

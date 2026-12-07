@@ -1317,9 +1317,13 @@ final class MapTools {
                             + "it first.";
                 }
                 Markers now = marker ? marked(set, mark, cut) : set;
-                if (marker && now.same(set)) return " " + at.name() + " is told by " + set.said() + " already.";
-                // A set replaced by one picture is said: it loses what told the screen apart.
-                String was = mark == Mark.SET && set.any() ? set.ids() : null;
+                if (marker && now.same(set)) {
+                    return " " + at.name() + " is told by " + ScreenEdits.toldSaid(screen, set) + " already.";
+                }
+                // A set replaced by one picture is said: it loses what told the screen apart. Its selected tab's looks
+                // stay the tab's, so they are none of what it loses.
+                Markers own = ScreenEdits.ownMarkers(screen, set);
+                String was = mark == Mark.SET && own.any() ? own.ids() : null;
                 Optional<String> lookOf = screen.inputs().entrySet().stream()
                         .filter(e -> e.getValue() instanceof Button b && b.looks().stream()
                                 .anyMatch(v -> v.picture().id().equals(cut.id())))
@@ -1343,8 +1347,10 @@ final class MapTools {
                 String popup = at.popup() ? "; a popup now, apart from the map's tree, closed on the way" : "";
                 return " Noted in " + at.name() + (mark == Mark.SET ? " as its marker" + (was == null || was.equals(
                         cut.id()) ? "" : ", in place of " + was + " (marker add adds to the set instead)") + popup + "."
-                        : mark == Mark.ADD ? " as one of its markers, told by " + now.said() + popup + "."
-                        : mark == Mark.ABSENT ? " as a picture it never shows, told by " + now.said() + "."
+                        : mark == Mark.ADD ? " as one of its markers, told by " + ScreenEdits.toldSaid(screen, now)
+                        + popup + "."
+                        : mark == Mark.ABSENT ? " as a picture it never shows, told by "
+                        + ScreenEdits.toldSaid(screen, now) + "."
                         : back ? " as its way back." : sometimes ? " as an input that comes and goes: "
                         + "try_input it while it shows." : " as untried: try_input it before leaving " + at.name() + ".");
             });

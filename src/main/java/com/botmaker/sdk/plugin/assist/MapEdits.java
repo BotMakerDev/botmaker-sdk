@@ -381,6 +381,42 @@ final class MapEdits {
             implements Edit {
     }
 
+    @Describe("a group of what many screens show alike, as Groups.X")
+    record NewGroup(@Describe("Nav bar") String name) implements Edit {
+        @Override
+        public String screen() {
+            return null;
+        }
+    }
+
+    @Describe("picture, each screen's own field, made group's field; refs follow")
+    record Lift(String picture, String group, @Describe(value = "home", optional = true) String field) implements Edit {
+        @Override
+        public String screen() {
+            return null;
+        }
+    }
+
+    @Describe("screen shows group")
+    record HasGroup(String screen, String group) implements Edit {
+    }
+
+    @Describe("screen shows group no more")
+    record DropGroup(String screen, String group) implements Edit {
+    }
+
+    @Describe("screen's selected tab, a group part telling it; none clears")
+    record Selected(String screen, @Describe(value = "", optional = true) String picture) implements Edit {
+    }
+
+    @Describe("group's way back, for screens without one; none clears")
+    record GroupBack(String group, @Describe(value = "", optional = true) String picture) implements Edit {
+        @Override
+        public String screen() {
+            return null;
+        }
+    }
+
     static final List<AssistantTool<?>> TOOLS = List.of(
             ToolTiming.actions("edit_map", "Fixes the bot's Screens when try_input recorded wrong or the game "
                     + "changed", Edit.class,
@@ -413,6 +449,11 @@ final class MapEdits {
                 return FxCall.call(() -> said(Versions.learn(context.services(), learn.fit(), state.orElse(null))));
             }
             if (edit instanceof AddFact fact) return FxCall.call(() -> addFact(fact, context.services()));
+            // A group's write may change no screen (new_group, group_back): answered as said.
+            if (edit instanceof NewGroup || edit instanceof Lift || edit instanceof HasGroup
+                    || edit instanceof DropGroup || edit instanceof Selected || edit instanceof GroupBack) {
+                return FxCall.call(() -> ofGroups(edit, context.services()));
+            }
             return FxCall.call(() -> {
                 ScreenGraph before = ScreenBook.read(context.services());
                 AgentReply reply = edited(edit, context);
@@ -582,7 +623,33 @@ final class MapEdits {
             case Group group -> said(grouped(context, screen, on, group));
             case Link link -> said(ScreenEdits.link(services, screen, on, link.picture(),
                     link.after() == null ? List.of() : link.after()));
+            case NewGroup ignored -> ofGroups(edit, services);
+            case Lift ignored -> ofGroups(edit, services);
+            case HasGroup ignored -> ofGroups(edit, services);
+            case DropGroup ignored -> ofGroups(edit, services);
+            case Selected ignored -> ofGroups(edit, services);
+            case GroupBack ignored -> ofGroups(edit, services);
         };
+    }
+
+    /** An edit of the bot's groups ({@link GroupEdits}), its screen found first when it names one. On the FX thread. */
+    private static AgentReply ofGroups(Edit edit, StudioServices services) {
+        Optional<String> screen = Optional.empty();
+        if (edit instanceof HasGroup || edit instanceof DropGroup || edit instanceof Selected) {
+            screen = ScreenBook.find(ScreenBook.read(services), edit.screen());
+            if (screen.isEmpty()) {
+                return AgentReply.refused("No screen " + edit.screen() + " in the bot's Screens. Nothing was written.");
+            }
+        }
+        return said(switch (edit) {
+            case NewGroup made -> GroupEdits.newGroup(services, made.name());
+            case Lift lift -> GroupEdits.lift(services, lift.picture(), lift.group(), lift.field());
+            case HasGroup has -> GroupEdits.hasGroup(services, screen.orElseThrow(), has.group(), true);
+            case DropGroup drop -> GroupEdits.hasGroup(services, screen.orElseThrow(), drop.group(), false);
+            case Selected tab -> GroupEdits.selected(services, screen.orElseThrow(), tab.picture());
+            case GroupBack back -> GroupEdits.groupBack(services, back.group(), back.picture());
+            default -> throw new IllegalArgumentException("no group edit: " + edit);
+        });
     }
 
     /**

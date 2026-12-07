@@ -33,6 +33,7 @@ import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Predicate;
@@ -204,7 +205,16 @@ public final class ScreenMapRead {
      */
     public static Optional<String> write(PluginValues values, String constant, MapScreen was, MapScreen now) {
         try {
-            return written(values, constant, was, now);
+            // A group's parts are the group's fields, never the screen's: Groups.java holds them (2026-12-07). An edit
+            // of one through a screen is refused rather than dropped unsaid.
+            Optional<String> part = Stream.of(was.inputs().keySet(), now.inputs().keySet()).flatMap(Set::stream)
+                    .filter(key -> MapGroup.constantOf(key) != null)
+                    .filter(key -> !Objects.equals(was.inputs().get(key), now.inputs().get(key))).findFirst();
+            if (part.isPresent()) {
+                return Optional.of(part.get() + " is the group's, kept in Groups.java: edit the group, not "
+                        + constant + ".");
+            }
+            return written(values, constant, was.own(), now.own());
         } finally {
             forget();
         }

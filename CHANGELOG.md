@@ -33,7 +33,12 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
   groups: one of the two goes. The editor reads `Groups.java` as its own set (`@SdkValue(GROUPS)`), so the 🗺
   Screens window, the screen pickers and every assistant tool see each screen with its groups' parts, as a run does;
   `read_map` says on each screen line `has Nav bar [NAV_BAR], selected home` and lists each group once, with its
-  parts, the screens that show it and its back.
+  parts, the screens that show it and its back. `edit_map` makes and fills groups: `new_group` adds a class to
+  `Groups.java`; `lift` takes a picture off every screen showing it as a field of its own into the group, gives each
+  of them the group, and points every way, way back, selected tab and look at the group's field, refused with nothing
+  written while code outside `Screens.java` names one of those fields; `has_group` and `drop_group` give a screen a
+  group or take it off; `selected` names a screen's tab; `group_back` gives a group its way back. Writing a grouped
+  screen writes only its own fields, and a marker edit on it names its selected tab rather than each look of the bar.
 - **The assistant tool budget is proportional** (2026-12-07, the user's call): `SdkToolBudgetTest` holds the guide
   under 3,500 characters and the tools under 1,350 each on average, so a new tool brings its own share and only
   wording grown past it fails; the single ceiling was raised by hand eleven times.

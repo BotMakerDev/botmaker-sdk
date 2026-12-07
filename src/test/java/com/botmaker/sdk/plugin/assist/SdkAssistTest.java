@@ -35,6 +35,8 @@ import com.botmaker.sdk.api.geometry.Rect;
 import com.botmaker.sdk.api.geometry.Size;
 import com.botmaker.sdk.api.screens.Axes;
 import com.botmaker.sdk.api.screens.Button;
+import com.botmaker.sdk.api.screens.Group;
+import com.botmaker.sdk.api.screens.GroupSetup;
 import com.botmaker.sdk.api.screens.Do;
 import com.botmaker.sdk.internal.bot.SdkValues;
 import com.botmaker.sdk.api.screens.Custom;
@@ -2246,6 +2248,115 @@ class SdkAssistTest {
         return screen(constant).inputs().get(field);
     }
 
+    // ── groups (spec 2026-12-07) ──────────────────────────────────────────────────────────────────────────
+
+    private static final ImageTemplate NAV_HOME = new ImageTemplate("images/nav_home.png");
+    private static final ImageTemplate NAV_CLOSE = new ImageTemplate("images/nav_close.png");
+    private static final Group NAV_BAR = BotConstants.group("NAV_BAR");
+
+    /** Home, Character and World, each with the nav bar's home button as a field of its own; World leaves by it. */
+    private void threeScreensWithTheBar() {
+        put("HOME", new MapScreen(Setup.named("Home"), Map.of("navHome", Button.of(NAV_HOME))));
+        put("CHARACTER", new MapScreen(Setup.named("Character"), Map.of("navHome", Button.of(NAV_HOME).tried(),
+                "navClose", Button.of(NAV_CLOSE))));
+        put("WORLD", new MapScreen(Setup.named("World").back(BotConstants.input("WORLD", "navHome")),
+                Map.of("navHome", Button.of(NAV_HOME))));
+        assertFalse(run("edit_map", "action", "new_group", "name", "Nav bar").isRefused());
+    }
+
+    @Test
+    void newGroupMakesItsClassInGroups() {
+        assertTrue(text(run("edit_map", "action", "new_group", "name", "Nav bar")).contains("Groups.NAV_BAR made"));
+        assertEquals(GroupSetup.named("Nav bar"), host.set("groups").get("NAV_BAR").value());
+        assertTrue(run("edit_map", "action", "new_group", "name", "nav bar").isRefused(), "called so already");
+    }
+
+    @Test
+    void liftMovesAPictureFromEveryScreenIntoTheGroup() {
+        threeScreensWithTheBar();
+
+        String said = text(run("edit_map", "action", "lift", "picture", "nav_home", "group", "Nav bar",
+                "field", "home"));
+
+        assertTrue(said.startsWith("Lifted nav_home into Groups.NAV_BAR.home"), said);
+        assertEquals(Button.of(NAV_HOME).tried(), host.set("groups").get("NAV_BAR.home").value(),
+                "tried on Character is tried for the group");
+        for (String constant : List.of("HOME", "CHARACTER", "WORLD")) {
+            assertFalse(host.set("screen_map").containsKey(constant + ".navHome"), constant + "'s field is gone");
+            assertEquals(List.of(NAV_BAR), ((Setup) host.set("screen_map").get(constant).value()).groups(), constant);
+        }
+        assertEquals(BotConstants.input("NAV_BAR", "home"), screen("WORLD").setup().back(), "its way back follows");
+        assertTrue(host.set("screen_map").containsKey("CHARACTER.navClose"), "what it does not show stays");
+    }
+
+    @Test
+    void liftRefusesWhenAReferenceCannotBeRewritten() {
+        threeScreensWithTheBar();
+        host.uses.put("HOME.navHome", List.of(new PluginValues.Use(Path.of("Sdk.java"), 12,
+                "Do.press(Screens.HOME.navHome)")));
+        Set<String> before = Set.copyOf(host.set("screen_map").keySet());
+
+        AgentReply lift = run("edit_map", "action", "lift", "picture", "nav_home", "group", "NAV_BAR", "field", "home");
+
+        assertTrue(lift.isRefused());
+        assertTrue(text(lift).contains("Sdk.java:12"), text(lift));
+        assertEquals(before, host.set("screen_map").keySet(), "nothing written");
+        assertFalse(host.set("groups").containsKey("NAV_BAR.home"));
+    }
+
+    @Test
+    void liftRefusesFieldsThatDiffer() {
+        threeScreensWithTheBar();
+        put("WORLD", new MapScreen(Setup.named("World"), Map.of("navHome", Button.of(NAV_HOME).marking())));
+
+        AgentReply lift = run("edit_map", "action", "lift", "picture", "nav_home", "group", "NAV_BAR", "field", "home");
+
+        assertTrue(lift.isRefused(), "World's marking button would be lost");
+        assertTrue(host.set("screen_map").containsKey("HOME.navHome"));
+    }
+
+    @Test
+    void dropGroupRefusesWhileTheScreenGoesThroughIt() {
+        threeScreensWithTheBar();
+        run("edit_map", "action", "lift", "picture", "nav_home", "group", "NAV_BAR", "field", "home");
+
+        AgentReply drop = run("edit_map", "action", "drop_group", "screen", "World", "group", "NAV_BAR");
+
+        assertTrue(drop.isRefused(), "World's back is NAV_BAR.home");
+        assertEquals(List.of(NAV_BAR), screen("WORLD").setup().groups());
+    }
+
+    @Test
+    void aScreenHasAGroupAndDropsIt() {
+        threeScreensWithTheBar();
+        run("edit_map", "action", "has_group", "screen", "Home", "group", "Nav bar");
+        assertEquals(List.of(NAV_BAR), screen("HOME").setup().groups());
+
+        run("edit_map", "action", "drop_group", "screen", "Home", "group", "NAV_BAR");
+        assertEquals(List.of(), screen("HOME").setup().groups());
+    }
+
+    @Test
+    void aScreenSelectsATabOfItsGroup() {
+        threeScreensWithTheBar();
+        run("edit_map", "action", "lift", "picture", "nav_home", "group", "NAV_BAR", "field", "home");
+
+        run("edit_map", "action", "selected", "screen", "Home", "picture", "nav_home");
+
+        assertEquals(BotConstants.input("NAV_BAR", "home"), screen("HOME").setup().selected());
+    }
+
+    @Test
+    void aGroupsWayBackIsOneOfItsParts() {
+        threeScreensWithTheBar();
+        run("edit_map", "action", "lift", "picture", "nav_close", "group", "NAV_BAR", "field", "close");
+
+        run("edit_map", "action", "group_back", "group", "NAV_BAR", "picture", "nav_close");
+
+        assertEquals(BotConstants.input("NAV_BAR", "close"), ((GroupSetup) host.set("groups").get("NAV_BAR").value())
+                .back());
+    }
+
     /** The map's screens, in the order the bot declares them. */
     private List<String> constants() {
         return List.copyOf(ScreenMapRead.of(host).screens().keySet());
@@ -2664,7 +2775,7 @@ class SdkAssistTest {
         @Override
         public List<String> groups(String id) {
             // A set of classes: each class is a member of its own, its constant; its fields are "CONSTANT.field".
-            if (name(id).equals("screen_map")) {
+            if (name(id).equals("screen_map") || name(id).equals("groups")) {
                 return set(name(id)).keySet().stream().filter(m -> !m.contains(".")).toList();
             }
             return set(name(id)).keySet().stream().filter(m -> m.contains("."))

@@ -1,0 +1,338 @@
+// SPDX-FileCopyrightText: 2026 LiQiyeDev
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+
+package com.botmaker.sdk.plugin.assist;
+
+import com.botmaker.plugin.api.StudioServices;
+import com.botmaker.plugin.api.source.ManagedValue;
+import com.botmaker.plugin.api.source.PluginValues;
+import com.botmaker.plugin.api.source.PluginValues.Member;
+import com.botmaker.plugin.api.source.PluginValues.Use;
+import com.botmaker.sdk.api.screens.Button;
+import com.botmaker.sdk.api.screens.Do;
+import com.botmaker.sdk.api.screens.Group;
+import com.botmaker.sdk.api.screens.GroupSetup;
+import com.botmaker.sdk.api.screens.Input;
+import com.botmaker.sdk.api.screens.ScreenVariant;
+import com.botmaker.sdk.api.screens.Setup;
+import com.botmaker.sdk.api.screens.TextField;
+import com.botmaker.sdk.api.screens.Way;
+import com.botmaker.sdk.internal.bot.BotConstants;
+import com.botmaker.sdk.internal.bot.BotConstants.InputName;
+import com.botmaker.sdk.internal.bot.ConstantNames;
+import com.botmaker.sdk.internal.bot.SdkValues;
+import com.botmaker.sdk.internal.screens.MapGroup;
+import com.botmaker.sdk.internal.screens.MapScreen;
+import com.botmaker.sdk.internal.screens.ScreenClassNames;
+import com.botmaker.sdk.internal.screens.ScreenGraph;
+import com.botmaker.sdk.plugin.pictures.ScreenMapRead;
+
+import javax.lang.model.SourceVersion;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.function.UnaryOperator;
+import java.util.stream.Collectors;
+
+/**
+ * edit_map's writes of groups ({@code Groups.java}, spec 2026-12-07): a group made, a picture many screens show lifted
+ * into one, a group given to a screen or taken off it, a screen's selected tab and a group's way back. Each answers
+ * what it did, or {@link ScreenEdits#NOT_WRITTEN} and why. On the FX thread.
+ */
+final class GroupEdits {
+
+    private static final String HOLDER = "Groups";
+
+    private GroupEdits() {}
+
+    /** A new group the game calls {@code name}, {@code Groups.NAV_BAR}, its class made with no part yet. */
+    static String newGroup(StudioServices services, String name) {
+        if (name == null || !MapTools.isName(name.strip())) return no("name it in plain words, on one line.");
+        String typed = name.strip();
+        ScreenGraph graph = ScreenBook.read(services);
+        Optional<String> taken = group(graph, typed);
+        if (taken.isPresent()) return no(HOLDER + "." + taken.get() + " is called " + typed + " already.");
+        String base = ScreenClassNames.constant(Optional.ofNullable(ConstantNames.constantFor(typed)).orElse("GROUP"));
+        String constant = base;
+        // A constant no screen holds either: Screens.SHOP and Groups.SHOP would read alike.
+        for (int n = 2; graph.groups().containsKey(constant) || graph.screens().containsKey(constant); n++) {
+            constant = base + "_" + n;
+        }
+        PluginValues values = services.pluginValues();
+        if (values == null) return no("Studio has no source tree open.");
+        String made = constant;
+        return said(ScreenBook.step(services, "Add group " + typed, () -> values.create(SdkValues.GROUPS)
+                        .or(() -> values.addClass(SdkValues.GROUPS, made, GroupSetup.named(typed)))),
+                HOLDER + "." + made + " made: lift a picture its screens show into it.");
+    }
+
+    /**
+     * {@code picture}, a field of each screen that shows it, made the group's field {@code field}: taken off every
+     * screen, each of them given the group, and every way, way back, selected tab and look naming one of those
+     * fields naming the group's instead. Refused, nothing written, while code outside {@code Screens.java} names one
+     * of the fields: no write here can rewrite it (Review Focus 5).
+     */
+    static String lift(StudioServices services, String picture, String typedGroup, String typedField) {
+        if (picture == null || picture.isBlank()) return no("give the picture to lift.");
+        ScreenGraph graph = ScreenBook.read(services);
+        Optional<String> found = group(graph, typedGroup);
+        if (found.isEmpty()) return noGroup(graph, typedGroup);
+        String group = found.get();
+        MapGroup into = graph.groups().get(group);
+        // Each screen's own field showing the picture: a group's part is lifted already.
+        Map<String, String> held = new LinkedHashMap<>();
+        Input part = null;
+        for (Map.Entry<String, MapScreen> e : graph.screens().entrySet()) {
+            for (Map.Entry<String, Input> in : e.getValue().own().inputs().entrySet()) {
+                if (!shows(in.getValue(), picture.strip())) continue;
+                if (held.containsKey(e.getKey())) {
+                    return no(graph.shown(e.getKey()) + " has " + picture.strip() + " twice, " + held.get(e.getKey())
+                            + " and " + in.getKey() + ": remove one first.");
+                }
+                // One part stands for every screen's: a field it would not equal is kept, not overwritten. Tried on
+                // one screen is tried for the group.
+                if (part != null && !part.tried().equals(in.getValue().tried())) {
+                    return no(graph.shown(e.getKey()) + "." + in.getKey() + " differs from the first screen's "
+                            + picture.strip() + " (its when, verdict, area or looks): make them alike first.");
+                }
+                held.put(e.getKey(), in.getKey());
+                if (part == null || in.getValue().traits().isTried()) part = in.getValue();
+            }
+        }
+        if (held.isEmpty()) return no("no screen has " + picture.strip() + " as a field of its own.");
+        String field = typedField == null || typedField.isBlank()
+                ? new MapScreen(Setup.named(""), into.inputs(), into.readouts(), into.marks()).fieldFor(picture)
+                : typedField.strip();
+        if (!SourceVersion.isName(field) || field.contains(".")) return no(field + " is no field name: home.");
+        if (into.inputs().containsKey(field) || into.readouts().containsKey(field) || into.marks().containsKey(field)) {
+            return no(HOLDER + "." + group + "." + field + " is there already.");
+        }
+        PluginValues values = services.pluginValues();
+        if (values == null) return no("Studio has no source tree open.");
+        // A use in the bot's code, a goal or an action, is no value this write reads: it would be left naming a field
+        // that is gone.
+        for (Map.Entry<String, String> e : held.entrySet()) {
+            List<Use> elsewhere = values.uses(SdkValues.SCREEN_MAP, Member.of(e.getKey(), e.getValue())).stream()
+                    .filter(use -> use.file() == null || !use.file().endsWith("Screens.java")).toList();
+            if (!elsewhere.isEmpty()) {
+                Use use = elsewhere.getFirst();
+                return no("Screens." + e.getKey() + "." + e.getValue() + " is used at "
+                        + (use.file() == null ? "?" : use.file().getFileName()) + ":" + use.line() + " (" + use.text()
+                        + "): point that at another input first.");
+            }
+        }
+        Set<InputName> gone = held.entrySet().stream().map(e -> new InputName(e.getKey(), e.getValue()))
+                .collect(Collectors.toSet());
+        // A screen's action is no setup this rewrites: one pressing a lifted field would be left naming nothing.
+        for (Map.Entry<String, MapScreen> e : graph.screens().entrySet()) {
+            for (Map.Entry<String, Do> action : e.getValue().actions().entrySet()) {
+                Input pressed = action.getValue().input();
+                if (pressed != null && named(graph, e.getKey(), pressed).filter(gone::contains).isPresent()) {
+                    return no(graph.shown(e.getKey()) + "'s action " + action.getKey() + " presses it: point that at "
+                            + "another input first.");
+                }
+            }
+        }
+        Input lifted = BotConstants.input(group, field);
+        Group named = BotConstants.group(group);
+        Map<String, MapScreen> mid = new LinkedHashMap<>();
+        for (Map.Entry<String, MapScreen> e : graph.screens().entrySet()) {
+            MapScreen was = e.getValue();
+            MapScreen next = was.setup(s -> renamed(graph, e.getKey(), s, gone, lifted));
+            if (held.containsKey(e.getKey())) next = next.setup(s -> withGroup(s, named));
+            if (!next.setup().equals(was.setup())) mid.put(e.getKey(), next);
+        }
+        Input first = part;
+        String label = "Lift " + picture.strip() + " into " + HOLDER + "." + group;
+        return said(ScreenBook.together(services, label, () -> addPart(values, group, field, first)
+                        // Every setup names the group's field first, then the fields nobody names go.
+                        .or(() -> writeEach(values, graph, mid))
+                        .or(() -> {
+                            for (Map.Entry<String, String> e : held.entrySet()) {
+                                MapScreen now = mid.getOrDefault(e.getKey(), graph.screens().get(e.getKey()));
+                                // The field alone goes: a strip or tree holding the picture is its own and stays.
+                                Map<String, Input> kept = new LinkedHashMap<>(now.inputs());
+                                kept.remove(e.getValue());
+                                Optional<String> why = ScreenMapRead.write(values, e.getKey(), now, new MapScreen(
+                                        now.setup(), kept, now.readouts(), now.marks(), now.actions()));
+                                if (why.isPresent()) return why;
+                            }
+                            return Optional.empty();
+                        })),
+                "Lifted " + picture.strip() + " into " + HOLDER + "." + group + "." + field + ", off "
+                        + held.keySet().stream().map(graph::shown).collect(Collectors.joining(", ")) + ".");
+    }
+
+    /** {@code screen} shows {@code typedGroup} ({@code has}), or no longer does, its selected tab of it cleared. */
+    static String hasGroup(StudioServices services, String screen, String typedGroup, boolean has) {
+        ScreenGraph graph = ScreenBook.read(services);
+        Optional<String> found = group(graph, typedGroup);
+        if (found.isEmpty()) return noGroup(graph, typedGroup);
+        String group = found.get();
+        MapScreen on = graph.screens().get(screen);
+        boolean had = on.setup().groups().stream().anyMatch(g -> group.equals(BotConstants.groupName(g)));
+        if (had == has) return graph.shown(screen) + (has ? " has " : " has no ") + group + " already.";
+        if (!has) {
+            // A way, back or look through the group's part would name a part the screen no longer holds.
+            Setup s = on.setup();
+            List<Input> through = new ArrayList<>(s.ways().stream().map(Way::via).toList());
+            through.add(s.back());
+            s.variants().forEach(look -> through.addAll(look.inputs()));
+            Optional<InputName> left = through.stream().map(BotConstants::inputName)
+                    .filter(n -> n != null && n.screen().equals(group)).findFirst();
+            if (left.isPresent()) {
+                return no(graph.shown(screen) + " still goes through " + group + "." + left.get().field()
+                        + ": point its way, back or look elsewhere first.");
+            }
+        }
+        Group named = BotConstants.group(group);
+        return said(ScreenBook.update(services, screen, s -> s.setup(x -> {
+            if (has) return withGroup(x, named);
+            Setup without = x.has(x.groups().stream().filter(g -> !group.equals(BotConstants.groupName(g))).toList());
+            InputName selected = BotConstants.inputName(x.selected());
+            return selected != null && selected.screen().equals(group) ? without.selected(null) : without;
+        })), graph.shown(screen) + (has ? " has " : " no longer has ") + HOLDER + "." + group + ".");
+    }
+
+    /** {@code screen}'s selected tab, a part of one of its groups that {@code typed} names; blank: none. */
+    static String selected(StudioServices services, String screen, String typed) {
+        ScreenGraph graph = ScreenBook.read(services);
+        MapScreen on = graph.screens().get(screen);
+        if (typed == null || typed.isBlank()) {
+            return said(ScreenBook.update(services, screen, s -> s.setup(x -> x.selected(null))),
+                    graph.shown(screen) + " selects no tab.");
+        }
+        Optional<String> key = on.inputs().entrySet().stream()
+                .filter(e -> MapGroup.constantOf(e.getKey()) != null)
+                .filter(e -> e.getKey().equalsIgnoreCase(typed.strip())
+                        || e.getKey().substring(e.getKey().indexOf('.') + 1).equals(typed.strip())
+                        || shows(e.getValue(), typed.strip()))
+                .map(Map.Entry::getKey).findFirst();
+        if (key.isEmpty()) {
+            return no(graph.shown(screen) + "'s groups have no part " + typed.strip() + (on.groupConstants().isEmpty()
+                    ? ": it has no group (has_group)." : "."));
+        }
+        String group = MapGroup.constantOf(key.get());
+        String field = key.get().substring(group.length() + 1);
+        return said(ScreenBook.update(services, screen, s -> s.setup(x -> x.selected(BotConstants.input(group, field)))),
+                graph.shown(screen) + " selects " + key.get() + ": its selected look tells it.");
+    }
+
+    /** {@code typedGroup}'s way back, its part {@code typed} names; blank: none. */
+    static String groupBack(StudioServices services, String typedGroup, String typed) {
+        ScreenGraph graph = ScreenBook.read(services);
+        Optional<String> found = group(graph, typedGroup);
+        if (found.isEmpty()) return noGroup(graph, typedGroup);
+        String group = found.get();
+        MapGroup of = graph.groups().get(group);
+        Input back = null;
+        if (typed != null && !typed.isBlank()) {
+            Optional<String> field = of.inputs().entrySet().stream()
+                    .filter(e -> e.getKey().equals(typed.strip()) || shows(e.getValue(), typed.strip()))
+                    .map(Map.Entry::getKey).findFirst();
+            if (field.isEmpty()) {
+                return no(HOLDER + "." + group + " has no part " + typed.strip() + "; its parts: "
+                        + String.join(", ", of.inputs().keySet()) + ".");
+            }
+            back = BotConstants.input(group, field.get());
+        }
+        PluginValues values = services.pluginValues();
+        if (values == null) return no("Studio has no source tree open.");
+        GroupSetup setup = of.setup().back(back);
+        return said(ScreenBook.step(services, "Edit group " + of.setup().name(), () -> writeSetup(values, group, setup)),
+                back == null ? HOLDER + "." + group + " has no way back." : HOLDER + "." + group + "'s way back is "
+                        + group + "." + BotConstants.inputName(back).field() + ", for each screen with no own.");
+    }
+
+    /** The group constant {@code typed} names: the constant itself, or the name the game shows, in any case. */
+    static Optional<String> group(ScreenGraph graph, String typed) {
+        if (typed == null || typed.isBlank()) return Optional.empty();
+        String t = typed.strip();
+        String asConstant = ConstantNames.constantFor(t);
+        return graph.groups().entrySet().stream()
+                .filter(e -> e.getKey().equalsIgnoreCase(t) || e.getKey().equals(asConstant)
+                        || e.getValue().setup().name().equalsIgnoreCase(t))
+                .map(Map.Entry::getKey).findFirst();
+    }
+
+    /** Whether {@code input} is found by the picture {@code id}: a button or a text field by its own. */
+    private static boolean shows(Input input, String id) {
+        return switch (input) {
+            case Button button -> button.picture() != null && button.picture().id().equalsIgnoreCase(id);
+            case TextField typed -> typed.picture() != null && typed.picture().id().equalsIgnoreCase(id);
+            default -> false;
+        };
+    }
+
+    /** {@code setup} showing {@code group} too, after the groups it has. */
+    private static Setup withGroup(Setup setup, Group group) {
+        List<Group> groups = new ArrayList<>(setup.groups());
+        if (!groups.contains(group)) groups.add(group);
+        return setup.has(groups);
+    }
+
+    /**
+     * {@code setup} of {@code constant}, each way, way back, selected tab and look naming one of {@code gone} naming
+     * {@code lifted}: a way in through several of them is one way, through the group's part.
+     */
+    private static Setup renamed(ScreenGraph graph, String constant, Setup setup, Set<InputName> gone, Input lifted) {
+        UnaryOperator<Input> to = input -> input != null && named(graph, constant, input)
+                .filter(gone::contains).isPresent() ? lifted : input;
+        List<Way> ways = new ArrayList<>();
+        for (Way way : setup.ways()) {
+            Way now = way.via() == null ? way : new Way(to.apply(way.via()), way.pick(), way.state(), way.when(),
+                    way.after());
+            if (!ways.contains(now)) ways.add(now);
+        }
+        Setup now = setup;
+        if (setup.from() != null && !ways.isEmpty()) now = now.fromWay(ways.getFirst()).alsoFrom(ways.subList(1, ways.size()));
+        else now = now.alsoFrom(ways);
+        List<ScreenVariant> looks = setup.variants().stream()
+                .map(look -> look.inputs(look.inputs().stream().map(to).distinct().toList())).toList();
+        return now.back(to.apply(setup.back())).selected(to.apply(setup.selected())).variants(looks);
+    }
+
+    /** The screen and field {@code input} is, read on {@code constant}: a reference names its own, an instance is found. */
+    private static Optional<InputName> named(ScreenGraph graph, String constant, Input input) {
+        InputName reference = BotConstants.inputName(input);
+        if (reference != null) return Optional.of(reference);
+        return graph.screen(constant).flatMap(s -> s.own().fieldOf(input)).map(f -> new InputName(constant, f))
+                .or(() -> graph.nameOf(input));
+    }
+
+    /** Declares {@code part} as {@code group}'s field {@code field}, last in its class. */
+    @SuppressWarnings("unchecked")
+    private static Optional<String> addPart(PluginValues values, String group, String field, Input part) {
+        return values.add((ManagedValue<Object>) (ManagedValue<?>) SdkValues.GROUPS, Member.of(group, field), part);
+    }
+
+    /** Each screen of {@code changed} written as it is there, from {@code graph}'s; the first why not. */
+    private static Optional<String> writeEach(PluginValues values, ScreenGraph graph, Map<String, MapScreen> changed) {
+        for (Map.Entry<String, MapScreen> e : changed.entrySet()) {
+            Optional<String> why = ScreenMapRead.write(values, e.getKey(), graph.screens().get(e.getKey()), e.getValue());
+            if (why.isPresent()) return why;
+        }
+        return Optional.empty();
+    }
+
+    private static Optional<String> writeSetup(PluginValues values, String group, GroupSetup setup) {
+        return values.open(SdkValues.GROUPS, Member.of(group)).map(ctx -> ctx.write(setup))
+                .orElse(Optional.of(HOLDER + "." + group + "'s setup is written by hand, so it is left as it is."));
+    }
+
+    private static String noGroup(ScreenGraph graph, String typed) {
+        return no("no group " + (typed == null ? "" : typed.strip()) + (graph.groups().isEmpty()
+                ? ": make one first (new_group)." : "; the groups: " + String.join(", ", graph.groups().keySet()) + "."));
+    }
+
+    private static String no(String why) {
+        return ScreenEdits.NOT_WRITTEN + why;
+    }
+
+    private static String said(Optional<String> failed, String done) {
+        return failed.map(GroupEdits::no).orElse(done);
+    }
+}

@@ -1427,7 +1427,7 @@ public final class ScreenEdits {
             return NOT_WRITTEN + id + " is " + (absent ? "one of its markers" : "a picture it never shows")
                     + ": remove it from there first.";
         }
-        if (holds(absent ? was.absent() : was.shown(), id)) return "It is told by " + was.said() + " already.";
+        if (holds(absent ? was.absent() : was.shown(), id)) return "It is told by " + toldSaid(screen, was) + " already.";
         Markers now = absent ? was.withPictures(was.shown(), plus(was.absent(), picture))
                 : was.withPictures(plus(was.shown(), picture), was.absent());
         return toldBy(services, constant, now);
@@ -1517,13 +1517,39 @@ public final class ScreenEdits {
                     + "setup's selected names that tab.";
         }
         if (!holds(was.shown(), id) && !holds(was.absent(), id) && !element) {
-            return NOT_WRITTEN + "it is told by " + was.said() + ", not " + id + ".";
+            return NOT_WRITTEN + "it is told by " + toldSaid(screen, was) + ", not " + id + ".";
         }
         Markers now = was.withPictures(minus(was.shown(), id), minus(was.absent(), id))
                 .withElements(was.elements().stream().filter(e -> !named(e, id)).toList(),
                         was.absentElements().stream().filter(e -> !named(e, id)).toList());
         if (!now.any()) return NOT_WRITTEN + id + " is its last marker: add another first.";
         return toldBy(services, constant, now);
+    }
+
+    /**
+     * {@code markers} without the looks {@code screen}'s selected tab adds ({@code Markers.Selection}): what an edit of
+     * its markers can change, as the tab's looks are the tab's.
+     */
+    static Markers ownMarkers(MapScreen screen, Markers markers) {
+        Markers.Selection selection = Markers.Selection.of(screen);
+        if (selection.tab() == null) return markers;
+        // A look the screen tells by itself as well stays its own.
+        Markers untabbed = Markers.of(screen.setup(s -> s.selected(null)));
+        Set<String> mine = Stream.concat(untabbed.shown().stream(), untabbed.absent().stream())
+                .map(ImageTemplate::id).collect(Collectors.toSet());
+        Set<String> tab = Stream.concat(selection.shown().stream(), selection.absent().stream())
+                .map(ImageTemplate::id).filter(id -> !mine.contains(id)).collect(Collectors.toSet());
+        return markers.withPictures(markers.shown().stream().filter(p -> !tab.contains(p.id())).toList(),
+                markers.absent().stream().filter(p -> !tab.contains(p.id())).toList());
+    }
+
+    /** {@code markers} of {@code screen} said with its selected tab named, not each look of its group. */
+    static String toldSaid(MapScreen screen, Markers markers) {
+        Optional<String> tab = Markers.Selection.of(screen).tab() == null ? Optional.empty()
+                : screen.keyOf(screen.setup().selected());
+        if (tab.isEmpty()) return markers.said();
+        Markers own = ownMarkers(screen, markers);
+        return (own.any() ? own.said() + " and " : "") + "its selected tab " + tab.get();
     }
 
     /** {@code constant} told by {@code now}, unless another screen's shot shows it too. */
@@ -1533,7 +1559,7 @@ public final class ScreenEdits {
                 MapAudit.cuts(services, graph), graph, constant, now);
         if (clash.isPresent()) return NOT_WRITTEN + MapTools.clashSaid(graph, constant, now, clash.get());
         return said(FxCall.call(() -> ScreenBook.update(services, constant, s -> graph.toldBy(constant, s, now))),
-                "Told by " + now.said() + ".");
+                "Told by " + toldSaid(graph.screens().get(constant), now) + ".");
     }
 
     private static boolean named(Element element, String id) {
