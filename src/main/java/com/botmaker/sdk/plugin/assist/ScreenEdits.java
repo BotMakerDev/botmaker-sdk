@@ -532,6 +532,45 @@ public final class ScreenEdits {
     }
 
     /**
+     * Marks {@code constant} for the game's setup (2026-12-07): {@link MapEdits.SetupRole#READY} the screen where the
+     * game is ready to play, taking the mark off the one that had it in the same undo step (a map has one);
+     * {@code SETUP_ONLY} a screen only a fresh install shows; {@code NEITHER} (or null) clears both. A popup is never
+     * the ready screen: it opens over any screen.
+     */
+    public static String setSetup(StudioServices services, String constant, MapEdits.SetupRole as) {
+        ScreenGraph graph = ScreenBook.read(services);
+        MapScreen screen = graph.screens().get(constant);
+        if (screen == null) return NOT_WRITTEN + "no screen " + constant + " in the map.";
+        String shown = graph.shown(constant);
+        return switch (as == null ? MapEdits.SetupRole.NEITHER : as) {
+            case NEITHER -> said(ScreenBook.update(services, constant,
+                    s -> s.setup(x -> x.notReady().notSetupOnly())), shown + " plays no part in the game's setup now.");
+            case SETUP_ONLY -> said(ScreenBook.update(services, constant, s -> s.setup(x -> x.notReady().setupOnly())),
+                    "A run that reaches " + shown + " says the game's setup must be done again.");
+            case READY -> {
+                if (screen.isPopup()) {
+                    yield NOT_WRITTEN + shown + " is a popup, opened over any screen: the game is ready on a screen "
+                            + "of the tree.";
+                }
+                // Every other ready mark goes, popups' and hand-written seconds' too: one ready screen per map.
+                List<String> was = graph.screens().entrySet().stream()
+                        .filter(e -> e.getValue().setup().isReady() && !e.getKey().equals(constant))
+                        .map(Map.Entry::getKey).toList();
+                Optional<String> failed = ScreenBook.step(services, "Make " + shown + " the ready screen", () -> {
+                    for (String other : was) {
+                        Optional<String> refused = ScreenBook.update(services, other, s -> s.setup(Setup::notReady));
+                        if (refused.isPresent()) return refused;
+                    }
+                    return ScreenBook.update(services, constant, s -> s.setup(x -> x.notSetupOnly().ready()));
+                });
+                yield said(failed, "The game's setup ends on " + shown + " now" + (was.isEmpty() ? "."
+                        : "; " + String.join(", ", was.stream().map(graph::shown).toList())
+                        + (was.size() == 1 ? " is" : " are") + " no ready screen any more."));
+            }
+        };
+    }
+
+    /**
      * Makes {@code constant} a tab of the screen its way in is on ({@code tab} true), told by the button its way in
      * presses in that button's Selected look, or a screen told by its own markers again. Refused for a popup, a start
      * screen, and a screen no button of another opens.

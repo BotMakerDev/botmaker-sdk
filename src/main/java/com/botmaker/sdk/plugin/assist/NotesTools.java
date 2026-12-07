@@ -83,7 +83,7 @@ final class NotesTools {
 
     private NotesTools() {}
 
-    /** The game's home, setup and notes: {@code Sdk.run()}. setup's set_run_method writes it too. */
+    /** The game's notes: {@code Sdk.run()}. */
     static final ManagedHandle<Run> RUN = ManagedHandle.of(SdkValues.RUN);
 
     /** {@code Sdk.run()} as read, or why it cannot be: {@code run} is never null, {@code problem} null when read. */
@@ -189,13 +189,9 @@ final class NotesTools {
         }
         StudioServices services = context.services();
         if (services.projectDir() == null) return AgentReply.refused(Frames.noProject());
-        // The bot's home is its run's.
-        RunRead target = FxCall.call(() -> readRun(services));
-        if (target.problem() != null) return AgentReply.refused(target.problem());
         try {
             ScreenGraph map = FxCall.call(() -> ScreenBook.read(services));
-            return AgentReply.text(Protocol.where(target.run().home() != null, map,
-                    Journal.liveAt(services.projectDir())).said());
+            return AgentReply.text(Protocol.where(map, Journal.liveAt(services.projectDir())).said());
         } catch (IllegalArgumentException | IllegalStateException e) {
             return AgentReply.refused(e.getMessage());
         }

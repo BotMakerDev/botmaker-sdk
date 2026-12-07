@@ -23,17 +23,17 @@ import java.lang.annotation.Target;
  *
  *     @SdkValue(SdkValue.Id.RUN)
  *     public static Run run() {
- *         return Run.of().home(MyBot::goHome);
+ *         return Run.of().notes("Gold is the yellow coin.");
  *     }
  * }
  *
  * @Param
  * public class Running {
  *
- *     @SdkValue(SdkValue.Id.DO_SETUP)
- *     @Param.Shown(description = "Set the game up first")
- *     public boolean doSetup() {
- *         return true;
+ *     @SdkValue(SdkValue.Id.PLAN)
+ *     @Param.Shown(description = "What the bot runs: one of its plans")
+ *     public Plan plan() {
+ *         return Plans.DAILY;
  *     }
  * }
  *
@@ -69,7 +69,7 @@ public @interface SdkValue {
          */
         GOALS,
         /**
-         * The game's home and setup, which no plan owns — a {@link Run} method.
+         * The game's notes, what holds across its screens — a {@link Run} method.
          */
         RUN,
         /** Where pixels are read from: the game's window — the {@code CaptureSource} parameter {@code captureSource}. */
@@ -158,8 +158,12 @@ public @interface SdkValue {
          * {@code Plan.NONE} runs nothing.
          */
         PLAN,
-        /** Whether a run sets the game up first — the {@code boolean} parameter {@code doSetup}. */
-        DO_SETUP,
+        /**
+         * What sets the game up on the reference device's game layer — a {@code Plan} method (2026-12-07) of the author's
+         * own goals, {@code Plan.NONE} at first. BotMaker runs it once per game version, never in a bot's run, and the
+         * walk always ends on {@code SetupGoal.READY}.
+         */
+        SETUP_PLAN,
         /**
          * The launchers the bot supports, preferred first — the {@code List<Launcher>} parameter {@code launchTargets}
          * ({@code Launcher.of("steam:1145350")}), which its author lists. A run takes {@link #LAUNCH_TARGET}'s pick

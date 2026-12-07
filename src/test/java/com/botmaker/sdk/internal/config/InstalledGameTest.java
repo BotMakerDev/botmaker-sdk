@@ -82,15 +82,15 @@ class InstalledGameTest {
             return CaptureSource.window("firestone.exe", "");
         }
 
-        @SdkValue(SdkValue.Id.DO_SETUP)
-        public static boolean setUpFirst() {
-            return true;
+        @SdkValue(SdkValue.Id.PLANS)
+        public static int plans() {
+            return 1;
         }
     }
 
     @Test
     void theRunsOwnParametersAreReadByTheirMarksFromTheFirstClassMarkingThem() {
-        assertEquals(Boolean.TRUE, InstalledGame.marked(SdkValue.Id.DO_SETUP, null, Object.class, Sdk.class));
+        assertEquals(1, InstalledGame.marked(SdkValue.Id.PLANS, null, Object.class, Sdk.class));
         assertNull(InstalledGame.marked(SdkValue.Id.PLAN, Sdk.class), "a bot with no plan method has none");
         assertNull(InstalledGame.marked(SdkValue.Id.PLAN, (Class<?>[]) null));
     }
@@ -99,7 +99,7 @@ class InstalledGameTest {
     void aHoldersParametersAreReadFromTheGroupBesideIt() {
         Class<?> holder = com.botmaker.sdk.internal.config.fixture.plugins.g.a.Sdk.class;
         assertEquals("com.botmaker.sdk.internal.config.fixture.params.g.a", ParamGroups.paramsPackage(holder.getName()));
-        assertEquals(Boolean.FALSE, InstalledGame.marked(SdkValue.Id.DO_SETUP, holder),
+        assertEquals(2, InstalledGame.marked(SdkValue.Id.PLANS, holder),
                 "main hands the holder; the value is the group's method");
         InstalledGame.install(holder);
         assertEquals(List.of("faugus:abc", "steam:570"), InstalledGame.launchTargets(), "the author's, in the holder");

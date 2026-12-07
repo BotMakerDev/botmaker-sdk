@@ -72,7 +72,7 @@ public final class Screens {
 
         @Override
         public Setup setup() {
-            return Setup.named("Home");
+            return Setup.named("Home").ready();
         }
     }
 

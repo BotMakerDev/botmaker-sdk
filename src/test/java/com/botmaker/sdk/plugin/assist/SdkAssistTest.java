@@ -928,7 +928,6 @@ class SdkAssistTest {
 
     @Test
     void readGuideGivesTheBotsStageAndTheNotesKeepWhereEachScreenStands() {
-        assertTrue(run("read_guide").isRefused(), "no run to read the home method from: said, not guessed");
         host.values.put("run", TestContexts.row(Run.class, "").withValue(Run.NONE));
         String fresh = text(run("read_guide"));
         assertTrue(fresh.startsWith("The bot is at " + Protocol.Stage.SETUP.title()), fresh);
@@ -941,19 +940,6 @@ class SdkAssistTest {
         assertTrue(run("read_notes", "screen", "Boss").isRefused(), "no such screen");
         assertTrue(run("write_notes").isRefused(), "nothing given, nothing written");
         assertTrue(run("write_notes", "reached", "built").isRefused(), "reached is a screen's");
-    }
-
-    @Test
-    void setRunMethodPointsTheRunsHomeAtAVoidMethodOfTheBot() {
-        host.values.put("run", TestContexts.row(Run.class, "").withValue(Run.NONE));
-        host.voids.add("MyBot::goHome");
-        assertTrue(run("setup", "action", "set_run_method", "which", "home", "method", "MyBot::nope").isRefused(),
-                "no such method: said, nothing written");
-        assertEquals("The bot's home is now MyBot::goHome.",
-                text(run("setup", "action", "set_run_method", "which", "home", "method", "MyBot::goHome")));
-        assertFalse(text(run("read_guide")).startsWith("The bot is at " + Protocol.Stage.SETUP.title()),
-                "a home moves the bot past Setup");
-        assertEquals("The bot has no setup now.", text(run("setup", "action", "set_run_method", "which", "setup")));
     }
 
     @Test
@@ -1738,6 +1724,36 @@ class SdkAssistTest {
         assertNull(screen("PHONE").setup().shows(), "the element goes with the wait");
         assertTrue(ScreenEdits.setNeedsYou(host, "GONE", NeedsYou.ELSEWHERE, null, null, null)
                 .startsWith(ScreenEdits.NOT_WRITTEN));
+    }
+
+    /** set_setup marks the ready screen, one per map, a second mark moving it; setup_only and neither too. */
+    @Test
+    void aSecondReadyMarkMovesIt() {
+        put("TITLE", MapFixtures.screen(Setup.named("Title")));
+        put("HOME", MapFixtures.screen(Setup.named("Home")));
+        put("DOWNLOAD", MapFixtures.screen(Setup.named("Downloading")));
+        assertTrue(ScreenEdits.setSetup(host, "TITLE", MapEdits.SetupRole.READY).contains("ends on Title"));
+        assertTrue(screen("TITLE").setup().isReady());
+
+        assertTrue(ScreenEdits.setSetup(host, "HOME", MapEdits.SetupRole.READY).contains("Title is no ready screen"));
+        assertTrue(screen("HOME").setup().isReady());
+        assertFalse(screen("TITLE").setup().isReady(), "the earlier mark moved");
+
+        ScreenEdits.setSetup(host, "DOWNLOAD", MapEdits.SetupRole.SETUP_ONLY);
+        assertTrue(screen("DOWNLOAD").setup().isSetupOnly());
+        assertTrue(screen("DOWNLOAD").setup().popup().isSetupOnly(), "kept through a kind change");
+        ScreenEdits.setSetup(host, "DOWNLOAD", MapEdits.SetupRole.NEITHER);
+        assertFalse(screen("DOWNLOAD").setup().isSetupOnly());
+        assertTrue(ScreenEdits.setSetup(host, "GONE", MapEdits.SetupRole.READY).startsWith(ScreenEdits.NOT_WRITTEN));
+        run("edit_map", "action", "set_setup", "screen", "Title", "role", "ready");
+        assertTrue(screen("TITLE").setup().isReady(), "the tool takes it as edit_map's set_setup, by role");
+
+        put("HOME", MapFixtures.screen(Setup.named("Home").ready()));
+        put("OFFER", MapFixtures.screen(Setup.named("Offer").popup().ready()));
+        assertTrue(ScreenEdits.setSetup(host, "DOWNLOAD", MapEdits.SetupRole.READY)
+                .contains("Title, Home, Offer are no ready screen"), "every hand-written mark goes");
+        assertFalse(screen("HOME").setup().isReady());
+        assertFalse(screen("OFFER").setup().isReady());
     }
 
     /** set_end makes a screen end the run and rest its account; no refusal clears both, unknown is refused. */

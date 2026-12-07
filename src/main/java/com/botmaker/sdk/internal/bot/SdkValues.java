@@ -27,6 +27,7 @@ import com.botmaker.sdk.internal.emulator.EmulatorSource;
 import com.botmaker.sdk.api.geometry.Size;
 import com.botmaker.sdk.api.plan.Goal;
 import com.botmaker.sdk.api.plan.Plan;
+import com.botmaker.sdk.api.plan.SetupGoal;
 import com.botmaker.sdk.api.screens.ButtonState;
 import com.botmaker.sdk.api.screens.Element;
 import com.botmaker.sdk.api.screens.Screen;
@@ -60,10 +61,10 @@ import java.util.List;
  * plugin names this class ({@code .values(SdkValues.class)}), so each value {@link #values()} lists is one of
  * its {@code managedValues()}, in list order; its windows open each one through a toolkit
  * {@code ManagedHandle}, and {@link #claim()} hands each to the runtime typed. {@code PLANS} and {@code GOALS} are
- * what the bot wants, {@code RUN} the game's home and setup, {@code SCREEN} the size its pictures were cut at, and {@code PICTURES}, {@code TAGS},
+ * what the bot wants, {@code RUN} the game's notes, {@code SETUP_PLAN} what sets the game up on its reference device, {@code SCREEN} the size its pictures were cut at, and {@code PICTURES}, {@code TAGS},
  * {@code DIGITS}, {@code TEXTS}, {@code ELEMENTS}, {@code STATES} and {@code SCREEN_MAP} the classes of
- * constants the bot grows, and {@code SHAPES} its records of the user's own data. {@code PLAN} and {@code DO_SETUP} are the
- * run's parameters, methods of the SDK's group {@code params/com_github_botmakerdev/botmaker_sdk/Running.java}, and
+ * constants the bot grows, and {@code SHAPES} its records of the user's own data. {@code PLAN} is the
+ * run's parameter, methods of the SDK's group {@code params/com_github_botmakerdev/botmaker_sdk/Running.java}, and
  * {@code LAUNCH_TARGET} and {@code CAPTURE} (where pixels are read from) the game's, in {@code Game.java} beside it
  * (2026-11-05: a group per holder, which is its category); {@code Bot.run} reads them by their marks and nothing
  * claims them. {@code LAUNCH_TARGETS} and {@code VM} are the author's game data in
@@ -101,11 +102,12 @@ public final class SdkValues implements ValueHolder {
             .because("These are the bot's goals: what is wanted, served by the actions of Screens.java and ordered"
                     + " by the plans of Plans.java. See them in 🗺 Screens ▸ 🎯 Goals.");
 
-    /** The game's home and setup — {@code Run.of().home(…)}. */
+    /** The game's notes — {@code Run.of().notes(…)}. */
     public static final ManagedMethod<Run> RUN = ManagedValue.method(SdkValue.Id.RUN)
             .in(SdkValue.Holder.SDK)
             .holds(Run.class, Run.NONE)
-            .because("This says how the bot gets the game home and sets it up. Change it in Sdk.java's run().");
+            .because("This holds what automating the game taught that holds across its screens. Change it in"
+                    + " Sdk.java's run().");
 
     /**
      * The picture constants — {@code static final ImageTemplate COLLECT = new ImageTemplate(…)}. 🖼 Manage
@@ -285,13 +287,17 @@ public final class SdkValues implements ValueHolder {
             .shown("What the bot runs: one of its plans")
             .because(RUN_PARAM);
 
-    /** Whether a run sets the game up first — {@code public boolean doSetup()}. */
-    public static final ManagedParam<Boolean> DO_SETUP = ManagedValue.param(SdkValue.Id.DO_SETUP)
-            .in(SdkValue.Holder.RUNNING)
-            .startsAs(SdkValues::setUpFirst)
-            .shown("Set the game up first: tick it on a new computer or after changing a game"
-                    + " setting")
-            .because(RUN_PARAM);
+    /**
+     * What sets the game up on the reference device's game layer beyond reaching its ready screen —
+     * {@code Sdk.setupPlan()} (2026-12-07), the author's own goals (graphics, sound, a tutorial skipped), none at
+     * first. The setup walk runs it once per game version, never a bot's run, and always ends on
+     * {@link SetupGoal#READY}, which no plan holds: the grammar writes only a goal of the bot's own {@code Goals}.
+     */
+    public static final ManagedMethod<Plan> SETUP_PLAN = ManagedValue.method(SdkValue.Id.SETUP_PLAN)
+            .in(SdkValue.Holder.SDK)
+            .holds(Plan.class, Plan.NONE)
+            .because("This says what sets the game up on its reference device: content downloaded, first-run screens"
+                    + " done. BotMaker runs it once per game version and keeps the result for every run.");
 
     private static final String GAME_PARAM = "The SDK reads this parameter when the bot starts its game. Pick the"
             + " game in 🎮 Game, in the Runner or in Project ▸ Parameters.";
@@ -552,7 +558,7 @@ public final class SdkValues implements ValueHolder {
     @Override
     public List<ManagedValue<?>> values() {
         return List.of(PLANS, GOALS, RUN, PICTURES, TAGS, DIGITS, TEXTS, ELEMENTS, SHAPES, STATES, SCREEN_MAP,
-                SCREEN, REFERENCE_DEVICE, RENDERER, MAPPED_ON, GAME_UPDATES, SHADES, PLAN, DO_SETUP, LAUNCH_TARGETS, LAUNCH_TARGET, CAPTURE, PLACE, ACCOUNT, VM, GAME_ZONE,
+                SCREEN, REFERENCE_DEVICE, RENDERER, MAPPED_ON, GAME_UPDATES, SHADES, PLAN, SETUP_PLAN, LAUNCH_TARGETS, LAUNCH_TARGET, CAPTURE, PLACE, ACCOUNT, VM, GAME_ZONE,
                 GUARD_WORDS,
                 FOUND_DELAY, NOT_FOUND_DELAY, RANDOM_CLICKS, CONFIDENCE, COMPARE_MARGIN, MAX_ROUNDS, PATIENCE,
                 FROZEN_AFTER, STUCK_AFTER, RESTART_CAP, RESTARTS_WITHIN, GAME_RUNS_IN, TAKE_OVER, DISPLAY_BACKEND,
@@ -580,11 +586,6 @@ public final class SdkValues implements ValueHolder {
     /** {@link #PLAN}'s type and first value: nothing until the runner picks a plan. */
     private static Plan noPlan() {
         return Plan.NONE;
-    }
-
-    /** {@link #DO_SETUP}'s: a new bot sets its game up on its first run. */
-    private static boolean setUpFirst() {
-        return true;
     }
 
     /** {@link #LAUNCH_TARGET}'s: no pick, so the first launcher this computer can launch. */

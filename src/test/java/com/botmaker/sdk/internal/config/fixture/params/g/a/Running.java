@@ -10,9 +10,10 @@ import com.botmaker.sdk.api.bot.SdkValue;
 @Param
 public class Running {
 
-    @SdkValue(SdkValue.Id.DO_SETUP)
-    public boolean doSetup() {
-        return false;
+    /** A marked method read by its mark: any {@code @SdkValue} id serves, the test reads it back. */
+    @SdkValue(SdkValue.Id.PLANS)
+    public int plans() {
+        return 2;
     }
 
     public int attempts() {

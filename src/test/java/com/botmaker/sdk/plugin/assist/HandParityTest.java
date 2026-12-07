@@ -70,6 +70,8 @@ class HandParityTest {
                     + "🗺 has no form for it yet")),
             entry("SetEnd", Hand.now("the screen's Setup written by hand in Screens.java, .refuses(Refusal…)"
                     + ".rests(Duration…); 🗺 has no form for it yet")),
+            entry("SetSetup", Hand.now("the screen's Setup written by hand in Screens.java, .ready() or .setupOnly(); "
+                    + "🗺 has no form for it yet")),
             entry("Group", Hand.now("a button's Strip… or Tree…, a strip's Members and Scroll, a tree's Nodes and "
                     + "Scroll")),
             entry("Link", Hand.now("a tree node's Unlocked by…")),

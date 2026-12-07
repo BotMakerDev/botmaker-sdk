@@ -76,9 +76,9 @@ before 2026-10-27, still found):
   expression, so comments and helpers around it survive;
 - **pictures** are constants in `Pictures.java`, one per file under `src/main/resources/images`;
 - **parameters** are methods of `@Param` groups in the bot's `params` package (the annotation is the plugin
-  contract's, which the SDK brings). The run's own two — `plan` and `doSetup`, in
-  `params/com_github_botmakerdev/botmaker_sdk/Running.java` — also carry `@SdkValue(…)`: the SDK declared them,
-  so Studio writes one back if it goes missing.
+  contract's, which the SDK brings). The run's own — `plan`, in
+  `params/com_github_botmakerdev/botmaker_sdk/Running.java` — also carries `@SdkValue(…)`: the SDK declared it,
+  so Studio writes it back if it goes missing.
 
 The map and the code are joined by method reference (`Custom.of(MyBot::solvePuzzle)`), so a renamed or deleted
 method is a compile error, never a button that silently does nothing.

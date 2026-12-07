@@ -28,8 +28,9 @@ them from the host on bind, from the `ManagedValue`s `SdkValues` declares.
 
 **A parameter is the user's, and private (2026-11-04).** `PLAN` (which of the `Plans` a run runs, picked in the
 Runner; `Plan.NONE` runs nothing; it replaced `ROUTINE` and `FLOW` when flows were deleted, 2026-11-09, with no rule
-moving a bot's pick) and `DO_SETUP` are methods of
-`params/com_github_botmakerdev/botmaker_sdk/Running.java`, `LAUNCH_TARGET` and `CAPTURE` of `Game.java` beside it
+moving a bot's pick) is a method of
+`params/com_github_botmakerdev/botmaker_sdk/Running.java` (`DO_SETUP` beside it went on 2026-12-07, for the
+author's `SETUP_PLAN` in `Sdk.java`), `LAUNCH_TARGET` and `CAPTURE` of `Game.java` beside it
 (`Holder.RUNNING`, `Holder.GAME`, 2026-11-05; each group is a category; `CAPTURE` starts as
 `CaptureSource.automatic()`, 2026-11-25, and the window a run picks for a desktop game is a value of this PC in
 `Runs.java`, never the parameter), committed with the author's defaults, the user's values kept by the core on this

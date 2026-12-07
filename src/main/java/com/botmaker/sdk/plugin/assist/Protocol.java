@@ -18,7 +18,7 @@ import java.util.Optional;
 /**
  * How the assistant automates a game, in stages (the user's call, 2026-10-14: a flat list of rules let it follow
  * one control deep and miss the screen's others). The plugin's guide ({@link SdkAssist#GUIDE}) names the stages;
- * read_guide gives the steps of the one the bot is at, worked out from its home method, its screen
+ * read_guide gives the steps of the one the bot is at, worked out from its screen
  * map ({@link ScreenGraph}) with how far each screen got, so the assistant reads what it needs now rather than every
  * stage at connect.
  */
@@ -38,7 +38,7 @@ final class Protocol {
 
     /** A stage, in the order a screen goes through them, its steps as the assistant reads them. */
     enum Stage {
-        SETUP("Stage 0, Setup: the game in view and a way home", """
+        SETUP("Stage 0, Setup: the game in view and its first screen", """
                 - setup's set_launch_target and launch_game, then screenshot.
                 - An Android game is mapped on its reference device: set_launch_target names the newest one in
                   Sdk.referenceDevice(), and every capture and run boots a copy of it, so the map holds on every
@@ -48,21 +48,17 @@ final class Protocol {
                   game's forced-update screen, once mapped, is marked Setup.forcedUpdate(). A screen that ends
                   the run short of its goal (a lock-out) is marked by edit_map set_end, with hours when the
                   account must rest that long.
-                - Make the home method (add_method, then setup's set_run_method home). Its marker is a picture no other
-                  screen shows (a sidebar icon shown everywhere is not one), and it stays visible under a popup.
-                  untilFind(marker, action) presses Escape and gives the game the bot's patience
-                  (BotSettings.patience, 3 s) to show the marker before it presses again; untilFind(marker,
-                  Duration, action) for a slower screen. No ImageWaiter.waitFor inside the action. Then
-                  whileFindAny(the group of close and claim buttons) clears what still covers home; each round
-                  waits for what it acted on to change before it looks again. An Escape too many on home may open
-                  the game's exit dialog; its close button belongs in that group.
+                - The game's setup is done once per game version on the reference device, never by a run: mark
+                  the screen where the game is ready to play (a title's "tap to start", a home screen) with
+                  edit_map set_setup, role ready, and each screen only a fresh install shows (a content
+                  download, "restart to update") with the setup-only role. Sdk.setupPlan() holds what else the
+                  setup must do (graphics, sound, a tutorial skipped), as goals met by the map's actions.
                 - Popups the game opens on its own are screens of the map, not a method: Discovery cuts each one's
                   marker with popup true and its way out with back true (its close button, or the choice that
                   closes it: Offline progress' Claim). The run closes them before every look.
-                - Done when a run started from three different screens reaches home each time.
-                - Once Discovery has mapped Home, the home method can go: with none, the run walks to the map's
-                  root screen (Navigate.to(Screens.HOME)) by its back inputs, closing the popups it knows on the
-                  way. A screen off the map throws, and the run recovers by restarting the game.
+                - A run's way home is the map: it walks to the root screen (Navigate.to(Screens.HOME)) by its
+                  back inputs, closing the popups it knows on the way. A screen off the map throws, and the run
+                  recovers by restarting the game.
                 """),
         DISCOVERY("Stage 1, Discovery: know the game before writing any body", """
                 - Every screen is explored the same way, Home first. The map is the bot's Screens class, one
@@ -284,20 +280,28 @@ final class Protocol {
     private Protocol() {}
 
     /**
-     * The stage the bot is at: Setup while it lacks a home method, then Discovery while it has no screen
-     * map or anything is owed (an input untried, a marker, what a screen {@link Setup#owes}), or a screen of the
-     * map has not reached anything yet; then the earliest stage any screen goes through next. Popups go through no
-     * stage.
+     * The stage the bot is at: Setup while it has no screen map, then Discovery while anything is owed (an input
+     * untried, a marker, what a screen {@link Setup#owes}), or a screen of the map has not reached anything yet; then
+     * the earliest stage any screen goes through next. Popups go through no stage. A run's way home is the walk to the
+     * map's root (the bot's home method went on 2026-12-07).
      */
-    static Where where(boolean hasHome, ScreenGraph graph) {
-        return where(hasHome, graph, Optional.empty());
+    static Where where(ScreenGraph graph) {
+        return where(graph, Optional.empty());
     }
 
-    /** {@link #where(boolean, ScreenGraph)}, the next screen to explore named from {@code live}, a live run's screen. */
-    static Where where(boolean hasHome, ScreenGraph graph, Optional<String> live) {
+    /** {@link #where(ScreenGraph)}, the next screen to explore named from {@code live}, a live run's screen. */
+    static Where where(ScreenGraph graph, Optional<String> live) {
         Map<String, String> screens = new LinkedHashMap<>();
-        // A map with a root is a way home of its own: a run with no home method walks there.
-        if (!hasHome && graph.root().isEmpty()) return new Where(Stage.SETUP, "the bot has no home method.", screens);
+        if (graph.screens().isEmpty()) {
+            return new Where(Stage.SETUP, "the bot has no map of the game's screens yet (its Screens class): put the "
+                    + "game in view, then crop_pictures the first screen's marker with its screen and marker set to "
+                    + "start it.", screens);
+        }
+        // The map is the run's only way home: one with no screen reached from none leaves a run nowhere to go back to.
+        if (graph.root().isEmpty()) {
+            return new Where(Stage.SETUP, "the bot's map has no screen to walk home to: every screen is a popup or "
+                    + "opened from another. Make the first screen the game shows a start or home screen.", screens);
+        }
         Stage earliest = null;
         for (String constant : graph.screens().keySet()) {
             MapScreen at = graph.screens().get(constant);
@@ -311,11 +315,6 @@ final class Protocol {
         // What a screen owes (an input not tried, a picture not cut, a fact not found) is Discovery's, whatever stage
         // the screen is at.
         List<String> owed = new ArrayList<>(graph.owed());
-        if (graph.screens().isEmpty()) {
-            return new Where(Stage.DISCOVERY, "the bot has no map of the game's screens yet (its Screens class): "
-                    + "crop_pictures the first screen's marker with its screen and marker set to start it.", screens,
-                    owed);
-        }
         if (!owed.isEmpty()) {
             String next = graph.nextWorkSaid(live);
             return new Where(Stage.DISCOVERY, owed.size() + (owed.size() == 1 ? " thing is" : " things are")

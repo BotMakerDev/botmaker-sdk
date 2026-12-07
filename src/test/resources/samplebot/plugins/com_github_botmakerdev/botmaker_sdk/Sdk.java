@@ -1,6 +1,5 @@
 package samplebot.plugins.com_github_botmakerdev.botmaker_sdk;
 
-import samplebot.SampleBot;
 import com.botmaker.sdk.api.bot.GameUpdates;
 import com.botmaker.sdk.api.bot.GameVersion;
 import com.botmaker.sdk.api.bot.GameVm;
@@ -9,6 +8,7 @@ import com.botmaker.sdk.api.bot.ReferenceVersion;
 import com.botmaker.sdk.api.bot.Renderer;
 import com.botmaker.sdk.api.bot.SdkValue;
 import com.botmaker.sdk.api.bot.Run;
+import com.botmaker.sdk.api.plan.Plan;
 import com.botmaker.sdk.api.screens.Shade;
 import com.botmaker.sdk.api.screens.Shades;
 import com.botmaker.sdk.api.screens.State;
@@ -50,9 +50,12 @@ public final class Sdk {
 
     @SdkValue(SdkValue.Id.RUN)
     public static Run run() {
-        return Run.of()
-                .home(SampleBot::goHome)
-                .setup(SampleBot::setup);
+        return Run.of().notes("Gold is the yellow coin; never press Reset.");
+    }
+
+    @SdkValue(SdkValue.Id.SETUP_PLAN)
+    public static Plan setupPlan() {
+        return Plan.NONE;
     }
 
     @SdkValue(SdkValue.Id.SHADES)

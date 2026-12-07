@@ -105,7 +105,7 @@ final class ToolTiming {
                         () -> handler.handle(action, context)));
     }
 
-    /** The action's id as the wire names it: its record's simple name in snake_case, SetRunMethod set_run_method. */
+    /** The action's id as the wire names it: its record's simple name in snake_case, SetSetup set_setup. */
     static String actionId(Object action) {
         return action.getClass().getSimpleName().replaceAll("([a-z0-9])([A-Z])", "$1_$2").toLowerCase(Locale.ROOT);
     }

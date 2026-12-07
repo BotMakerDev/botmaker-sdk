@@ -9,12 +9,14 @@
   as a width, and because an editor is claimed by **type**, never by a method and an argument index.
 - `api.bot` — `Bot.run(Sdk.class)`, "Run the bot's plan", offered in
   `main` only (`@EntryPoint`; installs every managed value in the classes it is handed, `@SdkValue` or another
-  plugin's mark, reads the run's `@Param`s `plan` and `doSetup` by their marks, and runs that plan round after
+  plugin's mark, reads the run's `@Param` `plan` by its mark, and runs that plan round after
   round, `internal/plan/RunGame`; no plan, or one with no goals, runs nothing and says so). It was
   `Bot.runFlow(Sdk.class)`, walking a flow of activities, until 2026-11-09, when flows were deleted outright
-  (no deprecated release, the user's call). `Run` (`Run.of().home(MyBot::goHome).setup(MyBot::setup)` in
-  `Sdk.run()`, once for the bot; the way home and the setup are **method references**, so a rename is a compile
-  error naming the holder; `RunTypes` declares it, `internal.bot.InstalledRun` holds what `Bot.run` installed),
+  (no deprecated release, the user's call). `Run` (`Run.of().notes("…")` in `Sdk.run()`, the game's
+  notes; its home and setup method references went on 2026-12-07, the user's call: a run walks the map home, and the
+  game is set up once per version on its reference device by `Sdk.setupPlan()`, the author's own goals (empty at
+  first), the walk always ending on `api.plan.SetupGoal.READY`, met on the screen the map marks `Setup.ready()`
+  (no plan holds it: the grammar writes only a goal of the bot's own `Goals`); `RunTypes` declares it, `internal.bot.InstalledRun` holds what `Bot.run` installed),
   `Bot.stop("…")` (ends the run saying why), and **`BotSettings`**, the runtime tuning
   as an immutable value: one parameter per setting in the SDK's Settings group (`internal.bot.SettingParams`,
   2026-11-09), read as `BotSettings.current()`, changed for a while with `BotSettings.use(…)`, edited in the

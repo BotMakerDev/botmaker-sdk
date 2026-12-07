@@ -193,7 +193,8 @@ class SdkPluginSurfaceTest {
         assertEquals(Plan.class, plan.type());
         assertEquals(Plan.NONE, assertInstanceOf(ManagedParam.class, plan).initial());
         assertEquals("Plans", byId.get(SdkValue.Id.PLANS).holder());
-        assertEquals("Running", byId.get(SdkValue.Id.DO_SETUP).holder());
+        assertEquals("Sdk", byId.get(SdkValue.Id.SETUP_PLAN).holder(), "the author's, beside run()");
+        assertEquals(Plan.class, byId.get(SdkValue.Id.SETUP_PLAN).type());
         assertEquals("Game", byId.get(SdkValue.Id.LAUNCH_TARGET).holder());
         assertEquals(CaptureSource.class, capture.type());
         assertEquals(CaptureSource.automatic().getClass(),

@@ -19,6 +19,15 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **The game's setup is a plan, and the map marks where it ends** (2026-12-07, spec
+  `2026-12-07-game-setup-layer-design.md`): `Setup.ready()` marks the screen where the game is ready to play, and
+  `Setup.setupOnly()` each screen only a fresh install shows (edit_map's `set_setup`). `Sdk.setupPlan()`
+  (`@SdkValue(SETUP_PLAN)`) holds what else sets the game up (graphics, sound, a tutorial skipped), empty at first;
+  the setup walk that runs it on the reference device, and always ends on `SetupGoal.READY`, comes next. **Breaking:** `Run.home`, `Run.setup`, the `doSetup` parameter
+  (`DO_SETUP`) and the assistant's `set_run_method` are gone, with no migration: a run walks the map home, and the
+  upgrade resets an `Sdk.run()` that still names them. The assistant's Setup stage now asks for a map, not a home
+  method.
+
 - **A wait the user answered at once holds nothing off** (2026-12-07): a walk stopped by a screen only the user
   answers leaves its action a choice even when the game shows another screen by the time the run looks again, told by
   the walk's own outcome; a phone prompt approved within the second held Google terms off for 5 minutes, and the run

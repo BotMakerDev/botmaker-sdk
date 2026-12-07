@@ -173,6 +173,16 @@ public record Setup(String name, Kind kind, Ways access, List<ScreenVariant> var
         return run.updatesGame();
     }
 
+    /** Whether the game is ready to play on this screen ({@link #ready()}). */
+    public boolean isReady() {
+        return run.ready();
+    }
+
+    /** Whether only a fresh install shows this screen ({@link #setupOnly()}). */
+    public boolean isSetupOnly() {
+        return run.setupOnly();
+    }
+
     /** What automating it taught, in plain lines; null for none. */
     public String notes() {
         return explore.notes();
@@ -472,6 +482,35 @@ public record Setup(String name, Kind kind, Ways access, List<ScreenVariant> var
     @Link
     public Setup forcedUpdate() {
         return with(run.forcesUpdate());
+    }
+
+    /**
+     * This screen, the one where the game is ready to play (2026-12-07): a title screen's "tap to start", a home
+     * screen. The setup walk that builds a reference device's game layer ends here; a map has one, and a second mark
+     * moves it (edit_map set_setup).
+     */
+    @Link
+    public Setup ready() {
+        return with(run.ready(true));
+    }
+
+    /** This screen, no longer the one where the game is ready to play. */
+    public Setup notReady() {
+        return isReady() ? with(run.ready(false)) : this;
+    }
+
+    /**
+     * This screen, one only a fresh install shows (2026-12-07): the content download, "Game updated, restart". A run
+     * that reaches it says the game's setup layer is stale, and BotMaker sets the game up again once no run uses it.
+     */
+    @Link
+    public Setup setupOnly() {
+        return with(run.setupOnly(true));
+    }
+
+    /** This screen, shown after a fresh install and later too. */
+    public Setup notSetupOnly() {
+        return isSetupOnly() ? with(run.setupOnly(false)) : this;
     }
 
     /**

@@ -149,6 +149,16 @@ final class MapEdits {
                   @Describe(value = "rests the run's account; 0 clears", optional = true) Integer hours) implements Edit {
     }
 
+    /** What set_setup makes a screen for the game's setup: where it is ready to play, shown only after an install, or neither. */
+    enum SetupRole {
+        READY, SETUP_ONLY, NEITHER
+    }
+
+    @Describe("ready: game ready to play here, the setup walk's end (one per map); setup_only: only a fresh install "
+            + "shows it (content download, restart to update); neither clears both")
+    record SetSetup(String screen, SetupRole role) implements Edit {
+    }
+
     @Describe("an input's result, info, never, lock, sometimes, repeated, gesture, field, drag")
     record SetInput(String screen,
                     @Describe(value = PICTURE, optional = true) String picture,
@@ -521,6 +531,7 @@ final class MapEdits {
             case SetKind set -> said(kind(services, screen, set.as()));
             case SetNeedsYou set -> needsYou(set, services, screen);
             case SetEnd set -> said(ScreenEdits.setEnd(services, screen, set.refusal(), set.hours()));
+            case SetSetup set -> said(ScreenEdits.setSetup(services, screen, set.role()));
             case RemoveBack ignored -> said(ScreenEdits.removeBack(services, screen));
             case LookWhen look when look.standalone() != null && look.method() == null && look.fact() == null ->
                     said(ScreenEdits.setLookStandalone(services, screen, look.look(), look.standalone()));

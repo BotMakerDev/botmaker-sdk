@@ -208,6 +208,31 @@ public final class ScreenGraph {
                 .map(Map.Entry::getKey).findFirst();
     }
 
+    /**
+     * The screen where the game is ready to play ({@code Setup.ready()}), the setup walk's end: the first declared so,
+     * popups aside (one opens over any screen); empty for none. edit_map keeps one; a hand-written second is ignored.
+     */
+    public Optional<String> ready() {
+        return screens.entrySet().stream().filter(e -> e.getValue().setup().isReady() && !e.getValue().isPopup())
+                .map(Map.Entry::getKey).findFirst();
+    }
+
+    /**
+     * Whether {@code here}, the screen the game shows, is the map's {@link #ready} screen: {@code SetupGoal.READY}'s
+     * check. Throws when the map marks none, so the goal reads unknown rather than unmet.
+     */
+    public boolean isReady(Optional<String> here) {
+        Optional<String> ready = ready();
+        if (ready.isEmpty()) throw new IllegalStateException("The bot's map marks no ready screen (Setup.ready()).");
+        return here.filter(ready.get()::equals).isPresent();
+    }
+
+    /** The screens only a fresh install shows ({@code Setup.setupOnly()}), in the map's order. */
+    public List<String> setupOnly() {
+        return screens.entrySet().stream().filter(e -> e.getValue().setup().isSetupOnly())
+                .map(Map.Entry::getKey).toList();
+    }
+
     /** The screen {@code way} is on: the one its input is a field of, or the one it follows on its own. */
     public Optional<String> onScreen(Way way) {
         if (way == null) return Optional.empty();

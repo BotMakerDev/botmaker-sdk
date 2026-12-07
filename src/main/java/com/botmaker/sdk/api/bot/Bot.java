@@ -58,12 +58,12 @@ import java.util.function.Consumer;
  * bot needs; the body is the plan the runner picked, and the recovery hooks stay in editable user code.
  *
  * <p>{@link #run} also runs a start-up sequence <em>once</em> before the first loop pass — launch the
- * project's configured target, then the run's {@code setup} when the bot's {@code doSetup} parameter is ticked,
- * then its {@code home} — so a fresh launch actually opens the game, sets it as the bot needs and reaches a known
- * screen instead of assuming it is already running. A first launch leaves an already-open game alone; a recovery
- * shuts a frozen one down first. A recovery runs the setup only when it has not yet returned.
+ * project's configured target, then the settings its map keeps ({@code Button.keeps}), then the walk to its home
+ * screen — so a fresh launch actually opens the game and reaches a known screen instead of assuming it is already
+ * running. A first launch leaves an already-open game alone; a recovery shuts a frozen one down first. The game itself
+ * is set up once per version on the reference device, by {@code Sdk.setupPlan()} (2026-12-07), never by a run.
  *
- * <p>The bot ends when {@link #stop()} is called — from a setup or a {@code Custom} input that finds the game
+ * <p>The bot ends when {@link #stop()} is called — from a {@code Custom} input that finds the game
  * cannot go on, or by the plan run once no goal of it comes due again. {@code stop()} unwinds the supervise loop
  * cleanly and {@code supervise} returns, rather than treating it as a crash to recover from.
  *
@@ -96,12 +96,11 @@ public class Bot {
      * }</pre>
      *
      * <p>What the person running the bot chooses is the bot's own {@code @Param}s, read off {@code values} by their
-     * marks ({@code @SdkValue(SdkValue.Id.PLAN)}, {@code DO_SETUP}): which of the {@code Plans} runs, and whether the
-     * game is set up first. The plan runs round after round until no goal of it comes due again ({@code PlanRun}). A
-     * bot whose {@code plan} is {@link Plan#NONE}, or that has none, launches the game and watches it until stopped,
-     * restarting it when it dies and pressing nothing, setup and popups included ({@link #watch}); with no
-     * {@code doSetup} it skips the setup. What gets the game back to a known screen is {@code Sdk.run()}'s {@link Run#home}, run at start-up and
-     * after anything unexpected; a run with none walks to the map's home screen.
+     * marks ({@code @SdkValue(SdkValue.Id.PLAN)}): which of the {@code Plans} runs. The plan runs round after round
+     * until no goal of it comes due again ({@code PlanRun}). A bot whose {@code plan} is {@link Plan#NONE}, or that
+     * has none, launches the game and watches it until stopped, restarting it when it dies and pressing nothing,
+     * popups included ({@link #watch}). What gets the game back to a known screen, at start-up and after anything
+     * unexpected, is a walk to the map's home screen.
      *
      * <p>Offered in the insert menu inside {@code main} only ({@link EntryPoint}): anywhere else it would start
      * a second supervised run inside the first.
@@ -137,13 +136,12 @@ public class Bot {
             lifecycle(watch(look), look, null);
             return;
         }
-        boolean doSetup = InstalledGame.marked(SdkValue.Id.DO_SETUP, values) instanceof Boolean on && on;
         Runnable goHome = () -> {
             Runnable home = InstalledRun.home();
             if (home != null) home.run();
         };
         PopupGuard.enabled(true);
-        lifecycle(RunGame.body(plan, values), goHome, startUp(doSetup ? InstalledRun.installed().setup() : null));
+        lifecycle(RunGame.body(plan, values), goHome, startUp());
     }
 
     /** How often a run with no plan looks at the game. */
@@ -171,14 +169,13 @@ public class Bot {
 
     /**
      * What the game's first start owes: the settings the map keeps ({@code Button.keeps}), each pressed until it shows
-     * its look, then {@code setup}; a setting that never shows stops the run saying which. Null when nothing is owed.
+     * its look; a setting that never shows stops the run saying which. Null when nothing is owed.
      */
-    private static Runnable startUp(Runnable setup) {
-        if (KeptLooks.of(ScreenMaps.installed()).isEmpty()) return setup;
+    private static Runnable startUp() {
+        if (KeptLooks.of(ScreenMaps.installed()).isEmpty()) return null;
         return () -> {
             Debug.log("settings the map keeps");
             KeptLooks.hold(ScreenMaps.installed(), Navigate::press).ifPresent(Bot::stop);
-            if (setup != null) setup.run();
         };
     }
 

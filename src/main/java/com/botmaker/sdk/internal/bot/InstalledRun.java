@@ -9,10 +9,10 @@ import com.botmaker.sdk.internal.screens.ScreenGraph;
 import com.botmaker.sdk.internal.screens.ScreenMaps;
 
 /**
- * The run a bot does around its plan: its home and setup.
+ * The run a bot does around its plan: its way home, the map's.
  *
  * <p>{@code Bot.run(Sdk.class)} installs the value your {@code @SdkValue(SdkValue.Id.RUN)} method returns
- * ({@link #use}), then reads its home and setup from here.
+ * ({@link #use}), then reads its way home from here.
  *
  * <p>Kept out of the insert menus: a dropped {@code use} would be written {@code InstalledRun.use(null)} and clear
  * the run, and {@code installed} hands back a {@code Run} nothing in Studio takes. Its members stay catalogued so the
@@ -25,7 +25,7 @@ public final class InstalledRun {
     private InstalledRun() {}
 
     /**
-     * Uses {@code run} from now on. {@code null} clears it back to {@link Run#NONE}, which has no home and no setup.
+     * Uses {@code run} from now on. {@code null} clears it back to {@link Run#NONE}, which has no notes.
      *
      * <p>Installing twice keeps the later run, which is what a reader would expect of a call named like this one.
      */
@@ -39,14 +39,13 @@ public final class InstalledRun {
     }
 
     /**
-     * What gets the game home: the run's {@link Run#home()}, else a {@code Navigate.to} the map's home screen
-     * (2026-10-16; past a start screen, the one its loading ends on), else {@code null} for nothing. Read at each
+     * What gets the game home: a {@code Navigate.to} the map's home screen (2026-10-16; past a start screen, the one
+     * its loading ends on; the run's own home method went on 2026-12-07), else {@code null} for nothing. Read at each
      * call, so a map installed later counts. A walk home that does not arrive throws, so the run's recovery restarts
      * the game rather than taking it as home; one stopped by a screen only the user answers (a prompt sent to their
      * phone) leaves the game there, for the plan to wait on them: a restart would lose what they were asked.
      */
     public static Runnable home() {
-        if (current.home() != null) return current.home();
         ScreenGraph map = ScreenMaps.installed();
         return map.home().flatMap(root -> map.instance(root).<Runnable>map(screen -> () -> {
             // Looked at again, not read from the last screen seen: a walk that lost the game keeps that one.

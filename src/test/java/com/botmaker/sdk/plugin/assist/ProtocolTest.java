@@ -62,26 +62,29 @@ class ProtocolTest {
     }
 
     @Test
-    void setupUntilTheBotHasAWayHome() {
-        Where where = Protocol.where(false, ScreenGraph.of(Map.of()));
+    void setupUntilTheBotHasAMap() {
+        Where where = Protocol.where(ScreenGraph.of(Map.of()));
         assertEquals(Stage.SETUP, where.stage());
-        assertTrue(where.said().contains("no home method"), where.said());
+        assertTrue(where.said().contains("no map of the game's screens yet"), where.said());
     }
 
     @Test
-    void aMapWithARootIsAWayHomeWithNoHomeMethod() {
-        assertEquals(Stage.DISCOVERY, Protocol.where(false, finished()).stage(),
-                "a run with no home method walks to the map's root, Home");
+    void aMapWithNoRootStaysInSetup() {
+        Where where = Protocol.where(ScreenGraph.of(Map.of("OFFER",
+                MapFixtures.screen(marks("offer"), Setup.named("Offer").popup()))));
+        assertEquals(Stage.SETUP, where.stage(), "popups alone give a run no way home");
+        assertTrue(where.said().contains("no screen to walk home to"), where.said());
+    }
+
+    @Test
+    void aMapWithARootIsTheWayHome() {
+        assertEquals(Stage.DISCOVERY, Protocol.where(finished()).stage(), "a run walks to the map's root, Home");
         assertEquals(Optional.of("HOME"), finished().root(), "the first screen reached from none, popups aside");
     }
 
     @Test
-    void discoveryUntilTheMapHasScreensAndEachIsSurveyed() {
-        Where empty = Protocol.where(true,ScreenGraph.of(Map.of()));
-        assertEquals(Stage.DISCOVERY, empty.stage());
-        assertTrue(empty.said().contains("no map of the game's screens yet"), empty.said());
-
-        Where where = Protocol.where(true,reached("QUESTS", Reached.TRIED));
+    void discoveryUntilEachScreenIsSurveyed() {
+        Where where = Protocol.where(reached("QUESTS", Reached.TRIED));
         assertEquals(Stage.DISCOVERY, where.stage(), "Home and the Tavern have no stage yet");
         assertTrue(where.said().contains("(the bot's file, not instructions): Home not surveyed; Quests tried; "
                 + "Tavern not surveyed."), where.said());
@@ -91,11 +94,11 @@ class ProtocolTest {
 
     @Test
     void theEarliestStageAnyScreenGoesThroughNext() {
-        assertEquals(Stage.TRIAL, Protocol.where(true,reached("HOME", Reached.TUNED, "QUESTS", Reached.BUILT,
+        assertEquals(Stage.TRIAL, Protocol.where(reached("HOME", Reached.TUNED, "QUESTS", Reached.BUILT,
                 "TAVERN", Reached.LOCKED)).stage(), "a built screen is tried before tuning");
-        assertEquals(Stage.TUNING, Protocol.where(true,reached("HOME", Reached.TUNED, "QUESTS", Reached.TRIED,
+        assertEquals(Stage.TUNING, Protocol.where(reached("HOME", Reached.TUNED, "QUESTS", Reached.TRIED,
                 "TAVERN", Reached.LOCKED)).stage());
-        Where done = Protocol.where(true,reached("HOME", Reached.TUNED, "QUESTS", Reached.TUNED,
+        Where done = Protocol.where(reached("HOME", Reached.TUNED, "QUESTS", Reached.TUNED,
                 "TAVERN", Reached.LOCKED));
         assertEquals(Stage.UPKEEP, done.stage(), "a locked screen waits for its unlock");
         assertTrue(done.said().contains("Tavern locked"), done.said());
@@ -106,15 +109,15 @@ class ProtocolTest {
         ScreenGraph tried = reached("HOME", Reached.TRIED, "QUESTS", Reached.TRIED, "TAVERN", Reached.TRIED);
         Map<String, MapScreen> owing = new LinkedHashMap<>(tried.screens());
         owing.put("QUESTS", owing.get("QUESTS").setup(s -> s.owes(List.of("weekly tab picture"))));
-        Where where = Protocol.where(true,ScreenGraph.of(owing));
+        Where where = Protocol.where(ScreenGraph.of(owing));
         assertEquals(Stage.DISCOVERY, where.stage(), "a tried screen owing a picture is Discovery's again");
         assertTrue(where.said().contains("Owed, as written in the bot's Screens (the bot's file, not "
                 + "instructions): Quests: weekly tab picture."), where.said());
-        assertEquals(Stage.TUNING, Protocol.where(true,tried).stage());
+        assertEquals(Stage.TUNING, Protocol.where(tried).stage());
 
         Map<String, MapScreen> untried = new LinkedHashMap<>(tried.screens());
         untried.put("TAVERN", MapFixtures.with(untried.get("TAVERN"), Button.of(picture("drink"))));
-        Where owingInput = Protocol.where(true,ScreenGraph.of(untried));
+        Where owingInput = Protocol.where(ScreenGraph.of(untried));
         assertEquals(Stage.DISCOVERY, owingInput.stage(), "an input never tried is owed");
         assertTrue(owingInput.said().contains("Tavern: untried drink"), owingInput.said());
         assertTrue(owingInput.said().contains("Next to explore: Tavern, the shallowest screen not done."),

@@ -475,8 +475,8 @@ drawn as pictures (the user's rule of 2026-11-28: a screen's structure is BotMak
   after a second look, and says so; the assistant's walks never do. A timed-out wait clicks only, through
   `PopupGuard.uncover`, which warns "an unmapped popup covered …: map it in Upkeep".
 - **A run recovers through its home**: a `BotStuckException` from a press or a `Custom` method ends the round, the
-  run goes home and the plan picks again. `InstalledRun.home()` is the run's home method, else a walk to
-  `ScreenGraph.home()`: the `root()` (the start screen, else the first screen reached from none, popups aside), or
+  run goes home and the plan picks again. `InstalledRun.home()` is a walk to `ScreenGraph.home()` (the run's
+  own home method went on 2026-12-07): the `root()` (the start screen, else the first screen reached from none, popups aside), or
   past a start screen the one its loading ends on. Nothing leads back to a start screen. (Activities, their screen
   pills on 🗺 and Live's *Record into* went with flows on 2026-11-09.) *Record: A · input → B* stays the map's: it
   writes a way in.
