@@ -19,6 +19,9 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **The assistant tool budget is proportional** (2026-12-07, the user's call): `SdkToolBudgetTest` holds the guide
+  under 3,500 characters and the tools under 1,350 each on average, so a new tool brings its own share and only
+  wording grown past it fails; the single ceiling was raised by hand eleven times.
 - **Mapping Sword x Staff's tutorial on the reference copy** (2026-12-07) found five ways the map tools named or kept
   the wrong thing:
   - *A picture a screen never shows is away only when it scores well under the bar*: Home's nav, half covered by

@@ -26,12 +26,22 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * Studio serves them ({@code sdk_<name>}, the description followed by " (from BotMaker SDK)", the schema written as
  * Studio's {@code McpTools.schemaOf} writes it), and the guide {@code plugin_guide} answers. A client that does not
  * defer tools pays all of it on every request. The sizes are written to {@code target/sdk-tool-budget.tsv}, biggest
- * first, and the total may not pass {@link #CEILING}. Studio's own tools have their own budget ({@code McpBudgetTest}).
+ * first. The guide may not pass {@link #GUIDE_CEILING}, nor the tools {@link #PER_TOOL} each on average: a new tool
+ * brings its own share, and only wording grown past it fails. Studio's own tools have their own budget
+ * ({@code McpBudgetTest}).
  */
 class SdkToolBudgetTest {
 
     /**
-     * Characters, the tools and the guide together; about four to a token. 44,939 on 2026-10-15, before the tools
+     * Characters of the guide; about four to a token. 3,121 on 2026-12-07, when the budget became proportional (the
+     * user's call: a fixed ceiling was raised by hand at each new tool, eleven times).
+     */
+    static final int GUIDE_CEILING = 3_500;
+
+    /**
+     * Characters per tool on average, its name, description and schema; about a tenth over the 1,223 of 42 tools on
+     * 2026-12-07. Before then one ceiling held the tools and the guide together, raised at each new tool: 44,939 on
+     * 2026-10-15, before the tools
      * were typed and merged; 44,060 once typed, measured with the nested schema Studio writes (crop_pictures takes
      * boxes, try_input inputs, edit_map one of its actions), 61 tools where there were 63; 39,790 once the flow,
      * picture, tag and setup tools were merged, 37 tools. The ceiling leaves about a tenth over that. Raised by
@@ -50,7 +60,7 @@ class SdkToolBudgetTest {
      * and edit_goals took done and fact, any goal a bot writes. Raised to 54,000 on 2026-12-06, the user's call, at
      * 53,701 after accounts, worlds and a look's standalone flag, with every description kept as written.
      */
-    static final int CEILING = 54_000;
+    static final int PER_TOOL = 1_350;
 
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final String FROM = " (from BotMaker SDK)";
@@ -64,7 +74,8 @@ class SdkToolBudgetTest {
         }
         costs.sort(Comparator.comparingInt(Cost::chars).reversed());
         int guide = SdkAssist.GUIDE.length();
-        int total = guide + costs.stream().mapToInt(Cost::chars).sum();
+        int tools = costs.stream().mapToInt(Cost::chars).sum();
+        int total = guide + tools;
 
         StringBuilder report = new StringBuilder("tool\tchars\tdescription\tschema\n");
         report.append("(guide)\t").append(guide).append("\t\t\n");
@@ -75,8 +86,11 @@ class SdkToolBudgetTest {
         Files.createDirectories(out.getParent());
         Files.writeString(out, report);
 
-        assertTrue(total <= CEILING, "The SDK's tools and guide are " + total + " characters, past the " + CEILING
-                + " budget: shorten what grew (" + out.toAbsolutePath() + ").");
+        assertTrue(guide <= GUIDE_CEILING, "The SDK's guide is " + guide + " characters, past its " + GUIDE_CEILING
+                + " budget: shorten what grew.");
+        int budget = costs.size() * PER_TOOL;
+        assertTrue(tools <= budget, "The SDK's " + costs.size() + " tools are " + tools + " characters, past their "
+                + budget + " budget (" + PER_TOOL + " each): shorten what grew (" + out.toAbsolutePath() + ").");
     }
 
     /** One tool's size as {@code tools/list} sends it. */
