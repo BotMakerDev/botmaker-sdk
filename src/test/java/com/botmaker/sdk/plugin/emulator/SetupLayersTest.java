@@ -58,10 +58,16 @@ class SetupLayersTest {
         boolean alive = true;
         Optional<String> installRefused = Optional.empty();
         LayerRecord saved;
+        List<String> abis = List.of("x86_64", "x86", "arm64-v8a", "armeabi-v7a");
 
         @Override
         public String instanceName() {
             return "BotMaker_android-34_v1";
+        }
+
+        @Override
+        public List<String> abis() {
+            return abis;
         }
 
         @Override
@@ -173,6 +179,34 @@ class SetupLayersTest {
 
         assertTrue(failed.why().contains(GAME + " version 42"), failed.why());
         assertTrue(opened.isEmpty(), "nothing booted");
+    }
+
+    /**
+     * The reference's image runs an ARM game translated (Sword x Staff's arm64 file, 2026-12-07): the file is picked
+     * by the processors the device lists, not by the PC's alone.
+     */
+    @Test
+    void anArmFileServesADeviceThatTranslatesIt() throws IOException {
+        Files.delete(apps.resolve(GAME).resolve("42_1.0.apk"));
+        Files.writeString(apps.resolve(GAME).resolve("42_1.0_arm64-v8a.apk"), "apk");
+
+        SetupLayers.Verdict verdict = rebuild(request(android()), new SetupRun.Said(true, "f", "a:b", ""));
+
+        assertEquals(new SetupLayers.Saved("game-com.example.game-42"), verdict);
+        assertEquals("install 42_1.0_arm64-v8a.apk", device.did.getFirst());
+    }
+
+    @Test
+    void aFileTheDeviceCannotRunInstallsNothing() throws IOException {
+        Files.delete(apps.resolve(GAME).resolve("42_1.0.apk"));
+        Files.writeString(apps.resolve(GAME).resolve("42_1.0_arm64-v8a.apk"), "apk");
+        device.abis = List.of("x86_64");
+
+        SetupLayers.Failed failed = assertInstanceOf(SetupLayers.Failed.class,
+                rebuild(request(android()), new SetupRun.Said(true, "f", "a:b", "")));
+
+        assertTrue(failed.why().contains("x86_64"), failed.why());
+        assertEquals(List.of("close"), device.did);
     }
 
     @Test

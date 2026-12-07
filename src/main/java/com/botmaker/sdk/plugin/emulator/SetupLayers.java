@@ -14,7 +14,6 @@ import com.botmaker.sdk.plugin.run.RunAwait;
 import com.botmaker.sdk.plugin.run.SdkRuns;
 import com.botmaker.shared.Diag;
 import com.botmaker.shared.emulator.ApkLibrary;
-import com.botmaker.shared.emulator.CpuAbi;
 import com.botmaker.shared.emulator.EmulatorInstall;
 import com.botmaker.shared.emulator.reference.LayerRecord;
 import com.botmaker.shared.emulator.reference.Layers;
@@ -92,6 +91,9 @@ public final class SetupLayers {
         /** The device's instance name, which the run reads and presses. */
         String instanceName();
 
+        /** The processors the device runs apps for, best first ({@code ro.product.cpu.abilist}). */
+        List<String> abis();
+
         /** Installs {@code apk}; empty when it did, else why not. */
         Optional<String> install(Path apk, Consumer<String> progress);
 
@@ -158,9 +160,8 @@ public final class SetupLayers {
             return new Failed("BotMaker's apps folder holds no app file of " + pkg + ": install_game installs it.");
         }
         long code = version.getAsLong();
-        // The reference's image is this PC's processor kind: the file for it, or one for any.
-        Optional<ApkLibrary.Entry> apk = library.find(pkg, code, List.of(CpuAbi.host().id()));
-        if (apk.isEmpty()) {
+        // Nothing boots for a version the library no longer holds; which of its files is the device's to say.
+        if (library.find(pkg, code, List.of()).isEmpty()) {
             return new Failed("The app file of " + pkg + " version " + code + " is no longer in BotMaker's apps folder ("
                     + library.root() + "): install_game installs it again.");
         }
@@ -173,6 +174,13 @@ public final class SetupLayers {
             }
         }
         try (device) {
+            // The image may run another processor's apps translated (an arm64 game on x86_64): the device's list picks.
+            List<String> abis = device.abis();
+            Optional<ApkLibrary.Entry> apk = library.find(pkg, code, abis);
+            if (apk.isEmpty()) {
+                return new Failed("No app file of " + pkg + " version " + code + " runs on the reference device ("
+                        + String.join(", ", abis) + "): install_game installs one for it.");
+            }
             return walked(request, device, apk.get(), walker, clock);
         }
     }
@@ -242,6 +250,11 @@ public final class SetupLayers {
         @Override
         public String instanceName() {
             return session.instance().name();
+        }
+
+        @Override
+        public List<String> abis() {
+            return EmulatorInstall.abis(session.instance());
         }
 
         @Override

@@ -19,6 +19,10 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **Rebuilding a setup layer finds an ARM game's file** (2026-12-07, plan `2026-12-07-game-setup-layer.md` phase 6):
+  `SetupLayers.rebuild` picks the app file by the processors the reference device lists, not the PC's alone, so an
+  arm64-only game (Sword x Staff) the image runs translated installs; no file of the layer's version at all still
+  boots nothing.
 - **A stale setup layer is rebuilt on its own** (2026-12-07, plan `2026-12-07-game-setup-layer.md` phase 5): a run
   on a reference copy marks its game layer stale when the bot that set it up reaches a screen marked
   `Setup.setupOnly()` or runs a changed setup (`internal.emulator.LayerWatch`); a run of another bot whose setup
