@@ -70,6 +70,7 @@ public final class Navigate {
         String from = ScreenMaps.lastSeen();
         ScreenWalk walk = new ScreenWalk(map, new RunReach(), ScreenWalk.STEP_MS, constant -> tell(map, constant));
         ScreenWalk.Result walked = walk.uncovering().doing(DoneRecords.run()).go(target.get(), from);
+        ScreenMaps.walked(walked.outcome());
         if (walked.at() == null) ScreenMaps.lost();
         else ScreenMaps.seen(walked.at());
         if (walked.arrived()) return true;

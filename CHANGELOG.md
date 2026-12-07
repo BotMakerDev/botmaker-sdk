@@ -19,6 +19,13 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **A wait the user answered at once holds nothing off** (2026-12-07): a walk stopped by a screen only the user
+  answers leaves its action a choice even when the game shows another screen by the time the run looks again, told by
+  the walk's own outcome; a phone prompt approved within the second held Google terms off for 5 minutes, and the run
+  went for another action instead.
+- **Back that opens another screen is no way back** (2026-12-07): with no close button, a screen whose Escape (Android's
+  Back) the map says always opens another page (not a popup, not only at times) has no default way back to the one it
+  opened from; a walk took Back on Google services, landed on Account added, and went round between the two.
 - **A met plan finishes its screen first** (2026-12-07): before it ends, a run whose goals are all met looks once more
   and does what the screen it stands on does on sight, as an idle look does, planning again after each look that did
   something, at most 5 times; it ended at once, leaving such a page half answered (Google services after a sign-in).

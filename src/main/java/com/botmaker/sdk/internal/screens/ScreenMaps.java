@@ -80,6 +80,19 @@ public final class ScreenMaps {
         TIME.off();
     }
 
+    /** How the run's last walk ended ({@code Navigate.to}); null before any. */
+    private static volatile ScreenWalk.Outcome lastWalk;
+
+    /** Keeps how the run's last walk ended, {@code outcome}; null forgets it. */
+    public static void walked(ScreenWalk.Outcome outcome) {
+        lastWalk = outcome;
+    }
+
+    /** How the run's last walk ended; empty before any, or once forgotten. */
+    public static Optional<ScreenWalk.Outcome> lastWalk() {
+        return Optional.ofNullable(lastWalk);
+    }
+
     /** The screen of the installed map the game was last seen on: a walk looks for its neighbours first. */
     private static volatile String last;
 

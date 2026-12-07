@@ -737,6 +737,45 @@ class PlanRunTest {
                 "walked to again at once, not held off");
     }
 
+    /**
+     * A walk stopped on a screen only the user answers, who answered before the run looked again: the game shows
+     * another screen now, and still nothing is held off (Check your phone answered within the second, 2026-12-07).
+     */
+    @Test
+    void aWalkHandedToTheUserWhoAnsweredAtOnceHoldsNothingOff() {
+        marked.put("PHONE", Setup.named("Check your phone").needsYou(NeedsYou.ELSEWHERE));
+        Goal gold = metWhen(new AtomicBoolean());
+        on("SHOP", "sell", Do.press(click("sell")).serves(gold));
+        AtomicBoolean walked = new AtomicBoolean();
+        AtomicBoolean stoppedOnUser = new AtomicBoolean();
+        FakeGame game = new FakeGame() {
+            @Override
+            public boolean walk(String screen) {
+                stoppedOnUser.set(false);
+                if (walked.getAndSet(true)) return super.walk(screen);
+                did.add("walk " + screen);
+                // The walk stopped on PHONE; the user answered at once, and the game is past it by the next look.
+                stoppedOnUser.set(true);
+                at = "HOME";
+                return false;
+            }
+
+            @Override
+            public boolean walkNeedsYou() {
+                return stoppedOnUser.get();
+            }
+        };
+        PlanRun run = run(Plan.of(Plan.tier(gold)), game, records());
+
+        run.round();
+        run.round();
+
+        assertTrue(game.said.stream().noneMatch(line -> line.contains("cannot be reached now")),
+                String.join("\n", game.said));
+        assertEquals(List.of("walk SHOP", "walk SHOP", "press SHOP.sell"), game.did.subList(0, 3),
+                "walked to again at once, not held off");
+    }
+
     /** The user moved the game on while the run waited out a hold: the hold was about a page no longer up. */
     @Test
     void whatWasLeftBeIsChosenAgainOnceTheGameMovesWhileTheRunWaits() {

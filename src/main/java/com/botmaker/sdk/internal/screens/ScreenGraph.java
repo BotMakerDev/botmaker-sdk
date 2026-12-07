@@ -5,7 +5,9 @@ package com.botmaker.sdk.internal.screens;
 
 import com.botmaker.sdk.api.screens.Button;
 import com.botmaker.sdk.api.screens.Custom;
+import com.botmaker.sdk.api.input.Key;
 import com.botmaker.sdk.api.screens.Do;
+import com.botmaker.sdk.api.screens.Hotkey;
 import com.botmaker.sdk.api.screens.Input;
 import com.botmaker.sdk.api.screens.Look;
 import com.botmaker.sdk.api.screens.Mark;
@@ -30,6 +32,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
@@ -717,10 +720,13 @@ public final class ScreenGraph {
      */
     public List<Edge> edges() {
         List<Edge> edges = new ArrayList<>();
+        screens.forEach((c, screen) -> edges.addAll(waysInto(c, screen)));
+        Map<String, Set<String>> escapes = escapes(edges);
         screens.forEach((c, screen) -> {
-            edges.addAll(waysInto(c, screen));
             // A tab is left as the screen it is in is: its way back is that screen's.
-            if (!screen.isPopup() && !screen.isTab()) backTo(c).ifPresent(p -> edges.add(back(c, p)));
+            if (screen.isPopup() || screen.isTab()) return;
+            backTo(c).filter(p -> !backLeadsElsewhere(screen, escapes.getOrDefault(c, Set.of()), p))
+                    .ifPresent(p -> edges.add(back(c, p)));
         });
         // A tab shows the screen it is in, so that screen's ways out leave from each of its tabs too: a sibling tab's
         // button is pressed from where the game is.
@@ -758,6 +764,30 @@ public final class ScreenGraph {
                     input(via.screen(), via.field()).orElseThrow(), false, way.pick(), way.state(), way.when())));
         }
         return ways;
+    }
+
+    /**
+     * The page each screen's Escape always opens, by its {@code ways}: on Android, Escape is the platform's own Back.
+     * A way open only at times, or into a popup over the page (a Quit? dialog), says nothing of where Back leads.
+     */
+    private Map<String, Set<String>> escapes(List<Edge> ways) {
+        Map<String, Set<String>> escapes = new HashMap<>();
+        for (Edge way : ways) {
+            if (!(way.via() instanceof Hotkey key) || key.key() != Key.ESCAPE) continue;
+            if (way.when() != null || way.state() != null || way.pick() != null) continue;
+            if (screen(way.to()).map(MapScreen::isPopup).orElse(true)) continue;
+            escapes.computeIfAbsent(way.from(), from -> new LinkedHashSet<>()).add(way.to());
+        }
+        return escapes;
+    }
+
+    /**
+     * Whether {@code screen}'s default way back, the platform's own Back where the game has no close button, is known
+     * to lead elsewhere than {@code to}: its Escape opens another screen (Back on Google services shows Account added,
+     * 2026-12-07). A walk then has no way back there, rather than one that goes round.
+     */
+    private boolean backLeadsElsewhere(MapScreen screen, Set<String> escapeLeadsTo, String to) {
+        return screen.back() == null && close == null && !escapeLeadsTo.isEmpty() && !escapeLeadsTo.contains(to);
     }
 
     /** Where {@code constant}'s way back leads: its parent, past each screen it followed on its own. */

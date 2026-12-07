@@ -496,6 +496,55 @@ class ScreenGraphTest {
         assertEquals(Optional.empty(), graph.opens("MAP", "close"), "it opens no screen of its own");
     }
 
+    /**
+     * Back on Google services shows Account added (2026-12-07): a screen whose Escape, Android's Back, opens another
+     * screen has no default way back to the one it opened from, so a walk there finds no way rather than going round.
+     * A close button, or a way back of its own, still is one.
+     */
+    @Test
+    void aScreenWhoseEscapeOpensAnotherHasNoDefaultWayBack() {
+        Map<String, MapScreen> screens = new LinkedHashMap<>();
+        screens.put("TERMS", screen(marks("terms"), Setup.named("Terms"), click("agree")));
+        screens.put("SERVICES", screen(marks("services"), Setup.named("Services").from(ref("TERMS", "agree")),
+                key(Key.ESCAPE)));
+        String escape = MapFixtures.fieldOf(key(Key.ESCAPE));
+        screens.put("ADDED", screen(marks("added"), Setup.named("Added").from(ref("SERVICES", escape))
+                .back(ref("ADDED", "next")), click("next")));
+        ScreenGraph graph = ScreenGraph.of(screens);
+
+        assertTrue(graph.edges().stream().noneMatch(e -> e.back() && e.from().equals("SERVICES")),
+                graph.edges().toString());
+        assertTrue(graph.edges().contains(new ScreenGraph.Edge("SERVICES", "ADDED", escape, key(Key.ESCAPE), false)));
+        assertTrue(graph.edges().stream().anyMatch(e -> e.back() && e.from().equals("ADDED") && e.to().equals("SERVICES")),
+                "a way back of its own stays");
+
+        ScreenGraph closing = graph.withClose(click(ScreenGraph.CLOSE));
+        assertTrue(closing.edges().contains(new ScreenGraph.Edge("SERVICES", "TERMS", null, null, true)),
+                "with a close button, the default way back is that button, not Back");
+    }
+
+    /** Escape into a popup over the page, or open only at times, says nothing of where Back leads: the way back stays. */
+    @Test
+    void anEscapeIntoAPopupOrOpenAtTimesKeepsTheDefaultWayBack() {
+        String escape = MapFixtures.fieldOf(key(Key.ESCAPE));
+        Map<String, MapScreen> popup = new LinkedHashMap<>();
+        popup.put("TERMS", screen(marks("terms"), Setup.named("Terms"), click("agree")));
+        popup.put("SERVICES", screen(marks("services"), Setup.named("Services").from(ref("TERMS", "agree")),
+                key(Key.ESCAPE)));
+        popup.put("QUIT", screen(marks("quit"), Setup.named("Quit?").popup().from(ref("SERVICES", escape))));
+        assertTrue(ScreenGraph.of(popup).edges().contains(new ScreenGraph.Edge("SERVICES", "TERMS", null, null, true)),
+                "Escape opening a popup");
+
+        Map<String, MapScreen> atTimes = new LinkedHashMap<>();
+        atTimes.put("TERMS", screen(marks("terms"), Setup.named("Terms"), click("agree")));
+        atTimes.put("SERVICES", screen(marks("services"), Setup.named("Services").from(ref("TERMS", "agree")),
+                key(Key.ESCAPE)));
+        atTimes.put("ADDED", screen(marks("added"), Setup.named("Added")
+                .fromWay(Way.of(ref("SERVICES", escape)).when(() -> true))));
+        assertTrue(ScreenGraph.of(atTimes).edges().contains(new ScreenGraph.Edge("SERVICES", "TERMS", null, null, true)),
+                "Escape opening a page only at times");
+    }
+
     @Test
     void aReferenceNamesItsConstantOrItsFieldAndTheEdgesRunBothWays() {
         ScreenGraph graph = ScreenGraph.of(firestone());

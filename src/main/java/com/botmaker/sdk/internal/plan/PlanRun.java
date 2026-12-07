@@ -106,6 +106,11 @@ public final class PlanRun {
         /** Walks to {@code screen}; false when the way there is not open now. A walk that gets stuck throws. */
         boolean walk(String screen);
 
+        /** Whether the last {@link #walk} stopped on a screen only the user answers, popups included. */
+        default boolean walkNeedsYou() {
+            return false;
+        }
+
         /** Presses {@code step}'s input on its screen, which the game shows: what came of it. */
         Pressed.Result press(Step step);
 
@@ -658,7 +663,7 @@ public final class PlanRun {
                 if (!Planner.near(model, round.crossed(), screen)) continue;
                 wentToRead.put(fact, now);
                 if (!game.walk(screen)) {
-                    if (!waitsOnUser()) continue;
+                    if (!handedToUser()) continue;
                     wentToRead.remove(fact);
                     return true;
                 }
@@ -677,7 +682,7 @@ public final class PlanRun {
         try {
             if (!next.screen().equals(model.at()) && !walk(next)) {
                 // Handed back on a screen only the user answers: the next round asks, and the action stays a choice.
-                if (waitsOnUser()) return;
+                if (handedToUser()) return;
                 holdOff(next);
                 GameVersions.unmatched(map.shown(next.screen()));
                 say(next.key() + ": " + map.shown(next.screen()) + " cannot be reached now; tried again in "
@@ -737,9 +742,14 @@ public final class PlanRun {
         }
     }
 
-    /** Whether the game shows a screen only the user answers. */
-    private boolean waitsOnUser() {
-        return game.where().flatMap(map::screen).map(screen -> screen.setup().needsYou() != null).orElse(false);
+    /**
+     * Whether a walk that did not arrive was handed back to the user: it stopped on a screen only they answer, or the
+     * game shows one now. How it stopped counts though the game moved on since: a user who answered within the
+     * second (Check your phone, 2026-12-07) left nothing to hold off, and the next round finds the way open.
+     */
+    private boolean handedToUser() {
+        return game.walkNeedsYou()
+                || game.where().flatMap(map::screen).map(s -> s.setup().needsYou() != null).orElse(false);
     }
 
     /**

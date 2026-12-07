@@ -116,7 +116,14 @@ public final class RunGame implements PlanRun.Game {
 
     @Override
     public boolean walk(String screen) {
+        // A screen not in the map walks nowhere: no earlier walk's end is read as this one's.
+        ScreenMaps.walked(null);
         return map.instance(screen).map(Navigate::to).orElse(false);
+    }
+
+    @Override
+    public boolean walkNeedsYou() {
+        return ScreenMaps.lastWalk().filter(ScreenWalk.Outcome.NEEDS_YOU::equals).isPresent();
     }
 
     /**
