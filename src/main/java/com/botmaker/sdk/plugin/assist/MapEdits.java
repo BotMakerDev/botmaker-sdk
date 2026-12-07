@@ -1060,7 +1060,7 @@ final class MapEdits {
 
     /** The field of {@code from}'s input {@code named} that one of {@code ways} goes through. */
     private static Optional<String> via(OfInput named, List<Way> ways, ScreenGraph graph, String from) {
-        List<InputName> leaving = ways.stream().map(w -> graph.nameOf(w.via())).flatMap(Optional::stream)
+        List<InputName> leaving = ways.stream().map(w -> graph.nameOn(from, w.via())).flatMap(Optional::stream)
                 .filter(n -> n.screen().equals(from)).toList();
         return leaving.stream()
                 .filter(n -> graph.input(n.screen(), n.field()).filter(i -> named(i, named)).isPresent())

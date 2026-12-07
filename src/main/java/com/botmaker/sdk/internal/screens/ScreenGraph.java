@@ -317,11 +317,18 @@ public final class ScreenGraph {
 
     /**
      * The screen and the field {@code input} is: the one a reference names ({@code BotConstants.input}), else the
-     * field holding this very input. Empty for an input no screen of the map holds.
+     * field holding this very input. A group's input is named on the first screen that has the group, by its key
+     * ({@code HOME}, {@code NAV_BAR.character}); {@link #nameOn} names it on a given one. Empty for an input no screen
+     * of the map holds.
      */
     public Optional<InputName> nameOf(Input input) {
         if (input == null) return Optional.empty();
         InputName named = BotConstants.inputName(input);
+        if (named != null && groups.containsKey(named.screen())) {
+            String key = MapGroup.key(named.screen(), named.field());
+            return screens.entrySet().stream().filter(e -> e.getValue().inputs().containsKey(key)).findFirst()
+                    .map(e -> new InputName(e.getKey(), key));
+        }
         if (named != null) {
             return screen(named.screen()).flatMap(s -> s.input(named.field())).isPresent() ? Optional.of(named)
                     : Optional.empty();
@@ -332,6 +339,15 @@ public final class ScreenGraph {
             }
         }
         return Optional.empty();
+    }
+
+    /**
+     * {@link #nameOf} as {@code constant} holds {@code input}: a group's input, which every screen with the group holds
+     * under one key, named on {@code constant} when it has it; else where {@link #nameOf} names it.
+     */
+    public Optional<InputName> nameOn(String constant, Input input) {
+        return nameOf(input).map(n -> !n.screen().equals(constant) && groupOf(constant, n.field()).isPresent()
+                ? new InputName(constant, n.field()) : n);
     }
 
     /** The screen and the field holding {@code readout}, this very value; empty when no screen of the map holds it. */
@@ -375,7 +391,20 @@ public final class ScreenGraph {
      * follows on its own.
      */
     public Optional<String> parent(String constant) {
-        return screen(constant).map(MapScreen::from).flatMap(this::onScreen);
+        Optional<Way> from = screen(constant).map(MapScreen::from);
+        Optional<String> on = from.flatMap(this::onScreen);
+        if (on.filter(constant::equals).isEmpty()) return on;
+        // A screen opened by its own group's input (Home by the bar's home): the next screen with the group.
+        String key = from.map(Way::via).flatMap(this::nameOf).map(InputName::field).orElse(null);
+        if (key == null || groupOf(constant, key).isEmpty()) return on;
+        return screens.keySet().stream().filter(c -> !c.equals(constant) && groupOf(c, key).isPresent()
+                && !selects(c, key)).findFirst();
+    }
+
+    /** Whether {@code constant}'s selected tab ({@link Setup#selected}) is its field {@code field}. */
+    boolean selects(String constant, String field) {
+        return screen(constant).map(s -> s.setup().selected()).flatMap(tab -> nameOn(constant, tab))
+                .filter(new InputName(constant, field)::equals).isPresent();
     }
 
     /** The screen {@code constant} is a panel of ({@link Setup#panelOf}); empty for a screen of its own. */
@@ -431,7 +460,7 @@ public final class ScreenGraph {
 
     /** The screen holding {@code edge}'s input: the one it leaves, else, for a tab's, the screen the tab is in. */
     public String holder(Edge edge) {
-        return nameOf(edge.via()).map(InputName::screen).orElse(edge.from());
+        return nameOn(edge.from(), edge.via()).map(InputName::screen).orElse(edge.from());
     }
 
     /** Every screen a way into {@code constant} is on: its {@code from}'s, then each {@code alsoFrom}'s. */
@@ -504,9 +533,12 @@ public final class ScreenGraph {
     public List<Lead> leads(String constant, String field) {
         InputName wanted = new InputName(constant, field);
         List<Lead> leads = new ArrayList<>();
+        boolean group = groupOf(constant, field).isPresent();
         for (String c : screens.keySet()) {
+            // A group's input opens nothing from the screen it opens, nor from one whose selected tab it is.
+            if (group && (c.equals(constant) || selects(constant, field))) continue;
             for (Way way : screens.get(c).ways()) {
-                if (nameOf(way.via()).filter(wanted::equals).isPresent()) {
+                if (nameOn(constant, way.via()).filter(wanted::equals).isPresent()) {
                     leads.add(new Lead(way.pick(), way.state(), way.when(), c));
                 }
             }
@@ -522,7 +554,7 @@ public final class ScreenGraph {
 
     /** Whether the field {@code field} of {@code constant} is its way back. */
     public boolean isBack(String constant, String field) {
-        return screen(constant).map(MapScreen::back).flatMap(this::nameOf)
+        return screen(constant).map(MapScreen::wayBack).flatMap(back -> nameOn(constant, back))
                 .filter(n -> n.screen().equals(constant) && n.field().equals(field)).isPresent();
     }
 
@@ -617,7 +649,7 @@ public final class ScreenGraph {
     public boolean noneCut(String constant) {
         MapScreen screen = screens.get(constant);
         return fields(constant).isEmpty()
-                && (screen == null || screen.back() == null && !screen.isPopup() && !screen.isStart());
+                && (screen == null || screen.wayBack() == null && !screen.isPopup() && !screen.isStart());
     }
 
     /**
@@ -806,7 +838,10 @@ public final class ScreenGraph {
                 String in = up.get();
                 for (Edge e : own) {
                     if (!e.from().equals(in) || e.onItsOwn() || e.to().equals(c)) continue;
-                    edges.add(new Edge(c, e.to(), e.input(), e.via(), e.back(), e.pick(), e.state(), e.when()));
+                    Edge copy = new Edge(c, e.to(), e.input(), e.via(), e.back(), e.pick(), e.state(), e.when());
+                    // A tab with its screen's group leaves by the group's inputs already, and never by its own
+                    // selected tab.
+                    if (!edges.contains(copy) && (e.input() == null || !selects(c, e.input()))) edges.add(copy);
                 }
             }
         }
@@ -829,8 +864,22 @@ public final class ScreenGraph {
                         way.when())));
                 continue;
             }
-            nameOf(way.via()).ifPresent(via -> ways.add(new Edge(via.screen(), constant, via.field(),
-                    input(via.screen(), via.field()).orElseThrow(), false, way.pick(), way.state(), way.when())));
+            nameOf(way.via()).ifPresent(via -> {
+                if (groupOf(via.screen(), via.field()).isEmpty()) {
+                    ways.add(new Edge(via.screen(), constant, via.field(), input(via.screen(), via.field())
+                            .orElseThrow(), false, way.pick(), way.state(), way.when()));
+                    return;
+                }
+                // A group's input leaves from every screen with the group, but the one it opens and one whose
+                // selected tab it is: the game is there already.
+                Input input = input(via.screen(), via.field()).orElseThrow();
+                screens.forEach((c, from) -> {
+                    if (c.equals(constant) || from.inputs().get(via.field()) != input || selects(c, via.field())) {
+                        return;
+                    }
+                    ways.add(new Edge(c, constant, via.field(), input, false, way.pick(), way.state(), way.when()));
+                });
+            });
         }
         return ways;
     }
@@ -856,7 +905,7 @@ public final class ScreenGraph {
      * 2026-12-07). A walk then has no way back there, rather than one that goes round.
      */
     private boolean backLeadsElsewhere(MapScreen screen, Set<String> escapeLeadsTo, String to) {
-        return screen.back() == null && close == null && !escapeLeadsTo.isEmpty() && !escapeLeadsTo.contains(to);
+        return screen.wayBack() == null && close == null && !escapeLeadsTo.isEmpty() && !escapeLeadsTo.contains(to);
     }
 
     /** Where {@code constant}'s way back leads: its parent, past each screen it followed on its own. */
@@ -874,8 +923,8 @@ public final class ScreenGraph {
      * input for the default, or for a reference to no field of the map.
      */
     private Edge back(String constant, String to) {
-        Input back = screens.get(constant).back();
-        Optional<InputName> name = nameOf(back);
+        Input back = screens.get(constant).wayBack();
+        Optional<InputName> name = nameOn(constant, back);
         return name.map(n -> new Edge(constant, to, n.screen().equals(constant) ? n.field() : n.toString(),
                         input(n.screen(), n.field()).orElseThrow(), true))
                 .orElseGet(() -> new Edge(constant, to, null, BotConstants.inputName(back) == null ? back : null,

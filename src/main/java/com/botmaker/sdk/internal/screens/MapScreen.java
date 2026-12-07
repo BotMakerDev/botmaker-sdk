@@ -9,6 +9,7 @@ import com.botmaker.sdk.api.screens.Caption;
 import com.botmaker.sdk.api.screens.Do;
 import com.botmaker.sdk.api.screens.Element;
 import com.botmaker.sdk.api.screens.Group;
+import com.botmaker.sdk.api.screens.GroupSetup;
 import com.botmaker.sdk.api.screens.Input;
 import com.botmaker.sdk.api.screens.Inside;
 import com.botmaker.sdk.api.screens.Mark;
@@ -36,6 +37,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Predicate;
 import java.util.function.UnaryOperator;
@@ -193,8 +195,19 @@ public record MapScreen(Setup setup, Map<String, Input> inputs, Map<String, Read
         return setup.alsoFrom();
     }
 
+    /** Its own way back, as its setup says; null for none. {@link #wayBack} adds its groups'. */
     public Input back() {
         return setup.back();
+    }
+
+    /**
+     * The way back a walk takes: its own {@code back}, else the first of its groups' ({@link GroupSetup#back}) that it
+     * holds, folded in; null for none. Never written as its own.
+     */
+    public Input wayBack() {
+        if (setup.back() != null) return setup.back();
+        return setup.groups().stream().map(group -> group.setup().back()).filter(Objects::nonNull)
+                .filter(back -> inputs.containsValue(back)).findFirst().orElse(null);
     }
 
     public List<ScreenVariant> variants() {

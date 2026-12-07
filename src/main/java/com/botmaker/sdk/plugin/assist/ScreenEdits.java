@@ -1388,7 +1388,7 @@ public final class ScreenEdits {
     /** Whether {@code way} leaves {@code from} by its field {@code viaField}, or on its own ({@code viaField} null). */
     private static boolean wayFrom(ScreenGraph graph, Way way, String from, String viaField) {
         if (viaField == null) return way.isOnItsOwn() && graph.onScreen(way).filter(from::equals).isPresent();
-        return graph.nameOf(way.via()).filter(new InputName(from, viaField)::equals).isPresent();
+        return graph.nameOn(from, way.via()).filter(new InputName(from, viaField)::equals).isPresent();
     }
 
     /**

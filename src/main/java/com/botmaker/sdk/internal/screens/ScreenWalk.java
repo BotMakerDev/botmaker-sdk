@@ -635,7 +635,7 @@ public final class ScreenWalk {
             Do action = field.getValue();
             if (!action.isOnSight()) continue;
             // As a press takes it: what its strip or tree says of it counts.
-            Optional<Input> held = graph.nameOf(action.input()).filter(name -> name.screen().equals(at))
+            Optional<Input> held = graph.nameOn(at, action.input()).filter(name -> name.screen().equals(at))
                     .flatMap(name -> screen.effective(name.field()));
             if (held.isEmpty() || Input.buttonOf(held.get()) instanceof Button typed && typed.isTyped()) continue;
             Input input = held.get();
