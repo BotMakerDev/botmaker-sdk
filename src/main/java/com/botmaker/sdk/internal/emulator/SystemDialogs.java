@@ -4,6 +4,7 @@
 package com.botmaker.sdk.internal.emulator;
 
 import com.botmaker.sdk.api.console.Debug;
+import com.botmaker.sdk.internal.bot.Watchdog;
 import com.botmaker.shared.emulator.SystemDialog;
 import com.botmaker.shared.emulator.SystemDialog.Shown;
 
@@ -88,8 +89,23 @@ public final class SystemDialogs {
     private static final AtomicLong ASKED = new AtomicLong();
     private static final AtomicBoolean ASKING = new AtomicBoolean();
     private static volatile String restartOwed;
+    private static volatile boolean tried;
 
     private SystemDialogs() {}
+
+    /**
+     * Whether a try of the bot ({@code Bot.trial}: ▶ Try, the setup walk) is going, which answers Android's dialogs as
+     * a supervised run does: a fresh boot's "System UI isn't responding" over the game stopped the setup walk on
+     * 2026-12-07. Studio's look tools run no try and still never answer one.
+     */
+    public static void trying(boolean on) {
+        tried = on;
+    }
+
+    /** Whether captures answer Android's dialogs: a supervised run's, or a try's. */
+    static boolean answering() {
+        return tried || Watchdog.isEnabled();
+    }
 
     /** Looks for a dialog over {@code emu}'s app unless one was looked for in the last {@value #EVERY_MS} ms. */
     static void watch(Emulator emu, Supplier<Optional<UiTree>> wholeTree) {

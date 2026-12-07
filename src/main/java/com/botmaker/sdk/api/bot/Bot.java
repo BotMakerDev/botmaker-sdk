@@ -16,6 +16,7 @@ import com.botmaker.sdk.internal.emulator.BotReference;
 import com.botmaker.sdk.internal.emulator.GameVersions;
 import com.botmaker.sdk.internal.emulator.LayerWatch;
 import com.botmaker.sdk.internal.emulator.ReferencePc;
+import com.botmaker.sdk.internal.emulator.SystemDialogs;
 import com.botmaker.sdk.api.plan.Plan;
 import com.botmaker.sdk.internal.plan.RunGame;
 import com.botmaker.sdk.internal.plan.SetupRun;
@@ -233,10 +234,13 @@ public class Bot {
         SessionBootstrap.joinOffered();
         // Switched back on each run, so a warm JVM keeps no switch a body of the run before left off.
         PopupGuard.enabled(true);
+        SystemDialogs.trying(true);
         try {
             body.run();
         } catch (BotStoppedException e) {
             Debug.log("Stopped by request.");
+        } finally {
+            SystemDialogs.trying(false);
         }
     }
 

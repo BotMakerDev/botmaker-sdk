@@ -7,7 +7,6 @@ import com.botmaker.plugin.api.palette.Hidden;
 import com.botmaker.sdk.api.geometry.Point;
 import com.botmaker.sdk.api.capture.CaptureSource;
 import com.botmaker.sdk.api.console.Debug;
-import com.botmaker.sdk.internal.bot.Watchdog;
 import com.botmaker.shared.emulator.EmulatorInstance;
 import com.botmaker.shared.emulator.Platforms;
 import com.botmaker.shared.emulator.QuietRun;
@@ -77,8 +76,8 @@ public final class EmulatorSource implements CaptureSource, ReadableSource {
     public BufferedImage capture() {
         Emulator emu = resolve();
         if (emu == null) return null;
-        // A run answers Android's own dialogs over the game; Studio's look tools never do.
-        if (Watchdog.isEnabled()) SystemDialogs.watch(emu, () -> lease().read(emu, false));
+        // A run or a try answers Android's own dialogs over the game; Studio's look tools never do.
+        if (SystemDialogs.answering()) SystemDialogs.watch(emu, () -> lease().read(emu, false));
         return ContentTop.raised(emu.capture(), top(emu));
     }
 
