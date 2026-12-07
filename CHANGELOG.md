@@ -19,6 +19,9 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **🗺 Screens' cards stay sharp when zoomed in** (2026-12-07, the user's call): a card reads its shot at twice its
+  width; once a zoom or a pan rests, each card on screen is read again at the size it draws, doubling up to the whole
+  frame (1080 × 1920 for a phone), and cards out of view go back to their small copy, so memory stays bounded.
 - **The reference device draws on the graphics card by default** (2026-12-07, the user's call): `Sdk.renderer()`
   starts `Renderer.FAST`; a bot that names `EXACT` keeps it. `setup set_renderer fast|exact` changes it, as
   Sdk.java is read-only on the canvas; each renderer is an AVD of its own, built from the Emulators window's

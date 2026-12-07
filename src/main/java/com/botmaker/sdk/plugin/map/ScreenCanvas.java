@@ -34,6 +34,7 @@ import com.botmaker.sdk.plugin.pictures.FrameViews;
 import com.botmaker.sdk.plugin.pictures.TemplateLibrary;
 import javafx.animation.Animation;
 import javafx.animation.FadeTransition;
+import javafx.animation.PauseTransition;
 import javafx.application.Platform;
 import javafx.css.PseudoClass;
 import javafx.geometry.Bounds;
@@ -106,6 +107,12 @@ final class ScreenCanvas {
     private static final double CARD_SHOT = 246;
     /** A shot drawn narrower than this is loaded at twice its width; a wider one whole. */
     private static final double CARD_LOAD_LIMIT = 600;
+    /** How long a zoom or a pan rests before the cards it shows are read sharper, ms. */
+    private static final double SHARPEN_MS = 250;
+    /** The most card shots kept read sharper than a card's own: a whole frame is megabytes (8 MB at 1080 × 1920). */
+    private static final int MOST_SHARP = 40;
+    /** An image view's wish: the image it should show once that image is read. */
+    private static final String WANTED = "screen-card-wanted";
     private static final double EDGE_THUMB = 22;
     private static final double RING = 15;
     private static final int TRAIL = 4;
@@ -142,6 +149,17 @@ final class ScreenCanvas {
             return size() > 1;
         }
     };
+    /** Each card's shot, by its screen's constant: read sharper while a zoom draws it bigger than it was read. */
+    private final Map<String, CardShot> cardShots = new HashMap<>();
+    /** The card shots read sharper for the zoom, by file, time and width: the cards on screen's, the oldest dropped. */
+    private final Map<String, Image> sharp = new LinkedHashMap<>(16, 0.75f, true) {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<String, Image> eldest) {
+            return size() > MOST_SHARP;
+        }
+    };
+    /** Waits for a zoom or a pan to rest before the cards it shows are read sharper. */
+    private final PauseTransition sharpen = new PauseTransition(Duration.millis(SHARPEN_MS));
     /** When each card's shot and each picture drawn was written, as the cards last drew them: a newer one redraws. */
     private final Map<String, Long> drawnTimes = new HashMap<>();
     /** The look each screen is shown in, by constant, as the side panel picked it; none: its plain look. */
@@ -212,6 +230,11 @@ final class ScreenCanvas {
             }
         });
         graph.setOnMoved(moved -> onMoved.accept(corners(moved)));
+        // A card's shot is read at twice its width, blurred once zoomed past that: the cards a resting view shows are
+        // read again at the size they draw, up to the whole frame (2026-12-07, the user's call).
+        sharpen.setOnFinished(e -> sharpenShown());
+        graph.zoomProperty().addListener((o, was, is) -> sharpen.playFromStart());
+        graph.viewportProperty().addListener((o, was, is) -> sharpen.playFromStart());
     }
 
     /** Lays the map out the way {@code mode} says from now on, drawn again when it is another than before. */
@@ -574,7 +597,7 @@ final class ScreenCanvas {
         VBox face = new VBox(bar);
         // What the card draws is what a newer file is checked against: the panel's own shots leave it be.
         if (resources != null) drawnTimes.put(SHOT_KEY + card.constant(), shotTime(card.constant()));
-        shot(card.constant(), CARD_SHOT).ifPresent(face.getChildren()::add);
+        cardShot(card.constant()).ifPresent(face.getChildren()::add);
         face.getChildren().add(body);
         face.getStyleClass().add("screen-card");
         face.pseudoClassStateChanged(PseudoClass.getPseudoClass(card.state().name().toLowerCase(Locale.ROOT)), true);
@@ -783,12 +806,98 @@ final class ScreenCanvas {
                 ? Math.round(width * size.height() / size.width()) : heightAt(image, width)));
     }
 
+    /** {@code constant}'s shot on its card, as {@link #shot(String, double)}, kept for {@link #sharpenShown}. */
+    private Optional<Node> cardShot(String constant) {
+        cardShots.remove(constant);
+        if (resources == null) return Optional.empty();
+        Size size = ScreenShots.size(shotFile(constant));
+        return image(constant, CARD_SHOT, !loadNow).map(image -> {
+            double height = size.width() > 0 && size.height() > 0
+                    ? Math.round(CARD_SHOT * size.height() / size.width()) : heightAt(image, CARD_SHOT);
+            ImageView view = shotView(image, CARD_SHOT, height);
+            cardShots.put(constant, new CardShot(view, image, size.width()));
+            return shotBox(view, CARD_SHOT, height);
+        });
+    }
+
+    /** A card's shot view, the image its card read first, and the frame's width (0 while unknown). */
+    private record CardShot(ImageView view, Image base, int frameWidth) {}
+
+    /**
+     * Reads each card shot the view shows again at the size the zoom draws it, up to the whole frame, and gives the
+     * cards out of view or drawn no bigger than they were read their first image back: only the cards on screen hold
+     * a big copy.
+     */
+    private void sharpenShown() {
+        if (resources == null || graph.getScene() == null) return;
+        double screen = graph.getScene().getWindow() == null ? 1 : graph.getScene().getWindow().getOutputScaleX();
+        double drawn = CARD_SHOT * graph.zoomProperty().get() * screen;
+        Bounds seen = graph.localToScene(graph.getLayoutBounds());
+        cardShots.forEach((constant, shot) -> {
+            ImageView view = shot.view();
+            // A first image still loading has no width yet: it was asked for at twice the card's.
+            double base = shot.base().getWidth() > 0 ? shot.base().getWidth() : CARD_SHOT * 2;
+            double frame = shot.frameWidth() > 0 ? shot.frameWidth() : base;
+            double wanted = readWidth(drawn, base, frame);
+            boolean shown = view.getScene() != null && view.localToScene(view.getBoundsInLocal()).intersects(seen);
+            Image image = shown && wanted > base ? sharpImage(constant, wanted, frame).orElse(shot.base()) : shot.base();
+            showWhenRead(view, image);
+        });
+    }
+
+    /**
+     * How wide to read a shot drawn {@code drawn} pixels wide, read {@code base} wide so far, of a frame {@code frame}
+     * wide: the base doubled until it covers the drawing, never past the frame. Steps, so a small zoom reads nothing.
+     */
+    static double readWidth(double drawn, double base, double frame) {
+        if (base <= 0) return frame;
+        double width = base;
+        while (width < drawn && width < frame) width *= 2;
+        return Math.min(width, frame);
+    }
+
+    /** {@code constant}'s shot read {@code width} wide, whole at the frame's width, on a thread of its own. */
+    private Optional<Image> sharpImage(String constant, double width, double frame) {
+        Path file = shotFile(constant);
+        long time = modified(file);
+        if (time == 0) return Optional.empty();
+        double read = width >= frame ? 0 : width;
+        return Optional.of(sharp.computeIfAbsent(file.getFileName() + "@" + time + ":" + read,
+                key -> new Image(file.toUri().toString(), read, 0, true, true, true)));
+    }
+
+    /**
+     * Shows {@code image} on {@code view} once it is read: a copy still loading would blank the card. The view's last
+     * wish wins, so a copy read after the view moved on is not shown.
+     */
+    private static void showWhenRead(ImageView view, Image image) {
+        view.getProperties().put(WANTED, image);
+        if (view.getImage() == image) return;
+        if (image.getProgress() >= 1) {
+            if (!image.isError()) view.setImage(image);
+            return;
+        }
+        image.progressProperty().addListener((o, was, is) -> {
+            if (is.doubleValue() >= 1 && !image.isError() && view.getProperties().get(WANTED) == image) {
+                view.setImage(image);
+            }
+        });
+    }
+
     private static Node shot(Image image, double width, double height) {
+        return shotBox(shotView(image, width, height), width, height);
+    }
+
+    private static ImageView shotView(Image image, double width, double height) {
         ImageView view = new ImageView(image);
         view.setPreserveRatio(true);
         view.setFitWidth(width);
         view.setFitHeight(height);
         view.setSmooth(true);
+        return view;
+    }
+
+    private static StackPane shotBox(ImageView view, double width, double height) {
         StackPane box = new StackPane(view);
         box.getStyleClass().add("screen-card-shot");
         box.setMinSize(width, height);
