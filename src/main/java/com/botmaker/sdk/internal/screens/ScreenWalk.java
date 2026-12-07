@@ -635,8 +635,7 @@ public final class ScreenWalk {
             Do action = field.getValue();
             if (!action.isOnSight()) continue;
             // As a press takes it: what its strip or tree says of it counts.
-            Optional<Input> held = graph.nameOn(at, action.input()).filter(name -> name.screen().equals(at))
-                    .flatMap(name -> screen.effective(name.field()));
+            Optional<Input> held = graph.keyOn(at, action.input()).flatMap(screen::effective);
             if (held.isEmpty() || Input.buttonOf(held.get()) instanceof Button typed && typed.isTyped()) continue;
             Input input = held.get();
             String key = DoneRecords.key(at, field.getKey());
@@ -711,6 +710,16 @@ public final class ScreenWalk {
      * field given one.
      */
     public Press press(String constant, String field, Pick pick, Words typed) {
+        return press(constant, PartKey.own(field), pick, typed);
+    }
+
+    /** {@link #press(String, String, Pick, Words)} of the part {@code field}: its own field, or one of its groups'. */
+    public Press press(String constant, PartKey field, Pick pick) {
+        return press(constant, field, pick, null);
+    }
+
+    /** {@link #press(String, String, Pick, Words)} of the part {@code field}: its own field, or one of its groups'. */
+    public Press press(String constant, PartKey field, Pick pick, Words typed) {
         MapScreen screen = graph.screens().get(constant);
         Optional<Input> found = screen == null ? Optional.empty() : screen.effective(field);
         String name = graph.shown(constant) + "'s " + field;
@@ -975,7 +984,7 @@ public final class ScreenWalk {
      * The screens the field {@code field} of {@code constant}, {@code input}, leads to in {@code look}: of a repeated
      * button, only the ways through the copy {@code pick} pressed. Its way back leads to every screen it is opened from.
      */
-    private List<String> leads(String constant, String field, Input input, Pick pick, ButtonState look) {
+    private List<String> leads(String constant, PartKey field, Input input, Pick pick, ButtonState look) {
         boolean copies = Input.buttonOf(input) instanceof Button button && button.repeats();
         List<String> ahead = graph.leads(constant, field).stream()
                 .filter(lead -> !copies || sameCopy(lead.pick(), pick))

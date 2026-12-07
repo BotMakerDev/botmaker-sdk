@@ -2259,7 +2259,9 @@ class SdkAssistTest {
         put("HOME", new MapScreen(Setup.named("Home"), Map.of("navHome", Button.of(NAV_HOME))));
         put("CHARACTER", new MapScreen(Setup.named("Character"), Map.of("navHome", Button.of(NAV_HOME).tried(),
                 "navClose", Button.of(NAV_CLOSE))));
-        put("WORLD", new MapScreen(Setup.named("World").back(BotConstants.input("WORLD", "navHome")),
+        put("WORLD", new MapScreen(Setup.named("World").from(BotConstants.input("CHARACTER", "navHome"))
+                .alsoFrom(List.of(Way.of(BotConstants.input("HOME", "navHome"))))
+                .back(BotConstants.input("WORLD", "navHome")),
                 Map.of("navHome", Button.of(NAV_HOME))));
         assertFalse(run("edit_map", "action", "new_group", "name", "Nav bar").isRefused());
     }
@@ -2286,7 +2288,37 @@ class SdkAssistTest {
             assertEquals(List.of(NAV_BAR), ((Setup) host.set("screen_map").get(constant).value()).groups(), constant);
         }
         assertEquals(BotConstants.input("NAV_BAR", "home"), screen("WORLD").setup().back(), "its way back follows");
+        assertEquals(List.of(Way.of(BotConstants.input("NAV_BAR", "home"))), screen("WORLD").setup().ways(),
+                "its two ways in, through Character's and Home's, are one through the group's");
         assertTrue(host.set("screen_map").containsKey("CHARACTER.navClose"), "what it does not show stays");
+    }
+
+    @Test
+    void aWayThroughAGroupPartWritesTheGroupsReference() {
+        threeScreensWithTheBar();
+        run("edit_map", "action", "lift", "picture", "nav_close", "group", "NAV_BAR", "field", "portal");
+        put("PORTAL", new MapScreen(Setup.named("Portal"), Map.of()));
+
+        AgentReply way = run("edit_map", "screen", "Portal", "action", "add_way", "from", "Character",
+                "picture", "nav_close");
+
+        assertFalse(way.isRefused(), text(way));
+        assertEquals(List.of(Way.of(BotConstants.input("NAV_BAR", "portal"))), screen("PORTAL").setup().ways(),
+                "the group's own reference, never Character's text key");
+    }
+
+    @Test
+    void aSecondLiftIntoAGroupAScreenShowsKeepsTheFirst() {
+        threeScreensWithTheBar();
+        run("edit_map", "action", "lift", "picture", "nav_home", "group", "NAV_BAR", "field", "home");
+
+        AgentReply second = run("edit_map", "action", "lift", "picture", "nav_close", "group", "NAV_BAR",
+                "field", "close");
+
+        assertFalse(second.isRefused(), text(second));
+        assertFalse(host.set("screen_map").containsKey("CHARACTER.navClose"));
+        assertTrue(host.set("groups").containsKey("NAV_BAR.home"));
+        assertTrue(host.set("groups").containsKey("NAV_BAR.close"));
     }
 
     @Test

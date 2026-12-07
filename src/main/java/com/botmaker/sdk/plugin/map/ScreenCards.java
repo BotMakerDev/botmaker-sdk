@@ -280,10 +280,12 @@ final class ScreenCards {
             // A screen that follows another on its own is entered by that edge, which has no input.
             boolean own = edge.onItsOwn() && graph.followsOnItsOwn(edge.to())
                     && graph.parent(edge.to()).filter(edge.from()::equals).isPresent();
-            boolean entrance = (own || !edge.back() && edge.input() != null
-                    && tree.filter(n -> n.screen().equals(edge.from()) && n.field().equals(edge.input())).isPresent())
+            // A group's input is a way of the group's, edited there: its link names no field of the screen's.
+            Optional<String> field = edge.field();
+            boolean entrance = (own || !edge.back() && field.isPresent()
+                    && tree.filter(n -> n.screen().equals(edge.from()) && n.field().equals(field.get())).isPresent())
                     && entered.add(edge.to());
-            links.add(new Link(edge.from(), edge.to(), edge.input(), edge.via(), entrance, edge.back(),
+            links.add(new Link(edge.from(), edge.to(), field.orElse(null), edge.via(), entrance, edge.back(),
                     edge.when() == null ? "" : ScreenTypes.sourceOf(edge.when()),
                     edge.state() == null ? "" : edge.state().displayName().toLowerCase(Locale.ROOT)));
         }

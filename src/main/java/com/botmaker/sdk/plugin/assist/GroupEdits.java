@@ -22,6 +22,7 @@ import com.botmaker.sdk.internal.bot.BotConstants.InputName;
 import com.botmaker.sdk.internal.bot.ConstantNames;
 import com.botmaker.sdk.internal.bot.SdkValues;
 import com.botmaker.sdk.internal.screens.MapGroup;
+import com.botmaker.sdk.internal.screens.PartKey;
 import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.ScreenClassNames;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
@@ -147,9 +148,12 @@ final class GroupEdits {
         }
         Input first = part;
         String label = "Lift " + picture.strip() + " into " + HOLDER + "." + group;
-        return said(ScreenBook.together(services, label, () -> addPart(values, group, field, first)
-                        // Every setup names the group's field first, then the fields nobody names go.
-                        .or(() -> writeEach(values, graph, mid))
+        // The part is declared before the writes naming it: a together spells each write as the bot was before it,
+        // and a way through a field not yet declared was left out unsaid (Sword x Staff, 2026-12-07). Taken back when
+        // the rest is refused.
+        Optional<String> added = ScreenBook.step(services, label, () -> addPart(values, group, field, first));
+        if (added.isPresent()) return no(added.get());
+        Optional<String> rest = ScreenBook.together(services, label, () -> writeEach(values, graph, mid)
                         .or(() -> {
                             for (Map.Entry<String, String> e : held.entrySet()) {
                                 MapScreen now = mid.getOrDefault(e.getKey(), graph.screens().get(e.getKey()));
@@ -157,12 +161,16 @@ final class GroupEdits {
                                 Map<String, Input> kept = new LinkedHashMap<>(now.inputs());
                                 kept.remove(e.getValue());
                                 Optional<String> why = ScreenMapRead.write(values, e.getKey(), now, new MapScreen(
-                                        now.setup(), kept, now.readouts(), now.marks(), now.actions()));
+                                        now.setup(), kept, now.readouts(), now.marks(), now.actions(), now.groups()));
                                 if (why.isPresent()) return why;
                             }
                             return Optional.empty();
-                        })),
-                "Lifted " + picture.strip() + " into " + HOLDER + "." + group + "." + field + ", off "
+                        }));
+        if (rest.isPresent()) {
+            ScreenBook.step(services, label, () -> values.remove(SdkValues.GROUPS, Member.of(group, field)));
+            return no(rest.get());
+        }
+        return said(Optional.empty(), "Lifted " + picture.strip() + " into " + HOLDER + "." + group + "." + field + ", off "
                         + held.keySet().stream().map(graph::shown).collect(Collectors.joining(", ")) + ".");
     }
 
@@ -205,19 +213,17 @@ final class GroupEdits {
             return said(ScreenBook.update(services, screen, s -> s.setup(x -> x.selected(null))),
                     graph.shown(screen) + " selects no tab.");
         }
-        Optional<String> key = on.inputs().entrySet().stream()
-                .filter(e -> MapGroup.constantOf(e.getKey()) != null)
-                .filter(e -> e.getKey().equalsIgnoreCase(typed.strip())
-                        || e.getKey().substring(e.getKey().indexOf('.') + 1).equals(typed.strip())
-                        || shows(e.getValue(), typed.strip()))
+        String asked = typed.strip();
+        Optional<PartKey> key = on.allInputs().entrySet().stream()
+                .filter(e -> e.getKey() instanceof PartKey.OfGroup)
+                .filter(e -> e.getKey().toString().equalsIgnoreCase(asked) || e.getKey().field().equals(asked)
+                        || shows(e.getValue(), asked))
                 .map(Map.Entry::getKey).findFirst();
         if (key.isEmpty()) {
-            return no(graph.shown(screen) + "'s groups have no part " + typed.strip() + (on.groupConstants().isEmpty()
+            return no(graph.shown(screen) + "'s groups have no part " + asked + (on.groupConstants().isEmpty()
                     ? ": it has no group (has_group)." : "."));
         }
-        String group = MapGroup.constantOf(key.get());
-        String field = key.get().substring(group.length() + 1);
-        return said(ScreenBook.update(services, screen, s -> s.setup(x -> x.selected(BotConstants.input(group, field)))),
+        return said(ScreenBook.update(services, screen, s -> s.setup(x -> x.selected(key.get().reference(screen)))),
                 graph.shown(screen) + " selects " + key.get() + ": its selected look tells it.");
     }
 

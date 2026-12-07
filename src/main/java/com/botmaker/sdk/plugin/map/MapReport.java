@@ -31,6 +31,7 @@ import com.botmaker.sdk.internal.explore.Journal;
 import com.botmaker.sdk.internal.screens.ElementMatch;
 import com.botmaker.sdk.internal.screens.RestTime;
 import com.botmaker.sdk.internal.screens.MapGroup;
+import com.botmaker.sdk.internal.screens.PartKey;
 import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.MarkerSets;
 import com.botmaker.sdk.internal.screens.Markers;
@@ -60,7 +61,6 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -308,7 +308,7 @@ public final class MapReport {
             out.append(indent).append("  has ").append(String.join(", ", has.stream()
                             .map(g -> graph.groupShown(g) + " [" + g + "]").toList()))
                     .append(Optional.ofNullable(screen.setup().selected()).flatMap(screen::keyOf)
-                            .map(key -> ", selected " + key.substring(key.indexOf('.') + 1)).orElse(""))
+                            .map(key -> ", selected " + key.field()).orElse(""))
                     .append('\n');
         }
         Setup setup = screen.setup();
@@ -340,8 +340,6 @@ public final class MapReport {
                     .append(when.isEmpty() ? "" : ", while " + when).append('\n');
         }
         for (Row row : ScreenCards.rows(graph, constant)) {
-            // A group's part is listed once, under its group.
-            if (graph.groupOf(constant, row.field()).isPresent()) continue;
             // Its status for exploring, as the run and the window read it (linked, stays, not_pressed, failed, untried).
             out.append(indent).append("  - ").append(row.label()).append(" [")
                     .append(graph.status(constant, row.field()).id()).append("]: ").append(row.result());
@@ -389,20 +387,18 @@ public final class MapReport {
                 .append(on.isEmpty() ? "no screen" : String.join(", ", on.stream().map(graph::shown).toList()))
                 .append(group.setup().back() == null ? "" : " · back " + on.stream().findFirst()
                         .flatMap(c -> graph.screens().get(c).keyOf(group.setup().back()))
-                        .map(key -> key.substring(key.indexOf('.') + 1)).orElse("?"))
+                        .map(PartKey::field).orElse("?"))
                 .append('\n');
-        Map<String, Map<String, Row>> rows = new HashMap<>();
         group.inputs().keySet().forEach(field -> {
-            String key = MapGroup.key(constant, field);
+            PartKey.OfGroup key = PartKey.of(constant, field);
             // What it does from a screen where it is not the selected tab, which opens nothing there.
-            Row row = on.stream().filter(c -> !graph.screens().get(c).keyOf(graph.screens().get(c).setup().selected())
-                            .equals(Optional.of(key))).findFirst().or(() -> on.stream().findFirst())
-                    .map(c -> rows.computeIfAbsent(c, s -> {
-                        Map<String, Row> byField = new LinkedHashMap<>();
-                        ScreenCards.rows(graph, s).forEach(r -> byField.put(r.field(), r));
-                        return byField;
-                    }).get(key)).orElse(null);
-            out.append("  - ").append(field).append(row == null ? "" : ": " + row.result()).append('\n');
+            String result = on.stream().filter(c -> !graph.selects(c, key)).findFirst()
+                    .or(() -> on.stream().findFirst()).map(c -> {
+                        List<String> to = graph.leads(c, key).stream().map(lead -> graph.shown(lead.to()))
+                                .distinct().toList();
+                        return !to.isEmpty() ? "→ " + String.join(" / ", to) : graph.isBack(c, key) ? "way back" : "";
+                    }).orElse("");
+            out.append("  - ").append(field).append(result.isEmpty() ? "" : ": " + result).append('\n');
         });
         group.marks().forEach((field, mark) -> out.append("  - ").append(field).append(" (mark)\n"));
         group.readouts().forEach((field, readout) -> out.append("  reads ").append(field).append(": ")
@@ -526,8 +522,10 @@ public final class MapReport {
                 problems.add(name + ": a popup with no way out mapped, so a walk that meets it stops unless the usual "
                         + "close button shows: map its close button, or set_kind screen when it goes by itself.");
             }
-            List<String> untagged = unjudged.stream().filter(n -> n.screen().equals(c))
-                    .map(InputName::field).toList();
+            // A group's unjudged input is said on each screen showing it, by its group's name.
+            List<String> untagged = unjudged.stream().filter(n -> n.screen().equals(c)
+                            || graph.shows(c, PartKey.of(n.screen(), n.field())))
+                    .map(n -> n.screen().equals(c) ? n.field() : n.toString()).toList();
             if (!untagged.isEmpty()) {
                 problems.add(name + ": " + String.join(", ", untagged) + (untagged.size() == 1 ? " has" : " have")
                         + " no verdict, so a run exploring alone will not press " + (untagged.size() == 1 ? "it" : "them")

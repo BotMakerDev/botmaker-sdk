@@ -38,6 +38,7 @@ import com.botmaker.sdk.api.vision.MatchResult;
 import com.botmaker.sdk.internal.bot.BotConstants;
 import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.Markers;
+import com.botmaker.sdk.internal.screens.PartKey;
 import com.botmaker.sdk.internal.screens.Reach;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
 import com.botmaker.sdk.internal.screens.ParamTyping;
@@ -1478,7 +1479,9 @@ final class MapTools {
             String constant = found.get();
             MapScreen screen = graph.screens().get(constant);
             List<BotConstants.InputName> entrances = screen.ways().stream().map(way -> graph.nameOf(way.via()))
-                    .flatMap(Optional::stream).filter(n -> !n.screen().equals(constant)).toList();
+                    .flatMap(Optional::stream)
+                    // A group's input is the group's: nothing of a screen's is set tried for it.
+                    .filter(n -> !n.screen().equals(constant) && graph.screens().containsKey(n.screen())).toList();
             if (screen.isPopup() || entrances.isEmpty()) {
                 return AgentReply.refused(graph.shown(constant) + " was not opened by an input: nothing to take back.");
             }
@@ -1684,7 +1687,8 @@ final class MapTools {
                         : ParamTyping.onlyARunTypes(button));
         if (parameter.isEmpty()) return Optional.empty();
         Optional<ScreenGraph.Edge> way = graph.edges().stream()
-                .filter(edge -> edge.from().equals(screen.get()) && field.equals(edge.input())).findFirst();
+                .filter(edge -> edge.from().equals(screen.get()) && PartKey.own(field).equals(edge.input()))
+                .findFirst();
         String why = graph.shown(screen.get()) + "'s " + field + " types " + parameter.get() + ", which only a run of "
                 + "the bot is dealt.";
         if (way.isEmpty()) {

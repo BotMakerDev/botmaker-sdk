@@ -19,6 +19,13 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **A screen's group parts are keyed by type, not by text** (2026-12-07): a part a screen shows through a group is
+  the group's own part (`PartKey.OfGroup`, printed `NAV_BAR.home`), never a field of the screen spelt
+  `"NAV_BAR.home"`. A way, a back or a selected tab through it writes `Groups.NAV_BAR.home`, the group's reference,
+  whichever screen it was made from; `Navigate.press(Groups.NAV_BAR.home)` presses it on the screen shown when that
+  screen has the group, else on the first that does. A lift declares the group's part before it moves any
+  reference to it, so the screens' ways through it are kept. Exploring tries a group's inputs as the group's, not
+  once per screen showing it.
 - **Groups: parts many screens show, declared once** (2026-12-07, spec `2026-12-07-screen-groups-design.md`): a
   class extending `Group` nested in the bot's `Groups.java` beside `Screens.java`, with one constant
   (`Groups.NAV_BAR`), holds a nav bar's buttons, a frame's

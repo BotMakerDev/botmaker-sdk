@@ -333,11 +333,11 @@ final class LookTools {
             // Another screen's button already told apart from a picture of the screen shown (unlike) is no twin
             // there; a shown screen's own button stays its own whatever it is told apart from.
             // A group's button is the group's, once, and the own of a shown screen that has the group.
-            graph.screens().forEach((c, screen) -> screen.inputs().forEach((key, input) -> {
+            graph.screens().forEach((c, screen) -> screen.allInputs().forEach((key, input) -> {
                 if (!(input instanceof Button b) || b.picture() == null) return;
                 if (!on.contains(c) && b.unlike().stream().anyMatch(u -> ownPictures.contains(u.id()))) return;
                 Set<String> its = owners.computeIfAbsent(b.picture().id(), k -> new HashSet<>());
-                Optional<String> group = graph.groupOf(c, key);
+                Optional<String> group = key.group();
                 if (group.isEmpty() || on.contains(c)) its.add(graph.shown(c));
                 group.ifPresent(g -> its.add(graph.groupShown(g)));
             }));

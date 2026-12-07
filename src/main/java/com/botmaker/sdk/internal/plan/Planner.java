@@ -222,9 +222,8 @@ public final class Planner {
         Do action = step.action();
         // As a press takes it: what its strip or tree says of it counts. A walk types no text only a body gives.
         ScreenGraph map = model.map();
-        Optional<Input> input = map.nameOn(step.screen(), action.input())
-                .filter(name -> name.screen().equals(step.screen()))
-                .flatMap(name -> map.input(name.screen(), name.field()));
+        Optional<Input> input = map.keyOn(step.screen(), action.input())
+                .flatMap(key -> map.input(step.screen(), key));
         if (input.isEmpty() || Input.buttonOf(input.get()) instanceof Button typed && typed.isTyped()) {
             return Option.none(step, new Why.Blocked(Block.NO_INPUT));
         }

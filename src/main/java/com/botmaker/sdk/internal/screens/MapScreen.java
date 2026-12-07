@@ -36,9 +36,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Optional;
-import java.util.Set;
 import java.util.function.Predicate;
 import java.util.function.UnaryOperator;
 import java.util.stream.Stream;
@@ -54,9 +52,11 @@ import java.util.stream.Stream;
  * @param marks    the signs that tell it and are never pressed, field name to mark
  * @param actions  what is done on it, field name to action: a run's map holds the live ones, Studio's the ones read
  *                 from {@code Screens.java}, whose {@code .over(() -> …)} names another by reference
+ * @param groups   the groups its setup {@link Setup#has has} that the map knows, by constant, in its setup's order:
+ *                 their parts show here too, each named by a {@link PartKey.OfGroup}, never folded into its own
  */
 public record MapScreen(Setup setup, Map<String, Input> inputs, Map<String, Readout> readouts,
-                        Map<String, Mark> marks, Map<String, Do> actions) {
+                        Map<String, Mark> marks, Map<String, Do> actions, Map<String, MapGroup> groups) {
 
     public MapScreen {
         setup = setup == null ? Setup.named("") : setup;
@@ -64,6 +64,13 @@ public record MapScreen(Setup setup, Map<String, Input> inputs, Map<String, Read
         readouts = readouts == null ? Map.of() : Collections.unmodifiableMap(new LinkedHashMap<>(readouts));
         marks = marks == null ? Map.of() : Collections.unmodifiableMap(new LinkedHashMap<>(marks));
         actions = actions == null ? Map.of() : Collections.unmodifiableMap(new LinkedHashMap<>(actions));
+        groups = groups == null ? Map.of() : Collections.unmodifiableMap(new LinkedHashMap<>(groups));
+    }
+
+    /** A screen of these parts, showing no group's. */
+    public MapScreen(Setup setup, Map<String, Input> inputs, Map<String, Readout> readouts, Map<String, Mark> marks,
+                     Map<String, Do> actions) {
+        this(setup, inputs, readouts, marks, actions, Map.of());
     }
 
     /** A screen of {@code setup}, {@code inputs}, {@code readouts} and {@code marks}, on which nothing is done. */
@@ -93,18 +100,18 @@ public record MapScreen(Setup setup, Map<String, Input> inputs, Map<String, Read
      * @throws IllegalStateException when its setup throws, so the bot's author sees why rather than a screen missing
      */
     public static MapScreen of(Screen screen) {
-        return of(screen, Map.of());
+        return of(screen, Map.of(), Map.of());
     }
 
     /**
-     * {@code screen} as {@link #of(Screen)} reads it, each group its setup {@link Setup#has has} folded in after its own
-     * fields, in group then field order, under {@code <GROUP_CONSTANT>.<field>}: {@code groups} names each group's
-     * constant, by identity.
+     * {@code screen} as {@link #of(Screen)} reads it, with each group its setup {@link Setup#has has} beside its own
+     * fields, in its setup's order: {@code groups} names each group's constant, by identity, and gives it as the map
+     * read it, so every screen with a group holds the very same parts.
      *
      * @throws IllegalStateException when its setup throws, or has a group that is no constant of {@code groups} (an
-     *                               empty {@code groups} folds nothing)
+     *                               empty {@code groups} holds none)
      */
-    public static MapScreen of(Screen screen, Map<Group, String> groups) {
+    public static MapScreen of(Screen screen, Map<Group, String> groups, Map<String, MapGroup> read) {
         Parts parts = Parts.of(screen);
         Setup setup;
         try {
@@ -112,24 +119,19 @@ public record MapScreen(Setup setup, Map<String, Input> inputs, Map<String, Read
         } catch (RuntimeException failed) {
             throw new IllegalStateException(screen.getClass().getSimpleName() + ".setup() failed: " + failed, failed);
         }
-        Map<String, Input> inputs = new LinkedHashMap<>(parts.inputs());
-        Map<String, Readout> readouts = new LinkedHashMap<>(parts.readouts());
-        Map<String, Mark> marks = new LinkedHashMap<>(parts.marks());
+        Map<String, MapGroup> held = new LinkedHashMap<>();
         for (Group group : setup.groups()) {
             String constant = groups.get(group);
             if (constant == null) {
-                // Read alone, by of(Screen), a screen folds nothing.
+                // Read alone, by of(Screen), a screen holds no group.
                 if (groups.isEmpty()) continue;
                 // A group built in the setup rather than held by a constant: its parts would have no name.
                 throw new IllegalStateException(screen.getClass().getSimpleName() + ".setup() has " + group
                         + ", which is no static final constant of Groups.");
             }
-            Parts its = Parts.of(group);
-            its.inputs().forEach((field, input) -> inputs.put(MapGroup.key(constant, field), input));
-            its.readouts().forEach((field, readout) -> readouts.put(MapGroup.key(constant, field), readout));
-            its.marks().forEach((field, mark) -> marks.put(MapGroup.key(constant, field), mark));
+            held.put(constant, read.get(constant));
         }
-        return new MapScreen(setup, inputs, readouts, marks, parts.actions());
+        return new MapScreen(setup, parts.inputs(), parts.readouts(), parts.marks(), parts.actions(), held);
     }
 
     /**
@@ -201,59 +203,76 @@ public record MapScreen(Setup setup, Map<String, Input> inputs, Map<String, Read
     }
 
     /**
-     * The key {@code input} is held under here: this very input's, or the group part's a reference names
-     * ({@code BotConstants.input("NAV_BAR", "home")}, as an editor reads {@code Groups.NAV_BAR.home}, is
-     * {@code NAV_BAR.home}); empty for an input it does not hold.
+     * The part {@code input} is here: this very input, one of its own or of a group's, else the part a reference
+     * names, its own field or its group's ({@code BotConstants.input("NAV_BAR", "home")}, as an editor reads
+     * {@code Groups.NAV_BAR.home}); empty for an input it does not hold.
      */
-    public Optional<String> keyOf(Input input) {
+    public Optional<PartKey> keyOf(Input input) {
         if (input == null) return Optional.empty();
-        for (Map.Entry<String, Input> e : inputs.entrySet()) {
+        for (Map.Entry<PartKey, Input> e : allInputs().entrySet()) {
             if (e.getValue() == input) return Optional.of(e.getKey());
         }
         BotConstants.InputName named = BotConstants.inputName(input);
-        if (named == null) return Optional.empty();
-        String key = MapGroup.key(named.screen(), named.field());
-        return inputs.containsKey(key) ? Optional.of(key) : Optional.empty();
+        if (named == null || !groups.containsKey(named.screen())) return Optional.empty();
+        PartKey key = PartKey.of(named.screen(), named.field());
+        return input(key).isPresent() ? Optional.of(key) : Optional.empty();
     }
 
     /** The input {@code input} is here, by {@link #keyOf}: itself, or the group part a reference names. */
     public Optional<Input> held(Input input) {
-        return keyOf(input).map(inputs::get);
+        return keyOf(input).flatMap(this::input);
     }
 
-    /**
-     * The groups whose parts it holds, by constant, {@code NAV_BAR} of {@code NAV_BAR.home}: those with inputs in the
-     * order its setup has them, then those with only readouts or marks.
-     */
+    /** The groups whose parts it shows, by constant, in the order its setup has them. */
     public List<String> groupConstants() {
-        return Stream.of(inputs.keySet(), readouts.keySet(), marks.keySet()).flatMap(Set::stream)
-                .map(MapGroup::constantOf).filter(Objects::nonNull).distinct().toList();
+        return List.copyOf(groups.keySet());
     }
 
-    /**
-     * This screen with the group {@code constant}'s parts folded in after its own, under {@code NAV_BAR.home}: how an
-     * editor's read folds a group its setup names by reference.
-     */
+    /** Whether it shows the group {@code constant}'s parts. */
+    public boolean hasGroup(String constant) {
+        return constant != null && groups.containsKey(constant);
+    }
+
+    /** This screen showing the group {@code constant} too, as the map read it: how an editor's read adds a group. */
     public MapScreen withGroup(String constant, MapGroup group) {
-        Map<String, Input> in = new LinkedHashMap<>(inputs);
-        Map<String, Readout> read = new LinkedHashMap<>(readouts);
-        Map<String, Mark> marked = new LinkedHashMap<>(marks);
-        group.inputs().forEach((field, input) -> in.put(MapGroup.key(constant, field), input));
-        group.readouts().forEach((field, readout) -> read.put(MapGroup.key(constant, field), readout));
-        group.marks().forEach((field, mark) -> marked.put(MapGroup.key(constant, field), mark));
-        return new MapScreen(setup, in, read, marked, actions);
+        Map<String, MapGroup> now = new LinkedHashMap<>(groups);
+        now.put(constant, group);
+        return new MapScreen(setup, inputs, readouts, marks, actions, now);
     }
 
-    /** This screen with its own parts only: none of a group's, folded in under {@code NAV_BAR.home}. */
+    /** This screen with its own parts only: no group's. */
     public MapScreen own() {
-        Predicate<String> mine = key -> MapGroup.constantOf(key) == null;
-        Map<String, Input> in = new LinkedHashMap<>();
-        Map<String, Readout> read = new LinkedHashMap<>();
-        Map<String, Mark> marked = new LinkedHashMap<>();
-        inputs.forEach((key, input) -> { if (mine.test(key)) in.put(key, input); });
-        readouts.forEach((key, readout) -> { if (mine.test(key)) read.put(key, readout); });
-        marks.forEach((key, mark) -> { if (mine.test(key)) marked.put(key, mark); });
-        return new MapScreen(setup, in, read, marked, actions);
+        return groups.isEmpty() ? this : new MapScreen(setup, inputs, readouts, marks, actions);
+    }
+
+    /** Its part {@code key}, its own or a group's; empty for none. */
+    public Optional<ScreenPart> part(PartKey key) {
+        return Optional.ofNullable(switch (key) {
+            case PartKey.Own(String field) -> parts().get(field);
+            case PartKey.OfGroup(String group, String field) -> groups.containsKey(group)
+                    ? groups.get(group).parts().get(field) : null;
+            case null -> null;
+        });
+    }
+
+    /** Its input {@code key}, its own or a group's; empty for none, or a part that is no input. */
+    public Optional<Input> input(PartKey key) {
+        return part(key).filter(Input.class::isInstance).map(Input.class::cast);
+    }
+
+    /** Every input it shows: its own by {@link PartKey.Own}, then each group's, in its setup's order. */
+    public Map<PartKey, Input> allInputs() {
+        Map<PartKey, Input> all = new LinkedHashMap<>();
+        inputs.forEach((field, input) -> all.put(PartKey.own(field), input));
+        groups.forEach((group, its) -> its.inputs().forEach((field, input) -> all.put(PartKey.of(group, field), input)));
+        return all;
+    }
+
+    /** Every part its groups show, each by its group and field, in its setup's order: inputs, readouts, then marks. */
+    public Map<PartKey.OfGroup, ScreenPart> groupParts() {
+        Map<PartKey.OfGroup, ScreenPart> all = new LinkedHashMap<>();
+        groups.forEach((group, its) -> its.parts().forEach((field, part) -> all.put(PartKey.of(group, field), part)));
+        return all;
     }
 
     public List<ScreenVariant> variants() {
@@ -330,7 +349,7 @@ public record MapScreen(Setup setup, Map<String, Input> inputs, Map<String, Read
 
     /** This screen, its setup as {@code change} makes it. */
     public MapScreen setup(UnaryOperator<Setup> change) {
-        return new MapScreen(change.apply(setup), inputs, readouts, marks, actions);
+        return new MapScreen(change.apply(setup), inputs, readouts, marks, actions, groups);
     }
 
     /** This screen with {@code input} as its field {@code field}: in its place, or added last. */
@@ -352,7 +371,7 @@ public record MapScreen(Setup setup, Map<String, Input> inputs, Map<String, Read
         }
         Map<String, Input> now = new LinkedHashMap<>(inputs);
         Input had = now.put(field, placed);
-        return new MapScreen(looksSwapping(field, had, placed), now, readouts, kept, actions);
+        return new MapScreen(looksSwapping(field, had, placed), now, readouts, kept, actions, groups);
     }
 
     /**
@@ -380,28 +399,28 @@ public record MapScreen(Setup setup, Map<String, Input> inputs, Map<String, Read
     public MapScreen withMark(String field, Mark mark) {
         Map<String, Mark> now = new LinkedHashMap<>(marks);
         now.put(field, mark);
-        return new MapScreen(setup, inputs, readouts, now, actions);
+        return new MapScreen(setup, inputs, readouts, now, actions, groups);
     }
 
     /** This screen with {@code action} as its field {@code field}: in its place, or added last. */
     public MapScreen withAction(String field, Do action) {
         Map<String, Do> now = new LinkedHashMap<>(actions);
         now.put(field, action);
-        return new MapScreen(setup, inputs, readouts, marks, now);
+        return new MapScreen(setup, inputs, readouts, marks, now, groups);
     }
 
     /** This screen without its mark {@code field}. */
     public MapScreen withoutMark(String field) {
         Map<String, Mark> now = new LinkedHashMap<>(marks);
         now.remove(field);
-        return new MapScreen(setup, inputs, readouts, now, actions);
+        return new MapScreen(setup, inputs, readouts, now, actions, groups);
     }
 
     /** This screen with {@code readout} as its field {@code field}: in its place, or added last. */
     public MapScreen withReadout(String field, Readout readout) {
         Map<String, Readout> now = new LinkedHashMap<>(readouts);
         now.put(field, readout);
-        return new MapScreen(setup, inputs, now, marks, actions);
+        return new MapScreen(setup, inputs, now, marks, actions, groups);
     }
 
     /** Every field of it: its inputs, then its readouts, then its marks. */
@@ -449,7 +468,7 @@ public record MapScreen(Setup setup, Map<String, Input> inputs, Map<String, Read
                 now.put(e.getKey(), area.holding(area.members().stream().filter(m -> !m.id().equals(id)).toList()));
             }
         }
-        return new MapScreen(looksSwapping(field, gone, null), now, readouts, marks, actions).unplaced(gone);
+        return new MapScreen(looksSwapping(field, gone, null), now, readouts, marks, actions, groups).unplaced(gone);
     }
 
     /**
@@ -466,7 +485,7 @@ public record MapScreen(Setup setup, Map<String, Input> inputs, Map<String, Read
         Map<String, Input> now = new LinkedHashMap<>(inputs);
         areas().forEach((field, area) -> now.put(field, area.places(area.places().stream()
                 .filter(p -> !p.finds(element, picture) || usesFinder(p.element(), p.picture())).toList())));
-        return new MapScreen(setup, now, readouts, marks, actions);
+        return new MapScreen(setup, now, readouts, marks, actions, groups);
     }
 
     /** Whether an input or readout of this screen is found by {@code element}, else by {@code picture}. */
@@ -654,6 +673,11 @@ public record MapScreen(Setup setup, Map<String, Input> inputs, Map<String, Read
      */
     public Optional<Input> effective(String field) {
         return input(field).map(this::effective);
+    }
+
+    /** Its part {@code key} as {@link #effective(String)} gives it; a group's input as the group holds it. */
+    public Optional<Input> effective(PartKey key) {
+        return key instanceof PartKey.Own(String field) ? effective(field) : input(key);
     }
 
     /** {@code input}, one of its fields, with its strip's or tree's defaults ({@link #effective(String)}). */

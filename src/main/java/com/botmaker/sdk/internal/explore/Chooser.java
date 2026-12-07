@@ -166,7 +166,7 @@ final class Chooser {
         MapScreen on = map.screen(screen).orElse(null);
         if (on == null) return List.of();
         Set<String> ways = new HashSet<>();
-        for (Edge edge : map.edges()) if (edge.from().equals(screen) && edge.input() != null) ways.add(edge.input());
+        for (Edge edge : map.edges()) if (edge.from().equals(screen)) edge.field().ifPresent(ways::add);
         List<String> left = new ArrayList<>();
         for (String field : map.left(screen)) {
             if (!(on.inputs().get(field) instanceof Button button) || button.element() == null) continue;
@@ -192,7 +192,7 @@ final class Chooser {
             return "the map counts no input left on it; its fields: " + (all.isEmpty() ? "none" : all);
         }
         Set<String> ways = new HashSet<>();
-        for (Edge edge : map.edges()) if (edge.from().equals(screen) && edge.input() != null) ways.add(edge.input());
+        for (Edge edge : map.edges()) if (edge.from().equals(screen)) edge.field().ifPresent(ways::add);
         List<String> why = new ArrayList<>();
         for (String field : fields) {
             String key = screen + "." + field;

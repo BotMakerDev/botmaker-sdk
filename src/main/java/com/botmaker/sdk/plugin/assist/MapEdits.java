@@ -40,11 +40,11 @@ import com.botmaker.sdk.api.screens.Typing;
 import com.botmaker.sdk.api.screens.Way;
 import com.botmaker.sdk.api.text.Words;
 import com.botmaker.sdk.api.vision.ImageTemplate;
-import com.botmaker.sdk.internal.bot.BotConstants.InputName;
 import com.botmaker.sdk.internal.bot.SdkValues;
 import com.botmaker.sdk.internal.emulator.ReadableSource;
 import com.botmaker.sdk.internal.params.ParamCheck;
 import com.botmaker.sdk.internal.screens.MapScreen;
+import com.botmaker.sdk.internal.screens.PartKey;
 import com.botmaker.sdk.internal.screens.RowShapes;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
 import com.botmaker.sdk.plugin.types.ScreenTypes;
@@ -1127,12 +1127,10 @@ final class MapEdits {
 
     /** The field of {@code from}'s input {@code named} that one of {@code ways} goes through. */
     private static Optional<String> via(OfInput named, List<Way> ways, ScreenGraph graph, String from) {
-        List<InputName> leaving = ways.stream().map(w -> graph.nameOn(from, w.via())).flatMap(Optional::stream)
-                .filter(n -> n.screen().equals(from)).toList();
-        return leaving.stream()
-                .filter(n -> graph.input(n.screen(), n.field()).filter(i -> named(i, named)).isPresent())
-                .map(InputName::field).findFirst()
-                .or(() -> leaving.stream().map(InputName::field).filter(f -> f.equals(asField(named))).findFirst());
+        List<String> leaving = ways.stream().map(w -> graph.keyOn(from, w.via())).flatMap(Optional::stream)
+                .filter(PartKey.Own.class::isInstance).map(PartKey::field).toList();
+        return leaving.stream().filter(f -> graph.input(from, f).filter(i -> named(i, named)).isPresent()).findFirst()
+                .or(() -> leaving.stream().filter(f -> f.equals(asField(named))).findFirst());
     }
 
     private static AgentReply noSuchWay(List<Way> ways, ScreenGraph graph, String screen) {
@@ -1243,12 +1241,24 @@ final class MapEdits {
             return AgentReply.refused("seconds go with no input: a way that shows by itself. Nothing was written.");
         }
         MapScreen on = graph.screens().get(from.get());
-        return onInput(edit, graph, from.get(), on, field -> {
-            Optional<String> data = on.inputs().get(field) instanceof Button button
-                    ? dataClash(context, on, button.element()) : Optional.empty();
-            return data.isPresent() ? AgentReply.refused(ShapeSaves.dataRefusal(data.get()))
-                    : said(ScreenEdits.addWay(context.services(), screen, from.get(), field));
-        });
+        String unnamed = unnamed(edit);
+        if (unnamed != null) return AgentReply.refused(unnamed);
+        // The screen's own input first, else a part of one of its groups: the way then goes through the group's.
+        Optional<PartKey> part = field(on, edit).<PartKey>map(PartKey::own).or(() -> groupPart(on, edit));
+        if (part.isEmpty()) return AgentReply.refused(noInput(graph, from.get(), edit));
+        Optional<String> data = on.input(part.get()).orElse(null) instanceof Button button
+                ? dataClash(context, on, button.element()) : Optional.empty();
+        return data.isPresent() ? AgentReply.refused(ShapeSaves.dataRefusal(data.get()))
+                : said(ScreenEdits.addWay(context.services(), screen, from.get(), part.get()));
+    }
+
+    /** The part of one of {@code on}'s groups that {@code named} names, by its picture or key, else by its field. */
+    private static Optional<PartKey> groupPart(MapScreen on, OfInput named) {
+        Map<PartKey, Input> all = on.allInputs();
+        return all.entrySet().stream().filter(e -> e.getKey() instanceof PartKey.OfGroup)
+                .filter(e -> named(e.getValue(), named)).<PartKey>map(Map.Entry::getKey).findFirst()
+                .or(() -> all.keySet().stream().filter(k -> k instanceof PartKey.OfGroup
+                        && k.field().equals(asField(named))).findFirst());
     }
 
     /** new_screen: a screen under {@code parent}, opened by the input named, put on {@code parent} when it lacks it. */

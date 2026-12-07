@@ -159,15 +159,13 @@ public record Markers(List<ImageTemplate> shown, List<ImageTemplate> absent, Lis
         /** What {@code screen}'s selected tab adds; {@link #NONE} when it selects none, or a part that is no button. */
         public static Selection of(MapScreen screen) {
             // The tab as the screen holds it: an editor reads Groups.NAV_BAR.home as a reference to that part.
-            Optional<String> held = screen.keyOf(screen.setup().selected());
-            if (held.isEmpty() || !(screen.inputs().get(held.get()) instanceof Button tab)) return NONE;
-            String group = MapGroup.constantOf(held.get());
+            Optional<PartKey> held = screen.keyOf(screen.setup().selected());
+            if (held.isEmpty() || !(screen.input(held.get()).orElse(null) instanceof Button tab)) return NONE;
             List<ImageTemplate> absent = new ArrayList<>();
-            if (group != null) {
-                screen.inputs().forEach((key, input) -> {
-                    if (input != tab && group.equals(MapGroup.constantOf(key)) && input instanceof Button other
-                            && !other.isElement()) {
-                        absent.addAll(selectedLooks(other));
+            if (held.get() instanceof PartKey.OfGroup(String group, String field)) {
+                screen.groups().get(group).inputs().forEach((other, input) -> {
+                    if (!other.equals(field) && input instanceof Button button && !button.isElement()) {
+                        absent.addAll(selectedLooks(button));
                     }
                 });
             }
@@ -215,9 +213,7 @@ public record Markers(List<ImageTemplate> shown, List<ImageTemplate> absent, Lis
             absent = new ArrayList<>();
             texts = new ArrayList<>();
             elements = new ArrayList<>();
-            screen.parts().forEach((key, part) -> {
-                if (MapGroup.constantOf(key) == null) add(part);
-            });
+            screen.parts().values().forEach(this::add);
         }
 
         private void add(ScreenPart part) {

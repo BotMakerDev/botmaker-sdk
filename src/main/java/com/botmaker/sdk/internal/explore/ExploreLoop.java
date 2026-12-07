@@ -27,6 +27,7 @@ import com.botmaker.sdk.internal.trace.Say;
 import com.botmaker.sdk.internal.vision.Images;
 import com.botmaker.sdk.internal.vision.TemplateSource;
 import com.botmaker.sdk.internal.screens.MapScreen;
+import com.botmaker.sdk.internal.screens.PartKey;
 import com.botmaker.sdk.internal.screens.MapWalk;
 import com.botmaker.sdk.internal.screens.MapWalk.Arrival;
 import com.botmaker.sdk.internal.screens.MapWalk.Took;
@@ -1420,7 +1421,8 @@ public final class ExploreLoop {
         }
         long untried = map.edges().stream().filter(e -> e.from().equals(screen) && chooser.untriedEdge(e)).count()
                 + (readsTrees() ? chooser.inputsLeft(screen).size() : 0);
-        long unjudged = map.untagged().stream().filter(name -> name.screen().equals(screen)).count();
+        long unjudged = map.untagged().stream().filter(name -> name.screen().equals(screen)
+                || map.shows(screen, PartKey.of(name.screen(), name.field()))).count();
         // A way whose condition says no is not tried yet: the screen waits for it to hold. An unknown one is untried.
         long waiting = chooser.waiting(screen);
         long facts = pauses.on(screen, StopKind.MISSING_FACT);
@@ -1521,8 +1523,8 @@ public final class ExploreLoop {
         }
         Map<String, Set<String>> leads = new HashMap<>();
         for (Edge edge : map.edges()) {
-            if (edge.from().equals(screen) && edge.input() != null) {
-                leads.computeIfAbsent(edge.input(), k -> new HashSet<>()).add(edge.to());
+            if (edge.from().equals(screen)) {
+                edge.field().ifPresent(field -> leads.computeIfAbsent(field, k -> new HashSet<>()).add(edge.to()));
             }
         }
         List<TreeAnswer.SameInput> same = TreeAnswer.sameInputs(screen, tree, elements, leads);

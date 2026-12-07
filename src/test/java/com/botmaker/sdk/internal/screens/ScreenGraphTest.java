@@ -301,7 +301,7 @@ class ScreenGraphTest {
                 .orElseThrow();
         assertEquals(1, shortcut.size());
         assertEquals(click("engineer_shortcut"), shortcut.getFirst().via());
-        assertEquals("engineer_shortcut", shortcut.getFirst().input());
+        assertEquals(PartKey.own("engineer_shortcut"), shortcut.getFirst().input());
 
         assertEquals(Optional.empty(), tree.pathTo("MAP", "ENGINEER", edge -> !edge.back()), "no way back allowed");
         assertEquals(Optional.of(List.of()), tree.pathTo("MAP", "MAP", edge -> true));
@@ -488,7 +488,7 @@ class ScreenGraphTest {
         assertEquals(Optional.empty(), graph.shape("MAP"), "nothing on it but its way back");
         ScreenGraph.Edge back = graph.edges().stream().filter(e -> e.back() && e.from().equals("MAP")).findFirst()
                 .orElseThrow();
-        assertEquals("close", back.input());
+        assertEquals(PartKey.own("close"), back.input());
         assertEquals(click("close"), back.via());
         assertEquals(Optional.of(click("close")), graph.backOf("MAP").map(ScreenGraph.Edge::via));
         // 2026-11-27: Settings' Navigate up, its way back, went nowhere when clicked on the Screens panel.
@@ -514,7 +514,7 @@ class ScreenGraphTest {
 
         assertTrue(graph.edges().stream().noneMatch(e -> e.back() && e.from().equals("SERVICES")),
                 graph.edges().toString());
-        assertTrue(graph.edges().contains(new ScreenGraph.Edge("SERVICES", "ADDED", escape, key(Key.ESCAPE), false)));
+        assertTrue(graph.edges().contains(new ScreenGraph.Edge("SERVICES", "ADDED", PartKey.own(escape), key(Key.ESCAPE), false)));
         assertTrue(graph.edges().stream().anyMatch(e -> e.back() && e.from().equals("ADDED") && e.to().equals("SERVICES")),
                 "a way back of its own stays");
 
@@ -555,7 +555,7 @@ class ScreenGraphTest {
         assertEquals(Optional.empty(), graph.nameOf(ref("HOME", "nowhere")), "a field the screen lost names none");
         assertEquals("Map", graph.shown("MAP"));
         assertTrue(graph.edges().contains(new ScreenGraph.Edge("MAP", "CAMPAIGN", null, null, true)));
-        assertTrue(graph.edges().contains(new ScreenGraph.Edge("HOME", "CAMPAIGN", "campaign", click("campaign"),
+        assertTrue(graph.edges().contains(new ScreenGraph.Edge("HOME", "CAMPAIGN", PartKey.own("campaign"), click("campaign"),
                 false)));
     }
 

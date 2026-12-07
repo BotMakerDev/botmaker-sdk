@@ -9,7 +9,6 @@ import com.botmaker.sdk.api.screens.Custom;
 import com.botmaker.sdk.api.screens.Input;
 import com.botmaker.sdk.api.screens.Pick;
 import com.botmaker.sdk.api.screens.Strip;
-import com.botmaker.sdk.internal.bot.BotConstants;
 import com.botmaker.sdk.internal.screens.MapWalk.Arrival;
 import com.botmaker.sdk.internal.screens.MapWalk.Took;
 
@@ -74,11 +73,9 @@ public final class LiveMoves implements MapWalk.Moves {
     public Took take(ScreenGraph.Edge edge, long withinMs) {
         ScreenWalk bounded = walk().by(reach.nowMs() + withinMs);
         if (edge.input() != null) {
-            // A tab's copied way is its parent's field, a way back through another screen's names it "SCREEN.field":
-            // pressed on the screen holding it, as a walk's step does.
-            String field = graph.nameOf(edge.via()).map(BotConstants.InputName::field).orElse(edge.input());
+            // A tab's copied way is its parent's field: pressed on the screen holding it, as a walk's step does.
             String holder = graph.holder(edge);
-            ScreenWalk.Press press = bounded.press(holder, field, edge.pick());
+            ScreenWalk.Press press = bounded.press(holder, edge.input(), edge.pick());
             // A press that did not move the game says the screen holding the button: the game is still on the tab.
             if (holder.equals(press.at()) && !holder.equals(edge.from())) {
                 press = new ScreenWalk.Press(press.result(), edge.from(), press.times(), press.why(), press.state());

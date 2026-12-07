@@ -58,7 +58,7 @@ class MapGraphTest {
                 .alsoFrom(List.of(Way.of(ref("HOME", "first"))))));
         ScreenGraph graph = ScreenGraph.of(screens);
 
-        String first = graph.edges().stream().filter(e -> e.to().equals("SHOP")).findFirst().orElseThrow().input();
+        PartKey first = graph.edges().stream().filter(e -> e.to().equals("SHOP")).findFirst().orElseThrow().input();
         assertEquals(first, graph.pathTo("HOME", "SHOP", e -> true).orElseThrow().getFirst().input());
     }
 
@@ -75,7 +75,7 @@ class MapGraphTest {
 
         List<ScreenGraph.Edge> path = graph.pathTo("GEAR", "SKILLS", e -> true).orElseThrow();
         assertEquals(1, path.size());
-        assertEquals("skills_tab", path.getFirst().input());
+        assertEquals(PartKey.own("skills_tab"), path.getFirst().input());
         assertEquals(List.of("HOME"), tos(graph.pathTo("GEAR", "HOME", e -> true)), "Hero's way back, from its tab");
     }
 
@@ -87,10 +87,12 @@ class MapGraphTest {
                 .alsoFrom(List.of(Way.of(ref("HOME", "second"))))));
         ScreenGraph graph = ScreenGraph.of(screens);
 
-        assertEquals("first", graph.pathTo("HOME", "SHOP", e -> true).orElseThrow().getFirst().input());
-        assertEquals("second", graph.pathTo("HOME", "SHOP", e -> !"first".equals(e.input())).orElseThrow()
+        assertEquals(PartKey.own("first"), graph.pathTo("HOME", "SHOP", e -> true).orElseThrow().getFirst().input());
+        assertEquals(PartKey.own("second"), graph.pathTo("HOME", "SHOP", e -> !PartKey.own("first").equals(e.input()))
+                .orElseThrow()
                 .getFirst().input());
-        assertEquals("first", graph.pathTo("HOME", "SHOP", e -> true).orElseThrow().getFirst().input(), "no memory");
+        assertEquals(PartKey.own("first"), graph.pathTo("HOME", "SHOP", e -> true).orElseThrow().getFirst().input(),
+                "no memory");
     }
 
     @Test

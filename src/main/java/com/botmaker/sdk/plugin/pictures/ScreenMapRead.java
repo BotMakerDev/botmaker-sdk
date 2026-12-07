@@ -19,6 +19,7 @@ import com.botmaker.sdk.api.screens.Setup;
 import com.botmaker.sdk.internal.bot.BotConstants;
 import com.botmaker.sdk.internal.bot.SdkValues;
 import com.botmaker.sdk.internal.screens.MapGroup;
+import com.botmaker.sdk.internal.screens.PartKey;
 import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
 import com.botmaker.shared.Diag;
@@ -207,9 +208,9 @@ public final class ScreenMapRead {
         try {
             // A group's parts are the group's fields, never the screen's: Groups.java holds them (2026-12-07). An edit
             // of one through a screen is refused rather than dropped unsaid.
-            Optional<String> part = Stream.of(was.inputs().keySet(), now.inputs().keySet()).flatMap(Set::stream)
-                    .filter(key -> MapGroup.constantOf(key) != null)
-                    .filter(key -> !Objects.equals(was.inputs().get(key), now.inputs().get(key))).findFirst();
+            Optional<PartKey.OfGroup> part = Stream.of(was.groupParts().keySet(), now.groupParts().keySet())
+                    .flatMap(Set::stream)
+                    .filter(key -> !Objects.equals(was.groupParts().get(key), now.groupParts().get(key))).findFirst();
             if (part.isPresent()) {
                 return Optional.of(part.get() + " is the group's, kept in Groups.java: edit the group, not "
                         + constant + ".");

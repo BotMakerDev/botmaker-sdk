@@ -53,7 +53,7 @@ public record StudioPlan(Plan plan, ScreenGraph map, Map<Goal, String> names) {
             screen.actions().forEach((field, action) -> held.put(field, resolve(action, map, resolved, actions)));
             actions.put(constant, held);
             screens.put(constant, new MapScreen(screen.setup(), screen.inputs(), screen.readouts(), screen.marks(),
-                    held));
+                    held, screen.groups()));
         });
         Plan tiers = new Plan(plan.tiers().stream()
                 .map(tier -> new Plan.Tier(tier.goals().stream().map(goal -> goal(goal, resolved, names)).toList()))

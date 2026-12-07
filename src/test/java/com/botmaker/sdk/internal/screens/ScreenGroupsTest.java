@@ -73,18 +73,25 @@ class ScreenGroupsTest {
     }
 
     @Test
-    void aScreensPartsIncludeItsGroupsUnderTheGroupsName() {
+    void aScreensGroupPartsAreKeyedByTheirGroup() {
         ScreenGraph map = ScreenMaps.read(Bot.class);
+        PartKey character = PartKey.of("NAV_BAR", "character");
 
-        assertEquals(List.of("shop", "NAV_BAR.home", "NAV_BAR.character"),
-                List.copyOf(map.screen("HOME").orElseThrow().inputs().keySet()));
+        MapScreen home = map.screen("HOME").orElseThrow();
+        assertEquals(List.of("shop"), List.copyOf(home.inputs().keySet()), "its own inputs only");
+        assertEquals(List.of(PartKey.own("shop"), PartKey.of("NAV_BAR", "home"), character),
+                List.copyOf(home.allInputs().keySet()));
         assertEquals(List.of("NAV_BAR"), List.copyOf(map.groups().keySet()));
         assertEquals(List.of("home", "character"), List.copyOf(map.groups().get("NAV_BAR").inputs().keySet()));
         assertEquals("Nav bar", map.groups().get("NAV_BAR").setup().name());
-        assertSame(Bot.NAV_BAR.character, map.input("HOME", "NAV_BAR.character").orElseThrow(),
-                "a folded part is the group's own input");
-        assertEquals("NAV_BAR", map.groupOf("HOME", "NAV_BAR.character").orElseThrow());
-        assertTrue(map.groupOf("HOME", "shop").isEmpty(), "a screen's own field is no group's");
+        assertSame(Bot.NAV_BAR.character, map.input("HOME", character).orElseThrow(),
+                "a group's part is the group's own input");
+        assertEquals(Optional.of(character), map.keyOn("HOME", Bot.NAV_BAR.character));
+        assertEquals(Optional.of(PartKey.own("shop")), map.keyOn("HOME", home.inputs().get("shop")),
+                "a screen's own field is no group's");
+        assertEquals("NAV_BAR.character", character.toString());
+        assertEquals(BotConstants.input("NAV_BAR", "character"), character.reference("HOME"),
+                "its reference names the group, whichever screen shows it");
     }
 
     /** A bot's {@code Screens} class whose screen has a group no constant holds. */
@@ -177,7 +184,7 @@ class ScreenGroupsTest {
         }
     }
 
-    private static List<ScreenGraph.Edge> into(ScreenGraph map, String to, String input) {
+    private static List<ScreenGraph.Edge> into(ScreenGraph map, String to, PartKey input) {
         return map.edges().stream().filter(e -> e.to().equals(to) && input.equals(e.input())).toList();
     }
 
@@ -185,21 +192,22 @@ class ScreenGroupsTest {
     void aWayThroughAGroupInputLeavesFromEveryScreenWithTheGroup() {
         ScreenGraph map = ScreenMaps.read(Tabs.class);
 
+        PartKey character = PartKey.of("NAV_BAR", "character");
         assertEquals(List.of("HOME", "WORLD"),
-                into(map, "CHARACTER", "NAV_BAR.character").stream().map(ScreenGraph.Edge::from).toList(),
+                into(map, "CHARACTER", character).stream().map(ScreenGraph.Edge::from).toList(),
                 "not from Character itself, nor from Gear, whose selected tab it is, nor from the popup");
-        assertEquals(Optional.of(new InputName("WORLD", "NAV_BAR.character")),
-                map.nameOn("WORLD", Tabs.NAV_BAR.character));
-        assertEquals(Optional.of("CHARACTER"), map.opens("WORLD", "NAV_BAR.character"));
-        assertEquals("WORLD", map.holder(into(map, "CHARACTER", "NAV_BAR.character").get(1)));
+        assertEquals(Optional.of(character), map.keyOn("WORLD", Tabs.NAV_BAR.character));
+        assertEquals(Optional.of("CHARACTER"), map.opens("WORLD", character));
+        assertEquals("WORLD", map.holder(into(map, "CHARACTER", character).get(1)));
     }
 
     @Test
-    void aGroupInputNamedByReferenceIsTheFirstScreenWithTheGroups() {
+    void aGroupInputIsNamedByItsGroupAsTheBotsJavaNamesIt() {
         ScreenGraph map = ScreenMaps.read(Tabs.class);
 
-        assertEquals(Optional.of(new InputName("HOME", "NAV_BAR.character")),
+        assertEquals(Optional.of(new InputName("NAV_BAR", "character")),
                 map.nameOf(BotConstants.input("NAV_BAR", "character")));
+        assertEquals(Optional.of(new InputName("NAV_BAR", "character")), map.nameOf(Tabs.NAV_BAR.character));
     }
 
     @Test
@@ -215,7 +223,7 @@ class ScreenGroupsTest {
         ScreenGraph map = ScreenMaps.read(Tabs.class);
 
         assertTrue(map.edges().stream().filter(e -> e.from().equals("GIFT"))
-                .noneMatch(e -> e.input() != null && e.input().startsWith("NAV_BAR.")), map.edges().toString());
+                .noneMatch(e -> e.input() instanceof PartKey.OfGroup), map.edges().toString());
     }
 
     @Test
@@ -224,9 +232,9 @@ class ScreenGroupsTest {
 
         ScreenGraph.Edge back = map.edges().stream().filter(e -> e.back() && e.from().equals("CHARACTER"))
                 .findFirst().orElseThrow();
-        assertEquals("NAV_BAR.close", back.input());
+        assertEquals(PartKey.of("NAV_BAR", "close"), back.input());
         assertSame(Tabs.NAV_BAR.close, back.via());
-        assertTrue(map.isBack("CHARACTER", "NAV_BAR.close"));
+        assertTrue(map.isBack("CHARACTER", PartKey.of("NAV_BAR", "close")));
     }
 
     @Test
@@ -235,8 +243,8 @@ class ScreenGroupsTest {
 
         ScreenGraph.Edge back = map.edges().stream().filter(e -> e.back() && e.from().equals("WORLD"))
                 .findFirst().orElseThrow();
-        assertEquals("exit", back.input());
-        assertFalse(map.isBack("WORLD", "NAV_BAR.close"));
+        assertEquals(PartKey.own("exit"), back.input());
+        assertFalse(map.isBack("WORLD", PartKey.of("NAV_BAR", "close")));
     }
 
     @Test
@@ -252,9 +260,10 @@ class ScreenGroupsTest {
     void aSelectedTabOpensNothing() {
         ScreenGraph map = ScreenMaps.read(Tabs.class);
 
-        assertEquals(Optional.of("CHARACTER"), map.opens("HOME", "NAV_BAR.character"));
-        assertTrue(map.opens("CHARACTER", "NAV_BAR.character").isEmpty(), "Character's own tab");
-        assertTrue(map.opens("GEAR", "NAV_BAR.character").isEmpty(), "Gear's selected tab");
+        PartKey character = PartKey.of("NAV_BAR", "character");
+        assertEquals(Optional.of("CHARACTER"), map.opens("HOME", character));
+        assertTrue(map.opens("CHARACTER", character).isEmpty(), "Character's own tab");
+        assertTrue(map.opens("GEAR", character).isEmpty(), "Gear's selected tab");
     }
 
     /** A bot's {@code Screens} class whose Home is opened by the bar's own home tab. */
@@ -294,7 +303,7 @@ class ScreenGroupsTest {
         ScreenGraph map = ScreenMaps.read(HomeTab.class);
 
         assertEquals(Optional.of("WORLD"), map.parent("HOME"));
-        assertEquals(List.of("WORLD"), into(map, "HOME", "NAV_BAR.home").stream().map(ScreenGraph.Edge::from)
+        assertEquals(List.of("WORLD"), into(map, "HOME", PartKey.of("NAV_BAR", "home")).stream().map(ScreenGraph.Edge::from)
                 .toList());
         assertTrue(map.edges().stream().noneMatch(e -> e.from().equals(e.to())), map.edges().toString());
     }

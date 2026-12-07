@@ -54,9 +54,10 @@ public final class MarkParts {
         Map<String, ScreenPart> settled = new LinkedHashMap<>();
         // Parts telling it already go first, so a mark is never moved to a button that has the same picture.
         parts.forEach((field, part) -> {
-            if (MapGroup.constantOf(field) != null || left.keeps(part)) settled.put(field, part);
+            if (left.keeps(part)) settled.put(field, part);
         });
-        MapScreen next = new MapScreen(screen.setup(), Map.of(), Map.of(), Map.of(), screen.actions());
+        MapScreen next = new MapScreen(screen.setup(), Map.of(), Map.of(), Map.of(), screen.actions(),
+                screen.groups());
         for (Map.Entry<String, ScreenPart> e : parts.entrySet()) {
             ScreenPart part = settled.containsKey(e.getKey()) ? e.getValue() : left.claim(e.getValue());
             next = switch (part) {

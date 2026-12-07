@@ -29,7 +29,7 @@ import com.botmaker.sdk.internal.bot.BotConstants;
 import com.botmaker.sdk.internal.plan.PlanModel;
 import com.botmaker.sdk.internal.plan.Planner;
 import com.botmaker.sdk.internal.plan.StudioPlan;
-import com.botmaker.sdk.internal.screens.MapGroup;
+import com.botmaker.sdk.internal.screens.PartKey;
 import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.Markers;
 import com.botmaker.sdk.internal.screens.Reach;
@@ -573,27 +573,24 @@ public final class MapAudit {
      */
     static List<String> groupClashes(ScreenGraph graph, String only) {
         List<String> lines = new ArrayList<>();
-        Map<String, String> held = new LinkedHashMap<>();
+        Map<String, PartKey.OfGroup> held = new LinkedHashMap<>();
         graph.groups().forEach((g, group) -> {
             Map<String, ScreenPart> parts = new LinkedHashMap<>(group.inputs());
             parts.putAll(group.marks());
             parts.forEach((field, part) -> picturesOf(part).forEach(id -> {
-                String key = MapGroup.key(g, field);
-                String was = held.putIfAbsent(id, key);
-                if (was != null && !g.equals(MapGroup.constantOf(was)) && (only == null
-                        || graph.groupOf(only, was).isPresent() || graph.groupOf(only, key).isPresent())) {
+                PartKey.OfGroup key = PartKey.of(g, field);
+                PartKey.OfGroup was = held.putIfAbsent(id, key);
+                if (was != null && !g.equals(was.constant()) && (only == null
+                        || graph.shows(only, was) || graph.shows(only, key))) {
                     lines.add(was + " and " + key + " are one picture, " + id + "; one of the two goes.");
                 }
             }));
         });
         graph.screens().forEach((c, screen) -> {
             if (only != null && !only.equals(c)) return;
-            Map<String, String> grouped = new LinkedHashMap<>();
-            screen.parts().forEach((key, part) -> {
-                if (MapGroup.constantOf(key) != null) picturesOf(part).forEach(id -> grouped.putIfAbsent(id, key));
-            });
+            Map<String, PartKey.OfGroup> grouped = new LinkedHashMap<>();
+            screen.groupParts().forEach((key, part) -> picturesOf(part).forEach(id -> grouped.putIfAbsent(id, key)));
             screen.parts().forEach((field, part) -> {
-                if (MapGroup.constantOf(field) != null) return;
                 picturesOf(part).stream().filter(grouped::containsKey).findFirst().ifPresent(id ->
                         lines.add(graph.shown(c) + ": " + field + " is " + grouped.get(id) + "'s picture " + id
                                 + "; one of the two goes."));

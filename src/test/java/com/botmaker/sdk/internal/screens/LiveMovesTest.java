@@ -13,7 +13,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 /** How a press's or a walk's end reads as an arrival; the moves themselves need a game. */
 class LiveMovesTest {
 
-    private static final ScreenGraph.Edge EDGE = new ScreenGraph.Edge("A", "B", "b", null, false);
+    private static final ScreenGraph.Edge EDGE = new ScreenGraph.Edge("A", "B", PartKey.own("b"), null, false);
 
     @Test
     void whereTheGameIsSaysTheArrival() {

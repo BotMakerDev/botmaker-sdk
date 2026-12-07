@@ -1171,7 +1171,7 @@ class ScreenWalkTest {
             ScreenWalk.Press none = walk.press("HOME", "email", null);
             assertEquals(Pressed.Result.NOT_NOW, none.result(), none.toString());
             assertTrue(none.why().contains(ParamTyping.NO_VALUE), none.why());
-            ScreenGraph.Edge typing = game.map.edges().stream().filter(e -> "email".equals(e.input()))
+            ScreenGraph.Edge typing = game.map.edges().stream().filter(e -> PartKey.own("email").equals(e.input()))
                     .findFirst().orElseThrow();
             assertFalse(new LiveMoves(game.map, game, () -> {}).open(typing), "untried, never failed");
             assertEquals(List.of(), game.done);
@@ -1217,7 +1217,7 @@ class ScreenWalkTest {
         assertTrue(WalkWords.said(game.map, walked).startsWith(WalkWords.NOT_THERE + " (run types): "));
         assertEquals(List.of(), game.done);
 
-        ScreenGraph.Edge typing = game.map.edges().stream().filter(e -> "email".equals(e.input())).findFirst()
+        ScreenGraph.Edge typing = game.map.edges().stream().filter(e -> PartKey.own("email").equals(e.input())).findFirst()
                 .orElseThrow();
         assertEquals(ScreenWalk.Outcome.RUN_TYPES, walk.take(typing).outcome());
         ScreenWalk.Press pressed = walk.press("HOME", "email", null);

@@ -15,6 +15,7 @@ import com.botmaker.sdk.internal.plan.DoneRecords;
 import com.botmaker.sdk.internal.plan.ThenCall;
 import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.Markers;
+import com.botmaker.sdk.internal.screens.PartKey;
 import com.botmaker.sdk.internal.screens.Reach;
 import com.botmaker.sdk.internal.screens.RunReach;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
@@ -226,15 +227,20 @@ public final class Navigate {
             return new Pressed(Pressed.Result.NOT_NOW, null, 0);
         }
         ScreenGraph map = ScreenMaps.installed();
-        Optional<BotConstants.InputName> name = map.nameOf(input);
-        if (name.isEmpty()) {
+        Optional<PartKey> key = map.groupKey(input).<PartKey>map(k -> k)
+                .or(() -> map.nameOf(input).map(n -> PartKey.own(n.field())));
+        // A group's input is pressed on the screen shown when it shows the group, else on the first that does.
+        Optional<String> on = key.flatMap(k -> k instanceof PartKey.OfGroup ? where().flatMap(map::constantOf)
+                .filter(at -> map.shows(at, k)).or(() -> map.screens().keySet().stream()
+                        .filter(c -> map.shows(c, k)).findFirst()) : map.nameOf(input).map(n -> n.screen()));
+        if (on.isEmpty()) {
             Debug.log((input == null ? "No input" : input.label()) + " is not in the bot's screen map.");
             return new Pressed(Pressed.Result.ABSENT, null, 0);
         }
-        String constant = name.get().screen();
+        String constant = on.get();
         if (!to(map.instance(constant).orElse(null))) return new Pressed(Pressed.Result.NOT_NOW, null, 0);
         ScreenWalk.Press press = new ScreenWalk(map, new RunReach(), ScreenWalk.STEP_MS, null)
-                .press(constant, name.get().field(), pick, typed);
+                .press(constant, key.orElseThrow(), pick, typed);
         if (press.at() != null) tell(map, press.at());
         if (press.result() != Pressed.Result.DONE) Debug.log(press.why());
         return new Pressed(press.result(), press.at() == null ? null : map.instance(press.at()).orElse(null),

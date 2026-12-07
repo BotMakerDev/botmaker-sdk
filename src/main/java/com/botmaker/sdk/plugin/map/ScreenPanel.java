@@ -416,7 +416,8 @@ final class ScreenPanel {
         String when = ScreenTypes.sourceOf(way.when());
         String how = way.isOnItsOwn() ? "after " + graph.onScreen(way).map(graph::shown).orElse("a screen not in "
                 + "the map") + ", on its own"
-                : graph.nameOf(way.via()).map(n -> "from " + graph.shown(n.screen()) + " by " + n.field())
+                : graph.groupKey(way.via()).map(k -> "by " + graph.groupShown(k.constant()) + "'s " + k.field())
+                .or(() -> graph.nameOf(way.via()).map(n -> "from " + graph.shown(n.screen()) + " by " + n.field()))
                 .orElse("by " + way.via().label());
         return how + (when.isEmpty() ? "" : " · while " + when);
     }

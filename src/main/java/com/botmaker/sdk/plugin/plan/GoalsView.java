@@ -645,7 +645,7 @@ public final class GoalsView {
 
     private static Arrow arrow(Edge edge) {
         Arrow arrow = Arrow.solid(edge.from(), edge.to());
-        return edge.input() == null ? arrow : arrow.withLabel(new Label(edge.input()));
+        return edge.input() == null ? arrow : arrow.withLabel(new Label(edge.label()));
     }
 
     /** A line of the run: the action it is about is the one marked. */

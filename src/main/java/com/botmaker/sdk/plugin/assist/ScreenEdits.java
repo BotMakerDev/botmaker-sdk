@@ -53,6 +53,7 @@ import com.botmaker.sdk.internal.bot.BotConstants;
 import com.botmaker.sdk.internal.bot.BotConstants.InputName;
 import com.botmaker.sdk.internal.screens.ElementMatch;
 import com.botmaker.sdk.internal.screens.MapScreen;
+import com.botmaker.sdk.internal.screens.PartKey;
 import com.botmaker.sdk.internal.screens.Markers;
 import com.botmaker.sdk.internal.screens.RestTime;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
@@ -586,7 +587,7 @@ public final class ScreenEdits {
                     + ": a tab is opened by its tab button, on the screen it is in.";
         }
         Optional<String> in = graph.parent(constant).filter(c -> !graph.followsOnItsOwn(constant));
-        Optional<Input> button = graph.nameOf(screen.fromInput()).flatMap(n -> graph.input(n.screen(), n.field()))
+        Optional<Input> button = graph.nameOf(screen.fromInput()).flatMap(graph::input)
                 .filter(Button.class::isInstance);
         if (in.isEmpty() || button.isEmpty()) {
             return NOT_WRITTEN + "a tab is opened by its tab button, and no button of another screen opens "
@@ -709,7 +710,7 @@ public final class ScreenEdits {
         if (graph.dependsOn(after).contains(to)) {
             return NOT_WRITTEN + graph.shown(after) + " is reached through " + graph.shown(to) + ".";
         }
-        if (target.ways().stream().anyMatch(way -> wayFrom(graph, way, after, null))) {
+        if (target.ways().stream().anyMatch(way -> wayFrom(graph, way, after, (String) null))) {
             return NOT_WRITTEN + graph.shown(to) + " follows " + graph.shown(after) + " on its own already.";
         }
         Way way = Way.onItsOwn(BotConstants.screen(after));
@@ -1282,24 +1283,40 @@ public final class ScreenEdits {
      * to one mapped already, done by hand.
      */
     public static String addWay(StudioServices services, String to, String from, String viaField) {
+        return addWay(services, to, from, PartKey.own(viaField));
+    }
+
+    /**
+     * {@link #addWay(StudioServices, String, String, String)} through {@code from}'s part {@code part}: a group's
+     * writes the group's reference ({@code Groups.NAV_BAR.portal}), and leaves the group's part as it is.
+     */
+    public static String addWay(StudioServices services, String to, String from, PartKey part) {
         ScreenGraph graph = ScreenBook.read(services);
-        Optional<String> refused = wayRefused(graph, to, from, viaField);
+        Optional<String> refused = wayRefused(graph, to, from, part);
         if (refused.isPresent()) return NOT_WRITTEN + refused.get();
-        Input via = graph.screens().get(from).input(viaField).orElseThrow();
+        Input via = graph.screens().get(from).input(part).orElseThrow();
         Optional<String> failed = ScreenBook.step(services, "Add a way into " + graph.shown(to),
-                () -> ScreenBook.update(services, from, s -> s.withInput(viaField, untried(via)))
-                        .or(() -> ScreenBook.update(services, to, s -> withWay(s, from, viaField))));
-        return said(failed, graph.shown(from) + "'s " + viaField + " leads to " + graph.shown(to) + ".");
+                () -> (part instanceof PartKey.Own own
+                        ? ScreenBook.update(services, from, s -> s.withInput(own.field(), untried(via)))
+                        : Optional.<String>empty())
+                        .or(() -> ScreenBook.update(services, to, s -> withWay(s, from, part))));
+        return said(failed, graph.shown(from) + "'s " + part + " leads to " + graph.shown(to) + ".");
     }
 
     /** Why {@code from}'s {@code viaField} may not be made a way into {@code to}; empty when it may. */
     public static Optional<String> wayRefused(ScreenGraph graph, String to, String from, String viaField) {
+        return wayRefused(graph, to, from, PartKey.own(viaField));
+    }
+
+    /** Why {@code from}'s part {@code part}, its own field or a group's, may not be made a way into {@code to}. */
+    public static Optional<String> wayRefused(ScreenGraph graph, String to, String from, PartKey part) {
         MapScreen target = graph.screens().get(to);
         MapScreen on = graph.screens().get(from);
         if (target == null || on == null) {
             return Optional.of("no screen " + (target == null ? to : from) + " in the map.");
         }
-        if (on.input(viaField).isEmpty()) return Optional.of(graph.shown(from) + " has no input " + viaField + ".");
+        String viaField = part.toString();
+        if (on.input(part).isEmpty()) return Optional.of(graph.shown(from) + " has no input " + viaField + ".");
         if (to.equals(from)) {
             return Optional.of("an input that stays on its own screen changes it in place: set it tried, opening "
                     + "nothing.");
@@ -1317,7 +1334,7 @@ public final class ScreenEdits {
             return Optional.of(graph.shown(from) + " is reached through " + graph.shown(to) + ": set " + viaField
                     + " as leaving for a screen reached otherwise.");
         }
-        if (target.ways().stream().anyMatch(way -> wayFrom(graph, way, from, viaField))) {
+        if (target.ways().stream().anyMatch(way -> wayFrom(graph, way, from, part))) {
             return Optional.of(viaField + " leads to " + graph.shown(to) + " already.");
         }
         return Optional.empty();
@@ -1325,7 +1342,12 @@ public final class ScreenEdits {
 
     /** {@code screen} with one more way in, through {@code from}'s field {@code viaField}. */
     static MapScreen withWay(MapScreen screen, String from, String viaField) {
-        Way way = Way.of(BotConstants.input(from, viaField));
+        return withWay(screen, from, PartKey.own(viaField));
+    }
+
+    /** {@code screen} with one more way in, through {@code from}'s part {@code part}, by the part's reference. */
+    static MapScreen withWay(MapScreen screen, String from, PartKey part) {
+        Way way = Way.of(part.reference(from));
         // A screen no way reached yet (a page Discover settled off the tree) hangs under the first one.
         if (screen.from() == null && screen.setup().alsoFrom().isEmpty()) return screen.setup(s -> s.fromWay(way));
         return rooted(screen).setup(s -> {
@@ -1388,7 +1410,12 @@ public final class ScreenEdits {
     /** Whether {@code way} leaves {@code from} by its field {@code viaField}, or on its own ({@code viaField} null). */
     private static boolean wayFrom(ScreenGraph graph, Way way, String from, String viaField) {
         if (viaField == null) return way.isOnItsOwn() && graph.onScreen(way).filter(from::equals).isPresent();
-        return graph.nameOn(from, way.via()).filter(new InputName(from, viaField)::equals).isPresent();
+        return wayFrom(graph, way, from, PartKey.own(viaField));
+    }
+
+    /** Whether {@code way} leaves {@code from} by its part {@code via}, its own field or a group's. */
+    private static boolean wayFrom(ScreenGraph graph, Way way, String from, PartKey via) {
+        return graph.keyOn(from, way.via()).filter(via::equals).isPresent();
     }
 
     /**
@@ -1545,7 +1572,7 @@ public final class ScreenEdits {
 
     /** {@code markers} of {@code screen} said with its selected tab named, not each look of its group. */
     static String toldSaid(MapScreen screen, Markers markers) {
-        Optional<String> tab = Markers.Selection.of(screen).tab() == null ? Optional.empty()
+        Optional<PartKey> tab = Markers.Selection.of(screen).tab() == null ? Optional.empty()
                 : screen.keyOf(screen.setup().selected());
         if (tab.isEmpty()) return markers.said();
         Markers own = ownMarkers(screen, markers);
