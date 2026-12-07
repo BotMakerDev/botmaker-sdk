@@ -23,6 +23,8 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
   starts `Renderer.FAST`; a bot that names `EXACT` keeps it. `setup set_renderer fast|exact` changes it, as
   Sdk.java is read-only on the canvas; each renderer is an AVD of its own, built from the Emulators window's
   Reference devices tab. `read_map` names a way through a group's part by the group (`by Nav bar's portal`).
+  The setup layer an install walks, and the stale-layer watch, now boot the AVD of the bot's renderer; they took
+  the software one, so a FAST bot's setup was kept on the EXACT AVD.
 - **A screen's group parts are keyed by type, not by text** (2026-12-07): a part a screen shows through a group is
   the group's own part (`PartKey.OfGroup`, printed `NAV_BAR.home`), never a field of the screen spelt
   `"NAV_BAR.home"`. A way, a back or a selected tab through it writes `Groups.NAV_BAR.home`, the group's reference,

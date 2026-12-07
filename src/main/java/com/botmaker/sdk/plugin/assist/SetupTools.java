@@ -449,7 +449,7 @@ final class SetupTools {
                 || spec.kind() != LaunchKind.EMULATOR_APP) {
             return installed;
         }
-        Optional<ReferenceDevice> recipe = FxCall.call(() -> ScreenSize.recipe(context.services()));
+        Optional<ReferenceDevice> recipe = FxCall.call(() -> ScreenSize.playsOn(context.services()));
         boolean ready = FxCall.call(() -> ScreenMapRead.orEmpty(context.services()).ready().isPresent());
         if (recipe.isEmpty() || !ready) return installed;
         String setUp;
@@ -466,7 +466,7 @@ final class SetupTools {
     static AgentReply rebuildSetupLayer(AgentContext context) {
         LaunchSpec spec = launchSpec(context);
         if (spec == null) return AgentReply.refused(NOTHING_LAUNCHED);
-        Optional<ReferenceDevice> recipe = FxCall.call(() -> ScreenSize.recipe(context.services()));
+        Optional<ReferenceDevice> recipe = FxCall.call(() -> ScreenSize.playsOn(context.services()));
         if (spec.kind() != LaunchKind.EMULATOR_APP || recipe.isEmpty()) {
             return AgentReply.refused("Only an Android game of a bot mapped on a reference device gets a setup layer.");
         }

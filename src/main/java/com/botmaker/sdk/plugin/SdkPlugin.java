@@ -156,7 +156,7 @@ public final class SdkPlugin extends DeclaredPlugin {
         String played = LaunchTargetValue.played(services);
         if (played == null) return Optional.empty();
         LaunchSpec target = LaunchSpec.parse(played);
-        return ScreenSize.recipe(services).map(recipe -> new StaleRebuilds.Game(target, recipe, services.projectDir()));
+        return ScreenSize.playsOn(services).map(recipe -> new StaleRebuilds.Game(target, recipe, services.projectDir()));
     }
 
     /** Releases what this plugin bound to the project that is being left; the instance is reused for the next. */

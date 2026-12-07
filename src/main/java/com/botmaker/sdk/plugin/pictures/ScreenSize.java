@@ -44,7 +44,11 @@ public final class ScreenSize {
                 : REFERENCE.read(services).orElse(SdkValues.REFERENCE_DEVICE.initial());
     }
 
-    /** The recipe of the reference the bot names; empty when it names none. On the FX thread. */
+    /**
+     * The recipe of the reference the bot names, drawn in software whatever its renderer: its screen and look only.
+     * What boots or keeps a layer takes {@link #playsOn}, the AVD of the bot's renderer. Empty when it names none. On
+     * the FX thread.
+     */
     public static Optional<ReferenceDevice> recipe(StudioServices services) {
         return BotReference.recipeOf(reference(services));
     }
