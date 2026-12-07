@@ -9,6 +9,8 @@ import com.botmaker.plugin.api.run.RunEntry;
 import com.botmaker.sdk.api.bot.Discover;
 import com.botmaker.sdk.api.bot.ExploreMap;
 import com.botmaker.sdk.api.bot.KeepExploring;
+import com.botmaker.sdk.api.bot.SetupWalk;
+import com.botmaker.sdk.api.bot.WalkToScreen;
 import com.botmaker.sdk.internal.explore.DiscoverArgs;
 import com.botmaker.sdk.internal.explore.ExploreBudget;
 import com.botmaker.sdk.internal.screens.MapCheckBudget;
@@ -29,11 +31,13 @@ class SdkRunsTest {
     void theSdkDeclaresExploreMapKeepExploringAndDiscover() {
         List<RunEntry> entries = new SdkPlugin().runEntries();
 
-        assertEquals(List.of("Explore map", "Keep exploring", "Discover"), entries.stream().map(RunEntry::title).toList());
-        assertEquals(List.of(ExploreMap.class.getName(), KeepExploring.class.getName(), Discover.class.getName()),
-                entries.stream().map(RunEntry::mainClass).toList());
-        assertEquals(List.of(false, false, true), entries.stream().map(RunEntry::onBar).toList(),
-                "the first two start from 🗺 Screens ▸ 🔭 Explore, Discover from the toolbar: a blank bot has no map");
+        assertEquals(List.of("Explore map", "Keep exploring", "Walk to screen", "Set up the game", "Discover"),
+                entries.stream().map(RunEntry::title).toList());
+        assertEquals(List.of(ExploreMap.class.getName(), KeepExploring.class.getName(), WalkToScreen.class.getName(),
+                SetupWalk.class.getName(), Discover.class.getName()), entries.stream().map(RunEntry::mainClass).toList());
+        assertEquals(List.of(false, false, false, false, true), entries.stream().map(RunEntry::onBar).toList(),
+                "the explores start from 🗺 Screens ▸ 🔭 Explore, the walks from the tools, Discover from the toolbar: a "
+                        + "blank bot has no map");
     }
 
     @Test
@@ -41,10 +45,11 @@ class SdkRunsTest {
         List<RunEntry> entries = new SdkPlugin().runEntries();
 
         assertEquals(List.of(List.of("minutes", "tryOn"), List.of("minutes", "maxScreens", "maxPresses", "maxCalls", "goal"),
+                List.of("screen"), List.of("instance"),
                 List.of("url", "minutes", "maxPages", "show", "goal", "goalScreen", "maxPresses")), entries.stream()
                 .map(e -> e.schema().fields().stream().map(ToolSchema.Field::name).toList()).toList());
-        assertEquals(List.of(false, false, false), entries.stream().map(RunEntry::needsArguments).toList(),
-                "the window starts them with none");
+        assertEquals(List.of(false, false, true, true, false), entries.stream().map(RunEntry::needsArguments).toList(),
+                "the window starts the explores and Discover with none; a walk is told its screen or instance");
 
         String before = System.getProperty(RunArguments.PROPERTY);
         try {
