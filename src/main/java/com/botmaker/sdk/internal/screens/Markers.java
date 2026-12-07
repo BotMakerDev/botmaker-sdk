@@ -158,9 +158,10 @@ public record Markers(List<ImageTemplate> shown, List<ImageTemplate> absent, Lis
 
         /** What {@code screen}'s selected tab adds; {@link #NONE} when it selects none, or a part that is no button. */
         public static Selection of(MapScreen screen) {
-            if (!(screen.setup().selected() instanceof Button tab)) return NONE;
-            String group = screen.inputs().entrySet().stream().filter(e -> e.getValue() == tab)
-                    .map(e -> MapGroup.constantOf(e.getKey())).filter(Objects::nonNull).findFirst().orElse(null);
+            // The tab as the screen holds it: an editor reads Groups.NAV_BAR.home as a reference to that part.
+            Optional<String> held = screen.keyOf(screen.setup().selected());
+            if (held.isEmpty() || !(screen.inputs().get(held.get()) instanceof Button tab)) return NONE;
+            String group = MapGroup.constantOf(held.get());
             List<ImageTemplate> absent = new ArrayList<>();
             if (group != null) {
                 screen.inputs().forEach((key, input) -> {

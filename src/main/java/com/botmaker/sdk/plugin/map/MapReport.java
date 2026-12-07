@@ -30,6 +30,7 @@ import com.botmaker.sdk.internal.bot.BotConstants.InputName;
 import com.botmaker.sdk.internal.explore.Journal;
 import com.botmaker.sdk.internal.screens.ElementMatch;
 import com.botmaker.sdk.internal.screens.RestTime;
+import com.botmaker.sdk.internal.screens.MapGroup;
 import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.MarkerSets;
 import com.botmaker.sdk.internal.screens.Markers;
@@ -59,6 +60,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -215,6 +217,11 @@ public final class MapReport {
         Set<String> written = new LinkedHashSet<>();
         if (only != null) {
             screen(out, graph, stages, shot, only, "");
+            // Its groups' parts, which its own lines leave out.
+            MapScreen asked = graph.screens().get(only);
+            for (String g : asked == null ? List.<String>of() : asked.groupConstants()) {
+                if (graph.groups().containsKey(g)) group(out, graph, g);
+            }
         } else {
             List<Card> cards = ScreenCards.cards(graph, stages);
             long popups = cards.stream().filter(Card::popup).count();
@@ -237,6 +244,10 @@ public final class MapReport {
             if (!off.isEmpty()) {
                 out.append("\nOff the tree (no screen opens them):\n");
                 for (String c : off) screen(out, graph, stages, shot, c, "");
+            }
+            if (!graph.groups().isEmpty()) {
+                out.append("\nGroups (what many screens show alike):\n");
+                for (String g : graph.groups().keySet()) group(out, graph, g);
             }
         }
         List<String> problems = new ArrayList<>(problems(graph, named, file, only));
@@ -292,6 +303,14 @@ public final class MapReport {
                 + graph.onScreen(way).map(graph::shown).orElse("?") + " " + way(graph, way)));
         graph.takes(constant).ifPresent(t -> ins.add("shows within " + t.toMillis() / 1000.0 + " s of its way in"));
         if (!ins.isEmpty()) out.append(indent).append("  ").append(String.join("; ", ins)).append('\n');
+        List<String> has = screen.groupConstants().stream().filter(graph.groups()::containsKey).toList();
+        if (!has.isEmpty()) {
+            out.append(indent).append("  has ").append(String.join(", ", has.stream()
+                            .map(g -> graph.groupShown(g) + " [" + g + "]").toList()))
+                    .append(Optional.ofNullable(screen.setup().selected()).flatMap(screen::keyOf)
+                            .map(key -> ", selected " + key.substring(key.indexOf('.') + 1)).orElse(""))
+                    .append('\n');
+        }
         Setup setup = screen.setup();
         if (setup.needsYou() != null) {
             out.append(indent).append("  needs you ").append(setup.needsYou().id()).append(": \"")
@@ -321,6 +340,8 @@ public final class MapReport {
                     .append(when.isEmpty() ? "" : ", while " + when).append('\n');
         }
         for (Row row : ScreenCards.rows(graph, constant)) {
+            // A group's part is listed once, under its group.
+            if (graph.groupOf(constant, row.field()).isPresent()) continue;
             // Its status for exploring, as the run and the window read it (linked, stays, not_pressed, failed, untried).
             out.append(indent).append("  - ").append(row.label()).append(" [")
                     .append(graph.status(constant, row.field()).id()).append("]: ").append(row.result());
@@ -353,6 +374,41 @@ public final class MapReport {
             for (String line : screen.notes().strip().split("\n")) {
                 out.append(indent).append("  | ").append(line).append('\n');
             }
+        }
+    }
+
+    /**
+     * One group: its name, the screens that show it and its way back, then a line per part, each input with what it
+     * does from the first of those screens.
+     */
+    private static void group(StringBuilder out, ScreenGraph graph, String constant) {
+        MapGroup group = graph.groups().get(constant);
+        List<String> on = graph.screens().keySet().stream()
+                .filter(c -> graph.screens().get(c).groupConstants().contains(constant)).toList();
+        out.append(graph.groupShown(constant)).append(" [").append(constant).append("] on ")
+                .append(on.isEmpty() ? "no screen" : String.join(", ", on.stream().map(graph::shown).toList()))
+                .append(group.setup().back() == null ? "" : " · back " + on.stream().findFirst()
+                        .flatMap(c -> graph.screens().get(c).keyOf(group.setup().back()))
+                        .map(key -> key.substring(key.indexOf('.') + 1)).orElse("?"))
+                .append('\n');
+        Map<String, Map<String, Row>> rows = new HashMap<>();
+        group.inputs().keySet().forEach(field -> {
+            String key = MapGroup.key(constant, field);
+            // What it does from a screen where it is not the selected tab, which opens nothing there.
+            Row row = on.stream().filter(c -> !graph.screens().get(c).keyOf(graph.screens().get(c).setup().selected())
+                            .equals(Optional.of(key))).findFirst().or(() -> on.stream().findFirst())
+                    .map(c -> rows.computeIfAbsent(c, s -> {
+                        Map<String, Row> byField = new LinkedHashMap<>();
+                        ScreenCards.rows(graph, s).forEach(r -> byField.put(r.field(), r));
+                        return byField;
+                    }).get(key)).orElse(null);
+            out.append("  - ").append(field).append(row == null ? "" : ": " + row.result()).append('\n');
+        });
+        group.marks().forEach((field, mark) -> out.append("  - ").append(field).append(" (mark)\n"));
+        group.readouts().forEach((field, readout) -> out.append("  reads ").append(field).append(": ")
+                .append(readout.label()).append('\n'));
+        if (group.setup().notes() != null) {
+            for (String line : group.setup().notes().strip().split("\n")) out.append("  | ").append(line).append('\n');
         }
     }
 

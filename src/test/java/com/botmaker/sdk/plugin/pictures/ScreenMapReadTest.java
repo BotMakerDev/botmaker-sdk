@@ -16,6 +16,7 @@ import com.botmaker.sdk.api.screens.Scroll;
 import com.botmaker.sdk.api.screens.Setup;
 import com.botmaker.sdk.api.screens.Strip;
 import com.botmaker.sdk.api.vision.ImageTemplate;
+import com.botmaker.sdk.internal.bot.SdkValues;
 import com.botmaker.sdk.internal.screens.MapFixtures;
 import com.botmaker.sdk.internal.screens.MapScreen;
 import org.junit.jupiter.api.Test;
@@ -156,6 +157,7 @@ class ScreenMapReadTest {
 
         @Override
         public List<String> groups(ManagedValue<?> set) {
+            if (set != SdkValues.SCREEN_MAP) return List.of();
             reads++;
             if (broken) throw new IllegalStateException("Screens.java does not parse");
             return List.of();

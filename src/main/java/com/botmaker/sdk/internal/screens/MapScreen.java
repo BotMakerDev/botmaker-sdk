@@ -9,7 +9,6 @@ import com.botmaker.sdk.api.screens.Caption;
 import com.botmaker.sdk.api.screens.Do;
 import com.botmaker.sdk.api.screens.Element;
 import com.botmaker.sdk.api.screens.Group;
-import com.botmaker.sdk.api.screens.GroupSetup;
 import com.botmaker.sdk.api.screens.Input;
 import com.botmaker.sdk.api.screens.Inside;
 import com.botmaker.sdk.api.screens.Mark;
@@ -39,6 +38,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Predicate;
 import java.util.function.UnaryOperator;
 import java.util.stream.Stream;
@@ -122,7 +122,7 @@ public record MapScreen(Setup setup, Map<String, Input> inputs, Map<String, Read
                 if (groups.isEmpty()) continue;
                 // A group built in the setup rather than held by a constant: its parts would have no name.
                 throw new IllegalStateException(screen.getClass().getSimpleName() + ".setup() has " + group
-                        + ", which is no static final constant of Screens.");
+                        + ", which is no static final constant of Groups.");
             }
             Parts its = Parts.of(group);
             its.inputs().forEach((field, input) -> inputs.put(MapGroup.key(constant, field), input));
@@ -195,19 +195,53 @@ public record MapScreen(Setup setup, Map<String, Input> inputs, Map<String, Read
         return setup.alsoFrom();
     }
 
-    /** Its own way back, as its setup says; null for none. {@link #wayBack} adds its groups'. */
+    /** Its own way back, as its setup says; null for none. {@code ScreenGraph.wayBack} adds its groups'. */
     public Input back() {
         return setup.back();
     }
 
     /**
-     * The way back a walk takes: its own {@code back}, else the first of its groups' ({@link GroupSetup#back}) that it
-     * holds, folded in; null for none. Never written as its own.
+     * The key {@code input} is held under here: this very input's, or the group part's a reference names
+     * ({@code BotConstants.input("NAV_BAR", "home")}, as an editor reads {@code Groups.NAV_BAR.home}, is
+     * {@code NAV_BAR.home}); empty for an input it does not hold.
      */
-    public Input wayBack() {
-        if (setup.back() != null) return setup.back();
-        return setup.groups().stream().map(group -> group.setup().back()).filter(Objects::nonNull)
-                .filter(back -> inputs.containsValue(back)).findFirst().orElse(null);
+    public Optional<String> keyOf(Input input) {
+        if (input == null) return Optional.empty();
+        for (Map.Entry<String, Input> e : inputs.entrySet()) {
+            if (e.getValue() == input) return Optional.of(e.getKey());
+        }
+        BotConstants.InputName named = BotConstants.inputName(input);
+        if (named == null) return Optional.empty();
+        String key = MapGroup.key(named.screen(), named.field());
+        return inputs.containsKey(key) ? Optional.of(key) : Optional.empty();
+    }
+
+    /** The input {@code input} is here, by {@link #keyOf}: itself, or the group part a reference names. */
+    public Optional<Input> held(Input input) {
+        return keyOf(input).map(inputs::get);
+    }
+
+    /**
+     * The groups whose parts it holds, by constant, {@code NAV_BAR} of {@code NAV_BAR.home}: those with inputs in the
+     * order its setup has them, then those with only readouts or marks.
+     */
+    public List<String> groupConstants() {
+        return Stream.of(inputs.keySet(), readouts.keySet(), marks.keySet()).flatMap(Set::stream)
+                .map(MapGroup::constantOf).filter(Objects::nonNull).distinct().toList();
+    }
+
+    /**
+     * This screen with the group {@code constant}'s parts folded in after its own, under {@code NAV_BAR.home}: how an
+     * editor's read folds a group its setup names by reference.
+     */
+    public MapScreen withGroup(String constant, MapGroup group) {
+        Map<String, Input> in = new LinkedHashMap<>(inputs);
+        Map<String, Readout> read = new LinkedHashMap<>(readouts);
+        Map<String, Mark> marked = new LinkedHashMap<>(marks);
+        group.inputs().forEach((field, input) -> in.put(MapGroup.key(constant, field), input));
+        group.readouts().forEach((field, readout) -> read.put(MapGroup.key(constant, field), readout));
+        group.marks().forEach((field, mark) -> marked.put(MapGroup.key(constant, field), mark));
+        return new MapScreen(setup, in, read, marked, actions);
     }
 
     public List<ScreenVariant> variants() {

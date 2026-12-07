@@ -14,6 +14,7 @@ import com.botmaker.sdk.internal.bot.BotConstants.InputName;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -202,6 +203,14 @@ class ScreenGroupsTest {
     }
 
     @Test
+    void aScreensOwnFieldWinsOverAGroupOfTheSameName() {
+        ScreenGraph map = ScreenGraph.ofScreens(Map.of("SHOP", new Plain.Home()), Map.of("SHOP", new Bot.NavBar()));
+
+        assertEquals(Optional.of(new InputName("SHOP", "shop")), map.nameOf(BotConstants.input("SHOP", "shop")),
+                "Screens.SHOP.shop, though Groups.SHOP is a group too");
+    }
+
+    @Test
     void aPopupOverABarScreenDoesNotLeaveByTheBar() {
         ScreenGraph map = ScreenMaps.read(Tabs.class);
 
@@ -236,7 +245,7 @@ class ScreenGroupsTest {
 
         MapScreen character = map.screen("CHARACTER").orElseThrow();
         assertNull(character.back(), "what an edit writes back stays the screen's own");
-        assertSame(Tabs.NAV_BAR.close, character.wayBack());
+        assertSame(Tabs.NAV_BAR.close, map.wayBack("CHARACTER"));
     }
 
     @Test

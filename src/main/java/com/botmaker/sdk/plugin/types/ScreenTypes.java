@@ -26,6 +26,8 @@ import com.botmaker.sdk.api.screens.Element;
 import com.botmaker.sdk.api.screens.Field;
 import com.botmaker.sdk.api.screens.Gesture;
 import com.botmaker.sdk.api.screens.Grid;
+import com.botmaker.sdk.api.screens.Group;
+import com.botmaker.sdk.api.screens.GroupSetup;
 import com.botmaker.sdk.api.screens.Hotkey;
 import com.botmaker.sdk.api.screens.Input;
 import com.botmaker.sdk.api.screens.Inside;
@@ -87,7 +89,7 @@ public final class ScreenTypes implements TypeHolder {
 
     @Override
     public List<ComponentType<?>> components() {
-        return List.of(SETUP_SHAPE, WAY_SHAPE, WAY_ON_ITS_OWN_SHAPE, SCREEN_VARIANT_SHAPE, LOOK_SHAPE, RESEND_SHAPE,
+        return List.of(SETUP_SHAPE, GROUP_SETUP_SHAPE, WAY_SHAPE, WAY_ON_ITS_OWN_SHAPE, SCREEN_VARIANT_SHAPE, LOOK_SHAPE, RESEND_SHAPE,
                 SHADES_SHAPE,
                 SHADE_SHAPE, CHANNELS_SHAPE, GEOMETRY_SHAPE, BUTTON_SHAPE,
                 BUTTON_BESIDE_SHAPE, BUTTON_ELEMENT_SHAPE, GRID_SHAPE, PLACE_ABOVE_SHAPE, PLACE_ABOVE_WORDS_SHAPE,
@@ -110,10 +112,12 @@ public final class ScreenTypes implements TypeHolder {
      * {@code .from(…)} (then {@code .fromPick(…)},
      * {@code .fromLooks(…)}, {@code .fromWhen(…)} when its way needs them) or {@code .after(…)} on its own,
      * {@code .alsoFrom(List.of(…))}, {@code .back(…)}, {@code .variants(List.of(…))}, {@code .popup()},
-     * {@code .start()}, {@code .loads(…)}, … and {@code .at(new Point(…))} once its card was moved on 🗺 Screens' map.
+     * {@code .start()}, {@code .loads(…)}, {@code .has(List.of(Groups.NAV_BAR))} and {@code .selected(…)} for the
+     * groups it shows, … and {@code .at(new Point(…))} once its card was moved on 🗺 Screens' map.
      */
     public static final DeclaredCall<Setup> SETUP_SHAPE = ComponentType.part(Setup.class)
             .writtenAs(Setup::named)
+            .<List<Group>>with(Setup::has, Setup::groups)
             .<Input>with(Setup::from, Setup::fromInput)
             .<Screen>with(Setup::after, Setup::fromAfter)
             .<Pick>with(Setup::fromPick, setup -> setup.from() == null ? null : setup.from().pick())
@@ -186,6 +190,10 @@ public final class ScreenTypes implements TypeHolder {
 
     /** {@code Look.of(ImageTemplate, ButtonState)}: another look of a button, the SDK's state or the bot's. */
     public static final DeclaredCall<Look> LOOK_SHAPE = ComponentType.part(Look.class).writtenAs(Look::of);
+
+    /** {@code GroupSetup.named(String)} and its links: {@code .back(…)}, {@code .notes(…)}; the {@code GROUPS} set's. */
+    public static final DeclaredCall<GroupSetup> GROUP_SETUP_SHAPE = ComponentType.part(GroupSetup.class)
+            .writtenAs(GroupSetup::named);
 
     /** {@code Resend.of(Input, Duration, int)}: what a wait on the user presses when no answer comes. */
     public static final DeclaredCall<Resend> RESEND_SHAPE = ComponentType.part(Resend.class).writtenAs(Resend::of);

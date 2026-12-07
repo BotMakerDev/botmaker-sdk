@@ -8,6 +8,7 @@ import com.botmaker.sdk.api.screens.Custom;
 import com.botmaker.sdk.api.input.Key;
 import com.botmaker.sdk.api.screens.Do;
 import com.botmaker.sdk.api.screens.Group;
+import com.botmaker.sdk.api.screens.GroupSetup;
 import com.botmaker.sdk.api.screens.Hotkey;
 import com.botmaker.sdk.api.screens.Input;
 import com.botmaker.sdk.api.screens.Look;
@@ -40,6 +41,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.Set;
@@ -331,6 +333,10 @@ public final class ScreenGraph {
     public Optional<InputName> nameOf(Input input) {
         if (input == null) return Optional.empty();
         InputName named = BotConstants.inputName(input);
+        // A screen's own field first: Screens.SHOP.buy and a group Groups.SHOP may share a constant's name.
+        if (named != null && screen(named.screen()).flatMap(s -> s.input(named.field())).isPresent()) {
+            return Optional.of(named);
+        }
         if (named != null && groups.containsKey(named.screen())) {
             String key = MapGroup.key(named.screen(), named.field());
             return screens.entrySet().stream().filter(e -> e.getValue().inputs().containsKey(key)).findFirst()
@@ -561,8 +567,21 @@ public final class ScreenGraph {
 
     /** Whether the field {@code field} of {@code constant} is its way back. */
     public boolean isBack(String constant, String field) {
-        return screen(constant).map(MapScreen::wayBack).flatMap(back -> nameOn(constant, back))
+        return Optional.ofNullable(wayBack(constant)).flatMap(back -> nameOn(constant, back))
                 .filter(n -> n.screen().equals(constant) && n.field().equals(field)).isPresent();
+    }
+
+    /**
+     * The way back a walk takes from {@code constant}: its own {@code back}, else the first of its groups' backs
+     * ({@link GroupSetup#back}) that it holds, as it holds it; null for none. Never written as its own.
+     */
+    public Input wayBack(String constant) {
+        MapScreen screen = screens.get(constant);
+        if (screen == null) return null;
+        if (screen.back() != null) return screen.back();
+        return screen.groupConstants().stream().map(groups::get).filter(Objects::nonNull)
+                .map(group -> group.setup().back()).filter(Objects::nonNull)
+                .flatMap(back -> screen.held(back).stream()).findFirst().orElse(null);
     }
 
     /**
@@ -656,7 +675,7 @@ public final class ScreenGraph {
     public boolean noneCut(String constant) {
         MapScreen screen = screens.get(constant);
         return fields(constant).isEmpty()
-                && (screen == null || screen.wayBack() == null && !screen.isPopup() && !screen.isStart());
+                && (screen == null || wayBack(constant) == null && !screen.isPopup() && !screen.isStart());
     }
 
     /**
@@ -833,7 +852,7 @@ public final class ScreenGraph {
         screens.forEach((c, screen) -> {
             // A tab is left as the screen it is in is: its way back is that screen's.
             if (screen.isPopup() || screen.isTab()) return;
-            backTo(c).filter(p -> !backLeadsElsewhere(screen, escapes.getOrDefault(c, Set.of()), p))
+            backTo(c).filter(p -> !backLeadsElsewhere(c, escapes.getOrDefault(c, Set.of()), p))
                     .ifPresent(p -> edges.add(back(c, p)));
         });
         // A tab shows the screen it is in, so that screen's ways out leave from each of its tabs too: a sibling tab's
@@ -911,8 +930,8 @@ public final class ScreenGraph {
      * to lead elsewhere than {@code to}: its Escape opens another screen (Back on Google services shows Account added,
      * 2026-12-07). A walk then has no way back there, rather than one that goes round.
      */
-    private boolean backLeadsElsewhere(MapScreen screen, Set<String> escapeLeadsTo, String to) {
-        return screen.wayBack() == null && close == null && !escapeLeadsTo.isEmpty() && !escapeLeadsTo.contains(to);
+    private boolean backLeadsElsewhere(String constant, Set<String> escapeLeadsTo, String to) {
+        return wayBack(constant) == null && close == null && !escapeLeadsTo.isEmpty() && !escapeLeadsTo.contains(to);
     }
 
     /** Where {@code constant}'s way back leads: its parent, past each screen it followed on its own. */
@@ -930,7 +949,7 @@ public final class ScreenGraph {
      * input for the default, or for a reference to no field of the map.
      */
     private Edge back(String constant, String to) {
-        Input back = screens.get(constant).wayBack();
+        Input back = wayBack(constant);
         Optional<InputName> name = nameOn(constant, back);
         return name.map(n -> new Edge(constant, to, n.screen().equals(constant) ? n.field() : n.toString(),
                         input(n.screen(), n.field()).orElseThrow(), true))

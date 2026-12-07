@@ -20,7 +20,8 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 ## [Unreleased]
 
 - **Groups: parts many screens show, declared once** (2026-12-07, spec `2026-12-07-screen-groups-design.md`): a
-  class extending `Group` nested in `Screens`, with one constant (`NAV_BAR`), holds a nav bar's buttons, a frame's
+  class extending `Group` nested in the bot's `Groups.java` beside `Screens.java`, with one constant
+  (`Groups.NAV_BAR`), holds a nav bar's buttons, a frame's
   close or a dialog's answers, and `GroupSetup.named("Nav bar").back(…).notes(…)` says the rest. A screen shows it
   by `Setup.has(List.of(NAV_BAR))` and may name the tab selected on it, `.selected(NAV_BAR.home)`; it then holds the
   group's parts too, under `NAV_BAR.home`. A map without groups reads as before. A way through a group's input
@@ -29,7 +30,10 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
   parts tell no screen: its selected tab's Selected look does, and the group's other Selected looks are away there,
   so Home and Character tell apart by the bar alone. which_screen names a group's picture the group's, never a twin
   on a screen with it, and the map report names a screen field of its group's picture, or one picture in two
-  groups: one of the two goes.
+  groups: one of the two goes. The editor reads `Groups.java` as its own set (`@SdkValue(GROUPS)`), so the 🗺
+  Screens window, the screen pickers and every assistant tool see each screen with its groups' parts, as a run does;
+  `read_map` says on each screen line `has Nav bar [NAV_BAR], selected home` and lists each group once, with its
+  parts, the screens that show it and its back.
 - **The assistant tool budget is proportional** (2026-12-07, the user's call): `SdkToolBudgetTest` holds the guide
   under 3,500 characters and the tools under 1,350 each on average, so a new tool brings its own share and only
   wording grown past it fails; the single ceiling was raised by hand eleven times.

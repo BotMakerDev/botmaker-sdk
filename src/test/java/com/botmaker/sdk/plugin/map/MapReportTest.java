@@ -17,9 +17,11 @@ import com.botmaker.sdk.api.screens.ShapeField;
 import com.botmaker.sdk.api.screens.Setup;
 import com.botmaker.sdk.api.screens.Tree;
 import com.botmaker.sdk.api.screens.Way;
+import com.botmaker.sdk.internal.screens.GroupFixtures;
 import com.botmaker.sdk.internal.screens.MapFixtures;
 import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
+import com.botmaker.sdk.internal.screens.ScreenMaps;
 import com.botmaker.sdk.plugin.assist.MapAudit.Audit;
 import com.botmaker.sdk.plugin.assist.MapAudit.Spot;
 import com.botmaker.sdk.plugin.assist.MapAudit.Where;
@@ -44,6 +46,29 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** read_map's text: the tree as the window draws it, then what the map cannot do. */
 class MapReportTest {
+
+    /** A group is listed once with its parts and screens; each screen that has it says so, and its selected tab. */
+    @Test
+    void aGroupIsListedOnceAndEachScreenSaysItHasIt() {
+        ScreenGraph graph = ScreenMaps.read(GroupFixtures.Bar.class);
+        String text = MapReport.text(graph, Map.of(), id -> true, id -> true, id -> true, null);
+
+        assertTrue(text.contains("\n  has Nav bar [NAV_BAR], selected home\n"), text);
+        assertTrue(text.contains("\n      has Nav bar [NAV_BAR]\n"), "World selects no tab: " + text);
+        assertTrue(text.contains("\nGroups (what many screens show alike):\nNav bar [NAV_BAR] on Home, World,"
+                + " Character\n  - home"), text);
+        assertTrue(text.contains("\n  - character: "), text);
+        assertFalse(text.contains("- NAV_BAR."), "a group's part is no screen's own line: " + text);
+    }
+
+    /** One screen's report lists the groups it has, whose parts its own lines leave out. */
+    @Test
+    void oneScreensReportListsItsGroups() {
+        ScreenGraph graph = ScreenMaps.read(GroupFixtures.Bar.class);
+        String text = MapReport.text(graph, Map.of(), id -> true, id -> true, id -> true, "WORLD");
+
+        assertTrue(text.contains("\nNav bar [NAV_BAR] on Home, World, Character\n  - home"), text);
+    }
 
     /** Home opens Tavern, which opens Market; Reward is a popup closed by a button written inline. */
     /**

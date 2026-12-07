@@ -27,6 +27,8 @@ public final class ScreenMaps {
 
     /** The class the screen constants live in, beside {@code Sdk}. */
     public static final String HOLDER = "Screens";
+    /** The bot's class of groups, beside {@value #HOLDER}. */
+    public static final String GROUPS = "Groups";
 
     /** The map the running bot holds, set at its start; empty before. */
     private static volatile ScreenGraph installed = ScreenGraph.of(Map.of());
@@ -149,12 +151,27 @@ public final class ScreenMaps {
 
     /**
      * {@code holder}'s {@code static final} {@link Screen} constants, in the order it declares them, each read once
-     * every constant is set: a setup names any screen's inputs. Its {@link Group} constants beside them are read too,
-     * and each screen holds the parts of the groups it has.
+     * every constant is set: a setup names any screen's inputs. The {@link Group} constants of the {@code Groups}
+     * class beside it are read too, and any in {@code holder} itself, and each screen holds the parts of the groups
+     * it has.
      */
     public static ScreenGraph read(Class<?> holder) {
         Map<String, Screen> screens = new LinkedHashMap<>();
         Map<String, Group> groups = new LinkedHashMap<>();
+        constants(holder, screens, groups);
+        try {
+            Class<?> beside = Class.forName(holder.getPackageName() + "." + GROUPS, true, holder.getClassLoader());
+            if (beside != holder) constants(beside, new LinkedHashMap<>(), groups);
+        } catch (ClassNotFoundException none) {
+            // A bot that shows no group has no Groups class.
+        } catch (LinkageError broken) {
+            // A Groups class that will not load leaves the screens read, as a screen constant that will not does.
+        }
+        return ScreenGraph.ofScreens(screens, groups).withClose(close(holder));
+    }
+
+    /** {@code holder}'s {@code static final} screen and group constants, each put in its map in declared order. */
+    private static void constants(Class<?> holder, Map<String, Screen> screens, Map<String, Group> groups) {
         for (Field field : holder.getDeclaredFields()) {
             int modifiers = field.getModifiers();
             boolean screen = Screen.class.isAssignableFrom(field.getType());
@@ -172,7 +189,6 @@ public final class ScreenMaps {
                 // Not the bot's to read here: the map lacks that screen or group, and a walk to it says so.
             }
         }
-        return ScreenGraph.ofScreens(screens, groups).withClose(close(holder));
     }
 
     /**

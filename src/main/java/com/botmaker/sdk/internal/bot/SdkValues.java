@@ -30,6 +30,7 @@ import com.botmaker.sdk.api.plan.Plan;
 import com.botmaker.sdk.api.plan.SetupGoal;
 import com.botmaker.sdk.api.screens.ButtonState;
 import com.botmaker.sdk.api.screens.Element;
+import com.botmaker.sdk.api.screens.Group;
 import com.botmaker.sdk.api.screens.Screen;
 import com.botmaker.sdk.api.screens.ScreenField;
 import com.botmaker.sdk.api.screens.Shades;
@@ -215,6 +216,21 @@ public final class SdkValues implements ValueHolder {
             .in(SdkValue.Holder.SCREENS)
             .because("Screens.java is the game's map, as Discovery found it. Fill it in with ▶ Try in 🗺 Screens, or"
                     + " ask Claude to try_input on the game.");
+
+    /**
+     * What many screens show alike — {@code static final class NavBar extends Group} with its constant
+     * {@code NAV_BAR}: its parts are its fields, the rest its {@link Group#setup}. A screen shows it by
+     * {@code .has(List.of(Groups.NAV_BAR))} and holds its parts as {@code NAV_BAR.home}. A set of its own, beside
+     * {@link #SCREEN_MAP}, so a group is never read as a screen (2026-12-07, the user's call).
+     */
+    public static final ManagedClasses<Group> GROUPS = ManagedValue.openSet(SdkValue.Id.GROUPS)
+            .ofClasses(Group.class)
+            .fields(ScreenField.class, BotConstants::input)
+            .setup(Group::setup)
+            .referredToAs(BotConstants::group)
+            .in(SdkValue.Holder.GROUPS)
+            .because("Groups.java holds what many screens show alike — a nav bar, a popup's frame, a confirm"
+                    + " dialog — cut once and shown by each screen whose setup has it.");
 
     /**
      * The bot's screen size — {@code new Size(1280, 720)}: the frame its pictures were cut from, which a picture
@@ -558,7 +574,7 @@ public final class SdkValues implements ValueHolder {
     @Override
     public List<ManagedValue<?>> values() {
         return List.of(PLANS, GOALS, RUN, PICTURES, TAGS, DIGITS, TEXTS, ELEMENTS, SHAPES, STATES, SCREEN_MAP,
-                SCREEN, REFERENCE_DEVICE, RENDERER, MAPPED_ON, GAME_UPDATES, SHADES, PLAN, SETUP_PLAN, LAUNCH_TARGETS, LAUNCH_TARGET, CAPTURE, PLACE, ACCOUNT, VM, GAME_ZONE,
+                GROUPS, SCREEN, REFERENCE_DEVICE, RENDERER, MAPPED_ON, GAME_UPDATES, SHADES, PLAN, SETUP_PLAN, LAUNCH_TARGETS, LAUNCH_TARGET, CAPTURE, PLACE, ACCOUNT, VM, GAME_ZONE,
                 GUARD_WORDS,
                 FOUND_DELAY, NOT_FOUND_DELAY, RANDOM_CLICKS, CONFIDENCE, COMPARE_MARGIN, MAX_ROUNDS, PATIENCE,
                 FROZEN_AFTER, STUCK_AFTER, RESTART_CAP, RESTARTS_WITHIN, GAME_RUNS_IN, TAKE_OVER, DISPLAY_BACKEND,

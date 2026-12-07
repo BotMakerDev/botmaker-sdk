@@ -8,6 +8,8 @@ import com.botmaker.sdk.api.plan.Plan;
 import com.botmaker.sdk.api.screens.Answer;
 import com.botmaker.sdk.api.screens.Button;
 import com.botmaker.sdk.api.screens.Condition;
+import com.botmaker.sdk.api.screens.Group;
+import com.botmaker.sdk.api.screens.GroupSetup;
 import com.botmaker.sdk.api.screens.ButtonState;
 import com.botmaker.sdk.api.screens.Input;
 import com.botmaker.sdk.api.screens.Screen;
@@ -208,5 +210,52 @@ public final class BotConstants {
     /** The constant {@code screen} refers to when it is a {@link #screen} reference, {@code HOME}; else null. */
     public static String screenName(Screen screen) {
         return screen instanceof ScreenReference reference ? reference.name : null;
+    }
+
+    /**
+     * The bot's group {@code name}, {@code Groups.NAV_BAR}, as an editor holds a reference to it: a group of no class of
+     * the bot's, equal to another only when it names the same constant ({@code ManagedValue.referredToAs}). A run never
+     * meets one: there the bot's constant is the group.
+     *
+     * @throws IllegalArgumentException for a blank name, which names no constant
+     */
+    public static Group group(String name) {
+        if (name == null || name.isBlank()) throw new IllegalArgumentException("A group reference needs a name");
+        return new GroupReference(name);
+    }
+
+    /** The constant {@code group} refers to when it is a {@link #group} reference, {@code NAV_BAR}; else null. */
+    public static String groupName(Group group) {
+        return group instanceof GroupReference reference ? reference.name : null;
+    }
+
+    /** A group an editor holds by its constant's name: its setup is that name and nothing else. */
+    private static final class GroupReference extends Group {
+
+        private final String name;
+
+        GroupReference(String name) {
+            this.name = name;
+        }
+
+        @Override
+        public GroupSetup setup() {
+            return GroupSetup.named(REFERENCE + name);
+        }
+
+        @Override
+        public boolean equals(Object other) {
+            return other instanceof GroupReference that && name.equals(that.name);
+        }
+
+        @Override
+        public int hashCode() {
+            return name.hashCode();
+        }
+
+        @Override
+        public String toString() {
+            return name;
+        }
     }
 }

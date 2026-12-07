@@ -253,6 +253,7 @@ public record Setup(String name, Kind kind, Ways access, List<ScreenVariant> var
      * This screen, {@code tab} selected on it: a button of one of its groups, whose {@link State#SELECTED} look tells
      * it, {@code .selected(NAV_BAR.home)}; null for none.
      */
+    @Link
     public Setup selected(Input tab) {
         return new Setup(name, kind, access, variants, run, explore, route, examples, groups, tab);
     }

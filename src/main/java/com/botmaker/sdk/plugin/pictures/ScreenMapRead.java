@@ -9,6 +9,8 @@ import com.botmaker.plugin.api.source.ManagedValue;
 import com.botmaker.plugin.api.source.PluginValues;
 import com.botmaker.plugin.api.source.PluginValues.Member;
 import com.botmaker.sdk.api.screens.Do;
+import com.botmaker.sdk.api.screens.Group;
+import com.botmaker.sdk.api.screens.GroupSetup;
 import com.botmaker.sdk.api.screens.Input;
 import com.botmaker.sdk.api.screens.Mark;
 import com.botmaker.sdk.api.screens.Readout;
@@ -16,6 +18,7 @@ import com.botmaker.sdk.api.screens.ScreenPart;
 import com.botmaker.sdk.api.screens.Setup;
 import com.botmaker.sdk.internal.bot.BotConstants;
 import com.botmaker.sdk.internal.bot.SdkValues;
+import com.botmaker.sdk.internal.screens.MapGroup;
 import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
 import com.botmaker.shared.Diag;
@@ -28,6 +31,7 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -81,10 +85,58 @@ public final class ScreenMapRead {
                 }
             }
         }
-        Diag.log("map read: " + screens.size() + " screens, " + inputs + " inputs in "
+        Map<String, MapGroup> groups = groups(values);
+        // Each screen holds the parts of the groups its setup has, after its own, as a run's read folds them.
+        screens.replaceAll((constant, screen) -> {
+            MapScreen folded = screen;
+            for (Group group : screen.setup().groups()) {
+                String named = BotConstants.groupName(group);
+                if (named != null && groups.containsKey(named)) folded = folded.withGroup(named, groups.get(named));
+            }
+            return folded;
+        });
+        Diag.log("map read: " + screens.size() + " screens, " + groups.size() + " groups, " + inputs + " inputs in "
                 + (System.nanoTime() - start) / 1_000_000 + " ms on " + Thread.currentThread().getName() + ", for "
                 + askedBy());
-        return ScreenGraph.of(screens);
+        return ScreenGraph.of(screens, groups);
+    }
+
+    /**
+     * The bot's groups ({@code Groups.java}), by constant, in the order it declares them: each its setup and its parts
+     * as the grammar reads them; a setup it cannot read is the constant's name alone.
+     */
+    private static Map<String, MapGroup> groups(PluginValues values) {
+        Map<String, MapGroup> groups = new LinkedHashMap<>();
+        if (values == null) return groups;
+        Map<String, Map<String, Input>> inputs = new LinkedHashMap<>();
+        Map<String, Map<String, Readout>> readouts = new LinkedHashMap<>();
+        Map<String, Map<String, Mark>> marks = new LinkedHashMap<>();
+        List<String> constants = values.groups(SdkValues.GROUPS);
+        for (String constant : constants) {
+            inputs.put(constant, new LinkedHashMap<>());
+            readouts.put(constant, new LinkedHashMap<>());
+            marks.put(constant, new LinkedHashMap<>());
+        }
+        for (Member member : values.members(SdkValues.GROUPS)) {
+            if (!member.grouped() || !inputs.containsKey(member.group())) continue;
+            values.open(SdkValues.GROUPS, member)
+                    .flatMap(ctx -> ctx.value(Input.class).<ScreenPart>map(input -> input)
+                            .or(() -> ctx.value(Readout.class)).or(() -> ctx.value(Mark.class)))
+                    .ifPresent(part -> {
+                        switch (part) {
+                            case Input input -> inputs.get(member.group()).put(member.name(), input);
+                            case Readout readout -> readouts.get(member.group()).put(member.name(), readout);
+                            case Mark mark -> marks.get(member.group()).put(member.name(), mark);
+                        }
+                    });
+        }
+        for (String constant : constants) {
+            GroupSetup setup = values.open(SdkValues.GROUPS, Member.of(constant))
+                    .flatMap(ctx -> ctx.value(GroupSetup.class)).orElse(GroupSetup.named(constant));
+            groups.put(constant, new MapGroup(setup, inputs.get(constant), readouts.get(constant),
+                    marks.get(constant)));
+        }
+        return groups;
     }
 
     /** The three frames that asked for a read, outside this class: which view or tool reads the map so often. */

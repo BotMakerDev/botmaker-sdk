@@ -127,6 +127,11 @@ public @interface SdkValue {
          */
         SCREEN_MAP,
         /**
+         * What many screens show alike — {@code Groups}, a class of {@code Group} classes each with its constant: a
+         * nav bar, a popup's frame, a confirm dialog, which a screen shows by {@code .has(List.of(Groups.NAV_BAR))}.
+         */
+        GROUPS,
+        /**
          * The bot's screen size: the frame its pictures were cut from, which its private display is made and its
          * game window is sized to — a {@code Size} method.
          */
@@ -247,6 +252,7 @@ public @interface SdkValue {
         ELEMENTS,
         SHAPES,
         STATES,
-        SCREENS
+        SCREENS,
+        GROUPS
     }
 }
