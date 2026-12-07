@@ -19,6 +19,10 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **A loading screen that comes back is waited for again, not stuck** (2026-12-07): a screen showing meanwhile ends
+  the wait on a way on its own; when the game is back on the loading screen before its time ran out (Sword x Staff's
+  Consent after its download, then its restart), the walk waits again instead of saying "did not show in 600 s" after
+  80 s.
 - **🗺 Screens' cards stay sharp when zoomed in** (2026-12-07, the user's call): a card reads its shot at twice its
   width; once a zoom or a pan rests, each card on screen is read again at the size it draws, doubling up to the whole
   frame (1080 × 1920 for a phone), and cards out of view go back to their small copy, so memory stays bounded.

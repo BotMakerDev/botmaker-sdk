@@ -576,6 +576,7 @@ public final class ScreenWalk {
                 missed.add(next);    // another way, or why none
                 continue;
             }
+            long waitEnds = within(waitMs(next));
             if (arrives(next, seen)) {
                 // The key landed on the map: a blank look after it is the screen drawing, not the key leaving.
                 keyedFrom = null;
@@ -591,8 +592,17 @@ public final class ScreenWalk {
             // Nothing followed a loading screen or a transition in its time: the server or the connection, not the map.
             // A loading screen with no marker is where the game still is while no screen of the map shows.
             boolean marked = graph.markers(from).any();
-            if (next.onItsOwn() && reach.look().map(f -> whereOn(f, from)).filter(on -> on.isEmpty() && !marked
-                    || on.filter(from::equals).isPresent()).isPresent()) {
+            boolean stillLoading = next.onItsOwn() && reach.look().map(f -> whereOn(f, from))
+                    .filter(on -> on.isEmpty() && !marked || on.filter(from::equals).isPresent()).isPresent();
+            // Back on the loading screen before its time ran out: a screen that showed meanwhile ended the wait (Sword
+            // x Staff's Consent after its download, then its restart onto the loading screen, 2026-12-07). Waited for
+            // again from there; stuck only once a whole wait went by.
+            if (stillLoading && reach.nowMs() < waitEnds) {
+                Say.info("Back on " + graph.shown(from) + " before " + graph.shown(next.to())
+                        + " showed: waiting again.", Map.of("screen", from));
+                continue;
+            }
+            if (stillLoading) {
                 return new Result(Outcome.STUCK, from, walked, "Stuck loading on " + graph.shown(from) + ": "
                         + graph.shown(next.to()) + " did not show in " + graph.loadMs(from) / 1000 + " s.");
             }

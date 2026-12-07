@@ -146,6 +146,8 @@ class ScreenWalkTest {
         final ScreenGraph map;
         /** What the game shows on its own from a time on: Home once loading is done. */
         final TreeMap<Long, String> timeline = new TreeMap<>();
+        /** How long a look takes, ms: none unless a test says, as a capture over ADB takes about a second. */
+        long lookMs;
         final Map<String, Set<String>> shows = new HashMap<>();
         final Map<String, String> leads = new HashMap<>();
         /** What an input brings into view on the screen it is done on: a list scrolled. */
@@ -244,6 +246,7 @@ class ScreenWalkTest {
 
         @Override
         public Optional<BufferedImage> look() {
+            now += lookMs;
             return Optional.of(new BufferedImage(1, 1, BufferedImage.TYPE_INT_RGB));
         }
 
@@ -1736,6 +1739,24 @@ class ScreenWalkTest {
 
         assertEquals(List.of("click fight"), game.done, "pressed from Home once it showed");
         assertTrue(game.now < 50_000, "Home was not waited past Entering's 30 s: " + game.now);
+    }
+
+    /**
+     * A screen that showed and went ends the wait, and the game back on the loading screen is waited for again, not
+     * stuck: Sword x Staff's Consent after its download, then its restart onto the loading screen (2026-12-07).
+     */
+    @Test
+    void aLoadingScreenBackBeforeItsTimeIsWaitedForAgain() {
+        Game game = loading("LOADING");
+        game.lookMs = 1_000;
+        game.timeline.put(5_000L, "ENTERING");
+        game.timeline.put(6_500L, "LOADING");
+        game.timeline.put(20_000L, "HOME");
+
+        ScreenWalk.Result result = go(game, "HOME", new ArrayList<>());
+
+        assertTrue(result.arrived(), result.why());
+        assertEquals(List.of(), game.done, "nothing pressed");
     }
 
     /** A walk through a screen only the user answers ends on it, so whoever walks can ask them. */
