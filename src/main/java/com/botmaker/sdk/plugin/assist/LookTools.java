@@ -290,7 +290,7 @@ final class LookTools {
                         + (on ? shade(resources.get(), s, frame.get(), shades) : "")
                         + (on ? reach.map(r -> copies(r, s.name(), frame.get())).orElse("") : "")
                         + (on ? ShotTwins.foreign(s.name(), twins.owners().getOrDefault(s.name(), Set.of()),
-                                twins.shown()).orElse("") : ""));
+                                twins.shown(), twins.groups()).orElse("") : ""));
             }
         }
         String head = found.isEmpty() ? "None of the pictures is on screen (a run needs " + Frames.score(needs) + ")."
@@ -303,10 +303,11 @@ final class LookTools {
 
     /**
      * What which_screen flags a twin by: each button picture's screens, by name, and the screens {@code frame} shows
-     * (the one under and the popup over), all as the map shows them. {@link #NONE} with no map or no screen shown.
+     * (the one under and the popup over), all as the map shows them, and the names of its groups, which own their
+     * buttons' pictures. {@link #NONE} with no map or no screen shown.
      */
-    record Twins(Map<String, Set<String>> owners, Set<String> shown) {
-        static final Twins NONE = new Twins(Map.of(), Set.of());
+    record Twins(Map<String, Set<String>> owners, Set<String> shown, Set<String> groups) {
+        static final Twins NONE = new Twins(Map.of(), Set.of(), Set.of());
 
         static Twins of(AgentContext context, BufferedImage frame) {
             Optional<ScreenDesk.Here> here = MapTools.here(context, frame);
@@ -320,7 +321,9 @@ final class LookTools {
             List<String> on = on(graph, here.get());
             Set<String> shown = new HashSet<>();
             on.forEach(c -> shown.add(graph.shown(c)));
-            return new Twins(owners(graph, on), shown);
+            Set<String> groups = new HashSet<>();
+            graph.groups().keySet().forEach(g -> groups.add(graph.groupShown(g)));
+            return new Twins(owners(graph, on), shown, groups);
         }
 
         /** Each button picture's screens, by name, as the screens {@code on} are shown. */
@@ -329,10 +332,15 @@ final class LookTools {
             Map<String, Set<String>> owners = new HashMap<>();
             // Another screen's button already told apart from a picture of the screen shown (unlike) is no twin
             // there; a shown screen's own button stays its own whatever it is told apart from.
-            graph.screens().forEach((c, screen) -> screen.inputs().values().stream()
-                    .filter(Button.class::isInstance).map(Button.class::cast).filter(b -> b.picture() != null)
-                    .filter(b -> on.contains(c) || b.unlike().stream().noneMatch(u -> ownPictures.contains(u.id())))
-                    .forEach(b -> owners.computeIfAbsent(b.picture().id(), k -> new HashSet<>()).add(graph.shown(c))));
+            // A group's button is the group's, once, and the own of a shown screen that has the group.
+            graph.screens().forEach((c, screen) -> screen.inputs().forEach((key, input) -> {
+                if (!(input instanceof Button b) || b.picture() == null) return;
+                if (!on.contains(c) && b.unlike().stream().anyMatch(u -> ownPictures.contains(u.id()))) return;
+                Set<String> its = owners.computeIfAbsent(b.picture().id(), k -> new HashSet<>());
+                Optional<String> group = graph.groupOf(c, key);
+                if (group.isEmpty() || on.contains(c)) its.add(graph.shown(c));
+                group.ifPresent(g -> its.add(graph.groupShown(g)));
+            }));
             // A picture a screen shown is told by, or types beside, is its own there: a shared close is no twin.
             on.forEach(c -> {
                 MapScreen screen = graph.screens().get(c);

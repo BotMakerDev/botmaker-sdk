@@ -19,10 +19,12 @@ import com.botmaker.sdk.api.screens.Setup;
 import com.botmaker.sdk.api.screens.Strip;
 import com.botmaker.sdk.api.vision.ImageTemplate;
 import com.botmaker.sdk.internal.bot.BotConstants;
+import com.botmaker.sdk.internal.screens.GroupFixtures;
 import com.botmaker.sdk.internal.screens.MapFixtures;
 import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.Markers;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
+import com.botmaker.sdk.internal.screens.ScreenMaps;
 import com.botmaker.sdk.plugin.assist.MapAudit.Audit;
 import com.botmaker.sdk.plugin.assist.MapAudit.Spot;
 import com.botmaker.sdk.plugin.assist.MapAudit.Where;
@@ -555,5 +557,43 @@ class MapAuditTest {
         assertEquals(List.of("Goals.G0: no plan names it and no action needs it, so no run looks at it."),
                 MapAudit.planWarnings(Map.of("MAIN", plan("G1")), goals, home(actions)),
                 "from G1 the chain is 4 deep, as deep as a run follows");
+    }
+
+    /** A screen's own field of a picture its group already holds: one of the two goes (spec 2026-12-07). */
+    @Test
+    void aScreenFieldOfItsGroupsPictureIsNamed() {
+        ScreenGraph graph = ScreenMaps.read(GroupFixtures.Doubled.class);
+
+        assertTrue(MapAudit.groupClashes(graph).contains(
+                "Home: goHome is NAV_BAR.home's picture nav_home; one of the two goes."),
+                MapAudit.groupClashes(graph).toString());
+        assertTrue(MapAudit.groupClashes(graph).contains(
+                "Shop: lit is NAV_BAR.home's picture nav_home_selected; one of the two goes."),
+                "a look of a group's button too: " + MapAudit.groupClashes(graph));
+        assertEquals(List.of("Home: goHome is NAV_BAR.home's picture nav_home; one of the two goes."),
+                MapAudit.groupClashes(graph, "HOME").stream().filter(line -> line.startsWith("Home")).toList(),
+                "one screen's report names its own");
+        assertEquals(List.of(), MapAudit.groupClashes(ScreenMaps.read(GroupFixtures.Bar.class)));
+    }
+
+    @Test
+    void onePictureInTwoGroupsIsNamed() {
+        ScreenGraph graph = ScreenMaps.read(GroupFixtures.Doubled.class);
+
+        assertTrue(MapAudit.groupClashes(graph).contains(
+                "NAV_BAR.close and FRAME.close are one picture, frame_close; one of the two goes."),
+                MapAudit.groupClashes(graph).toString());
+        assertTrue(MapAudit.groupClashes(graph, "HOME").contains(
+                "NAV_BAR.close and FRAME.close are one picture, frame_close; one of the two goes."),
+                "named in the report of a screen with either group");
+    }
+
+    @Test
+    void aSelectionIsItsTabsLookAndItsGroupsOtherTabs() {
+        ScreenGraph graph = ScreenMaps.read(GroupFixtures.Bar.class);
+
+        Markers.Selection selection = Markers.Selection.of(graph.screen("HOME").orElseThrow());
+        assertEquals(List.of("nav_home_selected"), selection.shown().stream().map(ImageTemplate::id).toList());
+        assertEquals(List.of("nav_character_selected"), selection.absent().stream().map(ImageTemplate::id).toList());
     }
 }

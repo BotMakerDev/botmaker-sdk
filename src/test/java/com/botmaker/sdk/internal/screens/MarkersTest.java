@@ -266,4 +266,26 @@ class MarkersTest {
 
         assertEquals(List.of(false, true), Markers.onEach(game, List.of(houseView, bare), game.look().orElseThrow()));
     }
+
+    /** A nav bar many screens show tells none of them: its pictures are no screen's markers (spec 2026-12-07). */
+    @Test
+    void aGroupsPicturesNeverMarkAScreen() {
+        ScreenGraph graph = ScreenMaps.read(GroupFixtures.Bar.class);
+
+        Set<String> bar = Set.of("nav_home", "nav_character", "nav_shop");
+        assertTrue(graph.markers("HOME").pictures().stream().map(ImageTemplate::id).noneMatch(bar::contains),
+                graph.markers("HOME").said());
+        assertEquals("world_title", graph.markers("WORLD").said(), "World selects no tab: its own title only");
+    }
+
+    /** The selected tab's selected look tells its screen; the other tabs' selected looks are away there. */
+    @Test
+    void theSelectedTabMarksItsScreenAndTheOthersAreAbsent() {
+        ScreenGraph graph = ScreenMaps.read(GroupFixtures.Bar.class);
+
+        assertEquals("nav_home_selected, not nav_character_selected", graph.markers("HOME").said());
+        assertEquals("nav_character_selected, not nav_home_selected", graph.markers("CHARACTER").said());
+        assertEquals("nav_character_selected, not nav_home_selected",
+                Markers.of(graph.screen("CHARACTER").orElseThrow()).said(), "the same read without the graph");
+    }
 }

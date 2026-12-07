@@ -15,6 +15,8 @@ import com.botmaker.sdk.api.screens.Do;
 import com.botmaker.sdk.api.screens.Input;
 import com.botmaker.sdk.api.screens.Scrolling;
 import com.botmaker.sdk.api.screens.Look;
+import com.botmaker.sdk.api.screens.Mark;
+import com.botmaker.sdk.api.screens.ScreenPart;
 import com.botmaker.sdk.api.screens.ScreenVariant;
 import com.botmaker.sdk.api.screens.Strip;
 import com.botmaker.sdk.api.screens.Tree;
@@ -27,6 +29,7 @@ import com.botmaker.sdk.internal.bot.BotConstants;
 import com.botmaker.sdk.internal.plan.PlanModel;
 import com.botmaker.sdk.internal.plan.Planner;
 import com.botmaker.sdk.internal.plan.StudioPlan;
+import com.botmaker.sdk.internal.screens.MapGroup;
 import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.Markers;
 import com.botmaker.sdk.internal.screens.Reach;
@@ -526,7 +529,7 @@ public final class MapAudit {
     public static List<String> clashes(Path resources, double confidence, Map<String, FrameCut> cuts,
                                        ScreenGraph graph, String only) {
         if (resources != null) remember(resources);
-        List<String> lines = new ArrayList<>();
+        List<String> lines = new ArrayList<>(groupClashes(graph, only));
         // Each shot is read once: every screen's markers are looked for on every other screen's shot.
         Map<MapScreen, Optional<BufferedImage>> read = new IdentityHashMap<>();
         Function<MapScreen, Optional<BufferedImage>> shots = screen -> read.computeIfAbsent(screen,
@@ -554,6 +557,58 @@ public final class MapAudit {
                     .ifPresent(clash -> lines.add(graph.shown(c) + ": " + MapTools.clashSaid(graph, c, set, clash)));
         }
         return lines;
+    }
+
+    /**
+     * The map's pictures held twice through its groups (spec 2026-12-07): a screen's own field of a picture a group it
+     * has holds, and one picture in two groups. Either way one of the two goes, as a run cannot tell whose it found.
+     */
+    static List<String> groupClashes(ScreenGraph graph) {
+        return groupClashes(graph, null);
+    }
+
+    /**
+     * {@link #groupClashes(ScreenGraph)} for the screen {@code only}, null for every one: its own fields, and the
+     * groups it has.
+     */
+    static List<String> groupClashes(ScreenGraph graph, String only) {
+        List<String> lines = new ArrayList<>();
+        Map<String, String> held = new LinkedHashMap<>();
+        graph.groups().forEach((g, group) -> {
+            Map<String, ScreenPart> parts = new LinkedHashMap<>(group.inputs());
+            parts.putAll(group.marks());
+            parts.forEach((field, part) -> picturesOf(part).forEach(id -> {
+                String key = MapGroup.key(g, field);
+                String was = held.putIfAbsent(id, key);
+                if (was != null && !g.equals(MapGroup.constantOf(was)) && (only == null
+                        || graph.groupOf(only, was).isPresent() || graph.groupOf(only, key).isPresent())) {
+                    lines.add(was + " and " + key + " are one picture, " + id + "; one of the two goes.");
+                }
+            }));
+        });
+        graph.screens().forEach((c, screen) -> {
+            if (only != null && !only.equals(c)) return;
+            Map<String, String> grouped = new LinkedHashMap<>();
+            screen.parts().forEach((key, part) -> {
+                if (MapGroup.constantOf(key) != null) picturesOf(part).forEach(id -> grouped.putIfAbsent(id, key));
+            });
+            screen.parts().forEach((field, part) -> {
+                if (MapGroup.constantOf(field) != null) return;
+                picturesOf(part).stream().filter(grouped::containsKey).findFirst().ifPresent(id ->
+                        lines.add(graph.shown(c) + ": " + field + " is " + grouped.get(id) + "'s picture " + id
+                                + "; one of the two goes."));
+            });
+        });
+        return lines;
+    }
+
+    /** The pictures {@code part} is found or marked by, a button's in each of its looks; none for one found otherwise. */
+    private static List<String> picturesOf(ScreenPart part) {
+        return switch (part) {
+            case Button b -> b.allLooks().stream().map(look -> look.picture().id()).distinct().toList();
+            case Mark m when m.picture() != null -> List.of(m.picture().id());
+            default -> List.of();
+        };
     }
 
     /**

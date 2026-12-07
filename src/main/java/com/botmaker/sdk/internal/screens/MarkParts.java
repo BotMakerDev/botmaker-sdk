@@ -46,11 +46,15 @@ public final class MarkParts {
             tab.looks().stream().filter(look -> look.state() == State.SELECTED)
                     .forEach(look -> left.shown.remove(look.picture().id()));
         }
+        // What the selected tab adds is its setup's, and a group's parts are the group's: neither is written here.
+        Markers.Selection selection = Markers.Selection.of(screen);
+        selection.shown().forEach(p -> left.shown.remove(p.id()));
+        selection.absent().forEach(p -> left.absent.remove(p.id()));
         Map<String, ScreenPart> parts = screen.parts();
         Map<String, ScreenPart> settled = new LinkedHashMap<>();
         // Parts telling it already go first, so a mark is never moved to a button that has the same picture.
         parts.forEach((field, part) -> {
-            if (left.keeps(part)) settled.put(field, part);
+            if (MapGroup.constantOf(field) != null || left.keeps(part)) settled.put(field, part);
         });
         MapScreen next = new MapScreen(screen.setup(), Map.of(), Map.of(), Map.of(), screen.actions());
         for (Map.Entry<String, ScreenPart> e : parts.entrySet()) {

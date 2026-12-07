@@ -25,8 +25,11 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
   by `Setup.has(List.of(NAV_BAR))` and may name the tab selected on it, `.selected(NAV_BAR.home)`; it then holds the
   group's parts too, under `NAV_BAR.home`. A map without groups reads as before. A way through a group's input
   (`.from(NAV_BAR.character)`) leaves from every screen with the group, but the screen it opens, one whose selected
-  tab it is, and a popup without the group; a screen with no `back` of its own takes its first group's. Markers
-  through groups come next.
+  tab it is, and a popup without the group; a screen with no `back` of its own takes its first group's. A group's
+  parts tell no screen: its selected tab's Selected look does, and the group's other Selected looks are away there,
+  so Home and Character tell apart by the bar alone. which_screen names a group's picture the group's, never a twin
+  on a screen with it, and the map report names a screen field of its group's picture, or one picture in two
+  groups: one of the two goes.
 - **The assistant tool budget is proportional** (2026-12-07, the user's call): `SdkToolBudgetTest` holds the guide
   under 3,500 characters and the tools under 1,350 each on average, so a new tool brings its own share and only
   wording grown past it fails; the single ceiling was raised by hand eleven times.

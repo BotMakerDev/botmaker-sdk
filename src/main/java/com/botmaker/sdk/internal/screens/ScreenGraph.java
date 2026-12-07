@@ -290,6 +290,13 @@ public final class ScreenGraph {
         return screen == null || screen.name() == null || screen.name().isBlank() ? constant : screen.name();
     }
 
+    /** The name of the group {@code constant} as its setup gives it; the constant itself when it gives none. */
+    public String groupShown(String constant) {
+        MapGroup group = groups.get(constant);
+        return group == null || group.setup().name() == null || group.setup().name().isBlank() ? constant
+                : group.setup().name();
+    }
+
     /** The constant {@code typed} names: the constant itself, or the name the game shows, in any case. */
     public Optional<String> named(String typed) {
         if (typed == null || typed.isBlank()) return Optional.empty();

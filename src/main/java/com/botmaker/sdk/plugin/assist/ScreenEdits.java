@@ -1511,6 +1511,11 @@ public final class ScreenEdits {
         // several element markers could not be taken off).
         boolean element = was.elements().stream().anyMatch(e -> named(e, id))
                 || was.absentElements().stream().anyMatch(e -> named(e, id));
+        Markers.Selection selection = Markers.Selection.of(screen);
+        if (holds(selection.shown(), id) || holds(selection.absent(), id)) {
+            return NOT_WRITTEN + id + " is a look of a tab of its group, which its selected tab tells it by: its "
+                    + "setup's selected names that tab.";
+        }
         if (!holds(was.shown(), id) && !holds(was.absent(), id) && !element) {
             return NOT_WRITTEN + "it is told by " + was.said() + ", not " + id + ".";
         }

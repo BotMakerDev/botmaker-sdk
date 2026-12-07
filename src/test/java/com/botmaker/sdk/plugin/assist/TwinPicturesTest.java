@@ -7,15 +7,18 @@ import com.botmaker.sdk.api.screens.Button;
 import com.botmaker.sdk.api.screens.Setup;
 import com.botmaker.sdk.api.vision.ImageTemplate;
 import com.botmaker.sdk.internal.bot.BotConstants;
+import com.botmaker.sdk.internal.screens.GroupFixtures;
 import com.botmaker.sdk.internal.screens.MapFixtures;
 import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
+import com.botmaker.sdk.internal.screens.ScreenMaps;
 import org.junit.jupiter.api.Test;
 
 import java.awt.image.BufferedImage;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -83,5 +86,24 @@ class TwinPicturesTest {
         assertEquals(List.of("HOUSE", "CHOICE", "DIALOGUE"),
                 LookTools.Twins.on(graph, new ScreenDesk.Here("HOUSE", "CHOICE")),
                 "the dialogue stays dimmed under the choice it opened");
+    }
+
+    /** A nav bar's picture is the bar's, once: no twin on a screen with the bar, the bar named on one without. */
+    @Test
+    void aGroupPictureIsOwnedOnceByItsGroup() {
+        ScreenGraph graph = ScreenMaps.read(GroupFixtures.Bar.class);
+
+        for (String c : List.of("HOME", "WORLD")) {
+            List<String> on = LookTools.Twins.on(graph, new ScreenDesk.Here(c, null));
+            Set<String> owners = LookTools.Twins.owners(graph, on).get("nav_home");
+            assertEquals(Optional.empty(), ShotTwins.foreign("nav_home", owners, Set.of(graph.shown(c))),
+                    c + ": " + owners);
+        }
+        Set<String> away = LookTools.Twins.owners(graph, LookTools.Twins.on(graph, new ScreenDesk.Here("GIFT", null)))
+                .get("nav_home");
+        assertEquals(Set.of("Nav bar"), away, "owned by the bar, not by each screen with it");
+        assertEquals(Optional.of(" — Nav bar's, not Gift's: a twin. Tell Gift by a marker of its own, never by "
+                        + "nav_home."), ShotTwins.foreign("nav_home", away, Set.of("Gift"), Set.of("Nav bar")),
+                "a group is no screen to set unlike on");
     }
 }

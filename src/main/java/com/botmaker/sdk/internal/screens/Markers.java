@@ -122,13 +122,56 @@ public record Markers(List<ImageTemplate> shown, List<ImageTemplate> absent, Lis
      */
     public static Markers of(MapScreen screen, Button tab) {
         Sets sets = new Sets(screen);
+        Selection selection = Selection.of(screen);
         if (tab != null && tab.isElement()) sets.picked.add(tab.element());
         else if (tab != null) {
-            tab.looks().stream().filter(look -> look.state() == State.SELECTED).map(Look::picture)
-                    .forEach(sets.tabbed::add);
+            sets.tabbed.addAll(selectedLooks(tab));
             sets.shown.addAll(sets.tabbed);
         }
+        if (selection.tab() != null && !selection.tab().equals(tab)) {
+            if (selection.tab().isElement()) sets.picked.add(selection.tab().element());
+            else {
+                sets.tabbed.addAll(selection.shown());
+                sets.shown.addAll(selection.shown());
+            }
+        }
+        sets.absent.addAll(selection.absent());
         return sets.markers();
+    }
+
+    private static List<ImageTemplate> selectedLooks(Button button) {
+        return button.looks().stream().filter(look -> look.state() == State.SELECTED).map(Look::picture).toList();
+    }
+
+    /**
+     * What a screen's selected tab ({@code Setup.selected}) adds to what tells it (spec 2026-12-07): the tab's
+     * {@link State#SELECTED} looks show, and those of the other tabs of its group are away. Its group's parts tell
+     * no screen of their own, as every screen with the group shows them.
+     *
+     * @param tab    the selected button; null for none
+     * @param shown  its selected looks
+     * @param absent the selected looks of its group's other buttons
+     */
+    public record Selection(Button tab, List<ImageTemplate> shown, List<ImageTemplate> absent) {
+
+        static final Selection NONE = new Selection(null, List.of(), List.of());
+
+        /** What {@code screen}'s selected tab adds; {@link #NONE} when it selects none, or a part that is no button. */
+        public static Selection of(MapScreen screen) {
+            if (!(screen.setup().selected() instanceof Button tab)) return NONE;
+            String group = screen.inputs().entrySet().stream().filter(e -> e.getValue() == tab)
+                    .map(e -> MapGroup.constantOf(e.getKey())).filter(Objects::nonNull).findFirst().orElse(null);
+            List<ImageTemplate> absent = new ArrayList<>();
+            if (group != null) {
+                screen.inputs().forEach((key, input) -> {
+                    if (input != tab && group.equals(MapGroup.constantOf(key)) && input instanceof Button other
+                            && !other.isElement()) {
+                        absent.addAll(selectedLooks(other));
+                    }
+                });
+            }
+            return new Selection(tab, tab.isElement() ? List.of() : selectedLooks(tab), absent);
+        }
     }
 
     public static Markers of(ScreenVariant look) {
@@ -165,12 +208,15 @@ public record Markers(List<ImageTemplate> shown, List<ImageTemplate> absent, Lis
         Sets(MapScreen screen) {
             route = screen.setup().route();
             looks = screen.variants().stream().filter(ScreenVariant::tellsScreen).toList();
-            // The screen's parts only: the setup names none.
+            // The screen's parts only: the setup names none. A group's parts show on every screen with it and tell
+            // none of them.
             shown = new ArrayList<>();
             absent = new ArrayList<>();
             texts = new ArrayList<>();
             elements = new ArrayList<>();
-            for (ScreenPart part : screen.parts().values()) add(part);
+            screen.parts().forEach((key, part) -> {
+                if (MapGroup.constantOf(key) == null) add(part);
+            });
         }
 
         private void add(ScreenPart part) {

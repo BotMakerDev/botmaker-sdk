@@ -86,11 +86,20 @@ final class ShotTwins {
      * screen shows.
      */
     static Optional<String> foreign(String name, Set<String> owners, Set<String> shown) {
+        return foreign(name, owners, shown, Set.of());
+    }
+
+    /**
+     * {@link #foreign(String, Set, Set)}, {@code groups} the names of the map's groups among the owners: a group is no
+     * screen a button's {@code unlike} is set on, so the twin is told apart by a picture of the screen shown instead.
+     */
+    static Optional<String> foreign(String name, Set<String> owners, Set<String> shown, Set<String> groups) {
         if (owners.isEmpty() || shown.isEmpty() || owners.stream().anyMatch(shown::contains)) return Optional.empty();
-        String there = owners.stream().sorted().findFirst().orElseThrow();
+        Optional<String> there = owners.stream().filter(o -> !groups.contains(o)).sorted().findFirst();
         String here = shown.stream().sorted().findFirst().orElseThrow();
-        return Optional.of(" — " + String.join(", ", owners.stream().sorted().toList()) + "'s, not " + here
-                + "'s: a twin. Cut what it stands on here, then edit_map set_input screen " + there + " picture "
-                + name + " unlike [that cut].");
+        String whose = " — " + String.join(", ", owners.stream().sorted().toList()) + "'s, not " + here + "'s: a twin. ";
+        return Optional.of(there.map(screen -> whose + "Cut what it stands on here, then edit_map set_input screen "
+                + screen + " picture " + name + " unlike [that cut].")
+                .orElse(whose + "Tell " + here + " by a marker of its own, never by " + name + "."));
     }
 }
