@@ -35,8 +35,8 @@ class AreaViewsTest {
     private static final int W = 300;
     private static final int H = 400;
     private static final int TOP = 60;
-    /** A jump: three quarters of the box, as the survey took the views. */
-    private static final int JUMP = W * 3 / 4;
+    /** A jump: half the box, as the survey took the views. */
+    private static final int JUMP = W / 2;
     private static final Rect BOX = new Rect(0, TOP, W, H - TOP);
     private static final Scrolling AREA = Scrolling.of(Area.ofFrame(0, 0.15, 1, 0.85),
             Scroll.drag(Order.WEST, 200, Duration.ofMillis(300))).axes(Axes.HORIZONTAL).views("screens/HOME@island")

@@ -395,6 +395,23 @@ drawn as pictures (the user's rule of 2026-11-28: a screen's structure is BotMak
 - **🗺** (layout B, `plugin/map/AreaScroll`): the panel draws a surveyed area's content over its box on the shot,
   scrolled in place by the wheel with a thin bar showing where, each placed part boxed at its place; the picked part's
   Where says its area, place and finder. Only areas one box wide are drawn so for now.
+- **Views** (spec `../docs/superpowers/specs/2026-12-08-area-views-design.md` in the umbrella): an area whose layers
+  move at their own speeds (Sword x Staff's Home island, its parallax) cannot be stitched, so it is surveyed as still
+  views of its box one jump apart, never joined: `.views("screens/HOME@island").columns(3)`, each view
+  `<column>-<row>.png` in that folder (`Scrolling.viewFile`); a list down has views `(0, i)`, one across `(i, 0)`, a
+  two-way area a column × row grid. `survey_area {screen, field, axes}` takes an area so (`AreaSurvey`), and a place
+  in it names its view (`Inside.column`, `row`), across and down then fractions of that view's box. A jump is half
+  the box, dragged slowly (0.2 px/ms) and centred on it: a quick drag flings a game's camera on, its front layer runs
+  ahead of the finger, and a drag from the centre of a frame-wide box ends off the frame. A jump moved when its shift
+  reads more than a pixel or more than a quarter of the box changed (`MOVED_SHARE`): layers at their own speeds under a fixed HUD
+  read no shift. The survey places the area's held pictures and the screen's buttons its shot does not show (cut on
+  a view before the area was surveyed, `AreaTools.strays`). Views are colours of one hour: at Home's night the right
+  view scored 0.85 only where the house is lit, elsewhere none passed 0.6 (the gradient probe decides). **The walk**
+  (`internal/screens/AreaViews`) recognises the view on screen by the box's middle half matched on each view
+  (`VIEW_SCORE`), jumps one view at a time towards the part's, recovers a half jump by matching again, and gives up
+  when a jump lands on the same view or on none. **🗺** draws one view in the area's box, its parts boxed on it, and a
+  filmstrip of the views under the shot (a grid for a two-way area); a thumbnail's click or a picked part shows its
+  view. Stitched areas stay as they are until AndroidSettings is surveyed again.
 - **Strip and Tree go** (`@Deprecated(forRemoval = true)`, rules in `plugin/Migrations`): a strip is an area over the
   frame holding its members, a tree one both ways holding its nodes' pictures, a node its picture; a tree's links and
   offsets are dropped. `edit_map group` writes an area named after its first button (`tavernArea`). A tree turned

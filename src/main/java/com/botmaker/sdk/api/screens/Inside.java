@@ -22,6 +22,9 @@ import com.botmaker.sdk.api.vision.ImageTemplate;
  * what the map draws; a place without one ({@link #of(Element, double, double)}, written before 2026-11-28) is drawn
  * as a mark at its centre.
  *
+ * <p>In an area surveyed as views (2026-12-08) the place names its view, {@link #column} and {@link #row}, and its
+ * numbers are in that view's box: a walk jumps to the view, then presses the part there.
+ *
  * @param element what finds the part in the screen's tree; null for a part found by its picture
  * @param picture what finds the part on a frame; null for a part found by its element
  * @param across  how many of the box's widths the part's centre is from the content's left edge; zero or more

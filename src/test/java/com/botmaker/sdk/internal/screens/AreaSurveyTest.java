@@ -17,6 +17,7 @@ import org.junit.jupiter.api.Test;
 
 import java.awt.image.BufferedImage;
 import java.time.Duration;
+import java.util.List;
 import java.util.Optional;
 import java.util.Random;
 
@@ -60,6 +61,8 @@ class AreaSurveyTest {
         /** A patch inside the box that changes on every look, as a game's clouds and characters do; off: none. */
         boolean animated;
         int looks;
+        /** The drags' ends that fell off the frame, where a phone drops the touch. */
+        int offFrame;
 
         Game(int[][] content) {
             this.content = content;
@@ -95,6 +98,7 @@ class AreaSurveyTest {
 
         @Override
         public void drag(Point from, Point to, Duration time) {
+            for (Point p : List.of(from, to)) if (p.x() < 0 || p.x() >= W || p.y() < 0 || p.y() >= H) offFrame++;
             move(from.x() - to.x(), from.y() - to.y());
         }
 
@@ -177,15 +181,15 @@ class AreaSurveyTest {
                 Axes.BOTH, 20, null);
         assertTrue(surveyed.found(), surveyed.why());
         assertTrue(surveyed.ended(), "a jump down that moved nothing is the end, not an endless map");
-        // Jumps of three quarters of the box: across 0, 225, 400; down 0, 255, 460.
-        assertEquals(3, surveyed.columns());
-        assertEquals(3, surveyed.rows());
-        for (int c = 0; c < 3; c++) {
-            for (int r = 0; r < 3; r++) {
+        // Jumps of half the box: across 0, 150, 300, 400; down 0, 170, 340, 460.
+        assertEquals(4, surveyed.columns());
+        assertEquals(4, surveyed.rows());
+        for (int c = 0; c < 4; c++) {
+            for (int r = 0; r < 4; r++) {
                 assertTrue(surveyed.views().containsKey(new AreaSurvey.View(c, r)), "view " + c + "," + r);
             }
         }
-        assertEquals(9, surveyed.views().size());
+        assertEquals(16, surveyed.views().size());
         assertTrue(surveyed.back(), "scrolled back to its start");
         assertEquals(new Point(0, 0), new Point(game.x, game.y), "back at its top left");
     }
@@ -202,12 +206,47 @@ class AreaSurveyTest {
                 Axes.HORIZONTAL, 30, null);
         assertTrue(surveyed.found(), surveyed.why());
         assertTrue(surveyed.ended(), "the jump that shifted nothing is the end");
-        // Across 0, 225, 450, 600.
-        assertEquals(4, surveyed.columns(), surveyed.views().keySet().toString());
+        // Across 0, 150, 300, 450, 600.
+        assertEquals(5, surveyed.columns(), surveyed.views().keySet().toString());
         assertEquals(1, surveyed.rows());
         assertTrue(surveyed.back(), "scrolled back to its start");
         assertEquals(0, game.x, "back at its left edge");
         assertTrue(game.scrolls <= 14, "to the end and back, not its most each way: " + game.scrolls);
+    }
+
+    /**
+     * Home's island (2026-12-08): its layers move at their own speeds and its box holds the fixed HUD, so the shift
+     * reads none after a jump that changed most of the box. Most of the box changed is a move.
+     */
+    @Test
+    void aBoxMostlyChangedMovedThoughItsShiftReadsNone() {
+        int[][] still = plane(W, 400, 3);
+        int[][] ground = plane(W + 200, 120, 4);
+        BufferedImage before = new BufferedImage(W, 400, BufferedImage.TYPE_INT_RGB);
+        BufferedImage after = new BufferedImage(W, 400, BufferedImage.TYPE_INT_RGB);
+        for (int j = 0; j < 400; j++) {
+            for (int i = 0; i < W; i++) {
+                int was = j < 280 ? still[j][i] : ground[j - 280][i + 200];
+                int now = j < 280 ? still[j][i] : ground[j - 280][i];
+                before.setRGB(i, j, was << 16 | was << 8 | was);
+                after.setRGB(i, j, now << 16 | now << 8 | now);
+            }
+        }
+        assertTrue(AreaSurvey.moved(before, after, new Rect(0, 0, W, 400), Axes.HORIZONTAL));
+        assertFalse(AreaSurvey.moved(before, before, new Rect(0, 0, W, 400), Axes.HORIZONTAL));
+    }
+
+    /**
+     * A long drag from the box's centre ends off the frame (Home's island, 2026-12-08, 810 px from x 540), so every drag
+     * is centred on the box: here one longer than half the frame.
+     */
+    @Test
+    void aJumpIsDraggedInsideTheFrame() {
+        Game game = new Game(plane(3 * W, H - TOP, 7));
+        AreaSurvey.Surveyed surveyed = AreaSurvey.of(game, Scroll.drag(Order.WEST, W * 3 / 4, Duration.ofMillis(300)),
+                Axes.HORIZONTAL, 30, null);
+        assertTrue(surveyed.found(), surveyed.why());
+        assertEquals(0, game.offFrame, "every drag starts and ends on the frame");
     }
 
     /**

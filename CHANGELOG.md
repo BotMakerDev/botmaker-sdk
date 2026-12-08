@@ -19,6 +19,10 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **Surveying Home's island takes its views** (2026-12-08): a survey of a game's parallax area took one view and
+  stopped. A jump is now half the box, dragged slowly and centred on it, so it neither ends off the screen nor flings
+  the camera on; a jump counts as moved when most of the box changed, even where the fixed HUD hides the shift; and
+  the survey places the screen's buttons its shot does not show, found on a view (Home's chest and package card).
 - **🗺's board shows an area's views** (2026-12-08, spec `2026-12-08-area-views-design.md`, layout B): an area
   surveyed as views shows one view over its box on the shot, its parts boxed on it, and a strip of every view's
   thumbnail under the shot (a grid for a two-way area), the shown one outlined and a dot on each view holding parts. A

@@ -32,6 +32,11 @@ import java.util.function.BooleanSupplier;
  * naming another field of its own screen reads it before the screen is built. A screen is told by what stays only: a marker inside an area scrolls away, so none is
  * written there.
  *
+ * <p>An area whose layers move at their own speeds (a game's parallax) cannot be stitched: it is surveyed as {@link
+ * #views} instead (2026-12-08), still frames of its box one jump apart, {@link #columns} by {@link #rows}, and a place
+ * there names its view ({@link Inside#column}, {@link Inside#row}). A walk jumps view to view, recognising the one it
+ * is on. A stitched content is kept for the areas already surveyed so.
+ *
  * <p>Before a part has its place, the area may {@link #holding hold} its picture: a run then looks for it by scrolling,
  * as a strip's member was looked for, and a survey writes its place and lets it go. A {@link Strip} or a {@link Tree}
  * becomes such an area (2026-11-28, the user's call).

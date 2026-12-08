@@ -67,7 +67,7 @@ class HeldAreaTest {
         MapScreen home = home(Scrolling.of(Area.ofFrame(0, 0.2, 1, 0.8), Scroll.wheel(-3))
                 .holding(List.of(TAVERN, ARENA)));
         // The tavern shows on view 0,2 at (40,50)-(120,90); the box is 400 x 100.
-        MapScreen placed = AreaTools.placeHeld(home, "list", Map.of("tavern",
+        MapScreen placed = AreaTools.placeHeld(home, "list", List.of(TAVERN, ARENA), Map.of("tavern",
                 new AreaTools.Seen(new AreaSurvey.View(0, 2), new Rect(40, 50, 80, 40))), new Rect(0, 80, 400, 100));
         Inside in = placed.insideOf((Button) placed.input("tavern").orElseThrow());
         assertEquals(Optional.of("list"), placed.areaFieldOf((Button) placed.input("tavern").orElseThrow()));
@@ -78,6 +78,29 @@ class HeldAreaTest {
         assertEquals(List.of(ARENA), ((Scrolling) placed.input("list").orElseThrow()).members(),
                 "what the content did not show stays held");
         assertNull(placed.insideOf((Button) placed.input("arena").orElseThrow()));
+    }
+
+    /**
+     * Home's chest (2026-12-08): a button of the screen cut on a view of its island before the island was an area, so no
+     * area holds it and its shot does not show it. The survey looks for it on the views as for a held member; a button
+     * its shot shows stays on what stays.
+     */
+    @Test
+    void aSurveyPlacesAButtonItsShotDoesNotShow() {
+        ImageTemplate chest = picture("chest");
+        ImageTemplate energy = picture("energy");
+        MapScreen home = MapScreen.of(Setup.named("Home")).withInput("chest", Button.of(chest))
+                .withInput("energy", Button.of(energy)).withInput("tavern", Button.of(TAVERN))
+                .withInput("list", Scrolling.of(Area.ofFrame(0, 0.2, 1, 0.8), Scroll.wheel(-3))
+                        .holding(List.of(TAVERN)));
+        assertEquals(List.of(chest), AreaTools.strays(home, p -> p.id().equals("energy")),
+                "a held member is no stray, and a button its shot shows stays");
+
+        MapScreen placed = AreaTools.placeHeld(home, "list", List.of(chest), Map.of("chest",
+                new AreaTools.Seen(new AreaSurvey.View(0, 1), new Rect(40, 50, 80, 40))), new Rect(0, 80, 400, 100));
+        assertEquals(Optional.of("list"), placed.areaFieldOf((Button) placed.input("chest").orElseThrow()));
+        assertEquals(1, placed.insideOf((Button) placed.input("chest").orElseThrow()).row());
+        assertTrue(AreaTools.strays(placed, p -> false).stream().noneMatch(chest::equals), "placed, no stray now");
     }
 
     @Test

@@ -123,7 +123,7 @@ public final class AreaViews {
     /**
      * One jump of {@code area}'s scroll from view {@code at} toward {@code target}, as the survey jumped: a list (one
      * way) along its own scroll ahead, or back; a two-way area column first, dragged west for a column on and north for
-     * a row on. A drag goes three quarters of {@code box}, the wheel by its own notches. Empty when a list's views are
+     * a row on. A drag goes half of {@code box}, slowly ({@link AreaSurvey#jump}), the wheel by its own notches. Empty when a list's views are
      * not in one line.
      */
     static Optional<Scroll> toward(Scrolling area, AreaSurvey.View at, AreaSurvey.View target, Rect box) {

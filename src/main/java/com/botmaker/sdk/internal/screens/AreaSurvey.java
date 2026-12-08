@@ -11,6 +11,7 @@ import com.botmaker.sdk.api.screens.Scroll;
 
 import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -30,6 +31,12 @@ public final class AreaSurvey {
 
     /** How long a scroll that moved nothing is watched before it is taken as the end. */
     static final long QUIET_MS = 600;
+
+    /** The share of a box that, changed, is a move whatever its shift reads ({@link #moved}). */
+    static final double MOVED_SHARE = 0.25;
+
+    /** How fast a jump's drag goes, in pixels a millisecond: slow enough that the game does not fling on ({@link #jump}). */
+    static final double JUMP_PX_PER_MS = 0.2;
 
     private AreaSurvey() {
     }
@@ -85,8 +92,9 @@ public final class AreaSurvey {
             return Surveyed.failed(first, "A two-way area is surveyed by a drag, not the wheel.");
         }
         Point centre = at != null ? at : new Point(first.getWidth() / 2, first.getHeight() / 2);
-        Scroll ahead = axes == Axes.BOTH ? toward(scroll, Order.WEST) : scroll;
-        reach.scroll(centre, ahead);
+        Scroll ahead = scroll.drag() == null ? scroll
+                : slowly(scroll, axes == Axes.BOTH ? Order.WEST : scroll.drag(), scroll.px());
+        reach.scroll(from(centre, ahead), ahead);
         // The box is not known yet: the first scroll is let settle over the whole frame.
         BufferedImage second = Wait.settled(reach, first, QUIET_MS, reach.nowMs() + ahead.settle().toMillis())
                 .orElse(first);
@@ -102,7 +110,7 @@ public final class AreaSurvey {
         }
         Rect box = found.get();
         Point over = box.center();
-        // A drag jumps three quarters of the box, so each view overlaps the next by a quarter: the walk recognises
+        // A drag jumps half the box, so each view overlaps the next by half: the walk recognises
         // where it landed by that overlap. The first scroll, made before the box was known, is undone first so the
         // views start at the start; the wheel keeps its notches, its second frame already a view.
         List<BufferedImage> lead = new ArrayList<>(List.of(first, second));
@@ -197,10 +205,15 @@ public final class AreaSurvey {
         return new Leg(moved, false);
     }
 
-    /** {@code scroll}'s drag turned {@code way}, three quarters of {@code box} along it. */
+    /**
+     * {@code scroll}'s drag turned {@code way}, half of {@code box} along it, slowly: {@link #JUMP_PX_PER_MS} at most,
+     * never quicker than the scroll's own time. A quick drag flings a game's camera on (Home's island, 2026-12-08: a
+     * 270 px drag moved its ground 323 px over 2.5 s, 459 px over 0.4 s), and its front layer runs ahead of the finger,
+     * so half a box still leaves two views overlapping.
+     */
     static Scroll jump(Scroll scroll, Order way, Rect box) {
         int along = way == Order.NORTH || way == Order.SOUTH ? box.height() : box.width();
-        return Scroll.drag(way, Math.max(1, along * 3 / 4), scroll.time()).settle(scroll.settle());
+        return slowly(scroll, way, Math.max(1, along / 2));
     }
 
     /**
@@ -208,7 +221,7 @@ public final class AreaSurvey {
      * end, and is scrolled back to its start. False when nothing moves either way.
      */
     private static boolean toStart(Reach reach, Point centre, Scroll back, BufferedImage first, int most, Axes axes) {
-        reach.scroll(centre, back);
+        reach.scroll(from(centre, back), back);
         BufferedImage moved = Wait.settled(reach, first, QUIET_MS, reach.nowMs() + back.settle().toMillis())
                 .orElse(first);
         Optional<Rect> box = FrameShift.moved(first, moved);
@@ -238,7 +251,7 @@ public final class AreaSurvey {
      */
     static BufferedImage scrolled(Reach reach, Point over, Scroll scroll, BufferedImage before, Rect box,
                                           Axes axes) {
-        reach.scroll(over, scroll);
+        reach.scroll(from(over, scroll), scroll);
         long quiet = reach.nowMs() + QUIET_MS;
         BufferedImage[] last = {null};
         boolean[] changed = {false};
@@ -255,17 +268,54 @@ public final class AreaSurvey {
     }
 
     /**
+     * Where {@code scroll}'s drag starts so that it is centred on {@code over}: a long drag from the box's centre of a
+     * box as wide as the frame ends off the frame, where a phone drops the touch (Home's island, 2026-12-08, 810 px from
+     * x 540). The wheel and a diagonal drag start at {@code over}.
+     */
+    static Point from(Point over, Scroll scroll) {
+        if (scroll.drag() == null) return over;
+        int half = scroll.px() / 2;
+        return switch (scroll.drag()) {
+            case NORTH -> new Point(over.x(), over.y() + half);
+            case SOUTH -> new Point(over.x(), over.y() - half);
+            case EAST -> new Point(over.x() - half, over.y());
+            case WEST -> new Point(over.x() + half, over.y());
+            default -> over;
+        };
+    }
+
+    /**
      * Whether the content inside {@code box} moved from {@code before} to {@code after}: for a list, shifted along
      * {@code axes} by more than a pixel, so a box that never holds still (Home's island, its clouds and characters,
-     * 2026-12-08) still shows its end; anything changed when the shift cannot be read, and for a two-way area.
+     * 2026-12-08) still shows its end; anything changed when the shift cannot be read, and for a two-way area. More
+     * than {@link #MOVED_SHARE} of the box changed is a move whatever the shift reads: a box holding layers that move at
+     * their own speeds and a fixed HUD reads no shift after a jump that changed most of it (Home's island: a jump
+     * changed 68 to 84 % of the box, its clouds and chat between two still looks 3 to 4.5 %).
      */
-    private static boolean moved(BufferedImage before, BufferedImage after, Rect box, Axes axes) {
+    static boolean moved(BufferedImage before, BufferedImage after, Rect box, Axes axes) {
         if (before.getWidth() != after.getWidth() || before.getHeight() != after.getHeight()) return true;
         BufferedImage was = cut(before, box);
         BufferedImage now = cut(after, box);
         if (FrameShift.moved(was, now).isEmpty()) return false;
-        if (axes == Axes.BOTH) return true;
+        if (axes == Axes.BOTH || changed(was, now) > MOVED_SHARE) return true;
         return FrameShift.shift(was, now, axes).map(s -> Math.abs(s.x()) + Math.abs(s.y()) > 1).orElse(true);
+    }
+
+    /** The share of {@code was}'s pixels, one in four each way, whose colour changed by more than a shade in {@code now}. */
+    private static double changed(BufferedImage was, BufferedImage now) {
+        int looked = 0;
+        int differ = 0;
+        for (int j = 0; j < was.getHeight(); j += 4) {
+            for (int i = 0; i < was.getWidth(); i += 4) {
+                int p = was.getRGB(i, j);
+                int q = now.getRGB(i, j);
+                int d = Math.abs((p >> 16 & 255) - (q >> 16 & 255)) + Math.abs((p >> 8 & 255) - (q >> 8 & 255))
+                        + Math.abs((p & 255) - (q & 255));
+                looked++;
+                if (d > 24) differ++;
+            }
+        }
+        return looked == 0 ? 0 : (double) differ / looked;
     }
 
     private static BufferedImage cut(BufferedImage frame, Rect box) {
@@ -286,8 +336,13 @@ public final class AreaSurvey {
         return view;
     }
 
-    /** {@code scroll}'s drag turned to go {@code way}, the same length and time. */
-    static Scroll toward(Scroll scroll, Order way) {
-        return Scroll.drag(way, scroll.px(), scroll.time()).settle(scroll.settle());
+    /**
+     * {@code scroll}'s drag turned to go {@code way}, {@code px} long, slowly: {@link #JUMP_PX_PER_MS} at most, never
+     * quicker than the scroll's own time, so the game does not fling on past it.
+     */
+    static Scroll slowly(Scroll scroll, Order way, int px) {
+        Duration slow = Duration.ofMillis(Math.round(px / JUMP_PX_PER_MS));
+        Duration time = scroll.time().compareTo(slow) < 0 ? slow : scroll.time();
+        return Scroll.drag(way, px, time).settle(scroll.settle());
     }
 }
