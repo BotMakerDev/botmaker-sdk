@@ -5,13 +5,16 @@ package com.botmaker.sdk.internal.emulator;
 
 import com.botmaker.sdk.api.bot.ReferenceVersion;
 import com.botmaker.sdk.api.bot.Renderer;
+import com.botmaker.sdk.api.capture.Place;
 import com.botmaker.shared.emulator.reference.KeptDevice;
+import com.botmaker.shared.emulator.reference.ReferenceDevice;
 import com.botmaker.shared.emulator.reference.ReferenceDevice.Gpu;
 import com.botmaker.shared.emulator.reference.ReferenceDevices;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -123,6 +126,28 @@ class BotReferenceTest {
                 "on a newer version than the bot's: never taken down, refused before its boot");
         assertTrue(refusal(ReferenceVersion.NONE, Renderer.FAST, true, "Phone_33", Optional.empty()).isEmpty(),
                 "a bot naming no reference plays anywhere");
+    }
+
+    /**
+     * A state-keeping bot is seen on a kept device of its reference, never on the reference its place may name: the
+     * reference's game starts afresh, so mapping there would map a game no run plays.
+     */
+    @Test
+    void aStateKeepingBotIsSeenOnItsKeptDevice() {
+        ReferenceDevice fast = ReferenceDevices.ANDROID_34_V1.recipe().drawnBy(Gpu.HOST);
+        KeptDevice one = new KeptDevice(fast.avdName() + "_kept1", 1, "android-34", 1, Gpu.HOST, Instant.EPOCH, 1);
+        KeptDevice two = new KeptDevice(fast.avdName() + "_kept2", 2, "android-34", 1, Gpu.HOST, Instant.EPOCH, 1);
+        KeptDevice exact = new KeptDevice(AVD + "_kept1", 1, "android-34", 1, Gpu.SOFTWARE, Instant.EPOCH, 1);
+        List<KeptDevice> kept = List.of(exact, one, two);
+
+        assertEquals(Optional.of(Place.android(one.avd())),
+                BotReference.keptPlace(kept, fast, Place.android(fast.avdName())));
+        assertEquals(Optional.of(Place.android(one.avd())), BotReference.keptPlace(kept, fast, null));
+        assertEquals(Optional.of(Place.android(two.avd())),
+                BotReference.keptPlace(kept, fast, Place.android(two.avd())));
+        assertEquals(Optional.of(Place.android(one.avd())),
+                BotReference.keptPlace(kept, fast, Place.android(exact.avd())), "another renderer's is not its");
+        assertEquals(Optional.empty(), BotReference.keptPlace(List.of(exact), fast, null));
     }
 
     /** A bot that keeps no state, on no kept device. */

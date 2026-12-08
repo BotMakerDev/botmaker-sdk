@@ -5,6 +5,9 @@ package com.botmaker.sdk.plugin.screen;
 
 import com.botmaker.plugin.api.StudioServices;
 import com.botmaker.plugin.api.source.ManagedParam;
+import com.botmaker.plugin.toolkit.ManagedHandle;
+import com.botmaker.sdk.api.bot.ReferenceVersion;
+import com.botmaker.sdk.api.bot.Renderer;
 import com.botmaker.sdk.api.capture.CaptureSource;
 import com.botmaker.sdk.api.capture.Place;
 import com.botmaker.sdk.api.geometry.Rect;
@@ -17,16 +20,22 @@ import com.botmaker.sdk.internal.capture.Desktop;
 import com.botmaker.sdk.internal.capture.AmbientSource;
 import com.botmaker.sdk.internal.config.InstalledGame;
 import com.botmaker.sdk.internal.capture.NamedWindow;
+import com.botmaker.sdk.internal.emulator.BotReference;
 import com.botmaker.sdk.internal.emulator.EmulatorSource;
 import com.botmaker.sdk.plugin.params.LaunchTargets;
 import com.botmaker.sdk.plugin.params.ParamSlot;
 import com.botmaker.shared.capture.GenericWindow;
 import com.botmaker.shared.capture.NativeController;
 import com.botmaker.shared.capture.NativeControllerFactory;
+import com.botmaker.shared.emulator.reference.KeptDevice;
+import com.botmaker.shared.emulator.reference.KeptDevices;
+import com.botmaker.shared.emulator.reference.ReferenceDevice;
 import com.botmaker.shared.launch.LaunchKind;
 import com.botmaker.shared.launch.LaunchSpec;
 import com.botmaker.shared.launch.WindowIdentity;
 
+import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -69,10 +78,40 @@ public final class CaptureValue {
         return current(services, null);
     }
 
+    private static final ManagedHandle<Boolean> KEEPS_STATE = ManagedHandle.of(SdkValues.KEEPS_STATE);
+    private static final ManagedHandle<ReferenceVersion> REFERENCE = ManagedHandle.of(SdkValues.REFERENCE_DEVICE);
+    private static final ManagedHandle<Renderer> RENDERER = ManagedHandle.of(SdkValues.RENDERER);
+
+    /** How long the kept devices read off the disk stand: Studio's views ask at each refresh, on the FX thread. */
+    private static final Duration KEPT_FOR = Duration.ofSeconds(5);
+
+    private record Kept(List<KeptDevice> devices, Instant read) {}
+
+    private static volatile Kept kept = new Kept(List.of(), Instant.EPOCH);
+
+    /**
+     * Where a bot whose Android game keeps its progress on the device is seen: a kept device of its reference, as its
+     * runs play there, never the reference, whose game starts afresh ({@link BotReference#keptPlace}). Empty for any
+     * other bot, a place of another kind, or no kept device yet.
+     */
+    private static Optional<Place> kept(StudioServices services, LaunchSpec target, Place given) {
+        if (target == null || target.kind() != LaunchKind.EMULATOR_APP) return Optional.empty();
+        if (given != null && !given.namesAndroid()) return Optional.empty();
+        if (!KEEPS_STATE.read(services).orElse(SdkValues.KEEPS_STATE.initial())) return Optional.empty();
+        Renderer renderer = RENDERER.read(services).orElse(SdkValues.RENDERER.initial());
+        Optional<ReferenceDevice> playsOn = BotReference.recipeOf(REFERENCE.read(services)
+                .orElse(SdkValues.REFERENCE_DEVICE.initial())).map(r -> r.drawnBy(BotReference.gpu(renderer)));
+        if (playsOn.isEmpty()) return Optional.empty();
+        Kept now = kept;
+        if (now.read().plus(KEPT_FOR).isBefore(Instant.now())) kept = now = new Kept(KeptDevices.list(), Instant.now());
+        return BotReference.keptPlace(now.devices(), playsOn.get(), given);
+    }
+
     private static CaptureSource current(StudioServices services, CaptureSource unpicked) {
         CaptureSource written = written(services);
-        Place dealt = read(services, SdkValues.PLACE, Place.class).orElse(null);
         LaunchSpec target = LaunchTargets.spec(services);
+        Place given = read(services, SdkValues.PLACE, Place.class).orElse(null);
+        Place dealt = kept(services, target, given).orElse(given);
         // A website is read in a run's own browser, which Studio's views have not: they keep what the bot writes.
         if (target != null && target.kind() == LaunchKind.WEB) {
             return AutoCapture.isAutomatic(written, target) ? null : InstalledGame.onPlace(written, dealt);

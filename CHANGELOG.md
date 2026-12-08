@@ -19,6 +19,11 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **A state-keeping bot is seen on its kept device** (2026-12-08, plan `2026-12-08-kept-devices.md` phase 7): when
+  `Sdk.keepsState()` is true, Studio's views and the assistant's look tools (`describe`, `which_screen`, `click`, …)
+  read the bot's first kept device, where its runs play and its saves are, not the reference, whose game starts
+  afresh. A place naming one of its kept devices is kept. Setup's new `set_keeps_state` sets `Sdk.keepsState()`;
+  `Sdk.java` refuses a direct edit, so the assistant had no way to turn it on.
 - **Kept devices in the Reference devices tab and the setup tool** (2026-12-08, spec
   `2026-12-08-kept-devices-design.md` § Studio, § MCP): each reference card lists its kept devices under **Kept
   devices (N)**, a row each with its name, the Google account its book accounts sign in with (masked, `b•••@gmail.com`),

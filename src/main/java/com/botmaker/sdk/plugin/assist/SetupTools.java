@@ -238,6 +238,11 @@ final class SetupTools {
     record SetRenderer(@Describe("fast or exact") Renderer renderer) implements Step {
     }
 
+    @Describe("set Sdk.keepsState(), whether the game keeps its progress on the device: true deals each run a kept"
+            + " device of the reference device, whose saves stay between runs")
+    record SetKeepsState(@Describe("true or false") boolean keeps) implements Step {
+    }
+
     @Describe("the values a run keeps and their age")
     record GameFacts() implements Step {
     }
@@ -298,6 +303,7 @@ final class SetupTools {
             case SetSetting setting -> setSetting(setting, context);
             case SetScreenSize size -> setScreenSize(size, context);
             case SetRenderer renderer -> setRenderer(renderer.renderer(), context);
+            case SetKeepsState keeps -> setKeepsState(keeps.keeps(), context);
             case UseEmulator emulator -> useEmulator(emulator, context);
             case SetLaunchTarget target -> setLaunchTarget(target, context);
             case Readiness readiness -> readiness(context);
@@ -681,6 +687,25 @@ final class SetupTools {
             if (refused.isPresent()) return AgentReply.refused(refused.get());
             return AgentReply.text("Sdk.renderer() is now " + renderer.displayName() + ": captures and runs boot "
                     + "its own reference AVD, whose game and setup layer readiness says.");
+        });
+    }
+
+    static AgentReply setKeepsState(boolean keeps, AgentContext context) {
+        return FxCall.call(() -> {
+            ManagedHandle<Boolean> handle = ManagedHandle.of(SdkValues.KEEPS_STATE);
+            if (handle.read(context.services()).orElse(SdkValues.KEEPS_STATE.initial()) == keeps) {
+                return AgentReply.text("Sdk.keepsState() is already " + keeps + ".");
+            }
+            Optional<String> refused = handle.write(context.services(), keeps);
+            if (refused.isPresent()) return AgentReply.refused(refused.get());
+            if (keeps && ScreenSize.playsOn(context.services()).isEmpty()) {
+                return AgentReply.text("Sdk.keepsState() is now true, but the bot names no reference device, so its"
+                        + " runs play anywhere as before: kept devices are copies of a reference device.");
+            }
+            return AgentReply.text("Sdk.keepsState() is now " + keeps + (keeps
+                    ? ": each run plays on a kept device of the reference device, its saves kept; kept_devices lists"
+                    + " them, new_kept_device makes one."
+                    : ": each run plays on a read-only copy of the reference device, its saves gone at its end."));
         });
     }
 

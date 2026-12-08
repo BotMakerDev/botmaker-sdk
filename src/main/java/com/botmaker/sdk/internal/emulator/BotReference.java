@@ -5,6 +5,7 @@ package com.botmaker.sdk.internal.emulator;
 
 import com.botmaker.sdk.api.bot.ReferenceVersion;
 import com.botmaker.sdk.api.bot.Renderer;
+import com.botmaker.sdk.api.capture.Place;
 import com.botmaker.sdk.internal.bot.SdkValues;
 import com.botmaker.sdk.internal.vision.FastMisses;
 import com.botmaker.shared.emulator.reference.KeptDevice;
@@ -13,6 +14,7 @@ import com.botmaker.shared.emulator.reference.ReferenceDevice;
 import com.botmaker.shared.emulator.reference.ReferenceDevice.Gpu;
 import com.botmaker.shared.emulator.reference.ReferenceDevices;
 
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -192,5 +194,15 @@ public final class BotReference {
         return device.reference().equals(wanted.id()) && device.renderer() == wanted.gpu()
                 && device.on() <= wanted.version()
                 && device.recipe().filter(now -> now.images().equals(wanted.images())).isPresent();
+    }
+
+    /**
+     * Where a state-keeping bot playing on {@code playsOn} is seen: {@code given} when it names one of its kept devices
+     * ({@link #keptOf}), else the first of them, never the reference, whose game starts afresh. Empty with none.
+     */
+    public static Optional<Place> keptPlace(List<KeptDevice> kept, ReferenceDevice playsOn, Place given) {
+        List<String> its = kept.stream().filter(device -> keptOf(device, playsOn)).map(KeptDevice::avd).toList();
+        if (given != null && given.namesAndroid() && its.contains(given.name())) return Optional.of(given);
+        return its.stream().findFirst().map(Place::android);
     }
 }
