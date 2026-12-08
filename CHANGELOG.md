@@ -27,6 +27,9 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
   its patch vectors, confirmed by the picture's own vector, the copy nearest where the picture sits winning a tie, and
   picks an area's view with a shift allowance only when it leads the next. Calibrated on a whole day and night of
   Home; not yet used by a run.
+- **The picture model kept in the user's cache** (2026-12-09): DINOv2-small int8 is pinned by size and sha256 and
+  fetched into `<cache>/models/dinov2-small/<revision>/`, one download at a time, a bad one deleted; never in a bot.
+  A run without it says so once and goes on with colour alone.
 - **Surveying Home's island takes its views** (2026-12-08): a survey of a game's parallax area took one view and
   stopped. A jump is now half the box, dragged slowly and centred on it, so it neither ends off the screen nor flings
   the camera on; a jump counts as moved when most of the box changed, even where the fixed HUD hides the shift; and
