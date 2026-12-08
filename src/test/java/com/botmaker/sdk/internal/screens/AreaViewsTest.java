@@ -8,12 +8,16 @@ import com.botmaker.sdk.api.geometry.Rect;
 import com.botmaker.sdk.api.input.Combo;
 import com.botmaker.sdk.api.screens.Area;
 import com.botmaker.sdk.api.screens.Axes;
+import com.botmaker.sdk.api.screens.Button;
 import com.botmaker.sdk.api.screens.Gesture;
 import com.botmaker.sdk.api.screens.Inside;
 import com.botmaker.sdk.api.screens.Order;
 import com.botmaker.sdk.api.screens.Scroll;
 import com.botmaker.sdk.api.screens.Scrolling;
+import com.botmaker.sdk.api.vision.ImageFinder;
 import com.botmaker.sdk.api.vision.ImageTemplate;
+import com.botmaker.sdk.api.vision.MatchResult;
+import com.botmaker.sdk.internal.capture.StillSource;
 import com.botmaker.sdk.internal.vision.Images;
 import com.botmaker.shared.opencv.OpenCvNative;
 import org.junit.jupiter.api.BeforeAll;
@@ -22,6 +26,7 @@ import org.junit.jupiter.api.Test;
 import java.awt.image.BufferedImage;
 import java.time.Duration;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Random;
@@ -81,9 +86,16 @@ class AreaViewsTest {
         int drags;
         long now;
         boolean flings;
+        /** Every drag goes 30 px further than asked, as Home's island coasts. */
+        boolean drifts;
         boolean covered;
         boolean animated;
         int looks;
+        /** The picture {@link #find} really looks for; every other is not found. */
+        ImageTemplate sought;
+        /** What {@link #views(Scrolling)} answers, as a survey saved them. */
+        Map<AreaSurvey.View, BufferedImage> surveyed = Map.of();
+        Point pressed;
 
         @Override
         public Optional<BufferedImage> look() {
@@ -111,6 +123,7 @@ class AreaViewsTest {
             drags++;
             int dx = from.x() - to.x();
             if (flings && drags % 2 == 0) dx *= 2;
+            if (drifts) dx += Integer.signum(dx) * 30;
             x = Math.max(0, Math.min(content[0].length - W, x + dx));
         }
 
@@ -126,11 +139,19 @@ class AreaViewsTest {
 
         @Override
         public Optional<Rect> find(ImageTemplate picture, BufferedImage frame) {
-            return Optional.empty();
+            if (picture != sought) return Optional.empty();
+            MatchResult match = ImageFinder.bestMatch(picture, new StillSource(frame));
+            return match.isFound() && match.confidence() >= 0.9 ? Optional.of(match.rect()) : Optional.empty();
+        }
+
+        @Override
+        public Map<AreaSurvey.View, BufferedImage> views(Scrolling area) {
+            return surveyed;
         }
 
         @Override
         public void press(Point at, Gesture gesture, Duration hold) {
+            pressed = at;
         }
 
         @Override
@@ -238,6 +259,66 @@ class AreaViewsTest {
         BufferedImage frame = game.look().orElseThrow();
         assertEquals(Optional.of(frame), AreaViews.to(game, AREA, in(1), frame, views));
         assertEquals(0, game.drags);
+    }
+
+    /**
+     * A view a little off where the survey took it (Home's island drifts with its sky, 2026-12-08): the box's centre
+     * crop is searched inside each view, so a 30 px shift is still that view.
+     */
+    @Test
+    void aViewThirtyPixelsOffIsStillRecognised() {
+        Game game = new Game();
+        Map<AreaSurvey.View, BufferedImage> views = views(game);
+        game.x = 2 * JUMP + 30;
+        assertEquals(Optional.of(new AreaSurvey.View(2, 0)), AreaViews.which(game.look().orElseThrow(), BOX, views));
+        game.x = JUMP - 30;
+        assertEquals(Optional.of(new AreaSurvey.View(1, 0)), AreaViews.which(game.look().orElseThrow(), BOX, views));
+    }
+
+    /** A walk whose every jump lands 30 px long still reaches its view, drift adding up over the jumps. */
+    @Test
+    void aWalkThatDriftsEachJumpStillLands() {
+        Game game = new Game();
+        Map<AreaSurvey.View, BufferedImage> views = views(game);
+        game.drifts = true;
+        Optional<BufferedImage> now = AreaViews.to(game, AREA, in(2), game.look().orElseThrow(), views);
+        assertTrue(now.isPresent());
+        assertEquals(2 * JUMP + 60, game.x);
+        assertEquals(2, game.drags);
+    }
+
+    /**
+     * A button placed in view 2 but drawn 40 px off its place's rectangle: the walk jumps by view, never by the
+     * rectangle, and the press goes where the button is found on the frame it landed on.
+     */
+    @Test
+    void aPlacedButtonIsFoundAwayFromItsRectangle() {
+        Game game = new Game();
+        int side = 30;
+        // In view 2 (content 300..600) only: the box's centre there is content x 450, the button 40 px right of it.
+        int left = 2 * JUMP + W / 2 + 40;
+        int top = (H - TOP) / 2 - side / 2;
+        BufferedImage cut = new BufferedImage(side, side, BufferedImage.TYPE_INT_RGB);
+        for (int j = 0; j < side; j++) {
+            for (int i = 0; i < side; i++) {
+                int v = i == j || i == side - 1 - j || i < 2 || j < 2 || i >= side - 2 || j >= side - 2 ? 0 : 255;
+                game.content[top + j][left + i] = v;
+                cut.setRGB(i, j, v << 16 | v << 8 | v);
+            }
+        }
+        game.surveyed = views(game);
+        ImageTemplate picture = ImageTemplate.of("chest", cut);
+        game.sought = picture;
+        try {
+            Button button = Button.of(picture);
+            Scrolling area = AREA.places(List.of(Inside.of(picture, 0.5, 0.5, 0.1, 0.1).column(2).row(0)));
+            assertTrue(game.perform(button, null, area, null, game.look().orElseThrow()));
+            assertEquals(2 * JUMP, game.x);
+            assertEquals(2, game.drags);
+            assertEquals(new Point(W / 2 + 40 + side / 2, TOP + top + side / 2), game.pressed);
+        } finally {
+            picture.close();
+        }
     }
 
     @Test
