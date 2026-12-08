@@ -91,7 +91,7 @@ public final class ScreenTypes implements TypeHolder {
     public List<ComponentType<?>> components() {
         return List.of(SETUP_SHAPE, GROUP_SETUP_SHAPE, WAY_SHAPE, WAY_ON_ITS_OWN_SHAPE, SCREEN_VARIANT_SHAPE, LOOK_SHAPE, RESEND_SHAPE,
                 SHADES_SHAPE,
-                SHADE_SHAPE, CHANNELS_SHAPE, GEOMETRY_SHAPE, BUTTON_SHAPE,
+                RELIT_SHAPE, SHADE_SHAPE, CHANNELS_SHAPE, GEOMETRY_SHAPE, BUTTON_SHAPE,
                 BUTTON_BESIDE_SHAPE, BUTTON_ELEMENT_SHAPE, GRID_SHAPE, PLACE_ABOVE_SHAPE, PLACE_ABOVE_WORDS_SHAPE,
                 PLACE_BELOW_SHAPE, PLACE_BELOW_WORDS_SHAPE, PLACE_LEFT_OF_SHAPE, PLACE_LEFT_OF_WORDS_SHAPE, PLACE_RIGHT_OF_SHAPE,
                 PLACE_RIGHT_OF_WORDS_SHAPE, PLACE_NEAREST_SHAPE, PLACE_NEAREST_WORDS_SHAPE, PLACE_BETWEEN_SHAPE,
@@ -202,7 +202,12 @@ public final class ScreenTypes implements TypeHolder {
     public static final DeclaredCall<Shades> SHADES_SHAPE = ComponentType.part(Shades.class)
             .writtenAsEach(Shades::of, Shades::list);
 
-    /** {@code new Shade(kind, gain, offset, tolerance, cause, state, geometry)}: one learned shade. */
+    /** {@code Shade.relit(Screens.HOME, …)}: the screens the game re-lights. */
+    public static final DeclaredCall<Shade> RELIT_SHAPE = ComponentType.part(Shade.class)
+            .writtenAsEach(Shade::relit, Shade::screens)
+            .when(shade -> shade.kind() == Shade.Kind.RELIT);
+
+    /** {@code new Shade(kind, gain, offset, tolerance, cause, state, geometry, screens)}: one learned shade. */
     public static final DeclaredCall<Shade> SHADE_SHAPE = ComponentType.part(Shade.class).writtenAsRecord();
 
     /** {@code new Shade.Channels(red, green, blue)}: a shade's gain or offset. */

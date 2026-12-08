@@ -314,10 +314,20 @@ public final class ScreenWalk {
             }
         }
         Optional<String> anywhere = shownTop(shown(told, frame));
-        if (anywhere.isPresent() || close.isEmpty()) return anywhere;
+        if (anywhere.isPresent()) return anywhere;
         // None shows where its markers were cut: a window of another shape moves the UI pinned to its edges. The
         // screens one step away are looked for over the whole frame, never every screen: that took 11 s a poll.
-        return shownTop(shown(told.stream().filter(close::contains).toList(), frame, false));
+        Optional<String> moved = close.isEmpty() ? Optional.empty()
+                : shownTop(shown(told.stream().filter(close::contains).toList(), frame, false));
+        if (moved.isPresent() || !ShadeFit.anyRelit()) return moved;
+        // No screen shows by colour: a screen the game re-lit is looked for by the picture model, last.
+        List<String> relit = told.stream()
+                .filter(c -> graph.instance(c).filter(ShadeFit::relitOn).isPresent()).toList();
+        if (relit.isEmpty()) return moved;
+        List<Boolean> on = Markers.onEachRelit(reach, relit.stream().map(graph::markers).toList(), frame);
+        List<String> shownRelit = new ArrayList<>();
+        for (int i = 0; i < relit.size(); i++) if (on.get(i)) shownRelit.add(relit.get(i));
+        return shownTop(shownRelit);
     }
 
     /**

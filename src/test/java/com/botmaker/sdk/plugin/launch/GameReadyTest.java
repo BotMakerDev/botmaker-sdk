@@ -43,4 +43,15 @@ class GameReadyTest {
         assertEquals(Readiness.Level.BLOCKED, GameReady.of(STEAM,
                 new GameReadiness(GameReadiness.State.NOT_INSTALLED, "Not installed."), false, false).level());
     }
+
+    @Test
+    void aRelitBotWaitsForItsModelThenGoesOnColourAlone() {
+        Readiness ready = Readiness.ready("game window found");
+        assertEquals(Readiness.waiting("fetching the model for relit screens"), GameReady.withModel(ready, false));
+        assertEquals(Readiness.waiting("fetching the model for relit screens"), GameReady.withModel(null, false));
+        assertEquals(Readiness.ready("relit screens on colour only: the model did not download"),
+                GameReady.withModel(ready, true));
+        Readiness blocked = Readiness.blocked("start the game first");
+        assertEquals(blocked, GameReady.withModel(blocked, false), "what the user must do is said first");
+    }
 }

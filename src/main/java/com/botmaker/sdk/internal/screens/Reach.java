@@ -113,6 +113,24 @@ public interface Reach {
     record Found(Rect place, double score) {}
 
     /**
+     * Each of {@code pictures} found on {@code frame} by the picture model, for those a relit screen shows ({@link
+     * ShadeFit#relit}), in their order: what a re-lit screen still shows when colour misses it. By default none, as a
+     * reach with no model sees.
+     */
+    default List<Optional<Found>> relitEach(List<ImageTemplate> pictures, BufferedImage frame) {
+        return pictures.stream().map(picture -> Optional.<Found>empty()).toList();
+    }
+
+    /**
+     * The view of {@code views} the area's {@code box} shows on {@code frame}, by the picture model, when the area holds
+     * {@code of}, a picture a relit screen shows; by default none.
+     */
+    default Optional<AreaSurvey.View> relitView(ImageTemplate of, BufferedImage frame, Rect box,
+                                                Map<AreaSurvey.View, BufferedImage> views) {
+        return Optional.empty();
+    }
+
+    /**
      * The learned {@link Shade} {@code picture} shows where it matched {@code frame} at {@code found} ({@link
      * ShadeFit}): a button the game dims matches as its usual picture. By default none; a reach that reads the
      * pictures' files and knows the bot's shades tells it.
@@ -1125,7 +1143,7 @@ public interface Reach {
         if (in.isEmpty() || seen(button, strip, pick, frame).isPresent()) return frame;
         if (in.get().inView()) {
             Map<AreaSurvey.View, BufferedImage> views = views(area);
-            return AreaViews.to(this, area, in.get(), frame, views).orElse(frame);
+            return AreaViews.to(this, area, in.get(), frame, views, button.picture()).orElse(frame);
         }
         return content(area).flatMap(whole -> AreaWalk.to(this, area, in.get(), frame, whole)).orElse(frame);
     }

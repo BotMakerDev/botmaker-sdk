@@ -30,7 +30,7 @@ import java.util.Optional;
  * to {@code [0, 1]}, then ImageNet's mean and deviation per channel, NCHW. A size is a multiple of {@link #PATCH}; each
  * patch is that square of the resized image. One session runs one image at a time: {@link #tokens} is synchronized.
  */
-public final class Features implements AutoCloseable {
+public final class Features implements Patches, AutoCloseable {
 
     /** The side of one patch, in pixels of the resized image. */
     public static final int PATCH = 14;
@@ -93,6 +93,7 @@ public final class Features implements AutoCloseable {
     }
 
     /** {@code image} resized to {@code width} by {@code height}, both multiples of {@link #PATCH}, and run. */
+    @Override
     public synchronized Tokens tokens(BufferedImage image, int width, int height) {
         if (width <= 0 || height <= 0 || width % PATCH != 0 || height % PATCH != 0) {
             throw new IllegalArgumentException(width + "×" + height + " is not a multiple of " + PATCH);

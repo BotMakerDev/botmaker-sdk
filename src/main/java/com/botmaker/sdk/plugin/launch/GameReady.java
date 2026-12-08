@@ -5,11 +5,18 @@ package com.botmaker.sdk.plugin.launch;
 
 import com.botmaker.plugin.api.StudioServices;
 import com.botmaker.plugin.api.run.Readiness;
+import com.botmaker.plugin.toolkit.ManagedHandle;
 import com.botmaker.sdk.api.capture.CaptureSource;
+import com.botmaker.sdk.api.screens.Shade;
+import com.botmaker.sdk.api.screens.Shades;
+import com.botmaker.sdk.internal.bot.SdkValues;
+import com.botmaker.sdk.internal.vision.FeatureModel;
 import com.botmaker.sdk.plugin.screen.CaptureValue;
 import com.botmaker.sdk.plugin.settings.LaunchTargetValue;
 import com.botmaker.shared.launch.GameReadiness;
 import com.botmaker.shared.launch.LaunchSpec;
+
+import java.util.List;
 
 /**
  * The SDK's answer to "can this bot start now?" (2026-10-25), shown in the bot's Run window: its game's window
@@ -39,7 +46,26 @@ public final class GameReady {
         CaptureSource capture = CaptureValue.current(open);
         boolean windowKnown = capture != null && capture.hasWindowIdentity();
         boolean windowOpen = windowKnown && capture.isPresent();
-        return of(spec, windowOpen ? null : spec == null ? null : GameReadiness.of(spec), windowKnown, windowOpen);
+        Readiness game = of(spec, windowOpen ? null : spec == null ? null : GameReadiness.of(spec), windowKnown,
+                windowOpen);
+        boolean relit = SHADES.read(open).map(Shades::list).orElse(List.of()).stream()
+                .anyMatch(shade -> shade.kind() == Shade.Kind.RELIT);
+        if (!relit || FeatureModel.ready()) return game;
+        boolean failed = FeatureModel.fetchFailed();
+        if (!failed) FeatureModel.fetch();
+        return withModel(game, failed);
+    }
+
+    private static final ManagedHandle<Shades> SHADES = ManagedHandle.of(SdkValues.SHADES);
+
+    /**
+     * {@code game}'s answer for a bot with a relit shade whose picture model is not kept: it waits while the model is
+     * fetched, and, the fetch {@code failed}, starts on colour alone, said so. A game not ready says that first.
+     */
+    static Readiness withModel(Readiness game, boolean failed) {
+        if (game != null && game.level() != Readiness.Level.READY) return game;
+        return failed ? Readiness.ready("relit screens on colour only: the model did not download")
+                : Readiness.waiting("fetching the model for relit screens");
     }
 
     /**

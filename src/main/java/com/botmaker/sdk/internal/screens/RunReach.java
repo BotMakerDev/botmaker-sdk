@@ -25,12 +25,23 @@ import com.botmaker.sdk.internal.capture.StillSource;
 import com.botmaker.sdk.internal.emulator.AndroidKeys;
 import com.botmaker.sdk.internal.emulator.EmulatorSource;
 import com.botmaker.sdk.internal.emulator.ReadableSource;
+import com.botmaker.sdk.api.geometry.Size;
+import com.botmaker.sdk.internal.trace.Say;
+import com.botmaker.sdk.internal.trace.Trace;
+import com.botmaker.sdk.internal.vision.BotScreen;
+import com.botmaker.sdk.internal.vision.FeatureModel;
+import com.botmaker.sdk.internal.vision.Features.Tokens;
+import com.botmaker.sdk.internal.vision.Images;
+import com.botmaker.sdk.internal.vision.Patches;
+import com.botmaker.sdk.internal.vision.Relit;
 import com.botmaker.sdk.internal.web.WebSource;
 
 import java.awt.image.BufferedImage;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.concurrent.ThreadLocalRandom;
@@ -51,6 +62,19 @@ public final class RunReach implements Reach {
 
     /** The tree read for the last frame an element was looked for on. */
     private final FrameTree trees = new FrameTree();
+
+    /** The picture model, when it is kept and loads: asked only for a relit screen's picture colour missed. */
+    private final Supplier<Optional<Patches>> model;
+
+    /** A run's reach, the picture model the one kept in the user's cache ({@link FeatureModel}). */
+    public RunReach() {
+        this(() -> FeatureModel.features().map(Patches.class::cast));
+    }
+
+    /** A reach whose picture model is {@code model}: a test's. */
+    RunReach(Supplier<Optional<Patches>> model) {
+        this.model = model;
+    }
 
     @Override
     public Optional<BufferedImage> look() {
@@ -95,14 +119,198 @@ public final class RunReach implements Reach {
     @Override
     public Optional<Rect> find(ImageTemplate picture, BufferedImage frame) {
         MatchResult best = ImageFinder.bestMatch(picture, new StillSource(frame));
-        return best.isFound() && best.confidence() >= BotSettings.current().confidence()
-                ? Optional.of(best.rect()) : Optional.empty();
+        if (best.isFound() && best.confidence() >= BotSettings.current().confidence()) return Optional.of(best.rect());
+        return relitEach(List.of(picture), frame).getFirst().map(Found::place);
     }
 
-    /** One frame read into the matcher once for all of {@code pictures}: a walk looks for every marker at each poll. */
+    /**
+     * One frame read into the matcher once for all of {@code pictures}: a walk looks for every marker at each poll. By
+     * colour only: a walk's markers are looked for by the model in its last stage ({@link Markers#onEachRelit}), and a
+     * close button it presses must be one colour sees.
+     */
     @Override
     public List<Optional<Rect>> findEach(List<ImageTemplate> pictures, BufferedImage frame) {
-        return cleared(ImageFinder.bestMatches(pictures, new StillSource(frame)));
+        return ImageFinder.bestMatches(pictures, new StillSource(frame)).stream()
+                .map(best -> scored(best, BotSettings.current().confidence()).map(Found::place)).toList();
+    }
+
+    private static Optional<Found> scored(MatchResult best, double needs) {
+        return best.isFound() && best.confidence() >= needs
+                ? Optional.of(new Found(best.rect(), best.confidence())) : Optional.empty();
+    }
+
+    // ---- The picture model, for the screens a relit shade names (spec 2026-12-08-relit-shade-design.md) ----
+
+    /** The last frame the model ran on, its vectors, and the model they came from: one run per frame, every search. */
+    private static final Object MODEL_LOCK = new Object();
+    private static Patches madeFor;
+    private static Relit relit;
+    private static BufferedImage tokensOf;
+    private static Tokens tokens;
+
+    /** Each view's vectors, by its pixels' sample: a run reads an area's views anew each walk. */
+    private static final Map<Long, Tokens> VIEW_TOKENS = new LinkedHashMap<>(16, 0.75f, true) {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<Long, Tokens> eldest) {
+            return size() > 64;
+        }
+    };
+
+    /** The relit finder on the model, made again only when the model is another. */
+    private Optional<Relit> relit() {
+        Optional<Patches> patches = model.get();
+        if (patches.isEmpty()) return Optional.empty();
+        synchronized (MODEL_LOCK) {
+            if (madeFor != patches.get()) {
+                madeFor = patches.get();
+                relit = new Relit(madeFor);
+                tokensOf = null;
+                tokens = null;
+                VIEW_TOKENS.clear();
+            }
+            return Optional.of(relit);
+        }
+    }
+
+    /** {@code frame}'s vectors: the model run once per frame, however many pictures are looked for on it. */
+    private static Tokens tokensOf(Relit finder, BufferedImage frame) {
+        synchronized (MODEL_LOCK) {
+            if (tokensOf != frame) {
+                tokens = finder.frame(frame);
+                tokensOf = frame;
+            }
+            return tokens;
+        }
+    }
+
+    /** Each picture of {@code pictures} that {@code found} misses, looked for by the model when a relit screen shows it. */
+    private void relitMissed(List<ImageTemplate> pictures, BufferedImage frame, List<Optional<Found>> found) {
+        List<Integer> missed = new ArrayList<>();
+        for (int i = 0; i < pictures.size(); i++) if (found.get(i).isEmpty()) missed.add(i);
+        if (missed.isEmpty()) return;
+        List<Optional<Found>> relitFound = relitEach(missed.stream().map(pictures::get).toList(), frame);
+        for (int k = 0; k < missed.size(); k++) {
+            if (relitFound.get(k).isPresent()) found.set(missed.get(k), relitFound.get(k));
+        }
+    }
+
+    /**
+     * Each of {@code pictures} a relit screen shows, found by the model near where it sits; the others, and every one
+     * when no relit shade is learned or the model is not kept, not looked for. Each search is one trace line.
+     */
+    @Override
+    public List<Optional<Found>> relitEach(List<ImageTemplate> pictures, BufferedImage frame) {
+        try {
+            return relitEachOrFail(pictures, frame);
+        } catch (RuntimeException | LinkageError failed) {
+            modelFailed(failed);
+            return pictures.stream().map(p -> Optional.<Found>empty()).toList();
+        }
+    }
+
+    /** Whether a failure of the model was said: once a run, never again. */
+    private static volatile boolean failureSaid;
+
+    /** A failure of the model is the bot's no more than a miss is: said once, and the look goes on by colour. */
+    private static void modelFailed(Throwable failed) {
+        if (failureSaid) return;
+        failureSaid = true;
+        Say.warn("relit screens on colour only: the picture model failed: " + failed);
+    }
+
+    private List<Optional<Found>> relitEachOrFail(List<ImageTemplate> pictures, BufferedImage frame) {
+        List<Optional<Found>> found = new ArrayList<>(pictures.stream().map(p -> Optional.<Found>empty()).toList());
+        if (frame == null || pictures.stream().noneMatch(ShadeFit::relit)) return found;
+        Optional<Relit> finder = relit();
+        if (finder.isEmpty()) return found;
+        Tokens onFrame = tokensOf(finder.get(), frame);
+        for (int i = 0; i < pictures.size(); i++) {
+            ImageTemplate picture = pictures.get(i);
+            if (!ShadeFit.relit(picture)) continue;
+            long start = System.nanoTime();
+            Optional<Found> at = finder.get().find(picture, onFrame, frame, near(picture, frame));
+            long ms = (System.nanoTime() - start) / 1_000_000;
+            Trace.log("relit " + picture.id() + " " + at.map(f -> String.format("%.2f", f.score())).orElse("none")
+                    + " " + ms + " ms", at.map(Found::place).orElse(null));
+            found.set(i, at);
+        }
+        return found;
+    }
+
+    /** Where {@code picture} sits on {@code frame}: the middle of its cut place, scaled as places are; null for none. */
+    private static Point near(ImageTemplate picture, BufferedImage frame) {
+        return picture.place() == null ? null : scaled(picture, picture.place(), frame).center();
+    }
+
+    /**
+     * {@code rect}, in the pixels of the frame {@code picture} was cut from (its own size, else the bot's screen), in
+     * {@code frame}'s: as the matcher scales a picture's place.
+     */
+    private static Rect scaled(ImageTemplate picture, Rect rect, BufferedImage frame) {
+        Size cutFrom = picture.frame() != null ? picture.frame() : BotScreen.size().orElse(null);
+        if (cutFrom == null) return rect;
+        double sx = (double) frame.getWidth() / cutFrom.width();
+        double sy = (double) frame.getHeight() / cutFrom.height();
+        return new Rect((int) Math.round(rect.x() * sx), (int) Math.round(rect.y() * sy),
+                (int) Math.round(rect.width() * sx), (int) Math.round(rect.height() * sy));
+    }
+
+    /**
+     * The view the area's {@code box} shows by the model, when {@code of} is a relit screen's picture: the box's vectors
+     * against each view's, at one size.
+     */
+    @Override
+    public Optional<AreaSurvey.View> relitView(ImageTemplate of, BufferedImage frame, Rect box,
+                                               Map<AreaSurvey.View, BufferedImage> views) {
+        try {
+            return relitViewOrFail(of, frame, box, views);
+        } catch (RuntimeException | LinkageError failed) {
+            modelFailed(failed);
+            return Optional.empty();
+        }
+    }
+
+    private Optional<AreaSurvey.View> relitViewOrFail(ImageTemplate of, BufferedImage frame, Rect box,
+                                                      Map<AreaSurvey.View, BufferedImage> views) {
+        if (!ShadeFit.relit(of) || views.size() < 2) return Optional.empty();
+        // The box as far as it lies on the frame: a window resized since leaves part of it off.
+        int x = Math.max(0, box.x());
+        int y = Math.max(0, box.y());
+        int right = Math.min(frame.getWidth(), box.x() + box.width());
+        int bottom = Math.min(frame.getHeight(), box.y() + box.height());
+        if (right - x < box.width() / 2 || bottom - y < box.height() / 2) return Optional.empty();
+        Optional<Relit> finder = relit();
+        if (finder.isEmpty()) return Optional.empty();
+        long start = System.nanoTime();
+        Tokens shown = finder.get().view(Images.cut(frame, new Rect(x, y, right - x, bottom - y)));
+        Map<AreaSurvey.View, Tokens> each = new LinkedHashMap<>();
+        for (Map.Entry<AreaSurvey.View, BufferedImage> view : views.entrySet()) {
+            long key = sample(view.getValue());
+            Tokens kept;
+            synchronized (MODEL_LOCK) {
+                kept = VIEW_TOKENS.get(key);
+            }
+            if (kept == null) {
+                kept = finder.get().view(view.getValue());
+                synchronized (MODEL_LOCK) {
+                    VIEW_TOKENS.put(key, kept);
+                }
+            }
+            // A view of another size gives another grid: compared only at the box's.
+            if (kept.columns() == shown.columns() && kept.rows() == shown.rows()) each.put(view.getKey(), kept);
+        }
+        Optional<AreaSurvey.View> at = Relit.view(shown, each);
+        Trace.log("relit view " + at.map(v -> v.column() + "," + v.row()).orElse("none") + " "
+                + (System.nanoTime() - start) / 1_000_000 + " ms", box);
+        return at;
+    }
+
+    /** {@code image}'s size and every pixel, as one 64-bit number: a view read again keeps its vectors. */
+    private static long sample(BufferedImage image) {
+        int[] pixels = image.getRGB(0, 0, image.getWidth(), image.getHeight(), null, 0, image.getWidth());
+        long hash = 0xcbf29ce484222325L ^ ((long) image.getWidth() << 32 | image.getHeight());
+        for (int pixel : pixels) hash = (hash ^ pixel) * 0x100000001b3L;
+        return hash;
     }
 
     @Override
@@ -113,8 +321,10 @@ public final class RunReach implements Reach {
     @Override
     public List<Boolean> mayShowEach(List<ImageTemplate> pictures, BufferedImage frame) {
         double may = BotSettings.current().confidence() - ABSENT_SLACK;
-        return ImageFinder.bestMatches(pictures, new StillSource(frame)).stream()
-                .map(best -> best.isFound() && best.confidence() >= may).toList();
+        List<Optional<Found>> found = new ArrayList<>(ImageFinder.bestMatches(pictures, new StillSource(frame)).stream()
+                .map(best -> scored(best, may)).toList());
+        relitMissed(pictures, frame, found);
+        return found.stream().map(Optional::isPresent).toList();
     }
 
     @Override
@@ -146,6 +356,7 @@ public final class RunReach implements Reach {
             }
         }
         rescaled(pictures, frame, found, needs);
+        relitMissed(pictures, frame, found);
         return found;
     }
 
@@ -263,12 +474,21 @@ public final class RunReach implements Reach {
         ImageTemplate inArea = picture.at(area);
         try {
             MatchResult best = ImageFinder.bestMatchesNear(List.of(inArea), 0, new StillSource(frame)).getFirst();
-            return best.isFound() && best.confidence() >= BotSettings.current().confidence()
-                    ? Optional.of(new Found(best.rect(), best.confidence())) : Optional.empty();
+            Optional<Found> byColour = scored(best, BotSettings.current().confidence());
+            if (byColour.isPresent()) return byColour;
+            // Found by the model anywhere, kept only where its middle lies in the area.
+            Rect onFrame = scaled(picture, area, frame);
+            return relitEach(List.of(picture), frame).getFirst()
+                    .filter(at -> inside(at.place().center(), onFrame));
         } finally {
             // A copy of its own loads its pixels anew: released after the match, as native memory.
             inArea.close();
         }
+    }
+
+    private static boolean inside(Point point, Rect area) {
+        return point.x() >= area.x() && point.x() < area.x() + area.width()
+                && point.y() >= area.y() && point.y() < area.y() + area.height();
     }
 
     @Override

@@ -54,6 +54,15 @@ public final class AreaViews {
      */
     public static Optional<BufferedImage> to(Reach reach, Scrolling area, Inside in, BufferedImage frame,
                                              Map<AreaSurvey.View, BufferedImage> views) {
+        return to(reach, area, in, frame, views, null);
+    }
+
+    /**
+     * {@link #to}, for {@code of}, the picture the walk brings: an area of a relit screen's picture recognises its views
+     * by the picture model too when colour knows none ({@link Reach#relitView}).
+     */
+    public static Optional<BufferedImage> to(Reach reach, Scrolling area, Inside in, BufferedImage frame,
+                                             Map<AreaSurvey.View, BufferedImage> views, ImageTemplate of) {
         if (!in.inView() || area.scroll() == null || !area.scroll().moves()) return Optional.empty();
         AreaSurvey.View target = new AreaSurvey.View(in.column(), in.row());
         // A view whose picture is gone cannot be recognised: jumping toward it would go on blind.
@@ -64,7 +73,7 @@ public final class AreaViews {
         int most = 2 * views.size();
         int jumps = 0;
         BufferedImage now = frame;
-        Optional<AreaSurvey.View> at = which(frame, box, views);
+        Optional<AreaSurvey.View> at = which(reach, of, frame, box, views);
         while (at.isPresent()) {
             if (at.get().equals(target)) return Optional.of(now);
             if (jumps >= most) return Optional.empty();
@@ -73,7 +82,7 @@ public final class AreaViews {
             now = AreaSurvey.scrolled(reach, box.center(), jump.get(), now, box, area.axes());
             jumps++;
             if (Wait.stopped(reach)) return Optional.empty();
-            Optional<AreaSurvey.View> landed = which(now, box, views);
+            Optional<AreaSurvey.View> landed = which(reach, of, now, box, views);
             // Between two views (a jump back from the short end view): half a jump on lands near the next one.
             if (landed.isEmpty() && jump.get().drag() != null) {
                 Scroll half = Scroll.drag(jump.get().drag(), Math.max(1, jump.get().px() / 2), jump.get().time())
@@ -81,12 +90,19 @@ public final class AreaViews {
                 now = AreaSurvey.scrolled(reach, box.center(), half, now, box, area.axes());
                 jumps++;
                 if (Wait.stopped(reach)) return Optional.empty();
-                landed = which(now, box, views);
+                landed = which(reach, of, now, box, views);
             }
             if (landed.equals(at)) return Optional.empty();
             at = landed;
         }
         return Optional.empty();
+    }
+
+    /** {@link #which(BufferedImage, Rect, Map)}, else, for a relit screen's area, the picture model's view. */
+    static Optional<AreaSurvey.View> which(Reach reach, ImageTemplate of, BufferedImage frame, Rect box,
+                                           Map<AreaSurvey.View, BufferedImage> views) {
+        Optional<AreaSurvey.View> byColour = which(frame, box, views);
+        return byColour.isPresent() || of == null ? byColour : reach.relitView(of, frame, box, views);
     }
 
     /**

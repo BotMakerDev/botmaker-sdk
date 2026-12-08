@@ -5,6 +5,7 @@ package com.botmaker.sdk.internal.vision;
 
 import com.botmaker.sdk.api.geometry.Point;
 import com.botmaker.sdk.api.geometry.Rect;
+import com.botmaker.sdk.api.geometry.Size;
 import com.botmaker.sdk.api.vision.ImageTemplate;
 import com.botmaker.sdk.internal.screens.AreaSurvey;
 import com.botmaker.sdk.internal.screens.Reach;
@@ -60,7 +61,7 @@ public final class Relit {
     /** How many places of the slide are confirmed by the model. */
     static final int CANDIDATES = 3;
 
-    private final Features features;
+    private final Patches features;
     private final Function<ImageTemplate, Optional<BufferedImage>> pixels;
     private final Map<ImageTemplate, Kept> kept = new IdentityHashMap<>();
 
@@ -73,12 +74,12 @@ public final class Relit {
     }
 
     /** Pictures read from their files. */
-    public Relit(Features features) {
+    public Relit(Patches features) {
         this(features, Relit::fileImage);
     }
 
     /** Pictures read by {@code pixels}: a picture held in memory, or a test's. */
-    public Relit(Features features, Function<ImageTemplate, Optional<BufferedImage>> pixels) {
+    public Relit(Patches features, Function<ImageTemplate, Optional<BufferedImage>> pixels) {
         this.features = features;
         this.pixels = pixels;
     }
@@ -102,7 +103,9 @@ public final class Relit {
         Optional<Kept> vectors = kept(picture);
         if (vectors.isEmpty()) return Optional.empty();
         BufferedImage cut = vectors.get().image();
-        double toImage = picture.frame() == null ? 1 : (double) image.getWidth() / picture.frame().width();
+        // Cut from a frame of its own size, else of the bot's screen; at none known, as the frame is.
+        Size cutFrom = picture.frame() != null ? picture.frame() : BotScreen.size().orElse(null);
+        double toImage = cutFrom == null ? 1 : (double) image.getWidth() / cutFrom.width();
         int width = Math.max(1, (int) Math.round(cut.getWidth() * toImage));
         int height = Math.max(1, (int) Math.round(cut.getHeight() * toImage));
         double perPatchX = (double) image.getWidth() / frame.columns();
@@ -154,7 +157,9 @@ public final class Relit {
                 second = score;
             }
         }
-        return best != null && first - second >= VIEW_LEAD ? Optional.of(best) : Optional.empty();
+        // A lone view leads nothing: whatever covers the area would read as it.
+        return best != null && second > Double.NEGATIVE_INFINITY && first - second >= VIEW_LEAD
+                ? Optional.of(best) : Optional.empty();
     }
 
     /** The best mean cosine of {@code a}'s patches with {@code b}'s over shifts up to {@link #SHIFT} each way. */

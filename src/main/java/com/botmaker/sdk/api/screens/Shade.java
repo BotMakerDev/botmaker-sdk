@@ -3,6 +3,10 @@
 
 package com.botmaker.sdk.api.screens;
 
+import java.util.Arrays;
+import java.util.List;
+import java.util.Objects;
+
 /**
  * A way this game shows a button other than as it was cut, learned on the game and applied to every button: the
  * button's usual picture changed by its colour alone — {@code shown = gain × cut + offset} in each channel, 0 to 1.
@@ -17,7 +21,11 @@ package com.botmaker.sdk.api.screens;
  * {@link Kind#SCALE}, {@link Kind#SHIFT}): their {@link #geometry()} says how, in the pixels of the frame the button
  * was cut from, scaled to the frame as places are.
  *
- * @param kind      what the change looks like; for a colour change, for the reader only: the fit is what tells it
+ * <p>A {@link Kind#RELIT} shade is no change of one button: the game re-lights whole screens (a day passing), so on
+ * each of its {@link #screens()} a picture its colour misses is looked for by a picture model too, by what it shows
+ * rather than by its pixels (2026-12-09, spec {@code 2026-12-08-relit-shade-design.md}). {@code Shade.relit(Screens.HOME)}.
+ *
+ * @param kind     what the change looks like; for a colour change, for the reader only: the fit is what tells it
  * @param gain      how much of each channel of the cut shows
  * @param offset    what each channel gains on top, 0 to 1; for a {@link Kind#GLOW}, how much lighter its ring is than
  *                  the frame around it
@@ -26,14 +34,29 @@ package com.botmaker.sdk.api.screens;
  * @param cause     what makes the game show it
  * @param state     what the button means shown so; {@code Normal} for a shade the bot's input causes
  * @param geometry  how a glow, a scale or a shift moves the button; {@link Geometry#NONE} for a colour change
+ * @param screens   the screens a {@link Kind#RELIT} shade holds on; none for every other kind
  */
 public record Shade(Kind kind, Channels gain, Channels offset, double tolerance, Cause cause, ButtonState state,
-                    Geometry geometry) {
+                    Geometry geometry, List<Screen> screens) {
 
     /** How far a learned fit may stray when nothing else is said: a frame's noise and a game's soft edges. */
     public static final double TOLERANCE = 0.08;
 
+    /** A shade of one button: no screen. */
+    public Shade(Kind kind, Channels gain, Channels offset, double tolerance, Cause cause, ButtonState state,
+                 Geometry geometry) {
+        this(kind, gain, offset, tolerance, cause, state, geometry, List.of());
+    }
+
+    /** The game re-lights {@code screens}: their pictures colour misses are looked for by the picture model. */
+    public static Shade relit(Screen... screens) {
+        return new Shade(Kind.RELIT, null, null, 0, Cause.GAME, State.NORMAL, Geometry.NONE,
+                screens == null ? List.of() : Arrays.asList(screens));
+    }
+
     public Shade {
+        screens = kind != Kind.RELIT || screens == null ? List.of()
+                : screens.stream().filter(Objects::nonNull).distinct().toList();
         kind = kind == null ? Kind.DIM : kind;
         gain = gain == null ? Channels.all(1) : gain;
         offset = offset == null ? Channels.all(0) : offset;
@@ -110,7 +133,9 @@ public record Shade(Kind kind, Channels gain, Channels offset, double tolerance,
         /** Bigger or smaller, or pulsing between two sizes: matched at each learned size. */
         SCALE("scaled"),
         /** Moved off its usual place by {@link Geometry#dx()}, {@link Geometry#dy()}. */
-        SHIFT("shifted");
+        SHIFT("shifted"),
+        /** Re-lit whole: every picture of its {@link #screens()} found by what it shows when its colour misses. */
+        RELIT("relit");
 
         private final String displayName;
 

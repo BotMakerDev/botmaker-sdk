@@ -30,6 +30,13 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 - **The picture model kept in the user's cache** (2026-12-09): DINOv2-small int8 is pinned by size and sha256 and
   fetched into `<cache>/models/dinov2-small/<revision>/`, one download at a time, a bad one deleted; never in a bot.
   A run without it says so once and goes on with colour alone.
+- **A relit shade finds a re-lit screen's pictures by DINOv2** (2026-12-09): `Shade.relit(Screens.HOME)` in
+  `Sdk.shades()` names the screens the game re-lights (Home's night). On them, a picture, a button or a marker colour
+  misses is looked for by the picture model, near where it sits, with one run of the model per frame however many
+  are looked for; an area's view colour cannot tell is picked by it too; and when no screen shows by colour, the
+  relit screens' markers are looked for that way last. Colour stays first, a screen no relit shade names never runs
+  the model, and each search is one `relit <picture> <score> <ms> ms` trace line. A bot with a relit shade waits in
+  its Run window while the model is fetched, and starts on colour alone, said so, when the download failed.
 - **Surveying Home's island takes its views** (2026-12-08): a survey of a game's parallax area took one view and
   stopped. A jump is now half the box, dragged slowly and centred on it, so it neither ends off the screen nor flings
   the camera on; a jump counts as moved when most of the box changed, even where the fixed HUD hides the shift; and

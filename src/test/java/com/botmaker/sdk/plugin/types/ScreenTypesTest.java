@@ -32,6 +32,7 @@ import com.botmaker.sdk.api.screens.ScreenVariant;
 import com.botmaker.sdk.plugin.SdkPlugin;
 import com.botmaker.sdk.plugin.assist.ScreenEdits;
 import com.botmaker.sdk.api.screens.Scroll;
+import com.botmaker.sdk.api.screens.Screen;
 import com.botmaker.sdk.api.screens.Setup;
 import com.botmaker.sdk.api.screens.TextField;
 import com.botmaker.sdk.api.screens.Typing;
@@ -66,6 +67,7 @@ import java.util.function.BooleanSupplier;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -722,6 +724,25 @@ class ScreenTypesTest {
         assertEquals(Shades.none(), roundTrip(ScreenTypes.SHADES_SHAPE, Shades.none()));
         assertTrue(new SdkPlugin().componentTypes().containsAll(List.of(ScreenTypes.SHADES_SHAPE,
                 ScreenTypes.SHADE_SHAPE, ScreenTypes.CHANNELS_SHAPE, ScreenTypes.GEOMETRY_SHAPE)));
+    }
+
+    @Test
+    void aRelitShadeIsWrittenAsTheScreensItNames() {
+        Screen home = new Screen() {
+            @Override
+            public Setup setup() {
+                return Setup.named("Home");
+            }
+        };
+        Shade relit = Shade.relit(home);
+        Shade dim = new Shade(Shade.Kind.DIM, Shade.Channels.all(0.45), Shade.Channels.all(0), 0.08, Shade.Cause.GAME,
+                State.DISABLED, Shade.Geometry.NONE);
+        List<ComponentType<Shade>> both = List.of(ScreenTypes.RELIT_SHAPE, ScreenTypes.SHADE_SHAPE);
+        assertSame(ScreenTypes.RELIT_SHAPE, ComponentType.writer(both, relit), "written by its short form");
+        assertSame(ScreenTypes.SHADE_SHAPE, ComponentType.writer(both, dim));
+        assertEquals(relit, roundTrip(ScreenTypes.RELIT_SHAPE, relit));
+        assertEquals(dim, roundTrip(ScreenTypes.SHADE_SHAPE, dim), "a learned shade names no screen");
+        assertTrue(new SdkPlugin().componentTypes().contains(ScreenTypes.RELIT_SHAPE));
     }
 
     @Test

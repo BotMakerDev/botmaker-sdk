@@ -6,7 +6,11 @@ package com.botmaker.sdk.internal.screens;
 import com.botmaker.sdk.api.geometry.Point;
 import com.botmaker.sdk.api.geometry.Rect;
 import com.botmaker.sdk.api.geometry.Size;
+import com.botmaker.sdk.api.screens.Button;
 import com.botmaker.sdk.api.screens.ButtonState;
+import com.botmaker.sdk.api.screens.Input;
+import com.botmaker.sdk.api.screens.Mark;
+import com.botmaker.sdk.api.screens.Screen;
 import com.botmaker.sdk.api.screens.Shade;
 import com.botmaker.sdk.api.screens.Shades;
 import com.botmaker.sdk.api.vision.ImageTemplate;
@@ -24,6 +28,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Collections;
 import java.util.EnumSet;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -59,8 +64,20 @@ public final class ShadeFit {
      */
     private static final int KEPT = 512;
 
-    /** The run's learned shades, as {@code Sdk.shades()} says, handed over by the run before the first look. */
+    /**
+     * The run's learned shades of a button, as {@code Sdk.shades()} says, handed over by the run before the first look;
+     * a relit shade is none of them.
+     */
     private static volatile List<Shade> learned = List.of();
+
+    /**
+     * The screens the run's relit shades hold on, and the ids of the pictures they show, read once first asked about
+     * (null until then): one value, so a look never pairs one run's screens with another's pictures.
+     */
+    private record Relit(List<Screen> screens, Set<String> pictures) {
+    }
+
+    private static volatile Relit relit = new Relit(List.of(), Set.of());
 
     /**
      * Where the run's own input last was, run-wide since each call makes its reach: a shade the bot's input causes
@@ -84,8 +101,61 @@ public final class ShadeFit {
 
     /** Takes the bot's shades, as the run hands them over; a new run starts with no input seen. */
     public static void use(Shades shades) {
-        learned = shades == null ? List.of() : shades.list();
+        List<Shade> all = shades == null ? List.of() : shades.list();
+        learned = all.stream().filter(shade -> shade.kind() != Shade.Kind.RELIT).toList();
+        List<Screen> screens = all.stream().filter(shade -> shade.kind() == Shade.Kind.RELIT)
+                .flatMap(shade -> shade.screens().stream()).distinct().toList();
+        relit = new Relit(screens, screens.isEmpty() ? Set.of() : null);
         pointer = null;
+    }
+
+    /** Whether a learned relit shade names {@code screen}. */
+    public static boolean relitOn(Screen screen) {
+        return relit.screens().stream().anyMatch(named -> named == screen);
+    }
+
+    /** Whether any learned relit shade names a screen: else the picture model is never asked. */
+    public static boolean anyRelit() {
+        return !relit.screens().isEmpty();
+    }
+
+    /**
+     * Whether {@code picture} is one a relit screen shows: a marker of it (not one it never shows), or the usual
+     * picture of one of its inputs or marks. Only those are looked for by the picture model when colour misses. A
+     * button's other looks are not: to the model a greyed look is its usual one, so it would tell no state.
+     */
+    public static boolean relit(ImageTemplate picture) {
+        Relit now = relit;
+        if (picture == null || now.screens().isEmpty()) return false;
+        if (now.pictures() == null) {
+            Relit read = new Relit(now.screens(), pictures(now.screens()));
+            // Kept only if no other run's shades came meanwhile.
+            synchronized (ShadeFit.class) {
+                if (relit == now) relit = read;
+            }
+            now = read;
+        }
+        return now.pictures().contains(picture.id());
+    }
+
+    private static Set<String> pictures(List<Screen> screens) {
+        Set<String> ids = new HashSet<>();
+        for (Screen screen : screens) {
+            try {
+                MapScreen read = MapScreen.of(screen);
+                Markers markers = Markers.of(read);
+                Set<String> absent = new HashSet<>();
+                markers.absent().forEach(p -> absent.add(p.id()));
+                markers.pictures().stream().map(ImageTemplate::id).filter(id -> !absent.contains(id)).forEach(ids::add);
+                for (Input input : read.inputs().values()) {
+                    if (input instanceof Button button && button.picture() != null) ids.add(button.picture().id());
+                }
+                for (Mark mark : read.marks().values()) if (mark.picture() != null) ids.add(mark.picture().id());
+            } catch (RuntimeException failed) {
+                // A setup that throws is said where the map is read; its screen is looked for by colour only.
+            }
+        }
+        return Set.copyOf(ids);
     }
 
     /** The bot's own input went to {@code where}. */
@@ -277,7 +347,8 @@ public final class ShadeFit {
         Shade best = null;
         double nearest = 0;
         for (Shade shade : shades) {
-            if (!causes.contains(shade.cause())) continue;
+            // A relit shade changes no button's colour: it never names a fit.
+            if (!causes.contains(shade.cause()) || shade.kind() == Shade.Kind.RELIT) continue;
             OptionalDouble far = distance.apply(shade);
             if (far.isEmpty()) continue;
             if (best == null || rank(shade) < rank(best)
