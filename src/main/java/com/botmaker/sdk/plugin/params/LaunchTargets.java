@@ -67,15 +67,20 @@ public final class LaunchTargets {
         return spec == null ? null : LaunchSpec.parse(spec);
     }
 
-    /** The instance the bot's {@code place()} names, or empty when it names none or no Android place. */
+    /**
+     * The instance the bot's {@code place()} names, its kept device for a state-keeping bot ({@link KeptPlace}), or
+     * empty when it names none or no Android place.
+     */
     public static Optional<String> placeInstance(StudioServices services) {
-        return ParamSlot.open(services, SdkValues.PLACE).flatMap(ctx -> {
+        Place given = ParamSlot.open(services, SdkValues.PLACE).flatMap(ctx -> {
             try {
                 return ctx.value(Place.class);
             } catch (RuntimeException unreadable) {
-                return Optional.empty();
+                return Optional.<Place>empty();
             }
-        }).filter(Place::namesAndroid).map(Place::name);
+        }).orElse(null);
+        return KeptPlace.of(services, given).or(() -> Optional.ofNullable(given))
+                .filter(Place::namesAndroid).map(Place::name);
     }
 
     /** The run property {@link #current} reads first, which a launch target's first write clears. */
