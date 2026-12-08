@@ -7,16 +7,21 @@ import com.botmaker.sdk.api.screens.Area;
 import com.botmaker.sdk.plugin.map.ScreenCanvas.Box;
 import com.botmaker.sdk.plugin.map.ShotLayers.Custom;
 import com.botmaker.sdk.plugin.map.ShotLayers.Markers;
+import com.botmaker.sdk.plugin.map.ShotLayers.OfGroup;
 import javafx.scene.Node;
+import javafx.scene.layout.Pane;
+import javafx.scene.shape.Circle;
 import javafx.scene.shape.Line;
 import javafx.scene.shape.Rectangle;
 import javafx.scene.text.Text;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.Set;
 
 import static com.botmaker.sdk.internal.screens.MapFixtures.picture;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -62,6 +67,32 @@ class ShotDrawingTest {
             assertTrue(node.getStyleClass().contains("screen-shot-marker"));
             assertEquals(new Markers(), node.getProperties().get(ShotLayers.Layer.class));
         });
+    }
+
+    @Test
+    void aSpotIsACircle() {
+        List<Node> drawn = ScreenCanvas.spotOn(new Box(10, 10, 20, 20), new Box(50, 10, 2, 2));
+        Circle spot = assertInstanceOf(Circle.class, drawn.getFirst());
+        assertEquals(List.of(51.0, 11.0), List.of(spot.getCenterX(), spot.getCenterY()), "at its press point");
+        assertTrue(spot.getRadius() >= 4, "at least 8 px across, however small its place");
+        assertTrue(spot.getStyleClass().contains("screen-shot-custom"));
+        Line line = assertInstanceOf(Line.class, drawn.get(1));
+        assertEquals(List.of(51.0, 11.0, 20.0, 20.0),
+                List.of(line.getStartX(), line.getStartY(), line.getEndX(), line.getEndY()));
+        drawn.forEach(node -> assertEquals(new Custom(), node.getProperties().get(ShotLayers.Layer.class)));
+    }
+
+    @Test
+    void aMarkerUnderAnInputIsNotBoxedTwice() {
+        Node marker = ShotLegend.under(ScreenCanvas.markerOn(new Box(10, 10, 40, 20)).getFirst(),
+                new OfGroup("NAV_BAR"));
+        Pane shot = new Pane(marker);
+        ShotLegend.apply(shot, Set.of());
+        assertFalse(marker.isVisible(), "the nav bar's box shows it");
+        ShotLegend.apply(shot, Set.of(new OfGroup("NAV_BAR")));
+        assertTrue(marker.isVisible(), "the nav bar unticked, the marker shows alone");
+        ShotLegend.apply(shot, Set.of(new OfGroup("NAV_BAR"), new Markers()));
+        assertFalse(marker.isVisible(), "with its own layer");
     }
 
     @Test

@@ -53,9 +53,28 @@ final class ShotLegend {
         changed.run();
     }
 
-    /** Every node under {@code drawn} tagged with a layer: invisible when its layer is {@code hidden}, else visible. */
+    /** What {@link #under} tags a node with: the layer of the input boxed over it, which shows it while shown. */
+    private record Under(Layer input) {}
+
+    /**
+     * {@code node}, a marker an input is boxed on at the same place: drawn only while that input's {@code layer} is
+     * hidden, so the input's box shows both and the marker is never boxed twice, yet shows with its own layer alone.
+     */
+    static <N extends Node> N under(N node, Layer layer) {
+        node.getProperties().put(Under.class, new Under(layer));
+        return node;
+    }
+
+    /**
+     * Every node under {@code drawn} tagged with a layer: invisible when its layer is {@code hidden}, else visible;
+     * one {@link #under} an input's layer is visible only while that layer is hidden too.
+     */
     static void apply(Node drawn, Set<Layer> hidden) {
-        if (drawn.getProperties().get(Layer.class) instanceof Layer layer) drawn.setVisible(!hidden.contains(layer));
+        if (drawn.getProperties().get(Layer.class) instanceof Layer layer) {
+            boolean covered = drawn.getProperties().get(Under.class) instanceof Under under
+                    && !hidden.contains(under.input());
+            drawn.setVisible(!hidden.contains(layer) && !covered);
+        }
         // A strip's members are its content, a child of its skin only once shown.
         if (drawn instanceof ScrollPane scroll) {
             if (scroll.getContent() != null) apply(scroll.getContent(), hidden);

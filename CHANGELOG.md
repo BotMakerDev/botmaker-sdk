@@ -23,6 +23,11 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
   group's box (the nav bar's home, a back button) goes where a walk pressing it lands, the screen it opens or the
   one it closes back to; a right-click picks it, and it stays picked on every other screen showing it. Its panel
   says whose part it is and on which screens.
+- **🗺 boxes that read right** (2026-12-08, plan `2026-12-08-board-parts.md`): a spot is a dashed circle at its
+  press point, at least 8 px across, still tied to its ⚓. A marker on a screen's shot is a white and black double
+  line, a colour no layer uses (the live board's markers keep theirs). A marker whose picture an input is boxed on
+  at the same place is drawn once, as the input, whose tooltip says it is also the marker; unticking that input's
+  layer in the legend shows the marker alone.
 - **🗺 one inspector edits a group's part** (2026-12-08, plan `2026-12-08-board-parts.md`): a picked group part
   shows what it does, how it is pressed and its looks, and each change is written to the group, for every screen
   showing it, in one step ↶ undoes. A group written by hand is shown read-only, with the reason. Typing, drag,

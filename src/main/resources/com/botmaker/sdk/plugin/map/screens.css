@@ -2,6 +2,8 @@
  * 🗺 Screens' look (ScreenMap, ScreenCanvas, ScreenPanel). Every colour resolves a -bm-* token the host's theme
  * publishes on the scene root, so the map follows the editor into a dark theme without this file knowing what the
  * themes are. A state is said by a colour and a word both: the pill names it, so no one must read the colour alone.
+ * The exceptions are the colours drawn over a game's shot (each layer's, the markers'): the shot is the game's, the
+ * same in either theme, so they are fixed.
  */
 
 .screen-map {
@@ -13,6 +15,13 @@
     -bm-screen-plain: -bm-muted;
     -bm-screen-here: -bm-accent;
     -bm-screen-marker: -bm-cat-vision;
+    /*
+     * A marker on a screen's shot: white, a colour of no layer (unlike the own teal, the six group colours and the
+     * custom purple), its inner line black. Drawn over the game's shot, which no theme changes, it is the same in
+     * light and dark, like the layer colours below (spec 2026-12-08-board-parts).
+     */
+    -bm-shot-marker: #ffffff;
+    -bm-shot-marker-inner: #000000;
     -bm-screen-area: -bm-cat-variables;
     /* A see-through grey lightens a dark shot and darkens a light one alike, in either theme. */
     -bm-screen-box-hover: rgba(128, 128, 128, 0.3);
@@ -209,6 +218,22 @@
     -fx-fill: transparent;
     -fx-stroke: -bm-screen-marker;
     -fx-stroke-width: 2;
+}
+
+/* On a screen's shot, a white line and a black one inside it: it reads on a bright shot and a dark one alike. */
+.screen-shot-marker {
+    -fx-stroke: -bm-shot-marker;
+}
+
+.screen-shot-marker-inner {
+    -fx-stroke: -bm-shot-marker-inner;
+}
+
+/* The legend's swatch of the markers, on the board's bar in either theme: white edged in black. */
+.screen-shot-swatch.screen-shot-marker {
+    -fx-fill: -bm-shot-marker;
+    -fx-stroke: -bm-shot-marker-inner;
+    -fx-stroke-width: 1;
 }
 
 .screen-live-marker {
