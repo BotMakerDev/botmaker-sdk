@@ -11,7 +11,9 @@ import com.botmaker.sdk.internal.screens.PartKey;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * The layers a screen's shot draws its boxes on (spec {@code 2026-12-08-board-legend-design.md}): colour says whose a
@@ -66,9 +68,36 @@ final class ShotLayers {
         return Input.buttonOf(input) instanceof Button button && button.beside() != null && button.grid() == null;
     }
 
-    /** The layer {@code input} is on in {@code screen}: one of its groups', else its own. */
-    static Layer layerOf(MapScreen screen, Input input) {
-        return screen.keyOf(input).flatMap(PartKey::group).<Layer>map(OfGroup::new).orElse(new Own());
+    /**
+     * The layer of each of {@code screen}'s group inputs, by its row's field ({@link ScreenCards#groupRows}): its key,
+     * {@code NAV_BAR.home}.
+     */
+    static Map<String, Layer> groupLayers(MapScreen screen) {
+        Map<String, Layer> layers = new LinkedHashMap<>();
+        for (PartKey key : screen.allInputs().keySet()) {
+            if (key instanceof PartKey.OfGroup part) layers.put(part.toString(), new OfGroup(part.constant()));
+        }
+        return layers;
+    }
+
+    /** A readout a shot draws, called {@code label}: its field, or its group's name and its field. */
+    record Measured(String label, Readout readout) {}
+
+    /**
+     * The readouts {@code constant}'s shot draws as custom data: its own, then its groups', each measured from an
+     * area; an element's, read from no area, is not drawn.
+     */
+    static List<Measured> readouts(ScreenGraph graph, String constant) {
+        MapScreen screen = graph.screens().get(constant);
+        if (screen == null) return List.of();
+        List<Measured> all = new ArrayList<>();
+        screen.readouts().forEach((field, readout) -> all.add(new Measured(field, readout)));
+        screen.groupParts().forEach((key, part) -> {
+            if (part instanceof Readout readout) {
+                all.add(new Measured(graph.groupShown(key.constant()) + "'s " + key.field(), readout));
+            }
+        });
+        return all.stream().filter(m -> m.readout().area() != null).toList();
     }
 
     /** What the legend calls {@code layer} on {@code constant}'s shot. */

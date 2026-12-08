@@ -16,9 +16,11 @@ import com.botmaker.plugin.toolkit.graph.Routes;
 import com.botmaker.sdk.api.geometry.Point;
 import com.botmaker.sdk.api.geometry.Rect;
 import com.botmaker.sdk.api.geometry.Size;
+import com.botmaker.sdk.api.screens.Area;
 import com.botmaker.sdk.api.screens.Button;
 import com.botmaker.sdk.api.screens.Input;
 import com.botmaker.sdk.internal.screens.MapScreen;
+import com.botmaker.sdk.internal.screens.ScreenGraph;
 import com.botmaker.sdk.internal.screens.ScreenGraph.Presence;
 import com.botmaker.sdk.plugin.assist.ElementSaves;
 import com.botmaker.sdk.plugin.assist.MapAudit.Audit;
@@ -29,6 +31,10 @@ import com.botmaker.sdk.plugin.map.ScreenCards.Card;
 import com.botmaker.sdk.plugin.map.ScreenCards.Link;
 import com.botmaker.sdk.plugin.map.ScreenCards.Row;
 import com.botmaker.sdk.plugin.map.ScreenCards.Strip;
+import com.botmaker.sdk.plugin.map.ShotLayers.Custom;
+import com.botmaker.sdk.plugin.map.ShotLayers.Layer;
+import com.botmaker.sdk.plugin.map.ShotLayers.Markers;
+import com.botmaker.sdk.plugin.map.ShotLayers.Own;
 import com.botmaker.sdk.plugin.pictures.FrameCut;
 import com.botmaker.sdk.plugin.pictures.FrameViews;
 import com.botmaker.sdk.plugin.pictures.TemplateLibrary;
@@ -40,6 +46,7 @@ import javafx.css.PseudoClass;
 import javafx.geometry.Bounds;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
+import javafx.geometry.VPos;
 import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.control.ContextMenu;
@@ -60,7 +67,9 @@ import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.scene.shape.Arc;
 import javafx.scene.shape.ArcType;
+import javafx.scene.shape.Line;
 import javafx.scene.shape.Rectangle;
+import javafx.scene.text.Text;
 import javafx.util.Duration;
 
 import java.io.IOException;
@@ -68,10 +77,12 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Deque;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -959,6 +970,64 @@ final class ScreenCanvas {
                 spot.width() / fine, spot.height() / fine)).toList();
     }
 
+    /** Where {@code area} is while its anchor is boxed {@code anchor}: offsets and size in the anchor's own size. */
+    static Box placeOn(Area area, Box anchor) {
+        return new Box(anchor.x() + area.offsetX() * anchor.width(), anchor.y() + area.offsetY() * anchor.height(),
+                Math.max(4, area.sizeX() * anchor.width()), Math.max(4, area.sizeY() * anchor.height()));
+    }
+
+    /** {@code node} drawn on {@code layer}: the legend shows and hides it by it. */
+    static <N extends Node> N onLayer(N node, Layer layer) {
+        node.getProperties().put(Layer.class, layer);
+        return node;
+    }
+
+    /**
+     * Custom data boxed {@code custom}, dashed, and a dotted line from its centre to the centre of {@code anchor}, the
+     * picture it is measured from; the line takes no mouse, the box its caller's tooltip.
+     */
+    static List<Node> customOn(Box anchor, Box custom) {
+        Rectangle box = new Rectangle(custom.x(), custom.y(), custom.width(), custom.height());
+        box.getStyleClass().add("screen-shot-custom");
+        Line line = new Line(custom.x() + custom.width() / 2, custom.y() + custom.height() / 2,
+                anchor.x() + anchor.width() / 2, anchor.y() + anchor.height() / 2);
+        line.getStyleClass().add("screen-shot-anchor-line");
+        line.setMouseTransparent(true);
+        return List.of(onLayer(box, new Custom()), onLayer(line, new Custom()));
+    }
+
+    /** {@link #customOn}, its box hovered for {@code tip}. */
+    private static List<Node> customOn(Box anchor, Box custom, String tip) {
+        List<Node> drawn = customOn(anchor, custom);
+        Tooltip.install(drawn.getFirst(), new Tooltip(tip));
+        return drawn;
+    }
+
+    /**
+     * The ⚓ in {@code anchor}'s top right corner, inside it so an anchor on the shot's edge keeps it on the shot:
+     * custom data is measured from this picture.
+     */
+    static Node anchorMark(Box anchor) {
+        Text mark = new Text(Math.max(anchor.x(), anchor.x() + anchor.width() - 10), anchor.y() + 1, "⚓");
+        mark.setTextOrigin(VPos.TOP);
+        mark.getStyleClass().add("screen-shot-anchor");
+        mark.setMouseTransparent(true);
+        return onLayer(mark, new Custom());
+    }
+
+    /** A marker boxed {@code at}: a double line, the second 3 pixels in, never clicked. */
+    static List<Node> markerOn(Box at) {
+        double in = 3;
+        Rectangle outer = new Rectangle(at.x(), at.y(), at.width(), at.height());
+        Rectangle inner = new Rectangle(at.x() + in, at.y() + in, Math.max(1, at.width() - 2 * in),
+                Math.max(1, at.height() - 2 * in));
+        return List.of(outer, inner).stream().<Node>map(box -> {
+            box.getStyleClass().add("screen-shot-marker");
+            box.setMouseTransparent(true);
+            return onLayer(box, new Markers());
+        }).toList();
+    }
+
     /**
      * {@link #shot} with each of {@code rows} boxed where it is pressed ({@link #pressed}), its picture found on the
      * shot ({@code audit}), else, before the audit is made or for a picture it has not checked, where it was cut
@@ -968,15 +1037,22 @@ final class ScreenCanvas {
      * listed under it. A member of one of {@code strips} is drawn in its strip instead, every member of the list in
      * it, over the place the list sits. {@code onShot} runs on a click elsewhere on the shot (null: none). The input
      * whose field is {@code picked} is drawn picked (null: none). Each of {@code markers} (picture ids) is boxed in
-     * the markers' colour, under the inputs and not clickable.
+     * the markers' double line, under the inputs and not clickable.
+     * <p>
+     * Each box is drawn in its owner's colour ({@link ShotLayers}): the screen's own rows, then its groups' parts
+     * ({@link ScreenCards#groupRows}), which are hovered only, never clicked, as they are the group's. Custom data, a
+     * spot or a readout, is dashed and tied by a dotted line to the picture it is measured from, which carries ⚓.
+     * Every node drawn carries its layer, which the legend shows and hides it by.
      */
-    Optional<Node> shotWithInputs(String constant, MapScreen screen, double width, List<Row> rows,
+    Optional<Node> shotWithInputs(String constant, ScreenGraph map, double width, List<Row> rows,
                                   List<String> markers, List<Strip> strips, Map<String, FrameCut> cuts, Audit audit,
                                   String picked, Consumer<Row> onGo, Consumer<Row> onPick, Runnable onShot) {
+        MapScreen screen = map.screens().get(constant);
         BiConsumer<Row, MouseEvent> clicked = (row, e) -> {
             (e.getButton() == MouseButton.SECONDARY ? onPick : onGo).accept(row);
             e.consume();
         };
+        List<Row> groupRows = ScreenCards.groupRows(map, constant);
         int shotWidth = resources == null ? 0 : ScreenShots.size(shotFile(constant)).width();
         // One read: the shot and its boxes are of the same file, rewritten meanwhile or not.
         return image(constant, width, false).map(image -> {
@@ -997,25 +1073,39 @@ final class ScreenCanvas {
             for (AreaScroll.Drawn area : areas) {
                 Box areaBox = boxOn(area.box(), shotWidth, shotHeight, width, height);
                 areaBoxes.put(area.field(), areaBox);
-                boxes.getChildren().add(AreaScroll.node(area, areaBox, picked, clicked));
+                boxes.getChildren().add(onLayer(AreaScroll.node(area, areaBox, picked, clicked), new Own()));
             }
             AreaScroll.passWheel(boxes);
             // A part seen inside a surveyed area but not placed in it (saved before the survey): listed, never boxed
             // still over content that scrolls under it.
             Map<String, FlowPane> unplaced = new LinkedHashMap<>();
-            for (String marker : markers) {
-                Optional<Spot> spot = audit == null ? Optional.empty() : audit.of(marker);
-                Optional<Box> at = spot.isPresent() && spot.get().at() != null && shotWidth > 0 && shotHeight > 0
+            // Where a picture is on the shot: found there by the audit, else where it was cut; nowhere when the audit
+            // found it missing.
+            Function<String, Optional<Box>> found = picture -> {
+                Optional<Spot> spot = audit == null ? Optional.empty() : audit.of(picture);
+                if (spot.isPresent() && spot.get().where() == Where.MISSING) return Optional.empty();
+                return spot.isPresent() && spot.get().at() != null && shotWidth > 0 && shotHeight > 0
                         ? Optional.of(boxOn(spot.get().at(), shotWidth, shotHeight, width, height))
-                        : cutBox(cuts.get(marker), shotWidth, shotHeight, width, height);
-                at.ifPresent(b -> {
-                    Rectangle box = new Rectangle(b.x(), b.y(), b.width(), b.height());
-                    box.getStyleClass().add("screen-shot-marker");
-                    box.setMouseTransparent(true);
-                    boxes.getChildren().add(box);
-                });
+                        : cutBox(cuts.get(picture), shotWidth, shotHeight, width, height);
+            };
+            for (String marker : markers) found.apply(marker).ifPresent(b -> boxes.getChildren().addAll(markerOn(b)));
+            // Each picture custom data is measured from carries one ⚓, however many hang on it.
+            Set<String> anchored = new HashSet<>();
+            // A row's layer by its key, never by its input: an own field may hold a group's very part.
+            Map<Row, Layer> layers = new LinkedHashMap<>();
+            rows.forEach(row -> layers.put(row, new Own()));
+            Set<Input> ownInputs = Collections.newSetFromMap(new IdentityHashMap<>());
+            rows.forEach(row -> ownInputs.add(row.input()));
+            Map<String, Layer> groupOf = ShotLayers.groupLayers(screen);
+            for (Row row : groupRows) {
+                // Drawn once, as the screen's own.
+                if (!ownInputs.contains(row.input())) layers.put(row, groupOf.get(row.field()));
             }
-            for (Row row : rows) {
+            for (Map.Entry<Row, Layer> entry : layers.entrySet()) {
+                Row row = entry.getKey();
+                Layer layer = entry.getValue();
+                // A group's part is the group's: hovered here, changed on the group.
+                boolean own = layer instanceof Own;
                 if (row.picture() == null || drawn.stream().anyMatch(s -> s.has(row)) || AreaScroll.inOne(areas, row)) {
                     continue;
                 }
@@ -1026,7 +1116,7 @@ final class ScreenCanvas {
                     Tooltip.install(gone, new Tooltip(row.label() + ": its picture is not on this shot"
                             + (spot.get().area() != null ? "; it is scrolled out of its list."
                             : spot.get().sure() ? "." : "; it comes and goes, or is another look.")));
-                    gone.setOnMouseClicked(e -> clicked.accept(row, e));
+                    if (own) gone.setOnMouseClicked(e -> clicked.accept(row, e));
                     missing.getChildren().add(gone);
                     continue;
                 }
@@ -1047,7 +1137,7 @@ final class ScreenCanvas {
                     loose.getStyleClass().addAll("screen-shot-missing", "screen-shot-open");
                     Tooltip.install(loose, new Tooltip(row.label() + ": inside " + inArea.get() + " but not placed in "
                             + "its content, so a run does not scroll to it. Save it again to place it."));
-                    loose.setOnMouseClicked(e -> clicked.accept(row, e));
+                    if (own) loose.setOnMouseClicked(e -> clicked.accept(row, e));
                     unplaced.computeIfAbsent(inArea.get(), k -> new FlowPane(6, 4)).getChildren().add(loose);
                     continue;
                 }
@@ -1058,20 +1148,53 @@ final class ScreenCanvas {
                             : spot.get().dx() + "," + spot.get().dy() + " px from its place") + ": its picture's place "
                             + "is elsewhere.";
                 }
+                String style = ShotLayers.style(map, layer);
+                if (!ShotLayers.isSpot(row.input())) {
+                    for (Box place : places) {
+                        boxes.getChildren().add(onLayer(rowBox(place, row, style, away, tip, picked,
+                                own ? clicked : null), layer));
+                    }
+                    continue;
+                }
+                // A spot: its picture is the anchor, outlined once in its owner's colour and never clicked (a button
+                // on that picture keeps its own box), and each place pressed beside it custom data tied to it.
+                if (anchored.add(row.picture())) {
+                    Rectangle anchor = new Rectangle(at.x(), at.y(), at.width(), at.height());
+                    anchor.getStyleClass().addAll("screen-shot-box", style);
+                    if (away) anchor.getStyleClass().add("screen-shot-box-away");
+                    anchor.setMouseTransparent(true);
+                    boxes.getChildren().addAll(onLayer(anchor, layer), anchorMark(at));
+                }
                 for (Box place : places) {
-                    Rectangle box = new Rectangle(place.x(), place.y(), place.width(), place.height());
-                    box.getStyleClass().addAll("screen-shot-box", "screen-shot-box-" + row.state().name()
-                            .toLowerCase(Locale.ROOT));
-                    if (away) box.getStyleClass().add("screen-shot-box-away");
-                    pickable(box, row.field(), "screen-shot-box-picked", picked);
-                    Tooltip.install(box, new Tooltip(tip));
-                    box.setOnMouseClicked(e -> clicked.accept(row, e));
-                    boxes.getChildren().add(box);
+                    List<Node> custom = customOn(at, place, row.label() + ": custom data, pressed beside "
+                            + row.picture());
+                    Node spotBox = custom.getFirst();
+                    pickable(spotBox, row.field(), "screen-shot-box-picked", picked);
+                    if (own) spotBox.setOnMouseClicked(e -> clicked.accept(row, e));
+                    boxes.getChildren().addAll(custom);
                 }
             }
+            for (ShotLayers.Measured readout : ShotLayers.readouts(map, constant)) {
+                Area area = readout.readout().area();
+                String tip = readout.label() + ": custom data, reads " + readout.readout().label() + ", measured from ";
+                if (area.isOfFrame()) {
+                    if (shotWidth <= 0 || shotHeight <= 0) continue;
+                    // Measured from the frame: no picture to tie it to.
+                    Box frame = boxOn(new Rect(0, 0, shotWidth, (int) Math.round(shotHeight)), shotWidth, shotHeight,
+                            width, height);
+                    boxes.getChildren().add(customOn(frame, placeOn(area, frame), tip + "the frame").getFirst());
+                    continue;
+                }
+                String anchor = area.anchor().id();
+                // An anchor found nowhere places nothing.
+                found.apply(anchor).ifPresent(at -> {
+                    boxes.getChildren().addAll(customOn(at, placeOn(area, at), tip + anchor));
+                    if (anchored.add(anchor)) boxes.getChildren().add(anchorMark(at));
+                });
+            }
             for (Strip strip : drawn) {
-                boxes.getChildren().add(strip(strip, boxOn(strip.place(), shotWidth, shotHeight, width, height),
-                        picked, clicked));
+                boxes.getChildren().add(onLayer(strip(strip, boxOn(strip.place(), shotWidth, shotHeight, width,
+                        height), picked, clicked), new Own()));
             }
             StackPane layered = new StackPane(shot, boxes);
             layered.setMaxSize(width, height);
@@ -1088,6 +1211,23 @@ final class ScreenCanvas {
                     list, width)));
             return shotAndMissing;
         });
+    }
+
+    /**
+     * {@code row}'s box at {@code place}, in its owner's {@code style} and dimmed by its state, dashed when
+     * {@code away}, hovered for {@code tip}; clicked to {@code clicked}, or never when null (a group's part).
+     */
+    private static Rectangle rowBox(Box place, Row row, String style, boolean away, String tip, String picked,
+                                    BiConsumer<Row, MouseEvent> clicked) {
+        Rectangle box = new Rectangle(place.x(), place.y(), place.width(), place.height());
+        box.getStyleClass().addAll("screen-shot-box", style, "screen-shot-box-" + row.state().name()
+                .toLowerCase(Locale.ROOT));
+        if (away) box.getStyleClass().add("screen-shot-box-away");
+        pickable(box, row.field(), "screen-shot-box-picked", picked);
+        Tooltip.install(box, new Tooltip(tip));
+        if (clicked != null) box.setOnMouseClicked(e -> clicked.accept(row, e));
+        else box.getStyleClass().add("screen-shot-box-hovered");
+        return box;
     }
 
     /** {@code list} under the shot, headed {@code title}, no wider than {@code width}. */

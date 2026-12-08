@@ -303,7 +303,7 @@ final class ScreenPanel {
 
     /** {@code constant}'s files' times, on any thread: a handful of stats. */
     private Written written(ScreenGraph of, String constant) {
-        return new Written(constant, canvas.shotTime(constant), of.pictures(constant).stream()
+        return new Written(constant, canvas.shotTime(constant), of.shownPictures(constant).stream()
                 .map(canvas::pictureTime).toList());
     }
 
@@ -395,7 +395,7 @@ final class ScreenPanel {
         board.wholePage(graph.screen(constant).map(s -> s.setup().route() != null).orElse(false));
         // The input picked when it is drawn: a pick since restyles the drawing, and a zoom draws it picked.
         board.show(constant, graph.shown(constant), shown, width -> canvas.shotWithInputs(constant,
-                graph.screens().get(constant), width, rows,
+                graph, width, rows,
                 markers, strips, cuts, audit, picked, row -> go(constant, row), row -> picked(row), null));
         board.repick(picked);
     }
@@ -520,7 +520,7 @@ final class ScreenPanel {
         List<Long> times = written != null && written.constant().equals(constant) ? written.pictures() : List.of();
         Cuts kept = cutsRead.get(constant);
         if (kept != null && kept.times().equals(times)) return kept.cuts();
-        Map<String, FrameCut> cuts = TemplateUses.cuts(services.pluginValues(), graph.pictures(constant));
+        Map<String, FrameCut> cuts = TemplateUses.cuts(services.pluginValues(), graph.shownPictures(constant));
         cutsRead.put(constant, new Cuts(times, cuts));
         return cuts;
     }

@@ -120,15 +120,62 @@
     -fx-stroke: -bm-screen-plain;
 }
 
+/*
+ * Colour says whose a box is (spec 2026-12-08-board-legend-design.md): the screen's own, or one group's, each group
+ * keeping its colour on every screen. Declared after the states, so the owner's colour wins; a box never tried or
+ * locked is dimmed instead.
+ */
+.screen-shot-own { -fx-stroke: #2ee6c8; }
+.screen-shot-group-0 { -fx-stroke: #ffb020; }
+.screen-shot-group-1 { -fx-stroke: #4da3ff; }
+.screen-shot-group-2 { -fx-stroke: #ff5d8f; }
+.screen-shot-group-3 { -fx-stroke: #9be15d; }
+.screen-shot-group-4 { -fx-stroke: #ff7a45; }
+.screen-shot-group-5 { -fx-stroke: #b8b8ff; }
+
+.screen-shot-box-never,
+.screen-shot-box-locked {
+    -fx-opacity: 0.55;
+}
+
+/* A group's part: hovered on a screen's shot, changed on its group, so never a hand. */
+.screen-shot-box-hovered {
+    -fx-cursor: default;
+}
+
 .screen-shot-box:hover {
     -fx-fill: -bm-screen-box-hover;
     -fx-stroke-width: 3;
 }
 
-/* A box drawn where its picture is on the shot, away from the picture's place: dashed, whatever its row's state. */
+/* A box drawn where its picture is on the shot, away from the picture's place: dotted, in its owner's colour. */
 .screen-shot-box-away {
-    -fx-stroke: -bm-screen-untried;
+    -fx-stroke-dash-array: 2 3;
+}
+
+/* Custom data, a spot or a readout: dashed, one colour whoever owns it, tied to its anchor by a dotted line. */
+.screen-shot-custom {
+    -fx-fill: transparent;
+    -fx-stroke: #c77dff;
+    -fx-stroke-width: 1.5;
     -fx-stroke-dash-array: 6 4;
+}
+
+.screen-shot-custom:hover {
+    -fx-fill: -bm-screen-box-hover;
+    -fx-stroke-width: 3;
+}
+
+.screen-shot-anchor-line {
+    -fx-stroke: #c77dff;
+    -fx-stroke-width: 1;
+    -fx-stroke-dash-array: 3 3;
+}
+
+/* The ⚓ on the picture custom data is measured from. */
+.screen-shot-anchor {
+    -fx-fill: #c77dff;
+    -fx-font-size: 11px;
 }
 
 /* The input picked on the board: the accent, thick, whatever its state. */

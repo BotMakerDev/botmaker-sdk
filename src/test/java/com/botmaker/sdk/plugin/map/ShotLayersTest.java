@@ -19,7 +19,7 @@ import org.junit.jupiter.api.Test;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
+import java.util.stream.Collectors;
 
 import static com.botmaker.sdk.internal.screens.MapFixtures.click;
 import static com.botmaker.sdk.internal.screens.MapFixtures.marks;
@@ -70,12 +70,12 @@ class ShotLayersTest {
     }
 
     @Test
-    void aPartIsOnItsGroupsLayerAndAnOwnFieldOnTheScreens() {
+    void eachGroupRowIsOnItsGroupsLayer() {
         MapScreen home = map(3).screens().get("HOME");
-        Input navHome = home.groupParts().keySet().stream().filter(k -> k.field().equals("home"))
-                .map(home::input).flatMap(Optional::stream).findFirst().orElseThrow();
-        assertEquals(new OfGroup("NAV_BAR"), ShotLayers.layerOf(home, navHome));
-        assertEquals(new Own(), ShotLayers.layerOf(home, home.inputs().get("gate")));
+        assertEquals(Map.of("NAV_BAR.home", new OfGroup("NAV_BAR"), "TOP_BAR.avatar", new OfGroup("TOP_BAR")),
+                ShotLayers.groupLayers(home));
+        assertEquals(ShotLayers.groupLayers(home).keySet(), ScreenCards.groupRows(map(3), "HOME").stream()
+                .map(ScreenCards.Row::field).collect(Collectors.toSet()), "keyed as the rows are");
     }
 
     @Test

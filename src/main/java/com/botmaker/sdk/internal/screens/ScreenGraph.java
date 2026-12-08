@@ -18,6 +18,7 @@ import com.botmaker.sdk.api.screens.Caption;
 import com.botmaker.sdk.api.screens.Readout;
 import com.botmaker.sdk.api.screens.Finder;
 import com.botmaker.sdk.api.screens.Screen;
+import com.botmaker.sdk.api.screens.ScreenPart;
 import com.botmaker.sdk.api.screens.ScreenVariant;
 import com.botmaker.sdk.api.screens.Scrolling;
 import com.botmaker.sdk.api.screens.Setup;
@@ -1177,6 +1178,27 @@ public final class ScreenGraph {
             // An element's is measured from none, a frame's box from the frame.
             if (readout.area() != null && !readout.area().isOfFrame()) ids.add(readout.area().anchor().id());
             if (readout.picture() != null) ids.add(readout.picture().id()); // its fields are measured from it too
+        }
+        return List.copyOf(ids);
+    }
+
+    /**
+     * The pictures {@code constant}'s shot draws: its own ({@link #pictures}), then its groups' parts', each input's
+     * pictures and each readout's anchor; what the board finds its boxes by.
+     */
+    public List<String> shownPictures(String constant) {
+        MapScreen screen = screens.get(constant);
+        if (screen == null) return List.of();
+        Set<String> ids = new LinkedHashSet<>(pictures(constant));
+        for (ScreenPart part : screen.groupParts().values()) {
+            switch (part) {
+                case Input input -> ids.addAll(pictureIds(input));
+                case Readout readout -> {
+                    if (readout.area() != null && !readout.area().isOfFrame()) ids.add(readout.area().anchor().id());
+                    if (readout.picture() != null) ids.add(readout.picture().id());
+                }
+                case Mark ignored -> { }
+            }
         }
         return List.copyOf(ids);
     }
