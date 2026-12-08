@@ -2269,6 +2269,29 @@ class SdkAssistTest {
         assertFalse(run("edit_map", "action", "new_group", "name", "Nav bar").isRefused());
     }
 
+    /** set_verdict judges a group's part, named by a screen showing it, once for the group, with a screen's own. */
+    @Test
+    void setVerdictJudgesAGroupsPart() {
+        threeScreensWithTheBar();
+        assertFalse(run("edit_map", "action", "lift", "picture", "nav_home", "group", "Nav bar", "field", "home")
+                .isRefused());
+
+        AgentReply twice = run("edit_map", "action", "set_verdict", "inputs", List.of(
+                Map.of("screen", "Home", "picture", "nav_home", "verdict", "free"),
+                Map.of("screen", "World", "picture", "nav_home", "verdict", "never:spends gems")));
+        assertTrue(twice.isRefused() && text(twice).contains("NAV_BAR.home is judged twice"), text(twice));
+
+        AgentReply judged = run("edit_map", "action", "set_verdict", "screen", "Character", "inputs", List.of(
+                Map.of("picture", "nav_home", "verdict", "free"),
+                Map.of("picture", "navClose", "verdict", "free")));
+
+        assertFalse(judged.isRefused(), text(judged));
+        assertTrue(text(judged).contains("Judged 2 inputs; every input has its verdict."), text(judged));
+        assertTrue(((Input) host.set("groups").get("NAV_BAR.home").value()).isFree(), "written on the group");
+        assertTrue(input("CHARACTER", "navClose").isFree());
+        assertEquals(1, host.steps.stream().filter("Set verdicts"::equals).count(), "one step of Studio's undo");
+    }
+
     @Test
     void newGroupMakesItsClassInGroups() {
         assertTrue(text(run("edit_map", "action", "new_group", "name", "Nav bar")).contains("Groups.NAV_BAR made"));

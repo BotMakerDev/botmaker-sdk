@@ -98,11 +98,22 @@ final class ScreenBook {
      */
     static Optional<String> updateAll(StudioServices services, String label,
                                       Map<String, UnaryOperator<MapScreen>> changes) {
+        return updateAll(services, label, changes, Optional::empty);
+    }
+
+    /** As {@link #updateAll}, with {@code also}'s writes sent in the same step, made even when a screen's is refused. */
+    static Optional<String> updateAll(StudioServices services, String label,
+                                      Map<String, UnaryOperator<MapScreen>> changes, Supplier<Optional<String>> also) {
         PluginValues values = services.pluginValues();
         if (values == null) return Optional.of("Studio has no source tree open.");
         // Every write is computed from the map read once, never from what another wrote; one screen's own writes
         // (a field removed then declared again in its new kind) count on being made in the order queued.
-        return together(services, label, writes(values, read(services), changes));
+        Supplier<Optional<String>> screens = writes(values, read(services), changes);
+        return together(services, label, () -> {
+            Optional<String> first = screens.get();
+            Optional<String> more = also.get();
+            return first.or(() -> more);
+        });
     }
 
     /**

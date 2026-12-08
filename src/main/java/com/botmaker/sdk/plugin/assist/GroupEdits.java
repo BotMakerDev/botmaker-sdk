@@ -415,6 +415,22 @@ final class GroupEdits {
         return Optional.empty();
     }
 
+    /** Whether the group part {@code key} is one the host writes: not written by hand. */
+    static boolean writable(PluginValues values, PartKey.OfGroup key) {
+        return values.open(SdkValues.GROUPS, Member.of(key.constant(), key.field())).isPresent();
+    }
+
+    /** Each group part of {@code parts} written as it is there; the first why not. */
+    static Optional<String> writeParts(PluginValues values, Map<PartKey.OfGroup, Input> parts) {
+        for (Map.Entry<PartKey.OfGroup, Input> e : parts.entrySet()) {
+            Optional<String> why = values.open(SdkValues.GROUPS, Member.of(e.getKey().constant(), e.getKey().field()))
+                    .map(ctx -> ctx.write(e.getValue()))
+                    .orElse(Optional.of(HOLDER + "." + e.getKey() + " is written by hand, so it is left as it is."));
+            if (why.isPresent()) return why;
+        }
+        return Optional.empty();
+    }
+
     private static Optional<String> writeSetup(PluginValues values, String group, GroupSetup setup) {
         return values.open(SdkValues.GROUPS, Member.of(group)).map(ctx -> ctx.write(setup))
                 .orElse(Optional.of(HOLDER + "." + group + "'s setup is written by hand, so it is left as it is."));

@@ -19,6 +19,9 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **set_verdict judges a group's part** (2026-12-08): an input named on a screen that shows a group (`nav_home`,
+  `BACK.close`'s picture or field) is judged once, on the group, for every screen showing it; it was refused as no
+  input of the screen, while `read_map` asked for its verdict.
 - **A way back is no way in** (2026-12-08, plan `2026-12-08-group-back-ways.md` phase 2): a screen whose `from`
   names a back button, its own screen's or a group's, gets no edge from it, and `read_map` says so ("say back_to X
   on the screen it closes"). `edit_map lift` turns such a way into `backTo` on the screen closed, promoting the

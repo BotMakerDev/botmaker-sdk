@@ -9,6 +9,7 @@ import com.botmaker.plugin.api.assist.AgentReply;
 import com.botmaker.plugin.api.assist.AssistantTool;
 import com.botmaker.plugin.api.assist.Describe;
 import com.botmaker.plugin.api.source.ParameterWrite;
+import com.botmaker.plugin.api.source.PluginValues;
 import com.botmaker.sdk.api.geometry.Rect;
 import com.botmaker.sdk.api.input.Combo;
 import com.botmaker.bot.params.Facts;
@@ -47,6 +48,7 @@ import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.PartKey;
 import com.botmaker.sdk.internal.screens.RowShapes;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
+import com.botmaker.sdk.plugin.pictures.ScreenMapRead;
 import com.botmaker.sdk.plugin.types.ScreenTypes;
 
 import java.awt.image.BufferedImage;
@@ -676,6 +678,8 @@ final class MapEdits {
         List<Judged> inputs = set.inputs() == null ? List.of() : set.inputs();
         if (inputs.isEmpty()) return AgentReply.refused("Give the inputs to judge. Nothing was written.");
         Map<String, Map<String, Verdict>> judged = new LinkedHashMap<>();
+        // A group's part is judged once, on the group, for every screen showing it.
+        Map<PartKey.OfGroup, Input> parts = new LinkedHashMap<>();
         for (Judged one : inputs) {
             String named = has(one.screen()) ? one.screen() : set.screen();
             Optional<String> screen = has(named) ? ScreenBook.find(graph, named) : Optional.empty();
@@ -685,14 +689,24 @@ final class MapEdits {
             }
             String unnamed = unnamed(one);
             if (unnamed != null) return AgentReply.refused(unnamed);
-            Optional<String> field = field(graph.screens().get(screen.get()), one);
-            if (field.isEmpty()) return AgentReply.refused(noInput(graph, screen.get(), one));
+            MapScreen on = graph.screens().get(screen.get());
+            Optional<PartKey> part = field(on, one).<PartKey>map(PartKey::own).or(() -> groupPart(on, one));
+            if (part.isEmpty()) return AgentReply.refused(noInput(graph, screen.get(), one));
             Verdicts.Read verdict = Verdicts.read(services, one.verdict());
             if (verdict.refused() != null) {
-                return AgentReply.refused(field.get() + " of " + graph.shown(screen.get()) + ": " + verdict.refused()
+                return AgentReply.refused(part.get() + " of " + graph.shown(screen.get()) + ": " + verdict.refused()
                         + " Nothing was written.");
             }
-            judged.computeIfAbsent(screen.get(), s -> new LinkedHashMap<>()).put(field.get(), verdict.verdict());
+            if (part.get() instanceof PartKey.OfGroup of) {
+                Input judgedPart = on.input(of).orElseThrow().verdict(verdict.verdict());
+                Input before = parts.putIfAbsent(of, judgedPart);
+                if (before != null && !before.verdict().equals(judgedPart.verdict())) {
+                    return AgentReply.refused(of + " is judged twice, differently. Nothing was written.");
+                }
+            } else {
+                judged.computeIfAbsent(screen.get(), s -> new LinkedHashMap<>()).put(part.get().field(),
+                        verdict.verdict());
+            }
         }
         Map<String, UnaryOperator<MapScreen>> changes = new LinkedHashMap<>();
         judged.forEach((screen, fields) -> changes.put(screen, s -> {
@@ -702,9 +716,19 @@ final class MapEdits {
             }
             return now;
         }));
-        Optional<String> failed = ScreenBook.updateAll(services, "Set verdicts", changes);
+        // Every write checked before any is sent: a refusal on this side would leave the others made.
+        PluginValues values = services.pluginValues();
+        Optional<String> byHand = values == null ? Optional.empty() : Stream.concat(
+                judged.keySet().stream().filter(c -> ScreenMapRead.setup(values, c).isEmpty()).map(graph::shown),
+                parts.keySet().stream().filter(k -> !GroupEdits.writable(values, k)).map(PartKey::toString))
+                .reduce((a, b) -> a + ", " + b);
+        if (byHand.isPresent()) {
+            return AgentReply.refused(byHand.get() + " written by hand: judge those in the Java. Nothing was written.");
+        }
+        Optional<String> failed = ScreenBook.updateAll(services, "Set verdicts", changes,
+                () -> GroupEdits.writeParts(values, parts));
         if (failed.isPresent()) return AgentReply.refused(ScreenEdits.NOT_WRITTEN + failed.get());
-        int count = judged.values().stream().mapToInt(Map::size).sum();
+        int count = judged.values().stream().mapToInt(Map::size).sum() + parts.size();
         int left = ScreenBook.read(services).untagged().size();
         return AgentReply.text("Judged " + count + (count == 1 ? " input" : " inputs") + "; "
                 + (left == 0 ? "every input has its verdict." : left + " still " + (left == 1 ? "has" : "have")
