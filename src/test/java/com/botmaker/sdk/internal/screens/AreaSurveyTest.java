@@ -24,7 +24,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** A scrolling area surveyed on a game that scrolls a plane under a fixed header (2026-11-28). */
+/** A scrolling area surveyed as views on a game that scrolls a plane under a fixed header (2026-11-28, 2026-12-08). */
 class AreaSurveyTest {
 
     private static final int W = 300;
@@ -127,14 +127,26 @@ class AreaSurveyTest {
     }
 
     @Test
-    void aListIsScrolledToItsEndStitchedAndScrolledBack() {
+    void aListIsTakenAsViewsToItsEnd() {
         Game game = new Game(plane(W, 1000, 2));
         AreaSurvey.Surveyed surveyed = AreaSurvey.of(game, Scroll.wheel(-3), Axes.VERTICAL, 30, null);
         assertTrue(surveyed.found(), surveyed.why());
-        assertEquals(new Rect(0, TOP, W, H - TOP), surveyed.stitched().box());
-        assertTrue(surveyed.stitched().ended(), "a scroll that moved nothing is the end");
-        assertTrue(Math.abs(surveyed.stitched().content().getHeight() - 1000) <= 1,
-                "the whole list: " + surveyed.stitched().content().getHeight());
+        Rect box = new Rect(0, TOP, W, H - TOP);
+        assertEquals(box, surveyed.box());
+        assertTrue(surveyed.ended(), "a jump that moved nothing is the end");
+        // 150 px a jump over 660 px of scrolling: views at 0, 150, 300, 450, 600, and the short last one at 660.
+        assertEquals(6, surveyed.views().size(), surveyed.views().keySet().toString());
+        assertEquals(1, surveyed.columns());
+        assertEquals(6, surveyed.rows());
+        for (int i = 0; i < 6; i++) {
+            BufferedImage view = surveyed.views().get(new AreaSurvey.View(0, i));
+            assertEquals(box.width(), view.getWidth());
+            assertEquals(box.height(), view.getHeight());
+            if (i == 0) continue;
+            BufferedImage before = surveyed.views().get(new AreaSurvey.View(0, i - 1));
+            int dy = Math.abs(FrameShift.shift(before, view, Axes.VERTICAL).orElseThrow().y());
+            assertTrue(dy > 1 && dy < box.height(), "view " + i + " overlaps the one before: " + dy);
+        }
         assertTrue(surveyed.back(), "scrolled back to its start");
         assertEquals(0, game.y, "back at the top");
     }
@@ -146,30 +158,35 @@ class AreaSurveyTest {
         game.y = 1000 - (H - TOP);
         AreaSurvey.Surveyed surveyed = AreaSurvey.of(game, Scroll.wheel(-3), Axes.VERTICAL, 30, null);
         assertTrue(surveyed.found(), surveyed.why());
-        assertTrue(Math.abs(surveyed.stitched().content().getHeight() - 1000) <= 1,
-                "the whole list: " + surveyed.stitched().content().getHeight());
+        assertEquals(6, surveyed.views().size(), "the whole list: " + surveyed.views().keySet());
         assertEquals(0, game.y, "back at the top");
     }
 
     @Test
-    void aListLongerThanItsMostScrollsIsLeftEndless() {
+    void aListLongerThanItsMostIsLeftEndless() {
         Game game = new Game(plane(W, 4000, 3));
         AreaSurvey.Surveyed surveyed = AreaSurvey.of(game, Scroll.wheel(-3), Axes.VERTICAL, 4, null);
         assertTrue(surveyed.found(), surveyed.why());
-        assertFalse(surveyed.stitched().ended(), "no end within its most scrolls");
+        assertFalse(surveyed.ended(), "no end within its most jumps");
     }
 
     @Test
-    void aTwoWayAreaIsSurveyedInRows() {
+    void aTwoWayAreaIsViewsInAGrid() {
         Game game = new Game(plane(700, 800, 4));
         AreaSurvey.Surveyed surveyed = AreaSurvey.of(game, Scroll.drag(Order.NORTH, 150, Duration.ofMillis(300)),
                 Axes.BOTH, 20, null);
         assertTrue(surveyed.found(), surveyed.why());
-        assertTrue(surveyed.stitched().ended(), "a step down that moved nothing is the end, not an endless map");
-        assertTrue(Math.abs(surveyed.stitched().content().getWidth() - 700) <= 1,
-                "as wide as the map: " + surveyed.stitched().content().getWidth());
-        assertTrue(Math.abs(surveyed.stitched().content().getHeight() - 800) <= 1,
-                "as tall as the map: " + surveyed.stitched().content().getHeight());
+        assertTrue(surveyed.ended(), "a jump down that moved nothing is the end, not an endless map");
+        // Jumps of three quarters of the box: across 0, 225, 400; down 0, 255, 460.
+        assertEquals(3, surveyed.columns());
+        assertEquals(3, surveyed.rows());
+        for (int c = 0; c < 3; c++) {
+            for (int r = 0; r < 3; r++) {
+                assertTrue(surveyed.views().containsKey(new AreaSurvey.View(c, r)), "view " + c + "," + r);
+            }
+        }
+        assertEquals(9, surveyed.views().size());
+        assertTrue(surveyed.back(), "scrolled back to its start");
         assertEquals(new Point(0, 0), new Point(game.x, game.y), "back at its top left");
     }
 
@@ -184,10 +201,27 @@ class AreaSurveyTest {
         AreaSurvey.Surveyed surveyed = AreaSurvey.of(game, Scroll.drag(Order.WEST, 150, Duration.ofMillis(300)),
                 Axes.HORIZONTAL, 30, null);
         assertTrue(surveyed.found(), surveyed.why());
-        assertTrue(surveyed.stitched().ended(), "the drag that shifted nothing is the end");
+        assertTrue(surveyed.ended(), "the jump that shifted nothing is the end");
+        // Across 0, 225, 450, 600.
+        assertEquals(4, surveyed.columns(), surveyed.views().keySet().toString());
+        assertEquals(1, surveyed.rows());
         assertTrue(surveyed.back(), "scrolled back to its start");
         assertEquals(0, game.x, "back at its left edge");
         assertTrue(game.scrolls <= 14, "to the end and back, not its most each way: " + game.scrolls);
+    }
+
+    /**
+     * A content a little longer than its box: the first jump shows its end, two views (2026-12-08). One no longer
+     * than its box moves nothing, and holds no area ({@link #aScreenWhereNothingScrollsHoldsNoArea}).
+     */
+    @Test
+    void aContentBarelyLongerThanItsBoxIsTwoViews() {
+        Game game = new Game(plane(W, H - TOP + 30, 8));
+        AreaSurvey.Surveyed surveyed = AreaSurvey.of(game, Scroll.wheel(-3), Axes.VERTICAL, 30, null);
+        assertTrue(surveyed.found(), surveyed.why());
+        assertTrue(surveyed.ended());
+        assertEquals(2, surveyed.views().size(), surveyed.views().keySet().toString());
+        assertEquals(0, game.y);
     }
 
     @Test
@@ -196,6 +230,8 @@ class AreaSurveyTest {
         AreaSurvey.Surveyed surveyed = AreaSurvey.of(game, Scroll.wheel(-3), Axes.VERTICAL, 30, null);
         assertFalse(surveyed.found());
         assertTrue(surveyed.why().contains("Nothing moved"), surveyed.why());
+        assertFalse(AreaSurvey.of(game, Scroll.drag(Order.NORTH, 150, Duration.ofMillis(300)), Axes.BOTH, 30, null)
+                .found(), "a two-way area that moves nothing holds none");
         assertFalse(AreaSurvey.of(game, Scroll.wheel(-3), Axes.BOTH, 30, null).found(), "a two-way area is dragged");
     }
 }

@@ -13,7 +13,6 @@ import com.botmaker.sdk.api.screens.Button;
 import com.botmaker.sdk.api.screens.Element;
 import com.botmaker.sdk.api.screens.Mark;
 import com.botmaker.sdk.api.screens.Readout;
-import com.botmaker.sdk.api.screens.Scrolling;
 import com.botmaker.sdk.api.text.Words;
 import com.botmaker.sdk.internal.bot.SdkValues;
 import com.botmaker.sdk.internal.screens.ElementMatch;
@@ -319,7 +318,7 @@ public final class ElementSaves {
      */
     private static Planned placed(AgentContext context, Path resources, String constant, MapScreen on,
                                   BufferedImage frame, Planned planned) {
-        if (on.areas().values().stream().noneMatch(Scrolling::isMapped)) return planned;
+        if (on.areas().values().stream().noneMatch(AreaPlaces::surveyed)) return planned;
         Optional<ToolReach> reach = ToolReach.of(context);
         if (reach.isEmpty()) return planned;
         double confidence = Frames.confidence(context.services());

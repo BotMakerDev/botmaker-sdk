@@ -428,9 +428,10 @@ final class ScreenCards {
             case Tree tree -> (tree.isDragged() ? "dragged, " : tree.wheel() != 0 ? "wheel " + tree.wheel() + ", "
                     : "") + tree.nodes().size() + " nodes" + (tree.unplaced().isEmpty() ? ""
                     : ", " + tree.unplaced().size() + " not placed");
-            case Scrolling area -> area.label() + ", " + scrolled(area.scroll()) + (area.isMapped() ? ", content "
-                    + area.wide() + " x " + area.tall() + " boxes" + (area.isEndless() ? ", endless" : "")
-                    : ", not surveyed");
+            case Scrolling area -> area.label() + ", " + scrolled(area.scroll()) + (area.isViewed() ? ", views "
+                    + area.columns() + " x " + area.rows() + (area.isEndless() ? ", endless" : "")
+                    : area.isMapped() ? ", content " + area.wide() + " x " + area.tall() + " boxes"
+                    + (area.isEndless() ? ", endless" : "") : ", not surveyed");
             case Hotkey ignored -> "";
             case Custom custom -> ScreenTypes.methodOf(custom);
         };

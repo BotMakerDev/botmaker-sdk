@@ -13,6 +13,7 @@ import com.botmaker.sdk.api.screens.Scrolling;
 import com.botmaker.sdk.api.screens.Setup;
 import com.botmaker.sdk.api.screens.Strip;
 import com.botmaker.sdk.api.vision.ImageTemplate;
+import com.botmaker.sdk.internal.screens.AreaSurvey;
 import com.botmaker.sdk.internal.screens.MapScreen;
 import org.junit.jupiter.api.Test;
 
@@ -65,13 +66,15 @@ class HeldAreaTest {
     void aSurveyPlacesEachHeldMemberItFoundAndLetsItGo() {
         MapScreen home = home(Scrolling.of(Area.ofFrame(0, 0.2, 1, 0.8), Scroll.wheel(-3))
                 .holding(List.of(TAVERN, ARENA)));
-        // The tavern shows on the content at (40,250)-(120,290); the box is 400 x 100.
-        MapScreen placed = AreaTools.placeHeld(home, "list", Map.of("tavern", new Rect(40, 250, 80, 40)),
-                new Rect(0, 80, 400, 100));
+        // The tavern shows on view 0,2 at (40,50)-(120,90); the box is 400 x 100.
+        MapScreen placed = AreaTools.placeHeld(home, "list", Map.of("tavern",
+                new AreaTools.Seen(new AreaSurvey.View(0, 2), new Rect(40, 50, 80, 40))), new Rect(0, 80, 400, 100));
         Inside in = placed.insideOf((Button) placed.input("tavern").orElseThrow());
         assertEquals(Optional.of("list"), placed.areaFieldOf((Button) placed.input("tavern").orElseThrow()));
         assertEquals(0.2, in.across());
-        assertEquals(2.7, in.down());
+        assertEquals(0.7, in.down());
+        assertEquals(0, in.column());
+        assertEquals(2, in.row(), "placed in the view it showed on");
         assertEquals(List.of(ARENA), ((Scrolling) placed.input("list").orElseThrow()).members(),
                 "what the content did not show stays held");
         assertNull(placed.insideOf((Button) placed.input("arena").orElseThrow()));

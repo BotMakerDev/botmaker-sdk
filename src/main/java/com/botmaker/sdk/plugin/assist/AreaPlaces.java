@@ -11,6 +11,7 @@ import com.botmaker.sdk.api.screens.Element;
 import com.botmaker.sdk.api.screens.Inside;
 import com.botmaker.sdk.api.screens.Scrolling;
 import com.botmaker.sdk.api.vision.ImageTemplate;
+import com.botmaker.sdk.internal.screens.AreaSurvey;
 import com.botmaker.sdk.internal.screens.AreaWalk;
 import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.Reach;
@@ -19,6 +20,7 @@ import com.botmaker.sdk.internal.screens.ScreenGraph;
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -37,29 +39,51 @@ final class AreaPlaces {
 
     private AreaPlaces() {}
 
-    /** A part's area field, its place in that area's content and its size, in boxes across and down. */
-    record Placed(String field, double across, double down, double wide, double tall) {
+    /**
+     * A part's area field, its place in that area's content (or in one of its views) and its size, in boxes across and
+     * down; the view's column and row, −1 each in a stitched content.
+     */
+    record Placed(String field, double across, double down, double wide, double tall, int column, int row) {
+
+        /** A place in a stitched content. */
+        Placed(String field, double across, double down, double wide, double tall) {
+            this(field, across, down, wide, tall, -1, -1);
+        }
 
         /** This place, of the part {@code element} finds, else {@code picture}: what the area holds. */
         Inside of(Element element, ImageTemplate picture) {
-            return element != null ? Inside.of(element, across, down, wide, tall)
+            Inside in = element != null ? Inside.of(element, across, down, wide, tall)
                     : Inside.of(picture, across, down, wide, tall);
+            return column >= 0 && row >= 0 ? in.column(column).row(row) : in;
         }
+    }
+
+    /** Whether a part can be placed in {@code area}: it was surveyed, as views or as a stitched content. */
+    static boolean surveyed(Scrolling area) {
+        return area.isViewed() || area.isMapped();
     }
 
     /**
      * The area of {@code screen} that holds {@code part}, the part's box on {@code frame}, and its place in that
      * area's content, the view matched at {@code confidence} (at most {@link AreaWalk#VIEW_SCORE}); empty when no
-     * surveyed area's box holds it, or the view is not on the content (rows the survey did not see).
+     * surveyed area's box holds it, or the view is not on the content (rows the survey did not see). In an area of
+     * views (2026-12-08), the part's own cut is matched on each view, and it is placed in the one where it sits
+     * nearest the middle, as a survey places its members.
      */
     static Optional<Placed> of(Reach reach, Path resources, double confidence, MapScreen screen, BufferedImage frame,
                                Rect part) {
         Point centre = part.center();
         for (Map.Entry<String, Scrolling> held : screen.areas().entrySet()) {
             Scrolling area = held.getValue();
-            if (!area.isMapped()) continue;
+            if (!surveyed(area)) continue;
             Optional<Rect> box = reach.onFrame(area.box(), frame);
             if (box.isEmpty() || !box.get().contains(centre)) continue;
+            if (area.isViewed()) {
+                Optional<Placed> placed = inView(resources, Math.min(confidence, AreaWalk.VIEW_SCORE), held.getKey(),
+                        area, frame, part, box.get());
+                if (placed.isPresent()) return placed;
+                continue;
+            }
             Optional<BufferedImage> content = read(resources.resolve(area.content()));
             if (content.isEmpty()) continue;
             Optional<Point> view = AreaWalk.view(frame, box.get(), content.get(),
@@ -74,6 +98,36 @@ final class AreaPlaces {
     }
 
     /**
+     * {@code part}, cut on {@code frame}, placed in the view of {@code area} it matches on at {@code score} nearest
+     * that view's middle, in boxes of the view's own size (the box as surveyed: one shown a pixel smaller now would put
+     * a part at its edge past it); empty when no view shows it (or none was saved).
+     */
+    private static Optional<Placed> inView(Path resources, double score, String field, Scrolling area,
+                                           BufferedImage frame, Rect part, Rect shown) {
+        Map<AreaSurvey.View, Rect> on = new LinkedHashMap<>();
+        Rect box = shown;
+        for (int c = 0; c < area.columns(); c++) {
+            for (int r = 0; r < area.rows(); r++) {
+                Path file = resources.resolve(area.viewFile(c, r));
+                if (!Files.isRegularFile(file)) continue;
+                Optional<BufferedImage> view = read(file);
+                if (view.isEmpty()) continue;
+                box = new Rect(0, 0, view.get().getWidth(), view.get().getHeight());
+                AreaSurvey.View at = new AreaSurvey.View(c, r);
+                AreaWalk.view(frame, part, view.get(), score).ifPresent(p -> on.put(at,
+                        new Rect(p.x(), p.y(), part.width(), part.height())));
+            }
+        }
+        Rect size = box;
+        return AreaTools.central(on, size).map(seen -> {
+            Rect at = seen.at();
+            return new Placed(field, boxes(at.center().x(), size.width()), boxes(at.center().y(), size.height()),
+                    boxes(at.width(), size.width()), boxes(at.height(), size.height()), seen.view().column(),
+                    seen.view().row());
+        });
+    }
+
+    /**
      * Each picture of {@code boxes}, cut on {@code frame} and noted as a button of the screen {@code typed} names,
      * placed in the content of the surveyed area it shows in: one write of the screen. What was placed, as a sentence
      * starting with a space; blank when none was (no surveyed area, none inside one, or not on its content).
@@ -84,7 +138,7 @@ final class AreaPlaces {
         ScreenGraph graph = FxCall.call(() -> ScreenBook.read(services));
         Optional<String> constant = ScreenBook.find(graph, typed);
         MapScreen screen = constant.map(graph.screens()::get).orElse(null);
-        if (screen == null || screen.areas().values().stream().noneMatch(Scrolling::isMapped)) return "";
+        if (screen == null || screen.areas().values().stream().noneMatch(AreaPlaces::surveyed)) return "";
         Optional<ToolReach> reach = ToolReach.of(context);
         if (reach.isEmpty()) return "";
         double confidence = Frames.confidence(services);

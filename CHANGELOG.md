@@ -19,6 +19,13 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **survey_area takes an area as views** (2026-12-08, spec `2026-12-08-area-views-design.md`): an area is no longer
+  stitched into one content, which a game whose layers scroll at different speeds (Home's island) cannot give. The
+  survey finds the box by one scroll, then jumps three quarters of the box at a time (a drag; the wheel keeps its
+  notches) to the end, a two-way area in rows, and keeps each view's crop of the box by its column and row. survey_area
+  saves them under `screens/<SCREEN>@<field>/<column>-<row>.png`, writes `.views(folder).columns(c).rows(r)`, places
+  each member it held in the view where it shows nearest the middle, and lists each view's text and parts. A cut saved
+  inside an area of views is placed in its view the same way. `Stitch` is gone; read_map says `views c x r`.
 - **An area names its views; a place names its view** (2026-12-08, spec `2026-12-08-area-views-design.md`):
   `Scrolling.views(folder).columns(n).rows(n)` for an area surveyed as still views one jump apart, each
   `<folder>/<column>-<row>.png` (`viewFile`), and `Inside….column(c).row(r)` for a part placed in one of them, its

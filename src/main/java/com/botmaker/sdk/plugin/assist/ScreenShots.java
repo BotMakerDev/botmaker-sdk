@@ -7,6 +7,7 @@ import com.botmaker.plugin.api.StudioServices;
 import com.botmaker.sdk.api.geometry.Size;
 import com.botmaker.sdk.api.screens.ScreenVariant;
 import com.botmaker.sdk.api.screens.Scrolling;
+import com.botmaker.sdk.internal.screens.AreaSurvey;
 import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
 
@@ -15,6 +16,7 @@ import javax.imageio.ImageReader;
 import javax.imageio.stream.ImageInputStream;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -27,6 +29,8 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.UnaryOperator;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 /**
  * A picture of each whole screen of the map, for 🗺 Screens' cards and side panel: the marker alone says which screen
@@ -49,6 +53,8 @@ public final class ScreenShots {
 
     /** The folder in the project's resources. */
     static final String FOLDER = "screens";
+    /** A view's file in its area's folder: {@code column-row.png}. */
+    private static final Pattern VIEW_FILE = Pattern.compile("\\d+-\\d+\\.png");
 
     private ScreenShots() {}
 
@@ -287,7 +293,10 @@ public final class ScreenShots {
         for (MapScreen screen : graph.screens().values()) {
             if (screen.setup().shot() != null) taken.add(screen.setup().shot());
             for (ScreenVariant variant : screen.variants()) if (variant.shot() != null) taken.add(variant.shot());
-            for (Scrolling area : screen.areas().values()) if (area.content() != null) taken.add(area.content());
+            for (Scrolling area : screen.areas().values()) {
+                if (area.content() != null) taken.add(area.content());
+                if (area.isViewed()) taken.add(area.views());
+            }
         }
         return taken;
     }
@@ -302,6 +311,42 @@ public final class ScreenShots {
         String path = base + ".png";
         for (int n = 2; taken.contains(path); n++) path = base + "_" + n + ".png";
         return path;
+    }
+
+    /**
+     * A folder for the views of {@code constant}'s area {@code field} that no screen, look or area of {@code graph}
+     * names already (2026-12-08): {@code screens/HOME@island}, then {@code screens/HOME@island_2}.
+     */
+    static String views(ScreenGraph graph, String constant, String field) {
+        Set<String> taken = taken(graph);
+        String base = FOLDER + "/" + constant + "@" + field;
+        String path = base;
+        for (int n = 2; taken.contains(path); n++) path = base + "_" + n;
+        return path;
+    }
+
+    /**
+     * Writes each of {@code views} as {@code area}'s picture of it, under {@code resources}, then removes the views an
+     * earlier survey left in its folder that this one did not take: a view the game no longer shows is not kept. False
+     * when one could not be written, the earlier views then left as they were.
+     */
+    static boolean writeViews(Path resources, Scrolling area, Map<AreaSurvey.View, BufferedImage> views) {
+        Set<Path> written = new HashSet<>();
+        for (Map.Entry<AreaSurvey.View, BufferedImage> view : views.entrySet()) {
+            Path file = resources.resolve(area.viewFile(view.getKey().column(), view.getKey().row()));
+            if (!write(file, view.getValue())) return false;
+            written.add(file);
+        }
+        Path folder = resources.resolve(area.views());
+        try (Stream<Path> old = Files.isDirectory(folder) ? Files.list(folder) : Stream.empty()) {
+            for (Path file : old.filter(f -> VIEW_FILE.matcher(f.getFileName().toString()).matches())
+                    .filter(f -> !written.contains(f)).toList()) {
+                Files.deleteIfExists(file);
+            }
+        } catch (IOException | UncheckedIOException ignored) {
+            // A view left over is named by no area's columns and rows: nothing reads it.
+        }
+        return true;
     }
 
     /** The path {@code screen}'s Java names for its shot in {@code look}, its own for null or blank; null for none. */

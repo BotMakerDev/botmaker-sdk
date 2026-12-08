@@ -21,11 +21,11 @@ import com.botmaker.sdk.api.vision.ImageTemplate;
 import com.botmaker.sdk.internal.screens.AreaSurvey;
 import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
-import com.botmaker.sdk.internal.screens.Stitch;
 
 import java.awt.image.BufferedImage;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -34,8 +34,8 @@ import java.util.Optional;
 
 /**
  * Surveys a screen's scrolling area (2026-11-28): the box found by what moved over one scroll and what stayed, the
- * area scrolled to its end and back ({@link AreaSurvey}), its whole content saved beside the screen's shot, and the
- * {@code Scrolling} field written, one step of Studio's history, with what the content holds.
+ * area taken as views to its end and back ({@link AreaSurvey}), each view saved in a folder beside the screen's shot
+ * (2026-12-08), and the {@code Scrolling} field written, one step of Studio's history, with what each view holds.
  */
 final class AreaTools {
 
@@ -55,8 +55,8 @@ final class AreaTools {
 
     static final List<AssistantTool<?>> TOOLS = List.of(
             AssistantTool.named("survey_area")
-                    .describedAs("Scrolls a screen's area to its end and back, stitches its content, writes the "
-                            + "area's field, and lists its text with places in boxes")
+                    .describedAs("Scrolls a screen's area to its end and back as still views one jump apart, saves "
+                            + "each view, writes the area's field, and lists each view's text with places in its box")
                     .takes(Survey.class).handledBy(AreaTools::survey));
 
     private AreaTools() {}
@@ -106,30 +106,35 @@ final class AreaTools {
                     : reach.get().onFrame(before.box(), now.get()).map(Rect::center).orElse(null);
             AreaSurvey.Surveyed surveyed = AreaSurvey.of(reach.get(), scroll, axes, most, at);
             if (!surveyed.found()) return AgentReply.refused(surveyed.why() + " Nothing was written.");
-            Stitch.Stitched stitched = surveyed.stitched();
-            Area box = boxOf(stitched.box(), marker, marked.orElse(null), surveyed.first());
-            String path = before != null && before.content() != null ? before.content()
-                    : ScreenShots.content(graph, constant, field);
-            if (!ScreenShots.write(services.resourcesDir().resolve(path), stitched.content())) {
-                return AgentReply.refused("The content picture " + path + " could not be written. Nothing was written.");
-            }
-            double wide = boxes(stitched.content().getWidth(), stitched.box().width());
-            double tall = boxes(stitched.content().getHeight(), stitched.box().height());
+            Rect frameBox = surveyed.box();
+            Area box = boxOf(frameBox, marker, marked.orElse(null), surveyed.first());
+            String folder = before != null && before.isViewed() ? before.views()
+                    : ScreenShots.views(graph, constant, field);
             Scrolling area = before == null ? Scrolling.of(box, scroll) : before;
-            Scrolling surveyedArea = new Scrolling(box, scroll, axes, path, wide, tall, !stitched.ended(),
-                    area.element(), area.traits().tried(), area.members(), area.places(), null, 1, 1);
-            // Each member the area held is placed where its picture shows on the content, and let go.
-            Map<String, Rect> shown = new LinkedHashMap<>();
+            // Views are never stitched (2026-12-08): the area holds its views' folder, and no content. A place in a
+            // view this survey did not take goes: its part is placed again when it is next cut or held.
+            List<Inside> places = area.places().stream().filter(p -> !p.inView()
+                    || surveyed.views().containsKey(new AreaSurvey.View(p.column(), p.row()))).toList();
+            Scrolling surveyedArea = new Scrolling(box, scroll, axes, null, 1, 1, !surveyed.ended(), area.element(),
+                    area.traits().tried(), area.members(), places, folder, surveyed.columns(), surveyed.rows());
+            if (!ScreenShots.writeViews(services.resourcesDir(), surveyedArea, surveyed.views())) {
+                return AgentReply.refused("The views under " + folder + " could not be written. Nothing was written.");
+            }
+            // Each member the area held is placed in the view where its picture shows nearest the middle, and let go.
+            Map<String, Seen> shown = new LinkedHashMap<>();
             for (ImageTemplate member : surveyedArea.members()) {
-                reach.get().find(member, stitched.content()).ifPresent(spot -> shown.put(member.id(), spot));
+                Map<AreaSurvey.View, Rect> on = new LinkedHashMap<>();
+                surveyed.views().forEach((view, picture) -> reach.get().find(member, picture)
+                        .ifPresent(spot -> on.put(view, spot)));
+                central(on, frameBox).ifPresent(seen -> shown.put(member.id(), seen));
             }
             Optional<String> failed = FxCall.call(() -> ScreenBook.update(services, constant,
-                    s -> placeHeld(s.withInput(field, surveyedArea), field, shown, stitched.box())));
+                    s -> placeHeld(s.withInput(field, surveyedArea), field, shown, frameBox)));
             if (failed.isPresent()) {
                 return AgentReply.refused("The area was surveyed, but the bot's Screens could not be written: "
                         + failed.get());
             }
-            return AgentReply.text(said(graph.shown(constant), field, surveyedArea, stitched, surveyed.back())
+            return AgentReply.text(said(graph.shown(constant), field, surveyedArea, surveyed, shown)
                     + held(screen, surveyedArea, shown));
         } catch (IllegalStateException busy) {
             return AgentReply.refused("Studio did not answer while reading or writing the bot's Screens: "
@@ -161,52 +166,84 @@ final class AreaTools {
         return Area.ofFrame(round(box.x() / w), round(box.y() / h), round(box.width() / w), round(box.height() / h));
     }
 
-    /** How many boxes {@code content} px is, to a hundredth, never under one. */
-    static double boxes(int content, int box) {
-        return Math.max(1, Math.round(content * 100.0 / box) / 100.0);
-    }
-
     private static double round(double fraction) {
         return Math.round(fraction * 1000) / 1000.0;
     }
 
-    /** The reply: what was written, and each line of text on the content at its place, across and down in boxes. */
-    private static String said(String shown, String field, Scrolling area, Stitch.Stitched stitched, boolean back) {
-        List<String> said = new ArrayList<>();
-        said.add("Surveyed " + field + " of " + shown + ": box " + area.box().said() + ", content " + area.wide()
-                + " x " + area.tall() + " boxes from " + stitched.places().size() + " frames"
-                + (area.isEndless() ? "; no end within " + area.scroll().most()
-                + " scrolls, so it is written endless" : "") + ". Saved " + area.content() + "."
-                + (back ? "" : " It may not be back at its start: look before the next input."));
-        Rect whole = new Rect(0, 0, stitched.content().getWidth(), stitched.content().getHeight());
-        List<ActTools.Line> lines = ActTools.lines(stitched.content(), whole);
-        if (lines.isEmpty()) said.add("No text could be read on its content.");
-        else said.add("Its content holds (across, down, in boxes):");
-        int bw = stitched.box().width();
-        int bh = stitched.box().height();
-        for (int i = 0; i < Math.min(lines.size(), MOST_LINES); i++) {
-            ActTools.Line line = lines.get(i);
-            said.add("\"" + line.text() + "\" at " + place(line.bounds().center().x(), bw) + ", "
-                    + place(line.bounds().center().y(), bh));
+    /** A part's spot on one of an area's views: the view, and the part's box on it in the view's pixels. */
+    record Seen(AreaSurvey.View view, Rect at) {}
+
+    /**
+     * Of the views a part was found on ({@code on}, its box on each), the one where it sits nearest the middle of
+     * {@code box}'s size: a part in the overlap of two views is placed once, where the walk shows it whole.
+     */
+    static Optional<Seen> central(Map<AreaSurvey.View, Rect> on, Rect box) {
+        Seen best = null;
+        double least = Double.MAX_VALUE;
+        for (Map.Entry<AreaSurvey.View, Rect> spot : on.entrySet()) {
+            double dx = spot.getValue().center().x() - box.width() / 2.0;
+            double dy = spot.getValue().center().y() - box.height() / 2.0;
+            double off = dx * dx + dy * dy;
+            if (off < least) {
+                least = off;
+                best = new Seen(spot.getKey(), spot.getValue());
+            }
         }
-        if (lines.size() > MOST_LINES) said.add("… " + (lines.size() - MOST_LINES) + " more lines.");
+        return Optional.ofNullable(best);
+    }
+
+    /**
+     * The reply: what was written, then each view by its column and row, with the lines of text on it at their
+     * places across and down its box, and the parts placed in it.
+     */
+    private static String said(String screen, String field, Scrolling area, AreaSurvey.Surveyed surveyed,
+                               Map<String, Seen> shown) {
+        List<String> said = new ArrayList<>();
+        said.add("Surveyed " + field + " of " + screen + ": box " + area.box().said() + ", " + surveyed.views().size()
+                + " views in " + area.columns() + " columns x " + area.rows() + " rows"
+                + (area.isEndless() ? "; no end within " + area.scroll().most()
+                + " jumps, so it is written endless" : "") + ". Saved under " + area.views() + "/."
+                + (surveyed.back() ? "" : " It may not be back at its start: look before the next input."));
+        said.add("Each view's text and parts (across, down, in its box):");
+        int bw = surveyed.box().width();
+        int bh = surveyed.box().height();
+        int left = MOST_LINES;
+        List<AreaSurvey.View> order = surveyed.views().keySet().stream()
+                .sorted(Comparator.comparingInt(AreaSurvey.View::row).thenComparingInt(AreaSurvey.View::column))
+                .toList();
+        for (AreaSurvey.View view : order) {
+            BufferedImage picture = surveyed.views().get(view);
+            List<String> parts = shown.entrySet().stream().filter(e -> e.getValue().view().equals(view))
+                    .map(Map.Entry::getKey).toList();
+            said.add("view " + view.column() + "," + view.row() + ":"
+                    + (parts.isEmpty() ? "" : " holds " + String.join(", ", parts)));
+            List<ActTools.Line> lines = left <= 0 ? List.of()
+                    : ActTools.lines(picture, new Rect(0, 0, picture.getWidth(), picture.getHeight()));
+            for (ActTools.Line line : lines.subList(0, Math.min(lines.size(), Math.max(0, left)))) {
+                said.add("  \"" + line.text() + "\" at " + place(line.bounds().center().x(), bw) + ", "
+                        + place(line.bounds().center().y(), bh));
+            }
+            left -= lines.size();
+        }
+        if (left < 0) said.add("… more lines not listed: " + MOST_LINES + " at most.");
         return String.join("\n", said);
     }
 
     /**
-     * {@code screen} with each member its area {@code field} held whose picture {@code shown} has on the content (by
-     * id, in content pixels) placed there, in boxes of {@code box}: the area holds its place, by its picture, and lets
-     * it go. A member with no button field, or not shown, stays held.
+     * {@code screen} with each member its area {@code field} held whose picture {@code shown} has on a view (by id, in
+     * the view's pixels) placed there, in boxes of {@code box}: the area holds its place in that view, by its picture,
+     * and lets it go. A member with no button field, or not shown, stays held.
      */
-    static MapScreen placeHeld(MapScreen screen, String field, Map<String, Rect> shown, Rect box) {
+    static MapScreen placeHeld(MapScreen screen, String field, Map<String, Seen> shown, Rect box) {
         if (!(screen.input(field).orElse(null) instanceof Scrolling area) || shown.isEmpty()) return screen;
         MapScreen now = screen;
         for (ImageTemplate member : area.members()) {
-            Rect at = shown.get(member.id());
-            if (at == null || MapTools.buttonOf(screen, member).isEmpty()) continue;
+            Seen seen = shown.get(member.id());
+            if (seen == null || MapTools.buttonOf(screen, member).isEmpty()) continue;
+            Rect at = seen.at();
             now = now.placing(field, Inside.of(member, AreaPlaces.boxes(at.center().x(), box.width()),
                     AreaPlaces.boxes(at.center().y(), box.height()), AreaPlaces.boxes(at.width(), box.width()),
-                    AreaPlaces.boxes(at.height(), box.height())));
+                    AreaPlaces.boxes(at.height(), box.height())).column(seen.view().column()).row(seen.view().row()));
         }
         return now;
     }
@@ -215,7 +252,7 @@ final class AreaTools {
      * What the survey did with the members the area held, as {@link #placeHeld} places them on {@code screen}: blank
      * when it held none.
      */
-    private static String held(MapScreen screen, Scrolling area, Map<String, Rect> shown) {
+    private static String held(MapScreen screen, Scrolling area, Map<String, Seen> shown) {
         if (area.members().isEmpty()) return "";
         List<String> placed = new ArrayList<>();
         List<String> not = new ArrayList<>();

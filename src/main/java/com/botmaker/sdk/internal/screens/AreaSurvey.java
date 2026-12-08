@@ -9,17 +9,22 @@ import com.botmaker.sdk.api.screens.Axes;
 import com.botmaker.sdk.api.screens.Order;
 import com.botmaker.sdk.api.screens.Scroll;
 
+import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 /**
  * A scrolling area surveyed on the game (2026-11-28): scrolled once to find its box by what moved and what stayed,
- * scrolled on to its end, each frame taken once the game held still, the frames stitched into its whole content
- * ({@link Stitch}), and scrolled back to where it started. A list goes one way; a two-way area goes in rows, across
- * to the end, a step down, back across, until a step down moves nothing. It acts only through {@link Reach}, so a run
- * and a tool survey alike.
+ * then taken as still views one jump apart to its end, each view the box's crop once the game held still, and scrolled
+ * back to where it started. Views are never stitched (2026-12-08): a game whose layers scroll at different speeds
+ * (Home's island, its sky slower than its ground) has no one content to stitch. A list goes one way; a two-way area
+ * goes in rows, across to the end, a jump down, back across, until a jump down moves nothing. It acts only through
+ * {@link Reach}, so a run and a tool survey alike.
  */
 public final class AreaSurvey {
 
@@ -29,24 +34,43 @@ public final class AreaSurvey {
     private AreaSurvey() {
     }
 
+    /** A view's place among the area's views: {@code (0, 0)} the start, columns across, rows down. */
+    public record View(int column, int row) {
+    }
+
     /**
-     * What a survey found: the content and its box, the frame before the first scroll (the fixed part shows on it),
-     * whether the area was scrolled back to its start, or, when nothing could be stitched, why.
+     * What a survey found: each view's crop of the box, the box on the frame, whether the end showed in every way it
+     * goes, the frame before the first scroll (the fixed part shows on it), whether the area was scrolled back to its
+     * start, or, when no view was taken, why.
      */
-    public record Surveyed(Stitch.Stitched stitched, BufferedImage first, boolean back, String why) {
+    public record Surveyed(Map<View, BufferedImage> views, Rect box, boolean ended, BufferedImage first, boolean back,
+                           String why) {
+
+        public Surveyed {
+            views = views == null ? Map.of() : Collections.unmodifiableMap(new LinkedHashMap<>(views));
+        }
 
         static Surveyed failed(BufferedImage first, String why) {
-            return new Surveyed(null, first, false, why);
+            return new Surveyed(Map.of(), null, false, first, false, why);
         }
 
         public boolean found() {
-            return stitched != null;
+            return !views.isEmpty();
+        }
+
+        /** How many columns and rows the views span: one more than the largest of each. */
+        public int columns() {
+            return views.keySet().stream().mapToInt(View::column).max().orElse(-1) + 1;
+        }
+
+        public int rows() {
+            return views.keySet().stream().mapToInt(View::row).max().orElse(-1) + 1;
         }
     }
 
     /**
      * Surveys the area {@code reach} shows, scrolled by {@code scroll} ({@code axes} its way), at most {@code most}
-     * scrolls each way. A two-way area needs a drag: it is turned across and down. The first scroll is made over
+     * jumps each way. A two-way area needs a drag: it is turned across and down. The first scroll is made over
      * {@code at} (null: the frame's centre), the rest over the box's.
      */
     public static Surveyed of(Reach reach, Scroll scroll, Axes axes, int most, Point at) {
@@ -66,8 +90,8 @@ public final class AreaSurvey {
         // The box is not known yet: the first scroll is let settle over the whole frame.
         BufferedImage second = Wait.settled(reach, first, QUIET_MS, reach.nowMs() + ahead.settle().toMillis())
                 .orElse(first);
-        Optional<Rect> box = Stitch.moved(first, second);
-        if (box.isEmpty()) {
+        Optional<Rect> found = FrameShift.moved(first, second);
+        if (found.isEmpty()) {
             // At its end already (a survey that failed there left it so): scrolled back to its start, surveyed once more.
             // A list only: a grid left at a corner is back along one axis only, so surveyed from its middle.
             if (!again && axes != Axes.BOTH && !Wait.stopped(reach)
@@ -76,72 +100,107 @@ public final class AreaSurvey {
             }
             return Surveyed.failed(first, "Nothing moved when it was scrolled: no area there.");
         }
-        Point over = box.get().center();
+        Rect box = found.get();
+        Point over = box.center();
+        // A drag jumps three quarters of the box, so each view overlaps the next by a quarter: the walk recognises
+        // where it landed by that overlap. The first scroll, made before the box was known, is undone first so the
+        // views start at the start; the wheel keeps its notches, its second frame already a view.
+        List<BufferedImage> lead = new ArrayList<>(List.of(first, second));
+        if (scroll.drag() != null) lead = new ArrayList<>(List.of(scrolled(reach, over, ahead.back(), second, box, axes)));
+        Map<View, BufferedImage> views = new LinkedHashMap<>();
         if (axes != Axes.BOTH) {
-            List<BufferedImage> frames = new ArrayList<>(List.of(first, second));
-            int scrolls = 1 + toEnd(reach, over, scroll, frames, box.get(), most, axes);
+            Scroll jump = scroll.drag() == null ? scroll : jump(scroll, scroll.drag(), box);
+            Leg leg = toEnd(reach, over, jump, lead.getLast(), box, most, axes);
             if (Wait.stopped(reach)) return Surveyed.failed(first, "The survey was stopped.");
-            Optional<Stitch.Stitched> stitched;
-            try {
-                stitched = Stitch.of(frames, axes, most);
-            } catch (RuntimeException | LinkageError broke) {
-                // Never left at its end: the next survey would find nothing moving (2026-11-28).
-                back(reach, over, scroll.back(), frames.getLast(), box.get(), scrolls, axes);
-                throw broke;
+            List<BufferedImage> taken = new ArrayList<>(lead);
+            taken.addAll(leg.moved());
+            for (int i = 0; i < taken.size(); i++) {
+                views.put(axes.across() ? new View(i, 0) : new View(0, i), crop(taken.get(i), box));
             }
-            boolean back = back(reach, over, scroll.back(), frames.getLast(), box.get(), scrolls, axes);
-            return stitched.map(s -> new Surveyed(s, first, back, null))
-                    .orElseGet(() -> Surveyed.failed(first, "Its frames could not be placed one on the other "
-                            + "(one flat colour, or the scroll jumped further than its box)."));
+            boolean back = back(reach, over, jump.back(), leg.last(lead.getLast()), box,
+                    lead.size() - 1 + leg.scrolls(), axes);
+            return new Surveyed(views, box, leg.ended(), first, back, null);
         }
-        List<List<BufferedImage>> rows = new ArrayList<>();
-        List<BufferedImage> row = new ArrayList<>(List.of(first, second));
+        BufferedImage last = lead.getLast();
+        int column = 0;
+        int row = 0;
+        views.put(new View(column, row), crop(last, box));
         Order across = Order.WEST;
-        int downs = 0;
-        int acrossFromStart = 1 + toEnd(reach, over, toward(scroll, across), row, box.get(), most, axes);
-        rows.add(row);
-        Scroll down = toward(scroll, Order.NORTH);
-        while (downs < most) {
+        Leg leg = toEnd(reach, over, jump(scroll, across, box), last, box, most, axes);
+        boolean ended = leg.ended();
+        for (BufferedImage frame : leg.moved()) views.put(new View(++column, row), crop(frame, box));
+        last = leg.last(last);
+        Scroll down = jump(scroll, Order.NORTH, box);
+        boolean downEnded = false;
+        while (row < most) {
             if (Wait.stopped(reach)) return Surveyed.failed(first, "The survey was stopped.");
-            BufferedImage was = row.getLast();
-            BufferedImage now = scrolled(reach, over, down, was, box.get(), axes);
-            if (!moved(was, now, box.get(), axes)) {
-                // The step down that moved nothing, a row of its own: the stitch reads it as the end.
-                rows.add(List.of(now));
+            BufferedImage now = scrolled(reach, over, down, last, box, axes);
+            if (!moved(last, now, box, axes)) {
+                downEnded = true;
+                last = now;
                 break;
             }
-            downs++;
+            last = now;
+            views.put(new View(column, ++row), crop(now, box));
             across = across == Order.WEST ? Order.EAST : Order.WEST;
-            row = new ArrayList<>(List.of(now));
-            int made = toEnd(reach, over, toward(scroll, across), row, box.get(), most, axes);
-            acrossFromStart += across == Order.WEST ? made : -made;
-            rows.add(row);
+            leg = toEnd(reach, over, jump(scroll, across, box), last, box, most, axes);
+            ended &= leg.ended();
+            for (BufferedImage frame : leg.moved()) {
+                column += across == Order.WEST ? 1 : -1;
+                views.put(new View(column, row), crop(frame, box));
+            }
+            last = leg.last(last);
         }
         if (Wait.stopped(reach)) return Surveyed.failed(first, "The survey was stopped.");
-        Optional<Stitch.Stitched> stitched = Stitch.ofRows(rows, box.get(), most);
-        BufferedImage last = rows.getLast().getLast();
-        boolean up = back(reach, over, toward(scroll, Order.SOUTH), last, box.get(), downs + 1, axes);
-        boolean back = back(reach, over, toward(scroll, Order.EAST), reach.look().orElse(last), box.get(),
-                Math.max(1, acrossFromStart + 1), axes) && up;
-        return stitched.map(s -> new Surveyed(s, first, back, null))
-                .orElseGet(() -> Surveyed.failed(first, "Its rows could not be placed one on the other."));
+        boolean up = back(reach, over, jump(scroll, Order.SOUTH, box), last, box, row + 1, axes);
+        int least = views.keySet().stream().mapToInt(View::column).min().orElse(0);
+        boolean back = back(reach, over, jump(scroll, Order.EAST, box), reach.look().orElse(last), box,
+                Math.max(1, column - least + 1), axes) && up;
+        return new Surveyed(fromZero(views, least), box, ended && downEnded, first, back, null);
     }
 
     /**
-     * Scrolls on until a scroll moves nothing in {@code box}, or {@code most} more were made, each frame added to
-     * {@code frames}; how many scrolls it made.
+     * {@code views} with each column moved by {@code -least}: a fling that went one jump further one way than the
+     * other leaves no column below zero.
      */
-    private static int toEnd(Reach reach, Point over, Scroll scroll, List<BufferedImage> frames, Rect box, int most,
-                             Axes axes) {
-        int made = 0;
-        while (made < most && !Wait.stopped(reach)) {
-            BufferedImage was = frames.getLast();
-            BufferedImage now = scrolled(reach, over, scroll, was, box, axes);
-            frames.add(now);
-            made++;
-            if (!moved(was, now, box, axes)) break;
+    private static Map<View, BufferedImage> fromZero(Map<View, BufferedImage> views, int least) {
+        if (least == 0) return views;
+        Map<View, BufferedImage> moved = new LinkedHashMap<>();
+        views.forEach((view, crop) -> moved.put(new View(view.column() - least, view.row()), crop));
+        return moved;
+    }
+
+    /** The jumps of one way: each frame that moved, and whether a jump that moved nothing ended them. */
+    private record Leg(List<BufferedImage> moved, boolean ended) {
+
+        /** How many scrolls were made: one per frame that moved, and the one that moved nothing. */
+        int scrolls() {
+            return moved.size() + (ended ? 1 : 0);
         }
-        return made;
+
+        /** The frame the game was left on: the last that moved, else {@code from}. */
+        BufferedImage last(BufferedImage from) {
+            return moved.isEmpty() ? from : moved.getLast();
+        }
+    }
+
+    /** Jumps on from {@code from} until a jump moves nothing in {@code box}, or {@code most} were made. */
+    private static Leg toEnd(Reach reach, Point over, Scroll jump, BufferedImage from, Rect box, int most, Axes axes) {
+        List<BufferedImage> moved = new ArrayList<>();
+        BufferedImage was = from;
+        while (moved.size() < most && !Wait.stopped(reach)) {
+            BufferedImage now = scrolled(reach, over, jump, was, box, axes);
+            if (!moved(was, now, box, axes)) return new Leg(moved, true);
+            moved.add(now);
+            was = now;
+        }
+        return new Leg(moved, false);
+    }
+
+    /** {@code scroll}'s drag turned {@code way}, three quarters of {@code box} along it. */
+    private static Scroll jump(Scroll scroll, Order way, Rect box) {
+        int along = way == Order.NORTH || way == Order.SOUTH ? box.height() : box.width();
+        return Scroll.drag(way, Math.max(1, along * 3 / 4), scroll.time()).settle(scroll.settle());
     }
 
     /**
@@ -152,7 +211,7 @@ public final class AreaSurvey {
         reach.scroll(centre, back);
         BufferedImage moved = Wait.settled(reach, first, QUIET_MS, reach.nowMs() + back.settle().toMillis())
                 .orElse(first);
-        Optional<Rect> box = Stitch.moved(first, moved);
+        Optional<Rect> box = FrameShift.moved(first, moved);
         return box.isPresent() && back(reach, box.get().center(), back, moved, box.get(), most, axes);
     }
 
@@ -204,9 +263,9 @@ public final class AreaSurvey {
         if (before.getWidth() != after.getWidth() || before.getHeight() != after.getHeight()) return true;
         BufferedImage was = cut(before, box);
         BufferedImage now = cut(after, box);
-        if (Stitch.moved(was, now).isEmpty()) return false;
+        if (FrameShift.moved(was, now).isEmpty()) return false;
         if (axes == Axes.BOTH) return true;
-        return Stitch.shift(was, now, axes).map(s -> Math.abs(s.x()) + Math.abs(s.y()) > 1).orElse(true);
+        return FrameShift.shift(was, now, axes).map(s -> Math.abs(s.x()) + Math.abs(s.y()) > 1).orElse(true);
     }
 
     private static BufferedImage cut(BufferedImage frame, Rect box) {
@@ -215,6 +274,16 @@ public final class AreaSurvey {
         int w = Math.min(frame.getWidth() - x, box.width());
         int h = Math.min(frame.getHeight() - y, box.height());
         return frame.getSubimage(x, y, Math.max(1, w), Math.max(1, h));
+    }
+
+    /** {@code frame}'s crop of {@code box}, a picture of its own: a view keeps no whole frame alive. */
+    private static BufferedImage crop(BufferedImage frame, Rect box) {
+        BufferedImage cut = cut(frame, box);
+        BufferedImage view = new BufferedImage(cut.getWidth(), cut.getHeight(), BufferedImage.TYPE_INT_RGB);
+        Graphics2D g = view.createGraphics();
+        g.drawImage(cut, 0, 0, null);
+        g.dispose();
+        return view;
     }
 
     /** {@code scroll}'s drag turned to go {@code way}, the same length and time. */

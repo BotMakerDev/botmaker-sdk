@@ -138,6 +138,34 @@ class AreaPlacesTest {
         assertEquals(0.13, placed.get().tall(), "40 px of a 300 px box, to a hundredth");
     }
 
+    /**
+     * In an area of views (2026-12-08), a part is matched on each view and placed in the one where it sits nearest the
+     * middle, in fractions of that view's box.
+     */
+    @Test
+    void aPartIsPlacedInTheViewItShowsOnNearestItsMiddle() throws IOException {
+        BufferedImage content = plane(400, 1200, 5);
+        Scrolling island = Scrolling.of(Area.ofFrame(0, 0.25, 1, 0.75), Scroll.wheel(-3))
+                .views("screens/SETTINGS@list").rows(3);
+        // Views a jump of 225 px apart: 0-300, 225-525, 450-750.
+        for (int r = 0; r < 3; r++) {
+            Path file = resources.resolve(island.viewFile(0, r));
+            Files.createDirectories(file.getParent());
+            ImageIO.write(content.getSubimage(0, r * 225, 400, 300), "png", file.toFile());
+        }
+        MapScreen screen = MapScreen.of(Setup.named("Settings")).withInput("list", island);
+        // The frame shows 300-600; the part's centre is at 500 of the content: 275 into view 0-1, 50 into view 0-2.
+        AreaPlaces.Placed placed = AreaPlaces.of(new Still(), resources, 0.9, screen, frame(content, 300),
+                new Rect(20, 280, 100, 40)).orElseThrow();
+        assertEquals(0, placed.column());
+        assertEquals(2, placed.row(), "the view where it is nearest the middle");
+        assertEquals(0.18, placed.across());
+        assertEquals(0.17, placed.down(), "50 px into a 300 px box");
+        Inside in = placed.of(null, new ImageTemplate("images/chest.png"));
+        assertTrue(in.inView());
+        assertEquals(2, in.row());
+    }
+
     @Test
     void aPartOnWhatStaysOrOffTheContentIsNotPlaced() throws IOException {
         BufferedImage content = plane(400, 1200, 3);
