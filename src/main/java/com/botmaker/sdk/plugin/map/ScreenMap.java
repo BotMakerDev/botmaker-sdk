@@ -10,6 +10,7 @@ import com.botmaker.plugin.api.toolbar.ActionContext;
 import com.botmaker.plugin.toolkit.Modals;
 import com.botmaker.plugin.toolkit.graph.GraphCanvas;
 import com.botmaker.sdk.internal.explore.Journal;
+import com.botmaker.sdk.internal.screens.PartKey;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
 import com.botmaker.sdk.internal.screens.ScreenStep;
 import com.botmaker.sdk.plugin.HistoryKeys;
@@ -1013,7 +1014,7 @@ public final class ScreenMap {
         String constant = next.get();
         String field = graph.left(constant).stream().findFirst().orElse(null);
         canvas.select(constant);
-        panel.pickInput(field);
+        panel.pickInput(field == null ? null : PartKey.own(field));
         showScreen();
         tell(field == null ? graph.shown(constant) + (graph.noneCut(constant) ? " has nothing cut yet"
                 : " is not all cut") + ": ✂ Cut inputs on it."

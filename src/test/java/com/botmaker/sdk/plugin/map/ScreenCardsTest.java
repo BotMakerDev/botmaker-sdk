@@ -18,6 +18,7 @@ import com.botmaker.sdk.api.screens.Way;
 import com.botmaker.sdk.api.vision.ImageTemplate;
 import com.botmaker.sdk.internal.screens.MapFixtures;
 import com.botmaker.sdk.internal.screens.MapScreen;
+import com.botmaker.sdk.internal.screens.PartKey;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
 import com.botmaker.sdk.plugin.map.ScreenCards.Card;
 import com.botmaker.sdk.plugin.map.ScreenCards.Link;
@@ -391,5 +392,12 @@ class ScreenCardsTest {
         assertEquals(RowState.TRIED, ScreenCards.groupRows(map, "STAGE").getFirst().state(), "a settled part is tried");
         assertEquals(List.of("gate"), ScreenCards.rows(map, "HOME").stream().map(ScreenCards.Row::field).toList(),
                 "the screen's own rows stay its own");
+    }
+
+    @Test
+    void rowKeyTellsOwnFromGroup() {
+        ScreenGraph map = ShotLayersTest.map(3);
+        assertEquals(PartKey.of("NAV_BAR", "home"), ScreenCards.groupRows(map, "HOME").getFirst().key());
+        assertEquals(PartKey.own("gate"), ScreenCards.rows(map, "HOME").getFirst().key());
     }
 }

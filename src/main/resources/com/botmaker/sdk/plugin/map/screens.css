@@ -138,11 +138,6 @@
     -fx-opacity: 0.55;
 }
 
-/* A group's part: hovered on a screen's shot, changed on its group, so never a hand. */
-.screen-shot-box-hovered {
-    -fx-cursor: default;
-}
-
 .screen-shot-box:hover {
     -fx-fill: -bm-screen-box-hover;
     -fx-stroke-width: 3;

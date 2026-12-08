@@ -1047,7 +1047,8 @@ final class ScreenCanvas {
      * the markers' double line, under the inputs and not clickable.
      * <p>
      * Each box is drawn in its owner's colour ({@link ShotLayers}): the screen's own rows, then its groups' parts
-     * ({@link ScreenCards#groupRows}), which are hovered only, never clicked, as they are the group's. Custom data, a
+     * ({@link ScreenCards#groupRows}), each clicked as the screen's own is (its row's field the part's key,
+     * {@code NAV_BAR.home}): a click goes where a walk pressing it lands, a right-click picks it. Custom data, a
      * spot or a readout, is dashed and tied by a dotted line to the picture it is measured from, which carries ⚓.
      * Every node drawn carries its layer, and a layer in {@link #hidden()} is drawn hidden: the legend over the board
      * ({@link ShotLegend}) ticks each layer on or off, and what it unticked stays hidden through a redraw while the
@@ -1113,8 +1114,6 @@ final class ScreenCanvas {
             for (Map.Entry<Row, Layer> entry : layers.entrySet()) {
                 Row row = entry.getKey();
                 Layer layer = entry.getValue();
-                // A group's part is the group's: hovered here, changed on the group.
-                boolean own = layer instanceof Own;
                 if (row.picture() == null || drawn.stream().anyMatch(s -> s.has(row)) || AreaScroll.inOne(areas, row)) {
                     continue;
                 }
@@ -1125,8 +1124,8 @@ final class ScreenCanvas {
                     Tooltip.install(gone, new Tooltip(row.label() + ": its picture is not on this shot"
                             + (spot.get().area() != null ? "; it is scrolled out of its list."
                             : spot.get().sure() ? "." : "; it comes and goes, or is another look.")));
-                    if (own) gone.setOnMouseClicked(e -> clicked.accept(row, e));
-                    missing.getChildren().add(gone);
+                    gone.setOnMouseClicked(e -> clicked.accept(row, e));
+                    missing.getChildren().add(onLayer(gone, layer));
                     continue;
                 }
                 Box at;
@@ -1146,8 +1145,9 @@ final class ScreenCanvas {
                     loose.getStyleClass().addAll("screen-shot-missing", "screen-shot-open");
                     Tooltip.install(loose, new Tooltip(row.label() + ": inside " + inArea.get() + " but not placed in "
                             + "its content, so a run does not scroll to it. Save it again to place it."));
-                    if (own) loose.setOnMouseClicked(e -> clicked.accept(row, e));
-                    unplaced.computeIfAbsent(inArea.get(), k -> new FlowPane(6, 4)).getChildren().add(loose);
+                    loose.setOnMouseClicked(e -> clicked.accept(row, e));
+                    unplaced.computeIfAbsent(inArea.get(), k -> new FlowPane(6, 4)).getChildren()
+                            .add(onLayer(loose, layer));
                     continue;
                 }
                 String tip = row.label() + ": " + row.result();
@@ -1161,7 +1161,7 @@ final class ScreenCanvas {
                 if (!ShotLayers.isSpot(row.input())) {
                     for (Box place : places) {
                         boxes.getChildren().add(onLayer(rowBox(place, row, style, away, tip, picked,
-                                own ? clicked : null), layer));
+                                clicked), layer));
                     }
                     continue;
                 }
@@ -1180,7 +1180,7 @@ final class ScreenCanvas {
                             + row.picture());
                     Node spotBox = custom.getFirst();
                     pickable(spotBox, row.field(), "screen-shot-box-picked", picked);
-                    if (own) spotBox.setOnMouseClicked(e -> clicked.accept(row, e));
+                    spotBox.setOnMouseClicked(e -> clicked.accept(row, e));
                     boxes.getChildren().addAll(custom);
                 }
             }
@@ -1226,7 +1226,7 @@ final class ScreenCanvas {
 
     /**
      * {@code row}'s box at {@code place}, in its owner's {@code style} and dimmed by its state, dashed when
-     * {@code away}, hovered for {@code tip}; clicked to {@code clicked}, or never when null (a group's part).
+     * {@code away}, hovered for {@code tip}; clicked to {@code clicked}, a group's part as the screen's own.
      */
     private static Rectangle rowBox(Box place, Row row, String style, boolean away, String tip, String picked,
                                     BiConsumer<Row, MouseEvent> clicked) {
@@ -1236,8 +1236,7 @@ final class ScreenCanvas {
         if (away) box.getStyleClass().add("screen-shot-box-away");
         pickable(box, row.field(), "screen-shot-box-picked", picked);
         Tooltip.install(box, new Tooltip(tip));
-        if (clicked != null) box.setOnMouseClicked(e -> clicked.accept(row, e));
-        else box.getStyleClass().add("screen-shot-box-hovered");
+        box.setOnMouseClicked(e -> clicked.accept(row, e));
         return box;
     }
 

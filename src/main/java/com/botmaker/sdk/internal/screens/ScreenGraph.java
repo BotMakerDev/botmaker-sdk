@@ -593,8 +593,16 @@ public final class ScreenGraph {
      * for its way back, the screen that returns to (its parent); empty for an input that leaves the screen as it is.
      */
     public Optional<String> goesTo(String constant, String field) {
-        Optional<String> opens = opens(constant, field);
-        return opens.isPresent() || !isBack(constant, field) ? opens : backTo(constant);
+        return goesTo(constant, PartKey.own(field));
+    }
+
+    /**
+     * {@link #goesTo(String, String)} of the part {@code key} of {@code constant}, its own field or a group's: where a
+     * walk pressing it lands, so the map's window goes where a run would.
+     */
+    public Optional<String> goesTo(String constant, PartKey key) {
+        Optional<String> opens = opens(constant, key);
+        return opens.isPresent() || !isBack(constant, key) ? opens : backTo(constant);
     }
 
     /**

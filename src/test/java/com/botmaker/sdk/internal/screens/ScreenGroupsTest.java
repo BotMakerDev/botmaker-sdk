@@ -526,4 +526,13 @@ public class ScreenGroupsTest {
         assertEquals(PartKey.own("exit"), back.input());
         assertEquals(Optional.of("HOME"), map.goesTo("MINE", "exit"));
     }
+
+    @Test
+    void aGroupsPartGoesWhereAWalkPressingItLands() {
+        ScreenGraph map = ScreenMaps.read(Landing.class);
+
+        assertEquals(Optional.of("HOME"), map.goesTo("STAGE", PartKey.of("BACK", "close")), "Stage's back lands home");
+        assertEquals(Optional.of("WORLD"), map.goesTo("CAVE", PartKey.of("BACK", "close")), "Cave's on its opener");
+        assertEquals(Optional.of("WORLD"), map.goesTo("HOME", PartKey.own("world")));
+    }
 }

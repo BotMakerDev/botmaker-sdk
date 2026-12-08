@@ -8,6 +8,7 @@ import com.botmaker.sdk.api.geometry.Rect;
 import com.botmaker.sdk.api.screens.Button;
 import com.botmaker.sdk.api.screens.Input;
 import com.botmaker.sdk.api.vision.ImageTemplate;
+import com.botmaker.sdk.internal.screens.PartKey;
 import com.botmaker.sdk.plugin.map.ScreenCards.Row;
 import com.botmaker.sdk.plugin.map.ShotLayers.OfGroup;
 import com.botmaker.sdk.plugin.pictures.FrameCut;
@@ -27,7 +28,7 @@ class LiveWaysTest {
     }
 
     private static Row row(String field, String picture, Input input) {
-        return new Row(field, input, field, picture, null, "", "", "", "", List.of(), "");
+        return new Row(field, input, field, picture, null, "", "", "", "", List.of(), "", PartKey.own(field));
     }
 
     @Test

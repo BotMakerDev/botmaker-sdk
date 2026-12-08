@@ -132,7 +132,8 @@ final class ScreenCards {
     /**
      * One input in the side panel.
      *
-     * @param field   its field on the screen's class
+     * @param field   its field on the screen's class, or its group's and its field ({@code NAV_BAR.home}): the name
+     *                its boxes are found by; never read back as a part, {@code key} is
      * @param input   the input as the map holds it
      * @param label   how it reads: its field, {@code beerBuy}
      * @param picture its picture's id (a strip's first member's), null for a key
@@ -145,9 +146,10 @@ final class ScreenCards {
      *                a button with one look
      * @param traits  what its class form says beyond that: {@code repeated} for a button shown more than once, a
      *                strip's scroll ({@code wheel -5, step 120px, settles in 400 ms}); empty for none
+     * @param key     the part it is: the screen's own field or a group's part
      */
     record Row(String field, Input input, String label, String picture, RowState state, String result, String kind,
-               String look, String when, List<ButtonLook> looks, String traits) {}
+               String look, String when, List<ButtonLook> looks, String traits, PartKey key) {}
 
     /**
      * One look of an input's button as the side panel steps through it: its picture, what it means, and where it
@@ -437,7 +439,7 @@ final class ScreenCards {
             traits = traits.isEmpty() ? unlike : traits + ", " + unlike;
         }
         return new Row(field, input, label, picture(input), state, result, kind, look,
-                ScreenTypes.sourceOf(input.when()), looks, traits);
+                ScreenTypes.sourceOf(input.when()), looks, traits, key);
     }
 
     /** What a text field types: {@code types "Dragons", then Enter}, or {@code types the body's text}. */

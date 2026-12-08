@@ -12,6 +12,7 @@ import com.botmaker.sdk.api.screens.Scrolling;
 import com.botmaker.sdk.api.screens.Setup;
 import com.botmaker.sdk.api.vision.ImageTemplate;
 import com.botmaker.sdk.internal.screens.MapScreen;
+import com.botmaker.sdk.internal.screens.PartKey;
 import com.botmaker.sdk.plugin.map.ScreenCards.Row;
 import com.botmaker.sdk.plugin.map.ScreenCards.RowState;
 import org.junit.jupiter.api.Test;
@@ -38,7 +39,8 @@ class AreaScrollTest {
     Path resources;
 
     private static Row row(String field, Button button) {
-        return new Row(field, button, field, field, RowState.UNTRIED, "untried", "button", null, null, List.of(), "");
+        return new Row(field, button, field, field, RowState.UNTRIED, "untried", "button", null, null, List.of(), "",
+                PartKey.own(field));
     }
 
     @Test
