@@ -34,6 +34,7 @@ import com.botmaker.sdk.plugin.assist.Versions;
 import com.botmaker.sdk.plugin.map.MapGuide.Part;
 import com.botmaker.sdk.plugin.map.ScreenCards.Card;
 import com.botmaker.sdk.plugin.map.ScreenCards.Row;
+import com.botmaker.sdk.plugin.map.ShotLayers.Layer;
 import com.botmaker.sdk.plugin.pictures.CaptureTemplates;
 import com.botmaker.sdk.plugin.pictures.FrameCut;
 import com.botmaker.sdk.plugin.pictures.TemplateUses;
@@ -128,6 +129,8 @@ final class ScreenPanel {
     private final Map<String, Audit> audits = new HashMap<>();
     /** The selected screen big, in the window's Screen tab; the panel draws it as it draws itself. */
     private final ScreenBoard board = new ScreenBoard();
+    /** The layers and names the board's legend was built of: a poll that changed neither keeps its ticks as they are. */
+    private Object legendOf;
     /** The game live on the board, and frames frozen off it. */
     private final LiveBoard live;
     private final Runnable showBoard;
@@ -384,6 +387,8 @@ final class ScreenPanel {
     private void drawBoard(Object shown, Map<String, FrameCut> cuts) {
         if (selected == null) {
             board.show(null, null, null, null);
+            board.legend(null);
+            legendOf = null;
             return;
         }
         String constant = selected;
@@ -398,6 +403,14 @@ final class ScreenPanel {
                 graph, width, rows,
                 markers, strips, cuts, audit, picked, row -> go(constant, row), row -> picked(row), null));
         board.repick(picked);
+        List<Layer> layers = ShotLayers.of(graph, constant, !markers.isEmpty());
+        List<String> labels = layers.stream().map(layer -> ShotLayers.label(graph, constant, layer)).toList();
+        if (!List.of(layers, labels).equals(legendOf)) {
+            legendOf = List.of(layers, labels);
+            Set<Layer> hidden = canvas.hidden();
+            board.legend(ShotLegend.of(layers, layer -> ShotLayers.label(graph, constant, layer),
+                    layer -> ShotLayers.style(graph, layer), hidden, () -> board.layers(hidden)));
+        }
     }
 
     /** The pictures that tell {@code constant}: its markers, by id. */

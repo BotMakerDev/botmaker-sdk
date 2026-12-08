@@ -4,6 +4,7 @@
 package com.botmaker.sdk.plugin.map;
 
 import com.botmaker.sdk.plugin.assist.ScreenEdits;
+import com.botmaker.sdk.plugin.map.ShotLayers.Layer;
 import javafx.beans.binding.Bindings;
 import javafx.css.PseudoClass;
 import javafx.geometry.Insets;
@@ -24,6 +25,7 @@ import javafx.scene.layout.VBox;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.DoubleFunction;
 
 /**
@@ -50,6 +52,8 @@ final class ScreenBoard {
     private final Label title = new Label();
     private final HBox bar;
     private final HBox line = new HBox(8);
+    /** The shot's legend, on the bar so it never zooms nor scrolls away; empty for no screen. */
+    private final StackPane legend = new StackPane();
     /** What the last action answered, under the line: the panel's own status may be scrolled out of view. */
     private final Label news = new Label();
     private final HBox newsRow;
@@ -126,7 +130,10 @@ final class ScreenBoard {
         newsRow.setAlignment(Pos.CENTER_LEFT);
         newsRow.managedProperty().bind(newsRow.visibleProperty());
         newsRow.setVisible(false);
-        VBox top = new VBox(6, bar, line, newsRow);
+        legend.setAlignment(Pos.CENTER_LEFT);
+        legend.managedProperty().bind(legend.visibleProperty());
+        legend.visibleProperty().bind(Bindings.isNotEmpty(legend.getChildren()));
+        VBox top = new VBox(6, bar, line, legend, newsRow);
         top.setPadding(new Insets(6, 10, 6, 10));
         top.getStyleClass().add("screen-map-bar");
         root.setTop(top);
@@ -147,6 +154,17 @@ final class ScreenBoard {
     /** {@code side} beside the board, out of its scroller so it never zooms; null takes it off. */
     void side(Node side) {
         root.setRight(side);
+    }
+
+    /** {@code shown} as the shot's legend, under the line; null takes it off. */
+    void legend(Node shown) {
+        if (shown == null) legend.getChildren().clear();
+        else legend.getChildren().setAll(shown);
+    }
+
+    /** The shot shown with each layer in {@code hidden} hidden, the rest shown, not drawn again. */
+    void layers(Set<Layer> hidden) {
+        if (cover == null) holder.getChildren().forEach(drawn -> ShotLegend.apply(drawn, hidden));
     }
 
     /** What the line under the bar says and offers; nothing hides it. */

@@ -35,6 +35,8 @@ final class ShotLegend {
         for (Layer layer : layers) {
             Rectangle swatch = new Rectangle(14, 10);
             swatch.getStyleClass().addAll("screen-shot-swatch", style.apply(layer));
+            // Drawn as the layer's boxes, but never hovered as one: it is no box to click.
+            swatch.setMouseTransparent(true);
             CheckBox tick = new CheckBox(label.apply(layer));
             tick.setGraphic(swatch);
             tick.setSelected(!hidden.contains(layer));

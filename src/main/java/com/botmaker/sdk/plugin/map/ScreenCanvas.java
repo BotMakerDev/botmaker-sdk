@@ -1030,6 +1030,11 @@ final class ScreenCanvas {
         }).toList();
     }
 
+    /** The layers the legend unticked, which {@link #shotWithInputs} draws hidden; changed by the legend. */
+    Set<Layer> hidden() {
+        return hidden;
+    }
+
     /**
      * {@link #shot} with each of {@code rows} boxed where it is pressed ({@link #pressed}), its picture found on the
      * shot ({@code audit}), else, before the audit is made or for a picture it has not checked, where it was cut
@@ -1044,8 +1049,9 @@ final class ScreenCanvas {
      * Each box is drawn in its owner's colour ({@link ShotLayers}): the screen's own rows, then its groups' parts
      * ({@link ScreenCards#groupRows}), which are hovered only, never clicked, as they are the group's. Custom data, a
      * spot or a readout, is dashed and tied by a dotted line to the picture it is measured from, which carries ⚓.
-     * Every node drawn carries its layer; the legend above the shot ({@link ShotLegend}) ticks each layer on or off,
-     * and what it unticked stays hidden through a redraw while the canvas lives.
+     * Every node drawn carries its layer, and a layer in {@link #hidden()} is drawn hidden: the legend over the board
+     * ({@link ShotLegend}) ticks each layer on or off, and what it unticked stays hidden through a redraw while the
+     * canvas lives.
      */
     Optional<Node> shotWithInputs(String constant, ScreenGraph map, double width, List<Row> rows,
                                   List<String> markers, List<Strip> strips, Map<String, FrameCut> cuts, Audit audit,
@@ -1166,7 +1172,8 @@ final class ScreenCanvas {
                     anchor.getStyleClass().addAll("screen-shot-box", style);
                     if (away) anchor.getStyleClass().add("screen-shot-box-away");
                     anchor.setMouseTransparent(true);
-                    boxes.getChildren().addAll(onLayer(anchor, layer), anchorMark(at));
+                    // The ⚓ goes with its anchor's outline, hidden with its owner's layer.
+                    boxes.getChildren().addAll(onLayer(anchor, layer), onLayer(anchorMark(at), layer));
                 }
                 for (Box place : places) {
                     List<Node> custom = customOn(at, place, row.label() + ": custom data, pressed beside "
@@ -1206,10 +1213,8 @@ final class ScreenCanvas {
                 layered.getStyleClass().add("screen-shot-open");
             }
             ShotLegend.apply(boxes, hidden);
-            FlowPane legend = ShotLegend.of(ShotLayers.of(map, constant), layer -> ShotLayers.label(map, constant,
-                    layer), layer -> ShotLayers.style(map, layer), hidden, () -> ShotLegend.apply(boxes, hidden));
-            legend.setMaxWidth(width);
-            VBox shotAndMissing = new VBox(4, legend, layered);
+            if (missing.getChildren().isEmpty() && unplaced.isEmpty()) return layered;
+            VBox shotAndMissing = new VBox(4, layered);
             shotAndMissing.setMaxWidth(width);
             if (!missing.getChildren().isEmpty()) shotAndMissing.getChildren().add(listed("Not on this shot:", missing,
                     width));

@@ -47,6 +47,12 @@ final class ShotLayers {
      * data when it has a spot or a readout, its markers when it has some.
      */
     static List<Layer> of(ScreenGraph graph, String constant) {
+        // Through the graph: a tab's markers are its picked looks, found by the way in a host read as a reference.
+        return of(graph, constant, !graph.markers(constant).shown().isEmpty());
+    }
+
+    /** {@link #of(ScreenGraph, String)}, with markers when the shot draws some ({@code markers}). */
+    static List<Layer> of(ScreenGraph graph, String constant, boolean markers) {
         MapScreen screen = graph.screens().get(constant);
         List<Layer> layers = new ArrayList<>(List.of(new Own()));
         if (screen == null) return layers;
@@ -55,8 +61,7 @@ final class ShotLayers {
                 || !screen.readouts().isEmpty()
                 || screen.groupParts().values().stream().anyMatch(Readout.class::isInstance);
         if (custom) layers.add(new Custom());
-        // Through the graph: a tab's markers are its picked looks, found by the way in a host read as a reference.
-        if (!graph.markers(constant).shown().isEmpty()) layers.add(new Markers());
+        if (markers) layers.add(new Markers());
         return layers;
     }
 
