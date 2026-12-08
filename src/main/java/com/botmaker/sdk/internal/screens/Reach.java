@@ -1110,17 +1110,48 @@ public interface Reach {
 
     /**
      * {@code frame}, or the frame once the surveyed {@code area} that places {@code button} ({@link Scrolling#places})
-     * is walked to its place ({@link AreaWalk}) when it does not show yet (2026-11-28); {@code frame} when it shows,
-     * {@code area} is null or places it nowhere, or the walk could not bring it. {@code strip} and {@code pick} are how
-     * it is seen, null for none.
+     * is walked to its place when it does not show yet (2026-11-28): jumped to its view in an area of views
+     * ({@link AreaViews}, 2026-12-08), scrolled over the stitched content otherwise ({@link AreaWalk}); {@code frame}
+     * when it shows, {@code area} is null or places it nowhere, or the walk could not bring it. {@code strip} and
+     * {@code pick} are how it is seen, null for none.
      */
     default BufferedImage inArea(Button button, Scrolling area, Strip strip, Pick pick, BufferedImage frame) {
         // A pick chooses among copies the walk cannot tell apart: its one place is the surveyed copy's. The first copy,
         // which a way through an edge picks when it names none, is the button itself.
-        if (area == null || pick != null && !pick.equals(Pick.first()) || !area.isMapped()) return frame;
+        if (area == null || pick != null && !pick.equals(Pick.first()) || !area.isViewed() && !area.isMapped()) {
+            return frame;
+        }
         Optional<Inside> in = area.placeOf(button.element(), button.picture());
         if (in.isEmpty() || seen(button, strip, pick, frame).isPresent()) return frame;
+        if (in.get().inView()) {
+            Map<AreaSurvey.View, BufferedImage> views = views(area);
+            return AreaViews.to(this, area, in.get(), frame, views).orElse(frame);
+        }
         return content(area).flatMap(whole -> AreaWalk.to(this, area, in.get(), frame, whole)).orElse(frame);
+    }
+
+    /**
+     * Every view a survey saved of {@code area}, by its column and row, read as a run reads a picture; a view whose
+     * picture is missing or does not read is left out, and none when the area has no views.
+     */
+    default Map<AreaSurvey.View, BufferedImage> views(Scrolling area) {
+        Map<AreaSurvey.View, BufferedImage> views = new LinkedHashMap<>();
+        if (!area.isViewed()) return views;
+        for (int c = 0; c < area.columns(); c++) {
+            for (int r = 0; r < area.rows(); r++) {
+                try {
+                    Mat mat = TemplateCache.load(area.viewFile(c, r));
+                    try {
+                        views.put(new AreaSurvey.View(c, r), ShadeFit.image(mat));
+                    } finally {
+                        mat.release();
+                    }
+                } catch (RuntimeException missing) {
+                    // A short last row has no picture for its empty cells.
+                }
+            }
+        }
+        return views;
     }
 
     /**

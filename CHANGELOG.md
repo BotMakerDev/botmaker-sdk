@@ -19,6 +19,12 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **The walk jumps view to view** (2026-12-08, spec `2026-12-08-area-views-design.md`): a button placed in a view of
+  an area surveyed as views is reached by `AreaViews`, which jumps as the survey did (three quarters of the box, column
+  first, then row; the wheel by its notches) and after each jump recognises the view it landed on by the box's crop
+  (`VIEW_SCORE` 0.7). A fling that went two views, or a jump short, is caught there; nothing recognised (a popup over
+  the area) gives up with the frame as it was, and twice as many jumps as views end the walk. A stitched area is
+  walked as before.
 - **survey_area takes an area as views** (2026-12-08, spec `2026-12-08-area-views-design.md`): an area is no longer
   stitched into one content, which a game whose layers scroll at different speeds (Home's island) cannot give. The
   survey finds the box by one scroll, then jumps three quarters of the box at a time (a drag; the wheel keeps its

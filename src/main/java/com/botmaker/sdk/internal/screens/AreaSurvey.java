@@ -198,7 +198,7 @@ public final class AreaSurvey {
     }
 
     /** {@code scroll}'s drag turned {@code way}, three quarters of {@code box} along it. */
-    private static Scroll jump(Scroll scroll, Order way, Rect box) {
+    static Scroll jump(Scroll scroll, Order way, Rect box) {
         int along = way == Order.NORTH || way == Order.SOUTH ? box.height() : box.width();
         return Scroll.drag(way, Math.max(1, along * 3 / 4), scroll.time()).settle(scroll.settle());
     }
@@ -236,7 +236,7 @@ public final class AreaSurvey {
      * alone is watched: a small list still gliding after a swipe changes too little of the whole frame to tell. By the
      * scroll's settle, the last look taken.
      */
-    private static BufferedImage scrolled(Reach reach, Point over, Scroll scroll, BufferedImage before, Rect box,
+    static BufferedImage scrolled(Reach reach, Point over, Scroll scroll, BufferedImage before, Rect box,
                                           Axes axes) {
         reach.scroll(over, scroll);
         long quiet = reach.nowMs() + QUIET_MS;

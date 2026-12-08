@@ -20,6 +20,7 @@ import com.botmaker.sdk.api.vision.ImageTemplate;
 import com.botmaker.sdk.api.vision.MatchResult;
 import com.botmaker.sdk.internal.capture.StillSource;
 import com.botmaker.sdk.internal.emulator.ReadableSource;
+import com.botmaker.sdk.internal.screens.AreaSurvey;
 import com.botmaker.sdk.internal.input.Hands;
 import com.botmaker.sdk.internal.screens.ElementMatch;
 import com.botmaker.sdk.internal.screens.FrameTree;
@@ -33,10 +34,13 @@ import com.botmaker.sdk.plugin.pictures.TemplateLibrary;
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
@@ -107,6 +111,26 @@ record ToolReach(AgentContext context, Path resources, double confidence, Hands 
         } catch (IOException | RuntimeException unread) {
             return Optional.empty();
         }
+    }
+
+    /** The area's views, from the bot's resources where survey_area saved them; a missing cell left out. */
+    @Override
+    public Map<AreaSurvey.View, BufferedImage> views(Scrolling area) {
+        Map<AreaSurvey.View, BufferedImage> views = new LinkedHashMap<>();
+        if (!area.isViewed()) return views;
+        for (int c = 0; c < area.columns(); c++) {
+            for (int r = 0; r < area.rows(); r++) {
+                Path file = resources.resolve(area.viewFile(c, r));
+                if (!Files.isRegularFile(file)) continue;
+                try {
+                    BufferedImage view = ImageIO.read(file.toFile());
+                    if (view != null) views.put(new AreaSurvey.View(c, r), view);
+                } catch (IOException | RuntimeException unread) {
+                    // A picture that does not read is a view the walk cannot recognise.
+                }
+            }
+        }
+        return views;
     }
 
     /** The target's tree, read once per frame, after the frame was taken: as a run's reach reads it. */

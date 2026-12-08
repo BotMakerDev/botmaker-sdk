@@ -214,8 +214,8 @@ public final class ScreenEdits {
         MapScreen now = withStrip(screen, field, Strip.of(area.scroll(), area.members()), true);
         if (hadField != null) {
             Scrolling had = now.areas().get(hadField);
-            // One not surveyed yet scrolls as asked; a surveyed one keeps the way its content was stitched.
-            Scrolling made = had.isMapped() ? had : had.scroll(kept(had.scroll(), area.scroll())).axes(area.axes());
+            // One not surveyed yet scrolls as asked; a surveyed one keeps the way its views or content were taken.
+            Scrolling made = AreaPlaces.surveyed(had) ? had :had.scroll(kept(had.scroll(), area.scroll())).axes(area.axes());
             return now.withInput(hadField, made.holding(area.members()));
         }
         String name = field != null && !now.inputs().containsKey(field) ? field
