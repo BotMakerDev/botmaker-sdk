@@ -177,6 +177,8 @@ final class ScreenCanvas {
     private final Map<String, String> looks = new HashMap<>();
     private final Set<String> folded = new HashSet<>();
     private final Deque<String> trail = new ArrayDeque<>();
+    /** The shot's layers the legend unticked, kept across redraws while the window is open; never saved. */
+    private final Set<Layer> hidden = new HashSet<>();
     private List<Card> cards = List.of();
     private List<Link> links = List.of();
     private String root;
@@ -1042,7 +1044,8 @@ final class ScreenCanvas {
      * Each box is drawn in its owner's colour ({@link ShotLayers}): the screen's own rows, then its groups' parts
      * ({@link ScreenCards#groupRows}), which are hovered only, never clicked, as they are the group's. Custom data, a
      * spot or a readout, is dashed and tied by a dotted line to the picture it is measured from, which carries ⚓.
-     * Every node drawn carries its layer, which the legend shows and hides it by.
+     * Every node drawn carries its layer; the legend above the shot ({@link ShotLegend}) ticks each layer on or off,
+     * and what it unticked stays hidden through a redraw while the canvas lives.
      */
     Optional<Node> shotWithInputs(String constant, ScreenGraph map, double width, List<Row> rows,
                                   List<String> markers, List<Strip> strips, Map<String, FrameCut> cuts, Audit audit,
@@ -1202,8 +1205,11 @@ final class ScreenCanvas {
                 layered.setOnMouseClicked(e -> onShot.run());
                 layered.getStyleClass().add("screen-shot-open");
             }
-            if (missing.getChildren().isEmpty() && unplaced.isEmpty()) return layered;
-            VBox shotAndMissing = new VBox(4, layered);
+            ShotLegend.apply(boxes, hidden);
+            FlowPane legend = ShotLegend.of(ShotLayers.of(map, constant), layer -> ShotLayers.label(map, constant,
+                    layer), layer -> ShotLayers.style(map, layer), hidden, () -> ShotLegend.apply(boxes, hidden));
+            legend.setMaxWidth(width);
+            VBox shotAndMissing = new VBox(4, legend, layered);
             shotAndMissing.setMaxWidth(width);
             if (!missing.getChildren().isEmpty()) shotAndMissing.getChildren().add(listed("Not on this shot:", missing,
                     width));

@@ -178,6 +178,16 @@
     -fx-font-size: 11px;
 }
 
+/* The legend above a shot: one tick per layer, its swatch drawn as the layer's boxes are. */
+.screen-shot-legend {
+    -fx-padding: 2 0 2 0;
+}
+
+.screen-shot-swatch {
+    -fx-fill: transparent;
+    -fx-stroke-width: 2;
+}
+
 /* The input picked on the board: the accent, thick, whatever its state. */
 .screen-shot-box-picked {
     -fx-stroke: -bm-screen-here;
