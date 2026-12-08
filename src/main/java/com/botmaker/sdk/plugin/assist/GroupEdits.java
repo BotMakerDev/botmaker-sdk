@@ -72,8 +72,9 @@ final class GroupEdits {
     }
 
     /**
-     * The group {@code typedGroup}, its class and constant, deleted: refused while a screen shows it or anything names
-     * it or one of its parts (the host lists the uses).
+     * The group {@code typedGroup}, its class and constant, deleted with every screen's way in through one of its parts:
+     * refused while a screen shows it, while such a screen's setup is written by hand, or while anything else names it
+     * or one of its parts (the host lists the uses).
      */
     static String deleteGroup(StudioServices services, String typedGroup) {
         ScreenGraph graph = ScreenBook.read(services);
@@ -88,9 +89,34 @@ final class GroupEdits {
         }
         PluginValues values = services.pluginValues();
         if (values == null) return no("Studio has no source tree open.");
-        return said(ScreenBook.step(services, "Delete group " + graph.groupShown(group),
-                        () -> values.removeGroup(SdkValues.GROUPS, group)),
-                HOLDER + "." + group + " deleted.");
+        // A group no screen shows leads nowhere: each way in through one of its parts goes with it, the screen's next
+        // way in taking the tree's place (Sword x Staff's Notice frame, 2026-12-08).
+        Map<String, MapScreen> mid = new LinkedHashMap<>();
+        graph.screens().forEach((constant, screen) -> {
+            List<Way> kept = screen.ways().stream().filter(way -> !throughGroup(graph, way, group)).toList();
+            if (kept.size() == screen.ways().size()) return;
+            mid.put(constant, screen.setup(s -> kept.isEmpty() ? s.fromWay(null).alsoFrom(List.of())
+                    : s.fromWay(kept.getFirst()).alsoFrom(kept.subList(1, kept.size()))));
+        });
+        // Checked before the batch: a refusal of the plugin's own inside it would leave the writes before it made.
+        List<String> byHand = mid.keySet().stream().filter(c -> ScreenMapRead.setup(values, c).isEmpty())
+                .map(graph::shown).toList();
+        if (!byHand.isEmpty()) {
+            return no(String.join(", ", byHand) + " come in through " + HOLDER + "." + group
+                    + " in a setup written by hand: take those ways off there first.");
+        }
+        List<String> stranded = mid.entrySet().stream().filter(e -> e.getValue().setup().ways().isEmpty())
+                .map(e -> graph.shown(e.getKey())).toList();
+        return said(ScreenBook.together(services, "Delete group " + graph.groupShown(group),
+                        () -> writeEach(values, graph, mid).or(() -> values.removeGroup(SdkValues.GROUPS, group))),
+                HOLDER + "." + group + " deleted" + (mid.isEmpty() ? "." : ", with the ways in through it of "
+                        + mid.keySet().stream().map(graph::shown).collect(Collectors.joining(", ")) + ".")
+                        + (stranded.isEmpty() ? "" : " " + String.join(", ", stranded)
+                        + " now have no way in: give each one (add_way, or back_to on the screen it closes)."));
+    }
+
+    private static boolean throughGroup(ScreenGraph graph, Way way, String group) {
+        return way.via() != null && graph.groupKey(way.via()).filter(k -> k.constant().equals(group)).isPresent();
     }
 
     /**

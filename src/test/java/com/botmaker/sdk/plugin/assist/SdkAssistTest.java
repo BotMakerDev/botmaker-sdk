@@ -2392,6 +2392,26 @@ class SdkAssistTest {
     }
 
     @Test
+    void deleteGroupTakesOffTheWaysInThroughItsParts() {
+        threeScreensWithTheBar();
+        run("edit_map", "action", "lift", "picture", "nav_close", "group", "NAV_BAR", "field", "portal");
+        assertFalse(run("edit_map", "action", "drop_group", "screen", "Character", "group", "NAV_BAR").isRefused());
+        put("PORTAL", new MapScreen(Setup.named("Portal").from(BotConstants.input("NAV_BAR", "portal"))
+                .alsoFrom(List.of(Way.of(BotConstants.input("HOME", "navHome")))), Map.of()));
+        put("GATE", new MapScreen(Setup.named("Gate").from(BotConstants.input("NAV_BAR", "portal")), Map.of()));
+
+        AgentReply deleted = run("edit_map", "action", "delete_group", "group", "NAV_BAR");
+
+        assertFalse(deleted.isRefused(), text(deleted));
+        assertTrue(text(deleted).contains("Portal") && text(deleted).contains("Gate"), text(deleted));
+        assertTrue(text(deleted).contains("Gate now have no way in"), text(deleted));
+        assertEquals(List.of(Way.of(BotConstants.input("HOME", "navHome"))), screen("PORTAL").setup().ways(),
+                "its next way in takes the tree's place");
+        assertEquals(List.of(), screen("GATE").setup().ways(), "a group on no screen leads nowhere");
+        assertFalse(host.set("groups").containsKey("NAV_BAR"));
+    }
+
+    @Test
     void aWayThroughAGroupPartWritesTheGroupsReference() {
         threeScreensWithTheBar();
         run("edit_map", "action", "lift", "picture", "nav_close", "group", "NAV_BAR", "field", "portal");
