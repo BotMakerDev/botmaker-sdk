@@ -747,7 +747,7 @@ public final class ShadeFit {
             OpenCvNative.ensureLoaded();
             mat = TemplateCache.load(picture.filePath());
             if (mat.empty()) return Optional.empty();
-            BufferedImage image = image(mat);
+            BufferedImage image = TemplateCache.image(mat);
             KEPT_PIXELS.put(key, image);
             return Optional.of(image);
         } catch (RuntimeException | LinkageError unreadable) {
@@ -755,21 +755,5 @@ public final class ShadeFit {
         } finally {
             if (mat != null) mat.release();
         }
-    }
-
-    /** {@code mat}'s pixels, one, three or four channels as decoded (grey, BGR, BGRA), as ARGB. */
-    static BufferedImage image(Mat mat) {
-        int channels = mat.channels();
-        byte[] data = new byte[(int) mat.total() * channels];
-        mat.get(0, 0, data);
-        BufferedImage image = new BufferedImage(mat.cols(), mat.rows(), BufferedImage.TYPE_INT_ARGB);
-        for (int i = 0, p = 0; p < mat.total(); p++, i += channels) {
-            int b = data[i] & 0xFF;
-            int g = channels == 1 ? b : data[i + 1] & 0xFF;
-            int r = channels == 1 ? b : data[i + 2] & 0xFF;
-            int a = channels == 4 ? data[i + 3] & 0xFF : 0xFF;
-            image.setRGB(p % mat.cols(), p / mat.cols(), a << 24 | r << 16 | g << 8 | b);
-        }
-        return image;
     }
 }

@@ -23,6 +23,10 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
   Runtime (a new dependency, 56 MB with its natives for Linux, macOS arm64 and Windows), gives an image's vector and its
   patch vectors, which still agree where the game re-lights a screen. Nothing uses it yet; the relit shade comes next.
   OpenCV 4.9's DNN could not run the model.
+- **Pictures and views found by DINOv2 patches** (2026-12-09): the recogniser finds a picture on a re-lit frame by
+  its patch vectors, confirmed by the picture's own vector, the copy nearest where the picture sits winning a tie, and
+  picks an area's view with a shift allowance only when it leads the next. Calibrated on a whole day and night of
+  Home; not yet used by a run.
 - **Surveying Home's island takes its views** (2026-12-08): a survey of a game's parallax area took one view and
   stopped. A jump is now half the box, dragged slowly and centred on it, so it neither ends off the screen nor flings
   the camera on; a jump counts as moved when most of the box changed, even where the fixed HUD hides the shift; and

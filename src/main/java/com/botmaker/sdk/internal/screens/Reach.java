@@ -1142,7 +1142,7 @@ public interface Reach {
                 try {
                     Mat mat = TemplateCache.load(area.viewFile(c, r));
                     try {
-                        views.put(new AreaSurvey.View(c, r), ShadeFit.image(mat));
+                        views.put(new AreaSurvey.View(c, r), TemplateCache.image(mat));
                     } finally {
                         mat.release();
                     }
@@ -1163,7 +1163,7 @@ public interface Reach {
         try {
             Mat mat = TemplateCache.load(area.content());
             try {
-                return Optional.of(ShadeFit.image(mat));
+                return Optional.of(TemplateCache.image(mat));
             } finally {
                 mat.release();
             }
