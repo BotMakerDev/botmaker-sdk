@@ -378,4 +378,18 @@ class ScreenCardsTest {
         List<Link> ring = List.of(way("SHOP", "BAG", true, false), way("BAG", "SHOP", true, false));
         assertEquals(Set.of("BAG"), ScreenCanvas.foldedAway(ring, Set.of("SHOP"), "HOME"), "a fold never hides itself");
     }
+
+    @Test
+    void groupRowsNameEachPartByItsGroup() {
+        ScreenGraph map = ShotLayersTest.map(3);
+        List<ScreenCards.Row> rows = ScreenCards.groupRows(map, "HOME");
+        assertEquals(List.of("NAV_BAR.home", "TOP_BAR.avatar"), rows.stream().map(ScreenCards.Row::field).toList());
+        assertEquals("Nav bar's home", rows.getFirst().label());
+        assertEquals("nav_home", rows.getFirst().picture());
+        assertEquals(RowState.UNTRIED, rows.getFirst().state(), "a part never pressed is untried");
+        assertEquals("untried", rows.getFirst().result());
+        assertEquals(RowState.TRIED, ScreenCards.groupRows(map, "STAGE").getFirst().state(), "a settled part is tried");
+        assertEquals(List.of("gate"), ScreenCards.rows(map, "HOME").stream().map(ScreenCards.Row::field).toList(),
+                "the screen's own rows stay its own");
+    }
 }

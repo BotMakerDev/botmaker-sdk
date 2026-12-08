@@ -623,8 +623,13 @@ public final class ScreenGraph {
 
     /** Whether the field {@code field} of {@code constant} was tried: settled, its way back, or it opened a screen. */
     public boolean tried(String constant, String field) {
-        return input(constant, field).filter(Input::settled).isPresent() || isBack(constant, field)
-                || opens(constant, field).isPresent();
+        return tried(constant, PartKey.own(field));
+    }
+
+    /** {@link #tried(String, String)} of the part {@code key} of {@code constant}, its own field or a group's. */
+    public boolean tried(String constant, PartKey key) {
+        return input(constant, key).filter(Input::settled).isPresent() || isBack(constant, key)
+                || opens(constant, key).isPresent();
     }
 
     /** Whether the field {@code field} of {@code constant} is its way back. */

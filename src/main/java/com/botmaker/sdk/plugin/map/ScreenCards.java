@@ -22,6 +22,7 @@ import com.botmaker.sdk.api.text.Words;
 import com.botmaker.sdk.api.vision.ImageTemplate;
 import com.botmaker.sdk.internal.bot.BotConstants.InputName;
 import com.botmaker.sdk.internal.screens.MapScreen;
+import com.botmaker.sdk.internal.screens.PartKey;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
 import com.botmaker.sdk.plugin.types.ScreenTypes;
 
@@ -345,6 +346,23 @@ final class ScreenCards {
         return rows(graph, constant).stream().filter(r -> r.look().isEmpty() || r.look().equals(on)).toList();
     }
 
+    /**
+     * {@code constant}'s group parts as its shot boxes them, in the order {@link MapScreen#allInputs} has them: each
+     * named by its group and field ({@code NAV_BAR.home}, the name the tools use), labelled by its group's shown name.
+     * Never through {@link ScreenGraph#input}, which knows a screen's own fields only.
+     */
+    static List<Row> groupRows(ScreenGraph graph, String constant) {
+        MapScreen screen = graph.screens().get(constant);
+        if (screen == null) return List.of();
+        List<Row> rows = new ArrayList<>();
+        for (PartKey key : screen.allInputs().keySet()) {
+            if (key instanceof PartKey.OfGroup part) {
+                rows.add(row(graph, constant, part, graph.groupShown(part.constant()) + "'s " + part.field()));
+            }
+        }
+        return rows;
+    }
+
     /** The looks a picker offers for {@code constant}, by name: its plain look ({@code ""}) first, then each of its own. */
     static List<String> looks(ScreenGraph graph, String constant) {
         List<String> looks = new ArrayList<>(List.of(""));
@@ -353,8 +371,17 @@ final class ScreenCards {
     }
 
     static Row row(ScreenGraph graph, String constant, String field) {
-        Input input = graph.input(constant, field).orElseThrow();
-        Optional<String> opens = graph.opens(constant, field);
+        return row(graph, constant, PartKey.own(field), field);
+    }
+
+    /**
+     * The row of the part {@code key} of {@code constant}, its own field or a group's, labelled {@code label}; its
+     * field the key's name ({@code NAV_BAR.home} for a group's).
+     */
+    private static Row row(ScreenGraph graph, String constant, PartKey key, String label) {
+        Input input = graph.input(constant, key).orElseThrow();
+        String field = key.toString();
+        Optional<String> opens = graph.opens(constant, key);
         RowState state;
         String result;
         if (input.never() != null) {
@@ -363,12 +390,12 @@ final class ScreenCards {
         } else if (input.locked() != null) {
             state = RowState.LOCKED;
             result = "locked";
-        } else if (graph.tried(constant, field)) {
+        } else if (graph.tried(constant, key)) {
             // As the graph counts a tried input, so the card's ring and the rows never disagree.
             state = RowState.TRIED;
-            result = opens.isPresent() ? "→ " + String.join(" / ", graph.leads(constant, field).stream()
+            result = opens.isPresent() ? "→ " + String.join(" / ", graph.leads(constant, key).stream()
                     .map(lead -> graph.shown(lead.to()) + said(lead.state(), lead.when())).distinct().toList())
-                    : graph.isBack(constant, field) ? "way back"
+                    : graph.isBack(constant, key) ? "way back"
                     : input.isLeaving() ? "leaves" : input instanceof Custom ? "code" : "tried";
         } else if (input.isOccasional()) {
             state = RowState.UNSEEN;
@@ -379,11 +406,12 @@ final class ScreenCards {
         }
         String kind = input.isInfo() ? "info" : input.isOccasional() ? "comes and goes" : "";
         MapScreen screen = graph.screens().get(constant);
+        // A look holds the screen's own inputs only: a group's part shows on every look.
         InputName self = new InputName(constant, field);
-        String look = screen == null ? "" : screen.variants().stream()
+        String look = screen == null || key instanceof PartKey.OfGroup ? "" : screen.variants().stream()
                 .filter(v -> v.inputs().stream().anyMatch(i -> graph.nameOf(i).filter(self::equals).isPresent()))
                 .map(ScreenVariant::name).findFirst().orElse("");
-        List<ScreenGraph.Lead> leads = graph.leads(constant, field);
+        List<ScreenGraph.Lead> leads = graph.leads(constant, key);
         List<ButtonLook> looks = input instanceof Button button ? button.allLooks().stream()
                 .map(v -> new ButtonLook(v.picture().id(), v.state(), String.join(" / ", leads.stream()
                         .filter(l -> l.state() == null || l.state().equals(v.state()))
@@ -408,7 +436,7 @@ final class ScreenCards {
             String unlike = "unlike " + String.join(", ", button.unlike().stream().map(ImageTemplate::id).toList());
             traits = traits.isEmpty() ? unlike : traits + ", " + unlike;
         }
-        return new Row(field, input, field, picture(input), state, result, kind, look,
+        return new Row(field, input, label, picture(input), state, result, kind, look,
                 ScreenTypes.sourceOf(input.when()), looks, traits);
     }
 
