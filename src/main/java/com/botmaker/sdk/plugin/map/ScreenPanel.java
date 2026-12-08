@@ -193,7 +193,7 @@ final class ScreenPanel {
                     canvas.forgetPictures();
                     run(doing, screen, work);
                     return true;
-                });
+                }, canvas::hidden);
         content.getStyleClass().add("screen-panel");
         content.setPadding(new Insets(PADDING));
         content.setFillWidth(true);
@@ -405,8 +405,10 @@ final class ScreenPanel {
         board.repick(picked);
         List<Layer> layers = ShotLayers.of(graph, constant, !markers.isEmpty());
         List<String> labels = layers.stream().map(layer -> ShotLayers.label(graph, constant, layer)).toList();
-        if (!List.of(layers, labels).equals(legendOf)) {
-            legendOf = List.of(layers, labels);
+        // Its swatches too: a group declared before another moves that one's colour.
+        List<String> styles = layers.stream().map(layer -> ShotLayers.style(graph, layer)).toList();
+        if (!List.of(layers, labels, styles).equals(legendOf)) {
+            legendOf = List.of(layers, labels, styles);
             Set<Layer> hidden = canvas.hidden();
             board.legend(ShotLegend.of(layers, layer -> ShotLayers.label(graph, constant, layer),
                     layer -> ShotLayers.style(graph, layer), hidden, () -> board.layers(hidden)));

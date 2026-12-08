@@ -765,7 +765,15 @@ map tool against the hand path that covers it, and fails on one with none.
   out* (the screens its links lead to) and *recent* (the last 5). A chip opens a screen in the map, never on the
   game; Live still only lights the screen it sees. Nothing is kept once the window closes.
 - **The board** (`ScreenBoard`, the Screen tab): the picked screen's shot as big as the tab, each input's cut boxed,
-  its markers in their own colour; a box clicked picks its input. A card clicked on the graph brings this tab up at
+  its markers in their own colour; a box clicked picks its input. **The shot's layers** (2026-12-08, spec
+  `../docs/superpowers/specs/2026-12-08-board-legend-design.md` in the umbrella, `ShotLayers`): colour says whose a
+  box is, the screen's own or a group's (each group one colour on every screen, by its place in `Groups.java`), and
+  custom data (a spot, a readout) one colour of its own, drawn dashed with a line to its ⚓ anchor; markers are double.
+  A group's part is hovered only, never picked as the screen's field. The legend on the board's bar
+  (`ShotLegend`) has a tick per layer; unticked, its boxes hide on every screen until the window closes
+  (`ScreenCanvas.hidden`), never saved. The live board boxes a screen's group parts in their group's colour too, and
+  hides what the legend unticked, but a click there records no field of the screen (`LiveWays.groupBoxes`, kept out
+  of `LiveWays.fieldAt`). A card clicked on the graph brings this tab up at
   once (`ScreenMap`, a still primary click on `ScreenCanvas.CARD_VIEW`), so folding is in the card's right-click menu
   (`ScreenCanvas.fold`; the overlay's pane keeps the double-click). `ScreenPanel` beside it is the inspector, with
   no shot of its own: the picked input first, else the screen's markers, looks (each one's `when`), ways in, way

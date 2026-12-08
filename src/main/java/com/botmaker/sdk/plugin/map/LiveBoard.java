@@ -23,6 +23,10 @@ import com.botmaker.sdk.plugin.assist.ScreenDesk;
 import com.botmaker.sdk.plugin.assist.ScreenEdits;
 import com.botmaker.sdk.plugin.assist.ScreenShots;
 import com.botmaker.sdk.plugin.launch.QuickLaunch;
+import com.botmaker.sdk.plugin.map.ShotLayers.Custom;
+import com.botmaker.sdk.plugin.map.ShotLayers.Layer;
+import com.botmaker.sdk.plugin.map.ShotLayers.Own;
+import com.botmaker.sdk.plugin.pictures.FrameCut;
 import com.botmaker.sdk.plugin.pictures.FrameWatch;
 import com.botmaker.sdk.plugin.pictures.TemplateUses;
 import com.botmaker.sdk.plugin.screen.CaptureValue;
@@ -49,6 +53,7 @@ import javafx.scene.input.ScrollEvent;
 import javafx.scene.layout.Pane;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
+import javafx.scene.shape.Rectangle;
 import javafx.stage.Stage;
 
 import javax.imageio.ImageIO;
@@ -63,6 +68,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
@@ -112,6 +118,8 @@ final class LiveBoard {
     private final ScreenBoard board;
     private final ScreenHands hands;
     private final Supplier<ScreenGraph> graph;
+    /** The layers the board's legend has unticked, hidden over the live game too. */
+    private final Supplier<Set<Layer>> hidden;
     private final Consumer<String> done;
     private final Consumer<String> select;
     private final Consumer<String> lit;
@@ -208,10 +216,13 @@ final class LiveBoard {
      * @param select picks a screen on the map
      * @param lit    the screen the game shows, lit on the graph and in the outline; null for none
      * @param work   runs a save of the cuts
+     * @param hidden the layers the board's legend has unticked
      */
     LiveBoard(StudioServices services, ScreenBoard board, ScreenHands hands, Supplier<ScreenGraph> graph,
-              Consumer<String> done, Consumer<String> select, Consumer<String> lit, Work work) {
+              Consumer<String> done, Consumer<String> select, Consumer<String> lit, Work work,
+              Supplier<Set<Layer>> hidden) {
         this.work = work;
+        this.hidden = hidden;
         this.services = services;
         this.board = board;
         this.hands = hands;
@@ -531,27 +542,43 @@ final class LiveBoard {
 
     private void drawBoxes() {
         boxes.getChildren().clear();
-        if (on == null || frameWidth == 0) return;
-        double scale = view.getFitWidth() / frameWidth;
-        for (Rect box : markerBoxesOf(on).values()) {
-            boxes.getChildren().add(FrameBoxes.box(box, scale, "screen-live-marker"));
-        }
-        for (Rect box : boxesOf(on).values()) boxes.getChildren().add(FrameBoxes.box(box, scale, "screen-live-box"));
-        // Each readout's area where its anchor is now: it moves and grows with the picture it is measured from.
-        FrameBoxes.areas(boxes, areas, scale);
-    }
-
-    /** Where {@code constant}'s markers are on a live frame, by picture id. */
-    private Map<String, Rect> markerBoxesOf(String constant) {
+        if (on == null || frameWidth == 0 || services.pluginValues() == null) return;
         ScreenGraph map = graph.get();
-        MapScreen screen = map.screens().get(constant);
-        if (screen == null || services.pluginValues() == null || frameWidth == 0) return Map.of();
-        List<String> markers = Markers.of(screen).shown().stream().map(ImageTemplate::id).toList();
-        return LiveWays.markerBoxes(markers, TemplateUses.cuts(services.pluginValues(), markers), frameWidth,
-                frameHeight);
+        MapScreen screen = map.screens().get(on);
+        if (screen == null) return;
+        double scale = view.getFitWidth() / frameWidth;
+        // Every picture the boxes need, read once a draw: the screen's own, its markers', its groups' parts'.
+        Map<String, FrameCut> cuts = TemplateUses.cuts(services.pluginValues(), map.shownPictures(on));
+        // A layer unticked in the board's legend is hidden here too.
+        Set<Layer> hidden = this.hidden.get();
+        if (!hidden.contains(new ShotLayers.Markers())) {
+            List<String> markers = Markers.of(screen).shown().stream().map(ImageTemplate::id).toList();
+            for (Rect box : LiveWays.markerBoxes(markers, cuts, frameWidth, frameHeight).values()) {
+                boxes.getChildren().add(FrameBoxes.box(box, scale, "screen-live-marker"));
+            }
+        }
+        List<ScreenCards.Row> own = ScreenCards.rows(map, on);
+        if (!hidden.contains(new Own())) {
+            for (Rect box : LiveWays.boxes(own, cuts, frameWidth, frameHeight).values()) {
+                boxes.getChildren().add(FrameBoxes.box(box, scale, "screen-live-box"));
+            }
+        }
+        // Each group part in its group's colour, the one the legend gives it on the shot.
+        for (LiveWays.Part part : LiveWays.groupBoxes(own, ScreenCards.groupRows(map, on),
+                ShotLayers.groupLayers(screen), cuts, frameWidth, frameHeight)) {
+            if (hidden.contains(part.layer())) continue;
+            Rectangle drawn = FrameBoxes.box(part.box(), scale, "screen-live-part");
+            drawn.getStyleClass().add(ShotLayers.style(map, part.layer()));
+            boxes.getChildren().add(drawn);
+        }
+        // Each readout's area where its anchor is now: it moves and grows with the picture it is measured from.
+        if (!hidden.contains(new Custom())) FrameBoxes.areas(boxes, areas, scale);
     }
 
-    /** Where {@code constant}'s inputs are on a live frame, by field. */
+    /**
+     * Where {@code constant}'s own inputs are on a live frame, by field: what a click is recorded in. A group's part is
+     * the group's, never a field of this screen, so it is left out.
+     */
     private Map<String, Rect> boxesOf(String constant) {
         ScreenGraph map = graph.get();
         if (!map.screens().containsKey(constant) || services.pluginValues() == null || frameWidth == 0) return Map.of();

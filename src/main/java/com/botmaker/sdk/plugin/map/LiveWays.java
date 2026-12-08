@@ -5,15 +5,21 @@ package com.botmaker.sdk.plugin.map;
 
 import com.botmaker.sdk.api.geometry.Point;
 import com.botmaker.sdk.api.geometry.Rect;
+import com.botmaker.sdk.api.screens.Input;
 import com.botmaker.sdk.plugin.map.ScreenCards.Row;
+import com.botmaker.sdk.plugin.map.ShotLayers.Layer;
 import com.botmaker.sdk.plugin.pictures.FrameCut;
 
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * What the live board learns from the game as a person drives it: where a screen's inputs are on a live frame, which
@@ -45,6 +51,29 @@ final class LiveWays {
             if (cut != null && cut.place() != null) boxes.putIfAbsent(row.field(), scaled(cut, width, height));
         }
         return boxes;
+    }
+
+    /** A group's part boxed on a live frame: its group's layer and its place. */
+    record Part(Layer layer, Rect box) {}
+
+    /**
+     * Where each of {@code group}'s rows is on a {@code width}×{@code height} frame, as {@link #boxes} places them, each
+     * on its layer ({@code layers}, by field). A part that is also one of {@code own}'s inputs is the screen's own
+     * there, boxed once as such, as the shot does; a row with no layer is left out.
+     */
+    static List<Part> groupBoxes(List<Row> own, List<Row> group, Map<String, Layer> layers,
+                                 Map<String, FrameCut> cuts, int width, int height) {
+        Set<Input> owned = Collections.newSetFromMap(new IdentityHashMap<>());
+        own.forEach(row -> {
+            if (row.input() != null) owned.add(row.input());
+        });
+        List<Row> theirs = group.stream().filter(row -> !owned.contains(row.input())).toList();
+        List<Part> parts = new ArrayList<>();
+        boxes(theirs, cuts, width, height).forEach((field, box) -> {
+            Layer layer = layers.get(field);
+            if (layer != null) parts.add(new Part(layer, box));
+        });
+        return parts;
     }
 
     /** Where each of {@code markers} (picture ids) was cut, on a frame {@code width} by {@code height}, by id. */

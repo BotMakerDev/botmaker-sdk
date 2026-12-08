@@ -19,6 +19,10 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **🗺 says what each box is** (2026-12-08, plan `2026-12-08-board-legend.md`): a screen's shot boxes its groups'
+  parts too, each group in a colour of its own, and its custom data (a spot, a readout) dashed with a line to the ⚓
+  picture it hangs on; a legend on the board's bar names each layer and hides it when unticked. The live board boxes
+  group parts in their group's colour, and a click in one is not recorded as the screen's own input.
 - **set_verdict judges a group's part** (2026-12-08): an input named on a screen that shows a group (`nav_home`,
   `BACK.close`'s picture or field) is judged once, on the group, for every screen showing it; it was refused as no
   input of the screen, while `read_map` asked for its verdict.

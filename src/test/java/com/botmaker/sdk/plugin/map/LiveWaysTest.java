@@ -5,10 +5,15 @@ package com.botmaker.sdk.plugin.map;
 
 import com.botmaker.sdk.api.geometry.Point;
 import com.botmaker.sdk.api.geometry.Rect;
+import com.botmaker.sdk.api.screens.Button;
+import com.botmaker.sdk.api.screens.Input;
+import com.botmaker.sdk.api.vision.ImageTemplate;
 import com.botmaker.sdk.plugin.map.ScreenCards.Row;
+import com.botmaker.sdk.plugin.map.ShotLayers.OfGroup;
 import com.botmaker.sdk.plugin.pictures.FrameCut;
 import org.junit.jupiter.api.Test;
 
+import java.awt.image.BufferedImage;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -18,7 +23,11 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 class LiveWaysTest {
 
     private static Row row(String field, String picture) {
-        return new Row(field, null, field, picture, null, "", "", "", "", List.of(), "");
+        return row(field, picture, null);
+    }
+
+    private static Row row(String field, String picture, Input input) {
+        return new Row(field, input, field, picture, null, "", "", "", "", List.of(), "");
     }
 
     @Test
@@ -33,6 +42,26 @@ class LiveWaysTest {
         Map<String, Rect> boxes = LiveWays.markerBoxes(List.of("home_title", "home_never_cut"),
                 Map.of("home_title", FrameCut.of(1920, 1080, new Rect(800, 20, 320, 60))), 960, 540);
         assertEquals(Map.of("home_title", new Rect(400, 10, 160, 30)), boxes);
+    }
+
+    @Test
+    void boxesIncludeAGroupPart() {
+        Map<String, Rect> boxes = LiveWays.boxes(List.of(row("NAV_BAR.home", "nav_home")),
+                Map.of("nav_home", FrameCut.of(1920, 1080, new Rect(0, 1000, 120, 80))), 960, 540);
+        assertEquals(Map.of("NAV_BAR.home", new Rect(0, 500, 60, 40)), boxes);
+    }
+
+    @Test
+    void aGroupPartIsBoxedOnItsLayerOnceAndNeverTwiceWhenTheScreenOwnsIt() {
+        Button home = Button.of(ImageTemplate.of("nav_home", new BufferedImage(4, 4, BufferedImage.TYPE_INT_RGB)));
+        Button shop = Button.of(ImageTemplate.of("nav_shop", new BufferedImage(4, 4, BufferedImage.TYPE_INT_RGB)));
+        Map<String, FrameCut> cuts = Map.of("nav_home", FrameCut.of(1920, 1080, new Rect(0, 1000, 120, 80)),
+                "nav_shop", FrameCut.of(1920, 1080, new Rect(200, 1000, 120, 80)));
+        List<LiveWays.Part> parts = LiveWays.groupBoxes(List.of(row("home", "nav_home", home)),
+                List.of(row("NAV_BAR.home", "nav_home", home), row("NAV_BAR.shop", "nav_shop", shop)),
+                Map.of("NAV_BAR.home", new OfGroup("NAV_BAR"), "NAV_BAR.shop", new OfGroup("NAV_BAR")), cuts, 960, 540);
+        assertEquals(List.of(new LiveWays.Part(new OfGroup("NAV_BAR"), new Rect(100, 500, 60, 40))), parts,
+                "home is the screen's own field there: boxed once, as its own");
     }
 
     @Test
