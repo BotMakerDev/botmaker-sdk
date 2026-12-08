@@ -898,7 +898,9 @@ final class ScreenPanel {
                             .contains(part.constant())).map(s -> graph.shown(s.getKey())).toList()));
             whose.getStyleClass().add("screen-part-whose");
             whose.setWrapText(true);
-            return List.of(heading("Picked part"), whose, row(constant, row), acts);
+            List<Node> all = new ArrayList<>(List.of(heading("Picked part"), whose, row(constant, row), acts));
+            all.addAll(inspector().of(constant, row));
+            return all;
         }
         Button leadsTo = action("Leads to…", MapGuide.LEADS_TO, () -> hands.addWay(constant, row.field()));
         leadsTo.setDisable(busy);

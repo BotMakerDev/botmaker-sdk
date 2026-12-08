@@ -33,8 +33,10 @@ import com.botmaker.sdk.api.screens.Typing;
 import com.botmaker.sdk.api.text.Words;
 import com.botmaker.sdk.api.vision.ImageTemplate;
 import com.botmaker.sdk.internal.screens.MapScreen;
+import com.botmaker.sdk.internal.screens.PartKey;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
 import com.botmaker.sdk.plugin.assist.BotStates;
+import com.botmaker.sdk.plugin.assist.PartEdits;
 import com.botmaker.sdk.plugin.assist.ScreenDesk;
 import com.botmaker.sdk.plugin.assist.ScreenDesk.Trying;
 import com.botmaker.sdk.plugin.assist.ScreenEdits;
@@ -197,17 +199,19 @@ final class InputInspector {
 
     /** The editors of {@code row}, an input of {@code constant}, under its row. */
     List<Node> of(String constant, Row row) {
+        if (row.key() instanceof PartKey.OfGroup part) return ofGroup(constant, part, row);
         String field = row.field();
-        Input input = graph.input(constant, field).orElse(row.input());
+        PartKey key = row.key();
+        Input input = graph.input(constant, key).orElse(row.input());
         List<Node> all = new ArrayList<>();
-        all.add(does(constant, field, input));
+        all.add(does(constant, key, input));
         switch (input) {
             case Button words when words.isWords() -> all.add(PanelParts.of(Part.WORDS, input, words(words)));
             case Button button -> {
-                all.add(PanelParts.of(Part.PRESSED_BY, input, gesture(constant, field, button)));
+                all.add(PanelParts.of(Part.PRESSED_BY, input, gesture(constant, key, button)));
                 all.add(PanelParts.of(Part.TEXT_FIELD, input, typing(constant, field, button)));
                 all.add(PanelParts.of(Part.DRAG, input, drag(constant, field, button)));
-                all.add(PanelParts.of(Part.BUTTON_LOOKS, input, looks(constant, field, button)));
+                all.add(PanelParts.of(Part.BUTTON_LOOKS, input, looks(constant, key, button)));
                 all.add(PanelParts.of(Part.COPIES, input, copies(constant, field, button)));
                 all.add(PanelParts.of(Part.WHERE, input, where(constant, field, button)));
                 all.add(PanelParts.of(Part.GROUP, input, inGroup(constant, button)));
@@ -234,25 +238,63 @@ final class InputInspector {
         return all;
     }
 
+    /**
+     * The editors of {@code part}, a part of a group {@code constant} shows: what it does, how it is pressed and its
+     * looks, each written to the group for every screen showing it. What hangs on one screen (its copies, its place,
+     * a strip, ▶ Try) is the screen's own inputs' only. A group written by hand is only read, its reason said.
+     */
+    private List<Node> ofGroup(String constant, PartKey.OfGroup part, Row row) {
+        Input input = graph.input(constant, part).orElse(row.input());
+        List<Node> all = new ArrayList<>();
+        Optional<String> byHand = PartEdits.byHand(services.pluginValues(), part);
+        byHand.ifPresent(why -> all.add(text(why)));
+        all.add(does(constant, part, input));
+        switch (input) {
+            case Button words when words.isWords() -> all.add(PanelParts.of(Part.WORDS, input, words(words)));
+            case Button button -> {
+                all.add(PanelParts.of(Part.PRESSED_BY, input, gesture(constant, part, button)));
+                all.add(PanelParts.of(Part.BUTTON_LOOKS, input, looks(constant, part, button)));
+            }
+            case Custom custom -> all.add(PanelParts.of(Part.CODE, input, new Label(ScreenTypes.methodOf(custom))));
+            default -> { }
+        }
+        Label only = text("Its typing, drag, copies, place and ▶ Try are set on a screen's own inputs.");
+        only.getStyleClass().add("screen-part-whose");
+        all.add(only);
+        // The reason stays readable: only the editors are held.
+        Node reason = byHand.isPresent() ? all.getFirst() : null;
+        all.forEach(node -> node.setDisable(node != reason && (busy || reason != null)));
+        return all;
+    }
+
     // --- what it does ---
 
-    private Node does(String constant, String field, Input input) {
-        boolean opens = graph.opens(constant, field).isPresent();
-        ComboBox<Result> result = new ComboBox<>(FXCollections.observableArrayList(Result.values()));
+    private Node does(String constant, PartKey key, Input input) {
+        boolean opens = graph.opens(constant, key).isPresent();
+        // A screen a group's part opens is added on the board, from a screen that shows the group: newScreen asks for
+        // one of the screen's own fields.
+        ComboBox<Result> result = new ComboBox<>(FXCollections.observableArrayList(Stream.of(Result.values())
+                .filter(r -> r != Result.OPENS || opens || key instanceof PartKey.Own).toList()));
         result.setConverter(named(Result::displayName));
         result.setValue(Result.of(input, opens));
+        // A group's part opening a screen does so by this screen's way: its result written to the group would leave
+        // that way standing here and change every other screen; the way is taken off on the board instead.
+        if (opens && key instanceof PartKey.OfGroup) {
+            result.setDisable(true);
+            result.setTooltip(new Tooltip("It opens a screen from here: take its way off on the board to change it."));
+        }
         result.setOnAction(e -> {
             Result now = result.getValue();
             if (now == null || now == Result.of(input, opens)) return;
             switch (now) {
-                case UNTRIED -> set(constant, field, ScreenEdits.untried(input));
-                case NOTHING -> set(constant, field, ScreenEdits.untried(input).tried());
-                case LEAVES -> set(constant, field, ScreenEdits.untried(input).leaving());
+                case UNTRIED -> set(constant, key, ScreenEdits.untried(input));
+                case NOTHING -> set(constant, key, ScreenEdits.untried(input).tried());
+                case LEAVES -> set(constant, key, ScreenEdits.untried(input).leaving());
                 // A screen it opens is a new one, or one of the map: the same choice ⋯ ▸ Result offers. Until it is
                 // written the combo says what the input did; the panel draws again once it is.
                 case OPENS -> {
                     result.setValue(Result.of(input, opens));
-                    hands.newScreen(constant, field);
+                    if (key instanceof PartKey.Own own) hands.newScreen(constant, own.field());
                 }
             }
         });
@@ -260,9 +302,9 @@ final class InputInspector {
         HBox resultLine = line(resultSaid, result);
 
         CheckBox info = check("Information only", "It only tells: help, rules, a leaderboard. Tried last",
-                input.isInfo(), on -> set(constant, field, ScreenEdits.info(input, on)));
+                input.isInfo(), on -> set(constant, key, ScreenEdits.info(input, on)));
         CheckBox sometimes = check("Comes and goes", "The screen shows it only at times", input.isOccasional(),
-                on -> set(constant, field, ScreenEdits.sometimes(input, on)));
+                on -> set(constant, key, ScreenEdits.sometimes(input, on)));
 
         TextField why = new TextField(input.never() == null ? "" : input.never());
         why.setPromptText("why: it spends gems, real money");
@@ -272,7 +314,7 @@ final class InputInspector {
         never.setTooltip(new Tooltip("A run never presses it, and Discovery never tries it"));
         Runnable writeNever = () -> {
             if (!never.isSelected()) {
-                if (input.never() != null) set(constant, field, ScreenEdits.untried(input));
+                if (input.never() != null) set(constant, key, ScreenEdits.untried(input));
                 return;
             }
             if (why.getText().isBlank()) {
@@ -281,7 +323,7 @@ final class InputInspector {
                 return;
             }
             if (!why.getText().strip().equals(input.never())) {
-                set(constant, field, ScreenEdits.untried(input).never(why.getText().strip()));
+                set(constant, key, ScreenEdits.untried(input).never(why.getText().strip()));
             }
         };
         never.setOnAction(e -> writeNever.run());
@@ -304,7 +346,7 @@ final class InputInspector {
         Runnable writeLock = () -> {
             String picture = proof.getValue() == null ? "" : proof.getValue().strip();
             if (!locked.isSelected()) {
-                if (lock[0] != null) set(constant, field, ScreenEdits.untried(input));
+                if (lock[0] != null) set(constant, key, ScreenEdits.untried(input));
                 lock[0] = null;
                 return;
             }
@@ -315,7 +357,7 @@ final class InputInspector {
             }
             if (!picture.equals(lock[0])) {
                 lock[0] = picture;
-                set(constant, field, ScreenEdits.untried(input).locked(ScreenEdits.picture(services, picture)));
+                set(constant, key, ScreenEdits.untried(input).locked(ScreenEdits.picture(services, picture)));
             }
         };
         locked.setOnAction(e -> writeLock.run());
@@ -336,7 +378,7 @@ final class InputInspector {
             if (read.refused() != null) panel.wrote(read.refused());
             else if (!read.verdict().equals(judged[0])) {
                 judged[0] = read.verdict();
-                set(constant, field, input.verdict(read.verdict()));
+                set(constant, key, input.verdict(read.verdict()));
             }
         });
         return new VBox(6, resultLine, new FlowPane(12, 6, info, sometimes), line(new Label("Exploring alone"),
@@ -345,7 +387,7 @@ final class InputInspector {
 
     // --- a button's looks ---
 
-    private Node looks(String constant, String field, Button button) {
+    private Node looks(String constant, PartKey key, Button button) {
         VBox box = new VBox(6);
         if (button.picture() != null) {
             Label usual = new Label(button.picture().id());
@@ -364,29 +406,29 @@ final class InputInspector {
             ComboBox<ButtonState> state = statePicker(look.state());
             state.setOnAction(e -> {
                 if (state.getValue() != null && !state.getValue().equals(look.state()) && declared(state.getValue())) {
-                    set(constant, field, button.looks(restated(looks, at, state.getValue())));
+                    set(constant, key, button.looks(restated(looks, at, state.getValue())));
                 }
             });
             javafx.scene.control.Button up = action("↑", "Before the look above it",
-                    () -> set(constant, field, button.looks(moved(looks, at, at - 1))));
+                    () -> set(constant, key, button.looks(moved(looks, at, at - 1))));
             up.setDisable(at == 0);
             javafx.scene.control.Button down = action("↓", "After the look below it",
-                    () -> set(constant, field, button.looks(moved(looks, at, at + 1))));
+                    () -> set(constant, key, button.looks(moved(looks, at, at + 1))));
             down.setDisable(at == looks.size() - 1);
             javafx.scene.control.Button off = action("✕", "No longer a look of " + button.label(),
-                    () -> set(constant, field, button.looks(without(looks, at))));
+                    () -> set(constant, key, button.looks(without(looks, at))));
             box.getChildren().add(line(panel.thumb(look.picture().id()), name, state, up, down, off));
         }
         javafx.scene.control.Button add = action("＋ Look from a picture…", "Another look of " + button.label()
-                + ", and what it means: greyed out, with a badge, picked", () -> askLook(constant, field, button));
+                + ", and what it means: greyed out, with a badge, picked", () -> askLook(constant, key, button));
         CheckBox cycles = check("Cycles", MapGuide.CYCLES, button.cycles(),
-                on -> set(constant, field, ScreenEdits.cycles(button, on)));
+                on -> set(constant, key, ScreenEdits.cycles(button, on)));
         cycles.setDisable(looks.isEmpty() && !button.cycles());
         box.getChildren().add(new FlowPane(12, 6, add, cycles));
         return box;
     }
 
-    private void askLook(String constant, String field, Button button) {
+    private void askLook(String constant, PartKey key, Button button) {
         ComboBox<String> picture = new ComboBox<>(FXCollections.observableArrayList(ScreenEdits.pictures(services)));
         picture.setEditable(true);
         ComboBox<ButtonState> state = statePicker(State.DISABLED);
@@ -406,7 +448,7 @@ final class InputInspector {
                 return;
             }
             if (!declared(state.getValue())) return;
-            set(constant, field, button.withLook(Look.of(ScreenEdits.picture(services, id), state.getValue())));
+            set(constant, key, button.withLook(Look.of(ScreenEdits.picture(services, id), state.getValue())));
         });
     }
 
@@ -464,7 +506,7 @@ final class InputInspector {
                         + "one's Copy… to the first first.");
                 return;
             }
-            set(constant, field, button.repeats(repeated.isSelected()));
+            set(constant, PartKey.own(field), button.repeats(repeated.isSelected()));
         });
         VBox box = new VBox(6, repeated);
         if (!button.repeats()) return box;
@@ -518,7 +560,7 @@ final class InputInspector {
 
     // --- how a button is pressed ---
 
-    private Node gesture(String constant, String field, Button button) {
+    private Node gesture(String constant, PartKey key, Button button) {
         ComboBox<Gesture> gesture = new ComboBox<>(FXCollections.observableArrayList(Arrays.stream(Gesture.values())
                 .filter(g -> g != Gesture.UNKNOWN).toList()));
         gesture.setConverter(named(Gesture::displayName));
@@ -535,13 +577,13 @@ final class InputInspector {
         unit.setManaged(holds);
         gesture.setOnAction(e -> {
             if (gesture.getValue() != null && gesture.getValue() != button.gesture()) {
-                panel.wrote(ScreenEdits.setGesture(services, constant, field, gesture.getValue(), null));
+                press(constant, key, gesture.getValue(), null);
             }
         });
         // The spinner commits on Enter, an arrow and focus loss alike: written once its time changed.
         ms.valueProperty().addListener((o, was, is) -> {
             if (is != null && is != button.holdTime().toMillis()) {
-                panel.wrote(ScreenEdits.setGesture(services, constant, field, Gesture.HOLD, Duration.ofMillis(is)));
+                press(constant, key, Gesture.HOLD, Duration.ofMillis(is));
             }
         });
         return line(gesture, ms, unit);
@@ -815,7 +857,7 @@ final class InputInspector {
                 return;
             }
             written[0] = combo;
-            set(constant, field, hotkey.combo(combo));
+            set(constant, PartKey.own(field), hotkey.combo(combo));
         };
         key.setOnAction(e -> write.run());
         with.forEach(tick -> tick.setOnAction(e -> write.run()));
@@ -1464,8 +1506,22 @@ final class InputInspector {
 
     // --- pieces ---
 
-    private void set(String constant, String field, Input now) {
-        panel.wrote(ScreenEdits.setInput(services, constant, field, now));
+    /** {@code constant}'s part {@code key} put as {@code now}: a group's part written to its group. */
+    private void set(String constant, PartKey key, Input now) {
+        panel.wrote(PartEdits.set(services, constant, key, was -> now));
+    }
+
+    /**
+     * {@code constant}'s button {@code key} pressed by {@code gesture}, read again first, so only its gesture changes;
+     * one that is no longer a button is refused.
+     */
+    private void press(String constant, PartKey key, Gesture gesture, Duration hold) {
+        if (!(graph.input(constant, key).orElse(null) instanceof Button)) {
+            panel.wrote(ScreenEdits.NOT_WRITTEN + key + " is no button: only a button has a gesture.");
+            return;
+        }
+        panel.wrote(PartEdits.set(services, constant, key,
+                was -> was instanceof Button button ? ScreenEdits.gestured(button, gesture, hold) : was));
     }
 
     private void strip(String constant, String field, Strip now) {

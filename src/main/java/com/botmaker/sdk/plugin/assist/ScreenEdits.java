@@ -909,7 +909,7 @@ public final class ScreenEdits {
     }
 
     /** {@code button} pressed by {@code gesture}, a hold held {@code hold} when given, else as long as it was. */
-    static Button gestured(Button button, Gesture gesture, Duration hold) {
+    public static Button gestured(Button button, Gesture gesture, Duration hold) {
         return gesture == Gesture.HOLD && hold != null ? button.hold(hold) : button.gesture(gesture);
     }
 

@@ -23,6 +23,10 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
   group's box (the nav bar's home, a back button) goes where a walk pressing it lands, the screen it opens or the
   one it closes back to; a right-click picks it, and it stays picked on every other screen showing it. Its panel
   says whose part it is and on which screens.
+- **🗺 one inspector edits a group's part** (2026-12-08, plan `2026-12-08-board-parts.md`): a picked group part
+  shows what it does, how it is pressed and its looks, and each change is written to the group, for every screen
+  showing it, in one step ↶ undoes. A group written by hand is shown read-only, with the reason. Typing, drag,
+  copies, place and ▶ Try stay on a screen's own inputs.
 - **🗺 says what each box is** (2026-12-08, plan `2026-12-08-board-legend.md`): a screen's shot boxes its groups'
   parts too, each group in a colour of its own, and its custom data (a spot, a readout) dashed with a line to the ⚓
   picture it hangs on; a legend on the board's bar names each layer and hides it when unticked. The live board boxes
