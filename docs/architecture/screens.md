@@ -765,18 +765,28 @@ map tool against the hand path that covers it, and fails on one with none.
   out* (the screens its links lead to) and *recent* (the last 5). A chip opens a screen in the map, never on the
   game; Live still only lights the screen it sees. Nothing is kept once the window closes.
 - **The board** (`ScreenBoard`, the Screen tab): the picked screen's shot as big as the tab, each input's cut boxed,
-  its markers in their own colour; a box clicked picks its input. **The shot's layers** (2026-12-08, spec
+  its markers in their own colour. **Every box acts the same** (2026-12-08, spec
+  `../docs/superpowers/specs/2026-12-08-board-parts-design.md` in the umbrella): a click goes where a walk pressing it
+  lands (`ScreenGraph.goesTo`, by `PartKey`: `Own` a screen's field, `OfGroup` a group's part), the screen it opens or
+  the one a back button closes back to, and a right-click picks it; a group's part stays picked on every screen
+  showing it. **The shot's layers** (2026-12-08, spec
   `../docs/superpowers/specs/2026-12-08-board-legend-design.md` in the umbrella, `ShotLayers`): colour says whose a
   box is, the screen's own or a group's (each group one colour on every screen, by its place in `Groups.java`), and
-  custom data (a spot, a readout) one colour of its own, drawn dashed with a line to its ⚓ anchor; markers are double.
-  A group's part is hovered only, never picked as the screen's field. The legend on the board's bar
+  custom data (a spot, a readout) one colour of its own, drawn dashed with a line to its ⚓ anchor: a spot a circle
+  at its press point (`ScreenCanvas.spotOn`), a readout a box. A marker is a white and black double line
+  (`-bm-shot-marker`, fixed whatever the theme; the live board keeps `-bm-screen-marker`); one whose picture an input
+  is boxed on at the same place is drawn once, as the input, and shows alone only while that input's layer is
+  unticked (`ShotLegend.under`). The legend on the board's bar
   (`ShotLegend`) has a tick per layer; unticked, its boxes hide on every screen until the window closes
   (`ScreenCanvas.hidden`), never saved. The live board boxes a screen's group parts in their group's colour too, and
   hides what the legend unticked, but a click there records no field of the screen (`LiveWays.groupBoxes`, kept out
   of `LiveWays.fieldAt`). A card clicked on the graph brings this tab up at
   once (`ScreenMap`, a still primary click on `ScreenCanvas.CARD_VIEW`), so folding is in the card's right-click menu
   (`ScreenCanvas.fold`; the overlay's pane keeps the double-click). `ScreenPanel` beside it is the inspector, with
-  no shot of its own: the picked input first, else the screen's markers, looks (each one's `when`), ways in, way
+  no shot of its own: the picked input first (one inspector, keyed by `PartKey`; a group's part shows what it does,
+  how it is pressed and its looks, each change written to the group by `PartEdits.set`, for every screen showing it,
+  one ↶ step; a group written by hand is read-only; typing, drag, copies, place and ▶ Try are a screen's own
+  inputs' only), else the screen's markers, looks (each one's `when`), ways in, way
   back and notes. Each of those, and each part of the input inspector, is a `PanelParts` pane: folded by its
   title, its caption (`MapGuide.Part`) always under it, open at first when the input's kind needs it
   (`Part.opensFor`) and then as this computer last left it. ＋ Hotkey, ＋ Strip and ＋ Tree are in ⋯ Screen.
