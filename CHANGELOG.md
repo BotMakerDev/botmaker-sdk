@@ -19,6 +19,10 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **A picture recogniser in the SDK** (2026-12-08, spec `2026-12-08-relit-shade-design.md`): DINOv2-small, run by ONNX
+  Runtime (a new dependency, 56 MB with its natives for Linux, macOS arm64 and Windows), gives an image's vector and its
+  patch vectors, which still agree where the game re-lights a screen. Nothing uses it yet; the relit shade comes next.
+  OpenCV 4.9's DNN could not run the model.
 - **Surveying Home's island takes its views** (2026-12-08): a survey of a game's parallax area took one view and
   stopped. A jump is now half the box, dragged slowly and centred on it, so it neither ends off the screen nor flings
   the camera on; a jump counts as moved when most of the box changed, even where the fixed HUD hides the shift; and

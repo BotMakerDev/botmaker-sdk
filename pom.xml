@@ -203,6 +203,15 @@
             <version>4.9.0-0</version>
         </dependency>
 
+        <!-- ONNX Runtime runs DINOv2 for the relit shade (internal.vision.Features): OpenCV 4.9's DNN refuses its
+             dynamic shapes and its int8 operators (2026-12-08, the user's call). Natives for Linux, macOS arm64
+             and Windows are in the jar. -->
+        <dependency>
+            <groupId>com.microsoft.onnxruntime</groupId>
+            <artifactId>onnxruntime</artifactId>
+            <version>1.32.0</version>
+        </dependency>
+
         <!-- Tess4J: Tesseract behind internal.ocr and api.vision.Text. Windows natives are bundled; Linux
              ones are staged by <build>. Pinned together with lept4j/bytedeco — see <properties>. -->
         <dependency>
