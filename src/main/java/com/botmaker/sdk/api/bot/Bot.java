@@ -14,6 +14,7 @@ import com.botmaker.sdk.api.console.Debug;
 import com.botmaker.sdk.internal.bot.BotStuckException;
 import com.botmaker.sdk.internal.emulator.BotReference;
 import com.botmaker.sdk.internal.emulator.GameVersions;
+import com.botmaker.sdk.internal.emulator.KeptStart;
 import com.botmaker.sdk.internal.emulator.LayerWatch;
 import com.botmaker.sdk.internal.emulator.ReferencePc;
 import com.botmaker.sdk.internal.emulator.SystemDialogs;
@@ -340,6 +341,14 @@ public class Bot {
         if (pending.isPresent()) {
             watchLaunch(pending.get());
         } else {
+            // A kept device is booted, repaired and upgraded to the bot's reference before its game starts (2026-12-08),
+            // on a restart too: an emulator that crashed boots again, and a new repair runs after that boot.
+            if (Source.current() instanceof EmulatorSource emulator) {
+                Optional<String> notReady = KeptStart.ready(emulator.instanceName(), BotReference.recipeOf(
+                        BotReference.named()).map(recipe -> recipe.drawnBy(BotReference.gpu(BotReference.renderer()))),
+                        Say::info);
+                if (notReady.isPresent()) stop(notReady.get());
+            }
             if (mode == StartMode.COLD) Target.startIfNotRunning();
             else Target.restart();
             // Always wait for the game window to appear before starting activities

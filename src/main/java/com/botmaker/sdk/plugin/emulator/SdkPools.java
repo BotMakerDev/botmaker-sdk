@@ -8,12 +8,14 @@ import com.botmaker.plugin.api.StudioServices;
 import com.botmaker.plugin.api.run.Lock;
 import com.botmaker.plugin.api.run.PluginPool;
 import com.botmaker.plugin.api.run.PoolOffer;
+import com.botmaker.plugin.toolkit.ManagedHandle;
 import com.botmaker.sdk.api.bot.BotSettings;
 import com.botmaker.sdk.api.capture.Place;
 import com.botmaker.sdk.api.signin.Account;
 import com.botmaker.sdk.api.signin.GoogleAccount;
 import com.botmaker.sdk.internal.bot.SdkValues;
 import com.botmaker.sdk.internal.config.PointerClaims;
+import com.botmaker.sdk.internal.emulator.BotReference;
 import com.botmaker.sdk.internal.session.SessionBootstrap;
 import com.botmaker.sdk.plugin.emulator.host.HostConfig;
 import com.botmaker.sdk.plugin.emulator.window.EmulatorsWindow;
@@ -23,6 +25,8 @@ import com.botmaker.sdk.plugin.settings.SettingsValue;
 import com.botmaker.shared.emulator.config.InstanceKey;
 import com.botmaker.shared.emulator.config.InstanceMemory;
 import com.botmaker.shared.emulator.config.LightProfile;
+import com.botmaker.shared.emulator.reference.KeptDevice;
+import com.botmaker.shared.emulator.reference.KeptDevices;
 import com.botmaker.shared.emulator.reference.ReferenceBuild;
 import com.botmaker.shared.emulator.reference.ReferenceDevice;
 import com.botmaker.shared.emulator.reference.ReferenceDevice.Gpu;
@@ -135,12 +139,18 @@ public final class SdkPools implements PoolHolder {
      * @param places  in the order to deal: Android places by name, then this PC's places, {@code RunIn.where}'s kind
      *                first ({@link #candidates(HostConfig.State, List, Pc)})
      * @param leftOut a sentence a person reads for each place that cannot play ("Pixel 9: com.game is not installed")
-     * @param android whether the bot plays on Android, so more instances would be more places
+     * @param android    whether the bot plays on Android, so more instances would be more places
+     * @param keepsState whether its game keeps its progress on the device, so more kept devices would be more places
      */
-    record Candidates(List<Place> places, List<String> leftOut, boolean android) {
+    record Candidates(List<Place> places, List<String> leftOut, boolean android, boolean keepsState) {
         Candidates {
             places = List.copyOf(places);
             leftOut = List.copyOf(leftOut);
+        }
+
+        /** Candidates of a bot that keeps no state on the device. */
+        Candidates(List<Place> places, List<String> leftOut, boolean android) {
+            this(places, leftOut, android, false);
         }
     }
 
@@ -160,9 +170,13 @@ public final class SdkPools implements PoolHolder {
      *                       names, else every version not retired, each renderer
      * @param named          whether the bot names its reference, so that device comes before every other instance: its
      *                       map holds there alone; a bot naming none gets the references after its instances
+     * @param keepsState     whether the bot's game keeps its progress on the device ({@code Sdk.keepsState()}), so it
+     *                       is dealt {@code kept} alone
+     * @param kept           the kept devices of the bot's reference, by AVD name ({@link #keptOf})
      */
     record Pc(Os os, Optional<String> displayRefusal, int displayRoom, List<String> vms, Optional<String> vmRefusal,
-              Map<String, Set<String>> packages, BotSettings.Where where, List<String> references, boolean named) {
+              Map<String, Set<String>> packages, BotSettings.Where where, List<String> references, boolean named,
+              boolean keepsState, List<String> kept) {
         Pc {
             vms = List.copyOf(vms);
             Map<String, Set<String>> copy = new HashMap<>();
@@ -170,6 +184,13 @@ public final class SdkPools implements PoolHolder {
             packages = Map.copyOf(copy);
             Objects.requireNonNull(where, "where");
             references = List.copyOf(references);
+            kept = List.copyOf(kept);
+        }
+
+        /** A PC of a bot that keeps no state on the device. */
+        Pc(Os os, Optional<String> displayRefusal, int displayRoom, List<String> vms, Optional<String> vmRefusal,
+           Map<String, Set<String>> packages, BotSettings.Where where, List<String> references, boolean named) {
+            this(os, displayRefusal, displayRoom, vms, vmRefusal, packages, where, references, named, false, List.of());
         }
 
         /** A PC with no reference device built. */
@@ -207,9 +228,22 @@ public final class SdkPools implements PoolHolder {
         Optional<ReferenceDevice> playsOn = ScreenSize.playsOn(services);
         // Android's packages are read only while the Emulators window shows an instance, and kept nowhere: every
         // instance counts as never read, a candidate whose launch installs the game or fails as it does today.
+        boolean keeps = keepsState(services);
         return candidates(state, targets, new Pc(os, refusal, room, vms, vmRefusal, Map.of(),
-                SettingsValue.current(services).where(), references(playsOn), playsOn.isPresent()));
+                SettingsValue.current(services).where(), references(playsOn), playsOn.isPresent(), keeps,
+                keeps ? keptOf(KeptDevices.list(), playsOn) : List.of()));
     }
+
+    /**
+     * Whether the bot's game keeps its progress on the device ({@code Sdk.keepsState()}) on kept devices of the reference
+     * it names. A bot naming none plays anywhere ({@code BotReference.refusal}), so it is dealt as one that keeps none.
+     */
+    static boolean keepsState(StudioServices services) {
+        return KEEPS_STATE.read(services).orElse(SdkValues.KEEPS_STATE.initial())
+                && ScreenSize.playsOn(services).isPresent();
+    }
+
+    private static final ManagedHandle<Boolean> KEEPS_STATE = ManagedHandle.of(SdkValues.KEEPS_STATE);
 
     /**
      * The AVD names of the reference devices built on this PC a run may be dealt: {@code playsOn}, the device the bot
@@ -272,7 +306,12 @@ public final class SdkPools implements PoolHolder {
         boolean android = !packages.isEmpty() || pcGame(specs, pc.os()) == null;
         List<Place> places = new ArrayList<>();
         List<String> leftOut = new ArrayList<>();
-        if (android) {
+        if (android && pc.keepsState()) {
+            // A game that keeps its progress on the device plays on the kept devices of the bot's reference alone, each
+            // its own save (2026-12-08): never a read-only copy, nor another instance.
+            pc.kept().stream().map(Place::android).forEach(places::add);
+            if (pc.kept().isEmpty()) leftOut.add(NO_KEPT);
+        } else if (android) {
             // The bot's reference device first: its map holds there alone. A reference's package is read nowhere, so
             // it is never left out for one.
             if (pc.named()) pc.references().stream().map(Place::android).forEach(places::add);
@@ -302,7 +341,21 @@ public final class SdkPools implements PoolHolder {
             }
             places.addAll(inOrder(pc.where(), displays, vms));
         }
-        return new Candidates(places, leftOut, android);
+        return new Candidates(places, leftOut, android, android && pc.keepsState());
+    }
+
+    /** Why a state-keeping bot has no place: it names the tab where a kept device is made. */
+    static final String NO_KEPT = "the game keeps its progress on the device, and no kept device of the bot's reference"
+            + " device is made: make one in the Emulators window's " + BotReference.KEPT_TAB;
+
+    /**
+     * The AVD names of {@code kept} that a bot playing on {@code playsOn} may be dealt ({@link BotReference#keptOf}):
+     * those the run can upgrade in place ({@code KeptStart}); none for a bot naming no reference.
+     */
+    static List<String> keptOf(List<KeptDevice> kept, Optional<ReferenceDevice> playsOn) {
+        if (playsOn.isEmpty()) return List.of();
+        return kept.stream().filter(device -> BotReference.keptOf(device, playsOn.get())).map(KeptDevice::avd)
+                .toList();
     }
 
     /** This PC's places in the order {@code where} deals them: its kind first, then displays, VMs and this desktop. */
@@ -349,6 +402,12 @@ public final class SdkPools implements PoolHolder {
      * places {@code candidates} left out, so the Runs window says why they are not counted.
      */
     static List<PoolOffer> offers(int missing, int room, Candidates candidates) {
+        if (candidates.keepsState()) {
+            // A kept device is disk, not memory: always offered, in the tab that makes it.
+            List<String> others = candidates.leftOut().stream().filter(why -> !why.equals(NO_KEPT)).toList();
+            return List.of(PoolOffer.of("Make a kept device in the Emulators window's " + BotReference.KEPT_TAB
+                    + (others.isEmpty() ? "" : "; left out: " + String.join("; ", others)), SdkPools::create));
+        }
         int creatable = Math.min(missing, room);
         if (creatable <= 0 || !candidates.android()) return List.of();
         String title = "Create " + creatable + (creatable == 1 ? " instance" : " instances")

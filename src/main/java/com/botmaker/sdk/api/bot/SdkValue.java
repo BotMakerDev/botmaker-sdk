@@ -148,6 +148,12 @@ public @interface SdkValue {
          */
         RENDERER,
         /**
+         * Whether the game keeps its progress on the device — a {@code boolean} method (2026-12-08): {@code true} and
+         * each run plays on a kept device of the bot's reference device, a writable copy whose saves stay between
+         * runs, dealt with the account that plays there; {@code false}, the default, on a read-only copy.
+         */
+        KEEPS_STATE,
+        /**
          * The game versions the bot's map was made on, one per Android app it launches — a {@code List} of
          * {@link GameVersion} (2026-12-06), written by BotMaker as pictures are cut on a reference device. A run on
          * another version warns and goes on.

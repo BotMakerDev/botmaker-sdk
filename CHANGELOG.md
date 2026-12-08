@@ -19,6 +19,15 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **A game that keeps its progress on the device plays on a kept device** (2026-12-08, spec
+  `2026-12-08-kept-devices-design.md`): `@SdkValue(KEEPS_STATE)`, a `boolean keepsState()` of `Sdk.java`, false by
+  default. A bot that keeps state and names a reference device is dealt only the kept devices it can be upgraded from
+  (same recipe and renderer, no newer version, same system image), each with the account that plays there or none,
+  and is refused on any other place with a sentence naming the Reference devices tab, which the Runs window also
+  offers. Before its game starts, and again on a restart, a run on a kept device boots it, waits for its drift repair
+  and upgrades it in place to the version the bot names; a refused upgrade stops the run, saying why.
+  `KeptAccounts.guestFor` builds the guest account (`Sword x Staff on kept 1`) a kept device made for such a bot is to
+  get; nothing adds it to the account book yet.
 - **A walk gives a loading screen its whole load** (2026-12-08): a walk's deadline counted only the loads on the
   way it planned, and it cut every later wait. Sword x Staff's Consent confirm is planned straight to Title, the game
   shows Startup loading (up to 600 s) first, and the walk called it stuck after 75 s. Every walk's deadline now counts

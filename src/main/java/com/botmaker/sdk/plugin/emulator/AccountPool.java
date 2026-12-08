@@ -15,6 +15,8 @@ import com.botmaker.sdk.internal.config.PlaceKeys;
 import com.botmaker.sdk.plugin.emulator.host.HostConfig;
 import com.botmaker.sdk.plugin.pictures.ScreenSize;
 import com.botmaker.shared.emulator.config.AccountRecord;
+import com.botmaker.shared.emulator.reference.KeptDevice;
+import com.botmaker.shared.emulator.reference.KeptDevices;
 import com.botmaker.shared.vm.VmInventory;
 import com.botmaker.shared.vm.VmRecord;
 
@@ -79,7 +81,18 @@ public final class AccountPool {
 
     /** The accounts {@code picks}' place can play, linked first ({@link #left(List, Optional, Pc)}). */
     static List<Account> left(List<Account> free, PluginPool.Picks picks, StudioServices services) {
-        return left(free, picks.of(SdkValues.PLACE), pc(services));
+        return left(free, picks.of(SdkValues.PLACE), pc(services), SdkPools.keepsState(services));
+    }
+
+    /**
+     * {@link #left(List, Optional, Pc)}, for a bot whose game {@code keeps} its progress on the device: dealt a place,
+     * only the accounts that play there, else no account (2026-12-08, spec {@code 2026-12-08-kept-devices-design.md}:
+     * the device is the identity, its save one account's).
+     */
+    static List<Account> left(List<Account> free, Optional<Place> at, Pc pc, boolean keeps) {
+        List<Account> left = left(free, at, pc);
+        if (!keeps || at.isEmpty()) return left;
+        return left.stream().filter(account -> account.isNone() || playsAt(account, pc).equals(at)).toList();
     }
 
     /** Why the row dealt {@code account} after {@code picks} wants a look ({@link #note(Account, Optional, Pc)}). */
@@ -148,6 +161,8 @@ public final class AccountPool {
         // A reference device the bot may be dealt is a place an account plays at too, never one gone.
         Set<String> instances = SdkPools.instances(HostConfig.load(services));
         instances.addAll(SdkPools.references(ScreenSize.playsOn(services)));
+        // A kept device is a place an account plays at, whichever bot it was made for.
+        KeptDevices.list().stream().map(KeptDevice::avd).forEach(instances::add);
         Set<String> vms = VmInventory.list().stream().filter(vm -> vm.stage() == VmRecord.Stage.READY)
                 .map(VmRecord::name).collect(Collectors.toSet());
         HostGoogleReads kept = HostConfig.googleReads(services);

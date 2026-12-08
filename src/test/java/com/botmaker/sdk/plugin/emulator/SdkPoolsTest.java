@@ -16,9 +16,14 @@ import com.botmaker.sdk.plugin.emulator.host.HostConfig;
 import com.botmaker.shared.emulator.PlatformId;
 import com.botmaker.shared.emulator.config.EmulatorConfig;
 import com.botmaker.shared.emulator.config.InstanceKey;
+import com.botmaker.shared.emulator.reference.KeptDevice;
+import com.botmaker.shared.emulator.reference.ReferenceDevice;
+import com.botmaker.shared.emulator.reference.ReferenceDevice.Gpu;
+import com.botmaker.shared.emulator.reference.ReferenceDevices;
 import com.botmaker.shared.platform.Os;
 import org.junit.jupiter.api.Test;
 
+import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -208,6 +213,60 @@ class SdkPoolsTest {
         assertEquals(List.of(Place.desktop(), Place.privateDisplay(1), Place.vm("Win11")),
                 SdkPools.candidates(HostConfig.State.EMPTY, STEAM, pc(BotSettings.Where.MY_DESKTOP, vm)).places(),
                 "this desktop first: shared by any number of runs, it takes every one");
+    }
+
+    private static final String REF = "BotMaker_android-34_v1_fast";
+
+    /** A PC whose bot names {@code REF} and keeps its state, or not, with {@code kept} made. */
+    private static SdkPools.Pc keeping(boolean keeps, List<String> kept) {
+        return new SdkPools.Pc(Os.LINUX, Optional.empty(), 2, List.of(), Optional.empty(), Map.of(),
+                BotSettings.Where.PRIVATE_DISPLAY, List.of(REF, REF + " (2)"), true, keeps, kept);
+    }
+
+    /** Its reference's copies, a phone and every other kept device stay out: one save, one device. */
+    @Test
+    void aStateKeepingBotIsDealtOnlyKeptDevicesOfItsReference() {
+        Optional<ReferenceDevice> fast = Optional.of(ReferenceDevices.ANDROID_34_V1.recipe().drawnBy(Gpu.HOST));
+        List<KeptDevice> made = List.of(kept(REF + "_kept1", "android-34", Gpu.HOST),
+                kept("BotMaker_android-34_v1_kept1", "android-34", Gpu.SOFTWARE),
+                kept("BotMaker_android-35_v1_fast_kept1", "android-35", Gpu.HOST),
+                kept(REF + "_kept2", "android-34", Gpu.HOST),
+                new KeptDevice(REF + "_kept3", 3, "android-34", 1, Gpu.HOST, Instant.EPOCH, 2));
+        List<String> ours = SdkPools.keptOf(made, fast);
+        assertEquals(List.of(REF + "_kept1", REF + "_kept2"), ours,
+                "same recipe and renderer, a version the run can upgrade from: never a newer one");
+        assertEquals(List.of(), SdkPools.keptOf(made, Optional.empty()), "a bot naming no reference has none");
+
+        Map<InstanceKey, List<String>> usedBy = new LinkedHashMap<>();
+        usedBy.put(new InstanceKey(PlatformId.AVD, "Phone_33"), List.of("farm"));
+        usedBy.put(new InstanceKey(PlatformId.AVD, REF + "_kept1"), List.of("farm"));
+        SdkPools.Candidates dealt = SdkPools.candidates(new HostConfig.State(EmulatorConfig.EMPTY, usedBy), ANDROID,
+                keeping(true, ours));
+        assertEquals(List.of(Place.android(REF + "_kept1"), Place.android(REF + "_kept2")), dealt.places());
+        assertTrue(dealt.keepsState());
+    }
+
+    @Test
+    void noKeptDeviceRefusesWithTheTabNamed() {
+        SdkPools.Candidates none = SdkPools.candidates(HostConfig.State.EMPTY, ANDROID, keeping(true, List.of()));
+
+        assertEquals(List.of(), none.places());
+        assertTrue(none.leftOut().getFirst().contains("Reference devices tab"), none.leftOut().toString());
+        assertEquals(List.of("Make a kept device in the Emulators window's Reference devices tab"),
+                titles(SdkPools.offers(1, 0, none)), "offered whatever memory holds: a kept device is disk");
+    }
+
+    @Test
+    void aBotThatKeepsNoStateKeepsReadOnlyCopies() {
+        SdkPools.Candidates copies = SdkPools.candidates(HostConfig.State.EMPTY, ANDROID,
+                keeping(false, List.of(REF + "_kept1")));
+
+        assertEquals(List.of(Place.android(REF), Place.android(REF + " (2)")), copies.places());
+        assertEquals(List.of("Create 1 instance"), titles(SdkPools.offers(1, 3, copies)));
+    }
+
+    private static KeptDevice kept(String avd, String reference, Gpu renderer) {
+        return new KeptDevice(avd, 1, reference, 1, renderer, Instant.EPOCH, 1);
     }
 
     /** A PC with one private display and {@code vms} set up, preferring {@code where}. */

@@ -7,6 +7,8 @@ import com.botmaker.sdk.api.bot.ReferenceVersion;
 import com.botmaker.sdk.api.bot.Renderer;
 import com.botmaker.sdk.internal.bot.SdkValues;
 import com.botmaker.sdk.internal.vision.FastMisses;
+import com.botmaker.shared.emulator.reference.KeptDevice;
+import com.botmaker.shared.emulator.reference.KeptDevices;
 import com.botmaker.shared.emulator.reference.ReferenceDevice;
 import com.botmaker.shared.emulator.reference.ReferenceDevice.Gpu;
 import com.botmaker.shared.emulator.reference.ReferenceDevices;
@@ -24,6 +26,7 @@ public final class BotReference {
     private static volatile ReferenceVersion version = ReferenceVersion.NONE;
     private static volatile Renderer renderer = SdkValues.RENDERER.initial();
     private static volatile ReferenceVersion tried;
+    private static volatile boolean keepsState;
 
     private BotReference() {}
 
@@ -35,6 +38,7 @@ public final class BotReference {
     public static void reset() {
         version = ReferenceVersion.NONE;
         renderer = SdkValues.RENDERER.initial();
+        keepsState = false;
         FastMisses.reset();
     }
 
@@ -118,12 +122,35 @@ public final class BotReference {
         return renderer == Renderer.FAST ? Gpu.HOST : Gpu.SOFTWARE;
     }
 
+    /** Takes whether the bot's game keeps its progress on the device, as the run hands it over; null is no. */
+    public static void keepsState(Boolean keeps) {
+        keepsState = Boolean.TRUE.equals(keeps);
+    }
+
+    /** Whether the bot's game keeps its progress on the device, so it plays on kept devices alone. */
+    public static boolean keepsState() {
+        return keepsState;
+    }
+
+    /**
+     * {@link #refusal(ReferenceVersion, Renderer, boolean, String, Optional)} for the instance {@code playsOn}, the kept
+     * device it is read from this PC's AVDs.
+     */
+    public static Optional<String> refusal(ReferenceVersion named, Renderer drawnBy, boolean keeps, String playsOn) {
+        Optional<KeptDevice> kept = playsOn == null || playsOn.isBlank() ? Optional.empty()
+                : KeptDevices.keptOf(ReferenceDevices.avdOf(playsOn.strip()));
+        return refusal(named, drawnBy, keeps, playsOn, kept);
+    }
+
     /**
      * Why a run of a bot naming {@code named}, drawn by {@code drawnBy}, may not play on the instance {@code playsOn}
      * ({@code ""}: no emulator, the desktop or a window), naming the reference it needs; empty when it may. A bot naming
-     * none plays anywhere.
+     * none plays anywhere, whether it keeps state or not. {@code kept} is the kept device {@code playsOn} is, if it is
+     * one: a kept device the run can upgrade to the bot's reference plays there ({@link #keptOf}, 2026-12-08). A bot
+     * that {@code keeps} its state plays on such a kept device alone.
      */
-    public static Optional<String> refusal(ReferenceVersion named, Renderer drawnBy, String playsOn) {
+    public static Optional<String> refusal(ReferenceVersion named, Renderer drawnBy, boolean keeps, String playsOn,
+                                           Optional<KeptDevice> kept) {
         if (named == null || named == ReferenceVersion.NONE) return Optional.empty();
         Optional<ReferenceDevice> recipe = recipeOf(named);
         if (recipe.isEmpty()) {
@@ -136,12 +163,34 @@ public final class BotReference {
         }
         String avd = recipe.get().drawnBy(gpu(drawnBy)).avdName();
         String mapped = "The bot was mapped on the " + named.displayName()
-                + (drawnBy == Renderer.FAST ? ", drawn by the graphics card," : "") + " (" + avd
-                + "), so it runs only on a copy of it";
+                + (drawnBy == Renderer.FAST ? ", drawn by the graphics card," : "") + " (" + avd + ")";
+        if (keeps) {
+            String keptOnly = mapped + " and its game keeps its progress on the device, so it runs only on a kept device"
+                    + " of it";
+            if (kept.isPresent() && keptOf(kept.get(), recipe.get().drawnBy(gpu(drawnBy)))) return Optional.empty();
+            return Optional.of(keptOnly + (playsOn == null || playsOn.isBlank() ? "" : "; it was given "
+                    + playsOn.strip()) + ". Make one in the Emulators window's " + KEPT_TAB + ", or start one.");
+        }
+        mapped += ", so it runs only on a copy of it";
         if (playsOn == null || playsOn.isBlank()) {
             return Optional.of(mapped + ", and no emulator runs: start the reference device first.");
         }
         if (avd.equals(ReferenceDevices.avdOf(playsOn.strip()))) return Optional.empty();
+        if (kept.isPresent() && keptOf(kept.get(), recipe.get().drawnBy(gpu(drawnBy)))) return Optional.empty();
         return Optional.of(mapped + "; it was given " + playsOn.strip() + ". Run it on the reference device.");
+    }
+
+    /** Where a kept device is made, as a sentence names it. */
+    public static final String KEPT_TAB = "Reference devices tab";
+
+    /**
+     * Whether {@code device} is a kept device a run of a bot playing on {@code wanted} (its recipe drawn by its renderer)
+     * may take: made from the same recipe and renderer, on a version this BotMaker knows, not newer than
+     * {@code wanted}'s and on its system image, so the run upgrades it in place ({@code KeptUpgrade}).
+     */
+    public static boolean keptOf(KeptDevice device, ReferenceDevice wanted) {
+        return device.reference().equals(wanted.id()) && device.renderer() == wanted.gpu()
+                && device.on() <= wanted.version()
+                && device.recipe().filter(now -> now.images().equals(wanted.images())).isPresent();
     }
 }

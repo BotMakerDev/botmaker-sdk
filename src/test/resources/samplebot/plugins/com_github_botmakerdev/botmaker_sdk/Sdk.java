@@ -33,6 +33,11 @@ public final class Sdk {
         return Renderer.EXACT;
     }
 
+    @SdkValue(SdkValue.Id.KEEPS_STATE)
+    public static boolean keepsState() {
+        return false;
+    }
+
     @SdkValue(SdkValue.Id.MAPPED_ON)
     public static List<GameVersion> mappedOn() {
         return List.of(GameVersion.of("com.example.game", 41, "1.4.1").upTo(43).upToName("1.4.3"));

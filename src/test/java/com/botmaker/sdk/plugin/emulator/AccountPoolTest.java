@@ -9,8 +9,11 @@ import com.botmaker.sdk.api.signin.Account;
 import com.botmaker.sdk.api.signin.GoogleAccount;
 import com.botmaker.sdk.internal.config.PlaceKeys;
 import com.botmaker.shared.emulator.config.AccountRecord;
+import com.botmaker.shared.emulator.reference.KeptDevice;
+import com.botmaker.shared.emulator.reference.ReferenceDevice.Gpu;
 import org.junit.jupiter.api.Test;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -203,5 +206,23 @@ class AccountPoolTest {
         assertEquals(List.of(onVm), AccountPool.left(List.of(onVm), Optional.of(ONE), noVm));
         assertEquals(Optional.of("vm plays at " + PlaceKeys.said(Place.vm("Win11")) + ", which is gone"),
                 AccountPool.note(onVm, Optional.of(ONE), noVm));
+    }
+
+    /** A state-keeping bot dealt a kept device gets the account that plays there, its guest, and no other. */
+    @Test
+    void itsAccountIsTheOneThatPlaysAtTheDealtDevice() {
+        KeptDevice device = new KeptDevice("BotMaker_android-34_v1_fast_kept1", 1, "android-34", 1, Gpu.HOST,
+                Instant.EPOCH, 1);
+        Place kept = Place.android(device.avd());
+        Account guest = KeptAccounts.guestFor(device, GAME, " Sword x Staff ");
+        assertEquals("Sword x Staff on kept 1", guest.login());
+        assertEquals(Optional.of(kept), guest.playsAt());
+        AccountPool.Pc pc = new AccountPool.Pc(Set.of("MEmu_1", device.avd()), Map.of());
+
+        assertEquals(List.of(guest), AccountPool.left(List.of(UNLINKED, AT_ONE, guest), Optional.of(kept), pc, true));
+        assertEquals(List.of(guest, UNLINKED), AccountPool.left(List.of(UNLINKED, AT_ONE, guest), Optional.of(kept), pc,
+                false), "a bot that keeps no state takes an account of no place too");
+        assertEquals(List.of(Account.none()), AccountPool.left(List.of(UNLINKED, Account.none()), Optional.of(kept), pc,
+                true), "no account plays there: none, never one of another device");
     }
 }

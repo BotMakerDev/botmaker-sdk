@@ -271,6 +271,18 @@ public final class SdkValues implements ValueHolder {
                     + "software.");
 
     /**
+     * Whether the game keeps its progress on the device (2026-12-08, spec {@code 2026-12-08-kept-devices-design.md}):
+     * a bot that does is dealt only kept devices of its reference, each with the account that plays there
+     * ({@code SdkPools}); one that does not plays on read-only copies.
+     */
+    public static final ManagedMethod<Boolean> KEEPS_STATE = ManagedValue.method(SdkValue.Id.KEEPS_STATE)
+            .in(SdkValue.Holder.SDK)
+            .holds(Boolean.class, false)
+            .because("Whether the game keeps its progress on the device. When it does, each run plays on a kept"
+                    + " device of the reference device, whose saves stay between runs; make one in the Emulators"
+                    + " window's Reference devices tab.");
+
+    /**
      * The game versions the map was made on — none until a picture is cut on a reference device, which writes the
      * version of each Android app the bot launches there (2026-12-06). A run reads them by mark
      * ({@code internal.emulator.GameVersions}): one on another version warns, and goes on.
@@ -575,7 +587,7 @@ public final class SdkValues implements ValueHolder {
     @Override
     public List<ManagedValue<?>> values() {
         return List.of(PLANS, GOALS, RUN, PICTURES, TAGS, DIGITS, TEXTS, ELEMENTS, SHAPES, STATES, SCREEN_MAP,
-                GROUPS, SCREEN, REFERENCE_DEVICE, RENDERER, MAPPED_ON, GAME_UPDATES, SHADES, PLAN, SETUP_PLAN, LAUNCH_TARGETS, LAUNCH_TARGET, CAPTURE, PLACE, ACCOUNT, VM, GAME_ZONE,
+                GROUPS, SCREEN, REFERENCE_DEVICE, RENDERER, KEEPS_STATE, MAPPED_ON, GAME_UPDATES, SHADES, PLAN, SETUP_PLAN, LAUNCH_TARGETS, LAUNCH_TARGET, CAPTURE, PLACE, ACCOUNT, VM, GAME_ZONE,
                 GUARD_WORDS,
                 FOUND_DELAY, NOT_FOUND_DELAY, RANDOM_CLICKS, CONFIDENCE, COMPARE_MARGIN, MAX_ROUNDS, PATIENCE,
                 FROZEN_AFTER, STUCK_AFTER, RESTART_CAP, RESTARTS_WITHIN, GAME_RUNS_IN, TAKE_OVER, DISPLAY_BACKEND,
@@ -653,6 +665,7 @@ public final class SdkValues implements ValueHolder {
         ManagedValues.claim(SCREEN, BotScreen::use);
         ManagedValues.claim(REFERENCE_DEVICE, BotReference::use);
         ManagedValues.claim(RENDERER, BotReference::drawnBy);
+        ManagedValues.claim(KEEPS_STATE, BotReference::keepsState);
         ManagedValues.claim(MAPPED_ON, GameVersions::mappedOn);
         ManagedValues.claim(GAME_UPDATES, GameVersions::updates);
         ManagedValues.claim(SHADES, ShadeFit::use);

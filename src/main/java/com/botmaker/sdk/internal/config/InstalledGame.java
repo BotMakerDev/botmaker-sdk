@@ -91,9 +91,10 @@ public final class InstalledGame {
             // Where it reads, not where an app is launched: playsOn is "" when the target names its instance itself.
             String on = decision instanceof AutoCapture.Decision.Fixed fixed && fixed.source() != null
                     && fixed.source().base() instanceof EmulatorSource device ? device.instanceName() : "";
-            BotReference.refusal(BotReference.version(), BotReference.renderer(), on).ifPresent(why -> {
-                throw new IllegalStateException(why);
-            });
+            BotReference.refusal(BotReference.version(), BotReference.renderer(), BotReference.keepsState(), on)
+                    .ifPresent(why -> {
+                        throw new IllegalStateException(why);
+                    });
             // A game on another version than the map's warns and runs (2026-12-06): the report lists what to remap.
             String device = on.isEmpty() && decision instanceof AutoCapture.Decision.Fixed fixed
                     && fixed.playsOn() != null ? fixed.playsOn() : on;
