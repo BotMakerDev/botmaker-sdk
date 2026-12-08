@@ -404,6 +404,7 @@ final class MapTools {
      */
     static boolean goesBack(ScreenGraph graph, String screen, String known) {
         if (graph.screens().get(screen).isPopup()) return true;
+        if (graph.backLandsOn(screen).filter(known::equals).isPresent()) return true;
         return graph.parent(screen).filter(known::equals).isPresent() && graph.opensFrom(screen).size() <= 1;
     }
 

@@ -113,6 +113,11 @@ public record Setup(String name, Kind kind, Ways access, List<ScreenVariant> var
         return access.back();
     }
 
+    /** Where its way out lands when that is not the screen it was opened from; null for its opener. */
+    public Screen backTo() {
+        return access.backTo();
+    }
+
     /** Whether it opens on its own rather than from an input. */
     public boolean isPopup() {
         return kind instanceof Kind.Popup;
@@ -308,6 +313,15 @@ public record Setup(String name, Kind kind, Ways access, List<ScreenVariant> var
     @Link
     public Setup back(Input back) {
         return with(access.back(back));
+    }
+
+    /**
+     * This screen, its way out landing on {@code to} rather than on the screen that opened it: Stage, closed by the
+     * shared back button, {@code .backTo(Screens.HOME)}. Said on the screen closed, never as {@code to}'s way in.
+     */
+    @Link
+    public Setup backTo(Screen to) {
+        return with(access.backTo(to));
     }
 
     /** This screen, looking as each of {@code variants} at times. */

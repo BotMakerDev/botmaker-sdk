@@ -998,8 +998,22 @@ public final class ScreenGraph {
         return wayBack(constant) == null && close == null && !escapeLeadsTo.isEmpty() && !escapeLeadsTo.contains(to);
     }
 
-    /** Where {@code constant}'s way back leads: its parent, past each screen it followed on its own. */
+    /**
+     * The screen {@code constant}'s {@link Setup#backTo} names; empty when its way back lands on its opener, and for a
+     * popup or tab, whose close shows what it covered.
+     */
+    public Optional<String> backLandsOn(String constant) {
+        return screen(constant).filter(s -> !s.isPopup() && tabParent(constant).isEmpty())
+                .map(s -> s.setup().backTo()).flatMap(this::constantOf).filter(c -> !c.equals(constant));
+    }
+
+    /**
+     * Where {@code constant}'s way back leads: the screen its {@link Setup#backTo} names, else its parent, past each
+     * screen it followed on its own.
+     */
     private Optional<String> backTo(String constant) {
+        Optional<String> said = backLandsOn(constant);
+        if (said.isPresent()) return said;
         Optional<String> up = parent(constant);
         Set<String> seen = new HashSet<>();
         for (String at = constant; followsOnItsOwn(at) && up.isPresent() && seen.add(at); up = parent(at)) {

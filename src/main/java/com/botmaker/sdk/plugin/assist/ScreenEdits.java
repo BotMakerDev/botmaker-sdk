@@ -30,6 +30,7 @@ import com.botmaker.sdk.api.screens.Pick;
 import com.botmaker.sdk.api.screens.Place;
 import com.botmaker.sdk.api.screens.Readout;
 import com.botmaker.sdk.api.screens.Resend;
+import com.botmaker.sdk.api.screens.Screen;
 import com.botmaker.sdk.api.screens.ScreenPart;
 import com.botmaker.sdk.api.screens.ScreenVariant;
 import com.botmaker.sdk.api.screens.ShapeField;
@@ -745,6 +746,11 @@ public final class ScreenEdits {
             return NOT_WRITTEN + String.join(", ", after) + " is reached from it or a panel of it: delete those "
                     + "first.";
         }
+        List<String> landing = graph.screens().keySet().stream()
+                .filter(c -> graph.backLandsOn(c).filter(constant::equals).isPresent()).map(graph::shown).toList();
+        if (!landing.isEmpty()) {
+            return NOT_WRITTEN + String.join(", ", landing) + "'s way back lands on it: back_to elsewhere first.";
+        }
         Optional<String> failed = ScreenBook.step(services, "Delete " + graph.shown(constant),
                 () -> ScreenBook.remove(services, constant));
         if (failed.isEmpty()) ScreenShots.remove(services.resourcesDir(), graph.screens().get(constant));
@@ -1435,6 +1441,24 @@ public final class ScreenEdits {
                 }),
                 "No way back of its own: a walk closes it by the usual close button, never a key. " + was
                         + " is untried on it again.");
+    }
+
+    /**
+     * Where {@code constant}'s way back lands when that is not the screen that opened it ({@code Setup.backTo}): the
+     * screen {@code typed} names, or its opener again when blank.
+     */
+    public static String backTo(StudioServices services, String constant, String typed) {
+        ScreenGraph graph = ScreenBook.read(services);
+        if (typed == null || typed.isBlank()) {
+            return said(ScreenBook.update(services, constant, s -> s.setup(x -> x.backTo(null))),
+                    graph.shown(constant) + "'s way back lands on the screen that opened it again.");
+        }
+        Optional<String> to = ScreenBook.find(graph, typed);
+        if (to.isEmpty()) return NOT_WRITTEN + "no screen " + typed.strip() + " in the map.";
+        if (to.get().equals(constant)) return NOT_WRITTEN + "a way back lands on another screen than its own.";
+        Screen landing = BotConstants.screen(to.get());
+        return said(ScreenBook.update(services, constant, s -> s.setup(x -> x.backTo(landing))),
+                graph.shown(constant) + "'s way back lands on " + graph.shown(to.get()) + ".");
     }
 
     /**

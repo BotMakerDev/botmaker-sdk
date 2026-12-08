@@ -19,6 +19,10 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **A screen's way back may land somewhere other than its opener** (2026-12-08, plan `2026-12-08-group-back-ways.md`
+  phase 1): `Setup.backTo(Screen)`, said on the screen closed: Stage, closed by the shared back button,
+  `.backTo(Screens.HOME)`. Unset, the way back lands on the screen that opened it, as before. Walks and `read_map`
+  ("back … → Home") follow it.
 - **A state-keeping bot is seen on its kept device** (2026-12-08, plan `2026-12-08-kept-devices.md` phase 7): when
   `Sdk.keepsState()` is true, Studio's views and the assistant's look tools (`describe`, `which_screen`, `click`, …)
   read the bot's first kept device, where its runs play and its saves are, not the reference, whose game starts

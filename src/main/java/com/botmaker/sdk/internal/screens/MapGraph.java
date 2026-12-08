@@ -113,7 +113,7 @@ final class MapGraph {
             for (State from : at) {
                 for (int i = 0; i < edges.size(); i++) {
                     ScreenGraph.Edge edge = edges.get(i);
-                    if (!edge.from().equals(from.screen()) || refused(from, edge)) continue;
+                    if (!edge.from().equals(from.screen()) || refused(map, from, edge)) continue;
                     Move move = new Move(from, i);
                     graph.addEdge(from, after(edge), move);
                     graph.setEdgeWeight(move, map.cost(edge) * PER_STEP + 1);
@@ -140,9 +140,13 @@ final class MapGraph {
         return new State(edge.to(), edge.back() || edge.onItsOwn() ? null : edge.from());
     }
 
-    /** A way back returns where the game came from: after a way in from elsewhere it leads there again, not here. */
-    private static boolean refused(State from, ScreenGraph.Edge edge) {
-        return edge.back() && from.cameFrom() != null && !from.cameFrom().equals(edge.to());
+    /**
+     * A way back returns where the game came from: after a way in from elsewhere it leads there again, not here. One
+     * whose landing its screen states ({@link ScreenGraph#backLandsOn}) lands there whatever came before.
+     */
+    private static boolean refused(ScreenGraph map, State from, ScreenGraph.Edge edge) {
+        return edge.back() && from.cameFrom() != null && !from.cameFrom().equals(edge.to())
+                && map.backLandsOn(edge.from()).isEmpty();
     }
 
     /**

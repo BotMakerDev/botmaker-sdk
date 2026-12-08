@@ -315,4 +315,108 @@ class ScreenGroupsTest {
         assertTrue(map.groups().isEmpty());
         assertEquals(List.of("shop"), List.copyOf(map.screen("HOME").orElseThrow().inputs().keySet()));
     }
+
+    /** Home opens World; World opens Stage and Cave; both show the shared back button, Stage's landing on Home. */
+    public static final class Landing {
+
+        public static final Back BACK = new Back();
+        public static final Home HOME = new Home();
+        public static final World WORLD = new World();
+        public static final Stage STAGE = new Stage();
+        public static final Cave CAVE = new Cave();
+        public static final Mine MINE = new Mine();
+
+        public static final class Back extends Group {
+            public final Button close = Button.of(new ImageTemplate("images/back.png"));
+
+            @Override
+            public GroupSetup setup() {
+                return GroupSetup.named("Back").back(BACK.close);
+            }
+        }
+
+        public static final class Home extends Screen {
+            public final Button world = Button.of(new ImageTemplate("images/world.png"));
+
+            @Override
+            public Setup setup() {
+                return Setup.named("Home");
+            }
+        }
+
+        public static final class World extends Screen {
+            public final Button stage = Button.of(new ImageTemplate("images/stage.png"));
+            public final Button cave = Button.of(new ImageTemplate("images/cave.png"));
+            public final Button mine = Button.of(new ImageTemplate("images/mine.png"));
+
+            @Override
+            public Setup setup() {
+                return Setup.named("World").from(HOME.world);
+            }
+        }
+
+        /** A screen left by a button of its own, landing on Home. */
+        public static final class Mine extends Screen {
+            public final Button exit = Button.of(new ImageTemplate("images/exit.png"));
+
+            @Override
+            public Setup setup() {
+                return Setup.named("Mine").from(WORLD.mine).back(MINE.exit).backTo(HOME);
+            }
+        }
+
+        public static final class Stage extends Screen {
+            @Override
+            public Setup setup() {
+                return Setup.named("Stage").from(WORLD.stage).has(List.of(BACK)).backTo(HOME);
+            }
+        }
+
+        public static final class Cave extends Screen {
+            @Override
+            public Setup setup() {
+                return Setup.named("Cave").from(WORLD.cave).has(List.of(BACK));
+            }
+        }
+    }
+
+    private static ScreenGraph.Edge backFrom(ScreenGraph map, String constant) {
+        return map.edges().stream().filter(e -> e.back() && e.from().equals(constant)).findFirst().orElseThrow();
+    }
+
+    @Test
+    void aBackToLandsWhereItSays() {
+        ScreenGraph map = ScreenMaps.read(Landing.class);
+
+        ScreenGraph.Edge back = backFrom(map, "STAGE");
+        assertEquals("HOME", back.to());
+        assertEquals(PartKey.of("BACK", "close"), back.input());
+    }
+
+    @Test
+    void aWalkTakesABackToAfterComingFromElsewhere() {
+        ScreenGraph map = ScreenMaps.read(Landing.class);
+
+        List<ScreenGraph.Edge> path = map.pathTo("WORLD", "HOME",
+                e -> !(e.back() && e.from().equals("WORLD"))).orElseThrow();
+        assertEquals(List.of("STAGE", "HOME"), path.stream().map(ScreenGraph.Edge::to).toList(),
+                "into Stage from World, then its back lands on Home though World opened it");
+    }
+
+    @Test
+    void noBackToLandsOnTheOpener() {
+        ScreenGraph map = ScreenMaps.read(Landing.class);
+
+        assertEquals("WORLD", backFrom(map, "CAVE").to());
+    }
+
+    @Test
+    void aScreensOwnBackHonoursBackTo() {
+        ScreenGraph map = ScreenMaps.read(Landing.class);
+
+        ScreenGraph.Edge back = backFrom(map, "MINE");
+        assertEquals("HOME", back.to());
+        assertEquals(PartKey.own("exit"), back.input());
+        assertEquals(Optional.of("HOME"), map.goesTo("MINE", "exit"));
+    }
 }
