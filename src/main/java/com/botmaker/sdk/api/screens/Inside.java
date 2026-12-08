@@ -3,6 +3,7 @@
 
 package com.botmaker.sdk.api.screens;
 
+import com.botmaker.plugin.api.value.Link;
 import com.botmaker.sdk.api.vision.ImageTemplate;
 
 /**
@@ -27,10 +28,20 @@ import com.botmaker.sdk.api.vision.ImageTemplate;
  * @param down    how many of the box's heights the part's centre is from the content's top edge; zero or more
  * @param wide    how many of the box's widths the part is wide; zero when its size is not known
  * @param tall    how many of the box's heights the part is tall; zero when its size is not known
+ * @param column  the column of the view it sits in, when its area is surveyed as views (2026-12-08); −1 for a place in
+ *                a stitched content
+ * @param row     the row of that view; −1 for a place in a stitched content
  */
-public record Inside(Element element, ImageTemplate picture, double across, double down, double wide, double tall) {
+public record Inside(Element element, ImageTemplate picture, double across, double down, double wide, double tall,
+                     int column, int row) {
 
     public Inside {
+        if (column < -1 || row < -1) {
+            throw new IllegalArgumentException("A place's view is zero or more each way, not " + column + ", " + row);
+        }
+        if (column >= 0 && row >= 0 && (across > 1 || down > 1)) {
+            throw new IllegalArgumentException("A place in a view is within its box, not " + across + ", " + down);
+        }
         if ((element == null) == (picture == null)) {
             throw new IllegalArgumentException("A place names what finds its part: its element or its picture, one");
         }
@@ -52,7 +63,7 @@ public record Inside(Element element, ImageTemplate picture, double across, doub
     /** The place {@code across, down} boxes into the content of the part {@code element} finds, {@code wide, tall}. */
     public static Inside of(Element element, double across, double down, double wide, double tall) {
         if (element == null) throw new IllegalArgumentException("A place names what finds its part");
-        return new Inside(element, null, across, down, wide, tall);
+        return new Inside(element, null, across, down, wide, tall, -1, -1);
     }
 
     /** The place {@code across, down} boxes into the content of the part {@code picture} finds, size unknown. */
@@ -63,7 +74,7 @@ public record Inside(Element element, ImageTemplate picture, double across, doub
     /** The place {@code across, down} boxes into the content of the part {@code picture} finds, {@code wide, tall}. */
     public static Inside of(ImageTemplate picture, double across, double down, double wide, double tall) {
         if (picture == null) throw new IllegalArgumentException("A place names what finds its part");
-        return new Inside(null, picture, across, down, wide, tall);
+        return new Inside(null, picture, across, down, wide, tall, -1, -1);
     }
 
     /** Whether this is the place of a part found by {@code element} or {@code picture}: pictures by their ids. */
@@ -79,6 +90,23 @@ public record Inside(Element element, ImageTemplate picture, double across, doub
 
     /** This place moved to {@code across, down}, its finder and size kept. */
     public Inside at(double across, double down) {
-        return new Inside(element, picture, across, down, wide, tall);
+        return new Inside(element, picture, across, down, wide, tall, column, row);
+    }
+
+    /** This place, in the view of column {@code n} of its area. */
+    @Link
+    public Inside column(int n) {
+        return new Inside(element, picture, across, down, wide, tall, n, row);
+    }
+
+    /** This place, in the view of row {@code n} of its area. */
+    @Link
+    public Inside row(int n) {
+        return new Inside(element, picture, across, down, wide, tall, column, n);
+    }
+
+    /** Whether it names its view: its area is surveyed as views, and its numbers are within that view's box. */
+    public boolean inView() {
+        return column >= 0 && row >= 0;
     }
 }

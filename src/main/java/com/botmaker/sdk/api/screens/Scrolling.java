@@ -51,13 +51,22 @@ import java.util.function.BooleanSupplier;
  * @param members      the pictures of its buttons not placed in its content yet, looked for by scrolling; none when
  *                     null
  * @param places       where each of its parts sits in its content, by what finds the part, one each; none when null
+ * @param views        the folder in the bot's resources of its views, still frames of its box one jump apart, each
+ *                     {@code <column>-<row>.png} ({@link #viewFile}); null when it is stitched or not mapped
+ *                     (2026-12-08)
+ * @param columns      how many views across; 1 for none or a list down
+ * @param rows         how many views down; 1 for none or a list across
  */
 public record Scrolling(Area box, Scroll scroll, Axes axes, String content, double wide, double tall,
                         boolean isEndless, Element element, Traits traits, List<ImageTemplate> members,
-                        List<Inside> places)
+                        List<Inside> places, String views, int columns, int rows)
         implements Input {
 
     public Scrolling {
+        views = views == null || views.isBlank() ? null : views;
+        if (columns < 1 || rows < 1) {
+            throw new IllegalArgumentException("An area has at least one view each way, not " + columns + " x " + rows);
+        }
         Objects.requireNonNull(box, "An area shows in a box of its screen");
         Objects.requireNonNull(scroll, "An area says how it is scrolled");
         axes = axes == null ? Axes.VERTICAL : axes;
@@ -85,43 +94,84 @@ public record Scrolling(Area box, Scroll scroll, Axes axes, String content, doub
 
     /** The area showing in {@code box}, moved by {@code scroll} up and down, its content not mapped yet. */
     public static Scrolling of(Area box, Scroll scroll) {
-        return new Scrolling(box, scroll, null, null, 1, 1, false, null, Traits.NONE, null, null);
+        return new Scrolling(box, scroll, null, null, 1, 1, false, null, Traits.NONE, null, null, null, 1, 1);
     }
 
     /** This area, moving {@code axes}. */
     @Link
     public Scrolling axes(Axes axes) {
-        return new Scrolling(box, scroll, axes, content, wide, tall, isEndless, element, traits, members, places);
+        return new Scrolling(box, scroll, axes, content, wide, tall, isEndless, element, traits, members, places, views, columns,
+                rows);
     }
 
     /** This area, its whole content stitched into {@code shot}, a path in the bot's resources. */
     @Link
     public Scrolling content(String shot) {
-        return new Scrolling(box, scroll, axes, shot, wide, tall, isEndless, element, traits, members, places);
+        return new Scrolling(box, scroll, axes, shot, wide, tall, isEndless, element, traits, members, places, views, columns,
+                rows);
     }
 
     /** This area, its content {@code boxes} of its box's widths across. */
     @Link
     public Scrolling wide(double boxes) {
-        return new Scrolling(box, scroll, axes, content, boxes, tall, isEndless, element, traits, members, places);
+        return new Scrolling(box, scroll, axes, content, boxes, tall, isEndless, element, traits, members, places, views, columns,
+                rows);
     }
 
     /** This area, its content {@code boxes} of its box's heights down. */
     @Link
     public Scrolling tall(double boxes) {
-        return new Scrolling(box, scroll, axes, content, wide, boxes, isEndless, element, traits, members, places);
+        return new Scrolling(box, scroll, axes, content, wide, boxes, isEndless, element, traits, members, places, views, columns,
+                rows);
     }
 
     /** This area, its stitch stopped at its scroll's most steps before it met an end: a feed, a long log. */
     @Link
     public Scrolling endless() {
-        return new Scrolling(box, scroll, axes, content, wide, tall, true, element, traits, members, places);
+        return new Scrolling(box, scroll, axes, content, wide, tall, true, element, traits, members, places, views, columns,
+                rows);
+    }
+
+    /**
+     * This area, surveyed as views (2026-12-08): still frames of its box one jump apart, kept in {@code folder} of the
+     * bot's resources, {@link #columns} by {@link #rows} of them. A walk jumps from view to view; nothing is stitched,
+     * so an area whose layers move at their own speeds (a game's parallax) is mapped too.
+     */
+    @Link
+    public Scrolling views(String folder) {
+        return new Scrolling(box, scroll, axes, content, wide, tall, isEndless, element, traits, members, places, folder,
+                columns, rows);
+    }
+
+    /** This area, {@code n} views across. */
+    @Link
+    public Scrolling columns(int n) {
+        return new Scrolling(box, scroll, axes, content, wide, tall, isEndless, element, traits, members, places, views,
+                n, rows);
+    }
+
+    /** This area, {@code n} views down. */
+    @Link
+    public Scrolling rows(int n) {
+        return new Scrolling(box, scroll, axes, content, wide, tall, isEndless, element, traits, members, places, views,
+                columns, n);
+    }
+
+    /** Whether it was surveyed as views: a part inside it has a view to be jumped to. */
+    public boolean isViewed() {
+        return views != null;
+    }
+
+    /** The picture of its view {@code column, row}, a path in the bot's resources; null when it has no views. */
+    public String viewFile(int column, int row) {
+        return views == null ? null : views + "/" + column + "-" + row + ".png";
     }
 
     /** This area, its list found in the screen's tree by {@code list} too. */
     @Link
     public Scrolling element(Element list) {
-        return new Scrolling(box, scroll, axes, content, wide, tall, isEndless, list, traits, members, places);
+        return new Scrolling(box, scroll, axes, content, wide, tall, isEndless, list, traits, members, places, views, columns,
+                rows);
     }
 
     /**
@@ -129,7 +179,8 @@ public record Scrolling(Area box, Scroll scroll, Axes axes, String content, doub
      * places it in the content.
      */
     public Scrolling holding(List<ImageTemplate> members) {
-        return new Scrolling(box, scroll, axes, content, wide, tall, isEndless, element, traits, members, places);
+        return new Scrolling(box, scroll, axes, content, wide, tall, isEndless, element, traits, members, places, views, columns,
+                rows);
     }
 
     /**
@@ -138,7 +189,8 @@ public record Scrolling(Area box, Scroll scroll, Axes axes, String content, doub
      * presses it; a readout is read off the view as it is.
      */
     public Scrolling places(List<Inside> places) {
-        return new Scrolling(box, scroll, axes, content, wide, tall, isEndless, element, traits, members, places);
+        return new Scrolling(box, scroll, axes, content, wide, tall, isEndless, element, traits, members, places, views, columns,
+                rows);
     }
 
     /**
@@ -152,7 +204,8 @@ public record Scrolling(Area box, Scroll scroll, Axes axes, String content, doub
         else placed.set(had, place);
         List<ImageTemplate> held = place.picture() == null ? members
                 : members.stream().filter(m -> !m.id().equals(place.picture().id())).toList();
-        return new Scrolling(box, scroll, axes, content, wide, tall, isEndless, element, traits, held, placed);
+        return new Scrolling(box, scroll, axes, content, wide, tall, isEndless, element, traits, held, placed, views, columns,
+                rows);
     }
 
     /** This area without the place of the part {@code element} or {@code picture} finds; unchanged when it has none. */
@@ -177,12 +230,14 @@ public record Scrolling(Area box, Scroll scroll, Axes axes, String content, doub
 
     /** This area, scrolled by {@code scroll}. */
     public Scrolling scroll(Scroll scroll) {
-        return new Scrolling(box, scroll, axes, content, wide, tall, isEndless, element, traits, members, places);
+        return new Scrolling(box, scroll, axes, content, wide, tall, isEndless, element, traits, members, places, views, columns,
+                rows);
     }
 
     @Override
     public Scrolling with(Traits traits) {
-        return new Scrolling(box, scroll, axes, content, wide, tall, isEndless, element, traits, members, places);
+        return new Scrolling(box, scroll, axes, content, wide, tall, isEndless, element, traits, members, places, views, columns,
+                rows);
     }
 
     @Override

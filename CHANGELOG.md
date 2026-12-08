@@ -19,6 +19,10 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **An area names its views; a place names its view** (2026-12-08, spec `2026-12-08-area-views-design.md`):
+  `Scrolling.views(folder).columns(n).rows(n)` for an area surveyed as still views one jump apart, each
+  `<folder>/<column>-<row>.png` (`viewFile`), and `Inside….column(c).row(r)` for a part placed in one of them, its
+  numbers within that view's box. A stitched area and its places read as before.
 - **survey_area stops at an animated area's end** (2026-12-08): a list's scroll counts as moved only when its content
   shifted along its axis, not when anything in its box changed, so a box that never holds still (Home's island, its
   clouds and characters) shows its end and is scrolled back; it was dragged its most scrolls each way, waiting each

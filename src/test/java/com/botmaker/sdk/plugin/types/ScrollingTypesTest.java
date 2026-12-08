@@ -21,6 +21,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -75,6 +76,33 @@ class ScrollingTypesTest {
         String full = java.replaceAll("(?<![.\\w])(Scrolling|Area|Scroll|Inside|Element)\\.",
                 Scrolling.class.getPackageName() + ".$1.").replace("List.of", "java.util.List.of");
         assertEquals(list, grammar.read(Scrolling.class, full).orElseThrow(() -> new AssertionError(java)));
+    }
+
+    /** An area surveyed as views and a part placed in one of them (2026-12-08), written and read back the same. */
+    @Test
+    void aViewedAreaAndAPlaceInAViewAreWrittenByTheirLinks() {
+        List<ComponentType<?>> parts = new ArrayList<>(SdkTypes.ELEMENT_BY_OTHER_CLUES);
+        parts.addAll(List.of(ScreenTypes.SCROLLING_SHAPE, ScreenTypes.AREA_FRAME_SHAPE, ScreenTypes.SCROLL_SHAPE,
+                ScreenTypes.INSIDE_ELEMENT_SHAPE, ScreenTypes.INSIDE_PICTURE_SHAPE,
+                ScreenTypes.INSIDE_ELEMENT_SIZED_SHAPE, ScreenTypes.INSIDE_PICTURE_SIZED_SHAPE));
+        ValueGrammar grammar = ValueGrammar.of(List.of(SdkTypes.ELEMENT, SdkTypes.AREA), parts);
+        Inside chest = Inside.of(Element.byId("chest"), 0.4, 0.6, 0.1, 0.1).column(2).row(0);
+        Scrolling island = Scrolling.of(Area.ofFrame(0, 0.1, 1, 0.8), Scroll.wheel(-3)).axes(Axes.HORIZONTAL)
+                .views("screens/HOME@island").columns(4).places(List.of(chest));
+        String java = grammar.write(Scrolling.class, island).orElseThrow().source();
+        assertEquals("Scrolling.of(Area.ofFrame(0.0, 0.1, 1.0, 0.8), Scroll.wheel(-3)).axes(Axes.HORIZONTAL)"
+                + ".views(\"screens/HOME@island\").columns(4)"
+                + ".places(List.of(Inside.of(Element.byId(\"chest\"), 0.4, 0.6, 0.1, 0.1).column(2).row(0)))", java);
+        String full = java.replaceAll("(?<![.\\w])(Scrolling|Area|Scroll|Inside|Element|Axes)\\.",
+                Scrolling.class.getPackageName() + ".$1.").replace("List.of", "java.util.List.of");
+        assertEquals(island, grammar.read(Scrolling.class, full).orElseThrow(() -> new AssertionError(java)));
+        assertTrue(island.isViewed());
+        assertEquals("screens/HOME@island/2-0.png", island.viewFile(2, 0));
+        assertTrue(chest.inView());
+        assertFalse(Inside.of(Element.byId("about"), 2.7, 0.5).inView(), "a stitched place names no view");
+        assertThrows(IllegalArgumentException.class,
+                () -> Inside.of(Element.byId("about"), 1.4, 0.6).column(0).row(0), "a place in a view is in its box");
+        assertThrows(IllegalArgumentException.class, () -> island.columns(0));
     }
 
     @Test

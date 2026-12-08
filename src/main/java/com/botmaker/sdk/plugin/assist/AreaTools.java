@@ -117,7 +117,7 @@ final class AreaTools {
             double tall = boxes(stitched.content().getHeight(), stitched.box().height());
             Scrolling area = before == null ? Scrolling.of(box, scroll) : before;
             Scrolling surveyedArea = new Scrolling(box, scroll, axes, path, wide, tall, !stitched.ended(),
-                    area.element(), area.traits().tried(), area.members(), area.places());
+                    area.element(), area.traits().tried(), area.members(), area.places(), null, 1, 1);
             // Each member the area held is placed where its picture shows on the content, and let go.
             Map<String, Rect> shown = new LinkedHashMap<>();
             for (ImageTemplate member : surveyedArea.members()) {
