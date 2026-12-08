@@ -7,35 +7,49 @@ import com.botmaker.sdk.api.geometry.Rect;
 import com.botmaker.sdk.api.screens.Inside;
 import com.botmaker.sdk.api.screens.ScreenPart;
 import com.botmaker.sdk.api.screens.Scrolling;
+import com.botmaker.sdk.internal.screens.AreaSurvey;
 import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.plugin.assist.MapAudit.Audit;
 import com.botmaker.sdk.plugin.assist.MapAudit.Spot;
 import com.botmaker.sdk.plugin.map.ScreenCanvas.Box;
 import com.botmaker.sdk.plugin.map.ScreenCards.Row;
+import javafx.geometry.Pos;
 import javafx.scene.Group;
 import javafx.scene.Node;
+import javafx.scene.control.Label;
 import javafx.scene.control.Tooltip;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.input.ScrollEvent;
+import javafx.scene.layout.FlowPane;
+import javafx.scene.layout.HBox;
 import javafx.scene.layout.Pane;
+import javafx.scene.layout.StackPane;
+import javafx.scene.layout.VBox;
+import javafx.scene.shape.Circle;
 import javafx.scene.shape.Rectangle;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.TreeMap;
 import java.util.function.BiConsumer;
+import java.util.function.Consumer;
 import java.util.function.DoubleConsumer;
 
 /**
  * A screen's surveyed area as 🗺's panel draws it (layout B, 2026-11-28): over the area's box on the shot, the area's
  * whole content, scrolled in place under the wheel, a thin bar at its side showing where; each part placed in the area
- * is boxed at its place in that content and scrolls with it. What stays around the box is the shot, drawn still.
+ * is boxed at its place in that content and scrolls with it. What stays around the box is the shot, drawn still. An
+ * area surveyed as views (2026-12-08) shows one view over its box instead, and a strip of them all under the shot.
  */
 final class AreaScroll {
 
@@ -78,26 +92,258 @@ final class AreaScroll {
         List<Drawn> drawn = new ArrayList<>();
         for (Map.Entry<String, Scrolling> held : screen.areas().entrySet()) {
             Scrolling area = held.getValue();
-            // Only an area that scrolls down is drawn so: its content one box wide, scrolled by the wheel.
-            if (!area.isMapped() || area.wide() > 1.01) continue;
+            // Only an area that scrolls down is drawn so: its content one box wide, scrolled by the wheel. One surveyed
+            // as views is drawn by its views ({@link #viewed}).
+            if (area.isViewed() || !area.isMapped() || area.wide() > 1.01) continue;
             Optional<Rect> box = boxOn(area, audit, shotWidth, shotHeight);
             Path content = resources.resolve(area.content());
             if (box.isEmpty() || !Files.isRegularFile(content)) continue;
             List<Placed> parts = new ArrayList<>();
-            for (Row row : rows) {
-                if (!(row.input() instanceof ScreenPart part)) continue;
-                Optional<Inside> in = area.placeOf(MapScreen.elementOf(part), MapScreen.pictureOf(part));
-                if (in.isEmpty()) continue;
-                parts.add(new Placed(row, in.get().across(), in.get().down(), in.get().wide(), in.get().tall()));
-            }
+            placed(area, rows, (row, in) -> parts.add(placed(row, in)));
             drawn.add(new Drawn(held.getKey(), box.get(), content, List.copyOf(parts)));
         }
         return List.copyOf(drawn);
     }
 
+    /** Each of {@code rows} whose part has a place in {@code area}, with that place. */
+    private static void placed(Scrolling area, List<Row> rows, BiConsumer<Row, Inside> each) {
+        for (Row row : rows) {
+            if (!(row.input() instanceof ScreenPart part)) continue;
+            area.placeOf(MapScreen.elementOf(part), MapScreen.pictureOf(part)).ifPresent(in -> each.accept(row, in));
+        }
+    }
+
+    private static Placed placed(Row row, Inside in) {
+        return new Placed(row, in.across(), in.down(), in.wide(), in.tall());
+    }
+
     /** Whether {@code row}'s part is one of {@code drawn}'s, so drawn in its area rather than on the shot. */
     static boolean inOne(List<Drawn> drawn, Row row) {
         return drawn.stream().anyMatch(d -> d.parts().stream().anyMatch(p -> p.row().field().equals(row.field())));
+    }
+
+    /**
+     * One area surveyed as views to draw (2026-12-08, spec § Board): its field, its box on the shot in the shot's
+     * pixels, each view's picture that is there, and the parts placed in each view, at their places in its box.
+     */
+    record Viewed(String field, Rect box, Map<AreaSurvey.View, Path> views,
+                  Map<AreaSurvey.View, List<Placed>> parts) {}
+
+    /**
+     * Each area of {@code screen} surveyed as views whose box is known on the shot (as {@link #of} finds it) and that
+     * has a view picture in {@code resources}; an area that scrolls across or both ways too. {@code rows} whose part
+     * names a view of it are that view's parts.
+     */
+    static List<Viewed> viewed(MapScreen screen, List<Row> rows, Audit audit, int shotWidth, int shotHeight,
+                               Path resources) {
+        if (screen == null || resources == null || shotWidth <= 0 || shotHeight <= 0) return List.of();
+        List<Viewed> viewed = new ArrayList<>();
+        for (Map.Entry<String, Scrolling> held : screen.areas().entrySet()) {
+            Scrolling area = held.getValue();
+            if (!area.isViewed()) continue;
+            Optional<Rect> box = boxOn(area, audit, shotWidth, shotHeight);
+            if (box.isEmpty()) continue;
+            Map<AreaSurvey.View, Path> views = new LinkedHashMap<>();
+            for (int r = 0; r < area.rows(); r++) {
+                for (int c = 0; c < area.columns(); c++) {
+                    Path file = resources.resolve(area.viewFile(c, r));
+                    if (Files.isRegularFile(file)) views.put(new AreaSurvey.View(c, r), file);
+                }
+            }
+            if (views.isEmpty()) continue;
+            Map<AreaSurvey.View, List<Placed>> parts = new LinkedHashMap<>();
+            placed(area, rows, (row, in) -> {
+                AreaSurvey.View view = new AreaSurvey.View(in.column(), in.row());
+                // A part of a view with no picture has nowhere to be drawn: it stays on the shot, listed as loose.
+                if (in.inView() && views.containsKey(view)) parts.computeIfAbsent(view, v -> new ArrayList<>())
+                        .add(placed(row, in));
+            });
+            Map<AreaSurvey.View, List<Placed>> kept = new LinkedHashMap<>();
+            parts.forEach((view, list) -> kept.put(view, List.copyOf(list)));
+            viewed.add(new Viewed(held.getKey(), box.get(), Collections.unmodifiableMap(views),
+                    Collections.unmodifiableMap(kept)));
+        }
+        return List.copyOf(viewed);
+    }
+
+    /** Whether {@code row}'s part is placed in a view of one of {@code viewed}, so drawn there rather than on the shot. */
+    static boolean inViews(List<Viewed> viewed, Row row) {
+        return viewed.stream().anyMatch(v -> v.parts().values().stream().flatMap(List::stream)
+                .anyMatch(p -> p.row().field().equals(row.field())));
+    }
+
+    /**
+     * {@code viewed}'s views as its strip lays them out: one line when they go one way (a list, a sideways area), else
+     * row by row, the columns across.
+     */
+    static List<List<AreaSurvey.View>> grid(Viewed viewed) {
+        List<AreaSurvey.View> all = viewed.views().keySet().stream()
+                .sorted(Comparator.comparingInt(AreaSurvey.View::row).thenComparingInt(AreaSurvey.View::column))
+                .toList();
+        boolean oneWay = all.stream().map(AreaSurvey.View::row).distinct().count() <= 1
+                || all.stream().map(AreaSurvey.View::column).distinct().count() <= 1;
+        if (oneWay) return all.isEmpty() ? List.of() : List.of(all);
+        Map<Integer, List<AreaSurvey.View>> byRow = new TreeMap<>();
+        all.forEach(view -> byRow.computeIfAbsent(view.row(), r -> new ArrayList<>()).add(view));
+        return byRow.values().stream().map(List::copyOf).toList();
+    }
+
+    /**
+     * The view {@code viewed} shows: the one holding the part whose field is {@code picked}, else {@code chosen} (the
+     * thumbnail last clicked) while it is still a view, else the start, else its first.
+     */
+    static AreaSurvey.View shown(Viewed viewed, String picked, AreaSurvey.View chosen) {
+        if (picked != null) {
+            for (Map.Entry<AreaSurvey.View, List<Placed>> view : viewed.parts().entrySet()) {
+                if (view.getValue().stream().anyMatch(p -> p.row().field().equals(picked))) return view.getKey();
+            }
+        }
+        if (chosen != null && viewed.views().containsKey(chosen)) return chosen;
+        AreaSurvey.View start = new AreaSurvey.View(0, 0);
+        return viewed.views().containsKey(start) ? start : grid(viewed).getFirst().getFirst();
+    }
+
+    /** How tall a view's thumbnail in the strip is, in panel pixels. */
+    static final double THUMB = 48;
+
+    /** A viewed area as the board draws it: the view shown over its box on the shot, and its strip under the shot. */
+    record Views(Node over, Node strip) {}
+
+    /** What shows the view holding a part picked since, kept on the view {@link #views} draws over the box. */
+    private record OnPick(Consumer<String> picked) {}
+
+    /**
+     * {@code viewed} over {@code at}, its box as the panel draws the shot: the view {@code first} fitted to the box,
+     * each of its parts boxed and handed to {@code clicked} on a click, the part whose field is {@code picked} drawn
+     * picked; and its strip, a thumbnail per view, the shown one outlined, a dot on each view holding parts. A
+     * thumbnail clicked shows its view, and so does a part of another view picked later ({@link #repick}); each view
+     * shown is handed to {@code shows}, so a redraw keeps it.
+     */
+    static Views views(Viewed viewed, Box at, AreaSurvey.View first, String picked,
+                       BiConsumer<Row, MouseEvent> clicked, Consumer<AreaSurvey.View> shows) {
+        Map<AreaSurvey.View, Image> thumbs = new LinkedHashMap<>();
+        // Read off the FX thread: an area of many views would stall each redraw.
+        viewed.views().forEach((view, file) -> thumbs.put(view, new Image(file.toUri().toString(), 0, THUMB, true,
+                true, true)));
+        Pane over = new Pane();
+        over.getStyleClass().add("screen-area");
+        over.setLayoutX(at.x());
+        over.setLayoutY(at.y());
+        over.setPrefSize(at.width(), at.height());
+        over.setMinSize(at.width(), at.height());
+        over.setMaxSize(at.width(), at.height());
+        over.setClip(new Rectangle(at.width(), at.height()));
+        VBox strip = new VBox(2);
+        strip.getStyleClass().add("screen-view-strip");
+        Showing showing = new Showing(viewed, at, clicked, shows, thumbs, over, strip, picked);
+        showing.accept(first);
+        over.getProperties().put(OnPick.class, new OnPick(showing::picked));
+        Tooltip.install(over, new Tooltip(viewed.field() + ": one of its views; pick another in its strip under the "
+                + "shot"));
+        return new Views(over, strip);
+    }
+
+    /** What {@link #views} drew, showing one view at a time: over the box, and outlined in the strip. */
+    private static final class Showing implements Consumer<AreaSurvey.View> {
+        private final Viewed viewed;
+        private final Box at;
+        private final BiConsumer<Row, MouseEvent> clicked;
+        private final Consumer<AreaSurvey.View> shows;
+        private final Map<AreaSurvey.View, Image> thumbs;
+        private final Pane over;
+        private final VBox strip;
+        private String picked;
+        private AreaSurvey.View now;
+
+        Showing(Viewed viewed, Box at, BiConsumer<Row, MouseEvent> clicked, Consumer<AreaSurvey.View> shows,
+                Map<AreaSurvey.View, Image> thumbs, Pane over, VBox strip, String picked) {
+            this.viewed = viewed;
+            this.at = at;
+            this.clicked = clicked;
+            this.shows = shows;
+            this.thumbs = thumbs;
+            this.over = over;
+            this.strip = strip;
+            this.picked = picked;
+        }
+
+        @Override
+        public void accept(AreaSurvey.View view) {
+            now = view;
+            shows.accept(view);
+            over.getChildren().setAll(viewPlane(viewed, view, at, picked, clicked));
+            Label head = new Label(viewed.field() + ": its views, the one shown outlined");
+            head.getStyleClass().add("screen-shot-missing-title");
+            strip.getChildren().setAll(head);
+            List<List<AreaSurvey.View>> lines = grid(viewed);
+            for (List<AreaSurvey.View> line : lines) {
+                // One line wraps at the board's width; a grid's rows stay rows.
+                Pane row = lines.size() == 1 ? new FlowPane(2, 2) : new HBox(2);
+                for (AreaSurvey.View each : line) row.getChildren().add(thumbnail(viewed, each, thumbs.get(each),
+                        each.equals(view), this));
+                strip.getChildren().add(row);
+            }
+        }
+
+        /** The part whose field is {@code field} picked since: its view shown when it is another. */
+        void picked(String field) {
+            picked = field;
+            AreaSurvey.View then = shown(viewed, field, now);
+            if (!then.equals(now)) accept(then);
+        }
+    }
+
+    /** {@code view} of {@code viewed} drawn at {@code at}'s size, its parts boxed. */
+    private static List<Node> viewPlane(Viewed viewed, AreaSurvey.View view, Box at, String picked,
+                                        BiConsumer<Row, MouseEvent> clicked) {
+        List<Node> plane = new ArrayList<>();
+        Path file = viewed.views().get(view);
+        if (file != null) plane.add(new ImageView(new Image(file.toUri().toString(), at.width(), at.height(), false,
+                true, true)));
+        for (Placed part : viewed.parts().getOrDefault(view, List.of())) {
+            Rect2D drawnAt = part.boxIn(at.width(), at.height());
+            Rectangle box = new Rectangle(drawnAt.x(), drawnAt.y(), drawnAt.width(), drawnAt.height());
+            box.getStyleClass().addAll("screen-shot-box", "screen-shot-box-" + part.row().state().name()
+                    .toLowerCase(Locale.ROOT));
+            ScreenCanvas.pickable(box, part.row().field(), "screen-shot-box-picked", picked);
+            Tooltip.install(box, new Tooltip(part.row().label() + ": " + part.row().result() + "\nIn " + viewed.field()
+                    + ", view " + view.column() + "," + view.row() + ", " + part.across() + " across, " + part.down()
+                    + " down"));
+            box.setOnMouseClicked(e -> clicked.accept(part.row(), e));
+            plane.add(box);
+        }
+        return plane;
+    }
+
+    /** {@code view}'s thumbnail in the strip: outlined when {@code shown}, a dot when it holds parts; clicked, shown. */
+    private static Node thumbnail(Viewed viewed, AreaSurvey.View view, Image image, boolean shown,
+                                  Consumer<AreaSurvey.View> show) {
+        StackPane thumb = new StackPane(new ImageView(image));
+        thumb.getStyleClass().add("screen-view");
+        if (shown) thumb.getStyleClass().add("screen-view-shown");
+        int held = viewed.parts().getOrDefault(view, List.of()).size();
+        if (held > 0) {
+            Circle dot = new Circle(4);
+            dot.getStyleClass().add("screen-view-parts");
+            dot.setMouseTransparent(true);
+            StackPane.setAlignment(dot, Pos.TOP_RIGHT);
+            thumb.getChildren().add(dot);
+        }
+        Tooltip.install(thumb, new Tooltip("Column " + view.column() + ", row " + view.row() + ": " + held
+                + (held == 1 ? " part" : " parts")));
+        thumb.setOnMouseClicked(e -> {
+            show.accept(view);
+            e.consume();
+        });
+        return thumb;
+    }
+
+    /**
+     * A pick since {@code drawn} was drawn: a viewed area {@link #views} drew there shows the view holding the part
+     * picked, before {@link ScreenCanvas#repick} restyles its boxes.
+     */
+    static void repick(Node drawn, String picked) {
+        if (drawn.getProperties().get(OnPick.class) instanceof OnPick on) on.picked().accept(picked);
     }
 
     /** Where {@code area}'s box is on the shot: of the frame, or measured from its picture where the audit saw it. */

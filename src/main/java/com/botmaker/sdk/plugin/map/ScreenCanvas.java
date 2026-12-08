@@ -19,6 +19,7 @@ import com.botmaker.sdk.api.geometry.Size;
 import com.botmaker.sdk.api.screens.Area;
 import com.botmaker.sdk.api.screens.Button;
 import com.botmaker.sdk.api.screens.Input;
+import com.botmaker.sdk.internal.screens.AreaSurvey;
 import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
 import com.botmaker.sdk.internal.screens.ScreenGraph.Presence;
@@ -180,6 +181,8 @@ final class ScreenCanvas {
     private final Deque<String> trail = new ArrayDeque<>();
     /** The shot's layers the legend unticked, kept across redraws while the window is open; never saved. */
     private final Set<Layer> hidden = new HashSet<>();
+    /** The view each area surveyed as views shows, by screen and field ({@code HOME/island}), kept across redraws. */
+    private final Map<String, AreaSurvey.View> shownViews = new HashMap<>();
     private List<Card> cards = List.of();
     private List<Link> links = List.of();
     private String root;
@@ -1105,6 +1108,22 @@ final class ScreenCanvas {
                 boxes.getChildren().add(onLayer(AreaScroll.node(area, areaBox, picked, clicked), new Own()));
             }
             AreaScroll.passWheel(boxes);
+            // An area surveyed as views shows one view over its box, every view in its strip under the shot (2026-12-08).
+            List<AreaScroll.Viewed> viewed = AreaScroll.viewed(screen, rows, audit, shotWidth,
+                    (int) Math.round(shotHeight), resources);
+            List<Node> viewStrips = new ArrayList<>();
+            for (AreaScroll.Viewed area : viewed) {
+                Box areaBox = boxOn(area.box(), shotWidth, shotHeight, width, height);
+                areaBoxes.put(area.field(), areaBox);
+                String key = constant + "/" + area.field();
+                // The view last shown wins a redraw, a pick's or a click's; the pick decides only the first drawing.
+                AreaScroll.Views views = AreaScroll.views(area, areaBox,
+                        AreaScroll.shown(area, shownViews.containsKey(key) ? null : picked, shownViews.get(key)),
+                        picked, clicked,
+                        view -> shownViews.put(key, view));
+                boxes.getChildren().add(onLayer(views.over(), new Own()));
+                viewStrips.add(views.strip());
+            }
             // A part seen inside a surveyed area but not placed in it (saved before the survey): listed, never boxed
             // still over content that scrolls under it.
             Map<String, FlowPane> unplaced = new LinkedHashMap<>();
@@ -1136,7 +1155,8 @@ final class ScreenCanvas {
             for (Map.Entry<Row, Layer> entry : layers.entrySet()) {
                 Row row = entry.getKey();
                 Layer layer = entry.getValue();
-                if (row.picture() == null || drawn.stream().anyMatch(s -> s.has(row)) || AreaScroll.inOne(areas, row)) {
+                if (row.picture() == null || drawn.stream().anyMatch(s -> s.has(row)) || AreaScroll.inOne(areas, row)
+                        || AreaScroll.inViews(viewed, row)) {
                     continue;
                 }
                 Optional<Spot> spot = audit == null ? Optional.empty() : audit.of(row.picture());
@@ -1249,9 +1269,10 @@ final class ScreenCanvas {
                 layered.getStyleClass().add("screen-shot-open");
             }
             ShotLegend.apply(boxes, hidden);
-            if (missing.getChildren().isEmpty() && unplaced.isEmpty()) return layered;
+            if (missing.getChildren().isEmpty() && unplaced.isEmpty() && viewStrips.isEmpty()) return layered;
             VBox shotAndMissing = new VBox(4, layered);
             shotAndMissing.setMaxWidth(width);
+            shotAndMissing.getChildren().addAll(viewStrips);
             if (!missing.getChildren().isEmpty()) shotAndMissing.getChildren().add(listed("Not on this shot:", missing,
                     width));
             unplaced.forEach((field, list) -> shotAndMissing.getChildren().add(listed("Not placed in " + field + ":",
@@ -1299,6 +1320,8 @@ final class ScreenCanvas {
      * {@code picked} picked (null: none): a pick changes the shot shown, never draws it again (2026-10-22).
      */
     static void repick(Node drawn, String picked) {
+        // A viewed area shows the view of the part picked first, so the boxes restyled below are that view's.
+        AreaScroll.repick(drawn, picked);
         if (drawn.getProperties().get(Pickable.class) instanceof Pickable p) {
             boolean on = p.field().equals(picked);
             if (on && !drawn.getStyleClass().contains(p.style())) drawn.getStyleClass().add(p.style());

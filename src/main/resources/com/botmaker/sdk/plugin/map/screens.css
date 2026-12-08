@@ -22,6 +22,8 @@
      */
     -bm-shot-marker: #ffffff;
     -bm-shot-marker-inner: #000000;
+    /* The view an area shows, outlined in its strip under the shot: on the panel, not the shot, so the theme's. */
+    -bm-view-shown: -bm-accent;
     -bm-screen-area: -bm-cat-variables;
     /* A see-through grey lightens a dark shot and darkens a light one alike, in either theme. */
     -bm-screen-box-hover: rgba(128, 128, 128, 0.3);
@@ -203,6 +205,24 @@
     -fx-border-color: -bm-screen-plain;
     -fx-border-width: 1;
     -fx-border-style: dashed;
+}
+
+/* An area surveyed as views: a thumbnail per view under the shot, the one shown outlined (2026-12-08). */
+.screen-view {
+    -fx-border-color: -bm-screen-line;
+    -fx-border-width: 2;
+    -fx-cursor: hand;
+}
+
+.screen-view-shown {
+    -fx-border-color: -bm-view-shown;
+}
+
+/* A view holding parts. */
+.screen-view-parts {
+    -fx-fill: -bm-screen-area;
+    -fx-stroke: -bm-screen-card;
+    -fx-stroke-width: 1;
 }
 
 /* Where the area's view is in its content. */

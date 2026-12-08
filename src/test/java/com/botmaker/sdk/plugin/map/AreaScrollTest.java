@@ -5,12 +5,15 @@ package com.botmaker.sdk.plugin.map;
 
 import com.botmaker.sdk.api.geometry.Rect;
 import com.botmaker.sdk.api.screens.Area;
+import com.botmaker.sdk.api.screens.Axes;
 import com.botmaker.sdk.api.screens.Button;
 import com.botmaker.sdk.api.screens.Inside;
+import com.botmaker.sdk.api.screens.Order;
 import com.botmaker.sdk.api.screens.Scroll;
 import com.botmaker.sdk.api.screens.Scrolling;
 import com.botmaker.sdk.api.screens.Setup;
 import com.botmaker.sdk.api.vision.ImageTemplate;
+import com.botmaker.sdk.internal.screens.AreaSurvey;
 import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.PartKey;
 import com.botmaker.sdk.plugin.map.ScreenCards.Row;
@@ -23,6 +26,7 @@ import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -98,6 +102,105 @@ class AreaScrollTest {
         assertEquals(Optional.empty(), AreaScroll.over(areas, new ScreenCanvas.Box(20, 60, 100, 60)),
                 "its centre above the box: on what stays");
         assertEquals(Optional.empty(), AreaScroll.over(Map.of(), new ScreenCanvas.Box(20, 200, 10, 10)));
+    }
+
+    /** {@code n} view pictures of {@code folder}, at {@code views}. */
+    private void viewFiles(String folder, AreaSurvey.View... views) throws IOException {
+        for (AreaSurvey.View view : views) {
+            Path file = resources.resolve(folder + "/" + view.column() + "-" + view.row() + ".png");
+            Files.createDirectories(file.getParent());
+            ImageIO.write(new BufferedImage(40, 30, BufferedImage.TYPE_INT_RGB), "png", file.toFile());
+        }
+    }
+
+    private static AreaScroll.Viewed one(MapScreen screen, List<Row> rows, Path resources) {
+        List<AreaScroll.Viewed> viewed = AreaScroll.viewed(screen, rows, null, 400, 400, resources);
+        assertEquals(1, viewed.size());
+        return viewed.getFirst();
+    }
+
+    @Test
+    void aViewedAreaDrawsOneThumbnailPerView() throws IOException {
+        viewFiles("screens/SETTINGS@list", new AreaSurvey.View(0, 0), new AreaSurvey.View(0, 1),
+                new AreaSurvey.View(0, 2));
+        ImageTemplate aboutPicture = ImageTemplate.of("about", new BufferedImage(4, 4, BufferedImage.TYPE_INT_RGB));
+        Scrolling list = Scrolling.of(Area.ofFrame(0, 0.25, 1, 0.75), Scroll.wheel(-3)).views("screens/SETTINGS@list")
+                .columns(1).rows(3).places(List.of(Inside.of(aboutPicture, 0.5, 0.4).column(0).row(2)));
+        Button about = Button.of(aboutPicture);
+        MapScreen screen = MapScreen.of(Setup.named("Settings")).withInput("list", list).withInput("about", about);
+        List<Row> rows = List.of(row("about", about));
+
+        AreaScroll.Viewed viewed = one(screen, rows, resources);
+        assertEquals(new Rect(0, 100, 400, 300), viewed.box());
+        assertEquals(List.of(List.of(new AreaSurvey.View(0, 0), new AreaSurvey.View(0, 1), new AreaSurvey.View(0, 2))),
+                AreaScroll.grid(viewed), "a list's views in one strip, in its order");
+        assertEquals(List.of("about"), viewed.parts().get(new AreaSurvey.View(0, 2)).stream()
+                .map(p -> p.row().field()).toList(), "the part marked on its view");
+        assertTrue(AreaScroll.inViews(List.of(viewed), rows.getFirst()), "drawn in its view, not on the shot");
+        assertTrue(AreaScroll.of(screen, rows, null, 400, 400, resources).isEmpty(), "never drawn as a content");
+    }
+
+    @Test
+    void aTwoWayAreaDrawsAGrid() throws IOException {
+        viewFiles("screens/HOME@island", new AreaSurvey.View(0, 0), new AreaSurvey.View(1, 0),
+                new AreaSurvey.View(0, 1), new AreaSurvey.View(1, 1));
+        Scrolling island = Scrolling.of(Area.ofFrame(0, 0.25, 1, 0.75), Scroll.drag(Order.WEST, 200,
+                Duration.ofMillis(300))).axes(Axes.BOTH).views("screens/HOME@island").columns(2).rows(2);
+        MapScreen screen = MapScreen.of(Setup.named("Home")).withInput("island", island);
+        assertEquals(List.of(List.of(new AreaSurvey.View(0, 0), new AreaSurvey.View(1, 0)),
+                        List.of(new AreaSurvey.View(0, 1), new AreaSurvey.View(1, 1))),
+                AreaScroll.grid(one(screen, List.of(), resources)), "row by row, columns across");
+    }
+
+    @Test
+    void aSidewaysAreaIsDrawn() throws IOException {
+        viewFiles("screens/HOME@island", new AreaSurvey.View(0, 0), new AreaSurvey.View(1, 0),
+                new AreaSurvey.View(2, 0));
+        Scrolling island = Scrolling.of(Area.ofFrame(0, 0.25, 1, 0.75), Scroll.drag(Order.WEST, 200,
+                Duration.ofMillis(300))).axes(Axes.HORIZONTAL).views("screens/HOME@island").columns(4).rows(1);
+        MapScreen screen = MapScreen.of(Setup.named("Home")).withInput("island", island);
+        AreaScroll.Viewed viewed = one(screen, List.of(), resources);
+        assertEquals(3, viewed.views().size(), "the view with no picture left out");
+        assertEquals(1, AreaScroll.grid(viewed).size(), "one strip across");
+    }
+
+    @Test
+    void selectingAPartShowsItsView() throws IOException {
+        viewFiles("screens/HOME@island", new AreaSurvey.View(0, 0), new AreaSurvey.View(1, 0),
+                new AreaSurvey.View(2, 0));
+        ImageTemplate portalPicture = ImageTemplate.of("portal", new BufferedImage(4, 4, BufferedImage.TYPE_INT_RGB));
+        Scrolling island = Scrolling.of(Area.ofFrame(0, 0.25, 1, 0.75), Scroll.drag(Order.WEST, 200,
+                        Duration.ofMillis(300))).axes(Axes.HORIZONTAL).views("screens/HOME@island").columns(3).rows(1)
+                .places(List.of(Inside.of(portalPicture, 0.3, 0.6).column(2).row(0)));
+        Button portal = Button.of(portalPicture);
+        MapScreen screen = MapScreen.of(Setup.named("Home")).withInput("island", island).withInput("portal", portal);
+        AreaScroll.Viewed viewed = one(screen, List.of(row("portal", portal)), resources);
+
+        assertEquals(new AreaSurvey.View(0, 0), AreaScroll.shown(viewed, null, null), "the start, at first");
+        assertEquals(new AreaSurvey.View(1, 0), AreaScroll.shown(viewed, null, new AreaSurvey.View(1, 0)),
+                "the view clicked in the strip stays");
+        assertEquals(new AreaSurvey.View(2, 0), AreaScroll.shown(viewed, "portal", new AreaSurvey.View(1, 0)),
+                "a part picked shows its view");
+        assertEquals(new AreaSurvey.View(1, 0), AreaScroll.shown(viewed, "back", new AreaSurvey.View(1, 0)),
+                "a part of no view here changes nothing");
+        assertEquals(new AreaSurvey.View(0, 0), AreaScroll.shown(viewed, null, new AreaSurvey.View(5, 0)),
+                "a view gone since: the start");
+    }
+
+    @Test
+    void aPartOfAViewWithNoPictureStaysOnTheShot() throws IOException {
+        viewFiles("screens/HOME@island", new AreaSurvey.View(0, 0), new AreaSurvey.View(1, 0));
+        ImageTemplate portalPicture = ImageTemplate.of("portal", new BufferedImage(4, 4, BufferedImage.TYPE_INT_RGB));
+        Scrolling island = Scrolling.of(Area.ofFrame(0, 0.25, 1, 0.75), Scroll.drag(Order.WEST, 200,
+                        Duration.ofMillis(300))).axes(Axes.HORIZONTAL).views("screens/HOME@island").columns(3).rows(1)
+                .places(List.of(Inside.of(portalPicture, 0.3, 0.6).column(2).row(0)));
+        Button portal = Button.of(portalPicture);
+        MapScreen screen = MapScreen.of(Setup.named("Home")).withInput("island", island).withInput("portal", portal);
+        List<Row> rows = List.of(row("portal", portal));
+        AreaScroll.Viewed viewed = one(screen, rows, resources);
+        assertTrue(viewed.parts().isEmpty(), "its view's picture is gone: nowhere to draw it");
+        assertTrue(!AreaScroll.inViews(List.of(viewed), rows.getFirst()), "so it is drawn on the shot, never lost");
+        assertEquals(new AreaSurvey.View(0, 0), AreaScroll.shown(viewed, "portal", null), "never a view with no picture");
     }
 
     @Test

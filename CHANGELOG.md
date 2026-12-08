@@ -19,6 +19,11 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **🗺's board shows an area's views** (2026-12-08, spec `2026-12-08-area-views-design.md`, layout B): an area
+  surveyed as views shows one view over its box on the shot, its parts boxed on it, and a strip of every view's
+  thumbnail under the shot (a grid for a two-way area), the shown one outlined and a dot on each view holding parts. A
+  thumbnail clicked shows its view, and picking a part shows the view it is in; the view shown stays through a redraw.
+  An area that scrolls across or both ways is drawn too.
 - **The walk jumps view to view** (2026-12-08, spec `2026-12-08-area-views-design.md`): a button placed in a view of
   an area surveyed as views is reached by `AreaViews`, which jumps as the survey did (three quarters of the box, column
   first, then row; the wheel by its notches) and after each jump recognises the view it landed on by the box's crop
