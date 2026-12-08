@@ -19,6 +19,10 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **survey_area stops at an animated area's end** (2026-12-08): a list's scroll counts as moved only when its content
+  shifted along its axis, not when anything in its box changed, so a box that never holds still (Home's island, its
+  clouds and characters) shows its end and is scrolled back; it was dragged its most scrolls each way, waiting each
+  scroll's whole settle (323 s on Home, 61 s now).
 - **🗺 a way back goes back where you came from** (2026-12-08): a click on a screen's way back (Resource download's
   claim) lands on the screen shown before it when that screen opens it, a group's part counting every screen showing
   the group (`ScreenGraph.openedOn`); it went to the first such screen, Stage, even when Home opened it. A screen's

@@ -57,6 +57,9 @@ class AreaSurveyTest {
         int y;
         int scrolls;
         long now;
+        /** A patch inside the box that changes on every look, as a game's clouds and characters do; off: none. */
+        boolean animated;
+        int looks;
 
         Game(int[][] content) {
             this.content = content;
@@ -76,6 +79,11 @@ class AreaSurveyTest {
                     int v = j < TOP ? header[j][i] : content[y + j - TOP][x + i];
                     frame.setRGB(i, j, v << 16 | v << 8 | v);
                 }
+            }
+            looks++;
+            if (animated) {
+                int v = 40 + looks * 37 % 180;
+                for (int j = TOP + 20; j < TOP + 44; j++) for (int i = 20; i < 44; i++) frame.setRGB(i, j, v << 16 | v << 8 | v);
             }
             return Optional.of(frame);
         }
@@ -163,6 +171,23 @@ class AreaSurveyTest {
         assertTrue(Math.abs(surveyed.stitched().content().getHeight() - 800) <= 1,
                 "as tall as the map: " + surveyed.stitched().content().getHeight());
         assertEquals(new Point(0, 0), new Point(game.x, game.y), "back at its top left");
+    }
+
+    /**
+     * An area whose box never holds still (Home's island, 2026-12-08): its end is where the content stops shifting,
+     * however much a patch inside it changes, so the survey makes no more scrolls than the content needs.
+     */
+    @Test
+    void anAnimatedAreaEndsWhereItsContentStopsShifting() {
+        Game game = new Game(plane(3 * W, H - TOP, 7));
+        game.animated = true;
+        AreaSurvey.Surveyed surveyed = AreaSurvey.of(game, Scroll.drag(Order.WEST, 150, Duration.ofMillis(300)),
+                Axes.HORIZONTAL, 30, null);
+        assertTrue(surveyed.found(), surveyed.why());
+        assertTrue(surveyed.stitched().ended(), "the drag that shifted nothing is the end");
+        assertTrue(surveyed.back(), "scrolled back to its start");
+        assertEquals(0, game.x, "back at its left edge");
+        assertTrue(game.scrolls <= 14, "to the end and back, not its most each way: " + game.scrolls);
     }
 
     @Test
