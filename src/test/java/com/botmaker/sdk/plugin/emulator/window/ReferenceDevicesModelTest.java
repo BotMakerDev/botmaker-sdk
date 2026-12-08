@@ -24,7 +24,7 @@ class ReferenceDevicesModelTest {
     private static ReferenceDevicesModel.Card card(ReferenceDevice recipe, boolean built, List<String> games,
                                                    int running, List<String> drift) {
         return new ReferenceDevicesModel.Card(ReferenceDevices.ANDROID_34_V1, recipe, built, games, running, drift,
-                false);
+                false, List.of());
     }
 
     @Test

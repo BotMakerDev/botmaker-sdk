@@ -215,7 +215,7 @@ class AccountPoolTest {
                 Instant.EPOCH, 1);
         Place kept = Place.android(device.avd());
         Account guest = KeptAccounts.guestFor(device, GAME, " Sword x Staff ");
-        assertEquals("Sword x Staff on kept 1", guest.login());
+        assertEquals("Sword x Staff on kept 1 (android-34 v1 fast)", guest.login());
         assertEquals(Optional.of(kept), guest.playsAt());
         AccountPool.Pc pc = new AccountPool.Pc(Set.of("MEmu_1", device.avd()), Map.of());
 

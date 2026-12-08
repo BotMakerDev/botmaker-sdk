@@ -19,6 +19,17 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **Kept devices in the Reference devices tab and the setup tool** (2026-12-08, spec
+  `2026-12-08-kept-devices-design.md` § Studio, § MCP): each reference card lists its kept devices under **Kept
+  devices (N)**, a row each with its name, the Google account its book accounts sign in with (masked, `b•••@gmail.com`),
+  the games they play, its disk use (up to, reflinked blocks counted whole) and its state (Free, Running, Needs upgrade
+  to vX), and **Delete…**, refused while it runs, whose confirm names the saves and account lost. Which run is on a
+  running one is not said: the live runs answer that only to a hold, which would keep a starting run off it. **New
+  kept device** makes one in the background, refused while the reference is not built, a copy of it runs or one is
+  being made already; Rebuild and Set the game up wait while one is. A device made of the reference the open bot plays
+  on, when the bot keeps its state on the device, adds the bot's guest account to the account book
+  (`SwordXStaff on kept 1 (android-34 v1 fast)`, named after the bot's folder, playing there). The setup tool gains
+  `kept_devices` and `new_kept_device(reference)`; only the user deletes one.
 - **A game that keeps its progress on the device plays on a kept device** (2026-12-08, spec
   `2026-12-08-kept-devices-design.md`): `@SdkValue(KEEPS_STATE)`, a `boolean keepsState()` of `Sdk.java`, false by
   default. A bot that keeps state and names a reference device is dealt only the kept devices it can be upgraded from
@@ -26,8 +37,8 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
   and is refused on any other place with a sentence naming the Reference devices tab, which the Runs window also
   offers. Before its game starts, and again on a restart, a run on a kept device boots it, waits for its drift repair
   and upgrades it in place to the version the bot names; a refused upgrade stops the run, saying why.
-  `KeptAccounts.guestFor` builds the guest account (`Sword x Staff on kept 1`) a kept device made for such a bot is to
-  get; nothing adds it to the account book yet.
+  `KeptAccounts.guestFor` builds the guest account (`Sword x Staff on kept 1 (android-34 v1 fast)`) a kept device made for such a bot is to
+  get when made.
 - **A walk gives a loading screen its whole load** (2026-12-08): a walk's deadline counted only the loads on the
   way it planned, and it cut every later wait. Sword x Staff's Consent confirm is planned straight to Title, the game
   shows Startup loading (up to 600 s) first, and the walk called it stuck after 75 s. Every walk's deadline now counts

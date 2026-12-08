@@ -8,9 +8,14 @@ import com.botmaker.plugin.api.StyleClasses;
 import com.botmaker.plugin.toolkit.Async;
 import com.botmaker.plugin.toolkit.Styles;
 import com.botmaker.sdk.plugin.emulator.host.HostConfig;
+import com.botmaker.sdk.plugin.emulator.KeptAccounts;
+import com.botmaker.sdk.plugin.emulator.KeptRow;
 import com.botmaker.sdk.plugin.emulator.SetupLayers;
 import com.botmaker.sdk.plugin.pictures.ScreenSize;
 import com.botmaker.sdk.plugin.settings.LaunchTargetValue;
+import com.botmaker.shared.emulator.reference.KeptDevice;
+import com.botmaker.shared.emulator.reference.KeptDevices;
+import com.botmaker.shared.emulator.reference.KeptDevices.Made;
 import com.botmaker.shared.emulator.reference.PcSettings;
 import com.botmaker.shared.emulator.reference.PcSettings.Limits;
 import com.botmaker.shared.emulator.reference.PcSettings.WindowScale;
@@ -63,6 +68,8 @@ final class ReferenceDevicesTab {
     private static final Set<String> REBUILDING = ConcurrentHashMap.newKeySet();
     /** The devices whose game setup layer is being rebuilt from this window, by AVD name (2026-12-07). */
     private static final Set<String> SETTING_UP = ConcurrentHashMap.newKeySet();
+    /** The kept devices being deleted from this window, by AVD name. */
+    private static final Set<String> DELETING = ConcurrentHashMap.newKeySet();
 
     private final EmulatorsWindow window;
     private final FlowPane cards = new FlowPane(10, 10);
@@ -277,7 +284,8 @@ final class ReferenceDevicesTab {
         Async.load("reference-read", () -> {
             Optional<PcSettings> pc = HostConfig.referencePc(window.services());
             Limits host = Limits.host();
-            List<ReferenceDevicesModel.Card> cards = ReferenceDevicesModel.read(pc.orElse(PcSettings.defaults()), bot);
+            List<ReferenceDevicesModel.Card> cards = ReferenceDevicesModel.read(pc.orElse(PcSettings.defaults()), bot,
+                    KeptRow.read(window.services()));
             return new Read(pc, host, cards);
         }, fresh -> {
             show(fresh);
@@ -335,6 +343,8 @@ final class ReferenceDevicesTab {
         ReferenceDevice recipe = card.recipe();
         boolean rebuilding = REBUILDING.contains(recipe.avdName());
         boolean settingUp = SETTING_UP.contains(recipe.avdName());
+        // a kept device being copied of it, from here or the setup tool: its folder must stay as it is
+        boolean making = KeptAccounts.making(recipe);
         List<Node> lines = new ArrayList<>(List.of(Look.heading(card.title(), null),
                 muted(card.version().displayName() + " · " + card.renderer()),
                 line(rebuilding ? "Being built now…" : card.built() ? "Built on this PC"
@@ -351,7 +361,7 @@ final class ReferenceDevicesTab {
         });
         Button rebuild = new Button(card.built() ? "Rebuild…" : "Build…");
         rebuild.setMinWidth(Region.USE_PREF_SIZE);
-        rebuild.setDisable(rebuilding || settingUp || card.running() > 0);
+        rebuild.setDisable(rebuilding || settingUp || making || card.running() > 0);
         if (card.running() > 0) {
             rebuild.setTooltip(new Tooltip("Copies of it run: stop them first"));
             // a disabled button shows no tooltip of its own: its wrapper does
@@ -362,17 +372,109 @@ final class ReferenceDevicesTab {
         if (card.thisBot() && card.built()) {
             Button setUp = new Button(settingUp ? "Setting the game up…" : "Set the game up again");
             setUp.setMinWidth(Region.USE_PREF_SIZE);
-            setUp.setDisable(rebuilding || settingUp || card.running() > 0);
+            setUp.setDisable(rebuilding || settingUp || making || card.running() > 0);
             setUp.setTooltip(new Tooltip("Installs the open bot's game on the bare device, walks its setup plan to "
                     + "the ready screen and keeps it as the game's layer"));
             setUp.setOnAction(e -> setUp(recipe));
             lines.add(setUp);
         }
+        lines.add(kept(card, rebuilding || settingUp, making));
         VBox box = new VBox(6);
         box.getChildren().setAll(lines);
         box.getStyleClass().add("em-device-card");
         box.setPrefWidth(300);
         return box;
+    }
+
+    // ---- kept devices (spec 2026-12-08-kept-devices-design.md § Studio, layout A) ----
+
+    /** The card's Kept devices (N) section: a row each, then New kept device. */
+    private Node kept(ReferenceDevicesModel.Card card, boolean busy, boolean making) {
+        VBox section = new VBox(4, Look.cap("Kept devices (" + card.kept().size() + ")"));
+        if (card.kept().isEmpty()) {
+            section.getChildren().add(muted("None yet: a kept device keeps its games' saves between runs, for a bot"
+                    + " whose game keeps its progress on the device."));
+        }
+        GridPane table = new GridPane();
+        table.setHgap(8);
+        table.setVgap(4);
+        int at = 0;
+        for (KeptRow row : card.kept()) {
+            Label games = line(row.games().isEmpty() ? "—" : String.join(", ", row.games()));
+            Label state = line(row.state());
+            Button delete = new Button("Delete…");
+            delete.setMinWidth(Region.USE_PREF_SIZE);
+            delete.setDisable(!row.down() || DELETING.contains(row.device().avd()));
+            if (!row.down()) Tooltip.install(delete, new Tooltip("It runs: delete it once it is down"));
+            delete.setOnAction(e -> askDelete(row));
+            table.addRow(at++, Look.heading(row.name(), null), line(row.googleSaid()), games, line(row.disk()),
+                    state, delete);
+        }
+        if (at > 0) section.getChildren().add(table);
+        Button make = new Button(making ? "Making a kept device…" : "New kept device");
+        make.setMinWidth(Region.USE_PREF_SIZE);
+        Optional<String> refusal = card.keptRefusal();
+        make.setDisable(making || busy || refusal.isPresent());
+        refusal.ifPresent(why -> Tooltip.install(make, new Tooltip(why)));
+        make.setOnAction(e -> makeKept(card.recipe()));
+        section.getChildren().add(make);
+        return section;
+    }
+
+    /** Makes a kept device of {@code recipe} on a thread of its own, saying each step in the header. */
+    private void makeKept(ReferenceDevice recipe) {
+        StudioServices services = window.services();
+        Optional<KeptAccounts.Guest> guest;
+        try {
+            guest = KeptAccounts.Guest.of(services, recipe);
+        } catch (RuntimeException unread) {
+            guest = Optional.empty();
+        }
+        Optional<KeptAccounts.Guest> forBot = guest;
+        Thread thread = new Thread(() -> {
+            try {
+                Made made = KeptAccounts.make(services, recipe, forBot,
+                        step -> Platform.runLater(() -> window.say(recipe.displayName() + ": " + step)));
+                if (made instanceof Made.Refused refused) {
+                    Platform.runLater(() -> window.say("No kept device was made: " + refused.why()));
+                }
+            } catch (RuntimeException failed) {
+                Platform.runLater(() -> window.say("No kept device was made: " + failed.getMessage()));
+            } finally {
+                Platform.runLater(window::refresh);
+            }
+        }, "kept-make");
+        thread.setDaemon(true);
+        thread.start();
+        window.say("Making a kept device of " + recipe.displayName() + "…");
+    }
+
+    /** Asks before deleting {@code row}'s device, naming what goes with it: its games' saves and its account. */
+    private void askDelete(KeptRow row) {
+        ButtonType go = new ButtonType("Delete", ButtonBar.ButtonData.OK_DONE);
+        String games = row.games().isEmpty() ? "every game's save on it"
+                : "the saves of " + String.join(", ", row.games());
+        String google = row.google().isEmpty() ? ""
+                : " and the Google account signed in on it (" + row.googleSaid() + ")";
+        Alert alert = new Alert(Alert.AlertType.CONFIRMATION, "Its folder is deleted for good, with " + games + google
+                + ". The account book keeps its accounts; they play nowhere until linked to another place.", go,
+                ButtonType.CANCEL);
+        alert.initOwner(window.stage());
+        alert.setTitle("Emulators");
+        alert.setHeaderText("Delete " + row.name() + "?");
+        window.services().theme().apply(alert);
+        if (alert.showAndWait().filter(go::equals).isEmpty()) return;
+        KeptDevice device = row.device();
+        if (!DELETING.add(device.avd())) return;
+        Async.load("kept-delete", () -> KeptDevices.delete(device), refused -> {
+            DELETING.remove(device.avd());
+            window.say(refused.orElse(row.name() + " is deleted."));
+            window.refresh();
+        }, failed -> {
+            DELETING.remove(device.avd());
+            window.say(row.name() + " was not deleted: " + failed);
+            window.refresh();
+        });
     }
 
     private void askRebuild(ReferenceDevicesModel.Card card) {
@@ -423,6 +525,7 @@ final class ReferenceDevicesTab {
     /** Rebuilds {@code recipes} one after the other on a thread of their own, saying each step in the header. */
     private void rebuild(List<ReferenceDevice> recipes) {
         List<ReferenceDevice> fresh = recipes.stream().filter(recipe -> !SETTING_UP.contains(recipe.avdName()))
+                .filter(recipe -> !KeptAccounts.making(recipe))
                 .filter(recipe -> REBUILDING.add(recipe.avdName())).toList();
         if (fresh.isEmpty()) return;
         Thread thread = new Thread(() -> {

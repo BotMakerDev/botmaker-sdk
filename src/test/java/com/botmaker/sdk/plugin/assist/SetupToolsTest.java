@@ -11,11 +11,22 @@ import com.botmaker.shared.emulator.checks.CheckState;
 import com.botmaker.shared.emulator.checks.EmulatorCheck;
 import com.botmaker.shared.emulator.checks.Fix;
 import com.botmaker.shared.emulator.checks.FixRunner;
+import com.botmaker.sdk.api.capture.Place;
+import com.botmaker.sdk.api.signin.Account;
+import com.botmaker.sdk.plugin.emulator.KeptRow;
+import com.botmaker.shared.emulator.reference.KeptDevice;
+import com.botmaker.shared.emulator.reference.ReferenceDevice;
+import com.botmaker.shared.emulator.reference.ReferenceDevice.Gpu;
+import com.botmaker.shared.emulator.reference.ReferenceDevices;
 import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Proxy;
+import java.time.Instant;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.function.Function;
 import java.util.concurrent.CountDownLatch;
 import java.util.stream.Collectors;
 
@@ -50,6 +61,44 @@ class SetupToolsTest {
         assertTrue(answer.contains("arm_translator ok=false fix=yes: libhoudini"), answer);
         assertTrue(answer.contains("waydroid_installed ok=true fix=no"), answer);
         assertTrue(answer.contains("Fix installs libndk."), answer);
+    }
+
+    /** A reference not named, not built, or with copies running: refused with why, and nothing is made. */
+    @Test
+    void newKeptDeviceAnswersWhyWhenRefused() {
+        Function<ReferenceDevice, KeptTools.Maker> never = recipe -> say -> {
+            throw new AssertionError("made " + recipe.avdName());
+        };
+        AgentReply unknown = KeptTools.make("android-99 v9", recipe -> true, recipe -> 0, never);
+        assertTrue(unknown.isRefused() && text(unknown).contains("android-34 v1 fast"), text(unknown));
+        AgentReply unbuilt = KeptTools.make("android-34 v1 fast", recipe -> false, recipe -> 0, never);
+        assertTrue(unbuilt.isRefused() && text(unbuilt).contains("not built"), text(unbuilt));
+        String avd = ReferenceDevices.ANDROID_34_V1.recipe().drawnBy(Gpu.HOST).avdName();
+        AgentReply running = KeptTools.make(avd, recipe -> true, recipe -> 2, never);
+        assertTrue(running.isRefused() && text(running).contains("at rest"), text(running));
+    }
+
+    /** Each reference with kept devices heads its rows; an address is masked. */
+    @Test
+    void keptDevicesListsEachUnderItsReference() {
+        ReferenceDevice fast = ReferenceDevices.ANDROID_34_V1.recipe().drawnBy(Gpu.HOST);
+        ReferenceDevice exact = ReferenceDevices.ANDROID_34_V1.recipe().drawnBy(Gpu.SOFTWARE);
+        KeptDevice one = new KeptDevice(fast.avdName() + "_kept1", 1, "android-34", 1, Gpu.HOST, Instant.EPOCH, 1);
+        KeptDevice two = new KeptDevice(exact.avdName() + "_kept1", 1, "android-34", 1, Gpu.SOFTWARE, Instant.EPOCH,
+                1);
+        Account signedIn = Account.of("emu-app:com.game", "main").signsInWith(Account.google("bob@gmail.com"))
+                .playsAt(Place.android(one.avd()));
+        Map<ReferenceDevice, List<KeptRow>> rows = new LinkedHashMap<>();
+        rows.put(fast, List.of(KeptRow.of(one, List.of(signedIn), 0, new KeptRow.Status.Free())));
+        rows.put(exact, List.of(KeptRow.of(two, List.of(), 0, new KeptRow.Status.Free())));
+
+        String listed = KeptTools.listed(rows);
+
+        assertTrue(listed.indexOf(fast.displayName() + " (") < listed.indexOf(one.avd())
+                && listed.indexOf(one.avd()) < listed.indexOf(exact.displayName() + " ("), listed);
+        assertTrue(listed.contains("Google b•••@gmail.com; games com.game"), listed);
+        assertFalse(listed.contains("bob@"), listed);
+        assertTrue(KeptTools.listed(Map.of()).contains("new_kept_device"));
     }
 
     @Test

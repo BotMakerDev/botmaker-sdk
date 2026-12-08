@@ -3,6 +3,7 @@
 
 package com.botmaker.sdk.plugin.emulator.window;
 
+import com.botmaker.sdk.plugin.emulator.KeptRow;
 import com.botmaker.shared.emulator.reference.Layers;
 import com.botmaker.shared.emulator.reference.PcSettings;
 import com.botmaker.shared.emulator.reference.ReferenceBoot;
@@ -13,6 +14,7 @@ import com.botmaker.shared.emulator.reference.ReferenceDevices;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -33,13 +35,22 @@ final class ReferenceDevicesModel {
      * @param running  how many copies run now
      * @param drift    how its {@code config.ini} differs from this PC's memory and cores: a rebuild owed
      * @param thisBot  whether the open bot plays on it
+     * @param kept     its kept devices, those on this version (an older one stays on its own version's card)
      */
     record Card(ReferenceDevices version, ReferenceDevice recipe, boolean built, List<String> games, int running,
-                List<String> drift, boolean thisBot) {
+                List<String> drift, boolean thisBot, List<KeptRow> kept) {
 
         Card {
             games = List.copyOf(games);
             drift = List.copyOf(drift);
+            kept = List.copyOf(kept);
+        }
+
+        /** Why New kept device makes none now; empty when it may. */
+        Optional<String> keptRefusal() {
+            if (!built) return Optional.of("Build it first: a kept device is a copy of the built device");
+            if (running > 0) return Optional.of("Copies of it run: its disks must be at rest while it is copied");
+            return Optional.empty();
         }
 
         /** {@code android-34 v1}, {@code android-34 v1 fast}. */
@@ -77,9 +88,11 @@ final class ReferenceDevicesModel {
 
     /**
      * Every version and renderer, read on this PC with {@code pc}; {@code botPlaysOn} is the open bot's device, drawn
-     * by its renderer. It asks adb and reads files, so never on the UI thread.
+     * by its renderer; {@code kept} the kept devices under the recipe they are on ({@link KeptRow#read}). It asks adb
+     * and reads files, so never on the UI thread.
      */
-    static List<Card> read(PcSettings pc, Optional<ReferenceDevice> botPlaysOn) {
+    static List<Card> read(PcSettings pc, Optional<ReferenceDevice> botPlaysOn,
+                           Map<ReferenceDevice, List<KeptRow>> kept) {
         List<Card> out = new ArrayList<>();
         for (ReferenceDevices version : ReferenceDevices.values()) {
             if (version == ReferenceDevices.UNKNOWN) continue;
@@ -88,7 +101,7 @@ final class ReferenceDevicesModel {
                 boolean built = ReferenceBuild.isBuilt(recipe);
                 out.add(new Card(version, recipe, built, built ? Layers.games(recipe) : List.of(),
                         ReferenceBoot.running(recipe), ReferenceBoot.settingsDrift(recipe, pc),
-                        botPlaysOn.map(recipe::equals).orElse(false)));
+                        botPlaysOn.map(recipe::equals).orElse(false), kept.getOrDefault(recipe, List.of())));
             }
         }
         return List.copyOf(out);

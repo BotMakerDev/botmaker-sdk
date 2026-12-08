@@ -204,6 +204,17 @@ final class SetupTools {
     record RebuildSetupLayer() implements Step {
     }
 
+    @Describe("this PC's kept devices, under the reference device each is a copy of: writable devices whose games "
+            + "keep their saves between runs, each with its Google account (masked), games, disk use and state")
+    record KeptDevices() implements Step {
+    }
+
+    @Describe("make a kept device of a built reference device, in the background; kept_devices says how it goes. "
+            + "Only the user deletes one, in the Reference devices tab")
+    record NewKeptDevice(@Describe("the reference device: android-34 v1 fast, or its AVD's name") String reference)
+            implements Step {
+    }
+
     @Describe("only when the user asks: a browser window to sign in to the Google account Play's files download "
             + "with; google_status says how it went; no answer carries the password or token")
     record GoogleSignIn() implements Step {
@@ -293,6 +304,8 @@ final class SetupTools {
             case InstallGame install -> install(install.file(), false, context);
             case UpdateGame update -> install(null, true, context);
             case RebuildSetupLayer ignored -> rebuildSetupLayer(context);
+            case KeptDevices ignored -> KeptTools.list(context);
+            case NewKeptDevice kept -> KeptTools.make(kept.reference(), context);
             case GoogleSignIn ignored -> AgentReply.text(GoogleSignIns.SHARED.start());
             case GoogleStatus ignored -> AgentReply.text(GoogleSignIns.SHARED.status());
             case GoogleSignOut ignored -> AgentReply.text(GoogleSignIns.SHARED.signOut());
