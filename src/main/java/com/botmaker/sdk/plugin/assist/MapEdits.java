@@ -212,6 +212,10 @@ final class MapEdits {
     record RemoveBack(String screen) implements Edit {
     }
 
+    @Describe("where its way back lands when not its opener; none clears")
+    record BackTo(String screen, @Describe(value = "", optional = true) String to) implements Edit {
+    }
+
     @Describe("remove a way in: from, its input")
     record RemoveWay(String screen, @Describe(FROM) String from,
                      @Describe(value = "", optional = true) String picture,
@@ -417,6 +421,14 @@ final class MapEdits {
         }
     }
 
+    @Describe("delete a group no screen shows and nothing names")
+    record DeleteGroup(String group) implements Edit {
+        @Override
+        public String screen() {
+            return null;
+        }
+    }
+
     static final List<AssistantTool<?>> TOOLS = List.of(
             ToolTiming.actions("edit_map", "Fixes the bot's Screens when try_input recorded wrong or the game "
                     + "changed", Edit.class,
@@ -451,7 +463,8 @@ final class MapEdits {
             if (edit instanceof AddFact fact) return FxCall.call(() -> addFact(fact, context.services()));
             // A group's write may change no screen (new_group, group_back): answered as said.
             if (edit instanceof NewGroup || edit instanceof Lift || edit instanceof HasGroup
-                    || edit instanceof DropGroup || edit instanceof Selected || edit instanceof GroupBack) {
+                    || edit instanceof DropGroup || edit instanceof Selected || edit instanceof GroupBack
+                    || edit instanceof DeleteGroup) {
                 return FxCall.call(() -> ofGroups(edit, context.services()));
             }
             return FxCall.call(() -> {
@@ -574,6 +587,7 @@ final class MapEdits {
             case SetEnd set -> said(ScreenEdits.setEnd(services, screen, set.refusal(), set.hours()));
             case SetSetup set -> said(ScreenEdits.setSetup(services, screen, set.role()));
             case RemoveBack ignored -> said(ScreenEdits.removeBack(services, screen));
+            case BackTo back -> said(ScreenEdits.backTo(services, screen, back.to()));
             case LookWhen look when look.standalone() != null && look.method() == null && look.fact() == null ->
                     said(ScreenEdits.setLookStandalone(services, screen, look.look(), look.standalone()));
             case LookWhen look when look.standalone() != null ->
@@ -629,6 +643,7 @@ final class MapEdits {
             case DropGroup ignored -> ofGroups(edit, services);
             case Selected ignored -> ofGroups(edit, services);
             case GroupBack ignored -> ofGroups(edit, services);
+            case DeleteGroup ignored -> ofGroups(edit, services);
         };
     }
 
@@ -648,6 +663,7 @@ final class MapEdits {
             case DropGroup drop -> GroupEdits.hasGroup(services, screen.orElseThrow(), drop.group(), false);
             case Selected tab -> GroupEdits.selected(services, screen.orElseThrow(), tab.picture());
             case GroupBack back -> GroupEdits.groupBack(services, back.group(), back.picture());
+            case DeleteGroup delete -> GroupEdits.deleteGroup(services, delete.group());
             default -> throw new IllegalArgumentException("no group edit: " + edit);
         });
     }

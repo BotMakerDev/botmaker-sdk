@@ -13,6 +13,7 @@ import com.botmaker.sdk.api.screens.Do;
 import com.botmaker.sdk.api.screens.Group;
 import com.botmaker.sdk.api.screens.GroupSetup;
 import com.botmaker.sdk.api.screens.Input;
+import com.botmaker.sdk.api.screens.Screen;
 import com.botmaker.sdk.api.screens.ScreenVariant;
 import com.botmaker.sdk.api.screens.Setup;
 import com.botmaker.sdk.api.screens.TextField;
@@ -68,6 +69,28 @@ final class GroupEdits {
         return said(ScreenBook.step(services, "Add group " + typed, () -> values.create(SdkValues.GROUPS)
                         .or(() -> values.addClass(SdkValues.GROUPS, made, GroupSetup.named(typed)))),
                 HOLDER + "." + made + " made: lift a picture its screens show into it.");
+    }
+
+    /**
+     * The group {@code typedGroup}, its class and constant, deleted: refused while a screen shows it or anything names
+     * it or one of its parts (the host lists the uses).
+     */
+    static String deleteGroup(StudioServices services, String typedGroup) {
+        ScreenGraph graph = ScreenBook.read(services);
+        Optional<String> found = group(graph, typedGroup);
+        if (found.isEmpty()) return noGroup(graph, typedGroup);
+        String group = found.get();
+        List<String> showing = graph.screens().entrySet().stream().filter(e -> e.getValue().hasGroup(group))
+                .map(e -> graph.shown(e.getKey())).toList();
+        if (!showing.isEmpty()) {
+            return no(String.join(", ", showing) + (showing.size() == 1 ? " shows" : " show") + " " + HOLDER + "."
+                    + group + ": drop_group there first.");
+        }
+        PluginValues values = services.pluginValues();
+        if (values == null) return no("Studio has no source tree open.");
+        return said(ScreenBook.step(services, "Delete group " + graph.groupShown(group),
+                        () -> values.removeGroup(SdkValues.GROUPS, group)),
+                HOLDER + "." + group + " deleted.");
     }
 
     /**
@@ -139,11 +162,47 @@ final class GroupEdits {
         }
         Input lifted = BotConstants.input(group, field);
         Group named = BotConstants.group(group);
+        // A way in through a lifted field that is its screen's way back says where that back lands: once the field
+        // is the group's, the way would leave from every screen with the group. It becomes the closed screen's backTo.
+        Map<String, String> landing = new LinkedHashMap<>();
+        for (Map.Entry<String, MapScreen> e : graph.screens().entrySet()) {
+            for (Way way : e.getValue().setup().ways()) {
+                Optional<InputName> through = way.via() == null || !graph.throughBack(way) ? Optional.empty()
+                        : named(graph, e.getKey(), way.via()).filter(gone::contains)
+                                .filter(n -> !n.screen().equals(e.getKey()));
+                if (through.isEmpty()) continue;
+                String closed = through.get().screen();
+                if (way.when() != null || way.pick() != null || way.state() != null) {
+                    return no(graph.shown(e.getKey()) + "'s way in through " + graph.shown(closed) + "'s way back holds "
+                            + "only at times, and a backTo holds always: remove that way first.");
+                }
+                Optional<String> said = graph.backLandsOn(closed);
+                if (said.filter(to -> !to.equals(e.getKey())).isPresent()) {
+                    return no(graph.shown(closed) + "'s way back lands on " + graph.shown(said.get()) + " already, yet "
+                            + graph.shown(e.getKey()) + " comes from it: remove one of those first.");
+                }
+                String was = landing.putIfAbsent(closed, e.getKey());
+                if (was != null && !was.equals(e.getKey())) {
+                    return no("both " + graph.shown(was) + " and " + graph.shown(e.getKey()) + " come from "
+                            + graph.shown(closed) + "'s way back: remove one of those ways first.");
+                }
+            }
+        }
         Map<String, MapScreen> mid = new LinkedHashMap<>();
         for (Map.Entry<String, MapScreen> e : graph.screens().entrySet()) {
             MapScreen was = e.getValue();
-            MapScreen next = was.setup(s -> renamed(graph, e.getKey(), s, gone, lifted));
+            MapScreen next = was.setup(s -> renamed(graph, e.getKey(), s, gone, lifted, landing));
             if (held.containsKey(e.getKey())) next = next.setup(s -> withGroup(s, named));
+            if (landing.containsKey(e.getKey())) {
+                Screen to = BotConstants.screen(landing.get(e.getKey()));
+                next = next.setup(s -> s.backTo(to));
+            }
+            if (!was.setup().ways().isEmpty() && next.setup().ways().isEmpty()) {
+                return no(graph.shown(e.getKey()) + " is reached only through " + graph.shown(
+                        landing.entrySet().stream().filter(l -> l.getValue().equals(e.getKey())).map(Map.Entry::getKey)
+                                .findFirst().orElse(e.getKey()))
+                        + "'s way back: give it another way in first.");
+            }
             if (!next.setup().equals(was.setup())) mid.put(e.getKey(), next);
         }
         Input first = part;
@@ -282,19 +341,25 @@ final class GroupEdits {
 
     /**
      * {@code setup} of {@code constant}, each way, way back, selected tab and look naming one of {@code gone} naming
-     * {@code lifted}: a way in through several of them is one way, through the group's part.
+     * {@code lifted}: a way in through several of them is one way, through the group's part. A way in through another
+     * screen's way back that {@code landing} turns into that screen's backTo is left out.
      */
-    private static Setup renamed(ScreenGraph graph, String constant, Setup setup, Set<InputName> gone, Input lifted) {
+    private static Setup renamed(ScreenGraph graph, String constant, Setup setup, Set<InputName> gone, Input lifted,
+                                 Map<String, String> landing) {
         UnaryOperator<Input> to = input -> input != null && named(graph, constant, input)
                 .filter(gone::contains).isPresent() ? lifted : input;
         List<Way> ways = new ArrayList<>();
         for (Way way : setup.ways()) {
+            boolean aBack = way.via() != null && named(graph, constant, way.via()).filter(gone::contains)
+                    .filter(n -> constant.equals(landing.get(n.screen()))).isPresent();
+            if (aBack) continue;
             Way now = way.via() == null ? way : new Way(to.apply(way.via()), way.pick(), way.state(), way.when(),
                     way.after());
             if (!ways.contains(now)) ways.add(now);
         }
         Setup now = setup;
         if (setup.from() != null && !ways.isEmpty()) now = now.fromWay(ways.getFirst()).alsoFrom(ways.subList(1, ways.size()));
+        else if (setup.from() != null) now = now.fromWay(null).alsoFrom(ways);
         else now = now.alsoFrom(ways);
         List<ScreenVariant> looks = setup.variants().stream()
                 .map(look -> look.inputs(look.inputs().stream().map(to).distinct().toList())).toList();

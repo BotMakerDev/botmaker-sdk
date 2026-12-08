@@ -2296,6 +2296,101 @@ class SdkAssistTest {
         assertTrue(host.set("screen_map").containsKey("CHARACTER.navClose"), "what it does not show stays");
     }
 
+    private static final ImageTemplate BACK_BUTTON = new ImageTemplate("images/back.png");
+
+    /**
+     * World opens Stage and Notice, each closed by its own copy of the shared back button; Home comes from Stage's
+     * back and from World's home button.
+     */
+    private void twoScreensWithTheBack() {
+        put("WORLD", new MapScreen(Setup.named("World"), Map.of("home", Button.of(NAV_HOME),
+                "stage", Button.of(new ImageTemplate("images/stage.png")),
+                "notice", Button.of(new ImageTemplate("images/notice.png")))));
+        put("STAGE", new MapScreen(Setup.named("Stage").from(BotConstants.input("WORLD", "stage"))
+                .back(BotConstants.input("STAGE", "noticeBack")), Map.of("noticeBack", Button.of(BACK_BUTTON))));
+        put("NOTICE", new MapScreen(Setup.named("Notice").from(BotConstants.input("WORLD", "notice"))
+                .back(BotConstants.input("NOTICE", "noticeBack")), Map.of("noticeBack", Button.of(BACK_BUTTON))));
+        put("HOME", new MapScreen(Setup.named("Home").from(BotConstants.input("STAGE", "noticeBack"))
+                .alsoFrom(List.of(Way.of(BotConstants.input("WORLD", "home")))), Map.of()));
+        assertFalse(run("edit_map", "action", "new_group", "name", "Back").isRefused());
+    }
+
+    @Test
+    void liftTurnsAWayInThroughABackIntoBackTo() {
+        twoScreensWithTheBack();
+
+        AgentReply lift = run("edit_map", "action", "lift", "picture", "back", "group", "Back", "field", "close");
+
+        assertFalse(lift.isRefused(), text(lift));
+        assertEquals(BotConstants.screen("HOME"), screen("STAGE").setup().backTo(), "Stage's back lands on Home");
+        assertEquals(Way.of(BotConstants.input("WORLD", "home")), screen("HOME").setup().from(),
+                "Home's other way in is its way in now");
+        assertEquals(List.of(), screen("HOME").setup().alsoFrom());
+        assertNull(screen("NOTICE").setup().backTo(), "Notice's back lands on its opener still");
+    }
+
+    @Test
+    void liftRefusesWhenAScreenIsReachedOnlyThroughABack() {
+        twoScreensWithTheBack();
+        put("TITLE", new MapScreen(Setup.named("Title").from(BotConstants.input("NOTICE", "noticeBack")), Map.of()));
+
+        AgentReply lift = run("edit_map", "action", "lift", "picture", "back", "group", "Back", "field", "close");
+
+        assertTrue(lift.isRefused());
+        assertTrue(text(lift).contains("Title is reached only through Notice's way back"), text(lift));
+    }
+
+    @Test
+    void liftRefusesAWayThroughABackThatHoldsOnlyAtTimes() {
+        twoScreensWithTheBack();
+        put("TITLE", new MapScreen(Setup.named("Title").from(BotConstants.input("WORLD", "home")).alsoFrom(List.of(
+                Way.of(BotConstants.input("NOTICE", "noticeBack")).when(() -> true))), Map.of()));
+
+        AgentReply lift = run("edit_map", "action", "lift", "picture", "back", "group", "Back", "field", "close");
+
+        assertTrue(lift.isRefused());
+        assertTrue(text(lift).contains("holds only at times"), text(lift));
+    }
+
+    @Test
+    void liftRefusesToOverwriteABackTo() {
+        twoScreensWithTheBack();
+        put("STAGE", screen("STAGE").setup(s -> s.backTo(BotConstants.screen("WORLD"))));
+
+        AgentReply lift = run("edit_map", "action", "lift", "picture", "back", "group", "Back", "field", "close");
+
+        assertTrue(lift.isRefused());
+        assertTrue(text(lift).contains("Stage's way back lands on World already"), text(lift));
+    }
+
+    @Test
+    void backToActionSetsAndClears() {
+        twoScreensWithTheBack();
+
+        assertFalse(run("edit_map", "action", "back_to", "screen", "Notice", "to", "Home").isRefused());
+        assertEquals(BotConstants.screen("HOME"), screen("NOTICE").setup().backTo());
+        assertTrue(run("edit_map", "action", "back_to", "screen", "Notice", "to", "Notice").isRefused(),
+                "a way back lands on another screen");
+
+        assertFalse(run("edit_map", "action", "back_to", "screen", "Notice").isRefused());
+        assertNull(screen("NOTICE").setup().backTo(), "no to: its opener again");
+    }
+
+    @Test
+    void deleteGroupRefusesWhileAScreenShowsIt() {
+        threeScreensWithTheBar();
+        run("edit_map", "action", "lift", "picture", "nav_home", "group", "NAV_BAR", "field", "home");
+
+        AgentReply shown = run("edit_map", "action", "delete_group", "group", "Nav bar");
+        assertTrue(shown.isRefused());
+        assertTrue(text(shown).contains("drop_group there first"), text(shown));
+
+        assertFalse(run("edit_map", "action", "new_group", "name", "Spare").isRefused());
+        AgentReply spare = run("edit_map", "action", "delete_group", "group", "Spare");
+        assertFalse(spare.isRefused(), text(spare));
+        assertFalse(host.set("groups").containsKey("SPARE"), "its class is gone");
+    }
+
     @Test
     void aWayThroughAGroupPartWritesTheGroupsReference() {
         threeScreensWithTheBar();

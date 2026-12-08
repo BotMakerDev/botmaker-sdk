@@ -527,6 +527,10 @@ public final class MapReport {
                 problems.add(name + ": no way from " + graph.shown(root.get()) + " reaches it, so a run cannot go "
                         + "there.");
             }
+            for (InputName via : graph.backWaysInto(c)) {
+                problems.add(name + ": its way in " + via + " is a way back, which opens nothing: say back_to "
+                        + name + " on the screen it closes.");
+            }
             if (traps.contains(c) && home.isPresent()) {
                 problems.add(name + ": no way leads back to " + graph.shown(home.get()) + " from it, so a run that "
                         + "goes there is stuck: map its way back.");

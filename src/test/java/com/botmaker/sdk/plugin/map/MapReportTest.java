@@ -21,6 +21,7 @@ import com.botmaker.sdk.internal.screens.GroupFixtures;
 import com.botmaker.sdk.internal.screens.MapFixtures;
 import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
+import com.botmaker.sdk.internal.screens.ScreenGroupsTest;
 import com.botmaker.sdk.internal.screens.ScreenMaps;
 import com.botmaker.sdk.plugin.assist.MapAudit.Audit;
 import com.botmaker.sdk.plugin.assist.MapAudit.Spot;
@@ -184,6 +185,14 @@ class MapReportTest {
         assertEquals(List.of("Logging in: a popup with no way out mapped, so a walk that meets it stops unless the "
                 + "usual close button shows: map its close button, or set_kind screen when it goes by itself."),
                 problems);
+    }
+
+    @Test
+    void aWayInThroughABackIsSaid() {
+        ScreenGraph graph = ScreenMaps.read(ScreenGroupsTest.ThroughBack.class);
+        assertEquals(List.of("Camp: its way in BACK.close is a way back, which opens nothing: say back_to Camp on the "
+                + "screen it closes."), MapReport.problems(graph, id -> true, id -> true, "CAMP").stream()
+                .filter(p -> p.contains("way back")).toList());
     }
 
     @Test

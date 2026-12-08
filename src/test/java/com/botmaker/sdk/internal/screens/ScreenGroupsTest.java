@@ -8,6 +8,7 @@ import com.botmaker.sdk.api.screens.Group;
 import com.botmaker.sdk.api.screens.GroupSetup;
 import com.botmaker.sdk.api.screens.Screen;
 import com.botmaker.sdk.api.screens.Setup;
+import com.botmaker.sdk.api.screens.Way;
 import com.botmaker.sdk.api.vision.ImageTemplate;
 import com.botmaker.sdk.internal.bot.BotConstants;
 import com.botmaker.sdk.internal.bot.BotConstants.InputName;
@@ -16,6 +17,7 @@ import org.junit.jupiter.api.Test;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -25,7 +27,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Groups: parts many screens show, declared once in the bot's {@code Screens} (spec 2026-12-07). */
-class ScreenGroupsTest {
+public class ScreenGroupsTest {
 
     static final ImageTemplate NAV_HOME = new ImageTemplate("images/nav_home.png");
     static final ImageTemplate NAV_CHARACTER = new ImageTemplate("images/nav_character.png");
@@ -378,6 +380,111 @@ class ScreenGroupsTest {
                 return Setup.named("Cave").from(WORLD.cave).has(List.of(BACK));
             }
         }
+    }
+
+    /** Camp says it is reached through the shared back button, Den through Pit's own: neither is a way in. */
+    public static final class ThroughBack {
+
+        public static final Back BACK = new Back();
+        public static final Home HOME = new Home();
+        public static final Pit PIT = new Pit();
+        public static final Hall HALL = new Hall();
+        public static final Camp CAMP = new Camp();
+        public static final Den DEN = new Den();
+        public static final Quit QUIT = new Quit();
+        public static final Title TITLE = new Title();
+
+        /** A popup whose close, yes, opens Title. */
+        public static final class Quit extends Screen {
+            public final Button yes = Button.of(new ImageTemplate("images/yes.png"));
+
+            @Override
+            public Setup setup() {
+                return Setup.named("Quit?").from(HOME.quit).back(QUIT.yes).popup();
+            }
+        }
+
+        public static final class Title extends Screen {
+            @Override
+            public Setup setup() {
+                return Setup.named("Title").from(QUIT.yes);
+            }
+        }
+
+        public static final class Back extends Group {
+            public final Button close = Button.of(new ImageTemplate("images/back.png"));
+
+            @Override
+            public GroupSetup setup() {
+                return GroupSetup.named("Back").back(BACK.close);
+            }
+        }
+
+        public static final class Home extends Screen {
+            public final Button pit = Button.of(new ImageTemplate("images/pit.png"));
+            public final Button hall = Button.of(new ImageTemplate("images/hall.png"));
+            public final Button den = Button.of(new ImageTemplate("images/den.png"));
+            public final Button quit = Button.of(new ImageTemplate("images/quit.png"));
+
+            @Override
+            public Setup setup() {
+                return Setup.named("Home");
+            }
+        }
+
+        public static final class Pit extends Screen {
+            public final Button exit = Button.of(new ImageTemplate("images/exit.png"));
+
+            @Override
+            public Setup setup() {
+                return Setup.named("Pit").from(HOME.pit).back(PIT.exit);
+            }
+        }
+
+        public static final class Hall extends Screen {
+            @Override
+            public Setup setup() {
+                return Setup.named("Hall").from(HOME.hall).has(List.of(BACK));
+            }
+        }
+
+        public static final class Camp extends Screen {
+            @Override
+            public Setup setup() {
+                return Setup.named("Camp").from(BACK.close);
+            }
+        }
+
+        public static final class Den extends Screen {
+            @Override
+            public Setup setup() {
+                return Setup.named("Den").from(PIT.exit).alsoFrom(List.of(Way.of(HOME.den)));
+            }
+        }
+    }
+
+    @Test
+    void aWayInThroughABackIsNoEdge() {
+        ScreenGraph map = ScreenMaps.read(ThroughBack.class);
+
+        assertTrue(map.edges().stream().noneMatch(e -> e.to().equals("CAMP")), "the group's back opens nothing");
+        assertEquals(List.of("HOME"), map.edges().stream().filter(e -> e.to().equals("DEN"))
+                .map(ScreenGraph.Edge::from).toList(), "Pit's own back opens nothing; Home's button still does");
+        assertEquals(List.of(new InputName("BACK", "close")), map.backWaysInto("CAMP"));
+        assertEquals(List.of(new InputName("PIT", "exit")), map.backWaysInto("DEN"));
+        assertEquals(List.of(), map.backWaysInto("PIT"));
+        assertEquals(Optional.of("HOME"), map.parent("DEN"), "Den's next way in makes it known");
+        assertEquals(Set.of("HOME"), map.opensFrom("DEN"));
+        assertTrue(map.leads("PIT", PartKey.own("exit")).isEmpty(), "Pit's exit opens nothing");
+    }
+
+    @Test
+    void aPopupsCloseMayOpenAPage() {
+        ScreenGraph map = ScreenMaps.read(ThroughBack.class);
+
+        assertEquals(List.of("QUIT"), map.edges().stream().filter(e -> e.to().equals("TITLE"))
+                .map(ScreenGraph.Edge::from).toList(), "Quit?'s yes opens Title");
+        assertEquals(List.of(), map.backWaysInto("TITLE"));
     }
 
     private static ScreenGraph.Edge backFrom(ScreenGraph map, String constant) {

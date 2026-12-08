@@ -445,10 +445,11 @@ public final class ScreenGraph {
 
     /**
      * The screen {@code constant} was made known from: the screen its {@code from} is an input of, or the one it
-     * follows on its own.
+     * follows on its own. A {@code from} through a way back is none: its next way in is.
      */
     public Optional<String> parent(String constant) {
-        Optional<Way> from = screen(constant).map(MapScreen::from);
+        Optional<Way> from = screen(constant).flatMap(s -> s.from() == null || !throughBack(s.from())
+                ? Optional.ofNullable(s.from()) : waysIn(s).stream().findFirst());
         Optional<String> on = from.flatMap(this::onScreen);
         if (on.filter(constant::equals).isEmpty()) return on;
         // A screen opened by its own group's input (Home by the bar's home): the next screen with the group.
@@ -531,7 +532,7 @@ public final class ScreenGraph {
     /** Every screen a way into {@code constant} is on: its {@code from}'s, then each {@code alsoFrom}'s. */
     public Set<String> opensFrom(String constant) {
         Set<String> from = new LinkedHashSet<>();
-        screen(constant).ifPresent(screen -> screen.ways().forEach(way -> onScreen(way).ifPresent(from::add)));
+        screen(constant).ifPresent(screen -> waysIn(screen).forEach(way -> onScreen(way).ifPresent(from::add)));
         return from;
     }
 
@@ -611,7 +612,7 @@ public final class ScreenGraph {
         for (String c : screens.keySet()) {
             // A group's input opens nothing from the screen it opens, nor from one whose selected tab it is.
             if (group && (c.equals(constant) || selects(constant, key))) continue;
-            for (Way way : screens.get(c).ways()) {
+            for (Way way : waysIn(screens.get(c))) {
                 if (keyOn(constant, way.via()).filter(key::equals).isPresent()) {
                     leads.add(new Lead(way.pick(), way.state(), way.when(), c));
                 }
@@ -947,10 +948,41 @@ public final class ScreenGraph {
         return ways;
     }
 
+    /**
+     * The ways {@code constant} says it is reached through a way back, a screen's own or a group's: none is a way in,
+     * since the back of the screen it closes says where it lands ({@link Setup#backTo}).
+     */
+    public List<InputName> backWaysInto(String constant) {
+        return screen(constant).map(s -> s.ways().stream().filter(this::throughBack)
+                .flatMap(w -> nameOf(w.via()).stream()).toList()).orElse(List.of());
+    }
+
+    /**
+     * Whether {@code way} goes through a way back: its screen's own back, or its group's. A popup's or a tab's is
+     * not: its close may open another page (Quit?'s yes, Title), and {@link Setup#backTo} says nothing for them.
+     */
+    public boolean throughBack(Way way) {
+        if (way.isOnItsOwn() || way.via() == null) return false;
+        Optional<PartKey.OfGroup> group = groupKey(way.via());
+        if (group.isPresent()) {
+            MapGroup of = groups.get(group.get().constant());
+            return groupKey(of.setup().back()).filter(group.get()::equals).isPresent();
+        }
+        return nameOf(way.via()).filter(via -> isBack(via.screen(), via.field()))
+                .filter(via -> screen(via.screen()).filter(MapScreen::isPopup).isEmpty()
+                        && tabParent(via.screen()).isEmpty()).isPresent();
+    }
+
+    /** {@code screen}'s ways in, those through a way back left out ({@link #throughBack}). */
+    private List<Way> waysIn(MapScreen screen) {
+        return screen.ways().stream().filter(way -> !throughBack(way)).toList();
+    }
+
     /** {@code screen}'s ways in, {@code constant} the screen: one on its own an edge with no input. */
     private List<Edge> waysInto(String constant, MapScreen screen) {
         List<Edge> ways = new ArrayList<>();
-        for (Way way : screen.ways()) {
+        // A back lands where the screen it closes says, never where a screen claims it leads.
+        for (Way way : waysIn(screen)) {
             if (way.isOnItsOwn()) {
                 onScreen(way).ifPresent(after -> ways.add(new Edge(after, constant, null, null, false, null, null,
                         way.when())));

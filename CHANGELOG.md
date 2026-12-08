@@ -19,6 +19,11 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **A way back is no way in** (2026-12-08, plan `2026-12-08-group-back-ways.md` phase 2): a screen whose `from`
+  names a back button, its own screen's or a group's, gets no edge from it, and `read_map` says so ("say back_to X
+  on the screen it closes"). `edit_map lift` turns such a way into `backTo` on the screen closed, promoting the
+  screen's next way in, and refuses when it was the only one. New `edit_map` actions: `back_to` (set or clear where a
+  screen's way back lands) and `delete_group` (refused while a screen shows the group).
 - **A screen's way back may land somewhere other than its opener** (2026-12-08, plan `2026-12-08-group-back-ways.md`
   phase 1): `Setup.backTo(Screen)`, said on the screen closed: Stage, closed by the shared back button,
   `.backTo(Screens.HOME)`. Unset, the way back lands on the screen that opened it, as before. Walks and `read_map`
