@@ -56,6 +56,22 @@ class HandParityTest {
             entry("RemoveInput", Hand.now("⋯ input ▸ Remove from this screen")),
             entry("UseAsBack", Hand.now("⋯ input ▸ Use as the way back")),
             entry("RemoveBack", Hand.now("the panel's Way back ✕")),
+            entry("BackTo", Hand.now("the screen's Setup written by hand in Screens.java, .backTo(Screens.X); 🗺 has "
+                    + "no form for it yet")),
+            // groups: written by hand in Groups.java and a screen's Setup (.has, .selected); 🗺 has no form yet
+            entry("NewGroup", Hand.now("a constant written by hand in Groups.java; 🗺 has no form for one yet")),
+            entry("Lift", Hand.now("the group's field written by hand in Groups.java, each screen's own field "
+                    + "removed and its refs renamed; 🗺 has no form for it yet")),
+            entry("HasGroup", Hand.now("the screen's Setup written by hand in Screens.java, .has(Groups.X); 🗺 has "
+                    + "no form for it yet")),
+            entry("DropGroup", Hand.now("the screen's Setup's .has(Groups.X) removed by hand in Screens.java; 🗺 "
+                    + "has no form for it yet")),
+            entry("Selected", Hand.now("the screen's Setup written by hand in Screens.java, .selected(Groups.X.tab); "
+                    + "🗺 has no form for it yet")),
+            entry("GroupBack", Hand.now("the group's Setup written by hand in Groups.java, .back(…); 🗺 has no form "
+                    + "for it yet")),
+            entry("DeleteGroup", Hand.now("the constant and the ways through its parts removed by hand in Groups.java "
+                    + "and Screens.java; 🗺 has no form for it yet")),
             entry("AddWay", Hand.now("⋯ input ▸ Result ▸ Leads to a screen on the map…, the picked input's Leads "
                     + "to…; with no input, the panel's Ways in ▸ ＋ After a screen, on its own…, and its seconds the "
                     + "followed screen's ⋯ Screen ▸ The next screen shows within…")),

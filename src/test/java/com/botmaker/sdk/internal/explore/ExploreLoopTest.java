@@ -43,8 +43,10 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.time.Duration;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Deque;
 import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -1544,13 +1546,15 @@ class ExploreLoopTest {
     @Test
     void aWayBackArrivesWhereTheGameCameFrom() {
         Game game = new Game();
-        String[] came = {null};
+        // The game's history: a way in pushes the screen it left, a way back pops it (P's close after A.p lands on A).
+        Deque<String> came = new ArrayDeque<>();
         game.arrival = edge -> {
             if (!edge.back()) {
-                came[0] = edge.from();
+                came.push(edge.from());
                 return new Took(Arrival.AT_TARGET, edge.to());
             }
-            return new Took(came[0].equals(edge.to()) ? Arrival.AT_TARGET : Arrival.ELSEWHERE, came[0]);
+            String to = came.pop();
+            return new Took(to.equals(edge.to()) ? Arrival.AT_TARGET : Arrival.ELSEWHERE, to);
         };
 
         loop(dialogMap(), game, same(dialogMap()), Duration.ofMinutes(14)).run();
