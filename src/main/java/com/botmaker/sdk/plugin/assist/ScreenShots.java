@@ -331,6 +331,9 @@ public final class ScreenShots {
      * when one could not be written, the earlier views then left as they were.
      */
     static boolean writeViews(Path resources, Scrolling area, Map<AreaSurvey.View, BufferedImage> views) {
+        // A folder the bot's Java or a call names outside the resources (../) is never written or emptied.
+        Path root = resources.toAbsolutePath().normalize();
+        if (!root.resolve(area.views()).normalize().startsWith(root)) return false;
         Set<Path> written = new HashSet<>();
         for (Map.Entry<AreaSurvey.View, BufferedImage> view : views.entrySet()) {
             Path file = resources.resolve(area.viewFile(view.getKey().column(), view.getKey().row()));

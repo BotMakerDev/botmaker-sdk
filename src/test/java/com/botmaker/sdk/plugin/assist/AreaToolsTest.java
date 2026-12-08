@@ -78,6 +78,11 @@ class AreaToolsTest {
         assertTrue(Files.isRegularFile(resources.resolve(area.viewFile(0, 1))));
         assertFalse(Files.exists(resources.resolve(area.viewFile(1, 1))), "a view not taken has no blank picture");
         assertFalse(Files.exists(folder.resolve("5-5.png")), "an earlier survey's view goes");
+        Path bot = Files.createDirectories(resources.resolve("bot"));
+        Path outside = Files.createDirectories(resources.resolve("outside"));
+        Files.writeString(outside.resolve("0-1.png"), "not the bot's");
+        assertFalse(ScreenShots.writeViews(bot, area.views("../outside"), views), "a folder outside is refused");
+        assertTrue(Files.exists(outside.resolve("0-1.png")), "and left alone");
     }
 
     @Test
