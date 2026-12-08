@@ -535,4 +535,70 @@ public class ScreenGroupsTest {
         assertEquals(Optional.of("WORLD"), map.goesTo("CAVE", PartKey.of("BACK", "close")), "Cave's on its opener");
         assertEquals(Optional.of("WORLD"), map.goesTo("HOME", PartKey.own("world")));
     }
+
+    @Test
+    void aWayBackLandsOnTheScreenItWasOpenedFrom() {
+        ScreenGraph map = ScreenMaps.read(Hud.class);
+        PartKey claim = PartKey.own("claim");
+
+        assertEquals(Optional.of("HOME"), map.goesTo("DOWNLOAD", claim, Optional.of("HOME")),
+                "opened by the HUD on Home, its claim closes back to Home");
+        assertEquals(Optional.of("STAGE"), map.goesTo("DOWNLOAD", claim, Optional.of("STAGE")));
+        assertEquals(map.goesTo("DOWNLOAD", claim), map.goesTo("DOWNLOAD", claim, Optional.of("FARM")),
+                "a screen that never opens it changes nothing");
+        assertEquals(Optional.of("FARM"), map.goesTo("HOME", PartKey.own("farm"), Optional.of("STAGE")),
+                "an input that opens a screen goes there, wherever it was come from");
+    }
+
+    /** A popup opened from a group two screens show, Stage first, closed by a button of its own. */
+    public static final class Hud {
+
+        public static final Bar BAR = new Bar();
+        public static final Stage STAGE = new Stage();
+        public static final Home HOME = new Home();
+        public static final Farm FARM = new Farm();
+        public static final Download DOWNLOAD = new Download();
+
+        public static final class Bar extends Group {
+            public final Button download = Button.of(new ImageTemplate("images/download.png"));
+
+            @Override
+            public GroupSetup setup() {
+                return GroupSetup.named("Bar");
+            }
+        }
+
+        public static final class Stage extends Screen {
+            @Override
+            public Setup setup() {
+                return Setup.named("Stage").from(HOME.stage).has(List.of(BAR));
+            }
+        }
+
+        public static final class Home extends Screen {
+            public final Button stage = Button.of(new ImageTemplate("images/stage.png"));
+            public final Button farm = Button.of(new ImageTemplate("images/farm.png"));
+
+            @Override
+            public Setup setup() {
+                return Setup.named("Home").has(List.of(BAR));
+            }
+        }
+
+        public static final class Farm extends Screen {
+            @Override
+            public Setup setup() {
+                return Setup.named("Farm").from(HOME.farm);
+            }
+        }
+
+        public static final class Download extends Screen {
+            public final Button claim = Button.of(new ImageTemplate("images/claim.png"));
+
+            @Override
+            public Setup setup() {
+                return Setup.named("Download").from(BAR.download).back(DOWNLOAD.claim).popup();
+            }
+        }
+    }
 }

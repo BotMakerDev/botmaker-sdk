@@ -601,8 +601,40 @@ public final class ScreenGraph {
      * walk pressing it lands, so the map's window goes where a run would.
      */
     public Optional<String> goesTo(String constant, PartKey key) {
+        return goesTo(constant, key, Optional.empty());
+    }
+
+    /**
+     * {@link #goesTo(String, PartKey)} after coming from {@code cameFrom}: a way back with no {@link Setup#backTo}
+     * closes back to the screen that opened it, so when {@code cameFrom} is one of {@link #openedOn} it lands there
+     * (Resource download, opened by the HUD on Home or on Stage, closes back to whichever).
+     */
+    public Optional<String> goesTo(String constant, PartKey key, Optional<String> cameFrom) {
         Optional<String> opens = opens(constant, key);
-        return opens.isPresent() || !isBack(constant, key) ? opens : backTo(constant);
+        if (opens.isPresent() || !isBack(constant, key)) return opens;
+        if (backLandsOn(constant).isEmpty()) {
+            Optional<String> opener = cameFrom.filter(openedOn(constant)::contains);
+            if (opener.isPresent()) return opener;
+        }
+        return backTo(constant);
+    }
+
+    /**
+     * Every screen a walk can stand on to open {@code constant}: each way in's screen, and for a way through a group's
+     * part, every other screen showing that group, as {@link #leads} counts them.
+     */
+    public Set<String> openedOn(String constant) {
+        Set<String> on = new LinkedHashSet<>();
+        screen(constant).ifPresent(screen -> waysIn(screen).forEach(way -> {
+            Optional<PartKey.OfGroup> group = groupKey(way.via());
+            if (group.isPresent()) {
+                screens.keySet().stream().filter(c -> !c.equals(constant) && shows(c, group.get())
+                        && !selects(c, group.get())).forEach(on::add);
+            } else {
+                onScreen(way).ifPresent(on::add);
+            }
+        }));
+        return on;
     }
 
     /**

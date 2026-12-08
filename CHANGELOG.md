@@ -19,6 +19,10 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **🗺 a way back goes back where you came from** (2026-12-08): a click on a screen's way back (Resource download's
+  claim) lands on the screen shown before it when that screen opens it, a group's part counting every screen showing
+  the group (`ScreenGraph.openedOn`); it went to the first such screen, Stage, even when Home opened it. A screen's
+  `backTo` still wins.
 - **🗺 a group's part clicks like the screen's own** (2026-12-08, plan `2026-12-08-board-parts.md`): a click on a
   group's box (the nav bar's home, a back button) goes where a walk pressing it lands, the screen it opens or the
   one it closes back to; a right-click picks it, and it stays picked on every other screen showing it. Its panel

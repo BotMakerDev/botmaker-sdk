@@ -118,6 +118,8 @@ final class ScreenPanel {
     /** Whether {@link #show} gave the map yet: before, the empty graph is unread, not a bot without a map. */
     private boolean read;
     private String selected;
+    /** The screen shown before {@link #selected}: a way back clicked closes back to it when it opens this one. */
+    private String before;
     /** What the panel last drew, so a poll that changed nothing redraws nothing. */
     private Object drawn;
     private boolean busy;
@@ -263,6 +265,7 @@ final class ScreenPanel {
                 || !now.equals(selected) && picked instanceof PartKey.Own)) {
             picked = null;
         }
+        if (now != null && selected != null && !now.equals(selected)) before = selected;
         this.selected = now;
         written = now == null ? null : written(graph, now);
         stated++;
@@ -331,7 +334,12 @@ final class ScreenPanel {
      * pressing it lands, as the screen's own does.
      */
     private void go(String constant, Row row) {
-        graph.goesTo(constant, row.key()).ifPresentOrElse(this::showScreen, () -> picked(row));
+        goesTo(constant, row).ifPresentOrElse(this::showScreen, () -> picked(row));
+    }
+
+    /** Where a click on {@code row} of {@code constant} goes: a way back to the screen come from, when it opened it. */
+    private Optional<String> goesTo(String constant, Row row) {
+        return graph.goesTo(constant, row.key(), Optional.ofNullable(before));
     }
 
     /** Whether {@code e} was a click on a button inside {@code line}, which acts on its own. */
@@ -806,7 +814,7 @@ final class ScreenPanel {
         }
         line.setAlignment(Pos.CENTER_LEFT);
         line.getStyleClass().addAll("screen-row", "screen-row-open");
-        Tooltip.install(words, new Tooltip(graph.goesTo(constant, row.key()).map(to -> "Click: go to "
+        Tooltip.install(words, new Tooltip(goesTo(constant, row).map(to -> "Click: go to "
                 + graph.shown(to) + ". ").orElse("") + "Right-click: pick it, with its editors."));
         line.setOnMouseClicked(e -> {
             if (onAControl(e, line)) return;
