@@ -110,16 +110,6 @@ public final class ShadeFit {
         pointer = null;
     }
 
-    /** Whether a learned relit shade names {@code screen}. */
-    public static boolean relitOn(Screen screen) {
-        return relit.screens().stream().anyMatch(named -> named == screen);
-    }
-
-    /** Whether any learned relit shade names a screen: else the picture model is never asked. */
-    public static boolean anyRelit() {
-        return !relit.screens().isEmpty();
-    }
-
     /**
      * Whether {@code picture} is one a relit screen shows: a marker of it (not one it never shows), or the usual
      * picture of one of its inputs or marks. Only those are looked for by the picture model when colour misses. A

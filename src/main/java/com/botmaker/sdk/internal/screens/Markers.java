@@ -414,28 +414,14 @@ public record Markers(List<ImageTemplate> shown, List<ImageTemplate> absent, Lis
      * picture's look, so the pictures decide whenever they can. Words several sets name are read once.
      */
     public static List<Boolean> onEach(Reach reach, List<Markers> sets, BufferedImage frame, boolean near) {
-        return onEach(reach, sets, frame, near, false);
-    }
-
-    /**
-     * {@link #onEach}, near, each marker colour misses then looked for by the picture model when a relit screen shows
-     * it ({@link Reach#relitEach}): the last look of a walk that found no screen by colour, so the model never runs
-     * while one shows.
-     */
-    public static List<Boolean> onEachRelit(Reach reach, List<Markers> sets, BufferedImage frame) {
-        return onEach(reach, sets, frame, true, true);
-    }
-
-    private static List<Boolean> onEach(Reach reach, List<Markers> sets, BufferedImage frame, boolean near,
-                                        boolean relit) {
-        if (sets.stream().allMatch(set -> set.looks.isEmpty())) return ownEach(reach, sets, frame, near, relit);
+        if (sets.stream().allMatch(set -> set.looks.isEmpty())) return ownEach(reach, sets, frame, near);
         // Each set and its looks are looked for together, on the one frame, and a set shows when any of them does.
         List<Markers> flat = new ArrayList<>();
         for (Markers set : sets) {
             flat.add(set.withLooks(List.of()));
             flat.addAll(set.looks);
         }
-        List<Boolean> on = ownEach(reach, flat, frame, near, relit);
+        List<Boolean> on = ownEach(reach, flat, frame, near);
         List<Boolean> shown = new ArrayList<>();
         int at = 0;
         for (Markers set : sets) {
@@ -450,8 +436,7 @@ public record Markers(List<ImageTemplate> shown, List<ImageTemplate> absent, Lis
         return new Markers(shown, absent, texts, elements, picked, either, absentTexts, absentElements, route, looks);
     }
 
-    private static List<Boolean> ownEach(Reach reach, List<Markers> sets, BufferedImage frame, boolean near,
-                                         boolean relit) {
+    private static List<Boolean> ownEach(Reach reach, List<Markers> sets, BufferedImage frame, boolean near) {
         Map<String, ImageTemplate> markers = new LinkedHashMap<>();
         Map<String, ImageTemplate> absents = new LinkedHashMap<>();
         for (Markers set : sets) {
@@ -460,9 +445,9 @@ public record Markers(List<ImageTemplate> shown, List<ImageTemplate> absent, Lis
             for (ImageTemplate p : set.absent) absents.putIfAbsent(p.id(), p);
         }
         List<ImageTemplate> looked = List.copyOf(markers.values());
-        Map<String, Boolean> byColour = looked.isEmpty() ? Map.of() : seen(markers,
+        // A relit screen's marker is the picture model's first, inside the reach (RunReach#modelFirst).
+        Map<String, Boolean> shownNear = looked.isEmpty() ? Map.of() : seen(markers,
                 near ? reach.findEachNear(looked, frame) : reach.findEach(looked, frame));
-        Map<String, Boolean> shownNear = relit ? relitToo(reach, looked, byColour, frame) : byColour;
         // An absent picture is away only when it scores well under the confidence: a shade over the screen dims it.
         List<Boolean> mayShow = absents.isEmpty() ? List.of() : reach.mayShowEach(List.copyOf(absents.values()), frame);
         List<String> absentIds = new ArrayList<>(absents.keySet());
@@ -490,17 +475,6 @@ public record Markers(List<ImageTemplate> shown, List<ImageTemplate> absent, Lis
                                 .anyMatch(node -> ElementMatch.state(node) == State.SELECTED)))
                 && set.texts.stream().allMatch(said)
                 && set.absentTexts.stream().allMatch(away)).toList();
-    }
-
-    /** {@code shown}, each picture of {@code looked} it misses found by the picture model when the model finds it. */
-    private static Map<String, Boolean> relitToo(Reach reach, List<ImageTemplate> looked, Map<String, Boolean> shown,
-                                                 BufferedImage frame) {
-        List<ImageTemplate> missed = looked.stream().filter(p -> !shown.getOrDefault(p.id(), false)).toList();
-        if (missed.isEmpty()) return shown;
-        List<Optional<Reach.Found>> found = reach.relitEach(missed, frame);
-        Map<String, Boolean> both = new HashMap<>(shown);
-        for (int i = 0; i < missed.size(); i++) if (found.get(i).isPresent()) both.put(missed.get(i).id(), true);
-        return both;
     }
 
     private static Map<String, Boolean> seen(Map<String, ImageTemplate> pictures, List<Optional<Rect>> found) {

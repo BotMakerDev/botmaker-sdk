@@ -118,12 +118,7 @@ public final class RunReach implements Reach {
 
     @Override
     public Optional<Rect> find(ImageTemplate picture, BufferedImage frame) {
-        if (ShadeFit.relit(picture)) {
-            Optional<Found> byModel = relitEach(List.of(picture), frame).getFirst();
-            if (byModel.isPresent()) return byModel.map(Found::place);
-        }
-        MatchResult best = ImageFinder.bestMatch(picture, new StillSource(frame));
-        return scored(best, BotSettings.current().confidence()).map(Found::place);
+        return findEach(List.of(picture), frame).getFirst();
     }
 
     /**
@@ -203,7 +198,13 @@ public final class RunReach implements Reach {
         for (int k = 0; k < relit.size(); k++) {
             Optional<Found> at = seen.get(k);
             ImageTemplate picture = pictures.get(relit.get(k));
-            if (at.isPresent() && (!near || nearPlace(picture, at.get().place(), frame))) found.set(relit.get(k), at);
+            if (at.isEmpty() || (near && !nearPlace(picture, at.get().place(), frame))) continue;
+            // Colour's match inside the model's place agrees with it, and is kept: its place is the exact one, and its
+            // score the one a button's looks are weighed by (the model cannot tell a button's states apart).
+            Optional<Found> byColour = found.get(relit.get(k));
+            if (byColour.isEmpty() || !inside(byColour.get().place().center(), at.get().place())) {
+                found.set(relit.get(k), at);
+            }
         }
     }
 
@@ -499,14 +500,17 @@ public final class RunReach implements Reach {
 
     @Override
     public Optional<Found> findWithinScored(ImageTemplate picture, Rect area, BufferedImage frame) {
-        if (ShadeFit.relit(picture)) {
-            Optional<Found> byModel = relitWithin(picture, area, frame);
-            if (byModel.isPresent()) return byModel;
-        }
         ImageTemplate inArea = picture.at(area);
         try {
             MatchResult best = ImageFinder.bestMatchesNear(List.of(inArea), 0, new StillSource(frame)).getFirst();
-            return scored(best, BotSettings.current().confidence());
+            Optional<Found> byColour = scored(best, BotSettings.current().confidence());
+            if (!ShadeFit.relit(picture)) return byColour;
+            Optional<Found> byModel = relitWithin(picture, area, frame);
+            // Colour inside the model's place agrees with it: its exact place and score are kept.
+            if (byModel.isEmpty() || byColour.filter(c -> inside(c.place().center(), byModel.get().place())).isPresent()) {
+                return byColour;
+            }
+            return byModel;
         } finally {
             // A copy of its own loads its pixels anew: released after the match, as native memory.
             inArea.close();
