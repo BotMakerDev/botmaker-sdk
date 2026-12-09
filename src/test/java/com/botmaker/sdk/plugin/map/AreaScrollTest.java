@@ -152,6 +152,34 @@ class AreaScrollTest {
                 AreaScroll.grid(one(screen, List.of(), resources)), "row by row, columns across");
     }
 
+    /** The arrow keys walk the strip (2026-12-09): a grid by rows and columns, one line both ways, never past an end. */
+    @Test
+    void theArrowKeysStepThroughTheViews() throws IOException {
+        viewFiles("screens/HOME@island", new AreaSurvey.View(0, 0), new AreaSurvey.View(1, 0),
+                new AreaSurvey.View(0, 1), new AreaSurvey.View(1, 1));
+        Scrolling grid = Scrolling.of(Area.ofFrame(0, 0.25, 1, 0.75), Scroll.drag(Order.WEST, 200,
+                Duration.ofMillis(300))).axes(Axes.BOTH).views("screens/HOME@island").columns(2).rows(2);
+        AreaScroll.Viewed two = one(MapScreen.of(Setup.named("Home")).withInput("island", grid), List.of(), resources);
+        AreaSurvey.View start = new AreaSurvey.View(0, 0);
+        assertEquals(new AreaSurvey.View(1, 0), AreaScroll.step(two, start, 1, 0), "right: the next column");
+        assertEquals(new AreaSurvey.View(0, 1), AreaScroll.step(two, start, 0, 1), "down: the next row");
+        assertEquals(start, AreaScroll.step(two, start, -1, 0), "left of the first: stays");
+        assertEquals(start, AreaScroll.step(two, start, 0, -1), "above the first row: stays");
+
+        Scrolling line = Scrolling.of(Area.ofFrame(0, 0.25, 1, 0.75), Scroll.drag(Order.WEST, 200,
+                Duration.ofMillis(300))).axes(Axes.HORIZONTAL).views("screens/HOME@island").columns(2).rows(1);
+        viewFiles("screens/HOME@strip", new AreaSurvey.View(0, 0), new AreaSurvey.View(1, 0),
+                new AreaSurvey.View(2, 0));
+        AreaScroll.Viewed strip = one(MapScreen.of(Setup.named("Home")).withInput("island",
+                line.views("screens/HOME@strip").columns(3)), List.of(), resources);
+        AreaSurvey.View middle = new AreaSurvey.View(1, 0);
+        assertEquals(new AreaSurvey.View(2, 0), AreaScroll.step(strip, middle, 1, 0), "right: the next");
+        assertEquals(new AreaSurvey.View(2, 0), AreaScroll.step(strip, middle, 0, 1), "down: the next too");
+        assertEquals(new AreaSurvey.View(0, 0), AreaScroll.step(strip, middle, 0, -1), "up: the one before");
+        assertEquals(new AreaSurvey.View(2, 0), AreaScroll.step(strip, new AreaSurvey.View(2, 0), 1, 0),
+                "past the last: stays");
+    }
+
     @Test
     void aSidewaysAreaIsDrawn() throws IOException {
         viewFiles("screens/HOME@island", new AreaSurvey.View(0, 0), new AreaSurvey.View(1, 0),

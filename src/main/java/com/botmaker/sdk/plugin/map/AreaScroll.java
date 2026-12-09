@@ -20,6 +20,7 @@ import javafx.scene.control.Label;
 import javafx.scene.control.Tooltip;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
+import javafx.scene.input.KeyEvent;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.input.ScrollEvent;
 import javafx.scene.layout.FlowPane;
@@ -203,6 +204,26 @@ final class AreaScroll {
         return viewed.views().containsKey(start) ? start : grid(viewed).getFirst().getFirst();
     }
 
+    /**
+     * The view an arrow key moves to from {@code now}: in a grid, {@code across} columns along its row and {@code down}
+     * rows, the column kept as near as the row allows; in one line, either key steps along it. Never past an end.
+     */
+    static AreaSurvey.View step(Viewed viewed, AreaSurvey.View now, int across, int down) {
+        List<List<AreaSurvey.View>> lines = grid(viewed);
+        for (int line = 0; line < lines.size(); line++) {
+            int at = lines.get(line).indexOf(now);
+            if (at < 0) continue;
+            if (lines.size() == 1) {
+                List<AreaSurvey.View> only = lines.getFirst();
+                return only.get(Math.clamp(at + across + down, 0, only.size() - 1));
+            }
+            int row = Math.clamp(line + down, 0, lines.size() - 1);
+            List<AreaSurvey.View> to = lines.get(row);
+            return to.get(Math.clamp(at + (row == line ? across : 0), 0, to.size() - 1));
+        }
+        return now;
+    }
+
     /** How tall a view's thumbnail in the strip is, in panel pixels. */
     static final double THUMB = 48;
 
@@ -222,9 +243,13 @@ final class AreaScroll {
     static Views views(Viewed viewed, Box at, AreaSurvey.View first, String picked,
                        BiConsumer<Row, MouseEvent> clicked, Consumer<AreaSurvey.View> shows) {
         Map<AreaSurvey.View, Image> thumbs = new LinkedHashMap<>();
-        // Read off the FX thread: an area of many views would stall each redraw.
-        viewed.views().forEach((view, file) -> thumbs.put(view, new Image(file.toUri().toString(), 0, THUMB, true,
-                true, true)));
+        Map<AreaSurvey.View, Image> planes = new LinkedHashMap<>();
+        // Read off the FX thread, once per drawing: an area of many views would stall each redraw, and a view read
+        // again on each click left the box empty, the shot under it showing, until it came (2026-12-09).
+        viewed.views().forEach((view, file) -> {
+            thumbs.put(view, new Image(file.toUri().toString(), 0, THUMB, true, true, true));
+            planes.put(view, new Image(file.toUri().toString(), at.width(), at.height(), false, true, true));
+        });
         Pane over = new Pane();
         over.getStyleClass().add("screen-area");
         over.setLayoutX(at.x());
@@ -235,11 +260,17 @@ final class AreaScroll {
         over.setClip(new Rectangle(at.width(), at.height()));
         VBox strip = new VBox(2);
         strip.getStyleClass().add("screen-view-strip");
-        Showing showing = new Showing(viewed, at, clicked, shows, thumbs, over, strip, picked);
+        Showing showing = new Showing(viewed, at, clicked, shows, thumbs, planes, over, strip, picked);
         showing.accept(first);
         over.getProperties().put(OnPick.class, new OnPick(showing::picked));
+        // The arrow keys step through the views once the area or its strip was clicked (2026-12-09).
+        for (Node keyed : List.of(over, strip)) {
+            keyed.setFocusTraversable(true);
+            keyed.addEventFilter(MouseEvent.MOUSE_PRESSED, e -> keyed.requestFocus());
+            keyed.addEventHandler(KeyEvent.KEY_PRESSED, showing::key);
+        }
         Tooltip.install(over, new Tooltip(viewed.field() + ": one of its views; pick another in its strip under the "
-                + "shot"));
+                + "shot, or step with the arrow keys"));
         return new Views(over, strip);
     }
 
@@ -250,28 +281,55 @@ final class AreaScroll {
         private final BiConsumer<Row, MouseEvent> clicked;
         private final Consumer<AreaSurvey.View> shows;
         private final Map<AreaSurvey.View, Image> thumbs;
+        private final Map<AreaSurvey.View, Image> planes;
         private final Pane over;
         private final VBox strip;
+        /** The view's picture, one node for every view: it keeps the last view's until the next one is read. */
+        private final ImageView plane = new ImageView();
         private String picked;
         private AreaSurvey.View now;
 
         Showing(Viewed viewed, Box at, BiConsumer<Row, MouseEvent> clicked, Consumer<AreaSurvey.View> shows,
-                Map<AreaSurvey.View, Image> thumbs, Pane over, VBox strip, String picked) {
+                Map<AreaSurvey.View, Image> thumbs, Map<AreaSurvey.View, Image> planes, Pane over, VBox strip,
+                String picked) {
             this.viewed = viewed;
             this.at = at;
             this.clicked = clicked;
             this.shows = shows;
             this.thumbs = thumbs;
+            this.planes = planes;
             this.over = over;
             this.strip = strip;
             this.picked = picked;
+        }
+
+        /** An arrow key: the view it steps to shown, the key kept from scrolling the panel. */
+        void key(KeyEvent key) {
+            int across = switch (key.getCode()) {
+                case LEFT -> -1;
+                case RIGHT -> 1;
+                default -> 0;
+            };
+            int down = switch (key.getCode()) {
+                case UP -> -1;
+                case DOWN -> 1;
+                default -> 0;
+            };
+            if (across == 0 && down == 0) return;
+            key.consume();
+            AreaSurvey.View then = step(viewed, now, across, down);
+            if (!then.equals(now)) accept(then);
         }
 
         @Override
         public void accept(AreaSurvey.View view) {
             now = view;
             shows.accept(view);
-            over.getChildren().setAll(viewPlane(viewed, view, at, picked, clicked));
+            show(planes.get(view), view);
+            List<Node> drawn = new ArrayList<>();
+            drawn.add(plane);
+            drawn.addAll(viewBoxes(viewed, view, at, picked, clicked));
+            over.getChildren().setAll(drawn);
             Label head = new Label(viewed.field() + ": its views, the one shown outlined");
             head.getStyleClass().add("screen-shot-missing-title");
             strip.getChildren().setAll(head);
@@ -285,6 +343,18 @@ final class AreaScroll {
             }
         }
 
+        /** {@code image}, {@code view}'s, on the plane once read; until then the plane keeps what it shows. */
+        private void show(Image image, AreaSurvey.View view) {
+            if (image == null) return;
+            if (image.getProgress() >= 1 || image.isError()) {
+                plane.setImage(image);
+                return;
+            }
+            image.progressProperty().addListener((seen, before, done) -> {
+                if (done.doubleValue() >= 1 && view.equals(now)) plane.setImage(image);
+            });
+        }
+
         /** The part whose field is {@code field} picked since: its view shown when it is another. */
         void picked(String field) {
             picked = field;
@@ -293,13 +363,10 @@ final class AreaScroll {
         }
     }
 
-    /** {@code view} of {@code viewed} drawn at {@code at}'s size, its parts boxed. */
-    private static List<Node> viewPlane(Viewed viewed, AreaSurvey.View view, Box at, String picked,
+    /** {@code view}'s parts boxed at {@code at}'s size, over its picture. */
+    private static List<Node> viewBoxes(Viewed viewed, AreaSurvey.View view, Box at, String picked,
                                         BiConsumer<Row, MouseEvent> clicked) {
         List<Node> plane = new ArrayList<>();
-        Path file = viewed.views().get(view);
-        if (file != null) plane.add(new ImageView(new Image(file.toUri().toString(), at.width(), at.height(), false,
-                true, true)));
         for (Placed part : viewed.parts().getOrDefault(view, List.of())) {
             Rect2D drawnAt = part.boxIn(at.width(), at.height());
             Rectangle box = new Rectangle(drawnAt.x(), drawnAt.y(), drawnAt.width(), drawnAt.height());
