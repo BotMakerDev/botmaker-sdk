@@ -36,7 +36,10 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 - **An area's views step by the arrow keys, and switch at once** (2026-12-09): on 🗺's board, once an area surveyed
   as views or its strip is clicked, the arrow keys step through its views (a grid by rows and columns, one line
   either way, `AreaScroll.step`). Each view's picture is read once per drawing and the last one stays shown until the
-  next is read; before, every click read it again, and the shot under the box showed meanwhile.
+  next is read; before, every click read it again, and the shot under the box showed meanwhile. The keys hold past a
+  click on the card (whose press gives focus to the board's scroller, so the area takes it on the release) and past the
+  board's own redraws (`ScreenCanvas` keeps which area had them); an arrow with Shift, Ctrl or Alt is left alone, and
+  up or down in a ragged grid keeps the column.
 - **A bot's older shades read again** (2026-12-09): a button's shade written `new Shade(…)` with seven arguments, as
   every bot wrote one before relit shades, is a shape of its own, so `shades()` stays editable and `learn_shade`
   writes into it instead of answering that the project has no shades value.

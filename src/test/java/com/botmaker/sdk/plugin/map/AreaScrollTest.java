@@ -166,6 +166,13 @@ class AreaScrollTest {
         assertEquals(start, AreaScroll.step(two, start, -1, 0), "left of the first: stays");
         assertEquals(start, AreaScroll.step(two, start, 0, -1), "above the first row: stays");
 
+        viewFiles("screens/HOME@ragged", new AreaSurvey.View(0, 0), new AreaSurvey.View(1, 0),
+                new AreaSurvey.View(2, 0), new AreaSurvey.View(0, 1), new AreaSurvey.View(2, 1));
+        AreaScroll.Viewed ragged = one(MapScreen.of(Setup.named("Home")).withInput("island",
+                grid.views("screens/HOME@ragged").columns(3)), List.of(), resources);
+        assertEquals(new AreaSurvey.View(2, 0), AreaScroll.step(ragged, new AreaSurvey.View(2, 1), 0, -1),
+                "up from a row missing a column: the same column, not the same place in the row");
+
         Scrolling line = Scrolling.of(Area.ofFrame(0, 0.25, 1, 0.75), Scroll.drag(Order.WEST, 200,
                 Duration.ofMillis(300))).axes(Axes.HORIZONTAL).views("screens/HOME@island").columns(2).rows(1);
         viewFiles("screens/HOME@strip", new AreaSurvey.View(0, 0), new AreaSurvey.View(1, 0),

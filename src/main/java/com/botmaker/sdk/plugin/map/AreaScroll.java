@@ -13,9 +13,12 @@ import com.botmaker.sdk.plugin.assist.MapAudit.Audit;
 import com.botmaker.sdk.plugin.assist.MapAudit.Spot;
 import com.botmaker.sdk.plugin.map.ScreenCanvas.Box;
 import com.botmaker.sdk.plugin.map.ScreenCards.Row;
+import javafx.beans.value.ChangeListener;
+import javafx.beans.value.ObservableValue;
 import javafx.geometry.Pos;
 import javafx.scene.Group;
 import javafx.scene.Node;
+import javafx.scene.Scene;
 import javafx.scene.control.Label;
 import javafx.scene.control.Tooltip;
 import javafx.scene.image.Image;
@@ -219,7 +222,9 @@ final class AreaScroll {
             }
             int row = Math.clamp(line + down, 0, lines.size() - 1);
             List<AreaSurvey.View> to = lines.get(row);
-            return to.get(Math.clamp(at + (row == line ? across : 0), 0, to.size() - 1));
+            if (row == line) return to.get(Math.clamp(at + across, 0, to.size() - 1));
+            // A row of other columns (a ragged grid): the view nearest the column left.
+            return to.stream().min(Comparator.comparingInt(v -> Math.abs(v.column() - now.column()))).orElse(now);
         }
         return now;
     }
@@ -238,10 +243,12 @@ final class AreaScroll {
      * each of its parts boxed and handed to {@code clicked} on a click, the part whose field is {@code picked} drawn
      * picked; and its strip, a thumbnail per view, the shown one outlined, a dot on each view holding parts. A
      * thumbnail clicked shows its view, and so does a part of another view picked later ({@link #repick}); each view
-     * shown is handed to {@code shows}, so a redraw keeps it.
+     * shown is handed to {@code shows}, so a redraw keeps it. The arrow keys step through the views once either was
+     * clicked; {@code keys} hears whether they hold the keys, and {@code hadKeys} gives them back after a redraw.
      */
     static Views views(Viewed viewed, Box at, AreaSurvey.View first, String picked,
-                       BiConsumer<Row, MouseEvent> clicked, Consumer<AreaSurvey.View> shows) {
+                       BiConsumer<Row, MouseEvent> clicked, Consumer<AreaSurvey.View> shows, boolean hadKeys,
+                       Consumer<Boolean> keys) {
         Map<AreaSurvey.View, Image> thumbs = new LinkedHashMap<>();
         Map<AreaSurvey.View, Image> planes = new LinkedHashMap<>();
         // Read off the FX thread, once per drawing: an area of many views would stall each redraw, and a view read
@@ -263,11 +270,28 @@ final class AreaScroll {
         Showing showing = new Showing(viewed, at, clicked, shows, thumbs, planes, over, strip, picked);
         showing.accept(first);
         over.getProperties().put(OnPick.class, new OnPick(showing::picked));
-        // The arrow keys step through the views once the area or its strip was clicked (2026-12-09).
+        // The arrow keys step through the views once the area or its strip was clicked (2026-12-09). Focus is taken on
+        // the release: the card's press hands it to the board's scroller after any filter here, so a press lost it.
+        // The board redraws on its own (an audit, a reload), each time with new nodes: whether the keys were here is
+        // handed to {@code keys}, and an area that had them takes them back once drawn again.
         for (Node keyed : List.of(over, strip)) {
             keyed.setFocusTraversable(true);
-            keyed.addEventFilter(MouseEvent.MOUSE_PRESSED, e -> keyed.requestFocus());
+            keyed.addEventFilter(MouseEvent.MOUSE_RELEASED, e -> keyed.requestFocus());
             keyed.addEventHandler(KeyEvent.KEY_PRESSED, showing::key);
+            keyed.focusedProperty().addListener((seen, was, is) -> {
+                // Lost to a redraw, the node gone from the scene: the new one takes them back, so nothing changes.
+                if (is || keyed.getScene() != null) keys.accept(is);
+            });
+        }
+        if (hadKeys) {
+            over.sceneProperty().addListener(new ChangeListener<>() {
+                @Override
+                public void changed(ObservableValue<? extends Scene> seen, Scene before, Scene now) {
+                    if (now == null) return;
+                    seen.removeListener(this);
+                    over.requestFocus();
+                }
+            });
         }
         Tooltip.install(over, new Tooltip(viewed.field() + ": one of its views; pick another in its strip under the "
                 + "shot, or step with the arrow keys"));
@@ -305,6 +329,7 @@ final class AreaScroll {
 
         /** An arrow key: the view it steps to shown, the key kept from scrolling the panel. */
         void key(KeyEvent key) {
+            if (key.isShortcutDown() || key.isAltDown() || key.isShiftDown()) return;
             int across = switch (key.getCode()) {
                 case LEFT -> -1;
                 case RIGHT -> 1;
@@ -350,8 +375,14 @@ final class AreaScroll {
                 plane.setImage(image);
                 return;
             }
-            image.progressProperty().addListener((seen, before, done) -> {
-                if (done.doubleValue() >= 1 && view.equals(now)) plane.setImage(image);
+            // Once, however many times the view is stepped onto while it loads.
+            image.progressProperty().addListener(new ChangeListener<>() {
+                @Override
+                public void changed(ObservableValue<? extends Number> seen, Number before, Number done) {
+                    if (done.doubleValue() < 1) return;
+                    seen.removeListener(this);
+                    if (view.equals(now)) plane.setImage(image);
+                }
             });
         }
 

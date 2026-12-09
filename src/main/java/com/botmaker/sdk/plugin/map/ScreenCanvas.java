@@ -183,6 +183,8 @@ final class ScreenCanvas {
     private final Set<Layer> hidden = new HashSet<>();
     /** The view each area surveyed as views shows, by screen and field ({@code HOME/island}), kept across redraws. */
     private final Map<String, AreaSurvey.View> shownViews = new HashMap<>();
+    /** The area whose views the arrow keys step through ({@code HOME/island}), kept across redraws; null when none. */
+    private String keyedArea;
     private List<Card> cards = List.of();
     private List<Link> links = List.of();
     private String root;
@@ -1120,7 +1122,8 @@ final class ScreenCanvas {
                 AreaScroll.Views views = AreaScroll.views(area, areaBox,
                         AreaScroll.shown(area, shownViews.containsKey(key) ? null : picked, shownViews.get(key)),
                         picked, clicked,
-                        view -> shownViews.put(key, view));
+                        view -> shownViews.put(key, view), key.equals(keyedArea),
+                        keyed -> keyedArea = keyed ? key : key.equals(keyedArea) ? null : keyedArea);
                 boxes.getChildren().add(onLayer(views.over(), new Own()));
                 viewStrips.add(views.strip());
             }
