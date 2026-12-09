@@ -783,12 +783,14 @@ public final class ScreenGraph {
     /**
      * Whether {@code constant} has nothing cut on it: no input and no way back. A popup is never so: the game opens
      * it, and its default way back (the usual close button) is its way out. Nor is a start screen: the screen
-     * after it follows on its own.
+     * after it follows on its own. Nor a screen showing a group's parts, nor a band said all cut that the next screen
+     * follows on its own (Logging in): neither has an input of its own to cut.
      */
     public boolean noneCut(String constant) {
         MapScreen screen = screens.get(constant);
-        return fields(constant).isEmpty()
-                && (screen == null || wayBack(constant) == null && !screen.isPopup() && !screen.isStart());
+        return fields(constant).isEmpty() && (screen == null || wayBack(constant) == null && !screen.isPopup()
+                && !screen.isStart() && screen.groupConstants().isEmpty()
+                && !(screen.setup().isAllCut() && !followers(constant).isEmpty()));
     }
 
     /**

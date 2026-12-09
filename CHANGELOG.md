@@ -19,6 +19,9 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **A screen with no input of its own can finish Discovery** (2026-12-09): a band the next screen follows on its own
+  (a "Logging in…" over the title), once `write_notes allCut`, and a tab whose only inputs are its group's, no longer
+  owe "no input cut yet" for ever.
 - **A learned shade with a wrong meaning can be forgotten** (2026-12-09): `edit_map forget_shade state` takes every
   learned shade meaning that state out of the bot's shades, so a bright look kept as a blocking state (and refused by
   every walk) is a version of its button again. 🗺's screen panel now lists the kept shades the game shows, each with

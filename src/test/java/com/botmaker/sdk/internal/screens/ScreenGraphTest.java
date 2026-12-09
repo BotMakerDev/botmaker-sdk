@@ -747,6 +747,17 @@ class ScreenGraphTest {
     }
 
     @Test
+    void aBandTheNextScreenFollowsIsDoneOnceSaidAllCut() {
+        Map<String, MapScreen> screens = loading();
+        assertTrue(ScreenGraph.of(screens).noneCut("ENTERING"), "not said all cut: something may be left to cut");
+        screens.put("ENTERING", screens.get("ENTERING").setup(Setup::allCut));
+        ScreenGraph graph = ScreenGraph.of(screens);
+        assertFalse(graph.noneCut("ENTERING"), "Battle follows it on its own: it shows no input");
+        assertTrue(graph.done("ENTERING"));
+        assertTrue(graph.owed().stream().noneMatch(o -> o.startsWith("Entering battle: no input")));
+    }
+
+    @Test
     void aWayOnItsOwnIsAnEdgeWithNoInputAndNoWayBack() {
         ScreenGraph graph = ScreenGraph.of(loading());
         ScreenGraph.Edge own = new ScreenGraph.Edge("LOADING", "HOME", null, null, false);
