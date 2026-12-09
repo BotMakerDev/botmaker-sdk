@@ -619,9 +619,11 @@ public final class Versions {
     public static String unlearn(StudioServices services, Shade shade) {
         List<Shade> learned = new ArrayList<>(Frames.shades(services));
         if (!learned.remove(shade)) return ScreenEdits.NOT_WRITTEN + "that shade is learned no more.";
-        return Frames.writeShades(services, learned).map(why -> ScreenEdits.NOT_WRITTEN + why)
-                .orElse("Forgot: a button shown " + shade.kind().displayName() + " is no longer "
-                        + BotStates.label(shade.state()) + ".");
+        String forgot = shade.kind() == Shade.Kind.RELIT
+                ? "Forgot: " + RelitProposals.label(shade, s -> s) + "; a run finds them by colour only."
+                : "Forgot: a button shown " + shade.kind().displayName() + " is no longer "
+                        + BotStates.label(shade.state()) + ".";
+        return Frames.writeShades(services, learned).map(why -> ScreenEdits.NOT_WRITTEN + why).orElse(forgot);
     }
 
     /** Reads {@code resources}' sightings from their file now, off the FX thread, so {@link #learn} finds them read. */

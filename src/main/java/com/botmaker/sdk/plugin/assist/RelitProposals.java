@@ -31,9 +31,11 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.StringJoiner;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.function.UnaryOperator;
 
 /**
  * A relit shade proposed and learned (2026-12-09, spec {@code 2026-12-08-relit-shade-design.md}): on a screen whose
@@ -42,7 +44,7 @@ import java.util.concurrent.TimeoutException;
  * {@code edit_map learn_shade} writes {@code Shade.relit(Screens.HOME)}, or adds the screen to the relit shade the bot
  * has. No state is asked: a relit shade changes no button's meaning.
  */
-final class RelitProposals {
+public final class RelitProposals {
 
     /** What a relit proposal's id starts with, {@code relit-home}. */
     static final String PREFIX = "relit-";
@@ -71,6 +73,22 @@ final class RelitProposals {
             return Optional.empty();
         }
         return Optional.of(typed.substring(PREFIX.length()).toUpperCase(Locale.ROOT));
+    }
+
+    /** The bot's relit shades, for 🗺 Screens. On the FX thread. */
+    public static List<Shade> kept(StudioServices services) {
+        return Frames.shades(services).stream().filter(s -> s.kind() == Shade.Kind.RELIT).toList();
+    }
+
+    /**
+     * A relit shade as 🗺 Screens lists it, {@code relit on Home, Character}: each screen by the name {@code shown}
+     * gives its constant.
+     */
+    public static String label(Shade shade, UnaryOperator<String> shown) {
+        if (shade.screens().isEmpty()) return "relit on no screen";
+        StringJoiner on = new StringJoiner(", ", "relit on ", "");
+        for (Screen screen : shade.screens()) on.add(shown.apply(screen.toString()));
+        return on.toString();
     }
 
     /** Whether a relit shade of {@code shades} names the screen constant {@code screen}. */

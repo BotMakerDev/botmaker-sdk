@@ -46,6 +46,25 @@ game's, plays where it is placed with the device's own look.
   `PRESS_MS` of it — the pointer is run-wide (`ShadeFit.pointer`, reset when a run takes its shades), set by the map's
   presses, drags and scrolls only. Tint shades also match the cut tinted (`ShadeFit.tinted`; cuts and copies kept by
   file stamp, 512 at most) where the plain cut finds nothing. No shade: no computed version.
+- **A re-lit screen** (2026-12-09, spec `2026-12-08-relit-shade-design.md`): where the game re-lights whole screens
+  (Home's night), `Shade.relit(Screens.HOME, …)` (`Shade.Kind.RELIT`, `screens()`) names them. On those screens only,
+  and only after colour misses, a picture (its markers but the absent ones, its inputs' usual pictures and its marks', never a button's other looks,
+  which the model would not tell apart:
+  `ShadeFit.relitPictures`, `ShadeFit.relit(ImageTemplate)`) is looked for by DINOv2-small (`internal/vision/Relit`
+  over `Features`, run by ONNX Runtime; the seam is `Patches`): the frame's patch vectors once per frame at 518 px
+  wide, the picture's patch grid slid over them, the best places confirmed by the image vector at 224×224, a place
+  clearing `OBJECT_SCORE` 0.61, the nearest to where the picture sits winning among those within 0.02 of the best.
+  An area's view is picked the same way when colour picks none (`Relit.view`, a lead of `VIEW_LEAD` 0.07). Both
+  values were calibrated on 45 frames of a whole day and night (`Relit`'s javadoc gives the margins). When no screen's
+  markers show by colour, relit screens' markers are tried relit (`Markers.onEachRelit`, `ScreenWalk.whereOn`'s last
+  stage). The trace says `relit <picture> <score> <ms> ms` once per find. The model
+  (`onnx-community/dinov2-small`, revision `8b1f705a…`, `onnx/model_int8.onnx`, 24 446 700 bytes, sha256 pinned in
+  `FeatureModel` only) is fetched into `UserDirs.cache()/models/dinov2-small/<revision>/`, never into a bot, by
+  `learn_shade` and by `GameReady` before a run whose bot holds a relit shade; without it a run goes on by colour and
+  says so once. `which_screen` proposes `relit-<screen>` when two or more pictures colour missed near their cut are
+  found by the model (`plugin/assist/RelitProposals`, at most eight tried, none under a popup); `edit_map learn_shade
+  fit relit-home` writes the shade, or adds the screen to the one the bot has. 🗺's *How buttons answer* lists it,
+  `relit on Home, Character`, with ✕ to forget it.
 - **A version computed by geometry** (2026-11-02): `Shade.Kind` `GLOW`, `SCALE`, `SHIFT` (`Shade.moves()`) are told
   by the match, not its pixels' colour (`ShadeFit.moved`): a glow by `ShadeFit.ring` (the ring `geometry.ring` wide
   against the band beyond, matched to the shade's offset), a scale by the match's size against the cut's, a shift by

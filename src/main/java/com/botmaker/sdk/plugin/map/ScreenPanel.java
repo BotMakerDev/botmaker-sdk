@@ -28,6 +28,7 @@ import com.botmaker.sdk.plugin.assist.MapAudit;
 import com.botmaker.sdk.plugin.assist.MapAudit.Audit;
 import com.botmaker.sdk.plugin.assist.MapAudit.Spot;
 import com.botmaker.sdk.plugin.assist.MapAudit.Where;
+import com.botmaker.sdk.plugin.assist.RelitProposals;
 import com.botmaker.sdk.plugin.assist.ScreenDesk;
 import com.botmaker.sdk.plugin.assist.ScreenEdits;
 import com.botmaker.sdk.plugin.assist.ServesProposal;
@@ -725,6 +726,17 @@ final class ScreenPanel {
             forget.setDisable(busy);
             all.add(line(swatches(shade), new Label(Interactions.label(shade.cause()) + " · "
                     + shade.kind().displayName() + " · kept, Normal"), forget));
+        }
+        // A relit shade is no button's answer, but where a run asks the picture model: the user may forget it here.
+        for (Shade shade : RelitProposals.kept(services)) {
+            Button forget = action("✕", "Forget this shade: a run finds these screens' pictures by colour only",
+                    () -> run("Forgetting…", constant, () -> FxCall.call(() -> Versions.unlearn(services, shade))));
+            forget.setDisable(busy);
+            Label what = new Label("The game · " + RelitProposals.label(shade, graph::shown) + " · kept");
+            what.setWrapText(true);
+            what.setTooltip(new Tooltip("On these screens a picture its colour misses is looked for by the picture "
+                    + "model (DINOv2), by what it shows: the game re-lights them, as Home at night."));
+            all.add(line(new Label("☾"), what, forget));
         }
         return all;
     }

@@ -30,6 +30,9 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 - **The picture model kept in the user's cache** (2026-12-09): DINOv2-small int8 is pinned by size and sha256 and
   fetched into `<cache>/models/dinov2-small/<revision>/`, one download at a time, a bad one deleted; never in a bot.
   A run without it says so once and goes on with colour alone.
+- **🗺 lists relit shades** (2026-12-09): *How buttons answer* shows each as `relit on Home, Character`, with ✕ to
+  forget it; a run then finds those screens' pictures by colour only. `docs/architecture/screens.md` says where the
+  model runs, its pin and cache folder, and the calibrated scores.
 - **which_screen proposes a relit shade** (2026-12-09): on a screen whose markers show, when the picture model finds
   two or more of its pictures colour missed near their place, it says `edit_map learn_shade fit relit-<screen>`, which
   writes `Shade.relit(Screens.HOME)` (or adds the screen to the bot's relit shade) and starts the model's download. No

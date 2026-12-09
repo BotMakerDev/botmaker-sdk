@@ -20,6 +20,7 @@ import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import static com.botmaker.sdk.internal.screens.RelitRunTest.noise;
@@ -95,6 +96,15 @@ class RelitProposalTest {
         List<Shade> more = RelitProposals.learned(twice, "CHARACTER");
         assertEquals(List.of(dim, Shade.relit(BotConstants.screen("HOME"), BotConstants.screen("CHARACTER"))), more,
                 "a second screen joins the relit shade the bot has");
+    }
+
+    @Test
+    void aRelitShadeIsListedByItsScreensNames() {
+        Shade relit = Shade.relit(BotConstants.screen("HOME"), BotConstants.screen("CHARACTER"));
+        Map<String, String> names = Map.of("HOME", "Home", "CHARACTER", "Character");
+
+        assertEquals("relit on Home, Character", RelitProposals.label(relit, names::get));
+        assertEquals("relit on no screen", RelitProposals.label(Shade.relit(), names::get));
     }
 
     @Test
