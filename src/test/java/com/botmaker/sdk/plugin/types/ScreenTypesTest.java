@@ -382,6 +382,14 @@ class ScreenTypesTest {
         Button twice = Button.of(settings).gesture(Gesture.DOUBLE).tried();
         assertEquals(twice, roundTrip(ScreenTypes.BUTTON_WORDS_SHAPE, twice));
         assertNull(Button.of(settings).gesture(Gesture.RIGHT).hold(), "only a hold lasts a time");
+        // Words that are a parameter's value as the run reads it (2026-12-09).
+        Caption account = Caption.saying(new ScreenTypes.NamedParameter("Choice::login"),
+                MapFixtures.area(0, 1, 10, 6));
+        assertEquals(account, roundTrip(ScreenTypes.CAPTION_SAYING_SHAPE, account));
+        assertFalse(ScreenTypes.CAPTION_SHAPE.rebuilds(account), "a saying caption is no caption of fixed words");
+        assertFalse(ScreenTypes.CAPTION_SAYING_SHAPE.rebuilds(settings), "nor fixed words one saying a parameter");
+        Button pick = Button.of(account);
+        assertEquals(pick, roundTrip(ScreenTypes.BUTTON_WORDS_SHAPE, pick));
     }
 
     @Test

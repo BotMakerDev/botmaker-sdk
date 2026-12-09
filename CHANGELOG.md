@@ -19,6 +19,10 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **Words that are a parameter's value** (2026-12-09): `Caption.saying(GoogleAccount::login, area)` reads the area
+  and matches the line showing the run's value of the parameter, so `Button.of(caption)` presses the row of a list
+  that names the dealt account, with no picture of the row and no app tree. With no value dealt nothing is pressed.
+  Such words tell no screen: `Mark.of` refuses them.
 - **A called bot plays where its caller plays** (2026-12-09): the place pool is `lentToCalls()`, so a bot a run calls
   is dealt the caller's place, never its own reference device.
 - **The sample bot's called bot names its version** (2026-12-09): `CalledBot.from("g:a:v")`, the form bot-api's

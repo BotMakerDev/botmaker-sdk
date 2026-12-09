@@ -41,6 +41,7 @@ import com.botmaker.sdk.api.screens.Tree;
 import com.botmaker.sdk.api.text.DigitSet;
 import com.botmaker.sdk.api.text.Text;
 import com.botmaker.sdk.api.text.TextResult;
+import com.botmaker.sdk.api.text.Words;
 import com.botmaker.sdk.api.vision.ImageTemplate;
 import com.botmaker.sdk.internal.ocr.LineMatch;
 import com.botmaker.sdk.internal.ocr.OcrEngine;
@@ -275,16 +276,33 @@ public interface Reach {
     private static Optional<Rect> located(Caption caption, BufferedImage frame,
                                           Function<BufferedImage, List<TextResult>> read,
                                           BiFunction<ImageTemplate, BufferedImage, Optional<Rect>> find) {
-        if (caption == null || caption.words() == null || caption.in() == null) return Optional.empty();
+        if (caption == null || caption.in() == null) return Optional.empty();
+        Optional<String> words = wordsOf(caption);
+        if (words.isEmpty()) return Optional.empty();
         Optional<Rect> area = onFrame(caption.in(), frame, find);
         if (area.isEmpty()) return Optional.empty();
         Rect z = area.get();
         for (TextResult line : read.apply(frame.getSubimage(z.x(), z.y(), z.width(), z.height()))) {
-            if (!LineMatch.same(line.text(), caption.words().text())) continue;
+            if (!LineMatch.same(line.text(), words.get())) continue;
             Rect b = line.bounds();
             return Optional.of(new Rect(b.x() + z.x(), b.y() + z.y(), b.width(), b.height()));
         }
         return Optional.empty();
+    }
+
+    /**
+     * The words {@code caption} is found by: its own, or its parameter's value as this run reads it (2026-12-09); empty
+     * when it has none, its parameter holds nothing or cannot be read here.
+     */
+    static Optional<String> wordsOf(Caption caption) {
+        if (!caption.isSaying()) return Optional.ofNullable(caption.words()).map(Words::text);
+        @SuppressWarnings("unchecked")
+        Params.Of<Object, Object> parameter = (Params.Of<Object, Object>) caption.says();
+        try {
+            return Optional.ofNullable(Params.get(parameter)).map(String::valueOf).filter(value -> !value.isBlank());
+        } catch (RuntimeException unread) {
+            return Optional.empty();
+        }
     }
 
     /** Where {@code area} is on {@code frame}, its anchor found there by this reach; empty when it is not shown. */

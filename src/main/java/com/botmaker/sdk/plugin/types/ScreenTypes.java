@@ -95,7 +95,7 @@ public final class ScreenTypes implements TypeHolder {
                 BUTTON_BESIDE_SHAPE, BUTTON_ELEMENT_SHAPE, GRID_SHAPE, PLACE_ABOVE_SHAPE, PLACE_ABOVE_WORDS_SHAPE,
                 PLACE_BELOW_SHAPE, PLACE_BELOW_WORDS_SHAPE, PLACE_LEFT_OF_SHAPE, PLACE_LEFT_OF_WORDS_SHAPE, PLACE_RIGHT_OF_SHAPE,
                 PLACE_RIGHT_OF_WORDS_SHAPE, PLACE_NEAREST_SHAPE, PLACE_NEAREST_WORDS_SHAPE, PLACE_BETWEEN_SHAPE,
-                PLACE_BETWEEN_WORDS_SHAPE, BUTTON_CYCLING_SHAPE, TEXT_FIELD_SHAPE, TEXT_FIELD_WORDS_SHAPE, TEXT_FIELD_BESIDE_SHAPE, HOTKEY_KEY_SHAPE, HOTKEY_COMBO_SHAPE, CUSTOM_SHAPE, CAPTION_SHAPE,
+                PLACE_BETWEEN_WORDS_SHAPE, BUTTON_CYCLING_SHAPE, TEXT_FIELD_SHAPE, TEXT_FIELD_WORDS_SHAPE, TEXT_FIELD_BESIDE_SHAPE, HOTKEY_KEY_SHAPE, HOTKEY_COMBO_SHAPE, CUSTOM_SHAPE, CAPTION_SHAPE, CAPTION_SAYING_SHAPE,
                 READOUT_TEXT_SHAPE, READOUT_DIGITS_SHAPE, READOUT_ELEMENT_SHAPE, READOUT_CHECKED_SHAPE, READOUT_EACH_SHAPE, SHAPE_FIELD_SHAPE, MARK_PICTURE_SHAPE, MARK_TEXT_SHAPE,
                 MARK_ELEMENT_SHAPE, BUTTON_WORDS_SHAPE, STRIP_SHAPE, SCROLLING_SHAPE, INSIDE_ELEMENT_SHAPE,
                 INSIDE_PICTURE_SHAPE, INSIDE_ELEMENT_SIZED_SHAPE, INSIDE_PICTURE_SIZED_SHAPE, AREA_FRAME_SHAPE,
@@ -139,6 +139,8 @@ public final class ScreenTypes implements TypeHolder {
                 when -> when.parameter() instanceof NamedParameter(String source) ? source : "");
         static final Held<SignedInCheck, String> SIGNED_IN_EMAIL = Held.as(String.class,
                 check -> check.email() instanceof NamedParameter(String source) ? source : "");
+        static final Held<Caption, String> CAPTION_SAYS = Held.as(String.class,
+                caption -> caption.says() instanceof NamedParameter(String source) ? source : "");
         static final Held<Readout, String> READOUT_FACT = Held.as(String.class,
                 readout -> factOf(readout).isEmpty() ? null : factOf(readout));
         static final Held<ShapeField, String> SHAPE_COMPONENT = Held.as(String.class,
@@ -397,7 +399,17 @@ public final class ScreenTypes implements TypeHolder {
             .<Params.Of>with(Custom::spends, Parts.INPUT_SPENDS.part(ScreenTypes::fact));
 
     /** {@code Caption.of(Words, Area)}: words a screen shows, one of the bot's {@code Texts}, read in an area. */
-    public static final DeclaredCall<Caption> CAPTION_SHAPE = ComponentType.part(Caption.class).writtenAs(Caption::of);
+    public static final DeclaredCall<Caption> CAPTION_SHAPE = ComponentType.part(Caption.class).writtenAs(Caption::of)
+            .when(caption -> !caption.isSaying());
+
+    /**
+     * {@code Caption.saying(GoogleAccount::login, Area)} (2026-12-09): words that are a parameter's value as the run
+     * reads it, the parameter crossing as the method reference it is written as.
+     */
+    public static final DeclaredCall<Caption> CAPTION_SAYING_SHAPE = ComponentType.part(Caption.class)
+            .<Params.Of, Area, Caption>writtenAs(Caption::saying, Parts.CAPTION_SAYS.part(ScreenTypes::parameter),
+                    Caption::in)
+            .when(Caption::isSaying);
 
     /**
      * {@code Readout.text(Area)}, then {@code .subject()} when it names which one its screen shows, and {@code
@@ -832,6 +844,12 @@ public final class ScreenTypes implements TypeHolder {
         @Override
         public Object apply(Object group) {
             throw new UnsupportedOperationException(source + " is only its name here");
+        }
+
+        /** The method reference as it is written, {@code Choice::login}. */
+        @Override
+        public String toString() {
+            return source;
         }
     }
 

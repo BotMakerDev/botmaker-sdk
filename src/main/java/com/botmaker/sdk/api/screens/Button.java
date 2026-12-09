@@ -97,6 +97,10 @@ public record Button(Finder by, Traits traits, List<Look> looks, boolean repeats
         traits = traits == null ? Traits.NONE : traits;
         looks = looks == null ? List.of() : List.copyOf(looks);
         unlike = unlike == null ? List.of() : List.copyOf(unlike);
+        // Words saying a parameter change from run to run: they tell no screen, shown or not (2026-12-09).
+        if ((isMarking || isAbsent) && by instanceof Finder.Words(Caption caption) && caption.isSaying()) {
+            throw new IllegalArgumentException("Words saying a parameter change from run to run: they tell no screen");
+        }
         // A look-alike that is one of its own looks would hold every spot it matches: the button never found.
         if (!unlike.isEmpty()) {
             List<String> own = new ArrayList<>(looks.stream().map(look -> look.picture().id()).toList());

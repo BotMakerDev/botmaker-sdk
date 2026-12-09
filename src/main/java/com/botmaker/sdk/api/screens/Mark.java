@@ -37,6 +37,9 @@ public record Mark(Finder by, boolean isAbsent) implements ScreenPart {
     /** {@code caption}'s words, read in their area while the game shows the screen. */
     public static Mark of(Caption caption) {
         if (caption == null) throw new IllegalArgumentException("A mark of words needs the caption");
+        if (caption.isSaying()) {
+            throw new IllegalArgumentException("Words saying a parameter change from run to run: they tell no screen");
+        }
         return new Mark(new Finder.Words(caption), false);
     }
 
