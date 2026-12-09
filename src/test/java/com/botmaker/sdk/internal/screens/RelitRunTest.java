@@ -235,14 +235,16 @@ public class RelitRunTest {
     }
 
     @Test
-    void aWalksMarkerPollIsColourOnly() throws IOException {
+    void aWalksMarkerPollFindsARelitPictureAtNight() throws IOException {
         ImageTemplate chest = chest();
         ShadeFit.use(Shades.of(Shade.relit(new Home(chest, map()))));
         MeanColour model = new MeanColour();
         RunReach reach = new RunReach(() -> Optional.of(model));
+        BufferedImage frame = night(CHEST, 110, 20, 15, 15);
 
-        assertTrue(reach.findEach(List.of(chest), night(CHEST, 110, 20, 15, 15)).getFirst().isEmpty());
-        assertEquals(0, model.runs.get(), "a close button pressed is one colour sees");
+        assertTrue(reach.findEach(List.of(chest), frame).getFirst().isPresent());
+        assertTrue(reach.findEachNear(List.of(chest), frame).getFirst().isPresent());
+        assertEquals(1, model.frames.get(), "the model runs once on the frame for every look");
     }
 
     @Test
@@ -274,7 +276,7 @@ public class RelitRunTest {
     }
 
     @Test
-    void aColourHitNeverRunsTheModel() throws IOException {
+    void aRelitPictureIsLookedForByTheModelFirst() throws IOException {
         BufferedImage look = noise(84, 84, 200, 30, 20, 50, 1);
         ImageTemplate chest = picture("chest", look, CHEST);
         Home home = new Home(chest, map());
@@ -286,7 +288,9 @@ public class RelitRunTest {
 
         assertTrue(reach.find(chest, frame).isPresent());
         assertTrue(reach.findEachScored(List.of(chest), frame).getFirst().isPresent());
-        assertEquals(0, model.runs.get());
+        assertTrue(reach.findEach(List.of(chest), frame).getFirst().isPresent());
+        assertTrue(reach.findEachNear(List.of(chest), frame).getFirst().isPresent());
+        assertTrue(model.runs.get() > 0, "a relit screen's picture is the model's first, even where colour sees it");
     }
 
     @Test

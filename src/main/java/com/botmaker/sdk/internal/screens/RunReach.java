@@ -63,7 +63,7 @@ public final class RunReach implements Reach {
     /** The tree read for the last frame an element was looked for on. */
     private final FrameTree trees = new FrameTree();
 
-    /** The picture model, when it is kept and loads: asked only for a relit screen's picture colour missed. */
+    /** The picture model, when it is kept and loads: asked first, and only, for a relit screen's pictures. */
     private final Supplier<Optional<Patches>> model;
 
     /** A run's reach, the picture model the one kept in the user's cache ({@link FeatureModel}). */
@@ -118,20 +118,25 @@ public final class RunReach implements Reach {
 
     @Override
     public Optional<Rect> find(ImageTemplate picture, BufferedImage frame) {
+        if (ShadeFit.relit(picture)) {
+            Optional<Found> byModel = relitEach(List.of(picture), frame).getFirst();
+            if (byModel.isPresent()) return byModel.map(Found::place);
+        }
         MatchResult best = ImageFinder.bestMatch(picture, new StillSource(frame));
-        if (best.isFound() && best.confidence() >= BotSettings.current().confidence()) return Optional.of(best.rect());
-        return relitEach(List.of(picture), frame).getFirst().map(Found::place);
+        return scored(best, BotSettings.current().confidence()).map(Found::place);
     }
 
     /**
-     * One frame read into the matcher once for all of {@code pictures}: a walk looks for every marker at each poll. By
-     * colour only: a walk's markers are looked for by the model in its last stage ({@link Markers#onEachRelit}), and a
-     * close button it presses must be one colour sees.
+     * One frame read into the matcher once for all of {@code pictures}: a walk looks for every marker at each poll. A
+     * relit screen's picture is the model's first ({@link #modelFirst}).
      */
     @Override
     public List<Optional<Rect>> findEach(List<ImageTemplate> pictures, BufferedImage frame) {
-        return ImageFinder.bestMatches(pictures, new StillSource(frame)).stream()
-                .map(best -> scored(best, BotSettings.current().confidence()).map(Found::place)).toList();
+        double needs = BotSettings.current().confidence();
+        List<Optional<Found>> found = new ArrayList<>(ImageFinder.bestMatches(pictures, new StillSource(frame)).stream()
+                .map(best -> scored(best, needs)).toList());
+        modelFirst(pictures, frame, found, false);
+        return found.stream().map(at -> at.map(Found::place)).toList();
     }
 
     private static Optional<Found> scored(MatchResult best, double needs) {
@@ -183,15 +188,32 @@ public final class RunReach implements Reach {
         }
     }
 
-    /** Each picture of {@code pictures} that {@code found} misses, looked for by the model when a relit screen shows it. */
-    private void relitMissed(List<ImageTemplate> pictures, BufferedImage frame, List<Optional<Found>> found) {
-        List<Integer> missed = new ArrayList<>();
-        for (int i = 0; i < pictures.size(); i++) if (found.get(i).isEmpty()) missed.add(i);
-        if (missed.isEmpty()) return;
-        List<Optional<Found>> relitFound = relitEach(missed.stream().map(pictures::get).toList(), frame);
-        for (int k = 0; k < missed.size(); k++) {
-            if (relitFound.get(k).isPresent()) found.set(missed.get(k), relitFound.get(k));
+    /**
+     * Each picture of {@code pictures} a relit screen shows (Home, re-lit by the game's night) found by the model, its
+     * place in {@code found} the model's; colour's kept only where the model misses (2026-12-09, the user's call: a
+     * relit screen is read by the model first, day or night, so a run sees it as the mapping tools did). Every other
+     * picture stays colour's. Looked for near its place when {@code near}, as colour was.
+     */
+    private void modelFirst(List<ImageTemplate> pictures, BufferedImage frame, List<Optional<Found>> found,
+                            boolean near) {
+        List<Integer> relit = new ArrayList<>();
+        for (int i = 0; i < pictures.size(); i++) if (ShadeFit.relit(pictures.get(i))) relit.add(i);
+        if (relit.isEmpty()) return;
+        List<Optional<Found>> seen = relitEach(relit.stream().map(pictures::get).toList(), frame);
+        for (int k = 0; k < relit.size(); k++) {
+            Optional<Found> at = seen.get(k);
+            ImageTemplate picture = pictures.get(relit.get(k));
+            if (at.isPresent() && (!near || nearPlace(picture, at.get().place(), frame))) found.set(relit.get(k), at);
         }
+    }
+
+    /** Whether {@code at}'s middle lies within {@link #MARKER_MARGIN} of {@code picture}'s place; true for none. */
+    private static boolean nearPlace(ImageTemplate picture, Rect at, BufferedImage frame) {
+        Rect place = picture.place();
+        if (place == null) return true;
+        Rect around = new Rect(place.x() - MARKER_MARGIN, place.y() - MARKER_MARGIN,
+                place.width() + 2 * MARKER_MARGIN, place.height() + 2 * MARKER_MARGIN);
+        return inside(at.center(), scaled(picture, around, frame));
     }
 
     /**
@@ -332,7 +354,7 @@ public final class RunReach implements Reach {
         double may = BotSettings.current().confidence() - ABSENT_SLACK;
         List<Optional<Found>> found = new ArrayList<>(ImageFinder.bestMatches(pictures, new StillSource(frame)).stream()
                 .map(best -> scored(best, may)).toList());
-        relitMissed(pictures, frame, found);
+        modelFirst(pictures, frame, found, false);
         return found.stream().map(Optional::isPresent).toList();
     }
 
@@ -365,7 +387,7 @@ public final class RunReach implements Reach {
             }
         }
         rescaled(pictures, frame, found, needs);
-        relitMissed(pictures, frame, found);
+        modelFirst(pictures, frame, found, false);
         return found;
     }
 
@@ -421,14 +443,11 @@ public final class RunReach implements Reach {
 
     @Override
     public List<Optional<Rect>> findEachNear(List<ImageTemplate> pictures, BufferedImage frame) {
-        return cleared(ImageFinder.bestMatchesNear(pictures, MARKER_MARGIN, new StillSource(frame)));
-    }
-
-    private static List<Optional<Rect>> cleared(List<MatchResult> bests) {
         double needs = BotSettings.current().confidence();
-        return bests.stream()
-                .map(best -> best.isFound() && best.confidence() >= needs ? Optional.of(best.rect()) : Optional.<Rect>empty())
-                .toList();
+        List<Optional<Found>> found = new ArrayList<>(ImageFinder.bestMatchesNear(pictures, MARKER_MARGIN,
+                new StillSource(frame)).stream().map(best -> scored(best, needs)).toList());
+        modelFirst(pictures, frame, found, true);
+        return found.stream().map(at -> at.map(Found::place)).toList();
     }
 
     @Override
@@ -480,12 +499,14 @@ public final class RunReach implements Reach {
 
     @Override
     public Optional<Found> findWithinScored(ImageTemplate picture, Rect area, BufferedImage frame) {
+        if (ShadeFit.relit(picture)) {
+            Optional<Found> byModel = relitWithin(picture, area, frame);
+            if (byModel.isPresent()) return byModel;
+        }
         ImageTemplate inArea = picture.at(area);
         try {
             MatchResult best = ImageFinder.bestMatchesNear(List.of(inArea), 0, new StillSource(frame)).getFirst();
-            Optional<Found> byColour = scored(best, BotSettings.current().confidence());
-            if (byColour.isPresent()) return byColour;
-            return relitWithin(picture, area, frame);
+            return scored(best, BotSettings.current().confidence());
         } finally {
             // A copy of its own loads its pixels anew: released after the match, as native memory.
             inArea.close();
