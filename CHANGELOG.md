@@ -19,6 +19,8 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **A called bot plays where its caller plays** (2026-12-09): the place pool is `lentToCalls()`, so a bot a run calls
+  is dealt the caller's place, never its own reference device.
 - **The sample bot's called bot names its version** (2026-12-09): `CalledBot.from("g:a:v")`, the form bot-api's
   called-bot copies take.
 - **A screen with no input of its own can finish Discovery** (2026-12-09): a band the next screen follows on its own

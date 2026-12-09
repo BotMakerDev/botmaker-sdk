@@ -61,13 +61,15 @@ public final class SdkPools implements PoolHolder {
     /**
      * The bot's {@code place()}, dealt from this PC's places that can play its game: one run each, but this desktop,
      * which any number of games play on (spec §3); its pointer is a claim of its own, held by the one run that takes
-     * it over (spec §3, phase 5).
+     * it over (spec §3, phase 5). Lent to every bot the run calls (2026-12-09): a called bot plays where its caller
+     * plays, whatever its top keeps for it.
      */
     public static final PluginPool<Place> PLACES = PluginPool.fills(SdkValues.PLACE)
             .from(SdkPools::places)
             .offering((shortfall, services) -> offers(shortfall.missing(), room(), candidates(services)))
             .sharing(SdkPools::runsAt)
-            .claiming(SdkPools::heldWith);
+            .claiming(SdkPools::heldWith)
+            .lentToCalls();
 
     /**
      * The bot's {@code account()}, dealt after its place (spec {@code 2026-11-27-claimed-accounts-design.md}): this PC's
