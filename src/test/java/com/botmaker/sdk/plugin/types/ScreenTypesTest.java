@@ -746,6 +746,25 @@ class ScreenTypesTest {
     }
 
     @Test
+    void aButtonsShadeIsReadAndWrittenWithoutScreens() {
+        Shade dim = new Shade(Shade.Kind.DIM, Shade.Channels.all(0.45), Shade.Channels.all(0), 0.08, Shade.Cause.GAME,
+                State.DISABLED, Shade.Geometry.NONE);
+        List<ComponentType<Shade>> all = List.of(ScreenTypes.RELIT_SHAPE, ScreenTypes.BUTTON_SHADE_SHAPE,
+                ScreenTypes.SHADE_SHAPE);
+        assertSame(ScreenTypes.BUTTON_SHADE_SHAPE, ComponentType.writer(all, dim), "the form a bot already has");
+        assertSame(ScreenTypes.RELIT_SHAPE, ComponentType.writer(all, Shade.relit()));
+        assertEquals(dim, roundTrip(ScreenTypes.BUTTON_SHADE_SHAPE, dim));
+        // As SwordXStaff's Sdk.java wrote it before relit shades: seven arguments, no screens.
+        ValueGrammar grammar = ValueGrammar.of(List.of(), List.of(ScreenTypes.RELIT_SHAPE,
+                ScreenTypes.BUTTON_SHADE_SHAPE, ScreenTypes.SHADE_SHAPE, ScreenTypes.CHANNELS_SHAPE,
+                ScreenTypes.GEOMETRY_SHAPE));
+        assertEquals("new Shade(Shade.Kind.DIM, new Shade.Channels(0.45, 0.45, 0.45), new Shade.Channels(0.0, 0.0, 0.0),"
+                        + " 0.08, Shade.Cause.GAME, State.DISABLED, new Shade.Geometry(0, 1.0, 1.0, 0, 0))",
+                grammar.write(Shade.class, dim).orElseThrow().source());
+        assertTrue(new SdkPlugin().componentTypes().contains(ScreenTypes.BUTTON_SHADE_SHAPE));
+    }
+
+    @Test
     void theMapsShapesAreHandedToTheHost() {
         assertTrue(new SdkPlugin().componentTypes().containsAll(List.of(ScreenTypes.SETUP_SHAPE,
                 ScreenTypes.WAY_SHAPE, ScreenTypes.BUTTON_SHAPE, ScreenTypes.TREE_SHAPE, ScreenTypes.PICK_UNTIL_SHAPE)));

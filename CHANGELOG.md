@@ -33,6 +33,9 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 - **🗺 lists relit shades** (2026-12-09): *How buttons answer* shows each as `relit on Home, Character`, with ✕ to
   forget it; a run then finds those screens' pictures by colour only. `docs/architecture/screens.md` says where the
   model runs, its pin and cache folder, and the calibrated scores.
+- **A bot's older shades read again** (2026-12-09): a button's shade written `new Shade(…)` with seven arguments, as
+  every bot wrote one before relit shades, is a shape of its own, so `shades()` stays editable and `learn_shade`
+  writes into it instead of answering that the project has no shades value.
 - **which_screen proposes a relit shade** (2026-12-09): on a screen whose markers show, when the picture model finds
   two or more of its pictures colour missed near their place, it says `edit_map learn_shade fit relit-<screen>`, which
   writes `Shade.relit(Screens.HOME)` (or adds the screen to the bot's relit shade) and starts the model's download. No
