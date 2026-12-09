@@ -510,8 +510,8 @@ class MapAuditTest {
         assertTrue(warnings.contains("Goals.LONELY: no plan names it and no action needs it, so no run looks at it."),
                 warnings.toString());
         assertTrue(warnings.stream().noneMatch(w -> w.startsWith("Goals.GEMS: no plan")), warnings.toString());
-        assertTrue(warnings.contains("HOME.gems presses an input marked never (spends gems): a run never does it."),
-                warnings.toString());
+        // A plan presses what is never for exploring (2026-12-09): no warning.
+        assertTrue(warnings.stream().noneMatch(w -> w.startsWith("HOME.gems")), warnings.toString());
     }
 
     @Test

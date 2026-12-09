@@ -24,7 +24,12 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
   never writes over it. `Need.when(a).sameAs(b)` holds when both facts read the same once stripped (unknown while either
   is), `Need.when(a).isUnset()` while a fact has no value. A goal whose every action is held back by a need on facts no
   screen reads waits for its user (the run's card turns amber, with words) instead of idling silently. `edit_goals`
-  takes `keep` (adding the kept fact when missing) and `fact` tests `is_unset` and `same_as`.
+  takes `keep` (adding the kept fact when missing) and `fact` tests `is_unset` and `same_as`. `edit_plan needs` holds a
+  screen's action back until a fact `is_set`, `is_unset` or is `same_as` another, replacing its need on that fact.
+- **Never holds back only a run exploring alone** (2026-12-09, the user's call): a plan presses an action serving one of
+  its goals though its input is marked never, and walks through such an input when no way goes round it; the plan is its
+  user's choice. An action done on sight, or a press of the bot's own code, still never presses one. `Block.NEVER` is
+  gone.
 - **A press calls a bot by its constant** (2026-12-09): `Do.then` takes the bot's `CalledBot`,
   `.then(Bots.GOOGLE_CHOOSE_ACCOUNT)`, a `@Link` the editor reads and writes; the call sets nothing, so the called bot
   runs on the values the top bot keeps for it. `edit_plan press` takes `then` (a linked bot's constant, in any case) and

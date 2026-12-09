@@ -2641,6 +2641,40 @@ class SdkAssistTest {
         assertEquals(Optional.of("LINKED"), BotConstants.goalName(link.serves().getFirst()));
     }
 
+    /**
+     * An action held back by a need on a fact (2026-12-09, Link Account's Google row once the game ID is kept): written
+     * as its {@code needs}, replaced when given again on the same fact, refused on a fact the bot lacks.
+     */
+    @Test
+    void anActionNeedsAFactsTestAndARepeatReplacesIt() {
+        ImageTemplate google = new ImageTemplate(TemplateLibrary.pathForName("google"));
+        put("LINK", MapFixtures.screen(List.of(google), Setup.named("Link"), Button.of(google)));
+        host.parameters.add(ParameterWrite.of("Progress", "bound", false));
+        assertFalse(plan("edit_goals", "action", "fact", "goal", "LINKED",
+                "fact", "Progress::gold", "test", "at_least", "limit", "1").isRefused());
+        assertFalse(plan("edit_plan", "action", "press", "screen", "LINK", "input", "google",
+                "name", "linkGoogle", "goal", "LINKED").isRefused());
+
+        AgentReply missing = plan("edit_plan", "action", "needs", "screen", "LINK", "field", "linkGoogle",
+                "fact", "Progress::nothing", "test", "is_unset");
+        assertTrue(text(missing).contains("No fact Progress::nothing"), text(missing));
+
+        AgentReply unset = plan("edit_plan", "action", "needs", "screen", "LINK", "field", "linkGoogle",
+                "fact", "Progress::bound", "test", "is_unset");
+        assertFalse(unset.isRefused(), text(unset));
+        Do link = screen("LINK").actions().get("linkGoogle");
+        assertEquals(1, link.conditionNeeds().size(), link.toString());
+        assertEquals(ParamCheck.Test.IS_UNSET, ((ParamCheck) link.conditionNeeds().getFirst()).test());
+        assertEquals(Optional.of("LINKED"), BotConstants.goalName(link.serves().getFirst()));
+
+        AgentReply set = plan("edit_plan", "action", "needs", "screen", "LINK", "field", "linkGoogle",
+                "fact", "Progress::bound", "test", "is_set");
+        assertFalse(set.isRefused(), text(set));
+        Do again = screen("LINK").actions().get("linkGoogle");
+        assertEquals(1, again.conditionNeeds().size(), again.toString());
+        assertEquals(ParamCheck.Test.IS_SET, ((ParamCheck) again.conditionNeeds().getFirst()).test());
+    }
+
     // ── helpers ─────────────────────────────────────────────────────────────────────────────────────────
 
     /** One of the plan's tools (list_goals, edit_goals, edit_plan), which {@link SdkAssist#ALL} does not hold. */

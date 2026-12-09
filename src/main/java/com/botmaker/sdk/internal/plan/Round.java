@@ -80,8 +80,6 @@ public record Round(OptionalInt tier, List<Step> route, List<Step> onTheWay, Lis
     public enum Block {
         /** Its input is locked, or its {@code .when} says no: for now. */
         INPUT,
-        /** Its input is marked never: for good. */
-        NEVER,
         /** Its screen holds no such input, or one a walk cannot press (a text only a body types): for good. */
         NO_INPUT,
         /** A condition it needs says no: for now. */

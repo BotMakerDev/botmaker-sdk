@@ -176,7 +176,6 @@ public final class GoalsViewModel {
             case Why.Blocked blocked -> switch (blocked.block()) {
                 case INPUT -> "input not pressable";
                 case NO_INPUT -> "no such input";
-                case NEVER -> "input marked never";
                 case CONDITION -> "a need says no";
                 case ENDED -> "its until holds";
                 case DONE_FOR_GOOD -> "done, once";

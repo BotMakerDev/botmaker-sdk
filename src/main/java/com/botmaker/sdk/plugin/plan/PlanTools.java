@@ -111,6 +111,14 @@ public final class PlanTools {
     record First(String screen, @Describe("the action's field") String field) implements PlanEdit {
     }
 
+    @Describe("hold a screen's action back until a fact's test holds; a need on that fact already is replaced")
+    record Needs(String screen, @Describe("the action's field") String field,
+                 @Describe("method reference: Progress::boundGameId") String fact,
+                 @Describe("is_set, is_unset, same_as") String test,
+                 @Describe(value = "same_as another fact: Progress::gameId", optional = true) String limit)
+            implements PlanEdit {
+    }
+
     public static final List<AssistantTool<?>> TOOLS = List.of(
             AssistantTool.named("list_goals")
                     .describedAs("The bot's goals, each with what it checks")
@@ -173,6 +181,7 @@ public final class PlanTools {
             case First first -> find(ScreenMapRead.read(services), first.screen())
                     .map(constant -> PlanWrites.setMark(services, constant, first.field(), Mark.FIRST))
                     .orElse(NOT_WRITTEN + "No screen " + first.screen() + " on the map.");
+            case Needs needs -> needs(services, needs);
         });
         return answer(said);
     }
@@ -374,6 +383,62 @@ public final class PlanTools {
                 .filter(written -> called.equals(written.then())).isPresent();
         return held ? answer : NOT_WRITTEN + press.screen() + "." + press.name() + " was written without its call:"
                 + " calls/Bots.java has no Bots." + bot + " yet. Compile the bot once, then press again.";
+    }
+
+    /**
+     * {@code Screens.<screen>.<field>.needs(Need.when(fact).isUnset())}, {@code .isSet()} or {@code .sameAs(other)}: the
+     * action held back while the test says no (2026-12-09). A need of the action on the same fact is replaced, the rest
+     * kept.
+     */
+    private static String needs(StudioServices services, Needs needs) {
+        PluginValues values = services.pluginValues();
+        if (values == null) return NOT_WRITTEN + "Studio has no source tree open.";
+        if (!ScreenTypes.isMethod(needs.fact())) return NOT_WRITTEN + "A fact is a method reference: Progress::gold.";
+        String named = needs.fact().strip();
+        Optional<RunParameter> parameter = runParameter(services, named);
+        if (parameter.isEmpty()) return NOT_WRITTEN + "No fact " + named + "; add it first (add_fact).";
+        String word = needs.test() == null ? "" : needs.test().strip().toLowerCase(Locale.ROOT);
+        ParamCheck need;
+        String says;
+        switch (word) {
+            case "is_set" -> {
+                need = ScreenTypes.test(named, ParamCheck.Test.IS_SET, null);
+                says = named + " is set";
+            }
+            case "is_unset" -> {
+                need = ScreenTypes.test(named, ParamCheck.Test.IS_UNSET, null);
+                says = named + " is unset";
+            }
+            case "same_as" -> {
+                Optional<String> refused = ScreenEdits.otherFact(services, named, parameter.get().type(), needs.limit());
+                if (refused.isPresent()) return NOT_WRITTEN + refused.get();
+                need = ScreenTypes.sameAsTest(named, needs.limit().strip());
+                says = named + " is the same as " + needs.limit().strip();
+            }
+            default -> {
+                return NOT_WRITTEN + "An action's need is is_set, is_unset or same_as.";
+            }
+        }
+        ScreenGraph graph = ScreenMapRead.read(services);
+        Optional<String> found = find(graph, needs.screen());
+        if (found.isEmpty()) return NOT_WRITTEN + "No screen " + needs.screen() + " on the map.";
+        String field = needs.field() == null ? "" : needs.field().strip();
+        Optional<Do> written = ScreenMapRead.action(values, Member.of(found.get(), field));
+        if (written.isEmpty()) return NOT_WRITTEN + needs.screen() + " has no action " + field + " the map reads.";
+        Do was = written.get();
+        List<Condition> kept = new ArrayList<>();
+        for (Condition condition : was.conditionNeeds()) {
+            boolean sameFact = condition instanceof ParamCheck check
+                    && named.equals(ScreenTypes.referenceOf(check.when().parameter()));
+            if (!sameFact) kept.add(condition);
+        }
+        kept.add(need);
+        Do action = new Do(was.input(), was.serves(), was.goalNeeds(), kept, was.isFirst(), was.isLast(), was.over(),
+                was.isOnSight(), was.every(), was.daily(), was.isOnce(), was.until(), was.checks(), was.onFail(),
+                was.takes(), was.then());
+        return said(ScreenEdits.historyStep(services, "Change " + found.get() + "." + field,
+                        () -> ScreenMapRead.writeAction(values, found.get(), field, action)),
+                found.get() + "." + field + " waits until " + says + ".");
     }
 
     /** The constant {@code typed} names: the constant itself, or the name the game shows, in any case. */

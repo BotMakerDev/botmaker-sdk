@@ -43,7 +43,15 @@ public final class Readiness {
 
     /** Whether {@code input} can be pressed: no when locked or marked never, else what its {@code .when} says. */
     public static Answer canPress(Input input) {
-        if (input.locked() != null || input.never() != null) return Answer.NO;
+        return input.never() != null ? Answer.NO : canChoose(input);
+    }
+
+    /**
+     * Whether a plan can press {@code input} for a goal it serves: no when locked, else what its {@code .when} says. A
+     * never verdict holds back only a run exploring alone, or what nothing chose (2026-12-09, the user's call).
+     */
+    public static Answer canChoose(Input input) {
+        if (input.locked() != null) return Answer.NO;
         return Conditions.answer(input.when());
     }
 

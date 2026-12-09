@@ -15,6 +15,7 @@ import com.botmaker.sdk.api.screens.Retry;
 import com.botmaker.sdk.api.screens.Scroll;
 import com.botmaker.sdk.api.screens.Setup;
 import com.botmaker.sdk.api.screens.Strip;
+import com.botmaker.sdk.api.screens.Way;
 import com.botmaker.sdk.internal.plan.Round.Block;
 import com.botmaker.sdk.internal.plan.Round.Step;
 import com.botmaker.sdk.internal.plan.Round.Why;
@@ -396,13 +397,38 @@ class PlannerTest {
     @Test
     void whatRulesAnActionOutIsSaid() {
         Goal goal = unmet();
-        on("HOME", "locked", Do.press(click("locked").never("spends gems")).serves(goal));
         on("HOME", "ended", press("ended").serves(goal).until(() -> Answer.YES));
 
         Round round = round(Plan.of(Plan.tier(goal)));
 
-        assertEquals(new Why.Blocked(Block.NEVER), why(round, "HOME.locked"), "marked never: for good");
         assertEquals(new Why.Blocked(Block.ENDED), why(round, "HOME.ended"));
+    }
+
+    /**
+     * Never holds back only a run exploring alone (2026-12-09, the user's call): an action a plan serves a goal with is
+     * pressed though its input is marked never, and a way through such an input is walked when none goes round it.
+     */
+    @Test
+    void aPlanPressesAndWalksWhatIsNeverForExploring() {
+        Goal goal = unmet();
+        on("SHOP", "signIn", Do.press(click("signIn").never("signs in; the user's choice")).serves(goal));
+        Map<String, MapScreen> screens = new LinkedHashMap<>();
+        screens.put("HOME", screen(Setup.named("HOME").start(), "HOME",
+                Map.of("door", click("door").never("leaves the guest account"), "hall", click("hall"))));
+        screens.put("SHOP", screen(Setup.named("SHOP").from(ref("HOME", "door")), "SHOP", Map.of()));
+        screens.put("HALL", screen(Setup.named("HALL").from(ref("HOME", "hall")), "HALL", Map.of()));
+
+        Round through = Planner.round(new PlanModel(Plan.of(Plan.tier(goal)), ScreenGraph.of(screens), records(),
+                "HOME"));
+        assertEquals(List.of("SHOP.signIn"), keys(through.route()));
+        assertEquals(List.of("HOME", "SHOP"), through.crossed(), "through the door: no way goes round it");
+
+        screens.put("HALL", screen(Setup.named("HALL").from(ref("HOME", "hall")), "HALL", Map.of("side", click("side"))));
+        screens.put("SHOP", screen(Setup.named("SHOP").from(ref("HOME", "door"))
+                .alsoFrom(List.of(Way.of(ref("HALL", "side")))), "SHOP", Map.of()));
+        Round round = Planner.round(new PlanModel(Plan.of(Plan.tier(goal)), ScreenGraph.of(screens), records(),
+                "HOME"));
+        assertEquals(List.of("HOME", "HALL", "SHOP"), round.crossed(), "round the door when a way goes round it");
     }
 
     @Test
@@ -514,7 +540,8 @@ class PlannerTest {
 
         Round round = Planner.round(new PlanModel(Plan.of(Plan.tier(goal)), ScreenGraph.of(screens), records(), "HOME"));
 
-        assertEquals(new Why.Blocked(Block.NEVER), why(round, "HOME.take"), "its strip's never is its own");
+        // Its strip's never is its own, and a plan presses what is never for exploring.
+        assertEquals(List.of("HOME.take"), keys(round.route()));
     }
 
     @Test

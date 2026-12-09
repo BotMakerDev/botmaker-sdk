@@ -156,7 +156,8 @@ public final class RunGame implements PlanRun.Game {
         RunReach reach = new RunReach();
         // Its own record is the run's to write, once the facts it changed are read again.
         ScreenWalk walk = new ScreenWalk(map, reach, ScreenWalk.STEP_MS, null).uncovering();
-        ScreenWalk.Press press = walk.press(screen, field, null);
+        // The plan chose this action for a goal it serves: an input never for exploring is pressed too.
+        ScreenWalk.Press press = walk.pressChosen(screen, field);
         if (press.result() != Pressed.Result.DONE) Debug.log(press.why());
         String at = press.at();
         if (at == null) {

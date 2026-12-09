@@ -551,8 +551,12 @@ public final class ScreenWalk {
             // A key, or the platform's Back on a page, only when no way without one leads there (2026-11-28, the
             // user's call: the old no-key rule came from a game whose Escape quit it).
             Predicate<ScreenGraph.Edge> keyed = tried.and(this::pressable);
+            // Round an input marked never first, as the planner does: it is walked only when no way goes round it
+            // (2026-12-09, never holds back only a run exploring alone).
+            Predicate<ScreenGraph.Edge> round = edge -> edge.via() == null || edge.via().never() == null;
             Optional<List<ScreenGraph.Edge>> path = graph.pathTo(at, target,
-                            known.and(edge -> open(edge, from, seen, false)))
+                            known.and(round).and(edge -> open(edge, from, seen, false)))
+                    .or(() -> graph.pathTo(from, target, known.and(edge -> open(edge, from, seen, false))))
                     .or(() -> graph.pathTo(from, target, known.and(edge -> open(edge, from, seen, true))))
                     .or(() -> graph.pathTo(from, target, keyed.and(edge -> open(edge, from, seen, true))));
             // A website's page two presses away or more is opened by its address: one load, no slower than one press.
@@ -746,6 +750,19 @@ public final class ScreenWalk {
 
     /** {@link #press(String, String, Pick, Words)} of the part {@code field}: its own field, or one of its groups'. */
     public Press press(String constant, PartKey field, Pick pick, Words typed) {
+        return press(constant, field, pick, typed, false);
+    }
+
+    /**
+     * {@link #press(String, String, Pick)} of an action a plan chose for a goal it serves: an input marked never is
+     * pressed too, since never holds back only a run exploring alone and the plan is its user's choice (2026-12-09,
+     * the user's call).
+     */
+    public Press pressChosen(String constant, String field) {
+        return press(constant, PartKey.own(field), null, null, true);
+    }
+
+    private Press press(String constant, PartKey field, Pick pick, Words typed, boolean chosen) {
         MapScreen screen = graph.screens().get(constant);
         Optional<Input> found = screen == null ? Optional.empty() : screen.effective(field);
         String name = graph.shown(constant) + "'s " + field;
@@ -766,7 +783,7 @@ public final class ScreenWalk {
         }
         Input acted = typed == null ? input : Input.buttonOf(input).types(typed);
         if (input.locked() != null) return new Press(Pressed.Result.NOT_NOW, constant, 0, name + " is locked.");
-        if (input.never() != null) {
+        if (input.never() != null && !chosen) {
             return new Press(Pressed.Result.NOT_NOW, constant, 0, name + " is never pressed: " + input.never());
         }
         if (!Conditions.holds(input.when())) {

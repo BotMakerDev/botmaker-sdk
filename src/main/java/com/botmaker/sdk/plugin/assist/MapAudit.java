@@ -981,7 +981,8 @@ public final class MapAudit {
     /**
      * What the bot's goals and plans ask that a run cannot do, one line each (2026-11-08): a goal no action serves, a
      * goal no plan names and no action needs, actions whose {@code .over} go round in a circle, sub-goals nested
-     * deeper than {@link Planner#DEEPEST}, an action on an input marked never. {@code plans} and {@code goals} are the
+     * deeper than {@link Planner#DEEPEST}. An action on an input marked never is no warning: a plan presses it, never
+     * holding back only a run exploring alone (2026-12-09). {@code plans} and {@code goals} are the
      * bot's constants as Studio reads them, by reference; {@link StudioPlan} ties them to {@code map} as a run does.
      */
     public static List<String> planWarnings(Map<String, Plan> plans, Map<String, Goal> goals, ScreenGraph map) {
@@ -992,10 +993,6 @@ public final class MapAudit {
         whole.map().screens().forEach((screen, held) -> held.actions().forEach((field, action) -> {
             action.serves().forEach(goal -> whole.name(goal).ifPresent(served::add));
             action.goalNeeds().forEach(goal -> whole.name(goal).ifPresent(needed::add));
-            if (action.input() != null && action.input().never() != null) {
-                out.add(screen + "." + field + " presses an input marked never (" + action.input().never()
-                        + "): a run never does it.");
-            }
         }));
         Set<String> planned = new LinkedHashSet<>();
         plans.values().forEach(plan -> plan.tiers().forEach(tier -> tier.goals()

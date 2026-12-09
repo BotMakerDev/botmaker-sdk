@@ -684,6 +684,25 @@ class ScreenWalkTest {
         assertEquals(List.of("click mail", "click mail_campaign"), game.done, "Mail's way, the column never scrolled");
     }
 
+    /**
+     * An input marked never is walked round when a way goes round it, and through when none does (2026-12-09: never
+     * holds back only a run exploring alone, so a plan's walk may take it, but not by preference).
+     */
+    @Test
+    void aWalkGoesRoundAnInputMarkedNeverWhenAWayDoes() {
+        Map<String, MapScreen> screens = screens();
+        screens.put("HOME", with(screens.get("HOME"), click("campaign").never("leaves the guest account")));
+        Game round = new Game("HOME");
+        ScreenWalk.Result walked = new ScreenWalk(ScreenGraph.of(screens), round, STEP_MS, s -> {}).go("CAMPAIGN", null);
+        assertEquals(ScreenWalk.Outcome.ARRIVED, walked.outcome(), walked.toString());
+        assertEquals(List.of("click mail", "click mail_campaign"), round.done, "round by Mail");
+
+        Game through = new Game("HOME");
+        ScreenWalk.Result direct = new ScreenWalk(ScreenGraph.of(screens), through, STEP_MS, s -> {}).go("MAP", null);
+        assertEquals(ScreenWalk.Outcome.ARRIVED, direct.outcome(), direct.toString());
+        assertTrue(through.done.contains("click map"), through.done.toString());
+    }
+
     /** A screen opened through an alsoFrom hides the screen it was opened from too, not only its tree parent. */
     @Test
     void aScreenOverTheOneAnotherWayOpenedItFromIsTheScreenShown() {

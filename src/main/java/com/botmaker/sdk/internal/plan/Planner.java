@@ -227,8 +227,8 @@ public final class Planner {
         if (input.isEmpty() || Input.buttonOf(input.get()) instanceof Button typed && typed.isTyped()) {
             return Option.none(step, new Why.Blocked(Block.NO_INPUT));
         }
-        if (input.get().never() != null) return Option.none(step, new Why.Blocked(Block.NEVER));
-        Answer press = Readiness.canPress(input.get());
+        // Marked never or not: the plan is its user's choice, and never holds back only a run exploring alone.
+        Answer press = Readiness.canChoose(input.get());
         if (press == Answer.NO) return Option.none(step, new Why.Blocked(Block.INPUT));
         boolean known = press == Answer.YES;
         for (Condition need : action.conditionNeeds()) {
@@ -397,16 +397,27 @@ public final class Planner {
         return way(from, to).map(path -> path.stream().mapToLong(map::cost).sum());
     }
 
-    /** The way the map gives, by what a walk could take; a condition that says no closes one, an unknown does not. */
+    /**
+     * The way the map gives, by what a walk could take; a condition that says no closes one, an unknown does not. A way
+     * through an input marked never only when none goes round it: the plan may take it, its user's choice, but not by
+     * preference.
+     */
     private Optional<List<Edge>> way(String from, String to) {
         return routes.computeIfAbsent(List.of(Objects.toString(from), Objects.toString(to)),
-                key -> model.map().pathTo(key.get(0), key.get(1), edge -> open.computeIfAbsent(edge, Planner::isOpen)));
+                key -> model.map().pathTo(key.get(0), key.get(1),
+                                edge -> open.computeIfAbsent(edge, Planner::isOpen) && !isNever(edge))
+                        .or(() -> model.map().pathTo(key.get(0), key.get(1),
+                                edge -> open.computeIfAbsent(edge, Planner::isOpen))));
     }
 
     /** Whether a walk could take {@code edge} now: its conditions do not say no, and its input can be walked. */
     static boolean isOpen(Edge edge) {
         if (!Conditions.holds(edge.when())) return false;
-        return edge.via() == null || ScreenWalk.walkable(edge.via()) && Readiness.canPress(edge.via()) != Answer.NO;
+        return edge.via() == null || ScreenWalk.walkable(edge.via()) && Readiness.canChoose(edge.via()) != Answer.NO;
+    }
+
+    private static boolean isNever(Edge edge) {
+        return edge.via() != null && edge.via().never() != null;
     }
 
     /** What {@code action} {@link Do#takes} once pressed, in ms: 0 when it says none. */
