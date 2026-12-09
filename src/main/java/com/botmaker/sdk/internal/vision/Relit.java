@@ -39,6 +39,8 @@ import java.util.function.Function;
  * {@code RelitTest.everyNightFrameFindsTheFiveObjects} and {@code everyFramePicksView6}): the five objects scored at
  * least 0.779 against their own place and at most 0.447 against another object's, so {@link #OBJECT_SCORE} is 0.61,
  * 0.17 from each; view 6 led the next view by at least 0.130 and no wrong view led, so {@link #VIEW_LEAD} is 0.07.
+ * Those scores were at 224 px; {@link #OBJECT_SIZE} went to 112 px the same day (a confirmation 62 ms instead of 96
+ * around a place): at least 0.747 right and at most 0.457 wrong, still 0.14 from {@link #OBJECT_SCORE} each way.
  * The slide alone missed the 38 px HUD icon (one patch, many like places) and the chest at dusk: the place where a
  * picture sits is always confirmed as well, one more run of the model.
  */
@@ -49,7 +51,7 @@ public final class Relit {
     /** How far the right view must lead the next. */
     static final double VIEW_LEAD = 0.07;
     /** The size a picture and a candidate crop are compared at. */
-    static final int OBJECT_SIZE = 224;
+    static final int OBJECT_SIZE = 112;
     /** The width of the frame's working copy; its height is scaled and rounded to a patch. */
     static final int FRAME_WIDTH = 518;
     /** The width an area's box and its views are compared at. */

@@ -39,7 +39,8 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
   is looked for in a window around it (its place grown by 60 px or its own size), one place of the slide and its own
   place confirmed: 96 ms a picture on this PC's CPU over 45 night frames, where the whole frame's pass took 1.5 s and
   each picture 0.18 s more. Only a picture with no place pays for the whole frame. Every other screen stays colour's,
-  and the model never runs for it.
+  and the model never runs for it. A picture's own vector is read at 112 px, not 224: 62 ms a picture, all 225 night
+  finds still right, the right and wrong scores still 0.14 either side of the threshold.
 - **A relit screen is mapped by the picture model** (2026-12-09): the assistant's tools (`survey_area`, `find_picture`,
   a cut placed in its view, every look of `ToolReach`) find a picture of a screen a relit shade names (Home) by the
   model first, colour only where it misses; every other screen stays colour's, and the model never runs for it.
