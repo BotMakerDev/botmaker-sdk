@@ -204,10 +204,12 @@ public class RelitRunTest {
     }
 
     @Test
-    void oneInferencePerFrame() throws IOException {
+    void oneWholeFramePassPerFrameForPicturesWithNoPlace() throws IOException {
         List<ImageTemplate> five = new ArrayList<>();
         for (int i = 0; i < 5; i++) {
-            five.add(picture("p" + i, noise(84, 84, 200, 30 + 10 * i, 20, 50, 10 + i), new Rect(60 + 80 * i, 500, 84, 84)));
+            Path file = dir.resolve("p" + i + ".png");
+            ImageIO.write(noise(84, 84, 200, 30 + 10 * i, 20, 50, 10 + i), "png", file.toFile());
+            five.add(new ImageTemplate(file.toString()));
         }
         Screen home = new Screen() {
             public final Button a = Button.of(five.get(0));
@@ -244,7 +246,7 @@ public class RelitRunTest {
 
         assertTrue(reach.findEach(List.of(chest), frame).getFirst().isPresent());
         assertTrue(reach.findEachNear(List.of(chest), frame).getFirst().isPresent());
-        assertEquals(1, model.frames.get(), "the model runs once on the frame for every look");
+        assertEquals(0, model.frames.get(), "a placed picture is looked for around its place, never on the whole frame");
     }
 
     @Test

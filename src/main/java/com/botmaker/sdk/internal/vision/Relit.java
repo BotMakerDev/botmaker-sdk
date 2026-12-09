@@ -60,6 +60,11 @@ public final class Relit {
     static final int SHIFT = 2;
     /** How many places of the slide are confirmed by the model. */
     static final int CANDIDATES = 3;
+    /**
+     * How many places of a window around a picture's place are confirmed, beside the place itself: one, since the
+     * window holds few like places, and each confirmation is a run of the model.
+     */
+    static final int AROUND_CANDIDATES = 1;
 
     private final Patches features;
     private final Function<ImageTemplate, Optional<BufferedImage>> pixels;
@@ -100,6 +105,28 @@ public final class Relit {
      * when no place clears {@link #OBJECT_SCORE} or the picture cannot be read.
      */
     public Optional<Reach.Found> find(ImageTemplate picture, Tokens frame, BufferedImage image, Point near) {
+        return search(picture, frame, new Rect(0, 0, image.getWidth(), image.getHeight()), image, near, CANDIDATES);
+    }
+
+    /**
+     * {@link #find}, the model run only on {@code window} of {@code image}, at the frame's working scale: a picture
+     * looked for around its place costs a small grid, where the whole frame's took 1.5 s on this PC (2026-12-09, 45
+     * night frames, 4 threads, a loaded machine). Empty when the window is too small for the picture.
+     */
+    public Optional<Reach.Found> findAround(ImageTemplate picture, BufferedImage image, Rect window, Point near) {
+        Rect area = clipped(window, image);
+        double scale = (double) FRAME_WIDTH / image.getWidth();
+        int columns = (int) Math.round(area.width() * scale / Features.PATCH);
+        int rows = (int) Math.round(area.height() * scale / Features.PATCH);
+        if (columns < 1 || rows < 1) return Optional.empty();
+        Tokens tokens = features.tokens(image.getSubimage(area.x(), area.y(), area.width(), area.height()),
+                columns * Features.PATCH, rows * Features.PATCH);
+        return search(picture, tokens, area, image, near, AROUND_CANDIDATES);
+    }
+
+    /** Where {@code picture} is in {@code area} of {@code image}, whose vectors are {@code tokens}. */
+    private Optional<Reach.Found> search(ImageTemplate picture, Tokens tokens, Rect area, BufferedImage image,
+                                         Point near, int most) {
         Optional<Kept> vectors = kept(picture);
         if (vectors.isEmpty()) return Optional.empty();
         BufferedImage cut = vectors.get().image();
@@ -108,16 +135,16 @@ public final class Relit {
         double toImage = cutFrom == null ? 1 : (double) image.getWidth() / cutFrom.width();
         int width = Math.max(1, (int) Math.round(cut.getWidth() * toImage));
         int height = Math.max(1, (int) Math.round(cut.getHeight() * toImage));
-        double perPatchX = (double) image.getWidth() / frame.columns();
-        double perPatchY = (double) image.getHeight() / frame.rows();
-        int columns = Math.clamp(Math.round(width / perPatchX), 1, frame.columns());
-        int rows = Math.clamp(Math.round(height / perPatchY), 1, frame.rows());
+        double perPatchX = (double) area.width() / tokens.columns();
+        double perPatchY = (double) area.height() / tokens.rows();
+        int columns = Math.clamp(Math.round(width / perPatchX), 1, tokens.columns());
+        int rows = Math.clamp(Math.round(height / perPatchY), 1, tokens.rows());
         Tokens grid = grid(vectors.get(), columns, rows);
 
         List<Rect> candidates = new ArrayList<>();
-        for (Place place : slide(grid, frame)) {
-            int x = (int) Math.round((place.x() + columns / 2.0) * perPatchX - width / 2.0);
-            int y = (int) Math.round((place.y() + rows / 2.0) * perPatchY - height / 2.0);
+        for (Place place : slide(grid, tokens, most)) {
+            int x = area.x() + (int) Math.round((place.x() + columns / 2.0) * perPatchX - width / 2.0);
+            int y = area.y() + (int) Math.round((place.y() + rows / 2.0) * perPatchY - height / 2.0);
             candidates.add(new Rect(x, y, width, height));
         }
         // Where it sits is always asked too: a picture of a patch or two is one of many like places to the slide.
@@ -182,10 +209,10 @@ public final class Relit {
     }
 
     /**
-     * The {@link #CANDIDATES} best places of {@code grid} on {@code frame}, none within a grid's size of a better one,
+     * The {@code most} best places of {@code grid} on {@code frame}, none within a grid's size of a better one,
      * each refined to a fraction of a patch by a parabola through its neighbours' scores.
      */
-    private static List<Place> slide(Tokens grid, Tokens frame) {
+    private static List<Place> slide(Tokens grid, Tokens frame, int most) {
         int across = frame.columns() - grid.columns() + 1;
         int down = frame.rows() - grid.rows() + 1;
         double[][] scores = new double[down][across];
@@ -208,7 +235,7 @@ public final class Relit {
         all.sort(Comparator.comparingDouble(Place::score).reversed());
         List<Place> picked = new ArrayList<>();
         for (Place place : all) {
-            if (picked.size() == CANDIDATES) break;
+            if (picked.size() == most) break;
             boolean apart = picked.stream().allMatch(other -> Math.abs(other.column() - place.column()) >= grid.columns()
                     || Math.abs(other.row() - place.row()) >= grid.rows());
             if (apart) picked.add(refined(place, scores));

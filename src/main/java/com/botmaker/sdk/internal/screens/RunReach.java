@@ -246,12 +246,14 @@ public final class RunReach implements Reach {
         if (frame == null || pictures.stream().noneMatch(ShadeFit::relit)) return found;
         Optional<Relit> finder = relit();
         if (finder.isEmpty()) return found;
-        Tokens onFrame = tokensOf(finder.get(), frame);
         for (int i = 0; i < pictures.size(); i++) {
             ImageTemplate picture = pictures.get(i);
             if (!ShadeFit.relit(picture)) continue;
             long start = System.nanoTime();
-            Optional<Found> at = finder.get().find(picture, onFrame, frame, near(picture, frame));
+            // Around its place when it has one: the whole frame's pass is only for a picture with none.
+            Optional<Found> at = picture.place() != null
+                    ? finder.get().findAround(picture, frame, around(picture, frame), near(picture, frame))
+                    : finder.get().find(picture, tokensOf(finder.get(), frame), frame, null);
             long ms = (System.nanoTime() - start) / 1_000_000;
             Trace.log("relit " + picture.id() + " " + at.map(f -> String.format("%.2f", f.score())).orElse("none")
                     + " " + ms + " ms", at.map(Found::place).orElse(null));
@@ -265,13 +267,37 @@ public final class RunReach implements Reach {
      * (scaled to the frame as the picture is); empty for a picture no relit screen shows.
      */
     public Optional<Found> relitWithin(ImageTemplate picture, Rect area, BufferedImage frame) {
+        if (frame == null || !ShadeFit.relit(picture)) return Optional.empty();
         Rect onFrame = scaled(picture, area, frame);
-        return relitEach(List.of(picture), frame).getFirst().filter(at -> inside(at.place().center(), onFrame));
+        try {
+            Optional<Relit> finder = relit();
+            if (finder.isEmpty()) return Optional.empty();
+            long start = System.nanoTime();
+            Optional<Found> at = finder.get().findAround(picture, frame, onFrame, near(picture, frame))
+                    .filter(found -> inside(found.place().center(), onFrame));
+            Trace.log("relit " + picture.id() + " " + at.map(f -> String.format("%.2f", f.score())).orElse("none")
+                    + " " + (System.nanoTime() - start) / 1_000_000 + " ms", at.map(Found::place).orElse(null));
+            return at;
+        } catch (RuntimeException | LinkageError failed) {
+            modelFailed(failed);
+            return Optional.empty();
+        }
     }
 
     /** Where {@code picture} sits on {@code frame}: the middle of its cut place, scaled as places are; null for none. */
     private static Point near(ImageTemplate picture, BufferedImage frame) {
         return picture.place() == null ? null : scaled(picture, picture.place(), frame).center();
+    }
+
+    /**
+     * Where the model looks for {@code picture} on {@code frame}: its place grown by {@link #MARKER_MARGIN}, or by its own
+     * size when larger, each way, scaled as places are. The slide needs room around the picture to tell it apart.
+     */
+    private static Rect around(ImageTemplate picture, BufferedImage frame) {
+        Rect place = picture.place();
+        int margin = Math.max(MARKER_MARGIN, Math.max(place.width(), place.height()));
+        return scaled(picture, new Rect(place.x() - margin, place.y() - margin,
+                place.width() + 2 * margin, place.height() + 2 * margin), frame);
     }
 
     /**

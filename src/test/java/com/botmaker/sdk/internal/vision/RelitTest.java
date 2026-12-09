@@ -120,6 +120,40 @@ class RelitTest {
     }
 
     @Test
+    void everyNightFrameFindsTheFiveObjectsAroundTheirPlaces() throws Exception {
+        Relit relit = relit();
+        List<Path> frames = frames();
+        BufferedImage first = ImageIO.read(frames.getFirst().toFile());
+        Map<String, ImageTemplate> cut = new LinkedHashMap<>();
+        OBJECTS.forEach((name, rect) -> cut.put(name,
+                picture(name, copy(first.getSubimage(rect.x(), rect.y(), rect.width(), rect.height())), rect)));
+        StringBuilder misses = new StringBuilder();
+        long ns = 0;
+        int finds = 0;
+        for (Path file : frames) {
+            BufferedImage image = ImageIO.read(file.toFile());
+            for (Map.Entry<String, Rect> object : OBJECTS.entrySet()) {
+                Rect rect = object.getValue();
+                // The window RunReach looks in: the place grown by 60 px or the picture's own size, each way.
+                int margin = Math.max(60, Math.max(rect.width(), rect.height()));
+                Rect window = new Rect(rect.x() - margin, rect.y() - margin, rect.width() + 2 * margin,
+                        rect.height() + 2 * margin);
+                Point near = new Point(rect.x() + rect.width() / 2, rect.y() + rect.height() / 2);
+                long start = System.nanoTime();
+                Optional<Reach.Found> found = relit.findAround(cut.get(object.getKey()), image, window, near);
+                ns += System.nanoTime() - start;
+                finds++;
+                if (found.isEmpty() || distance(found.get().place(), rect) > 30) {
+                    misses.append(file.getFileName()).append(' ').append(object.getKey()).append(' ')
+                            .append(found.map(Reach.Found::place)).append('\n');
+                }
+            }
+        }
+        System.out.printf("around: %.0f ms a picture over %d finds%n", ns / 1e6 / finds, finds);
+        assertTrue(misses.isEmpty(), "missed or off by over 30 px:\n" + misses);
+    }
+
+    @Test
     void everyNightFrameFindsTheFiveObjects() throws Exception {
         Relit relit = relit();
         List<Path> frames = frames();
