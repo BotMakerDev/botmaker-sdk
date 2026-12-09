@@ -3,7 +3,7 @@
 
 package com.botmaker.sdk.api.screens;
 
-import com.botmaker.bot.calls.Call;
+import com.botmaker.bot.calls.CalledBot;
 import com.botmaker.plugin.api.value.Link;
 import com.botmaker.sdk.api.plan.Goal;
 import com.botmaker.sdk.api.plan.Reset;
@@ -54,7 +54,7 @@ import java.util.function.Supplier;
  */
 public record Do(Input input, List<Goal> serves, List<Goal> goalNeeds, List<Condition> conditionNeeds, boolean isFirst,
                  boolean isLast, List<Supplier<Do>> over, boolean isOnSight, Duration every, Reset daily,
-                 boolean isOnce, Condition until, Condition checks, Retry onFail, Duration takes, Call then)
+                 boolean isOnce, Condition until, Condition checks, Retry onFail, Duration takes, CalledBot then)
         implements ScreenField {
 
     public Do {
@@ -186,13 +186,15 @@ public record Do(Input input, List<Goal> serves, List<Goal> goalNeeds, List<Cond
     }
 
     /**
-     * Runs {@code call}, a bot this one links, once the press went as the map says ({@code
-     * .then(Calls.bot(Bots.GOOGLE_CHOOSE_ACCOUNT))}): the run waits for its end. A call that fails fails the press,
-     * kept as one that did not work; one that is stopped stops this run. A press that left elsewhere runs no call.
+     * Runs {@code bot}, a bot this one links, once the press went as the map says
+     * ({@code .then(Bots.GOOGLE_CHOOSE_ACCOUNT)}): the run waits for its end. The call sets nothing: the called bot
+     * runs on the values this bot keeps for it and the run's pool row. A call that fails fails the press, kept as one
+     * that did not work; one that is stopped stops this run. A press that left elsewhere runs no call.
      */
-    public Do then(Call call) {
+    @Link
+    public Do then(CalledBot bot) {
         return new Do(input, serves, goalNeeds, conditionNeeds, isFirst, isLast, over, isOnSight, every, daily, isOnce,
-                until, checks, onFail, takes, Objects.requireNonNull(call, "call"));
+                until, checks, onFail, takes, Objects.requireNonNull(bot, "bot"));
     }
 
     private static <T> List<T> plus(List<T> had, T[] more) {

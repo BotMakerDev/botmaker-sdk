@@ -3,9 +3,7 @@
 
 package com.botmaker.sdk.api.screens;
 
-import com.botmaker.bot.calls.Call;
 import com.botmaker.bot.calls.CalledBot;
-import com.botmaker.bot.calls.Calls;
 import com.botmaker.sdk.api.plan.Goal;
 import com.botmaker.sdk.api.plan.Reset;
 import org.junit.jupiter.api.Test;
@@ -81,7 +79,7 @@ class DoTest {
 
     @Test
     void itsCallIsKeptByEveryLink() {
-        Call picker = Calls.bot(CalledBot.from("com.github.x:picker:1.0"));
+        CalledBot picker = CalledBot.from("com.github.x:picker:1.0");
         Do signIn = Do.press(click("sign-in")).then(picker);
         assertSame(picker, signIn.first().once().takes(Duration.ofSeconds(5)).onFail(Retry.never()).then(),
                 "each link keeps it");

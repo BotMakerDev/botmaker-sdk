@@ -18,6 +18,7 @@ import com.botmaker.plugin.api.source.ManagedValue;
 import com.botmaker.plugin.api.source.ParameterWrite;
 import com.botmaker.plugin.api.source.PluginValues;
 import com.botmaker.plugin.api.source.RunParameter;
+import com.botmaker.bot.calls.CalledBot;
 import com.botmaker.bot.params.Facts;
 import com.botmaker.sdk.api.signin.Account;
 import com.botmaker.sdk.api.signin.Refusal;
@@ -2611,6 +2612,35 @@ class SdkAssistTest {
                 BotConstants.goalName(screen("HOME").actions().get("take").serves().getFirst()));
     }
 
+    /**
+     * A press that calls a linked bot after it (2026-12-09, Link Account's Google row): it still serves a goal, since a
+     * plan presses nothing else, and the bot is named by its constant in any case.
+     */
+    @Test
+    void aPressCallingALinkedBotHoldsItsCalledBot() {
+        ImageTemplate google = new ImageTemplate(TemplateLibrary.pathForName("google"));
+        put("LINK", MapFixtures.screen(List.of(google), Setup.named("Link"), Button.of(google)));
+        assertFalse(plan("edit_goals", "action", "fact", "goal", "LINKED",
+                "fact", "Progress::gold", "test", "at_least", "limit", "1").isRefused());
+        CalledBot chooser = CalledBot.from("com.github.x:GoogleChooseAccount:0.0.1-SNAPSHOT");
+
+        AgentReply unlinked = plan("edit_plan", "action", "press", "screen", "LINK", "input", "google",
+                "name", "linkGoogle", "goal", "LINKED", "then", "GOOGLE_CHOOSE_ACCOUNT");
+        assertTrue(text(unlinked).contains("links no bot Bots.GOOGLE_CHOOSE_ACCOUNT"), text(unlinked));
+        host.linked.put("GOOGLE_CHOOSE_ACCOUNT", chooser);
+        AgentReply goalless = plan("edit_plan", "action", "press", "screen", "LINK", "input", "google",
+                "name", "linkGoogle", "then", "GOOGLE_CHOOSE_ACCOUNT");
+        assertTrue(text(goalless).contains("'goal' is required"), text(goalless));
+
+        AgentReply pressed = plan("edit_plan", "action", "press", "screen", "LINK", "input", "google",
+                "name", "linkGoogle", "goal", "LINKED", "then", "google_choose_account");
+        assertFalse(pressed.isRefused(), text(pressed));
+        assertTrue(text(pressed).contains("then calling Bots.GOOGLE_CHOOSE_ACCOUNT"), text(pressed));
+        Do link = screen("LINK").actions().get("linkGoogle");
+        assertEquals(chooser, link.then());
+        assertEquals(Optional.of("LINKED"), BotConstants.goalName(link.serves().getFirst()));
+    }
+
     // ── helpers ─────────────────────────────────────────────────────────────────────────────────────────
 
     /** One of the plan's tools (list_goals, edit_goals, edit_plan), which {@link SdkAssist#ALL} does not hold. */
@@ -2787,6 +2817,10 @@ class SdkAssistTest {
         @Override public Theme theme() { return null; }
         @Override public Dialogs dialogs() { return null; }
         @Override public PluginValues pluginValues() { return this; }
+
+        final Map<String, CalledBot> linked = new LinkedHashMap<>();
+
+        @Override public Map<String, CalledBot> calledBots() { return linked; }
 
         final List<ParameterWrite> parameters = new ArrayList<>();
         final List<String> forgotten = new ArrayList<>();

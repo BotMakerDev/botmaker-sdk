@@ -4,7 +4,6 @@
 package com.botmaker.sdk.internal.plan;
 
 import com.botmaker.bot.calls.CalledBot;
-import com.botmaker.bot.calls.Calls;
 import com.botmaker.plugin.api.run.RunStatus;
 import com.botmaker.sdk.api.plan.Goal;
 import com.botmaker.sdk.api.plan.Need;
@@ -447,7 +446,7 @@ class PlanRunTest {
         AtomicBoolean signedIn = new AtomicBoolean();
         Goal in = metWhen(signedIn);
         // No BotMaker run serves this JVM's calls: the call ends failed, as the run's host would say.
-        on("HOME", "signIn", Do.press(click("signIn")).serves(in).then(Calls.bot(CalledBot.from("com.github.x:picker:1.0")))
+        on("HOME", "signIn", Do.press(click("signIn")).serves(in).then(CalledBot.from("com.github.x:picker:1.0"))
                 .onFail(Retry.later(Duration.ofMinutes(10))));
         FakeGame game = new FakeGame();
         DoneRecords records = records();
@@ -464,12 +463,12 @@ class PlanRunTest {
     void aCallThatEndsDoneKeepsItsPress() {
         AtomicBoolean signedIn = new AtomicBoolean();
         Goal in = metWhen(signedIn);
-        on("HOME", "signIn", Do.press(click("signIn")).serves(in).then(Calls.bot(CalledBot.from("com.github.x:picker:1.0"))));
+        on("HOME", "signIn", Do.press(click("signIn")).serves(in).then(CalledBot.from("com.github.x:picker:1.0")));
         List<String> called = new ArrayList<>();
         FakeGame game = new FakeGame() {
             @Override
             public Optional<String> call(Do action) {
-                called.add(action.then().bot().artifactId());
+                called.add(action.then().artifactId());
                 signedIn.set(true);
                 return Optional.empty();
             }

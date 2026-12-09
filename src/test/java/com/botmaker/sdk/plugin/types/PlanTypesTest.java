@@ -3,6 +3,7 @@
 
 package com.botmaker.sdk.plugin.types;
 
+import com.botmaker.bot.calls.CalledBot;
 import com.botmaker.java.grammar.BotNames;
 import com.botmaker.plugin.basics.values.BasicsTypes;
 import com.botmaker.java.grammar.JavaValue;
@@ -46,12 +47,18 @@ class PlanTypesTest {
             ScreenTypes.WHEN_SHAPE, ScreenTypes.AT_LEAST_SHAPE, ScreenTypes.AT_MOST_SHAPE, ScreenTypes.IS_SHAPE,
             ScreenTypes.IS_TRUE_SHAPE));
 
-    /** The bot's goals and screens' fields, as the core's lookup names them: {@code Goals.X}, {@code Screens.S.f}. */
+    private static final CalledBot CHOOSER = CalledBot.from("com.github.x:GoogleChooseAccount:0.0.1-SNAPSHOT");
+
+    /**
+     * The bot's goals, screens' fields and called bots, as the core's lookup names them: {@code Goals.X},
+     * {@code Screens.S.f}, {@code Bots.X}.
+     */
     private static final BotNames NAMES = new BotNames() {
         @Override
         public Optional<Object> named(QualifiedName written) {
             String[] parts = written.getFullyQualifiedName().split("\\.");
             if (parts.length == 2 && parts[0].equals("Goals")) return Optional.of(BotConstants.goal(parts[1]));
+            if (written.getFullyQualifiedName().equals("Bots.GOOGLE_CHOOSE_ACCOUNT")) return Optional.of(CHOOSER);
             if (parts.length == 3 && parts[0].equals("Screens")) {
                 return Optional.of(BotConstants.input(parts[1], parts[2]));
             }
@@ -60,6 +67,7 @@ class PlanTypesTest {
 
         @Override
         public Optional<JavaValue> spell(Object value) {
+            if (CHOOSER.equals(value)) return JavaValue.parse("Bots.GOOGLE_CHOOSE_ACCOUNT");
             if (value instanceof Goal goal) {
                 return BotConstants.goalName(goal).flatMap(name -> JavaValue.parse("Goals." + name));
             }
@@ -132,6 +140,16 @@ class PlanTypesTest {
         Supplier<Do> over = action.over().getFirst();
         assertEquals(BotConstants.input("ARENA", "fight"), over.get());
         assertEquals("Progress::full", ScreenTypes.sourceOf(action.until()));
+        assertEquals(action, again(Do.class, action));
+    }
+
+    /** {@code .then(Bots.X)}: the bot's own constant, read as its CalledBot and written back as the constant. */
+    @Test
+    void aPressCallingABotReadsAndWritesItsBotsConstant() {
+        Do action = (Do) read(Do.class, SCREENS + "Do.press(Screens.LINK.google).then(Bots.GOOGLE_CHOOSE_ACCOUNT)");
+        assertEquals(CHOOSER, action.then());
+        String java = GRAMMAR.write(Do.class, action, NAMES).orElseThrow().source();
+        assertTrue(java.contains(".then(Bots.GOOGLE_CHOOSE_ACCOUNT)"), java);
         assertEquals(action, again(Do.class, action));
     }
 

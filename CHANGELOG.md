@@ -19,6 +19,10 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **A press calls a bot by its constant** (2026-12-09): `Do.then` takes the bot's `CalledBot`,
+  `.then(Bots.GOOGLE_CHOOSE_ACCOUNT)`, a `@Link` the editor reads and writes; the call sets nothing, so the called bot
+  runs on the values the top bot keeps for it. `edit_plan press` takes `then` (a linked bot's constant, in any case) and
+  reads the action back, refusing when `calls/Bots.java` lacks the constant yet. Breaks `Do.then(Call)`.
 - **Words that are a parameter's value** (2026-12-09): `Caption.saying(GoogleAccount::login, area)` reads the area
   and matches the line showing the run's value of the parameter, so `Button.of(caption)` presses the row of a list
   that names the dealt account, with no picture of the row and no app tree. With no value dealt nothing is pressed.
