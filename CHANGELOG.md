@@ -19,6 +19,14 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **The picture model on the GPU** (2026-12-09, the user's call): on a machine with a GPU of any vendor (AMD, NVIDIA,
+  Intel, Apple), DINOv2-small runs in fp32 on ONNX Runtime's WebGPU provider: 40 ms a whole frame and 6 ms a picture on
+  this PC's RTX 3050, against 215 and 14 on its CPU. The WebGPU library comes from Microsoft's `onnxruntime-webgpu`
+  wheel (about 25 MB, Linux x64, Windows x64, macOS arm64) and the fp32 model (88 MB) from the same Hugging Face
+  revision, both pinned by size and sha256 and fetched with the int8 model; nothing to install. A machine without a GPU,
+  or where the library or its session fails (remembered), runs the int8 model on the CPU as before. ONNX Runtime goes
+  from 1.32.0 back to 1.27.0, the wheel's newest, since both must be one version.
+
 - **A picture recogniser in the SDK** (2026-12-08, spec `2026-12-08-relit-shade-design.md`): DINOv2-small, run by ONNX
   Runtime (a new dependency, 56 MB with its natives for Linux, macOS arm64 and Windows), gives an image's vector and its
   patch vectors, which still agree where the game re-lights a screen. Nothing uses it yet; the relit shade comes next.

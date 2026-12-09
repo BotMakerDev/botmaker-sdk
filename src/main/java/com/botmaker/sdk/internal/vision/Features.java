@@ -60,6 +60,18 @@ public final class Features implements Patches, AutoCloseable {
 
     /** The model at {@code model}, or empty when it cannot be read or run, said once on the run's log. */
     public static Optional<Features> load(Path model) {
+        return load(model, false);
+    }
+
+    /**
+     * The model at {@code model} on the GPU through ONNX Runtime's WebGPU provider ({@link GpuRuntime}), or empty,
+     * the refusal remembered, when it cannot run there.
+     */
+    static Optional<Features> loadOnGpu(Path model) {
+        return load(model, true);
+    }
+
+    private static Optional<Features> load(Path model, boolean gpu) {
         if (!Files.isRegularFile(model)) return Optional.empty();
         OrtSession.SessionOptions options = null;
         OrtSession session = null;
@@ -69,6 +81,7 @@ public final class Features implements Patches, AutoCloseable {
             options = new OrtSession.SessionOptions();
             options.setIntraOpNumThreads(threads(Runtime.getRuntime().availableProcessors()));
             options.setInterOpNumThreads(1);
+            if (gpu) options.addWebGPU(Map.of());
             session = environment.createSession(model.toString(), options);
             Features features = new Features(environment, options, session);
             features.tokens(new BufferedImage(PATCH, PATCH, BufferedImage.TYPE_INT_RGB), PATCH, PATCH);
@@ -81,6 +94,10 @@ public final class Features implements Patches, AutoCloseable {
                 // The session is dropped either way.
             }
             if (options != null) options.close();
+            if (gpu) {
+                GpuRuntime.refused(String.valueOf(failed.getMessage()));
+                return Optional.empty();
+            }
             Say.warn("The picture recogniser at " + model + " cannot run, so pictures are found by colour only: "
                     + failed.getMessage());
             return Optional.empty();

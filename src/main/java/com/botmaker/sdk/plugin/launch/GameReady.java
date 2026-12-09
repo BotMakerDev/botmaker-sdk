@@ -50,7 +50,12 @@ public final class GameReady {
                 windowOpen);
         boolean relit = SHADES.read(open).map(Shades::list).orElse(List.of()).stream()
                 .anyMatch(shade -> shade.kind() == Shade.Kind.RELIT);
-        if (!relit || FeatureModel.ready()) return game;
+        if (!relit) return game;
+        if (FeatureModel.ready()) {
+            // The GPU's parts come in their own time; a run meanwhile uses the CPU's model.
+            FeatureModel.fetch();
+            return game;
+        }
         boolean failed = FeatureModel.fetchFailed();
         if (!failed) FeatureModel.fetch();
         return withModel(game, failed);

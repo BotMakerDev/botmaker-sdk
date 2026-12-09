@@ -41,6 +41,8 @@ import java.util.function.Function;
  * 0.17 from each; view 6 led the next view by at least 0.130 and no wrong view led, so {@link #VIEW_LEAD} is 0.07.
  * Those scores were at 224 px; {@link #OBJECT_SIZE} went to 112 px the same day (a confirmation 62 ms instead of 96
  * around a place): at least 0.747 right and at most 0.457 wrong, still 0.14 from {@link #OBJECT_SCORE} each way.
+ * The fp32 model on the GPU ({@link GpuRuntime}) gives at least 0.763 right and at most 0.468 wrong, so one
+ * threshold serves both.
  * The slide alone missed the 38 px HUD icon (one patch, many like places) and the chest at dusk: the place where a
  * picture sits is always confirmed as well, one more run of the model.
  */

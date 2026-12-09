@@ -52,12 +52,18 @@ game's, plays where it is placed with the device's own look.
   which the model would not tell apart:
   `ShadeFit.relitPictures`, `ShadeFit.relit(ImageTemplate)`) is looked for by DINOv2-small (`internal/vision/Relit`
   over `Features`, run by ONNX Runtime; the seam is `Patches`): the frame's patch vectors once per frame at 518 px
-  wide, the picture's patch grid slid over them, the best places confirmed by the image vector at 224×224, a place
-  clearing `OBJECT_SCORE` 0.61, the nearest to where the picture sits winning among those within 0.02 of the best.
+  wide, the picture's patch grid slid over them, the best places confirmed by the image vector at 112×112, a place
+  clearing `OBJECT_SCORE` 0.61, the nearest to where the picture sits winning among those within 0.02 of the best; a
+  picture with a place is looked for only in a window around it (`Relit.findAround`). A run's looks at a relit
+  screen ask the model first (`RunReach.modelFirst`), colour's find kept where it agrees.
   An area's view is picked the same way when colour picks none (`Relit.view`, a lead of `VIEW_LEAD` 0.07). Both
-  values were calibrated on 45 frames of a whole day and night (`Relit`'s javadoc gives the margins). When no screen's
-  markers show by colour, relit screens' markers are tried relit (`Markers.onEachRelit`, `ScreenWalk.whereOn`'s last
-  stage). The trace says `relit <picture> <score> <ms> ms` once per find. The model
+  values were calibrated on 45 frames of a whole day and night (`Relit`'s javadoc gives the margins). The trace says
+  `relit <picture> <score> <ms> ms` once per find. On a machine with a GPU the model runs in fp32 on ONNX Runtime's
+  WebGPU provider (`GpuRuntime`: Dawn over Vulkan, D3D12 or Metal, any vendor): the library comes from Microsoft's
+  `onnxruntime-webgpu` wheel, pinned per platform (Linux x64, Windows x64, macOS arm64), unpacked into
+  `UserDirs.cache()/onnxruntime-webgpu/<version>/<platform>/` and loaded in place of the jar's CPU one, so the pom's
+  ONNX Runtime stays at the wheel's version; a library or session that fails writes `refused` there and later runs
+  use the CPU's int8. The model
   (`onnx-community/dinov2-small`, revision `8b1f705a…`, `onnx/model_int8.onnx`, 24 446 700 bytes, sha256 pinned in
   `FeatureModel` only) is fetched into `UserDirs.cache()/models/dinov2-small/<revision>/`, never into a bot, by
   `learn_shade` and by `GameReady` before a run whose bot holds a relit shade; without it a run goes on by colour and

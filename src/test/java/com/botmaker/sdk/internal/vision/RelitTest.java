@@ -41,7 +41,10 @@ class RelitTest {
 
     private static final Path PROBE = Path.of(System.getProperty("user.home"),
             ".cache/botmaker-probes/relit-2026-12-08");
-    private static final Path MODEL = PROBE.resolve("model/onnx/model_int8.onnx");
+    /** The int8 model a run uses on the CPU; {@code -Drelit.model=model.onnx -Drelit.gpu=true} checks the GPU's. */
+    private static final Path MODEL = PROBE.resolve("model/onnx").resolve(System.getProperty("relit.model",
+            "model_int8.onnx"));
+    private static final boolean GPU = Boolean.getBoolean("relit.gpu");
     private static final Path VIEWS = Path.of(System.getProperty("user.home"), "BotMakerProjects/SwordXStaff/src/main/"
             + "resources/plugins/com_github_botmakerdev/botmaker_sdk/screens/HOME@island");
     /** The probe's five objects on Home, cut from its first frame. */
@@ -61,7 +64,9 @@ class RelitTest {
 
     @BeforeAll
     static void load() {
-        if (Files.isRegularFile(MODEL)) features = Features.load(MODEL).orElseThrow();
+        if (Files.isRegularFile(MODEL)) {
+            features = (GPU ? Features.loadOnGpu(MODEL) : Features.load(MODEL)).orElseThrow();
+        }
     }
 
     @AfterAll

@@ -22,6 +22,7 @@ import java.time.Duration;
 import java.util.HexFormat;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.Supplier;
 
 /**
  * The relit shade's model (spec {@code 2026-12-08-relit-shade-design.md}): DINOv2-small int8, pinned here and only
@@ -43,7 +44,7 @@ public final class FeatureModel {
     }
 
     private static final Store STORE = new Store(UserDirs.cache().resolve("models/dinov2-small").resolve(REVISION)
-            .resolve("model_int8.onnx"), SIZE, SHA256, URL, FeatureModel::download);
+            .resolve("model_int8.onnx"), SIZE, SHA256, URL, FeatureModel::download, GpuRuntime::features);
 
     private FeatureModel() {
     }
@@ -58,8 +59,12 @@ public final class FeatureModel {
         return STORE.ready();
     }
 
-    /** Fetches the model unless it is ready, one fetch at a time per process: true once it is there and checked. */
+    /**
+     * Fetches the model unless it is ready, one fetch at a time per process: true once it is there and checked. On a
+     * machine with a GPU, the WebGPU library and the fp32 model come too, in their own time ({@link GpuRuntime}).
+     */
     public static CompletableFuture<Boolean> fetch() {
+        GpuRuntime.fetch();
         return STORE.fetch();
     }
 
@@ -81,6 +86,10 @@ public final class FeatureModel {
         private final String sha256;
         private final URI from;
         private final Downloader downloader;
+        /** A recogniser tried before the one on this file: the GPU's, for the int8 model's store. */
+        private final Supplier<Optional<Features>> preferred;
+
+        private final Object loading = new Object();
 
         private Boolean checked;
         private CompletableFuture<Boolean> fetching;
@@ -89,11 +98,17 @@ public final class FeatureModel {
         private boolean told;
 
         Store(Path file, long size, String sha256, URI from, Downloader downloader) {
+            this(file, size, sha256, from, downloader, Optional::empty);
+        }
+
+        Store(Path file, long size, String sha256, URI from, Downloader downloader,
+              Supplier<Optional<Features>> preferred) {
             this.file = file;
             this.size = size;
             this.sha256 = sha256;
             this.from = from;
             this.downloader = downloader;
+            this.preferred = preferred;
         }
 
         Path file() {
@@ -131,20 +146,31 @@ public final class FeatureModel {
             return failed;
         }
 
-        synchronized Optional<Features> features() {
-            if (loaded != null) return loaded;
-            if (!ready()) {
-                if (!told) Say.warn("relit screens on colour only: the picture model is not at " + file);
-                told = true;
-                return Optional.empty();
+        /** Loads under its own lock, so a slow load (the GPU's shaders) never holds up {@link #ready} or a fetch. */
+        Optional<Features> features() {
+            synchronized (loading) {
+                synchronized (this) {
+                    if (loaded != null) return loaded;
+                    if (!ready()) {
+                        if (!told) Say.warn("relit screens on colour only: the picture model is not at " + file);
+                        told = true;
+                        return Optional.empty();
+                    }
+                }
+                Optional<Features> got = preferred.get().or(() -> Features.load(file));
+                synchronized (this) {
+                    loaded = got;
+                }
+                return got;
             }
-            loaded = Features.load(file);
-            return loaded;
         }
 
-        /** Downloads to a {@code .part} beside the file, moved over it when its size and sha256 match. */
+        /**
+         * Downloads to this process's {@code .part} beside the file, moved over it when its size and sha256 match;
+         * two processes fetching at once each move a whole file.
+         */
         private boolean download() {
-            Path part = file.resolveSibling(file.getFileName() + ".part");
+            Path part = file.resolveSibling(file.getFileName() + "." + ProcessHandle.current().pid() + ".part");
             try {
                 Files.createDirectories(file.getParent());
                 Files.deleteIfExists(part);
@@ -188,7 +214,7 @@ public final class FeatureModel {
     }
 
     /** The real fetch: no header names the user. */
-    private static void download(URI from, Path to) throws IOException {
+    static void download(URI from, Path to) throws IOException {
         try (HttpClient client = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NORMAL)
                 .connectTimeout(Duration.ofSeconds(20)).build()) {
             HttpResponse<Path> response = client.send(HttpRequest.newBuilder(from).timeout(Duration.ofMinutes(10))

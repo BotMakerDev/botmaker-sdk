@@ -205,11 +205,13 @@
 
         <!-- ONNX Runtime runs DINOv2 for the relit shade (internal.vision.Features): OpenCV 4.9's DNN refuses its
              dynamic shapes and its int8 operators (2026-12-08, the user's call). Natives for Linux, macOS arm64
-             and Windows are in the jar. -->
+             and Windows are in the jar. 1.27.0, not newer, because the GPU's library (internal.vision.GpuRuntime,
+             the onnxruntime-webgpu wheel, newest 1.27.0) must be the version these Java bindings are: move both
+             together (2026-12-09, the user's call). -->
         <dependency>
             <groupId>com.microsoft.onnxruntime</groupId>
             <artifactId>onnxruntime</artifactId>
-            <version>1.32.0</version>
+            <version>1.27.0</version>
         </dependency>
 
         <!-- Tess4J: Tesseract behind internal.ocr and api.vision.Text. Windows natives are bundled; Linux
