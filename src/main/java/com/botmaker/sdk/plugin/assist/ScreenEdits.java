@@ -1039,6 +1039,35 @@ public final class ScreenEdits {
     }
 
     /**
+     * A text button {@code field} on {@code constant} pressed on the line of the area {@code in} that shows the run's
+     * value of {@code parameter} (2026-12-09): the row of a list naming the dealt account. Never a marker, so a field is
+     * needed, and words are not given beside it.
+     */
+    public static String addSaying(StudioServices services, String constant, Area in, String text, String parameter,
+                                   String field) {
+        if (text != null && !text.isBlank()) {
+            return NOT_WRITTEN + "give text or saysParameter, not both.";
+        }
+        String reference = parameter == null ? "" : parameter.strip();
+        if (!ScreenTypes.isMethod(reference)) {
+            return NOT_WRITTEN + "saysParameter is a parameter's method reference, Choice::login, not \"" + reference
+                    + "\".";
+        }
+        if (field == null || field.isBlank()) {
+            return NOT_WRITTEN + "words saying a parameter change from run to run, so they tell no screen: give field,"
+                    + " the button pressed on them.";
+        }
+        if (in == null) return NOT_WRITTEN + "words are read in an area: give its anchor picture and its box.";
+        ScreenGraph graph = ScreenBook.read(services);
+        MapScreen on = graph.screens().get(constant);
+        if (on == null) return NOT_WRITTEN + "no screen " + constant + ".";
+        Caption caption = Caption.saying(ScreenTypes.fact(reference), in);
+        String named = on.fieldFor(field);
+        return said(ScreenBook.update(services, constant, s -> s.withInput(named, Button.of(caption))),
+                named + " clicks the line showing " + reference + "'s value where it is read in " + in.said() + ".");
+    }
+
+    /**
      * {@code constant} reading the area {@code in} as the readout {@code field}: words by OCR, or a number by the bot's
      * digits {@code digits} when given; the one naming which one the screen shows when {@code subject}. What an area
      * or digits cut "read on this screen" writes.

@@ -504,6 +504,10 @@ final class ActTools {
      */
     static Entered enterText(AgentContext context, String screen, Button words, Caption caption, Boolean desktop,
                              int settleMs, double share) {
+        if (caption.isSaying()) {
+            return Entered.no(AgentReply.refused(words.label() + " is pressed on the line showing a parameter's value,"
+                    + " which only a run is dealt; nothing was clicked."));
+        }
         Optional<ToolReach> reach = ToolReach.of(context);
         Optional<BufferedImage> frame = reach.flatMap(Reach::look);
         if (frame.isEmpty()) return Entered.no(AgentReply.refused(Frames.noScreen()));

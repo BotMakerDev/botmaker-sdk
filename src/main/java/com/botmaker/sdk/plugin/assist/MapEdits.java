@@ -340,10 +340,12 @@ final class MapEdits {
     }
 
     @Describe("words in box from the picture anchor: a marker, or with field a text button")
-    record AddText(String screen, @Describe("as the screen shows them") String text,
+    record AddText(String screen, @Describe(value = "as the screen shows them", optional = true) String text,
                    @Describe("a picture beside the words") String anchor,
                    @Describe("around the words") AreaBox box,
-                   @Describe(value = "", optional = true) String field) implements Edit {
+                   @Describe(value = "", optional = true) String field,
+                   @Describe(value = "instead of text: the line showing a parameter's value, Choice::login; with field",
+                           optional = true) String saysParameter) implements Edit {
     }
 
     @Describe("a text marker off")
@@ -620,6 +622,8 @@ final class MapEdits {
             case LearnShade ignored -> AgentReply.refused("learn_shade runs on the whole bot.");
             case ForgetShade ignored -> AgentReply.refused("forget_shade runs on the whole bot.");
             case LearnInteractions ignored -> AgentReply.refused("learn_interactions acts on the game.");
+            case AddText add when has(add.saysParameter()) -> said(beside(services, add.anchor(), add.box(),
+                    in -> ScreenEdits.addSaying(services, screen, in, add.text(), add.saysParameter(), add.field())));
             case AddText add -> said(beside(services, add.anchor(), add.box(),
                     in -> ScreenEdits.addText(services, screen, in, add.text(), add.field())));
             case RemoveText remove -> said(ScreenEdits.removeText(services, screen, remove.text()));
