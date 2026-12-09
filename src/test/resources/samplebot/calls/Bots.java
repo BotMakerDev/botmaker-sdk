@@ -7,5 +7,5 @@ public final class Bots {
 
     private Bots() {}
 
-    public static final CalledBot GOOGLE_CHOOSE_ACCOUNT = CalledBot.from("com.github.botmakerdev:GoogleChooseAccount");
+    public static final CalledBot GOOGLE_CHOOSE_ACCOUNT = CalledBot.from("com.github.botmakerdev:GoogleChooseAccount:0.1.0");
 }

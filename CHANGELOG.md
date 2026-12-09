@@ -19,6 +19,8 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **The sample bot's called bot names its version** (2026-12-09): `CalledBot.from("g:a:v")`, the form bot-api's
+  called-bot copies take.
 - **A screen with no input of its own can finish Discovery** (2026-12-09): a band the next screen follows on its own
   (a "Logging in…" over the title), once `write_notes allCut`, and a tab whose only inputs are its group's, no longer
   owe "no input cut yet" for ever.

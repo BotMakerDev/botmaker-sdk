@@ -81,7 +81,7 @@ class DoTest {
 
     @Test
     void itsCallIsKeptByEveryLink() {
-        Call picker = Calls.bot(CalledBot.from("com.github.x:picker"));
+        Call picker = Calls.bot(CalledBot.from("com.github.x:picker:1.0"));
         Do signIn = Do.press(click("sign-in")).then(picker);
         assertSame(picker, signIn.first().once().takes(Duration.ofSeconds(5)).onFail(Retry.never()).then(),
                 "each link keeps it");
