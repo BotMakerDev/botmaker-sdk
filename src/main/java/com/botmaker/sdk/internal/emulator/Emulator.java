@@ -121,7 +121,7 @@ public final class Emulator implements CaptureSource {
         }
         Debug.log("click " + p + " on " + name());
         Watchdog.acted();
-        device.tap(p.x(), p.y());
+        SystemDialogs.during(this, () -> device.tap(p.x(), p.y()));
     }
 
     // --- Native emulator input verbs ---
@@ -130,14 +130,14 @@ public final class Emulator implements CaptureSource {
     public void tap(int x, int y) {
         Debug.log("tap " + x + "," + y + " on " + name());
         Watchdog.acted();
-        device.tap(x, y);
+        SystemDialogs.during(this, () -> device.tap(x, y));
     }
 
     /** Swipes/drags from ({@code x1},{@code y1}) to ({@code x2},{@code y2}) over {@code durationMs}. */
     public void swipe(int x1, int y1, int x2, int y2, long durationMs) {
         Debug.log("swipe " + x1 + "," + y1 + " -> " + x2 + "," + y2 + " over " + durationMs + "ms");
         Watchdog.acted();
-        device.swipe(x1, y1, x2, y2, durationMs);
+        SystemDialogs.during(this, () -> device.swipe(x1, y1, x2, y2, durationMs));
         // Emulator pixels are already what the pilot streams for this route (origin (0,0)), so the same
         // coordinates ADB was handed are the ones an overlay draws — no mapping, as with click().
         if (Bots.hasObservers()) {
@@ -171,7 +171,7 @@ public final class Emulator implements CaptureSource {
     public void back() {
         Debug.log("back");
         Watchdog.acted();
-        device.key(KEYCODE_BACK);
+        SystemDialogs.during(this, () -> device.key(KEYCODE_BACK));
     }
 
     /** Presses the Home button. */
@@ -198,7 +198,7 @@ public final class Emulator implements CaptureSource {
     public void key(int keyCode) {
         Debug.log("key " + keyCode);
         Watchdog.acted();
-        device.key(keyCode);
+        SystemDialogs.during(this, () -> device.key(keyCode));
     }
 
     /** Launches an installed app by package name (its launcher activity). */

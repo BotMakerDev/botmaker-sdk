@@ -8,10 +8,15 @@ import com.botmaker.sdk.internal.bot.Watchdog;
 import com.botmaker.shared.emulator.SystemDialog;
 import com.botmaker.shared.emulator.SystemDialog.Shown;
 
+import com.botmaker.shared.emulator.tree.TreeReaders;
 import com.botmaker.shared.emulator.tree.UiTree;
 
 import java.awt.Point;
 import java.util.Optional;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Supplier;
 import java.util.concurrent.atomic.AtomicLong;
@@ -107,6 +112,50 @@ public final class SystemDialogs {
         return tried || Watchdog.isEnabled();
     }
 
+    /**
+     * How long an input may wait on the game before Android's dialogs are looked at beside it: Android puts up "isn't
+     * responding" five seconds after a touch the game did not take.
+     */
+    static final long STUCK_MS = 7_000;
+    private static final ScheduledExecutorService LATER = Executors.newSingleThreadScheduledExecutor(r -> {
+        Thread t = new Thread(r, "system-dialogs-stuck");
+        t.setDaemon(true);
+        return t;
+    });
+    /**
+     * Runs {@code input} on {@code emu}, and while it waits on the game past {@value #STUCK_MS} ms looks for Android's
+     * dialog every {@value #EVERY_MS} ms and answers it: a touch to a game that hangs holds the shell captures and
+     * looks go through, so the run saw "isn't responding" only once the touch was given up (Sword x Staff, 2026-12-10).
+     */
+    static void during(Emulator emu, Runnable input) {
+        if (!answering()) {
+            input.run();
+            return;
+        }
+        whileWaiting(input, () -> {
+            // One look at a time, the captures' watch included: a dialog is answered once. Everything it reads and
+            // presses goes beside the held shell, the tree too (a dump), which the stuck input holds.
+            if (!answering() || !ASKING.compareAndSet(false, true)) return;
+            try {
+                answer(emu, () -> TreeReaders.dumpAside(emu.device()));
+            } catch (Exception e) {
+                Debug.log("Android's dialogs could not be read beside a stuck input: " + e.getMessage());
+            } finally {
+                ASKING.set(false);
+            }
+        }, STUCK_MS);
+    }
+
+    /** Runs {@code input}, and {@code look} every {@value #EVERY_MS} ms from {@code afterMs} on while it goes. */
+    static void whileWaiting(Runnable input, Runnable look, long afterMs) {
+        ScheduledFuture<?> looking = LATER.scheduleWithFixedDelay(look, afterMs, EVERY_MS, TimeUnit.MILLISECONDS);
+        try {
+            input.run();
+        } finally {
+            looking.cancel(false);
+        }
+    }
+
     /** Looks for a dialog over {@code emu}'s app unless one was looked for in the last {@value #EVERY_MS} ms. */
     static void watch(Emulator emu, Supplier<Optional<UiTree>> wholeTree) {
         long now = System.currentTimeMillis();
@@ -114,34 +163,37 @@ public final class SystemDialogs {
         if (now - asked < EVERY_MS || !ASKED.compareAndSet(asked, now)) return;
         if (!ASKING.compareAndSet(false, true)) return;
         Thread.ofVirtual().name("system-dialogs").start(() -> {
+            boolean none;
             try {
-                answer(emu, wholeTree);
+                none = !answer(emu, wholeTree);
             } finally {
                 ASKING.set(false);
             }
+            // Outside the look: it goes through the held shell, and must not keep a stuck input's look waiting.
+            if (none) GameInFront.keep(emu);
         });
     }
 
-    private static void answer(Emulator emu, Supplier<Optional<UiTree>> wholeTree) {
+    /** Answers the dialog up, if any: whether there was one. */
+    private static boolean answer(Emulator emu, Supplier<Optional<UiTree>> wholeTree) {
         Optional<Shown> shown = emu.device().systemDialog();
         Act act = COUNT.seen(shown, System.currentTimeMillis());
-        if (act == Act.NOTHING) {
-            GameInFront.keep(emu);
-            return;
-        }
+        if (act == Act.NOTHING) return false;
         SystemDialog dialog = shown.get().dialog();
         String said = "Android says " + (shown.get().theApps() ? "the game " : "another app ") + dialog.said();
-        // Its button, read off the tree; Back only when the tree cannot be read (it leaves an ANR up).
+        // Its button, read off the tree; Back only when the tree cannot be read (it leaves an ANR up). Pressed beside
+        // the held shell, which an input to the hung game may still hold.
         Optional<Point> answer = wholeTree.get().flatMap(dialog::answerIn);
         if (answer.isPresent()) {
             Debug.log(said + ": answered");
-            emu.device().tap(answer.get().x, answer.get().y);
+            emu.device().tapAside(answer.get().x, answer.get().y);
         } else {
             Debug.log(said + ": Back");
-            emu.device().key(KEYCODE_BACK);
+            emu.device().keyAside(KEYCODE_BACK);
         }
         if (act == Act.BACK_AND_RESTART) restartOwed = said + (dialog == SystemDialog.CRASHED ? "" : " again")
                 + ": restarting it";
+        return true;
     }
 
     /** Owes a restart for {@code why}, unless one is owed already: the first reason is the one said. */

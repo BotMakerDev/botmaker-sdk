@@ -19,6 +19,10 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **"Isn't responding" is answered while a touch waits on the game** (2026-12-10): a tap, swipe or key that the game
+  has not taken after 7 s looks for Android's dialog every 2 s beside it and answers it, during a run or a try. A
+  touch to a hung game held the shell every look went through, so the run saw the dialog only after giving the touch
+  up, and counted it as a crash.
 - **A goal keeps a fact; a fact compared with a fact** (2026-12-09): `Goal.keeps(Keep.into(Progress::boundGameId,
   Progress::gameId))` writes `gameId`'s value into `boundGameId` the first time the goal holds while it has none, and
   never writes over it. `Need.when(a).sameAs(b)` holds when both facts read the same once stripped (unknown while either

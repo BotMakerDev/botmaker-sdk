@@ -12,6 +12,7 @@ import com.botmaker.shared.emulator.SystemDialog.Shown;
 import org.junit.jupiter.api.Test;
 
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -85,5 +86,25 @@ class SystemDialogsTest {
         Optional<Shown> other = Optional.of(new Shown(SystemDialog.NOT_RESPONDING, false));
         for (int i = 0; i < 5; i++) assertEquals(Act.BACK, count.seen(other, i * 1_000L));
         assertEquals(Act.BACK, count.seen(Optional.of(new Shown(SystemDialog.CRASHED, false)), 6_000));
+    }
+
+    @Test
+    void anInputThatWaitsOnTheGameHasItsDialogsLookedAtBesideIt() {
+        AtomicInteger looks = new AtomicInteger();
+        SystemDialogs.whileWaiting(() -> sleep(400), looks::incrementAndGet, 50);
+        assertEquals(1, looks.get(), "looked at once it waited past its time, then every two seconds");
+
+        looks.set(0);
+        SystemDialogs.whileWaiting(() -> {}, looks::incrementAndGet, 200);
+        sleep(400);
+        assertEquals(0, looks.get(), "an input that answered at once is not looked beside, nor after");
+    }
+
+    private static void sleep(long ms) {
+        try {
+            Thread.sleep(ms);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
     }
 }
