@@ -95,7 +95,13 @@ public final class Features implements Patches, AutoCloseable {
             }
             if (options != null) options.close();
             if (gpu) {
-                GpuRuntime.refused(String.valueOf(failed.getMessage()));
+                // A library loaded by another classloader is this JVM's, not the machine's: a core that loaded ONNX
+                // Runtime before its plugin was reloaded fails so (2026-12-09), and a restart runs the GPU again.
+                if (GpuRuntime.loadedElsewhere(failed)) {
+                    GpuRuntime.notInThisProcess(String.valueOf(failed.getMessage()));
+                } else {
+                    GpuRuntime.refused(String.valueOf(failed.getMessage()));
+                }
                 return Optional.empty();
             }
             Say.warn("The picture recogniser at " + model + " cannot run, so pictures are found by colour only: "

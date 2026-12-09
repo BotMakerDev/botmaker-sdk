@@ -73,12 +73,13 @@ public final class ShadeFit {
 
     /**
      * The screens the run's relit shades hold on, and the ids of the pictures they show, read once first asked about
-     * (null until then): one value, so a look never pairs one run's screens with another's pictures.
+     * (null until then), through {@code read}: one value, so a look never pairs one run's screens with another's
+     * pictures.
      */
-    private record Relit(List<Screen> screens, Set<String> pictures) {
+    private record Relit(List<Screen> screens, Function<Screen, MapScreen> read, Set<String> pictures) {
     }
 
-    private static volatile Relit relit = new Relit(List.of(), Set.of());
+    private static volatile Relit relit = new Relit(List.of(), MapScreen::of, Set.of());
 
     /**
      * Where the run's own input last was, run-wide since each call makes its reach: a shade the bot's input causes
@@ -98,16 +99,35 @@ public final class ShadeFit {
                 }
             });
 
+    /** The shades last handed over, all kinds: a tool hands the bot's over on each call, taken only when they changed. */
+    private static volatile List<Shade> given = List.of();
+
     private ShadeFit() {}
 
-    /** Takes the bot's shades, as the run hands them over; a new run starts with no input seen. */
-    public static void use(Shades shades) {
+    /**
+     * As {@link #use}, for the assistant's tools, unless {@code shades} are the ones handed over last: the tools hand
+     * the bot's shades over on each call, which a run does once. Their relit shades hold screens as an editor names
+     * them, references with no parts, so {@code read} gives each its map screen; a relit screen's pictures are read
+     * again only when the shades change.
+     */
+    public static synchronized void useIfChanged(Shades shades, Function<Screen, MapScreen> read) {
         List<Shade> all = shades == null ? List.of() : shades.list();
+        if (!all.equals(given)) use(all, read);
+    }
+
+    /** Takes the bot's shades, as the run hands them over; a new run starts with no input seen. */
+    public static synchronized void use(Shades shades) {
+        use(shades == null ? List.of() : shades.list(), MapScreen::of);
+    }
+
+    private static void use(List<Shade> all, Function<Screen, MapScreen> read) {
         learned = all.stream().filter(shade -> shade.kind() != Shade.Kind.RELIT).toList();
         List<Screen> screens = all.stream().filter(shade -> shade.kind() == Shade.Kind.RELIT)
                 .flatMap(shade -> shade.screens().stream()).distinct().toList();
-        relit = new Relit(screens, screens.isEmpty() ? Set.of() : null);
+        relit = new Relit(screens, read, screens.isEmpty() ? Set.of() : null);
         pointer = null;
+        // Last: a tool's call that sees these shades as given sees what they made.
+        given = all;
     }
 
     /**
@@ -119,7 +139,7 @@ public final class ShadeFit {
         Relit now = relit;
         if (picture == null || now.screens().isEmpty()) return false;
         if (now.pictures() == null) {
-            Relit read = new Relit(now.screens(), pictures(now.screens()));
+            Relit read = new Relit(now.screens(), now.read(), pictures(now.screens(), now.read()));
             // Kept only if no other run's shades came meanwhile.
             synchronized (ShadeFit.class) {
                 if (relit == now) relit = read;
@@ -129,11 +149,12 @@ public final class ShadeFit {
         return now.pictures().contains(picture.id());
     }
 
-    private static Set<String> pictures(List<Screen> screens) {
+    private static Set<String> pictures(List<Screen> screens, Function<Screen, MapScreen> read) {
         Set<String> ids = new HashSet<>();
         for (Screen screen : screens) {
             try {
-                ids.addAll(relitPictures(MapScreen.of(screen)));
+                MapScreen map = read.apply(screen);
+                if (map != null) ids.addAll(relitPictures(map));
             } catch (RuntimeException failed) {
                 // A setup that throws is said where the map is read; its screen is looked for by colour only.
             }

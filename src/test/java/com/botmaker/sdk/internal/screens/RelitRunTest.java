@@ -10,6 +10,7 @@ import com.botmaker.sdk.api.screens.Setup;
 import com.botmaker.sdk.api.screens.Shade;
 import com.botmaker.sdk.api.screens.Shades;
 import com.botmaker.sdk.api.vision.ImageTemplate;
+import com.botmaker.sdk.internal.bot.BotConstants;
 import com.botmaker.sdk.internal.vision.Features;
 import com.botmaker.sdk.internal.vision.Features.Tokens;
 import com.botmaker.sdk.internal.vision.Patches;
@@ -30,6 +31,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Random;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Function;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -185,6 +187,30 @@ public class RelitRunTest {
         assertTrue(found.isPresent(), "the dark red place is the red chest's to the model");
         assertTrue(Math.abs(found.get().center().x() - CHEST.center().x()) <= 30
                 && Math.abs(found.get().center().y() - CHEST.center().y()) <= 30, "found at " + found.get());
+    }
+
+    @Test
+    void aToolsShadesNameTheirScreenByReferenceAndAreTakenOnlyWhenChanged() throws IOException {
+        ImageTemplate chest = chest();
+        Home home = new Home(chest, map());
+        ShadeFit.use(Shades.none());
+        assertFalse(ShadeFit.relit(chest), "no shade handed over: nothing is relit");
+
+        // As a tool reads them: the shade names HOME by a reference with no parts, which the map resolves.
+        Shades shades = Shades.of(Shade.relit(BotConstants.screen("HOME")));
+        int[] reads = {0};
+        Function<Screen, MapScreen> map = screen -> {
+            reads[0]++;
+            return "HOME".equals(BotConstants.screenName(screen)) ? MapScreen.of(home) : null;
+        };
+        ShadeFit.useIfChanged(shades, map);
+        assertTrue(ShadeFit.relit(chest), "the reference resolves to Home's pictures");
+        // The same shades again keep what was read; another list is taken.
+        ShadeFit.useIfChanged(new Shades(List.copyOf(shades.list())), map);
+        assertTrue(ShadeFit.relit(chest));
+        assertEquals(1, reads[0], "the map is read once for the same shades");
+        ShadeFit.useIfChanged(Shades.none(), map);
+        assertFalse(ShadeFit.relit(chest), "no relit shade any more");
     }
 
     @Test

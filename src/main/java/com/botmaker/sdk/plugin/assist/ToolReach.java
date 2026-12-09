@@ -15,15 +15,18 @@ import com.botmaker.sdk.api.screens.Button;
 import com.botmaker.sdk.api.screens.Gesture;
 import com.botmaker.sdk.api.screens.Scrolling;
 import com.botmaker.sdk.api.screens.Shade;
+import com.botmaker.sdk.api.screens.Shades;
 import com.botmaker.sdk.api.vision.ImageFinder;
 import com.botmaker.sdk.api.vision.ImageTemplate;
 import com.botmaker.sdk.api.vision.MatchResult;
+import com.botmaker.sdk.internal.bot.BotConstants;
 import com.botmaker.sdk.internal.capture.StillSource;
 import com.botmaker.sdk.internal.emulator.ReadableSource;
 import com.botmaker.sdk.internal.screens.AreaSurvey;
 import com.botmaker.sdk.internal.input.Hands;
 import com.botmaker.sdk.internal.screens.ElementMatch;
 import com.botmaker.sdk.internal.screens.FrameTree;
+import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.Reach;
 import com.botmaker.sdk.internal.screens.RowShapes;
 import com.botmaker.sdk.internal.screens.RunReach;
@@ -65,6 +68,14 @@ record ToolReach(AgentContext context, Path resources, double confidence, Hands 
     /** The reach for {@code context}'s game; empty when no project is open. */
     static Optional<ToolReach> of(AgentContext context) {
         return Frames.resources(context).map(resources -> {
+            // The bot's shades as a run hands them over: without them no screen is relit, and the picture model
+            // never ran for a tool's walk or look (2026-12-09, Home's views by day).
+            // A shade's screens come as references, read in the map only when a look first asks.
+            ShadeFit.useIfChanged(new Shades(Frames.shades(context.services())), screen -> {
+                String name = BotConstants.screenName(screen);
+                if (name == null) return MapScreen.of(screen);
+                return FxCall.call(() -> ScreenBook.read(context.services())).screens().get(name);
+            });
             // Read once: the hands and the tree are the same target's.
             CaptureSource emulator = Frames.emulator(context);
             return new ToolReach(context, resources, Frames.confidence(context.services()),

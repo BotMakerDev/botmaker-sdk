@@ -19,6 +19,13 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **The assistant's tools see a relit screen by the picture model** (2026-12-09): the mapping tools' walks and looks
+  now hand the bot's shades over as a run does, each relit screen read in the map, so a relit screen's pictures and an
+  island's views are recognised by
+  the model in the tools too; before, a walk to Home's storage chest by day knew no view and never moved the camera.
+  A process that loaded another ONNX Runtime before its plugin was reloaded (the core, after an SDK upgrade) no longer
+  remembers that refusal for seven days: it says to restart, and the next process runs the GPU.
+
 - **The picture model on the GPU** (2026-12-09, the user's call): on a machine with a GPU of any vendor (AMD, NVIDIA,
   Intel, Apple), DINOv2-small runs in fp32 on ONNX Runtime's WebGPU provider: 40 ms a whole frame and 6 ms a picture on
   this PC's RTX 3050, against 215 and 14 on its CPU. The WebGPU library comes from Microsoft's `onnxruntime-webgpu`

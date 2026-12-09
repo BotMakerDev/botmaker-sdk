@@ -73,6 +73,18 @@ class GpuRuntimeTest {
     }
 
     @Test
+    void anotherOnnxRuntimeLoadedFirstIsThisProcesssNotTheMachines() {
+        assertTrue(GpuRuntime.loadedElsewhere(new ExceptionInInitializerError(new UnsatisfiedLinkError(
+                "/tmp/x/libonnxruntime4j_jni.so: /tmp/y/libonnxruntime.so: version `VERS_1.27.0' not found"))));
+        assertTrue(GpuRuntime.loadedElsewhere(new UnsatisfiedLinkError(
+                "Native Library /a/libonnxruntime.so already loaded in another classloader")));
+        assertFalse(GpuRuntime.loadedElsewhere(new UnsatisfiedLinkError(
+                "/a/libonnxruntime.so: libvulkan.so.1: cannot open shared object file")));
+        assertFalse(GpuRuntime.loadedElsewhere(new UnsatisfiedLinkError(
+                "/a/libonnxruntime.so: /lib64/libc.so.6: version `GLIBC_2.38' not found")));
+    }
+
+    @Test
     void aLibraryOfAnotherSizeIsUnpackedAgainLeavingNoPart(@TempDir Path folder) throws IOException {
         Path wheel = folder.resolve("w.whl");
         try (ZipOutputStream zip = new ZipOutputStream(Files.newOutputStream(wheel))) {

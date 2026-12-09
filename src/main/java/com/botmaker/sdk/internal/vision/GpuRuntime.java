@@ -158,7 +158,13 @@ public final class GpuRuntime {
             // which would leave it unusable in this JVM, the CPU's library too. ONNX Runtime's load is then a no-op.
             System.load(library.toString());
         } catch (UnsatisfiedLinkError | SecurityException failed) {
-            refused(String.valueOf(failed.getMessage()));
+            String why = String.valueOf(failed.getMessage());
+            // Loaded by a plugin's earlier copy in this JVM: the machine runs it, this process no more.
+            if (loadedElsewhere(failed)) {
+                notInThisProcess(why);
+            } else {
+                refused(why);
+            }
             return Optional.empty();
         }
         System.setProperty(NATIVE_PATH, library.toString());
@@ -175,6 +181,32 @@ public final class GpuRuntime {
         Optional<Features> features = Features.loadOnGpu(fp32.get());
         features.ifPresent(ignored -> Say.info("the picture model runs on the GPU (WebGPU)"));
         return features;
+    }
+
+    /**
+     * Says that the WebGPU library cannot run in this process, which loaded another ONNX Runtime first (a core whose
+     * plugin was reloaded), and remembers nothing: the next process runs it.
+     */
+    /**
+     * Whether {@code failed}, or a cause of it, comes of another ONNX Runtime this JVM loaded first: the library held by
+     * another classloader, or ORT's JNI bound to another version's {@code libonnxruntime} ({@code version
+     * `VERS_1.27.0' not found}, a plugin's earlier copy, 2026-12-09). Not the machine's: any other failure is,
+     * remembered.
+     */
+    static boolean loadedElsewhere(Throwable failed) {
+        for (Throwable each = failed; each != null; each = each.getCause() == each ? null : each.getCause()) {
+            String message = String.valueOf(each.getMessage());
+            if (message.contains("another classloader")
+                    || message.contains("version `VERS_") && message.contains("libonnxruntime")) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    static void notInThisProcess(String why) {
+        Say.warn("the picture model cannot run on the GPU in this process, which loaded another ONNX Runtime first;"
+                + " restart it: " + why);
     }
 
     /** Remembers that the WebGPU library could not run here, said once; later runs use the CPU's. */
