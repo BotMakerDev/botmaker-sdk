@@ -30,6 +30,10 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 - **The picture model kept in the user's cache** (2026-12-09): DINOv2-small int8 is pinned by size and sha256 and
   fetched into `<cache>/models/dinov2-small/<revision>/`, one download at a time, a bad one deleted; never in a bot.
   A run without it says so once and goes on with colour alone.
+- **which_screen proposes a relit shade** (2026-12-09): on a screen whose markers show, when the picture model finds
+  two or more of its pictures colour missed near their place, it says `edit_map learn_shade fit relit-<screen>`, which
+  writes `Shade.relit(Screens.HOME)` (or adds the screen to the bot's relit shade) and starts the model's download. No
+  state is asked. The first look waits up to 60 s for the model, else says it is downloading.
 - **A relit shade finds a re-lit screen's pictures by DINOv2** (2026-12-09): `Shade.relit(Screens.HOME)` in
   `Sdk.shades()` names the screens the game re-lights (Home's night). On them, a picture, a button or a marker colour
   misses is looked for by the picture model, near where it sits, with one run of the model per frame however many

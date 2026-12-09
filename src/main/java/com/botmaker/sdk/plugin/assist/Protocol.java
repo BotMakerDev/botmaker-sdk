@@ -144,7 +144,9 @@ final class Protocol {
                   version of it, never a cut of its own: which_screen proposes the shade once two buttons show it
                   alike, and edit_map learn_shade keeps it with the state it means (Disabled, Selected, or a state
                   of the bot's, asked of the author); learn_interactions learns the looks hover, press and focus
-                  give. A slot whose content changes (gear, an item, a portrait) is no picture: edit_map add_spot
+                  give. A screen the game re-lights (a night) is no version of each button: which_screen
+                  proposes relit-<screen> once the picture model finds its pictures colour missed, and
+                  edit_map learn_shade fit relit-<screen> keeps it, no state asked. A slot whose content changes (gear, an item, a portrait) is no picture: edit_map add_spot
                   it beside a stable anchor, and try_input it by its field. A round button or an odd
                   icon over a moving background is cut with shape ellipse or polygon: a box's corners would carry
                   the background; the preview checkers what is left out, so check it clips none of the icon.

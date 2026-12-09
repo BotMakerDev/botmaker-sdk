@@ -40,7 +40,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * frame, and only there. The model is a stand-in whose vectors are each patch's mean colour, so a dark red place is
  * a red picture's to it while colour, which matches texture, sees nothing.
  */
-class RelitRunTest {
+public class RelitRunTest {
 
     private static final int WIDTH = 540;
     private static final int HEIGHT = 960;
@@ -89,7 +89,7 @@ class RelitRunTest {
     }
 
     /** The stand-in model: each patch's mean colour and a little constant, normalised; it counts each run. */
-    static final class MeanColour implements Patches {
+    public static final class MeanColour implements Patches {
         final AtomicInteger frames = new AtomicInteger();
         final AtomicInteger runs = new AtomicInteger();
 
@@ -132,7 +132,7 @@ class RelitRunTest {
     }
 
     /** Noise around {@code red}, {@code green}, {@code blue}, each channel within {@code spread}. */
-    private static BufferedImage noise(int width, int height, int red, int green, int blue, int spread, long seed) {
+    public static BufferedImage noise(int width, int height, int red, int green, int blue, int spread, long seed) {
         Random random = new Random(seed);
         BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
         for (int y = 0; y < height; y++) {

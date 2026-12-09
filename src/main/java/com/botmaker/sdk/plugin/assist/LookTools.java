@@ -297,6 +297,9 @@ final class LookTools {
                 : found.size() + " on screen (✓, a run needs " + Frames.score(needs) + "):";
         // Each button found fitted against its cut: a version is deduced from the frame alone.
         String versions = Versions.seen(context, resources.get(), matched, frame.get(), shades);
+        // Pictures of the screen colour missed near their place, found by the picture model: the game re-lit it.
+        String relit = RelitProposals.seen(context, resources.get(), frame.get(), scored, needs, cuts(context), shades);
+        if (!relit.isEmpty()) versions = versions.isEmpty() ? relit : versions + "\n" + relit;
         return Frames.found(onMap + head + "\n" + String.join("\n", lines) + (versions.isEmpty() ? "" : "\n"
                 + versions), frame.get(), found, Frames.FOUND, shown.show());
     }

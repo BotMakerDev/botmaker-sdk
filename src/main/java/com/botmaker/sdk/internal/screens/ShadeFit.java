@@ -30,6 +30,7 @@ import java.util.Collections;
 import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -142,20 +143,29 @@ public final class ShadeFit {
         Set<String> ids = new HashSet<>();
         for (Screen screen : screens) {
             try {
-                MapScreen read = MapScreen.of(screen);
-                Markers markers = Markers.of(read);
-                Set<String> absent = new HashSet<>();
-                markers.absent().forEach(p -> absent.add(p.id()));
-                markers.pictures().stream().map(ImageTemplate::id).filter(id -> !absent.contains(id)).forEach(ids::add);
-                for (Input input : read.inputs().values()) {
-                    if (input instanceof Button button && button.picture() != null) ids.add(button.picture().id());
-                }
-                for (Mark mark : read.marks().values()) if (mark.picture() != null) ids.add(mark.picture().id());
+                ids.addAll(relitPictures(MapScreen.of(screen)));
             } catch (RuntimeException failed) {
                 // A setup that throws is said where the map is read; its screen is looked for by colour only.
             }
         }
         return Set.copyOf(ids);
+    }
+
+    /**
+     * The ids of the pictures a relit shade looks for on {@code read}: its markers (not the ones it never shows), each
+     * button's usual picture and its marks. No other look: to the model a greyed look is its usual one.
+     */
+    public static Set<String> relitPictures(MapScreen read) {
+        Set<String> ids = new LinkedHashSet<>();
+        Markers markers = Markers.of(read);
+        Set<String> absent = new HashSet<>();
+        markers.absent().forEach(p -> absent.add(p.id()));
+        markers.pictures().stream().map(ImageTemplate::id).filter(id -> !absent.contains(id)).forEach(ids::add);
+        for (Input input : read.inputs().values()) {
+            if (input instanceof Button button && button.picture() != null) ids.add(button.picture().id());
+        }
+        for (Mark mark : read.marks().values()) if (mark.picture() != null) ids.add(mark.picture().id());
+        return ids;
     }
 
     /** The bot's own input went to {@code where}. */

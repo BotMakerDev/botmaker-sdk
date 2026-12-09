@@ -557,6 +557,8 @@ public final class Versions {
         if (resources == null) return ScreenEdits.NOT_WRITTEN + Frames.noProject();
         Optional<Interactions.Answer> tried = Interactions.proposed(resources, id);
         if (tried.isPresent()) return keep(services, tried.get(), meaning);
+        Optional<String> relit = RelitProposals.screenOf(id);
+        if (relit.isPresent()) return RelitProposals.learn(services, relit.get(), meaning);
         if (meaning == State.NORMAL) {
             return ScreenEdits.NOT_WRITTEN + "a shade the game shows never means Normal: pick what it means.";
         }
