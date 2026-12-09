@@ -22,6 +22,7 @@ import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.Markers;
 import com.botmaker.sdk.internal.screens.PartKey;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
+import com.botmaker.sdk.plugin.assist.BotStates;
 import com.botmaker.sdk.plugin.assist.FxCall;
 import com.botmaker.sdk.plugin.assist.Interactions;
 import com.botmaker.sdk.plugin.assist.MapAudit;
@@ -726,6 +727,14 @@ final class ScreenPanel {
             forget.setDisable(busy);
             all.add(line(swatches(shade), new Label(Interactions.label(shade.cause()) + " · "
                     + shade.kind().displayName() + " · kept, Normal"), forget));
+        }
+        // A shade the game shows, kept with a meaning (edit_map learn_shade): a wrong meaning is forgotten here.
+        for (Shade shade : Versions.gameShades(services)) {
+            Button forget = action("✕", "Forget this shade: a button shown so is a version of it again", () -> run(
+                    "Forgetting…", constant, () -> FxCall.call(() -> Versions.unlearn(services, shade))));
+            forget.setDisable(busy);
+            all.add(line(swatches(shade), new Label("The game · " + shade.kind().displayName() + " · kept, "
+                    + BotStates.label(shade.state())), forget));
         }
         // A relit shade is no button's answer, but where a run asks the picture model: the user may forget it here.
         for (Shade shade : RelitProposals.kept(services)) {

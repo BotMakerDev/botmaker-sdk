@@ -102,6 +102,7 @@ class HandParityTest {
             entry("place_pictures", Hand.now("⋯ Screen ▸ Add pictures the bot has…")),
             entry("LearnShade", Hand.now("the map panel's Shades the game shows ▸ Learn, and How buttons answer the "
                     + "bot ▸ Keep")),
+            entry("ForgetShade", Hand.now("the screen panel's kept shades the game shows ✕")),
             entry("LearnInteractions", Hand.now("the screen panel's How buttons answer the bot ▸ Try on this screen")),
             entry("try_input", Hand.now("▶, ▶ Try next, and the picked input's ▶ Try: which copy, what it opens, "
                     + "how long, and whether the game stays")),

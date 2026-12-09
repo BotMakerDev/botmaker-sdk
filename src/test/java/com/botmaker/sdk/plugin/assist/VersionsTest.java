@@ -121,6 +121,17 @@ class VersionsTest {
     }
 
     @Test
+    void forgettingAStateTakesOnlyTheShadesMeaningIt() {
+        Shade selected = fit(1.98, 0).learned(Shade.Cause.GAME, State.SELECTED);
+        Shade disabled = DIM.learned(Shade.Cause.GAME, State.DISABLED);
+        Shade relit = Shade.relit();
+        assertEquals(List.of(selected, relit), Versions.without(List.of(selected, disabled, relit), State.DISABLED));
+        Shade hover = fit(1.2, 0).learned(Shade.Cause.HOVER, State.NORMAL);
+        assertEquals(List.of(selected, disabled, hover, relit),
+                Versions.without(List.of(selected, disabled, hover, relit), State.NORMAL));
+    }
+
+    @Test
     void aFitALearnedShadeNamesIsNotProposedAgain() {
         record(1, Versions.read(List.of(seen("play", DIM), seen("shop", SAME), seen("bag", SAME))));
         record(2, Versions.read(List.of(seen("shop", DIM), seen("bag", SAME))));

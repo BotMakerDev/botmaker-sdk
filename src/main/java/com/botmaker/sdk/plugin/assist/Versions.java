@@ -626,6 +626,35 @@ public final class Versions {
         return Frames.writeShades(services, learned).map(why -> ScreenEdits.NOT_WRITTEN + why).orElse(forgot);
     }
 
+    /**
+     * Takes every learned shade meaning {@code state} out of {@code Sdk.shades()}: a wrong meaning kept from
+     * which_screen's proposal (a bright look taken for a blocking state) has no ✕ in the screen panel. On the FX thread.
+     */
+    public static String unlearn(StudioServices services, ButtonState state) {
+        List<Shade> all = Frames.shades(services);
+        List<Shade> kept = without(all, state);
+        if (kept.size() == all.size()) return ScreenEdits.NOT_WRITTEN + "no learned shade means " + BotStates.label(state) + ".";
+        int gone = all.size() - kept.size();
+        return Frames.writeShades(services, kept).map(why -> ScreenEdits.NOT_WRITTEN + why)
+                .orElse("Forgot " + gone + (gone == 1 ? " shade" : " shades") + " meaning " + BotStates.label(state)
+                        + ": a button shown so is a version of it again.");
+    }
+
+    /** The shades the game shows that the bot keeps with a meaning (relit ones aside). On the FX thread. */
+    public static List<Shade> gameShades(StudioServices services) {
+        return Frames.shades(services).stream()
+                .filter(s -> s.cause() == Shade.Cause.GAME && s.kind() != Shade.Kind.RELIT).toList();
+    }
+
+    /**
+     * {@code all} less the game's shades meaning {@code state}; a relit shade means no state, and a hover or press
+     * shade's state is always Normal, so both stay.
+     */
+    static List<Shade> without(List<Shade> all, ButtonState state) {
+        return all.stream().filter(s -> s.kind() == Shade.Kind.RELIT || s.cause() != Shade.Cause.GAME
+                || !state.equals(s.state())).toList();
+    }
+
     /** Reads {@code resources}' sightings from their file now, off the FX thread, so {@link #learn} finds them read. */
     static void warm(Path resources) {
         if (resources != null) kept(resources, MapAudit.store(resources, MapAudit.Kept.VERSIONS));

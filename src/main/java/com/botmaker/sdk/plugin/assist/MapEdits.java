@@ -323,6 +323,10 @@ final class MapEdits {
             implements Edit {
     }
 
+    @Describe("forget the learned shades meaning state; a run takes them for a version again")
+    record ForgetShade(@Describe(value = "", optional = true) String screen, String state) implements Edit {
+    }
+
     @Describe("hover, hold, Tab 2 shown buttons; proposes")
     record LearnInteractions(String screen) implements Edit {
     }
@@ -461,6 +465,14 @@ final class MapEdits {
                             + "Blocks.NAME or Presses.NAME. Nothing was written.");
                 }
                 return FxCall.call(() -> said(Versions.learn(context.services(), learn.fit(), state.orElse(null))));
+            }
+            if (edit instanceof ForgetShade forget) {
+                Optional<ButtonState> state = BotStates.parse(forget.state() == null ? "" : forget.state());
+                if (state.isEmpty()) {
+                    return AgentReply.refused("No state " + forget.state() + ": disabled, selected, "
+                            + "Blocks.NAME or Presses.NAME. Nothing was written.");
+                }
+                return FxCall.call(() -> said(Versions.unlearn(context.services(), state.get())));
             }
             if (edit instanceof AddFact fact) return FxCall.call(() -> addFact(fact, context.services()));
             // A group's write may change no screen (new_group, group_back): answered as said.
@@ -606,6 +618,7 @@ final class MapEdits {
             case RemoveMarker ignored -> marker(edit, context);
             case SetClue ignored -> AgentReply.refused("set_clue changes an element, on every screen.");
             case LearnShade ignored -> AgentReply.refused("learn_shade runs on the whole bot.");
+            case ForgetShade ignored -> AgentReply.refused("forget_shade runs on the whole bot.");
             case LearnInteractions ignored -> AgentReply.refused("learn_interactions acts on the game.");
             case AddText add -> said(beside(services, add.anchor(), add.box(),
                     in -> ScreenEdits.addText(services, screen, in, add.text(), add.field())));

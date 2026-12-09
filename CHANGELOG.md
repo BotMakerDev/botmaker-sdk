@@ -19,6 +19,10 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **A learned shade with a wrong meaning can be forgotten** (2026-12-09): `edit_map forget_shade state` takes every
+  learned shade meaning that state out of the bot's shades, so a bright look kept as a blocking state (and refused by
+  every walk) is a version of its button again. 🗺's screen panel now lists the kept shades the game shows, each with
+  ✕, beside the hover, press and relit ones it listed already.
 - **The assistant's tools see a relit screen by the picture model** (2026-12-09): the mapping tools' walks and looks
   now hand the bot's shades over as a run does, each relit screen read in the map, so a relit screen's pictures and an
   island's views are recognised by
