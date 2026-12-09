@@ -60,6 +60,7 @@ class AreaSurveyTest {
         long now;
         /** A patch inside the box that changes on every look, as a game's clouds and characters do; off: none. */
         boolean animated;
+        boolean headerLit;
         int looks;
         /** The drags' ends that fell off the frame, where a phone drops the touch. */
         int offFrame;
@@ -84,6 +85,11 @@ class AreaSurveyTest {
                 }
             }
             looks++;
+            if (headerLit) {
+                // The header's lights change at each look, as Home's top bar does at night.
+                int v = 30 + looks * 53 % 200;
+                for (int j = 5; j < TOP - 5; j++) for (int i = 0; i < W; i++) frame.setRGB(i, j, v << 16 | v << 8 | v);
+            }
             if (animated) {
                 int v = 40 + looks * 37 % 180;
                 for (int j = TOP + 20; j < TOP + 44; j++) for (int i = 20; i < 44; i++) frame.setRGB(i, j, v << 16 | v << 8 | v);
@@ -212,6 +218,39 @@ class AreaSurveyTest {
         assertTrue(surveyed.back(), "scrolled back to its start");
         assertEquals(0, game.x, "back at its left edge");
         assertTrue(game.scrolls <= 14, "to the end and back, not its most each way: " + game.scrolls);
+    }
+
+    /**
+     * An area surveyed again keeps the box it has (2026-12-09): at night Home's top bar changes at each look, and a box
+     * measured anew from what moved took it in.
+     */
+    @Test
+    void anAreaSurveyedAgainKeepsItsBox() {
+        assertKeepsItsBox();
+    }
+
+    /** An area left part way along is scrolled back to its start first, so no view before it is lost (2026-12-09). */
+    @Test
+    void anAreaLeftMidwayIsSurveyedFromItsStart() {
+        Game game = new Game(plane(3 * W, H - TOP, 7));
+        game.x = 300;
+        AreaSurvey.Surveyed surveyed = AreaSurvey.of(game, Scroll.drag(Order.WEST, 150, Duration.ofMillis(300)),
+                Axes.HORIZONTAL, 30, null);
+        assertTrue(surveyed.found(), surveyed.why());
+        // Across 0, 150, 300, 450, 600: as from the left edge.
+        assertEquals(5, surveyed.columns(), surveyed.views().keySet().toString());
+        assertEquals(0, game.x, "back at its left edge");
+    }
+
+    private static void assertKeepsItsBox() {
+        Game game = new Game(plane(3 * W, H - TOP, 7));
+        game.headerLit = true;
+        Rect known = new Rect(0, TOP, W, H - TOP);
+        AreaSurvey.Surveyed surveyed = AreaSurvey.of(game, Scroll.drag(Order.WEST, 150, Duration.ofMillis(300)),
+                Axes.HORIZONTAL, 30, null, known);
+        assertTrue(surveyed.found(), surveyed.why());
+        assertEquals(known, surveyed.box(), "the box it had, not one taking in the lit header");
+        assertEquals(5, surveyed.columns(), surveyed.views().keySet().toString());
     }
 
     /**

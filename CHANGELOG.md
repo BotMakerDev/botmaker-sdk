@@ -33,6 +33,17 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 - **🗺 lists relit shades** (2026-12-09): *How buttons answer* shows each as `relit on Home, Character`, with ✕ to
   forget it; a run then finds those screens' pictures by colour only. `docs/architecture/screens.md` says where the
   model runs, its pin and cache folder, and the calibrated scores.
+- **A relit screen is mapped by the picture model** (2026-12-09): the assistant's tools (`survey_area`, `find_picture`,
+  a cut placed in its view, every look of `ToolReach`) find a picture of a screen a relit shade names (Home) by the
+  model first, colour only where it misses; every other screen stays colour's, and the model never runs for it.
+  `survey_area` looks in each view at its place on a frame of the shot's size, so a picture is sized as on the game,
+  and runs the model once a view for every part it places.
+- **An area surveyed again keeps its box and starts at its start** (2026-12-09): `survey_area` keeps the box the area
+  has, rather than measuring it anew from what moved (at night Home's top bar and chat changed too, and the box became
+  the whole frame); a list left part way along is scrolled back to its start before its views are taken; and a part the
+  area places already is looked for again and placed where a view shows it now, so a place from a survey numbered
+  otherwise does not stick (one no view shows keeps its place). A tool's look near a picture's place takes the model's
+  hit only near that place, as colour's.
 - **An area's views step by the arrow keys, and switch at once** (2026-12-09): on 🗺's board, once an area surveyed
   as views or its strip is clicked, the arrow keys step through its views (a grid by rows and columns, one line
   either way, `AreaScroll.step`). Each view's picture is read once per drawing and the last one stays shown until the

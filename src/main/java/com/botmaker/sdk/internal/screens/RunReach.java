@@ -237,6 +237,15 @@ public final class RunReach implements Reach {
         return found;
     }
 
+    /**
+     * {@code picture} found by the model anywhere on {@code frame}, kept only where its middle lies in {@code area}
+     * (scaled to the frame as the picture is); empty for a picture no relit screen shows.
+     */
+    public Optional<Found> relitWithin(ImageTemplate picture, Rect area, BufferedImage frame) {
+        Rect onFrame = scaled(picture, area, frame);
+        return relitEach(List.of(picture), frame).getFirst().filter(at -> inside(at.place().center(), onFrame));
+    }
+
     /** Where {@code picture} sits on {@code frame}: the middle of its cut place, scaled as places are; null for none. */
     private static Point near(ImageTemplate picture, BufferedImage frame) {
         return picture.place() == null ? null : scaled(picture, picture.place(), frame).center();
@@ -476,10 +485,7 @@ public final class RunReach implements Reach {
             MatchResult best = ImageFinder.bestMatchesNear(List.of(inArea), 0, new StillSource(frame)).getFirst();
             Optional<Found> byColour = scored(best, BotSettings.current().confidence());
             if (byColour.isPresent()) return byColour;
-            // Found by the model anywhere, kept only where its middle lies in the area.
-            Rect onFrame = scaled(picture, area, frame);
-            return relitEach(List.of(picture), frame).getFirst()
-                    .filter(at -> inside(at.place().center(), onFrame));
+            return relitWithin(picture, area, frame);
         } finally {
             // A copy of its own loads its pixels anew: released after the match, as native memory.
             inArea.close();

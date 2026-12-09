@@ -93,14 +93,17 @@ class HeldAreaTest {
                 .withInput("energy", Button.of(energy)).withInput("tavern", Button.of(TAVERN))
                 .withInput("list", Scrolling.of(Area.ofFrame(0, 0.2, 1, 0.8), Scroll.wheel(-3))
                         .holding(List.of(TAVERN)));
-        assertEquals(List.of(chest), AreaTools.strays(home, p -> p.id().equals("energy")),
+        assertEquals(List.of(chest), AreaTools.strays(home, "list", p -> p.id().equals("energy")),
                 "a held member is no stray, and a button its shot shows stays");
 
         MapScreen placed = AreaTools.placeHeld(home, "list", List.of(chest), Map.of("chest",
                 new AreaTools.Seen(new AreaSurvey.View(0, 1), new Rect(40, 50, 80, 40))), new Rect(0, 80, 400, 100));
         assertEquals(Optional.of("list"), placed.areaFieldOf((Button) placed.input("chest").orElseThrow()));
         assertEquals(1, placed.insideOf((Button) placed.input("chest").orElseThrow()).row());
-        assertTrue(AreaTools.strays(placed, p -> false).stream().noneMatch(chest::equals), "placed, no stray now");
+        assertTrue(AreaTools.strays(placed, "other", p -> false).stream().noneMatch(chest::equals),
+                "placed by another area: not this one's to look for");
+        assertEquals(List.of(chest), AreaTools.strays(placed, "list", p -> p.id().equals("energy")),
+                "placed by the area surveyed: looked for again, its views may be numbered otherwise now");
     }
 
     @Test

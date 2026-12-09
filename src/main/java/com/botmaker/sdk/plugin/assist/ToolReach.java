@@ -26,6 +26,7 @@ import com.botmaker.sdk.internal.screens.ElementMatch;
 import com.botmaker.sdk.internal.screens.FrameTree;
 import com.botmaker.sdk.internal.screens.Reach;
 import com.botmaker.sdk.internal.screens.RowShapes;
+import com.botmaker.sdk.internal.screens.RunReach;
 import com.botmaker.sdk.internal.screens.ShadeFit;
 import com.botmaker.sdk.plugin.pictures.FrameCut;
 import com.botmaker.sdk.internal.emulator.EmulatorSource;
@@ -57,6 +58,9 @@ import java.util.Set;
  */
 record ToolReach(AgentContext context, Path resources, double confidence, Hands hands, ReadableSource readable,
                  FrameTree trees) implements Reach {
+
+    /** The picture model as a run holds it: one copy, its vectors kept per frame, for every tool. */
+    private static final RunReach MODEL = new RunReach();
 
     /** The reach for {@code context}'s game; empty when no project is open. */
     static Optional<ToolReach> of(AgentContext context) {
@@ -245,11 +249,59 @@ record ToolReach(AgentContext context, Path resources, double confidence, Hands 
                 found.add(best != null && best.isFound() && best.confidence() >= bar
                         ? Optional.of(new Found(best.rect(), best.confidence())) : Optional.empty());
             }
+            byModel(pictures, files, frame, near, found);
             return found;
         } finally {
             // Released after the match: an unreleased template is native memory.
             files.stream().filter(Objects::nonNull).forEach(ImageTemplate::close);
         }
+    }
+
+    /**
+     * Each of {@code pictures} a relit screen shows (Home, re-lit by the game's night) found by the picture model, its
+     * place in {@code found} the model's; colour's kept only where the model misses (2026-12-09, the user's call: a
+     * tool maps such a screen by the model, not as a fallback). Every other picture stays colour's.
+     */
+    private static void byModel(List<ImageTemplate> pictures, List<ImageTemplate> files, BufferedImage frame,
+                                boolean near, List<Optional<Found>> found) {
+        List<Integer> relit = new ArrayList<>();
+        for (int i = 0; i < pictures.size(); i++) if (ShadeFit.relit(pictures.get(i))) relit.add(i);
+        if (relit.isEmpty()) return;
+        List<Optional<Found>> seen = MODEL.relitEach(relit.stream().map(pictures::get).toList(), frame);
+        for (int k = 0; k < relit.size(); k++) {
+            Optional<Found> at = seen.get(k);
+            // Looked for near its place, as colour was: a look-alike elsewhere does not replace it.
+            if (at.isPresent() && (!near || nearPlace(files.get(relit.get(k)), at.get().place(), frame))) {
+                found.set(relit.get(k), at);
+            }
+        }
+    }
+
+    /**
+     * Whether {@code at}'s middle lies within {@link #MARKER_MARGIN} of where {@code file} was cut, both scaled from the
+     * frame it was cut from to {@code frame}; true when its place is unknown, as colour then looks everywhere.
+     */
+    static boolean nearPlace(ImageTemplate file, Rect at, BufferedImage frame) {
+        if (file == null || file.place() == null) return true;
+        Rect place = file.place();
+        double sx = file.frame() == null ? 1 : frame.getWidth() / (double) file.frame().width();
+        double sy = file.frame() == null ? 1 : frame.getHeight() / (double) file.frame().height();
+        Point middle = at.center();
+        return middle.x() >= (place.x() - MARKER_MARGIN) * sx
+                && middle.x() <= (place.x() + place.width() + MARKER_MARGIN) * sx
+                && middle.y() >= (place.y() - MARKER_MARGIN) * sy
+                && middle.y() <= (place.y() + place.height() + MARKER_MARGIN) * sy;
+    }
+
+    @Override
+    public List<Optional<Found>> relitEach(List<ImageTemplate> pictures, BufferedImage frame) {
+        return MODEL.relitEach(pictures, frame);
+    }
+
+    @Override
+    public Optional<AreaSurvey.View> relitView(ImageTemplate of, BufferedImage frame, Rect box,
+                                               Map<AreaSurvey.View, BufferedImage> views) {
+        return MODEL.relitView(of, frame, box, views);
     }
 
     @Override
@@ -285,6 +337,10 @@ record ToolReach(AgentContext context, Path resources, double confidence, Hands 
 
     @Override
     public Optional<Found> findWithinScored(ImageTemplate picture, Rect area, BufferedImage frame) {
+        if (ShadeFit.relit(picture)) {
+            Optional<Found> byModel = MODEL.relitWithin(picture, area, frame);
+            if (byModel.isPresent()) return byModel;
+        }
         Optional<ImageTemplate> file = Frames.picture(resources, picture.id()).map(name -> placed(name, picture.at(area)));
         if (file.isEmpty()) return Optional.empty();
         try {

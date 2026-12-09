@@ -81,10 +81,19 @@ public final class AreaSurvey {
      * {@code at} (null: the frame's centre), the rest over the box's.
      */
     public static Surveyed of(Reach reach, Scroll scroll, Axes axes, int most, Point at) {
-        return of(reach, scroll, axes, most, at, false);
+        return of(reach, scroll, axes, most, at, null, false);
     }
 
-    private static Surveyed of(Reach reach, Scroll scroll, Axes axes, int most, Point at, boolean again) {
+    /**
+     * {@link #of(Reach, Scroll, Axes, int, Point)} of an area whose box on the frame is {@code known} already (surveyed
+     * before): the box is kept, not measured again from what moved. At night Home's top bar, chat and lights move with
+     * the island, and the box measured was the whole frame, two views of it (2026-12-09).
+     */
+    public static Surveyed of(Reach reach, Scroll scroll, Axes axes, int most, Point at, Rect known) {
+        return of(reach, scroll, axes, most, at, known, false);
+    }
+
+    private static Surveyed of(Reach reach, Scroll scroll, Axes axes, int most, Point at, Rect known, boolean again) {
         Optional<BufferedImage> start = reach.look();
         if (start.isEmpty()) return Surveyed.failed(null, "No frame of the game could be taken.");
         BufferedImage first = start.get();
@@ -98,13 +107,14 @@ public final class AreaSurvey {
         // The box is not known yet: the first scroll is let settle over the whole frame.
         BufferedImage second = Wait.settled(reach, first, QUIET_MS, reach.nowMs() + ahead.settle().toMillis())
                 .orElse(first);
-        Optional<Rect> found = FrameShift.moved(first, second);
+        Optional<Rect> moved = FrameShift.moved(first, second);
+        Optional<Rect> found = moved.isPresent() && known != null ? Optional.of(known) : moved;
         if (found.isEmpty()) {
             // At its end already (a survey that failed there left it so): scrolled back to its start, surveyed once more.
             // A list only: a grid left at a corner is back along one axis only, so surveyed from its middle.
             if (!again && axes != Axes.BOTH && !Wait.stopped(reach)
                     && toStart(reach, centre, ahead.back(), first, most, axes)) {
-                return of(reach, scroll, axes, most, at, true);
+                return of(reach, scroll, axes, most, at, known, true);
             }
             return Surveyed.failed(first, "Nothing moved when it was scrolled: no area there.");
         }
@@ -118,6 +128,11 @@ public final class AreaSurvey {
         Map<View, BufferedImage> views = new LinkedHashMap<>();
         if (axes != Axes.BOTH) {
             Scroll jump = scroll.drag() == null ? scroll : jump(scroll, scroll.drag(), box);
+            // Left part way along (Home's island after a walk, 2026-12-09), it is scrolled back to its start first, so
+            // its views start there and no view before them is lost.
+            Leg before = toEnd(reach, over, jump.back(), lead.getLast(), box, most, axes);
+            if (Wait.stopped(reach)) return Surveyed.failed(first, "The survey was stopped.");
+            if (!before.moved().isEmpty()) lead = new ArrayList<>(List.of(before.moved().getLast()));
             Leg leg = toEnd(reach, over, jump, lead.getLast(), box, most, axes);
             if (Wait.stopped(reach)) return Surveyed.failed(first, "The survey was stopped.");
             List<BufferedImage> taken = new ArrayList<>(lead);

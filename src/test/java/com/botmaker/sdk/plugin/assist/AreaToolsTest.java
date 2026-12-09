@@ -21,6 +21,7 @@ import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -42,6 +43,26 @@ class AreaToolsTest {
         assertTrue(ofFrame.isOfFrame(), "a marker inside the box anchors nothing");
         assertEquals(Area.ofFrame(0, 0.15, 1, 0.85), ofFrame);
         assertEquals(Area.ofFrame(0, 0.15, 1, 0.85), AreaTools.boxOf(box, null, null, FRAME));
+    }
+
+    /**
+     * A view is looked in at its place on a frame of the shot's size, so a picture is sized as on the game, and a part
+     * found there comes back in the view's own pixels; one whose middle falls outside the box is not the view's
+     * (2026-12-09).
+     */
+    @Test
+    void aViewIsLookedInAtItsPlaceOnTheFrame() {
+        Rect box = new Rect(0, 500, 1000, 1000);
+        BufferedImage view = new BufferedImage(1000, 1000, BufferedImage.TYPE_INT_RGB);
+        view.setRGB(10, 20, 0xFF0000);
+        BufferedImage frame = AreaTools.onFrame(view, box, FRAME);
+        assertEquals(FRAME.getWidth(), frame.getWidth());
+        assertEquals(FRAME.getHeight(), frame.getHeight());
+        assertEquals(0xFF0000, frame.getRGB(10, 520) & 0xFFFFFF, "the view's pixel sits at its place on the frame");
+        assertEquals(Optional.of(new Rect(100, 200, 50, 40)),
+                AreaTools.inView(Optional.of(new Rect(100, 700, 50, 40)), box));
+        assertTrue(AreaTools.inView(Optional.of(new Rect(100, 100, 50, 40)), box).isEmpty(),
+                "above the box: not on the view");
     }
 
     /** A part in the overlap of two views is placed once, in the view where it sits nearest the middle (2026-12-08). */

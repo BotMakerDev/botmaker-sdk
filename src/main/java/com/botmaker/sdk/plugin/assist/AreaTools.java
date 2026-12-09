@@ -23,6 +23,7 @@ import com.botmaker.sdk.internal.screens.AreaSurvey;
 import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
 
+import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -106,38 +107,47 @@ final class AreaTools {
             int most = Math.max(MOST, kept ? before.scroll().most() : 0);
             // The scroll written can go as far as the survey went, so a walk reaches every part of the content.
             Scroll scroll = (kept ? before.scroll() : scrollFor(axes, call.notches(), now.get())).most(most);
-            Point at = before == null ? null
-                    : reach.get().onFrame(before.box(), now.get()).map(Rect::center).orElse(null);
-            AreaSurvey.Surveyed surveyed = AreaSurvey.of(reach.get(), scroll, axes, most, at);
+            // An area surveyed again keeps its box: measured anew from what moved, it took what the game's lights moved.
+            Rect known = before == null ? null : reach.get().onFrame(before.box(), now.get()).orElse(null);
+            Point at = known == null ? null : known.center();
+            AreaSurvey.Surveyed surveyed = AreaSurvey.of(reach.get(), scroll, axes, most, at, known);
             if (!surveyed.found()) return AgentReply.refused(surveyed.why() + " Nothing was written.");
             Rect frameBox = surveyed.box();
             Area box = boxOf(frameBox, marker, marked.orElse(null), surveyed.first());
             String folder = before != null && before.isViewed() ? before.views()
                     : ScreenShots.views(graph, constant, field);
             Scrolling area = before == null ? Scrolling.of(box, scroll) : before;
+            // Each member the area held, and each button of the screen its shot does not show (cut on a view before the
+            // area was surveyed, or placed by an earlier survey), is placed in the view where its picture shows nearest
+            // the middle; a member is let go.
+            Optional<BufferedImage> shot = MapAudit.shot(services.resourcesDir(), screen);
+            List<ImageTemplate> strays = shot.isEmpty() ? List.of()
+                    : strays(screen, field, p -> reach.get().find(p, shot.get()).isPresent());
             // Views are never stitched (2026-12-08): the area holds its views' folder, and no content. A place in a
-            // view this survey did not take goes: its part is placed again when it is next cut or held.
+            // view this survey did not take goes: its part is placed again when it is next cut or held. A part looked
+            // for again keeps its place until a view shows it (placing replaces it then).
             List<Inside> places = area.places().stream().filter(p -> !p.inView()
-                    || surveyed.views().containsKey(new AreaSurvey.View(p.column(), p.row()))).toList();
+                            || surveyed.views().containsKey(new AreaSurvey.View(p.column(), p.row()))).toList();
             Scrolling surveyedArea = new Scrolling(box, scroll, axes, null, 1, 1, !surveyed.ended(), area.element(),
                     area.traits().tried(), area.members(), places, folder, surveyed.columns(), surveyed.rows());
             if (!ScreenShots.writeViews(services.resourcesDir(), surveyedArea, surveyed.views())) {
                 return AgentReply.refused("The views under " + folder + " could not be written. Nothing was written.");
             }
-            // Each member the area held, and each button of the screen its shot does not show (cut on a view before the
-            // area was surveyed), is placed in the view where its picture shows nearest the middle; a member is let go.
-            Optional<BufferedImage> shot = MapAudit.shot(services.resourcesDir(), screen);
-            List<ImageTemplate> strays = shot.isEmpty() ? List.of()
-                    : strays(screen, p -> reach.get().find(p, shot.get()).isPresent());
             List<ImageTemplate> looked = new ArrayList<>(surveyedArea.members());
             looked.addAll(strays);
+            Map<String, Map<AreaSurvey.View, Rect>> on = new LinkedHashMap<>();
+            looked.forEach(member -> on.put(member.id(), new LinkedHashMap<>()));
+            // A view at its place on a frame of the shot's size: a picture is sized by the frame it is looked for on,
+            // by colour as by the model. One look a view for every picture (the model runs once on each).
+            if (!looked.isEmpty()) surveyed.views().forEach((view, picture) -> {
+                List<Optional<Rect>> spots = reach.get().findEach(looked, onFrame(picture, frameBox, surveyed.first()));
+                for (int i = 0; i < looked.size(); i++) {
+                    Map<AreaSurvey.View, Rect> views = on.get(looked.get(i).id());
+                    inView(spots.get(i), frameBox).ifPresent(spot -> views.put(view, spot));
+                }
+            });
             Map<String, Seen> shown = new LinkedHashMap<>();
-            for (ImageTemplate member : looked) {
-                Map<AreaSurvey.View, Rect> on = new LinkedHashMap<>();
-                surveyed.views().forEach((view, picture) -> reach.get().find(member, picture)
-                        .ifPresent(spot -> on.put(view, spot)));
-                central(on, frameBox).ifPresent(seen -> shown.put(member.id(), seen));
-            }
+            on.forEach((id, views) -> central(views, frameBox).ifPresent(seen -> shown.put(id, seen)));
             Optional<String> failed = FxCall.call(() -> ScreenBook.update(services, constant,
                     s -> placeHeld(s.withInput(field, surveyedArea), field, looked, shown, frameBox)));
             if (failed.isPresent()) {
@@ -178,6 +188,24 @@ final class AreaTools {
 
     private static double round(double fraction) {
         return Math.round(fraction * 1000) / 1000.0;
+    }
+
+    /** {@code view}, the crop of {@code box}, put back at its place on a black frame of {@code shot}'s size. */
+    static BufferedImage onFrame(BufferedImage view, Rect box, BufferedImage shot) {
+        BufferedImage frame = new BufferedImage(shot.getWidth(), shot.getHeight(), BufferedImage.TYPE_INT_RGB);
+        Graphics2D pen = frame.createGraphics();
+        try {
+            pen.drawImage(view, box.x(), box.y(), null);
+        } finally {
+            pen.dispose();
+        }
+        return frame;
+    }
+
+    /** {@code found} on a view put back by {@link #onFrame}, in the view's own pixels; empty when its middle is outside. */
+    static Optional<Rect> inView(Optional<Rect> found, Rect box) {
+        return found.filter(at -> box.contains(at.center()))
+                .map(at -> new Rect(at.x() - box.x(), at.y() - box.y(), at.width(), at.height()));
     }
 
     /** A part's spot on one of an area's views: the view, and the part's box on it in the view's pixels. */
@@ -261,12 +289,13 @@ final class AreaTools {
     }
 
     /**
-     * The pictures of {@code screen}'s buttons that no area places or holds and that its shot does not show ({@code
-     * onShot} false): parts cut on a view of an area before it was surveyed (Home's chest, 2026-12-08), which a survey
-     * looks for on its views as for a held member. A button its shot shows stays on what stays; an occasional or absent
-     * one, or a strip's or a tree's member, is none.
+     * The pictures of {@code screen}'s buttons that no area holds and no other area than {@code field} places, and that
+     * its shot does not show ({@code onShot} false): parts cut on a view of an area before it was surveyed (Home's chest,
+     * 2026-12-08), which a survey looks for on its views as for a held member, and parts the area places already, looked
+     * for again (2026-12-09: a survey begun mid-island numbered its views otherwise, and its places stuck). A button its
+     * shot shows stays on what stays; an occasional or absent one, or a strip's or a tree's member, is none.
      */
-    static List<ImageTemplate> strays(MapScreen screen, Predicate<ImageTemplate> onShot) {
+    static List<ImageTemplate> strays(MapScreen screen, String field, Predicate<ImageTemplate> onShot) {
         Set<String> held = new HashSet<>();
         screen.areas().values().forEach(area -> area.members().forEach(m -> held.add(m.id())));
         List<ImageTemplate> strays = new ArrayList<>();
@@ -277,7 +306,8 @@ final class AreaTools {
                     || button.isAbsent() || screen.stripFieldOf(button).isPresent()
                     || screen.treeOf(button).isPresent()) continue;
             ImageTemplate picture = button.picture();
-            if (held.contains(picture.id()) || screen.areaOf(button).isPresent() || onShot.test(picture)) continue;
+            if (held.contains(picture.id()) || screen.areaFieldOf(button).filter(f -> !f.equals(field)).isPresent()
+                    || onShot.test(picture)) continue;
             if (strays.stream().noneMatch(p -> p.id().equals(picture.id()))) strays.add(picture);
         }
         return strays;
