@@ -19,6 +19,10 @@ public class Progress {
     @Param.Shown(changes = Param.Changes.DURING_RUN)
     public String player() { return ""; }
 
+    /** The player kept the first time NAMED_KEPT held; no readout feeds it. */
+    @Param.Shown(changes = Param.Changes.DURING_RUN)
+    public String keptPlayer() { return ""; }
+
     @SampleBotParam(SampleBotParam.Id.SOUND_SHOWN)
     @Param.Shown(changes = Param.Changes.DURING_RUN)
     public boolean soundShown() { return false; }

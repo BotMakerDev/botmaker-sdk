@@ -1,6 +1,7 @@
 package samplebot.plugins.com_github_botmakerdev.botmaker_sdk;
 
 import com.botmaker.sdk.api.plan.Goal;
+import com.botmaker.sdk.api.plan.Keep;
 import com.botmaker.sdk.api.plan.Need;
 import com.botmaker.sdk.api.plan.Reset;
 import com.botmaker.sdk.api.signin.Accounts;
@@ -31,6 +32,10 @@ public final class Goals {
     public static final Goal SIGNED_IN = Goal.of(Accounts.signedIn(Login::email));
     public static final Goal APP_LISTED = Goal.of(Need.when(Progress::recentApps).has(Shapes.RecentApp::name,
             Choices::app));
+    public static final Goal NAMED_KEPT = Goal.of(Need.when(Progress::player).isSet())
+            .keeps(Keep.into(Progress::keptPlayer, Progress::player));
+    public static final Goal SAME_PLAYER = Goal.of(Need.when(Progress::player).sameAs(Progress::keptPlayer));
+    public static final Goal NOTHING_KEPT = Goal.of(Need.when(Progress::keptPlayer).isUnset());
 
     private Goals() {}
 }

@@ -113,7 +113,8 @@ public final class ServesProposal {
             case IS -> known.equals(check.value());
             case IS_TRUE -> (Boolean) known;
             case IS_SET -> !String.valueOf(known).isBlank();
-            case HAS -> false; // never reached: a row test reads no text
+            case IS_UNSET -> String.valueOf(known).isBlank();
+            case SAME_AS, HAS -> false; // never reached: a test of two facts or of rows reads no one text
         };
         return holds ? Answer.YES : Answer.NO;
     }
@@ -125,7 +126,7 @@ public final class ServesProposal {
                 case Integer ignored -> Integer.valueOf(text.replace(",", ""));
                 case Long ignored -> Long.valueOf(text.replace(",", ""));
                 case String ignored -> text;
-                case null -> test == ParamCheck.Test.IS_SET ? text : test == ParamCheck.Test.IS_TRUE && (text.equalsIgnoreCase("true")
+                case null -> test == ParamCheck.Test.IS_SET || test == ParamCheck.Test.IS_UNSET ? text : test == ParamCheck.Test.IS_TRUE && (text.equalsIgnoreCase("true")
                         || text.equalsIgnoreCase("false")) ? Boolean.valueOf(text) : null;
                 default -> null;
             };

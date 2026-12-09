@@ -118,6 +118,23 @@ public final class Need {
         }
 
         /**
+         * Holds when the parameter has no value, or a blank one: the opposite of {@link #isSet()}, a fact nothing has
+         * kept yet, {@code Need.when(Progress::boundGameId).isUnset()} (2026-12-09).
+         */
+        public Condition isUnset() {
+            return new ParamCheck(this, Test.IS_UNSET, null);
+        }
+
+        /**
+         * Holds when the parameter's value and {@code other}'s are equal as stripped text: the game ID read now and the
+         * one kept when the link held, {@code Need.when(Progress::gameId).sameAs(Progress::boundGameId)}; unknown while
+         * either has no value or a blank one (2026-12-09).
+         */
+        public <G> Condition sameAs(Params.Of<G, T> other) {
+            return new ParamCheck(this, Test.SAME_AS, Objects.requireNonNull(other, "other"));
+        }
+
+        /**
          * Holds when a row of the list has {@code value}'s value in {@code component} (2026-11-29), the pair {@code
          * Pick.where} takes: {@code Need.when(Progress::accounts).has(Shapes.GoogleAccount::email, Account::login)}.
          * Each row's component and the value are compared as text, stripped; unknown while either is.

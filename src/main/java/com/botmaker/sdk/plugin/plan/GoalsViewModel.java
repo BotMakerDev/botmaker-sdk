@@ -227,6 +227,8 @@ public final class GoalsViewModel {
                 case IS -> name + " = " + param.value();
                 case IS_TRUE -> name;
                 case IS_SET -> name + " set";
+                case IS_UNSET -> name + " unset";
+                case SAME_AS -> name + " = " + ScreenTypes.referenceOf(param.other());
                 case HAS -> name + " has " + ScreenTypes.rowOf(param);
             };
         }

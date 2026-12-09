@@ -12,6 +12,7 @@ import com.botmaker.plugin.api.value.PluginType;
 import com.botmaker.plugin.api.value.Ref;
 import com.botmaker.bot.params.Params;
 import com.botmaker.sdk.api.plan.Goal;
+import com.botmaker.sdk.api.plan.Keep;
 import com.botmaker.sdk.api.plan.Need;
 import com.botmaker.sdk.api.plan.Plan;
 import com.botmaker.sdk.api.plan.Reset;
@@ -68,7 +69,7 @@ public final class PlanTypes implements TypeHolder {
 
     @Override
     public List<ComponentType<?>> components() {
-        return List.of(PLAN_SHAPE, TIER_SHAPE, GOAL_OF_SHAPE, GOAL_DONE_SHAPE, DO_SHAPE, RETRY_AGAIN_SHAPE,
+        return List.of(PLAN_SHAPE, TIER_SHAPE, GOAL_OF_SHAPE, GOAL_DONE_SHAPE, KEEP_SHAPE, DO_SHAPE, RETRY_AGAIN_SHAPE,
                 RETRY_LATER_SHAPE, RETRY_NEVER_SHAPE, NEED_AT_LEAST_SHAPE, NEED_AT_MOST_SHAPE, NEED_EQUAL_TO_SHAPE,
                 NEED_IS_SHAPE, NEED_ABOVE_SHAPE, NEED_BELOW_SHAPE, NEED_NOT_SHAPE, RESET);
     }
@@ -78,6 +79,8 @@ public final class PlanTypes implements TypeHolder {
         static final Held<Goal.Of, Object> CHECK = Held.as(Object.class, goal -> held(goal.check()));
         static final Held<Goal.Of, Object> OF_WHEN = Held.as(Object.class, goal -> held(goal.when()));
         static final Held<Goal.Done, Object> DONE_WHEN = Held.as(Object.class, goal -> held(goal.when()));
+        static final Held<Keep, String> KEEP_INTO = Held.as(String.class, keep -> reference(keep.into()));
+        static final Held<Keep, String> KEEP_FROM = Held.as(String.class, keep -> reference(keep.from()));
         static final Held<Do, Object> UNTIL = Held.as(Object.class, action -> held(action.until()));
         static final Held<Do, Object> CHECKS = Held.as(Object.class, action -> held(action.checks()));
         static final Held<Do, List<Object>> NEEDS = Held.list(Object.class,
@@ -108,7 +111,16 @@ public final class PlanTypes implements TypeHolder {
     /** {@code Goal.of(check)}: a method reference's text, or the test of a fact; {@code .when(…)} as its text too. */
     public static final DeclaredCall<Goal.Of> GOAL_OF_SHAPE = ComponentType.part(Goal.Of.class)
             .<BooleanSupplier, Goal>writtenAs(Goal::of, Parts.CHECK.part(PlanTypes::condition))
-            .<Condition>with(Goal.Of::when, Parts.OF_WHEN.part(PlanTypes::condition));
+            .<Condition>with(Goal.Of::when, Parts.OF_WHEN.part(PlanTypes::condition))
+            .<Keep>with(Goal.Of::keeps, Goal.Of::keeps);
+
+    /**
+     * {@code Keep.into(Progress::boundGameId, Progress::gameId)} (2026-12-09): what a goal keeps the first time it holds,
+     * each fact as the method reference it is written as.
+     */
+    public static final DeclaredCall<Keep> KEEP_SHAPE = ComponentType.part(Keep.class)
+            .<Params.Of, Params.Of, Keep>writtenAs(Keep::into, Parts.KEEP_INTO.part(ScreenTypes::fact),
+                    Parts.KEEP_FROM.part(ScreenTypes::fact));
 
     /**
      * {@code Goal.done(() -> Screens.ARENA.fight)}, and {@code .within(Duration)} or {@code .since(Reset)} when its last
@@ -116,7 +128,8 @@ public final class PlanTypes implements TypeHolder {
      */
     public static final DeclaredCall<Goal.Done> GOAL_DONE_SHAPE = ComponentType.part(Goal.Done.class)
             .writtenAs(Goal::done)
-            .<Condition>with(Goal.Done::when, Parts.DONE_WHEN.part(PlanTypes::condition));
+            .<Condition>with(Goal.Done::when, Parts.DONE_WHEN.part(PlanTypes::condition))
+            .<Keep>with(Goal.Done::keeps, Goal.Done::keeps);
 
     // ---- an action -------------------------------------------------------------------------------------
 
@@ -201,6 +214,12 @@ public final class PlanTypes implements TypeHolder {
 
     private static Condition.Not not(ParamCheck check) {
         return check == null ? null : new Condition.Not(check);
+    }
+
+    /** The method reference a kept fact is written as, {@code Progress::gameId}; null for one read off no source. */
+    private static String reference(Params.Of<?, ?> fact) {
+        String source = ScreenTypes.referenceOf(fact);
+        return source.isEmpty() ? null : source;
     }
 
     // ---- conditions ------------------------------------------------------------------------------------

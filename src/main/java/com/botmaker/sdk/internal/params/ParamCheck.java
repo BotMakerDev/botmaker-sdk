@@ -24,14 +24,15 @@ import java.util.function.Function;
  *
  * @param when   the parameter tested
  * @param test   how its value is tested
- * @param value  the limit, or the value wanted; {@code null} for {@link Test#IS_TRUE}
+ * @param value  the limit, the value wanted, or for {@link Test#SAME_AS} the other parameter; {@code null} for
+ *               {@link Test#IS_TRUE}, {@link Test#IS_SET} and {@link Test#IS_UNSET}
  * @param byNeed whether it was written {@code Need.atLeast(Progress::gold, 5)} rather than through {@code Need.when}:
  *               the same test, kept apart only so each is written back as it was (2026-11-06)
  */
 public record ParamCheck(Need.When<?> when, Test test, Object value, boolean byNeed) implements Condition {
 
     /** How a parameter's value is tested: one per link of {@code Need.When}. */
-    public enum Test { AT_LEAST, AT_MOST, IS, IS_TRUE, IS_SET, HAS }
+    public enum Test { AT_LEAST, AT_MOST, IS, IS_TRUE, IS_SET, IS_UNSET, SAME_AS, HAS }
 
     /**
      * What {@link Test#HAS} looks for in a list of rows (2026-11-29): a row whose {@code component} equals
@@ -50,6 +51,14 @@ public record ParamCheck(Need.When<?> when, Test test, Object value, boolean byN
         if (test == Test.HAS && !(value instanceof RowMatch)) {
             throw new IllegalArgumentException("A row test names a row's component and a parameter");
         }
+        if (test == Test.SAME_AS && !(value instanceof Params.Of<?, ?>)) {
+            throw new IllegalArgumentException("A same-as test names the other parameter");
+        }
+    }
+
+    /** The parameter {@link Test#SAME_AS} compares with, or null for any other test. */
+    public Params.Of<?, ?> other() {
+        return test == Test.SAME_AS ? (Params.Of<?, ?>) value : null;
     }
 
     /** The row's component {@link Test#HAS} compares, or null for any other test. */
@@ -76,15 +85,25 @@ public record ParamCheck(Need.When<?> when, Test test, Object value, boolean byN
     private boolean holds() {
         // Set or not is answered even of no value: a blank one, a login not dealt, is a no, not an unknown.
         if (test == Test.IS_SET) return known().filter(value -> !String.valueOf(value).isBlank()).isPresent();
+        if (test == Test.IS_UNSET) return known().filter(value -> !String.valueOf(value).isBlank()).isEmpty();
         Object known = known().orElseThrow(() -> new IllegalStateException("the parameter has no value"));
         return switch (test) {
             case AT_LEAST -> ((Comparable) known).compareTo(value) >= 0;
             case AT_MOST -> ((Comparable) known).compareTo(value) <= 0;
             case IS -> known.equals(value);
             case IS_TRUE -> (Boolean) known;
-            case IS_SET -> true;
+            case IS_SET, IS_UNSET -> true;
+            case SAME_AS -> text(known).equals(text(Params.known((Params.Of<Object, Object>) value)
+                    .orElseThrow(() -> new IllegalStateException("the other parameter has no value"))));
             case HAS -> has((List<?>) known, (RowMatch) value);
         };
+    }
+
+    /** {@code value} as stripped text; a blank one is no value yet, as {@code isSet} says, so it answers unknown. */
+    private static String text(Object value) {
+        String text = String.valueOf(value).strip();
+        if (text.isEmpty()) throw new IllegalStateException("the parameter is blank");
+        return text;
     }
 
     /** Whether a row's component, as text, is the parameter's value; an unknown parameter answers unknown. */

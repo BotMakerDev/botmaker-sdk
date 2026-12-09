@@ -4,8 +4,11 @@
 package com.botmaker.sdk.internal.plan;
 
 import com.botmaker.bot.calls.CalledBot;
+import com.botmaker.bot.params.Params;
+import com.botmaker.bot.params.ParamsMemory;
 import com.botmaker.plugin.api.run.RunStatus;
 import com.botmaker.sdk.api.plan.Goal;
+import com.botmaker.sdk.api.plan.Keep;
 import com.botmaker.sdk.api.plan.Need;
 import com.botmaker.sdk.api.plan.Plan;
 import com.botmaker.sdk.api.screens.Answer;
@@ -21,6 +24,7 @@ import com.botmaker.sdk.api.screens.NeedsYou;
 import com.botmaker.sdk.api.signin.Refusal;
 import com.botmaker.sdk.internal.bot.BotStuckException;
 import com.botmaker.sdk.internal.params.fixture.params.bot.Hero;
+import com.botmaker.sdk.internal.params.fixture.params.bot.Link;
 import com.botmaker.sdk.internal.plan.PlanRun.End;
 import com.botmaker.sdk.internal.plan.Round.Step;
 import com.botmaker.sdk.internal.screens.MapScreen;
@@ -1390,5 +1394,70 @@ class PlanRunTest {
         game.at = "HOME";
         run.round();
         assertFalse(game.statuses.getLast().isWaiting(), "leaving the screen takes the wait back");
+    }
+
+    @Test
+    void aGoalKeepsItsFactTheFirstTimeItHolds() {
+        ParamsMemory.startOver();
+        try {
+            Goal linked = Goal.of(Need.when(Link::gameId).isSet()).keeps(Keep.into(Link::boundGameId, Link::gameId));
+            FakeGame game = new FakeGame();
+            PlanRun run = run(Plan.of(Plan.tier(linked)), game, records());
+
+            run.round();
+            assertEquals(Optional.empty(), Params.known(Link::boundGameId), "not held yet: nothing kept");
+
+            Params.set(Link::gameId, "ID: 8md6fubf");
+            run.round();
+            assertEquals(Optional.of("ID: 8md6fubf"), Params.known(Link::boundGameId));
+            assertTrue(game.said.contains("Kept boundGameId ← gameId: its goal holds."), game.said.toString());
+
+            Params.set(Link::gameId, "ID: w05kl5ge");
+            run.round();
+            assertEquals(Optional.of("ID: 8md6fubf"), Params.known(Link::boundGameId), "kept once, never written over");
+        } finally {
+            ParamsMemory.startOver();
+        }
+    }
+
+    @Test
+    void aGoalOnlyTheUserCanOpenWaitsForThem() {
+        ParamsMemory.startOver();
+        try {
+            Goal linked = metWhen(new AtomicBoolean());
+            on("HOME", "link", Do.press(click("link")).serves(linked).needs(Need.when(Link::boundGameId).isUnset()));
+            Params.set(Link::boundGameId, "ID: 8md6fubf");
+            FakeGame game = new FakeGame();
+            PlanRun run = run(Plan.of(Plan.tier(linked)), game, records());
+
+            run.round();
+            run.round();
+
+            assertTrue(game.did.isEmpty(), "never linked again: " + game.did);
+            String words = "GOAL waits for you: HOME.link is held back by what boundGameId holds, and no screen reads it.";
+            assertEquals(1, game.said.stream().filter(words::equals).count(), "said once: " + game.said);
+            assertTrue(game.statuses.getLast().isWaiting(), "the run's card waits on its user");
+        } finally {
+            ParamsMemory.startOver();
+        }
+    }
+
+    @Test
+    void aNeedAScreenReadsIsNoWaitForTheUser() throws ReflectiveOperationException {
+        ParamsMemory.startOver();
+        try {
+            Goal linked = metWhen(new AtomicBoolean());
+            on("HOME", "link", Do.press(click("link")).serves(linked).needs(Need.when(Link::boundGameId).isUnset()));
+            Params.set(Link::boundGameId, "ID: 8md6fubf");
+            FakeGame game = new FakeGame();
+            game.feeds.put(Link.class.getMethod("boundGameId"), List.of("SHOP"));
+
+            run(Plan.of(Plan.tier(linked)), game, records()).round();
+
+            assertTrue(game.said.stream().noneMatch(line -> line.contains("waits for you")), game.said.toString());
+            assertFalse(game.statuses.getLast().isWaiting(), "a reading may open it: the run waits as before");
+        } finally {
+            ParamsMemory.startOver();
+        }
     }
 }

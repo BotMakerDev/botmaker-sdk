@@ -10,6 +10,7 @@ import com.botmaker.sdk.api.screens.Answer;
 import com.botmaker.sdk.api.screens.Condition;
 import com.botmaker.sdk.internal.params.fixture.Screens;
 import com.botmaker.sdk.internal.params.fixture.params.bot.Hero;
+import com.botmaker.sdk.internal.params.fixture.params.bot.Link;
 import com.botmaker.sdk.internal.params.fixture.params.bot.Veteran;
 import com.botmaker.sdk.internal.params.fixture.params.bot.Progress;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
@@ -97,5 +98,37 @@ class NeedTest {
         assertThrows(IllegalArgumentException.class, () -> Need.atLeast(String::length, 1), "no @Param class");
         assertThrows(NullPointerException.class, () -> Need.atLeast(Progress::level, null));
         assertThrows(NullPointerException.class, () -> Need.equalTo(Progress::rank, null));
+        assertThrows(NullPointerException.class, () -> Need.when(Link::gameId).sameAs(null));
+    }
+
+    @Test
+    void aFactNothingKeptIsUnset() {
+        Condition unset = Need.when(Link::boundGameId).isUnset();
+        assertEquals(Answer.YES, unset.answer(), "never kept: unset, not unknown");
+
+        Params.set(Link::boundGameId, "  ");
+        assertEquals(Answer.YES, unset.answer(), "a blank value is none yet");
+
+        Params.set(Link::boundGameId, "ID: 8md6fubf");
+        assertEquals(Answer.NO, unset.answer());
+        assertEquals(Answer.YES, Need.when(Link::boundGameId).isSet().answer(), "the opposite of isSet");
+    }
+
+    @Test
+    void twoFactsCompareAsStrippedText() {
+        Condition same = Need.when(Link::gameId).sameAs(Link::boundGameId);
+        assertEquals(Answer.UNKNOWN, same.answer(), "neither known");
+
+        Params.set(Link::gameId, "ID: 8md6fubf");
+        assertEquals(Answer.UNKNOWN, same.answer(), "the other unknown");
+
+        Params.set(Link::boundGameId, "   ");
+        assertEquals(Answer.UNKNOWN, same.answer(), "a blank one is no value yet");
+
+        Params.set(Link::boundGameId, " ID: 8md6fubf\n");
+        assertEquals(Answer.YES, same.answer(), "equal once stripped");
+
+        Params.set(Link::gameId, "ID: w05kl5ge");
+        assertEquals(Answer.NO, same.answer(), "another game account");
     }
 }

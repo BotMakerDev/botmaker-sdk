@@ -9,8 +9,11 @@ import com.botmaker.plugin.api.assist.AgentContext;
 import com.botmaker.plugin.api.assist.AgentReply;
 import com.botmaker.plugin.api.assist.AssistantTool;
 import com.botmaker.plugin.api.assist.Describe;
+import com.botmaker.bot.params.Facts;
+import com.botmaker.plugin.api.source.ParameterWrite;
 import com.botmaker.plugin.api.source.PluginValues;
 import com.botmaker.plugin.api.source.PluginValues.Member;
+import com.botmaker.plugin.api.source.RunParameter;
 import com.botmaker.sdk.api.plan.Goal;
 import com.botmaker.sdk.api.screens.Condition;
 import com.botmaker.sdk.api.screens.Do;
@@ -65,9 +68,17 @@ public final class PlanTools {
 
     @Describe("make the goal a test of a fact the bot reads")
     record Fact(String goal,@Describe("method reference: Progress::gold") String fact,
-                @Describe("at_least, at_most, above, below, equal_to, is, not; has or lacks a row") String test,
-                @Describe("none for is and not; has, lacks (a list fact): Shapes.Account::email=Login::email")
+                @Describe("at_least, at_most, above, below, equal_to, is, not, is_unset, same_as; has or lacks a row")
+                String test,
+                @Describe("none for is, not and is_unset; same_as another fact: Progress::boundGameId; has, lacks (a list"
+                        + " fact): Shapes.Account::email=Login::email")
                 String limit)
+            implements Edit {
+    }
+
+    @Describe("make the goal keep a fact's value in another the first time it holds; the kept fact is added when missing")
+    record Keep(String goal, @Describe("the fact kept, no screen reads it: Progress::boundGameId") String fact,
+                @Describe("the fact whose value is kept: Progress::gameId") String from)
             implements Edit {
     }
 
@@ -139,6 +150,7 @@ public final class PlanTools {
                                 in.parameter()))), "while " + in.parameter().strip() + "'s account is signed in");
                 case Done done -> done(services, done);
                 case Fact fact -> fact(services, fact);
+                case Keep keep -> keep(services, keep);
                 case Delete delete -> delete(services, delete.goal() == null ? "" : delete.goal().strip());
             };
         });
@@ -185,11 +197,13 @@ public final class PlanTools {
         if (!ScreenTypes.isMethod(fact.fact())) return NOT_WRITTEN + "A fact is a method reference: Progress::gold.";
         String word = fact.test() == null ? "" : fact.test().strip().toLowerCase(Locale.ROOT);
         if (word.equals("has") || word.equals("lacks")) return row(services, fact, word.equals("lacks"));
+        if (word.equals("is_unset") || word.equals("same_as")) return twoWay(services, fact, word.equals("same_as"));
         Shortcut shortcut;
         try {
             shortcut = Shortcut.valueOf(word.toUpperCase(Locale.ROOT));
         } catch (IllegalArgumentException none) {
-            return NOT_WRITTEN + "The test is at_least, at_most, above, below, equal_to, is, not, has or lacks.";
+            return NOT_WRITTEN + "The test is at_least, at_most, above, below, equal_to, is, not, is_unset, same_as,"
+                    + " has or lacks.";
         }
         Object limit = null;
         if (shortcut.takesLimit()) {
@@ -218,6 +232,80 @@ public final class PlanTools {
         // Said as given: the parameter is written with an SDK class in full, so the file imports it.
         return write(services, fact.goal(), goal, "while " + named + (lacks ? " lacks" : " has") + " a row whose "
                 + component + " is " + parameter);
+    }
+
+    /**
+     * {@code Goal.of(Need.when(fact).isUnset())}, or {@code .sameAs(limit)} with {@code limit} another fact of the same
+     * type (2026-12-09).
+     */
+    private static String twoWay(StudioServices services, Fact fact, boolean sameAs) {
+        String named = fact.fact().strip();
+        Optional<RunParameter> parameter = runParameter(services, named);
+        if (parameter.isEmpty()) return NOT_WRITTEN + "No fact " + named + "; add it first (add_fact).";
+        if (!sameAs) {
+            return write(services, fact.goal(), Goal.of(ScreenTypes.test(named, ParamCheck.Test.IS_UNSET, null)),
+                    "while " + named + " is unset");
+        }
+        Optional<String> refused = ScreenEdits.otherFact(services, named, parameter.get().type(), fact.limit());
+        if (refused.isPresent()) return NOT_WRITTEN + refused.get();
+        String other = fact.limit().strip();
+        return write(services, fact.goal(), Goal.of(ScreenTypes.sameAsTest(named, other)),
+                "while " + named + " is the same as " + other);
+    }
+
+    /**
+     * The goal {@code keep.goal()} keeping {@code keep.from()}'s value in {@code keep.fact()} the first time it holds,
+     * the kept fact added to its {@code @Facts} group, of the other's type, when the bot has none (2026-12-09).
+     */
+    private static String keep(StudioServices services, Keep keep) {
+        if (!named(keep.goal())) return NOT_WRITTEN + "A goal's name is UPPER_SNAKE: GOOGLE_LINKED.";
+        Optional<Goal> goal = goal(services, keep.goal());
+        if (goal.isEmpty()) return NOT_WRITTEN + "No goal Goals." + keep.goal() + "; write it first.";
+        if (!ScreenTypes.isMethod(keep.fact()) || !ScreenTypes.isMethod(keep.from())) {
+            return NOT_WRITTEN + "fact and from are method references: Progress::boundGameId, Progress::gameId.";
+        }
+        String into = keep.fact().strip();
+        String from = keep.from().strip();
+        if (into.equals(from)) return NOT_WRITTEN + "A goal keeps a fact into another one, not into itself.";
+        Optional<RunParameter> source = runParameter(services, from);
+        if (source.isEmpty()) return NOT_WRITTEN + "No fact " + from + "; add it first (add_fact).";
+        String type = source.get().type();
+        Optional<RunParameter> target = runParameter(services, into);
+        if (target.isPresent() && !target.get().type().equals(type)) {
+            return NOT_WRITTEN + into + " is a " + target.get().type() + " and " + from + " a " + type
+                    + ": a goal keeps a fact into one of its type.";
+        }
+        String added = "";
+        if (target.isEmpty()) {
+            ParameterWrite write = switch (type) {
+                case "String" -> ParameterWrite.of(group(into), name(into), "");
+                case "int" -> ParameterWrite.of(group(into), name(into), 0);
+                case "boolean" -> ParameterWrite.of(group(into), name(into), false);
+                default -> null;
+            };
+            if (write == null) return NOT_WRITTEN + from + " is a " + type + ": add " + into + " by hand first.";
+            Optional<String> refused = services.pluginValues()
+                    .addRunParameter(write.groupMarked(ParameterWrite.Mark.of(Facts.class)));
+            if (refused.isPresent()) return NOT_WRITTEN + refused.get();
+            added = " " + into + " is added, a " + type + " no screen reads.";
+        }
+        Goal keeping = goal.get().keeps(new com.botmaker.sdk.api.plan.Keep(ScreenTypes.fact(into), ScreenTypes.fact(from)));
+        String said = write(services, keep.goal(), keeping, "its check, and keeps " + from + " into " + into
+                + " the first time it holds");
+        return said.startsWith(NOT_WRITTEN) ? said : said + added;
+    }
+
+    private static Optional<RunParameter> runParameter(StudioServices services, String reference) {
+        return services.pluginValues().runParameters().stream()
+                .filter(p -> p.group().equals(group(reference)) && p.name().equals(name(reference))).findFirst();
+    }
+
+    private static String group(String reference) {
+        return reference.substring(0, reference.indexOf("::"));
+    }
+
+    private static String name(String reference) {
+        return reference.substring(reference.indexOf("::") + 2);
     }
 
     /** {@code goal} as the constant {@code name} of {@code Goals}, new or rewritten. */
@@ -315,10 +403,16 @@ public final class PlanTools {
 
     /** A goal as the list says it: a sign-in check by its parameter, a done goal, a fact's test, else its type. */
     private static String said(Goal goal) {
-        if (goal instanceof Goal.Done) return "done once its action went through";
-        if (!(goal instanceof Goal.Of(var check, var when))) return goal.getClass().getSimpleName();
+        if (goal instanceof Goal.Done) return "done once its action went through" + kept(goal.keeps());
+        if (!(goal instanceof Goal.Of(var check, var when, var keeps))) return goal.getClass().getSimpleName();
         String what = check instanceof Condition.Not(Condition inner) ? "not (" + checked(inner) + ")" : checked(check);
-        return when == null ? what : what + ", while " + when.getClass().getSimpleName();
+        return (when == null ? what : what + ", while " + when.getClass().getSimpleName()) + kept(keeps);
+    }
+
+    /** What a goal keeps when it first holds, as the list says it; {@code ""} for nothing. */
+    private static String kept(com.botmaker.sdk.api.plan.Keep keep) {
+        return keep == null ? "" : "; keeps " + ScreenTypes.referenceOf(keep.from()) + " into "
+                + ScreenTypes.referenceOf(keep.into());
     }
 
     /** A sign-in check by its parameter, a fact's test as Need names it ({@code Progress::gold at_least 100}). */
@@ -331,7 +425,8 @@ public final class PlanTools {
             return fact + (row.isEmpty() ? " has a row" : " has a row whose " + row);
         }
         String test = need.test() == ParamCheck.Test.IS_TRUE ? "is" : need.test().name().toLowerCase(Locale.ROOT);
-        return fact + " " + test + (need.value() == null ? "" : " " + need.value());
+        Object value = need.other() != null ? ScreenTypes.referenceOf(need.other()) : need.value();
+        return fact + " " + test + (value == null ? "" : " " + value);
     }
 
     private static String said(Optional<String> failed, String done) {

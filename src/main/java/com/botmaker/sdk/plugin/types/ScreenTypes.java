@@ -102,7 +102,8 @@ public final class ScreenTypes implements TypeHolder {
                 BESIDE_SHAPE, NODE_SHAPE, TREE_SHAPE, SCROLL_SHAPE, SCROLL_DRAG_SHAPE, PICK_FIRST_SHAPE, PICK_NTH_SHAPE, PICK_EACH_SHAPE,
                 PICK_UNTIL_NONE_SHAPE, PICK_UNTIL_SHAPE, PICK_AT_SHAPE, PICK_CELL_SHAPE, PICK_WHERE_SHAPE, WHEN_SHAPE,
                 AT_LEAST_SHAPE,
-                AT_MOST_SHAPE, IS_SHAPE, IS_TRUE_SHAPE, IS_SET_SHAPE, HAS_SHAPE, CONDITION_OF_SHAPE, CONDITION_ALL_SHAPE, CONDITION_ANY_SHAPE,
+                AT_MOST_SHAPE, IS_SHAPE, IS_TRUE_SHAPE, IS_SET_SHAPE, IS_UNSET_SHAPE, SAME_AS_SHAPE, HAS_SHAPE,
+                CONDITION_OF_SHAPE, CONDITION_ALL_SHAPE, CONDITION_ANY_SHAPE,
                 CONDITION_XOR_SHAPE, CONDITION_NOT_SHAPE, SIGNED_IN_SHAPE, FIELD_FILLED_SHAPE, FIELD_VALID_SHAPE,
                 FIELD_HOLDS_SHAPE, FIELD_LACKS_SHAPE, FIELD_AT_LEAST_SHAPE, FIELD_IN_RANGE_SHAPE);
     }
@@ -153,6 +154,8 @@ public final class ScreenTypes implements TypeHolder {
                 check -> check.rowComponent() instanceof NamedComponent(String source) ? source : null);
         static final Held<ParamCheck, String> ROW_VALUE = Held.as(String.class,
                 check -> check.rowValue() instanceof NamedParameter(String source) ? source : null);
+        static final Held<ParamCheck, String> SAME_AS_OTHER = Held.as(String.class,
+                check -> check.other() instanceof NamedParameter(String source) ? source : null);
         static final Held<Input, String> INPUT_SPENDS = Held.as(String.class,
                 input -> spentOf(input).isEmpty() ? null : spentOf(input));
         static final Held<TextField, String> TYPES_PARAMETER = typedOf(false);
@@ -611,6 +614,18 @@ public final class ScreenTypes implements TypeHolder {
     public static final DeclaredCall<ParamCheck> IS_SET_SHAPE = ComponentType.part(ParamCheck.class)
             .<Need.When, Condition>writtenAs(Need.When::isSet, ParamCheck::when);
 
+    /** {@code <when>.isUnset()} (2026-12-09). */
+    public static final DeclaredCall<ParamCheck> IS_UNSET_SHAPE = ComponentType.part(ParamCheck.class)
+            .<Need.When, Condition>writtenAs(Need.When::isUnset, ParamCheck::when);
+
+    /**
+     * {@code <when>.sameAs(Progress::boundGameId)} (2026-12-09): two facts equal as text, the other crossing as the
+     * text it is written as.
+     */
+    public static final DeclaredCall<ParamCheck> SAME_AS_SHAPE = ComponentType.part(ParamCheck.class)
+            .<Need.When, Params.Of, Condition>writtenAs(Need.When::sameAs, ParamCheck::when,
+                    Parts.SAME_AS_OTHER.part(ScreenTypes::fact));
+
     /**
      * {@code <when>.has(Shapes.GoogleAccount::email, Account::login)} (2026-11-29): a row of a list fact holding a
      * parameter's value, the accessor and the parameter each crossing as the text it is written as.
@@ -716,7 +731,17 @@ public final class ScreenTypes implements TypeHolder {
 
     /** {@code fact}, a parameter's method reference ({@code Progress::gold}), tested by {@code test} against {@code value}. */
     public static ParamCheck test(String fact, ParamCheck.Test test, Object value) {
-        return new ParamCheck(Need.when(parameter(fact)), test, test == ParamCheck.Test.IS_TRUE || test == ParamCheck.Test.IS_SET ? null : value);
+        boolean takesNone = test == ParamCheck.Test.IS_TRUE || test == ParamCheck.Test.IS_SET
+                || test == ParamCheck.Test.IS_UNSET;
+        return new ParamCheck(Need.when(parameter(fact)), test, takesNone ? null : value);
+    }
+
+    /**
+     * {@code fact} ({@code Progress::gameId}) the same as {@code other} ({@code Progress::boundGameId}) as text
+     * (2026-12-09).
+     */
+    public static ParamCheck sameAsTest(String fact, String other) {
+        return new ParamCheck(Need.when(parameter(fact)), ParamCheck.Test.SAME_AS, parameter(other));
     }
 
     /**
@@ -819,6 +844,8 @@ public final class ScreenTypes implements TypeHolder {
             case IS -> fact + " is " + (value instanceof String text ? "\"" + text + "\"" : value);
             case IS_TRUE -> fact + " is true";
             case IS_SET -> fact + " is set";
+            case IS_UNSET -> fact + " is unset";
+            case SAME_AS -> fact + " is the same as " + referenceOf(((ParamCheck) condition).other());
             case HAS -> fact + " has a row whose " + rowOf((ParamCheck) condition);
         };
     }

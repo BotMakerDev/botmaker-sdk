@@ -78,8 +78,8 @@ final class MapEdits {
     private static final String FROM = "the screen the way in leaves";
     private static final String METHOD = "Firestone::eventOn; blank, no fact: always";
     private static final String FACT = "or a fact: Progress::gold";
-    private static final String TEST = "the fact's: at_least, at_most, is, is_true, is_set";
-    private static final String VALUE = "what test compares to: 5";
+    private static final String TEST = "the fact's: at_least, at_most, is, is_true, is_set, is_unset, same_as";
+    private static final String VALUE = "what test compares to: 5; for same_as another fact";
 
     /**
      * What set_input records an input did, opening nothing: tried, or leaves for a screen reached otherwise; untried

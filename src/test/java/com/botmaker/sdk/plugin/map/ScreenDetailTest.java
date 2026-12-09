@@ -52,7 +52,7 @@ class ScreenDetailTest {
     void aGoalAndATimeAreSaidNotLost() {
         Button fight = MapFixtures.click("fight");
         String said = ScreenDetail.action(Map.of("fight", fight), "go", Do.press(fight)
-                .serves(new Goal.Of(() -> Answer.YES, null)).every(Duration.ofSeconds(30)));
+                .serves(new Goal.Of(() -> Answer.YES, null, null)).every(Duration.ofSeconds(30)));
         assertTrue(said.contains("serves a goal"), said);
         assertTrue(said.contains("every 30 s"), said);
     }

@@ -19,6 +19,12 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **A goal keeps a fact; a fact compared with a fact** (2026-12-09): `Goal.keeps(Keep.into(Progress::boundGameId,
+  Progress::gameId))` writes `gameId`'s value into `boundGameId` the first time the goal holds while it has none, and
+  never writes over it. `Need.when(a).sameAs(b)` holds when both facts read the same once stripped (unknown while either
+  is), `Need.when(a).isUnset()` while a fact has no value. A goal whose every action is held back by a need on facts no
+  screen reads waits for its user (the run's card turns amber, with words) instead of idling silently. `edit_goals`
+  takes `keep` (adding the kept fact when missing) and `fact` tests `is_unset` and `same_as`.
 - **A press calls a bot by its constant** (2026-12-09): `Do.then` takes the bot's `CalledBot`,
   `.then(Bots.GOOGLE_CHOOSE_ACCOUNT)`, a `@Link` the editor reads and writes; the call sets nothing, so the called bot
   runs on the values the top bot keeps for it. `edit_plan press` takes `then` (a linked bot's constant, in any case) and

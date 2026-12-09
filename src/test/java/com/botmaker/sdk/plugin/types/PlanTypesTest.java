@@ -40,7 +40,8 @@ class PlanTypesTest {
     private static final String PLAN = "com.botmaker.sdk.api.plan.";
 
     private static final ValueGrammar GRAMMAR = ValueGrammar.of(List.of(), List.of(PlanTypes.PLAN_SHAPE,
-            PlanTypes.TIER_SHAPE, PlanTypes.GOAL_OF_SHAPE, PlanTypes.GOAL_DONE_SHAPE, PlanTypes.DO_SHAPE,
+            PlanTypes.TIER_SHAPE, PlanTypes.GOAL_OF_SHAPE, PlanTypes.GOAL_DONE_SHAPE, PlanTypes.KEEP_SHAPE,
+            PlanTypes.DO_SHAPE,
             PlanTypes.RETRY_AGAIN_SHAPE, PlanTypes.RETRY_LATER_SHAPE, PlanTypes.RETRY_NEVER_SHAPE,
             PlanTypes.NEED_AT_LEAST_SHAPE, PlanTypes.NEED_AT_MOST_SHAPE, PlanTypes.NEED_EQUAL_TO_SHAPE,
             PlanTypes.NEED_IS_SHAPE, PlanTypes.NEED_ABOVE_SHAPE, PlanTypes.NEED_BELOW_SHAPE, PlanTypes.NEED_NOT_SHAPE,
@@ -98,7 +99,7 @@ class PlanTypesTest {
     /** {@code java} with the SDK's classes named in full, as a file names them by its imports. */
     private static String qualified(String java) {
         return java.replaceAll("(?<![.\\w])(Do|Retry)\\.", SCREENS + "$1.")
-                .replaceAll("(?<![.\\w])(Goal|Need|Plan)\\.", PLAN + "$1.");
+                .replaceAll("(?<![.\\w])(Goal|Need|Plan|Keep)\\.", PLAN + "$1.");
     }
 
     @Test
@@ -112,6 +113,19 @@ class PlanTypesTest {
         assertEquals(goal, again(Goal.class, goal));
         String java = GRAMMAR.write(Goal.class, goal, NAMES).orElseThrow().source();
         assertTrue(java.contains("Need.atLeast(Progress::gold, 100)"), java);
+    }
+
+    /** {@code .keeps(Keep.into(…, …))} is read off a goal and written back after its check (2026-12-09). */
+    @Test
+    void aGoalKeepingAFactIsReadAndWrittenBack() {
+        String java = PLAN + "Goal.of(" + PLAN + "Need.equalTo(Progress::googleBound, \"Account Bound\")).keeps("
+                + PLAN + "Keep.into(Progress::boundGameId, Progress::gameId))";
+        Goal.Of goal = (Goal.Of) read(Goal.class, java);
+        assertEquals("Progress::boundGameId", ScreenTypes.referenceOf(goal.keeps().into()));
+        assertEquals("Progress::gameId", ScreenTypes.referenceOf(goal.keeps().from()));
+        assertEquals(goal, again(Goal.class, goal));
+        String written = GRAMMAR.write(Goal.class, goal, NAMES).orElseThrow().source();
+        assertTrue(written.endsWith(".keeps(Keep.into(Progress::boundGameId, Progress::gameId))"), written);
     }
 
     @Test

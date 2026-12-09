@@ -141,10 +141,11 @@ class GoalTest {
         assertThrows(IllegalArgumentException.class, () -> Goal.done(() -> HOME.claim).within(Duration.ofDays(-1)));
         assertThrows(NullPointerException.class, () -> Goal.done(() -> HOME.claim).within(null));
         assertThrows(NullPointerException.class, () -> Goal.of((BooleanSupplier) null));
-        assertThrows(NullPointerException.class, () -> new Goal.Of(null, null), "else its check would always say yes");
-        assertThrows(IllegalArgumentException.class, () -> new Goal.Done(() -> HOME.claim, Duration.ZERO, null, null));
+        assertThrows(NullPointerException.class, () -> new Goal.Of(null, null, null), "else its check would always say yes");
+        assertThrows(IllegalArgumentException.class,
+                () -> new Goal.Done(() -> HOME.claim, Duration.ZERO, null, null, null));
         assertThrows(IllegalArgumentException.class, () -> new Goal.Done(() -> HOME.claim, Duration.ofDays(1),
-                Reset.daily(LocalTime.of(5, 0)), null), "a time or a reset, not both");
+                Reset.daily(LocalTime.of(5, 0)), null, null), "a time or a reset, not both");
         assertThrows(NullPointerException.class, () -> Goal.done(() -> HOME.claim).since(null));
         assertThrows(NullPointerException.class, () -> Goal.of(GoalTest::yes).when(null));
     }

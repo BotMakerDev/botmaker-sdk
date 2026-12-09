@@ -22,6 +22,7 @@ import com.botmaker.sdk.internal.emulator.GameVersions;
 import com.botmaker.sdk.internal.plan.Round.Considered;
 import com.botmaker.sdk.internal.plan.Round.Step;
 import com.botmaker.sdk.internal.plan.Round.Why;
+import com.botmaker.sdk.internal.screens.Conditions;
 import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
 import com.botmaker.sdk.internal.trace.Say;
@@ -232,6 +233,8 @@ public final class PlanRun {
     private String toldNeedsYou;
     /** The words of its {@code shows} element last told; null for none. */
     private String toldShows;
+    /** The words last said of a goal only the user can open ({@link #heldForYou}); null for none. */
+    private String toldHeld;
     /** When the wait on {@link #toldNeedsYou} next presses its {@code Resend}; null for no press owed. */
     private Instant resendAt;
     /** How many times the wait on {@link #toldNeedsYou} pressed its {@code Resend} since its arrival. */
@@ -314,6 +317,10 @@ public final class PlanRun {
         if (marked(at)) return Optional.empty();
         if (idling != null && at != null && !at.equals(idleAt)) movedWhileIdle(at);
         PlanModel model = model(at);
+        // What a goal keeps when it first holds, from what the game says, before anything is planned on it.
+        Set<Goal> planned = new LinkedHashSet<>();
+        plan.tiers().forEach(tier -> planned.addAll(tier.goals()));
+        Keeps.apply(planned, model::read).forEach(kept -> say("Kept " + kept + ": its goal holds.", null, null));
         progressSeen(model, at);
         Round round = Planner.round(model);
         tellWorking(model, round, at);
@@ -441,8 +448,22 @@ public final class PlanRun {
             RunStatus unknown = facts(RunStatus.of(UNKNOWN_PAGE).waitsOnYou(), null);
             takeStill(UNKNOWN_PAGE, now);
             tell(still == null ? unknown : unknown.picture(still));
+            toldHeld = null;
             return;
         }
+        // Nothing to do and no action waiting on its time (which may set what holds the goal back): a goal held back
+        // only by what its user keeps waits for them.
+        boolean noneTimed = round.considered().stream().noneMatch(c -> c.why() instanceof Why.Waiting);
+        Optional<String> held = round.doing().isEmpty() && noneTimed ? heldForYou(model, round) : Optional.empty();
+        if (held.isPresent()) {
+            if (!held.get().equals(toldHeld)) say(held.get(), null, null);
+            toldHeld = held.get();
+            if (at != null) takeStill(at, now);
+            RunStatus waits = facts(RunStatus.of(held.get()).waitsOnYou(), at);
+            tell(still == null ? waits : waits.picture(still));
+            return;
+        }
+        toldHeld = null;
         Set<Goal> goals = new LinkedHashSet<>();
         plan.tiers().forEach(tier -> goals.addAll(tier.goals()));
         int met = (int) goals.stream().filter(goal -> model.read(goal) == Answer.YES).count();
@@ -562,7 +583,8 @@ public final class PlanRun {
         Instant now = records.clock().instant();
         if (round.due().isPresent()) {
             Instant due = round.due().get();
-            if (!due.equals(idling)) say("Every goal is met or waiting: idle until " + time(due) + ".", null, null);
+            // A goal only the user can open was said already, waiting on them; the idle needs no words of its own.
+            if (!due.equals(idling) && toldHeld == null) say("Every goal is met or waiting: idle until " + time(due) + ".", null, null);
             idling = due;
             Duration left = Duration.between(now, due);
             game.idle(left.compareTo(IDLE_LOOK) < 0 ? left : IDLE_LOOK);
@@ -622,6 +644,50 @@ public final class PlanRun {
             }
         }
         return Optional.empty();
+    }
+
+    /**
+     * The words of the first goal of the plan that only its user can open (2026-12-09, the user's call): not met, and
+     * every action serving it held back by a need that says no and reads only facts no screen of the map reads, so
+     * nothing the run sees will change it; any other action serving it is blocked for good. Empty for none. Such a goal
+     * waits for the user, never pressed past: a link already kept is never made again.
+     */
+    private Optional<String> heldForYou(PlanModel model, Round round) {
+        for (Plan.Tier tier : plan.tiers()) {
+            for (Goal goal : tier.goals()) {
+                // Only a goal the game says is not met: one not read yet is the run's to go and read.
+                if (goal.applies() == Answer.NO || model.read(goal) != Answer.NO) continue;
+                List<Considered> options = round.considered().stream().filter(c -> c.goal().equals(goal)).toList();
+                List<Considered> held = options.stream().filter(c -> c.why() instanceof Why.Blocked(Round.Block block)
+                        && block == Round.Block.CONDITION).toList();
+                boolean othersShut = options.stream().allMatch(c -> held.contains(c)
+                        || c.why() instanceof Why.Blocked(Round.Block block) && !block.forNow());
+                if (held.isEmpty() || !othersShut) continue;
+                Set<String> facts = new LinkedHashSet<>();
+                boolean onlyYou = held.stream().allMatch(c -> unseenNeeds(c.step().action(), facts));
+                if (!onlyYou) continue;
+                return Optional.of(name(goal) + " waits for you: " + held.stream().map(c -> c.step().key())
+                        .collect(Collectors.joining(", ")) + " is held back by what " + String.join(", ", facts)
+                        + " holds, and no screen reads " + (facts.size() == 1 ? "it" : "them") + ".");
+            }
+        }
+        return Optional.empty();
+    }
+
+    /**
+     * Whether every need of {@code action} that says no reads facts, each one no screen of the map reads; their names
+     * are added to {@code facts}.
+     */
+    private boolean unseenNeeds(Do action, Set<String> facts) {
+        boolean any = false;
+        for (var need : action.conditionNeeds()) {
+            if (Conditions.answer(need) != Answer.NO) continue;
+            Set<Method> read = FactsRead.of(need);
+            if (read.isEmpty() || read.stream().anyMatch(fact -> !game.screensOf(fact).isEmpty())) return false;
+            read.forEach(fact -> facts.add(fact.getName()));
+            any = true;
+        }
+        return any;
     }
 
     /** What the actions serving {@code goal} were found to be, in a few words. */

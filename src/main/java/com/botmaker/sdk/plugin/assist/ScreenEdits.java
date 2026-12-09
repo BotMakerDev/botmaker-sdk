@@ -1795,7 +1795,9 @@ public final class ScreenEdits {
             return notMethod.map(Given::refused).orElseGet(() -> new Given(ScreenTypes.condition(method), null));
         }
         if (!ScreenTypes.isMethod(fact)) return Given.refused("\"" + fact.strip() + "\" is no fact (Progress::gold).");
-        if (test == null) return Given.refused("Give the fact's test: at_least, at_most, is, is_true or is_set.");
+        if (test == null) {
+            return Given.refused("Give the fact's test: at_least, at_most, is, is_true, is_set, is_unset or same_as.");
+        }
         if (test == ParamCheck.Test.HAS) return Given.refused("A row test (has) is not written here yet.");
         String named = fact.strip();
         String group = named.substring(0, named.indexOf("::"));
@@ -1807,11 +1809,16 @@ public final class ScreenEdits {
         String wanted = switch (test) {
             case AT_LEAST, AT_MOST -> "int";
             case IS_TRUE -> "boolean";
-            case IS, IS_SET, HAS -> type;
+            case IS, IS_SET, IS_UNSET, SAME_AS, HAS -> type;
         };
         if (!wanted.equals(type)) return Given.refused(named + " is a " + type + "; that test needs a " + wanted + ".");
-        if (test == ParamCheck.Test.IS_TRUE || test == ParamCheck.Test.IS_SET) {
+        if (test == ParamCheck.Test.IS_TRUE || test == ParamCheck.Test.IS_SET || test == ParamCheck.Test.IS_UNSET) {
             return new Given(ScreenTypes.test(named, test, null), null);
+        }
+        if (test == ParamCheck.Test.SAME_AS) {
+            Optional<String> refused = otherFact(services, named, type, value);
+            return refused.map(Given::refused)
+                    .orElseGet(() -> new Given(ScreenTypes.sameAsTest(named, value.strip()), null));
         }
         if (value == null) return Given.refused("Give the value " + named + " is tested against.");
         Object read = switch (type) {
@@ -1827,6 +1834,28 @@ public final class ScreenEdits {
                     : named + " is a " + type + ", a type of the bot's: test it in the bot's Java.");
         }
         return new Given(ScreenTypes.test(named, test, read), null);
+    }
+
+    /**
+     * Why {@code other}, the fact a {@code same_as} test compares {@code named} with, cannot be: no method reference, no
+     * fact of the bot's, or one of another type; empty when it can (2026-12-09).
+     */
+    public static Optional<String> otherFact(StudioServices services, String named, String type, String other) {
+        if (other == null || !ScreenTypes.isMethod(other)) {
+            return Optional.of("same_as compares with another fact: give it as a method reference (Progress::boundGameId).");
+        }
+        String reference = other.strip();
+        if (reference.equals(named)) return Optional.of(named + " is always the same as itself: name another fact.");
+        String group = reference.substring(0, reference.indexOf("::"));
+        String name = reference.substring(reference.indexOf("::") + 2);
+        Optional<RunParameter> found = services.pluginValues().runParameters().stream()
+                .filter(p -> p.group().equals(group) && p.name().equals(name)).findFirst();
+        if (found.isEmpty()) return Optional.of("No fact " + reference + "; add it first (add_fact).");
+        if (!found.get().type().equals(type)) {
+            return Optional.of(reference + " is a " + found.get().type() + " and " + named + " a " + type
+                    + ": same_as compares facts of one type.");
+        }
+        return Optional.empty();
     }
 
     private static Integer integer(String text) {

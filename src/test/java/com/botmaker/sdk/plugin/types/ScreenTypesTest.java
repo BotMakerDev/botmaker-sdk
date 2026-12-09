@@ -543,6 +543,28 @@ class ScreenTypesTest {
         });
     }
 
+    /** {@code isUnset()} and {@code sameAs(Progress::boundGameId)} go and come back, and read as a person says them. */
+    @Test
+    void unsetAndSameAsAreWrittenAndReadAsTheirChains() {
+        ValueGrammar grammar = ValueGrammar.of(List.of(), List.of(ScreenTypes.WHEN_SHAPE, ScreenTypes.IS_UNSET_SHAPE,
+                ScreenTypes.SAME_AS_SHAPE));
+        Map<String, ParamCheck> each = Map.of(
+                "Need.when(Progress::boundGameId).isUnset()",
+                ScreenTypes.test("Progress::boundGameId", ParamCheck.Test.IS_UNSET, "ignored"),
+                "Need.when(Progress::gameId).sameAs(Progress::boundGameId)",
+                ScreenTypes.sameAsTest("Progress::gameId", "Progress::boundGameId"));
+        each.forEach((java, check) -> {
+            assertEquals(java, grammar.write(BooleanSupplier.class, check).orElseThrow(() -> new AssertionError(java))
+                    .source());
+            String qualified = Need.class.getPackageName() + "." + java;
+            assertEquals(check, grammar.read(ParamCheck.class, qualified).orElseThrow(() -> new AssertionError(qualified)));
+        });
+        assertEquals("Progress::gameId is the same as Progress::boundGameId",
+                ScreenTypes.sourceOf(ScreenTypes.sameAsTest("Progress::gameId", "Progress::boundGameId")));
+        assertEquals("Progress::boundGameId is unset",
+                ScreenTypes.sourceOf(ScreenTypes.test("Progress::boundGameId", ParamCheck.Test.IS_UNSET, null)));
+    }
+
     /** A row test, {@code Need.when(Progress::accounts).has(Shapes.Account::email, Login::email)}, goes and comes back. */
     @Test
     void aRowTestIsWrittenAndReadAsItsChain() {

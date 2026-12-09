@@ -56,6 +56,8 @@ final class FactsRead {
             case ParamCheck param -> {
                 try {
                     read.add(ParamsMemory.parameterOf(param.when().parameter()));
+                    // sameAs reads a second fact, which a run may have to go and read as well.
+                    if (param.other() != null) read.add(ParamsMemory.parameterOf(param.other()));
                 } catch (IllegalArgumentException noParameter) {
                     // A reference to no parameter answers unknown for good: nothing to go and read.
                 }
