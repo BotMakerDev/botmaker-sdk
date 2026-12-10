@@ -999,7 +999,7 @@ public final class ScreenEdits {
     }
 
     /** The longest words a text marker or a text button reads: a title or a label, never a paragraph. */
-    static final int LONGEST_WORDS = 60;
+    public static final int LONGEST_WORDS = 60;
 
     /**
      * {@code text}, read in the area {@code in}, written on {@code constant}: words that tell it when {@code field} is
@@ -1288,7 +1288,7 @@ public final class ScreenEdits {
     }
 
     /** {@code words} as a constant of the bot's {@code Texts}: the one holding it already, else a new one. */
-    static Optional<String> keptText(StudioServices services, Words words) {
+    public static Optional<String> keptText(StudioServices services, Words words) {
         PluginValues values = services.pluginValues();
         List<Member> members = TEXTS.members(values);
         if (members.stream().anyMatch(m -> TEXTS.read(values, m).filter(words::equals).isPresent())) {

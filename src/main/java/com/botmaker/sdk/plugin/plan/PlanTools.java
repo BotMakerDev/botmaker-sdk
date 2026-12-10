@@ -18,6 +18,7 @@ import com.botmaker.sdk.api.plan.Goal;
 import com.botmaker.sdk.api.screens.Condition;
 import com.botmaker.sdk.api.screens.Do;
 import com.botmaker.sdk.api.screens.Input;
+import com.botmaker.sdk.api.text.Words;
 import com.botmaker.sdk.internal.bot.BotConstants;
 import com.botmaker.sdk.internal.bot.SdkValues;
 import com.botmaker.sdk.internal.params.ParamCheck;
@@ -95,7 +96,11 @@ public final class PlanTools {
                  @Describe("the action's new field") String name,
                  @Describe("UPPER_SNAKE: a plan presses only what serves a goal") String goal,
                  @Describe(value = "a bot this one links, its constant in calls/Bots.java: GOOGLE_CHOOSE_ACCOUNT; run"
-                         + " once the press went, on the values this bot keeps for it", optional = true) String then)
+                         + " once the press went, on the values this bot keeps for it", optional = true) String then,
+                 @Describe(value = "words the game may show just after the press when it cannot go on, as it shows"
+                         + " them: No credentials available; with ifShownCalls", optional = true) String ifShown,
+                 @Describe(value = "a bot this one links, called when ifShown's words show; the input is then pressed"
+                         + " once more: BOTMAKER_GOOGLE_SIGN_IN", optional = true) String ifShownCalls)
             implements PlanEdit {
     }
 
@@ -341,14 +346,24 @@ public final class PlanTools {
         // A plan presses only what serves a goal, so a press calling a bot still names the goal it serves.
         Optional<Goal> goal = named(press.goal()) ? goal(services, press.goal()) : Optional.empty();
         if (goal.isEmpty()) return NOT_WRITTEN + "No goal Goals." + press.goal() + ".";
-        boolean calls = press.then() != null && !press.then().isBlank();
-        String bot = calls ? press.then().strip().replaceAll("[\\s-]+", "_").toUpperCase(Locale.ROOT) : null;
+        boolean calls = given(press.then());
+        String bot = calls ? botName(press.then()) : null;
         Map<String, CalledBot> linked = values.calledBots();
         CalledBot called = calls ? linked.get(bot) : null;
-        if (calls && called == null) {
-            return NOT_WRITTEN + "This bot links no bot Bots." + bot + (linked.isEmpty()
-                    ? "; link one first (bot_calls)." : "; it links " + String.join(", ", linked.keySet()) + ".");
+        if (calls && called == null) return unlinked(bot, linked);
+        boolean answers = given(press.ifShown()) || given(press.ifShownCalls());
+        if (answers && !(given(press.ifShown()) && given(press.ifShownCalls()))) {
+            return NOT_WRITTEN + "ifShown and ifShownCalls go together: the words the game shows, and the linked bot"
+                    + " that answers them.";
         }
+        String words = answers ? press.ifShown().strip() : null;
+        if (answers && (words.length() > ScreenEdits.LONGEST_WORDS || words.contains("\n"))) {
+            return NOT_WRITTEN + "give ifShown on one line, as the game shows it, up to " + ScreenEdits.LONGEST_WORDS
+                    + " letters.";
+        }
+        String answerBot = answers ? botName(press.ifShownCalls()) : null;
+        CalledBot answering = answers ? linked.get(answerBot) : null;
+        if (answers && answering == null) return unlinked(answerBot, linked);
         ScreenGraph graph = ScreenMapRead.read(services);
         Optional<String> found = find(graph, press.screen());
         Optional<MapScreen> screen = found.flatMap(graph::screen);
@@ -367,22 +382,41 @@ public final class PlanTools {
         Do serving = Do.press(BotConstants.input(found.get(), press.input()))
                 .serves(BotConstants.goal(press.goal().strip()));
         // The bot's own CalledBot, which the host writes as its Bots constant.
-        Do action = calls ? serving.then(called) : serving;
+        Do thenCalls = calls ? serving.then(called) : serving;
+        Do action = answers ? thenCalls.ifShown(Words.of(words)).answeredBy(answering) : thenCalls;
         // An action there already is rewritten; a new field is declared, last in the screen's class, since writeAction
-        // rewrites only one there already.
+        // rewrites only one there already. The words are a Texts constant first, which the action names.
         String answer = said(ScreenEdits.historyStep(services, (replaces ? "Change " : "Add ") + found.get() + "."
                         + press.name(),
-                        () -> replaces ? ScreenMapRead.writeAction(values, found.get(), press.name(), action)
-                                : ScreenMapRead.addAction(values, found.get(), press.name(), action)),
+                        () -> (answers ? ScreenEdits.keptText(services, Words.of(words)) : Optional.<String>empty())
+                                .or(() -> replaces ? ScreenMapRead.writeAction(values, found.get(), press.name(), action)
+                                        : ScreenMapRead.addAction(values, found.get(), press.name(), action))),
                 press.screen() + "." + press.name() + " presses " + press.input() + ", serving Goals."
-                        + press.goal().strip() + (calls ? ", then calling Bots." + bot : "") + ".");
-        if (!calls || answer.startsWith(NOT_WRITTEN)) return answer;
-        // The host writes the bot only as a constant of calls/Bots.java: one that file lacks yet drops the call unsaid.
-        boolean held = ScreenMapRead.read(services).screen(found.get())
-                .map(written -> written.actions().get(press.name()))
-                .filter(written -> called.equals(written.then())).isPresent();
+                        + press.goal().strip() + (answers ? "; if \"" + words + "\" shows, calling Bots." + answerBot
+                        + " and pressing again" : "") + (calls ? ", then calling Bots." + bot : "") + ".");
+        if (!(calls || answers) || answer.startsWith(NOT_WRITTEN)) return answer;
+        // The host writes a bot only as a constant of calls/Bots.java: one that file lacks yet drops the call unsaid.
+        Optional<Do> written = ScreenMapRead.read(services).screen(found.get())
+                .map(screenNow -> screenNow.actions().get(press.name()));
+        boolean held = written.filter(w -> !calls || called.equals(w.then()))
+                .filter(w -> !answers || answering.equals(w.answeredBy())).isPresent();
         return held ? answer : NOT_WRITTEN + press.screen() + "." + press.name() + " was written without its call:"
-                + " calls/Bots.java has no Bots." + bot + " yet. Compile the bot once, then press again.";
+                + " calls/Bots.java has no Bots." + (calls ? bot : answerBot)
+                + " yet. Compile the bot once, then press again.";
+    }
+
+    private static boolean given(String text) {
+        return text != null && !text.isBlank();
+    }
+
+    /** A linked bot's constant as written: {@code google choose-account} is {@code GOOGLE_CHOOSE_ACCOUNT}. */
+    private static String botName(String text) {
+        return text.strip().replaceAll("[\\s-]+", "_").toUpperCase(Locale.ROOT);
+    }
+
+    private static String unlinked(String bot, Map<String, CalledBot> linked) {
+        return NOT_WRITTEN + "This bot links no bot Bots." + bot + (linked.isEmpty()
+                ? "; link one first (bot_calls)." : "; it links " + String.join(", ", linked.keySet()) + ".");
     }
 
     /**

@@ -2642,6 +2642,41 @@ class SdkAssistTest {
     }
 
     /**
+     * A press answering words the game may show (2026-12-10, Link Account's "No credentials available" toast): the words
+     * and the linked bot go together, and the bot must be linked.
+     */
+    @Test
+    void aPressAnsweringWordsHoldsThemAndTheirBot() {
+        ImageTemplate google = new ImageTemplate(TemplateLibrary.pathForName("google"));
+        put("LINK", MapFixtures.screen(List.of(google), Setup.named("Link"), Button.of(google)));
+        assertFalse(plan("edit_goals", "action", "fact", "goal", "LINKED",
+                "fact", "Progress::gold", "test", "at_least", "limit", "1").isRefused());
+        CalledBot chooser = CalledBot.from("com.github.x:GoogleChooseAccount:0.0.1-SNAPSHOT");
+        CalledBot signIn = CalledBot.from("com.github.x:GoogleSignIn:0.0.1-SNAPSHOT");
+        host.linked.put("GOOGLE_CHOOSE_ACCOUNT", chooser);
+
+        AgentReply alone = plan("edit_plan", "action", "press", "screen", "LINK", "input", "google",
+                "name", "linkGoogle", "goal", "LINKED", "ifShown", "No credentials available");
+        assertTrue(text(alone).contains("ifShown and ifShownCalls go together"), text(alone));
+        AgentReply unlinked = plan("edit_plan", "action", "press", "screen", "LINK", "input", "google",
+                "name", "linkGoogle", "goal", "LINKED", "ifShown", "No credentials available",
+                "ifShownCalls", "BOTMAKER_GOOGLE_SIGN_IN");
+        assertTrue(text(unlinked).contains("links no bot Bots.BOTMAKER_GOOGLE_SIGN_IN"), text(unlinked));
+        host.linked.put("BOTMAKER_GOOGLE_SIGN_IN", signIn);
+
+        AgentReply pressed = plan("edit_plan", "action", "press", "screen", "LINK", "input", "google",
+                "name", "linkGoogle", "goal", "LINKED", "then", "GOOGLE_CHOOSE_ACCOUNT",
+                "ifShown", "No credentials available", "ifShownCalls", "botmaker google sign in");
+        assertFalse(pressed.isRefused(), text(pressed));
+        assertTrue(text(pressed).contains("if \"No credentials available\" shows, calling Bots.BOTMAKER_GOOGLE_SIGN_IN"),
+                text(pressed));
+        Do link = screen("LINK").actions().get("linkGoogle");
+        assertEquals(chooser, link.then());
+        assertEquals(signIn, link.answeredBy());
+        assertEquals("No credentials available", link.ifShown().text());
+    }
+
+    /**
      * An action held back by a need on a fact (2026-12-09, Link Account's Google row once the game ID is kept): written
      * as its {@code needs}, replaced when given again on the same fact, refused on a fact the bot lacks.
      */

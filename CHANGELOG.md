@@ -21,7 +21,10 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 - **`Do.ifShown(words).answeredBy(bot)`** (2026-12-10): a press names words the game may show just after it and the
   linked bot that answers them (`.ifShown(Texts.NO_CREDENTIALS).answeredBy(Bots.BOTMAKER_GOOGLE_SIGN_IN)`). Studio
-  reads and writes both links, and `read_map` lists them on the action.
+  reads and writes both links, and `read_map` lists them on the action. A run that presses it (the plan, a walk on
+  sight, `Navigate.press`) looks for the words for 4 s; seen, it calls the bot, presses once more, and keeps the press
+  as not working if the words show again. Then `then`'s bot runs as before. `edit_plan press` sets it with `ifShown`
+  (the words, kept as a `Texts` constant) and `ifShownCalls` (a linked bot's constant), both or neither.
 - **`setup set_reference_device(version)`** (2026-12-10): the assistant sets `Sdk.referenceDevice()`, which the
   canvas leaves read-only, to a version this BotMaker builds (`android_34_v2`); a bot moved to v2 plays on v2's kept
   devices.
