@@ -6,6 +6,7 @@ package com.botmaker.sdk.api.screens;
 import com.botmaker.bot.calls.CalledBot;
 import com.botmaker.sdk.api.plan.Goal;
 import com.botmaker.sdk.api.plan.Reset;
+import com.botmaker.sdk.api.text.Words;
 import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
@@ -85,6 +86,22 @@ class DoTest {
                 "each link keeps it");
         assertNull(Do.press(click("sign-in")).then(), "none unless it says");
         assertThrows(NullPointerException.class, () -> Do.press(click("sign-in")).then(null));
+    }
+
+    @Test
+    void itsWordsAndTheBotAnsweringThemAreKeptByEveryLinkAndAnswerOnlyTogether() {
+        CalledBot signIn = CalledBot.from("com.github.x:sign-in:1.0");
+        Words none = Words.of("No credentials available");
+        Do link = Do.press(click("link")).ifShown(none);
+        assertFalse(link.answers(), "words alone answer nothing");
+        Do answered = link.answeredBy(signIn).then(CalledBot.from("com.github.x:picker:1.0")).first().once();
+        assertTrue(answered.answers());
+        assertSame(none, answered.ifShown(), "each link keeps them");
+        assertSame(signIn, answered.answeredBy());
+        assertFalse(Do.press(click("link")).answeredBy(signIn).answers(), "a bot alone answers nothing");
+        assertNull(Do.press(click("link")).ifShown(), "none unless it says");
+        assertThrows(NullPointerException.class, () -> Do.press(click("link")).ifShown(null));
+        assertThrows(NullPointerException.class, () -> Do.press(click("link")).answeredBy(null));
     }
 
     @Test

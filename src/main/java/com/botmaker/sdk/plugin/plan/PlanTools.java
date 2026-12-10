@@ -435,7 +435,7 @@ public final class PlanTools {
         kept.add(need);
         Do action = new Do(was.input(), was.serves(), was.goalNeeds(), kept, was.isFirst(), was.isLast(), was.over(),
                 was.isOnSight(), was.every(), was.daily(), was.isOnce(), was.until(), was.checks(), was.onFail(),
-                was.takes(), was.then());
+                was.takes(), was.then(), was.ifShown(), was.answeredBy());
         return said(ScreenEdits.historyStep(services, "Change " + found.get() + "." + field,
                         () -> ScreenMapRead.writeAction(values, found.get(), field, action)),
                 found.get() + "." + field + " waits until " + says + ".");

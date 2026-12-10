@@ -16,6 +16,7 @@ import com.botmaker.sdk.api.screens.Condition;
 import com.botmaker.sdk.api.screens.Do;
 import com.botmaker.sdk.api.screens.Input;
 import com.botmaker.sdk.api.screens.Retry;
+import com.botmaker.sdk.api.text.Words;
 import com.botmaker.sdk.internal.bot.BotConstants;
 import com.botmaker.sdk.internal.bot.SdkValues;
 import com.botmaker.sdk.internal.params.ParamCheck;
@@ -49,6 +50,7 @@ class PlanTypesTest {
             ScreenTypes.IS_TRUE_SHAPE));
 
     private static final CalledBot CHOOSER = CalledBot.from("com.github.x:GoogleChooseAccount:0.0.1-SNAPSHOT");
+    private static final Words NO_CREDENTIALS = Words.of("No credentials available");
 
     /**
      * The bot's goals, screens' fields and called bots, as the core's lookup names them: {@code Goals.X},
@@ -60,6 +62,7 @@ class PlanTypesTest {
             String[] parts = written.getFullyQualifiedName().split("\\.");
             if (parts.length == 2 && parts[0].equals("Goals")) return Optional.of(BotConstants.goal(parts[1]));
             if (written.getFullyQualifiedName().equals("Bots.GOOGLE_CHOOSE_ACCOUNT")) return Optional.of(CHOOSER);
+            if (written.getFullyQualifiedName().equals("Texts.NO_CREDENTIALS")) return Optional.of(NO_CREDENTIALS);
             if (parts.length == 3 && parts[0].equals("Screens")) {
                 return Optional.of(BotConstants.input(parts[1], parts[2]));
             }
@@ -69,6 +72,7 @@ class PlanTypesTest {
         @Override
         public Optional<JavaValue> spell(Object value) {
             if (CHOOSER.equals(value)) return JavaValue.parse("Bots.GOOGLE_CHOOSE_ACCOUNT");
+            if (NO_CREDENTIALS.equals(value)) return JavaValue.parse("Texts.NO_CREDENTIALS");
             if (value instanceof Goal goal) {
                 return BotConstants.goalName(goal).flatMap(name -> JavaValue.parse("Goals." + name));
             }
@@ -164,6 +168,19 @@ class PlanTypesTest {
         assertEquals(CHOOSER, action.then());
         String java = GRAMMAR.write(Do.class, action, NAMES).orElseThrow().source();
         assertTrue(java.contains(".then(Bots.GOOGLE_CHOOSE_ACCOUNT)"), java);
+        assertEquals(action, again(Do.class, action));
+    }
+
+    /** {@code .ifShown(words).answeredBy(Bots.X)}: both links read, and written back after {@code then}'s. */
+    @Test
+    void aPressAnsweringWordsReadsAndWritesThemAndTheirBot() {
+        Do action = (Do) read(Do.class, SCREENS + "Do.press(Screens.LINK.google).then(Bots.GOOGLE_CHOOSE_ACCOUNT)"
+                + ".ifShown(Texts.NO_CREDENTIALS).answeredBy(Bots.GOOGLE_CHOOSE_ACCOUNT)");
+        assertEquals(NO_CREDENTIALS, action.ifShown());
+        assertEquals(CHOOSER, action.answeredBy());
+        String java = GRAMMAR.write(Do.class, action, NAMES).orElseThrow().source();
+        assertTrue(java.contains(".ifShown(Texts.NO_CREDENTIALS).answeredBy(Bots.GOOGLE_CHOOSE_ACCOUNT)"), java);
+        assertTrue(java.indexOf(".then(") < java.indexOf(".ifShown("), java);
         assertEquals(action, again(Do.class, action));
     }
 

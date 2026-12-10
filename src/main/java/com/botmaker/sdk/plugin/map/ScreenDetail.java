@@ -60,6 +60,9 @@ final class ScreenDetail {
         if (action.onFail() != Retry.DEFAULT) terms.add("on fail " + action.onFail());
         if (action.takes() != null) terms.add("takes " + action.takes().toSeconds() + " s");
         if (action.then() != null) terms.add("then calls a bot");
+        if (action.ifShown() != null) terms.add("if \"" + action.ifShown().text() + "\" shown, "
+                + (action.answeredBy() != null ? "calls a bot and presses again" : "calls no bot: answeredBy is missing"));
+        else if (action.answeredBy() != null) terms.add("answeredBy names a bot but no ifShown words");
         return "do " + field + ": " + String.join("; ", terms);
     }
 

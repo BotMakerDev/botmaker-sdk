@@ -64,7 +64,8 @@ public final class Screens {
                 .needs(Condition.of(SampleBot::shopOpen)).last().over(() -> Screens.HOME.claim).once()
                 .until(Condition.of(SampleBot::shopOpen));
         public final Do glance = Do.press(avatar).onSight().every(Duration.ofMinutes(10));
-        public final Do signIn = Do.press(email).once().then(Bots.GOOGLE_CHOOSE_ACCOUNT);
+        public final Do signIn = Do.press(email).once().then(Bots.GOOGLE_CHOOSE_ACCOUNT)
+                .ifShown(Texts.SOUND).answeredBy(Bots.GOOGLE_CHOOSE_ACCOUNT);
         public final Button shop = Button.of(Caption.of(Texts.SHOP, Area.of(Pictures.GOLD_ICON, 2, -0.5, 6, 2))).tried()
                 .free().when(Condition.of(SampleBot::shopOpen));
         public final Readout gold = Readout.digits(Area.of(Pictures.GOLD_ICON, 1.2, 0, 3, 1),
