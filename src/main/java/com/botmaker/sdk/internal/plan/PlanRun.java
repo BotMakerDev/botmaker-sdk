@@ -27,6 +27,7 @@ import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
 import com.botmaker.sdk.internal.trace.Say;
 
+import java.awt.image.BufferedImage;
 import java.lang.reflect.Method;
 import java.time.Duration;
 import java.time.Instant;
@@ -116,11 +117,18 @@ public final class PlanRun {
         Pressed.Result press(Step step);
 
         /**
-         * Runs the call {@code action} makes once pressed ({@link Do#then}) and waits for its end: empty when it has
-         * none or it ended done, else why not.
+         * Runs the calls {@code step}'s action makes once pressed ({@link Do#answeredBy} when its words show, then
+         * {@link Do#then}) and waits for their end: empty when it has none or they ended done, else why not. Its words
+         * answered, the step is pressed once more.
          */
-        default Optional<String> call(Do action) {
-            return ThenCall.failed(action);
+        default Optional<String> call(Step step) {
+            return ThenCall.failed(step.action(),
+                    ThenCall.Answering.of(this::frame, () -> press(step) == Pressed.Result.DONE));
+        }
+
+        /** The game's picture now, which a press's words are looked for on; empty when none could be taken. */
+        default Optional<BufferedImage> frame() {
+            return Optional.empty();
         }
 
         /** Reads again, off the screen {@code screen} shows now, each of {@code facts} it feeds. */
@@ -782,9 +790,9 @@ public final class PlanRun {
                 endLooks = 0;
             }
             if (result == Pressed.Result.DONE) {
-                Optional<String> callFailed = game.call(next.action());
+                Optional<String> callFailed = game.call(next);
                 // The gap to the next press counts from the call's end: the called bot used the game till then.
-                if (next.action().then() != null) lastPress = records.clock().instant();
+                if (next.action().then() != null || next.action().answers()) lastPress = records.clock().instant();
                 if (callFailed.isPresent()) {
                     callFailed(next, goal, callFailed.get(), pressed);
                     return;

@@ -32,6 +32,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalLong;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Collectors;
 
 /**
@@ -172,9 +173,17 @@ public final class Navigate {
         // The walk there leaves it alone though it is done on sight: one press, this one.
         boolean mine = records.start(action);
         try {
-            Pressed pressed = pressed(action.input(), null);
+            Pressed first = pressed(action.input(), null);
             String key = DoneRecords.key(name.get().screen(), name.get().field());
-            if (pressed.result() == Pressed.Result.DONE && ThenCall.failed(action).isPresent()) {
+            // Its words answered, the input is pressed once more as this press was, and that press is the one answered.
+            AtomicReference<Pressed> last = new AtomicReference<>(first);
+            ThenCall.Answering answering = ThenCall.Answering.of(new RunReach()::look, () -> {
+                last.set(pressed(action.input(), null));
+                return last.get().result() == Pressed.Result.DONE;
+            });
+            boolean failed = first.result() == Pressed.Result.DONE && ThenCall.failed(action, answering).isPresent();
+            Pressed pressed = last.get();
+            if (failed) {
                 records.done(key, false);
                 return new Pressed(Pressed.Result.LEFT, pressed.landed(), pressed.times(), pressed.state());
             }

@@ -7,40 +7,141 @@ import com.botmaker.bot.calls.CallResult;
 import com.botmaker.bot.calls.CalledBot;
 import com.botmaker.bot.calls.Calls;
 import com.botmaker.sdk.api.bot.Bot;
+import com.botmaker.sdk.api.console.Debug;
 import com.botmaker.sdk.api.screens.Do;
+import com.botmaker.sdk.api.text.TextResult;
+import com.botmaker.sdk.api.text.Words;
 import com.botmaker.sdk.internal.bot.Watchdog;
+import com.botmaker.sdk.internal.ocr.LineMatch;
+import com.botmaker.sdk.internal.screens.Reach;
 import com.botmaker.sdk.internal.trace.Say;
 
+import java.awt.image.BufferedImage;
+import java.time.Duration;
+import java.util.List;
 import java.util.Optional;
+import java.util.function.BooleanSupplier;
+import java.util.function.Function;
+import java.util.function.Supplier;
 
 /**
- * The call a pressed {@link Do} makes ({@link Do#then}), run where its press went as the map says: by the plan run, by
- * a walk doing it on sight, and by {@code Navigate.press}. Each keeps the press as one that did not work when the call
- * did not end done.
+ * The calls a pressed {@link Do} makes, run where its press went as the map says: by the plan run, by a walk doing it
+ * on sight, and by {@code Navigate.press}. First the words it answers ({@link Do#ifShown}): seen within {@link #WATCH}
+ * of the press, {@link Do#answeredBy}'s bot is called and the input pressed once more. Then {@link Do#then}'s bot.
+ * Each caller keeps the press as one that did not work when a call did not end done.
  */
 public final class ThenCall {
 
+    /** How long after a press its words are looked for: a toast shows about two seconds. */
+    static final Duration WATCH = Duration.ofSeconds(4);
+    private static final long NO_FRAME_MS = 200;
+
     private ThenCall() {}
 
+    /** What a caller gives to answer a press's words: the game's frames, and the same press made once more. */
+    public interface Answering {
+
+        /** The game's picture now; empty when none could be taken. */
+        Optional<BufferedImage> frame();
+
+        /** Presses the action's input again where it was pressed; false when it could not be. */
+        boolean pressAgain();
+
+        /** An answering of these frames and this press again. */
+        static Answering of(Supplier<Optional<BufferedImage>> frames, BooleanSupplier again) {
+            return new Answering() {
+                @Override
+                public Optional<BufferedImage> frame() {
+                    return frames.get();
+                }
+
+                @Override
+                public boolean pressAgain() {
+                    return again.getAsBoolean();
+                }
+            };
+        }
+
+        /** The lines of text {@code frame} shows, read by OCR. */
+        default List<String> lines(BufferedImage frame) {
+            return Reach.ocr(frame).stream().map(TextResult::text).toList();
+        }
+    }
+
     /**
-     * Runs {@code action}'s call and waits for its end: empty when it has none or the called bot did it, else why not
-     * ({@code "GoogleChooseAccount failed: no account"}), said in the run's log. A call that was stopped stops this
-     * run ({@link Bot#stop()}).
+     * Runs {@code action}'s calls and waits for their end: empty when it has none or they did what they are for, else
+     * why not ({@code "GoogleChooseAccount failed: no account"}), said in the run's log. A call that was stopped stops
+     * this run ({@link Bot#stop()}).
      */
-    public static Optional<String> failed(Do action) {
-        CalledBot bot = action.then();
-        if (bot == null) return Optional.empty();
+    public static Optional<String> failed(Do action, Answering answering) {
+        return failed(action, answering, bot -> Calls.bot(bot).run(), WATCH);
+    }
+
+    static Optional<String> failed(Do action, Answering answering, Function<CalledBot, CallResult> calls,
+                                   Duration watch) {
+        if (action.answers() && shown(action.ifShown(), answering, watch)) {
+            CalledBot answer = action.answeredBy();
+            Say.info("\"" + action.ifShown().text() + "\" shown after " + action.input().label() + ": calling "
+                    + answer.artifactId() + ".");
+            Optional<String> unanswered = called(answer, calls);
+            if (unanswered.isPresent()) return unanswered;
+            if (!answering.pressAgain()) {
+                return said(action.input().label() + " could not be pressed again after " + answer.artifactId());
+            }
+            // Once per press: words seen again are not answered again, so no press loops on them.
+            if (shown(action.ifShown(), answering, watch)) {
+                return said("\"" + action.ifShown().text() + "\" shown again after " + answer.artifactId());
+            }
+        }
+        return action.then() == null ? Optional.empty() : called(action.then(), calls);
+    }
+
+    /** Whether a frame taken within {@code watch} shows {@code words} on a line of its own or within one. */
+    static boolean shown(Words words, Answering answering, Duration watch) {
+        long end = System.nanoTime() + watch.toNanos();
+        do {
+            Optional<List<String>> lines = answering.frame().flatMap(frame -> read(answering, frame));
+            if (lines.isPresent()) {
+                if (lines.get().stream().anyMatch(line -> LineMatch.within(line, words.text()))) return true;
+                continue;
+            }
+            // No frame, or one that did not read: waited a little before the next, so nothing spins.
+            try {
+                Thread.sleep(NO_FRAME_MS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return false;
+            }
+        } while (System.nanoTime() < end && !Thread.currentThread().isInterrupted());
+        return false;
+    }
+
+    /** {@code frame}'s lines; empty when it does not read, so its words are not shown. */
+    private static Optional<List<String>> read(Answering answering, BufferedImage frame) {
+        try {
+            return Optional.of(answering.lines(frame));
+        } catch (RuntimeException e) {
+            Debug.log("A frame watched for a press's words did not read: " + e.getMessage());
+            return Optional.empty();
+        }
+    }
+
+    /** {@code bot} called and waited for: empty when it ended done, else why not. */
+    private static Optional<String> called(CalledBot bot, Function<CalledBot, CallResult> calls) {
         // A called bot is lent this run's claims, its account among them: a setup walk is dealt none.
         SetupRun.refuseAccount();
         Say.info("Calling " + bot.artifactId() + ".");
         // It sets nothing: the called bot runs on what the top bot keeps for it and the run's pool row.
-        CallResult result = Calls.bot(bot).run();
+        CallResult result = calls.apply(bot);
         // The game stood still or moved while another bot had it: neither is this run's input left unanswered.
         Watchdog.reset();
         if (result instanceof CallResult.Done) return Optional.empty();
         // A stop, this run's or the called one's user's, stops this run too: nothing more is pressed, no failure kept.
         if (result instanceof CallResult.Stopped) Bot.stop();
-        String why = bot.artifactId() + " " + result.words();
+        return said(bot.artifactId() + " " + result.words());
+    }
+
+    private static Optional<String> said(String why) {
         Say.warn(why);
         return Optional.of(why);
     }

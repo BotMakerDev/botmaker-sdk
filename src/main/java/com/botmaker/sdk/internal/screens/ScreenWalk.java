@@ -684,10 +684,18 @@ public final class ScreenWalk {
                 any = true;
                 // Kept before the wait where nothing is to be asked after it (no check, no call): a stop then loses no
                 // press. One with a call is kept after it, as its end says.
-                boolean asked = action.checks() != null || action.then() != null;
+                boolean asked = action.checks() != null || action.then() != null || action.answers();
                 if (!asked) records.done(key, true);
                 Wait.settled(reach, frame.get(), Reach.CLICK_SETTLE_MS, within(Wait.SETTLE_MS));
-                if (ThenCall.failed(action).isPresent()) records.done(key, false);
+                // Its words answered, the input is pressed once more where it was, on a fresh look: only when the
+                // game shows this screen and the button still, since the answering bot used the game meanwhile.
+                ThenCall.Answering answering = ThenCall.Answering.of(reach::look, () -> reach.look()
+                        .filter(again -> !marked || whereOn(again, at).filter(at::equals).isPresent())
+                        .filter(again -> !(Input.buttonOf(input) instanceof Button button)
+                                || reach.seen(button, strip, null, again).isPresent())
+                        .map(again -> reach.perform(input, strip, areaOf(screen, input), null, again))
+                        .orElse(false));
+                if (ThenCall.failed(action, answering).isPresent()) records.done(key, false);
                 else if (asked) records.pressed(key, action, true);
                 Debug.log("Done on sight: " + graph.shown(at) + "'s " + field.getKey() + ".");
             } finally {

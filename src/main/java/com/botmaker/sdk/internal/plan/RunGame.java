@@ -205,6 +205,11 @@ public final class RunGame implements PlanRun.Game {
     }
 
     @Override
+    public Optional<BufferedImage> frame() {
+        return new RunReach().look();
+    }
+
+    @Override
     public boolean look() {
         Instant since = Instant.now();
         // Telling where the game is reads what is stale there; the rest is read once more after it.

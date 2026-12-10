@@ -37,6 +37,18 @@ class LineMatchTest {
     }
 
     @Test
+    void wordsWithinALineAreFoundWithMoreAroundThem() {
+        assertTrue(LineMatch.within("[-101]No credentials available", "No credentials available"));
+        assertTrue(LineMatch.within("[-101]No credentlals available", "No credentials available"), "a misread forgiven");
+        assertTrue(LineMatch.within("No credentials available", "No credentials available"));
+        assertFalse(LineMatch.within("[-101]Network error", "No credentials available"));
+        assertFalse(LineMatch.within("No", "No credentials available"));
+        assertTrue(LineMatch.within("[-101]No credntials available", "No credentials available"), "a letter dropped");
+        assertTrue(LineMatch.within("Error: No access", "No"));
+        assertFalse(LineMatch.within("Notifications", "No"), "only at a word's edges");
+    }
+
+    @Test
     void longerWordsAreForgivenMore() {
         assertEquals(0, LineMatch.edits(4));
         assertEquals(1, LineMatch.edits(5));

@@ -1,0 +1,166 @@
+// SPDX-FileCopyrightText: 2026 LiQiyeDev
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+
+package com.botmaker.sdk.internal.plan;
+
+import com.botmaker.bot.calls.CallResult;
+import com.botmaker.bot.calls.CalledBot;
+import com.botmaker.sdk.api.screens.Do;
+import com.botmaker.sdk.api.text.Words;
+import org.junit.jupiter.api.Test;
+
+import java.awt.image.BufferedImage;
+import java.time.Duration;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
+import java.util.List;
+import java.util.Optional;
+import java.util.function.Function;
+
+import static com.botmaker.sdk.internal.screens.MapFixtures.click;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class ThenCallTest {
+
+    private static final Words NO_CREDENTIALS = Words.of("No credentials available");
+    private static final CalledBot SIGN_IN = CalledBot.from("com.github.x:sign-in:1.0");
+    private static final CalledBot PICKER = CalledBot.from("com.github.x:picker:1.0");
+    private static final Duration WATCH = Duration.ofMillis(300);
+    private static final String TOAST = "[-101]No credentials available";
+
+    /** A game whose frames read, one after the other, as scripted; past the script, they read nothing. */
+    private static final class Game implements ThenCall.Answering {
+        final Deque<List<String>> reads = new ArrayDeque<>();
+        int presses;
+        int looks;
+        boolean unreadable;
+
+        Game reads(String... lines) {
+            reads.add(List.of(lines));
+            return this;
+        }
+
+        @Override
+        public Optional<BufferedImage> frame() {
+            return Optional.of(new BufferedImage(1, 1, BufferedImage.TYPE_INT_RGB));
+        }
+
+        @Override
+        public boolean pressAgain() {
+            presses++;
+            return true;
+        }
+
+        @Override
+        public List<String> lines(BufferedImage frame) {
+            looks++;
+            if (unreadable) throw new IllegalStateException("TextUnread");
+            List<String> next = reads.poll();
+            return next == null ? List.of() : next;
+        }
+    }
+
+    private static Function<CalledBot, CallResult> calls(List<String> called, CallResult answer) {
+        return bot -> {
+            called.add(bot.artifactId());
+            return bot == SIGN_IN ? answer : new CallResult.Done();
+        };
+    }
+
+    private static Do linking() {
+        return Do.press(click("link")).then(PICKER).ifShown(NO_CREDENTIALS).answeredBy(SIGN_IN);
+    }
+
+    @Test
+    void wordsSeenOnceAreAnsweredThePressMadeAgainAndThenItsCallRuns() {
+        Game game = new Game().reads(TOAST);
+        List<String> called = new ArrayList<>();
+
+        Optional<String> failed = ThenCall.failed(linking(), game, calls(called, new CallResult.Done()), WATCH);
+
+        assertTrue(failed.isEmpty(), "answered and done: " + failed);
+        assertEquals(List.of("sign-in", "picker"), called, "the answering bot first, then the press's own call");
+        assertEquals(1, game.presses, "pressed once more after the answer");
+    }
+
+    @Test
+    void wordsThatNeverShowLeaveTheCallAsItWasWithinTheWindow() {
+        Game game = new Game();
+        List<String> called = new ArrayList<>();
+
+        long start = System.nanoTime();
+        Optional<String> failed = ThenCall.failed(linking(), game, calls(called, new CallResult.Done()), WATCH);
+        long tookMs = Duration.ofNanos(System.nanoTime() - start).toMillis();
+
+        assertTrue(failed.isEmpty());
+        assertEquals(List.of("picker"), called, "only the press's own call");
+        assertEquals(0, game.presses, "nothing pressed again");
+        assertTrue(tookMs < WATCH.toMillis() + 1000, "no wait past the window: " + tookMs + " ms");
+    }
+
+    @Test
+    void wordsShownAgainAfterTheAnswerFailThePressWithNoThirdPress() {
+        Game game = new Game().reads(TOAST).reads(TOAST);
+        List<String> called = new ArrayList<>();
+
+        Optional<String> failed = ThenCall.failed(linking(), game, calls(called, new CallResult.Done()), WATCH);
+
+        assertEquals(Optional.of("\"No credentials available\" shown again after sign-in"), failed);
+        assertEquals(1, game.presses, "pressed again once, never a third time");
+        assertEquals(List.of("sign-in"), called, "the press's own call does not run after a failure");
+    }
+
+    @Test
+    void anAnswerThatFailsFailsThePressWithItsWords() {
+        Game game = new Game().reads(TOAST);
+        List<String> called = new ArrayList<>();
+
+        Optional<String> failed = ThenCall.failed(linking(), game,
+                calls(called, new CallResult.Failed("no account")), WATCH);
+
+        assertTrue(failed.orElseThrow().startsWith("sign-in "), failed.get());
+        assertTrue(failed.get().contains("no account"), failed.get());
+        assertEquals(0, game.presses, "nothing pressed after a failed answer");
+    }
+
+    @Test
+    void anAnswerThatWasStoppedStopsTheRunAndPressesNothingMore() {
+        Game game = new Game().reads(TOAST);
+        List<String> called = new ArrayList<>();
+
+        assertThrows(RuntimeException.class,
+                () -> ThenCall.failed(linking(), game, calls(called, new CallResult.Stopped()), WATCH));
+        assertEquals(0, game.presses);
+        assertEquals(List.of("sign-in"), called);
+    }
+
+    @Test
+    void wordsAnsweredWithNoCallOfItsOwnEndDone() {
+        Do action = Do.press(click("link")).ifShown(NO_CREDENTIALS).answeredBy(SIGN_IN);
+        Game game = new Game().reads(TOAST);
+        List<String> called = new ArrayList<>();
+
+        Optional<String> failed = ThenCall.failed(action, game, calls(called, new CallResult.Done()), WATCH);
+
+        assertTrue(failed.isEmpty(), "done: " + failed);
+        assertEquals(List.of("sign-in"), called);
+        assertEquals(1, game.presses);
+    }
+
+    @Test
+    void aFrameThatDoesNotReadIsNotShownAndFailsNothing() {
+        Game game = new Game();
+        game.unreadable = true;
+        List<String> called = new ArrayList<>();
+
+        Optional<String> failed = ThenCall.failed(linking(), game, calls(called, new CallResult.Done()), WATCH);
+
+        assertTrue(failed.isEmpty());
+        assertEquals(List.of("picker"), called);
+        assertEquals(0, game.presses);
+        assertTrue(game.looks <= 3, "a frame that does not read is waited after, not spun on: " + game.looks);
+    }
+}

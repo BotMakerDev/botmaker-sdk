@@ -471,8 +471,8 @@ class PlanRunTest {
         List<String> called = new ArrayList<>();
         FakeGame game = new FakeGame() {
             @Override
-            public Optional<String> call(Do action) {
-                called.add(action.then().artifactId());
+            public Optional<String> call(Step step) {
+                called.add(step.action().then().artifactId());
                 signedIn.set(true);
                 return Optional.empty();
             }
@@ -494,7 +494,8 @@ class PlanRunTest {
         game.effects.put("HOME.sell", () -> rich.set(true));
 
         assertEquals(End.MET, run(Plan.of(Plan.tier(gold)), game, records()).run());
-        assertTrue(ThenCall.failed(Do.press(click("sell"))).isEmpty(), "no call, nothing failed");
+        ThenCall.Answering none = ThenCall.Answering.of(Optional::empty, () -> false);
+        assertTrue(ThenCall.failed(Do.press(click("sell")), none).isEmpty(), "no call, nothing failed");
     }
 
     @Test
