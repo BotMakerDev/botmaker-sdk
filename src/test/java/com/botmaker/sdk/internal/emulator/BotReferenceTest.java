@@ -88,7 +88,7 @@ class BotReferenceTest {
             assertTrue(refusal(BotReference.version(), Renderer.EXACT, "Phone_33").isPresent());
         }
         assertEquals(ReferenceVersion.NONE, BotReference.version());
-        assertEquals(ReferenceVersion.ANDROID_34_V1, BotReference.newest());
+        assertEquals(ReferenceVersion.ANDROID_34_V2, BotReference.newest());
     }
 
     /** Each SDK version mirrors a shared recipe by id, so the api names no shared type. */

@@ -19,6 +19,8 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **Reference device v2** (2026-12-10): `ReferenceVersion.ANDROID_34_V2`, v1 with a 512 GB data disk the host fills
+  only as Android writes, so a game's update never runs out of room. A new bot is given v2; a bot naming v1 stays there.
 - **"Isn't responding" is answered while a touch waits on the game** (2026-12-10): a tap, swipe or key that the game
   has not taken after 7 s looks for Android's dialog every 2 s beside it and answers it, during a run or a try. A
   touch to a hung game held the shell every look went through, so the run saw the dialog only after giving the touch
