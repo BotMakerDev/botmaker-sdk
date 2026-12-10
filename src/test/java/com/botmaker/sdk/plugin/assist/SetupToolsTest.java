@@ -11,6 +11,7 @@ import com.botmaker.shared.emulator.checks.CheckState;
 import com.botmaker.shared.emulator.checks.EmulatorCheck;
 import com.botmaker.shared.emulator.checks.Fix;
 import com.botmaker.shared.emulator.checks.FixRunner;
+import com.botmaker.sdk.api.bot.ReferenceVersion;
 import com.botmaker.sdk.api.capture.Place;
 import com.botmaker.sdk.api.signin.Account;
 import com.botmaker.sdk.plugin.emulator.KeptRow;
@@ -99,6 +100,16 @@ class SetupToolsTest {
         assertTrue(listed.contains("Google b•••@gmail.com; games com.game"), listed);
         assertFalse(listed.contains("bob@"), listed);
         assertTrue(KeptTools.listed(Map.of()).contains("new_kept_device"));
+    }
+
+    /** A version this BotMaker builds no recipe of is refused, naming the ones it does; nothing is written. */
+    @Test
+    void setReferenceDeviceRefusesAVersionWithNoRecipe() {
+        for (ReferenceVersion none : List.of(ReferenceVersion.UNKNOWN, ReferenceVersion.NONE)) {
+            AgentReply reply = SetupTools.setReferenceDevice(none, null);
+            assertTrue(reply.isRefused(), none.id());
+            assertTrue(text(reply).contains("android_34_v1") && text(reply).contains("android_34_v2"), text(reply));
+        }
     }
 
     @Test

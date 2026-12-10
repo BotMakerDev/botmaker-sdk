@@ -11,6 +11,7 @@ import com.botmaker.plugin.api.assist.Describe;
 import com.botmaker.plugin.api.source.RunParameter;
 import com.botmaker.plugin.toolkit.ManagedHandle;
 import com.botmaker.sdk.api.bot.BotSettings;
+import com.botmaker.sdk.api.bot.ReferenceVersion;
 import com.botmaker.sdk.api.bot.Renderer;
 import com.botmaker.sdk.api.capture.CaptureSource;
 import com.botmaker.sdk.plugin.emulator.window.EmulatorsModel;
@@ -28,6 +29,7 @@ import com.botmaker.sdk.plugin.screen.OpenWindows;
 import com.botmaker.sdk.plugin.settings.LaunchTargetValue;
 import com.botmaker.sdk.plugin.settings.SettingsValue;
 import com.botmaker.sdk.internal.bot.SdkValues;
+import com.botmaker.sdk.internal.emulator.BotReference;
 import com.botmaker.sdk.internal.bot.SettingParams;
 import com.botmaker.shared.capture.GenericWindow;
 import com.botmaker.shared.capture.NativeControllerFactory;
@@ -238,6 +240,11 @@ final class SetupTools {
     record SetRenderer(@Describe("fast or exact") Renderer renderer) implements Step {
     }
 
+    @Describe("set Sdk.referenceDevice(), the reference version the bot is mapped and runs on; a kept device plays a"
+            + " bot naming its version or a newer one")
+    record SetReferenceDevice(@Describe("android_34_v2") ReferenceVersion version) implements Step {
+    }
+
     @Describe("set Sdk.keepsState(), whether the game keeps its progress on the device: true deals each run a kept"
             + " device of the reference device, whose saves stay between runs")
     record SetKeepsState(@Describe("true or false") boolean keeps) implements Step {
@@ -303,6 +310,7 @@ final class SetupTools {
             case SetSetting setting -> setSetting(setting, context);
             case SetScreenSize size -> setScreenSize(size, context);
             case SetRenderer renderer -> setRenderer(renderer.renderer(), context);
+            case SetReferenceDevice reference -> setReferenceDevice(reference.version(), context);
             case SetKeepsState keeps -> setKeepsState(keeps.keeps(), context);
             case UseEmulator emulator -> useEmulator(emulator, context);
             case SetLaunchTarget target -> setLaunchTarget(target, context);
@@ -687,6 +695,28 @@ final class SetupTools {
             if (refused.isPresent()) return AgentReply.refused(refused.get());
             return AgentReply.text("Sdk.renderer() is now " + renderer.displayName() + ": captures and runs boot "
                     + "its own reference AVD, whose game and setup layer readiness says.");
+        });
+    }
+
+    /** Sdk.java is the plugin's: its reference version changes here, to one this BotMaker builds. */
+    static AgentReply setReferenceDevice(ReferenceVersion reference, AgentContext context) {
+        if (reference == null || reference == ReferenceVersion.UNKNOWN || reference == ReferenceVersion.NONE
+                || BotReference.recipeOf(reference).isEmpty()) {
+            return AgentReply.refused("A reference device this BotMaker builds: "
+                    + Arrays.stream(ReferenceVersion.values())
+                    .filter(version -> BotReference.recipeOf(version).isPresent())
+                    .map(version -> version.name().toLowerCase(Locale.ROOT)).collect(Collectors.joining(", "))
+                    + ".");
+        }
+        return FxCall.call(() -> {
+            ManagedHandle<ReferenceVersion> handle = ManagedHandle.of(SdkValues.REFERENCE_DEVICE);
+            if (handle.read(context.services()).filter(reference::equals).isPresent()) {
+                return AgentReply.text("Sdk.referenceDevice() is already " + reference.displayName() + ".");
+            }
+            Optional<String> refused = handle.write(context.services(), reference);
+            if (refused.isPresent()) return AgentReply.refused(refused.get());
+            return AgentReply.text("Sdk.referenceDevice() is now " + reference.displayName() + ": captures and runs "
+                    + "boot its AVD, and kept_devices lists the kept devices it plays on.");
         });
     }
 

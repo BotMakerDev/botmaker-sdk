@@ -19,6 +19,9 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **`setup set_reference_device(version)`** (2026-12-10): the assistant sets `Sdk.referenceDevice()`, which the
+  canvas leaves read-only, to a version this BotMaker builds (`android_34_v2`); a bot moved to v2 plays on v2's kept
+  devices.
 - **Reference device v2** (2026-12-10): `ReferenceVersion.ANDROID_34_V2`, v1 with a 128 GB data disk (64 or 32 GB on a PC short of space) the host fills
   only as Android writes, so a game's update never runs out of room. A new bot is given v2; a bot naming v1 stays there.
 - **"Isn't responding" is answered while a touch waits on the game** (2026-12-10): a tap, swipe or key that the game
