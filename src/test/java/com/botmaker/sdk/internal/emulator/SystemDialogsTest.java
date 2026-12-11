@@ -49,6 +49,17 @@ class SystemDialogsTest {
         assertEquals(Act.BACK, count.seen(HUNG, 25_000), "a restart counts again from none");
     }
 
+    /** Each Wait pressed closes its dialog: the next seen is another, though no look found the game clear between. */
+    @Test
+    void dialogsAnsweredOneAfterAnotherCountEach() {
+        Count count = new Count();
+        assertEquals(Act.BACK, count.seen(HUNG, 0));
+        count.answered();
+        assertEquals(Act.BACK, count.seen(HUNG, 6_000));
+        count.answered();
+        assertEquals(Act.BACK_AND_RESTART, count.seen(HUNG, 12_000));
+    }
+
     /** A Wait that missed leaves one dialog up across looks: it counts once, and a minute of it restarts. */
     @Test
     void oneDialogStillUpCountsOnce() {

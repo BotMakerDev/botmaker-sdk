@@ -83,6 +83,14 @@ public final class SystemDialogs {
                 }
             };
         }
+
+        /**
+         * Its button was pressed: the dialog is gone, so the next one seen is another, though no look came between
+         * (Sword x Staff, 2026-12-11: eight in 46 s, each Wait answered, counted as one).
+         */
+        synchronized void answered() {
+            up = false;
+        }
     }
 
     /** Forgets what an earlier run left owed: a run starts with none. */
@@ -187,6 +195,7 @@ public final class SystemDialogs {
         if (answer.isPresent()) {
             Debug.log(said + ": answered");
             emu.device().tapAside(answer.get().x, answer.get().y);
+            COUNT.answered();
         } else {
             Debug.log(said + ": Back");
             emu.device().keyAside(KEYCODE_BACK);

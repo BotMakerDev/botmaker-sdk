@@ -78,6 +78,9 @@ public final class RunReach implements Reach {
 
     @Override
     public Optional<BufferedImage> look() {
+        // A restart Android's dialogs owe is taken at the next look, a walk's too: one whose taps hang reaches no
+        // checkpoint of the plan (Sword x Staff, 2026-12-11: a minute of "isn't responding" in a walk, no restart).
+        Watchdog.owedRestart();
         return Optional.ofNullable(Source.current().capture());
     }
 
