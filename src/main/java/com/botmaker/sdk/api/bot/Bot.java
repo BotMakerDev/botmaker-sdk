@@ -17,6 +17,7 @@ import com.botmaker.sdk.internal.emulator.GameUpdate;
 import com.botmaker.sdk.internal.emulator.GameVersions;
 import com.botmaker.sdk.internal.emulator.KeptStart;
 import com.botmaker.sdk.internal.emulator.LayerWatch;
+import com.botmaker.sdk.internal.emulator.PlayServices;
 import com.botmaker.sdk.internal.emulator.ReferencePc;
 import com.botmaker.sdk.internal.emulator.SystemDialogs;
 import com.botmaker.sdk.api.plan.Plan;
@@ -374,6 +375,11 @@ public class Bot {
         // The game is up: its version is compared with the map's once a run (2026-12-06), on an emulator, and its signer
         // too (2026-12-11): a game another key signed stops the run.
         GameVersions.checkLaunched().ifPresent(Bot::stop);
+        // Once a run (2026-12-11): a game built against a newer Google Play services than the device has hangs, so the
+        // run stops with how to update it instead of restarting the game.
+        if (mode == StartMode.COLD && pending.isEmpty()) {
+            PlayServices.checkLaunched(InstalledGame.launchTarget()).ifPresent(Bot::stop);
+        }
         // The game is up on its copy: the setup layer it booted is told of a changed setup, or warns a second bot.
         LayerWatch.checkLaunched(InstalledGame.launchTarget());
         // The game is up: a window of another size than the pictures were cut at is resized, else the trace says.

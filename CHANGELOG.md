@@ -19,6 +19,13 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **A device whose Google Play services is too old stops the run, saying how to update it** (2026-12-11): once a
+  run, after the game starts on an emulator, the device's Play services is compared with the version the game was
+  built against (its manifest, else its own "Requires N but found M" log line). Too old, the run stops: on a kept
+  device, update Play services from the Play Store signed in; on a copy of a reference device, which is never signed
+  in, the reference device needs a newer system image. A game hung by an old Play services is no longer restarted
+  again and again.
+
 - **A run updates its game before it starts** (2026-12-11): a bot whose `gameUpdates()` follows the latest version asks
   Google Play for the game's newest build (at most once an hour) before its first launch, and installs it first when it
   is newer, from Play's files with the map's signer; on a reference device as a new game layer, its copy stopped so
