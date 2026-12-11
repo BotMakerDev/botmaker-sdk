@@ -259,7 +259,7 @@ public final class SetupLayers {
 
         @Override
         public Optional<String> install(Path apk, Consumer<String> progress) {
-            EmulatorInstall.Result result = EmulatorInstall.fromFile(session.instance(), apk, progress);
+            EmulatorInstall.Result result = EmulatorInstall.fromFile(session.instance(), apk, "", progress);
             return result.ok() ? Optional.empty() : Optional.of(result.message());
         }
 

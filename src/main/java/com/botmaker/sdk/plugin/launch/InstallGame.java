@@ -64,7 +64,7 @@ final class InstallGame {
                                     return new EmulatorInstall.Result(false, null, null, e.getMessage());
                                 }
                                 // A reference device keeps it as a game layer (Layers), any other device plainly.
-                                return Layers.fromFile(instance, kept,
+                                return Layers.fromFile(instance, kept, "",
                                         line -> Platform.runLater(() -> report.say(true, line)));
                             },
                             result -> finished(result, instance, report, onInstalled),
