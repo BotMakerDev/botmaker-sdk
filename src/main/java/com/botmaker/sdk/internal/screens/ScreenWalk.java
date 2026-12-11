@@ -5,6 +5,7 @@ package com.botmaker.sdk.internal.screens;
 
 import com.botmaker.sdk.api.console.Debug;
 import com.botmaker.sdk.api.geometry.Rect;
+import com.botmaker.sdk.api.input.Key;
 import com.botmaker.sdk.api.screens.Button;
 import com.botmaker.sdk.api.screens.Custom;
 import com.botmaker.sdk.api.screens.Do;
@@ -1156,7 +1157,17 @@ public final class ScreenWalk {
      * the close button or a Back to press. Taken only when no {@link #keyless} way leads on.
      */
     private boolean pressable(ScreenGraph.Edge edge) {
-        return keyless(edge) || edge.via() != null || reach.hasSystemBack();
+        return keyless(edge) || edge.via() != null || reach.hasSystemBack() && !escapeOpens(graph, edge.from());
+    }
+
+    /**
+     * Whether {@code screen}'s Esc is mapped to open another screen: the platform's Back is that key on Android, so it
+     * is no way back there. Sword x Staff's Title asks to quit on Back; a walk pressed it, then Cancel, again and again
+     * (2026-12-11).
+     */
+    static boolean escapeOpens(ScreenGraph graph, String screen) {
+        return graph.edges().stream().anyMatch(e -> e.from().equals(screen) && !e.back()
+                && e.via() instanceof Hotkey key && key.key() == Key.ESCAPE);
     }
 
     /** Whether {@code edge} is pressed by a key: a key way, or a way back with none taken by the platform's Back. */

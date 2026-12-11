@@ -859,6 +859,20 @@ class ScreenWalkTest {
                 walked.why());
     }
 
+    /** Back is Esc on Android: a screen whose Esc opens another (a quit prompt) has no way back by Back. */
+    @Test
+    void anEscapeMappedToAnotherScreenIsNoWayBack() {
+        Map<String, MapScreen> screens = new LinkedHashMap<>();
+        screens.put("TITLE", screen(Setup.named("Title"), MapFixtures.key(Key.ESCAPE)));
+        screens.put("QUIT", screen(Setup.named("Quit confirm").from(ref("TITLE", "key_escape"))));
+        screens.put("OTHER", screen(Setup.named("Other")));
+        ScreenGraph map = ScreenGraph.of(screens);
+
+        assertTrue(ScreenWalk.escapeOpens(map, "TITLE"));
+        assertFalse(ScreenWalk.escapeOpens(map, "QUIT"));
+        assertFalse(ScreenWalk.escapeOpens(map, "OTHER"));
+    }
+
     private static ScreenGraph mapBackByEscape() {
         Map<String, MapScreen> screens = screens();
         screens.put("MAP", screen(marks("map_title"), Setup.named("Map").from(ref("CAMPAIGN", "map"))

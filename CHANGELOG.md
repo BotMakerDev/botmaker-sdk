@@ -19,6 +19,9 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **A walk no longer presses Android's Back on a screen whose Esc opens another** (2026-12-11): Back is Esc on
+  Android, so on a screen whose Esc is mapped to a quit prompt the default way back is no way. Sword x Staff's walk
+  pressed Back on Title, then Cancel on the quit prompt, again and again.
 - **A game that hangs on every touch stops the run instead of being restarted again and again** (2026-12-11): once
   a run on an emulator has its first screen, one harmless key is sent and Android's "isn't responding" is watched
   for 10 s; with the game's main thread idle under it, the game is restarted once and asked again, and hung again
