@@ -21,8 +21,8 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 - **"Isn't responding" restarts the game as it should** (2026-12-11): each dialog a run answers with Wait counts, though
   no look saw the game clear before the next one (eight in 46 s counted as one), and a restart they owe is taken at the
-  walk's next look, not only between plan steps. A game that still uses the CPU under its dialog (20% of a core over a
-  second) is busy, not stuck: it is waited on and counts toward no restart, until it has worked for three minutes.
+  walk's next look, not only between plan steps. A game whose main thread still uses the CPU under its dialog (20% of a
+  core over a second; the process's other threads count for nothing) is busy, not stuck: it is waited on and counts toward no restart, until it has worked for three minutes.
 - **`Do.ifShown(words).answeredBy(bot)`** (2026-12-10): a press names words the game may show just after it and the
   linked bot that answers them (`.ifShown(Texts.NO_CREDENTIALS).answeredBy(Bots.BOTMAKER_GOOGLE_SIGN_IN)`). Studio
   reads and writes both links, and `read_map` lists them on the action. A run that presses it (the plan, a walk on

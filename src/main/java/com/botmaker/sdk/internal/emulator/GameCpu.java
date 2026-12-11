@@ -12,9 +12,10 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Whether the app in focus is working or stuck under Android's "isn't responding": its CPU time read twice, a second
- * apart, beside the held shell. A game that loads on its main thread uses the CPU while it holds a touch; a stuck one
- * uses none (Sword x Staff, 2026-12-11).
+ * Whether the app in focus is working or stuck under Android's "isn't responding": its main thread's CPU time read
+ * twice, a second apart, beside the held shell. A game that loads on its main thread uses the CPU while it holds a
+ * touch; a stuck one uses none. The process's time says nothing: Sword x Staff's UnityMain kept 70% of a core while its
+ * main thread slept for minutes under the dialog (2026-12-11).
  */
 final class GameCpu {
 
@@ -23,12 +24,13 @@ final class GameCpu {
 
     private GameCpu() {}
 
-    /** Whether the app in focus used at least {@link SystemDialogs#WORKING_TICKS} ticks in a second; false when unread. */
+    /** Whether the main thread of the app in focus used at least {@link SystemDialogs#WORKING_TICKS} ticks in a second; false when unread. */
     static boolean working(AdbDevice device) {
         try {
             Optional<String> app = focusedApp(device.aside("dumpsys window displays | grep mFocusedApp"));
             if (app.isEmpty()) return false;
-            String stat = "cat /proc/$(pidof -s " + app.get() + ")/stat";
+            // The main thread's own stat: its id is the process's.
+            String stat = "p=$(pidof -s " + app.get() + "); cat /proc/$p/task/$p/stat";
             OptionalLong before = ticks(device.aside(stat));
             Thread.sleep(APART_MS);
             OptionalLong after = ticks(device.aside(stat));
