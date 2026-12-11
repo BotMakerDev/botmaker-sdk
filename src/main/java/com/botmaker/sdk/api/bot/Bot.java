@@ -13,6 +13,7 @@ import com.botmaker.sdk.api.capture.Source;
 import com.botmaker.sdk.api.console.Debug;
 import com.botmaker.sdk.internal.bot.BotStuckException;
 import com.botmaker.sdk.internal.emulator.BotReference;
+import com.botmaker.sdk.internal.emulator.GameUpdate;
 import com.botmaker.sdk.internal.emulator.GameVersions;
 import com.botmaker.sdk.internal.emulator.KeptStart;
 import com.botmaker.sdk.internal.emulator.LayerWatch;
@@ -349,8 +350,14 @@ public class Bot {
                         Say::info);
                 if (notReady.isPresent()) stop(notReady.get());
             }
-            if (mode == StartMode.COLD) Target.startIfNotRunning();
-            else Target.restart();
+            // Once a run, before its game starts (2026-12-11): a bot that follows the latest version gets Play's newer
+            // build first; anything wrong leaves the installed one, said in a line.
+            if (mode == StartMode.COLD) {
+                GameUpdate.beforeRun(InstalledGame.launchTarget());
+                Target.startIfNotRunning();
+            } else {
+                Target.restart();
+            }
             // Always wait for the game window to appear before starting activities
             boolean up = Target.waitForLaunch(BotSettings.DEFAULT_LAUNCH_WAIT_TIMEOUT);
             // The game runs but the window an earlier run picked is not among its windows (an update renamed it):

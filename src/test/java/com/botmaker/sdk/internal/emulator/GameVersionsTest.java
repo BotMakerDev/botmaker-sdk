@@ -128,18 +128,28 @@ class GameVersionsTest {
         assertEquals(range, V41.signedBy("ab12").upTo(43), "upTo keeps the signer");
     }
 
-    /** A pinned key stops the run on another key; no pin, an unread signer or a key rotated from the pin pass. */
+    /**
+     * A pinned key stops the run on another key and on a copied file that does not verify; no pin, a file not copied or
+     * a key rotated from the pin pass.
+     */
     @Test
     void anotherKeyStopsTheRun() {
         GameVersion pinned = V41.signedBy("ab12");
-        ApkSigner.Signer other = new ApkSigner.Signer("ff00", List.of());
+        ApkSigner.Installed other = signed(new ApkSigner.Signer("ff00", List.of()));
+        ApkSigner.Installed unverified = new ApkSigner.Installed(true, Optional.empty());
 
-        assertTrue(GameVersions.wrongSigner(pinned, Optional.of(other)).orElseThrow().contains("Reinstall it from Google"));
-        assertTrue(GameVersions.wrongSigner(V41, Optional.of(other)).isEmpty(), "no pin");
-        assertTrue(GameVersions.wrongSigner(pinned, Optional.empty()).isEmpty(), "the signer was not read");
-        assertTrue(GameVersions.wrongSigner(pinned, Optional.of(new ApkSigner.Signer("ab12", List.of()))).isEmpty());
-        assertTrue(GameVersions.wrongSigner(pinned, Optional.of(new ApkSigner.Signer("ff00", List.of("ab12"))))
+        assertTrue(GameVersions.wrongSigner(pinned, other).orElseThrow().contains("Reinstall it from Google"));
+        assertTrue(GameVersions.wrongSigner(pinned, unverified).orElseThrow().contains("doesn't verify"));
+        assertTrue(GameVersions.wrongSigner(V41, other).isEmpty(), "no pin");
+        assertTrue(GameVersions.wrongSigner(V41, unverified).isEmpty(), "no pin, nothing to hold to");
+        assertTrue(GameVersions.wrongSigner(pinned, ApkSigner.Installed.UNREAD).isEmpty(), "the file was not copied");
+        assertTrue(GameVersions.wrongSigner(pinned, signed(new ApkSigner.Signer("ab12", List.of()))).isEmpty());
+        assertTrue(GameVersions.wrongSigner(pinned, signed(new ApkSigner.Signer("ff00", List.of("ab12"))))
                 .isEmpty(), "rotated from the pinned key");
+    }
+
+    private static ApkSigner.Installed signed(ApkSigner.Signer signer) {
+        return new ApkSigner.Installed(true, Optional.of(signer));
     }
 
     /**

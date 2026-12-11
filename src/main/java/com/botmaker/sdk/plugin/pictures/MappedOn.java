@@ -77,7 +77,7 @@ public final class MappedOn {
                 read = GameVersions.installed(device, packageName);
                 // Its signer too (2026-12-11), which every later install of the game must match; copied once per install.
                 if (read.isPresent()) {
-                    Optional<ApkSigner.Signer> signer = ApkSigner.installed(device, packageName);
+                    Optional<ApkSigner.Signer> signer = ApkSigner.installed(device, packageName).signer();
                     if (signer.isPresent()) read = read.map(version -> version.signedBy(signer.get().sha256()));
                     else Debug.log(packageName + "'s signer not read");
                 }

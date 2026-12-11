@@ -145,8 +145,8 @@ public final class GameVersions {
                 Optional<GameVersion> game = installed(device, map.packageName());
                 game.ifPresent(found -> check(map, found));
                 if (game.isEmpty() || map.signedBy().isEmpty()) continue;
-                Optional<ApkSigner.Signer> signer = ApkSigner.installed(device, map.packageName());
-                if (signer.isEmpty()) Debug.log(map.packageName() + "'s signer not read");
+                ApkSigner.Installed signer = ApkSigner.installed(device, map.packageName());
+                if (!signer.copied()) Debug.log(map.packageName() + "'s signer not read");
                 Optional<String> wrong = wrongSigner(map, signer);
                 if (wrong.isPresent()) return wrong;
             } catch (RuntimeException unread) {
@@ -158,13 +158,17 @@ public final class GameVersions {
 
     /**
      * Why a run stops on a game {@code installed} signed when the map was made on {@code map}'s signer, or empty: no
-     * pin, an unread signer (Android verified the install; the copy or the read failed), or the pinned key or one
-     * rotated from it. Pure.
+     * pin, a file not copied (Android verified the install; only the copy failed), or the pinned key or one rotated
+     * from it. A copied file that does not verify at the device's level stops it too: it is not what Android checked.
+     * Pure.
      */
-    static Optional<String> wrongSigner(GameVersion map, Optional<ApkSigner.Signer> installed) {
-        if (map.signedBy().isEmpty() || installed.isEmpty() || installed.get().accepts(map.signedBy())) {
-            return Optional.empty();
+    static Optional<String> wrongSigner(GameVersion map, ApkSigner.Installed installed) {
+        if (map.signedBy().isEmpty() || !installed.copied()) return Optional.empty();
+        if (installed.unverified()) {
+            return Optional.of("The installed " + map.packageName() + "'s signature doesn't verify, so it may not be"
+                    + " the game this bot was mapped on. Reinstall it from Google Play.");
         }
+        if (installed.signer().orElseThrow().accepts(map.signedBy())) return Optional.empty();
         return Optional.of("The installed " + map.packageName() + " isn't the one this bot was mapped on: another key"
                 + " signed it, so it is a repackaged or different app. Reinstall it from Google Play.");
     }

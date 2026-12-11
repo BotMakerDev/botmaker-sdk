@@ -19,6 +19,14 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **A run updates its game before it starts** (2026-12-11): a bot whose `gameUpdates()` follows the latest version asks
+  Google Play for the game's newest build (at most once an hour) before its first launch, and installs it first when it
+  is newer, from Play's files with the map's signer; on a reference device as a new game layer, its copy stopped so
+  the launch boots it. Play silent, or the update failing, the run goes on with the installed build and says so in
+  one line. A pinned bot never updates.
+- **A pinned game that doesn't verify stops the run** (2026-12-11): the installed game's signature is checked at its
+  device's own Android version, and one that does not verify there stops a run whose map names a signer, as another
+  key does.
 - **The map keeps the key its game was signed by** (2026-12-11): `GameVersion.signedBy(sha256)` beside the version in
   `Sdk.mappedOn()`, written when the author cuts a picture on a reference. Every install of the bot's game (an update
   before a run, a setup layer's rebuild, `install_game`, Get an app, an app file picked by hand) takes only that key or
