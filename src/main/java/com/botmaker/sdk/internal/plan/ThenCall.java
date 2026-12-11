@@ -64,6 +64,14 @@ public final class ThenCall {
             return false;
         }
 
+        /**
+         * Whether the game shows no screen of the map now: the press led out of the game (another app's page over it,
+         * Google's sign-in), where its goals cannot be read until the called bot has had it.
+         */
+        default boolean offTheMap() {
+            return false;
+        }
+
         /** Back on the screen the action was pressed on, for its press once more; false when the walk failed. */
         default boolean back() {
             return true;
@@ -99,6 +107,11 @@ public final class ThenCall {
                 public boolean back() {
                     return screen == null || walkedBack(screen);
                 }
+
+                @Override
+                public boolean offTheMap() {
+                    return screen != null && Navigate.where().isEmpty();
+                }
             };
         }
 
@@ -132,9 +145,11 @@ public final class ThenCall {
             if (shown(action.ifShown(), answering, watch)) {
                 return said("\"" + action.ifShown().text() + "\" shown again after " + answer.artifactId());
             }
-        } else if (action.answersUnmet() && answering.leftUnmet(action)) {
+        } else if (action.answersUnmet() && (answering.offTheMap() || answering.leftUnmet(action))) {
+            // Led out of the game, the called bot has it first; else the goal read again said no. The game's goal is
+            // read again by the next round either way.
             CalledBot answer = action.answeredBy();
-            Say.info(action.input().label() + " left its goal unmet: calling " + answer.artifactId() + ".");
+            Say.info(action.input().label() + " left the game or its goal unmet: calling " + answer.artifactId() + ".");
             Optional<String> unanswered = called(answer, calls);
             if (unanswered.isPresent()) return unanswered;
             // The called bot had the game: back where the press was made before it is made once more. Once per press.

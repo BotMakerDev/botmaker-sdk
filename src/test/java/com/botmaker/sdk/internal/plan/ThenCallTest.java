@@ -38,11 +38,17 @@ class ThenCallTest {
         int looks;
         boolean unreadable;
         boolean unmet;
+        boolean off;
         int backs;
 
         @Override
         public boolean leftUnmet(Do action) {
             return unmet;
+        }
+
+        @Override
+        public boolean offTheMap() {
+            return off;
         }
 
         @Override
@@ -107,6 +113,22 @@ class ThenCallTest {
         assertTrue(ThenCall.failed(linking, met, calls(calledMet, new CallResult.Done()), WATCH).isEmpty());
         assertEquals(List.of("picker"), calledMet, "a met goal calls only the press's own bot");
         assertEquals(0, met.presses);
+    }
+
+    /** A press that led out of the game, another app's page over it: the called bot has it before any goal is read. */
+    @Test
+    void aPressThatLeftTheGameIsAnsweredFirst() {
+        Game game = new Game();
+        game.off = true;
+        List<String> called = new ArrayList<>();
+        Do linking = Do.press(click("link")).then(PICKER).ifUnmet().answeredBy(SIGN_IN);
+
+        Optional<String> failed = ThenCall.failed(linking, game, calls(called, new CallResult.Done()), WATCH);
+
+        assertTrue(failed.isEmpty(), "answered and done: " + failed);
+        assertEquals(List.of("sign-in", "picker"), called);
+        assertEquals(1, game.backs, "walked back to the press's screen after the call");
+        assertEquals(1, game.presses, "pressed once more");
     }
 
     @Test

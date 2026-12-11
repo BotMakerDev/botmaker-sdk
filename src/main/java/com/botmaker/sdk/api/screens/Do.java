@@ -216,11 +216,13 @@ public record Do(Input input, List<Goal> serves, List<Goal> goalNeeds, List<Cond
     }
 
     /**
-     * {@link #answeredBy}'s bot answers a press that left the goals it serves unmet: once the press settled, wherever
-     * it led (another app's page included), the run goes back to this screen, reads those goals' facts again, and
-     * when one still says no calls that bot, presses once more, then goes on to {@link #then}. The game's own state
-     * decides, never what another app shows (Sword x Staff's Link Account, 2026-12-11: Google's sign-in page in place
-     * of a toast once Play services updated). Each press answers once at most.
+     * {@link #answeredBy}'s bot answers a press that left the goals it serves unmet: once the press settled, the run
+     * goes back to this screen, reads those goals' facts again, and when one still says no calls that bot, presses
+     * once more, then goes on to {@link #then}. A press that led out of the game (another app's page over it, no
+     * screen of the map shown) calls that bot first, since the goals cannot be read under that page; back on this
+     * screen it presses once more. The game decides, never what another app shows (Sword x Staff's Link Account,
+     * 2026-12-11: Google's sign-in page in place of a toast once Play services updated). Each press answers once at
+     * most.
      */
     @Link
     public Do ifUnmet() {
