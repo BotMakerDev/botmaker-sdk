@@ -8,11 +8,13 @@ import com.botmaker.sdk.api.bot.GameUpdates;
 import com.botmaker.sdk.api.bot.GameVersion;
 import com.botmaker.sdk.internal.screens.ScreenValues;
 import com.botmaker.sdk.internal.trace.RecordingChannel;
+import com.botmaker.shared.emulator.ApkSigner;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -43,7 +45,7 @@ class GameVersionsTest {
         GameVersion other = GameVersion.of("com.example.other", 7, "");
 
         assertEquals(List.of(V41), GameVersions.recorded(List.of(), V41));
-        assertEquals(List.of(other, V42), GameVersions.recorded(List.of(V41, other), V42));
+        assertEquals(List.of(V42, other), GameVersions.recorded(List.of(V41, other), V42), "written in its place");
         assertEquals("1.4.2", GameVersions.versionName("Packages:\n  Package [com.example.game]\n    versionCode=42 "
                 + "minSdk=24\n    versionName=1.4.2\n  Hidden system packages:\n    versionName=1.0"));
         assertEquals("", GameVersions.versionName("Unable to find package"));
@@ -110,6 +112,34 @@ class GameVersionsTest {
         assertEquals(List.of(v44), GameVersions.recorded(List.of(range), v44));
         assertEquals(V41, V41.upTo(41).upToName("ignored"), "no range: nothing to write");
         assertEquals(V41, V41.upTo(40), "an older end is no range");
+    }
+
+    /** The key the map was made on is kept through a new reading, and a reading that names one replaces it. */
+    @Test
+    void theMapKeepsTheKeyItsGameWasSignedBy() {
+        GameVersion signed = V41.signedBy(" AB12 ");
+        assertEquals("ab12", signed.signedBy(), "written lowercased, stripped");
+
+        assertEquals(List.of(V42.signedBy("ab12")), GameVersions.recorded(List.of(signed), V42),
+                "a reading with no signer keeps the kept one");
+        assertEquals(List.of(V42.signedBy("cd34")), GameVersions.recorded(List.of(signed), V42.signedBy("cd34")));
+        GameVersion range = V41.upTo(43).signedBy("ab12");
+        assertEquals(List.of(range), GameVersions.recorded(List.of(range), V42), "a version in range keeps its entry");
+        assertEquals(range, V41.signedBy("ab12").upTo(43), "upTo keeps the signer");
+    }
+
+    /** A pinned key stops the run on another key; no pin, an unread signer or a key rotated from the pin pass. */
+    @Test
+    void anotherKeyStopsTheRun() {
+        GameVersion pinned = V41.signedBy("ab12");
+        ApkSigner.Signer other = new ApkSigner.Signer("ff00", List.of());
+
+        assertTrue(GameVersions.wrongSigner(pinned, Optional.of(other)).orElseThrow().contains("Reinstall it from Google"));
+        assertTrue(GameVersions.wrongSigner(V41, Optional.of(other)).isEmpty(), "no pin");
+        assertTrue(GameVersions.wrongSigner(pinned, Optional.empty()).isEmpty(), "the signer was not read");
+        assertTrue(GameVersions.wrongSigner(pinned, Optional.of(new ApkSigner.Signer("ab12", List.of()))).isEmpty());
+        assertTrue(GameVersions.wrongSigner(pinned, Optional.of(new ApkSigner.Signer("ff00", List.of("ab12"))))
+                .isEmpty(), "rotated from the pinned key");
     }
 
     /**

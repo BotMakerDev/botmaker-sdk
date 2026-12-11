@@ -71,8 +71,8 @@ class SetupLayersTest {
         }
 
         @Override
-        public Optional<String> install(Path apk, Consumer<String> progress) {
-            did.add("install " + apk.getFileName());
+        public Optional<String> install(Path apk, String signer, Consumer<String> progress) {
+            did.add("install " + apk.getFileName() + (signer.isEmpty() ? "" : " signed by " + signer));
             return installRefused;
         }
 
@@ -107,7 +107,8 @@ class SetupLayersTest {
     }
 
     private SetupLayers.Request request(String target) {
-        return new SetupLayers.Request(LaunchSpec.parse(target), RECIPE, GAME, OptionalLong.of(42), BOT, line -> {});
+        return new SetupLayers.Request(LaunchSpec.parse(target), RECIPE, GAME, OptionalLong.of(42), BOT, "",
+                line -> {});
     }
 
     private SetupLayers.Verdict rebuild(SetupLayers.Request request, SetupRun.Said said) {
@@ -136,6 +137,14 @@ class SetupLayersTest {
         rebuild(request(android()), new SetupRun.Said(true, "f", "a:b", ""));
 
         assertEquals(List.of("install 42_1.0.apk", "am force-stop " + GAME, "save 42", "close"), device.did);
+    }
+
+    @Test
+    void theInstallCarriesTheSignerTheBotWasMappedOn() {
+        rebuild(new SetupLayers.Request(LaunchSpec.parse(android()), RECIPE, GAME, OptionalLong.of(42), BOT, "ab12",
+                line -> {}), new SetupRun.Said(true, "f", "a:b", ""));
+
+        assertEquals("install 42_1.0.apk signed by ab12", device.did.getFirst());
     }
 
     @Test

@@ -5,6 +5,7 @@ package com.botmaker.sdk.api.bot;
 
 import com.botmaker.plugin.api.value.Link;
 
+import java.util.Locale;
 import java.util.Objects;
 
 /**
@@ -23,19 +24,21 @@ public final class GameVersion {
     private final String name;
     private final long upToCode;
     private final String upToName;
+    private final String signer;
 
-    private GameVersion(String packageName, long code, String name, long upToCode, String upToName) {
+    private GameVersion(String packageName, long code, String name, long upToCode, String upToName, String signer) {
         this.packageName = packageName == null ? "" : packageName.strip();
         this.code = Math.max(0, code);
         this.name = name == null ? "" : name.strip();
         boolean single = upToCode <= this.code;
         this.upToCode = single ? this.code : upToCode;
         this.upToName = single ? this.name : upToName == null ? "" : upToName.strip();
+        this.signer = signer == null ? "" : signer.strip().toLowerCase(Locale.ROOT);
     }
 
     /** {@code packageName} at {@code code}, read {@code name}; {@code ""} when the app gives no name. */
     public static GameVersion of(String packageName, long code, String name) {
-        return new GameVersion(packageName, code, name, code, name);
+        return new GameVersion(packageName, code, name, code, name, "");
     }
 
     /**
@@ -44,13 +47,27 @@ public final class GameVersion {
      */
     @Link
     public GameVersion upTo(long upToCode) {
-        return new GameVersion(packageName, code, name, upToCode, upToCode == this.upToCode ? upToName : "");
+        return new GameVersion(packageName, code, name, upToCode, upToCode == this.upToCode ? upToName : "", signer);
     }
 
     /** The range's newest version read {@code upToName}; written after {@link #upTo(long)}, ignored on no range. */
     @Link
     public GameVersion upToName(String upToName) {
-        return new GameVersion(packageName, code, name, upToCode, upToName);
+        return new GameVersion(packageName, code, name, upToCode, upToName, signer);
+    }
+
+    /**
+     * This version signed by the key whose certificate's SHA-256 is {@code sha256} (2026-12-11): BotMaker installs
+     * only a game signed by that key, or by one rotated from it, and a run stops on one installed otherwise.
+     */
+    @Link
+    public GameVersion signedBy(String sha256) {
+        return new GameVersion(packageName, code, name, upToCode, upToName, sha256);
+    }
+
+    /** The SHA-256 of the signing certificate the map was made on, lowercase hex; {@code ""} when none was read. */
+    public String signedBy() {
+        return signer;
     }
 
     /** The app's package, {@code com.example.game}. */
@@ -101,12 +118,13 @@ public final class GameVersion {
     @Override
     public boolean equals(Object other) {
         return other instanceof GameVersion that && packageName.equals(that.packageName) && code == that.code
-                && name.equals(that.name) && upToCode == that.upToCode && upToName.equals(that.upToName);
+                && name.equals(that.name) && upToCode == that.upToCode && upToName.equals(that.upToName)
+                && signer.equals(that.signer);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(packageName, code, name, upToCode, upToName);
+        return Objects.hash(packageName, code, name, upToCode, upToName, signer);
     }
 
     @Override

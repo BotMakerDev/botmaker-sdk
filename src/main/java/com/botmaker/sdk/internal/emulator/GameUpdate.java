@@ -40,7 +40,7 @@ public final class GameUpdate {
     // No APKPure without the user's consent, which a run cannot ask: Play's files, the library or the Play app only.
     private static final Updater REAL = (spec, progress) -> {
         stopReferenceCopy(spec.emulatorInstance(), progress);
-        return GameInstall.of(spec, false).update(progress);
+        return GameInstall.of(spec, false, GameVersions.signer(spec.emulatorPackage())).update(progress);
     };
 
     private GameUpdate() {}

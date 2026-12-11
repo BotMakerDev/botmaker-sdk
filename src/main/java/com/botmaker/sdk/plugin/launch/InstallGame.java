@@ -6,6 +6,7 @@ package com.botmaker.sdk.plugin.launch;
 import com.botmaker.plugin.api.StudioServices;
 import com.botmaker.plugin.toolkit.Async;
 import com.botmaker.plugin.toolkit.Styles;
+import com.botmaker.sdk.plugin.pictures.MappedOn;
 import com.botmaker.shared.emulator.ApkLibrary;
 import com.botmaker.shared.emulator.EmulatorAppCache;
 import com.botmaker.shared.emulator.EmulatorInstall;
@@ -57,14 +58,16 @@ final class InstallGame {
                     report.say(true, "Installing " + file.getFileName() + " on " + instance.name() + "…");
                     // Kept in the APK library first, so an update or another instance finds it there.
                     Async.load("file-install", () -> {
-                                Path kept;
+                                ApkLibrary.Entry kept;
                                 try {
-                                    kept = ApkLibrary.shared().add(file).file();
+                                    kept = ApkLibrary.shared().add(file);
                                 } catch (IOException e) {
                                     return new EmulatorInstall.Result(false, null, null, e.getMessage());
                                 }
+                                // The open bot's game takes only the key its map was made on (2026-12-11).
+                                String signer = MappedOn.signer(services, kept.packageName());
                                 // A reference device keeps it as a game layer (Layers), any other device plainly.
-                                return Layers.fromFile(instance, kept, "",
+                                return Layers.fromFile(instance, kept.file(), signer,
                                         line -> Platform.runLater(() -> report.say(true, line)));
                             },
                             result -> finished(result, instance, report, onInstalled),

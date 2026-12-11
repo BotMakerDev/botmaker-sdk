@@ -10,6 +10,7 @@ import com.botmaker.plugin.api.run.RunEntry;
 import com.botmaker.sdk.api.capture.Place;
 import com.botmaker.sdk.internal.bot.SdkValues;
 import com.botmaker.sdk.internal.plan.SetupRun;
+import com.botmaker.sdk.plugin.pictures.MappedOn;
 import com.botmaker.sdk.plugin.run.RunAwait;
 import com.botmaker.sdk.plugin.run.SdkRuns;
 import com.botmaker.shared.Diag;
@@ -82,9 +83,12 @@ public final class SetupLayers {
         }
     }
 
-    /** What a rebuild is asked: the game, where, and for which bot. */
+    /**
+     * What a rebuild is asked: the game, where, and for which bot; {@code signer} the key the game must be signed by
+     * (the bot's {@code mappedOn()}), {@code ""} for any.
+     */
     record Request(LaunchSpec target, ReferenceDevice recipe, String packageName, OptionalLong layerVersion,
-                   Path botFolder, Consumer<String> progress) {}
+                   Path botFolder, String signer, Consumer<String> progress) {}
 
     /** The writable reference device, as the rebuild uses it: a {@link WritableSession}, a fake in tests. */
     interface Device extends AutoCloseable {
@@ -94,8 +98,8 @@ public final class SetupLayers {
         /** The processors the device runs apps for, best first ({@code ro.product.cpu.abilist}). */
         List<String> abis();
 
-        /** Installs {@code apk}; empty when it did, else why not. */
-        Optional<String> install(Path apk, Consumer<String> progress);
+        /** Installs {@code apk}, refused unless signed by {@code signer} ({@code ""} for any); empty when it did, else why not. */
+        Optional<String> install(Path apk, String signer, Consumer<String> progress);
 
         /** {@code packageName}'s version code on the device; empty when it is not installed. */
         OptionalLong versionCode(String packageName) throws IOException, InterruptedException;
@@ -138,10 +142,16 @@ public final class SetupLayers {
                                   Consumer<String> progress) {
         String packageName = target == null ? null : target.emulatorPackage();
         Consumer<String> say = progress == null ? line -> {} : progress;
+        String signer;
+        try {
+            signer = MappedOn.signer(services, packageName);
+        } catch (IllegalStateException unread) {
+            return new Failed(unread.getMessage());
+        }
         Request request = new Request(target, recipe, packageName,
                 recipe == null || packageName == null ? OptionalLong.empty()
                         : Layers.newestGameVersion(recipe, packageName),
-                services.projectDir(), say);
+                services.projectDir(), signer, say);
         return rebuild(request, ApkLibrary.shared(), SetupLayers::openReal, instance -> walkReal(services.runs(),
                 instance), Clock.systemUTC());
     }
@@ -188,7 +198,7 @@ public final class SetupLayers {
     private static Verdict walked(Request request, Device device, ApkLibrary.Entry apk, Walker walker, Clock clock) {
         String pkg = request.packageName();
         Consumer<String> progress = request.progress();
-        Optional<String> refused = device.install(apk.file(), progress);
+        Optional<String> refused = device.install(apk.file(), request.signer(), progress);
         if (refused.isPresent()) return new Failed("The app file of " + pkg + " did not install: " + refused.get());
         progress.accept("Setting the game up on the reference device…");
         SetupRun.Said said = walker.walk(device.instanceName());
@@ -258,8 +268,8 @@ public final class SetupLayers {
         }
 
         @Override
-        public Optional<String> install(Path apk, Consumer<String> progress) {
-            EmulatorInstall.Result result = EmulatorInstall.fromFile(session.instance(), apk, "", progress);
+        public Optional<String> install(Path apk, String signer, Consumer<String> progress) {
+            EmulatorInstall.Result result = EmulatorInstall.fromFile(session.instance(), apk, signer, progress);
             return result.ok() ? Optional.empty() : Optional.of(result.message());
         }
 

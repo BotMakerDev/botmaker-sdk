@@ -20,6 +20,7 @@ import com.botmaker.sdk.plugin.launch.QuickLaunch;
 import com.botmaker.sdk.plugin.launch.SessionHandoff;
 import com.botmaker.sdk.api.geometry.Size;
 import com.botmaker.sdk.plugin.emulator.SetupLayers;
+import com.botmaker.sdk.plugin.pictures.MappedOn;
 import com.botmaker.sdk.plugin.pictures.ResourceMove;
 import com.botmaker.sdk.plugin.pictures.ScreenMapRead;
 import com.botmaker.sdk.plugin.pictures.ScreenSize;
@@ -373,7 +374,8 @@ final class SetupTools {
         // The token reaches the launchers' probes and adb: held to the plain ids set_launch_target takes.
         String unsafe = ASSISTANT_KINDS.contains(spec.kind()) ? unsafe(spec) : null;
         if (unsafe != null) return AgentReply.refused(unsafe);
-        GameInstall game = GameInstall.of(spec, ApkDownload.acknowledged());
+        // Readiness reads what is installed; it installs nothing, so no signer is pinned.
+        GameInstall game = GameInstall.of(spec, ApkDownload.acknowledged(), "");
         GameReadiness readiness = game.readiness();
         StringBuilder out = new StringBuilder(spec.describe() + ": " + readiness.state().displayName()
                 + (readiness.reason().isBlank() ? "." : " — " + readiness.reason()));
@@ -400,7 +402,14 @@ final class SetupTools {
         String unsafe = ASSISTANT_KINDS.contains(spec.kind()) ? unsafe(spec) : spec.describe()
                 + " is a command line or an executable: BotMaker installs nothing for it.";
         if (unsafe != null) return AgentReply.refused(unsafe);
-        GameInstall game = GameInstall.of(spec, ApkDownload.acknowledged());
+        // Only the key the bot's map was made on, or one rotated from it, is installed (2026-12-11).
+        String signer;
+        try {
+            signer = MappedOn.signer(context.services(), spec.emulatorPackage());
+        } catch (IllegalStateException unread) {
+            return AgentReply.refused(unread.getMessage());
+        }
+        GameInstall game = GameInstall.of(spec, ApkDownload.acknowledged(), signer);
         if (game instanceof GameInstall.None) {
             return AgentReply.refused("BotMaker installs no " + spec.kind().displayName() + " game: install it in its "
                     + "launcher.");

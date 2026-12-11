@@ -19,6 +19,11 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **The map keeps the key its game was signed by** (2026-12-11): `GameVersion.signedBy(sha256)` beside the version in
+  `Sdk.mappedOn()`, written when the author cuts a picture on a reference. Every install of the bot's game (an update
+  before a run, a setup layer's rebuild, `install_game`, Get an app, an app file picked by hand) takes only that key or
+  one rotated from it, and a run whose installed game another key signed stops at its start and says to reinstall it
+  from Google Play. A bot with no `signedBy` installs and runs as before.
 - **"Isn't responding" restarts the game as it should** (2026-12-11): each dialog a run answers with Wait counts, though
   no look saw the game clear before the next one (eight in 46 s counted as one), and a restart they owe is taken at the
   walk's next look, not only between plan steps. A game whose main thread still uses the CPU under its dialog (20% of a

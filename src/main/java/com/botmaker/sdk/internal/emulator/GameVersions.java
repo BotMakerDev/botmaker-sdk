@@ -9,6 +9,7 @@ import com.botmaker.sdk.api.console.Debug;
 import com.botmaker.sdk.internal.screens.ScreenValues;
 import com.botmaker.sdk.internal.trace.Say;
 import com.botmaker.shared.emulator.AdbDevice;
+import com.botmaker.shared.emulator.ApkSigner;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -85,20 +86,26 @@ public final class GameVersions {
         return mapped.stream().filter(version -> version.packageName().equals(packageName)).findFirst();
     }
 
+    /** The signer {@code packageName} must have, {@code Sdk.mappedOn()}'s {@code signedBy}; {@code ""} for any. */
+    public static String signer(String packageName) {
+        return mapped(packageName).map(GameVersion::signedBy).orElse("");
+    }
+
     /**
      * What is written when a picture is cut on a reference device at {@code read}: {@code kept} as it is when the same
      * game's version, or range, holds {@code read}; else {@code read} alone in its place, appended when the bot records
-     * none of that game. Pure.
+     * none of that game. Either way the game's signer is {@code read}'s when one was read, the kept one when not: the
+     * author cut the picture on that build. Pure.
      */
     public static List<GameVersion> recorded(List<GameVersion> kept, GameVersion read) {
         List<GameVersion> all = new ArrayList<>(kept == null ? List.of() : kept);
         all.removeIf(version -> version == null);
-        if (all.stream().anyMatch(version -> version.packageName().equals(read.packageName())
-                && version.holds(read.code()))) {
-            return List.copyOf(all);
-        }
+        Optional<GameVersion> same = all.stream().filter(v -> v.packageName().equals(read.packageName())).findFirst();
+        String signer = read.signedBy().isEmpty() ? same.map(GameVersion::signedBy).orElse("") : read.signedBy();
+        GameVersion now = same.filter(version -> version.holds(read.code())).orElse(read).signedBy(signer);
+        int at = same.map(all::indexOf).orElse(all.size());
         all.removeIf(version -> version.packageName().equals(read.packageName()));
-        all.add(read);
+        all.add(Math.min(at, all.size()), now);
         return List.copyOf(all);
     }
 
@@ -109,35 +116,57 @@ public final class GameVersions {
 
     /**
      * {@link #check(AdbDevice)} on the instance the run plays on, once a run, after its game was launched: an instance
-     * that does not answer warns nothing, its launch says what is wrong.
+     * that does not answer warns nothing, its launch says what is wrong. Why the run stops, or empty.
      */
-    public static void checkLaunched() {
+    public static Optional<String> checkLaunched() {
         String instance = playsOn;
-        if (checked || mapped.isEmpty() || instance.isEmpty()) return;
+        if (checked || mapped.isEmpty() || instance.isEmpty()) return Optional.empty();
         checked = true;
         Emulator emulator = null;
         try {
             emulator = Emulators.named(instance);
-            check(emulator.device());
+            return check(emulator.device());
         } catch (RuntimeException unreached) {
             Debug.log("game versions not read on " + instance + ": " + unreached.getMessage());
+            return Optional.empty();
         } finally {
             if (emulator != null) emulator.disconnect();
         }
     }
 
     /**
-     * Compares the game's version on {@code device} with the map's, for each game the bot records: a game not on the
-     * device is left to the launch, a question that fails warns nothing.
+     * Compares the game's version on {@code device} with the map's, for each game the bot records, and its signer
+     * with the map's (2026-12-11): a game not on the device is left to the launch, a question that fails warns
+     * nothing. Why the run stops (a game another key signed), or empty.
      */
-    static void check(AdbDevice device) {
+    static Optional<String> check(AdbDevice device) {
         for (GameVersion map : mapped) {
             try {
-                installed(device, map.packageName()).ifPresent(game -> check(map, game));
+                Optional<GameVersion> game = installed(device, map.packageName());
+                game.ifPresent(found -> check(map, found));
+                if (game.isEmpty() || map.signedBy().isEmpty()) continue;
+                Optional<ApkSigner.Signer> signer = ApkSigner.installed(device, map.packageName());
+                if (signer.isEmpty()) Debug.log(map.packageName() + "'s signer not read");
+                Optional<String> wrong = wrongSigner(map, signer);
+                if (wrong.isPresent()) return wrong;
             } catch (RuntimeException unread) {
                 Debug.log(map.packageName() + "'s version not read: " + unread.getMessage());
             }
         }
+        return Optional.empty();
+    }
+
+    /**
+     * Why a run stops on a game {@code installed} signed when the map was made on {@code map}'s signer, or empty: no
+     * pin, an unread signer (Android verified the install; the copy or the read failed), or the pinned key or one
+     * rotated from it. Pure.
+     */
+    static Optional<String> wrongSigner(GameVersion map, Optional<ApkSigner.Signer> installed) {
+        if (map.signedBy().isEmpty() || installed.isEmpty() || installed.get().accepts(map.signedBy())) {
+            return Optional.empty();
+        }
+        return Optional.of("The installed " + map.packageName() + " isn't the one this bot was mapped on: another key"
+                + " signed it, so it is a repackaged or different app. Reinstall it from Google Play.");
     }
 
     /** Whether {@code game} is outside what {@code map} holds on, said as a warning carrying both when it is. */

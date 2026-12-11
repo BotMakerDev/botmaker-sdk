@@ -364,8 +364,9 @@ public class Bot {
                 watchLaunch(again.get());
             }
         }
-        // The game is up: its version is compared with the map's once a run (2026-12-06), on an emulator.
-        GameVersions.checkLaunched();
+        // The game is up: its version is compared with the map's once a run (2026-12-06), on an emulator, and its signer
+        // too (2026-12-11): a game another key signed stops the run.
+        GameVersions.checkLaunched().ifPresent(Bot::stop);
         // The game is up on its copy: the setup layer it booted is told of a changed setup, or warns a second bot.
         LayerWatch.checkLaunched(InstalledGame.launchTarget());
         // The game is up: a window of another size than the pictures were cut at is resized, else the trace says.

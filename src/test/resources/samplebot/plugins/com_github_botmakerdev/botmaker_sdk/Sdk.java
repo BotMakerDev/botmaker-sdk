@@ -40,7 +40,8 @@ public final class Sdk {
 
     @SdkValue(SdkValue.Id.MAPPED_ON)
     public static List<GameVersion> mappedOn() {
-        return List.of(GameVersion.of("com.example.game", 41, "1.4.1").upTo(43).upToName("1.4.3"));
+        return List.of(GameVersion.of("com.example.game", 41, "1.4.1").upTo(43).upToName("1.4.3")
+                .signedBy("0f0eb7c9a2056e9a2bf02c6f2e606d27bf7fc77db0535554388c4bec38bbaee7"));
     }
 
     @SdkValue(SdkValue.Id.GAME_UPDATES)

@@ -7,6 +7,7 @@ import com.botmaker.plugin.api.StudioServices;
 import com.botmaker.plugin.toolkit.Async;
 import com.botmaker.plugin.toolkit.Modals;
 import com.botmaker.plugin.toolkit.Styles;
+import com.botmaker.sdk.plugin.pictures.MappedOn;
 import com.botmaker.shared.emulator.ApkDownload;
 import com.botmaker.shared.emulator.ApkFile;
 import com.botmaker.shared.emulator.ApkLibrary;
@@ -315,6 +316,15 @@ final class GetAppDialog {
         Path fromFile = file.isSelected() ? chosenFile : null;
         boolean allowApkPure = ApkDownload.acknowledged();
         install.setDisable(true);
+        // The open bot's game takes only the key its map was made on, or one rotated from it (2026-12-11).
+        String signer;
+        try {
+            signer = MappedOn.signer(services, pkg);
+        } catch (IllegalStateException unread) {
+            install.setDisable(false);
+            say(false, unread.getMessage());
+            return;
+        }
         say(true, "Installing " + pkg + "…");
         installing = Async.run("get-an-app", () -> {
             List<String> said = new ArrayList<>();
@@ -323,7 +333,7 @@ final class GetAppDialog {
                 EmulatorInstance instance = device.instance();
                 boolean wasRunning = EmulatorLiveness.running(instance);
                 AndroidInstall android = new AndroidInstall(LaunchSpec.emulatorApp(pkg, instance.reference(), null),
-                        allowApkPure, ApkLibrary.shared());
+                        allowApkPure, ApkLibrary.shared()).signedBy(signer);
                 GameInstall.Result result = fromFile != null
                         ? android.fromFile(fromFile, line -> Platform.runLater(() -> say(true, line)))
                         : android.update(line -> Platform.runLater(() -> say(true, line)));

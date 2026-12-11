@@ -4,6 +4,7 @@
 package com.botmaker.sdk.plugin.types;
 
 import com.botmaker.plugin.api.value.ComponentType;
+import com.botmaker.sdk.api.bot.GameVersion;
 import com.botmaker.sdk.api.capture.Place;
 import com.botmaker.sdk.api.signin.Account;
 import com.botmaker.sdk.api.signin.GoogleAccount;
@@ -31,6 +32,16 @@ class AccountTypeTest {
 
     private static <T> T roundTrip(ComponentType<T> shape, T value) {
         return shape.build(shape.components(value));
+    }
+
+    /** The key a game was signed by is written beside its version, and read back (2026-12-11). */
+    @Test
+    void aGameVersionKeepsItsSignerThroughTheGrammar() {
+        GameVersion plain = GameVersion.of("com.example.game", 41, "1.4.1").upTo(43).upToName("1.4.3");
+        assertEquals(plain, roundTrip(SdkTypes.GAME_VERSION, plain));
+        GameVersion signed = plain.signedBy("0f0eb7c9");
+        assertEquals(signed, roundTrip(SdkTypes.GAME_VERSION, signed));
+        assertNotEquals(plain, signed);
     }
 
     @Test
