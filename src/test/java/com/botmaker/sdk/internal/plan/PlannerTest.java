@@ -105,8 +105,9 @@ class PlannerTest {
         DoneStores.at(dir.resolve("done.json"), Clock.fixed(NOON.minus(ago), ZoneOffset.UTC)).done(key, held);
     }
 
+    /** Read on within the run that wrote them, as a plan's rounds do. */
     private DoneRecords records() {
-        return DoneStores.at(dir.resolve("done.json"), Clock.fixed(NOON, ZoneOffset.UTC));
+        return DoneStores.sameRun(dir.resolve("done.json"), Clock.fixed(NOON, ZoneOffset.UTC));
     }
 
     private PlanModel model(Plan plan, String at) {

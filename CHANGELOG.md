@@ -19,6 +19,9 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **A new run tries a step an earlier run failed at once** (2026-12-11): the earlier failure holds nothing back, no
+  wait for its retry, so a map fixed between two runs is tried as soon as the run gets there.
+
 - **`Do.ifUnmet()`: a press answered when the game's goal stays unmet** (2026-12-11): `answeredBy`'s bot is called
   when, after the press and wherever it led (another app's page included), the run is back on the press's screen and
   a goal the action serves still says no; the input is then pressed once more. The game's own state decides, never

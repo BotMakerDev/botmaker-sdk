@@ -15,10 +15,19 @@ public final class DoneStores {
 
     private DoneStores() {}
 
-    /** The records kept at {@code at}, each new one timed by {@code clock}. */
+    /** The records kept at {@code at}, each new one timed by {@code clock}, read as a new run reads them. */
     public static DoneRecords at(Path at, Clock clock) {
+        return new DoneRecords(store(at), clock);
+    }
+
+    /** The records kept at {@code at}, read on within the run that wrote them. */
+    public static DoneRecords sameRun(Path at, Clock clock) {
+        return DoneRecords.sameRun(store(at), clock);
+    }
+
+    private static DoneRecords.Store store(Path at) {
         Path key = at.toAbsolutePath().normalize();
-        return new DoneRecords(new DoneRecords.Store() {
+        return new DoneRecords.Store() {
             @Override
             public Map<String, DoneRecords.Done> read() {
                 return KEPT.getOrDefault(key, Map.of());
@@ -28,6 +37,6 @@ public final class DoneStores {
             public void write(Map<String, DoneRecords.Done> all) {
                 KEPT.put(key, Map.copyOf(all));
             }
-        }, clock);
+        };
     }
 }

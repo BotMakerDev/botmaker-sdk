@@ -47,8 +47,8 @@ class DoneRecordsTest {
         assertEquals(new DoneRecords.Done(NOON, false, 2), records.last("ARENA.fight").orElseThrow(), "counted in a row");
         DoneRecords again = DoneStores.at(dir, CLOCK);
         assertEquals(new DoneRecords.Done(NOON, true, 0), again.last("MARKET.claim").orElseThrow());
-        assertEquals(new DoneRecords.Done(NOON, false, 0), again.last("ARENA.fight").orElseThrow(),
-                "the next run tries it afresh");
+        assertEquals(Optional.empty(), again.last("ARENA.fight"),
+                "the next run tries it afresh, waiting for no retry");
 
         records.done("ARENA.fight", true);
         assertEquals(0, DoneStores.at(dir, CLOCK).last("ARENA.fight").orElseThrow().fails(), "a hold ends the count");
@@ -114,7 +114,7 @@ class DoneRecordsTest {
         assertEquals(2, first.last("REMOVE.removeIt").orElseThrow().fails(), "counted within the run");
 
         DoneRecords next = new DoneRecords(new DoneRecords.HostStore("ld/1", GAME), CLOCK);
-        assertEquals(new DoneRecords.Done(NOON, false, 0), next.last("REMOVE.removeIt").orElseThrow());
+        assertEquals(Optional.empty(), next.last("REMOVE.removeIt"), "an earlier run's failure holds nothing back");
         next.done("HOME.claim", true);
         assertEquals(2, DoneRecords.shown(service.value, "ld/1", GAME, CLOCK).last("REMOVE.removeIt").orElseThrow()
                 .fails());

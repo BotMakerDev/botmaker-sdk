@@ -93,7 +93,10 @@ public final class DoneRecords {
     private final Store store;
     private final Clock clock;
     private final Map<String, Done> done;
-    /** Actions an earlier run counted fails of that this run has not done yet: read as no fails, kept as stored. */
+    /**
+     * Actions an earlier run counted fails of that this run has not done yet: read as never done when that run's last
+     * try failed, else as no fails; kept as stored.
+     */
     private final Set<String> untried = new HashSet<>();
     /** What is being done now, which a walk under it leaves alone. */
     private final Set<Do> doing = Collections.newSetFromMap(new IdentityHashMap<>());
@@ -114,6 +117,11 @@ public final class DoneRecords {
         if (freshTries) done.forEach((key, d) -> {
             if (d.fails() > 0) untried.add(key);
         });
+    }
+
+    /** Records {@code store} keeps, read on within the run that wrote them: its fails and retries still count. */
+    static DoneRecords sameRun(Store store, Clock clock) {
+        return new DoneRecords(store, clock, false);
     }
 
     /** The running bot's. */
@@ -150,7 +158,9 @@ public final class DoneRecords {
     /** {@code key}'s last time; empty when it was never done. */
     public synchronized Optional<Done> last(String key) {
         Done d = done.get(key);
-        if (d != null && untried.contains(key)) return Optional.of(new Done(d.at(), d.held(), 0));
+        // An earlier run's failure holds nothing back in this one: no wait for its retry (a map fixed in between is
+        // tried at once, 2026-12-11), and a success it had still counts its cadence.
+        if (d != null && untried.contains(key)) return d.held() ? Optional.of(new Done(d.at(), true, 0)) : Optional.empty();
         return Optional.ofNullable(d);
     }
 
