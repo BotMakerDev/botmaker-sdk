@@ -3,6 +3,7 @@
 
 package com.botmaker.sdk.internal.bot;
 
+import com.botmaker.sdk.api.bot.Bot;
 import com.botmaker.sdk.api.bot.BotSettings;
 import com.botmaker.sdk.api.console.Debug;
 import com.botmaker.sdk.internal.emulator.SystemDialogs;
@@ -77,6 +78,8 @@ public final class Watchdog {
      * a wait checks, where a still picture is no frozen game.
      */
     public static void owedRestart() {
+        // A game that hangs again right after the restart Android's dialog ordered: the run stops, saying why.
+        SystemDialogs.takeStop().ifPresent(Bot::stop);
         Optional<String> owed = SystemDialogs.takeRestart();
         if (owed.isPresent()) {
             restartNext = true;
@@ -104,7 +107,7 @@ public final class Watchdog {
      * and the restart that just ended paid it.
      */
     public static void restarted() {
-        SystemDialogs.clear();
+        SystemDialogs.restarted();
     }
 
     /** Clears the game's picture (called by the supervisor after a restart). */

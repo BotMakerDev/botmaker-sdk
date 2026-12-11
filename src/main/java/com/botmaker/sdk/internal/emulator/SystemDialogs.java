@@ -46,7 +46,7 @@ public final class SystemDialogs {
     private static final int KEYCODE_BACK = 4;
 
     /** What a look at the focus asks for. */
-    enum Act { NOTHING, BACK, BACK_AND_RESTART }
+    enum Act { NOTHING, BACK, BACK_AND_RESTART, STOP }
 
     /**
      * The "isn't responding" count across looks: a dialog counts once when it shows, however many looks find it
@@ -62,6 +62,12 @@ public final class SystemDialogs {
         /** Since when the game has been found working under its "isn't responding", or {@link #NOT_WORKING}. */
         private long workingSince = NOT_WORKING;
         private static final long NOT_WORKING = -1;
+
+        /** Whether its last answer ordered a restart for a game stuck under "isn't responding". */
+        private boolean ordered;
+        /** When the restart it ordered ended, or {@link #NEVER}. */
+        private long restartedAt = NEVER;
+        private static final long NEVER = -1;
 
         synchronized Act seen(Optional<Shown> shown, long now) {
             return seen(shown, now, false);
@@ -111,9 +117,28 @@ public final class SystemDialogs {
                     if (times < HUNG_TIMES && now - since < HUNG_MS) yield Act.BACK;
                     times = 0;
                     up = false;
+                    // Stuck again within CALM_MS of the restart it ordered: a restart does not help, so the run stops
+                    // instead of restarting it again (2026-12-11).
+                    if (restartedAt != NEVER && now - restartedAt < CALM_MS) {
+                        restartedAt = NEVER;
+                        yield Act.STOP;
+                    }
+                    ordered = true;
                     yield Act.BACK_AND_RESTART;
                 }
             };
+        }
+
+        /** A restart of the game ended at {@code now}: the one it ordered, if it ordered one. */
+        synchronized void restarted(long now) {
+            if (ordered) restartedAt = now;
+            ordered = false;
+        }
+
+        /** Forgets a restart it ordered: an earlier run's is not this run's. */
+        synchronized void forgetRestart() {
+            ordered = false;
+            restartedAt = NEVER;
         }
 
         /**
@@ -128,12 +153,21 @@ public final class SystemDialogs {
     /** Forgets what an earlier run left owed: a run starts with none. */
     public static void clear() {
         restartOwed = null;
+        stopOwed = null;
+        COUNT.forgetRestart();
+    }
+
+    /** A restart of the game ended: it paid any restart owed meanwhile, and a hang soon after it stops the run. */
+    public static void restarted() {
+        restartOwed = null;
+        COUNT.restarted(System.currentTimeMillis());
     }
 
     private static final Count COUNT = new Count();
     private static final AtomicLong ASKED = new AtomicLong();
     private static final AtomicBoolean ASKING = new AtomicBoolean();
     private static volatile String restartOwed;
+    private static volatile String stopOwed;
     private static volatile boolean tried;
 
     private SystemDialogs() {}
@@ -226,6 +260,8 @@ public final class SystemDialogs {
                 + (working ? " while it works" : "");
         // Its button, read off the tree; Back only when the tree cannot be read (it leaves an ANR up). Pressed beside
         // the held shell, which an input to the hung game may still hold.
+        // Read before the answer, which may bring another app in front.
+        if (act == Act.STOP && stopOwed == null) stopOwed = hangReport(emu);
         Optional<Point> answer = wholeTree.get().flatMap(dialog::answerIn);
         if (answer.isPresent()) {
             Debug.log(said + ": answered");
@@ -238,6 +274,24 @@ public final class SystemDialogs {
         if (act == Act.BACK_AND_RESTART) restartOwed = said + (dialog == SystemDialog.CRASHED ? "" : " again")
                 + ": restarting it";
         return true;
+    }
+
+    /** Why the run stops: the game in focus hangs again right after its restart. */
+    private static String hangReport(Emulator emu) {
+        try {
+            Optional<String> pkg = GameCpu.focusedApp(emu.device().aside("dumpsys window displays | grep mFocusedApp"));
+            if (pkg.isPresent()) return GameSmoke.report(emu.device(), pkg.get());
+        } catch (RuntimeException unread) {
+            Debug.log("the game in focus could not be read: " + unread.getMessage());
+        }
+        return GameSmoke.report("The game", Optional.empty());
+    }
+
+    /** Why the run must stop, once: Android said the game hangs again right after the restart it ordered. */
+    public static Optional<String> takeStop() {
+        String owed = stopOwed;
+        stopOwed = null;
+        return Optional.ofNullable(owed);
     }
 
     /** Owes a restart for {@code why}, unless one is owed already: the first reason is the one said. */

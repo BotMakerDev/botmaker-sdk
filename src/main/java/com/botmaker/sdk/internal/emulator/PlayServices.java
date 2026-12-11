@@ -129,7 +129,8 @@ public final class PlayServices {
                 + " then run again.");
     }
 
-    private static String gameName(AdbDevice device, String pkg) {
+    /** {@code pkg}'s label on {@code device}, else {@code pkg} itself. */
+    static String gameName(AdbDevice device, String pkg) {
         try {
             String label = device.appLabel(pkg);
             return label == null ? pkg : label;

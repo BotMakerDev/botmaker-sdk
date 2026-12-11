@@ -92,3 +92,9 @@ Spec `../docs/superpowers/specs/2026-11-12-emulators-window-design.md`, plan `â€
 - **Android keys and the tree** (2026-11-27): `botmaker_sdk_key` presses an Android key (Back, Home, Enter, â€¦) on an
   emulator outside a run. The tree is read through `TreeReaders` (the u2 server, else `uiautomator dump`) over a
   `TreeLease` that closes after 30 s idle; a wordless toggle is named by its row's title.
+- **A game that hangs** (`internal.emulator.GameSmoke`, `SystemDialogs`, 2026-12-11): once a run has its first screen
+  (after the cold start's `goHome`), `GameSmoke` sends `KEYCODE_SHIFT_LEFT` aside and watches 10 s for the game's
+  "isn't responding" with its main thread flat (`GameCpu`); hung, the game is restarted once and asked again after its
+  restart, and hung again the run stops with `GameSmoke.report`. `SystemDialogs.Count` answers `STOP` when its own
+  restart verdict comes again within `CALM_MS` of the end of a restart it ordered (`Watchdog.restarted`), which
+  `Watchdog.owedRestart` turns into `Bot.stop(report)`.

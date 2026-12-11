@@ -13,6 +13,7 @@ import com.botmaker.sdk.api.capture.Source;
 import com.botmaker.sdk.api.console.Debug;
 import com.botmaker.sdk.internal.bot.BotStuckException;
 import com.botmaker.sdk.internal.emulator.BotReference;
+import com.botmaker.sdk.internal.emulator.GameSmoke;
 import com.botmaker.sdk.internal.emulator.GameUpdate;
 import com.botmaker.sdk.internal.emulator.GameVersions;
 import com.botmaker.sdk.internal.emulator.KeptStart;
@@ -52,6 +53,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
 import java.util.concurrent.CancellationException;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 
@@ -323,6 +325,8 @@ public class Bot {
             runOwed.run();
             // A restarted game is taken home: the recovery's goHome, if it ran, ran before the game came back.
             if (mode == StartMode.RESTART) {
+                // The restart has ended once the game is back: a hang on this walk home is one right after it.
+                Watchdog.restarted();
                 Debug.log("goHome");
                 goHome.run();
             }
@@ -396,6 +400,24 @@ public class Bot {
                     .flatMap(accounts -> GoogleReads.noteFromRun(emulator.instanceName(), accounts))
                     .ifPresent(refused -> Debug.log("the instance's Google accounts are not noted: " + refused));
         }
+    }
+
+    /**
+     * Once the first screen is known (2026-12-11): whether an emulator's game takes a key at all ({@link GameSmoke}). Hung
+     * the first time: restarted, by the {@link BotStuckException} thrown; hung again after that restart: the run stops,
+     * saying the game needs its developer's fix, rather than restart it again and again.
+     */
+    private static void smokeTest(AtomicBoolean hungOnce) {
+        if (!(Source.current() instanceof EmulatorSource emulator)
+                || !(Target.current() instanceof LaunchTarget.EmulatorApp app)) {
+            return;
+        }
+        if (!GameSmoke.hangs(emulator)) {
+            hungOnce.set(false);
+            return;
+        }
+        if (hungOnce.getAndSet(true)) stop(GameSmoke.report(emulator, app.packageName()));
+        throw new BotStuckException("The game does not answer a key since it started: restarting it once");
     }
 
     /**
@@ -516,6 +538,7 @@ public class Bot {
         observe();
         BotSettings settings = BotSettings.current();
         RestartCap cap = new RestartCap(settings.restartCap(), settings.restartsWithin());
+        AtomicBoolean smokeHung = new AtomicBoolean();
         Runnable restart = () -> {
             // Whichever path restarts it (a cold start that failed, a recovery whose goHome threw), the restart a
             // system dialog owed is paid: left set, the next ordinary recovery would restart instead of going home.
@@ -524,6 +547,8 @@ public class Bot {
             Debug.log("restarting the game");
             startGame.accept(StartMode.RESTART);
             Watchdog.restarted();
+            // The game hung on the start's smoke test: asked again once it is home after its restart.
+            if (smokeHung.get()) smokeTest(smokeHung);
         };
         Runnable recovery = () -> {
             // Each step is announced because a recovery is where a bot spends its most confusing time: without
@@ -554,6 +579,7 @@ public class Bot {
             startGame.accept(StartMode.COLD);
             Debug.log("goHome");
             goHome.run();
+            smokeTest(smokeHung);
         } catch (BotStoppedException e) {
             Debug.log("Stopped by request during start-up.");
             return;

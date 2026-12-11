@@ -19,6 +19,12 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **A game that hangs on every touch stops the run instead of being restarted again and again** (2026-12-11): once
+  a run on an emulator has its first screen, one harmless key is sent and Android's "isn't responding" is watched
+  for 10 s; with the game's main thread idle under it, the game is restarted once and asked again, and hung again
+  the run stops: "<game> stops responding when touched since its update on <date>. Your setup is fine; this needs a
+  fix from the game's developer." A game stuck again under "isn't responding" within two minutes of the restart that
+  dialog ordered stops the run the same way. A game busy under the dialog (loading) is never called hung.
 - **A device whose Google Play services is too old stops the run, saying how to update it** (2026-12-11): once a
   run, after the game starts on an emulator, the device's Play services is compared with the version the game was
   built against (its manifest, else its own "Requires N but found M" log line). Too old, the run stops: on a kept

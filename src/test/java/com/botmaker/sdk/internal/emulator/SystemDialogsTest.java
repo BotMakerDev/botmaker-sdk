@@ -96,6 +96,40 @@ class SystemDialogsTest {
                 "  mFocusedApp=ActivityRecord{2001a57 u0 com.zjcs.android.us/com.leiting.unity.AppActivity t31}"));
     }
 
+    /** Stuck again right after the restart it ordered: the run stops instead of restarting it again. */
+    @Test
+    void aGameStuckAgainRightAfterItsRestartStopsTheRun() {
+        Count count = new Count();
+        hangThreeTimes(count, 0, Act.BACK_AND_RESTART);
+        count.restarted(30_000);
+        hangThreeTimes(count, 40_000, Act.STOP);
+    }
+
+    /** Stuck again only after CALM_MS: a restart helped for a while, so it is restarted again. */
+    @Test
+    void aGameStuckLongAfterItsRestartIsRestartedAgain() {
+        Count count = new Count();
+        hangThreeTimes(count, 0, Act.BACK_AND_RESTART);
+        count.restarted(30_000);
+        hangThreeTimes(count, 30_000 + SystemDialogs.CALM_MS, Act.BACK_AND_RESTART);
+    }
+
+    /** A restart it did not order (a walk home that failed) makes a hang after it no reason to stop. */
+    @Test
+    void aRestartItDidNotOrderStopsNothing() {
+        Count count = new Count();
+        count.restarted(0);
+        hangThreeTimes(count, 10_000, Act.BACK_AND_RESTART);
+    }
+
+    private static void hangThreeTimes(Count count, long from, Act last) {
+        assertEquals(Act.BACK, count.seen(HUNG, from));
+        count.answered();
+        assertEquals(Act.BACK, count.seen(HUNG, from + 6_000));
+        count.answered();
+        assertEquals(last, count.seen(HUNG, from + 12_000));
+    }
+
     /** A Wait that missed leaves one dialog up across looks: it counts once, and a minute of it restarts. */
     @Test
     void oneDialogStillUpCountsOnce() {
