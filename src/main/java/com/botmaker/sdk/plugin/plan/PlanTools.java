@@ -379,8 +379,14 @@ public final class PlanTools {
         }
         // By reference, Screens.X.field and Goals.Y: a run serves the goal only by its constant, and a value written out
         // in full is another goal (2026-11-29, GoogleSignIn's finishSignIn served nothing).
-        Do serving = Do.press(BotConstants.input(found.get(), press.input()))
+        Do pressing = Do.press(BotConstants.input(found.get(), press.input()))
                 .serves(BotConstants.goal(press.goal().strip()));
+        // An action rewritten keeps what press does not say (its needs, order, timing, checks); its input, goal and calls
+        // are the press's.
+        Do was = screen.get().actions().get(press.name());
+        Do serving = was == null ? pressing : new Do(pressing.input(), pressing.serves(), was.goalNeeds(),
+                was.conditionNeeds(), was.isFirst(), was.isLast(), was.over(), was.isOnSight(), was.every(), was.daily(),
+                was.isOnce(), was.until(), was.checks(), was.onFail(), was.takes(), null, null, null);
         // The bot's own CalledBot, which the host writes as its Bots constant.
         Do thenCalls = calls ? serving.then(called) : serving;
         Do action = answers ? thenCalls.ifShown(Words.of(words)).answeredBy(answering) : thenCalls;

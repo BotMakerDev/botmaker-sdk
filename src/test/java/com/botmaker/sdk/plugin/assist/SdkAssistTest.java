@@ -2708,6 +2708,12 @@ class SdkAssistTest {
         Do again = screen("LINK").actions().get("linkGoogle");
         assertEquals(1, again.conditionNeeds().size(), again.toString());
         assertEquals(ParamCheck.Test.IS_SET, ((ParamCheck) again.conditionNeeds().getFirst()).test());
+
+        // Pressed again under its name (2026-12-11, linkGoogleAccount lost its need so): what press does not say stays.
+        AgentReply pressed = plan("edit_plan", "action", "press", "screen", "LINK", "input", "google",
+                "name", "linkGoogle", "goal", "LINKED");
+        assertFalse(pressed.isRefused(), text(pressed));
+        assertEquals(1, screen("LINK").actions().get("linkGoogle").conditionNeeds().size(), "its need is kept");
     }
 
     // ── helpers ─────────────────────────────────────────────────────────────────────────────────────────
