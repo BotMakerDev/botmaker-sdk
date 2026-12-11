@@ -37,6 +37,19 @@ class ThenCallTest {
         int presses;
         int looks;
         boolean unreadable;
+        boolean unmet;
+        int backs;
+
+        @Override
+        public boolean leftUnmet(Do action) {
+            return unmet;
+        }
+
+        @Override
+        public boolean back() {
+            backs++;
+            return true;
+        }
 
         Game reads(String... lines) {
             reads.add(List.of(lines));
@@ -72,6 +85,28 @@ class ThenCallTest {
 
     private static Do linking() {
         return Do.press(click("link")).then(PICKER).ifShown(NO_CREDENTIALS).answeredBy(SIGN_IN);
+    }
+
+    /** The game's own goal decides, not another app's page: unmet after the press, answered and pressed again. */
+    @Test
+    void aGoalLeftUnmetIsAnsweredThePressMadeAgainAndThenItsCallRuns() {
+        Game game = new Game();
+        game.unmet = true;
+        List<String> called = new ArrayList<>();
+        Do linking = Do.press(click("link")).then(PICKER).ifUnmet().answeredBy(SIGN_IN);
+
+        Optional<String> failed = ThenCall.failed(linking, game, calls(called, new CallResult.Done()), WATCH);
+
+        assertTrue(failed.isEmpty(), "answered and done: " + failed);
+        assertEquals(List.of("sign-in", "picker"), called);
+        assertEquals(1, game.presses, "pressed once more after the answer");
+        assertEquals(1, game.backs, "walked back before the press again");
+
+        Game met = new Game();
+        List<String> calledMet = new ArrayList<>();
+        assertTrue(ThenCall.failed(linking, met, calls(calledMet, new CallResult.Done()), WATCH).isEmpty());
+        assertEquals(List.of("picker"), calledMet, "a met goal calls only the press's own bot");
+        assertEquals(0, met.presses);
     }
 
     @Test

@@ -180,8 +180,10 @@ public final class Navigate {
             ThenCall.Answering answering = ThenCall.Answering.of(new RunReach()::look, () -> {
                 last.set(pressed(action.input(), null));
                 return last.get().result() == Pressed.Result.DONE;
-            });
-            boolean failed = first.result() == Pressed.Result.DONE && ThenCall.failed(action, answering).isPresent();
+            }, name.get().screen());
+            boolean answerable = first.result() == Pressed.Result.DONE
+                    || first.result() == Pressed.Result.LEFT && action.answersUnmet();
+            boolean failed = answerable && ThenCall.failed(action, answering).isPresent();
             Pressed pressed = last.get();
             if (failed) {
                 records.done(key, false);

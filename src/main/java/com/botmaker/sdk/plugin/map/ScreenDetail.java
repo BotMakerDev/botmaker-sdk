@@ -62,6 +62,8 @@ final class ScreenDetail {
         if (action.then() != null) terms.add("then calls a bot");
         if (action.ifShown() != null) terms.add("if \"" + action.ifShown().text() + "\" shown, "
                 + (action.answeredBy() != null ? "calls a bot and presses again" : "calls no bot: answeredBy is missing"));
+        else if (action.isIfUnmet()) terms.add(action.answeredBy() != null
+                ? "if its goal stays unmet, calls a bot and presses again" : "ifUnmet calls no bot: answeredBy is missing");
         else if (action.answeredBy() != null) terms.add("answeredBy names a bot but no ifShown words");
         return "do " + field + ": " + String.join("; ", terms);
     }

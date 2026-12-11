@@ -100,7 +100,10 @@ public final class PlanTools {
                  @Describe(value = "words the game may show just after the press when it cannot go on, as it shows"
                          + " them: No credentials available; with ifShownCalls", optional = true) String ifShown,
                  @Describe(value = "a bot this one links, called when ifShown's words show; the input is then pressed"
-                         + " once more: BOTMAKER_GOOGLE_SIGN_IN", optional = true) String ifShownCalls)
+                         + " once more: BOTMAKER_GOOGLE_SIGN_IN", optional = true) String ifShownCalls,
+                 @Describe(value = "a bot this one links, called when the press leaves the goal unmet, read again on"
+                         + " the screen; the input is then pressed once more; instead of ifShown: BOTMAKER_GOOGLE_SIGN_IN",
+                         optional = true) String ifUnmetCalls)
             implements PlanEdit {
     }
 
@@ -361,9 +364,13 @@ public final class PlanTools {
             return NOT_WRITTEN + "give ifShown on one line, as the game shows it, up to " + ScreenEdits.LONGEST_WORDS
                     + " letters.";
         }
-        String answerBot = answers ? botName(press.ifShownCalls()) : null;
-        CalledBot answering = answers ? linked.get(answerBot) : null;
-        if (answers && answering == null) return unlinked(answerBot, linked);
+        boolean unmet = given(press.ifUnmetCalls());
+        if (answers && unmet) {
+            return NOT_WRITTEN + "ifShown and ifUnmetCalls do not go together: the game's words, or its goal unmet.";
+        }
+        String answerBot = answers ? botName(press.ifShownCalls()) : unmet ? botName(press.ifUnmetCalls()) : null;
+        CalledBot answering = answerBot == null ? null : linked.get(answerBot);
+        if (answerBot != null && answering == null) return unlinked(answerBot, linked);
         ScreenGraph graph = ScreenMapRead.read(services);
         Optional<String> found = find(graph, press.screen());
         Optional<MapScreen> screen = found.flatMap(graph::screen);
@@ -386,10 +393,11 @@ public final class PlanTools {
         Do was = screen.get().actions().get(press.name());
         Do serving = was == null ? pressing : new Do(pressing.input(), pressing.serves(), was.goalNeeds(),
                 was.conditionNeeds(), was.isFirst(), was.isLast(), was.over(), was.isOnSight(), was.every(), was.daily(),
-                was.isOnce(), was.until(), was.checks(), was.onFail(), was.takes(), null, null, null);
+                was.isOnce(), was.until(), was.checks(), was.onFail(), was.takes(), null, null, false, null);
         // The bot's own CalledBot, which the host writes as its Bots constant.
         Do thenCalls = calls ? serving.then(called) : serving;
-        Do action = answers ? thenCalls.ifShown(Words.of(words)).answeredBy(answering) : thenCalls;
+        Do action = answers ? thenCalls.ifShown(Words.of(words)).answeredBy(answering)
+                : unmet ? thenCalls.ifUnmet().answeredBy(answering) : thenCalls;
         // An action there already is rewritten; a new field is declared, last in the screen's class, since writeAction
         // rewrites only one there already. The words are a Texts constant first, which the action names.
         String answer = said(ScreenEdits.historyStep(services, (replaces ? "Change " : "Add ") + found.get() + "."
@@ -399,13 +407,14 @@ public final class PlanTools {
                                         : ScreenMapRead.addAction(values, found.get(), press.name(), action))),
                 press.screen() + "." + press.name() + " presses " + press.input() + ", serving Goals."
                         + press.goal().strip() + (answers ? "; if \"" + words + "\" shows, calling Bots." + answerBot
+                        + " and pressing again" : "") + (unmet ? "; if the goal stays unmet, calling Bots." + answerBot
                         + " and pressing again" : "") + (calls ? ", then calling Bots." + bot : "") + ".");
-        if (!(calls || answers) || answer.startsWith(NOT_WRITTEN)) return answer;
+        if (!(calls || answers || unmet) || answer.startsWith(NOT_WRITTEN)) return answer;
         // The host writes a bot only as a constant of calls/Bots.java: one that file lacks yet drops the call unsaid.
         Optional<Do> written = ScreenMapRead.read(services).screen(found.get())
                 .map(screenNow -> screenNow.actions().get(press.name()));
         boolean held = written.filter(w -> !calls || called.equals(w.then()))
-                .filter(w -> !answers || answering.equals(w.answeredBy())).isPresent();
+                .filter(w -> answerBot == null || answering.equals(w.answeredBy())).isPresent();
         return held ? answer : NOT_WRITTEN + press.screen() + "." + press.name() + " was written without its call:"
                 + " calls/Bots.java has no Bots." + (calls ? bot : answerBot)
                 + " yet. Compile the bot once, then press again.";
@@ -475,7 +484,7 @@ public final class PlanTools {
         kept.add(need);
         Do action = new Do(was.input(), was.serves(), was.goalNeeds(), kept, was.isFirst(), was.isLast(), was.over(),
                 was.isOnSight(), was.every(), was.daily(), was.isOnce(), was.until(), was.checks(), was.onFail(),
-                was.takes(), was.then(), was.ifShown(), was.answeredBy());
+                was.takes(), was.then(), was.ifShown(), was.isIfUnmet(), was.answeredBy());
         return said(ScreenEdits.historyStep(services, "Change " + found.get() + "." + field,
                         () -> ScreenMapRead.writeAction(values, found.get(), field, action)),
                 found.get() + "." + field + " waits until " + says + ".");

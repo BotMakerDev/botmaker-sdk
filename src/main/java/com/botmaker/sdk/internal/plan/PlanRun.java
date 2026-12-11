@@ -123,7 +123,7 @@ public final class PlanRun {
          */
         default Optional<String> call(Step step) {
             return ThenCall.failed(step.action(),
-                    ThenCall.Answering.of(this::frame, () -> press(step) == Pressed.Result.DONE));
+                    ThenCall.Answering.of(this::frame, () -> press(step) == Pressed.Result.DONE, step.screen()));
         }
 
         /** The game's picture now, which a press's words are looked for on; empty when none could be taken. */
@@ -789,10 +789,13 @@ public final class PlanRun {
                 // Planned work went on: the next time the plan is met, its screen gets its looks afresh.
                 endLooks = 0;
             }
-            if (result == Pressed.Result.DONE) {
+            // A press answered when its goal stays unmet is so wherever it led: another app's page is no failure yet.
+            if (result == Pressed.Result.DONE || result == Pressed.Result.LEFT && next.action().answersUnmet()) {
                 Optional<String> callFailed = game.call(next);
                 // The gap to the next press counts from the call's end: the called bot used the game till then.
-                if (next.action().then() != null || next.action().answers()) lastPress = records.clock().instant();
+                if (next.action().then() != null || next.action().answers() || next.action().answersUnmet()) {
+                    lastPress = records.clock().instant();
+                }
                 if (callFailed.isPresent()) {
                     callFailed(next, goal, callFailed.get(), pressed);
                     return;

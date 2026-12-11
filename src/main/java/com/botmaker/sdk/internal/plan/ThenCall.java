@@ -8,17 +8,26 @@ import com.botmaker.bot.calls.CalledBot;
 import com.botmaker.bot.calls.Calls;
 import com.botmaker.sdk.api.bot.Bot;
 import com.botmaker.sdk.api.console.Debug;
+import com.botmaker.sdk.api.plan.Goal;
+import com.botmaker.sdk.api.screens.Answer;
 import com.botmaker.sdk.api.screens.Do;
+import com.botmaker.sdk.api.screens.Navigate;
 import com.botmaker.sdk.api.text.TextResult;
 import com.botmaker.sdk.api.text.Words;
 import com.botmaker.sdk.internal.bot.Watchdog;
 import com.botmaker.sdk.internal.ocr.LineMatch;
+import com.botmaker.sdk.internal.params.RunFacts;
 import com.botmaker.sdk.internal.screens.Reach;
+import com.botmaker.sdk.internal.screens.ScreenGraph;
+import com.botmaker.sdk.internal.screens.ScreenMaps;
 import com.botmaker.sdk.internal.trace.Say;
 
 import java.awt.image.BufferedImage;
+import java.lang.reflect.Method;
 import java.time.Duration;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.Optional;
 import java.util.function.BooleanSupplier;
 import java.util.function.Function;
@@ -47,8 +56,29 @@ public final class ThenCall {
         /** Presses the action's input again where it was pressed; false when it could not be. */
         boolean pressAgain();
 
+        /**
+         * Whether the press left a goal {@code action} serves unmet: the run back on the screen it was pressed on, its
+         * goals' facts read again there, one says no. False when none could be read so.
+         */
+        default boolean leftUnmet(Do action) {
+            return false;
+        }
+
+        /** Back on the screen the action was pressed on, for its press once more; false when the walk failed. */
+        default boolean back() {
+            return true;
+        }
+
         /** An answering of these frames and this press again. */
         static Answering of(Supplier<Optional<BufferedImage>> frames, BooleanSupplier again) {
+            return of(frames, again, null);
+        }
+
+        /**
+         * An answering of these frames and this press again, made on {@code screen}, the map's constant, which a goal
+         * left unmet is read again on; null for none.
+         */
+        static Answering of(Supplier<Optional<BufferedImage>> frames, BooleanSupplier again, String screen) {
             return new Answering() {
                 @Override
                 public Optional<BufferedImage> frame() {
@@ -58,6 +88,16 @@ public final class ThenCall {
                 @Override
                 public boolean pressAgain() {
                     return again.getAsBoolean();
+                }
+
+                @Override
+                public boolean leftUnmet(Do action) {
+                    return screen != null && back() && ThenCall.unmet(action, screen);
+                }
+
+                @Override
+                public boolean back() {
+                    return screen == null || walkedBack(screen);
                 }
             };
         }
@@ -92,6 +132,15 @@ public final class ThenCall {
             if (shown(action.ifShown(), answering, watch)) {
                 return said("\"" + action.ifShown().text() + "\" shown again after " + answer.artifactId());
             }
+        } else if (action.answersUnmet() && answering.leftUnmet(action)) {
+            CalledBot answer = action.answeredBy();
+            Say.info(action.input().label() + " left its goal unmet: calling " + answer.artifactId() + ".");
+            Optional<String> unanswered = called(answer, calls);
+            if (unanswered.isPresent()) return unanswered;
+            // The called bot had the game: back where the press was made before it is made once more. Once per press.
+            if (!answering.back() || !answering.pressAgain()) {
+                return said(action.input().label() + " could not be pressed again after " + answer.artifactId());
+            }
         }
         return action.then() == null ? Optional.empty() : called(action.then(), calls);
     }
@@ -124,6 +173,22 @@ public final class ThenCall {
             Debug.log("A frame watched for a press's words did not read: " + e.getMessage());
             return Optional.empty();
         }
+    }
+
+    /** Whether the game shows {@code screen} again, walked to by the map; said when it could not be. */
+    static boolean walkedBack(String screen) {
+        ScreenGraph map = ScreenMaps.installed();
+        if (map.instance(screen).map(Navigate::to).orElse(false)) return true;
+        Say.warn("The run could not walk back to " + map.shown(screen) + " after a press there.");
+        return false;
+    }
+
+    /** Whether a goal {@code action} serves says no, its facts read again on {@code screen}, which the game shows. */
+    static boolean unmet(Do action, String screen) {
+        Set<Method> facts = new LinkedHashSet<>();
+        action.serves().forEach(goal -> facts.addAll(FactsRead.of(goal)));
+        RunFacts.readAgain(screen, facts);
+        return action.serves().stream().anyMatch(goal -> goal instanceof Goal.Of of && of.answer() == Answer.NO);
     }
 
     /** {@code bot} called and waited for: empty when it ended done, else why not. */
