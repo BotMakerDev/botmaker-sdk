@@ -258,8 +258,10 @@ public record Do(Input input, List<Goal> serves, List<Goal> goalNeeds, List<Cond
                 new Ranked(order, List.of(new Way(Objects.requireNonNull(constant, "constant"), input))));
     }
 
-    /** One more of {@link #pressFirst}'s ways: {@code input}, pressed when it comes first of those shown. */
-    @Link
+    /**
+     * One more of {@link #pressFirst}'s ways: {@code input}, pressed when it comes first of those shown. Not
+     * {@code @Link}: the declared reader takes one argument a link, and the build's recorded chains read it instead.
+     */
     public Do or(Enum<?> constant, Input input) {
         if (ranked == null) throw new IllegalStateException("Do.or follows Do.pressFirst.");
         List<Way> ways = new ArrayList<>(ranked.ways());
