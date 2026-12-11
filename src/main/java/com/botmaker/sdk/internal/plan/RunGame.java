@@ -11,6 +11,7 @@ import com.botmaker.sdk.api.bot.BotSettings;
 import com.botmaker.sdk.api.console.Debug;
 import com.botmaker.sdk.api.plan.Goal;
 import com.botmaker.sdk.api.plan.Plan;
+import com.botmaker.sdk.api.screens.Do;
 import com.botmaker.sdk.api.screens.Element;
 import com.botmaker.sdk.api.screens.Input;
 import com.botmaker.sdk.api.screens.Navigate;
@@ -148,16 +149,17 @@ public final class RunGame implements PlanRun.Game {
      */
     @Override
     public Pressed.Result press(Step step) {
-        return press(step.screen(), inputField(map, step));
+        return press(step.screen(), inputField(map, step), step.action());
     }
 
-    /** {@link #press(Step)} of {@code screen}'s input {@code field}. */
-    private Pressed.Result press(String screen, String field) {
+    /** {@link #press(Step)} of {@code screen}'s input {@code field}, or of the way a ranked {@code action} picks. */
+    private Pressed.Result press(String screen, String field, Do action) {
         RunReach reach = new RunReach();
         // Its own record is the run's to write, once the facts it changed are read again.
         ScreenWalk walk = new ScreenWalk(map, reach, ScreenWalk.STEP_MS, null).uncovering();
         // The plan chose this action for a goal it serves: an input never for exploring is pressed too.
-        ScreenWalk.Press press = walk.pressChosen(screen, field);
+        ScreenWalk.Press press = action != null && action.ranked() != null ? walk.pressFirst(screen, action)
+                : walk.pressChosen(screen, field);
         if (press.result() != Pressed.Result.DONE) Debug.log(press.why());
         String at = press.at();
         if (at == null) {
@@ -181,7 +183,7 @@ public final class RunGame implements PlanRun.Game {
             Debug.log(map.shown(screen) + " holds no input its resend names: nothing pressed.");
             return Pressed.Result.ABSENT;
         }
-        return press(screen, field.get());
+        return press(screen, field.get(), null);
     }
 
     @Override

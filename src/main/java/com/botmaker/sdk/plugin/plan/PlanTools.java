@@ -393,7 +393,8 @@ public final class PlanTools {
         Do was = screen.get().actions().get(press.name());
         Do serving = was == null ? pressing : new Do(pressing.input(), pressing.serves(), was.goalNeeds(),
                 was.conditionNeeds(), was.isFirst(), was.isLast(), was.over(), was.isOnSight(), was.every(), was.daily(),
-                was.isOnce(), was.until(), was.checks(), was.onFail(), was.takes(), null, null, false, null);
+                was.isOnce(), was.until(), was.checks(), was.onFail(), was.takes(), null, null, false, null,
+                pressing.ranked());
         // The bot's own CalledBot, which the host writes as its Bots constant.
         Do thenCalls = calls ? serving.then(called) : serving;
         Do action = answers ? thenCalls.ifShown(Words.of(words)).answeredBy(answering)
@@ -484,7 +485,7 @@ public final class PlanTools {
         kept.add(need);
         Do action = new Do(was.input(), was.serves(), was.goalNeeds(), kept, was.isFirst(), was.isLast(), was.over(),
                 was.isOnSight(), was.every(), was.daily(), was.isOnce(), was.until(), was.checks(), was.onFail(),
-                was.takes(), was.then(), was.ifShown(), was.isIfUnmet(), was.answeredBy());
+                was.takes(), was.then(), was.ifShown(), was.isIfUnmet(), was.answeredBy(), was.ranked());
         return said(ScreenEdits.historyStep(services, "Change " + found.get() + "." + field,
                         () -> ScreenMapRead.writeAction(values, found.get(), field, action)),
                 found.get() + "." + field + " waits until " + says + ".");

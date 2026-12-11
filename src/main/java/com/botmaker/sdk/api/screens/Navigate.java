@@ -173,12 +173,12 @@ public final class Navigate {
         // The walk there leaves it alone though it is done on sight: one press, this one.
         boolean mine = records.start(action);
         try {
-            Pressed first = pressed(action.input(), null);
+            Pressed first = pressedAction(action, name.get().screen());
             String key = DoneRecords.key(name.get().screen(), name.get().field());
             // Its words answered, the input is pressed once more as this press was, and that press is the one answered.
             AtomicReference<Pressed> last = new AtomicReference<>(first);
             ThenCall.Answering answering = ThenCall.Answering.of(new RunReach()::look, () -> {
-                last.set(pressed(action.input(), null));
+                last.set(pressedAction(action, name.get().screen()));
                 return last.get().result() == Pressed.Result.DONE;
             }, name.get().screen());
             boolean answerable = first.result() == Pressed.Result.DONE
@@ -227,6 +227,22 @@ public final class Navigate {
 
     private static Pressed pressed(Input input, Pick pick) {
         return pressed(input, pick, null);
+    }
+
+    /**
+     * {@code action}'s press on {@code constant}, its screen: a {@link Do#pressFirst ranked} one presses, once there,
+     * the first of its ways the screen shows, in its parameter's order.
+     */
+    private static Pressed pressedAction(Do action, String constant) {
+        if (action.ranked() == null) return pressed(action.input(), null);
+        ScreenGraph map = ScreenMaps.installed();
+        if (!to(map.instance(constant).orElse(null))) return new Pressed(Pressed.Result.NOT_NOW, null, 0);
+        ScreenWalk.Press press = new ScreenWalk(map, new RunReach(), ScreenWalk.STEP_MS, null)
+                .pressFirst(constant, action);
+        if (press.at() != null) tell(map, press.at());
+        if (press.result() != Pressed.Result.DONE) Debug.log(press.why());
+        return new Pressed(press.result(), press.at() == null ? null : map.instance(press.at()).orElse(null),
+                press.times(), press.state());
     }
 
     private static Pressed pressed(Input input, Pick pick, Words typed) {

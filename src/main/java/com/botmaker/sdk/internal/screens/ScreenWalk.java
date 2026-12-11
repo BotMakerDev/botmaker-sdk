@@ -25,6 +25,7 @@ import com.botmaker.sdk.api.signin.Typed;
 import com.botmaker.sdk.api.text.Words;
 import com.botmaker.sdk.api.vision.ImageTemplate;
 import com.botmaker.sdk.internal.plan.DoneRecords;
+import com.botmaker.sdk.internal.plan.Ranks;
 import com.botmaker.sdk.internal.plan.Readiness;
 import com.botmaker.sdk.internal.plan.ThenCall;
 import com.botmaker.sdk.internal.trace.Say;
@@ -666,7 +667,9 @@ public final class ScreenWalk {
             Do action = field.getValue();
             if (!action.isOnSight()) continue;
             // As a press takes it: what its strip or tree says of it counts.
-            Optional<Input> held = graph.keyOn(at, action.input()).flatMap(screen::effective);
+            Optional<Input> chosen = action.ranked() == null ? Optional.of(action.input())
+                    : reach.look().flatMap(f -> rankedShown(screen, action, f)).map(Do.Way::input);
+            Optional<Input> held = chosen.flatMap(c -> graph.keyOn(at, c)).flatMap(screen::effective);
             if (held.isEmpty() || Input.buttonOf(held.get()) instanceof Button typed && typed.isTyped()) continue;
             Input input = held.get();
             String key = DoneRecords.key(at, field.getKey());
@@ -770,6 +773,41 @@ public final class ScreenWalk {
      */
     public Press pressChosen(String constant, String field) {
         return press(constant, PartKey.own(field), null, null, true);
+    }
+
+    /**
+     * {@link #pressChosen} of a {@link Do#pressFirst ranked} action on {@code constant}, the game showing it: the first
+     * of its ways, in the order its parameter gives now, whose input the screen shows. {@code ABSENT} when none shows.
+     */
+    public Press pressFirst(String constant, Do action) {
+        MapScreen screen = graph.screens().get(constant);
+        String name = graph.shown(constant);
+        if (screen == null) return new Press(Pressed.Result.ABSENT, constant, 0, name + " is not in the map.");
+        Optional<BufferedImage> frame = closePopups(reach.look());
+        if (frame.isEmpty()) return new Press(Pressed.Result.ABSENT, constant, 0, "The screen could not be captured.");
+        Optional<Do.Way> way = rankedShown(screen, action, frame.get());
+        if (way.isEmpty()) {
+            return new Press(Pressed.Result.ABSENT, constant, 0, name + " shows none of the ways its order ranks: "
+                    + Ranks.inOrder(reach.valueOf(action.ranked().order()), action.ranked().ways()).stream()
+                    .map(w -> w.constant().name()).toList() + ".");
+        }
+        String field = screen.fieldOf(way.get().input()).orElseThrow();
+        Debug.log(name + " shows " + way.get().constant().name() + " first of the ways its order ranks: " + field
+                + " pressed.");
+        return pressChosen(constant, field);
+    }
+
+    /** {@code action}'s first way, in its parameter's order, whose input {@code screen} shows on {@code frame}. */
+    private Optional<Do.Way> rankedShown(MapScreen screen, Do action, BufferedImage frame) {
+        for (Do.Way way : Ranks.inOrder(reach.valueOf(action.ranked().order()), action.ranked().ways())) {
+            Optional<Input> input = screen.fieldOf(way.input()).flatMap(f -> screen.effective(PartKey.own(f)));
+            if (input.isEmpty()) continue;
+            if (!(Input.buttonOf(input.get()) instanceof Button button)
+                    || reach.seen(button, screen.stripOf(input.get()).orElse(null), null, frame).isPresent()) {
+                return Optional.of(way);
+            }
+        }
+        return Optional.empty();
     }
 
     private Press press(String constant, PartKey field, Pick pick, Words typed, boolean chosen) {

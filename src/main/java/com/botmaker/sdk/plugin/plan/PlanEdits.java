@@ -151,7 +151,7 @@ public final class PlanEdits {
         return new Do(action.input(), action.serves(), action.goalNeeds(), action.conditionNeeds(), mark == Mark.FIRST,
                 mark == Mark.LAST, action.over(), action.isOnSight(), action.every(), action.daily(), action.isOnce(),
                 action.until(), action.checks(), action.onFail(), action.takes(), action.then(), action.ifShown(),
-                action.isIfUnmet(), action.answeredBy());
+                action.isIfUnmet(), action.answeredBy(), action.ranked());
     }
 
     /**

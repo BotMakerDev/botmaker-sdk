@@ -19,6 +19,11 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **`Do.pressFirst`: the first of several ways the screen shows, in a parameter's order** (2026-12-11):
+  `Do.pressFirst(Running::twoStepWays, TwoStepWay.TAP_YES, tapYes).or(TwoStepWay.SMS_CODE, smsCode)` presses, once
+  on its screen, the first way the user's list ranks that the screen shows; a way the list leaves out is never pressed,
+  and none shown presses nothing. For a page whose choices differ by account, such as Google's two-step list.
+
 - **A new run tries a step an earlier run failed at once** (2026-12-11): the earlier failure holds nothing back, no
   wait for its retry, so a map fixed between two runs is tried as soon as the run gets there.
 

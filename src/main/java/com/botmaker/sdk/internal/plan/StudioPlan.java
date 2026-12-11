@@ -68,15 +68,22 @@ public record StudioPlan(Plan plan, ScreenGraph map, Map<Goal, String> names) {
 
     private static Do resolve(Do action, ScreenGraph map, Map<String, Goal> goals,
                               Map<String, Map<String, Do>> actions) {
-        BotConstants.InputName pressed = BotConstants.inputName(action.input());
-        Input input = pressed == null ? action.input()
-                : map.input(pressed.screen(), pressed.field()).orElse(action.input());
+        Input input = mapped(action.input(), map);
+        Do.Ranked ranked = action.ranked() == null ? null : new Do.Ranked(action.ranked().order(),
+                action.ranked().ways().stream().map(way -> new Do.Way(way.constant(), mapped(way.input(), map)))
+                        .toList());
         return new Do(input, action.serves().stream().map(goal -> goal(goal, goals, null)).toList(),
                 action.goalNeeds().stream().map(goal -> goal(goal, goals, null)).toList(), action.conditionNeeds(),
                 action.isFirst(), action.isLast(), action.over().stream().map(over -> lazily(over, actions)).toList(),
                 action.isOnSight(), action.every(), action.daily(), action.isOnce(), action.until(), action.checks(),
                 action.onFail(), action.takes(), action.then(), action.ifShown(), action.isIfUnmet(),
-                action.answeredBy());
+                action.answeredBy(), ranked);
+    }
+
+    /** {@code input} as the map holds it, by its name; as it is when it has none. */
+    private static Input mapped(Input input, ScreenGraph map) {
+        BotConstants.InputName pressed = BotConstants.inputName(input);
+        return pressed == null ? input : map.input(pressed.screen(), pressed.field()).orElse(input);
     }
 
     /** The bot's goal a reference names, else the goal itself; noted by its name when {@code names} is given. */
