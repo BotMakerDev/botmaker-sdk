@@ -12,6 +12,7 @@ import com.botmaker.shared.emulator.SystemDialog.Shown;
 import org.junit.jupiter.api.Test;
 
 import java.util.Optional;
+import java.util.OptionalLong;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
@@ -58,6 +59,41 @@ class SystemDialogsTest {
         assertEquals(Act.BACK, count.seen(HUNG, 6_000));
         count.answered();
         assertEquals(Act.BACK_AND_RESTART, count.seen(HUNG, 12_000));
+    }
+
+    /** A game that works under its dialogs is waited on, past the three times, until it has worked three minutes. */
+    @Test
+    void aGameThatWorksIsWaitedOnUntilItHasWorkedTooLong() {
+        Count count = new Count();
+        for (long at = 0; at < SystemDialogs.WORKING_MS; at += 6_000) {
+            assertEquals(Act.BACK, count.seen(HUNG, at, true));
+            count.answered();
+        }
+        assertEquals(Act.BACK_AND_RESTART, count.seen(HUNG, SystemDialogs.WORKING_MS, true));
+    }
+
+    /** Dialogs while it worked count for nothing once it stops: three idle ones restart it. */
+    @Test
+    void workingDialogsCountNothingTowardTheThree() {
+        Count count = new Count();
+        assertEquals(Act.BACK, count.seen(HUNG, 0, true));
+        count.answered();
+        assertEquals(Act.BACK, count.seen(HUNG, 6_000, true));
+        count.answered();
+        assertEquals(Act.BACK, count.seen(HUNG, 12_000, false));
+        count.answered();
+        assertEquals(Act.BACK, count.seen(HUNG, 18_000, false));
+        count.answered();
+        assertEquals(Act.BACK_AND_RESTART, count.seen(HUNG, 24_000, false));
+    }
+
+    @Test
+    void theGamesCpuTimeIsReadFromItsStatAndItsFocus() {
+        String stat = "7871 (zjcs android) S 366 366 0 0 -1 4194624 595569 10079 83 11 17412 2857 8 30 10 -10";
+        assertEquals(17412 + 2857, GameCpu.ticks(stat).getAsLong(), "a name with a space");
+        assertEquals(OptionalLong.empty(), GameCpu.ticks("cat: /proc//stat: No such file"));
+        assertEquals(Optional.of("com.zjcs.android.us"), GameCpu.focusedApp(
+                "  mFocusedApp=ActivityRecord{2001a57 u0 com.zjcs.android.us/com.leiting.unity.AppActivity t31}"));
     }
 
     /** A Wait that missed leaves one dialog up across looks: it counts once, and a minute of it restarts. */

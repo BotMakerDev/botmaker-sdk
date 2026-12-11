@@ -39,6 +39,10 @@ public final class SystemDialogs {
     static final long HUNG_MS = 60_000;
     /** How long without "isn't responding" before its count starts again. */
     static final long CALM_MS = 120_000;
+    /** How long a game that keeps working under "isn't responding" is waited on before it is restarted all the same. */
+    static final long WORKING_MS = 180_000;
+    /** The share of one core a game uses for it to count as working, not stuck: 20% of the clock's 100 ticks a second. */
+    static final long WORKING_TICKS = 20;
     private static final int KEYCODE_BACK = 4;
 
     /** What a look at the focus asks for. */
@@ -55,14 +59,42 @@ public final class SystemDialogs {
         /** Whether the last look found the game's "isn't responding" up. */
         private boolean up;
 
+        /** Since when the game has been found working under its "isn't responding", or {@link #NOT_WORKING}. */
+        private long workingSince = NOT_WORKING;
+        private static final long NOT_WORKING = -1;
+
         synchronized Act seen(Optional<Shown> shown, long now) {
+            return seen(shown, now, false);
+        }
+
+        /**
+         * {@code working}: whether the game used the CPU just now, so it is busy rather than stuck. A game that loads
+         * on its main thread holds every touch past Android's five seconds (Sword x Staff under ARM translation,
+         * 2026-12-11): its dialog is waited on and counts toward no restart, until it has worked for
+         * {@value #WORKING_MS} ms.
+         */
+        synchronized Act seen(Optional<Shown> shown, long now, boolean working) {
             boolean hung = shown.isPresent() && shown.get().theApps()
                     && shown.get().dialog() == SystemDialog.NOT_RESPONDING;
             boolean wasUp = up;
             up = hung;
             if (shown.isEmpty()) {
-                if (now - last > CALM_MS) times = 0;
+                if (now - last > CALM_MS) {
+                    times = 0;
+                    workingSince = NOT_WORKING;
+                }
                 return Act.NOTHING;
+            }
+            if (hung && working) {
+                if (workingSince == NOT_WORKING) workingSince = now;
+                last = now;
+                if (now - workingSince < WORKING_MS) return Act.BACK;
+                times = 0;
+                workingSince = NOT_WORKING;
+                up = false;
+                return Act.BACK_AND_RESTART;
+            } else if (hung) {
+                workingSince = NOT_WORKING;
             }
             // Another app's dialog is closed and says nothing about the game.
             if (!shown.get().theApps()) return Act.BACK;
@@ -185,10 +217,13 @@ public final class SystemDialogs {
     /** Answers the dialog up, if any: whether there was one. */
     private static boolean answer(Emulator emu, Supplier<Optional<UiTree>> wholeTree) {
         Optional<Shown> shown = emu.device().systemDialog();
-        Act act = COUNT.seen(shown, System.currentTimeMillis());
+        boolean working = shown.filter(s -> s.theApps() && s.dialog() == SystemDialog.NOT_RESPONDING).isPresent()
+                && GameCpu.working(emu.device());
+        Act act = COUNT.seen(shown, System.currentTimeMillis(), working);
         if (act == Act.NOTHING) return false;
         SystemDialog dialog = shown.get().dialog();
-        String said = "Android says " + (shown.get().theApps() ? "the game " : "another app ") + dialog.said();
+        String said = "Android says " + (shown.get().theApps() ? "the game " : "another app ") + dialog.said()
+                + (working ? " while it works" : "");
         // Its button, read off the tree; Back only when the tree cannot be read (it leaves an ANR up). Pressed beside
         // the held shell, which an input to the hung game may still hold.
         Optional<Point> answer = wholeTree.get().flatMap(dialog::answerIn);
