@@ -4,6 +4,8 @@
 package com.botmaker.sdk.plugin.types;
 
 import com.botmaker.bot.chains.Chains;
+import com.botmaker.bot.params.Params;
+import com.botmaker.java.grammar.chains.EnumStandIns;
 import com.botmaker.java.grammar.BotNames;
 import com.botmaker.java.grammar.JavaValue;
 import com.botmaker.java.grammar.SourceNode;
@@ -64,6 +66,10 @@ class ChainedTypesTest {
         public Optional<JavaValue> spell(Object value) {
             if (OK.equals(value)) return JavaValue.parse("Pictures.OK");
             if (value instanceof TwoStepWay way) return JavaValue.parse("TwoStepWay." + way.name());
+            // A plugin's stand-in, named by the simple name only, as the core's lookup spells it.
+            if (value instanceof Enum<?> way && way.getDeclaringClass().getName().equals("TwoStepWay")) {
+                return JavaValue.parse("TwoStepWay." + way.name());
+            }
             if (value instanceof Goal goal) {
                 return BotConstants.goalName(goal).flatMap(name -> JavaValue.parse("Goals." + name));
             }
@@ -123,5 +129,22 @@ class ChainedTypesTest {
         String java = SCREENS + "Do.pressFirst(Running::twoStepWays, TwoStepWay.TAP_YES, Screens.SIGN_IN.tapYes)"
                 + ".or(TwoStepWay.SMS_CODE, Screens.SIGN_IN.sms)";
         assertEquals(java, ChainedTypesTest.<Do>edited(Do.class, java, UnaryOperator.identity()));
+    }
+
+    /** edit_plan's firstOf: ways built from stand-ins, the enum by its simple name, written whole with the goal. */
+    @Test
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    void pressFirstOfStandInsWrittenWhole() {
+        List<String> names = List.of("TAP_YES", "SMS_CODE");
+        Enum<?> yes = EnumStandIns.of("TwoStepWay", names, "TAP_YES").orElseThrow();
+        Enum<?> sms = EnumStandIns.of("TwoStepWay", names, "SMS_CODE").orElseThrow();
+        Do ranked = Do.pressFirst((Params.Of) ScreenTypes.parameterReference("SignIn::twoStepWays"), (Enum) yes,
+                        BotConstants.input("SIGN_IN", "tapYes"))
+                .or((Enum) sms, BotConstants.input("SIGN_IN", "sms"))
+                .serves(BotConstants.goal("SIGNED_IN"));
+
+        assertEquals("Do.pressFirst(SignIn::twoStepWays, TwoStepWay.TAP_YES, Screens.SIGN_IN.tapYes)"
+                        + ".or(TwoStepWay.SMS_CODE, Screens.SIGN_IN.sms).serves(Goals.SIGNED_IN)",
+                GRAMMAR.write(Do.class, ranked, NAMES).orElseThrow().source());
     }
 }
