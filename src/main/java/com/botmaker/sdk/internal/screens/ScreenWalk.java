@@ -792,7 +792,7 @@ public final class ScreenWalk {
         Optional<Do.Way> way = rankedShown(screen, action, frame.get());
         if (way.isEmpty()) {
             return new Press(Pressed.Result.ABSENT, constant, 0, name + " shows none of the ways its order ranks: "
-                    + Ranks.before(reach.valueOf(action.ranked().order()), action.ranked()).stream()
+                    + Ranks.before(SpentWays.unspent(reach.valueOf(action.ranked().order())), action.ranked()).stream()
                     .map(w -> w.constant().name()).toList() + ".");
         }
         String field = screen.fieldOf(way.get().input()).orElseThrow();
@@ -805,14 +805,15 @@ public final class ScreenWalk {
 
     /** {@code action}'s first way, in its parameter's order, whose input {@code screen} shows on {@code frame}. */
     private Optional<Do.Way> rankedShown(MapScreen screen, Do action, BufferedImage frame) {
-        // A way that is the screen itself, ranked above the rest, leaves it to its user: nothing ranked after it.
-        for (Do.Way way : Ranks.before(reach.valueOf(action.ranked().order()), action.ranked())) {
-            // A way the game said it cannot use now is spent for the run: the next one is taken.
-            if (SpentWays.spent(way.constant())) continue;
+        // A way that is the screen itself, ranked above the rest, leaves it to its user: nothing ranked after it. A way
+        // the game said it cannot use now is spent for the run, a stay too: the next one is taken.
+        for (Do.Way way : Ranks.before(SpentWays.unspent(reach.valueOf(action.ranked().order())), action.ranked())) {
             Optional<Input> input = screen.fieldOf(way.input()).flatMap(f -> screen.effective(PartKey.own(f)));
             if (input.isEmpty()) continue;
+            // Shown greyed (Google's "Unavailable because of too many attempts" row), it is no way now.
             if (!(Input.buttonOf(input.get()) instanceof Button button)
-                    || reach.seen(button, screen.stripOf(input.get()).orElse(null), null, frame).isPresent()) {
+                    || reach.seen(button, screen.stripOf(input.get()).orElse(null), null, frame)
+                    .filter(seen -> !seen.state().blocks()).isPresent()) {
                 return Optional.of(way);
             }
         }

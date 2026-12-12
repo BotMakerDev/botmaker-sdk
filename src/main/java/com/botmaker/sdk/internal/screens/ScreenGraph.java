@@ -1214,7 +1214,8 @@ public final class ScreenGraph {
         for (Input input : named) ids.addAll(pictureIds(input));
         // The pictures its areas are measured from: words it is told by, its readouts.
         for (Caption text : screen.texts()) {
-            if (!text.in().isOfFrame()) ids.add(text.in().anchor().id());
+            // Read nowhere, or in a box of the frame: measured from no picture.
+            if (text.in() != null && !text.in().isOfFrame()) ids.add(text.in().anchor().id());
         }
         for (Readout readout : screen.readouts().values()) {
             // An element's is measured from none, a frame's box from the frame.
@@ -1263,7 +1264,7 @@ public final class ScreenGraph {
             ids.add(button.drag().into().anchor().id());
         }
         if (Input.buttonOf(input) instanceof Button text && text.by() instanceof Finder.Words(Caption caption)
-                && !caption.in().isOfFrame()) {
+                && caption.in() != null && !caption.in().isOfFrame()) {
             ids.add(caption.in().anchor().id());
         }
         if (input instanceof Strip strip) for (ImageTemplate member : strip.members()) ids.add(member.id());

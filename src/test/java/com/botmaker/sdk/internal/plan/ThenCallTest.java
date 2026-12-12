@@ -158,6 +158,11 @@ class ThenCallTest {
             assertTrue(failed.orElseThrow().contains("SMS_CODE is spent"), failed.toString());
             assertTrue(SpentWays.spent(RanksTest.Way.SMS_CODE));
             assertFalse(SpentWays.spent(RanksTest.Way.BACKUP_CODE));
+            Do leaving = Do.pressFirst(RanksTest.Running::ways, RanksTest.Way.BACKUP_CODE, click("another"))
+                    .staysFor(RanksTest.Way.SMS_CODE);
+            assertEquals(List.of(RanksTest.Way.BACKUP_CODE), Ranks.before(SpentWays.unspent(
+                            List.of(RanksTest.Way.SMS_CODE, RanksTest.Way.BACKUP_CODE)), leaving.ranked()).stream()
+                    .map(Do.Way::constant).toList(), "a spent stay cuts nothing");
             assertEquals(0, locked.presses, "nothing pressed again");
             assertThrows(IllegalStateException.class, () -> Do.press(click("sms")).spentIf(NO_CREDENTIALS));
         } finally {
