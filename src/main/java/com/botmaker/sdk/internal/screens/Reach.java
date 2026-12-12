@@ -3,6 +3,7 @@
 
 package com.botmaker.sdk.internal.screens;
 
+import com.botmaker.java.grammar.chains.StandIns;
 import com.botmaker.sdk.api.bot.BotSettings;
 import com.botmaker.sdk.api.console.Debug;
 import com.botmaker.sdk.api.signin.Typed;
@@ -1106,7 +1107,7 @@ public interface Reach {
     default boolean perform(Input input, Strip strip, Scrolling area, Pick pick, BufferedImage frame) {
         return switch (input) {
             case Custom custom -> {
-                if (custom.method() == null || custom.method() instanceof NamedMethod) yield false;
+                if (custom.method() == null || StandIns.source(custom.method()).isPresent()) yield false;
                 custom.method().run();
                 yield true;
             }

@@ -3,6 +3,7 @@
 
 package com.botmaker.sdk.plugin.assist;
 
+import com.botmaker.java.grammar.chains.StandIns;
 import com.botmaker.plugin.api.assist.AgentContext;
 import com.botmaker.plugin.api.assist.AgentReply;
 import com.botmaker.plugin.api.source.RunParameter;
@@ -28,7 +29,6 @@ import com.botmaker.sdk.internal.screens.ElementMatch;
 import com.botmaker.sdk.internal.screens.FrameTree;
 import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.Reach;
-import com.botmaker.sdk.internal.screens.RowShapes;
 import com.botmaker.sdk.internal.screens.RunReach;
 import com.botmaker.sdk.internal.screens.ShadeFit;
 import com.botmaker.sdk.plugin.pictures.FrameCut;
@@ -103,8 +103,9 @@ record ToolReach(AgentContext context, Path resources, double confidence, Hands 
      */
     @Override
     public Object valueOf(Params.Of<?, ?> parameter) {
-        if (!(parameter instanceof RowShapes.Named named)) return Reach.super.valueOf(parameter);
-        String[] reference = named.source().strip().split("::");
+        Optional<String> named = StandIns.source(parameter);
+        if (named.isEmpty()) return Reach.super.valueOf(parameter);
+        String[] reference = named.get().strip().split("::");
         if (reference.length != 2) return null;
         String group = reference[0].substring(reference[0].lastIndexOf('.') + 1);
         return FxCall.call(() -> context.services().pluginValues().runParameters().stream()

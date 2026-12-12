@@ -809,7 +809,7 @@ final class MapEdits {
     static Scrolling held(boolean tree, GroupScroll scroll, int notches, List<ImageTemplate> members) {
         Scroll by = scroll == GroupScroll.DRAG ? Scroll.drag(Order.NORTH, 300, Duration.ofMillis(400))
                 : Scroll.wheel(notches);
-        Scrolling area = Scrolling.of(Area.ofFrame(0, 0, 1, 1), by).holding(members);
+        Scrolling area = Scrolling.of(Area.ofFrame(0, 0, 1, 1), by).members(members);
         return tree ? area.axes(Axes.BOTH) : area;
     }
 

@@ -4,6 +4,7 @@
 package com.botmaker.sdk.internal.screens;
 
 import com.botmaker.bot.calls.Ending;
+import com.botmaker.java.grammar.chains.StandIns;
 import com.botmaker.sdk.api.geometry.Rect;
 import com.botmaker.sdk.api.input.Key;
 import com.botmaker.bot.params.Params;
@@ -90,8 +91,7 @@ public final class ParamTyping {
      * {@code 2026-12-06-tool-walks-and-rests-design.md}, the walk entry). Empty in a run, and for a field typing none.
      */
     public static Optional<String> onlyARunTypes(Button button) {
-        return button.typedParameter() instanceof RowShapes.Named named ? Optional.of(named.source())
-                : Optional.empty();
+        return StandIns.source(button.typedParameter());
     }
 
     /**

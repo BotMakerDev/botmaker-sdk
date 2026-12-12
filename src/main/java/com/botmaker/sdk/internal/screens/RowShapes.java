@@ -3,6 +3,7 @@
 
 package com.botmaker.sdk.internal.screens;
 
+import com.botmaker.java.grammar.chains.StandIns;
 import com.botmaker.sdk.api.screens.ShapeField;
 import com.botmaker.sdk.api.screens.Readout;
 import com.botmaker.sdk.internal.vision.DigitReader;
@@ -33,16 +34,8 @@ public final class RowShapes {
     private RowShapes() {}
 
     /**
-     * An accessor known by the text it is written as, {@code Shapes.RecentApp::name}: the plugin's, which reads the
-     * bot's map without loading the bot's records (2026-11-27). Its rows are {@link Row}s.
-     */
-    public interface Named {
-        /** The accessor as written, {@code Shapes.RecentApp::name}. */
-        String source();
-    }
-
-    /**
-     * One record component a field names: the record (null for a {@link Named} accessor, whose record is not loaded),
+     * One record component a field names: the record (null for a named accessor, the reader's stand-in of
+     * {@code Shapes.RecentApp::name} when the plugin reads the bot's map without loading its records, 2026-11-27),
      * the component's name and the record's simple name.
      */
     public record Component(Class<?> shape, String name, String shapeName) {
@@ -55,7 +48,7 @@ public final class RowShapes {
     }
 
     /**
-     * A row read without its record, by a {@link Named} accessor: the record's simple name and each component read,
+     * A row read without its record, by a named accessor: the record's simple name and each component read,
      * in the fields' order; a text component is its text, blank when unread, a nested one its rows.
      */
     public record Row(String shape, Map<String, Object> values) {
@@ -95,8 +88,7 @@ public final class RowShapes {
      * @throws IllegalArgumentException when it is no method reference to a record's component
      */
     public static Component componentOf(ShapeField.Accessor<?, ?> accessor) {
-        if (accessor instanceof Named named) {
-            String source = named.source();
+        if (StandIns.source(accessor).orElse(null) instanceof String source) {
             int split = source.indexOf("::");
             if (split > 0 && split + 2 < source.length()) {
                 String owner = source.substring(0, split);
@@ -123,7 +115,7 @@ public final class RowShapes {
 
     /**
      * What builds one row of {@code readout} from its readings: its record ({@link #build}), or, when its fields name
-     * components by {@link Named} accessors, a {@link Row} of the record's simple name and each reading.
+     * components by named accessors, a {@link Row} of the record's simple name and each reading.
      *
      * @throws IllegalArgumentException as {@link #shapeOf} does, or when named fields name different records
      */

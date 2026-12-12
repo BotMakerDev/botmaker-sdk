@@ -14,7 +14,6 @@ import com.botmaker.sdk.api.geometry.Point;
 import com.botmaker.sdk.api.input.Combo;
 import com.botmaker.sdk.api.input.Key;
 import com.botmaker.sdk.api.plan.Need;
-import com.botmaker.sdk.api.screens.Answer;
 import com.botmaker.sdk.api.screens.Area;
 import com.botmaker.sdk.api.screens.Beside;
 import com.botmaker.sdk.api.screens.Button;
@@ -60,9 +59,8 @@ import com.botmaker.sdk.api.text.Words;
 import com.botmaker.sdk.api.vision.ImageTemplate;
 import com.botmaker.sdk.internal.bot.BotConstants;
 import com.botmaker.sdk.internal.params.ParamCheck;
-import com.botmaker.sdk.internal.screens.NamedMethod;
-import com.botmaker.sdk.internal.screens.RowShapes;
 import com.botmaker.sdk.internal.signin.SignedInCheck;
+import com.botmaker.java.grammar.chains.StandIns;
 
 import java.time.Duration;
 import java.util.List;
@@ -137,25 +135,25 @@ public final class ScreenTypes implements TypeHolder {
         static final Held<Input, Object> INPUT_WHEN = Held.as(Object.class, input -> held(input.when()));
         static final Held<ScreenVariant, Object> VARIANT_WHEN = Held.as(Object.class, v -> held(v.when()));
         static final Held<Need.When, String> WHEN_PARAMETER = Held.as(String.class,
-                when -> when.parameter() instanceof NamedParameter(String source) ? source : "");
+                when -> nameOf(when.parameter()));
         static final Held<SignedInCheck, String> SIGNED_IN_EMAIL = Held.as(String.class,
-                check -> check.email() instanceof NamedParameter(String source) ? source : "");
+                check -> nameOf(check.email()));
         static final Held<Caption, String> CAPTION_SAYS = Held.as(String.class,
-                caption -> caption.says() instanceof NamedParameter(String source) ? source : "");
+                caption -> nameOf(caption.says()));
         static final Held<Readout, String> READOUT_FACT = Held.as(String.class,
                 readout -> factOf(readout).isEmpty() ? null : factOf(readout));
         static final Held<ShapeField, String> SHAPE_COMPONENT = Held.as(String.class,
                 field -> componentOf(field).isEmpty() ? null : componentOf(field));
         static final Held<Pick, String> PICK_COMPONENT = Held.as(String.class,
-                pick -> pick.component() instanceof NamedComponent(String source) ? source : null);
+                pick -> StandIns.source(pick.component()).orElse(null));
         static final Held<Pick, String> PICK_VALUE = Held.as(String.class,
-                pick -> pick.value() instanceof NamedParameter(String source) ? source : null);
+                pick -> StandIns.source(pick.value()).orElse(null));
         static final Held<ParamCheck, String> ROW_COMPONENT = Held.as(String.class,
-                check -> check.rowComponent() instanceof NamedComponent(String source) ? source : null);
+                check -> StandIns.source(check.rowComponent()).orElse(null));
         static final Held<ParamCheck, String> ROW_VALUE = Held.as(String.class,
-                check -> check.rowValue() instanceof NamedParameter(String source) ? source : null);
+                check -> StandIns.source(check.rowValue()).orElse(null));
         static final Held<ParamCheck, String> SAME_AS_OTHER = Held.as(String.class,
-                check -> check.other() instanceof NamedParameter(String source) ? source : null);
+                check -> StandIns.source(check.other()).orElse(null));
         static final Held<Input, String> INPUT_SPENDS = Held.as(String.class,
                 input -> spentOf(input).isEmpty() ? null : spentOf(input));
         static final Held<TextField, String> TYPES_PARAMETER = typedOf(false);
@@ -165,7 +163,7 @@ public final class ScreenTypes implements TypeHolder {
         /** The parameter a field types, a secret's when {@code secret}, as its method reference's text; else null. */
         private static Held<TextField, String> typedOf(boolean secret) {
             return Held.as(String.class, field -> field.isSecret() == secret
-                    && field.typedParameter() instanceof NamedParameter(String source) ? source : null);
+                    ? StandIns.source(field.typedParameter()).orElse(null) : null);
         }
         static final Held<Condition.Of, Object> OF_METHOD = Held.as(Object.class, of -> held(of.method()));
     }
@@ -473,12 +471,26 @@ public final class ScreenTypes implements TypeHolder {
 
     /** {@code reference}, a shape's accessor ({@code Shapes.RecentApp::name}), as the editor holds it. */
     public static ShapeField.Accessor<?, ?> component(String reference) {
-        return reference == null || reference.isBlank() ? null : new NamedComponent(reference.strip());
+        return reference == null || reference.isBlank() ? null : standIn(ShapeField.Accessor.class, reference);
     }
 
     /** The accessor {@code field} names, {@code Shapes.RecentApp::name}, or {@code ""} for a live one. */
     public static String componentOf(ShapeField field) {
-        return field.component() instanceof NamedComponent(String source) ? source : "";
+        return nameOf(field.component());
+    }
+
+    /**
+     * {@code reference}, a method reference the bot wrote ({@code Progress::gold}), held as its text: the reader's
+     * stand-in of {@code type}, which equals and prints as that text and throws when called.
+     */
+    @SuppressWarnings("unchecked")
+    private static <T> T standIn(Class<?> type, String reference) {
+        return (T) StandIns.of(type, reference.strip());
+    }
+
+    /** The text {@code value} stands in for, {@code Progress::gold}, or {@code ""} for a live value or none. */
+    public static String nameOf(Object value) {
+        return StandIns.source(value).orElse("");
     }
 
     /** {@code Strip.of(Scroll, List<ImageTemplate>)} and its links: its members' defaults. */
@@ -490,8 +502,8 @@ public final class ScreenTypes implements TypeHolder {
     /** {@code Scrolling.of(Area, Scroll)} and its links: a part of the screen that scrolls, and its parts' defaults. */
     public static final DeclaredCall<Scrolling> SCROLLING_SHAPE = ComponentType.part(Scrolling.class)
             .writtenAs(Scrolling::of)
-            // Its members read by members(), the link written holding(…): they are the buttons it holds unplaced.
-            .<List<ImageTemplate>>with(Scrolling::holding, Scrolling::members)
+            // Its members: the buttons it holds unplaced.
+            .<List<ImageTemplate>>with(Scrolling::members, Scrolling::members)
             // Its parts' places, each naming what finds its part: never a field of the screen (2026-11-28).
             .<List<Inside>>with(Scrolling::places, Scrolling::places)
             .<BooleanSupplier>with(Scrolling::when, Parts.INPUT_WHEN.part(ScreenTypes::condition))
@@ -701,7 +713,7 @@ public final class ScreenTypes implements TypeHolder {
     public static BooleanSupplier condition(Object held) {
         return switch (held) {
             case BooleanSupplier typed -> typed;
-            case String source when !source.isBlank() -> new NamedCondition(source.strip());
+            case String source when !source.isBlank() -> standIn(Condition.class, source);
             case null, default -> null;
         };
     }
@@ -712,11 +724,8 @@ public final class ScreenTypes implements TypeHolder {
      * link.
      */
     static Object held(BooleanSupplier condition) {
-        return switch (condition) {
-            case null -> "";
-            case NamedCondition(String source) -> source;
-            default -> condition;
-        };
+        if (condition == null) return "";
+        return StandIns.source(condition).<Object>map(source -> source).orElse(condition);
     }
 
     private static final Pattern METHOD = Pattern.compile("[A-Za-z_$][\\w$]*(\\.[A-Za-z_$][\\w$]*)*::[A-Za-z_$][\\w$]*");
@@ -750,12 +759,12 @@ public final class ScreenTypes implements TypeHolder {
      */
     public static ParamCheck rowTest(String fact, String component, String parameter) {
         return new ParamCheck(Need.when(parameter(fact)), ParamCheck.Test.HAS,
-                new ParamCheck.RowMatch(new NamedComponent(component.strip()), parameter(parameter)));
+                new ParamCheck.RowMatch(standIn(ShapeField.Accessor.class, component), parameter(parameter)));
     }
 
     /** The parameter a {@code Need.when(…)} names, as its method reference's text. */
     private static Params.Of<?, ?> parameter(String reference) {
-        return new NamedParameter(qualified(reference.strip()));
+        return standIn(Params.Of.class, qualified(reference.strip()));
     }
 
     /**
@@ -768,7 +777,7 @@ public final class ScreenTypes implements TypeHolder {
 
     /** The method reference {@code parameter} is written as, {@code Account::login}, or {@code ""}. */
     public static String referenceOf(Params.Of<?, ?> parameter) {
-        return parameter instanceof NamedParameter(String source) ? source : "";
+        return nameOf(parameter);
     }
 
     /** The SDK's value classes a parameter's reference may name by simple name, which the bot does not declare. */
@@ -797,28 +806,28 @@ public final class ScreenTypes implements TypeHolder {
 
     /** The method reference of the fact {@code readout} is read into, {@code Progress::gold}, or {@code ""}. */
     public static String factOf(Readout readout) {
-        return readout.fact() instanceof NamedParameter(String source) ? source : "";
+        return nameOf(readout.fact());
     }
 
     /** The method reference of the fact {@code input} spends, {@code Progress::gems}, or {@code ""}. */
     public static String spentOf(Input input) {
-        return input.spends() instanceof NamedParameter(String source) ? source : "";
+        return nameOf(input.spends());
     }
 
     /** {@code reference}, a method reference ({@code Puzzles::solve}), as Studio holds it in a {@code Custom.of(…)}. */
     public static Runnable method(String reference) {
-        return reference == null || reference.isBlank() ? null : new NamedMethod(reference.strip());
+        return reference == null || reference.isBlank() ? null : standIn(Runnable.class, reference);
     }
 
     /** The method reference {@code custom} runs, {@code Puzzles::solve}, or {@code ""} for a live method. */
     public static String methodOf(Custom custom) {
-        return custom.method() instanceof NamedMethod(String source) ? source : "";
+        return nameOf(custom.method());
     }
 
     /** The method reference of the parameter {@code check} tests, {@code Progress::gold}, or {@code ""}. */
     public static String factOf(BooleanSupplier check) {
         return check instanceof ParamCheck(Need.When<?> when, var test, var value, var byNeed)
-                && when.parameter() instanceof NamedParameter(String source) ? source : "";
+                ? nameOf(when.parameter()) : "";
     }
 
     /**
@@ -826,8 +835,9 @@ public final class ScreenTypes implements TypeHolder {
      * or a live one.
      */
     public static String rowOf(ParamCheck check) {
-        return check.rowComponent() instanceof NamedComponent(String component)
-                && check.rowValue() instanceof NamedParameter(String value) ? component + " is " + value : "";
+        String component = nameOf(check.rowComponent());
+        String value = nameOf(check.rowValue());
+        return component.isEmpty() || value.isEmpty() ? "" : component + " is " + value;
     }
 
     /**
@@ -835,7 +845,7 @@ public final class ScreenTypes implements TypeHolder {
      * {@code Progress::gold at least 5}; {@code ""} for none or a live one.
      */
     public static String sourceOf(BooleanSupplier condition) {
-        if (condition instanceof NamedCondition(String source)) return source;
+        if (StandIns.source(condition).isPresent()) return nameOf(condition);
         if (!(condition instanceof ParamCheck(var when, ParamCheck.Test test, Object value, var byNeed))) return "";
         String fact = factOf(condition);
         return switch (test) {
@@ -848,44 +858,5 @@ public final class ScreenTypes implements TypeHolder {
             case SAME_AS -> fact + " is the same as " + referenceOf(((ParamCheck) condition).other());
             case HAS -> fact + " has a row whose " + rowOf((ParamCheck) condition);
         };
-    }
-
-    /**
-     * A condition as a name, {@code Firestone::eventOn}: what the editor reads out of {@code Screens.java}, with no
-     * classpath to ask it on, so it cannot tell: unknown, which never closes a way.
-     */
-    record NamedCondition(String source) implements Condition {
-
-        @Override
-        public Answer answer() {
-            return Answer.UNKNOWN;
-        }
-    }
-
-    /**
-     * A parameter as the method reference it is written as, {@code Progress::gold}: what the editor holds of a
-     * {@code Need.when(…)}, with no classpath to call it on.
-     */
-    record NamedParameter(String source) implements Params.Of<Object, Object>, RowShapes.Named {
-
-        @Override
-        public Object apply(Object group) {
-            throw new UnsupportedOperationException(source + " is only its name here");
-        }
-
-        /** The method reference as it is written, {@code Choice::login}. */
-        @Override
-        public String toString() {
-            return source;
-        }
-    }
-
-    /** A shape's accessor as the method reference it is written as, {@code Shapes.RecentApp::name}. */
-    record NamedComponent(String source) implements ShapeField.Accessor<Object, Object>, RowShapes.Named {
-
-        @Override
-        public Object apply(Object shape) {
-            throw new UnsupportedOperationException(source + " is only its name here");
-        }
     }
 }

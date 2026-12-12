@@ -1315,7 +1315,7 @@ public final class ScreenGraph {
             }
             if (kept instanceof Strip strip) kept = strip.members(butPicture(strip.members(), id));
             if (kept instanceof Tree tree) kept = tree.without(id);
-            if (kept instanceof Scrolling area) kept = area.holding(butPicture(area.members(), id));
+            if (kept instanceof Scrolling area) kept = area.members(butPicture(area.members(), id));
             if (is(kept.locked(), id)) kept = kept.locked(null);
             if (kept instanceof Strip strip && strip.members().isEmpty()
                     || kept instanceof Tree tree && tree.nodes().isEmpty()) {

@@ -3,6 +3,7 @@
 
 package com.botmaker.sdk.internal.screens;
 
+import com.botmaker.java.grammar.chains.StandIns;
 import com.botmaker.sdk.api.console.Debug;
 import com.botmaker.sdk.api.geometry.Rect;
 import com.botmaker.sdk.api.input.Key;
@@ -1182,7 +1183,7 @@ public final class ScreenWalk {
     public static boolean walkable(Input via) {
         if (via.locked() != null) return false;
         if (Input.buttonOf(via) instanceof Button button && button.isTyped()) return false;
-        return !(via instanceof Custom custom && custom.method() instanceof NamedMethod);
+        return !(via instanceof Custom custom && StandIns.source(custom.method()).isPresent());
     }
 
     /** Whether {@code edge} is taken without a key: no key way, and a way back with no input only by the close button. */

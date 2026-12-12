@@ -233,7 +233,7 @@ public final class PlanTypes implements TypeHolder {
     static Condition condition(Object held) {
         return switch (held) {
             case Condition typed -> typed;
-            case String source when !source.isBlank() -> new ScreenTypes.NamedCondition(source.strip());
+            case String source when !source.isBlank() -> (Condition) ScreenTypes.condition(source);
             case null, default -> null;
         };
     }

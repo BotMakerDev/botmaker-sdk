@@ -465,7 +465,7 @@ public record MapScreen(Setup setup, Map<String, Input> inputs, Map<String, Read
             // An area stays when the last member it held goes: its box and scroll are its own.
             for (Map.Entry<String, Input> e : inputs.entrySet()) {
                 if (!(e.getValue() instanceof Scrolling area) || !area.has(button.picture())) continue;
-                now.put(e.getKey(), area.holding(area.members().stream().filter(m -> !m.id().equals(id)).toList()));
+                now.put(e.getKey(), area.members(area.members().stream().filter(m -> !m.id().equals(id)).toList()));
             }
         }
         return new MapScreen(looksSwapping(field, gone, null), now, readouts, marks, actions, groups).unplaced(gone);
@@ -644,10 +644,10 @@ public record MapScreen(Setup setup, Map<String, Input> inputs, Map<String, Read
         MapScreen screen = this;
         for (Map.Entry<String, Scrolling> other : areas().entrySet()) {
             if (other.getKey().equals(area)) continue;
-            Scrolling without = other.getValue().unplacing(place.element(), place.picture());
+            Scrolling without = LinkEdits.unplacing(other.getValue(), place.element(), place.picture());
             if (without != other.getValue()) screen = screen.withInput(other.getKey(), without);
         }
-        return screen.withInput(area, held.placing(place));
+        return screen.withInput(area, LinkEdits.placing(held, place));
     }
 
     /** The tree {@code input}'s picture is a node of; empty for a button in no tree, a key, a strip or a tree. */

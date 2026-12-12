@@ -157,7 +157,7 @@ game's, plays where it is placed with the device's own look.
   computed (2026-11-06). `Navigate.press(custom)` or a walk over a way through it runs the method on the run's thread
   (`Reach.perform`), never twice, though the game stays where the map says it leads away. It is tried once written, so
   Discovery never does it, ExploreMap skips its ways (`LiveMoves.open`), a popup is never closed by one, and it says
-  nothing of its screen's shape unless it opens a screen. Studio holds only its name (`NamedMethod`), which nothing can
+  nothing of its screen's shape unless it opens a screen. Studio holds only its name (the value reader's stand-in, botmaker-java's `StandIns`), which nothing can
   run: its walks plan no way through one, ▶ Try is not offered, and try_input says why.
 - **`Do.press(input)`** is what achieves something on a screen, a `public final` field beside the input it presses
   (2026-11-06, spec `2026-11-06-goals-planner-design.md`). It is no `ScreenPart`: `MapScreen.actions` holds it, read only

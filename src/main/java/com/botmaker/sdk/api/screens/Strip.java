@@ -44,8 +44,8 @@ public record Strip(Scroll scroll, List<ImageTemplate> members, Traits traits) i
         return new Strip(scroll, members, Traits.NONE);
     }
 
-    @Override
-    public Strip with(Traits traits) {
+    /** This strip, saying {@code traits} instead; how it acts stays. Private: a link is written as called. */
+    private Strip with(Traits traits) {
         return new Strip(scroll, members, traits);
     }
 

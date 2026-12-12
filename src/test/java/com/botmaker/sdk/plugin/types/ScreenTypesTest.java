@@ -50,6 +50,7 @@ import com.botmaker.sdk.internal.bot.BotConstants;
 import com.botmaker.sdk.internal.params.ParamCheck;
 import com.botmaker.java.grammar.JavaValue;
 import com.botmaker.java.grammar.ValueGrammar;
+import com.botmaker.java.grammar.chains.StandIns;
 import com.botmaker.bot.params.Params;
 import com.botmaker.bot.secrets.Secret;
 import com.botmaker.sdk.api.signin.Accounts;
@@ -383,7 +384,7 @@ class ScreenTypesTest {
         assertEquals(twice, roundTrip(ScreenTypes.BUTTON_WORDS_SHAPE, twice));
         assertNull(Button.of(settings).gesture(Gesture.RIGHT).hold(), "only a hold lasts a time");
         // Words that are a parameter's value as the run reads it (2026-12-09).
-        Caption account = Caption.saying(new ScreenTypes.NamedParameter("Choice::login"),
+        Caption account = Caption.saying(param("Choice::login"),
                 MapFixtures.area(0, 1, 10, 6));
         assertEquals(account, roundTrip(ScreenTypes.CAPTION_SAYING_SHAPE, account));
         assertFalse(ScreenTypes.CAPTION_SHAPE.rebuilds(account), "a saying caption is no caption of fixed words");
@@ -442,8 +443,7 @@ class ScreenTypesTest {
         assertEquals(Pick.cell(2, 4), roundTrip(ScreenTypes.PICK_CELL_SHAPE, Pick.cell(2, 4)));
         assertEquals("row 2, column 4", Pick.cell(2, 4).label());
         // A row picked by a field's value, a parameter of the person running the bot (2026-11-27).
-        Pick named = Pick.where(new ScreenTypes.NamedComponent("Shapes.RecentApp::name"),
-                new ScreenTypes.NamedParameter("Choices::app"));
+        Pick named = Pick.where(accessor("Shapes.RecentApp::name"), param("Choices::app"));
         assertEquals(named, roundTrip(ScreenTypes.PICK_WHERE_SHAPE, named));
         assertFalse(ScreenTypes.PICK_FIRST_SHAPE.rebuilds(named), "a value pick is no first copy");
         ValueGrammar picks = ValueGrammar.of(List.of(), List.of(ScreenTypes.PICK_FIRST_SHAPE,
@@ -515,6 +515,18 @@ class ScreenTypesTest {
         assertEquals(gone, grammar.read(Custom.class, qualified(links)).orElseThrow());
     }
 
+    /** A parameter's method reference as the reader holds it: its stand-in. */
+    @SuppressWarnings("unchecked")
+    private static Params.Of<Object, Object> param(String source) {
+        return (Params.Of<Object, Object>) StandIns.of(Params.Of.class, source);
+    }
+
+    /** A shape's accessor as the reader holds it: its stand-in. */
+    @SuppressWarnings("unchecked")
+    private static ShapeField.Accessor<Object, Object> accessor(String source) {
+        return (ShapeField.Accessor<Object, Object>) StandIns.of(ShapeField.Accessor.class, source);
+    }
+
     /** {@code java} with {@code Custom} named in full, as a file names it by its import. */
     private static String qualified(String java) {
         return java.startsWith("Custom.") ? Custom.class.getPackageName() + "." + java : java;
@@ -570,8 +582,8 @@ class ScreenTypesTest {
     void aRowTestIsWrittenAndReadAsItsChain() {
         ValueGrammar grammar = ValueGrammar.of(List.of(), List.of(ScreenTypes.WHEN_SHAPE, ScreenTypes.HAS_SHAPE));
         ParamCheck check = new ParamCheck(ScreenTypes.test("Progress::accounts", ParamCheck.Test.IS_SET, null).when(),
-                ParamCheck.Test.HAS, new ParamCheck.RowMatch(new ScreenTypes.NamedComponent("Shapes.Account::email"),
-                new ScreenTypes.NamedParameter("Login::email")));
+                ParamCheck.Test.HAS, new ParamCheck.RowMatch(accessor("Shapes.Account::email"),
+                param("Login::email")));
         String java = "Need.when(Progress::accounts).has(Shapes.Account::email, Login::email)";
         assertEquals(java, grammar.write(BooleanSupplier.class, check).orElseThrow().source());
         String qualified = Need.class.getPackageName() + "." + java;
@@ -584,7 +596,7 @@ class ScreenTypesTest {
     @Test
     void aSignedInCheckIsWrittenAndRead() {
         ValueGrammar grammar = ValueGrammar.of(List.of(), List.of(ScreenTypes.SIGNED_IN_SHAPE));
-        SignedInCheck check = new SignedInCheck(new ScreenTypes.NamedParameter("Login::email"));
+        SignedInCheck check = new SignedInCheck(param("Login::email"));
         assertEquals(check, roundTrip(ScreenTypes.SIGNED_IN_SHAPE, check));
         JavaValue written = grammar.write(BooleanSupplier.class, check).orElseThrow();
         assertEquals("Accounts.signedIn(Login::email)", written.source());
@@ -788,7 +800,8 @@ class ScreenTypesTest {
         ValueGrammar grammar = ValueGrammar.of(List.of(), List.of(ScreenTypes.RELIT_SHAPE,
                 ScreenTypes.BUTTON_SHADE_SHAPE, ScreenTypes.SHADE_SHAPE, ScreenTypes.CHANNELS_SHAPE,
                 ScreenTypes.GEOMETRY_SHAPE));
-        assertEquals("new Shade(Shade.Kind.DIM, new Shade.Channels(0.45, 0.45, 0.45), new Shade.Channels(0.0, 0.0, 0.0),"
+        // A shade's channels are written as they were built, by their factory.
+        assertEquals("new Shade(Shade.Kind.DIM, Shade.Channels.all(0.45), Shade.Channels.all(0.0),"
                         + " 0.08, Shade.Cause.GAME, State.DISABLED, new Shade.Geometry(0, 1.0, 1.0, 0, 0))",
                 grammar.write(Shade.class, dim).orElseThrow().source());
         assertTrue(new SdkPlugin().componentTypes().contains(ScreenTypes.BUTTON_SHADE_SHAPE));

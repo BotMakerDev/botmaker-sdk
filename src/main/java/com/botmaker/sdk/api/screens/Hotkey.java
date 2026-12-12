@@ -43,8 +43,8 @@ public record Hotkey(Combo combo, Traits traits) implements Input {
         return combo != null && keys != null && combo.keys().equals(keys.keys());
     }
 
-    @Override
-    public Hotkey with(Traits traits) {
+    /** This key, saying {@code traits} instead; how it acts stays. Private: a link is written as called. */
+    private Hotkey with(Traits traits) {
         return new Hotkey(combo, traits);
     }
 

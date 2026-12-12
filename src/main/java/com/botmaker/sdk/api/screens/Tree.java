@@ -67,8 +67,8 @@ public record Tree(List<Node> nodes, boolean isDragged, int wheel, Traits traits
         return new Tree(nodes, isDragged, notches, traits);
     }
 
-    @Override
-    public Tree with(Traits traits) {
+    /** This tree, saying {@code traits} instead; how it acts stays. Private: a link is written as called. */
+    private Tree with(Traits traits) {
         return new Tree(nodes, isDragged, wheel, traits);
     }
 

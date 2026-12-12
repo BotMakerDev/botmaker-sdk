@@ -45,7 +45,7 @@ class HeldAreaTest {
 
     @Test
     void aHeldMemberIsScrolledToAsAStripMemberWithTheAreasTraits() {
-        Scrolling list = Scrolling.of(Area.ofFrame(0, 0, 1, 1), Scroll.wheel(-5)).holding(List.of(TAVERN, ARENA))
+        Scrolling list = Scrolling.of(Area.ofFrame(0, 0, 1, 1), Scroll.wheel(-5)).members(List.of(TAVERN, ARENA))
                 .occasional();
         MapScreen home = home(list);
         Strip strip = home.stripOf(Button.of(TAVERN)).orElseThrow();
@@ -65,7 +65,7 @@ class HeldAreaTest {
     @Test
     void aSurveyPlacesEachHeldMemberItFoundAndLetsItGo() {
         MapScreen home = home(Scrolling.of(Area.ofFrame(0, 0.2, 1, 0.8), Scroll.wheel(-3))
-                .holding(List.of(TAVERN, ARENA)));
+                .members(List.of(TAVERN, ARENA)));
         // The tavern shows on view 0,2 at (40,50)-(120,90); the box is 400 x 100.
         MapScreen placed = AreaTools.placeHeld(home, "list", List.of(TAVERN, ARENA), Map.of("tavern",
                 new AreaTools.Seen(new AreaSurvey.View(0, 2), new Rect(40, 50, 80, 40))), new Rect(0, 80, 400, 100));
@@ -92,7 +92,7 @@ class HeldAreaTest {
         MapScreen home = MapScreen.of(Setup.named("Home")).withInput("chest", Button.of(chest))
                 .withInput("energy", Button.of(energy)).withInput("tavern", Button.of(TAVERN))
                 .withInput("list", Scrolling.of(Area.ofFrame(0, 0.2, 1, 0.8), Scroll.wheel(-3))
-                        .holding(List.of(TAVERN)));
+                        .members(List.of(TAVERN)));
         assertEquals(List.of(chest), AreaTools.strays(home, "list", p -> p.id().equals("energy")),
                 "a held member is no stray, and a button its shot shows stays");
 
@@ -108,7 +108,7 @@ class HeldAreaTest {
 
     @Test
     void aPartPlacedInItsAreaAnotherWayIsLetGoToo() {
-        Scrolling list = Scrolling.of(Area.ofFrame(0, 0.2, 1, 0.8), Scroll.wheel(-3)).holding(List.of(TAVERN, ARENA));
+        Scrolling list = Scrolling.of(Area.ofFrame(0, 0.2, 1, 0.8), Scroll.wheel(-3)).members(List.of(TAVERN, ARENA));
         MapScreen home = MapScreen.of(Setup.named("Home")).withInput("list", list).withInput("tavern", Button.of(TAVERN));
         // As a cut inside the area places it: no more held.
         MapScreen placed = home.placing("list", Inside.of(TAVERN, 0.5, 1.5));

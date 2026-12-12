@@ -580,13 +580,4 @@ public record Setup(String name, Kind kind, Ways access, List<ScreenVariant> var
         all.addAll(alsoFrom());
         return all;
     }
-
-    /** This screen with {@code variant} put in place of the one of the same name, or added last. */
-    public Setup withVariant(ScreenVariant variant) {
-        List<ScreenVariant> now = new ArrayList<>(variants);
-        int at = now.stream().map(ScreenVariant::name).toList().indexOf(variant.name());
-        if (at >= 0) now.set(at, variant);
-        else now.add(variant);
-        return variants(now);
-    }
 }

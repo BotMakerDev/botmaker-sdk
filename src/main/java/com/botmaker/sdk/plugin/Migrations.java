@@ -128,14 +128,14 @@ final class Migrations {
     @SuppressWarnings("removal")
     @Migrate(value = Strip.class)
     static Scrolling of(Scroll scroll, List<ImageTemplate> members) {
-        return Scrolling.of(Area.ofFrame(0, 0, 1, 1), scroll).holding(members);
+        return Scrolling.of(Area.ofFrame(0, 0, 1, 1), scroll).members(members);
     }
 
     /** A strip given other members: the area holding them. */
     @SuppressWarnings("removal")
     @Migrate(value = Strip.class)
     static Scrolling members(@Migrate.Self Scrolling self, List<ImageTemplate> members) {
-        return self.holding(members);
+        return self.members(members);
     }
 
     /** A tree's field is an area's, both ways. */
@@ -157,7 +157,7 @@ final class Migrations {
     @SuppressWarnings("removal")
     @Migrate(value = Tree.class)
     static Scrolling of(List<ImageTemplate> nodes) {
-        return Scrolling.of(Area.ofFrame(0, 0, 1, 1), Scroll.wheel(0)).axes(Axes.BOTH).holding(nodes);
+        return Scrolling.of(Area.ofFrame(0, 0, 1, 1), Scroll.wheel(0)).axes(Axes.BOTH).members(nodes);
     }
 
     /** A tree dragged: the area dragged. */
@@ -178,7 +178,16 @@ final class Migrations {
     @SuppressWarnings("removal")
     @Migrate(value = Tree.class)
     static Scrolling nodes(@Migrate.Self Scrolling self, List<ImageTemplate> nodes) {
-        return self.holding(nodes);
+        return self.members(nodes);
+    }
+
+    // 2026-12-12: a link is written as it is named, so an area's members are set by members (recorded chains).
+
+    /** {@code holding(members)}: the area's {@code members(members)}. */
+    @SuppressWarnings("removal")
+    @Migrate(value = Scrolling.class)
+    static Scrolling holding(@Migrate.Self Scrolling self, List<ImageTemplate> members) {
+        return self.members(members);
     }
 
     /** A node is its picture. */

@@ -46,7 +46,7 @@ class MigrationsTest {
     void aStripBecomesAnAreaOverTheFrameHoldingItsMembers() {
         ImageTemplate tavern = ImageTemplate.of("tavern", new BufferedImage(4, 4, BufferedImage.TYPE_INT_RGB));
         Scrolling area = Migrations.of(Scroll.wheel(-5), List.of(tavern));
-        assertEquals(Scrolling.of(Area.ofFrame(0, 0, 1, 1), Scroll.wheel(-5)).holding(List.of(tavern)), area);
+        assertEquals(Scrolling.of(Area.ofFrame(0, 0, 1, 1), Scroll.wheel(-5)).members(List.of(tavern)), area);
         // Its traits' calls read the same on an area.
         assertTrue(area.occasional().never("costs gems").isOccasional());
         Scrolling made = Migrations.strip(Scroll.wheel(-5), List.of(tavern), true, false, true, null, false, null,

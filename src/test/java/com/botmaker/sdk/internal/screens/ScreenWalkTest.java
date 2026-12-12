@@ -3,6 +3,7 @@
 
 package com.botmaker.sdk.internal.screens;
 
+import com.botmaker.java.grammar.chains.StandIns;
 import com.botmaker.sdk.api.geometry.Point;
 import com.botmaker.sdk.api.geometry.Rect;
 import com.botmaker.sdk.api.input.Combo;
@@ -574,7 +575,7 @@ class ScreenWalkTest {
 
         // Studio holds its name: no way for a walk there, and nothing is thrown.
         Map<String, MapScreen> named = new HashMap<>(screens);
-        named.put("HOME", screen(named("Home", "home_title", null, null), Custom.of(new NamedMethod("Puzzles::solve"))));
+        named.put("HOME", screen(named("Home", "home_title", null, null), Custom.of((Runnable) StandIns.of(Runnable.class, "Puzzles::solve"))));
         ScreenGraph studio = ScreenGraph.of(named);
         assertNotEquals(ScreenWalk.Outcome.ARRIVED, go(new Game("HOME", studio), "PUZZLE", new ArrayList<>()).outcome());
     }
@@ -1226,11 +1227,9 @@ class ScreenWalkTest {
     }
 
     /** A parameter as the plugin's map holds it: its name only, dealt to no tool. */
-    record Named(String source) implements Params.Of<Object, Object>, RowShapes.Named {
-        @Override
-        public Object apply(Object group) {
-            throw new UnsupportedOperationException(source + " is only its name here");
-        }
+    @SuppressWarnings("unchecked")
+    private static Params.Of<Object, Object> named(String source) {
+        return (Params.Of<Object, Object>) StandIns.of(Params.Of.class, source);
     }
 
     /**
@@ -1241,7 +1240,7 @@ class ScreenWalkTest {
     void aToolsWalkThroughAParameterFieldIsARunsToWalk() {
         Map<String, MapScreen> screens = screens();
         screens.put("HOME", with(screens.get("HOME"),
-                click("email").typesParameter(new Named("Login::email")).submitting()));
+                click("email").typesParameter(named("Login::email")).submitting()));
         screens.put("NEXT", screen(named("Next", "next_title", "HOME", "email")));
         Game game = new Game("HOME", ScreenGraph.of(screens));
         ScreenWalk walk = new ScreenWalk(game.map, game, STEP_MS, null);

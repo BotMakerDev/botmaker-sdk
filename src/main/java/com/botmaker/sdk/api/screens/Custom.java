@@ -53,8 +53,8 @@ public record Custom(Runnable method, Traits traits) implements Input {
         return this;
     }
 
-    @Override
-    public Custom with(Traits traits) {
+    /** This input, saying {@code traits} instead; how it acts stays. Private: a link is written as called. */
+    private Custom with(Traits traits) {
         return new Custom(method, traits);
     }
 

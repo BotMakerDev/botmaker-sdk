@@ -162,8 +162,8 @@ public record TextField(Finder by, Typing typing, Traits traits, boolean repeats
         return new TextField(by, typing, traits, repeats, place);
     }
 
-    @Override
-    public TextField with(Traits traits) {
+    /** This field, saying {@code traits} instead; how it acts stays. Private: a link is written as called. */
+    private TextField with(Traits traits) {
         return new TextField(by, typing, traits, repeats, place);
     }
 

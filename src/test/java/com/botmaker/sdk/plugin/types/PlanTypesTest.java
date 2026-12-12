@@ -4,6 +4,8 @@
 package com.botmaker.sdk.plugin.types;
 
 import com.botmaker.bot.calls.CalledBot;
+import com.botmaker.bot.chains.Call;
+import com.botmaker.bot.chains.Chains;
 import com.botmaker.java.grammar.BotNames;
 import com.botmaker.plugin.basics.values.BasicsTypes;
 import com.botmaker.java.grammar.JavaValue;
@@ -81,6 +83,16 @@ class PlanTypesTest {
         }
     };
 
+    /**
+     * The bot's constant {@code action} stands for, {@code Screens.ARENA.fight}: a lambda's body read as a
+     * {@code Do} is its {@code $named} reference.
+     */
+    private static String named(Object action) {
+        assertInstanceOf(Do.class, action);
+        return Chains.of(action).orElseThrow().getFirst() instanceof Call.Invoked invoked
+                && invoked.method().getName().equals("$named") ? (String) invoked.args().getFirst() : "";
+    }
+
     private static Object read(Class<?> type, String java) {
         return GRAMMAR.read(type, SourceNode.parse(java).orElseThrow(), NAMES)
                 .orElseThrow(() -> new AssertionError("read nothing of " + java));
@@ -156,7 +168,7 @@ class PlanTypesTest {
         assertEquals("Firestone::eventOn", ScreenTypes.sourceOf(action.conditionNeeds().getFirst()));
         assertTrue(action.isFirst() && action.isOnSight());
         Supplier<Do> over = action.over().getFirst();
-        assertEquals(BotConstants.input("ARENA", "fight"), over.get());
+        assertEquals("Screens.ARENA.fight", named(over.get()));
         assertEquals("Progress::full", ScreenTypes.sourceOf(action.until()));
         assertEquals(action, again(Do.class, action));
     }
@@ -206,7 +218,7 @@ class PlanTypesTest {
     @Test
     void aDoneGoalReadsItsActionLazily() {
         Goal.Done goal = (Goal.Done) read(Goal.class, PLAN + "Goal.done(() -> Screens.ARENA.fight)");
-        assertEquals(BotConstants.input("ARENA", "fight"), goal.action().get());
+        assertEquals("Screens.ARENA.fight", named(goal.action().get()));
         assertEquals(goal, again(Goal.class, goal));
     }
 

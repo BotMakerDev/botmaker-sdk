@@ -19,6 +19,17 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **The SDK's values are recorded chains** (2026-12-12, plan `2026-12-11-recorded-chains.md` phase 5): the build
+  weaves `com.botmaker.sdk.api`, so each value keeps the calls it was built by and an edit changes only the call it
+  edits, the author's comments and line breaks kept. A public method that answers its own type is written into the
+  bot as called, so the editor's own helpers left `api`:
+  `Scrolling.placing`/`unplacing`, `Button.withLook` and `Setup.withVariant` are `internal.screens.LinkEdits`, and
+  every input's `with(Traits)` is private (untrying an input takes its links out). `Scrolling.holding` is renamed
+  `members`; `holding` stays deprecated a release, with its `@Migrate` rule. Conditions, parameters, fields and
+  methods held by name are botmaker-java's stand-ins, not the SDK's `Named…` holders. `@Link` and the `*Types`
+  declared links stay until the declarations go (phase 8): a value built by a constructor records no calls and is
+  written by them.
+
 - **`Do.pressFirst`: the first of several ways the screen shows, in a parameter's order** (2026-12-11):
   `Do.pressFirst(Running::twoStepWays, TwoStepWay.TAP_YES, tapYes).or(TwoStepWay.SMS_CODE, smsCode)` presses, once
   on its screen, the first way the user's list ranks that the screen shows; a way the list leaves out is never pressed,

@@ -243,8 +243,8 @@ public record Button(Finder by, Traits traits, List<Look> looks, boolean repeats
         return cycle;
     }
 
-    @Override
-    public Button with(Traits traits) {
+    /** This button, saying {@code traits} instead; how it acts stays. Private: a link is written as called. */
+    private Button with(Traits traits) {
         return new Button(by, traits, looks, repeats, cycles, gesture, hold, typing, drag, place, grid, keeps,
                 isMarking, isAbsent, unlike);
     }
@@ -557,15 +557,6 @@ public record Button(Finder by, Traits traits, List<Look> looks, boolean repeats
     /** How long it is held when its gesture is a hold: its own time, else {@link #HOLD_TIME}. */
     public Duration holdTime() {
         return hold == null ? HOLD_TIME : hold;
-    }
-
-    /** This button with {@code look} put in place of the one of the same picture, or added last. */
-    public Button withLook(Look look) {
-        List<Look> now = new ArrayList<>(looks);
-        int at = now.stream().map(v -> v.picture().id()).toList().indexOf(look.picture().id());
-        if (at >= 0) now.set(at, look);
-        else now.add(look);
-        return looks(now);
     }
 
     /**

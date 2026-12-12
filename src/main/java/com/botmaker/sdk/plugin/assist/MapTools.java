@@ -36,6 +36,7 @@ import com.botmaker.sdk.api.text.Words;
 import com.botmaker.sdk.api.vision.ImageTemplate;
 import com.botmaker.sdk.api.vision.MatchResult;
 import com.botmaker.sdk.internal.bot.BotConstants;
+import com.botmaker.sdk.internal.screens.LinkEdits;
 import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.Markers;
 import com.botmaker.sdk.internal.screens.PartKey;
@@ -611,7 +612,7 @@ final class MapTools {
                 told.after()).map(told::and)
                 .orElse(told);
         // A lambda: a method reference on button would read it, null for a hotkey, before any look is there.
-        Input written = pressing.look().<Input>map(l -> button.withLook(l)).orElse(base);
+        Input written = pressing.look().<Input>map(l -> LinkEdits.withLook(button, l)).orElse(base);
         if (entered.after() == null && notches != 0 && !entered.reply().isRefused() && onMarkers.any()
                 && Frames.look(context).filter(f -> ActTools.shows(context, onMarkers, f)).isPresent()) {
             // The screen is still there: what scrolled is the picture itself, carried off by the list it was on.
@@ -1409,7 +1410,7 @@ final class MapTools {
                     return " " + of.get() + " is unlike " + cut.id() + ": a look-alike is no look of it. Clear it "
                             + "from unlike (set_input) first.";
                 }
-                Button now = was.withLook(com.botmaker.sdk.api.screens.Look.of(cut, look.state()));
+                Button now = LinkEdits.withLook(was, com.botmaker.sdk.api.screens.Look.of(cut, look.state()));
                 Optional<String> failed = ScreenBook.update(services, at.constant(), s -> s.withInput(of.get(), now));
                 if (failed.isPresent()) return " It could not be noted in " + at.name() + ": " + failed.get();
                 String label = look.state().id();
@@ -1452,7 +1453,7 @@ final class MapTools {
                 }
                 ScreenVariant now = marker ? marked : was.inputs(named);
                 Optional<String> failed = ScreenBook.update(services, at.constant(), s -> {
-                    MapScreen looked = s.setup(x -> x.withVariant(now));
+                    MapScreen looked = s.setup(x -> LinkEdits.withVariant(x, now));
                     return marker ? looked : looked.withInput(field, s.input(field).orElse(input));
                 });
                 if (failed.isPresent()) return " It could not be noted in " + at.name() + ": " + failed.get();

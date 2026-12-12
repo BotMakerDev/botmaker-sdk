@@ -3,7 +3,9 @@
 
 package com.botmaker.sdk.plugin.assist;
 
+import com.botmaker.bot.chains.Call;
 import com.botmaker.plugin.api.StudioServices;
+import com.botmaker.sdk.internal.screens.LinkEdits;
 import com.botmaker.plugin.api.assist.AgentContext;
 import com.botmaker.plugin.api.source.PluginValues;
 import com.botmaker.plugin.api.source.PluginValues.Component;
@@ -41,7 +43,6 @@ import com.botmaker.sdk.api.signin.Refusal;
 import com.botmaker.sdk.api.screens.Setup;
 import com.botmaker.sdk.api.screens.State;
 import com.botmaker.sdk.api.screens.Strip;
-import com.botmaker.sdk.api.screens.Traits;
 import com.botmaker.sdk.api.screens.Tree;
 import com.botmaker.sdk.api.screens.Verdict;
 import com.botmaker.sdk.api.screens.Typing;
@@ -113,32 +114,24 @@ public final class ScreenEdits {
 
     private ScreenEdits() {}
 
-    /** {@code input} as it was cut, untried: tried, leaving, never and lock cleared, the rest kept. */
+    /**
+     * {@code input} as it was cut, untried: its links saying tried, leaving, failed, never and locked taken out, the
+     * rest kept; free or spends stay, which say what it costs.
+     */
     public static Input untried(Input input) {
-        Traits was = input.traits();
-        return input.with(new Traits(false, false, was.isInfo(), judged(input), was.isOccasional(), null, was.when(),
-                null));
-    }
-
-    /** What an input untried again keeps of its verdict: free or spends, which say what it costs; never goes. */
-    private static Verdict judged(Input input) {
-        return input.verdict() instanceof Verdict.Never ? Verdict.NONE : input.verdict();
+        Predicate<Call.Invoked> said = LinkEdits.named("tried", "leaving", "failed", "never", "locked");
+        return LinkEdits.without(input, said.or(call -> call.method().getName().equals("verdict")
+                && call.args().getFirst() instanceof Verdict.Never));
     }
 
     /** {@code input} shown only at times, or always ({@code sometimes} false: when it is there goes too). */
     public static Input sometimes(Input input, boolean sometimes) {
-        if (sometimes) return input.occasional();
-        Traits was = input.traits();
-        return input.with(new Traits(was.isTried(), was.isLeaving(), was.isInfo(), was.verdict(), false, was.locked(),
-                null, was.failed()));
+        return sometimes ? input.occasional() : LinkEdits.without(input, LinkEdits.named("occasional", "when"));
     }
 
     /** {@code input} only telling, or not ({@code info} false). */
     public static Input info(Input input, boolean info) {
-        if (info) return input.info();
-        Traits was = input.traits();
-        return input.with(new Traits(was.isTried(), was.isLeaving(), false, was.verdict(), was.isOccasional(),
-                was.locked(), was.when(), was.failed()));
+        return info ? input.info() : LinkEdits.without(input, LinkEdits.named("info"));
     }
 
     /** Puts {@code now} as {@code constant}'s field {@code field}; {@code now} null removes it. */
@@ -216,7 +209,7 @@ public final class ScreenEdits {
             Scrolling had = now.areas().get(hadField);
             // One not surveyed yet scrolls as asked; a surveyed one keeps the way its views or content were taken.
             Scrolling made = AreaPlaces.surveyed(had) ? had :had.scroll(kept(had.scroll(), area.scroll())).axes(area.axes());
-            return now.withInput(hadField, made.holding(area.members()));
+            return now.withInput(hadField, made.members(area.members()));
         }
         String name = field != null && !now.inputs().containsKey(field) ? field
                 : now.fieldFor((area.members().isEmpty() ? "" : area.members().getFirst().id()) + " area");
@@ -229,7 +222,7 @@ public final class ScreenEdits {
         for (Map.Entry<String, Scrolling> held : screen.areas().entrySet()) {
             Scrolling area = held.getValue();
             if (members.stream().noneMatch(area::has)) continue;
-            now = now.withInput(held.getKey(), area.holding(area.members().stream()
+            now = now.withInput(held.getKey(), area.members(area.members().stream()
                     .filter(m -> members.stream().noneMatch(g -> g.id().equals(m.id()))).toList()));
         }
         return now;
@@ -1697,7 +1690,7 @@ public final class ScreenEdits {
                     : ": its looks are " + String.join(", ", screen.variants().stream().map(ScreenVariant::name)
                     .toList())) + ".";
         }
-        return said(ScreenBook.update(services, constant, s -> s.setup(x -> x.withVariant(change.apply(had.get())))),
+        return said(ScreenBook.update(services, constant, s -> s.setup(x -> LinkEdits.withVariant(x, change.apply(had.get())))),
                 done.apply(had.get().name()));
     }
 

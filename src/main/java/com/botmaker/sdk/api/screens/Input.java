@@ -53,9 +53,6 @@ public sealed interface Input extends ScreenPart permits Button, TextField, Hotk
     /** What it says besides how it acts: tried, leaving, info, verdict, occasional, locked, when, failed. */
     Traits traits();
 
-    /** This input, saying {@code traits} instead; how it acts stays. */
-    Input with(Traits traits);
-
     /** Whether Discovery tried it and it opened no screen: it changed this one, or nothing visible. */
     default boolean isTried() {
         return traits().isTried();

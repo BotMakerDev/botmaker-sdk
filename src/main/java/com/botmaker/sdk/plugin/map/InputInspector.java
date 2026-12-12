@@ -32,6 +32,7 @@ import com.botmaker.sdk.api.screens.Verdict;
 import com.botmaker.sdk.api.screens.Typing;
 import com.botmaker.sdk.api.text.Words;
 import com.botmaker.sdk.api.vision.ImageTemplate;
+import com.botmaker.sdk.internal.screens.LinkEdits;
 import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.PartKey;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
@@ -448,7 +449,7 @@ final class InputInspector {
                 return;
             }
             if (!declared(state.getValue())) return;
-            set(constant, key, button.withLook(Look.of(ScreenEdits.picture(services, id), state.getValue())));
+            set(constant, key, LinkEdits.withLook(button, Look.of(ScreenEdits.picture(services, id), state.getValue())));
         });
     }
 

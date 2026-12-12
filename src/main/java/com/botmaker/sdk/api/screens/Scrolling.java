@@ -7,7 +7,6 @@ import com.botmaker.plugin.api.value.Link;
 import com.botmaker.bot.params.Params;
 import com.botmaker.sdk.api.vision.ImageTemplate;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
@@ -183,9 +182,15 @@ public record Scrolling(Area box, Scroll scroll, Axes axes, String content, doub
      * This area, holding the buttons {@code members} by their pictures, each looked for by scrolling until a survey
      * places it in the content.
      */
-    public Scrolling holding(List<ImageTemplate> members) {
+    public Scrolling members(List<ImageTemplate> members) {
         return new Scrolling(box, scroll, axes, content, wide, tall, isEndless, element, traits, members, places, views, columns,
                 rows);
+    }
+
+    /** {@link #members}, its name until 2026-12-12: a link is written as it is named. */
+    @Deprecated(forRemoval = true)
+    public Scrolling holding(List<ImageTemplate> members) {
+        return members(members);
     }
 
     /**
@@ -196,30 +201,6 @@ public record Scrolling(Area box, Scroll scroll, Axes axes, String content, doub
     public Scrolling places(List<Inside> places) {
         return new Scrolling(box, scroll, axes, content, wide, tall, isEndless, element, traits, members, places, views, columns,
                 rows);
-    }
-
-    /**
-     * This area with {@code place} for its part, in place of the one it had: a part placed again moves. A picture it
-     * held unplaced for that part it lets go.
-     */
-    public Scrolling placing(Inside place) {
-        List<Inside> placed = new ArrayList<>(places);
-        int had = indexOf(place.element(), place.picture());
-        if (had < 0) placed.add(place);
-        else placed.set(had, place);
-        List<ImageTemplate> held = place.picture() == null ? members
-                : members.stream().filter(m -> !m.id().equals(place.picture().id())).toList();
-        return new Scrolling(box, scroll, axes, content, wide, tall, isEndless, element, traits, held, placed, views, columns,
-                rows);
-    }
-
-    /** This area without the place of the part {@code element} or {@code picture} finds; unchanged when it has none. */
-    public Scrolling unplacing(Element element, ImageTemplate picture) {
-        int had = indexOf(element, picture);
-        if (had < 0) return this;
-        List<Inside> placed = new ArrayList<>(places);
-        placed.remove(had);
-        return places(placed);
     }
 
     /** The place of the part {@code element} or {@code picture} finds; empty when it has none here. */
@@ -239,8 +220,8 @@ public record Scrolling(Area box, Scroll scroll, Axes axes, String content, doub
                 rows);
     }
 
-    @Override
-    public Scrolling with(Traits traits) {
+    /** This area, saying {@code traits} instead; how it acts stays. Private: a link is written as called. */
+    private Scrolling with(Traits traits) {
         return new Scrolling(box, scroll, axes, content, wide, tall, isEndless, element, traits, members, places, views, columns,
                 rows);
     }
