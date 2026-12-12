@@ -3,14 +3,19 @@
 
 package com.botmaker.sdk.plugin.assist;
 
+import com.botmaker.bot.chains.Call;
+import com.botmaker.bot.chains.Chains;
 import com.botmaker.plugin.api.StudioServices;
 import com.botmaker.plugin.api.source.PluginValues;
 import com.botmaker.plugin.api.source.PluginValues.Member;
 import com.botmaker.plugin.toolkit.ManagedSet;
 import com.botmaker.sdk.api.screens.Element;
+import com.botmaker.sdk.api.screens.Role;
 import com.botmaker.sdk.api.text.Words;
 import com.botmaker.sdk.internal.bot.SdkValues;
+import com.botmaker.sdk.internal.screens.LinkEdits;
 
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -53,6 +58,15 @@ final class ElementClues {
      * reads the label as well as the text, and a label holding the user's count is what this leaves out.
      */
     static Element withContaining(Element element, Words words) {
+        if (Chains.of(element).map(List::getFirst).orElse(null) instanceof Call.Invoked factory) {
+            // A factory by words gives way to byContaining; byRole keeps its role; any other stays, then containing.
+            Element start = switch (factory.method().getName()) {
+                case "byLabel", "byText", "byHolding", "byContaining" -> Element.byContaining(words);
+                case "byRole" -> Element.ofRole((Role) factory.args().getFirst()).containing(words);
+                default -> ((Element) Chains.replay(List.of(factory)).orElseThrow()).containing(words);
+            };
+            return LinkEdits.onto(start, element, LinkEdits.named("label", "text", "holding", "containing").negate());
+        }
         return new Element(element.id(), null, null, null, words, element.isField(), element.isPassword(),
                 element.inside(), element.below(), element.index(), element.shot(), element.role(), element.after(),
                 element.before(), element.having());

@@ -9,6 +9,7 @@ import com.botmaker.plugin.api.assist.AgentContext;
 import com.botmaker.plugin.api.assist.AgentReply;
 import com.botmaker.plugin.api.assist.AssistantTool;
 import com.botmaker.plugin.api.assist.Describe;
+import com.botmaker.bot.chains.Chains;
 import com.botmaker.bot.params.Facts;
 import com.botmaker.plugin.api.source.ParameterWrite;
 import com.botmaker.plugin.api.source.PluginValues;
@@ -22,6 +23,7 @@ import com.botmaker.sdk.api.text.Words;
 import com.botmaker.sdk.internal.bot.BotConstants;
 import com.botmaker.sdk.internal.bot.SdkValues;
 import com.botmaker.sdk.internal.params.ParamCheck;
+import com.botmaker.sdk.internal.screens.LinkEdits;
 import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
 import com.botmaker.sdk.internal.signin.SignedInCheck;
@@ -391,7 +393,10 @@ public final class PlanTools {
         // An action rewritten keeps what press does not say (its needs, order, timing, checks); its input, goal and calls
         // are the press's.
         Do was = screen.get().actions().get(press.name());
-        Do serving = was == null ? pressing : new Do(pressing.input(), pressing.serves(), was.goalNeeds(),
+        Do serving = was == null ? pressing : Chains.of(was).isPresent()
+                ? LinkEdits.onto(pressing, was,
+                        LinkEdits.named("serves", "then", "ifShown", "ifUnmet", "answeredBy", "or").negate())
+                : new Do(pressing.input(), pressing.serves(), was.goalNeeds(),
                 was.conditionNeeds(), was.isFirst(), was.isLast(), was.over(), was.isOnSight(), was.every(), was.daily(),
                 was.isOnce(), was.until(), was.checks(), was.onFail(), was.takes(), null, null, false, null,
                 pressing.ranked());
@@ -483,9 +488,15 @@ public final class PlanTools {
             if (!sameFact) kept.add(condition);
         }
         kept.add(need);
-        Do action = new Do(was.input(), was.serves(), was.goalNeeds(), kept, was.isFirst(), was.isLast(), was.over(),
-                was.isOnSight(), was.every(), was.daily(), was.isOnce(), was.until(), was.checks(), was.onFail(),
-                was.takes(), was.then(), was.ifShown(), was.isIfUnmet(), was.answeredBy(), was.ranked());
+        // Its conditions said again in one .needs(…), after the calls that stay.
+        Do action = Chains.of(was).isPresent()
+                ? LinkEdits.without(was, call -> call.method().getName().equals("needs")
+                        && call.method().getParameterTypes()[0] == Condition[].class)
+                        .needs(kept.toArray(Condition[]::new))
+                : new Do(was.input(), was.serves(), was.goalNeeds(), kept, was.isFirst(), was.isLast(), was.over(),
+                        was.isOnSight(), was.every(), was.daily(), was.isOnce(), was.until(), was.checks(),
+                        was.onFail(), was.takes(), was.then(), was.ifShown(), was.isIfUnmet(), was.answeredBy(),
+                        was.ranked());
         return said(ScreenEdits.historyStep(services, "Change " + found.get() + "." + field,
                         () -> ScreenMapRead.writeAction(values, found.get(), field, action)),
                 found.get() + "." + field + " waits until " + says + ".");

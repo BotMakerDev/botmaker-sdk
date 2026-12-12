@@ -3,7 +3,6 @@
 
 package com.botmaker.sdk.api.screens;
 
-import com.botmaker.plugin.api.value.Link;
 import com.botmaker.bot.params.Params;
 import com.botmaker.sdk.api.text.DigitSet;
 import com.botmaker.sdk.api.vision.ImageTemplate;
@@ -133,19 +132,16 @@ public record Readout(Area area, DigitSet digits, boolean isSubject, Element ele
     }
 
     /** This readout, naming which one its screen shows: the hero's name on a hero's page. */
-    @Link
     public Readout subject() {
         return new Readout(area, digits, true, element, isMarking, isAbsent, fact, staleAfter, fields, picture, isChecked);
     }
 
     /** This readout of an element, telling its screen: in the tree while the app shows it. An area's stays as it is. */
-    @Link
     public Readout marking() {
         return new Readout(area, digits, isSubject, element, true, false, fact, staleAfter, fields, picture, isChecked);
     }
 
     /** This readout of an element, telling its screen apart from one alike by never being in the tree there. */
-    @Link
     public Readout absent() {
         return new Readout(area, digits, isSubject, element, false, true, fact, staleAfter, fields, picture, isChecked);
     }

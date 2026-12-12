@@ -4,6 +4,7 @@
 package com.botmaker.sdk.plugin.assist;
 
 import com.botmaker.bot.chains.Call;
+import com.botmaker.bot.chains.Chains;
 import com.botmaker.plugin.api.StudioServices;
 import com.botmaker.sdk.internal.screens.LinkEdits;
 import com.botmaker.plugin.api.assist.AgentContext;
@@ -283,7 +284,10 @@ public final class ScreenEdits {
         Tree made = tree.nodes(tree.nodes().stream()
                 .map(n -> n.picture() == null ? n : kept.getOrDefault(n.picture().id(), n)).toList());
         if (had != null) {
-            made = new Tree(made.nodes(), tree.isDragged(), tree.wheel(), had.traits());
+            // What the tree it replaces said of itself stays: its trait calls, laid over the new tree's own.
+            made = Chains.of(made).isPresent()
+                    ? LinkEdits.onto(LinkEdits.without(made, LinkEdits.traits()), had, LinkEdits.traits())
+                    : new Tree(made.nodes(), tree.isDragged(), tree.wheel(), had.traits());
         }
         for (String gone : kept.keySet()) {
             if (made.members().stream().noneMatch(p -> p != null && p.id().equals(gone))) made = made.without(gone);
@@ -896,6 +900,22 @@ public final class ScreenEdits {
 
     /** {@code button} stepping through its looks on each press ({@link Button#cycling}), or not. */
     public static Button cycles(Button button, boolean cycles) {
+        // Cycling is said by the factory: Button.of(picture) becomes Button.cycling(List.of(picture)), its looks kept as
+        // links, and back; a button found otherwise cannot cycle, and is copied whole.
+        if (button.cycles() != cycles && Chains.of(button).map(List::getFirst).orElse(null) instanceof Call.Invoked factory) {
+            String name = factory.method().getName();
+            boolean ofPicture = name.equals("of") && factory.args().getFirst() instanceof ImageTemplate;
+            if (cycles && ofPicture) {
+                return LinkEdits.onto(Button.cycling(List.of((ImageTemplate) factory.args().getFirst())), button,
+                        call -> true);
+            }
+            if (!cycles && name.equals("cycling") && !button.cycle().isEmpty()) {
+                List<ImageTemplate> cycle = button.cycle();
+                Button start = Button.of(cycle.getFirst());
+                if (cycle.size() > 1) start = start.looks(button.looks());
+                return LinkEdits.onto(start, button, call -> true);
+            }
+        }
         return new Button(button.by(), button.traits(), button.looks(), button.repeats(), cycles,
                 button.gesture(), button.hold(), button.typing(), button.drag(), button.place(),
                 button.grid(), button.keeps(), button.isMarking(), button.isAbsent(), button.unlike());

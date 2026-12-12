@@ -19,6 +19,15 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **No `@Link` left** (2026-12-12, plan `2026-12-11-recorded-chains.md` phase 8): every `@Link` and every
+  `.with`/`.flag` declaration is gone from `api` and `plugin/types`; a shape declares its factory by `writtenAs`
+  (and `.when`) only, and its links are what the woven build records, `new ImageTemplate(…)` and `new DigitSet(…)`
+  included. The plugin's own edits keep a value's chain: the plan editor (`PlanEdits.marked`, `PlanTools`), screen
+  edits (`ScreenEdits` traits and cycling, `InputInspector.scrolled`, `AreaTools`, `ElementSaves`, `ElementClues`,
+  `ElementNames`) and Discovery's ways (`TreeAnswers`, `GroupEdits`) edit the recorded calls through
+  `internal.screens.LinkEdits` (`onto`, `mappingArgs`, `through`) instead of copying a record, which would have
+  kept no calls and lost every link on write; a value with no calls is still copied as before. `Locator.element()`
+  builds an element by its factories and links.
 - **The SDK's values are recorded chains** (2026-12-12, plan `2026-12-11-recorded-chains.md` phase 5): the build
   weaves `com.botmaker.sdk.api`, so each value keeps the calls it was built by and an edit changes only the call it
   edits, the author's comments and line breaks kept. A public method that answers its own type is written into the

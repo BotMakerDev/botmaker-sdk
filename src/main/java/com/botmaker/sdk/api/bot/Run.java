@@ -3,8 +3,6 @@
 
 package com.botmaker.sdk.api.bot;
 
-import com.botmaker.plugin.api.value.Link;
-
 /**
  * What automating the game taught that holds across its screens (2026-10-11; in {@code api.bot} since flows were
  * deleted, 2026-11-09).
@@ -41,7 +39,6 @@ public record Run(String notes) {
      * This run, with {@code notes} on the game as a whole: what holds across its screens (hotkeys, currencies, what
      * never to press). A screen's own notes are in its {@code Setup}. Blank for none.
      */
-    @Link
     public Run notes(String notes) {
         return new Run(notes);
     }

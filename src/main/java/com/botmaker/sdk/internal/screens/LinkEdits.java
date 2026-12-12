@@ -7,16 +7,21 @@ import com.botmaker.bot.chains.Call;
 import com.botmaker.bot.chains.Chains;
 import com.botmaker.sdk.api.screens.Button;
 import com.botmaker.sdk.api.screens.Element;
+import com.botmaker.sdk.api.screens.Input;
 import com.botmaker.sdk.api.screens.Inside;
 import com.botmaker.sdk.api.screens.Look;
 import com.botmaker.sdk.api.screens.ScreenVariant;
 import com.botmaker.sdk.api.screens.Scrolling;
 import com.botmaker.sdk.api.screens.Setup;
+import com.botmaker.sdk.api.screens.Way;
 import com.botmaker.sdk.api.vision.ImageTemplate;
 
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Predicate;
+import java.util.function.UnaryOperator;
 
 /**
  * The editor's changes of a screen's values that no single link says, made of public links only, so each value keeps
@@ -44,6 +49,69 @@ public final class LinkEdits {
     public static Predicate<Call.Invoked> named(String... names) {
         List<String> each = List.of(names);
         return call -> each.contains(call.method().getName());
+    }
+
+    /** A call of one of {@link Input}'s own links, what it says of itself ({@code .tried()}, {@code .when(…)}). */
+    public static Predicate<Call.Invoked> traits() {
+        return call -> {
+            try {
+                return Input.class.getMethod(call.method().getName(), call.method().getParameterTypes())
+                        .getReturnType() == Input.class;
+            } catch (NoSuchMethodException notOne) {
+                return false;
+            }
+        };
+    }
+
+    /**
+     * {@code start} with each call {@code from} was built by after its factory that {@code keep} accepts, called again
+     * in order, and each call held as its text kept: a value given another factory, or another value's calls. A refusal
+     * carries the failing link's own message.
+     */
+    @SuppressWarnings("unchecked")
+    public static <T> T onto(T start, Object from, Predicate<Call.Invoked> keep) {
+        List<Call> calls = Chains.of(from).orElse(List.of());
+        Object at = start;
+        for (int i = 1; i < calls.size(); i++) {
+            switch (calls.get(i)) {
+                case Call.Invoked invoked when keep.test(invoked) -> at = invoke(at, invoked);
+                case Call.Opaque opaque -> Chains.splice(at, Chains.of(at).map(List::size).orElse(0), opaque);
+                default -> {}
+            }
+        }
+        return (T) at;
+    }
+
+    private static Object invoke(Object target, Call.Invoked call) {
+        try {
+            return ((Method) call.method()).invoke(target, call.args().toArray());
+        } catch (InvocationTargetException failed) {
+            throw new IllegalArgumentException(failed.getCause().getMessage(), failed.getCause());
+        } catch (ReflectiveOperationException | ClassCastException notALink) {
+            throw new IllegalArgumentException(call.method() + " cannot be called again: " + notALink.getMessage(),
+                    notALink);
+        }
+    }
+
+    /**
+     * {@code value} with each argument of its calls, the factory's too, given as {@code map} answers it: an argument
+     * {@code map} answers as it is leaves its call alone. {@code value} itself when it has no calls.
+     */
+    public static <T> T mappingArgs(T value, UnaryOperator<Object> map) {
+        List<Call> calls = Chains.of(value).orElse(List.of());
+        T at = value;
+        for (int i = 0; i < calls.size(); i++) {
+            if (!(calls.get(i) instanceof Call.Invoked invoked)) continue;
+            List<Object> args = new ArrayList<>(invoked.args().size());
+            boolean changed = false;
+            for (Object arg : invoked.args()) {
+                Object mapped = map.apply(arg);
+                changed |= mapped != arg;
+                args.add(mapped);
+            }
+            if (changed) at = Chains.withArgs(at, i, args);
+        }
+        return at;
     }
 
     /**
@@ -83,6 +151,15 @@ public final class LinkEdits {
         if (at >= 0) now.set(at, look);
         else now.add(look);
         return button.looks(now);
+    }
+
+    /** {@code way} through {@code via} instead, its pick, look and condition kept. */
+    public static Way through(Way way, Input via) {
+        if (Chains.of(way).map(List::getFirst).orElse(null) instanceof Call.Invoked factory
+                && factory.method().getName().equals("of")) {
+            return Chains.withArgs(way, 0, List.of(via));
+        }
+        return new Way(via, way.pick(), way.state(), way.when(), way.after());
     }
 
     /** {@code setup} with {@code variant} put in place of the one of the same name, or added last. */

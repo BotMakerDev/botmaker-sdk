@@ -3,7 +3,6 @@
 
 package com.botmaker.sdk.api.screens;
 
-import com.botmaker.plugin.api.value.Link;
 import com.botmaker.sdk.api.geometry.Point;
 import com.botmaker.sdk.api.signin.Refusal;
 
@@ -258,7 +257,6 @@ public record Setup(String name, Kind kind, Ways access, List<ScreenVariant> var
      * This screen, {@code tab} selected on it: a button of one of its groups, whose {@link State#SELECTED} look tells
      * it, {@code .selected(NAV_BAR.home)}; null for none.
      */
-    @Link
     public Setup selected(Input tab) {
         return new Setup(name, kind, access, variants, run, explore, route, examples, groups, tab);
     }
@@ -304,13 +302,11 @@ public record Setup(String name, Kind kind, Ways access, List<ScreenVariant> var
     }
 
     /** This screen, reached by {@code ways} too. */
-    @Link
     public Setup alsoFrom(List<Way> ways) {
         return with(access.alsoFrom(ways));
     }
 
     /** This screen, left by {@code back}: {@code MARKET.close}. */
-    @Link
     public Setup back(Input back) {
         return with(access.back(back));
     }
@@ -319,19 +315,16 @@ public record Setup(String name, Kind kind, Ways access, List<ScreenVariant> var
      * This screen, its way out landing on {@code to} rather than on the screen that opened it: Stage, closed by the
      * shared back button, {@code .backTo(Screens.HOME)}. Said on the screen closed, never as {@code to}'s way in.
      */
-    @Link
     public Setup backTo(Screen to) {
         return with(access.backTo(to));
     }
 
     /** This screen, looking as each of {@code variants} at times. */
-    @Link
     public Setup variants(List<ScreenVariant> variants) {
         return new Setup(name, kind, access, variants, run, explore, route, examples, groups, selected);
     }
 
     /** This screen, opening on its own: a reward, a level up, an offer. It is no start screen, panel or tab then. */
-    @Link
     public Setup popup() {
         return with(Kind.POPUP);
     }
@@ -342,7 +335,6 @@ public record Setup(String name, Kind kind, Ways access, List<ScreenVariant> var
     }
 
     /** This screen, the one the game opens on: its loading screen, with no way in. It is no popup, panel or tab then. */
-    @Link
     public Setup start() {
         return with(Kind.START);
     }
@@ -353,7 +345,6 @@ public record Setup(String name, Kind kind, Ways access, List<ScreenVariant> var
     }
 
     /** This screen, giving the screen after it {@code loads} to show; null for {@link #LOADS}. */
-    @Link
     public Setup loads(Duration loads) {
         return with(run.loads(loads));
     }
@@ -367,7 +358,6 @@ public record Setup(String name, Kind kind, Ways access, List<ScreenVariant> var
      * This screen, a panel shown inside {@code screen}: {@code .panelOf(HOME)}; null for a screen of its own. It is no
      * popup or start screen then; a tab it was stays one.
      */
-    @Link
     public Setup panelOf(Screen screen) {
         if (screen != null) return with(new Kind.Inside(screen, isTab()));
         return isTab() ? with(new Kind.Inside(null, true)) : kind instanceof Kind.Inside ? with(Kind.PAGE) : this;
@@ -379,19 +369,16 @@ public record Setup(String name, Kind kind, Ways access, List<ScreenVariant> var
     }
 
     /** This screen, with {@code notes} on it; blank for none. */
-    @Link
     public Setup notes(String notes) {
         return with(explore.notes(notes));
     }
 
     /** This screen, automated as far as {@code reached}; null while it is not surveyed. */
-    @Link
     public Setup reached(Reached reached) {
         return with(explore.reached(reached));
     }
 
     /** This screen, still owing {@code owes}. */
-    @Link
     public Setup owes(List<String> owes) {
         return with(explore.owes(owes));
     }
@@ -400,13 +387,11 @@ public record Setup(String name, Kind kind, Ways access, List<ScreenVariant> var
      * This screen, every input it shows in the map: a run marks a screen read off a tree so when it writes its
      * elements, the Cartographer a picture screen once it cut them all. Until then the screen is not done.
      */
-    @Link
     public Setup allCut() {
         return with(explore.allCut());
     }
 
     /** This screen, its card on 🗺 Screens' map with its top-left corner at {@code at}; null: where the layout puts it. */
-    @Link
     public Setup at(Point at) {
         return with(explore.at(at));
     }
@@ -415,7 +400,6 @@ public record Setup(String name, Kind kind, Ways access, List<ScreenVariant> var
      * This screen, a tab of the screen its way in is on: told by the tab button its way in presses, in that button's
      * {@link State#SELECTED} look. It is no popup or start screen then; a panel it was stays one.
      */
-    @Link
     public Setup tab() {
         return with(new Kind.Inside(panelOf(), true));
     }
@@ -430,7 +414,6 @@ public record Setup(String name, Kind kind, Ways access, List<ScreenVariant> var
      * This screen, showing within {@code takes} once its way in is done: what a walk plans its path by and waits
      * twice of for each step into it; null while not measured.
      */
-    @Link
     public Setup takes(Duration takes) {
         return with(run.takes(takes));
     }
@@ -439,7 +422,6 @@ public record Setup(String name, Kind kind, Ways access, List<ScreenVariant> var
      * This screen, its picture of the whole screen at {@code shot} in the bot's resources: {@code "screens/HOME.png"};
      * null for none. A run never reads it.
      */
-    @Link
     public Setup shot(String shot) {
         return with(explore.shot(shot));
     }
@@ -450,7 +432,6 @@ public record Setup(String name, Kind kind, Ways access, List<ScreenVariant> var
      * (2026-11-17, spec {@code 2026-11-17-google-sign-in-map-design.md}; where 2026-11-29). Only the plan's own end
      * limits the wait. A null {@code where} makes it a screen the bot answers itself.
      */
-    @Link
     public Setup needsYou(NeedsYou where) {
         return with(run.needsYou(where));
     }
@@ -459,7 +440,6 @@ public record Setup(String name, Kind kind, Ways access, List<ScreenVariant> var
      * This screen, its {@link #needsYou} wait showing its user {@code sentence}, in the author's words ("Tap the
      * number on your phone", 2026-11-29); null for BotMaker's own ({@link #waitWords}).
      */
-    @Link
     public Setup says(String sentence) {
         return with(run.says(sentence));
     }
@@ -476,7 +456,6 @@ public record Setup(String name, Kind kind, Ways access, List<ScreenVariant> var
      * reaches it and again while it waits, so a resent prompt's new number reaches the user too: Google's "Tap 64 on
      * your phone" (2026-11-28, the user's call); null for none.
      */
-    @Link
     public Setup shows(Element element) {
         return with(run.shows(element));
     }
@@ -486,7 +465,6 @@ public record Setup(String name, Kind kind, Ways access, List<ScreenVariant> var
      * has shown its time unanswered, then each such time again, at most its times on one arrival, the user told each
      * press (2026-12-06, the user's call). Google's "Resend it" when the phone prompt never came. Null for nothing.
      */
-    @Link
     public Setup resends(Resend resend) {
         return with(run.resends(resend));
     }
@@ -495,7 +473,6 @@ public record Setup(String name, Kind kind, Ways access, List<ScreenVariant> var
      * This screen, ending the run for {@code why}: a run that reaches it tells BotMaker once and stops with
      * {@code why}'s words, which name no account.
      */
-    @Link
     public Setup refuses(Refusal why) {
         return with(run.refuses(why));
     }
@@ -506,7 +483,6 @@ public record Setup(String name, Kind kind, Ways access, List<ScreenVariant> var
      * the refusal's words saying why. Google's "Too many attempts" locks an account for hours. Null or not positive
      * for none.
      */
-    @Link
     public Setup rests(Duration time) {
         return with(run.rests(time));
     }
@@ -515,7 +491,6 @@ public record Setup(String name, Kind kind, Ways access, List<ScreenVariant> var
      * This screen, the game's own forced-update screen (2026-12-06): a run that reaches it stops, and BotMaker updates
      * the game when the bot follows its latest version ({@code Sdk.gameUpdates()}), never when it pins it.
      */
-    @Link
     public Setup forcedUpdate() {
         return with(run.forcesUpdate());
     }
@@ -525,7 +500,6 @@ public record Setup(String name, Kind kind, Ways access, List<ScreenVariant> var
      * screen. The setup walk that builds a reference device's game layer ends here; a map has one, and a second mark
      * moves it (edit_map set_setup).
      */
-    @Link
     public Setup ready() {
         return with(run.ready(true));
     }
@@ -539,7 +513,6 @@ public record Setup(String name, Kind kind, Ways access, List<ScreenVariant> var
      * This screen, one only a fresh install shows (2026-12-07): the content download, "Game updated, restart". A run
      * that reaches it says the game's setup layer is stale, and BotMaker sets the game up again once no run uses it.
      */
-    @Link
     public Setup setupOnly() {
         return with(run.setupOnly(true));
     }
@@ -554,7 +527,6 @@ public record Setup(String name, Kind kind, Ways access, List<ScreenVariant> var
      * one segment of any text. On a website a screen is told by its route and its marking parts together; elsewhere a
      * route tells nothing. A trailing {@code /} and the query are ignored.
      */
-    @Link
     public Setup route(String pattern) {
         return new Setup(name, kind, access, variants, run, explore, pattern, examples, groups, selected);
     }
@@ -563,7 +535,6 @@ public record Setup(String name, Kind kind, Ways access, List<ScreenVariant> var
      * This screen, its route's pages seen: {@code List.of("/case-studies/alpha")}, at most {@value #EXAMPLES}, the
      * first the one a walk opens to reach it.
      */
-    @Link
     public Setup examples(List<String> paths) {
         return new Setup(name, kind, access, variants, run, explore, route, paths, groups, selected);
     }

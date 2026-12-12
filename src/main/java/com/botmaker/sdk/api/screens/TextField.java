@@ -5,7 +5,6 @@ package com.botmaker.sdk.api.screens;
 
 import com.botmaker.bot.params.Params;
 import com.botmaker.bot.secrets.Secret;
-import com.botmaker.plugin.api.value.Link;
 import com.botmaker.sdk.api.text.Words;
 import com.botmaker.sdk.api.vision.ImageTemplate;
 
@@ -111,7 +110,6 @@ public record TextField(Finder by, Typing typing, Traits traits, boolean repeats
     }
 
     /** This field, typing {@code text}, one of the bot's {@code Texts}. */
-    @Link
     public TextField types(Words text) {
         return typing(new Typing(text, isSubmitting(), isClearing()));
     }
@@ -135,13 +133,11 @@ public record TextField(Finder by, Typing typing, Traits traits, boolean repeats
     }
 
     /** This field, Enter pressed once its text is typed. */
-    @Link
     public TextField submitting() {
         return typing(typing.with(true, typing.clears()));
     }
 
     /** This field, emptied before its text is typed. */
-    @Link
     public TextField clearing() {
         return typing(typing.with(typing.submits(), true));
     }
@@ -157,7 +153,6 @@ public record TextField(Finder by, Typing typing, Traits traits, boolean repeats
     }
 
     /** This field, only ever found where {@code place} says; null: anywhere. */
-    @Link
     public TextField place(Place place) {
         return new TextField(by, typing, traits, repeats, place);
     }

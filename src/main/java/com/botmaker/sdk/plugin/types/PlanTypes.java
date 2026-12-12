@@ -64,8 +64,7 @@ public final class PlanTypes implements TypeHolder {
      * new day, which {@code Do.daily} and {@code Goal.done(…).since} take.
      */
     public static final DeclaredCall<Reset> RESET = ComponentType.part(Reset.class)
-            .writtenAs(Reset::daily)
-            .with(Reset::in, Reset::zone);
+            .writtenAs(Reset::daily);
 
     @Override
     public List<ComponentType<?>> components() {
@@ -74,17 +73,11 @@ public final class PlanTypes implements TypeHolder {
                 NEED_IS_SHAPE, NEED_ABOVE_SHAPE, NEED_BELOW_SHAPE, NEED_NOT_SHAPE, RESET);
     }
 
-    /** The parts held as something the factory or the link does not take: a condition as its text, a fact as its. */
+    /** The parts held as something the factory does not take: a condition as its text, a fact as its. */
     private static final class Parts {
         static final Held<Goal.Of, Object> CHECK = Held.as(Object.class, goal -> held(goal.check()));
-        static final Held<Goal.Of, Object> OF_WHEN = Held.as(Object.class, goal -> held(goal.when()));
-        static final Held<Goal.Done, Object> DONE_WHEN = Held.as(Object.class, goal -> held(goal.when()));
         static final Held<Keep, String> KEEP_INTO = Held.as(String.class, keep -> reference(keep.into()));
         static final Held<Keep, String> KEEP_FROM = Held.as(String.class, keep -> reference(keep.from()));
-        static final Held<Do, Object> UNTIL = Held.as(Object.class, action -> held(action.until()));
-        static final Held<Do, Object> CHECKS = Held.as(Object.class, action -> held(action.checks()));
-        static final Held<Do, List<Object>> NEEDS = Held.list(Object.class,
-                action -> action.conditionNeeds().stream().map(PlanTypes::held).toList());
 
         static final Held<ParamCheck, String> FACT = Held.as(String.class, ScreenTypes::factOf);
         static final Held<ParamCheck, Object> LIMIT = Held.as(Object.class, ParamCheck::value);
@@ -108,11 +101,12 @@ public final class PlanTypes implements TypeHolder {
     public static final DeclaredCall<Plan.Tier> TIER_SHAPE = ComponentType.part(Plan.Tier.class)
             .writtenAsEach(Plan::tier, Plan.Tier::goals);
 
-    /** {@code Goal.of(check)}: a method reference's text, or the test of a fact; {@code .when(…)} as its text too. */
+    /**
+     * {@code Goal.of(check)}: a method reference's text, or the test of a fact. Its links ({@code .when(…)},
+     * {@code .keeps(…)}) are the calls the woven build records.
+     */
     public static final DeclaredCall<Goal.Of> GOAL_OF_SHAPE = ComponentType.part(Goal.Of.class)
-            .<BooleanSupplier, Goal>writtenAs(Goal::of, Parts.CHECK.part(PlanTypes::condition))
-            .<Condition>with(Goal.Of::when, Parts.OF_WHEN.part(PlanTypes::condition))
-            .<Keep>with(Goal.Of::keeps, Goal.Of::keeps);
+            .<BooleanSupplier, Goal>writtenAs(Goal::of, Parts.CHECK.part(PlanTypes::condition));
 
     /**
      * {@code Keep.into(Progress::boundGameId, Progress::gameId)} (2026-12-09): what a goal keeps the first time it holds,
@@ -124,25 +118,19 @@ public final class PlanTypes implements TypeHolder {
 
     /**
      * {@code Goal.done(() -> Screens.ARENA.fight)}, and {@code .within(Duration)} or {@code .since(Reset)} when its last
-     * time is bounded; {@code .when(…)} as its text.
+     * time is bounded; {@code .when(…)} too. Each link is a call the woven build records.
      */
     public static final DeclaredCall<Goal.Done> GOAL_DONE_SHAPE = ComponentType.part(Goal.Done.class)
-            .writtenAs(Goal::done)
-            .<Condition>with(Goal.Done::when, Parts.DONE_WHEN.part(PlanTypes::condition))
-            .<Keep>with(Goal.Done::keeps, Goal.Done::keeps);
+            .writtenAs(Goal::done);
 
     // ---- an action -------------------------------------------------------------------------------------
 
     /**
-     * {@code Do.press(input)} and each link it has; {@code .serves(…)}, {@code .over(() -> …)} and the flags are
-     * {@code @Link}s, the two {@code .needs(…)}, {@code .until(…)} and {@code .checks(…)} hold conditions as text.
+     * {@code Do.press(input)} and each link it has ({@code .serves(…)}, {@code .needs(…)}, {@code .until(…)}, the
+     * flags): calls the woven build records, a condition's lambda kept as written.
      */
     public static final DeclaredCall<Do> DO_SHAPE = ComponentType.part(Do.class)
-            .writtenAs(Do::press)
-            .<Goal>withEach(Do::needs, Do::goalNeeds)
-            .<Condition>withEach(Do::needs, Parts.NEEDS.part(PlanTypes::conditions))
-            .<Condition>with(Do::until, Parts.UNTIL.part(PlanTypes::condition))
-            .<Condition>with(Do::checks, Parts.CHECKS.part(PlanTypes::condition));
+            .writtenAs(Do::press);
 
     /** {@code Retry.again(times)}. */
     public static final DeclaredCall<Retry.Again> RETRY_AGAIN_SHAPE = ComponentType.part(Retry.Again.class)

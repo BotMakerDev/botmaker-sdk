@@ -365,7 +365,7 @@ game's, plays where it is placed with the device's own look.
   the umbrella): `Setup.needsYou(NeedsYou.ELSEWHERE).says("Tap the number on your phone").shows(Elements.NUMBER)`.
   `api.screens.NeedsYou` is where the user acts, `ON_SCREEN` (a captcha, a code typed on the page) or `ELSEWHERE`
   (a prompt on their phone); `UNKNOWN` is read only, never written. `says` is the author's sentence and `shows` the
-  element whose words and cut the run adds ("…: 64"); each is its own `@Link`, so `needsYou` sets the where alone.
+  element whose words and cut the run adds ("…: 64"); each is its own link, so `needsYou` sets the where alone.
   A run on such a screen tells a `RunStatus` that waits on its user: the sentence, the element cut off the frame at
   full size (the still when the cut fails or is over 512 KB), told again when the element's words change; Studio's
   Runs card, the editor's waits bar, the notice and the pilot show it amber. The SDK's `StatusView` frames the

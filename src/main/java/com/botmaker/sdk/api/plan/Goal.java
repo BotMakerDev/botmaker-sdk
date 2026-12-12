@@ -3,7 +3,6 @@
 
 package com.botmaker.sdk.api.plan;
 
-import com.botmaker.plugin.api.value.Link;
 import com.botmaker.sdk.api.screens.Answer;
 import com.botmaker.sdk.api.screens.Condition;
 import com.botmaker.sdk.api.screens.Do;
@@ -132,13 +131,11 @@ public sealed interface Goal extends Condition permits Goal.Of, Goal.Done {
         }
 
         /** Its last time counts for {@code time}, in place of any {@link #since}: a real duration, not a day. */
-        @Link
         public Done within(Duration time) {
             return new Done(action, Objects.requireNonNull(time, "time"), null, when, keeps);
         }
 
         /** Its last time counts until the game's next {@code reset}, in place of any {@link #within}: a daily. */
-        @Link
         public Done since(Reset reset) {
             return new Done(action, null, Objects.requireNonNull(reset, "reset"), when, keeps);
         }

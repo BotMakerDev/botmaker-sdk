@@ -37,7 +37,7 @@ class InputVerdictTest {
             input -> input.never("spends gems"));
 
     private static <T> T roundTrip(ComponentType<T> shape, T value) {
-        return shape.build(shape.components(value));
+        return RoundTrips.of(shape, value);
     }
 
     @Test

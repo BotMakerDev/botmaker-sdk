@@ -16,7 +16,6 @@ import org.junit.jupiter.api.Test;
 
 import java.util.Optional;
 
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -55,7 +54,8 @@ class LearnedShadesReadTest {
         assertNull(grammar.firstUnknown(Shades.class));
         ValueGrammar recordOnly = ValueGrammar.of(new SdkPlugin().types(), new SdkPlugin().componentTypes().stream()
                 .filter(shape -> shape != ScreenTypes.BUTTON_SHADE_SHAPE).toList());
-        assertFalse(read(recordOnly, Shade.class, SEVEN), "the record's eight-argument shape alone reads none");
+        // Read by the woven type's own public calls (2026-12-12): no declared shape is needed for the seven arguments.
+        assertTrue(read(recordOnly, Shade.class, SEVEN), "read by its own calls, without BUTTON_SHADE_SHAPE");
     }
 
     private static boolean read(ValueGrammar grammar, Class<?> type, String java) {

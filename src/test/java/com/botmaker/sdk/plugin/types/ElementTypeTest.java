@@ -52,7 +52,7 @@ class ElementTypeTest {
         for (Element element : elements) {
             ComponentType<Element> writer = writer(element);
             factories.add(((Method) writer.factory()).getName());
-            assertEquals(element, writer.build(writer.components(element)), element.toString());
+            assertEquals(element, RoundTrips.of(writer, element), element.toString());
         }
         assertEquals(List.of("byId", "byLabel", "byText", "byHolding", "byContaining", "textField", "byId",
                 "passwordField", "byText", "byRole", "ofRole"), factories);

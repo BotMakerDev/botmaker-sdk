@@ -41,17 +41,9 @@ public final class SettingsTypes implements TypeHolder {
     }
 
     /**
-     * {@code BotSettings.defaults()} and its links: those marked {@code @Link} on {@code BotSettings} first
-     * ({@code .confidence(…)}, then the others by name), then these, which read a part another way — a
-     * negative flag, a nested part, or a flag whose reader is not {@code isX()}. The deprecated {@code debug} is
-     * still one: the bot's Java writes it, and a value read must be written back.
+     * {@code BotSettings.defaults()}; its links ({@code .confidence(…)}, {@code .centredClicks()}, …) are the calls
+     * the woven build records, read and written as the bot's chain holds them (2026-12-12).
      */
-    @SuppressWarnings("deprecation")
     public static final DeclaredCall<BotSettings> SETTINGS = ComponentType.part(BotSettings.class)
-            .writtenAs(BotSettings::defaults)
-            .flag(BotSettings::centredClicks, settings -> !settings.randomizeClicks())
-            .flag(BotSettings::takesOver, BotSettings::takeOver)
-            .with(BotSettings::displayBackend, settings -> settings.runIn().displayBackend())
-            .with(BotSettings::inputBackend, settings -> settings.runIn().inputBackend())
-            .flag(BotSettings::debugOff, settings -> !settings.debug());
+            .writtenAs(BotSettings::defaults);
 }

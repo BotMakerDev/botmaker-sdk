@@ -3,6 +3,7 @@
 
 package com.botmaker.sdk.plugin.types;
 
+import com.botmaker.bot.chains.Chains;
 import com.botmaker.sdk.api.geometry.Rect;
 import com.botmaker.sdk.api.vision.ImageTemplate;
 import com.botmaker.sdk.api.vision.PictureTag;
@@ -24,31 +25,31 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class PictureTagsTypeTest {
 
-    private static final ImageTemplate ORE = new ImageTemplate("src/main/resources/images/ore.png")
+    private static final ImageTemplate ORE = RoundTrips.picture("src/main/resources/images/ore.png")
             .at(new Rect(1, 2, 3, 4))
             .tags(List.of(BotConstants.tag("UI"), BotConstants.tag("SHARED")));
 
     @Test
     void aTaggedPictureComesApartAndGoesBackTogetherWhole() {
-        assertEquals(ORE, SdkTypes.IMAGE_TEMPLATE.build(SdkTypes.IMAGE_TEMPLATE.components(ORE)));
+        assertEquals(ORE, RoundTrips.of(SdkTypes.IMAGE_TEMPLATE, ORE));
         ImageTemplate plain = new ImageTemplate("src/main/resources/images/ore.png");
-        assertEquals(plain, SdkTypes.IMAGE_TEMPLATE.build(SdkTypes.IMAGE_TEMPLATE.components(plain)));
+        assertEquals(plain, RoundTrips.of(SdkTypes.IMAGE_TEMPLATE, plain));
     }
 
     @Test
     void framedPictureComesApartAndGoesBackTogether() {
-        ImageTemplate plant = new ImageTemplate("src/main/resources/images/plant.png").at(new Rect(1, 2, 30, 40))
+        ImageTemplate plant = RoundTrips.picture("src/main/resources/images/plant.png").at(new Rect(1, 2, 30, 40))
                 .frames(4);
-        assertEquals(plant, SdkTypes.IMAGE_TEMPLATE.build(SdkTypes.IMAGE_TEMPLATE.components(plant)));
+        assertEquals(plant, RoundTrips.of(SdkTypes.IMAGE_TEMPLATE, plant));
     }
 
     @Test
     void stillPictureWritesNoFrames() {
-        ImageTemplate plain = new ImageTemplate("src/main/resources/images/plant.png");
-        List<Object> parts = SdkTypes.IMAGE_TEMPLATE.components(plain);
-        assertTrue(parts.contains(1), "a still picture's frames part is 1, the factory's own: " + parts);
-        assertEquals(plain, SdkTypes.IMAGE_TEMPLATE.build(parts.subList(0, 1)),
-                "the factory alone makes it, so no link is written");
+        ImageTemplate plain = RoundTrips.picture("src/main/resources/images/plant.png");
+        assertEquals(1, Chains.of(plain).orElseThrow().size(),
+                "only its constructor is recorded, so no frames link is written");
+        assertEquals(plain, SdkTypes.IMAGE_TEMPLATE.build(SdkTypes.IMAGE_TEMPLATE.components(plain)),
+                "the factory alone makes it");
     }
 
     @Test

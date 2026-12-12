@@ -21,6 +21,7 @@ import com.botmaker.sdk.internal.bot.BotConstants.InputName;
 import com.botmaker.sdk.internal.bot.SdkValues;
 import com.botmaker.sdk.internal.explore.ExploreEvent;
 import com.botmaker.sdk.internal.explore.tree.TreeAnswer;
+import com.botmaker.sdk.internal.screens.LinkEdits;
 import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
 import com.botmaker.sdk.internal.vision.Images;
@@ -554,7 +555,7 @@ final class TreeAnswers {
             for (Way way : s.ways()) {
                 if (!names(graph, way.via(), gone)) ways.add(way);
                 else if (!keptIn) {
-                    ways.add(new Way(kept, way.pick(), way.state(), way.when(), way.after()));
+                    ways.add(LinkEdits.through(way, kept));
                     keptIn = true;
                 }
             }

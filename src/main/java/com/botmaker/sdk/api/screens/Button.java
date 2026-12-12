@@ -3,7 +3,6 @@
 
 package com.botmaker.sdk.api.screens;
 
-import com.botmaker.plugin.api.value.Link;
 import com.botmaker.sdk.api.geometry.Rect;
 import com.botmaker.bot.params.Params;
 import com.botmaker.bot.secrets.Secret;
@@ -311,7 +310,6 @@ public record Button(Finder by, Traits traits, List<Look> looks, boolean repeats
     }
 
     /** This button, also looking as each of {@code looks} says. */
-    @Link
     public Button looks(List<Look> looks) {
         return new Button(by, traits, looks, repeats, cycles,
                 gesture, hold, typing, drag, place, grid, keeps, isMarking, isAbsent, unlike);
@@ -322,21 +320,18 @@ public record Button(Finder by, Traits traits, List<Look> looks, boolean repeats
      * looks (taken as {@link State#SELECTED} when it is none of them), and stops saying which when it cannot —
      * {@code .keeps(Pictures.QUALITY_HIGH)}; null: any look will do.
      */
-    @Link
     public Button keeps(ImageTemplate look) {
         return new Button(by, traits, looks, repeats, cycles,
                 gesture, hold, typing, drag, place, grid, look, isMarking, isAbsent, unlike);
     }
 
     /** This button, telling its screen: shown in any of its looks while the game shows it. */
-    @Link
     public Button marking() {
         return new Button(by, traits, looks, repeats, cycles,
                 gesture, hold, typing, drag, place, grid, keeps, true, false, unlike);
     }
 
     /** This button, telling its screen apart from one alike by never showing on it, in any of its looks. */
-    @Link
     public Button absent() {
         return new Button(by, traits, looks, repeats, cycles,
                 gesture, hold, typing, drag, place, grid, keeps, false, true, unlike);
@@ -347,7 +342,6 @@ public record Button(Finder by, Traits traits, List<Look> looks, boolean repeats
      * it does, within the compare margin, it is not there — {@code .unlike(List.of(Pictures.TRY_AGAIN))}; empty: none.
      * Its own picture or one of its looks is refused: the button could never be found.
      */
-    @Link
     public Button unlike(List<ImageTemplate> others) {
         return new Button(by, traits, looks, repeats, cycles,
                 gesture, hold, typing, drag, place, grid, keeps, isMarking, isAbsent, others);
@@ -380,7 +374,6 @@ public record Button(Finder by, Traits traits, List<Look> looks, boolean repeats
     }
 
     /** This button, held down {@code time} then let go: {@code .hold(Duration.ofSeconds(2))}. */
-    @Link
     public Button hold(Duration time) {
         return new Button(by, traits, looks, repeats, cycles,
                 Gesture.HOLD, time, typing, null, place, grid, keeps, isMarking, isAbsent, unlike);
@@ -479,7 +472,6 @@ public record Button(Finder by, Traits traits, List<Look> looks, boolean repeats
     }
 
     /** This button, only ever found where {@code place} says: the Claim right of a row's title; null: anywhere. */
-    @Link
     public Button place(Place place) {
         return new Button(by, traits, looks, repeats, cycles,
                 gesture, hold, typing, drag, place, grid, keeps, isMarking, isAbsent, unlike);

@@ -23,9 +23,7 @@ import com.botmaker.sdk.api.screens.Condition;
 import com.botmaker.sdk.api.screens.Custom;
 import com.botmaker.sdk.api.screens.Element;
 import com.botmaker.sdk.api.screens.Field;
-import com.botmaker.sdk.api.screens.Gesture;
 import com.botmaker.sdk.api.screens.Grid;
-import com.botmaker.sdk.api.screens.Group;
 import com.botmaker.sdk.api.screens.GroupSetup;
 import com.botmaker.sdk.api.screens.Hotkey;
 import com.botmaker.sdk.api.screens.Input;
@@ -115,13 +113,7 @@ public final class ScreenTypes implements TypeHolder {
      * groups it shows, … and {@code .at(new Point(…))} once its card was moved on 🗺 Screens' map.
      */
     public static final DeclaredCall<Setup> SETUP_SHAPE = ComponentType.part(Setup.class)
-            .writtenAs(Setup::named)
-            .<List<Group>>with(Setup::has, Setup::groups)
-            .<Input>with(Setup::from, Setup::fromInput)
-            .<Screen>with(Setup::after, Setup::fromAfter)
-            .<Pick>with(Setup::fromPick, setup -> setup.from() == null ? null : setup.from().pick())
-            .<ButtonState>with(Setup::fromLooks, setup -> setup.from() == null ? null : setup.from().state())
-            .<BooleanSupplier>with(Setup::fromWhen, Parts.SETUP_FROM_WHEN.part(ScreenTypes::condition));
+            .writtenAs(Setup::named);
 
     /**
      * The conditions: a method reference crossing as the text it is written as, {@code Firestone::eventOn}, a name the
@@ -129,19 +121,12 @@ public final class ScreenTypes implements TypeHolder {
      * ({@link #WHEN_SHAPE}). An expression is a bot method of its own.
      */
     private static final class Parts {
-        static final Held<Way, Object> WAY_WHEN = Held.as(Object.class, way -> held(way.when()));
-        static final Held<Setup, Object> SETUP_FROM_WHEN = Held.as(Object.class,
-                setup -> setup.from() == null ? "" : held(setup.from().when()));
-        static final Held<Input, Object> INPUT_WHEN = Held.as(Object.class, input -> held(input.when()));
-        static final Held<ScreenVariant, Object> VARIANT_WHEN = Held.as(Object.class, v -> held(v.when()));
         static final Held<Need.When, String> WHEN_PARAMETER = Held.as(String.class,
                 when -> nameOf(when.parameter()));
         static final Held<SignedInCheck, String> SIGNED_IN_EMAIL = Held.as(String.class,
                 check -> nameOf(check.email()));
         static final Held<Caption, String> CAPTION_SAYS = Held.as(String.class,
                 caption -> nameOf(caption.says()));
-        static final Held<Readout, String> READOUT_FACT = Held.as(String.class,
-                readout -> factOf(readout).isEmpty() ? null : factOf(readout));
         static final Held<ShapeField, String> SHAPE_COMPONENT = Held.as(String.class,
                 field -> componentOf(field).isEmpty() ? null : componentOf(field));
         static final Held<Pick, String> PICK_COMPONENT = Held.as(String.class,
@@ -154,17 +139,7 @@ public final class ScreenTypes implements TypeHolder {
                 check -> StandIns.source(check.rowValue()).orElse(null));
         static final Held<ParamCheck, String> SAME_AS_OTHER = Held.as(String.class,
                 check -> StandIns.source(check.other()).orElse(null));
-        static final Held<Input, String> INPUT_SPENDS = Held.as(String.class,
-                input -> spentOf(input).isEmpty() ? null : spentOf(input));
-        static final Held<TextField, String> TYPES_PARAMETER = typedOf(false);
-        static final Held<TextField, String> TYPES_SECRET = typedOf(true);
         static final Held<Custom, String> CUSTOM_METHOD = Held.as(String.class, ScreenTypes::methodOf);
-
-        /** The parameter a field types, a secret's when {@code secret}, as its method reference's text; else null. */
-        private static Held<TextField, String> typedOf(boolean secret) {
-            return Held.as(String.class, field -> field.isSecret() == secret
-                    ? StandIns.source(field.typedParameter()).orElse(null) : null);
-        }
         static final Held<Condition.Of, Object> OF_METHOD = Held.as(Object.class, of -> held(of.method()));
     }
 
@@ -173,23 +148,18 @@ public final class ScreenTypes implements TypeHolder {
      * when it needs one look of the button, and {@code .when(…)} when a method says whether it leads here now.
      */
     public static final DeclaredCall<Way> WAY_SHAPE = ComponentType.part(Way.class)
-            .writtenAs(Way::of)
-            .<ButtonState>with(Way::whenLooks, Way::state)
-            .<BooleanSupplier>with(Way::when, Parts.WAY_WHEN.part(ScreenTypes::condition));
+            .writtenAs(Way::of);
 
     /** {@code Way.onItsOwn(Screen)}: the screen follows that one by itself, and {@code .when(…)} when it needs it. */
     public static final DeclaredCall<Way> WAY_ON_ITS_OWN_SHAPE = ComponentType.part(Way.class)
-            .writtenAs(Way::onItsOwn)
-            .<BooleanSupplier>with(Way::when, Parts.WAY_WHEN.part(ScreenTypes::condition));
+            .writtenAs(Way::onItsOwn);
 
     /**
      * {@code ScreenVariant.named(String)} and its links: {@code .markers(List.of(…))}, {@code .absent(List.of(…))},
      * {@code .inputs(List.of(…))}, {@code .when(…)}.
      */
     public static final DeclaredCall<ScreenVariant> SCREEN_VARIANT_SHAPE = ComponentType.part(ScreenVariant.class)
-            .writtenAs(ScreenVariant::named)
-            .<BooleanSupplier>with(ScreenVariant::when, Parts.VARIANT_WHEN.part(ScreenTypes::condition))
-            .<String>with(ScreenVariant::shot, ScreenVariant::shot);
+            .writtenAs(ScreenVariant::named);
 
     /** {@code Look.of(ImageTemplate, ButtonState)}: another look of a button, the SDK's state or the bot's. */
     public static final DeclaredCall<Look> LOOK_SHAPE = ComponentType.part(Look.class).writtenAs(Look::of);
@@ -235,15 +205,14 @@ public final class ScreenTypes implements TypeHolder {
      * {@code Button.of(ImageTemplate)} and its links, in the order they are written. A reference to a field is written
      * only as that field.
      */
-    public static final DeclaredCall<Button> BUTTON_SHAPE = pressed(ComponentType.part(Button.class)
-            .<ImageTemplate, Button>writtenAs(Button::of))
-            .<Grid>with(Button::grid, Button::grid)
+    public static final DeclaredCall<Button> BUTTON_SHAPE = ComponentType.part(Button.class)
+            .<ImageTemplate, Button>writtenAs(Button::of)
             .when(button -> BotConstants.inputName(button) == null && !button.cycles() && button.beside() == null
                     && !button.isElement() && !button.isWords());
 
     /** {@code Button.of(Caption)} and the same links: words clicked where they are read, pressed by a gesture. */
-    public static final DeclaredCall<Button> BUTTON_WORDS_SHAPE = pressed(ComponentType.part(Button.class)
-            .<Caption, Button>writtenAs(Button::of))
+    public static final DeclaredCall<Button> BUTTON_WORDS_SHAPE = ComponentType.part(Button.class)
+            .<Caption, Button>writtenAs(Button::of)
             .when(Button::isWords);
 
     /**
@@ -251,71 +220,41 @@ public final class ScreenTypes implements TypeHolder {
      * picture is the element's shot, so it is never written; nor a spot, a grid or a cycle, which an element has none
      * of.
      */
-    public static final DeclaredCall<Button> BUTTON_ELEMENT_SHAPE = pressed(ComponentType.part(Button.class)
-            .<Element, Button>writtenAs(Button::of))
+    public static final DeclaredCall<Button> BUTTON_ELEMENT_SHAPE = ComponentType.part(Button.class)
+            .<Element, Button>writtenAs(Button::of)
             .when(Button::isElement);
 
     /**
      * {@code Button.beside(ImageTemplate, double, double)} and the same links: a spot with no picture of its own, or a
      * grid's cells, pressed at an offset from an anchor.
      */
-    public static final DeclaredCall<Button> BUTTON_BESIDE_SHAPE = pressed(ComponentType.part(Button.class)
+    public static final DeclaredCall<Button> BUTTON_BESIDE_SHAPE = ComponentType.part(Button.class)
             .<ImageTemplate, Double, Double, Button>writtenAs(Button::beside, Button::picture,
-                    button -> button.beside().across(), button -> button.beside().down()))
-            .<Grid>with(Button::grid, Button::grid)
+                    button -> button.beside().across(), button -> button.beside().down())
             .when(button -> BotConstants.inputName(button) == null && !button.cycles() && button.beside() != null);
 
     /**
-     * A button's links past its marked ones ({@link Input}'s traits and {@code .looks(…)}): each read under another
-     * name than its own, or written only as a button says it.
-     */
-    private static DeclaredCall<Button> pressed(DeclaredCall<Button> button) {
-        return button
-                .<BooleanSupplier>with(Button::when, Parts.INPUT_WHEN.part(ScreenTypes::condition))
-                .<Params.Of>with(Button::spends, Parts.INPUT_SPENDS.part(ScreenTypes::fact))
-                .flag(Button::repeated, ScreenTypes::repeatedWritten)
-                .<Gesture>with(Button::gesture, ScreenTypes::gestureWritten)
-                .<ImageTemplate>with(Button::dragsOnto, ScreenTypes::dropPicture)
-                .<Area>with(Button::dragsInto, ScreenTypes::dropArea)
-                .<Duration>with(Button::dragTime, ScreenTypes::dragTimeWritten);
-    }
-
-    /**
      * {@code TextField.of(ImageTemplate)} and its links: what it types ({@code .types(Texts.X)}, {@code .typed()},
-     * a parameter's or a secret's method reference), cleared and submitted when it says, then its traits.
+     * a parameter's or a secret's method reference), cleared and submitted when it says, then its traits. Like every
+     * input's, its links are the calls the woven build records (2026-12-12).
      */
-    public static final DeclaredCall<TextField> TEXT_FIELD_SHAPE = fielded(ComponentType.part(TextField.class)
-            .<ImageTemplate, TextField>writtenAs(TextField::of))
+    public static final DeclaredCall<TextField> TEXT_FIELD_SHAPE = ComponentType.part(TextField.class)
+            .<ImageTemplate, TextField>writtenAs(TextField::of)
             .when(field -> BotConstants.inputName(field) == null && field.by() instanceof Finder.Picture);
 
     /**
      * {@code TextField.beside(ImageTemplate, double, double)} and the same links: a field with no picture of its own,
      * pressed at an offset from an anchor (2026-12-03).
      */
-    public static final DeclaredCall<TextField> TEXT_FIELD_BESIDE_SHAPE = fielded(ComponentType.part(TextField.class)
+    public static final DeclaredCall<TextField> TEXT_FIELD_BESIDE_SHAPE = ComponentType.part(TextField.class)
             .<ImageTemplate, Double, Double, TextField>writtenAs(TextField::beside, TextField::picture,
-                    field -> field.button().beside().across(), field -> field.button().beside().down()))
+                    field -> field.button().beside().across(), field -> field.button().beside().down())
             .when(field -> BotConstants.inputName(field) == null && field.button().beside() != null);
 
     /** {@code TextField.of(Caption)} and the same links: a field found by the words beside it. */
-    public static final DeclaredCall<TextField> TEXT_FIELD_WORDS_SHAPE = fielded(ComponentType.part(TextField.class)
-            .<Caption, TextField>writtenAs(TextField::of))
+    public static final DeclaredCall<TextField> TEXT_FIELD_WORDS_SHAPE = ComponentType.part(TextField.class)
+            .<Caption, TextField>writtenAs(TextField::of)
             .when(field -> field.by() instanceof Finder.Words);
-
-    /** A text field's links past its marked ones: a condition, a fact it spends, a parameter it types. */
-    private static DeclaredCall<TextField> fielded(DeclaredCall<TextField> field) {
-        return field
-                .<BooleanSupplier>with(TextField::when, Parts.INPUT_WHEN.part(ScreenTypes::condition))
-                .<Params.Of>with(TextField::spends, Parts.INPUT_SPENDS.part(ScreenTypes::fact))
-                .<Params.Of>with(TextField::typesParameter, Parts.TYPES_PARAMETER.part(ScreenTypes::fact))
-                .<Params.Of>with(TextField::typesSecret, Parts.TYPES_SECRET.part(ScreenTypes::fact))
-                .flag(TextField::repeated, TextField::repeats);
-    }
-
-    /** Whether a button is written repeated: a grid's cells are its copies, which {@code .grid(…)} says alone. */
-    private static boolean repeatedWritten(Button button) {
-        return button.repeats() && button.grid() == null;
-    }
 
     /** {@code Grid.of(int, int, double, double)}: a grid button's rows and columns, its steps in the anchor's size. */
     public static final DeclaredCall<Grid> GRID_SHAPE = ComponentType.part(Grid.class).writtenAs(Grid::of);
@@ -354,50 +293,21 @@ public final class ScreenTypes implements TypeHolder {
     }
 
     /** {@code Button.cycling(List<ImageTemplate>)} and its links: a button showing its looks in turn. */
-    public static final DeclaredCall<Button> BUTTON_CYCLING_SHAPE = pressed(ComponentType.part(Button.class)
-            .<List<ImageTemplate>, Button>writtenAs(Button::cycling, Button::cycle))
+    public static final DeclaredCall<Button> BUTTON_CYCLING_SHAPE = ComponentType.part(Button.class)
+            .<List<ImageTemplate>, Button>writtenAs(Button::cycling, Button::cycle)
             .when(button -> BotConstants.inputName(button) == null && button.cycles());
-
-    /**
-     * A button's gesture as written: none for a click, the default, nor for a hold of its own time, which
-     * {@code .hold(…)} says alone.
-     */
-    private static Gesture gestureWritten(Button button) {
-        return button.gesture() == Gesture.CLICK || button.hold() != null ? null : button.gesture();
-    }
-
-    /** The picture a button is dragged onto; null when it is not dragged, or dragged into an area. */
-    private static ImageTemplate dropPicture(Button button) {
-        return button.drag() == null ? null : button.drag().onto();
-    }
-
-    /** The area a button is dragged into; null when it is not dragged, or dragged onto a picture. */
-    private static Area dropArea(Button button) {
-        return button.drag() == null ? null : button.drag().into();
-    }
-
-    /** A drag's time as written: none for the default. */
-    private static Duration dragTimeWritten(Button button) {
-        return button.drag() == null ? null : button.drag().time();
-    }
 
     /** {@code Hotkey.of(Key)} and its links: one key, tapped. */
     public static final DeclaredCall<Hotkey> HOTKEY_KEY_SHAPE = ComponentType.part(Hotkey.class)
-            .<Key, Hotkey>writtenAs(Hotkey::of)
-            .<BooleanSupplier>with(Hotkey::when, Parts.INPUT_WHEN.part(ScreenTypes::condition))
-            .<Params.Of>with(Hotkey::spends, Parts.INPUT_SPENDS.part(ScreenTypes::fact));
+            .<Key, Hotkey>writtenAs(Hotkey::of);
 
     /** {@code Hotkey.of(Combo)} and the same links: keys pressed together, or held. */
     public static final DeclaredCall<Hotkey> HOTKEY_COMBO_SHAPE = ComponentType.part(Hotkey.class)
-            .<Combo, Hotkey>writtenAs(Hotkey::of)
-            .<BooleanSupplier>with(Hotkey::when, Parts.INPUT_WHEN.part(ScreenTypes::condition))
-            .<Params.Of>with(Hotkey::spends, Parts.INPUT_SPENDS.part(ScreenTypes::fact));
+            .<Combo, Hotkey>writtenAs(Hotkey::of);
 
     /** {@code Custom.of(Puzzles::solve)} and its links: the bot's own method, crossing as the text it is written as. */
     public static final DeclaredCall<Custom> CUSTOM_SHAPE = ComponentType.part(Custom.class)
-            .<Runnable, Custom>writtenAs(Custom::of, Parts.CUSTOM_METHOD.part(ScreenTypes::method))
-            .<BooleanSupplier>with(Custom::when, Parts.INPUT_WHEN.part(ScreenTypes::condition))
-            .<Params.Of>with(Custom::spends, Parts.INPUT_SPENDS.part(ScreenTypes::fact));
+            .<Runnable, Custom>writtenAs(Custom::of, Parts.CUSTOM_METHOD.part(ScreenTypes::method));
 
     /** {@code Caption.of(Words, Area)}: words a screen shows, one of the bot's {@code Texts}, read in an area. */
     public static final DeclaredCall<Caption> CAPTION_SHAPE = ComponentType.part(Caption.class).writtenAs(Caption::of)
@@ -416,8 +326,8 @@ public final class ScreenTypes implements TypeHolder {
      * {@code Readout.text(Area)}, then {@code .subject()} when it names which one its screen shows, and {@code
      * .into(Progress::gold).staleAfter(…)} when it feeds a fact.
      */
-    public static final DeclaredCall<Readout> READOUT_TEXT_SHAPE = feeding(ComponentType.part(Readout.class)
-            .writtenAs(Readout::text));
+    public static final DeclaredCall<Readout> READOUT_TEXT_SHAPE = ComponentType.part(Readout.class)
+            .writtenAs(Readout::text);
 
     /** {@code Mark.of(ImageTemplate)}: a picture telling its screen, then {@code .absent()} when it never shows there. */
     public static final DeclaredCall<Mark> MARK_PICTURE_SHAPE = ComponentType.part(Mark.class)
@@ -432,34 +342,23 @@ public final class ScreenTypes implements TypeHolder {
             .<Element, Mark>writtenAs(Mark::of);
 
     /** {@code Readout.element(Element)}: an app's text read from the screen's tree, and the same link. */
-    public static final DeclaredCall<Readout> READOUT_ELEMENT_SHAPE = feeding(ComponentType.part(Readout.class)
-            .<Element, Readout>writtenAs(Readout::element));
+    public static final DeclaredCall<Readout> READOUT_ELEMENT_SHAPE = ComponentType.part(Readout.class)
+            .<Element, Readout>writtenAs(Readout::element);
 
     /** {@code Readout.checked(Element)}: whether an app's switch is on (2026-11-28), and the same link. */
-    public static final DeclaredCall<Readout> READOUT_CHECKED_SHAPE = feeding(ComponentType.part(Readout.class)
-            .<Element, Readout>writtenAs(Readout::checked));
+    public static final DeclaredCall<Readout> READOUT_CHECKED_SHAPE = ComponentType.part(Readout.class)
+            .<Element, Readout>writtenAs(Readout::checked);
 
     /** {@code Readout.digits(Area, DigitSet)}: a number read with one of the bot's {@code Digits}, and the same link. */
-    public static final DeclaredCall<Readout> READOUT_DIGITS_SHAPE = feeding(ComponentType.part(Readout.class)
-            .<Area, DigitSet, Readout>writtenAs(Readout::digits));
+    public static final DeclaredCall<Readout> READOUT_DIGITS_SHAPE = ComponentType.part(Readout.class)
+            .<Area, DigitSet, Readout>writtenAs(Readout::digits);
 
     /**
      * {@code Readout.each(ImageTemplate)}: each copy of a picture one row of a shape, on a game drawn as pictures
      * (2026-11-27), and the same links.
      */
-    public static final DeclaredCall<Readout> READOUT_EACH_SHAPE = feeding(ComponentType.part(Readout.class)
-            .<ImageTemplate, Readout>writtenAs(Readout::each));
-
-    /**
-     * A readout's links to the fact it feeds (2026-11-06): {@code .into(Progress::gold)}, the method reference crossing
-     * as its text, then {@code .staleAfter(Duration)} when its reading holds other than an hour.
-     */
-    private static DeclaredCall<Readout> feeding(DeclaredCall<Readout> readout) {
-        return readout
-                .<ShapeField>withEach(Readout::fields, Readout::fields)
-                .<Params.Of>with(Readout::into, Parts.READOUT_FACT.part(ScreenTypes::fact))
-                .<Duration>with(Readout::staleAfter, Readout::staleAfter);
-    }
+    public static final DeclaredCall<Readout> READOUT_EACH_SHAPE = ComponentType.part(Readout.class)
+            .<ImageTemplate, Readout>writtenAs(Readout::each);
 
     /**
      * {@code ShapeField.of(Shapes.RecentApp::name, Readout.element(…))}: a shape's component and what reads it in a
@@ -495,19 +394,11 @@ public final class ScreenTypes implements TypeHolder {
 
     /** {@code Strip.of(Scroll, List<ImageTemplate>)} and its links: its members' defaults. */
     public static final DeclaredCall<Strip> STRIP_SHAPE = ComponentType.part(Strip.class)
-            .writtenAs(Strip::of)
-            .<BooleanSupplier>with(Strip::when, Parts.INPUT_WHEN.part(ScreenTypes::condition))
-            .<Params.Of>with(Strip::spends, Parts.INPUT_SPENDS.part(ScreenTypes::fact));
+            .writtenAs(Strip::of);
 
     /** {@code Scrolling.of(Area, Scroll)} and its links: a part of the screen that scrolls, and its parts' defaults. */
     public static final DeclaredCall<Scrolling> SCROLLING_SHAPE = ComponentType.part(Scrolling.class)
-            .writtenAs(Scrolling::of)
-            // Its members: the buttons it holds unplaced.
-            .<List<ImageTemplate>>with(Scrolling::members, Scrolling::members)
-            // Its parts' places, each naming what finds its part: never a field of the screen (2026-11-28).
-            .<List<Inside>>with(Scrolling::places, Scrolling::places)
-            .<BooleanSupplier>with(Scrolling::when, Parts.INPUT_WHEN.part(ScreenTypes::condition))
-            .<Params.Of>with(Scrolling::spends, Parts.INPUT_SPENDS.part(ScreenTypes::fact));
+            .writtenAs(Scrolling::of);
 
     /**
      * {@code Inside.of(Element, double, double)}: where the part an element finds sits in its area's content, a place
@@ -543,9 +434,7 @@ public final class ScreenTypes implements TypeHolder {
 
     /** {@code Tree.of(List<Node>)} and its links: how it scrolls, and its nodes' defaults. */
     public static final DeclaredCall<Tree> TREE_SHAPE = ComponentType.part(Tree.class)
-            .writtenAs(Tree::of)
-            .<BooleanSupplier>with(Tree::when, Parts.INPUT_WHEN.part(ScreenTypes::condition))
-            .<Params.Of>with(Tree::spends, Parts.INPUT_SPENDS.part(ScreenTypes::fact));
+            .writtenAs(Tree::of);
 
     /** {@code Scroll.wheel(int)} and its links: how a strip scrolls, and what Discovery measured of it. */
     public static final DeclaredCall<Scroll> SCROLL_SHAPE = ComponentType.part(Scroll.class)

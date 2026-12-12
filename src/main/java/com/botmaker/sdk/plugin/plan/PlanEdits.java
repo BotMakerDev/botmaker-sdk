@@ -3,6 +3,8 @@
 
 package com.botmaker.sdk.plugin.plan;
 
+import com.botmaker.bot.chains.Chains;
+import com.botmaker.java.grammar.chains.StandIns;
 import com.botmaker.sdk.api.plan.Goal;
 import com.botmaker.sdk.api.plan.Plan;
 import com.botmaker.sdk.api.screens.Condition;
@@ -14,6 +16,7 @@ import com.botmaker.sdk.internal.params.ParamCheck;
 import com.botmaker.sdk.internal.params.ParamCheck.Test;
 import com.botmaker.sdk.internal.plan.PlanModel;
 import com.botmaker.sdk.internal.plan.StudioPlan;
+import com.botmaker.sdk.internal.screens.LinkEdits;
 import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
 import com.botmaker.sdk.plugin.plan.GoalsViewModel.Mark;
@@ -131,23 +134,30 @@ public final class PlanEdits {
         return already ? action : action.over(reference(screen, field));
     }
 
-    /** {@code () -> Screens.<screen>.<field>}, as the grammar reads it: the field's reference wherever a Do is asked. */
+    /**
+     * {@code () -> Screens.<screen>.<field>}, the stand-in the grammar reads for that lambda, so the chain writes it back
+     * as written: the field's reference wherever a Do is asked, equal to any other of the same text, so two drags onto
+     * one row make equal actions.
+     */
     @SuppressWarnings("unchecked")
     static Supplier<Do> reference(String screen, String field) {
-        Supplier<?> named = new Reference(screen, field);
-        return (Supplier<Do>) named;
+        return (Supplier<Do>) StandIns.answering(Supplier.class, "() -> Screens." + screen + "." + field,
+                () -> BotConstants.input(screen, field));
     }
 
-    /** {@link #reference}: equal by the field it names, so two drags onto one row make equal actions. */
-    private record Reference(String screen, String field) implements Supplier<Input> {
-        @Override
-        public Input get() {
-            return BotConstants.input(screen, field);
-        }
-    }
-
-    /** {@code action} put first, last, or neither. */
+    /**
+     * {@code action} put first, last, or neither: its {@code .first()} and {@code .last()} calls taken out, and the one
+     * {@code mark} names added last. An action with no calls (built where nothing is woven) is copied whole.
+     */
     static Do marked(Do action, Mark mark) {
+        if (Chains.of(action).isPresent()) {
+            Do plain = LinkEdits.without(action, LinkEdits.named("first", "last"));
+            return switch (mark) {
+                case FIRST -> plain.first();
+                case LAST -> plain.last();
+                case NONE -> plain;
+            };
+        }
         return new Do(action.input(), action.serves(), action.goalNeeds(), action.conditionNeeds(), mark == Mark.FIRST,
                 mark == Mark.LAST, action.over(), action.isOnSight(), action.every(), action.daily(), action.isOnce(),
                 action.until(), action.checks(), action.onFail(), action.takes(), action.then(), action.ifShown(),

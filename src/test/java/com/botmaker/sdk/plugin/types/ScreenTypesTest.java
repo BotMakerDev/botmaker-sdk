@@ -3,6 +3,8 @@
 
 package com.botmaker.sdk.plugin.types;
 
+import com.botmaker.bot.chains.Call;
+import com.botmaker.bot.chains.Chains;
 import com.botmaker.plugin.api.value.ComponentType;
 import com.botmaker.sdk.api.geometry.Point;
 import com.botmaker.sdk.api.input.Combo;
@@ -91,23 +93,21 @@ class ScreenTypesTest {
     }
 
     private static <T> T roundTrip(ComponentType<T> shape, T value) {
-        return shape.build(shape.components(value));
+        return RoundTrips.of(shape, value);
     }
 
-    /** The part a button's link {@code method} writes for {@code button}, read by the link's name, not its place. */
-    private static Object link(Button button, String method) {
-        return ScreenTypes.BUTTON_SHAPE.withers().stream()
-                .filter(wither -> wither.method().getName().equals(method))
-                .findFirst().orElseThrow()
-                .part(button);
-    }
-
-    /** The part a text field's link {@code method} writes for {@code field}. */
-    private static Object link(TextField field, String method) {
-        return ScreenTypes.TEXT_FIELD_SHAPE.withers().stream()
-                .filter(wither -> wither.method().getName().equals(method))
-                .findFirst().orElseThrow()
-                .part(field);
+    /**
+     * The argument of the last call {@code method} the woven build recorded on {@code value}, {@code true} for a call
+     * that takes none; null when the chain never called it, so the host writes no such link.
+     */
+    private static Object link(Object value, String method) {
+        Object found = null;
+        for (Call call : Chains.of(value).orElseThrow()) {
+            if (call instanceof Call.Invoked invoked && invoked.method().getName().equals(method)) {
+                found = invoked.args().isEmpty() ? Boolean.TRUE : invoked.args().getFirst();
+            }
+        }
+        return found;
     }
 
     private static Setup campaign() {
@@ -160,7 +160,8 @@ class ScreenTypesTest {
         Way own = Way.onItsOwn(BotConstants.screen("LOADING")).when(ScreenTypes.condition("Firestone::eventOn"));
         assertEquals(own, roundTrip(ScreenTypes.WAY_ON_ITS_OWN_SHAPE, own));
         assertFalse(ScreenTypes.WAY_SHAPE.rebuilds(own));
-        assertTrue(ScreenTypes.WAY_ON_ITS_OWN_SHAPE.rebuilds(own));
+        // A shape rebuilds what its factory alone makes; the links are the recorded chain's.
+        assertTrue(ScreenTypes.WAY_ON_ITS_OWN_SHAPE.rebuilds(Way.onItsOwn(BotConstants.screen("LOADING"))));
     }
 
     /** A panel names the screen it is in, before its way in through that screen's input. */
@@ -251,7 +252,7 @@ class ScreenTypesTest {
         TextField byBody = TextField.of(picture("search")).typed().submitting();
         assertEquals(search, roundTrip(ScreenTypes.TEXT_FIELD_SHAPE, search));
         assertEquals(byBody, roundTrip(ScreenTypes.TEXT_FIELD_SHAPE, byBody));
-        assertTrue(ScreenTypes.TEXT_FIELD_SHAPE.components(search).contains(Words.of("Dragons")));
+        assertEquals(Words.of("Dragons"), link(search, "types"));
         assertTrue(byBody.isTyped());
         assertFalse(search.isTyped(), "a text of its own is walked through");
         Button old = Button.of(picture("claim")).tried();
@@ -287,9 +288,9 @@ class ScreenTypesTest {
         TextField password = TextField.of(picture("password")).submitting().typesSecret(secret("Login::password"));
         assertEquals(email, roundTrip(ScreenTypes.TEXT_FIELD_SHAPE, email));
         assertEquals(password, roundTrip(ScreenTypes.TEXT_FIELD_SHAPE, password));
-        assertEquals("Login::email", link(email, "typesParameter"));
+        assertEquals("Login::email", StandIns.source(link(email, "typesParameter")).orElseThrow());
         assertNull(link(email, "typesSecret"));
-        assertEquals("Login::password", link(password, "typesSecret"));
+        assertEquals("Login::password", StandIns.source(link(password, "typesSecret")).orElseThrow());
         assertNull(link(password, "typesParameter"));
         assertTrue(email.isSubmitting() && password.isSubmitting(), "submitting kept whichever comes first");
         assertTrue(password.isSecret());
@@ -355,13 +356,14 @@ class ScreenTypesTest {
         assertEquals(number, roundTrip(ScreenTypes.READOUT_DIGITS_SHAPE, number));
         assertTrue(ScreenTypes.READOUT_TEXT_SHAPE.rebuilds(words));
         assertFalse(ScreenTypes.READOUT_TEXT_SHAPE.rebuilds(number));
-        assertTrue(ScreenTypes.READOUT_DIGITS_SHAPE.rebuilds(number));
+        assertTrue(ScreenTypes.READOUT_DIGITS_SHAPE.rebuilds(
+                Readout.digits(gold, new DigitSet("src/main/resources/digits/gold"))));
         assertEquals("digits gold, subject", number.label());
         // A picture game's rows: each copy of the card, its name read under it.
         Readout friends = Readout.each(picture("friend_card")).fields(ShapeField.of(ScreenTypes.component("Shapes.Friend::name"),
                 Readout.text(Area.of(picture("friend_card"), 0, 1, 1, 0.5))));
         assertEquals(friends, roundTrip(ScreenTypes.READOUT_EACH_SHAPE, friends));
-        assertTrue(ScreenTypes.READOUT_EACH_SHAPE.rebuilds(friends));
+        assertTrue(ScreenTypes.READOUT_EACH_SHAPE.rebuilds(Readout.each(picture("friend_card"))));
         assertFalse(ScreenTypes.READOUT_TEXT_SHAPE.rebuilds(friends));
     }
 
@@ -463,9 +465,9 @@ class ScreenTypesTest {
         assertEquals(wheel, roundTrip(ScreenTypes.SCROLL_SHAPE, wheel));
         Scroll drag = Scroll.drag(Order.WEST, 300, Duration.ofMillis(400)).step(280);
         assertEquals(drag, roundTrip(ScreenTypes.SCROLL_DRAG_SHAPE, drag));
-        assertTrue(ScreenTypes.SCROLL_SHAPE.rebuilds(wheel));
+        assertTrue(ScreenTypes.SCROLL_SHAPE.rebuilds(Scroll.wheel(-5)));
         assertFalse(ScreenTypes.SCROLL_SHAPE.rebuilds(drag));
-        assertTrue(ScreenTypes.SCROLL_DRAG_SHAPE.rebuilds(drag));
+        assertTrue(ScreenTypes.SCROLL_DRAG_SHAPE.rebuilds(Scroll.drag(Order.WEST, 300, Duration.ofMillis(400))));
         assertEquals(Scroll.drag(Order.EAST, 300, Duration.ofMillis(400)).step(280), drag.back());
         assertEquals(Scroll.SETTLE, Scroll.wheel(-1).settle());
     }

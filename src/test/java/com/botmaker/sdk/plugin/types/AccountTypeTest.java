@@ -31,7 +31,7 @@ class AccountTypeTest {
     }
 
     private static <T> T roundTrip(ComponentType<T> shape, T value) {
-        return shape.build(shape.components(value));
+        return RoundTrips.of(shape, value);
     }
 
     /** The key a game was signed by is written beside its version, and read back (2026-12-11). */

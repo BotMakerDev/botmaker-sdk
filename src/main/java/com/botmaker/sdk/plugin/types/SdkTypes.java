@@ -134,11 +134,7 @@ public final class SdkTypes implements TypeHolder {
             .fresh(SdkTypes::placeholder)
             .editor(() -> TemplateEditors::template)
             .preview(() -> TemplateEditors::preview)
-            .writtenAs(ImageTemplate::new)
-            .with(ImageTemplate::at, ImageTemplate::place)
-            .with(ImageTemplate::in, ImageTemplate::frame)
-            .with(ImageTemplate::tags, ImageTemplate::tags)
-            .with(ImageTemplate::frames, ImageTemplate::frames);
+            .writtenAs(ImageTemplate::new);
 
     /**
      * A tag spelled out, {@code PictureTag.named("UI")}: what a {@code Tags} constant holds. A tag inside a picture is
@@ -180,8 +176,7 @@ public final class SdkTypes implements TypeHolder {
     public static final DeclaredCallType<DigitSet> DIGIT_SET = PluginType.value(DigitSet.class)
             .fresh(() -> new DigitSet("digits/digits"))
             .editor(() -> OcrEditors::digits)
-            .writtenAs(DigitSet::new)
-            .with(DigitSet::in, DigitSet::frame);
+            .writtenAs(DigitSet::new);
 
     /** A text of the bot's, {@code Words.of("Dragons")}: what a text field of the map types (2026-10-22). */
     public static final DeclaredCallType<Words> WORDS = PluginType.value(Words.class)
@@ -468,8 +463,6 @@ public final class SdkTypes implements TypeHolder {
             .editor(() -> AccountEditors::account)
             .preview(() -> AccountEditors::preview)
             .<String, String, Account>writtenAs(Account::of)
-            .with(Account::signsInWith, account -> account.signsInWith().orElse(null))
-            .with(Account::playsAt, account -> account.playsAt().orElse(null))
             .when(account -> account.kind() == Account.Kind.LAUNCH_TARGET);
 
     /**
@@ -513,7 +506,7 @@ public final class SdkTypes implements TypeHolder {
             ComponentType.part(Precision.class).writtenAs(Precision::minCount, p -> p, Precision::minCount));
 
     /**
-     * {@code OcrOptions.defaults()} and its {@code @Link}s, the chain a person writes
+     * {@code OcrOptions.defaults()} and its links, the chain a person writes
      * ({@code OcrOptions.defaults().level(TextResult.Level.LINE).charWhitelist("0123456789")}), read as
      * the value it builds, its links in any order. Never what an edited value is written as: {@link #OCR_OPTIONS}
      * is declared first and its record constructor writes every value. {@code languages(OcrLanguage...)} is

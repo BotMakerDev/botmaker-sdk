@@ -3,7 +3,6 @@
 
 package com.botmaker.sdk.api.screens;
 
-import com.botmaker.plugin.api.value.Link;
 import com.botmaker.bot.params.Params;
 import com.botmaker.sdk.api.vision.ImageTemplate;
 
@@ -28,8 +27,9 @@ import java.util.function.BooleanSupplier;
  * <p>A strip's traits are its members' defaults: an occasional strip is one whose members each may be absent (the
  * user's call, 2026-10-16).
  *
- * <p>Each trait is a {@link Link} written after the input's factory, named as its reader is: {@code .leaving()} is
- * read by {@link #isLeaving()}, {@code .locked(…)} by {@link #locked()} (2026-11-01).
+ * <p>Each trait is a link written after the input's factory, named as its reader is: {@code .leaving()} is read by
+ * {@link #isLeaving()}, {@code .locked(…)} by {@link #locked()} (2026-11-01). The build records each call, so a
+ * bot's chain is edited as written (2026-12-12).
  */
 public sealed interface Input extends ScreenPart permits Button, TextField, Hotkey, Strip, Tree, Scrolling, Custom {
 
@@ -115,27 +115,21 @@ public sealed interface Input extends ScreenPart permits Button, TextField, Hotk
     }
 
     /** This input, tried, opening no screen: its press took, so a failure said before is gone. */
-    @Link
     Input tried();
 
     /** This input, its last press not taking because {@code why}. */
-    @Link
     Input failed(String why);
 
     /** This input, going to a screen mapped already that it is no way into. */
-    @Link
     Input leaving();
 
     /** This input, only telling. */
-    @Link
     Input info();
 
     /** This input, never done because {@code why}: it spends premium currency or real money. */
-    @Link
     Input never(String why);
 
     /** This input, costing nothing the bot counts: a run exploring on its own may press it. */
-    @Link
     Input free();
 
     /** This input, spending {@code fact}, a method of a {@code @Facts} group: {@code .spends(Progress::gems)}. */
@@ -145,11 +139,9 @@ public sealed interface Input extends ScreenPart permits Button, TextField, Hotk
     Input verdict(Verdict verdict);
 
     /** This input, showing only at times. */
-    @Link
     Input occasional();
 
     /** This input, proved locked on this account by {@code proof} at its place. */
-    @Link
     Input locked(ImageTemplate proof);
 
     /** This input, occasional, there while {@code condition} answers true: {@code Firestone::eventOn}. */

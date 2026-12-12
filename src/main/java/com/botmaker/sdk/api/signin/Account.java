@@ -3,7 +3,6 @@
 
 package com.botmaker.sdk.api.signin;
 
-import com.botmaker.plugin.api.value.Link;
 import com.botmaker.sdk.api.capture.Place;
 import com.botmaker.bot.keys.Key;
 import com.botmaker.bot.secrets.Secret;
@@ -119,7 +118,6 @@ public final class Account implements Key.Identity {
     }
 
     /** This account, with {@code note} said about it; blank for none. */
-    @Link
     public Account note(String note) {
         return new Account(kind, target, login, note, signsInWith, playsAt);
     }

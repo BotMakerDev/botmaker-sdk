@@ -3,7 +3,6 @@
 
 package com.botmaker.sdk.api.screens;
 
-import com.botmaker.plugin.api.value.Link;
 import com.botmaker.sdk.api.vision.ImageTemplate;
 
 /**
@@ -55,7 +54,6 @@ public record Mark(Finder by, boolean isAbsent) implements ScreenPart {
     }
 
     /** This mark, telling its screen apart from one alike by never showing on it. */
-    @Link
     public Mark absent() {
         return new Mark(by, true);
     }

@@ -10,6 +10,7 @@ import com.botmaker.plugin.api.StudioServices;
 import com.botmaker.plugin.api.Theme;
 import com.botmaker.plugin.api.source.ManagedValue;
 import com.botmaker.plugin.api.value.ComponentType;
+import com.botmaker.sdk.plugin.types.RoundTrips;
 import com.botmaker.sdk.internal.config.GoogleReads;
 import com.botmaker.sdk.internal.config.HostGoogleReads;
 import com.botmaker.sdk.plugin.SdkPlugin;
@@ -326,7 +327,7 @@ class HostConfigTest {
     }
 
     private static <T> T roundTrip(ComponentType<T> shape, T value) {
-        return shape.build(shape.components(value));
+        return RoundTrips.of(shape, value);
     }
 
     @Test

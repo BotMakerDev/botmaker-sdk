@@ -3,8 +3,6 @@
 
 package com.botmaker.sdk.api.text;
 
-import com.botmaker.plugin.api.value.Link;
-
 /**
  * Immutable OCR tuning knobs. Start from {@link #defaults()} and derive variants with the copy methods, each named
  * as the part it sets:
@@ -63,7 +61,6 @@ public record OcrOptions(
                 BinarizeMode.OTSU, false, null, TextResult.Level.WORD);
     }
 
-    @Link
     public OcrOptions languages(String languages) {
         return new OcrOptions(languages, pageSegMode, ocrEngineMode, grayscale, upscale, binarize, invert, charWhitelist, level);
     }
@@ -73,42 +70,34 @@ public record OcrOptions(
         return languages(OcrLanguage.spec(languages));
     }
 
-    @Link
     public OcrOptions pageSegMode(int pageSegMode) {
         return new OcrOptions(languages, pageSegMode, ocrEngineMode, grayscale, upscale, binarize, invert, charWhitelist, level);
     }
 
-    @Link
     public OcrOptions ocrEngineMode(int ocrEngineMode) {
         return new OcrOptions(languages, pageSegMode, ocrEngineMode, grayscale, upscale, binarize, invert, charWhitelist, level);
     }
 
-    @Link
     public OcrOptions grayscale(boolean grayscale) {
         return new OcrOptions(languages, pageSegMode, ocrEngineMode, grayscale, upscale, binarize, invert, charWhitelist, level);
     }
 
-    @Link
     public OcrOptions upscale(double upscale) {
         return new OcrOptions(languages, pageSegMode, ocrEngineMode, grayscale, upscale, binarize, invert, charWhitelist, level);
     }
 
-    @Link
     public OcrOptions binarize(BinarizeMode binarize) {
         return new OcrOptions(languages, pageSegMode, ocrEngineMode, grayscale, upscale, binarize, invert, charWhitelist, level);
     }
 
-    @Link
     public OcrOptions invert(boolean invert) {
         return new OcrOptions(languages, pageSegMode, ocrEngineMode, grayscale, upscale, binarize, invert, charWhitelist, level);
     }
 
-    @Link
     public OcrOptions charWhitelist(String charWhitelist) {
         return new OcrOptions(languages, pageSegMode, ocrEngineMode, grayscale, upscale, binarize, invert, charWhitelist, level);
     }
 
-    @Link
     public OcrOptions level(TextResult.Level level) {
         return new OcrOptions(languages, pageSegMode, ocrEngineMode, grayscale, upscale, binarize, invert, charWhitelist, level);
     }

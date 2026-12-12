@@ -3,8 +3,6 @@
 
 package com.botmaker.sdk.api.bot;
 
-import com.botmaker.plugin.api.value.Link;
-
 import java.util.Locale;
 import java.util.Objects;
 
@@ -45,13 +43,11 @@ public final class GameVersion {
      * This version up to {@code upToCode}: the map holds on every version between them. One not above {@link #code()}
      * is no range.
      */
-    @Link
     public GameVersion upTo(long upToCode) {
         return new GameVersion(packageName, code, name, upToCode, upToCode == this.upToCode ? upToName : "", signer);
     }
 
     /** The range's newest version read {@code upToName}; written after {@link #upTo(long)}, ignored on no range. */
-    @Link
     public GameVersion upToName(String upToName) {
         return new GameVersion(packageName, code, name, upToCode, upToName, signer);
     }
@@ -60,7 +56,6 @@ public final class GameVersion {
      * This version signed by the key whose certificate's SHA-256 is {@code sha256} (2026-12-11): BotMaker installs
      * only a game signed by that key, or by one rotated from it, and a run stops on one installed otherwise.
      */
-    @Link
     public GameVersion signedBy(String sha256) {
         return new GameVersion(packageName, code, name, upToCode, upToName, sha256);
     }

@@ -3,7 +3,6 @@
 
 package com.botmaker.sdk.api.screens;
 
-import com.botmaker.plugin.api.value.Link;
 import com.botmaker.bot.params.Params;
 import com.botmaker.sdk.api.vision.ImageTemplate;
 
@@ -56,13 +55,11 @@ public record Tree(List<Node> nodes, boolean isDragged, int wheel, Traits traits
     }
 
     /** This tree, scrolled by dragging its view. */
-    @Link
     public Tree dragged() {
         return new Tree(nodes, true, wheel, traits);
     }
 
     /** This tree, scrolled by the wheel, {@code notches} a scroll: how far only, a walk turns it the way a node lies. */
-    @Link
     public Tree wheel(int notches) {
         return new Tree(nodes, isDragged, notches, traits);
     }

@@ -3,6 +3,7 @@
 
 package com.botmaker.sdk.plugin.types;
 
+import com.botmaker.bot.chains.Chains;
 import com.botmaker.plugin.api.value.DeclaredCall;
 import com.botmaker.sdk.api.text.OcrOptions;
 import com.botmaker.sdk.api.text.Text;
@@ -37,18 +38,18 @@ class OcrOptionsTypeTest {
     }
 
     /**
-     * {@code defaults()} and one link per wither: a value taken apart and built back is itself, however many links
-     * it needs, and {@code defaults()} alone needs none.
+     * {@code defaults()} and the links the woven build recorded: a value replayed from its calls is itself, however
+     * many links it needs, and {@code defaults()} alone needs none.
      */
     @Test
     void theChainGivesEveryPartBack() {
         DeclaredCall<OcrOptions> chain = SdkTypes.OCR_CHAIN;
         assertEquals("defaults", chain.factory().getName());
-        assertEquals(9, chain.withers().size());
         assertEquals(OcrOptions.defaults(), chain.build(chain.components(OcrOptions.defaults())));
         OcrOptions value = OcrOptions.defaults().languages("eng+kor").upscale(3.0)
                 .level(TextResult.Level.LINE).charWhitelist("0123456789").invert(true);
-        assertEquals(value, chain.build(chain.components(value)));
+        assertEquals(6, Chains.of(value).orElseThrow().size());
+        assertEquals(value, Chains.replay(Chains.of(value).orElseThrow()).orElseThrow());
     }
 
     @Test

@@ -3,6 +3,8 @@
 
 package com.botmaker.sdk.plugin.types;
 
+import com.botmaker.bot.chains.Call;
+import com.botmaker.bot.chains.Chains;
 import com.botmaker.sdk.api.bot.BotSettings;
 import org.junit.jupiter.api.Test;
 
@@ -14,8 +16,8 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * The host takes a settings value apart through this and puts it back: {@code build(components(v))} is the same
- * value with every setting changed or none, and {@code BotSettings.defaults()} with no part is the defaults.
+ * The host reads a settings value as {@code BotSettings.defaults()} and the links the woven build recorded on it, and
+ * writes it back from those calls (2026-12-12): replayed, they give the same value, with every setting changed or none.
  */
 class SettingsTypesTest {
 
@@ -29,23 +31,23 @@ class SettingsTypesTest {
     @Test
     void everySettingRoundTrips() {
         assertEquals(TUNED, roundTrip(TUNED));
-        assertEquals(BotSettings.DEFAULTS, roundTrip(BotSettings.DEFAULTS));
-        assertEquals(BotSettings.DEFAULTS.confidence(0.9), roundTrip(BotSettings.DEFAULTS.confidence(0.9)));
+        BotSettings tighter = BotSettings.defaults().confidence(0.9);
+        assertEquals(tighter, roundTrip(tighter));
     }
 
     @Test
     void everySettingIsALinkAfterTheDefaults() {
         assertEquals(0, SettingsTypes.SETTINGS.factory().getParameterCount());
-        assertEquals(16, SettingsTypes.SETTINGS.withers().size());
-        assertEquals(SettingsTypes.SETTINGS.withers().size(), SettingsTypes.SETTINGS.componentTypes().size());
+        assertEquals(List.of(), SettingsTypes.SETTINGS.componentTypes(), "links are recorded, never declared");
         assertEquals(BotSettings.DEFAULTS, SettingsTypes.SETTINGS.build(List.of()), "no part: the defaults");
-        assertNull(SettingsTypes.SETTINGS.build(List.of(1, 2)), "neither no part nor every part: not this call");
-        assertTrue(SettingsTypes.SETTINGS.withers().stream().filter(w -> w.flag())
-                .map(w -> w.method().getName()).toList()
-                .containsAll(List.of("centredClicks", "takesOver", "debugOff")));
+        assertNull(SettingsTypes.SETTINGS.build(List.of(1, 2)), "not this call");
+        List<String> names = Chains.of(TUNED).orElseThrow().stream()
+                .map(call -> call instanceof Call.Invoked invoked ? invoked.method().getName() : "?").toList();
+        assertEquals("defaults", names.getFirst());
+        assertTrue(names.containsAll(List.of("centredClicks", "takesOver", "debugOff")), names::toString);
     }
 
     private static BotSettings roundTrip(BotSettings value) {
-        return SettingsTypes.SETTINGS.build(SettingsTypes.SETTINGS.components(value));
+        return (BotSettings) Chains.replay(Chains.of(value).orElseThrow()).orElseThrow();
     }
 }

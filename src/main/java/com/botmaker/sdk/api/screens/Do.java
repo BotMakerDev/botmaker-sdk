@@ -5,7 +5,6 @@ package com.botmaker.sdk.api.screens;
 
 import com.botmaker.bot.calls.CalledBot;
 import com.botmaker.bot.params.Params;
-import com.botmaker.plugin.api.value.Link;
 import com.botmaker.sdk.api.plan.Goal;
 import com.botmaker.sdk.api.plan.Reset;
 import com.botmaker.sdk.api.text.Words;
@@ -82,7 +81,6 @@ public record Do(Input input, List<Goal> serves, List<Goal> goalNeeds, List<Cond
     }
 
     /** These goals too are what it is meant to meet; the planner chains only through what an action serves. */
-    @Link
     public Do serves(Goal... goals) {
         return new Do(input, plus(serves, goals), goalNeeds, conditionNeeds, isFirst, isLast, over, isOnSight, every,
                 daily, isOnce, until, checks, onFail, takes, then, ifShown, isIfUnmet, answeredBy, ranked);
@@ -101,21 +99,18 @@ public record Do(Input input, List<Goal> serves, List<Goal> goalNeeds, List<Cond
     }
 
     /** Preferred among the actions serving the same goal; no more a {@link #last}. */
-    @Link
     public Do first() {
         return new Do(input, serves, goalNeeds, conditionNeeds, true, false, over, isOnSight, every, daily, isOnce,
                 until, checks, onFail, takes, then, ifShown, isIfUnmet, answeredBy, ranked);
     }
 
     /** The last resort among the actions serving the same goal; no more a {@link #first}. */
-    @Link
     public Do last() {
         return new Do(input, serves, goalNeeds, conditionNeeds, false, true, over, isOnSight, every, daily, isOnce,
                 until, checks, onFail, takes, then, ifShown, isIfUnmet, answeredBy, ranked);
     }
 
     /** Tried before these, for a goal both serve: {@code .over(() -> Screens.ARENA.fight)}. */
-    @Link
     @SafeVarargs
     public final Do over(Supplier<Do>... others) {
         return new Do(input, serves, goalNeeds, conditionNeeds, isFirst, isLast, plus(over, others), isOnSight, every,
@@ -126,14 +121,12 @@ public record Do(Input input, List<Goal> serves, List<Goal> goalNeeds, List<Cond
      * Done whenever a run's walk comes to its screen, it shows and it is ready, whatever the goals: an ad closed, a
      * free reward taken. A {@code .popup()} screen closes by its own way out, and no action on it is done on sight.
      */
-    @Link
     public Do onSight() {
         return new Do(input, serves, goalNeeds, conditionNeeds, isFirst, isLast, over, true, every, daily, isOnce,
                 until, checks, onFail, takes, then, ifShown, isIfUnmet, answeredBy, ranked);
     }
 
     /** Done again only {@code time} after it was last done, in place of any {@link #daily} or {@link #once}. */
-    @Link
     public Do every(Duration time) {
         Objects.requireNonNull(time, "time");
         if (time.isNegative() || time.isZero()) {
@@ -147,14 +140,12 @@ public record Do(Input input, List<Goal> serves, List<Goal> goalNeeds, List<Cond
      * Done again only once the game's {@code reset} has come since, in place of any {@link #every} or {@link #once}:
      * {@code .daily(Reset.daily(LocalTime.of(5, 0)))}.
      */
-    @Link
     public Do daily(Reset reset) {
         return new Do(input, serves, goalNeeds, conditionNeeds, isFirst, isLast, over, isOnSight, null,
                 Objects.requireNonNull(reset, "reset"), false, until, checks, onFail, takes, then, ifShown, isIfUnmet, answeredBy, ranked);
     }
 
     /** Done once for good, in place of any {@link #every} or {@link #daily}. */
-    @Link
     public Do once() {
         return new Do(input, serves, goalNeeds, conditionNeeds, isFirst, isLast, over, isOnSight, null, null, true,
                 until, checks, onFail, takes, then, ifShown, isIfUnmet, answeredBy, ranked);
@@ -173,7 +164,6 @@ public record Do(Input input, List<Goal> serves, List<Goal> goalNeeds, List<Cond
     }
 
     /** What it does once its check says no, in place of {@link Retry#DEFAULT}. */
-    @Link
     public Do onFail(Retry retry) {
         return new Do(input, serves, goalNeeds, conditionNeeds, isFirst, isLast, over, isOnSight, every, daily, isOnce,
                 until, checks, retry, takes, then, ifShown, isIfUnmet, answeredBy, ranked);
@@ -184,7 +174,6 @@ public record Do(Input input, List<Goal> serves, List<Goal> goalNeeds, List<Cond
      * walk there, so of two actions serving a goal the quicker in all comes first, and a tier's quick ones before its
      * slow ones.
      */
-    @Link
     public Do takes(Duration time) {
         Objects.requireNonNull(time, "time");
         if (time.isNegative() || time.compareTo(Duration.ofDays(1)) > 0) {
@@ -200,7 +189,6 @@ public record Do(Input input, List<Goal> serves, List<Goal> goalNeeds, List<Cond
      * runs on the values this bot keeps for it and the run's pool row. A call that fails fails the press, kept as one
      * that did not work; one that is stopped stops this run. A press that left elsewhere runs no call.
      */
-    @Link
     public Do then(CalledBot bot) {
         return new Do(input, serves, goalNeeds, conditionNeeds, isFirst, isLast, over, isOnSight, every, daily, isOnce,
                 until, checks, onFail, takes, Objects.requireNonNull(bot, "bot"), ifShown, isIfUnmet, answeredBy, ranked);
@@ -211,7 +199,6 @@ public record Do(Input input, List<Goal> serves, List<Goal> goalNeeds, List<Cond
      * bot answers: a run that sees them within a few seconds of the press calls that bot, presses once more, and only
      * then goes on to {@link #then}. Each press answers them once at most: words seen again fail the press.
      */
-    @Link
     public Do ifShown(Words words) {
         return new Do(input, serves, goalNeeds, conditionNeeds, isFirst, isLast, over, isOnSight, every, daily, isOnce,
                 until, checks, onFail, takes, then, Objects.requireNonNull(words, "words"), isIfUnmet, answeredBy, ranked);
@@ -226,7 +213,6 @@ public record Do(Input input, List<Goal> serves, List<Goal> goalNeeds, List<Cond
      * 2026-12-11: Google's sign-in page in place of a toast once Play services updated). Each press answers once at
      * most.
      */
-    @Link
     public Do ifUnmet() {
         return new Do(input, serves, goalNeeds, conditionNeeds, isFirst, isLast, over, isOnSight, every, daily, isOnce,
                 until, checks, onFail, takes, then, ifShown, true, answeredBy, ranked);
@@ -237,7 +223,6 @@ public record Do(Input input, List<Goal> serves, List<Goal> goalNeeds, List<Cond
      * it runs as {@link #then}'s does, and one that fails fails the press. One of the two without the other is a fault
      * of the map, and a run answers nothing then.
      */
-    @Link
     public Do answeredBy(CalledBot bot) {
         return new Do(input, serves, goalNeeds, conditionNeeds, isFirst, isLast, over, isOnSight, every, daily, isOnce,
                 until, checks, onFail, takes, then, ifShown, isIfUnmet, Objects.requireNonNull(bot, "bot"), ranked);
@@ -259,8 +244,8 @@ public record Do(Input input, List<Goal> serves, List<Goal> goalNeeds, List<Cond
     }
 
     /**
-     * One more of {@link #pressFirst}'s ways: {@code input}, pressed when it comes first of those shown. Not
-     * {@code @Link}: the declared reader takes one argument a link, and the build's recorded chains read it instead.
+     * One more of {@link #pressFirst}'s ways: {@code input}, pressed when it comes first of those shown; a link of
+     * two arguments, recorded like any other.
      */
     public Do or(Enum<?> constant, Input input) {
         if (ranked == null) throw new IllegalStateException("Do.or follows Do.pressFirst.");

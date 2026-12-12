@@ -3,8 +3,6 @@
 
 package com.botmaker.sdk.api.screens;
 
-import com.botmaker.plugin.api.value.Link;
-
 /**
  * Everything about a {@link Group} but its parts, as its {@link Group#setup} returns it:
  * {@code GroupSetup.named("Notice frame").back(NOTICE_FRAME.close)}.
@@ -26,13 +24,11 @@ public record GroupSetup(String name, Input back, String notes) {
     }
 
     /** This group, every screen that has it left by {@code back}, unless the screen names its own. */
-    @Link
     public GroupSetup back(Input back) {
         return new GroupSetup(name, back, notes);
     }
 
     /** This group, with {@code notes} on it; blank for none. */
-    @Link
     public GroupSetup notes(String notes) {
         return new GroupSetup(name, back, notes);
     }

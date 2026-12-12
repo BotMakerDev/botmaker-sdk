@@ -3,7 +3,6 @@
 
 package com.botmaker.sdk.api.screens;
 
-import com.botmaker.plugin.api.value.Link;
 import com.botmaker.bot.params.Params;
 import com.botmaker.sdk.api.vision.ImageTemplate;
 
@@ -102,35 +101,30 @@ public record Scrolling(Area box, Scroll scroll, Axes axes, String content, doub
     }
 
     /** This area, moving {@code axes}. */
-    @Link
     public Scrolling axes(Axes axes) {
         return new Scrolling(box, scroll, axes, content, wide, tall, isEndless, element, traits, members, places, views, columns,
                 rows);
     }
 
     /** This area, its whole content stitched into {@code shot}, a path in the bot's resources. */
-    @Link
     public Scrolling content(String shot) {
         return new Scrolling(box, scroll, axes, shot, wide, tall, isEndless, element, traits, members, places, views, columns,
                 rows);
     }
 
     /** This area, its content {@code boxes} of its box's widths across. */
-    @Link
     public Scrolling wide(double boxes) {
         return new Scrolling(box, scroll, axes, content, boxes, tall, isEndless, element, traits, members, places, views, columns,
                 rows);
     }
 
     /** This area, its content {@code boxes} of its box's heights down. */
-    @Link
     public Scrolling tall(double boxes) {
         return new Scrolling(box, scroll, axes, content, wide, boxes, isEndless, element, traits, members, places, views, columns,
                 rows);
     }
 
     /** This area, its stitch stopped at its scroll's most steps before it met an end: a feed, a long log. */
-    @Link
     public Scrolling endless() {
         return new Scrolling(box, scroll, axes, content, wide, tall, true, element, traits, members, places, views, columns,
                 rows);
@@ -141,21 +135,18 @@ public record Scrolling(Area box, Scroll scroll, Axes axes, String content, doub
      * bot's resources, {@link #columns} by {@link #rows} of them. A walk jumps from view to view; nothing is stitched,
      * so an area whose layers move at their own speeds (a game's parallax) is mapped too.
      */
-    @Link
     public Scrolling views(String folder) {
         return new Scrolling(box, scroll, axes, content, wide, tall, isEndless, element, traits, members, places, folder,
                 columns, rows);
     }
 
     /** This area, {@code n} views across. */
-    @Link
     public Scrolling columns(int n) {
         return new Scrolling(box, scroll, axes, content, wide, tall, isEndless, element, traits, members, places, views,
                 n, rows);
     }
 
     /** This area, {@code n} views down. */
-    @Link
     public Scrolling rows(int n) {
         return new Scrolling(box, scroll, axes, content, wide, tall, isEndless, element, traits, members, places, views,
                 columns, n);
@@ -172,7 +163,6 @@ public record Scrolling(Area box, Scroll scroll, Axes axes, String content, doub
     }
 
     /** This area, its list found in the screen's tree by {@code list} too. */
-    @Link
     public Scrolling element(Element list) {
         return new Scrolling(box, scroll, axes, content, wide, tall, isEndless, list, traits, members, places, views, columns,
                 rows);

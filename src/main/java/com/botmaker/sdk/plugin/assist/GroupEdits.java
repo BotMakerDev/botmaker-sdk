@@ -24,6 +24,7 @@ import com.botmaker.sdk.internal.bot.ConstantNames;
 import com.botmaker.sdk.internal.bot.SdkValues;
 import com.botmaker.sdk.internal.screens.MapGroup;
 import com.botmaker.sdk.internal.screens.PartKey;
+import com.botmaker.sdk.internal.screens.LinkEdits;
 import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.ScreenClassNames;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
@@ -379,8 +380,7 @@ final class GroupEdits {
             boolean aBack = way.via() != null && named(graph, constant, way.via()).filter(gone::contains)
                     .filter(n -> constant.equals(landing.get(n.screen()))).isPresent();
             if (aBack) continue;
-            Way now = way.via() == null ? way : new Way(to.apply(way.via()), way.pick(), way.state(), way.when(),
-                    way.after());
+            Way now = way.via() == null ? way : LinkEdits.through(way, to.apply(way.via()));
             if (!ways.contains(now)) ways.add(now);
         }
         Setup now = setup;

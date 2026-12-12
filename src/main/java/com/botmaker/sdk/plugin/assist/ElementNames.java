@@ -3,9 +3,11 @@
 
 package com.botmaker.sdk.plugin.assist;
 
+import com.botmaker.bot.chains.Chains;
 import com.botmaker.sdk.api.screens.Element;
 import com.botmaker.sdk.api.text.Words;
 import com.botmaker.sdk.internal.screens.ElementMatch;
+import com.botmaker.sdk.internal.screens.LinkEdits;
 import com.botmaker.shared.emulator.tree.Trait;
 import com.botmaker.shared.emulator.tree.UiNode;
 import com.botmaker.shared.emulator.tree.UiTree;
@@ -87,6 +89,13 @@ public final class ElementNames {
     private static Element inTexts(Element element, Function<String, Words> texts) {
         if (element == null) return null;
         Function<Words, Words> constant = words -> words == null ? null : texts.apply(words.text());
+        if (Chains.of(element).isPresent()) {
+            return LinkEdits.mappingArgs(element, arg -> switch (arg) {
+                case Words words -> constant.apply(words);
+                case Element anchor -> inTexts(anchor, texts);
+                case null, default -> arg;
+            });
+        }
         return new Element(element.id(), constant.apply(element.label()), constant.apply(element.text()),
                 constant.apply(element.holding()), constant.apply(element.containing()), element.isField(),
                 element.isPassword(), inTexts(element.inside(), texts), inTexts(element.below(), texts),

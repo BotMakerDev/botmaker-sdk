@@ -61,7 +61,22 @@ public record Locator(Role role, String name, String id, String text, Integer in
         Words label = name == null ? null : Words.of(name);
         Words own = text == null ? null : Words.of(text);
         Words held = holding == null ? null : Words.of(holding);
-        return new Element(id, label, own, held, null, false, false, null, null, index, null, role);
+        if (id == null && label == null && own == null && held == null && role == null) {
+            return new Element(null, null, null, null, null, false, false, null, null, index, null, null);
+        }
+        // Built as the bot writes one, a factory by its first clue and a link for each other, so its calls are its Java.
+        Element element;
+        if (id != null) element = Element.byId(id);
+        else if (role != null && label != null) element = Element.byRole(role, label);
+        else if (label != null) element = Element.byLabel(label);
+        else if (role != null) element = Element.ofRole(role);
+        else if (own != null) element = Element.byText(own);
+        else element = Element.byHolding(held);
+        if (label != null && id != null) element = element.label(label);
+        if (own != null && (id != null || label != null || role != null)) element = element.text(own);
+        if (held != null && (id != null || label != null || role != null || own != null)) element = element.holding(held);
+        if (role != null && id != null) element = element.role(role);
+        return index == null ? element : element.index(index);
     }
 
     /** The locator as a tester reads it: {@code button "Get started"}, {@code #email}, {@code link [2]}. */

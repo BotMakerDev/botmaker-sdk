@@ -3,7 +3,6 @@
 
 package com.botmaker.sdk.api.screens;
 
-import com.botmaker.plugin.api.value.Link;
 import com.botmaker.sdk.api.vision.ImageTemplate;
 
 /**
@@ -97,13 +96,11 @@ public record Inside(Element element, ImageTemplate picture, double across, doub
     }
 
     /** This place, in the view of column {@code n} of its area. */
-    @Link
     public Inside column(int n) {
         return new Inside(element, picture, across, down, wide, tall, n, row);
     }
 
     /** This place, in the view of row {@code n} of its area. */
-    @Link
     public Inside row(int n) {
         return new Inside(element, picture, across, down, wide, tall, column, n);
     }
