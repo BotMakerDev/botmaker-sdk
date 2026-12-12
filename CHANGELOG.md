@@ -19,6 +19,11 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **A ranked step can stay on its screen** (`Do.staysFor(constant)`): a way of `Do.pressFirst`'s order that is the
+  screen itself. When the order ranks it above every way shown, nothing is pressed and the screen is left to its user.
+  On Google's Check your phone, the tap-Yes way stays and the code ways press Try another way. A ranked step done on
+  sight presses what the order chose, even an input marked never, as a plan's choice does.
+
 - **`edit_plan press` writes a press of the first shown** (2026-12-12, plan `2026-12-11-press-first-of.md` phase 2):
   `firstOf {parameter, ways: [{constant, input}]}` writes `Do.pressFirst(Running::twoStepWays, TwoStepWay.TAP_YES,
   Screens.X.tapYes).or(…)` serving the goal; each constant is the bot's enum, stood in for by its name

@@ -12,11 +12,15 @@ import com.botmaker.plugin.api.assist.Describe;
 import com.botmaker.bot.chains.Chains;
 import com.botmaker.bot.params.Facts;
 import com.botmaker.bot.params.Params;
+import com.botmaker.java.grammar.SourceParser;
 import com.botmaker.java.grammar.chains.EnumStandIns;
+import com.botmaker.java.parse.JavaLevel;
 import com.botmaker.plugin.api.source.ParameterWrite;
 import com.botmaker.plugin.api.source.PluginValues;
 import com.botmaker.plugin.api.source.PluginValues.Member;
 import com.botmaker.plugin.api.source.RunParameter;
+import org.eclipse.jdt.core.dom.QualifiedName;
+import org.eclipse.jdt.core.dom.SimpleName;
 import com.botmaker.sdk.api.plan.Goal;
 import com.botmaker.sdk.api.screens.Condition;
 import com.botmaker.sdk.api.screens.Do;
@@ -42,6 +46,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 import static com.botmaker.sdk.plugin.assist.ScreenEdits.NOT_WRITTEN;
 
@@ -119,7 +124,12 @@ public final class PlanTools {
     @Describe("the ways of a press that takes the first shown, and the parameter ranking them")
     record FirstOf(@Describe("the parameter whose list ranks the ways, a method reference: Running::twoStepWays")
                    String parameter,
-                   @Describe("each way, in any order: the parameter's list ranks them") List<RankedWay> ways) {
+                   @Describe("each way, in any order: the parameter's list ranks them") List<RankedWay> ways,
+                   @Describe(value = "constants whose way is the screen itself: ranked above every way shown, nothing"
+                           + " is pressed and the screen is left to its user: TwoStepWay.TAP_YES", optional = true)
+                   List<String> stays,
+                   @Describe(value = "pressed whenever its screen shows, before the run waits on a screen that needs"
+                           + " its user", optional = true) Boolean onSight) {
     }
 
     @Describe("one way of a press that takes the first shown")
@@ -458,9 +468,6 @@ public final class PlanTools {
                 + " yet. Compile the bot once, then press again.";
     }
 
-    /** {@code TwoStepWay.SMS_CODE}: a constant of the bot's enum, by its enum's simple name. */
-    private static final Pattern ENUM_CONSTANT = Pattern.compile("([A-Za-z_$][\\w$]*)\\.([A-Za-z_$][\\w$]*)");
-
     /** Why {@code press}'s {@code firstOf} cannot be written on {@code screen}; empty when it can. */
     private static Optional<String> refusedWays(Press press, MapScreen screen) {
         FirstOf firstOf = press.firstOf();
@@ -469,22 +476,24 @@ public final class PlanTools {
         }
         List<RankedWay> ways = firstOf.ways() == null ? List.of() : firstOf.ways();
         if (ways.isEmpty()) return Optional.of("firstOf names no way.");
-        String type = null;
-        List<String> seen = new ArrayList<>();
         for (RankedWay way : ways) {
             if (way == null) return Optional.of("firstOf's ways each give a constant and an input.");
-            var constant = ENUM_CONSTANT.matcher(way.constant() == null ? "" : way.constant().strip());
-            if (!constant.matches()) return Optional.of("A way's constant is its enum's: TwoStepWay.SMS_CODE.");
-            if (type != null && !type.equals(constant.group(1))) {
-                return Optional.of("firstOf's ways are constants of one enum, the parameter's list's.");
+            if (EnumName.of(way.constant()).isEmpty()) {
+                return Optional.of("A way's constant is its enum's: TwoStepWay.SMS_CODE.");
             }
-            type = constant.group(1);
-            if (seen.contains(constant.group(2))) return Optional.of("firstOf names " + way.constant().strip() + " twice.");
-            seen.add(constant.group(2));
             if (way.input() == null || !screen.inputs().containsKey(way.input().strip())) {
                 return Optional.of(press.screen() + " has no input " + way.input() + ".");
             }
         }
+        for (String stay : stays(firstOf)) {
+            if (EnumName.of(stay).isEmpty()) return Optional.of("A stay is its enum's constant: TwoStepWay.TAP_YES.");
+        }
+        List<EnumName> named = named(firstOf);
+        if (named.stream().map(EnumName::type).distinct().count() > 1) {
+            return Optional.of("firstOf's ways and stays are constants of one enum, the parameter's list's.");
+        }
+        Optional<EnumName> twice = named.stream().filter(n -> named.indexOf(n) != named.lastIndexOf(n)).findFirst();
+        if (twice.isPresent()) return Optional.of("firstOf names " + twice.get() + " twice.");
         if (given(press.input()) && !press.input().strip().equals(ways.getFirst().input().strip())) {
             return Optional.of("with firstOf, input is left out or its first way's.");
         }
@@ -496,21 +505,52 @@ public final class PlanTools {
      * enum, stood in for by its simple name, so the host writes it as the bot does (2026-12-12).
      */
     private static Do ranked(String screen, FirstOf firstOf) {
-        List<String[]> ways = firstOf.ways().stream().map(way -> {
-            var constant = ENUM_CONSTANT.matcher(way.constant().strip());
-            if (!constant.matches()) throw new IllegalArgumentException(way.constant());
-            return new String[] {constant.group(1), constant.group(2), way.input().strip()};
-        }).toList();
-        List<String> names = ways.stream().map(way -> way[1]).toList();
+        // One stand-in enum holds every constant the step names, ways and stays alike.
+        List<String> names = named(firstOf).stream().map(EnumName::name).toList();
         Params.Of<?, ?> order = ScreenTypes.parameterReference(firstOf.parameter());
         Do head = null;
-        for (String[] way : ways) {
-            Enum<?> constant = EnumStandIns.of(way[0], names, way[1])
-                    .orElseThrow(() -> new IllegalArgumentException(way[0] + "." + way[1]));
-            Input input = BotConstants.input(screen, way[2]);
+        for (RankedWay way : firstOf.ways()) {
+            Enum<?> constant = EnumName.of(way.constant()).orElseThrow().standIn(names);
+            Input input = BotConstants.input(screen, way.input().strip());
             head = head == null ? pressFirst(order, constant, input) : head.or(constant, input);
         }
-        return head;
+        for (String stay : stays(firstOf)) {
+            head = head.staysFor(EnumName.of(stay).orElseThrow().standIn(names));
+        }
+        return Boolean.TRUE.equals(firstOf.onSight()) ? head.onSight() : head;
+    }
+
+    /** {@code firstOf}'s stays, none when it names none. */
+    private static List<String> stays(FirstOf firstOf) {
+        return firstOf.stays() == null ? List.of() : firstOf.stays();
+    }
+
+    /** Every constant {@code firstOf} names, its ways' then its stays', each read already. */
+    private static List<EnumName> named(FirstOf firstOf) {
+        return Stream.concat(firstOf.ways().stream().map(RankedWay::constant), stays(firstOf).stream())
+                .map(text -> EnumName.of(text).orElseThrow()).toList();
+    }
+
+    /** {@code TwoStepWay.SMS_CODE} read: a constant of the bot's enum, by its enum's simple name. */
+    private record EnumName(String type, String name) {
+
+        /** {@code text} parsed by JDT as {@code Enum.CONSTANT}, the enum a simple name; empty for anything else. */
+        static Optional<EnumName> of(String text) {
+            return SourceParser.expression(JavaLevel.LATEST, text) instanceof QualifiedName qualified
+                    && qualified.getQualifier() instanceof SimpleName type
+                    ? Optional.of(new EnumName(type.getIdentifier(), qualified.getName().getIdentifier()))
+                    : Optional.empty();
+        }
+
+        /** Its stand-in, of an enum holding {@code names}. */
+        Enum<?> standIn(List<String> names) {
+            return EnumStandIns.of(type, names, name).orElseThrow(() -> new IllegalArgumentException(toString()));
+        }
+
+        @Override
+        public String toString() {
+            return type + "." + name;
+        }
     }
 
     /** {@link Do#pressFirst} over a parameter and constant read from text, whose types the plugin cannot name. */

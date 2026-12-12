@@ -147,4 +147,23 @@ class ChainedTypesTest {
                         + ".or(TwoStepWay.SMS_CODE, Screens.SIGN_IN.sms).serves(Goals.SIGNED_IN)",
                 GRAMMAR.write(Do.class, ranked, NAMES).orElseThrow().source());
     }
+
+    /** A way that is the screen itself, written as the link that declared it, on sight. */
+    @Test
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    void pressFirstStayingForAWayWrittenWhole() {
+        List<String> names = List.of("SMS_CODE", "TAP_YES");
+        Enum<?> sms = EnumStandIns.of("TwoStepWay", names, "SMS_CODE").orElseThrow();
+        Enum<?> yes = EnumStandIns.of("TwoStepWay", names, "TAP_YES").orElseThrow();
+        Do ranked = Do.pressFirst((Params.Of) ScreenTypes.parameterReference("SignIn::twoStepWays"), (Enum) sms,
+                        BotConstants.input("CHECK", "another"))
+                .staysFor(yes).onSight();
+
+        assertEquals("Do.pressFirst(SignIn::twoStepWays, TwoStepWay.SMS_CODE, Screens.CHECK.another)"
+                        + ".staysFor(TwoStepWay.TAP_YES).onSight()",
+                GRAMMAR.write(Do.class, ranked, NAMES).orElseThrow().source());
+        String java = "Do.pressFirst(SignIn::twoStepWays, TwoStepWay.SMS_CODE, Screens.CHECK.another)"
+                + ".staysFor(TwoStepWay.TAP_YES).onSight()";
+        assertEquals(java, ChainedTypesTest.<Do>edited(Do.class, java, UnaryOperator.identity()));
+    }
 }

@@ -71,7 +71,7 @@ public record StudioPlan(Plan plan, ScreenGraph map, Map<Goal, String> names) {
         Input input = mapped(action.input(), map);
         Do.Ranked ranked = action.ranked() == null ? null : new Do.Ranked(action.ranked().order(),
                 action.ranked().ways().stream().map(way -> new Do.Way(way.constant(), mapped(way.input(), map)))
-                        .toList());
+                        .toList(), action.ranked().stays());
         return new Do(input, action.serves().stream().map(goal -> goal(goal, goals, null)).toList(),
                 action.goalNeeds().stream().map(goal -> goal(goal, goals, null)).toList(), action.conditionNeeds(),
                 action.isFirst(), action.isLast(), action.over().stream().map(over -> lazily(over, actions)).toList(),

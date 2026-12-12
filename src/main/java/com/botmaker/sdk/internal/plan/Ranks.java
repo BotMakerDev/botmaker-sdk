@@ -29,6 +29,22 @@ public final class Ranks {
         return ranked;
     }
 
+    /**
+     * {@link #inOrder} of {@code ranked}'s ways, cut where the order names a constant whose way is the screen itself
+     * ({@link Do#staysFor}): the ways ranked above it only. A stay the order leaves out cuts nothing.
+     */
+    public static List<Do.Way> before(Object order, Do.Ranked ranked) {
+        if (!(order instanceof List<?> names)) return List.of();
+        List<Object> kept = new ArrayList<>();
+        for (Object name : names) {
+            if (name instanceof Enum<?> constant && ranked.stays().stream().anyMatch(stay -> same(stay, constant))) {
+                break;
+            }
+            kept.add(name);
+        }
+        return inOrder(kept, ranked.ways());
+    }
+
     private static boolean same(Enum<?> a, Enum<?> b) {
         return a.name().equals(b.name()) && a.getDeclaringClass().getName().equals(b.getDeclaringClass().getName());
     }

@@ -2725,6 +2725,35 @@ class SdkAssistTest {
         assertNull(screen("TWO_STEP").actions().get("pickWay").ranked());
     }
 
+    /**
+     * A ranked press staying for a way that is the screen itself, done on sight (2026-12-12, Google's Check your
+     * phone): the stay is read by JDT as a constant of the ways' enum, refused when it is not one.
+     */
+    @Test
+    void aPressOfTheFirstShownStaysForAWayOnSight() {
+        ImageTemplate another = new ImageTemplate(TemplateLibrary.pathForName("another"));
+        put("CHECK", MapFixtures.screen(List.of(another), Setup.named("Check"), Button.of(another)));
+        assertFalse(plan("edit_goals", "action", "fact", "goal", "SIGNED",
+                "fact", "Progress::gold", "test", "at_least", "limit", "1").isRefused());
+        Map<String, String> sms = Map.of("constant", "TwoStepWay.SMS_CODE", "input", "another");
+
+        for (String bad : List.of("TAP_YES", "Other.TAP_YES", "TwoStepWay.TAP_YES()", "TwoStepWay.SMS_CODE")) {
+            AgentReply refused = plan("edit_plan", "action", "press", "screen", "CHECK", "name", "leave",
+                    "goal", "SIGNED", "firstOf", Map.of("parameter", "Running::twoStepWays", "ways", List.of(sms),
+                            "stays", List.of(bad)));
+            assertTrue(text(refused).startsWith(ScreenEdits.NOT_WRITTEN), bad + ": " + text(refused));
+        }
+
+        AgentReply pressed = plan("edit_plan", "action", "press", "screen", "CHECK", "name", "leave",
+                "goal", "SIGNED", "firstOf", Map.of("parameter", "Running::twoStepWays", "ways", List.of(sms),
+                        "stays", List.of("TwoStepWay.TAP_YES"), "onSight", true));
+        assertFalse(pressed.isRefused(), text(pressed));
+        Do leave = screen("CHECK").actions().get("leave");
+        assertEquals(List.of("TAP_YES"), leave.ranked().stays().stream().map(Enum::name).toList());
+        assertEquals("TwoStepWay", leave.ranked().stays().getFirst().getDeclaringClass().getName());
+        assertTrue(leave.isOnSight());
+    }
+
     @SafeVarargs
     private static Map<String, Object> firstOf(Map<String, String>... ways) {
         return Map.of("parameter", "Running::twoStepWays", "ways", List.of(ways));

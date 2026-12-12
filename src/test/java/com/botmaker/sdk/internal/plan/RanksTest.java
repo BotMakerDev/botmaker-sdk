@@ -55,6 +55,21 @@ class RanksTest {
     }
 
     @Test
+    void aWayTheScreenStaysForCutsTheWaysRankedAfterIt() {
+        Do leaving = Do.pressFirst(Running::ways, Way.SMS_CODE, SMS).or(Way.BACKUP_CODE, BACKUP)
+                .staysFor(Way.TAP_YES);
+
+        assertEquals(List.of(), Ranks.before(List.of(Way.TAP_YES, Way.SMS_CODE), leaving.ranked()),
+                "tap Yes first: the screen is the way, nothing pressed");
+        assertEquals(List.of(SMS), Ranks.before(List.of(Way.SMS_CODE, Way.TAP_YES, Way.BACKUP_CODE),
+                leaving.ranked()).stream().map(Do.Way::input).toList());
+        assertEquals(List.of(BACKUP, SMS), Ranks.before(List.of(Way.BACKUP_CODE, Way.SMS_CODE),
+                leaving.ranked()).stream().map(Do.Way::input).toList(), "left out of the order, it stops nothing");
+        assertEquals(List.of(Way.TAP_YES), leaving.staysFor(Way.TAP_YES).ranked().stays(), "named once");
+        assertThrows(IllegalStateException.class, () -> Do.press(TAP).staysFor(Way.TAP_YES));
+    }
+
+    @Test
     void aRankedPressIsTheFirstWaysInputAndKeepsItsWaysThroughItsLinks() {
         Do action = choosing().first().onSight();
 

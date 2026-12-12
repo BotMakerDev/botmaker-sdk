@@ -789,7 +789,7 @@ public final class ScreenWalk {
         Optional<Do.Way> way = rankedShown(screen, action, frame.get());
         if (way.isEmpty()) {
             return new Press(Pressed.Result.ABSENT, constant, 0, name + " shows none of the ways its order ranks: "
-                    + Ranks.inOrder(reach.valueOf(action.ranked().order()), action.ranked().ways()).stream()
+                    + Ranks.before(reach.valueOf(action.ranked().order()), action.ranked()).stream()
                     .map(w -> w.constant().name()).toList() + ".");
         }
         String field = screen.fieldOf(way.get().input()).orElseThrow();
@@ -800,7 +800,8 @@ public final class ScreenWalk {
 
     /** {@code action}'s first way, in its parameter's order, whose input {@code screen} shows on {@code frame}. */
     private Optional<Do.Way> rankedShown(MapScreen screen, Do action, BufferedImage frame) {
-        for (Do.Way way : Ranks.inOrder(reach.valueOf(action.ranked().order()), action.ranked().ways())) {
+        // A way that is the screen itself, ranked above the rest, leaves it to its user: nothing ranked after it.
+        for (Do.Way way : Ranks.before(reach.valueOf(action.ranked().order()), action.ranked())) {
             Optional<Input> input = screen.fieldOf(way.input()).flatMap(f -> screen.effective(PartKey.own(f)));
             if (input.isEmpty()) continue;
             if (!(Input.buttonOf(input.get()) instanceof Button button)

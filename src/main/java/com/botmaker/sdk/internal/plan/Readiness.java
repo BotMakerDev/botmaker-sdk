@@ -28,10 +28,11 @@ public final class Readiness {
 
     /**
      * It is {@link #due}, {@code input} can be pressed, and nothing it needs says no; {@code input} is its input as a
-     * press takes it, with what its strip or tree says of it.
+     * press takes it, with what its strip or tree says of it. A {@link Do#pressFirst ranked} one presses what its
+     * user's order chose, so an input marked never holds it back no more than a plan's choice ({@link #canChoose}).
      */
     public static boolean ready(Do action, Input input, Optional<Done> last, Clock clock) {
-        if (canPress(input) == Answer.NO) return false;
+        if ((action.ranked() == null ? canPress(input) : canChoose(input)) == Answer.NO) return false;
         for (Goal goal : action.goalNeeds()) {
             if (goal.applies() != Answer.NO && goal.answer() == Answer.NO) return false;
         }

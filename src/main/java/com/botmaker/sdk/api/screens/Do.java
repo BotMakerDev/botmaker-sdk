@@ -240,7 +240,7 @@ public record Do(Input input, List<Goal> serves, List<Goal> goalNeeds, List<Cond
         Objects.requireNonNull(order, "order");
         return new Do(Objects.requireNonNull(input, "input"), List.of(), List.of(), List.of(), false, false, List.of(),
                 false, null, null, false, null, null, null, null, null, null, false, null,
-                new Ranked(order, List.of(new Way(Objects.requireNonNull(constant, "constant"), input))));
+                new Ranked(order, List.of(new Way(Objects.requireNonNull(constant, "constant"), input)), List.of()));
     }
 
     /**
@@ -253,7 +253,23 @@ public record Do(Input input, List<Goal> serves, List<Goal> goalNeeds, List<Cond
         ways.add(new Way(Objects.requireNonNull(constant, "constant"), Objects.requireNonNull(input, "input")));
         return new Do(this.input, serves, goalNeeds, conditionNeeds, isFirst, isLast, over, isOnSight, every, daily,
                 isOnce, until, checks, onFail, takes, then, ifShown, isIfUnmet, answeredBy,
-                new Ranked(ranked.order(), ways));
+                new Ranked(ranked.order(), ways, ranked.stays()));
+    }
+
+    /**
+     * A way of {@link #pressFirst}'s order that is the screen itself: ranked above every way shown, nothing is
+     * pressed and the screen is left to its user. Google's Check your phone is the tap-Yes way, and its Try another
+     * way link the others: {@code Do.pressFirst(SignIn::twoStepWays, TwoStepWay.SMS_CODE, tryAnotherWayLink)
+     * .or(TwoStepWay.BACKUP_CODE, tryAnotherWayLink).staysFor(TwoStepWay.TAP_YES).onSight()} (2026-12-12, the user's
+     * call: the order chooses there too).
+     */
+    public Do staysFor(Enum<?> constant) {
+        if (ranked == null) throw new IllegalStateException("Do.staysFor follows Do.pressFirst.");
+        List<Enum<?>> stays = new ArrayList<>(ranked.stays());
+        if (!stays.contains(Objects.requireNonNull(constant, "constant"))) stays.add(constant);
+        return new Do(input, serves, goalNeeds, conditionNeeds, isFirst, isLast, over, isOnSight, every, daily,
+                isOnce, until, checks, onFail, takes, then, ifShown, isIfUnmet, answeredBy,
+                new Ranked(ranked.order(), ranked.ways(), stays));
     }
 
     /**
@@ -261,11 +277,14 @@ public record Do(Input input, List<Goal> serves, List<Goal> goalNeeds, List<Cond
      *
      * @param order the parameter whose list ranks the ways
      * @param ways  each constant and the input of its way, as the step names them
+     * @param stays the constants whose way is the screen itself ({@link #staysFor}): ranked first, nothing is pressed
      */
-    public record Ranked(Params.Of<?, ? extends List<? extends Enum<?>>> order, List<Way> ways) {
+    public record Ranked(Params.Of<?, ? extends List<? extends Enum<?>>> order, List<Way> ways,
+                         List<Enum<?>> stays) {
         public Ranked {
             Objects.requireNonNull(order, "order");
             ways = List.copyOf(ways);
+            stays = List.copyOf(stays);
         }
     }
 

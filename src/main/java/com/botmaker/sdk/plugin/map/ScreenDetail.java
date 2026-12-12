@@ -47,7 +47,9 @@ final class ScreenDetail {
         terms.add(action.ranked() == null ? "presses " + nameOf(inputs, action.input())
                 : "presses the first shown of " + String.join(", ", action.ranked().ways().stream()
                         .map(way -> nameOf(inputs, way.input()) + " (" + way.constant().name() + ")").toList())
-                        + ", in " + orderOf(action.ranked()) + "'s order");
+                        + ", in " + orderOf(action.ranked()) + "'s order"
+                        + (action.ranked().stays().isEmpty() ? "" : ", staying for " + String.join(", ",
+                        action.ranked().stays().stream().map(Enum::name).toList())));
         if (!action.serves().isEmpty()) terms.add("serves " + said(action.serves()));
         if (!action.goalNeeds().isEmpty()) terms.add("needs goals " + said(action.goalNeeds()));
         if (!action.conditionNeeds().isEmpty()) terms.add("needs " + said(action.conditionNeeds()));
