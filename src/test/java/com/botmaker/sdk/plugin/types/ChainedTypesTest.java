@@ -89,6 +89,39 @@ class ChainedTypesTest {
                 .source();
     }
 
+    /** A picture as a bot's {@code Pictures.java} declares it, its place beside it, read by the grammar. */
+    @Test
+    void aPictureWithItsPlaceReads() {
+        String java = "new com.botmaker.sdk.api.vision.ImageTemplate(\"images/list_tap_yes_choice.png\")"
+                + ".at(new com.botmaker.sdk.api.geometry.Rect(60, 912, 630, 62))";
+        Object read = GRAMMAR.read(ImageTemplate.class, SourceNode.parse(java).orElseThrow(), NAMES)
+                .orElseThrow(() -> new AssertionError("read nothing of " + java));
+        assertEquals("list_tap_yes_choice", ((ImageTemplate) read).id());
+    }
+
+    /** A Pictures constant's initialiser, read with no type asked, as the core reads a bot's constants. */
+    @Test
+    void aPictureWithItsPlaceReadsUntyped() {
+        ValueGrammar grammar = ValueGrammar.of(List.of(), List.of(SdkTypes.IMAGE_TEMPLATE));
+        for (String java : List.of("new ImageTemplate(\"images/list_tap_yes_choice.png\")",
+                "new ImageTemplate(\"images/list_tap_yes_choice.png\").at(new Rect(60, 912, 630, 62))")) {
+            Object read = grammar.valueOfAny(java).orElseThrow(() -> new AssertionError("read nothing of " + java));
+            assertEquals("list_tap_yes_choice", ((ImageTemplate) read).id(), java);
+        }
+    }
+
+    /** A marking button of a verdict, as GoogleSignIn's list declares it, keeps its picture. */
+    @Test
+    void aMarkingButtonOfAVerdictKeepsItsPicture() {
+        for (String links : List.of(".marking()", ".verdict(" + SCREENS + "Verdict.never(\"by a ranked step\"))",
+                ".marking().verdict(" + SCREENS + "Verdict.never(\"by a ranked step\"))")) {
+            String java = SCREENS + "Button.of(Pictures.OK)" + links;
+            Button read = (Button) GRAMMAR.read(Button.class, SourceNode.parse(java).orElseThrow(), NAMES)
+                    .orElseThrow(() -> new AssertionError("read nothing of " + java));
+            assertEquals(OK, read.picture(), links);
+        }
+    }
+
     @Test
     void anActionGetsOneLinkAndKeepsItsComment() {
         String java = SCREENS + "Do.press(Screens.LINK.google)\n        // the account's own page\n"

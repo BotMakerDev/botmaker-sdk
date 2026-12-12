@@ -807,15 +807,23 @@ public final class ScreenWalk {
     private Optional<Do.Way> rankedShown(MapScreen screen, Do action, BufferedImage frame) {
         // A way that is the screen itself, ranked above the rest, leaves it to its user: nothing ranked after it. A way
         // the game said it cannot use now is spent for the run, a stay too: the next one is taken.
+        List<String> passed = new ArrayList<>();
         for (Do.Way way : Ranks.before(SpentWays.unspent(reach.valueOf(action.ranked().order())), action.ranked())) {
             Optional<Input> input = screen.fieldOf(way.input()).flatMap(f -> screen.effective(PartKey.own(f)));
-            if (input.isEmpty()) continue;
-            // Shown greyed (Google's "Unavailable because of too many attempts" row), it is no way now.
-            if (!(Input.buttonOf(input.get()) instanceof Button button)
-                    || reach.seen(button, screen.stripOf(input.get()).orElse(null), null, frame)
-                    .filter(seen -> !seen.state().blocks()).isPresent()) {
-                return Optional.of(way);
+            if (input.isEmpty()) {
+                passed.add(way.constant().name() + " not in the map");
+                continue;
             }
+            if (!(Input.buttonOf(input.get()) instanceof Button button)) return Optional.of(way);
+            // Shown greyed (Google's "Unavailable because of too many attempts" row), it is no way now.
+            Optional<Boolean> blocked = reach.seen(button, screen.stripOf(input.get()).orElse(null), null, frame)
+                    .map(seen -> seen.state().blocks());
+            if (blocked.isPresent() && !blocked.get()) return Optional.of(way);
+            passed.add(way.constant().name() + (blocked.isPresent() ? " shown blocked" : " not seen"));
+        }
+        // Said only when a way was passed over: an order that ranks none now, or a stay first, is no surprise.
+        if (!passed.isEmpty()) {
+            Debug.log(screen.setup().name() + ": no ranked way to press: " + String.join(", ", passed) + ".");
         }
         return Optional.empty();
     }

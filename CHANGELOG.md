@@ -25,6 +25,13 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
   codes its page says "Too many failed attempts". `edit_plan press firstOf` takes `spentIf`, kept as a `Texts`
   constant, and `read_map` names it. Put it on the step whose press the words answer, not on a step of the page that
   shows them.
+- **A ranked way shown greyed is no way** (2026-12-12): a way whose button is seen in a blocking look (Google's
+  "Unavailable because of too many attempts" row, mapped with `crop_pictures variantOf … state: disabled`) is passed
+  over and the next one taken. When none is left, the run's debug trace says why each way was passed over: not in
+  the map, shown blocked, or not seen.
+- **The look tools see a non-kept bot on its own reference device** (2026-12-12): this PC's place naming a reference
+  AVD of another version or renderer no longer points `screenshot`, `crop_pictures` and the rest at a device that is
+  not running. `crop_pictures variantOf` that matches no input now lists the screen's buttons' pictures.
 
 - **A ranked step can stay on its screen** (`Do.staysFor(constant)`): a way of `Do.pressFirst`'s order that is the
   screen itself. When the order ranks it above every way shown, nothing is pressed and the screen is left to its user.
