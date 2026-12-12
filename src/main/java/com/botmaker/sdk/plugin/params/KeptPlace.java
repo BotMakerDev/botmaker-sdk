@@ -13,6 +13,7 @@ import com.botmaker.sdk.internal.emulator.BotReference;
 import com.botmaker.shared.emulator.reference.KeptDevice;
 import com.botmaker.shared.emulator.reference.KeptDevices;
 import com.botmaker.shared.emulator.reference.ReferenceDevice;
+import com.botmaker.shared.emulator.reference.ReferenceDevices;
 import com.botmaker.shared.launch.LaunchKind;
 import com.botmaker.shared.launch.LaunchSpec;
 
@@ -51,11 +52,17 @@ public final class KeptPlace {
         LaunchSpec target = held == null ? null : LaunchSpec.parse(held);
         if (target == null || target.kind() != LaunchKind.EMULATOR_APP) return Optional.empty();
         if (given != null && !given.namesAndroid()) return Optional.empty();
-        if (!KEEPS_STATE.read(services).orElse(SdkValues.KEEPS_STATE.initial())) return Optional.empty();
         Renderer renderer = RENDERER.read(services).orElse(SdkValues.RENDERER.initial());
         Optional<ReferenceDevice> playsOn = BotReference.recipeOf(REFERENCE.read(services)
                 .orElse(SdkValues.REFERENCE_DEVICE.initial())).map(r -> r.drawnBy(BotReference.gpu(renderer)));
         if (playsOn.isEmpty()) return Optional.empty();
+        if (!KEEPS_STATE.read(services).orElse(SdkValues.KEEPS_STATE.initial())) {
+            // A place on a reference device of another version or renderer is played on the bot's own, as its runs are
+            // (2026-12-12: v1 named, runs on v2 fast, the look tools saw nothing).
+            boolean otherReference = given != null && ReferenceDevices.ofAvd(given.name()).isPresent()
+                    && !ReferenceDevices.avdOf(given.name()).equals(playsOn.get().avdName());
+            return otherReference ? Optional.of(Place.android(playsOn.get().avdName())) : Optional.empty();
+        }
         Kept now = kept;
         if (now.read().plus(KEPT_FOR).isBefore(Instant.now())) kept = now = new Kept(KeptDevices.list(), Instant.now());
         return BotReference.keptPlace(now.devices(), playsOn.get(), given);

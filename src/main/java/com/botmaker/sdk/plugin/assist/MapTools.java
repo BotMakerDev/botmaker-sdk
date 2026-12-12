@@ -68,6 +68,7 @@ import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * Discovery's map, kept by a tool rather than by the assistant's memory (the user's call, 2026-10-14: mapping
@@ -1398,8 +1399,12 @@ final class MapTools {
                                 .anyMatch(v -> v.picture().id().equalsIgnoreCase(look.variantOf().strip())))
                         .map(Map.Entry::getKey).findFirst();
                 if (of.isEmpty()) {
+                    List<String> pictures = screen.inputs().values().stream()
+                            .flatMap(input -> input instanceof Button b ? b.allLooks().stream() : Stream.empty())
+                            .map(v -> v.picture().id()).toList();
                     return " " + at.name() + " has no input " + look.variantOf() + ": cut that button with screen "
-                            + at.name() + " first, then this as its look.";
+                            + at.name() + " first, then this as its look. Its buttons' pictures: "
+                            + (pictures.isEmpty() ? "none" : String.join(", ", pictures)) + ".";
                 }
                 Optional<String> undeclared = BotStates.declare(services.pluginValues(), look.state());
                 if (undeclared.isPresent()) {
