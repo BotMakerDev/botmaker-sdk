@@ -19,6 +19,13 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **A ranked step's way can be spent for the run** (`Do.spentIf(words)`): when the game shows these words after a way
+  of `Do.pressFirst` was pressed, that way cannot be used now. It is skipped by every ranked press for the rest of the
+  run, on any screen, and the next way of the order is taken. Google's two-step list offers SMS, but after too many
+  codes its page says "Too many failed attempts". `edit_plan press firstOf` takes `spentIf`, kept as a `Texts`
+  constant, and `read_map` names it. Put it on the step whose press the words answer, not on a step of the page that
+  shows them.
+
 - **A ranked step can stay on its screen** (`Do.staysFor(constant)`): a way of `Do.pressFirst`'s order that is the
   screen itself. When the order ranks it above every way shown, nothing is pressed and the screen is left to its user.
   On Google's Check your phone, the tap-Yes way stays and the code ways press Try another way. A ranked step done on

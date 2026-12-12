@@ -44,6 +44,8 @@ public final class ThenCall {
     /** How long after a press its words are looked for: a toast shows about two seconds. */
     static final Duration WATCH = Duration.ofSeconds(4);
     private static final long NO_FRAME_MS = 200;
+    /** How many {@link #WATCH}es a ranked press's {@link Do#spentIf} words are looked for: a page loads after it. */
+    private static final int SPENT_WATCH_TIMES = 3;
 
     private ThenCall() {}
 
@@ -132,6 +134,14 @@ public final class ThenCall {
 
     static Optional<String> failed(Do action, Answering answering, Function<CalledBot, CallResult> calls,
                                    Duration watch) {
+        // A ranked way the game says it cannot use now: spent for the run, so the next press takes the next way. The
+        // words may come with the next page, slower than a toast.
+        if (action.spends() && shown(action.ranked().spentIf(), answering, watch.multipliedBy(SPENT_WATCH_TIMES))) {
+            Optional<Enum<?>> spent = SpentWays.spendLast();
+            return said("\"" + action.ranked().spentIf().text() + "\" shown after " + action.input().label()
+                    + spent.map(way -> ": " + way.name() + " is spent for this run, the next way is taken")
+                    .orElse(""));
+        }
         if (action.answers() && shown(action.ifShown(), answering, watch)) {
             CalledBot answer = action.answeredBy();
             Say.info("\"" + action.ifShown().text() + "\" shown after " + action.input().label() + ": calling "

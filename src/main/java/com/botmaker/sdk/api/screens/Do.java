@@ -240,7 +240,8 @@ public record Do(Input input, List<Goal> serves, List<Goal> goalNeeds, List<Cond
         Objects.requireNonNull(order, "order");
         return new Do(Objects.requireNonNull(input, "input"), List.of(), List.of(), List.of(), false, false, List.of(),
                 false, null, null, false, null, null, null, null, null, null, false, null,
-                new Ranked(order, List.of(new Way(Objects.requireNonNull(constant, "constant"), input)), List.of()));
+                new Ranked(order, List.of(new Way(Objects.requireNonNull(constant, "constant"), input)), List.of(),
+                        null));
     }
 
     /**
@@ -253,7 +254,7 @@ public record Do(Input input, List<Goal> serves, List<Goal> goalNeeds, List<Cond
         ways.add(new Way(Objects.requireNonNull(constant, "constant"), Objects.requireNonNull(input, "input")));
         return new Do(this.input, serves, goalNeeds, conditionNeeds, isFirst, isLast, over, isOnSight, every, daily,
                 isOnce, until, checks, onFail, takes, then, ifShown, isIfUnmet, answeredBy,
-                new Ranked(ranked.order(), ways, ranked.stays()));
+                new Ranked(ranked.order(), ways, ranked.stays(), ranked.spentIf()));
     }
 
     /**
@@ -269,18 +270,32 @@ public record Do(Input input, List<Goal> serves, List<Goal> goalNeeds, List<Cond
         if (!stays.contains(Objects.requireNonNull(constant, "constant"))) stays.add(constant);
         return new Do(input, serves, goalNeeds, conditionNeeds, isFirst, isLast, over, isOnSight, every, daily,
                 isOnce, until, checks, onFail, takes, then, ifShown, isIfUnmet, answeredBy,
-                new Ranked(ranked.order(), ranked.ways(), stays));
+                new Ranked(ranked.order(), ranked.ways(), stays, ranked.spentIf()));
+    }
+
+    /**
+     * Words the game shows after one of {@link #pressFirst}'s ways was pressed when that way cannot be used now: the
+     * way is then spent for the rest of the run, and every ranked press after it, on any screen, takes the next way
+     * its order gives. Google's two-step list offers SMS, and once too many codes were asked its page says so:
+     * {@code .spentIf(Texts.TOO_MANY_FAILED_ATTEMPTS)} (2026-12-12, the user's call).
+     */
+    public Do spentIf(Words words) {
+        if (ranked == null) throw new IllegalStateException("Do.spentIf follows Do.pressFirst.");
+        return new Do(input, serves, goalNeeds, conditionNeeds, isFirst, isLast, over, isOnSight, every, daily,
+                isOnce, until, checks, onFail, takes, then, ifShown, isIfUnmet, answeredBy,
+                new Ranked(ranked.order(), ranked.ways(), ranked.stays(), Objects.requireNonNull(words, "words")));
     }
 
     /**
      * {@link #pressFirst}'s order and ways.
      *
-     * @param order the parameter whose list ranks the ways
-     * @param ways  each constant and the input of its way, as the step names them
-     * @param stays the constants whose way is the screen itself ({@link #staysFor}): ranked first, nothing is pressed
+     * @param order   the parameter whose list ranks the ways
+     * @param ways    each constant and the input of its way, as the step names them
+     * @param stays   the constants whose way is the screen itself ({@link #staysFor}): ranked first, nothing is pressed
+     * @param spentIf the words that spend the way just pressed for the run ({@link #spentIf}); null when none do
      */
     public record Ranked(Params.Of<?, ? extends List<? extends Enum<?>>> order, List<Way> ways,
-                         List<Enum<?>> stays) {
+                         List<Enum<?>> stays, Words spentIf) {
         public Ranked {
             Objects.requireNonNull(order, "order");
             ways = List.copyOf(ways);
@@ -299,6 +314,11 @@ public record Do(Input input, List<Goal> serves, List<Goal> goalNeeds, List<Cond
     /** Whether it names both {@link #ifShown}'s words and the bot that {@link #answeredBy answers} them. */
     public boolean answers() {
         return ifShown != null && answeredBy != null;
+    }
+
+    /** Whether its {@link #pressFirst ranked} ways are spent by words the game shows ({@link #spentIf}). */
+    public boolean spends() {
+        return ranked != null && ranked.spentIf() != null;
     }
 
     /** Whether {@link #answeredBy}'s bot answers a press that left its goals {@link #ifUnmet unmet}. */

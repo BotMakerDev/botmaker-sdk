@@ -129,7 +129,10 @@ public final class PlanTools {
                            + " is pressed and the screen is left to its user: TwoStepWay.TAP_YES", optional = true)
                    List<String> stays,
                    @Describe(value = "pressed whenever its screen shows, before the run waits on a screen that needs"
-                           + " its user", optional = true) Boolean onSight) {
+                           + " its user", optional = true) Boolean onSight,
+                   @Describe(value = "words the game shows after a way's press when that way cannot be used now, as it"
+                           + " shows them: the way is spent for the run and the next one taken: Too many failed"
+                           + " attempts", optional = true) String spentIf) {
     }
 
     @Describe("one way of a press that takes the first shown")
@@ -417,6 +420,8 @@ public final class PlanTools {
         }
         String presses = ranks ? "the first shown of " + String.join(", ", press.firstOf().ways().stream()
                 .map(way -> way.input().strip()).toList()) + " in " + press.firstOf().parameter().strip() + "'s order"
+                + (given(press.firstOf().spentIf()) ? ", a way spent for the run when \""
+                + press.firstOf().spentIf().strip() + "\" shows" : "")
                 : press.input();
         if (screen.get().inputs().containsKey(press.name())) {
             return NOT_WRITTEN + press.screen() + " has an input " + press.name() + " already.";
@@ -437,7 +442,8 @@ public final class PlanTools {
         // written alone, since a copy through the record would lose the ways on write.
         Do serving = was == null || ranks && Chains.of(was).isEmpty() ? pressing : Chains.of(was).isPresent()
                 ? LinkEdits.onto(pressing, was,
-                        LinkEdits.named("serves", "then", "ifShown", "ifUnmet", "answeredBy", "or").negate())
+                        LinkEdits.named("serves", "then", "ifShown", "ifUnmet", "answeredBy", "or", "staysFor",
+                                "spentIf").negate())
                 : new Do(pressing.input(), pressing.serves(), was.goalNeeds(),
                 was.conditionNeeds(), was.isFirst(), was.isLast(), was.over(), was.isOnSight(), was.every(), was.daily(),
                 was.isOnce(), was.until(), was.checks(), was.onFail(), was.takes(), null, null, false, null,
@@ -451,6 +457,9 @@ public final class PlanTools {
         String answer = said(ScreenEdits.historyStep(services, (replaces ? "Change " : "Add ") + found.get() + "."
                         + press.name(),
                         () -> (answers ? ScreenEdits.keptText(services, Words.of(words)) : Optional.<String>empty())
+                                .or(() -> ranks && given(press.firstOf().spentIf())
+                                        ? ScreenEdits.keptText(services, Words.of(press.firstOf().spentIf().strip()))
+                                        : Optional.empty())
                                 .or(() -> replaces ? ScreenMapRead.writeAction(values, found.get(), press.name(), action)
                                         : ScreenMapRead.addAction(values, found.get(), press.name(), action))),
                 press.screen() + "." + press.name() + " presses " + presses + ", serving Goals."
@@ -494,6 +503,11 @@ public final class PlanTools {
         }
         Optional<EnumName> twice = named.stream().filter(n -> named.indexOf(n) != named.lastIndexOf(n)).findFirst();
         if (twice.isPresent()) return Optional.of("firstOf names " + twice.get() + " twice.");
+        if (given(firstOf.spentIf()) && (firstOf.spentIf().strip().length() > ScreenEdits.LONGEST_WORDS
+                || firstOf.spentIf().contains("\n"))) {
+            return Optional.of("give spentIf on one line, as the game shows it, up to " + ScreenEdits.LONGEST_WORDS
+                    + " letters.");
+        }
         if (given(press.input()) && !press.input().strip().equals(ways.getFirst().input().strip())) {
             return Optional.of("with firstOf, input is left out or its first way's.");
         }
@@ -517,6 +531,7 @@ public final class PlanTools {
         for (String stay : stays(firstOf)) {
             head = head.staysFor(EnumName.of(stay).orElseThrow().standIn(names));
         }
+        if (given(firstOf.spentIf())) head = head.spentIf(Words.of(firstOf.spentIf().strip()));
         return Boolean.TRUE.equals(firstOf.onSight()) ? head.onSight() : head;
     }
 

@@ -49,7 +49,9 @@ final class ScreenDetail {
                         .map(way -> nameOf(inputs, way.input()) + " (" + way.constant().name() + ")").toList())
                         + ", in " + orderOf(action.ranked()) + "'s order"
                         + (action.ranked().stays().isEmpty() ? "" : ", staying for " + String.join(", ",
-                        action.ranked().stays().stream().map(Enum::name).toList())));
+                        action.ranked().stays().stream().map(Enum::name).toList()))
+                        + (action.spends() ? ", a way spent for the run when \"" + action.ranked().spentIf().text()
+                        + "\" shows" : ""));
         if (!action.serves().isEmpty()) terms.add("serves " + said(action.serves()));
         if (!action.goalNeeds().isEmpty()) terms.add("needs goals " + said(action.goalNeeds()));
         if (!action.conditionNeeds().isEmpty()) terms.add("needs " + said(action.conditionNeeds()));

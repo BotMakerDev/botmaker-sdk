@@ -20,6 +20,7 @@ import java.util.function.Function;
 
 import static com.botmaker.sdk.internal.screens.MapFixtures.click;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -129,6 +130,39 @@ class ThenCallTest {
         assertEquals(List.of("sign-in", "picker"), called);
         assertEquals(1, game.backs, "walked back to the press's screen after the call");
         assertEquals(1, game.presses, "pressed once more");
+    }
+
+    /**
+     * Google's two-step list (2026-12-12): SMS pressed, its page says too many codes were asked. The way is spent for
+     * the run and the press fails, so the next ranked press takes the next way; words that never show spend nothing.
+     */
+    @Test
+    void wordsShownAfterARankedPressSpendTheWayPressedForTheRun() {
+        SpentWays.forget();
+        try {
+            Do choosing = Do.pressFirst(RanksTest.Running::ways, RanksTest.Way.SMS_CODE, click("sms"))
+                    .or(RanksTest.Way.BACKUP_CODE, click("backup"))
+                    .spentIf(Words.of("Too many failed attempts"));
+            assertTrue(choosing.spends());
+
+            SpentWays.pressed(RanksTest.Way.SMS_CODE);
+            Game quiet = new Game();
+            assertTrue(ThenCall.failed(choosing, quiet, calls(new ArrayList<>(), new CallResult.Done()), WATCH)
+                    .isEmpty());
+            assertFalse(SpentWays.spent(RanksTest.Way.SMS_CODE), "no words, nothing spent");
+
+            Game locked = new Game().reads("Choose how you want to sign in").reads("Too many failed attempts");
+            Optional<String> failed = ThenCall.failed(choosing, locked, calls(new ArrayList<>(),
+                    new CallResult.Done()), WATCH);
+
+            assertTrue(failed.orElseThrow().contains("SMS_CODE is spent"), failed.toString());
+            assertTrue(SpentWays.spent(RanksTest.Way.SMS_CODE));
+            assertFalse(SpentWays.spent(RanksTest.Way.BACKUP_CODE));
+            assertEquals(0, locked.presses, "nothing pressed again");
+            assertThrows(IllegalStateException.class, () -> Do.press(click("sms")).spentIf(NO_CREDENTIALS));
+        } finally {
+            SpentWays.forget();
+        }
     }
 
     @Test

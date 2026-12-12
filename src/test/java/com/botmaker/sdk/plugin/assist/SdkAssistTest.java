@@ -2752,6 +2752,16 @@ class SdkAssistTest {
         assertEquals(List.of("TAP_YES"), leave.ranked().stays().stream().map(Enum::name).toList());
         assertEquals("TwoStepWay", leave.ranked().stays().getFirst().getDeclaringClass().getName());
         assertTrue(leave.isOnSight());
+
+        AgentReply spent = plan("edit_plan", "action", "press", "screen", "CHECK", "name", "choose",
+                "goal", "SIGNED", "firstOf", Map.of("parameter", "Running::twoStepWays", "ways", List.of(sms),
+                        "spentIf", "Too many failed attempts"));
+        assertFalse(spent.isRefused(), text(spent));
+        assertEquals("Too many failed attempts", screen("CHECK").actions().get("choose").ranked().spentIf().text());
+        AgentReply twoLines = plan("edit_plan", "action", "press", "screen", "CHECK", "name", "choose",
+                "goal", "SIGNED", "firstOf", Map.of("parameter", "Running::twoStepWays", "ways", List.of(sms),
+                        "spentIf", "Too many\nfailed attempts"));
+        assertTrue(text(twoLines).startsWith(ScreenEdits.NOT_WRITTEN), text(twoLines));
     }
 
     @SafeVarargs

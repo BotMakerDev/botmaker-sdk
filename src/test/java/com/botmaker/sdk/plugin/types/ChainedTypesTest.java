@@ -166,4 +166,12 @@ class ChainedTypesTest {
                 + ".staysFor(TwoStepWay.TAP_YES).onSight()";
         assertEquals(java, ChainedTypesTest.<Do>edited(Do.class, java, UnaryOperator.identity()));
     }
+
+    /** The words that spend a way, read and written back as the link that declared them. */
+    @Test
+    void pressFirstSpentByWordsReadAndWrittenBack() {
+        String java = "Do.pressFirst(SignIn::twoStepWays, TwoStepWay.SMS_CODE, Screens.LIST.sms)"
+                + ".or(TwoStepWay.BACKUP_CODE, Screens.LIST.backup).spentIf(Words.of(\"Too many failed attempts\"))";
+        assertEquals(java, ChainedTypesTest.<Do>edited(Do.class, java, UnaryOperator.identity()));
+    }
 }

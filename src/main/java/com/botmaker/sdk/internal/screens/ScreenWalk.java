@@ -28,6 +28,7 @@ import com.botmaker.sdk.api.vision.ImageTemplate;
 import com.botmaker.sdk.internal.plan.DoneRecords;
 import com.botmaker.sdk.internal.plan.Ranks;
 import com.botmaker.sdk.internal.plan.Readiness;
+import com.botmaker.sdk.internal.plan.SpentWays;
 import com.botmaker.sdk.internal.plan.ThenCall;
 import com.botmaker.sdk.internal.trace.Say;
 import com.botmaker.runlog.api.Level;
@@ -668,8 +669,9 @@ public final class ScreenWalk {
             Do action = field.getValue();
             if (!action.isOnSight()) continue;
             // As a press takes it: what its strip or tree says of it counts.
-            Optional<Input> chosen = action.ranked() == null ? Optional.of(action.input())
-                    : reach.look().flatMap(f -> rankedShown(screen, action, f)).map(Do.Way::input);
+            Optional<Do.Way> way = action.ranked() == null ? Optional.empty()
+                    : reach.look().flatMap(f -> rankedShown(screen, action, f));
+            Optional<Input> chosen = action.ranked() == null ? Optional.of(action.input()) : way.map(Do.Way::input);
             Optional<Input> held = chosen.flatMap(c -> graph.keyOn(at, c)).flatMap(screen::effective);
             if (held.isEmpty() || Input.buttonOf(held.get()) instanceof Button typed && typed.isTyped()) continue;
             Input input = held.get();
@@ -687,10 +689,11 @@ public final class ScreenWalk {
             try {
                 if (!reach.perform(input, strip, areaOf(screen, input), null, frame.get())) continue;
                 any = true;
+                way.ifPresent(w -> SpentWays.pressed(w.constant()));
                 // Kept before the wait where nothing is to be asked after it (no check, no call): a stop then loses no
                 // press. One with a call is kept after it, as its end says.
                 boolean asked = action.checks() != null || action.then() != null || action.answers()
-                        || action.answersUnmet();
+                        || action.answersUnmet() || action.spends();
                 if (!asked) records.done(key, true);
                 Wait.settled(reach, frame.get(), Reach.CLICK_SETTLE_MS, within(Wait.SETTLE_MS));
                 // Its words answered, the input is pressed once more where it was, on a fresh look: only when the
@@ -795,13 +798,17 @@ public final class ScreenWalk {
         String field = screen.fieldOf(way.get().input()).orElseThrow();
         Debug.log(name + " shows " + way.get().constant().name() + " first of the ways its order ranks: " + field
                 + " pressed.");
-        return pressChosen(constant, field);
+        Press press = pressChosen(constant, field);
+        if (press.result() == Pressed.Result.DONE) SpentWays.pressed(way.get().constant());
+        return press;
     }
 
     /** {@code action}'s first way, in its parameter's order, whose input {@code screen} shows on {@code frame}. */
     private Optional<Do.Way> rankedShown(MapScreen screen, Do action, BufferedImage frame) {
         // A way that is the screen itself, ranked above the rest, leaves it to its user: nothing ranked after it.
         for (Do.Way way : Ranks.before(reach.valueOf(action.ranked().order()), action.ranked())) {
+            // A way the game said it cannot use now is spent for the run: the next one is taken.
+            if (SpentWays.spent(way.constant())) continue;
             Optional<Input> input = screen.fieldOf(way.input()).flatMap(f -> screen.effective(PartKey.own(f)));
             if (input.isEmpty()) continue;
             if (!(Input.buttonOf(input.get()) instanceof Button button)
