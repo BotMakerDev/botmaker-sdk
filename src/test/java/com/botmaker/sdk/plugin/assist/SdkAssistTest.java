@@ -2677,6 +2677,60 @@ class SdkAssistTest {
     }
 
     /**
+     * A press of the first shown of several ways, in a parameter's order (2026-12-12, Google's two-step list): each way
+     * a constant of the bot's enum, which the plugin cannot load and stands in for by its name; refused when a way's
+     * input is not the screen's, two enums are mixed, or a constant is named twice.
+     */
+    @Test
+    void aPressOfTheFirstShownHoldsItsWaysInOrder() {
+        ImageTemplate yes = new ImageTemplate(TemplateLibrary.pathForName("yes"));
+        ImageTemplate sms = new ImageTemplate(TemplateLibrary.pathForName("sms"));
+        put("TWO_STEP", MapFixtures.screen(List.of(yes, sms), Setup.named("Two step"), Button.of(yes),
+                Button.of(sms)));
+        assertFalse(plan("edit_goals", "action", "fact", "goal", "SIGNED",
+                "fact", "Progress::gold", "test", "at_least", "limit", "1").isRefused());
+
+        AgentReply missing = plan("edit_plan", "action", "press", "screen", "TWO_STEP", "name", "pickWay",
+                "goal", "SIGNED", "firstOf", firstOf(Map.of("constant", "TwoStepWay.TAP_YES", "input", "nope")));
+        assertTrue(text(missing).contains("TWO_STEP has no input nope"), text(missing));
+        AgentReply mixed = plan("edit_plan", "action", "press", "screen", "TWO_STEP", "name", "pickWay",
+                "goal", "SIGNED", "firstOf", firstOf(Map.of("constant", "TwoStepWay.TAP_YES", "input", "yes"),
+                        Map.of("constant", "Other.SMS_CODE", "input", "sms")));
+        assertTrue(text(mixed).contains("constants of one enum"), text(mixed));
+        AgentReply twice = plan("edit_plan", "action", "press", "screen", "TWO_STEP", "name", "pickWay",
+                "goal", "SIGNED", "firstOf", firstOf(Map.of("constant", "TwoStepWay.TAP_YES", "input", "yes"),
+                        Map.of("constant", "TwoStepWay.TAP_YES", "input", "sms")));
+        assertTrue(text(twice).contains("twice"), text(twice));
+
+        AgentReply pressed = plan("edit_plan", "action", "press", "screen", "TWO_STEP", "name", "pickWay",
+                "goal", "SIGNED", "firstOf", firstOf(Map.of("constant", "TwoStepWay.TAP_YES", "input", "yes"),
+                        Map.of("constant", "TwoStepWay.SMS_CODE", "input", "sms")));
+        assertFalse(pressed.isRefused(), text(pressed));
+        assertTrue(text(pressed).contains("presses the first shown of yes, sms in Running::twoStepWays's order"),
+                text(pressed));
+        Do pick = screen("TWO_STEP").actions().get("pickWay");
+        assertNotNull(pick.ranked(), pick.toString());
+        assertEquals("Running::twoStepWays", ScreenTypes.referenceOf(pick.ranked().order()));
+        assertEquals(List.of("TAP_YES", "SMS_CODE"), pick.ranked().ways().stream()
+                .map(way -> way.constant().name()).toList());
+        assertEquals("TwoStepWay", pick.ranked().ways().getFirst().constant().getDeclaringClass().getName());
+        assertEquals(List.of("TWO_STEP.yes", "TWO_STEP.sms"), pick.ranked().ways().stream()
+                .map(way -> String.valueOf(BotConstants.inputName(way.input()))).toList());
+        assertEquals(Optional.of("SIGNED"), BotConstants.goalName(pick.serves().getFirst()));
+
+        // Pressed again as a plain press, the ways go: the press says what is pressed.
+        AgentReply plain = plan("edit_plan", "action", "press", "screen", "TWO_STEP", "input", "yes",
+                "name", "pickWay", "goal", "SIGNED");
+        assertFalse(plain.isRefused(), text(plain));
+        assertNull(screen("TWO_STEP").actions().get("pickWay").ranked());
+    }
+
+    @SafeVarargs
+    private static Map<String, Object> firstOf(Map<String, String>... ways) {
+        return Map.of("parameter", "Running::twoStepWays", "ways", List.of(ways));
+    }
+
+    /**
      * An action held back by a need on a fact (2026-12-09, Link Account's Google row once the game ID is kept): written
      * as its {@code needs}, replaced when given again on the same fact, refused on a fact the bot lacks.
      */

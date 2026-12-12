@@ -19,6 +19,13 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **`edit_plan press` writes a press of the first shown** (2026-12-12, plan `2026-12-11-press-first-of.md` phase 2):
+  `firstOf {parameter, ways: [{constant, input}]}` writes `Do.pressFirst(Running::twoStepWays, TwoStepWay.TAP_YES,
+  Screens.X.tapYes).or(…)` serving the goal; each constant is the bot's enum, stood in for by its name
+  (botmaker-java's `EnumStandIns`), since the plugin cannot load the bot's class. A way's input must be the screen's,
+  the ways one enum's, each named once. Pressed again without `firstOf`, the ways go. `read_map`'s screen view says
+  "presses the first shown of tapYes (TAP_YES), …, in Running::twoStepWays's order".
+
 - **No `@Link` left** (2026-12-12, plan `2026-12-11-recorded-chains.md` phase 8): every `@Link` and every
   `.with`/`.flag` declaration is gone from `api` and `plugin/types`; a shape declares its factory by `writtenAs`
   (and `.when`) only, and its links are what the woven build records, `new ImageTemplate(…)` and `new DigitSet(…)`

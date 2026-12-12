@@ -11,6 +11,8 @@ import com.botmaker.plugin.api.assist.AssistantTool;
 import com.botmaker.plugin.api.assist.Describe;
 import com.botmaker.bot.chains.Chains;
 import com.botmaker.bot.params.Facts;
+import com.botmaker.bot.params.Params;
+import com.botmaker.java.grammar.chains.EnumStandIns;
 import com.botmaker.plugin.api.source.ParameterWrite;
 import com.botmaker.plugin.api.source.PluginValues;
 import com.botmaker.plugin.api.source.PluginValues.Member;
@@ -94,7 +96,9 @@ public final class PlanTools {
     }
 
     @Describe("a screen's action pressing one of its inputs, serving a goal, and calling a linked bot after it")
-    record Press(String screen, @Describe("the input's field") String input,
+    record Press(String screen,
+                 @Describe(value = "the input's field; with firstOf, left out or its first way's", optional = true)
+                 String input,
                  @Describe("the action's new field") String name,
                  @Describe("UPPER_SNAKE: a plan presses only what serves a goal") String goal,
                  @Describe(value = "a bot this one links, its constant in calls/Bots.java: GOOGLE_CHOOSE_ACCOUNT; run"
@@ -105,8 +109,22 @@ public final class PlanTools {
                          + " once more: BOTMAKER_GOOGLE_SIGN_IN", optional = true) String ifShownCalls,
                  @Describe(value = "a bot this one links, called when the press leaves the goal unmet, read again on"
                          + " the screen; the input is then pressed once more; instead of ifShown: BOTMAKER_GOOGLE_SIGN_IN",
-                         optional = true) String ifUnmetCalls)
+                         optional = true) String ifUnmetCalls,
+                 @Describe(value = "several inputs of the screen, each named by a constant of the bot's enum: the run"
+                         + " presses the first the screen shows in the order a parameter's list gives; ways the"
+                         + " account lacks are skipped", optional = true) FirstOf firstOf)
             implements PlanEdit {
+    }
+
+    @Describe("the ways of a press that takes the first shown, and the parameter ranking them")
+    record FirstOf(@Describe("the parameter whose list ranks the ways, a method reference: Running::twoStepWays")
+                   String parameter,
+                   @Describe("each way, in any order: the parameter's list ranks them") List<RankedWay> ways) {
+    }
+
+    @Describe("one way of a press that takes the first shown")
+    record RankedWay(@Describe("a constant of the bot's enum the parameter lists: TwoStepWay.SMS_CODE") String constant,
+                     @Describe("the input's field pressed for it") String input) {
     }
 
     @Describe("a new plan, its one tier the goal")
@@ -377,8 +395,19 @@ public final class PlanTools {
         Optional<String> found = find(graph, press.screen());
         Optional<MapScreen> screen = found.flatMap(graph::screen);
         if (screen.isEmpty()) return NOT_WRITTEN + "No screen " + press.screen() + " on the map.";
-        Input input = screen.get().inputs().get(press.input());
-        if (input == null) return NOT_WRITTEN + press.screen() + " has no input " + press.input() + ".";
+        boolean ranks = press.firstOf() != null;
+        if (ranks) {
+            Optional<String> refused = refusedWays(press, screen.get());
+            if (refused.isPresent()) return NOT_WRITTEN + refused.get();
+        } else {
+            if (!given(press.input())) return NOT_WRITTEN + "give the input's field, or firstOf's ways.";
+            if (!screen.get().inputs().containsKey(press.input())) {
+                return NOT_WRITTEN + press.screen() + " has no input " + press.input() + ".";
+            }
+        }
+        String presses = ranks ? "the first shown of " + String.join(", ", press.firstOf().ways().stream()
+                .map(way -> way.input().strip()).toList()) + " in " + press.firstOf().parameter().strip() + "'s order"
+                : press.input();
         if (screen.get().inputs().containsKey(press.name())) {
             return NOT_WRITTEN + press.screen() + " has an input " + press.name() + " already.";
         }
@@ -388,12 +417,15 @@ public final class PlanTools {
         }
         // By reference, Screens.X.field and Goals.Y: a run serves the goal only by its constant, and a value written out
         // in full is another goal (2026-11-29, GoogleSignIn's finishSignIn served nothing).
-        Do pressing = Do.press(BotConstants.input(found.get(), press.input()))
-                .serves(BotConstants.goal(press.goal().strip()));
+        Do head = ranks ? ranked(found.get(), press.firstOf())
+                : Do.press(BotConstants.input(found.get(), press.input()));
+        Do pressing = head.serves(BotConstants.goal(press.goal().strip()));
         // An action rewritten keeps what press does not say (its needs, order, timing, checks); its input, goal and calls
         // are the press's.
         Do was = screen.get().actions().get(press.name());
-        Do serving = was == null ? pressing : Chains.of(was).isPresent()
+        // A press of the first shown keeps its ways only as recorded calls: over an action read without its chain it is
+        // written alone, since a copy through the record would lose the ways on write.
+        Do serving = was == null || ranks && Chains.of(was).isEmpty() ? pressing : Chains.of(was).isPresent()
                 ? LinkEdits.onto(pressing, was,
                         LinkEdits.named("serves", "then", "ifShown", "ifUnmet", "answeredBy", "or").negate())
                 : new Do(pressing.input(), pressing.serves(), was.goalNeeds(),
@@ -411,7 +443,7 @@ public final class PlanTools {
                         () -> (answers ? ScreenEdits.keptText(services, Words.of(words)) : Optional.<String>empty())
                                 .or(() -> replaces ? ScreenMapRead.writeAction(values, found.get(), press.name(), action)
                                         : ScreenMapRead.addAction(values, found.get(), press.name(), action))),
-                press.screen() + "." + press.name() + " presses " + press.input() + ", serving Goals."
+                press.screen() + "." + press.name() + " presses " + presses + ", serving Goals."
                         + press.goal().strip() + (answers ? "; if \"" + words + "\" shows, calling Bots." + answerBot
                         + " and pressing again" : "") + (unmet ? "; if the goal stays unmet, calling Bots." + answerBot
                         + " and pressing again" : "") + (calls ? ", then calling Bots." + bot : "") + ".");
@@ -424,6 +456,67 @@ public final class PlanTools {
         return held ? answer : NOT_WRITTEN + press.screen() + "." + press.name() + " was written without its call:"
                 + " calls/Bots.java has no Bots." + (calls ? bot : answerBot)
                 + " yet. Compile the bot once, then press again.";
+    }
+
+    /** {@code TwoStepWay.SMS_CODE}: a constant of the bot's enum, by its enum's simple name. */
+    private static final Pattern ENUM_CONSTANT = Pattern.compile("([A-Za-z_$][\\w$]*)\\.([A-Za-z_$][\\w$]*)");
+
+    /** Why {@code press}'s {@code firstOf} cannot be written on {@code screen}; empty when it can. */
+    private static Optional<String> refusedWays(Press press, MapScreen screen) {
+        FirstOf firstOf = press.firstOf();
+        if (!ScreenTypes.isMethod(firstOf.parameter())) {
+            return Optional.of("firstOf's parameter is a method reference: Running::twoStepWays.");
+        }
+        List<RankedWay> ways = firstOf.ways() == null ? List.of() : firstOf.ways();
+        if (ways.isEmpty()) return Optional.of("firstOf names no way.");
+        String type = null;
+        List<String> seen = new ArrayList<>();
+        for (RankedWay way : ways) {
+            if (way == null) return Optional.of("firstOf's ways each give a constant and an input.");
+            var constant = ENUM_CONSTANT.matcher(way.constant() == null ? "" : way.constant().strip());
+            if (!constant.matches()) return Optional.of("A way's constant is its enum's: TwoStepWay.SMS_CODE.");
+            if (type != null && !type.equals(constant.group(1))) {
+                return Optional.of("firstOf's ways are constants of one enum, the parameter's list's.");
+            }
+            type = constant.group(1);
+            if (seen.contains(constant.group(2))) return Optional.of("firstOf names " + way.constant().strip() + " twice.");
+            seen.add(constant.group(2));
+            if (way.input() == null || !screen.inputs().containsKey(way.input().strip())) {
+                return Optional.of(press.screen() + " has no input " + way.input() + ".");
+            }
+        }
+        if (given(press.input()) && !press.input().strip().equals(ways.getFirst().input().strip())) {
+            return Optional.of("with firstOf, input is left out or its first way's.");
+        }
+        return Optional.empty();
+    }
+
+    /**
+     * {@code Do.pressFirst(<parameter>, <first constant>, Screens.<screen>.<input>).or(…)…}: each constant the bot's
+     * enum, stood in for by its simple name, so the host writes it as the bot does (2026-12-12).
+     */
+    private static Do ranked(String screen, FirstOf firstOf) {
+        List<String[]> ways = firstOf.ways().stream().map(way -> {
+            var constant = ENUM_CONSTANT.matcher(way.constant().strip());
+            if (!constant.matches()) throw new IllegalArgumentException(way.constant());
+            return new String[] {constant.group(1), constant.group(2), way.input().strip()};
+        }).toList();
+        List<String> names = ways.stream().map(way -> way[1]).toList();
+        Params.Of<?, ?> order = ScreenTypes.parameterReference(firstOf.parameter());
+        Do head = null;
+        for (String[] way : ways) {
+            Enum<?> constant = EnumStandIns.of(way[0], names, way[1])
+                    .orElseThrow(() -> new IllegalArgumentException(way[0] + "." + way[1]));
+            Input input = BotConstants.input(screen, way[2]);
+            head = head == null ? pressFirst(order, constant, input) : head.or(constant, input);
+        }
+        return head;
+    }
+
+    /** {@link Do#pressFirst} over a parameter and constant read from text, whose types the plugin cannot name. */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private static Do pressFirst(Params.Of<?, ?> order, Enum<?> constant, Input input) {
+        return Do.pressFirst((Params.Of) order, (Enum) constant, input);
     }
 
     private static boolean given(String text) {

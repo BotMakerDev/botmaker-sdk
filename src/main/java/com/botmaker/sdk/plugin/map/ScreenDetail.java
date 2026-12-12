@@ -44,7 +44,10 @@ final class ScreenDetail {
     /** {@code do fight: presses fightButton; serves ENOUGH_GOLD; first; takes 40 s}. */
     static String action(Map<String, Input> inputs, String field, Do action) {
         List<String> terms = new ArrayList<>();
-        terms.add("presses " + nameOf(inputs, action.input()));
+        terms.add(action.ranked() == null ? "presses " + nameOf(inputs, action.input())
+                : "presses the first shown of " + String.join(", ", action.ranked().ways().stream()
+                        .map(way -> nameOf(inputs, way.input()) + " (" + way.constant().name() + ")").toList())
+                        + ", in " + orderOf(action.ranked()) + "'s order");
         if (!action.serves().isEmpty()) terms.add("serves " + said(action.serves()));
         if (!action.goalNeeds().isEmpty()) terms.add("needs goals " + said(action.goalNeeds()));
         if (!action.conditionNeeds().isEmpty()) terms.add("needs " + said(action.conditionNeeds()));
@@ -66,6 +69,12 @@ final class ScreenDetail {
                 ? "if its goal stays unmet, calls a bot and presses again" : "ifUnmet calls no bot: answeredBy is missing");
         else if (action.answeredBy() != null) terms.add("answeredBy names a bot but no ifShown words");
         return "do " + field + ": " + String.join("; ", terms);
+    }
+
+    /** The parameter ranking a press's ways, as its method reference, else {@code ?}. */
+    private static String orderOf(Do.Ranked ranked) {
+        String reference = ScreenTypes.referenceOf(ranked.order());
+        return reference.isEmpty() ? "?" : reference;
     }
 
     /** The field of {@code inputs} holding {@code input}, by identity, else {@code ?}. */

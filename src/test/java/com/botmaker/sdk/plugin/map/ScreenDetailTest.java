@@ -3,6 +3,7 @@
 
 package com.botmaker.sdk.plugin.map;
 
+import com.botmaker.bot.params.Params;
 import com.botmaker.sdk.api.plan.Goal;
 import com.botmaker.sdk.api.screens.Answer;
 import com.botmaker.sdk.api.screens.Button;
@@ -15,6 +16,7 @@ import com.botmaker.sdk.api.text.Words;
 import com.botmaker.sdk.internal.params.RecordPartTest;
 import com.botmaker.sdk.internal.screens.MapFixtures;
 import com.botmaker.sdk.internal.screens.MapScreen;
+import com.botmaker.sdk.plugin.types.ScreenTypes;
 import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
@@ -46,6 +48,23 @@ class ScreenDetailTest {
         assertTrue(lines.get(0).startsWith("mark passwordTitle: "), lines.get(0));
         assertTrue(lines.get(1).startsWith("do showPassword: presses showPasswordButton"), lines.get(1));
         assertTrue(lines.get(2).startsWith("do typePassword: presses passwordField"), lines.get(2));
+    }
+
+    /** The bot's ways, as Google's two-step list's (2026-12-11). */
+    enum TwoStepWay { TAP_YES, SMS_CODE }
+
+    @Test
+    void aPressOfTheFirstShownSaysItsWaysAndTheirOrder() {
+        Button yes = MapFixtures.click("yes");
+        Button sms = MapFixtures.click("sms");
+        Params.Of<?, ?> order = ScreenTypes.parameterReference("Running::twoStepWays");
+        @SuppressWarnings({"unchecked", "rawtypes"})
+        Do first = Do.pressFirst((Params.Of) order, TwoStepWay.TAP_YES, yes).or(TwoStepWay.SMS_CODE, sms);
+
+        String said = ScreenDetail.action(Map.of("tapYes", yes, "smsCode", sms), "pickWay", first);
+
+        assertTrue(said.startsWith("do pickWay: presses the first shown of tapYes (TAP_YES), smsCode (SMS_CODE),"
+                + " in Running::twoStepWays's order"), said);
     }
 
     @Test
