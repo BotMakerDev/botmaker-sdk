@@ -11,6 +11,7 @@ import com.botmaker.plugin.api.Dialogs;
 import com.botmaker.plugin.api.StudioServices;
 import com.botmaker.plugin.api.Theme;
 import com.botmaker.plugin.api.value.Expr;
+import com.botmaker.sdk.api.screens.Area;
 import com.botmaker.sdk.api.screens.Button;
 import com.botmaker.sdk.api.screens.Input;
 import com.botmaker.sdk.api.screens.Look;
@@ -179,5 +180,20 @@ class PartWritesTest {
         String now = written(SCREENS + "Button.of(Pictures.A).repeated().info()",
                 part -> ((Button) part).repeats(false));
         assertTrue(now.contains(".info()") && !now.contains("repeated"), now);
+    }
+
+    @Test
+    void anAreaSurveyedAgainWritesItsBoxViewsAndGridAlone() {
+        String now = written(SCREENS + "Scrolling.of(" + SCREENS + "Area.ofFrame(0, 0.1, 1, 0.8), " + SCREENS
+                        + "Scroll.wheel(-3)).members(java.util.List.of(Pictures.A))\n"
+                        + "        // the island\n        .views(\"views/home\").columns(2)",
+                part -> {
+                    Scrolling a = (Scrolling) part;
+                    return new Scrolling(Area.ofFrame(0, 0.2, 1, 0.7), a.scroll(), a.axes(), null, 1, 1, true,
+                            a.element(), a.traits(), a.members(), a.places(), "views/home2", 1, 3);
+                });
+        assertTrue(now.contains("// the island") && now.contains("Pictures.A") && now.contains("wheel(-3)"), now);
+        assertTrue(now.contains("0.2") && now.contains("views/home2") && now.contains(".rows(3)")
+                && now.contains(".endless()") && !now.contains("columns"), now);
     }
 }

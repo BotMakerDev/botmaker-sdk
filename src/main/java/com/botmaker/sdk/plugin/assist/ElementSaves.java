@@ -3,7 +3,6 @@
 
 package com.botmaker.sdk.plugin.assist;
 
-import com.botmaker.bot.chains.Chains;
 import com.botmaker.plugin.api.StudioServices;
 import com.botmaker.plugin.api.assist.AgentContext;
 import com.botmaker.plugin.api.source.PluginValues;
@@ -17,7 +16,6 @@ import com.botmaker.sdk.api.screens.Readout;
 import com.botmaker.sdk.api.text.Words;
 import com.botmaker.sdk.internal.bot.SdkValues;
 import com.botmaker.sdk.internal.screens.ElementMatch;
-import com.botmaker.sdk.internal.screens.LinkEdits;
 import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.Reach;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
@@ -34,7 +32,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -192,18 +189,6 @@ public final class ElementSaves {
      * itself, the bot's own, or a new one with its shot where {@code shots} cuts it (none: an anchor not ticked, or
      * a row off the frame).
      */
-    /** {@code element}'s calls with each anchor given as resolved and its shot left out: its clues alone. */
-    private static Element anchoredAgain(Element element, Element inside, Element below, Element after, Element before,
-                                         Element having) {
-        Map<Element, Element> resolved = new IdentityHashMap<>();
-        Element[][] pairs = {{element.inside(), inside}, {element.below(), below}, {element.after(), after},
-                {element.before(), before}, {element.having(), having}};
-        for (Element[] pair : pairs) if (pair[0] != null) resolved.put(pair[0], pair[1]);
-        Element anchored = LinkEdits.mappingArgs(element,
-                arg -> arg instanceof Element anchor && resolved.containsKey(anchor) ? resolved.get(anchor) : arg);
-        return LinkEdits.without(anchored, LinkEdits.named("shot"));
-    }
-
     private static Element resolve(Element element, Map<Element, Rectangle> shots, Map<Element, List<Rectangle>> users,
                                    Map<String, Element> known, List<Constant> added, Set<Words> words) {
         Rectangle cut = shots.get(element);
@@ -215,9 +200,8 @@ public final class ElementSaves {
                 : resolve(element.before(), shots, users, known, added, words);
         Element having = element.having() == null ? null
                 : resolve(element.having(), shots, users, known, added, words);
-        Element clues = Chains.of(element).isPresent()
-                ? anchoredAgain(element, inside, below, after, before, having)
-                : new Element(element.id(), element.label(), element.text(), element.holding(), element.containing(),
+        // A new constant is a value: the host writes it by the factories that rebuild it (2026-12-13).
+        Element clues = new Element(element.id(), element.label(), element.text(), element.holding(), element.containing(),
                         element.isField(), element.isPassword(), inside, below, element.index(), null, element.role(),
                         after, before, having);
         for (Element held : known.values()) if (sameClues(held, clues)) return held;
@@ -385,7 +369,7 @@ public final class ElementSaves {
             if (failed.isPresent()) return failed;
         }
         if (screen == null) return Optional.empty();
-        return ScreenBook.update(services, screen, s -> withParts(s, planned.parts()));
+        return ScreenEdits.rewrite(services, screen, s -> withParts(s, planned.parts()));
     }
 
     /**

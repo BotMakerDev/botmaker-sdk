@@ -64,9 +64,9 @@ public final class SdkExprs {
                 .findFirst().orElseGet(() -> Expr.of(words));
     }
 
-    private static boolean holds(Expr<Words> expr, Words words) {
+    private static <T> boolean holds(Expr<T> expr, T value) {
         try {
-            return words.equals(expr.value());
+            return value.equals(expr.value());
         } catch (Expr.Unreadable unread) {
             return false;
         }
@@ -75,6 +75,13 @@ public final class SdkExprs {
     /** The bot's element {@code name} as its constant {@code Elements.NAME}; empty when it has none. */
     public static Optional<Expr<Element>> element(StudioServices services, String name) {
         return name == null ? Optional.empty() : named(services, Element.class, "Elements." + name);
+    }
+
+    /** {@code element} as the bot's {@code Elements} constant holding it; the element itself when it has none. */
+    public static Expr<Element> element(StudioServices services, Element element) {
+        return services.constants(Element.class).stream()
+                .filter(expr -> expr.label().filter(l -> l.startsWith("Elements.")).isPresent() && holds(expr, element))
+                .findFirst().orElseGet(() -> Expr.of(element));
     }
 
     /** {@code screen} as the bot names it, {@code Screens.HOME}; the reference itself when it has no such constant. */

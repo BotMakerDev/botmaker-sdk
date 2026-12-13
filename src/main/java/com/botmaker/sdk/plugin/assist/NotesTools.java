@@ -9,6 +9,7 @@ import com.botmaker.plugin.api.assist.AgentReply;
 import com.botmaker.plugin.api.assist.AssistantTool;
 import com.botmaker.plugin.api.assist.Describe;
 import com.botmaker.plugin.api.slot.ValueContext;
+import com.botmaker.plugin.api.value.Expr;
 import com.botmaker.plugin.toolkit.ManagedHandle;
 import com.botmaker.sdk.api.bot.Run;
 import com.botmaker.sdk.api.screens.Reached;
@@ -159,15 +160,27 @@ final class NotesTools {
             ScreenGraph graph = FxCall.call(() -> ScreenBook.read(services));
             Optional<String> constant = ScreenBook.find(graph, note.screen());
             if (constant.isEmpty()) return AgentReply.refused(noScreen(graph, note.screen()));
-            Optional<String> failed = FxCall.call(() -> ScreenBook.update(services, constant.get(), s -> s.setup(x -> {
-                Setup now = x;
-                if (note.text() != null) now = now.notes(note.text().strip());
-                if (note.reached() != null) now = now.reached(note.reached().reached());
-                if (note.owes() != null) now = now.owes(note.owes().stream().map(String::strip)
-                        .filter(w -> !w.isEmpty()).toList());
-                if (Boolean.TRUE.equals(note.allCut())) now = now.allCut();
+            // Each call written as the bot wrote its setup, the others kept.
+            Optional<String> failed = FxCall.call(() -> ScreenEdits.editSetup(services, constant.get(), x -> {
+                Expr<Setup> now = x;
+                if (note.text() != null) {
+                    String text = note.text().strip();
+                    now = SetupExprs.value(now, SetupExprs.NOTES, s -> s.notes(text),
+                            text.isEmpty() ? null : Expr.of(text));
+                }
+                if (note.reached() != null) {
+                    Reached reached = note.reached().reached();
+                    now = SetupExprs.value(now, Setup::reached, s -> s.reached(reached),
+                            reached == null ? null : Expr.of(reached));
+                }
+                if (note.owes() != null) {
+                    List<String> owes = note.owes().stream().map(String::strip).filter(w -> !w.isEmpty()).toList();
+                    now = SetupExprs.value(now, Setup::owes, s -> s.owes(owes),
+                            owes.isEmpty() ? null : Expr.list(owes.stream().map(Expr::of).toList()));
+                }
+                if (Boolean.TRUE.equals(note.allCut())) now = now.edited(Setup::allCut, e -> e.ensure(Setup::allCut), null);
                 return now;
-            })));
+            }));
             return failed.map(AgentReply::refused).orElseGet(() -> AgentReply.text("Kept on "
                     + graph.shown(constant.get()) + " (Screens." + constant.get() + ")."));
         } catch (IllegalStateException busy) {

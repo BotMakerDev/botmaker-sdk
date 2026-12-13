@@ -19,6 +19,14 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **Elements and areas keep the bot's own Java** (2026-12-13, plan `2026-12-13-plugin-expressions.md` phase 7):
+  save_element, a shape saved (its readout and its rows' button), survey_area, a part placed in an area, a tree's
+  offsets measured, notes kept on a screen and the inspector's part edits rewrite only the calls that changed. An area
+  surveyed again writes its box, views, grid and whether it ends; a shape saved again points its readout and its rows'
+  button at the new row element (`Elements` constant when the bot has one) and writes its fields again. edit_map
+  set_clue edits the element as written: its words calls give way to `containing(Texts.…)`, a factory by words becomes
+  `byContaining`, `byRole` becomes `ofRole`, every other call and comment kept. A group's part is edited in its group as
+  written. New elements are written from their value; nothing reads a recorded chain here any more.
 - **Discovery's map tools keep the bot's own Java** (2026-12-13, plan `2026-12-13-plugin-expressions.md` phase 6):
   try_input, the marker and look cuts, the group and tree answers, shot naming, a Disabled look cut by a version check,
   edit_map's `set_input`, `add_fact` and verdicts rewrite only the calls that say what changed — an input's tried,

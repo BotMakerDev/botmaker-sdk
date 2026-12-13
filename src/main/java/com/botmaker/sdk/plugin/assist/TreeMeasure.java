@@ -171,7 +171,7 @@ final class TreeMeasure {
             last = after;
         }
         // Written on the tree as it is now: an edit made while the view moved is kept.
-        Optional<String> failed = FxCall.call(() -> ScreenBook.update(context.services(), screen, s -> s.input(field)
+        Optional<String> failed = FxCall.call(() -> ScreenEdits.rewrite(context.services(), screen, s -> s.input(field)
                 .filter(Tree.class::isInstance).map(now -> s.withInput(field, with((Tree) now, offsets).tried()))
                 .orElse(s)));
         if (failed.isPresent()) return AgentReply.refused(ScreenEdits.NOT_WRITTEN + failed.get());

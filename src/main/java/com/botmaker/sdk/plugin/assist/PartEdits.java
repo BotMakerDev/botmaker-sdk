@@ -13,7 +13,6 @@ import com.botmaker.sdk.internal.bot.SdkValues;
 import com.botmaker.sdk.internal.screens.PartKey;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
 
-import java.util.Map;
 import java.util.Optional;
 import java.util.function.UnaryOperator;
 
@@ -35,7 +34,7 @@ public final class PartEdits {
         return switch (key) {
             case PartKey.Own own -> {
                 boolean[] off = {false};
-                Optional<String> failed = ScreenBook.update(services, constant, s -> {
+                Optional<String> failed = ScreenEdits.rewrite(services, constant, s -> {
                     Input now = change.apply(s.inputs().get(own.field()));
                     off[0] = now == null;
                     return off[0] ? s.withoutInput(own.field()) : s.withInput(own.field(), now);
@@ -43,9 +42,6 @@ public final class PartEdits {
                 yield failed.isEmpty() && off[0] ? own.field() + " is off " + constant + "." : said(failed, key);
             }
             case PartKey.OfGroup part -> {
-                PluginValues values = services.pluginValues();
-                Optional<String> byHand = byHand(values, key);
-                if (byHand.isPresent()) yield ScreenEdits.NOT_WRITTEN + byHand.get();
                 ScreenGraph graph = ScreenBook.read(services);
                 Optional<Input> was = graph.input(constant, key);
                 if (was.isEmpty()) yield ScreenEdits.NOT_WRITTEN + graph.shown(constant) + " shows no " + key + ".";
@@ -53,8 +49,13 @@ public final class PartEdits {
                 if (now == null) {
                     yield ScreenEdits.NOT_WRITTEN + key + " is a part of its group: take it off the group instead.";
                 }
-                yield said(ScreenBook.step(services, "Edit " + key,
-                        () -> GroupEdits.writeParts(values, Map.of(part, now))), key);
+                if (now.getClass() != was.get().getClass()) {
+                    yield ScreenEdits.NOT_WRITTEN + key + " is a part of its group: another kind of part is changed in "
+                            + "the group's Java.";
+                }
+                // Written as the group wrote it, in only the calls saying what changed.
+                yield edit(services, constant, part, Input.class,
+                        x -> PartWrites.edited(services, x, was.get(), now).as(Input.class));
             }
         };
     }

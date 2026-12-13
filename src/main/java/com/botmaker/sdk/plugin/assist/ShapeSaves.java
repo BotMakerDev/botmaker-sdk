@@ -412,7 +412,7 @@ public final class ShapeSaves {
             Optional<String> failed = ELEMENTS.add(values, Member.of(constant.name()), constant.element());
             if (failed.isPresent()) return failed;
         }
-        return ScreenBook.update(services, screen, s -> s.withReadout(field, planned.readout()));
+        return ScreenEdits.rewrite(services, screen, s -> s.withReadout(field, planned.readout()));
     }
 
     /**
@@ -430,7 +430,7 @@ public final class ShapeSaves {
                 .filter(e -> e.getValue() instanceof Button b && b.isElement() && b.element().equals(before))
                 .map(Map.Entry::getKey).findFirst();
         String field = stale.orElseGet(() -> on.fieldFor(words(shape)));
-        Optional<String> failed = ScreenBook.update(services, screen,
+        Optional<String> failed = ScreenEdits.rewrite(services, screen,
                 s -> s.withInput(field, Button.of(readout.element()).repeated()));
         return failed.isPresent() ? null : field;
     }

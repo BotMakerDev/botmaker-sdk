@@ -9,6 +9,7 @@ import com.botmaker.plugin.api.value.Expr;
 import com.botmaker.plugin.api.value.Ref;
 import com.botmaker.sdk.api.screens.Area;
 import com.botmaker.sdk.api.screens.Button;
+import com.botmaker.sdk.api.screens.Element;
 import com.botmaker.sdk.api.screens.Input;
 import com.botmaker.sdk.api.screens.Look;
 import com.botmaker.sdk.api.screens.Mark;
@@ -19,6 +20,7 @@ import com.botmaker.sdk.api.screens.ScreenVariant;
 import com.botmaker.sdk.api.screens.Scroll;
 import com.botmaker.sdk.api.screens.Scrolling;
 import com.botmaker.sdk.api.screens.Setup;
+import com.botmaker.sdk.api.screens.ShapeField;
 import com.botmaker.sdk.api.screens.Strip;
 import com.botmaker.sdk.api.screens.Traits;
 import com.botmaker.sdk.api.screens.Tree;
@@ -54,6 +56,9 @@ final class PartWrites {
     private static final Ref.Of2<Tree, Integer, Tree> WHEEL = Tree::wheel;
     private static final Ref.Of2<ScreenVariant, List<Input>, ScreenVariant> INPUTS = ScreenVariant::inputs;
     private static final Ref.Of2<Button, Params.Of<Object, Object>, Button> SPENDS = Button::spends;
+    private static final Ref.Of1<Element, Button> BUTTON_OF = Button::of;
+    private static final Ref.Of1<Element, Readout> READOUT_OF = Readout::element;
+    private static final Ref.Of2<Readout, ShapeField[], Readout> FIELDS = Readout::fields;
 
     private PartWrites() {}
 
@@ -127,7 +132,8 @@ final class PartWrites {
                     null);
             case Input in -> written.as(Input.class).edited(v -> in,
                     x -> traits(services, x, ((Input) before).traits(), in.traits()), null);
-            case Readout r -> written.as(Readout.class).edited(v -> r, x -> readout(x, (Readout) before, r), null);
+            case Readout r -> written.as(Readout.class).edited(v -> r,
+                    x -> readout(services, x, (Readout) before, r), null);
             case Mark m -> written.as(Mark.class)
                     .edited(v -> m, x -> m.isAbsent() ? x.ensure(Mark::absent) : x.remove(Mark::absent), null);
             default -> throw new Expr.Refused("this edit cannot change " + part.getClass().getSimpleName()
@@ -155,14 +161,39 @@ final class PartWrites {
             made = made.setOrRemove(Scrolling::places, now.places().isEmpty() ? null
                     : Expr.list(now.places().stream().map(Expr::of).toList()));
         }
-        if (!Objects.equals(before.scroll(), now.scroll())) {
+        if (!Objects.equals(before.scroll(), now.scroll()) || !Objects.equals(before.box(), now.box())) {
             List<Expr<?>> args = made.args(AREA_OF);
-            if (args.size() != 2) throw new Expr.Refused("its area is made in a way this edit cannot scroll otherwise: "
-                    + "change it in the Java.");
-            made = made.made(Scrolling::of, args.getFirst().as(Area.class), Expr.of(now.scroll()));
+            if (args.size() != 2) throw new Expr.Refused("its area is made in a way this edit cannot move or scroll "
+                    + "otherwise: change it in the Java.");
+            made = made.made(Scrolling::of,
+                    Objects.equals(before.box(), now.box()) ? args.getFirst().as(Area.class) : Expr.of(now.box()),
+                    Objects.equals(before.scroll(), now.scroll()) ? args.get(1).as(Scroll.class)
+                            : Expr.of(now.scroll()));
         }
         if (!Objects.equals(before.axes(), now.axes())) {
             made = made.setOrRemove(Scrolling::axes, now.axes() == null ? null : Expr.of(now.axes()));
+        }
+        // What a survey measures: its content or views, the grid of them, and whether it ends.
+        if (!Objects.equals(before.content(), now.content())) {
+            made = made.setOrRemove(Scrolling::content, now.content() == null ? null : Expr.of(now.content()));
+        }
+        if (before.wide() != now.wide()) {
+            made = made.setOrRemove(Scrolling::wide, now.wide() == 1 ? null : Expr.of(now.wide()));
+        }
+        if (before.tall() != now.tall()) {
+            made = made.setOrRemove(Scrolling::tall, now.tall() == 1 ? null : Expr.of(now.tall()));
+        }
+        if (before.isEndless() != now.isEndless()) {
+            made = now.isEndless() ? made.ensure(Scrolling::endless) : made.remove(Scrolling::endless);
+        }
+        if (!Objects.equals(before.views(), now.views())) {
+            made = made.setOrRemove(Scrolling::views, now.views() == null ? null : Expr.of(now.views()));
+        }
+        if (before.columns() != now.columns()) {
+            made = made.setOrRemove(Scrolling::columns, now.columns() == 1 ? null : Expr.of(now.columns()));
+        }
+        if (before.rows() != now.rows()) {
+            made = made.setOrRemove(Scrolling::rows, now.rows() == 1 ? null : Expr.of(now.rows()));
         }
         return made;
     }
@@ -213,6 +244,10 @@ final class PartWrites {
     /** A button's marking, its looks (each new one put in place of its picture's or added last), copies, look-alikes. */
     private static Expr<Button> button(StudioServices services, Expr<Button> x, Button before, Button now) {
         Expr<Button> made = x;
+        // A row button moved onto a shape's new row element.
+        if (before.isElement() && now.isElement() && !before.element().equals(now.element()) && made.has(BUTTON_OF)) {
+            made = made.made(BUTTON_OF, SdkExprs.element(services, now.element()));
+        }
         if (before.isMarking() != now.isMarking() || before.isAbsent() != now.isAbsent()) {
             Expr<Button> told = made.remove(Button::marking).remove(Button::absent).remove(Button::unmarked);
             made = now.isMarking() ? told.add(Button::marking) : now.isAbsent() ? told.add(Button::absent) : told;
@@ -259,8 +294,18 @@ final class PartWrites {
     }
 
     /** A readout's marking and the fact it feeds, how long a reading of it holds. */
-    private static Expr<Readout> readout(Expr<Readout> x, Readout before, Readout now) {
+    private static Expr<Readout> readout(StudioServices services, Expr<Readout> x, Readout before, Readout now) {
         Expr<Readout> made = x;
+        // A shape saved again: its rows' element and the fields read on each, the readout's other calls kept.
+        if (!Objects.equals(before.element(), now.element())) {
+            // Read off another kind of thing (a picture's copies, or none): the shape saved again replaces it whole.
+            if (before.element() == null || now.element() == null || !made.has(READOUT_OF)) return Expr.of(now);
+            made = made.made(READOUT_OF, SdkExprs.element(services, now.element()));
+        }
+        if (!before.fields().equals(now.fields())) {
+            made = made.remove(FIELDS);
+            if (!now.fields().isEmpty()) made = made.add(FIELDS, now.fields().stream().map(Expr::of).toList());
+        }
         if (before.isMarking() != now.isMarking() || before.isAbsent() != now.isAbsent()) {
             Expr<Readout> told = made.remove(Readout::marking).remove(Readout::absent).remove(Readout::unmarked);
             made = now.isMarking() ? told.add(Readout::marking) : now.isAbsent() ? told.add(Readout::absent) : told;

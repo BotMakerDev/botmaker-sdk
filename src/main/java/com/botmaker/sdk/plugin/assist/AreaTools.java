@@ -3,7 +3,6 @@
 
 package com.botmaker.sdk.plugin.assist;
 
-import com.botmaker.bot.chains.Chains;
 import com.botmaker.plugin.api.StudioServices;
 import com.botmaker.plugin.api.assist.AgentContext;
 import com.botmaker.plugin.api.assist.AgentReply;
@@ -21,7 +20,6 @@ import com.botmaker.sdk.api.screens.Scroll;
 import com.botmaker.sdk.api.screens.Scrolling;
 import com.botmaker.sdk.api.vision.ImageTemplate;
 import com.botmaker.sdk.internal.screens.AreaSurvey;
-import com.botmaker.sdk.internal.screens.LinkEdits;
 import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
 
@@ -130,10 +128,10 @@ final class AreaTools {
             // for again keeps its place until a view shows it (placing replaces it then).
             List<Inside> places = area.places().stream().filter(p -> !p.inView()
                             || surveyed.views().containsKey(new AreaSurvey.View(p.column(), p.row()))).toList();
-            Scrolling surveyedArea = Chains.of(area).isEmpty()
-                    ? new Scrolling(box, scroll, axes, null, 1, 1, !surveyed.ended(), area.element(),
-                            area.traits().tried(), area.members(), places, folder, surveyed.columns(), surveyed.rows())
-                    : surveyed(area, box, scroll, axes, surveyed, places, folder);
+            // Its box, scroll and way of moving the survey's, its views and their grid, ended or not, its places those
+            // kept; its element, members and what it says of itself kept, and tried. Written only where it changed.
+            Scrolling surveyedArea = new Scrolling(box, scroll, axes, null, 1, 1, !surveyed.ended(), area.element(),
+                    area.traits().tried(), area.members(), places, folder, surveyed.columns(), surveyed.rows());
             if (!ScreenShots.writeViews(services.resourcesDir(), surveyedArea, surveyed.views())) {
                 return AgentReply.refused("The views under " + folder + " could not be written. Nothing was written.");
             }
@@ -152,7 +150,7 @@ final class AreaTools {
             });
             Map<String, Seen> shown = new LinkedHashMap<>();
             on.forEach((id, views) -> central(views, frameBox).ifPresent(seen -> shown.put(id, seen)));
-            Optional<String> failed = FxCall.call(() -> ScreenBook.update(services, constant,
+            Optional<String> failed = FxCall.call(() -> ScreenEdits.rewrite(services, constant,
                     s -> placeHeld(s.withInput(field, surveyedArea), field, looked, shown, frameBox)));
             if (failed.isPresent()) {
                 return AgentReply.refused("The area was surveyed, but the bot's Screens could not be written: "
@@ -164,23 +162,6 @@ final class AreaTools {
             return AgentReply.refused("Studio did not answer while reading or writing the bot's Screens: "
                     + busy.getMessage());
         }
-    }
-
-    /**
-     * {@code area} as {@code surveyed} measured it, built as the bot writes one: its box, scroll and way of moving the
-     * survey's, its views and their grid, ended or not, its places those given; its element, members and what it says of
-     * itself kept, and tried.
-     */
-    private static Scrolling surveyed(Scrolling area, Area box, Scroll scroll, Axes axes, AreaSurvey.Surveyed surveyed,
-                                      List<Inside> places, String folder) {
-        Scrolling now = LinkEdits.onto(Scrolling.of(box, scroll).axes(axes), area,
-                LinkEdits.named("element", "members", "holding").or(LinkEdits.traits()));
-        if (!surveyed.ended()) now = now.endless();
-        if (!places.isEmpty()) now = now.places(places);
-        now = now.views(folder);
-        if (surveyed.columns() != 1) now = now.columns(surveyed.columns());
-        if (surveyed.rows() != 1) now = now.rows(surveyed.rows());
-        return area.isTried() ? now : now.tried();
     }
 
     /**
