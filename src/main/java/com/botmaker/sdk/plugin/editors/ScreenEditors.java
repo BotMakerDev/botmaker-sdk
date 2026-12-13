@@ -7,7 +7,6 @@ import com.botmaker.plugin.api.StudioServices;
 import com.botmaker.plugin.api.slot.SlotContext;
 import com.botmaker.plugin.api.slot.ValueContext;
 import com.botmaker.plugin.api.source.PluginValues.Member;
-import com.botmaker.plugin.api.value.Expr;
 import com.botmaker.plugin.toolkit.ManagedSet;
 import com.botmaker.plugin.toolkit.Styles;
 import com.botmaker.sdk.api.screens.Element;
@@ -22,6 +21,7 @@ import com.botmaker.sdk.internal.bot.SdkValues;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
 import com.botmaker.sdk.plugin.pictures.FrameViews;
 import com.botmaker.sdk.plugin.pictures.ScreenMapRead;
+import com.botmaker.sdk.plugin.pictures.SdkExprs;
 import com.botmaker.sdk.plugin.pictures.TemplateLibrary;
 import javafx.geometry.Pos;
 import javafx.geometry.Side;
@@ -201,20 +201,6 @@ public final class ScreenEditors {
         return grid;
     }
 
-    /**
-     * {@code pick}, of a mode the pad sets, as the factory call that builds it: {@code Pick.nth(2, Order.WEST)}. A pick
-     * is built by its calls, so the host writes it from them (2026-12-13).
-     */
-    static Expr<Pick> written(Pick pick) {
-        return switch (pick.mode()) {
-            case NTH -> Expr.call(Pick::nth, Expr.of(pick.nth()), Expr.of(pick.order()));
-            case EACH -> Expr.call(Pick::each, Expr.of(pick.order()));
-            case UNTIL_NONE -> Expr.call(Pick::untilNone);
-            default -> pick.order() == Order.NORTH ? Expr.call(Pick::first)
-                    : Expr.call(Pick::first, Expr.of(pick.order()));
-        };
-    }
-
     /** Whether {@code ctx} is a {@link Pick}: which copies of a repeated button a press takes. */
     public static boolean isPick(ValueContext ctx) {
         return ctx.type().is(Pick.class);
@@ -244,7 +230,7 @@ public final class ScreenEditors {
         Node[] pad = new Node[1];
         Consumer<Pick> write = pick -> {
             now[0] = pick;
-            ctx.set(written(pick));
+            ctx.set(SdkExprs.pick(pick));
             nth.setVisible(pick.mode() == Pick.Mode.NTH);
             pad[0].setVisible(pick.mode() != Pick.Mode.UNTIL_NONE);
         };

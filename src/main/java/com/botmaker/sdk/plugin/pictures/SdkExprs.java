@@ -5,8 +5,14 @@ package com.botmaker.sdk.plugin.pictures;
 
 import com.botmaker.plugin.api.StudioServices;
 import com.botmaker.plugin.api.value.Expr;
+import com.botmaker.sdk.api.screens.Element;
 import com.botmaker.sdk.api.screens.Input;
+import com.botmaker.sdk.api.screens.Order;
+import com.botmaker.sdk.api.screens.Pick;
+import com.botmaker.sdk.api.screens.Screen;
 import com.botmaker.sdk.api.vision.ImageTemplate;
+import com.botmaker.sdk.internal.bot.BotConstants;
+import com.botmaker.sdk.internal.bot.BotConstants.InputName;
 import com.botmaker.sdk.internal.vision.TemplateNames;
 
 import java.util.Locale;
@@ -34,6 +40,50 @@ public final class SdkExprs {
     /** {@code screen}'s field {@code field} as the bot names it, {@code Screens.HOME.ok}; empty when it has none. */
     public static Optional<Expr<Input>> input(StudioServices services, String screen, String field) {
         return named(services, Input.class, "Screens." + screen + "." + field);
+    }
+
+    /**
+     * {@code input} as the bot names it: a screen's field {@code Screens.HOME.ok}, a group's part {@code
+     * Groups.NAV_BAR.home}. The reference itself when the bot has no such constant yet (a field declared in the same
+     * edit), which the host writes by its name too.
+     */
+    public static Expr<Input> reference(StudioServices services, Input input) {
+        InputName name = BotConstants.inputName(input);
+        if (name == null) return Expr.of(input);
+        return input(services, name.screen(), name.field())
+                .or(() -> named(services, Input.class, "Groups." + name.screen() + "." + name.field()))
+                .orElseGet(() -> Expr.of(input));
+    }
+
+    /** The bot's element {@code name} as its constant {@code Elements.NAME}; empty when it has none. */
+    public static Optional<Expr<Element>> element(StudioServices services, String name) {
+        return name == null ? Optional.empty() : named(services, Element.class, "Elements." + name);
+    }
+
+    /** {@code screen} as the bot names it, {@code Screens.HOME}; the reference itself when it has no such constant. */
+    public static Expr<Screen> screen(StudioServices services, Screen screen) {
+        String name = BotConstants.screenName(screen);
+        return name == null ? Expr.of(screen)
+                : named(services, Screen.class, "Screens." + name).orElseGet(() -> Expr.of(screen));
+    }
+
+    /** The screen constant {@code name}, {@code HOME}, as the bot names it. */
+    public static Expr<Screen> screen(StudioServices services, String name) {
+        return screen(services, BotConstants.screen(name));
+    }
+
+    /**
+     * {@code pick}, of a mode the pad sets, as the factory call that builds it: {@code Pick.nth(2, Order.WEST)}. A pick
+     * is built by its calls, so the host writes it from them (2026-12-13).
+     */
+    public static Expr<Pick> pick(Pick pick) {
+        return switch (pick.mode()) {
+            case NTH -> Expr.call(Pick::nth, Expr.of(pick.nth()), Expr.of(pick.order()));
+            case EACH -> Expr.call(Pick::each, Expr.of(pick.order()));
+            case UNTIL_NONE -> Expr.call(Pick::untilNone);
+            default -> pick.order() == Order.NORTH ? Expr.call(Pick::first)
+                    : Expr.call(Pick::first, Expr.of(pick.order()));
+        };
     }
 
     /** The bot's constant of {@code type} whose label is {@code label}. */

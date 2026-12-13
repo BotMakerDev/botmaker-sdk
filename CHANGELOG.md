@@ -19,6 +19,14 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **A screen's setup is edited as the bot wrote it** (2026-12-13, plan `2026-12-13-plugin-expressions.md` phase 5,
+  part 1): renaming a screen, making it a popup, tab, panel or start screen, its setup role, its wait on the user,
+  its resend and end, its notes, load time, card corner and way back, its ways in (added, taken off, their pick or
+  condition) and its looks' conditions now change only the calls they mean in `Setup.named(…)…`. The bot's other
+  calls, constants and comments stay. A way in is kept as written when it does not change and built by its calls
+  (`Way.of(Screens.HOME.ok).pick(…)`) when it does. An edit first takes out the calls the new one overrides. When
+  that would make another setup (a call written in a way BotMaker cannot read), it appends the call instead, or is
+  refused when it clears a value. Inputs, trees, strips and markers are still rewritten whole (part 2).
 - **The 🗺 inspector and the slot editors edit what the bot wrote** (2026-12-13, plan
   `2026-12-13-plugin-expressions.md` phase 4): a tree's scroll, a button's new look, a press's pick and a hotkey's
   combo or sequence are written as calls (`Expr`), so only the call that changed is rewritten and the rest of the
