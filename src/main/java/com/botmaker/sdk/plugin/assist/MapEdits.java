@@ -640,7 +640,7 @@ final class MapEdits {
             case ResetInput reset -> onInput(reset, graph, screen, on, field -> said(ScreenEdits.editInput(services,
                     screen, field, InputExprs::untried)));
             case RemoveInput remove -> onInput(remove, graph, screen, on,
-                    field -> said(ScreenEdits.setInput(services, screen, field, null)));
+                    field -> said(ScreenEdits.removeInput(services, screen, field)));
             // A key the screen has no field for yet (Android's Back, Escape) is made its way back as a new one.
             case UseAsBack back when has(back.key()) && !has(back.picture()) && field(on, back).isEmpty() ->
                     Combo.named(back.key().strip())

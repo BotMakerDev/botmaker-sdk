@@ -105,9 +105,8 @@ final class ScreenHands {
         });
         MenuItem back = item("Use as the way back", () -> done.accept(ScreenEdits.useAsBack(services, constant,
                 field)));
-        // The object path until part 2b: a field's removal also takes its picture out of strips, trees and areas.
-        MenuItem remove = item("Remove from this screen", () -> done.accept(ScreenEdits.setInput(services, constant,
-                field, null)));
+        MenuItem remove = item("Remove from this screen", () -> done.accept(ScreenEdits.removeInput(services, constant,
+                field)));
         MenuButton menu = new MenuButton("⋯");
         menu.setTooltip(new Tooltip("Set what " + row.label() + " does by hand"));
         Menu when = whileMenu("Only there while", ScreenTypes.sourceOf(input.when()),

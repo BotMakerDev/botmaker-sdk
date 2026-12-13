@@ -19,6 +19,12 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **Strips, trees, areas, texts and markers keep the bot's own Java too** (2026-12-13, plan
+  `2026-12-13-plugin-expressions.md` phase 5, part 2b): grouping buttons into a strip, a tree or an area, linking and
+  placing a tree's nodes, adding or taking off a marker, a text, a readout or a spot rewrite only the fields they change,
+  and in those only the calls that say it (a strip's members, a tree's nodes, a button's `.marking()`), the rest as the
+  bot wrote it. Removing an input (⋯ ▸ Remove, edit_map's `remove_input`) does so too, its picture taken out of strips,
+  trees and areas as before.
 - **🗺's input edits keep the bot's own Java** (2026-12-13, plan `2026-12-13-plugin-expressions.md` phase 5, part 2a):
   the input inspector, a row's ⋯ menu and edit_map's reset and way-back edits change only the calls they mean
   (tried, never, locked, info, at times, when, gesture, drag, place, typing, cycling), through `InputExprs`, so the
