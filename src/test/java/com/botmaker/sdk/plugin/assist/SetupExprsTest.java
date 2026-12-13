@@ -52,10 +52,11 @@ class SetupExprsTest {
         }
     };
 
-    /** A host that lists no constant of the bot's. */
+    /** A host that knows no constant of the bot's. */
     private static final StudioServices SERVICES = (StudioServices) Proxy.newProxyInstance(
             SetupExprsTest.class.getClassLoader(), new Class<?>[]{StudioServices.class},
-            (proxy, method, args) -> method.getName().equals("constants") ? List.of() : null);
+            (proxy, method, args) -> method.getReturnType() == List.class ? List.of()
+                    : method.getReturnType() == Optional.class ? Optional.empty() : null);
 
     private static Expr<Setup> read(String java) {
         return GRAMMAR.expression(Setup.class, SourceNode.parse(java).orElseThrow(), NAMES).orElseThrow();

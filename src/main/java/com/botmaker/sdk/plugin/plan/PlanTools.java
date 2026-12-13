@@ -19,6 +19,7 @@ import com.botmaker.plugin.api.source.ParameterWrite;
 import com.botmaker.plugin.api.source.PluginValues;
 import com.botmaker.plugin.api.source.PluginValues.Member;
 import com.botmaker.plugin.api.source.RunParameter;
+import com.botmaker.plugin.api.value.Expr;
 import org.eclipse.jdt.core.dom.QualifiedName;
 import org.eclipse.jdt.core.dom.SimpleName;
 import com.botmaker.sdk.api.plan.Goal;
@@ -36,6 +37,7 @@ import com.botmaker.sdk.internal.signin.SignedInCheck;
 import com.botmaker.sdk.plugin.assist.FxCall;
 import com.botmaker.sdk.plugin.assist.ScreenEdits;
 import com.botmaker.sdk.plugin.pictures.ScreenMapRead;
+import com.botmaker.sdk.plugin.pictures.SdkExprs;
 import com.botmaker.sdk.plugin.plan.GoalsViewModel.Mark;
 import com.botmaker.sdk.plugin.plan.PlanEdits.Shortcut;
 import com.botmaker.sdk.plugin.types.ScreenTypes;
@@ -238,7 +240,9 @@ public final class PlanTools {
         if (constant.isEmpty()) return NOT_WRITTEN + "No screen " + done.screen() + " on the map.";
         boolean action = graph.screen(constant.get()).map(s -> s.actions().containsKey(done.field())).orElse(false);
         if (!action) return NOT_WRITTEN + done.screen() + " has no action " + done.field() + ".";
-        return write(services, done.goal(), Goal.done(PlanEdits.reference(constant.get(), done.field())),
+        Optional<Expr<Do>> named = SdkExprs.action(services, constant.get(), done.field());
+        if (named.isEmpty()) return NOT_WRITTEN + "Screens." + constant.get() + "." + done.field() + " is no field yet.";
+        return write(services, done.goal(), PlanEdits.done(named.get()),
                 "once " + constant.get() + "." + done.field() + " went through");
     }
 
@@ -255,13 +259,28 @@ public final class PlanTools {
             return NOT_WRITTEN + "The test is at_least, at_most, above, below, equal_to, is, not, is_unset, same_as,"
                     + " has or lacks.";
         }
+        Optional<RunParameter> parameter = runParameter(services, fact.fact().strip());
+        Optional<Expr<Object>> named = parameter.flatMap(p -> services.parameter(Object.class, p));
+        if (named.isEmpty()) {
+            return NOT_WRITTEN + "No fact " + fact.fact().strip() + ": a fact is a method of a @Facts group.";
+        }
         Object limit = null;
         if (shortcut.takesLimit()) {
             if (fact.limit() == null || fact.limit().isBlank()) return NOT_WRITTEN + "That test takes a limit.";
-            String text = fact.limit().strip();
-            limit = text.matches("-?\\d{1,9}") ? Integer.valueOf(text) : text;
+            Optional<Object> typed = PlanEdits.limit(parameter.get().type(), fact.limit().strip());
+            if (typed.isEmpty()) {
+                return NOT_WRITTEN + fact.limit().strip() + " is no limit of " + fact.fact().strip() + ", a "
+                        + parameter.get().type() + ".";
+            }
+            limit = typed.get();
         }
-        return write(services, fact.goal(), PlanEdits.fromNeed(fact.fact().strip(), shortcut, limit),
+        Expr<Goal> goal;
+        try {
+            goal = PlanEdits.fromNeed(named.get(), shortcut, limit);
+        } catch (IllegalArgumentException refused) {
+            return NOT_WRITTEN + refused.getMessage();
+        }
+        return write(services, fact.goal(), goal,
                 "while " + fact.fact().strip() + " " + shortcut.label() + (limit == null ? "" : " " + limit));
     }
 
@@ -358,8 +377,16 @@ public final class PlanTools {
         return reference.substring(reference.indexOf("::") + 2);
     }
 
-    /** {@code goal} as the constant {@code name} of {@code Goals}, new or rewritten. */
+    /**
+     * {@code goal}, built here with its facts as stand-ins, as the constant {@code name} of {@code Goals}: written
+     * whole, until its facts are named by the host's list too (plugin expressions phase 8b).
+     */
     private static String write(StudioServices services, String name, Goal goal, String holds) {
+        return write(services, name, Expr.of(goal), holds);
+    }
+
+    /** {@code goal} as the constant {@code name} of {@code Goals}, new or rewritten. */
+    private static String write(StudioServices services, String name, Expr<Goal> goal, String holds) {
         String constant = name == null ? "" : name.strip();
         if (!named(constant)) return NOT_WRITTEN + "A goal's name is UPPER_SNAKE: SIGNED_IN.";
         PluginValues values = services.pluginValues();
@@ -367,7 +394,7 @@ public final class PlanTools {
         boolean had = values.members(SdkValues.GOALS).contains(member);
         // The holder first: a Goals class written by hand without its mark is marked, and none at all is written.
         return said(ScreenEdits.historyStep(services, "Edit Goals." + constant, () -> values.create(SdkValues.GOALS)
-                        .or(() -> values.open(SdkValues.GOALS, member).map(ctx -> ctx.write(goal))
+                        .or(() -> values.open(SdkValues.GOALS, member).map(ctx -> ctx.set(goal))
                                 .orElseGet(() -> values.add(SdkValues.GOALS, member, goal)))),
                 "Goals." + constant + (had ? " holds " : " is written, holding ") + holds + ".");
     }
@@ -460,8 +487,10 @@ public final class PlanTools {
                                 .or(() -> ranks && given(press.firstOf().spentIf())
                                         ? ScreenEdits.keptText(services, Words.of(press.firstOf().spentIf().strip()))
                                         : Optional.empty())
-                                .or(() -> replaces ? ScreenMapRead.writeAction(values, found.get(), press.name(), action)
-                                        : ScreenMapRead.addAction(values, found.get(), press.name(), action))),
+                                // Written whole until press edits the action as written (plugin expressions phase 8b).
+                                .or(() -> replaces ? ScreenMapRead.editAction(values, found.get(), press.name(),
+                                        asWritten -> Expr.of(action))
+                                        : ScreenMapRead.addAction(values, found.get(), press.name(), Expr.of(action)))),
                 press.screen() + "." + press.name() + " presses " + presses + ", serving Goals."
                         + press.goal().strip() + (answers ? "; if \"" + words + "\" shows, calling Bots." + answerBot
                         + " and pressing again" : "") + (unmet ? "; if the goal stays unmet, calling Bots." + answerBot
@@ -646,7 +675,7 @@ public final class PlanTools {
                         was.onFail(), was.takes(), was.then(), was.ifShown(), was.isIfUnmet(), was.answeredBy(),
                         was.ranked());
         return said(ScreenEdits.historyStep(services, "Change " + found.get() + "." + field,
-                        () -> ScreenMapRead.writeAction(values, found.get(), field, action)),
+                        () -> ScreenMapRead.editAction(values, found.get(), field, asWritten -> Expr.of(action))),
                 found.get() + "." + field + " waits until " + says + ".");
     }
 

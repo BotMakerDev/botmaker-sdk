@@ -8,6 +8,8 @@ import com.botmaker.plugin.api.StudioServices;
 import com.botmaker.plugin.api.source.ManagedValue;
 import com.botmaker.plugin.api.source.PluginValues;
 import com.botmaker.plugin.api.source.PluginValues.Member;
+import com.botmaker.plugin.api.slot.ValueContext;
+import com.botmaker.plugin.api.value.Expr;
 import com.botmaker.sdk.api.screens.Do;
 import com.botmaker.sdk.api.screens.Group;
 import com.botmaker.sdk.api.screens.GroupSetup;
@@ -19,7 +21,6 @@ import com.botmaker.sdk.api.screens.Setup;
 import com.botmaker.sdk.internal.bot.BotConstants;
 import com.botmaker.sdk.internal.bot.SdkValues;
 import com.botmaker.sdk.internal.screens.MapGroup;
-import com.botmaker.sdk.internal.screens.PartKey;
 import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
 import com.botmaker.shared.Diag;
@@ -34,10 +35,8 @@ import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Optional;
-import java.util.Set;
-import java.util.function.Predicate;
+import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
@@ -169,136 +168,43 @@ public final class ScreenMapRead {
     }
 
     /**
-     * Writes {@code action} as {@code constant}'s field {@code field}, which holds one already. Empty when written,
-     * else why not. On the FX thread.
+     * {@code constant}'s action {@code field}, which holds one already, as {@code change} edits it as the bot wrote it:
+     * only the calls it names rewritten, every other call, constant and comment kept. Empty when written, else why
+     * not. On the FX thread.
      */
-    public static Optional<String> writeAction(PluginValues values, String constant, String field, Do action) {
+    public static Optional<String> editAction(PluginValues values, String constant, String field,
+                                              UnaryOperator<Expr<Do>> change) {
         try {
-            return values.open(SdkValues.SCREEN_MAP, Member.of(constant, field))
-                    .map(ctx -> ctx.write(action))
-                    .orElse(Optional.of(HOLDER + "." + constant + "." + field + " is written by hand, so it is left as"
-                            + " it is."));
+            Optional<ValueContext> ctx = values.open(SdkValues.SCREEN_MAP, Member.of(constant, field));
+            if (ctx.isEmpty() || ctx.get().value(Do.class).isEmpty()) {
+                return Optional.of(HOLDER + "." + constant + "." + field + " is written by hand, so it is left as it is.");
+            }
+            Expr<Do> was = ctx.get().expression(Do.class);
+            Expr<Do> now = change.apply(was);
+            return now == was ? Optional.empty() : ctx.get().set(now);
+        } catch (Expr.Refused | IllegalArgumentException refused) {
+            return Optional.of(refused.getMessage());
         } finally {
             forget();
         }
     }
 
     /**
-     * Declares {@code action} as {@code constant}'s new field {@code field}, last in its class. {@link #write} never
-     * does: an action is no part of what the screen shows, so its diff of parts passes it by (2026-11-29). Empty when
-     * written, else why not. On the FX thread.
+     * Declares {@code action} as {@code constant}'s new field {@code field}, last in its class: an action is no part of
+     * what the screen shows, so a diff of its parts passes it by (2026-11-29). Empty when written, else why not. On the
+     * FX thread.
      */
     @SuppressWarnings("unchecked")
-    public static Optional<String> addAction(PluginValues values, String constant, String field, Do action) {
+    public static Optional<String> addAction(PluginValues values, String constant, String field, Expr<Do> action) {
         try {
-            return values.add((ManagedValue<Object>) (ManagedValue<?>) SdkValues.SCREEN_MAP, Member.of(constant, field),
+            return values.add((ManagedValue<Do>) (ManagedValue<?>) SdkValues.SCREEN_MAP, Member.of(constant, field),
                     action);
         } finally {
             forget();
         }
     }
 
-    /**
-     * Writes what differs from {@code was} to {@code now} on {@code constant}'s class: each changed field written,
-     * each new one added last, then its setup when it changed, then each field gone removed. In that order a setup
-     * names only fields that are there: a new way back is added before the setup names it, and a field the old setup
-     * named goes once it names it no more. Empty when written, else why not. On the FX thread.
-     */
-    public static Optional<String> write(PluginValues values, String constant, MapScreen was, MapScreen now) {
-        try {
-            // A group's parts are the group's fields, never the screen's: Groups.java holds them (2026-12-07). An edit
-            // of one through a screen is refused rather than dropped unsaid.
-            Optional<PartKey.OfGroup> part = Stream.of(was.groupParts().keySet(), now.groupParts().keySet())
-                    .flatMap(Set::stream)
-                    .filter(key -> !Objects.equals(was.groupParts().get(key), now.groupParts().get(key))).findFirst();
-            if (part.isPresent()) {
-                return Optional.of(part.get() + " is the group's, kept in Groups.java: edit the group, not "
-                        + constant + ".");
-            }
-            return written(values, constant, was.own(), now.own());
-        } finally {
-            forget();
-        }
-    }
-
-    private static Optional<String> written(PluginValues values, String constant, MapScreen was, MapScreen now) {
-        // A look naming a field that goes, or is declared again as another kind, lets it go first: the host refuses to
-        // remove a field still used, and the setup is written after the fields (2026-12-05).
-        Setup unnamed = withoutLookInputs(constant, was, now);
-        if (!unnamed.equals(was.setup())) {
-            Optional<String> refused = values.open(SdkValues.SCREEN_MAP, Member.of(constant))
-                    .map(ctx -> ctx.write(unnamed))
-                    .orElse(Optional.of(HOLDER + "." + constant + "'s setup is written by hand, so it is left as it is."));
-            if (refused.isPresent()) return refused;
-            was = new MapScreen(unnamed, was.inputs(), was.readouts(), was.marks(), was.actions());
-        }
-        Optional<String> fields = writeFields(values, constant, was, now);
-        if (fields.isPresent()) return fields;
-        if (!now.setup().equals(was.setup())) {
-            Optional<String> refused = values.open(SdkValues.SCREEN_MAP, Member.of(constant))
-                    .map(ctx -> ctx.write(now.setup()))
-                    .orElse(Optional.of(HOLDER + "." + constant + "'s setup is written by hand, so it is left as it is."));
-            if (refused.isPresent()) return refused;
-        }
-        Map<String, ScreenPart> kept = now.parts();
-        for (String field : was.parts().keySet()) {
-            if (kept.containsKey(field)) continue;
-            Optional<String> refused = values.remove(SdkValues.SCREEN_MAP, Member.of(constant, field));
-            if (refused.isPresent()) return refused;
-        }
-        return Optional.empty();
-    }
-
-    /**
-     * {@code was}'s setup, its looks naming none of its fields that {@code now} lacks or declares again as another kind:
-     * a look names a field by reference ({@link BotConstants#input}), and {@code now}'s setup names it again once it
-     * is declared anew.
-     */
-    private static Setup withoutLookInputs(String constant, MapScreen was, MapScreen now) {
-        Map<String, ScreenPart> kept = now.parts();
-        Set<String> going = was.inputs().entrySet().stream()
-                .filter(e -> !(kept.get(e.getKey()) instanceof ScreenPart part)
-                        || part.getClass() != e.getValue().getClass())
-                .map(Map.Entry::getKey).collect(Collectors.toSet());
-        Predicate<Input> named = input -> BotConstants.inputName(input) instanceof BotConstants.InputName name
-                && name.screen().equals(constant) && going.contains(name.field());
-        if (going.isEmpty() || was.setup().variants().stream().noneMatch(v -> v.inputs().stream().anyMatch(named))) {
-            return was.setup();
-        }
-        return was.setup().variants(was.setup().variants().stream()
-                .map(look -> look.inputs(look.inputs().stream().filter(named.negate()).toList())).toList());
-    }
-
-    /** Each field of {@code now} that {@code was} holds otherwise written, then each new one added. */
-    private static Optional<String> writeFields(PluginValues values, String constant, MapScreen was, MapScreen now) {
-        Map<String, ScreenPart> added = new LinkedHashMap<>();
-        Map<String, ScreenPart> had = was.parts();
-        for (Map.Entry<String, ScreenPart> e : now.parts().entrySet()) {
-            ScreenPart before = had.get(e.getKey());
-            if (before == null) {
-                added.put(e.getKey(), e.getValue());
-                continue;
-            }
-            if (before.equals(e.getValue())) continue;
-            if (before.getClass() != e.getValue().getClass()) {
-                // Another kind is another field type: a Button's field cannot hold the Strip a scroll over it made
-                // (2026-10-30, Ubisoft Connect's library refused "(Strip) as Button"). Declared again, by its name,
-                // at once: a later field refused would leave it removed.
-                Optional<String> refused = values.remove(SdkValues.SCREEN_MAP, Member.of(constant, e.getKey()))
-                        .or(() -> add(values, constant, Map.of(e.getKey(), e.getValue())));
-                if (refused.isPresent()) return refused;
-                continue;
-            }
-            Optional<String> refused = values.open(SdkValues.SCREEN_MAP, Member.of(constant, e.getKey()))
-                    .map(ctx -> ctx.write(e.getValue()))
-                    .orElse(Optional.of(HOLDER + "." + constant + "." + e.getKey() + " is written by hand, so it is "
-                            + "left as it is."));
-            if (refused.isPresent()) return refused;
-        }
-        return add(values, constant, added);
-    }
-
-    /** Declares each of {@code parts} in {@code constant}'s class, in order. Empty when written, else why not. */
+    /** Declares each of {@code parts} in {@code constant}'s class, in order, each from its value. Empty when written, else why not. */
     public static Optional<String> add(PluginValues values, String constant, Map<String, ? extends ScreenPart> parts) {
         try {
             for (Map.Entry<String, ? extends ScreenPart> e : parts.entrySet()) {
@@ -314,7 +220,7 @@ public final class ScreenMapRead {
     /** {@code member = part;}: the set is of screens, its fields of inputs and readouts, which the host checks. */
     @SuppressWarnings("unchecked")
     private static Optional<String> addField(PluginValues values, Member member, ScreenPart part) {
-        return values.add((ManagedValue<Object>) (ManagedValue<?>) SdkValues.SCREEN_MAP, member, part);
+        return values.add((ManagedValue<ScreenPart>) (ManagedValue<?>) SdkValues.SCREEN_MAP, member, Expr.of(part));
     }
 
     /**

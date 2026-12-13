@@ -3,26 +3,26 @@
 
 package com.botmaker.sdk.plugin.plan;
 
-import com.botmaker.bot.chains.Chains;
-import com.botmaker.java.grammar.chains.StandIns;
+import com.botmaker.bot.params.Params;
+import com.botmaker.plugin.api.StudioServices;
+import com.botmaker.plugin.api.value.Expr;
+import com.botmaker.plugin.api.value.Ref;
 import com.botmaker.sdk.api.plan.Goal;
+import com.botmaker.sdk.api.plan.Need;
 import com.botmaker.sdk.api.plan.Plan;
 import com.botmaker.sdk.api.screens.Condition;
 import com.botmaker.sdk.api.screens.Do;
 import com.botmaker.sdk.api.screens.Input;
 import com.botmaker.sdk.internal.bot.BotConstants;
 import com.botmaker.sdk.internal.bot.BotConstants.InputName;
-import com.botmaker.sdk.internal.params.ParamCheck;
-import com.botmaker.sdk.internal.params.ParamCheck.Test;
 import com.botmaker.sdk.internal.plan.PlanModel;
 import com.botmaker.sdk.internal.plan.StudioPlan;
-import com.botmaker.sdk.internal.screens.LinkEdits;
 import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
 import com.botmaker.sdk.plugin.plan.GoalsViewModel.Mark;
-import com.botmaker.sdk.plugin.types.ScreenTypes;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -73,9 +73,48 @@ public final class PlanEdits {
         return -1;
     }
 
+    /** {@code Plan.of(Plan.Tier...)}, varargs: typed so javac takes its list. */
+    static final Ref.Of1<Plan.Tier[], Plan> PLAN_OF = Plan::of;
+    /** {@code Plan.tier(Goal...)}. */
+    static final Ref.Of1<Goal[], Plan.Tier> TIER = Plan::tier;
+
+    /**
+     * {@code was}, a plan written {@code Plan.of(Plan.tier(Goals.A, …), …)}, written again with {@code next}'s tiers,
+     * each goal named as it was there; empty when it is written another way, which only its Java changes.
+     */
+    @SuppressWarnings("unchecked")
+    static Optional<Expr<Plan>> retiered(Expr<Plan> was, Plan next) {
+        if (!was.has(PLAN_OF)) return Optional.empty();
+        Map<String, Expr<Goal>> goals = new HashMap<>();
+        for (Expr<?> tier : was.args(PLAN_OF)) {
+            if (tier.type() != Plan.Tier.class || !((Expr<Plan.Tier>) tier).has(TIER)) return Optional.empty();
+            for (Expr<?> goal : ((Expr<Plan.Tier>) tier).args(TIER)) {
+                String name;
+                try {
+                    name = name((Goal) goal.value());
+                } catch (Expr.Unreadable unreadable) {
+                    return Optional.empty();
+                }
+                if (name == null) return Optional.empty();
+                goals.put(name, (Expr<Goal>) goal);
+            }
+        }
+        List<Expr<Plan.Tier>> tiers = new ArrayList<>();
+        for (Plan.Tier tier : next.tiers()) {
+            List<Expr<Goal>> named = new ArrayList<>();
+            for (Goal goal : tier.goals()) {
+                Expr<Goal> written = goals.get(name(goal));
+                if (written == null) return Optional.empty();
+                named.add(written);
+            }
+            tiers.add(Expr.call(TIER, named));
+        }
+        return Optional.of(Expr.call(PLAN_OF, tiers));
+    }
+
     /** The plan of one tier, {@code goal} alone: what {@code + Plan} writes. */
-    public static Plan startedWith(String goal) {
-        return Plan.of(Plan.tier(BotConstants.goal(goal)));
+    public static Expr<Plan> startedWith(Expr<Goal> goal) {
+        return Expr.call(PLAN_OF, List.of(Expr.call(TIER, List.of(goal))));
     }
 
     /** What {@code + Plan}'s tooltip says while it can start a plan. */
@@ -134,34 +173,45 @@ public final class PlanEdits {
         return already ? action : action.over(reference(screen, field));
     }
 
+    /** {@code Goal.done(Supplier<Do>)}: the goal met once the action {@code action} names went through. */
+    public static Expr<Goal> done(Expr<Do> action) {
+        return Expr.call(DONE, Expr.supplier(action));
+    }
+
+    private static final Ref.Of1<Supplier<Do>, Goal> DONE = Goal::done;
+
+    /** {@code Do.over(Supplier<Do>...)}. */
+    static final Ref.Of2<Do, Supplier<Do>[], Do> OVER = Do::over;
+
     /**
-     * {@code () -> Screens.<screen>.<field>}, the stand-in the grammar reads for that lambda, so the chain writes it back
-     * as written: the field's reference wherever a Do is asked, equal to any other of the same text, so two drags onto
-     * one row make equal actions.
+     * {@code was}, the action {@code action} as written, with {@code .over(() -> <above>)} added, {@code above} the bot's
+     * constant of {@code screen}.{@code field}; itself when it names that one already.
      */
-    @SuppressWarnings("unchecked")
-    static Supplier<Do> reference(String screen, String field) {
-        return (Supplier<Do>) StandIns.answering(Supplier.class, "() -> Screens." + screen + "." + field,
-                () -> BotConstants.input(screen, field));
+    static Expr<Do> over(Expr<Do> was, Do action, String screen, String field, Expr<Do> above) {
+        return over(action, screen, field) == action ? was : was.add(OVER, List.of(Expr.supplier(above)));
     }
 
     /**
-     * {@code action} put first, last, or neither: its {@code .first()} and {@code .last()} calls taken out, and the one
-     * {@code mark} names added last. An action with no calls (built where nothing is woven) is copied whole.
+     * {@code () -> Screens.<screen>.<field>} for the planner to read here: the field's input wherever a Do is asked,
+     * which the plan resolves to the action of that name.
      */
-    static Do marked(Do action, Mark mark) {
-        if (Chains.of(action).isPresent()) {
-            Do plain = LinkEdits.without(action, LinkEdits.named("first", "last"));
-            return switch (mark) {
-                case FIRST -> plain.first();
-                case LAST -> plain.last();
-                case NONE -> plain;
-            };
-        }
-        return new Do(action.input(), action.serves(), action.goalNeeds(), action.conditionNeeds(), mark == Mark.FIRST,
-                mark == Mark.LAST, action.over(), action.isOnSight(), action.every(), action.daily(), action.isOnce(),
-                action.until(), action.checks(), action.onFail(), action.takes(), action.then(), action.ifShown(),
-                action.isIfUnmet(), action.answeredBy(), action.ranked());
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    static Supplier<Do> reference(String screen, String field) {
+        Supplier<Object> named = () -> BotConstants.input(screen, field);
+        return (Supplier<Do>) (Supplier) named;
+    }
+
+    /**
+     * {@code was}, an action as written, put first, last, or neither: its {@code .first()} and {@code .last()} calls
+     * taken out, and the one {@code mark} names added last.
+     */
+    static Expr<Do> marked(Expr<Do> was, Mark mark) {
+        Expr<Do> plain = was.remove(Do::first).remove(Do::last);
+        return switch (mark) {
+            case FIRST -> plain.add(Do::first);
+            case LAST -> plain.add(Do::last);
+            case NONE -> plain;
+        };
     }
 
     /**
@@ -239,28 +289,37 @@ public final class PlanEdits {
     }
 
     /**
-     * The goal {@code Goal.of(Need.<shortcut>(fact, limit))}, {@code fact} its method reference's text
-     * ({@code Progress::gold}), written back as {@code Need} writes it.
+     * The goal {@code Goal.of(Need.<shortcut>(fact, limit))}, {@code fact} the bot's fact as the host names it
+     * ({@code StudioServices.parameter}).
+     *
+     * @throws IllegalArgumentException when the shortcut's limit is missing
      */
-    public static Goal fromNeed(String fact, Shortcut shortcut, Object limit) {
-        if (fact == null || !fact.contains("::")) throw new IllegalArgumentException("A fact is named Progress::gold.");
+    public static Expr<Goal> fromNeed(Expr<?> fact, Shortcut shortcut, Object limit) {
         if (shortcut.takesLimit() && limit == null) throw new IllegalArgumentException(shortcut.label() + " takes a limit.");
-        Condition check = switch (shortcut) {
-            case AT_LEAST -> need(fact, Test.AT_LEAST, limit);
-            case AT_MOST -> need(fact, Test.AT_MOST, limit);
-            case ABOVE -> new Condition.Not(need(fact, Test.AT_MOST, limit));
-            case BELOW -> new Condition.Not(need(fact, Test.AT_LEAST, limit));
-            case EQUAL_TO -> need(fact, Test.IS, limit);
-            case IS -> need(fact, Test.IS_TRUE, null);
-            case NOT -> new Condition.Not(need(fact, Test.IS_TRUE, null));
-        };
-        return Goal.of(check);
+        List<Expr<?>> args = shortcut.takesLimit() ? List.of(fact, Expr.of(limit)) : List.of(fact);
+        Expr<Condition> check = Expr.call(switch (shortcut) {
+            case AT_LEAST -> AT_LEAST;
+            case AT_MOST -> AT_MOST;
+            case ABOVE -> ABOVE;
+            case BELOW -> BELOW;
+            case EQUAL_TO -> EQUAL_TO;
+            case IS -> IS;
+            case NOT -> NOT;
+        }, args);
+        return Expr.call(GOAL_OF, check);
     }
 
-    private static ParamCheck need(String fact, Test test, Object value) {
-        ParamCheck check = ScreenTypes.test(fact, test, value);
-        return new ParamCheck(check.when(), check.test(), check.value(), true);
-    }
+    // Need's shortcuts, generic over the fact's group: typed here so a reference picks the method; a fact fits the
+    // Params.Of each takes (Expr#parameter).
+    private static final Ref.Of2<Params.Of<Object, Integer>, Integer, Condition> AT_LEAST = Need::atLeast;
+    private static final Ref.Of2<Params.Of<Object, Integer>, Integer, Condition> AT_MOST = Need::atMost;
+    private static final Ref.Of2<Params.Of<Object, Integer>, Integer, Condition> ABOVE = Need::above;
+    private static final Ref.Of2<Params.Of<Object, Integer>, Integer, Condition> BELOW = Need::below;
+    private static final Ref.Of2<Params.Of<Object, String>, String, Condition> EQUAL_TO = Need::equalTo;
+    private static final Ref.Of1<Params.Of<Object, Boolean>, Condition> IS = Need::is;
+    private static final Ref.Of1<Params.Of<Object, Boolean>, Condition> NOT = Need::not;
+    /** {@code Goal.of(Condition)}, beside {@code Goal.of} of a check method. */
+    private static final Ref.Of1<Condition, Goal> GOAL_OF = Goal::of;
 
     /**
      * The constant a goal from {@link #fromNeed} is named: {@code GOLD_AT_LEAST_100}, {@code GUILD_JOINED},

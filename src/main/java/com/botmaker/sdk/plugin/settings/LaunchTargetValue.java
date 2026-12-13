@@ -7,8 +7,6 @@ import com.botmaker.plugin.api.StudioServices;
 import com.botmaker.plugin.api.run.RunProperty;
 import com.botmaker.plugin.api.slot.ValueContext;
 import com.botmaker.plugin.toolkit.ManagedHandle;
-import com.botmaker.sdk.api.bot.LaunchChoice;
-import com.botmaker.sdk.api.bot.Launcher;
 import com.botmaker.sdk.api.bot.ReferenceVersion;
 import com.botmaker.sdk.internal.emulator.BotReference;
 import com.botmaker.sdk.api.capture.Place;
@@ -17,6 +15,7 @@ import com.botmaker.sdk.internal.config.InstalledGame;
 import com.botmaker.sdk.plugin.params.LaunchTargets;
 import com.botmaker.sdk.plugin.params.ParamSlot;
 import com.botmaker.sdk.plugin.screen.CaptureValue;
+import com.botmaker.sdk.plugin.exprs.ValueExprs;
 import com.botmaker.shared.launch.LaunchKind;
 import com.botmaker.shared.launch.LaunchSpec;
 
@@ -122,7 +121,8 @@ public final class LaunchTargetValue {
         Place place = Place.android(instance);
         if (LaunchTargets.placeInstance(services).filter(instance::equals).isPresent()) return Optional.empty();
         ParamSlot.Opened opened = ParamSlot.openOrCreate(services, SdkValues.PLACE, "Sdk.place");
-        return opened.ctx().isEmpty() ? Optional.of(opened.refused()) : opened.ctx().get().write(place);
+        return opened.ctx().isEmpty() ? Optional.of(opened.refused())
+                : opened.ctx().get().set(ValueExprs.place(place));
     }
 
     /**
@@ -154,11 +154,12 @@ public final class LaunchTargetValue {
         List<String> was = all(services);
         List<String> next = next(was, spec, adding);
         if (list.isPresent() && !next.equals(was)) {
-            Optional<String> refused = list.get().write(next.stream().map(Launcher::of).toList());
+            Optional<String> refused = list.get().set(ValueExprs.launchers(next));
             if (refused.isPresent()) return refused;
         }
         if (!staleChoice(chosen(services), spec, adding)) return Optional.empty();
-        return ParamSlot.open(services, SdkValues.LAUNCH_TARGET).flatMap(choice -> choice.write(LaunchChoice.of("")));
+        return ParamSlot.open(services, SdkValues.LAUNCH_TARGET)
+                .flatMap(choice -> choice.set(ValueExprs.launchChoice("")));
     }
 
     /**
@@ -173,13 +174,14 @@ public final class LaunchTargetValue {
         if (!next.equals(was)) {
             Optional<ValueContext> list = ParamSlot.open(services, SdkValues.LAUNCH_TARGETS);
             if (list.isEmpty()) return Optional.of("Its launch targets could not be opened.");
-            Optional<String> refused = list.get().write(next.stream().map(Launcher::of).toList());
+            Optional<String> refused = list.get().set(ValueExprs.launchers(next));
             if (refused.isPresent()) return refused;
         }
         String chosen = chosen(services);
         String now = chosen.isEmpty() ? chosen : InstalledGame.canonical(respell.apply(chosen));
         if (now.equals(InstalledGame.canonical(chosen))) return Optional.empty();
-        return ParamSlot.open(services, SdkValues.LAUNCH_TARGET).flatMap(choice -> choice.write(LaunchChoice.of(now)));
+        return ParamSlot.open(services, SdkValues.LAUNCH_TARGET)
+                .flatMap(choice -> choice.set(ValueExprs.launchChoice(now)));
     }
 
     /** The bot's list {@code was} with canonical {@code spec} first ({@code adding}) or gone, collapsed. Pure. */

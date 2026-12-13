@@ -5,6 +5,7 @@ package com.botmaker.sdk.plugin.editors;
 
 import com.botmaker.plugin.api.StudioServices;
 import com.botmaker.plugin.api.slot.ValueContext;
+import com.botmaker.plugin.api.value.Expr;
 import com.botmaker.plugin.toolkit.Async;
 import com.botmaker.plugin.toolkit.Modals;
 import com.botmaker.plugin.toolkit.Pills;
@@ -19,6 +20,7 @@ import com.botmaker.sdk.api.text.TextResult;
 import com.botmaker.sdk.api.text.Words;
 import com.botmaker.sdk.internal.ocr.OcrEngine;
 import com.botmaker.sdk.plugin.screen.EditorFrame;
+import com.botmaker.sdk.plugin.exprs.ValueExprs;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.CheckBox;
@@ -99,7 +101,7 @@ public final class OcrEditors {
         box.setTooltip(new Tooltip("A text of the bot's: a text field of 🗺 Screens types it."));
         Runnable write = () -> {
             Words now = Words.of(box.getText());
-            if (!ctx.value(Words.class).map(now::equals).orElse(false)) ctx.write(now);
+            if (!ctx.value(Words.class).map(now::equals).orElse(false)) ctx.set(ValueExprs.words(box.getText()));
         };
         box.setOnAction(e -> write.run());
         box.focusedProperty().addListener((o, was, is) -> {
@@ -268,7 +270,7 @@ public final class OcrEditors {
 
     /** Writes the setting, with "any character" as {@code ""}: the host has no way to write a {@code null}. */
     static void commit(ValueContext ctx, OcrOptions options) {
-        ctx.set(options.charWhitelist() == null ? options.charWhitelist("") : options);
+        ctx.set(Expr.of(options.charWhitelist() == null ? options.charWhitelist("") : options));
     }
 
     /** The value the host read, or what {@code Text} reads with when it could not read one. */

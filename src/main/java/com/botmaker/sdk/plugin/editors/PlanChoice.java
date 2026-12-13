@@ -5,6 +5,8 @@ package com.botmaker.sdk.plugin.editors;
 
 import com.botmaker.plugin.api.slot.ValueContext;
 import com.botmaker.plugin.api.source.PluginValues;
+import com.botmaker.plugin.api.value.Expr;
+import com.botmaker.plugin.api.value.Ref;
 import com.botmaker.plugin.toolkit.ManagedSet;
 import com.botmaker.plugin.toolkit.Styles;
 import com.botmaker.sdk.api.plan.Plan;
@@ -21,6 +23,9 @@ import java.util.Optional;
  * {@link Plan#NONE}. It replaced the flow choice on 2026-11-09, when flows were deleted.
  */
 public final class PlanChoice {
+
+    /** {@code Plan.of(Tier...)}: the plan of no tiers, {@code Plan.of()}. */
+    private static final Ref.Of1<Plan.Tier[], Plan> NO_TIERS = Plan::of;
 
     private PlanChoice() {
     }
@@ -53,7 +58,7 @@ public final class PlanChoice {
         box.setOnAction(e -> {
             String picked = box.getValue();
             if (picked == null || picked.equals(shown[0])) return;
-            Optional<String> refused = NO_PLAN.equals(picked) ? ctx.write(Plan.NONE)
+            Optional<String> refused = NO_PLAN.equals(picked) ? ctx.set(Expr.call(NO_TIERS, List.<Expr<Plan.Tier>>of()))
                     : PLANS.pick(ctx, PluginValues.Member.of(picked));
             if (refused.isPresent()) {
                 ctx.services().status(refused.get());

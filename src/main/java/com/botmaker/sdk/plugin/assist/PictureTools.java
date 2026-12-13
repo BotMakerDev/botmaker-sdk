@@ -12,7 +12,9 @@ import com.botmaker.plugin.api.overlay.Marks;
 import com.botmaker.plugin.api.slot.ValueContext;
 import com.botmaker.plugin.api.source.PluginValues;
 import com.botmaker.plugin.api.source.PluginValues.Member;
+import com.botmaker.plugin.api.value.Expr;
 import com.botmaker.plugin.toolkit.ManagedSet;
+import com.botmaker.sdk.plugin.exprs.ValueExprs;
 import com.botmaker.sdk.api.geometry.Point;
 import com.botmaker.sdk.api.geometry.Rect;
 import com.botmaker.sdk.api.geometry.Size;
@@ -1170,7 +1172,7 @@ final class PictureTools {
         }
         // The constant first: a refused one leaves the set's pictures as they were.
         Placed<DigitSet> placed = FxCall.call(() -> place(context.services(), DIGITS, constant, live,
-                at -> at.equals(live) ? set : set.in(live)));
+                at -> at.equals(live) ? set : set.in(live), ValueExprs::digitSet));
         if (!placed.saved().ok()) return AgentReply.refused(placed.saved().done()).and(seen);
         List<Character> saved;
         try {
@@ -1311,7 +1313,7 @@ final class PictureTools {
      * FX thread.
      */
     private static <T> Placed<T> place(StudioServices services, ManagedSet<T> set, String name, Size live,
-                                       Function<Size, T> inBot) {
+                                       Function<Size, T> inBot, Function<T, Expr<? extends T>> written) {
         Optional<Size> named = ScreenSize.read(services);
         if (named.isEmpty() && ScreenSize.handWritten(services)) {
             return new Placed<>(Saved.refused("Sdk.screen() is written by hand, so the bot's pixels are not known:"
@@ -1319,7 +1321,7 @@ final class PictureTools {
         }
         Size bot = named.orElse(live);
         T value = inBot.apply(bot);
-        Saved saved = save(services, set, name, value);
+        Saved saved = save(services, set, name, written.apply(value));
         if (saved.ok() && named.isEmpty()) ScreenSize.adopt(services, live);
         return new Placed<>(saved, value, bot);
     }
@@ -1338,7 +1340,7 @@ final class PictureTools {
      *
      * @return what was done, or why nothing was
      */
-    private static <T> Saved save(StudioServices services, ManagedSet<T> set, String name, T value) {
+    private static <T> Saved save(StudioServices services, ManagedSet<T> set, String name, Expr<? extends T> value) {
         PluginValues values = services.pluginValues();
         Member member = Member.of(name);
         if (set.contains(values, member)) {
@@ -1346,11 +1348,11 @@ final class PictureTools {
             if (held.isEmpty() || set.read(held.get()).isEmpty()) {
                 return Saved.refused(set.value().holder() + "." + name + " is written by hand, so it is left as it is.");
             }
-            return held.get().write(value).map(Saved::refused).orElse(new Saved(true, "Moved"));
+            return held.get().set(value).map(Saved::refused).orElse(new Saved(true, "Moved"));
         }
         Optional<String> missing = values.create(set.value());
         if (missing.isPresent()) return Saved.refused(missing.get());
-        return set.add(values, member, value).map(Saved::refused).orElse(new Saved(true, "Saved"));
+        return values.add(set.value(), member, value).map(Saved::refused).orElse(new Saved(true, "Saved"));
     }
 
     /** What {@link #save} did: {@code done} is the verb to report, or why nothing was. */

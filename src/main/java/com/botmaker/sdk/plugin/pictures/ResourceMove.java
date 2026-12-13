@@ -6,6 +6,8 @@ package com.botmaker.sdk.plugin.pictures;
 import com.botmaker.plugin.api.StudioServices;
 import com.botmaker.plugin.api.slot.ValueContext;
 import com.botmaker.plugin.api.source.PluginValues;
+import com.botmaker.plugin.api.value.Expr;
+import com.botmaker.plugin.api.value.Ref;
 import com.botmaker.plugin.toolkit.ManagedSet;
 import com.botmaker.sdk.api.text.DigitSet;
 import com.botmaker.sdk.api.vision.ImageTemplate;
@@ -150,17 +152,18 @@ public final class ResourceMove {
         PluginValues values = services.pluginValues();
         if (values == null) return 0;
         List<Pending> pending = new ArrayList<>();
-        pending.addAll(opened(values, PICTURES, ImageTemplate::filePath, left, (held, path) -> FrameCut.of(held)
-                .onto(new ImageTemplate(path)).tags(held.tags())));
-        pending.addAll(opened(values, DIGITS, DigitSet::folder, left,
-                (held, path) -> new DigitSet(path).in(held.frame())));
+        // Only the path the factory names changes: every step after it is kept as the bot wrote it.
+        pending.addAll(opened(values, PICTURES, ImageTemplate::filePath, left, refused, (ctx, path) ->
+                ctx.expression(ImageTemplate.class).made(PICTURE, List.of(Expr.of(path)))));
+        pending.addAll(opened(values, DIGITS, DigitSet::folder, left, refused, (ctx, path) ->
+                ctx.expression(DigitSet.class).made(DIGIT_SET, List.of(Expr.of(path)))));
         if (pending.isEmpty()) return 0;
         int[] written = {0};
         services.history().batch("Move the SDK's files into its folder", () -> {
             for (Pending each : pending) {
                 Optional<String> not;
                 try {
-                    not = each.context().write(each.value());
+                    not = each.context().set(each.value());
                 } catch (RuntimeException failed) {
                     not = Optional.of(String.valueOf(failed.getMessage()));
                 }
@@ -172,11 +175,17 @@ public final class ResourceMove {
     }
 
     /** One constant to rewrite: its opened value, its name for a sentence and what it becomes. */
-    private record Pending(String name, ValueContext context, Object value) {}
+    private record Pending(String name, ValueContext context, Expr<?> value) {}
+
+    /** {@code new ImageTemplate(path)}, the factory a picture's steps follow. */
+    private static final Ref.Of1<String, ImageTemplate> PICTURE = ImageTemplate::new;
+
+    /** {@code new DigitSet(folder)}. */
+    private static final Ref.Of1<String, DigitSet> DIGIT_SET = DigitSet::new;
 
     /** Each constant of {@code set} whose path is written from the project's root, opened, with its new value. */
     private static <E> List<Pending> opened(PluginValues values, ManagedSet<E> set, Function<E, String> path,
-                                            Set<String> left, Rewritten<E> rewritten) {
+                                            Set<String> left, List<String> refused, Rewritten<E> rewritten) {
         List<Pending> pending = new ArrayList<>();
         for (PluginValues.Member member : set.members(values)) {
             Optional<ValueContext> context = set.open(values, member);
@@ -186,7 +195,12 @@ public final class ResourceMove {
             String was = path.apply(held.get());
             String now = TemplateNames.current(was);
             if (was == null || was.equals(now) || stayed(now, left)) continue;
-            pending.add(new Pending(member.toString(), context.get(), rewritten.with(held.get(), now)));
+            try {
+                pending.add(new Pending(member.toString(), context.get(), rewritten.with(context.get(), now)));
+            } catch (RuntimeException otherwise) {
+                // Written another way (an alias, another factory): only its Java changes it.
+                refused.add(member + ": " + otherwise.getMessage());
+            }
         }
         return pending;
     }
@@ -198,6 +212,6 @@ public final class ResourceMove {
 
     @FunctionalInterface
     private interface Rewritten<E> {
-        E with(E held, String path);
+        Expr<E> with(ValueContext held, String path);
     }
 }

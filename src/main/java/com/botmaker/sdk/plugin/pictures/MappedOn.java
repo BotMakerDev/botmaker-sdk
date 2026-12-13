@@ -11,6 +11,7 @@ import com.botmaker.sdk.internal.bot.SdkValues;
 import com.botmaker.sdk.internal.emulator.GameVersions;
 import com.botmaker.sdk.plugin.assist.FxCall;
 import com.botmaker.sdk.plugin.params.LaunchTargets;
+import com.botmaker.sdk.plugin.exprs.ValueExprs;
 import com.botmaker.shared.emulator.AdbDevice;
 import com.botmaker.shared.emulator.ApkSigner;
 import com.botmaker.shared.emulator.EmulatorInstance;
@@ -102,7 +103,7 @@ public final class MappedOn {
                         && !version.signedBy().isEmpty() && !was.signedBy().equals(version.signedBy()))
                 .findFirst().ifPresent(was -> Debug.log(version.packageName() + "'s signer changed from "
                         + was.signedBy() + " to " + version.signedBy() + " in mappedOn()"));
-        MAPPED.write(services, recorded).ifPresent(refused -> Debug.log("mappedOn() not written: " + refused));
+        MAPPED.set(services, ValueExprs.gameVersions(recorded)).ifPresent(refused -> Debug.log("mappedOn() not written: " + refused));
     }
 
     private static void later(Runnable work) {

@@ -5,7 +5,9 @@ package com.botmaker.sdk.plugin.plan;
 
 import com.botmaker.java.grammar.BotNames;
 import com.botmaker.java.grammar.JavaValue;
+import com.botmaker.java.grammar.SourceNode;
 import com.botmaker.java.grammar.ValueGrammar;
+import com.botmaker.plugin.api.value.Expr;
 import com.botmaker.sdk.api.plan.Goal;
 import com.botmaker.sdk.api.plan.Plan;
 import com.botmaker.sdk.api.screens.Do;
@@ -17,6 +19,7 @@ import com.botmaker.sdk.internal.screens.ScreenGraph;
 import com.botmaker.sdk.plugin.plan.GoalsViewModel.Mark;
 import com.botmaker.sdk.plugin.plan.PlanEdits.Shortcut;
 import com.botmaker.sdk.plugin.types.PlanTypes;
+import org.eclipse.jdt.core.dom.MethodReference;
 import org.eclipse.jdt.core.dom.QualifiedName;
 import org.junit.jupiter.api.Test;
 
@@ -50,7 +53,19 @@ class PlanEditsTest {
     private static final BotNames NAMES = new BotNames() {
         @Override
         public Optional<Object> named(QualifiedName written) {
+            List<String> parts = List.of(written.getFullyQualifiedName().split("\\."));
+            if (parts.size() == 2 && parts.get(0).equals("Goals")) return Optional.of(BotConstants.goal(parts.get(1)));
+            if (parts.size() == 3 && parts.get(0).equals("Screens")) {
+                // An action is named for what it does (selling), an input for what it is (chest).
+                Input input = BotConstants.input(parts.get(1), parts.get(2));
+                return Optional.of(parts.get(2).endsWith("ing") ? Do.press(input) : input);
+            }
             return Optional.empty();
+        }
+
+        @Override
+        public boolean parameter(MethodReference written) {
+            return written.toString().startsWith("Progress::");
         }
 
         @Override
@@ -62,6 +77,19 @@ class PlanEditsTest {
             return input == null ? Optional.empty() : JavaValue.parse("Screens." + input.screen() + "." + input.field());
         }
     };
+
+    private static final String DO = "com.botmaker.sdk.api.screens.";
+
+    /** {@code java}, a value as the bot wrote it, read as an expression. */
+    private static <T> Expr<T> read(Class<T> type, String java) {
+        return GRAMMAR.expression(type, SourceNode.parse(java).orElseThrow(), NAMES).orElseThrow();
+    }
+
+    /** {@code expr} written over {@code old}, or as new when {@code old} is null. */
+    private static String java(Expr<?> expr, String old) {
+        return GRAMMAR.write(expr, old == null ? null : SourceNode.parse(old).orElseThrow(), NAMES).orElseThrow()
+                .source();
+    }
 
     private static <T> String java(Class<T> type, T value) {
         return GRAMMAR.write(type, value, NAMES).orElseThrow().source();
@@ -102,7 +130,8 @@ class PlanEditsTest {
                 PlanEdits.moved(plan, "GUILD", 2, true), "last");
         assertEquals(plan(List.of(List.of("GOLD", "GUILD"), List.of("ENERGY"))),
                 PlanEdits.moved(plan, "ENERGY", 2, true), "its old tier, left empty, goes");
-        assertEquals("Plan.of(Plan.tier(Goals.START))", java(Plan.class, PlanEdits.startedWith("START")));
+        assertTrue(java(PlanEdits.startedWith(read(Goal.class, "Goals.START")), null)
+                .endsWith("Plan.of(Plan.tier(Goals.START))"));
     }
 
     @Test
@@ -111,30 +140,44 @@ class PlanEditsTest {
 
         Do over = PlanEdits.over(opening, "SHOP", "selling");
 
-        String java = java(Do.class, over);
-        assertTrue(java.contains(".over(() -> Screens.SHOP.selling)"), java);
-        assertTrue(java.contains(".serves(Goals.GOLD)"), "the rest is kept: " + java);
+        assertEquals(1, over.over().size());
         assertSame(over, PlanEdits.over(over, "SHOP", "selling"), "named once");
         Do twice = PlanEdits.over(over, "ARENA", "fighting");
         assertEquals(2, twice.over().size());
-        assertTrue(java(Do.class, twice).contains("Screens.ARENA.fighting"), java(Do.class, twice));
+    }
+
+    @Test
+    void writesOverAsTheBotWroteIt() {
+        String written = DO + "Do.press(Screens.HOME.chest)\n        // gold first\n        .serves(Goals.GOLD)";
+        Expr<Do> was = read(Do.class, written);
+        Do action = Do.press(BotConstants.input("HOME", "chest")).serves(BotConstants.goal("GOLD"));
+
+        String java = java(PlanEdits.over(was, action, "SHOP", "selling", read(Do.class, "Screens.SHOP.selling")),
+                written);
+
+        assertTrue(java.contains(".over(() -> Screens.SHOP.selling)"), java);
+        assertTrue(java.contains(".serves(Goals.GOLD)") && java.contains("// gold first"), "the rest is kept: " + java);
+        Do named = PlanEdits.over(action, "SHOP", "selling");
+        assertSame(was, PlanEdits.over(was, named, "SHOP", "selling", read(Do.class, "Screens.SHOP.selling")),
+                "named once");
     }
 
     @Test
     void writesFirstAndLast() {
-        Do action = Do.press(BotConstants.input("HOME", "chest"));
+        String written = DO + "Do.press(Screens.HOME.chest).serves(Goals.GOLD)";
+        Expr<Do> action = read(Do.class, written);
 
-        Do first = PlanEdits.marked(action, Mark.FIRST);
-        Do last = PlanEdits.marked(first, Mark.LAST);
-        Do neither = PlanEdits.marked(last, Mark.NONE);
+        Expr<Do> first = PlanEdits.marked(action, Mark.FIRST);
+        Expr<Do> last = PlanEdits.marked(first, Mark.LAST);
+        Expr<Do> neither = PlanEdits.marked(last, Mark.NONE);
 
-        assertTrue(first.isFirst() && !first.isLast());
-        assertTrue(java(Do.class, first).endsWith(".first()"), java(Do.class, first));
-        assertTrue(last.isLast() && !last.isFirst(), "last is no more first");
-        assertTrue(java(Do.class, last).endsWith(".last()") && !java(Do.class, last).contains("first"),
-                java(Do.class, last));
-        assertFalse(neither.isFirst() || neither.isLast());
-        assertEquals(java(Do.class, action), java(Do.class, neither));
+        assertTrue(first.value().isFirst() && !first.value().isLast());
+        assertTrue(java(first, written).endsWith(".first()"), java(first, written));
+        assertTrue(last.value().isLast() && !last.value().isFirst(), "last is no more first");
+        assertTrue(java(last, written).endsWith(".last()") && !java(last, written).contains("first"),
+                java(last, written));
+        assertFalse(neither.value().isFirst() || neither.value().isLast());
+        assertEquals(written, java(neither, written));
     }
 
     @Test
@@ -160,16 +203,16 @@ class PlanEditsTest {
 
     @Test
     void newGoalFromNeed() {
-        Goal gold = PlanEdits.fromNeed("Progress::gold", Shortcut.AT_LEAST, 100);
-        assertEquals("Goal.of(Need.atLeast(Progress::gold, 100))", java(Goal.class, gold));
+        assertEquals("Goal.of(Need.atLeast(Progress::gold, 100))",
+                java(PlanEdits.fromNeed(fact("gold"), Shortcut.AT_LEAST, 100), null));
         assertEquals("Goal.of(Need.below(Progress::energy, 5))",
-                java(Goal.class, PlanEdits.fromNeed("Progress::energy", Shortcut.BELOW, 5)));
+                java(PlanEdits.fromNeed(fact("energy"), Shortcut.BELOW, 5), null));
         assertEquals("Goal.of(Need.is(Progress::guildJoined))",
-                java(Goal.class, PlanEdits.fromNeed("Progress::guildJoined", Shortcut.IS, null)));
+                java(PlanEdits.fromNeed(fact("guildJoined"), Shortcut.IS, null), null));
         assertEquals("Goal.of(Need.not(Progress::guildJoined))",
-                java(Goal.class, PlanEdits.fromNeed("Progress::guildJoined", Shortcut.NOT, null)));
+                java(PlanEdits.fromNeed(fact("guildJoined"), Shortcut.NOT, null), null));
         assertEquals("Goal.of(Need.equalTo(Progress::rank, \"gold\"))",
-                java(Goal.class, PlanEdits.fromNeed("Progress::rank", Shortcut.EQUAL_TO, "gold")));
+                java(PlanEdits.fromNeed(fact("rank"), Shortcut.EQUAL_TO, "gold"), null));
 
         assertEquals("GOLD_AT_LEAST_100", PlanEdits.goalName("Progress::gold", Shortcut.AT_LEAST, 100, Set.of()));
         assertEquals("GOLD_AT_LEAST_MINUS_5", PlanEdits.goalName("Progress::gold", Shortcut.AT_LEAST, -5, Set.of()));
@@ -182,9 +225,14 @@ class PlanEditsTest {
         assertEquals(List.of(), PlanEdits.shortcuts("long"), "a long's limit does not read back yet");
         assertEquals(Optional.of(100), PlanEdits.limit("int", " 100 "));
         assertEquals(Optional.empty(), PlanEdits.limit("int", "lots"));
-        assertThrows(IllegalArgumentException.class, () -> PlanEdits.fromNeed("gold", Shortcut.IS, null));
-        assertThrows(IllegalArgumentException.class, () -> PlanEdits.fromNeed("Progress::gold", Shortcut.AT_LEAST,
-                null));
+        assertThrows(IllegalArgumentException.class, () -> PlanEdits.fromNeed(fact("gold"), Shortcut.AT_LEAST, null));
+    }
+
+    /** The fact {@code Progress::<name>}, read as the host names a parameter. */
+    private static Expr<Object> fact(String name) {
+        Expr<Object> fact = read(Object.class, "Progress::" + name);
+        assertTrue(fact.parameter(), "read as a parameter");
+        return fact;
     }
 
     /** A plan's first tier needs a goal: with none yet, + Plan waits and both texts say + Goal comes first (2026-11-09). */

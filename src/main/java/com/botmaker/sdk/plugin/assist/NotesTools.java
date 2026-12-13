@@ -152,7 +152,9 @@ final class NotesTools {
                     RunRead target = readRun(services);
                     if (target.problem() != null) return Optional.of(target.problem());
                     Run now = target.run().notes(note.text());
-                    return now.equals(target.run()) ? Optional.<String>empty() : RUN.write(services, now);
+                    Expr<Run> written = now.notes() == null ? Expr.call(Run::of)
+                            : Expr.call(Run::of).add(Run::notes, Expr.of(now.notes()));
+                    return now.equals(target.run()) ? Optional.<String>empty() : RUN.set(services, written);
                 });
                 return failed.map(AgentReply::refused).orElseGet(() -> AgentReply.text(note.text().isBlank()
                         ? "Removed the game's notes." : "Kept the game's notes, on the run in Sdk."));

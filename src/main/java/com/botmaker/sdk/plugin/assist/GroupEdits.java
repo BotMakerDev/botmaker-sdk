@@ -8,6 +8,10 @@ import com.botmaker.plugin.api.source.ManagedValue;
 import com.botmaker.plugin.api.source.PluginValues;
 import com.botmaker.plugin.api.source.PluginValues.Member;
 import com.botmaker.plugin.api.source.PluginValues.Use;
+import com.botmaker.plugin.api.slot.ValueContext;
+import com.botmaker.plugin.api.value.Expr;
+import com.botmaker.plugin.api.value.Ref;
+import com.botmaker.sdk.plugin.pictures.SdkExprs;
 import com.botmaker.sdk.api.screens.Button;
 import com.botmaker.sdk.api.screens.Do;
 import com.botmaker.sdk.api.screens.Group;
@@ -67,7 +71,8 @@ final class GroupEdits {
         if (values == null) return no("Studio has no source tree open.");
         String made = constant;
         return said(ScreenBook.step(services, "Add group " + typed, () -> values.create(SdkValues.GROUPS)
-                        .or(() -> values.addClass(SdkValues.GROUPS, made, GroupSetup.named(typed)))),
+                        .or(() -> values.addClass(SdkValues.GROUPS, made,
+                                Expr.call(GroupSetup::named, Expr.of(typed))))),
                 HOLDER + "." + made + " made: lift a picture its screens show into it.");
     }
 
@@ -108,7 +113,7 @@ final class GroupEdits {
         List<String> stranded = mid.entrySet().stream().filter(e -> e.getValue().setup().ways().isEmpty())
                 .map(e -> graph.shown(e.getKey())).toList();
         return said(ScreenBook.together(services, "Delete group " + graph.groupShown(group),
-                        () -> writeEach(values, graph, mid).or(() -> values.removeGroup(SdkValues.GROUPS, group))),
+                        () -> writeEach(services, graph, mid).or(() -> values.removeGroup(SdkValues.GROUPS, group))),
                 HOLDER + "." + group + " deleted" + (mid.isEmpty() ? "." : ", with the ways in through it of "
                         + mid.keySet().stream().map(graph::shown).collect(Collectors.joining(", ")) + ".")
                         + (stranded.isEmpty() ? "" : " " + String.join(", ", stranded)
@@ -238,14 +243,14 @@ final class GroupEdits {
         // the rest is refused.
         Optional<String> added = ScreenBook.step(services, label, () -> addPart(values, group, field, first));
         if (added.isPresent()) return no(added.get());
-        Optional<String> rest = ScreenBook.together(services, label, () -> writeEach(values, graph, mid)
+        Optional<String> rest = ScreenBook.together(services, label, () -> writeEach(services, graph, mid)
                         .or(() -> {
                             for (Map.Entry<String, String> e : held.entrySet()) {
                                 MapScreen now = mid.getOrDefault(e.getKey(), graph.screens().get(e.getKey()));
                                 // The field alone goes: a strip or tree holding the picture is its own and stays.
                                 Map<String, Input> kept = new LinkedHashMap<>(now.inputs());
                                 kept.remove(e.getValue());
-                                Optional<String> why = ScreenMapRead.write(values, e.getKey(), now, new MapScreen(
+                                Optional<String> why = ScreenEdits.written(services, e.getKey(), now, new MapScreen(
                                         now.setup(), kept, now.readouts(), now.marks(), now.actions(), now.groups()));
                                 if (why.isPresent()) return why;
                             }
@@ -333,7 +338,8 @@ final class GroupEdits {
         PluginValues values = services.pluginValues();
         if (values == null) return no("Studio has no source tree open.");
         GroupSetup setup = of.setup().back(back);
-        return said(ScreenBook.step(services, "Edit group " + of.setup().name(), () -> writeSetup(values, group, setup)),
+        Expr<Input> way = back == null ? null : SdkExprs.reference(services, back);
+        return said(ScreenBook.step(services, "Edit group " + of.setup().name(), () -> writeSetup(values, group, way)),
                 back == null ? HOLDER + "." + group + " has no way back." : HOLDER + "." + group + "'s way back is "
                         + group + "." + BotConstants.inputName(back).field() + ", for each screen with no own.");
     }
@@ -407,13 +413,16 @@ final class GroupEdits {
     /** Declares {@code part} as {@code group}'s field {@code field}, last in its class. */
     @SuppressWarnings("unchecked")
     private static Optional<String> addPart(PluginValues values, String group, String field, Input part) {
-        return values.add((ManagedValue<Object>) (ManagedValue<?>) SdkValues.GROUPS, Member.of(group, field), part);
+        return values.add((ManagedValue<Input>) (ManagedValue<?>) SdkValues.GROUPS, Member.of(group, field),
+                Expr.of(part));
     }
 
     /** Each screen of {@code changed} written as it is there, from {@code graph}'s; the first why not. */
-    private static Optional<String> writeEach(PluginValues values, ScreenGraph graph, Map<String, MapScreen> changed) {
+    private static Optional<String> writeEach(StudioServices services, ScreenGraph graph,
+                                              Map<String, MapScreen> changed) {
         for (Map.Entry<String, MapScreen> e : changed.entrySet()) {
-            Optional<String> why = ScreenMapRead.write(values, e.getKey(), graph.screens().get(e.getKey()), e.getValue());
+            Optional<String> why = ScreenEdits.written(services, e.getKey(), graph.screens().get(e.getKey()),
+                    e.getValue());
             if (why.isPresent()) return why;
         }
         return Optional.empty();
@@ -425,20 +434,40 @@ final class GroupEdits {
     }
 
     /** Each group part of {@code parts} written as it is there; the first why not. */
-    static Optional<String> writeParts(PluginValues values, Map<PartKey.OfGroup, Input> parts) {
+    static Optional<String> writeParts(StudioServices services, PluginValues values,
+                                       Map<PartKey.OfGroup, Input> parts) {
         for (Map.Entry<PartKey.OfGroup, Input> e : parts.entrySet()) {
-            Optional<String> why = values.open(SdkValues.GROUPS, Member.of(e.getKey().constant(), e.getKey().field()))
-                    .map(ctx -> ctx.write(e.getValue()))
-                    .orElse(Optional.of(HOLDER + "." + e.getKey() + " is written by hand, so it is left as it is."));
+            Optional<ValueContext> ctx = values.open(SdkValues.GROUPS, Member.of(e.getKey().constant(),
+                    e.getKey().field()));
+            Optional<Input> before = ctx.flatMap(c -> c.value(Input.class));
+            if (before.isEmpty()) return Optional.of(HOLDER + "." + e.getKey() + " is written by hand, so it is left as it is.");
+            if (before.get().equals(e.getValue())) continue;
+            Optional<String> why;
+            try {
+                // Only the calls saying what changed are rewritten; a part of another kind is written anew.
+                why = ctx.get().set(before.get().getClass() != e.getValue().getClass() ? Expr.of(e.getValue())
+                        : PartWrites.edited(services, ctx.get().expression(before.get().getClass()), before.get(),
+                        e.getValue()));
+            } catch (Expr.Refused | IllegalArgumentException refused) {
+                why = Optional.of(refused.getMessage());
+            }
             if (why.isPresent()) return why;
         }
         return Optional.empty();
     }
 
-    private static Optional<String> writeSetup(PluginValues values, String group, GroupSetup setup) {
-        return values.open(SdkValues.GROUPS, Member.of(group)).map(ctx -> ctx.write(setup))
-                .orElse(Optional.of(HOLDER + "." + group + "'s setup is written by hand, so it is left as it is."));
+    /** {@code group}'s way back set to {@code back}, or taken off for none, its other calls kept as written. */
+    private static Optional<String> writeSetup(PluginValues values, String group, Expr<Input> back) {
+        Optional<ValueContext> ctx = values.open(SdkValues.GROUPS, Member.of(group));
+        if (ctx.isEmpty() || ctx.get().value(GroupSetup.class).isEmpty()) {
+            return Optional.of(HOLDER + "." + group + "'s setup is written by hand, so it is left as it is.");
+        }
+        Expr<GroupSetup> was = ctx.get().expression(GroupSetup.class);
+        return ctx.get().set(back == null ? was.remove(GROUP_BACK) : was.set(GROUP_BACK, back));
     }
+
+    /** {@code GroupSetup.back(Input)}, named apart from its accessor. */
+    private static final Ref.Of2<GroupSetup, Input, GroupSetup> GROUP_BACK = GroupSetup::back;
 
     private static String noGroup(ScreenGraph graph, String typed) {
         return no("no group " + (typed == null ? "" : typed.strip()) + (graph.groups().isEmpty()

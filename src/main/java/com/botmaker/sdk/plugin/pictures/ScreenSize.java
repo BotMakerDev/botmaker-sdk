@@ -7,6 +7,7 @@ import com.botmaker.plugin.api.StudioServices;
 import com.botmaker.plugin.api.source.PluginValues;
 import com.botmaker.plugin.api.source.PluginValues.Member;
 import com.botmaker.plugin.api.slot.ValueContext;
+import com.botmaker.plugin.api.value.Expr;
 import com.botmaker.plugin.toolkit.ManagedHandle;
 import com.botmaker.plugin.toolkit.ManagedSet;
 import com.botmaker.sdk.api.geometry.Size;
@@ -121,16 +122,20 @@ public final class ScreenSize {
                 Optional<ValueContext> ctx = PICTURES.open(values, member);
                 Optional<ImageTemplate> held = ctx.flatMap(PICTURES::read);
                 if (held.isEmpty()) unmarked.add("Pictures." + member.name());
-                else if (held.get().frame() == null) ctx.get().set(held.get().in(before.get()));
+                else if (held.get().frame() == null) {
+                    ctx.get().set(ctx.get().expression(ImageTemplate.class).add(ImageTemplate::in, Expr.of(before.get())));
+                }
             }
             for (Member member : DIGITS.members(values)) {
                 Optional<ValueContext> ctx = DIGITS.open(values, member);
                 Optional<DigitSet> held = ctx.flatMap(DIGITS::read);
                 if (held.isEmpty()) unmarked.add("Digits." + member.name());
-                else if (held.get().frame() == null) ctx.get().set(held.get().in(before.get()));
+                else if (held.get().frame() == null) {
+                    ctx.get().set(ctx.get().expression(DigitSet.class).add(DigitSet::in, Expr.of(before.get())));
+                }
             }
         }
-        Optional<String> refused = SCREEN.write(services, size);
+        Optional<String> refused = SCREEN.set(services, Expr.of(size));
         if (refused.isPresent()) throw new IllegalStateException(refused.get());
         return new Changed(before, unmarked);
     }
@@ -151,7 +156,7 @@ public final class ScreenSize {
         // A screen() written by hand, which the grammar cannot read, is the user's: never overwritten.
         if (handWritten(services)) return Optional.empty();
         try {
-            return SCREEN.write(services, frame).isEmpty() ? Optional.of(frame) : Optional.empty();
+            return SCREEN.set(services, Expr.of(frame)).isEmpty() ? Optional.of(frame) : Optional.empty();
         } catch (RuntimeException refused) {
             return Optional.empty();
         }

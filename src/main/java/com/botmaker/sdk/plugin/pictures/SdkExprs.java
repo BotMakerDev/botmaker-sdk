@@ -4,7 +4,12 @@
 package com.botmaker.sdk.plugin.pictures;
 
 import com.botmaker.plugin.api.StudioServices;
+import com.botmaker.plugin.api.source.ManagedValue;
+import com.botmaker.plugin.api.source.PluginValues;
+import com.botmaker.plugin.api.source.PluginValues.Member;
 import com.botmaker.plugin.api.value.Expr;
+import com.botmaker.sdk.api.plan.Goal;
+import com.botmaker.sdk.api.screens.Do;
 import com.botmaker.sdk.api.screens.Element;
 import com.botmaker.sdk.api.screens.Group;
 import com.botmaker.sdk.api.screens.Input;
@@ -15,6 +20,7 @@ import com.botmaker.sdk.api.text.Words;
 import com.botmaker.sdk.api.vision.ImageTemplate;
 import com.botmaker.sdk.internal.bot.BotConstants;
 import com.botmaker.sdk.internal.bot.BotConstants.InputName;
+import com.botmaker.sdk.internal.bot.SdkValues;
 import com.botmaker.sdk.internal.vision.TemplateNames;
 
 import java.util.Locale;
@@ -23,7 +29,8 @@ import java.util.Optional;
 /**
  * The bot's own names as the arguments of an SDK edit (2026-12-13, plan {@code 2026-12-13-plugin-expressions.md}
  * phase 4): a picture as its {@code Pictures} constant, a screen's field as {@code Screens.HOME.ok}, so the bot keeps
- * naming them rather than an equal value built in place.
+ * naming them rather than an equal value built in place. Each is found by its set and member, which the host resolves
+ * against the bot ({@link StudioServices#constant}); never by the label it shows.
  */
 public final class SdkExprs {
 
@@ -35,13 +42,24 @@ public final class SdkExprs {
      */
     public static Expr<ImageTemplate> picture(StudioServices services, String name) {
         String constant = TemplateNames.constantFor(name.toLowerCase(Locale.ROOT));
-        return named(services, ImageTemplate.class, "Pictures." + constant)
-                .orElseGet(() -> Expr.of(new ImageTemplate(TemplateNames.pathFor(name))));
+        Optional<Expr<ImageTemplate>> named = constant == null || services == null ? Optional.empty()
+                : services.constant(ImageTemplate.class, SdkValues.PICTURES, Member.of(constant));
+        return named.orElseGet(() -> Expr.of(new ImageTemplate(TemplateNames.pathFor(name))));
     }
 
     /** {@code screen}'s field {@code field} as the bot names it, {@code Screens.HOME.ok}; empty when it has none. */
     public static Optional<Expr<Input>> input(StudioServices services, String screen, String field) {
-        return named(services, Input.class, "Screens." + screen + "." + field);
+        return services.constant(Input.class, SdkValues.SCREEN_MAP, Member.of(screen, field));
+    }
+
+    /** {@code screen}'s action {@code field} as the bot names it, {@code Screens.ARENA.fight}; empty when it has none. */
+    public static Optional<Expr<Do>> action(StudioServices services, String screen, String field) {
+        return services.constant(Do.class, SdkValues.SCREEN_MAP, Member.of(screen, field));
+    }
+
+    /** The bot's goal {@code name} as its {@code Goals} constant names it; empty when it has none. */
+    public static Optional<Expr<Goal>> goal(StudioServices services, String name) {
+        return services.constant(Goal.class, SdkValues.GOALS, Member.of(name));
     }
 
     /**
@@ -53,42 +71,31 @@ public final class SdkExprs {
         InputName name = BotConstants.inputName(input);
         if (name == null) return Expr.of(input);
         return input(services, name.screen(), name.field())
-                .or(() -> named(services, Input.class, "Groups." + name.screen() + "." + name.field()))
+                .or(() -> services.constant(Input.class, SdkValues.GROUPS, Member.of(name.screen(), name.field())))
                 .orElseGet(() -> Expr.of(input));
     }
 
     /** {@code words} as the bot's {@code Texts} constant holding them; the words themselves when it has none. */
     public static Expr<Words> text(StudioServices services, Words words) {
-        return services.constants(Words.class).stream()
-                .filter(expr -> expr.label().filter(l -> l.startsWith("Texts.")).isPresent() && holds(expr, words))
-                .findFirst().orElseGet(() -> Expr.of(words));
-    }
-
-    private static <T> boolean holds(Expr<T> expr, T value) {
-        try {
-            return value.equals(expr.value());
-        } catch (Expr.Unreadable unread) {
-            return false;
-        }
+        return holding(services, Words.class, SdkValues.TEXTS, words).orElseGet(() -> Expr.of(words));
     }
 
     /** The bot's element {@code name} as its constant {@code Elements.NAME}; empty when it has none. */
     public static Optional<Expr<Element>> element(StudioServices services, String name) {
-        return name == null ? Optional.empty() : named(services, Element.class, "Elements." + name);
+        return name == null ? Optional.empty()
+                : services.constant(Element.class, SdkValues.ELEMENTS, Member.of(name));
     }
 
     /** {@code element} as the bot's {@code Elements} constant holding it; the element itself when it has none. */
     public static Expr<Element> element(StudioServices services, Element element) {
-        return services.constants(Element.class).stream()
-                .filter(expr -> expr.label().filter(l -> l.startsWith("Elements.")).isPresent() && holds(expr, element))
-                .findFirst().orElseGet(() -> Expr.of(element));
+        return holding(services, Element.class, SdkValues.ELEMENTS, element).orElseGet(() -> Expr.of(element));
     }
 
     /** {@code screen} as the bot names it, {@code Screens.HOME}; the reference itself when it has no such constant. */
     public static Expr<Screen> screen(StudioServices services, Screen screen) {
         String name = BotConstants.screenName(screen);
         return name == null ? Expr.of(screen)
-                : named(services, Screen.class, "Screens." + name).orElseGet(() -> Expr.of(screen));
+                : services.constant(Screen.class, SdkValues.SCREEN_MAP, Member.of(name)).orElseGet(() -> Expr.of(screen));
     }
 
     /** The screen constant {@code name}, {@code HOME}, as the bot names it. */
@@ -100,7 +107,7 @@ public final class SdkExprs {
     public static Expr<Group> group(StudioServices services, Group group) {
         String name = BotConstants.groupName(group);
         return name == null ? Expr.of(group)
-                : named(services, Group.class, "Groups." + name).orElseGet(() -> Expr.of(group));
+                : services.constant(Group.class, SdkValues.GROUPS, Member.of(name)).orElseGet(() -> Expr.of(group));
     }
 
     /**
@@ -117,10 +124,21 @@ public final class SdkExprs {
         };
     }
 
-    /** The bot's constant of {@code type} whose label is {@code label}. */
-    private static <T> Optional<Expr<T>> named(StudioServices services, Class<T> type, String label) {
-        return services.constants(type).stream()
-                .filter(expr -> expr.label().filter(label::equals).isPresent())
+    /** The constant of {@code set} whose value is {@code value}, as the bot names it. */
+    private static <T> Optional<Expr<T>> holding(StudioServices services, Class<T> type, ManagedValue<?> set, T value) {
+        PluginValues values = services.pluginValues();
+        if (values == null) return Optional.empty();
+        return values.members(set).stream()
+                .flatMap(member -> services.constant(type, set, member).stream())
+                .filter(expr -> holds(expr, value))
                 .findFirst();
+    }
+
+    private static <T> boolean holds(Expr<T> expr, T value) {
+        try {
+            return value.equals(expr.value());
+        } catch (Expr.Unreadable unread) {
+            return false;
+        }
     }
 }

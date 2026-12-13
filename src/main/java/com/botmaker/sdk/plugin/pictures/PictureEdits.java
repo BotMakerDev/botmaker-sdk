@@ -77,7 +77,7 @@ public final class PictureEdits {
         boolean repointing = pointUsesAt != null && !pointUsesAt.isBlank();
         // Uses pointed at another picture keep their place, the map's too: a marker replaced stays a marker.
         TemplateUses.MapCut cut = repointing ? TemplateUses.MapCut.none(TemplateUses.find(services.pluginValues(), name))
-                : TemplateUses.offTheMap(services.pluginValues(), name);
+                : TemplateUses.offTheMap(services, name);
         TemplateUses.Scan scan = cut.scan();
         if (!scan.isEmpty()) {
             if (!repointing) {
@@ -96,7 +96,7 @@ public final class PictureEdits {
         }
         Optional<String> kept = TemplateUses.forget(services.pluginValues(), name);
         if (kept.isPresent()) {
-            cut.undo(services.pluginValues());
+            cut.undo(services);
             return Done.refused("Not deleted: " + kept.get());
         }
         try {

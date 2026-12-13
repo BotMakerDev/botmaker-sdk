@@ -1956,6 +1956,18 @@ public final class ScreenEdits {
     }
 
     /**
+     * {@code constant}, the screen {@code was}, written as {@code now} by {@link PartWrites} at once, in no step of its
+     * own: for a caller inside its own step, or one that puts the screen back. Empty when written, else why not.
+     */
+    public static Optional<String> written(StudioServices services, String constant, MapScreen was, MapScreen now) {
+        PluginValues values = services.pluginValues();
+        if (values == null) return Optional.of("Studio has no source tree open.");
+        ScreenFields fields = new ScreenFields(values, constant);
+        Optional<String> refused = PartWrites.written(services, fields, was, now);
+        return refused.isPresent() || fields.unchanged() ? refused : fields.write();
+    }
+
+    /**
      * Each screen of {@code changes} as its change makes it, written as {@link #rewrite} does, the map read once, all in
      * one step named {@code label} with {@code also}'s writes (none when null): one refused leaves the map as it was and
      * is the answer.

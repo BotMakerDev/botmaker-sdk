@@ -5,6 +5,7 @@ package com.botmaker.sdk.plugin.settings;
 
 import com.botmaker.plugin.api.StudioServices;
 import com.botmaker.plugin.api.slot.ValueContext;
+import com.botmaker.sdk.plugin.exprs.ValueExprs;
 import com.botmaker.plugin.toolkit.Modals;
 import com.botmaker.sdk.api.bot.GameVm;
 import com.botmaker.shared.platform.Os;
@@ -78,7 +79,7 @@ public final class VmEditors {
             // Against what the slot holds now, not when the editor opened: picking back the first one writes it.
             String holds = ctx.value(GameVm.class).map(GameVm::name).orElse("");
             if (now != null && now.stage() == VmRecord.Stage.READY && !now.name().equals(holds)) {
-                ctx.set(GameVm.of(now.name()));
+                ctx.set(ValueExprs.gameVm(now.name()));
             }
         });
         setUp.setOnAction(e -> {

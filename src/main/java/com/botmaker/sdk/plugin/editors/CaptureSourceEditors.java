@@ -11,6 +11,7 @@ import com.botmaker.sdk.api.capture.CaptureSource;
 import com.botmaker.sdk.api.geometry.Rect;
 import com.botmaker.sdk.plugin.screen.CaptureLabels;
 import com.botmaker.sdk.plugin.source.SourcePicker;
+import com.botmaker.sdk.plugin.exprs.ValueExprs;
 import javafx.scene.Node;
 import javafx.scene.control.Label;
 import javafx.scene.control.MenuButton;
@@ -41,7 +42,7 @@ public final class CaptureSourceEditors {
                         .showAndWait()
                         .ifPresent(selection -> {
                             CaptureSource picked = valueOf(selection);
-                            ctx.set(picked);
+                            ctx.set(ValueExprs.captureSource(picked)).ifPresent(ctx.services()::status);
                             pill.setText(SourcePicker.label(ctx.services(), picked));
                         }))));
         return pill;

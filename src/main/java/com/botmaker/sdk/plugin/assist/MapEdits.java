@@ -745,7 +745,7 @@ final class MapEdits {
             return AgentReply.refused(byHand.get() + " written by hand: judge those in the Java. Nothing was written.");
         }
         Optional<String> failed = ScreenEdits.rewriteAll(services, "Set verdicts", changes,
-                () -> GroupEdits.writeParts(values, parts));
+                () -> GroupEdits.writeParts(services, values, parts));
         if (failed.isPresent()) return AgentReply.refused(ScreenEdits.NOT_WRITTEN + failed.get());
         int count = judged.values().stream().mapToInt(Map::size).sum() + parts.size();
         int left = ScreenBook.read(services).untagged().size();

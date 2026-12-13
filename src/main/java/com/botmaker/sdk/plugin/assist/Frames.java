@@ -8,6 +8,7 @@ import com.botmaker.plugin.api.assist.AgentContext;
 import com.botmaker.plugin.api.assist.AgentReply;
 import com.botmaker.plugin.api.overlay.Area;
 import com.botmaker.plugin.api.overlay.Marks;
+import com.botmaker.plugin.api.value.Expr;
 import com.botmaker.plugin.toolkit.ManagedHandle;
 import com.botmaker.sdk.api.capture.CaptureSource;
 import com.botmaker.sdk.api.geometry.Rect;
@@ -74,7 +75,7 @@ final class Frames {
 
     /** Writes {@code shades} as the bot's learned ones; empty when written, else why not. On the FX thread. */
     static Optional<String> writeShades(StudioServices services, List<Shade> shades) {
-        return SHADES.write(services, new Shades(shades));
+        return SHADES.set(services, Expr.of(new Shades(shades)));
     }
 
     static final Color FOUND = new Color(0x3f, 0xb9, 0x50);

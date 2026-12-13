@@ -7,6 +7,7 @@ import com.botmaker.plugin.api.StudioServices;
 import com.botmaker.plugin.api.source.PluginValues;
 import com.botmaker.plugin.api.source.PluginValues.Member;
 import com.botmaker.plugin.api.slot.ValueContext;
+import com.botmaker.plugin.api.value.Expr;
 import com.botmaker.plugin.toolkit.ManagedSet;
 import com.botmaker.sdk.api.screens.Button;
 import com.botmaker.sdk.api.screens.Condition;
@@ -462,7 +463,8 @@ final class TreeAnswers {
                 }
                 String shot = ElementSaves.FOLDER + "/" + member.name().toLowerCase(Locale.ROOT) + ".png";
                 if (!copy(services, shot, picture.getValue())) break;
-                Optional<String> refused = ctx.get().write(held.get().shot(shot));
+                Optional<String> refused = ctx.get().set(
+                        ctx.get().expression(Element.class).set(Element::shot, Expr.of(shot)));
                 if (refused.isPresent()) return refused;
                 break;
             }

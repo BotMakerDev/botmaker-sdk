@@ -9,6 +9,7 @@ import com.botmaker.sdk.api.capture.Instance;
 import com.botmaker.sdk.api.capture.Place;
 import com.botmaker.sdk.internal.config.PlaceKeys;
 import com.botmaker.sdk.plugin.emulator.SdkPools;
+import com.botmaker.sdk.plugin.exprs.ValueExprs;
 import javafx.scene.Node;
 import javafx.scene.control.Label;
 import javafx.scene.control.MenuButton;
@@ -56,7 +57,7 @@ public final class PlaceEditors {
     }
 
     private static void choose(ValueContext ctx, MenuButton pill, Place picked) {
-        Optional<String> refused = ctx.write(picked);
+        Optional<String> refused = ctx.set(ValueExprs.place(picked));
         if (refused.isPresent()) {
             if (ctx.services() != null) ctx.services().status(refused.get());
             return;

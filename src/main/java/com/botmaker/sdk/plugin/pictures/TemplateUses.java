@@ -13,6 +13,7 @@ import com.botmaker.sdk.internal.bot.SdkValues;
 import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
 import com.botmaker.sdk.internal.vision.TemplateNames;
+import com.botmaker.sdk.plugin.assist.ScreenEdits;
 
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -88,7 +89,8 @@ public final class TemplateUses {
      * {@link MapCut#undo} before anything else writes the map: the undo writes each screen back whole. On the FX
      * thread.
      */
-    public static MapCut offTheMap(PluginValues values, String baseName) {
+    public static MapCut offTheMap(StudioServices services, String baseName) {
+        PluginValues values = services.pluginValues();
         Scan scan = find(values, baseName);
         MapCut none = MapCut.none(scan);
         boolean mapOnly = scan.uses().stream().allMatch(use -> use.file().getFileName().toString()
@@ -105,18 +107,18 @@ public final class TemplateUses {
         for (Map.Entry<String, MapScreen> held : graph.screens().entrySet()) {
             MapScreen without = ScreenGraph.without(held.getValue(), baseName);
             if (without.equals(held.getValue())) continue;
-            Optional<String> refused = ScreenMapRead.write(values, held.getKey(), held.getValue(), without);
+            Optional<String> refused = ScreenEdits.written(services, held.getKey(), held.getValue(), without);
             // Kept before it is known written: a write refused part-way goes back too.
             kept.add(new MapCut.Kept(held.getKey(), held.getValue(), without));
             if (refused.isPresent()) {
                 // A screen the host would not write: the ones written already go back as they were.
-                new MapCut(scan, List.copyOf(kept)).undo(values);
+                new MapCut(scan, List.copyOf(kept)).undo(services);
                 throw new IllegalStateException(refused.get());
             }
         }
         MapCut cut = new MapCut(find(values, baseName), List.copyOf(kept));
         if (cut.scan().isEmpty()) return cut;
-        cut.undo(values);
+        cut.undo(services);
         return none;
     }
 
@@ -137,10 +139,10 @@ public final class TemplateUses {
          * Writes each screen back as it was, from what the host holds now (a write refused part-way left some of it):
          * the picture stays, so its uses do. On the FX thread.
          */
-        public void undo(PluginValues values) {
-            Map<String, MapScreen> now = ScreenMapRead.of(values).screens();
+        public void undo(StudioServices services) {
+            Map<String, MapScreen> now = ScreenMapRead.of(services.pluginValues()).screens();
             for (Kept screen : kept) {
-                ScreenMapRead.write(values, screen.constant(), now.getOrDefault(screen.constant(), screen.now()),
+                ScreenEdits.written(services, screen.constant(), now.getOrDefault(screen.constant(), screen.now()),
                         screen.was());
             }
         }

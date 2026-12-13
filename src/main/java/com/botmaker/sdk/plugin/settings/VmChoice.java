@@ -6,6 +6,7 @@ package com.botmaker.sdk.plugin.settings;
 import com.botmaker.plugin.api.StudioServices;
 import com.botmaker.plugin.api.run.RunProperty;
 import com.botmaker.plugin.api.slot.ValueContext;
+import com.botmaker.sdk.plugin.exprs.ValueExprs;
 import com.botmaker.sdk.api.bot.BotSettings;
 import com.botmaker.sdk.api.bot.GameVm;
 import com.botmaker.sdk.internal.bot.SdkValues;
@@ -61,7 +62,7 @@ public final class VmChoice {
             services.status("Sdk.vm is written by hand, so BotMaker leaves it alone.");
             return false;
         }
-        Optional<String> refused = ctx.get().write(GameVm.of(wanted));
+        Optional<String> refused = ctx.get().set(ValueExprs.gameVm(wanted));
         refused.ifPresent(services::status);
         return refused.isEmpty();
     }

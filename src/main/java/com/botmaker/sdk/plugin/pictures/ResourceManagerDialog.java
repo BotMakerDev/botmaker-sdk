@@ -591,8 +591,8 @@ public final class ResourceManagerDialog {
             String name = TemplateLibrary.baseName(file);
             // Only the screen map using it: it leaves the map with its file. Taken off here only to see what else
             // uses it, and put back at once; deleteAll takes it off again just before its file goes.
-            TemplateUses.MapCut cut = TemplateUses.offTheMap(values(), name);
-            cut.undo(values());
+            TemplateUses.MapCut cut = TemplateUses.offTheMap(services, name);
+            cut.undo(services);
             if (!cut.scan().isEmpty()) used.put(name, cut.scan());
         }
         if (used.isEmpty()) {
@@ -662,10 +662,10 @@ public final class ResourceManagerDialog {
         String stopped = null;
         for (Path file : files) {
             String name = TemplateLibrary.baseName(file);
-            TemplateUses.MapCut cut = TemplateUses.offTheMap(values(), name);
+            TemplateUses.MapCut cut = TemplateUses.offTheMap(services, name);
             Optional<String> kept = TemplateUses.forget(values(), name);
             if (kept.isPresent()) {
-                cut.undo(values());
+                cut.undo(services);
                 stopped = "Stopped before " + name + ": " + kept.get();
                 break;
             }

@@ -6,6 +6,7 @@ package com.botmaker.sdk.plugin.editors;
 import com.botmaker.plugin.api.StudioServices;
 import com.botmaker.plugin.api.slot.SlotContext;
 import com.botmaker.plugin.api.slot.ValueContext;
+import com.botmaker.plugin.api.value.Expr;
 import com.botmaker.plugin.toolkit.Modals;
 import com.botmaker.plugin.toolkit.Slots;
 import com.botmaker.plugin.toolkit.Styles;
@@ -483,7 +484,7 @@ public final class PrecisionEditors {
      * back. One writer now, and it is the host's.
      */
     static void commit(ValueContext ctx, Settings s) {
-        ctx.set(new Precision(s.deltaE(), s.minArea(), s.minCount()));
+        ctx.set(Expr.of(new Precision(s.deltaE(), s.minArea(), s.minCount())));
     }
 
     /**

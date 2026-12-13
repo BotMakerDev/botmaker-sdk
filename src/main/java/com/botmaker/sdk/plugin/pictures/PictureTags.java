@@ -7,12 +7,15 @@ import com.botmaker.plugin.api.StudioServices;
 import com.botmaker.plugin.api.slot.ValueContext;
 import com.botmaker.plugin.api.source.PluginValues;
 import com.botmaker.plugin.api.source.PluginValues.Member;
+import com.botmaker.plugin.api.value.Expr;
+import com.botmaker.plugin.api.value.Ref;
 import com.botmaker.plugin.toolkit.ManagedSet;
 import com.botmaker.sdk.api.vision.ImageTemplate;
 import com.botmaker.sdk.api.vision.PictureTag;
 import com.botmaker.sdk.internal.bot.SdkValues;
 import com.botmaker.sdk.internal.bot.BotConstants;
 import com.botmaker.sdk.internal.vision.TemplateNames;
+import com.botmaker.sdk.plugin.exprs.ValueExprs;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -38,6 +41,9 @@ import java.util.TreeSet;
 public final class PictureTags {
 
     static final ManagedSet<PictureTag> TAGS = ManagedSet.of(SdkValues.TAGS);
+
+    /** {@code ImageTemplate.tags(List)}, named apart from its accessor. */
+    private static final Ref.Of2<ImageTemplate, List<PictureTag>, ImageTemplate> TAGS_OF = ImageTemplate::tags;
 
     private PictureTags() {}
 
@@ -82,17 +88,39 @@ public final class PictureTags {
             return Optional.of(TemplateNames.CLASS_NAME + "." + member + " is written by hand; its tags were left as they are.");
         }
         Map<String, String> constants = tagConstants(values);
-        // A tag spelled out on the picture by hand is no constant of Tags, so nothing here names it: it stays.
-        List<PictureTag> tags = new ArrayList<>(held.get().tags().stream()
+        // A tag spelled out on the picture by hand is no constant of Tags, so nothing here names it: it stays as written.
+        Expr<ImageTemplate> was = ctx.get().expression(ImageTemplate.class);
+        List<Expr<?>> spelled = was.arg(TAGS_OF).map(Expr::elements).orElse(List.of());
+        if (spelled.isEmpty() && !held.get().tags().isEmpty()) {
+            // Its tags are no list of their own (a constant list, a method): only its Java changes them.
+            return Optional.of(TemplateNames.CLASS_NAME + "." + member + "'s tags are written by hand; they were left as they are.");
+        }
+        List<Expr<? extends PictureTag>> tags = new ArrayList<>();
+        for (Expr<?> written : spelled) {
+            if (!isConstant(written)) tags.add(written.as(PictureTag.class));
+        }
+        List<PictureTag> now = new ArrayList<>(held.get().tags().stream()
                 .filter(tag -> BotConstants.tagName(tag) == null).toList());
         for (String label : labels) {
             String constant = constants.get(label);
-            if (constant != null) tags.add(BotConstants.tag(constant));
+            if (constant == null) continue;
+            now.add(BotConstants.tag(constant));
+            tags.add(services.constant(PictureTag.class, SdkValues.TAGS, Member.of(constant))
+                    .orElseGet(() -> ValueExprs.pictureTag(label)));
         }
-        ImageTemplate now = held.get().tags(tags);
-        if (now.equals(held.get())) return Optional.empty();
-        return ctx.get().write(now)
+        if (held.get().tags(now).equals(held.get())) return Optional.empty();
+        Expr<ImageTemplate> next = tags.isEmpty() ? was.remove(TAGS_OF) : was.set(TAGS_OF, Expr.list(tags));
+        return ctx.get().set(next)
                 .map(refused -> TemplateNames.CLASS_NAME + "." + member + " was not rewritten: " + refused);
+    }
+
+    /** Whether {@code written} is one of the bot's {@code Tags}; a tag that cannot be evaluated here is not. */
+    private static boolean isConstant(Expr<?> written) {
+        try {
+            return written.value() instanceof PictureTag tag && BotConstants.tagName(tag) != null;
+        } catch (Expr.Unreadable unreadable) {
+            return false;
+        }
     }
 
     /** Declares the custom tag {@code label} in {@code Tags}, the class made on the first; empty when done. */
@@ -118,7 +146,7 @@ public final class PictureTags {
         if (taken != null && !taken.equals(constant)) return Optional.of("There is already a tag called \"" + to + "\".");
         Member member = Member.of(constant);
         // Its words first: a constant renamed and then refused its words would show under the old ones.
-        Optional<String> unwritten = TAGS.open(values, member).map(ctx -> ctx.write(PictureTag.named(to)))
+        Optional<String> unwritten = TAGS.open(values, member).map(ctx -> ctx.set(ValueExprs.pictureTag(to)))
                 .orElse(Optional.of("Tags." + constant + " could not be rewritten."));
         if (unwritten.isPresent()) return unwritten;
         if (constantFor(to).equals(constant)) return Optional.empty();

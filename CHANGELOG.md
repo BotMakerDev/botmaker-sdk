@@ -19,6 +19,11 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **Screens, groups, pictures and plans keep the bot's own Java** (2026-12-13, plan
+  `2026-12-13-plugin-expressions.md` phase 8): a screen's actions, a group's members, a picture's tags and look, and
+  a plan's tiers, goals and needs are edited by `Expr`, so a goal, tag or parameter the bot names stays named; a
+  need's fact is the parameter itself (`Need.atLeast(Farm::gold, 5)`), a constant the host's lookup, never a label.
+  Every value the editors build is checked whole in `ValueExprsTest`.
 - **Elements and areas keep the bot's own Java** (2026-12-13, plan `2026-12-13-plugin-expressions.md` phase 7):
   save_element, a shape saved (its readout and its rows' button), survey_area, a part placed in an area, a tree's
   offsets measured, notes kept on a screen and the inspector's part edits rewrite only the calls that changed. An area

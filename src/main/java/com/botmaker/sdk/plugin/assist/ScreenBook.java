@@ -4,6 +4,7 @@
 package com.botmaker.sdk.plugin.assist;
 
 import com.botmaker.plugin.api.StudioServices;
+import com.botmaker.plugin.api.value.Expr;
 import com.botmaker.plugin.api.source.ManagedValue;
 import com.botmaker.plugin.api.source.PluginValues;
 import com.botmaker.plugin.api.source.PluginValues.Member;
@@ -25,7 +26,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.function.Function;
 import java.util.function.Supplier;
-import java.util.function.UnaryOperator;
 
 /**
  * The game's map as the bot's {@code Screens} class holds it, read and written through the host as 🗺 Screens will
@@ -73,23 +73,8 @@ final class ScreenBook {
         PluginValues values = services.pluginValues();
         if (values == null) return Optional.of("Studio has no source tree open.");
         return step(services, "Add " + screen.name(), () -> values.create(SCREENS)
-                .or(() -> values.addClass(SCREENS, constant, screen.setup()))
+                .or(() -> values.addClass(SCREENS, constant, Expr.of(screen.setup())))
                 .or(() -> ScreenMapRead.add(values, constant, screen.parts())));
-    }
-
-    /**
-     * {@code constant} as {@code change} makes it, read again first: its setup written when it changed, each field
-     * gone removed, each new one added last and each changed one written. Empty when written, else why not.
-     */
-    static Optional<String> update(StudioServices services, String constant, UnaryOperator<MapScreen> change) {
-        PluginValues values = services.pluginValues();
-        Optional<MapScreen> now = values == null ? Optional.empty() : read(services).screen(constant)
-                .filter(s -> ScreenMapRead.setup(values, constant).isPresent());
-        if (now.isEmpty()) return Optional.of(HOLDER + "." + constant + " is gone or written by hand, so it is left as it is.");
-        MapScreen next = change.apply(now.get());
-        // Named for Studio's ↶; a drag or a new screen around it is one step under its own name instead.
-        return step(services, "Edit " + now.get().name(),
-                () -> ScreenMapRead.write(values, constant, now.get(), next));
     }
 
     /**
@@ -168,60 +153,6 @@ final class ScreenBook {
             }
             return first;
         });
-    }
-
-    /**
-     * Each screen of {@code changes} as its change makes it, the map read once, all in one step named {@code label}:
-     * one a screen is gone or written by hand is left, and its reason is the answer. The writes are sent together
-     * (2026-11-21): one the host refuses leaves the map as it was and is the answer. Empty when written, else the
-     * first why not.
-     */
-    static Optional<String> updateAll(StudioServices services, String label,
-                                      Map<String, UnaryOperator<MapScreen>> changes) {
-        return updateAll(services, label, changes, Optional::empty);
-    }
-
-    /** As {@link #updateAll}, with {@code also}'s writes sent in the same step, made even when a screen's is refused. */
-    static Optional<String> updateAll(StudioServices services, String label,
-                                      Map<String, UnaryOperator<MapScreen>> changes, Supplier<Optional<String>> also) {
-        PluginValues values = services.pluginValues();
-        if (values == null) return Optional.of("Studio has no source tree open.");
-        // Every write is computed from the map read once, never from what another wrote; one screen's own writes
-        // (a field removed then declared again in its new kind) count on being made in the order queued.
-        Supplier<Optional<String>> screens = writes(values, read(services), changes);
-        return together(services, label, () -> {
-            Optional<String> first = screens.get();
-            Optional<String> more = also.get();
-            return first.or(() -> more);
-        });
-    }
-
-    /**
-     * As {@link #updateAll}, but each write the host takes is made even when another is refused: for a migration, where
-     * one screen refused must not hold every other back.
-     */
-    static Optional<String> updateEach(StudioServices services, String label,
-                                       Map<String, UnaryOperator<MapScreen>> changes) {
-        PluginValues values = services.pluginValues();
-        if (values == null) return Optional.of("Studio has no source tree open.");
-        return step(services, label, writes(values, read(services), changes));
-    }
-
-    /** The writes of each screen of {@code changes} as {@code graph} holds it; their first why not. */
-    private static Supplier<Optional<String>> writes(PluginValues values, ScreenGraph graph,
-                                                     Map<String, UnaryOperator<MapScreen>> changes) {
-        return () -> {
-            Optional<String> first = Optional.empty();
-            for (Map.Entry<String, UnaryOperator<MapScreen>> change : changes.entrySet()) {
-                String constant = change.getKey();
-                Optional<MapScreen> now = graph.screen(constant)
-                        .filter(s -> ScreenMapRead.setup(values, constant).isPresent());
-                Optional<String> why = now.isEmpty() ? Optional.of(HOLDER + "." + constant + " is gone or written by hand.")
-                        : ScreenMapRead.write(values, constant, now.get(), change.getValue().apply(now.get()));
-                if (first.isEmpty()) first = why;
-            }
-            return first;
-        };
     }
 
     /** {@code write} as one step of Studio's undo named {@code label}, or part of the batch already open. */

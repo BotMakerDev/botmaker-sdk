@@ -23,6 +23,7 @@ import com.botmaker.sdk.plugin.launch.ReadinessPrompt;
 import com.botmaker.sdk.plugin.screen.CaptureValue;
 import com.botmaker.sdk.plugin.settings.SettingsValue;
 import com.botmaker.sdk.plugin.settings.LaunchTargetValue;
+import com.botmaker.sdk.plugin.exprs.ValueExprs;
 import com.botmaker.shared.launch.GameReadiness;
 import com.botmaker.shared.launch.LaunchSpec;
 import com.botmaker.shared.platform.Os;
@@ -63,7 +64,7 @@ public final class LauncherEditors {
         Pills.onOpen(pill, () -> List.of(Pills.item("Choose a game…", () ->
                 GameDialog.pick(ctx.services(), Modals.owner(ctx.services()), spec -> {
                     Launcher picked = Launcher.of(spec);
-                    ctx.set(picked);
+                    ctx.set(ValueExprs.launcher(spec)).ifPresent(ctx.services()::status);
                     pill.setText(label(ctx.services(), picked.spec()));
                     // A new button rather than the old one re-pointed: a launch still running re-enables the
                     // button it started from when it ends, which must not be the one for the new game.
@@ -153,7 +154,7 @@ public final class LauncherEditors {
     }
 
     private static void choose(ValueContext ctx, MenuButton pill, HBox row, String spec) {
-        Optional<String> refused = ctx.write(LaunchChoice.of(spec));
+        Optional<String> refused = ctx.set(ValueExprs.launchChoice(spec));
         if (refused.isPresent()) {
             if (ctx.services() != null) ctx.services().status(refused.get());
             return;

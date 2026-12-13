@@ -7,6 +7,7 @@ import com.botmaker.plugin.api.StudioServices;
 import com.botmaker.plugin.api.slot.SlotContext;
 import com.botmaker.plugin.api.slot.ValueContext;
 import com.botmaker.plugin.api.source.PluginValues.Member;
+import com.botmaker.plugin.api.value.Expr;
 import com.botmaker.plugin.toolkit.ManagedSet;
 import com.botmaker.plugin.toolkit.Styles;
 import com.botmaker.sdk.api.screens.Element;
@@ -276,7 +277,7 @@ public final class ScreenEditors {
             button.setSelected(now.look() != null && now.look().id().equals(look.id()));
             button.setOnAction(e -> {
                 button.setSelected(true);
-                ctx.set(Pick.until(look));
+                ctx.set(Expr.call(Pick::until, SdkExprs.picture(ctx.services(), look.id())));
             });
             row.getChildren().add(button);
         }

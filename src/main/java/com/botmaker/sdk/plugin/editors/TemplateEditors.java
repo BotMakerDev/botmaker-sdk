@@ -7,6 +7,8 @@ import com.botmaker.plugin.api.StudioServices;
 import com.botmaker.plugin.api.slot.SlotContext;
 import com.botmaker.plugin.api.slot.SlotRun;
 import com.botmaker.plugin.api.slot.ValueContext;
+import com.botmaker.plugin.api.value.Expr;
+import com.botmaker.plugin.api.value.Ref;
 import com.botmaker.plugin.toolkit.Modals;
 import com.botmaker.plugin.toolkit.Pills;
 import com.botmaker.plugin.toolkit.Slots;
@@ -17,6 +19,7 @@ import com.botmaker.sdk.api.vision.ImageTemplateGroup;
 import com.botmaker.sdk.internal.vision.TemplateNames;
 import com.botmaker.sdk.plugin.pictures.ChooserSelection;
 import com.botmaker.sdk.plugin.pictures.FrameViews;
+import com.botmaker.sdk.plugin.pictures.SdkExprs;
 import com.botmaker.sdk.plugin.pictures.TemplateGalleryDialog;
 import com.botmaker.sdk.plugin.pictures.TemplateLibrary;
 import com.botmaker.sdk.plugin.pictures.TemplateUses;
@@ -60,6 +63,9 @@ public final class TemplateEditors {
     static final double CHIP = 34;
     /** The tile beside a declared choice — smaller, because it sits in a list of them. */
     private static final double TILE = 48;
+
+    /** {@code ImageTemplateGroup.of(List)}, named apart from its varargs overload. */
+    private static final Ref.Of1<List<ImageTemplate>, ImageTemplateGroup> GROUP_OF = ImageTemplateGroup::of;
 
     private TemplateEditors() {}
 
@@ -238,16 +244,16 @@ public final class TemplateEditors {
         if (run != null) {
             run.replace(elements);
         } else {
-            List<ImageTemplate> templates = new ArrayList<>();
+            List<Expr<ImageTemplate>> templates = new ArrayList<>();
             for (Object element : elements) {
                 ImageTemplate template = element instanceof SlotRun.Element e
                         ? e.value(ImageTemplate.class).orElse(null)
                         : element instanceof ImageTemplate t ? t : null;
                 // A group read as a value holds only values, so this cannot miss; refusing beats a partial list.
                 if (template == null) return;
-                templates.add(template);
+                templates.add(SdkExprs.picture(ctx.services(), template.id()));
             }
-            ctx.set(ImageTemplateGroup.of(templates));
+            ctx.set(Expr.call(GROUP_OF, Expr.list(templates))).ifPresent(why -> status(ctx, why));
         }
         rebuild(row, ctx);
     }
@@ -361,7 +367,11 @@ public final class TemplateEditors {
      */
     static void commit(ValueContext ctx, String baseName) {
         declare(ctx.services(), baseName);
-        ctx.set(templateFor(baseName));
+        ctx.set(SdkExprs.picture(ctx.services(), baseName)).ifPresent(why -> status(ctx, why));
+    }
+
+    private static void status(ValueContext ctx, String why) {
+        if (ctx.services() != null) ctx.services().status(why);
     }
 
     /** Declares {@code baseName}'s {@code Pictures} constant when it can have one and has none; best-effort. */

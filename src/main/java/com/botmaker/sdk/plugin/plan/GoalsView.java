@@ -8,6 +8,7 @@ import com.botmaker.plugin.api.TraceLine;
 import com.botmaker.plugin.api.source.PluginValues;
 import com.botmaker.plugin.api.source.PluginValues.Member;
 import com.botmaker.plugin.api.source.RunParameter;
+import com.botmaker.plugin.api.value.Expr;
 import com.botmaker.plugin.toolkit.graph.GraphCanvas;
 import com.botmaker.plugin.toolkit.graph.GraphCanvas.Arrow;
 import com.botmaker.plugin.toolkit.graph.LayeredLayout;
@@ -469,7 +470,12 @@ public final class GoalsView {
         String reference = picked.group() + "::" + picked.name();
         Object value = bound.orElse(null);
         String name = PlanEdits.goalName(reference, need, value, Set.copyOf(last.goals()));
-        shown(PlanWrites.addGoal(services, name, PlanEdits.fromNeed(reference, need, value)));
+        Optional<Expr<Object>> fact = services.parameter(Object.class, picked);
+        if (fact.isEmpty()) {
+            refuse(ScreenEdits.NOT_WRITTEN + reference + " is no fact of the bot now.");
+            return;
+        }
+        shown(PlanWrites.addGoal(services, name, PlanEdits.fromNeed(fact.get(), need, value)));
     }
 
     /** The fact picked, {@code Progress::gold}, as the last read found it. */

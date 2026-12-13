@@ -12,6 +12,7 @@ import com.botmaker.sdk.internal.config.PlaceKeys;
 import com.botmaker.sdk.plugin.emulator.AccountPool;
 import com.botmaker.sdk.plugin.emulator.SdkPools;
 import com.botmaker.sdk.plugin.emulator.accounts.AccountsWindow;
+import com.botmaker.sdk.plugin.exprs.ValueExprs;
 import javafx.scene.Node;
 import javafx.scene.control.Label;
 import javafx.scene.control.MenuButton;
@@ -87,7 +88,7 @@ public final class AccountEditors {
     }
 
     private static void chooseGoogle(ValueContext ctx, MenuButton pill, GoogleAccount picked) {
-        Optional<String> refused = ctx.write(picked);
+        Optional<String> refused = ctx.set(ValueExprs.googleAccount(picked));
         if (refused.isPresent()) {
             if (ctx.services() != null) ctx.services().status(refused.get());
             return;
@@ -105,7 +106,7 @@ public final class AccountEditors {
     }
 
     private static void choose(ValueContext ctx, MenuButton pill, Account picked) {
-        Optional<String> refused = ctx.write(picked);
+        Optional<String> refused = ctx.set(ValueExprs.account(picked));
         if (refused.isPresent()) {
             if (ctx.services() != null) ctx.services().status(refused.get());
             return;

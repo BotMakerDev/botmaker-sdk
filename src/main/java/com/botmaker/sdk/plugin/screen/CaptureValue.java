@@ -21,6 +21,7 @@ import com.botmaker.sdk.internal.emulator.EmulatorSource;
 import com.botmaker.sdk.plugin.params.KeptPlace;
 import com.botmaker.sdk.plugin.params.LaunchTargets;
 import com.botmaker.sdk.plugin.params.ParamSlot;
+import com.botmaker.sdk.plugin.exprs.ValueExprs;
 import com.botmaker.shared.capture.GenericWindow;
 import com.botmaker.shared.capture.NativeController;
 import com.botmaker.shared.capture.NativeControllerFactory;
@@ -151,7 +152,8 @@ public final class CaptureValue {
      */
     public static Optional<String> write(StudioServices services, CaptureSource source) {
         ParamSlot.Opened opened = ParamSlot.openOrCreate(services, SdkValues.CAPTURE, "Sdk.captureSource");
-        return opened.ctx().map(ctx -> ctx.write(source)).orElseGet(() -> Optional.of(opened.refused()));
+        return opened.ctx().map(ctx -> ctx.set(ValueExprs.captureSource(source)))
+                .orElseGet(() -> Optional.of(opened.refused()));
     }
 
     // pointHere(ActionContext), the overlay's ⌖ Point bot here, stood here until 2026-11-13: the item is on the bar
@@ -251,7 +253,7 @@ public final class CaptureValue {
     public static Optional<String> instanceRenamed(StudioServices services, Map<String, String> moves) {
         String renamed = instanceNamed(services).map(moves::get).orElse(null);
         if (renamed == null) return Optional.empty();
-        return ParamSlot.open(services, SdkValues.PLACE).map(ctx -> ctx.write(Place.android(renamed)))
+        return ParamSlot.open(services, SdkValues.PLACE).map(ctx -> ctx.set(ValueExprs.place(Place.android(renamed))))
                 .orElse(Optional.empty());
     }
 
