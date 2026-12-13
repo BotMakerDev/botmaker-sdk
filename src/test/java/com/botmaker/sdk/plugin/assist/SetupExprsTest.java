@@ -141,7 +141,7 @@ class SetupExprsTest {
 
     @Test
     void aLookNotWrittenAsAListIsRefused() {
-        assertThrows(PartEdits.Refused.class, () -> SetupExprs.variant(read(SCREENS + "Setup.named(\"Home\")"),
+        assertThrows(Expr.Refused.class, () -> SetupExprs.variant(read(SCREENS + "Setup.named(\"Home\")"),
                 "night", x -> x, v -> v));
     }
 }

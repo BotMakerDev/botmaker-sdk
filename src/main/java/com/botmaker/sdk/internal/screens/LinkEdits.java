@@ -13,6 +13,7 @@ import com.botmaker.sdk.api.screens.Look;
 import com.botmaker.sdk.api.screens.ScreenVariant;
 import com.botmaker.sdk.api.screens.Scrolling;
 import com.botmaker.sdk.api.screens.Setup;
+import com.botmaker.sdk.api.screens.Verdict;
 import com.botmaker.sdk.api.screens.Way;
 import com.botmaker.sdk.api.vision.ImageTemplate;
 
@@ -31,6 +32,27 @@ import java.util.function.UnaryOperator;
 public final class LinkEdits {
 
     private LinkEdits() {}
+
+    /**
+     * {@code input} as it was cut, untried: its links saying tried, leaving, failed, never and locked taken out, the
+     * rest kept. The object path, for the map tools phases 6 and 7 of plan {@code 2026-12-13-plugin-expressions.md}
+     * move to {@code InputExprs.untried}; deleted with this class in phase 8.
+     */
+    public static Input untried(Input input) {
+        Predicate<Call.Invoked> said = named("tried", "leaving", "failed", "never", "locked");
+        return without(input, said.or(call -> call.method().getName().equals("verdict")
+                && call.args().getFirst() instanceof Verdict.Never));
+    }
+
+    /** {@code input} shown only at times, or always; the object path, as {@link #untried} is. */
+    public static Input sometimes(Input input, boolean sometimes) {
+        return sometimes ? input.occasional() : without(input, named("occasional", "when"));
+    }
+
+    /** {@code input} only telling, or not; the object path, as {@link #untried} is. */
+    public static Input info(Input input, boolean info) {
+        return info ? input.info() : without(input, named("info"));
+    }
 
     /**
      * {@code value} without each call it was built by that {@code drop} accepts, the latest first; the factory and a

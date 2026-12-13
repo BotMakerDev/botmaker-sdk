@@ -1443,7 +1443,7 @@ final class InputInspector {
 
     /**
      * {@code button} as the bot wrote it, {@code look} put in place of its look of the same picture or added last; the
-     * other looks kept as written. Throws {@link PartEdits.Refused} when its looks are not a {@code List.of} of
+     * other looks kept as written. Throws {@link Expr.Refused} when its looks are not a {@code List.of} of
      * {@code Look.of} calls, which a new list would write over.
      */
     static Expr<Button> withLook(Expr<Button> button, Expr<Look> look) {
@@ -1452,11 +1452,11 @@ final class InputInspector {
         List<Expr<?>> elements = had.map(Expr::elements).orElse(List.of());
         // A list not written as List.of(…) (a constant, List.copyOf) has no elements to keep: never written over.
         if (had.isPresent() && elements.isEmpty() && !emptyList(had.get())) {
-            throw new PartEdits.Refused("its looks are written by hand: change them in the Java.");
+            throw new Expr.Refused("its looks are written by hand: change them in the Java.");
         }
         for (Expr<?> held : elements) {
             if (!Look.class.isAssignableFrom(held.type())) {
-                throw new PartEdits.Refused("one of its looks is not a Look.of(…): change them in the Java.");
+                throw new Expr.Refused("one of its looks is not a Look.of(…): change them in the Java.");
             }
             looks.add(asLook(held));
         }

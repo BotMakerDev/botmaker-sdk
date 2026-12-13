@@ -63,7 +63,7 @@ public final class PartEdits {
      * {@code constant}'s part {@code key}, a {@code type}, as {@code change} edits it as the bot wrote it (2026-12-13):
      * only the calls it changes are rewritten, every other call, constant and comment kept. A screen's own part is
      * written into its screen, a group's into its group, as {@link #set} does. The answer says what was written, or
-     * {@link ScreenEdits#NOT_WRITTEN} and why not. A change that cannot edit what it is given throws {@link Refused}.
+     * {@link ScreenEdits#NOT_WRITTEN} and why not. A change that cannot edit what it is given throws {@link Expr.Refused}.
      */
     public static <T extends Input> String edit(StudioServices services, String constant, PartKey key, Class<T> type,
                                                 UnaryOperator<Expr<T>> change) {
@@ -75,7 +75,7 @@ public final class PartEdits {
                 try {
                     fields.set(own.field(), change.apply(was.get()));
                     return Optional.empty();
-                } catch (Refused refused) {
+                } catch (Expr.Refused | IllegalArgumentException refused) {
                     return Optional.of(refused.getMessage());
                 }
             }), key);
@@ -88,20 +88,13 @@ public final class PartEdits {
                         .flatMap(ctx -> expression(ctx, type).map(was -> {
                             try {
                                 return ctx.set(change.apply(was));
-                            } catch (Refused refused) {
+                            } catch (Expr.Refused | IllegalArgumentException refused) {
                                 return Optional.of(refused.getMessage());
                             }
                         }))
                         .orElse(Optional.of(none))), key);
             }
         };
-    }
-
-    /** Thrown by an edit's change that cannot edit the part as written, saying why; nothing is written. */
-    public static final class Refused extends RuntimeException {
-        public Refused(String why) {
-            super(why, null, false, false);
-        }
     }
 
     /** {@code ctx}'s expression as a {@code type}; empty when it is another or the host reads none. */

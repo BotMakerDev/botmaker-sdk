@@ -19,6 +19,12 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **An input's edits by `Expr`, on the contract's own edits** (2026-12-13, plan `2026-12-13-plugin-expressions.md`
+  phase 5): `plugin.assist.InputExprs` says tried, leaving, never, locked, info, at times, when, gesture, drag, place,
+  typing (a button made a text field by the factory of the same finder, and back) and cycling as calls by method
+  reference; `ScreenEdits.editInput`/`removeInput` write one field so. `SetupExprs` uses the contract's `edited`,
+  `removeAll` and `setOrRemove` instead of its own; `PartEdits.Refused` is gone for `Expr.Refused`. The object
+  `untried`/`sometimes`/`info` live in `LinkEdits` until their callers move (phases 5–6).
 - **A screen's setup is edited as the bot wrote it** (2026-12-13, plan `2026-12-13-plugin-expressions.md` phase 5,
   part 1): renaming a screen, making it a popup, tab, panel or start screen, its setup role, its wait on the user,
   its resend and end, its notes, load time, card corner and way back, its ways in (added, taken off, their pick or

@@ -48,7 +48,6 @@ import com.botmaker.sdk.api.screens.Setup;
 import com.botmaker.sdk.api.screens.State;
 import com.botmaker.sdk.api.screens.Strip;
 import com.botmaker.sdk.api.screens.Tree;
-import com.botmaker.sdk.api.screens.Verdict;
 import com.botmaker.sdk.api.screens.Typing;
 import com.botmaker.sdk.api.screens.Way;
 import com.botmaker.sdk.api.text.DigitSet;
@@ -118,31 +117,47 @@ public final class ScreenEdits {
 
     private ScreenEdits() {}
 
-    /**
-     * {@code input} as it was cut, untried: its links saying tried, leaving, failed, never and locked taken out, the
-     * rest kept; free or spends stay, which say what it costs.
-     */
+    /** {@link LinkEdits#untried}, the object path, until part 2a and phase 6 move its callers to {@link InputExprs}. */
     public static Input untried(Input input) {
-        Predicate<Call.Invoked> said = LinkEdits.named("tried", "leaving", "failed", "never", "locked");
-        return LinkEdits.without(input, said.or(call -> call.method().getName().equals("verdict")
-                && call.args().getFirst() instanceof Verdict.Never));
+        return LinkEdits.untried(input);
     }
 
-    /** {@code input} shown only at times, or always ({@code sometimes} false: when it is there goes too). */
+    /** {@link LinkEdits#sometimes}, the object path, as {@link #untried(Input)} is. */
     public static Input sometimes(Input input, boolean sometimes) {
-        return sometimes ? input.occasional() : LinkEdits.without(input, LinkEdits.named("occasional", "when"));
+        return LinkEdits.sometimes(input, sometimes);
     }
 
-    /** {@code input} only telling, or not ({@code info} false). */
+    /** {@link LinkEdits#info}, the object path, as {@link #untried(Input)} is. */
     public static Input info(Input input, boolean info) {
-        return info ? input.info() : LinkEdits.without(input, LinkEdits.named("info"));
+        return LinkEdits.info(input, info);
     }
 
-    /** Puts {@code now} as {@code constant}'s field {@code field}; {@code now} null removes it. */
+    /**
+     * Puts {@code now} as {@code constant}'s field {@code field}; {@code now} null removes it. The object path, kept for
+     * edit_map's set_input until phase 6 of plan {@code 2026-12-13-plugin-expressions.md} moves it to {@link #editInput}.
+     */
     public static String setInput(StudioServices services, String constant, String field, Input now) {
         return said(ScreenBook.update(services, constant,
                         s -> now == null ? s.withoutInput(field) : s.withInput(field, now)),
                 now == null ? field + " is off " + constant + "." : "Noted: " + field + ".");
+    }
+
+    /**
+     * {@code constant}'s field {@code field} as {@code change} edits it as the bot wrote it (2026-12-13): only the calls
+     * it changes are rewritten ({@link InputExprs}). The answer says what was written, or {@link #NOT_WRITTEN} and why.
+     */
+    public static String editInput(StudioServices services, String constant, String field,
+                                   UnaryOperator<Expr<Input>> change) {
+        return said(ScreenBook.edit(services, constant, inputOf(constant, field, Input.class, change)),
+                "Noted: " + field + ".");
+    }
+
+    /** Takes {@code constant}'s field {@code field} off it. */
+    public static String removeInput(StudioServices services, String constant, String field) {
+        return said(ScreenBook.edit(services, constant, fields -> {
+            fields.remove(field);
+            return Optional.empty();
+        }), field + " is off " + constant + ".");
     }
 
     /**
@@ -1686,7 +1701,7 @@ public final class ScreenEdits {
     /** {@code constant}'s look {@code look} shown only while {@code when} answers true; {@code null}: nothing says. */
     public static String setLookWhen(StudioServices services, String constant, String look, BooleanSupplier when) {
         return withLook(services, constant, look, had -> had.when(when),
-                x -> SetupExprs.valued(x, SetupExprs.VARIANT_WHEN, SetupExprs.plain(when)), name -> when == null
+                x -> x.setOrRemove(SetupExprs.VARIANT_WHEN, SetupExprs.plain(when)), name -> when == null
                 ? "No method says when " + name + " shows." : name + " shows only while " + ScreenTypes.sourceOf(when)
                 + ".");
     }
@@ -1925,7 +1940,31 @@ public final class ScreenEdits {
             try {
                 fields.setup(change.apply(was.get()));
                 return Optional.empty();
-            } catch (PartEdits.Refused refused) {
+            } catch (Expr.Refused refused) {
+                return Optional.of(refused.getMessage());
+            } catch (IllegalArgumentException wrong) {
+                return Optional.of(wrong.getMessage());
+            }
+        };
+    }
+
+    /**
+     * The edit of a screen's fields that writes {@code constant}'s field {@code field}, a {@code type}, as {@code
+     * change} does; refused when it has none the map reads.
+     */
+    static <T extends Input> Function<ScreenFields, Optional<String>> inputOf(String constant, String field,
+                                                                              Class<T> type,
+                                                                              UnaryOperator<Expr<T>> change) {
+        return fields -> {
+            Optional<Expr<T>> was = fields.field(field, type);
+            if (was.isEmpty()) {
+                return Optional.of(constant + " has no " + type.getSimpleName().toLowerCase(Locale.ROOT) + " " + field
+                        + " the map reads.");
+            }
+            try {
+                fields.set(field, change.apply(was.get()));
+                return Optional.empty();
+            } catch (Expr.Refused refused) {
                 return Optional.of(refused.getMessage());
             } catch (IllegalArgumentException wrong) {
                 return Optional.of(wrong.getMessage());
