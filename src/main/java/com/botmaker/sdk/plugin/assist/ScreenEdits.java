@@ -3,7 +3,6 @@
 
 package com.botmaker.sdk.plugin.assist;
 
-import com.botmaker.bot.chains.Call;
 import com.botmaker.bot.chains.Chains;
 import com.botmaker.plugin.api.StudioServices;
 import com.botmaker.sdk.internal.screens.LinkEdits;
@@ -14,6 +13,7 @@ import com.botmaker.plugin.api.source.PluginValues.Member;
 import com.botmaker.plugin.api.source.PluginValues.RecordOf;
 import com.botmaker.plugin.api.source.RunParameter;
 import com.botmaker.plugin.api.value.Expr;
+import com.botmaker.plugin.api.value.Ref;
 import com.botmaker.sdk.plugin.pictures.ScreenFields;
 import com.botmaker.sdk.plugin.pictures.SdkExprs;
 import com.botmaker.sdk.internal.params.ParamCheck;
@@ -152,12 +152,23 @@ public final class ScreenEdits {
                 "Noted: " + field + ".");
     }
 
-    /** Takes {@code constant}'s field {@code field} off it. */
+    /**
+     * Takes {@code constant}'s field {@code field} off it, and only it: its picture stays in strips, trees and areas,
+     * and a look or way back naming it stays too, so no caller uses it until part 2b queues those cleanups as well.
+     */
     public static String removeInput(StudioServices services, String constant, String field) {
         return said(ScreenBook.edit(services, constant, fields -> {
             fields.remove(field);
             return Optional.empty();
         }), field + " is off " + constant + ".");
+    }
+
+    /** {@code input}, as the bot writes it, declared as {@code constant}'s new field {@code field}. */
+    public static String addInput(StudioServices services, String constant, String field, Expr<? extends Input> input) {
+        return said(ScreenBook.edit(services, constant, fields -> {
+            fields.add(field, input);
+            return Optional.empty();
+        }), "Noted: " + field + ".");
     }
 
     /**
@@ -386,9 +397,12 @@ public final class ScreenEdits {
      * untried input of it again.
      */
     public static String useAsBack(StudioServices services, String constant, String field) {
-        return said(ScreenBook.update(services, constant, s -> keepBack(s).setup(x -> x.back(
-                        BotConstants.input(constant, field)))
-                        .withInput(field, untried(s.input(field).orElseThrow()))),
+        return said(ScreenBook.edit(services, constant, fields -> {
+                    Optional<Expr<Input>> was = fields.field(field, Input.class);
+                    if (was.isEmpty()) return Optional.of(constant + " has no input " + field + " the map reads.");
+                    fields.set(field, InputExprs.untried(was.get()));
+                    return backAs(services, constant, fields, field);
+                }),
                 field + " is the way back.");
     }
 
@@ -397,24 +411,47 @@ public final class ScreenEdits {
      * without a key leads on (2026-11-28). A way back it had that was no field of its own is an untried input again.
      */
     public static String useKeyAsBack(StudioServices services, String constant, Combo combo) {
-        String[] field = {null};
-        Optional<String> failed = ScreenBook.update(services, constant, s -> {
-            field[0] = s.inputs().entrySet().stream().filter(e -> e.getValue() instanceof Hotkey key
-                    && combo.equals(key.combo())).map(Map.Entry::getKey).findFirst()
-                    .orElseGet(() -> s.fieldFor("key " + combo.caps()));
-            MapScreen kept = keepBack(s);
-            MapScreen held = kept.inputs().containsKey(field[0]) ? kept : kept.withInput(field[0],
-                    Hotkey.of(combo).tried());
-            return held.setup(x -> x.back(BotConstants.input(constant, field[0])));
-        });
-        return said(failed, combo.caps() + " is the way back, pressed only when no way without a key leads on.");
+        MapScreen screen = ScreenBook.read(services).screens().get(constant);
+        if (screen == null) return NOT_WRITTEN + "no screen " + constant + " in the map.";
+        Optional<String> had = screen.inputs().entrySet().stream().filter(e -> e.getValue() instanceof Hotkey key
+                && combo.equals(key.combo())).map(Map.Entry::getKey).findFirst();
+        String field = had.orElseGet(() -> screen.fieldFor("key " + combo.caps()));
+        return said(ScreenBook.edit(services, constant, fields -> {
+            if (had.isEmpty()) {
+                fields.add(field, Expr.call(HOTKEY_OF_COMBO, Expr.of(combo)).as(Input.class).add(InputExprs.TRIED));
+            }
+            return backAs(services, constant, fields, field);
+        }), combo.caps() + " is the way back, pressed only when no way without a key leads on.");
     }
 
-    /** {@code screen} with its way back, when that is no field of its own, one of its inputs untried. */
-    private static MapScreen keepBack(MapScreen screen) {
-        Input back = screen.back();
-        if (back == null || BotConstants.inputName(back) != null || screen.fieldOf(back).isPresent()) return screen;
-        return screen.withInput(screen.fieldFor(back.label()), untried(back));
+    /** A hotkey of a combo, as a key made the way back is written. */
+    private static final Ref.Of1<Combo, Hotkey> HOTKEY_OF_COMBO = Hotkey::of;
+
+    /**
+     * {@code constant}'s setup in {@code fields} naming its field {@code field} its way back, or none ({@code field}
+     * null); a way back it had that was no field of its own kept as an untried input of it. Empty when queued.
+     */
+    private static Optional<String> backAs(StudioServices services, String constant, ScreenFields fields,
+                                           String field) {
+        Optional<Expr<Setup>> setup = fields.setup();
+        if (setup.isEmpty()) return Optional.of("Screens." + constant + "'s setup is written by hand: change it in the"
+                + " Java.");
+        MapScreen screen = ScreenBook.read(services).screens().get(constant);
+        Input back = screen == null ? null : screen.back();
+        if (back != null && BotConstants.inputName(back) == null && screen.fieldOf(back).isEmpty()) {
+            Optional<Expr<Input>> own = setup.get().arg(SetupExprs.BACK);
+            if (own.isEmpty()) return Optional.of("its way back is written in a way this edit cannot keep: change it"
+                    + " in the Java.");
+            fields.add(screen.fieldFor(back.label()), InputExprs.untried(own.get()));
+        }
+        Input now = field == null ? null : BotConstants.input(constant, field);
+        try {
+            fields.setup(SetupExprs.value(setup.get(), SetupExprs.BACK, s -> s.back(now),
+                    now == null ? null : SdkExprs.reference(services, now)));
+            return Optional.empty();
+        } catch (Expr.Refused refused) {
+            return Optional.of(refused.getMessage());
+        }
     }
 
     /**
@@ -921,34 +958,6 @@ public final class ScreenEdits {
         });
     }
 
-    /** {@code button} stepping through its looks on each press ({@link Button#cycling}), or not. */
-    public static Button cycles(Button button, boolean cycles) {
-        // Cycling is said by the factory: Button.of(picture) becomes Button.cycling(List.of(picture)), its looks kept as
-        // links, and back; a button found otherwise cannot cycle, and is copied whole.
-        if (button.cycles() != cycles && Chains.of(button).map(List::getFirst).orElse(null) instanceof Call.Invoked factory) {
-            String name = factory.method().getName();
-            boolean ofPicture = name.equals("of") && factory.args().getFirst() instanceof ImageTemplate;
-            if (cycles && ofPicture) {
-                return LinkEdits.onto(Button.cycling(List.of((ImageTemplate) factory.args().getFirst())), button,
-                        call -> true);
-            }
-            if (!cycles && name.equals("cycling") && !button.cycle().isEmpty()) {
-                List<ImageTemplate> cycle = button.cycle();
-                Button start = Button.of(cycle.getFirst());
-                if (cycle.size() > 1) start = start.looks(button.looks());
-                return LinkEdits.onto(start, button, call -> true);
-            }
-        }
-        return new Button(button.by(), button.traits(), button.looks(), button.repeats(), cycles,
-                button.gesture(), button.hold(), button.typing(), button.drag(), button.place(),
-                button.grid(), button.keeps(), button.isMarking(), button.isAbsent(), button.unlike());
-    }
-
-    /** {@code button} pressed by {@code gesture}, a hold held {@code hold} when given, else as long as it was. */
-    public static Button gestured(Button button, Gesture gesture, Duration hold) {
-        return gesture == Gesture.HOLD && hold != null ? button.hold(hold) : button.gesture(gesture);
-    }
-
     /**
      * {@code constant}'s button {@code field} pressed by {@code gesture}, a hold held {@code hold} (null: the default
      * time); a field that is no button is refused.
@@ -963,8 +972,9 @@ public final class ScreenEdits {
         if (!(graph.input(constant, field).orElse(null) instanceof Button button)) {
             return NOT_WRITTEN + field + " is no button of " + graph.shown(constant) + ": only a button has a gesture.";
         }
-        Button now = gestured(button, gesture, hold);
-        return said(ScreenBook.update(services, constant, s -> s.withInput(field, now)),
+        Button now = gesture == Gesture.HOLD && hold != null ? button.hold(hold) : button.gesture(gesture);
+        return said(ScreenBook.edit(services, constant, inputOf(constant, field, Input.class,
+                        x -> InputExprs.gestured(x, gesture, hold))),
                 field + " is pressed by " + (now.gesture() == Gesture.HOLD
                         ? "a hold of " + now.holdTime().toMillis() + " ms" : now.gesture().displayName()) + " now.");
     }
@@ -980,23 +990,25 @@ public final class ScreenEdits {
             return NOT_WRITTEN + "a field types at most " + LONGEST_TEXT + " characters.";
         }
         ScreenGraph graph = ScreenBook.read(services);
-        Input typed = typing(graph.input(constant, field).orElse(null), typing);
-        if (typed == null) {
+        Input was = graph.input(constant, field).orElse(null);
+        if (!(was instanceof Button || was instanceof TextField)) {
             return NOT_WRITTEN + field + " is no button of " + graph.shown(constant) + ": only a button is typed into.";
         }
-        return setField(services, constant, field, typed);
+        Words text = typing == null ? null : typing.text();
+        Optional<String> failed = ScreenBook.step(services, "Type in " + field,
+                () -> (text == null ? Optional.<String>empty() : keptText(services, text))
+                        .or(() -> ScreenBook.edit(services, constant, inputOf(constant, field, Input.class,
+                                x -> InputExprs.typing(x, typing, text == null ? null
+                                        : SdkExprs.text(services, text))))));
+        return said(failed, typedSaid(field, typing));
     }
 
-    /**
-     * {@code in} typing {@code typing} says: a text field; null typing: a button only clicked. Null for an input that
-     * is neither a button nor a text field.
-     */
-    static Input typing(Input in, Typing typing) {
-        return switch (in) {
-            case Button button -> typing == null ? button.typing(null) : button.field(typing);
-            case TextField field -> typing == null ? field.button().typing(null) : field.typing(typing);
-            case null, default -> null;
-        };
+    /** What {@code field} typing {@code typing} is said to do once written. */
+    private static String typedSaid(String field, Typing typing) {
+        return typing == null ? field + " is only clicked now."
+                : field + " types " + (typing.text() == null ? "the text its body gives (Navigate.type)"
+                : "\"" + typing.text().text() + "\"") + (typing.clears() ? ", cleared first" : "")
+                + (typing.submits() ? ", then Enter" : "") + ".";
     }
 
     /**
@@ -1018,18 +1030,19 @@ public final class ScreenEdits {
             return NOT_WRITTEN + field + " is no button of " + graph.shown(constant) + ": only a button is dragged.";
         }
         if (!picture && !area) {
-            return said(ScreenBook.update(services, constant, s -> s.withInput(field, button.drag(null))),
+            return said(ScreenBook.edit(services, constant, inputOf(constant, field, Input.class,
+                            InputExprs::undragged)),
                     field + " is pressed by " + button.gesture().displayName() + " now.");
         }
-        Button now;
-        if (picture) {
-            if (!pictures(services).contains(onto.strip())) return NOT_WRITTEN + "the bot has no picture " + onto + ".";
-            now = button.dragsOnto(picture(services, onto.strip()));
-        } else {
-            now = button.dragsInto(into);
+        if (picture && !pictures(services).contains(onto.strip())) {
+            return NOT_WRITTEN + "the bot has no picture " + onto + ".";
         }
+        ImageTemplate dropOn = picture ? picture(services, onto.strip()) : null;
+        Expr<ImageTemplate> dropWritten = picture ? SdkExprs.picture(services, onto.strip()) : null;
+        Button now = picture ? button.dragsOnto(dropOn) : button.dragsInto(into);
         Button timed = time == null ? now : now.dragTime(time);
-        return said(ScreenBook.update(services, constant, s -> s.withInput(field, timed)),
+        return said(ScreenBook.edit(services, constant, inputOf(constant, field, Input.class,
+                        x -> InputExprs.dragged(x, dropOn, dropWritten, picture ? null : into, time))),
                 field + " is dragged onto " + (picture ? onto.strip() : "area " + into.said()) + " in "
                         + timed.dragTime().toMillis() + " ms now.");
     }
@@ -1233,7 +1246,8 @@ public final class ScreenEdits {
             return NOT_WRITTEN + field + " is no button of " + graph.shown(constant) + ": only a button is placed.";
         }
         if (side == null || side == Place.Side.UNKNOWN) {
-            return said(ScreenBook.update(services, constant, s -> s.withInput(field, button.place(null))),
+            return said(ScreenBook.edit(services, constant, inputOf(constant, field, Input.class,
+                            x -> InputExprs.placed(x, null, null))),
                     field + " is found anywhere on " + graph.shown(constant) + " now.");
         }
         boolean byPicture = anchor != null && !anchor.isBlank();
@@ -1275,11 +1289,15 @@ public final class ScreenEdits {
             };
         }
         Place at = place;
-        Button now = button.place(at);
+        Expr<ImageTemplate> from = byPicture ? SdkExprs.picture(services, anchor.strip()) : null;
+        Expr<ImageTemplate> to = byPicture && side == Place.Side.BETWEEN ? SdkExprs.picture(services, other.strip())
+                : null;
         String done = field + " is found " + at.label() + " now.";
-        if (at.words() == null) return said(ScreenBook.update(services, constant, s -> s.withInput(field, now)), done);
+        Supplier<Optional<String>> write = () -> ScreenBook.edit(services, constant, inputOf(constant, field,
+                Input.class, x -> InputExprs.placed(x, at, InputExprs.place(at, from, to))));
+        if (at.words() == null) return said(write.get(), done);
         return said(ScreenBook.step(services, "Place " + field, () -> keptText(services, at.words().words())
-                .or(() -> ScreenBook.update(services, constant, s -> s.withInput(field, now)))), done);
+                .or(write)), done);
     }
 
     /**
@@ -1317,10 +1335,7 @@ public final class ScreenEdits {
                 () -> (typing == null || typing.text() == null ? Optional.<String>empty()
                         : keptText(services, typing.text()))
                         .or(() -> ScreenBook.update(services, constant, s -> s.withInput(field, now))));
-        return said(failed, typing == null ? field + " is only clicked now."
-                : field + " types " + (typing.text() == null ? "the text its body gives (Navigate.type)"
-                : "\"" + typing.text().text() + "\"") + (typing.clears() ? ", cleared first" : "")
-                + (typing.submits() ? ", then Enter" : "") + ".");
+        return said(failed, typedSaid(field, typing));
     }
 
     /** {@code words} as a constant of the bot's {@code Texts}: the one holding it already, else a new one. */
@@ -1365,10 +1380,9 @@ public final class ScreenEdits {
         ScreenGraph graph = ScreenBook.read(services);
         Optional<String> refused = wayRefused(graph, to, from, part);
         if (refused.isPresent()) return NOT_WRITTEN + refused.get();
-        Input via = graph.screens().get(from).input(part).orElseThrow();
         Optional<String> failed = ScreenBook.step(services, "Add a way into " + graph.shown(to),
                 () -> (part instanceof PartKey.Own own
-                        ? ScreenBook.update(services, from, s -> s.withInput(own.field(), untried(via)))
+                        ? ScreenBook.edit(services, from, inputOf(from, own.field(), Input.class, InputExprs::untried))
                         : Optional.<String>empty())
                         .or(() -> editWays(services, to, s -> withWay(s, from, part))));
         return said(failed, graph.shown(from) + "'s " + part + " leads to " + graph.shown(to) + ".");
@@ -1500,9 +1514,10 @@ public final class ScreenEdits {
         Optional<String> field = graph.nameOf(screen.back()).filter(n -> n.screen().equals(constant))
                 .map(InputName::field);
         String was = field.orElse(screen.back().label());
-        return said(ScreenBook.update(services, constant, s -> {
-                    MapScreen kept = keepBack(s).setup(x -> x.back(null));
-                    return field.flatMap(kept::input).map(i -> kept.withInput(field.get(), untried(i))).orElse(kept);
+        return said(ScreenBook.edit(services, constant, fields -> {
+                    field.flatMap(f -> fields.field(f, Input.class))
+                            .ifPresent(input -> fields.set(field.get(), InputExprs.untried(input)));
+                    return backAs(services, constant, fields, null);
                 }),
                 "No way back of its own: a walk closes it by the usual close button, never a key. " + was
                         + " is untried on it again.");
@@ -1746,8 +1761,8 @@ public final class ScreenEdits {
 
     /** {@code constant}'s field {@code field} there only while {@code when} answers true; {@code null}: nothing says. */
     public static String setInputWhen(StudioServices services, String constant, String field, BooleanSupplier when) {
-        return said(ScreenBook.update(services, constant, s -> s.input(field)
-                        .map(input -> s.withInput(field, input.when(when))).orElse(s)),
+        return said(ScreenBook.edit(services, constant, inputOf(constant, field, Input.class,
+                        x -> InputExprs.when(x, when))),
                 when == null ? "No method says when " + field + " is there."
                         : field + " is there only while " + ScreenTypes.sourceOf(when) + ".");
     }

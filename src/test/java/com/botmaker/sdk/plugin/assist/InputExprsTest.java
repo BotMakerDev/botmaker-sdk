@@ -16,6 +16,7 @@ import com.botmaker.sdk.api.screens.Input;
 import com.botmaker.sdk.api.screens.TextField;
 import com.botmaker.sdk.api.screens.Typing;
 import com.botmaker.sdk.api.text.Words;
+import com.botmaker.sdk.api.vision.ImageTemplate;
 import org.eclipse.jdt.core.dom.QualifiedName;
 import org.junit.jupiter.api.Test;
 
@@ -38,16 +39,23 @@ class InputExprsTest {
     private static final ValueGrammar GRAMMAR = ValueGrammar.of(List.of(), List.of());
     private static final Caption OK = Caption.of(Words.of("OK"), Area.ofFrame(0, 0, 1, 1));
 
-    /** {@code Captions.OK}, the one constant these bots name, and the gestures spelled. */
+    private static final ImageTemplate BUY = new ImageTemplate("buy.png");
+
+    /** {@code Captions.OK} and {@code Pictures.BUY}, the constants these bots name, and the gestures spelled. */
     private static final BotNames NAMES = new BotNames() {
         @Override
         public Optional<Object> named(QualifiedName written) {
-            return written.getFullyQualifiedName().equals("Captions.OK") ? Optional.of(OK) : Optional.empty();
+            return switch (written.getFullyQualifiedName()) {
+                case "Captions.OK" -> Optional.of(OK);
+                case "Pictures.BUY" -> Optional.of(BUY);
+                default -> Optional.empty();
+            };
         }
 
         @Override
         public Optional<JavaValue> spell(Object value) {
             if (value instanceof Gesture gesture) return JavaValue.parse(SCREENS + "Gesture." + gesture.name());
+            if (BUY.equals(value)) return JavaValue.parse("Pictures.BUY");
             return OK.equals(value) ? JavaValue.parse("Captions.OK") : Optional.empty();
         }
     };
@@ -103,6 +111,23 @@ class InputExprsTest {
                 x -> InputExprs.typing(x, null, null), in -> ((TextField) in).button().typing(null));
         assertTrue(now.contains("Button.of(Captions.OK)") && now.contains(".info()"), now);
         assertFalse(now.contains("submitting"), now);
+    }
+
+    @Test
+    void aButtonOfAPictureCyclesAndBackKeepingItsCalls() {
+        String java = SCREENS + "Button.of(Pictures.BUY).tried()";
+        Expr<Input> cycling = InputExprs.cycles(read(java), true);
+        assertTrue(((Button) cycling.value()).cycles());
+        String now = GRAMMAR.write(cycling, SourceNode.parse(java).orElseThrow(), NAMES).orElseThrow().source();
+        assertTrue(now.contains("cycling(") && now.contains("Pictures.BUY") && now.contains(".tried()"), now);
+        Expr<Input> back = InputExprs.cycles(read(now), false);
+        assertEquals(Button.of(BUY).tried(), back.value());
+    }
+
+    @Test
+    void aButtonBesideAPictureCannotCycle() {
+        assertThrows(Expr.Refused.class,
+                () -> InputExprs.cycles(read(SCREENS + "Button.beside(Pictures.BUY, 1.0, 0.0)"), true));
     }
 
     @Test

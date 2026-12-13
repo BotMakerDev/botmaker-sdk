@@ -637,8 +637,8 @@ final class MapEdits {
             case AddSpot spot -> said(ScreenEdits.addSpot(services, screen, spot.field(), spot.anchor(),
                     spot.across() == null ? 0 : spot.across(), spot.down() == null ? 0 : spot.down(), grid(spot)));
             case SetInput set -> onInput(set, graph, screen, on, field -> setInput(context, screen, on, field, set));
-            case ResetInput reset -> onInput(reset, graph, screen, on, field -> said(ScreenEdits.setInput(services,
-                    screen, field, ScreenEdits.untried(on.inputs().get(field)))));
+            case ResetInput reset -> onInput(reset, graph, screen, on, field -> said(ScreenEdits.editInput(services,
+                    screen, field, InputExprs::untried)));
             case RemoveInput remove -> onInput(remove, graph, screen, on,
                     field -> said(ScreenEdits.setInput(services, screen, field, null)));
             // A key the screen has no field for yet (Android's Back, Escape) is made its way back as a new one.
@@ -1054,7 +1054,8 @@ final class MapEdits {
         }
         Duration hold = edit.holdMs() == null ? null : Duration.ofMillis(edit.holdMs());
         if (gestured && now instanceof Button b) {
-            now = ScreenEdits.gestured(b, edit.gesture() == null ? Gesture.HOLD : edit.gesture(), hold);
+            Gesture by = edit.gesture() == null ? Gesture.HOLD : edit.gesture();
+            now = by == Gesture.HOLD && hold != null ? b.hold(hold) : b.gesture(by);
         }
         if (hold != null && now instanceof Hotkey h) now = h.combo(h.combo().held(hold));
         if (drags && now instanceof Button b) now = dragged(context, b, edit, drop);

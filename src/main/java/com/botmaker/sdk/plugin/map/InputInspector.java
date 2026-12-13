@@ -40,6 +40,7 @@ import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.PartKey;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
 import com.botmaker.sdk.plugin.assist.BotStates;
+import com.botmaker.sdk.plugin.assist.InputExprs;
 import com.botmaker.sdk.plugin.assist.PartEdits;
 import com.botmaker.sdk.plugin.assist.ScreenDesk;
 import com.botmaker.sdk.plugin.assist.ScreenDesk.Trying;
@@ -75,6 +76,7 @@ import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
+import java.util.function.UnaryOperator;
 import java.util.stream.Stream;
 
 /**
@@ -292,9 +294,9 @@ final class InputInspector {
             Result now = result.getValue();
             if (now == null || now == Result.of(input, opens)) return;
             switch (now) {
-                case UNTRIED -> set(constant, key, ScreenEdits.untried(input));
-                case NOTHING -> set(constant, key, ScreenEdits.untried(input).tried());
-                case LEAVES -> set(constant, key, ScreenEdits.untried(input).leaving());
+                case UNTRIED -> edit(constant, key, InputExprs::untried);
+                case NOTHING -> edit(constant, key, InputExprs::tried);
+                case LEAVES -> edit(constant, key, InputExprs::leaving);
                 // A screen it opens is a new one, or one of the map: the same choice ⋯ ▸ Result offers. Until it is
                 // written the combo says what the input did; the panel draws again once it is.
                 case OPENS -> {
@@ -307,9 +309,9 @@ final class InputInspector {
         HBox resultLine = line(resultSaid, result);
 
         CheckBox info = check("Information only", "It only tells: help, rules, a leaderboard. Tried last",
-                input.isInfo(), on -> set(constant, key, ScreenEdits.info(input, on)));
+                input.isInfo(), on -> edit(constant, key, x -> InputExprs.info(x, on)));
         CheckBox sometimes = check("Comes and goes", "The screen shows it only at times", input.isOccasional(),
-                on -> set(constant, key, ScreenEdits.sometimes(input, on)));
+                on -> edit(constant, key, x -> InputExprs.sometimes(x, on)));
 
         TextField why = new TextField(input.never() == null ? "" : input.never());
         why.setPromptText("why: it spends gems, real money");
@@ -319,7 +321,7 @@ final class InputInspector {
         never.setTooltip(new Tooltip("A run never presses it, and Discovery never tries it"));
         Runnable writeNever = () -> {
             if (!never.isSelected()) {
-                if (input.never() != null) set(constant, key, ScreenEdits.untried(input));
+                if (input.never() != null) edit(constant, key, InputExprs::untried);
                 return;
             }
             if (why.getText().isBlank()) {
@@ -328,7 +330,8 @@ final class InputInspector {
                 return;
             }
             if (!why.getText().strip().equals(input.never())) {
-                set(constant, key, ScreenEdits.untried(input).never(why.getText().strip()));
+                String said = why.getText().strip();
+                edit(constant, key, x -> InputExprs.never(x, said));
             }
         };
         never.setOnAction(e -> writeNever.run());
@@ -351,7 +354,7 @@ final class InputInspector {
         Runnable writeLock = () -> {
             String picture = proof.getValue() == null ? "" : proof.getValue().strip();
             if (!locked.isSelected()) {
-                if (lock[0] != null) set(constant, key, ScreenEdits.untried(input));
+                if (lock[0] != null) edit(constant, key, InputExprs::untried);
                 lock[0] = null;
                 return;
             }
@@ -362,7 +365,7 @@ final class InputInspector {
             }
             if (!picture.equals(lock[0])) {
                 lock[0] = picture;
-                set(constant, key, ScreenEdits.untried(input).locked(ScreenEdits.picture(services, picture)));
+                edit(constant, key, x -> InputExprs.locked(x, SdkExprs.picture(services, picture)));
             }
         };
         locked.setOnAction(e -> writeLock.run());
@@ -427,7 +430,7 @@ final class InputInspector {
         javafx.scene.control.Button add = action("＋ Look from a picture…", "Another look of " + button.label()
                 + ", and what it means: greyed out, with a badge, picked", () -> askLook(constant, key, button));
         CheckBox cycles = check("Cycles", MapGuide.CYCLES, button.cycles(),
-                on -> set(constant, key, ScreenEdits.cycles(button, on)));
+                on -> edit(constant, key, x -> InputExprs.cycles(x, on)));
         cycles.setDisable(looks.isEmpty() && !button.cycles());
         box.getChildren().add(new FlowPane(12, 6, add, cycles));
         return box;
@@ -1607,8 +1610,12 @@ final class InputInspector {
             panel.wrote(ScreenEdits.NOT_WRITTEN + key + " is no button: only a button has a gesture.");
             return;
         }
-        panel.wrote(PartEdits.set(services, constant, key,
-                was -> was instanceof Button button ? ScreenEdits.gestured(button, gesture, hold) : was));
+        edit(constant, key, x -> InputExprs.gestured(x, gesture, hold));
+    }
+
+    /** {@code constant}'s part {@code key} as {@code change} edits it as the bot wrote it: a group's in its group. */
+    private void edit(String constant, PartKey key, UnaryOperator<Expr<Input>> change) {
+        panel.wrote(PartEdits.edit(services, constant, key, Input.class, change));
     }
 
     private void strip(String constant, String field, Strip now) {

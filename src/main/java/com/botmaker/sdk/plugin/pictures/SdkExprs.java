@@ -10,6 +10,7 @@ import com.botmaker.sdk.api.screens.Input;
 import com.botmaker.sdk.api.screens.Order;
 import com.botmaker.sdk.api.screens.Pick;
 import com.botmaker.sdk.api.screens.Screen;
+import com.botmaker.sdk.api.text.Words;
 import com.botmaker.sdk.api.vision.ImageTemplate;
 import com.botmaker.sdk.internal.bot.BotConstants;
 import com.botmaker.sdk.internal.bot.BotConstants.InputName;
@@ -53,6 +54,21 @@ public final class SdkExprs {
         return input(services, name.screen(), name.field())
                 .or(() -> named(services, Input.class, "Groups." + name.screen() + "." + name.field()))
                 .orElseGet(() -> Expr.of(input));
+    }
+
+    /** {@code words} as the bot's {@code Texts} constant holding them; the words themselves when it has none. */
+    public static Expr<Words> text(StudioServices services, Words words) {
+        return services.constants(Words.class).stream()
+                .filter(expr -> expr.label().filter(l -> l.startsWith("Texts.")).isPresent() && holds(expr, words))
+                .findFirst().orElseGet(() -> Expr.of(words));
+    }
+
+    private static boolean holds(Expr<Words> expr, Words words) {
+        try {
+            return words.equals(expr.value());
+        } catch (Expr.Unreadable unread) {
+            return false;
+        }
     }
 
     /** The bot's element {@code name} as its constant {@code Elements.NAME}; empty when it has none. */

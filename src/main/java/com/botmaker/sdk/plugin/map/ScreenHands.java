@@ -6,13 +6,16 @@ package com.botmaker.sdk.plugin.map;
 import com.botmaker.plugin.api.StudioServices;
 import com.botmaker.plugin.api.source.PluginValues;
 import com.botmaker.plugin.api.source.PluginValues.MethodShape;
+import com.botmaker.plugin.api.value.Expr;
 import com.botmaker.plugin.toolkit.Modals;
 import com.botmaker.sdk.api.screens.Input;
 import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
+import com.botmaker.sdk.plugin.assist.InputExprs;
 import com.botmaker.sdk.plugin.assist.ScreenEdits;
 import com.botmaker.sdk.plugin.map.ScreenCards.Link;
 import com.botmaker.sdk.plugin.map.ScreenCards.Row;
+import com.botmaker.sdk.plugin.pictures.SdkExprs;
 import com.botmaker.sdk.plugin.screen.CaptureValue;
 import com.botmaker.sdk.plugin.types.ScreenTypes;
 import javafx.beans.property.SimpleBooleanProperty;
@@ -42,6 +45,7 @@ import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
+import java.util.function.UnaryOperator;
 
 /**
  * 🗺 Screens' hand tools: a ⋯ menu on each input row and one on the screen, setting by hand what the assistant's
@@ -75,33 +79,33 @@ final class ScreenHands {
         ToggleGroup did = new ToggleGroup();
         Menu result = new Menu("Result");
         result.getItems().addAll(
-                pick("Untried", did, !opens && !input.isTried() && !input.isLeaving(), () -> set(constant, field,
-                        ScreenEdits.untried(input))),
-                pick("Tried, opens nothing", did, !opens && input.isTried(), () -> set(constant, field,
-                        ScreenEdits.untried(input).tried())),
-                pick("Leaves for a screen reached otherwise", did, !opens && input.isLeaving(), () -> set(constant,
-                        field, ScreenEdits.untried(input).leaving())),
+                pick("Untried", did, !opens && !input.isTried() && !input.isLeaving(), () -> edit(constant, field,
+                        InputExprs::untried)),
+                pick("Tried, opens nothing", did, !opens && input.isTried(), () -> edit(constant, field,
+                        InputExprs::tried)),
+                pick("Leaves for a screen reached otherwise", did, !opens && input.isLeaving(), () -> edit(constant,
+                        field, InputExprs::leaving)),
                 pick("Opens a new screen…", did, opens, () -> newScreen(constant, field)),
                 item("Leads to a screen on the map…", () -> addWay(constant, field)));
         CheckMenuItem info = new CheckMenuItem("Information only");
         info.setSelected(input.isInfo());
-        info.setOnAction(e -> set(constant, field, ScreenEdits.info(input, info.isSelected())));
+        info.setOnAction(e -> edit(constant, field, x -> InputExprs.info(x, info.isSelected())));
         CheckMenuItem sometimes = new CheckMenuItem("Comes and goes");
         sometimes.setSelected(input.isOccasional());
-        sometimes.setOnAction(e -> set(constant, field, ScreenEdits.sometimes(input, sometimes.isSelected())));
+        sometimes.setOnAction(e -> edit(constant, field, x -> InputExprs.sometimes(x, sometimes.isSelected())));
         MenuItem never = item(input.never() == null ? "Never…" : "Not never", () -> {
-            if (input.never() != null) set(constant, field, ScreenEdits.untried(input));
+            if (input.never() != null) edit(constant, field, InputExprs::untried);
             else askText("Never clicked", "Why it is never clicked (it spends gems, real money)", "spends gems",
-                    why -> set(constant, field, ScreenEdits.untried(input).never(why)));
+                    why -> edit(constant, field, x -> InputExprs.never(x, why)));
         });
         MenuItem locked = item(input.locked() == null ? "Locked by…" : "Not locked", () -> {
-            if (input.locked() != null) set(constant, field, ScreenEdits.untried(input));
+            if (input.locked() != null) edit(constant, field, InputExprs::untried);
             else askPicture("Locked by", "The picture proving it locked (a padlock on it)",
-                    lock -> set(constant, field, ScreenEdits.untried(input)
-                            .locked(ScreenEdits.picture(services, lock))));
+                    lock -> edit(constant, field, x -> InputExprs.locked(x, SdkExprs.picture(services, lock))));
         });
         MenuItem back = item("Use as the way back", () -> done.accept(ScreenEdits.useAsBack(services, constant,
                 field)));
+        // The object path until part 2b: a field's removal also takes its picture out of strips, trees and areas.
         MenuItem remove = item("Remove from this screen", () -> done.accept(ScreenEdits.setInput(services, constant,
                 field, null)));
         MenuButton menu = new MenuButton("⋯");
@@ -422,8 +426,8 @@ final class ScreenHands {
 
     // --- pieces ---
 
-    private void set(String constant, String field, Input now) {
-        done.accept(ScreenEdits.setInput(services, constant, field, now));
+    private void edit(String constant, String field, UnaryOperator<Expr<Input>> change) {
+        done.accept(ScreenEdits.editInput(services, constant, field, change));
     }
 
     private void askText(String title, String prompt, String start, Consumer<String> answer) {

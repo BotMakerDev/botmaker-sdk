@@ -5,6 +5,8 @@ package com.botmaker.sdk.plugin.map;
 
 import com.botmaker.plugin.api.StudioServices;
 import com.botmaker.plugin.api.assist.AgentContext;
+import com.botmaker.plugin.api.value.Expr;
+import com.botmaker.plugin.api.value.Ref;
 import com.botmaker.plugin.toolkit.Modals;
 import com.botmaker.sdk.api.geometry.Size;
 import com.botmaker.sdk.api.input.Combo;
@@ -95,6 +97,8 @@ import java.util.stream.Stream;
  */
 final class ScreenPanel {
 
+    /** A hotkey of a key, as ＋ Hotkey… writes it. */
+    private static final Ref.Of1<Key, Hotkey> HOTKEY_OF = Hotkey::of;
     private static final double ROW_THUMB = 48;
     private static final double HEAD_THUMB = 60;
     /**
@@ -1010,8 +1014,8 @@ final class ScreenPanel {
                         say(ScreenEdits.NOT_WRITTEN + taken.get() + " is pressed by " + picked.label() + " already.");
                         return;
                     }
-                    wrote(ScreenEdits.setInput(services, constant, screen.fieldFor("key " + picked.label()),
-                            Hotkey.of(picked)));
+                    wrote(ScreenEdits.addInput(services, constant, screen.fieldFor("key " + picked.label()),
+                            Expr.call(HOTKEY_OF, Expr.of(picked))));
                 });
     }
 

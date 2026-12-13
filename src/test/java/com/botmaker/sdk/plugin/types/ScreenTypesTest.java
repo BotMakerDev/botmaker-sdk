@@ -32,7 +32,6 @@ import com.botmaker.sdk.api.screens.Readout;
 import com.botmaker.sdk.api.screens.Resend;
 import com.botmaker.sdk.api.screens.ScreenVariant;
 import com.botmaker.sdk.plugin.SdkPlugin;
-import com.botmaker.sdk.plugin.assist.ScreenEdits;
 import com.botmaker.sdk.api.screens.Scroll;
 import com.botmaker.sdk.api.screens.Screen;
 import com.botmaker.sdk.api.screens.Setup;
@@ -436,7 +435,6 @@ class ScreenTypesTest {
         Button card = Button.beside(picture("deck"), 1, 0).looks(List.of(Look.of(picture("deck_grey"),
                 State.DISABLED))).dragsOnto(picture("slot"));
         assertEquals(card, roundTrip(ScreenTypes.BUTTON_BESIDE_SHAPE, card), "no link lost to a spot");
-        assertNull(ScreenEdits.cycles(avatar, true).beside(), "a cycling button is pressed on its picture");
         assertEquals(Place.between(picture("header"), picture("footer")),
                 roundTrip(ScreenTypes.PLACE_BETWEEN_SHAPE, Place.between(picture("header"), picture("footer"))));
         assertEquals(Place.below(daily), roundTrip(ScreenTypes.PLACE_BELOW_WORDS_SHAPE, Place.below(daily)));

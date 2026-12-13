@@ -134,13 +134,9 @@ class MapToolsTest {
                 Pick.each(Order.NORTH)).from().pick());
     }
 
-    /** A button made to cycle, and a hotkey given another key, keep all else they were. */
+    /** A hotkey given another key keeps all else it was; a button's cycling is {@code InputExprsTest}'s. */
     @Test
-    void aButtonCyclesAndAHotkeyTakesAnotherKeyKeepingTheRest() {
-        Button buy = MapFixtures.click("buy").tried().repeated();
-        Button cycling = ScreenEdits.cycles(buy, true);
-        assertTrue(cycling.cycles());
-        assertEquals(buy, ScreenEdits.cycles(cycling, false));
+    void aHotkeyTakesAnotherKeyKeepingTheRest() {
         Hotkey q = Hotkey.of(Key.Q).info().never("spends gems");
         assertEquals(new Hotkey(Combo.of(Key.W), Traits.NONE.info().never("spends gems")),
                 q.combo(Combo.of(Key.W)));

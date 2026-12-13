@@ -19,6 +19,13 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **🗺's input edits keep the bot's own Java** (2026-12-13, plan `2026-12-13-plugin-expressions.md` phase 5, part 2a):
+  the input inspector, a row's ⋯ menu and edit_map's reset and way-back edits change only the calls they mean
+  (tried, never, locked, info, at times, when, gesture, drag, place, typing, cycling), through `InputExprs`, so the
+  input's other calls, constants and comments stay. A way back made from a field, a key or taken off is one edit of
+  the screen's fields and setup; ＋ Hotkey… declares `Hotkey.of(Key.X)`; a typed text names its `Texts` constant. The
+  object edits `ScreenEdits.cycles`, `gestured` and `typing` are gone; `setInput`/`setField` stay for edit_map's
+  set_input until phase 6.
 - **An input's edits by `Expr`, on the contract's own edits** (2026-12-13, plan `2026-12-13-plugin-expressions.md`
   phase 5): `plugin.assist.InputExprs` says tried, leaving, never, locked, info, at times, when, gesture, drag, place,
   typing (a button made a text field by the factory of the same finder, and back) and cycling as calls by method
