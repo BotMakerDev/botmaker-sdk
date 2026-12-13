@@ -19,6 +19,12 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **The 🗺 inspector and the slot editors edit what the bot wrote** (2026-12-13, plan
+  `2026-12-13-plugin-expressions.md` phase 4): a tree's scroll, a button's new look, a press's pick and a hotkey's
+  combo or sequence are written as calls (`Expr`), so only the call that changed is rewritten and the rest of the
+  field, its constants and its comments stay as written. `ScreenBook.edit` edits one screen field by field
+  (`ScreenFields`), `PartEdits.edit` one part of a screen or a group, and `SdkExprs` names a picture or a screen's
+  field as the bot's constant.
 - **A ranked step's way can be spent for the run** (`Do.spentIf(words)`): when the game shows these words after a way
   of `Do.pressFirst` was pressed, that way cannot be used now. It is skipped by every ranked press for the rest of the
   run, on any screen, and the next way of the order is taken. Google's two-step list offers SMS, but after too many

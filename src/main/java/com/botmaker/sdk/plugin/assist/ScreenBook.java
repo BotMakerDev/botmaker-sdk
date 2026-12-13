@@ -15,6 +15,7 @@ import com.botmaker.sdk.internal.screens.ScreenClassNames;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
 import com.botmaker.sdk.internal.vision.TemplateNames;
 import com.botmaker.sdk.internal.bot.ConstantNames;
+import com.botmaker.sdk.plugin.pictures.ScreenFields;
 import com.botmaker.sdk.plugin.pictures.ScreenMapRead;
 
 import java.util.ArrayList;
@@ -22,6 +23,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Function;
 import java.util.function.Supplier;
 import java.util.function.UnaryOperator;
 
@@ -88,6 +90,48 @@ final class ScreenBook {
         // Named for Studio's ↶; a drag or a new screen around it is one step under its own name instead.
         return step(services, "Edit " + now.get().name(),
                 () -> ScreenMapRead.write(values, constant, now.get(), next));
+    }
+
+    /**
+     * {@code constant}'s class edited field by field by {@code change}, as the bot wrote it (2026-12-13): only what it
+     * changes is rewritten, every other call, constant and comment kept. {@code change} answers why not, or empty to
+     * write what it queued, one step of Studio's undo. Empty when written, else why not.
+     */
+    static Optional<String> edit(StudioServices services, String constant,
+                                 Function<ScreenFields, Optional<String>> change) {
+        PluginValues values = services.pluginValues();
+        Optional<MapScreen> now = values == null ? Optional.empty() : read(services).screen(constant)
+                .filter(s -> ScreenMapRead.setup(values, constant).isPresent());
+        if (now.isEmpty()) return Optional.of(HOLDER + "." + constant + " is gone or written by hand, so it is left as it is.");
+        ScreenFields fields = new ScreenFields(values, constant);
+        Optional<String> refused = change.apply(fields);
+        if (refused.isPresent() || fields.unchanged()) return refused;
+        return step(services, "Edit " + now.get().name(), fields::write);
+    }
+
+    /**
+     * Each screen of {@code changes} edited as {@link #edit} does, all sent together as one step named {@code label}:
+     * one refused leaves the map as it was and is the answer.
+     */
+    static Optional<String> editAll(StudioServices services, String label,
+                                    Map<String, Function<ScreenFields, Optional<String>>> changes) {
+        PluginValues values = services.pluginValues();
+        if (values == null) return Optional.of("Studio has no source tree open.");
+        List<ScreenFields> edits = new ArrayList<>();
+        for (Map.Entry<String, Function<ScreenFields, Optional<String>>> e : changes.entrySet()) {
+            ScreenFields fields = new ScreenFields(values, e.getKey());
+            Optional<String> refused = e.getValue().apply(fields);
+            if (refused.isPresent()) return refused;
+            if (!fields.unchanged()) edits.add(fields);
+        }
+        if (edits.isEmpty()) return Optional.empty();
+        return together(services, label, () -> {
+            for (ScreenFields fields : edits) {
+                Optional<String> refused = fields.write();
+                if (refused.isPresent()) return refused;
+            }
+            return Optional.empty();
+        });
     }
 
     /**

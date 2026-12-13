@@ -4,8 +4,12 @@
 package com.botmaker.sdk.plugin.assist;
 
 import com.botmaker.plugin.api.StudioServices;
+import com.botmaker.plugin.api.slot.ValueContext;
 import com.botmaker.plugin.api.source.PluginValues;
+import com.botmaker.plugin.api.source.PluginValues.Member;
+import com.botmaker.plugin.api.value.Expr;
 import com.botmaker.sdk.api.screens.Input;
+import com.botmaker.sdk.internal.bot.SdkValues;
 import com.botmaker.sdk.internal.screens.PartKey;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
 
@@ -55,7 +59,62 @@ public final class PartEdits {
         };
     }
 
-    /** Why the inspector only reads {@code key}: a group's part written by hand, or no source tree; empty when written. */
+    /**
+     * {@code constant}'s part {@code key}, a {@code type}, as {@code change} edits it as the bot wrote it (2026-12-13):
+     * only the calls it changes are rewritten, every other call, constant and comment kept. A screen's own part is
+     * written into its screen, a group's into its group, as {@link #set} does. The answer says what was written, or
+     * {@link ScreenEdits#NOT_WRITTEN} and why not. A change that cannot edit what it is given throws {@link Refused}.
+     */
+    public static <T extends Input> String edit(StudioServices services, String constant, PartKey key, Class<T> type,
+                                                UnaryOperator<Expr<T>> change) {
+        String none = constant + " shows no " + type.getSimpleName() + " " + key + " the map reads.";
+        return switch (key) {
+            case PartKey.Own own -> said(ScreenBook.edit(services, constant, fields -> {
+                Optional<Expr<T>> was = fields.field(own.field(), type);
+                if (was.isEmpty()) return Optional.of(none);
+                try {
+                    fields.set(own.field(), change.apply(was.get()));
+                    return Optional.empty();
+                } catch (Refused refused) {
+                    return Optional.of(refused.getMessage());
+                }
+            }), key);
+            case PartKey.OfGroup part -> {
+                PluginValues values = services.pluginValues();
+                Optional<String> byHand = byHand(values, key);
+                if (byHand.isPresent()) yield ScreenEdits.NOT_WRITTEN + byHand.get();
+                yield said(ScreenBook.step(services, "Edit " + key, () -> values
+                        .open(SdkValues.GROUPS, Member.of(part.constant(), part.field()))
+                        .flatMap(ctx -> expression(ctx, type).map(was -> {
+                            try {
+                                return ctx.set(change.apply(was));
+                            } catch (Refused refused) {
+                                return Optional.of(refused.getMessage());
+                            }
+                        }))
+                        .orElse(Optional.of(none))), key);
+            }
+        };
+    }
+
+    /** Thrown by an edit's change that cannot edit the part as written, saying why; nothing is written. */
+    public static final class Refused extends RuntimeException {
+        public Refused(String why) {
+            super(why, null, false, false);
+        }
+    }
+
+    /** {@code ctx}'s expression as a {@code type}; empty when it is another or the host reads none. */
+    private static <T> Optional<Expr<T>> expression(ValueContext ctx, Class<T> type) {
+        try {
+            Expr<T> expr = ctx.expression(type);
+            return type.isAssignableFrom(expr.type()) ? Optional.of(expr) : Optional.empty();
+        } catch (RuntimeException unread) {
+            return Optional.empty();
+        }
+    }
+
+    /** Why the inspector only reads {@code key}:a group's part written by hand, or no source tree; empty when written. */
     public static Optional<String> byHand(PluginValues values, PartKey key) {
         if (!(key instanceof PartKey.OfGroup part)) return Optional.empty();
         if (values == null) return Optional.of("Studio has no source tree open.");

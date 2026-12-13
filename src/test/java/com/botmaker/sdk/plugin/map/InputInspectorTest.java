@@ -3,6 +3,11 @@
 
 package com.botmaker.sdk.plugin.map;
 
+import com.botmaker.java.grammar.BotNames;
+import com.botmaker.java.grammar.JavaValue;
+import com.botmaker.java.grammar.SourceNode;
+import com.botmaker.java.grammar.ValueGrammar;
+import com.botmaker.plugin.api.value.Expr;
 import com.botmaker.sdk.api.input.Combo;
 import com.botmaker.sdk.api.input.Key;
 import com.botmaker.sdk.api.screens.Area;
@@ -24,9 +29,11 @@ import com.botmaker.sdk.api.vision.ImageTemplate;
 import com.botmaker.sdk.internal.params.RecordPartTest;
 import com.botmaker.sdk.internal.screens.MapFixtures;
 import com.botmaker.sdk.internal.screens.MapScreen;
+import com.botmaker.sdk.plugin.assist.PartEdits;
 import com.botmaker.sdk.plugin.map.InputInspector.Result;
 import com.botmaker.sdk.plugin.map.InputInspector.ScrollKind;
 import com.botmaker.sdk.plugin.map.InputInspector.TreeScroll;
+import org.eclipse.jdt.core.dom.QualifiedName;
 import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
@@ -36,6 +43,7 @@ import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** What the picked input's editors write, as plain values. */
@@ -189,5 +197,30 @@ class InputInspectorTest {
         assertEquals(List.of(Key.CTRL, Key.W), InputInspector.retyped(List.of(Key.CTRL, Key.S), Key.W, ctrl));
         assertEquals(ctrl, InputInspector.retyped(ctrl, Key.CTRL, List.of()), "a modifier alone is its key");
         assertEquals(List.of(Key.Q), InputInspector.retyped(List.of(), Key.Q, List.of()));
+    }
+
+    /** A new look never writes over looks the bot wrote as something other than {@code List.of(Look.of…)}. */
+    @Test
+    void aNewLookNeverWritesOverLooksWrittenByHand() {
+        ImageTemplate ok = new ImageTemplate("images/ok.png");
+        BotNames names = new BotNames() {
+            @Override
+            public Optional<Object> named(QualifiedName written) {
+                return written.getFullyQualifiedName().equals("Pictures.OK") ? Optional.of(ok) : Optional.empty();
+            }
+
+            @Override
+            public Optional<JavaValue> spell(Object value) {
+                return ok.equals(value) ? JavaValue.parse("Pictures.OK") : Optional.empty();
+            }
+        };
+        String screens = "com.botmaker.sdk.api.screens.";
+        String written = screens + "Button.of(Pictures.OK).looks(java.util.List.copyOf(java.util.List.of(" + screens
+                + "Look.of(Pictures.OK, " + screens + "State.DISABLED))))";
+        Expr<Button> was = ValueGrammar.of(List.of(), List.of())
+                .expression(Button.class, SourceNode.parse(written).orElseThrow(), names).orElseThrow();
+        Expr<Look> look = Expr.call(Look::of, Expr.of(ok), Expr.of(State.SELECTED));
+
+        assertThrows(PartEdits.Refused.class, () -> InputInspector.withLook(was, look));
     }
 }

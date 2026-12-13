@@ -6,6 +6,8 @@ package com.botmaker.sdk.plugin.map;
 import com.botmaker.bot.chains.Chains;
 import com.botmaker.plugin.api.StudioServices;
 import com.botmaker.plugin.api.assist.AgentContext;
+import com.botmaker.plugin.api.value.Expr;
+import com.botmaker.plugin.api.value.Ref;
 import com.botmaker.plugin.toolkit.Modals;
 import com.botmaker.sdk.api.geometry.Size;
 import com.botmaker.sdk.api.input.Combo;
@@ -45,6 +47,7 @@ import com.botmaker.sdk.plugin.assist.ScreenEdits;
 import com.botmaker.sdk.plugin.assist.Verdicts;
 import com.botmaker.sdk.plugin.map.MapGuide.Part;
 import com.botmaker.sdk.plugin.map.ScreenCards.Row;
+import com.botmaker.sdk.plugin.pictures.SdkExprs;
 import com.botmaker.sdk.plugin.types.ScreenTypes;
 import javafx.collections.FXCollections;
 import javafx.geometry.Pos;
@@ -450,7 +453,8 @@ final class InputInspector {
                 return;
             }
             if (!declared(state.getValue())) return;
-            set(constant, key, LinkEdits.withLook(button, Look.of(ScreenEdits.picture(services, id), state.getValue())));
+            Expr<Look> look = Expr.call(Look::of, SdkExprs.picture(services, id), Expr.of(state.getValue()));
+            panel.wrote(PartEdits.edit(services, constant, key, Button.class, was -> withLook(was, look)));
         });
     }
 
@@ -1416,9 +1420,82 @@ final class InputInspector {
                 panel.wrote(ScreenEdits.NOT_WRITTEN + "the wheel turns by some notches: give them.");
                 return;
             }
-            tree(constant, field, scrolled(tree, kind.getValue(), notches.getValue()));
+            TreeScroll by = kind.getValue();
+            int notched = notches.getValue();
+            panel.wrote(PartEdits.edit(services, constant, PartKey.own(field), Tree.class,
+                    was -> scrolled(was, by, notched)));
         });
         return new VBox(6, line(new Label("By"), kind), wheel, set);
+    }
+
+    /**
+     * {@code tree} as the bot wrote it, scrolled as its editor sets it: its {@code dragged()} and {@code wheel(…)} calls
+     * taken off and the one {@code kind} names put last, every other call kept as written.
+     */
+    static Expr<Tree> scrolled(Expr<Tree> tree, TreeScroll kind, int notches) {
+        Expr<Tree> plain = tree.remove(Tree::dragged).remove(WHEEL);
+        return switch (kind == null ? TreeScroll.NONE : kind) {
+            case DRAG -> plain.add(Tree::dragged);
+            case WHEEL -> plain.add(WHEEL, Expr.of(notches));
+            case NONE -> plain;
+        };
+    }
+
+    /**
+     * {@code button} as the bot wrote it, {@code look} put in place of its look of the same picture or added last; the
+     * other looks kept as written. Throws {@link PartEdits.Refused} when its looks are not a {@code List.of} of
+     * {@code Look.of} calls, which a new list would write over.
+     */
+    static Expr<Button> withLook(Expr<Button> button, Expr<Look> look) {
+        List<Expr<? extends Look>> looks = new ArrayList<>();
+        Optional<Expr<List<Look>>> had = button.arg(LOOKS);
+        List<Expr<?>> elements = had.map(Expr::elements).orElse(List.of());
+        // A list not written as List.of(…) (a constant, List.copyOf) has no elements to keep: never written over.
+        if (had.isPresent() && elements.isEmpty() && !emptyList(had.get())) {
+            throw new PartEdits.Refused("its looks are written by hand: change them in the Java.");
+        }
+        for (Expr<?> held : elements) {
+            if (!Look.class.isAssignableFrom(held.type())) {
+                throw new PartEdits.Refused("one of its looks is not a Look.of(…): change them in the Java.");
+            }
+            looks.add(asLook(held));
+        }
+        String picture = pictureOf(look);
+        int at = -1;
+        for (int i = 0; i < looks.size() && picture != null && at < 0; i++) {
+            if (picture.equals(pictureOf(looks.get(i)))) at = i;
+        }
+        if (at >= 0) looks.set(at, look);
+        else looks.add(look);
+        Expr<List<Look>> written = Expr.list(looks);
+        return button.has(LOOKS) ? button.set(LOOKS, written) : button.add(LOOKS, written);
+    }
+
+    /** {@code Tree.wheel(int)} and {@code Button.looks(List)}, each named apart from its accessor of the same name. */
+    private static final Ref.Of2<Tree, Integer, Tree> WHEEL = Tree::wheel;
+    private static final Ref.Of2<Button, List<Look>, Button> LOOKS = Button::looks;
+
+    /** Whether {@code list} reads as an empty list: {@code List.of()}. */
+    private static boolean emptyList(Expr<List<Look>> list) {
+        try {
+            return list.value().isEmpty();
+        } catch (Expr.Unreadable | NullPointerException unread) {
+            return false;
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Expr<? extends Look> asLook(Expr<?> element) {
+        return (Expr<? extends Look>) element;
+    }
+
+    /** The id of the picture {@code look} shows; null when it names one the host does not read. */
+    private static String pictureOf(Expr<? extends Look> look) {
+        try {
+            return look.value().picture().id();
+        } catch (Expr.Unreadable | NullPointerException unread) {
+            return null;
+        }
     }
 
     /** {@code tree} scrolled as its editor sets it: {@code notches} only by the wheel. */

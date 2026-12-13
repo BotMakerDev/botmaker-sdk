@@ -4,6 +4,7 @@
 package com.botmaker.sdk.plugin.editors;
 
 import com.botmaker.plugin.api.slot.ValueContext;
+import com.botmaker.plugin.api.value.Expr;
 import com.botmaker.plugin.toolkit.Modals;
 import com.botmaker.plugin.toolkit.Pills;
 import com.botmaker.plugin.toolkit.Slots;
@@ -243,10 +244,26 @@ public final class InputEditors {
     public static Node combo(ValueContext ctx) {
         Button[] pill = new Button[1];
         pill[0] = Pills.button(comboPill(ctx), () -> chooseCombo(ctx, ctx.value(Combo.class).orElse(null), combo -> {
-            ctx.set(combo);
+            ctx.set(written(combo));
             pill[0].setText(combo.toString());
         }));
         return pill[0];
+    }
+
+    /**
+     * {@code combo} as the calls that build it, {@code Combo.of(Key.CTRL, Key.S).held(…)}: a combo is built by its
+     * calls, so the host writes it from them (2026-12-13).
+     */
+    static Expr<Combo> written(Combo combo) {
+        Expr<Combo> keys = Expr.call(Combo::of, combo.keys().stream().map(Expr::of).toList());
+        return combo.hold().isZero() ? keys : keys.add(Combo::held, Expr.of(combo.hold()));
+    }
+
+    /** {@code sequence} as the calls that build it, {@code KeySequence.of(KeySequence.step(…), …)}. */
+    static Expr<KeySequence> written(KeySequence sequence) {
+        return Expr.call(KeySequence::of, sequence.steps().stream()
+                .map(step -> Expr.call(KeySequence::step, written(step.combo()), Expr.of(step.after())))
+                .toList());
     }
 
     /**
@@ -323,7 +340,7 @@ public final class InputEditors {
             Modals.form(ctx, "Choose a key sequence", body, () -> {
                 if (steps[0].isEmpty()) return;
                 KeySequence sequence = new KeySequence(steps[0]);
-                ctx.set(sequence);
+                ctx.set(written(sequence));
                 pill[0].setText(sequence.toString());
             });
         });
