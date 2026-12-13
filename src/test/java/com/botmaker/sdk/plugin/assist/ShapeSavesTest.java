@@ -9,6 +9,7 @@ import com.botmaker.sdk.api.screens.Element;
 import com.botmaker.sdk.api.screens.Setup;
 import com.botmaker.sdk.api.text.Words;
 import com.botmaker.sdk.internal.screens.MapScreen;
+import com.botmaker.sdk.plugin.types.ScreenTypes;
 import com.botmaker.sdk.plugin.assist.ShapeSaves.Parsed;
 import com.botmaker.sdk.plugin.assist.ShapeSaves.Planned;
 import com.botmaker.shared.emulator.tree.Trait;
@@ -61,6 +62,13 @@ class ShapeSavesTest {
             </hierarchy>
             """);
 
+    /** {@link ShapeSaves#plan}, each accessor as a host finds it in a bot that declares the record. */
+    private static Planned plan(UiTree tree, UiNode row, ShapeSaves.Spec spec, Map<String, Element> elements,
+                                List<RecordOf> records) {
+        return ShapeSaves.plan(tree, row, spec, elements, records,
+                (shape, component) -> ScreenTypes.component("Shapes." + shape + "::" + component.name()));
+    }
+
     private static UiNode rowOf(UiTree tree, String said) {
         UiNode shown = tree.all().stream().filter(n -> n.text().equals(said)).findFirst().orElseThrow();
         UiNode parent = tree.parentOf(shown);
@@ -92,7 +100,7 @@ class ShapeSavesTest {
 
     @Test
     void aRowsClueHoldsAPartSomeOfItsCopiesLack() {
-        Planned planned = ShapeSaves.plan(SEE_ALL, rowOf(SEE_ALL, "Brave"),
+        Planned planned = plan(SEE_ALL, rowOf(SEE_ALL, "Brave"),
                 spec("{\"shape\": \"RecentApp\", \"fields\": {\"name\": \"Brave\", \"lastOpened\": \"3 min. ago\"}}"),
                 Map.of(), List.of());
 
@@ -103,7 +111,7 @@ class ShapeSavesTest {
 
     @Test
     void aFlatShapeIsDeclaredAndFoundByItsIdNeverItsWords() {
-        Planned planned = ShapeSaves.plan(BADGES, rowOf(BADGES, "Brave"),
+        Planned planned = plan(BADGES, rowOf(BADGES, "Brave"),
                 spec("{\"shape\": \"RecentApp\", \"fields\": {\"name\": \"Brave\"}}"), Map.of(), List.of());
 
         assertNull(planned.refusal(), planned.refusal());
@@ -119,7 +127,7 @@ class ShapeSavesTest {
 
     @Test
     void aShapeInsideARowIsDeclaredBeforeTheOneHoldingIt() {
-        Planned planned = ShapeSaves.plan(BADGES, rowOf(BADGES, "Brave"), spec("""
+        Planned planned = plan(BADGES, rowOf(BADGES, "Brave"), spec("""
                 {"shape": "Tagged", "fields": {"name": "Brave",
                   "badges": {"each": "New", "shape": "Badge", "fields": {"label": "New"}}}}"""), Map.of(), List.of());
 
@@ -156,7 +164,7 @@ class ShapeSavesTest {
                   </node>
                 </hierarchy>
                 """);
-        Planned planned = ShapeSaves.plan(tree, rowOf(tree, "Brave"), spec("""
+        Planned planned = plan(tree, rowOf(tree, "Brave"), spec("""
                 {"shape": "Tagged", "fields": {"name": "Brave", "badges": {"each": "New", "shape": "Badge",
                   "fields": {"label": "New", "count": "3"}}}}"""), Map.of(), List.of());
 
@@ -181,7 +189,7 @@ class ShapeSavesTest {
                   </node>
                 </hierarchy>
                 """);
-        Planned planned = ShapeSaves.plan(tree, rowOf(tree, "Brave"),
+        Planned planned = plan(tree, rowOf(tree, "Brave"),
                 spec("{\"shape\": \"RecentApp\", \"fields\": {\"name\": \"Brave\"}}"), Map.of(), List.of());
 
         assertNull(planned.refusal(), planned.refusal());
@@ -193,7 +201,7 @@ class ShapeSavesTest {
     void aRecordHoldingTheComponentsIsReusedAndTheBotsConstantKept() {
         RecordOf held = RecordOf.of("RecentApp", List.of(Component.of("name", String.class),
                 Component.of("opened", String.class)));
-        Planned planned = ShapeSaves.plan(BADGES, rowOf(BADGES, "Brave"),
+        Planned planned = plan(BADGES, rowOf(BADGES, "Brave"),
                 spec("{\"shape\": \"RecentApp\", \"fields\": {\"name\": \"Brave\"}}"),
                 Map.of("TITLE", Element.byId("title")), List.of(held));
 
@@ -205,7 +213,7 @@ class ShapeSavesTest {
 
     @Test
     void aRecordOfOtherComponentsIsRefused() {
-        Planned planned = ShapeSaves.plan(BADGES, rowOf(BADGES, "Brave"),
+        Planned planned = plan(BADGES, rowOf(BADGES, "Brave"),
                 spec("{\"shape\": \"RecentApp\", \"fields\": {\"name\": \"Brave\"}}"), Map.of(),
                 List.of(RecordOf.of("RecentApp", List.of(Component.of("title", String.class)))));
 
@@ -216,7 +224,7 @@ class ShapeSavesTest {
 
     @Test
     void rowsToldApartByWordsAloneAreRefused() {
-        Planned planned = ShapeSaves.plan(WORDS_ONLY, rowOf(WORDS_ONLY, "Brave"),
+        Planned planned = plan(WORDS_ONLY, rowOf(WORDS_ONLY, "Brave"),
                 spec("{\"shape\": \"RecentApp\", \"fields\": {\"name\": \"Brave\"}}"), Map.of(), List.of());
 
         assertNotNull(planned.refusal());
@@ -225,7 +233,7 @@ class ShapeSavesTest {
 
     @Test
     void wordsTheRowDoesNotShowAreRefused() {
-        Planned planned = ShapeSaves.plan(BADGES, rowOf(BADGES, "Brave"),
+        Planned planned = plan(BADGES, rowOf(BADGES, "Brave"),
                 spec("{\"shape\": \"RecentApp\", \"fields\": {\"name\": \"Firefox\"}}"), Map.of(), List.of());
 
         assertTrue(planned.refusal().contains("nothing in the row picked shows \"Firefox\""), planned.refusal());
@@ -245,7 +253,7 @@ class ShapeSavesTest {
 
     /** A Settings screen reading {@link #BADGES}' rows as recent apps by their names. */
     static MapScreen readingRecentApps() {
-        Planned planned = ShapeSaves.plan(BADGES, rowOf(BADGES, "Brave"),
+        Planned planned = plan(BADGES, rowOf(BADGES, "Brave"),
                 spec("{\"shape\": \"RecentApp\", \"fields\": {\"name\": \"Brave\"}}"), Map.of(), List.of());
         return MapScreen.of(Setup.named("Settings")).withReadout("recentAppRows", planned.readout());
     }

@@ -19,6 +19,13 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **Agent text is resolved once, at the tool's edge** (2026-12-14, plan `2026-12-13-plugin-expressions.md` phase 8b
+  part 2): a fact, condition, row field or parameter an edit names is found by the host (`SdkExprs.fact`,
+  `SdkExprs.reference`), and what a write declared comes back from the host (`services.parameter`, `component`):
+  no `::` split and no name rebuilt in `plugin/`, and the SDK no longer qualifies its own account types. `edit_goals
+  keep` names the kept fact by `group` and `name`; `way_pick` refuses a parameter the bot lacks instead of adding
+  one; the Goals window's fact pick holds the parameters themselves. `save_element shape` plans twice: once to know
+  what to declare, then with each accessor the host finds.
 - **Goals and presses keep the bot's Java** (2026-12-14, plan `2026-12-13-plugin-expressions.md` phase 8b):
   `edit_goals` writes a sign-in, a two-way test, a row test and a keep by `Expr`, the parameter, row field and facts the
   bot's own (`Need.when(Progress::x).isUnset()` by `Expr.then`); `edit_plan`'s press edits the action as written, a

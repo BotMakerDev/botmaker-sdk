@@ -7,6 +7,8 @@ import com.botmaker.plugin.api.StudioServices;
 import com.botmaker.plugin.api.source.ManagedValue;
 import com.botmaker.plugin.api.source.PluginValues;
 import com.botmaker.plugin.api.source.PluginValues.Member;
+import com.botmaker.plugin.api.source.RunParameter;
+import com.botmaker.bot.params.Params;
 import com.botmaker.plugin.api.value.Expr;
 import com.botmaker.sdk.api.plan.Goal;
 import com.botmaker.sdk.api.screens.Do;
@@ -122,6 +124,63 @@ public final class SdkExprs {
             default -> pick.order() == Order.NORTH ? Expr.call(Pick::first)
                     : Expr.call(Pick::first, Expr.of(pick.order()));
         };
+    }
+
+    /**
+     * The bot's method {@code typed} names, {@code Progress::gold}, as a reference of {@code type} the host found
+     * ({@link StudioServices#reference}), the SDK's own {@code Account::login} too. Empty when blank or nothing fits.
+     */
+    public static <F> Optional<Expr<F>> reference(StudioServices services, Class<F> type, String typed) {
+        if (services == null || typed == null || typed.isBlank()) return Optional.empty();
+        return services.reference(type, typed.strip());
+    }
+
+    /**
+     * A during-a-run parameter or fact the user typed ({@code Progress::gold}), found once by the host: the
+     * expression it is written as, what the host knows of it (its type, value and age) and, for an edit still made of
+     * values, the value it is read as. Nothing after it reads the typed text again.
+     */
+    public record Fact(Expr<Object> expr, RunParameter parameter, Params.Of<?, ?> held) {
+
+        /** Its type as the bot declares it, {@code int}. */
+        public String type() {
+            return parameter.type();
+        }
+
+        /** Whether it is the same parameter as {@code other}. */
+        public boolean same(Fact other) {
+            return other != null && expr.equals(other.expr);
+        }
+    }
+
+    /**
+     * The during-a-run parameter or fact {@code typed} names, as {@link Fact}; empty when blank, no method of the bot's,
+     * or one that does not change during a run.
+     */
+    public static Optional<Fact> fact(StudioServices services, String typed) {
+        Optional<Expr<Params.Of>> named = reference(services, Params.Of.class, typed);
+        if (named.isEmpty() || services.pluginValues() == null) return Optional.empty();
+        Optional<Params.Of<?, ?>> held = value(named.get()).map(of -> (Params.Of<?, ?>) of);
+        return services.pluginValues().runParameter(named.get())
+                .flatMap(parameter -> services.parameter(Object.class, parameter)
+                        .map(expr -> new Fact(expr, parameter, held.orElse(null))));
+    }
+
+    /** {@code expr}'s value as the host reads it; empty when it cannot be read. */
+    public static <F> Optional<F> value(Expr<F> expr) {
+        try {
+            return Optional.ofNullable(expr.value());
+        } catch (Expr.Unreadable unread) {
+            return Optional.empty();
+        }
+    }
+
+    /**
+     * {@link #reference}'s value as the host reads it, for an edit still made of values (a readout, a way's pick);
+     * empty when nothing fits.
+     */
+    public static <F> Optional<F> referred(StudioServices services, Class<F> type, String typed) {
+        return reference(services, type, typed).flatMap(SdkExprs::value);
     }
 
     /** The constant of {@code set} whose value is {@code value}, as the bot names it. */

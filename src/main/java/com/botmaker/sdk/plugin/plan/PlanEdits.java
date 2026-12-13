@@ -414,10 +414,9 @@ public final class PlanEdits {
 
     /**
      * The constant a goal from {@link #fromNeed} is named: {@code GOLD_AT_LEAST_100}, {@code GUILD_JOINED},
-     * {@code NOT_GUILD_JOINED}; never one of {@code taken}.
+     * {@code NOT_GUILD_JOINED}; never one of {@code taken}. {@code method} is the fact's own name, {@code gold}.
      */
-    public static String goalName(String fact, Shortcut shortcut, Object limit, Set<String> taken) {
-        String method = fact.substring(fact.indexOf("::") + 2);
+    public static String goalName(String method, Shortcut shortcut, Object limit, Set<String> taken) {
         String base = snake(method);
         if (shortcut == Shortcut.NOT) base = "NOT_" + base;
         else if (shortcut.takesLimit()) {

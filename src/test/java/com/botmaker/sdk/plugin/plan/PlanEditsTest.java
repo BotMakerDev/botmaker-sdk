@@ -214,10 +214,10 @@ class PlanEditsTest {
         assertEquals("Goal.of(Need.equalTo(Progress::rank, \"gold\"))",
                 java(PlanEdits.fromNeed(fact("rank"), Shortcut.EQUAL_TO, "gold"), null));
 
-        assertEquals("GOLD_AT_LEAST_100", PlanEdits.goalName("Progress::gold", Shortcut.AT_LEAST, 100, Set.of()));
-        assertEquals("GOLD_AT_LEAST_MINUS_5", PlanEdits.goalName("Progress::gold", Shortcut.AT_LEAST, -5, Set.of()));
-        assertEquals("GUILD_JOINED",PlanEdits.goalName("Progress::guildJoined", Shortcut.IS, null, Set.of()));
-        assertEquals("NOT_GUILD_JOINED_2", PlanEdits.goalName("Progress::guildJoined", Shortcut.NOT, null,
+        assertEquals("GOLD_AT_LEAST_100", PlanEdits.goalName("gold", Shortcut.AT_LEAST, 100, Set.of()));
+        assertEquals("GOLD_AT_LEAST_MINUS_5", PlanEdits.goalName("gold", Shortcut.AT_LEAST, -5, Set.of()));
+        assertEquals("GUILD_JOINED", PlanEdits.goalName("guildJoined", Shortcut.IS, null, Set.of()));
+        assertEquals("NOT_GUILD_JOINED_2", PlanEdits.goalName("guildJoined", Shortcut.NOT, null,
                 Set.of("NOT_GUILD_JOINED")));
 
         assertEquals(List.of(Shortcut.IS, Shortcut.NOT), PlanEdits.shortcuts("boolean"));

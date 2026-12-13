@@ -73,6 +73,7 @@ import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.stream.IntStream;
 
 /**
  * 🎯 Goals (2026-11-06, layout A): the goals of a plan, each a card listing the actions that serve it in the order
@@ -105,7 +106,7 @@ public final class GoalsView {
     private final ChoiceBox<String> plans = new ChoiceBox<>();
     private final VBox cards = new VBox();
     private final VBox tiers = new VBox();
-    private final ChoiceBox<String> factPick = new ChoiceBox<>();
+    private final ChoiceBox<RunParameter> factPick = new ChoiceBox<>();
     private final ChoiceBox<PlanEdits.Shortcut> needPick = new ChoiceBox<>();
     private final TextField limitText = new TextField();
     private final TextField planName = new TextField();
@@ -292,7 +293,7 @@ public final class GoalsView {
         view = read.view();
         cards.getChildren().clear();
         rows.clear();
-        offer(factPick, read.facts().stream().map(GoalsView::factName).toList(), false);
+        offerFacts(read.facts());
         offer(planGoal, read.readGoals(), true);
         addPlan.setDisable(read.planWaits() != null);
         addPlanTip.setText(read.planWaits() != null ? read.planWaits() : PlanEdits.PLAN_HELP);
@@ -417,10 +418,21 @@ public final class GoalsView {
                 return null;
             }
         });
+        factPick.setConverter(new StringConverter<>() {
+            @Override
+            public String toString(RunParameter fact) {
+                return fact == null ? "" : fact.group() + " › " + fact.name();
+            }
+
+            @Override
+            public RunParameter fromString(String text) {
+                return null;
+            }
+        });
         limitText.setPromptText("limit");
         limitText.setPrefColumnCount(6);
         factPick.setOnAction(e -> {
-            RunParameter picked = pickedFact().orElse(null);
+            RunParameter picked = factPick.getValue();
             needPick.getItems().setAll(picked == null ? List.of() : PlanEdits.shortcuts(picked.type()));
             if (!needPick.getItems().isEmpty()) needPick.setValue(needPick.getItems().getFirst());
         });
@@ -455,7 +467,7 @@ public final class GoalsView {
 
     /** {@code + Goal}: the fact, the {@code Need} shortcut its type takes and a limit, named after them. */
     private void addGoal() {
-        RunParameter picked = pickedFact().orElse(null);
+        RunParameter picked = factPick.getValue();
         PlanEdits.Shortcut need = needPick.getValue();
         if (picked == null || need == null) {
             refuse(ScreenEdits.NOT_WRITTEN + "pick a fact and what it needs.");
@@ -467,25 +479,32 @@ public final class GoalsView {
             refuse(ScreenEdits.NOT_WRITTEN + "\"" + limitText.getText() + "\" is no " + picked.type() + ".");
             return;
         }
-        String reference = picked.group() + "::" + picked.name();
         Object value = bound.orElse(null);
-        String name = PlanEdits.goalName(reference, need, value, Set.copyOf(last.goals()));
+        String name = PlanEdits.goalName(picked.name(), need, value, Set.copyOf(last.goals()));
         Optional<Expr<Object>> fact = services.parameter(Object.class, picked);
         if (fact.isEmpty()) {
-            refuse(ScreenEdits.NOT_WRITTEN + reference + " is no fact of the bot now.");
+            refuse(ScreenEdits.NOT_WRITTEN + factPick.getConverter().toString(picked) + " is no fact of the bot now.");
             return;
         }
         shown(PlanWrites.addGoal(services, name, PlanEdits.fromNeed(fact.get(), need, value)));
     }
 
-    /** The fact picked, {@code Progress::gold}, as the last read found it. */
-    private Optional<RunParameter> pickedFact() {
-        String picked = factPick.getValue();
-        return last.facts().stream().filter(fact -> factName(fact).equals(picked)).findFirst();
+    /**
+     * {@code facts} offered in the fact pick, the one picked kept across a read that changed its value: a parameter is
+     * the same one by its group and name, what the host lists it by.
+     */
+    private void offerFacts(List<RunParameter> facts) {
+        // A run's reading changes a fact's value, not which facts there are: the pick and its need stay as they were.
+        if (facts.size() == factPick.getItems().size() && IntStream.range(0, facts.size())
+                .allMatch(i -> sameFact(facts.get(i), factPick.getItems().get(i)))) return;
+        RunParameter was = factPick.getValue();
+        factPick.getItems().setAll(facts);
+        if (was == null) return;
+        facts.stream().filter(fact -> sameFact(fact, was)).findFirst().ifPresent(factPick::setValue);
     }
 
-    private static String factName(RunParameter fact) {
-        return fact.group() + "::" + fact.name();
+    private static boolean sameFact(RunParameter one, RunParameter other) {
+        return one.group().equals(other.group()) && one.name().equals(other.name());
     }
 
     /** {@code + Plan}: a name and the goal of its one tier; the new plan is the one shown next. */

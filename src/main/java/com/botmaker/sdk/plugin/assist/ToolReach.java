@@ -3,10 +3,12 @@
 
 package com.botmaker.sdk.plugin.assist;
 
-import com.botmaker.java.grammar.chains.StandIns;
+import com.botmaker.sdk.plugin.types.ScreenTypes;
 import com.botmaker.plugin.api.assist.AgentContext;
 import com.botmaker.plugin.api.assist.AgentReply;
+import com.botmaker.plugin.api.StudioServices;
 import com.botmaker.plugin.api.source.RunParameter;
+import com.botmaker.sdk.plugin.pictures.SdkExprs;
 import com.botmaker.bot.params.Params;
 import com.botmaker.sdk.api.capture.CaptureSource;
 import com.botmaker.sdk.api.geometry.Point;
@@ -103,14 +105,13 @@ record ToolReach(AgentContext context, Path resources, double confidence, Hands 
      */
     @Override
     public Object valueOf(Params.Of<?, ?> parameter) {
-        Optional<String> named = StandIns.source(parameter);
+        String named = ScreenTypes.referenceOf(parameter);
         if (named.isEmpty()) return Reach.super.valueOf(parameter);
-        String[] reference = named.get().strip().split("::");
-        if (reference.length != 2) return null;
-        String group = reference[0].substring(reference[0].lastIndexOf('.') + 1);
-        return FxCall.call(() -> context.services().pluginValues().runParameters().stream()
-                .filter(p -> p.group().equals(group) && p.name().equals(reference[1]))
-                .map(RunParameter::value).findFirst().orElse(null));
+        // Found by the host as the map writes it, then its during-a-run value by that expression.
+        StudioServices services = context.services();
+        return FxCall.call(() -> SdkExprs.reference(services, Params.Of.class, named)
+                .flatMap(services.pluginValues()::runParameter)
+                .map(RunParameter::value).orElse(null));
     }
 
     @Override

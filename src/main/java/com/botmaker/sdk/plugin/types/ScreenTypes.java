@@ -62,7 +62,6 @@ import com.botmaker.java.grammar.chains.StandIns;
 
 import java.time.Duration;
 import java.util.List;
-import java.util.Map;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 import java.util.regex.Pattern;
@@ -629,9 +628,19 @@ public final class ScreenTypes implements TypeHolder {
 
     /** {@code fact}, a parameter's method reference ({@code Progress::gold}), tested by {@code test} against {@code value}. */
     public static ParamCheck test(String fact, ParamCheck.Test test, Object value) {
+        return test(parameter(fact), test, value);
+    }
+
+    /** {@code fact}, a parameter the host found, tested by {@code test} against {@code value}. */
+    public static ParamCheck test(Params.Of<?, ?> fact, ParamCheck.Test test, Object value) {
         boolean takesNone = test == ParamCheck.Test.IS_TRUE || test == ParamCheck.Test.IS_SET
                 || test == ParamCheck.Test.IS_UNSET;
-        return new ParamCheck(Need.when(parameter(fact)), test, takesNone ? null : value);
+        return new ParamCheck(Need.when(fact), test, takesNone ? null : value);
+    }
+
+    /** {@code fact} the same as {@code other}, both parameters the host found. */
+    public static ParamCheck sameAsTest(Params.Of<?, ?> fact, Params.Of<?, ?> other) {
+        return new ParamCheck(Need.when(fact), ParamCheck.Test.SAME_AS, other);
     }
 
     /**
@@ -653,13 +662,10 @@ public final class ScreenTypes implements TypeHolder {
 
     /** The parameter a {@code Need.when(…)} names, as its method reference's text. */
     private static Params.Of<?, ?> parameter(String reference) {
-        return standIn(Params.Of.class, qualified(reference.strip()));
+        return standIn(Params.Of.class, reference.strip());
     }
 
-    /**
-     * {@code reference} as a parameter a sign-in check or a field reads ({@code Account::login}), an SDK class it names
-     * by its simple name written in full, so the bot's file imports it.
-     */
+    /** {@code reference} as a parameter a sign-in check or a field reads ({@code Account::login}). */
     public static Params.Of<?, ?> parameterReference(String reference) {
         return parameter(reference);
     }
@@ -667,22 +673,6 @@ public final class ScreenTypes implements TypeHolder {
     /** The method reference {@code parameter} is written as, {@code Account::login}, or {@code ""}. */
     public static String referenceOf(Params.Of<?, ?> parameter) {
         return nameOf(parameter);
-    }
-
-    /** The SDK's value classes a parameter's reference may name by simple name, which the bot does not declare. */
-    private static final Map<String, String> SDK_OWNERS = Map.of(Account.class.getSimpleName(), Account.class.getName(),
-            GoogleAccount.class.getSimpleName(), GoogleAccount.class.getName());
-
-    /** Whether {@code simpleName} is one of the SDK's value classes a parameter's reference may name, not the bot's. */
-    public static boolean isSdkOwner(String simpleName) {
-        return SDK_OWNERS.containsKey(simpleName);
-    }
-
-    private static String qualified(String reference) {
-        int colons = reference.indexOf("::");
-        if (colons < 0) return reference;
-        String owner = SDK_OWNERS.get(reference.substring(0, colons));
-        return owner == null ? reference : owner + reference.substring(colons);
     }
 
     /**

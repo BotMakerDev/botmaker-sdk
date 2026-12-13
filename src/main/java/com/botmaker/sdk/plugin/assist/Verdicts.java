@@ -6,11 +6,13 @@ package com.botmaker.sdk.plugin.assist;
 import com.botmaker.plugin.api.StudioServices;
 import com.botmaker.sdk.api.screens.Input;
 import com.botmaker.sdk.api.screens.Verdict;
+import com.botmaker.sdk.plugin.pictures.SdkExprs;
 import com.botmaker.sdk.plugin.types.ScreenTypes;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 
 /**
  * An input's verdict as the assistant's tools say it (2026-11-09): {@code free}, {@code spends:Progress::gems},
@@ -50,12 +52,9 @@ public final class Verdicts {
 
     private static Read spends(StudioServices services, String fact) {
         if (!ScreenTypes.isMethod(fact)) return Read.refused("spends names a fact: spends:Progress::gems.");
-        String group = fact.substring(0, fact.indexOf("::"));
-        String name = fact.substring(fact.indexOf("::") + 2);
-        boolean known = services.pluginValues().runParameters().stream()
-                .anyMatch(p -> p.group().equals(group) && p.name().equals(name));
-        if (!known) return Read.refused("No fact " + fact + "; add it first (add_fact).");
-        return new Read(new Verdict.Spends(ScreenTypes.fact(fact)), null);
+        return SdkExprs.fact(services, fact).map(SdkExprs.Fact::held).filter(Objects::nonNull)
+                .map(spent -> new Read(new Verdict.Spends(spent), null))
+                .orElseGet(() -> Read.refused("No fact " + fact + "; add it first (add_fact)."));
     }
 
     /** What a hand form offers, as {@link #read} reads it: free, spending each of the bot's facts, never, none. */

@@ -8,6 +8,7 @@ import com.botmaker.plugin.api.source.PluginValues;
 import com.botmaker.plugin.api.source.PluginValues.MethodShape;
 import com.botmaker.plugin.api.value.Expr;
 import com.botmaker.plugin.toolkit.Modals;
+import com.botmaker.sdk.api.screens.Condition;
 import com.botmaker.sdk.api.screens.Input;
 import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
@@ -42,7 +43,9 @@ import javafx.util.StringConverter;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.BiConsumer;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.function.UnaryOperator;
@@ -110,8 +113,7 @@ final class ScreenHands {
         MenuButton menu = new MenuButton("⋯");
         menu.setTooltip(new Tooltip("Set what " + row.label() + " does by hand"));
         Menu when = whileMenu("Only there while", ScreenTypes.sourceOf(input.when()),
-                method -> done.accept(ScreenEdits.setInputWhen(services, constant, field,
-                        ScreenTypes.condition(method))));
+                method -> done.accept(whenSet(method, c -> ScreenEdits.setInputWhen(services, constant, field, c))));
         menu.getItems().addAll(result, info, sometimes, when, never, locked, new SeparatorMenuItem(), back, remove);
         return menu;
     }
@@ -158,7 +160,7 @@ final class ScreenHands {
         MenuButton menu = new MenuButton("⋯");
         menu.setTooltip(new Tooltip("Edit this way in"));
         menu.getItems().addAll(whileMenu("Open only while", when, method -> done.accept(
-                        ScreenEdits.setWayWhen(services, to, from, field, ScreenTypes.condition(method)))),
+                        whenSet(method, c -> ScreenEdits.setWayWhen(services, to, from, field, c)))),
                 item("Remove this way in", () -> done.accept(ScreenEdits.removeWay(services, to, from, field))));
         return menu;
     }
@@ -168,7 +170,7 @@ final class ScreenHands {
         MenuButton menu = new MenuButton("⋯");
         menu.setTooltip(new Tooltip("When " + look + " shows"));
         menu.getItems().add(whileMenu("Shows only while", when, method -> done.accept(
-                ScreenEdits.setLookWhen(services, constant, look, ScreenTypes.condition(method)))));
+                whenSet(method, c -> ScreenEdits.setLookWhen(services, constant, look, c)))));
         return menu;
     }
 
@@ -200,8 +202,7 @@ final class ScreenHands {
                 + link.label(), show));
         if (!link.back() && link.field() != null) {
             menu.getItems().add(whileMenu("Open only while", link.when(), method -> done.accept(
-                    ScreenEdits.setWayWhen(services, link.to(), link.from(), link.field(),
-                            ScreenTypes.condition(method)))));
+                    whenSet(method, c -> ScreenEdits.setWayWhen(services, link.to(), link.from(), link.field(), c)))));
         }
         return menu;
     }
@@ -239,6 +240,17 @@ final class ScreenHands {
         }
         menu.getItems().addAll(new SeparatorMenuItem(), item("New method…", () -> newMethod(set)));
         return menu;
+    }
+
+    /**
+     * {@code set} with the bot's method {@code method} the menu offered, as the host finds it, or with none for Always
+     * (blank); refused, the condition left as it was, when the host finds no such method.
+     */
+    private String whenSet(String method, Function<BooleanSupplier, String> set) {
+        if (method == null || method.isBlank()) return set.apply(null);
+        return SdkExprs.referred(services, Condition.class, method).<String>map(set::apply)
+                .orElseGet(() -> ScreenEdits.NOT_WRITTEN + "the bot has no method " + method.strip()
+                        + " answering true or false.");
     }
 
     /** Asks for a class and a name, writes {@code public static boolean name() { return false; }} and sets it. */

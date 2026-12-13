@@ -4,6 +4,7 @@
 package com.botmaker.sdk.plugin.assist;
 
 import com.botmaker.plugin.api.StudioServices;
+import com.botmaker.sdk.plugin.pictures.SdkExprs;
 import com.botmaker.plugin.api.assist.AgentContext;
 import com.botmaker.plugin.api.source.PluginValues;
 import com.botmaker.plugin.api.source.PluginValues.Component;
@@ -130,11 +131,25 @@ public final class ShapeSaves {
     }
 
     /**
-     * {@code spec} read in {@code row}, a node of {@code tree} a person sees as one row of the list, beside the bot's
-     * {@code elements} by name and its {@code records}.
+     * A record's component as the readout's field reads it: the accessor the host finds in the bot for the record
+     * {@code shape} declares (2026-12-14), never built from its name. Throws {@link IllegalArgumentException} when the
+     * bot has none.
      */
-    static Planned plan(UiTree tree, UiNode row, Spec spec, Map<String, Element> elements, List<RecordOf> records) {
-        Planner planner = new Planner(ElementMatch.in(tree), elements, records);
+    @FunctionalInterface
+    interface Accessors {
+        ShapeField.Accessor<?, ?> of(String shape, Component component);
+    }
+
+    /** Stands for each accessor while a save is only planned: its records are not in the bot yet. */
+    private static final ShapeField.Accessor<Object, Object> PLANNED = row -> null;
+
+    /**
+     * {@code spec} read in {@code row}, a node of {@code tree} a person sees as one row of the list, beside the bot's
+     * {@code elements} by name and its {@code records}, each field's accessor from {@code accessors}.
+     */
+    static Planned plan(UiTree tree, UiNode row, Spec spec, Map<String, Element> elements, List<RecordOf> records,
+                        Accessors accessors) {
+        Planner planner = new Planner(ElementMatch.in(tree), elements, records, accessors);
         try {
             Optional<Clued> rowClue = planner.rowClue(row, spec.shape());
             if (rowClue.isEmpty()) {
@@ -159,9 +174,11 @@ public final class ShapeSaves {
         private final List<Constant> added = new ArrayList<>();
         private final List<RecordOf> declared = new ArrayList<>();
         private final List<String> reused = new ArrayList<>();
+        private final Accessors accessors;
 
-        Planner(ElementMatch.Matcher matcher, Map<String, Element> elements, List<RecordOf> held) {
+        Planner(ElementMatch.Matcher matcher, Map<String, Element> elements, List<RecordOf> held, Accessors accessors) {
             this.matcher = matcher;
+            this.accessors = accessors;
             this.known = new LinkedHashMap<>(elements);
             held.forEach(r -> records.put(r.name(), r));
         }
@@ -191,7 +208,6 @@ public final class ShapeSaves {
             List<Element> parts = new ArrayList<>();
             for (Map.Entry<String, Object> field : spec.fields().entrySet()) {
                 String component = field.getKey();
-                String reference = "Shapes." + spec.shape() + "::" + component;
                 String label = spec.shape() + "." + component;
                 if (field.getValue() instanceof Spec inner) {
                     UiNode shown = shown(row, inner.each(), label);
@@ -201,9 +217,10 @@ public final class ShapeSaves {
                                     + "they are the user's."));
                     UiNode scope = matcher.allIn(List.of(rowClue.node()), innerClue.element(), ceiling).getFirst()
                             .scope();
-                    fields.add(new ShapeField(ScreenTypes.component(reference),
-                            readout(inner, ownRow(innerClue, row), innerClue, scope)));
-                    components.add(Component.ofRecord(component, inner.shape()).listed());
+                    Component declared = Component.ofRecord(component, inner.shape()).listed();
+                    Readout rows = readout(inner, ownRow(innerClue, row), innerClue, scope);
+                    fields.add(new ShapeField(accessors.of(spec.shape(), declared), rows));
+                    components.add(declared);
                 } else {
                     String said = (String) field.getValue();
                     UiNode shown = shown(row, said, label);
@@ -214,8 +231,9 @@ public final class ShapeSaves {
                                     + "the user's."));
                     Element part = constant(clue, words(spec.shape()) + " " + words(component));
                     parts.add(part);
-                    fields.add(new ShapeField(ScreenTypes.component(reference), Readout.element(part)));
-                    components.add(Component.of(component, String.class));
+                    Component declared = Component.of(component, String.class);
+                    fields.add(new ShapeField(accessors.of(spec.shape(), declared), Readout.element(part)));
+                    components.add(declared);
                 }
             }
             declare(spec.shape(), components);
@@ -347,7 +365,8 @@ public final class ShapeSaves {
         ScreenGraph graph = FxCall.call(() -> ScreenBook.read(services));
         Map<String, Element> elements = FxCall.call(() -> ElementSaves.elements(values));
         List<RecordOf> records = FxCall.call(() -> values.records(SdkValues.SHAPES));
-        Planned planned = plan(tree, row, spec, elements, records);
+        // Planned once to know what to declare, then again once it is declared, each accessor as the host finds it.
+        Planned planned = plan(tree, row, spec, elements, records, (shape, component) -> PLANNED);
         if (planned.refusal() != null) return ScreenEdits.NOT_WRITTEN + planned.refusal();
         // A shape saved again on its screen replaces its readout there, a field added or a clue changed.
         MapScreen on = graph.screens().get(screen);
@@ -357,10 +376,16 @@ public final class ShapeSaves {
         Element before = on.readouts().containsKey(field) ? on.readouts().get(field).element() : null;
         // The shape and its button, one step: one undo takes both back.
         List<String> button = new ArrayList<>();
+        List<Readout> written = new ArrayList<>();
         Optional<String> failed = FxCall.call(() -> ScreenBook.step(services, "Save the shape " + spec.shape(),
-                () -> write(services, screen, field, planned).or(() -> {
+                () -> declare(services, planned).or(() -> {
+                    Planned found = plan(tree, row, spec, elements, records, accessors(services));
+                    if (found.refusal() != null) return Optional.of(found.refusal());
+                    written.add(found.readout());
+                    return ScreenEdits.rewrite(services, screen, s -> s.withReadout(field, found.readout()));
+                }).or(() -> {
                     if (!pressed) return Optional.empty();
-                    String pressing = rowButton(services, screen, spec.shape(), before, planned.readout());
+                    String pressing = rowButton(services, screen, spec.shape(), before, written.getFirst());
                     if (pressing == null) return Optional.of("Its rows' button could not be written.");
                     button.add(pressing);
                     return Optional.empty();
@@ -380,8 +405,8 @@ public final class ShapeSaves {
                     .collect(Collectors.joining(", ")) + ".");
         }
         said.add(graph.shown(screen) + " reads " + field + ", each row a Shapes." + spec.shape() + ": "
-                + json(planned.readout()));
-        Element told = planned.readout().element().having();
+                + json(written.getFirst()));
+        Element told = written.getFirst().element().having();
         if (told != null && (before == null || before.having() == null)) {
             said.add("A row is told by holding " + told + ", which some copies of its element lack: a row without it "
                     + "is not read.");
@@ -393,8 +418,21 @@ public final class ShapeSaves {
         return String.join("\n", said);
     }
 
-    /** Writes {@code planned}: the records, the constants, then the readout on {@code screen}. On the FX thread. */
-    private static Optional<String> write(StudioServices services, String screen, String field, Planned planned) {
+    /**
+     * Each record component's accessor as the host finds it in the bot, the record as the bot now declares it. On the FX
+     * thread.
+     */
+    private static Accessors accessors(StudioServices services) {
+        return (shape, component) -> services.pluginValues().records(SdkValues.SHAPES).stream()
+                .filter(record -> record.name().equals(shape)).findFirst()
+                .flatMap(record -> services.component(ShapeField.Accessor.class, SdkValues.SHAPES, record, component))
+                .flatMap(SdkExprs::value)
+                .orElseThrow(() -> new IllegalArgumentException("BotMaker finds no " + component.name() + " of Shapes."
+                        + shape + " in the bot."));
+    }
+
+    /** Declares {@code planned}'s records, then its constants. On the FX thread. */
+    private static Optional<String> declare(StudioServices services, Planned planned) {
         PluginValues values = services.pluginValues();
         if (!planned.records().isEmpty()) {
             Optional<String> missing = values.create(SdkValues.SHAPES);
@@ -412,7 +450,7 @@ public final class ShapeSaves {
             Optional<String> failed = ELEMENTS.add(values, Member.of(constant.name()), constant.element());
             if (failed.isPresent()) return failed;
         }
-        return ScreenEdits.rewrite(services, screen, s -> s.withReadout(field, planned.readout()));
+        return Optional.empty();
     }
 
     /**

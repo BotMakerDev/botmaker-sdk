@@ -44,6 +44,8 @@ import com.botmaker.sdk.plugin.pictures.FrameWatch;
 import com.botmaker.sdk.plugin.pictures.PictureCuts;
 import com.botmaker.sdk.plugin.pictures.PictureEdits;
 import com.botmaker.sdk.plugin.pictures.ScreenSize;
+import com.botmaker.sdk.plugin.pictures.SdkExprs;
+import com.botmaker.sdk.api.screens.Condition;
 import com.botmaker.sdk.plugin.pictures.TagCatalog;
 import com.botmaker.sdk.plugin.pictures.TemplateLibrary;
 import com.botmaker.sdk.plugin.pictures.TemplateManifest;
@@ -67,6 +69,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.Set;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
@@ -725,6 +728,12 @@ final class PictureTools {
             return AgentReply.refused("when is a method reference, Firestone::eventOn: put an expression in a "
                     + "method of the bot with add_method first. Nothing was saved.");
         }
+        BooleanSupplier condition = when == null ? null
+                : SdkExprs.referred(context.services(), Condition.class, when).orElse(null);
+        if (when != null && condition == null) {
+            return AgentReply.refused("The bot has no method " + when.strip() + " answering true or false: add it "
+                    + "first (add_method). Nothing was saved.");
+        }
         Optional<MapTools.Placing> section = Optional.empty();
         if (screen != null) {
             if (context.services().projectDir() == null) return AgentReply.refused(Frames.noProject());
@@ -740,7 +749,7 @@ final class PictureTools {
             List<String> untagged = tags.isEmpty() ? List.of()
                     : FxCall.call(() -> TemplateLibrary.applyTags(context.services(), Map.of(name, tags)));
             boolean comes = sometimes;
-            MapTools.Look look = new MapTools.Look(variantOf, state.orElse(null), when, screenLook);
+            MapTools.Look look = new MapTools.Look(variantOf, state.orElse(null), when, condition, screenLook);
             String noted = section.map(s -> MapTools.noteCut(context.services(), s, name, mark, back, comes, look))
                     .orElse("");
             return AgentReply.text("Kept " + name + " as it is" + (tags.isEmpty() || !untagged.isEmpty() ? ""
@@ -778,7 +787,7 @@ final class PictureTools {
         Frames.mark(context, place, Marks.Kind.NOTE, saved.name());
         String constant = TemplateNames.constantFor(saved.name());
         boolean comes = sometimes;
-        MapTools.Look look = new MapTools.Look(variantOf, state.orElse(null), when, screenLook);
+        MapTools.Look look = new MapTools.Look(variantOf, state.orElse(null), when, condition, screenLook);
         String noted = section.map(s -> MapTools.noteCut(context.services(), s, saved.name(), mark, back,
                 comes, look)).orElse("");
         String twins = section.map(s -> shotTwins(context, s, saved.name(), picture.get().image(), place, screenSize))

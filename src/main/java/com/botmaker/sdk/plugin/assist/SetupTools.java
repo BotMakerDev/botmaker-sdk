@@ -9,6 +9,7 @@ import com.botmaker.plugin.api.assist.AgentReply;
 import com.botmaker.plugin.api.assist.AssistantTool;
 import com.botmaker.plugin.api.assist.Describe;
 import com.botmaker.plugin.api.source.RunParameter;
+import com.botmaker.sdk.plugin.pictures.SdkExprs;
 import com.botmaker.plugin.toolkit.ManagedHandle;
 import com.botmaker.sdk.api.bot.BotSettings;
 import com.botmaker.sdk.api.bot.ReferenceVersion;
@@ -348,9 +349,10 @@ final class SetupTools {
 
     /** {@code fact}, {@code Progress::gold}, set back to its starting value. */
     private static AgentReply forget(String fact, AgentContext context) {
-        String[] named = fact == null ? new String[0] : fact.strip().split("::", -1);
-        if (named.length != 2) return AgentReply.refused("A fact is named Progress::gold, as game_facts lists it.");
-        Optional<String> refused = context.services().pluginValues().forgetRunParameter(named[0], named[1]);
+        Optional<SdkExprs.Fact> named = SdkExprs.fact(context.services(), fact);
+        if (named.isEmpty()) return AgentReply.refused("No fact " + fact + ": name one as game_facts lists it.");
+        RunParameter found = named.get().parameter();
+        Optional<String> refused = context.services().pluginValues().forgetRunParameter(found.group(), found.name());
         return refused.map(AgentReply::refused).orElseGet(() -> AgentReply.text(
                 fact.strip() + " is back to its starting value; a run reads it again."));
     }

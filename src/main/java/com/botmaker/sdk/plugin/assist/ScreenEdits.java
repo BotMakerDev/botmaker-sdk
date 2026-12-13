@@ -3,13 +3,13 @@
 
 package com.botmaker.sdk.plugin.assist;
 
+import com.botmaker.bot.params.Params;
 import com.botmaker.plugin.api.StudioServices;
 import com.botmaker.plugin.api.assist.AgentContext;
 import com.botmaker.plugin.api.source.PluginValues;
 import com.botmaker.plugin.api.source.PluginValues.Component;
 import com.botmaker.plugin.api.source.PluginValues.Member;
 import com.botmaker.plugin.api.source.PluginValues.RecordOf;
-import com.botmaker.plugin.api.source.RunParameter;
 import com.botmaker.plugin.api.value.Expr;
 import com.botmaker.plugin.api.value.Ref;
 import com.botmaker.sdk.plugin.pictures.ScreenFields;
@@ -23,6 +23,7 @@ import com.botmaker.sdk.api.screens.Area;
 import com.botmaker.sdk.api.screens.Beside;
 import com.botmaker.sdk.api.screens.Button;
 import com.botmaker.sdk.api.screens.Caption;
+import com.botmaker.sdk.api.screens.Condition;
 import com.botmaker.sdk.api.screens.Element;
 import com.botmaker.sdk.api.screens.Gesture;
 import com.botmaker.sdk.api.screens.Grid;
@@ -1079,7 +1080,9 @@ public final class ScreenEdits {
         ScreenGraph graph = ScreenBook.read(services);
         MapScreen on = graph.screens().get(constant);
         if (on == null) return NOT_WRITTEN + "no screen " + constant + ".";
-        Caption caption = Caption.saying(ScreenTypes.fact(reference), in);
+        Optional<Params.Of> says = SdkExprs.referred(services, Params.Of.class, reference);
+        if (says.isEmpty()) return NOT_WRITTEN + "the bot has no parameter " + reference + ".";
+        Caption caption = Caption.saying(says.get(), in);
         String named = on.fieldFor(field);
         return said(rewrite(services, constant, s -> s.withInput(named, Button.of(caption))),
                 named + " clicks the line showing " + reference + "'s value where it is read in " + in.said() + ".");
@@ -1132,18 +1135,24 @@ public final class ScreenEdits {
         PluginValues values = services.pluginValues();
         Optional<RecordOf> held = values.records(SdkValues.SHAPES).stream()
                 .filter(r -> r.name().equals(record)).findFirst();
-        if (held.isPresent() && held.get().components().stream().noneMatch(c -> c.name().equals(part))) {
-            return NOT_WRITTEN + "Shapes." + record + " has no " + part + ".";
-        }
+        Optional<Component> has = held.flatMap(r -> r.components().stream()
+                .filter(c -> c.name().equals(part)).findFirst());
+        if (held.isPresent() && has.isEmpty()) return NOT_WRITTEN + "Shapes." + record + " has no " + part + ".";
+        RecordOf shaped = held.orElse(null);
+        Component piece = has.orElse(null);
         if (held.isEmpty()) {
+            piece = Component.of(part, String.class);
+            List<Component> parts = List.of(piece);
             Optional<String> failed = values.create(SdkValues.SHAPES)
-                    .or(() -> values.addRecord(SdkValues.SHAPES, record,
-                            List.of(Component.of(part, String.class))));
+                    .or(() -> values.addRecord(SdkValues.SHAPES, record, parts));
             if (failed.isPresent()) return NOT_WRITTEN + failed.get();
+            shaped = RecordOf.of(record, parts);
         }
-        String accessor = "Shapes." + record + "::" + part;
-        Readout readout = Readout.each(in.anchor())
-                .fields(new ShapeField(ScreenTypes.component(accessor), Readout.text(in)));
+        // The record's accessor as the host finds it by the record and component it declares.
+        Optional<ShapeField.Accessor> accessor = services.component(ShapeField.Accessor.class, SdkValues.SHAPES,
+                shaped, piece).flatMap(SdkExprs::value);
+        if (accessor.isEmpty()) return NOT_WRITTEN + "BotMaker finds no Shapes." + record + " " + part + " in the bot.";
+        Readout readout = Readout.each(in.anchor()).fields(new ShapeField(accessor.get(), Readout.text(in)));
         String named = on.fieldFor(field);
         return said(rewrite(services, constant, s -> s.withReadout(named, readout)),
                 named + " reads each " + in.anchor().id() + " as a row of Shapes." + record + ", its " + part
@@ -1809,7 +1818,12 @@ public final class ScreenEdits {
         }
         if (!tested) {
             Optional<String> notMethod = notMethod(method);
-            return notMethod.map(Given::refused).orElseGet(() -> new Given(ScreenTypes.condition(method), null));
+            if (notMethod.isPresent() || method == null || method.isBlank()) {
+                return notMethod.map(Given::refused).orElseGet(() -> new Given(null, null));
+            }
+            return SdkExprs.referred(services, Condition.class, method).map(found -> new Given(found, null))
+                    .orElseGet(() -> Given.refused("The bot has no method " + method.strip()
+                            + " answering true or false."));
         }
         if (!ScreenTypes.isMethod(fact)) return Given.refused("\"" + fact.strip() + "\" is no fact (Progress::gold).");
         if (test == null) {
@@ -1817,12 +1831,12 @@ public final class ScreenEdits {
         }
         if (test == ParamCheck.Test.HAS) return Given.refused("A row test (has) is not written here yet.");
         String named = fact.strip();
-        String group = named.substring(0, named.indexOf("::"));
-        String name = named.substring(named.indexOf("::") + 2);
-        Optional<RunParameter> parameter = services.pluginValues().runParameters().stream()
-                .filter(p -> p.group().equals(group) && p.name().equals(name)).findFirst();
-        if (parameter.isEmpty()) return Given.refused("No fact " + named + "; add it first (add_fact).");
-        String type = parameter.get().type();
+        Optional<SdkExprs.Fact> found = SdkExprs.fact(services, named);
+        if (found.isEmpty() || found.get().held() == null) {
+            return Given.refused("No fact " + named + "; add it first (add_fact).");
+        }
+        Params.Of<?, ?> checked = found.get().held();
+        String type = found.get().type();
         String wanted = switch (test) {
             case AT_LEAST, AT_MOST -> "int";
             case IS_TRUE -> "boolean";
@@ -1830,12 +1844,13 @@ public final class ScreenEdits {
         };
         if (!wanted.equals(type)) return Given.refused(named + " is a " + type + "; that test needs a " + wanted + ".");
         if (test == ParamCheck.Test.IS_TRUE || test == ParamCheck.Test.IS_SET || test == ParamCheck.Test.IS_UNSET) {
-            return new Given(ScreenTypes.test(named, test, null), null);
+            return new Given(ScreenTypes.test(checked, test, null), null);
         }
         if (test == ParamCheck.Test.SAME_AS) {
-            Optional<String> refused = otherFact(services, named, type, value);
-            return refused.map(Given::refused)
-                    .orElseGet(() -> new Given(ScreenTypes.sameAsTest(named, value.strip()), null));
+            Other other = otherFact(services, found.get(), named, value);
+            if (other.refused() != null) return Given.refused(other.refused());
+            if (other.fact().held() == null) return Given.refused("No fact " + value.strip() + "; add it first (add_fact).");
+            return new Given(ScreenTypes.sameAsTest(checked, other.fact().held()), null);
         }
         if (value == null) return Given.refused("Give the value " + named + " is tested against.");
         Object read = switch (type) {
@@ -1850,29 +1865,31 @@ public final class ScreenEdits {
                     ? "\"" + value + "\" is no " + type + "."
                     : named + " is a " + type + ", a type of the bot's: test it in the bot's Java.");
         }
-        return new Given(ScreenTypes.test(named, test, read), null);
+        return new Given(ScreenTypes.test(checked, test, read), null);
     }
 
+    /** The fact a {@code same_as} test compares with, or why it cannot be ({@link #otherFact}). */
+    public record Other(SdkExprs.Fact fact, String refused) {}
+
     /**
-     * Why {@code other}, the fact a {@code same_as} test compares {@code named} with, cannot be: no method reference, no
-     * fact of the bot's, or one of another type; empty when it can (2026-12-09).
+     * The fact {@code other} names, which a {@code same_as} test compares {@code tested} ({@code named} as typed) with,
+     * or why it cannot be: no fact of the bot's, the same one, or one of another type (2026-12-09).
      */
-    public static Optional<String> otherFact(StudioServices services, String named, String type, String other) {
-        if (other == null || !ScreenTypes.isMethod(other)) {
-            return Optional.of("same_as compares with another fact: give it as a method reference (Progress::boundGameId).");
+    public static Other otherFact(StudioServices services, SdkExprs.Fact tested, String named, String other) {
+        if (other == null || other.isBlank()) {
+            return new Other(null, "same_as compares with another fact: give it as a method reference "
+                    + "(Progress::boundGameId).");
         }
-        String reference = other.strip();
-        if (reference.equals(named)) return Optional.of(named + " is always the same as itself: name another fact.");
-        String group = reference.substring(0, reference.indexOf("::"));
-        String name = reference.substring(reference.indexOf("::") + 2);
-        Optional<RunParameter> found = services.pluginValues().runParameters().stream()
-                .filter(p -> p.group().equals(group) && p.name().equals(name)).findFirst();
-        if (found.isEmpty()) return Optional.of("No fact " + reference + "; add it first (add_fact).");
-        if (!found.get().type().equals(type)) {
-            return Optional.of(reference + " is a " + found.get().type() + " and " + named + " a " + type
-                    + ": same_as compares facts of one type.");
+        Optional<SdkExprs.Fact> found = SdkExprs.fact(services, other);
+        if (found.isEmpty()) return new Other(null, "No fact " + other.strip() + "; add it first (add_fact).");
+        if (found.get().same(tested)) {
+            return new Other(null, named + " is always the same as itself: name another fact.");
         }
-        return Optional.empty();
+        if (!found.get().type().equals(tested.type())) {
+            return new Other(null, other.strip() + " is a " + found.get().type() + " and " + named + " a "
+                    + tested.type() + ": same_as compares facts of one type.");
+        }
+        return new Other(found.get(), null);
     }
 
     private static Integer integer(String text) {

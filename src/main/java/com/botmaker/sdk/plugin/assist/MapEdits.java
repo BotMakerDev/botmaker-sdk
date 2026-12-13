@@ -14,6 +14,7 @@ import com.botmaker.plugin.api.value.Expr;
 import com.botmaker.sdk.api.geometry.Rect;
 import com.botmaker.sdk.api.input.Combo;
 import com.botmaker.bot.params.Facts;
+import com.botmaker.bot.params.Params;
 import com.botmaker.sdk.api.screens.Area;
 import com.botmaker.sdk.api.screens.Axes;
 import com.botmaker.sdk.api.screens.Button;
@@ -542,27 +543,36 @@ final class MapEdits {
                         + ": its fact holds rows.") + " Nothing was written.");
             }
             if (shape != null) write = ParameterWrite.rows(group, name, SdkValues.SHAPES, shape);
-            String feeds = ScreenTypes.factOf(on.readouts().get(field));
-            if (!feeds.isEmpty() && !feeds.equals(group + "::" + name)) {
+            // A readout feeds one fact: the one it reads into now, compared as the host reads both, never by name.
+            Params.Of<?, ?> reads = on.readouts().get(field).fact();
+            Optional<Params.Of> same = services.parameter(Params.Of.class, write).flatMap(SdkExprs::value);
+            if (reads != null && !same.map(reads::equals).orElse(false)) {
+                String feeds = ScreenTypes.factOf(on.readouts().get(field));
                 return AgentReply.refused(screen.get() + "." + field + " already reads into " + feeds
                         + ": a readout feeds one fact. Save another readout first. Nothing was written.");
             }
-            Readout into = on.readouts().get(field).into(ScreenTypes.fact(group + "::" + name));
-            feeding = fact.minutes() == null ? into : into.staleAfter(Duration.ofMinutes(fact.minutes()));
+            feeding = on.readouts().get(field);
             readScreen = screen.get();
             readField = field;
             read = "read off " + readScreen + "." + readField;
         }
         write = write.groupMarked(ParameterWrite.Mark.of(Facts.class));
         // A fact that is already there only needs its readout: an earlier add that stopped halfway.
-        boolean there = feeding != null && services.pluginValues().runParameters().stream()
-                .anyMatch(parameter -> parameter.group().equals(group) && parameter.name().equals(name));
+        boolean there = feeding != null && services.parameter(Params.Of.class, write).isPresent();
         if (!there) {
             Optional<String> refused = services.pluginValues().addRunParameter(write);
             if (refused.isPresent()) return AgentReply.refused(refused.get() + " Nothing was written.");
         }
         if (feeding != null) {
-            Readout readout = feeding;
+            // The fact as the host finds it in the bot, by the write that declares it.
+            Optional<Params.Of> fed = services.parameter(Params.Of.class, write).flatMap(SdkExprs::value);
+            if (fed.isEmpty()) {
+                return AgentReply.refused(group + "." + name + " is there, but " + readScreen + "." + readField
+                        + " was not made to read into it: BotMaker finds no such fact in the bot. Give add_fact again"
+                        + " to finish it.");
+            }
+            Readout into = feeding.into(fed.get());
+            Readout readout = fact.minutes() == null ? into : into.staleAfter(Duration.ofMinutes(fact.minutes()));
             String field = readField;
             Optional<String> unfed = ScreenEdits.rewrite(services, readScreen, s -> s.withReadout(field, readout));
             if (unfed.isPresent()) {
@@ -1005,6 +1015,11 @@ final class MapEdits {
             return AgentReply.refused("typesParameter is a parameter's method reference, Login::email, not \""
                     + parameter + "\". Nothing was written.");
         }
+        Params.Of<?, ?> typesOf = parameter == null ? null
+                : SdkExprs.referred(context.services(), Params.Of.class, parameter).orElse(null);
+        if (parameter != null && typesOf == null) {
+            return AgentReply.refused("The bot has no parameter " + parameter + ": add it first. Nothing was written.");
+        }
         boolean typesParameter = parameter != null
                 || edit.types() == null && Input.buttonOf(in) instanceof Button b && b.typedParameter() != null;
         if (Boolean.TRUE.equals(edit.secret()) && !typesParameter) {
@@ -1040,7 +1055,7 @@ final class MapEdits {
             }
         }
         Duration hold = edit.holdMs() == null ? null : Duration.ofMillis(edit.holdMs());
-        Typing typing = typed && Input.buttonOf(in) instanceof Button b ? typing(b, edit, parameter) : null;
+        Typing typing = typed && Input.buttonOf(in) instanceof Button b ? typing(b, edit, typesOf) : null;
         // Each part said rewritten in the calls that say it, as the bot wrote the input otherwise.
         UnaryOperator<Expr<Input>> change = x -> {
             Expr<Input> now = x;
@@ -1093,11 +1108,11 @@ final class MapEdits {
      * What set_input's field types: a parameter given replaces what it typed; a field typing one keeps it unless a
      * text is given in its place.
      */
-    private static Typing typing(Button b, SetInput edit, String parameter) {
+    private static Typing typing(Button b, SetInput edit, Params.Of<?, ?> parameter) {
         boolean submits = edit.submits() == null ? b.isSubmitting() : edit.submits();
         boolean clears = edit.clears() == null ? b.isClearing() : edit.clears();
         if (parameter != null) {
-            return new Typing(null, ScreenTypes.fact(parameter), Boolean.TRUE.equals(edit.secret()), submits, clears);
+            return new Typing(null, parameter, Boolean.TRUE.equals(edit.secret()), submits, clears);
         }
         if (edit.types() == null && b.typedParameter() != null) {
             boolean secret = edit.secret() == null ? b.isSecret() : edit.secret();
@@ -1234,7 +1249,8 @@ final class MapEdits {
     /**
      * way_pick: {@code screen}'s way in through {@code from}'s repeated button made to press the row whose
      * {@code component} holds the run parameter's value, {@code Pick.where(Shapes.RecentApp::name, Choices::app)}
-     * (2026-11-27); the parameter, a during-a-run text, added when the bot lacks it.
+     * (2026-11-27); the parameter, the bot's own or a part of the account a run is dealt, found by the host, refused
+     * when the bot lacks it.
      */
     private static AgentReply wayPick(WayPick edit, ScreenGraph graph, String screen, StudioServices services) {
         Optional<String> from = ScreenBook.find(graph, edit.from());
@@ -1254,11 +1270,14 @@ final class MapEdits {
             return AgentReply.refused("parameter is a run parameter's method reference, Choices::app. Nothing was "
                     + "written.");
         }
-        String component = edit.component().strip();
-        if (!component.startsWith("Shapes.")) component = "Shapes." + component;
-        String written = component;
+        String written = edit.component().strip();
         // By shape and component, however the map writes the accessor; a field with fields of its own reads no text.
-        RowShapes.Component compared = RowShapes.componentOf(ScreenTypes.component(written));
+        Optional<ShapeField.Accessor> accessor = SdkExprs.referred(services, ShapeField.Accessor.class, written);
+        if (accessor.isEmpty()) {
+            return AgentReply.refused("The bot has no row field " + written + " (Shapes.Account::email). Nothing was"
+                    + " written.");
+        }
+        RowShapes.Component compared = RowShapes.componentOf(accessor.get());
         Input pressed = graph.input(from.get(), via.get()).orElse(null);
         // A row is found by the element its shaped readout reads rows of, or, without the tree, by the picture each
         // of whose copies it reads as a row (Readout.each, 2026-12-01).
@@ -1276,35 +1295,15 @@ final class MapEdits {
                     + ": save the list as a shape first (save_element shape, or add_readout shape for a picture's"
                     + " copies). Nothing was written.");
         }
-        // Only a during-a-run parameter reaches the plugin, so the walk can read the row it names; a part of the
-        // account a run is dealt (Account::login) is read in the run, as any record parameter's part.
-        String[] parameter = edit.parameter().strip().split("::");
-        boolean there = isAccountPart(parameter) || services.pluginValues().runParameters().stream()
-                .anyMatch(p -> p.group().equals(parameter[0]) && p.name().equals(parameter[1]));
-        if (!there) {
-            Optional<String> refused = services.pluginValues()
-                    .addRunParameter(ParameterWrite.of(parameter[0], parameter[1], ""));
-            if (refused.isPresent()) {
-                return AgentReply.refused(refused.get() + " A pick reads a parameter that changes during a run. "
-                        + "Nothing was written.");
-            }
+        // The parameter whose value picks the row, found by the host as typed: the bot's own, or a part of the account
+        // a run is dealt (Account::login), read in the run as it is.
+        Optional<Params.Of> picked = SdkExprs.referred(services, Params.Of.class, edit.parameter());
+        if (picked.isEmpty()) {
+            return AgentReply.refused("The bot has no parameter " + edit.parameter() + ": add it first, one that changes"
+                    + " during a run (Login::email). Nothing was written.");
         }
-        String said = ScreenEdits.setWayPick(services, screen, from.get(), via.get(),
-                new Pick(Pick.Mode.WHERE, 0, Order.NORTH, null, 0, null, ScreenTypes.component(written),
-                        ScreenTypes.fact(edit.parameter())));
-        // A way refused leaves no parameter this call added behind.
-        if (!there && said.startsWith(ScreenEdits.NOT_WRITTEN)) {
-            services.pluginValues().forgetRunParameter(parameter[0], parameter[1]);
-        }
-        return said(said);
-    }
-
-    /**
-     * Whether {@code parameter}, {@code Account::login} or {@code GoogleAccount::login}, names a part of an account the
-     * SDK deals each run: one of its own value classes, never a parameter group of the bot's.
-     */
-    static boolean isAccountPart(String[] parameter) {
-        return parameter.length == 2 && ScreenTypes.isSdkOwner(parameter[0]);
+        return said(ScreenEdits.setWayPick(services, screen, from.get(), via.get(),
+                new Pick(Pick.Mode.WHERE, 0, Order.NORTH, null, 0, null, accessor.get(), picked.get())));
     }
 
     /** Whether {@code field} reads {@code component}; a field naming no component reads none. */

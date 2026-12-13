@@ -45,7 +45,6 @@ import com.botmaker.sdk.internal.screens.ParamTyping;
 import com.botmaker.sdk.internal.screens.ScreenWalk;
 import com.botmaker.sdk.internal.screens.WalkWords;
 import com.botmaker.sdk.internal.vision.FrameChange;
-import com.botmaker.sdk.plugin.types.ScreenTypes;
 
 import java.awt.image.BufferedImage;
 import java.nio.file.Path;
@@ -1282,10 +1281,11 @@ final class MapTools {
     /**
      * How a cut is noted beyond marker, back and sometimes: another look of the input {@code variantOf} names, and
      * for one that comes and goes, the bot's method saying when it is there, {@code Firestone::eventOn}; and the look
-     * of the screen it belongs to, {@code Halloween}, as that look's marker or an input only it has.
+     * of the screen it belongs to, {@code Halloween}, as that look's marker or an input only it has. {@code condition}
+     * is that method as the host found it, null with no {@code when}.
      */
-    record Look(String variantOf, ButtonState state, String when, String screenLook) {
-        static final Look NONE = new Look(null, null, null, null);
+    record Look(String variantOf, ButtonState state, String when, BooleanSupplier condition, String screenLook) {
+        static final Look NONE = new Look(null, null, null, null, null);
     }
 
     /** As above, the cut also noted as {@code look} says. */
@@ -1382,7 +1382,7 @@ final class MapTools {
 
     /** {@code input} with the method saying when it is there, as {@code look} names it; none keeps what it had. */
     private static Input brought(Input input, Look look) {
-        return look.when() == null ? input : input.when(ScreenTypes.condition(look.when()));
+        return look.condition() == null ? input : input.when(look.condition());
     }
 
     /** {@code picture}, just cut, noted as another look of the input {@code look} names on the screen {@code at}. */
@@ -1450,7 +1450,7 @@ final class MapTools {
                 String field = buttonOf(screen, cut).orElseGet(() -> screen.fieldFor(cut.id()));
                 Markers set = marker ? marked(Markers.of(was), mark, cut) : Markers.of(was);
                 ScreenVariant told = was.markers(set.shown()).absent(set.absent());
-                ScreenVariant marked = look.when() == null ? told : told.when(ScreenTypes.condition(look.when()));
+                ScreenVariant marked = look.condition() == null ? told : told.when(look.condition());
                 List<Input> named = new ArrayList<>(was.inputs());
                 if (!named.contains(BotConstants.input(at.constant(), field))) {
                     named.add(BotConstants.input(at.constant(), field));

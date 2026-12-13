@@ -86,7 +86,9 @@ public final class PlanTools {
     }
 
     @Describe("make the goal keep a fact's value in another the first time it holds; the kept fact is added when missing")
-    record Keep(String goal, @Describe("the fact kept, no screen reads it: Progress::boundGameId") String fact,
+    record Keep(String goal,
+                @Describe("the kept fact's @Facts group, no screen reads it: Progress") String group,
+                @Describe("the kept fact's name: boundGameId") String name,
                 @Describe("the fact whose value is kept: Progress::gameId") String from)
             implements Edit {
     }
@@ -257,18 +259,18 @@ public final class PlanTools {
             return NOT_WRITTEN + "The test is at_least, at_most, above, below, equal_to, is, not, is_unset, same_as,"
                     + " has or lacks.";
         }
-        Optional<RunParameter> parameter = runParameter(services, fact.fact().strip());
-        Optional<Expr<Object>> named = parameter.flatMap(p -> services.parameter(Object.class, p));
-        if (named.isEmpty()) {
+        Optional<SdkExprs.Fact> found = SdkExprs.fact(services, fact.fact());
+        if (found.isEmpty()) {
             return NOT_WRITTEN + "No fact " + fact.fact().strip() + ": a fact is a method of a @Facts group.";
         }
+        Optional<Expr<Object>> named = Optional.of(found.get().expr());
         Object limit = null;
         if (shortcut.takesLimit()) {
             if (fact.limit() == null || fact.limit().isBlank()) return NOT_WRITTEN + "That test takes a limit.";
-            Optional<Object> typed = PlanEdits.limit(parameter.get().type(), fact.limit().strip());
+            Optional<Object> typed = PlanEdits.limit(found.get().type(), fact.limit().strip());
             if (typed.isEmpty()) {
                 return NOT_WRITTEN + fact.limit().strip() + " is no limit of " + fact.fact().strip() + ", a "
-                        + parameter.get().type() + ".";
+                        + found.get().type() + ".";
             }
             limit = typed.get();
         }
@@ -294,7 +296,7 @@ public final class PlanTools {
         String named = fact.fact().strip();
         String component = parts[0].strip();
         String parameter = parts[1].strip();
-        Optional<Expr<Object>> list = factOf(services, named);
+        Optional<Expr<Object>> list = SdkExprs.fact(services, named).map(SdkExprs.Fact::expr);
         if (list.isEmpty()) return NOT_WRITTEN + "No fact " + named + ": a fact is a method of a @Facts group.";
         Optional<Expr<ShapeField.Accessor>> field = referenced(services, ShapeField.Accessor.class, component);
         if (field.isEmpty()) return NOT_WRITTEN + "No row field " + component + " in the bot.";
@@ -316,30 +318,22 @@ public final class PlanTools {
      */
     private static String twoWay(StudioServices services, Fact fact, boolean sameAs) {
         String named = fact.fact().strip();
-        Optional<RunParameter> parameter = runParameter(services, named);
-        Optional<Expr<Object>> tested = parameter.flatMap(p -> services.parameter(Object.class, p));
+        Optional<SdkExprs.Fact> tested = SdkExprs.fact(services, named);
         if (tested.isEmpty()) return NOT_WRITTEN + "No fact " + named + "; add it first (add_fact).";
         if (!sameAs) {
-            return write(services, fact.goal(), PlanEdits.goalOf(PlanEdits.test(tested.get(), TwoWay.IS_UNSET)),
+            return write(services, fact.goal(), PlanEdits.goalOf(PlanEdits.test(tested.get().expr(), TwoWay.IS_UNSET)),
                     "while " + named + " is unset");
         }
-        Optional<String> refused = ScreenEdits.otherFact(services, named, parameter.get().type(), fact.limit());
-        if (refused.isPresent()) return NOT_WRITTEN + refused.get();
-        String other = fact.limit().strip();
-        Optional<Expr<Object>> otherFact = factOf(services, other);
-        if (otherFact.isEmpty()) return NOT_WRITTEN + "No fact " + other + "; add it first (add_fact).";
-        return write(services, fact.goal(), PlanEdits.goalOf(PlanEdits.sameAs(tested.get(), otherFact.get())),
-                "while " + named + " is the same as " + other);
-    }
-
-    /** The fact {@code reference} names ({@code Progress::gold}) as the host writes it; empty when the bot has none. */
-    private static Optional<Expr<Object>> factOf(StudioServices services, String reference) {
-        return runParameter(services, reference).flatMap(p -> services.parameter(Object.class, p));
+        ScreenEdits.Other other = ScreenEdits.otherFact(services, tested.get(), named, fact.limit());
+        if (other.refused() != null) return NOT_WRITTEN + other.refused();
+        return write(services, fact.goal(),
+                PlanEdits.goalOf(PlanEdits.sameAs(tested.get().expr(), other.fact().expr())),
+                "while " + named + " is the same as " + fact.limit().strip());
     }
 
     /** The bot's method {@code typed} names ({@code Login::email}) as a {@code type}, found by the host. */
     private static <F> Optional<Expr<F>> referenced(StudioServices services, Class<F> type, String typed) {
-        return typed == null || typed.isBlank() ? Optional.empty() : services.reference(type, typed.strip());
+        return SdkExprs.reference(services, type, typed);
     }
 
     /**
@@ -350,39 +344,45 @@ public final class PlanTools {
         if (!named(keep.goal())) return NOT_WRITTEN + "A goal's name is UPPER_SNAKE: GOOGLE_LINKED.";
         Optional<Goal> goal = goal(services, keep.goal());
         if (goal.isEmpty()) return NOT_WRITTEN + "No goal Goals." + keep.goal() + "; write it first.";
-        if (!ScreenTypes.isMethod(keep.fact()) || !ScreenTypes.isMethod(keep.from())) {
-            return NOT_WRITTEN + "fact and from are method references: Progress::boundGameId, Progress::gameId.";
+        if (!has(keep.group()) || !has(keep.name())) {
+            return NOT_WRITTEN + "Give the kept fact's group and name: Progress, boundGameId.";
         }
-        String into = keep.fact().strip();
-        String from = keep.from().strip();
-        if (into.equals(from)) return NOT_WRITTEN + "A goal keeps a fact into another one, not into itself.";
-        Optional<RunParameter> source = runParameter(services, from);
+        String from = keep.from() == null ? "" : keep.from().strip();
+        Optional<SdkExprs.Fact> source = SdkExprs.fact(services, from);
         if (source.isEmpty()) return NOT_WRITTEN + "No fact " + from + "; add it first (add_fact).";
         String type = source.get().type();
-        Optional<RunParameter> target = runParameter(services, into);
+        // The kept fact by the parts it is declared with, found the same way whether it is there or added here.
+        ParameterWrite write = switch (type) {
+            case "String" -> ParameterWrite.of(keep.group().strip(), keep.name().strip(), "");
+            case "int" -> ParameterWrite.of(keep.group().strip(), keep.name().strip(), 0);
+            case "boolean" -> ParameterWrite.of(keep.group().strip(), keep.name().strip(), false);
+            default -> null;
+        };
+        String into = keep.group().strip() + "." + keep.name().strip();
+        Optional<Expr<Object>> there = services.parameter(Object.class,
+                write != null ? write : ParameterWrite.of(keep.group().strip(), keep.name().strip(), ""));
+        Optional<RunParameter> target = there.flatMap(services.pluginValues()::runParameter);
+        if (there.isPresent() && there.get().equals(source.get().expr())) {
+            return NOT_WRITTEN + "A goal keeps a fact into another one, not into itself.";
+        }
+        if (there.isPresent() && target.isEmpty()) {
+            return NOT_WRITTEN + into + " is a parameter that does not change during a run: a goal keeps into a fact.";
+        }
         if (target.isPresent() && !target.get().type().equals(type)) {
             return NOT_WRITTEN + into + " is a " + target.get().type() + " and " + from + " a " + type
                     + ": a goal keeps a fact into one of its type.";
         }
         String added = "";
-        if (target.isEmpty()) {
-            ParameterWrite write = switch (type) {
-                case "String" -> ParameterWrite.of(group(into), name(into), "");
-                case "int" -> ParameterWrite.of(group(into), name(into), 0);
-                case "boolean" -> ParameterWrite.of(group(into), name(into), false);
-                default -> null;
-            };
+        if (there.isEmpty()) {
             if (write == null) return NOT_WRITTEN + from + " is a " + type + ": add " + into + " by hand first.";
             Optional<String> refused = services.pluginValues()
                     .addRunParameter(write.groupMarked(ParameterWrite.Mark.of(Facts.class)));
             if (refused.isPresent()) return NOT_WRITTEN + refused.get();
             added = " " + into + " is added, a " + type + " no screen reads.";
         }
-        Optional<Expr<Object>> intoFact = factOf(services, into);
-        Optional<Expr<Object>> fromFact = factOf(services, from);
-        if (intoFact.isEmpty() || fromFact.isEmpty()) {
-            return NOT_WRITTEN + "The host names no fact " + (intoFact.isEmpty() ? into : from) + "." + added;
-        }
+        Optional<Expr<Object>> intoFact = there.isPresent() ? there : services.parameter(Object.class, write);
+        Optional<Expr<Object>> fromFact = Optional.of(source.get().expr());
+        if (intoFact.isEmpty()) return NOT_WRITTEN + "The host names no fact " + into + "." + added;
         // The goal as the bot wrote it, its keep the one call rewritten.
         Member member = Member.of(keep.goal().strip());
         String said = said(ScreenEdits.historyStep(services, "Edit Goals." + member.name(),
@@ -395,17 +395,8 @@ public final class PlanTools {
         return said.startsWith(NOT_WRITTEN) ? said : said + added;
     }
 
-    private static Optional<RunParameter> runParameter(StudioServices services, String reference) {
-        return services.pluginValues().runParameters().stream()
-                .filter(p -> p.group().equals(group(reference)) && p.name().equals(name(reference))).findFirst();
-    }
-
-    private static String group(String reference) {
-        return reference.substring(0, reference.indexOf("::"));
-    }
-
-    private static String name(String reference) {
-        return reference.substring(reference.indexOf("::") + 2);
+    private static boolean has(String text) {
+        return text != null && !text.isBlank();
     }
 
     /** {@code goal} as the constant {@code name} of {@code Goals}, new or rewritten. */
@@ -637,11 +628,10 @@ public final class PlanTools {
     private static String needs(StudioServices services, Needs needs) {
         PluginValues values = services.pluginValues();
         if (values == null) return NOT_WRITTEN + "Studio has no source tree open.";
-        if (!ScreenTypes.isMethod(needs.fact())) return NOT_WRITTEN + "A fact is a method reference: Progress::gold.";
-        String named = needs.fact().strip();
-        Optional<RunParameter> parameter = runParameter(services, named);
-        Optional<Expr<Object>> tested = parameter.flatMap(p -> services.parameter(Object.class, p));
-        if (tested.isEmpty()) return NOT_WRITTEN + "No fact " + named + "; add it first (add_fact).";
+        String named = needs.fact() == null ? "" : needs.fact().strip();
+        Optional<SdkExprs.Fact> fact = SdkExprs.fact(services, named);
+        if (fact.isEmpty()) return NOT_WRITTEN + "No fact " + named + "; add it first (add_fact).";
+        Optional<Expr<Object>> tested = Optional.of(fact.get().expr());
         String word = needs.test() == null ? "" : needs.test().strip().toLowerCase(Locale.ROOT);
         Expr<Condition> need;
         String says;
@@ -655,11 +645,9 @@ public final class PlanTools {
                 says = named + " is unset";
             }
             case "same_as" -> {
-                Optional<String> refused = ScreenEdits.otherFact(services, named, parameter.get().type(), needs.limit());
-                if (refused.isPresent()) return NOT_WRITTEN + refused.get();
-                Optional<Expr<Object>> other = factOf(services, needs.limit().strip());
-                if (other.isEmpty()) return NOT_WRITTEN + "No fact " + needs.limit().strip() + ".";
-                need = PlanEdits.sameAs(tested.get(), other.get());
+                ScreenEdits.Other other = ScreenEdits.otherFact(services, fact.get(), named, needs.limit());
+                if (other.refused() != null) return NOT_WRITTEN + other.refused();
+                need = PlanEdits.sameAs(tested.get(), other.fact().expr());
                 says = named + " is the same as " + needs.limit().strip();
             }
             default -> {
