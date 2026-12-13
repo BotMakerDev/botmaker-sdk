@@ -55,6 +55,11 @@ public record Strip(Scroll scroll, List<ImageTemplate> members, Traits traits) i
     }
 
     @Override
+    public Strip untried() {
+        return new Strip(scroll, members, traits.untried());
+    }
+
+    @Override
     public Strip failed(String why) {
         return new Strip(scroll, members, traits.failed(why));
     }

@@ -10,7 +10,6 @@ import com.botmaker.sdk.api.screens.Custom;
 import com.botmaker.sdk.api.screens.Gesture;
 import com.botmaker.sdk.api.screens.Input;
 import com.botmaker.sdk.api.vision.ImageTemplate;
-import com.botmaker.sdk.plugin.assist.ScreenEdits;
 import com.botmaker.sdk.plugin.types.ScreenTypes;
 import org.junit.jupiter.api.Test;
 
@@ -120,7 +119,7 @@ class CustomInputTest {
         assertEquals(solve, solve.tried(), "so .tried() says nothing new");
         assertTrue(graph.untried("PUZZLE").isEmpty(), "nothing on the screen to try");
         assertTrue(graph.tried("PUZZLE", field));
-        assertTrue(ScreenEdits.untried(solve).isTried(), "and no edit makes it Discovery's to try");
+        assertTrue(solve.untried().isTried(), "and no edit makes it Discovery's to try");
         assertTrue(graph.shape("PUZZLE").isEmpty(), "no one tried it: it says nothing of its screen's shape");
     }
 }

@@ -19,7 +19,7 @@ import java.util.function.UnaryOperator;
 
 /**
  * The 🗺 inspector's one writer of a part a screen shows (2026-12-08, spec {@code 2026-12-08-board-parts-design.md}):
- * a screen's own input is written into its screen, as {@link ScreenEdits#setInput} does, and a group's part into its
+ * a screen's own input is written into its screen, as {@link ScreenEdits#editInput} does, and a group's part into its
  * group, so every screen showing the group sees the change. Either way one step, which ↶ undoes.
  */
 public final class PartEdits {

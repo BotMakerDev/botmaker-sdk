@@ -528,7 +528,7 @@ public final class Versions {
                 if (piece.isEmpty()) return new Pressing(part + ".", Optional.empty());
                 PictureCuts.Cut cut = PictureCuts.save(services, piece.get(), name, press.before());
                 Look look = Look.of(ScreenBook.picture(services, cut.name()), State.DISABLED);
-                Optional<String> failed = ScreenBook.update(services, press.screen(),
+                Optional<String> failed = ScreenEdits.rewrite(services, press.screen(),
                         s -> s.withInput(press.field(), LinkEdits.withLook(press.button(), look)));
                 return failed.map(why -> new Pressing(part + ": cut as " + cut.name() + ", but not noted as its look: "
                                 + why, Optional.<Look>empty()))

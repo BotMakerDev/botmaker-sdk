@@ -117,6 +117,9 @@ public sealed interface Input extends ScreenPart permits Button, TextField, Hotk
     /** This input, tried, opening no screen: its press took, so a failure said before is gone. */
     Input tried();
 
+    /** This input as it was cut, untried: what its presses said (tried, leaving, failed, never, locked) gone. */
+    Input untried();
+
     /** This input, its last press not taking because {@code why}. */
     Input failed(String why);
 

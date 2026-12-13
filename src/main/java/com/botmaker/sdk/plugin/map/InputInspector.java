@@ -457,7 +457,7 @@ final class InputInspector {
             }
             if (!declared(state.getValue())) return;
             Expr<Look> look = Expr.call(Look::of, SdkExprs.picture(services, id), Expr.of(state.getValue()));
-            panel.wrote(PartEdits.edit(services, constant, key, Button.class, was -> withLook(was, look)));
+            panel.wrote(PartEdits.edit(services, constant, key, Button.class, was -> InputExprs.withLook(was, look)));
         });
     }
 
@@ -1444,62 +1444,8 @@ final class InputInspector {
         };
     }
 
-    /**
-     * {@code button} as the bot wrote it, {@code look} put in place of its look of the same picture or added last; the
-     * other looks kept as written. Throws {@link Expr.Refused} when its looks are not a {@code List.of} of
-     * {@code Look.of} calls, which a new list would write over.
-     */
-    static Expr<Button> withLook(Expr<Button> button, Expr<Look> look) {
-        List<Expr<? extends Look>> looks = new ArrayList<>();
-        Optional<Expr<List<Look>>> had = button.arg(LOOKS);
-        List<Expr<?>> elements = had.map(Expr::elements).orElse(List.of());
-        // A list not written as List.of(…) (a constant, List.copyOf) has no elements to keep: never written over.
-        if (had.isPresent() && elements.isEmpty() && !emptyList(had.get())) {
-            throw new Expr.Refused("its looks are written by hand: change them in the Java.");
-        }
-        for (Expr<?> held : elements) {
-            if (!Look.class.isAssignableFrom(held.type())) {
-                throw new Expr.Refused("one of its looks is not a Look.of(…): change them in the Java.");
-            }
-            looks.add(asLook(held));
-        }
-        String picture = pictureOf(look);
-        int at = -1;
-        for (int i = 0; i < looks.size() && picture != null && at < 0; i++) {
-            if (picture.equals(pictureOf(looks.get(i)))) at = i;
-        }
-        if (at >= 0) looks.set(at, look);
-        else looks.add(look);
-        Expr<List<Look>> written = Expr.list(looks);
-        return button.has(LOOKS) ? button.set(LOOKS, written) : button.add(LOOKS, written);
-    }
-
-    /** {@code Tree.wheel(int)} and {@code Button.looks(List)}, each named apart from its accessor of the same name. */
+    /** {@code Tree.wheel(int)}, named apart from its accessor of the same name. */
     private static final Ref.Of2<Tree, Integer, Tree> WHEEL = Tree::wheel;
-    private static final Ref.Of2<Button, List<Look>, Button> LOOKS = Button::looks;
-
-    /** Whether {@code list} reads as an empty list: {@code List.of()}. */
-    private static boolean emptyList(Expr<List<Look>> list) {
-        try {
-            return list.value().isEmpty();
-        } catch (Expr.Unreadable | NullPointerException unread) {
-            return false;
-        }
-    }
-
-    @SuppressWarnings("unchecked")
-    private static Expr<? extends Look> asLook(Expr<?> element) {
-        return (Expr<? extends Look>) element;
-    }
-
-    /** The id of the picture {@code look} shows; null when it names one the host does not read. */
-    private static String pictureOf(Expr<? extends Look> look) {
-        try {
-            return look.value().picture().id();
-        } catch (Expr.Unreadable | NullPointerException unread) {
-            return null;
-        }
-    }
 
     /** {@code tree} scrolled as its editor sets it: {@code notches} only by the wheel. */
     static Tree scrolled(Tree tree, TreeScroll kind, int notches) {

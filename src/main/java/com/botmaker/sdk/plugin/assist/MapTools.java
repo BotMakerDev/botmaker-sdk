@@ -494,7 +494,7 @@ final class MapTools {
                 return Tried.refused(Frames.noPicture(what, context) + (fields.isEmpty() ? ""
                         : " " + name + "'s inputs closest to it: " + fields + "."));
             }
-            Optional<String> failed = write(() -> ScreenBook.update(services, screen, s -> s.withoutInput(held.get())));
+            Optional<String> failed = write(() -> ScreenEdits.rewrite(services, screen, s -> s.withoutInput(held.get())));
             // Nothing clicked: the game is where it was.
             return new Tried(failed.map(AgentReply::refused).orElseGet(() -> AgentReply.text(what + " is no "
                     + "picture any more (deleted or renamed): taken off " + name + "'s untried inputs. Nothing was "
@@ -1047,8 +1047,8 @@ final class MapTools {
         MapScreen made = MapScreen.of(Setup.named(child).fromWay(way(screen, field, look, pick)).takes(measured(took))
                 .shot(shot));
         // Tried again, what it did before goes: the way it opens is what it does now.
-        Optional<String> failed = write(() -> ScreenBook.update(services, screen, s -> s.withInput(field,
-                        ScreenEdits.untried(base)))
+        Optional<String> failed = write(() -> ScreenEdits.rewrite(services, screen, s -> s.withInput(field,
+                        base.untried()))
                 .or(() -> ScreenBook.add(services, constant, made)));
         if (failed.isPresent()) return unwritten(failed.get());
         // A draft: the frame right after the click may be the way there (Firestone's Arena replay kept its VS
@@ -1091,8 +1091,8 @@ final class MapTools {
                     + back.get().label(), false);
         }
         if (up) {
-            Optional<String> failed = write(() -> ScreenBook.update(services, screen,
-                    s -> s.withInput(field, ScreenEdits.untried(base))
+            Optional<String> failed = write(() -> ScreenEdits.rewrite(services, screen,
+                    s -> s.withInput(field, base.untried())
                             .setup(x -> x.back(BotConstants.input(screen, field)))));
             return failed.map(MapTools::unwritten).orElseGet(() -> noted(services, screen, field, null,
                     "its way back to " + to, false));
@@ -1104,10 +1104,10 @@ final class MapTools {
         // A way taken whatever the button looks covers each look; one needing a look covers only that look.
         boolean already = graph.leads(screen, field).stream().anyMatch(lead -> lead.to().equals(known)
                 && (lead.state() == null || lead.state().equals(look)) && Objects.equals(lead.pick(), pick));
-        Optional<String> failed = write(() -> ScreenBook.update(services, screen, s -> s.withInput(field,
-                        ScreenEdits.untried(base)))
+        Optional<String> failed = write(() -> ScreenEdits.rewrite(services, screen, s -> s.withInput(field,
+                        base.untried()))
                 .or(() -> already && target.setup().takes() != null ? Optional.empty()
-                        : ScreenBook.update(services, known, s -> s.setup(x -> {
+                        : ScreenEdits.rewrite(services, known, s -> s.setup(x -> {
                     Setup timed = x.takes() == null ? x.takes(measured(took)) : x;
                     if (already) return timed;
                     List<Way> ways = new ArrayList<>(x.alsoFrom());
@@ -1125,7 +1125,7 @@ final class MapTools {
     private static AgentReply noted(StudioServices services, String screen, String field, Input now, String did,
                                     boolean ask) {
         if (now != null) {
-            Optional<String> failed = write(() -> ScreenBook.update(services, screen, s -> s.withInput(field, now)));
+            Optional<String> failed = write(() -> ScreenEdits.rewrite(services, screen, s -> s.withInput(field, now)));
             if (failed.isPresent()) return unwritten(failed.get());
         }
         String what = field;
@@ -1262,7 +1262,7 @@ final class MapTools {
         Optional<MapAudit.Clash> clash = MapAudit.newClash(services.resourcesDir(), MapAudit.confidence(services),
                 MapAudit.cuts(services, graph), graph, constant.get(), now, before);
         if (clash.isEmpty()) return "";
-        Optional<String> failed = FxCall.call(() -> ScreenBook.update(services, constant.get(),
+        Optional<String> failed = FxCall.call(() -> ScreenEdits.rewrite(services, constant.get(),
                 s -> graph.toldBy(constant.get(), s, before)));
         String name = graph.shown(constant.get());
         return " But " + clashSaid(graph, constant.get(), now, clash.get()) + (failed.isPresent() ? " Putting " + name
@@ -1340,7 +1340,7 @@ final class MapTools {
                     return " " + at.name() + " has it as an input already.";
                 }
                 // An input seen to come and go is marked so in place.
-                Optional<String> failed = ScreenBook.update(services, at.constant(), s -> marker
+                Optional<String> failed = ScreenEdits.rewrite(services, at.constant(), s -> marker
                         ? at.popup() ? graph.toldBy(at.constant(), s, now).setup(Setup::popup)
                         : graph.toldBy(at.constant(), s, now)
                         : back ? asBack(s, at.constant(), had.orElse(null), cut)
@@ -1369,7 +1369,7 @@ final class MapTools {
      */
     private static MapScreen asBack(MapScreen screen, String constant, String field, ImageTemplate cut) {
         String name = field != null ? field : screen.fieldFor(cut.id());
-        Input button = field != null ? ScreenEdits.untried(screen.inputs().get(field)) : Button.of(cut);
+        Input button = field != null ? screen.inputs().get(field).untried() : Button.of(cut);
         return screen.withInput(name, button).setup(x -> x.back(BotConstants.input(constant, name)));
     }
 
@@ -1416,7 +1416,7 @@ final class MapTools {
                             + "from unlike (set_input) first.";
                 }
                 Button now = LinkEdits.withLook(was, com.botmaker.sdk.api.screens.Look.of(cut, look.state()));
-                Optional<String> failed = ScreenBook.update(services, at.constant(), s -> s.withInput(of.get(), now));
+                Optional<String> failed = ScreenEdits.rewrite(services, at.constant(), s -> s.withInput(of.get(), now));
                 if (failed.isPresent()) return " It could not be noted in " + at.name() + ": " + failed.get();
                 String label = look.state().id();
                 return " Noted in " + at.name() + " as the " + label + " look of " + of.get() + ": one input, "
@@ -1457,7 +1457,7 @@ final class MapTools {
                     named.add(BotConstants.input(at.constant(), field));
                 }
                 ScreenVariant now = marker ? marked : was.inputs(named);
-                Optional<String> failed = ScreenBook.update(services, at.constant(), s -> {
+                Optional<String> failed = ScreenEdits.rewrite(services, at.constant(), s -> {
                     MapScreen looked = s.setup(x -> LinkEdits.withVariant(x, now));
                     return marker ? looked : looked.withInput(field, s.input(field).orElse(input));
                 });
@@ -1502,7 +1502,7 @@ final class MapTools {
                 Optional<String> refused = ScreenBook.remove(services, constant);
                 for (BotConstants.InputName in : entrances) {
                     if (refused.isPresent()) break;
-                    refused = ScreenBook.update(services, in.screen(), s -> s.input(in.field())
+                    refused = ScreenEdits.rewrite(services, in.screen(), s -> s.input(in.field())
                             .map(held -> s.withInput(in.field(), held.tried())).orElse(s));
                 }
                 return refused;
@@ -1525,7 +1525,7 @@ final class MapTools {
     static Optional<String> noteAll(StudioServices services, Placing at, String back, List<String> inputs,
                                     List<String> sometimes, List<String> noted) {
         if (back == null && inputs.isEmpty() && sometimes.isEmpty()) return Optional.empty();
-        return FxCall.call(() -> ScreenBook.update(services, at.constant(), s -> {
+        return FxCall.call(() -> ScreenEdits.rewrite(services, at.constant(), s -> {
             MapScreen now = s;
             if (back != null) {
                 ImageTemplate cut = ScreenBook.picture(services, back);
@@ -1558,7 +1558,7 @@ final class MapTools {
     static Optional<String> judgeAll(StudioServices services, String constant, Map<String, Verdict> verdicts,
                                      List<String> missed) {
         if (verdicts.isEmpty()) return Optional.empty();
-        return FxCall.call(() -> ScreenBook.update(services, constant, s -> {
+        return FxCall.call(() -> ScreenEdits.rewrite(services, constant, s -> {
             MapScreen now = s;
             for (Map.Entry<String, Verdict> one : verdicts.entrySet()) {
                 Optional<String> field = buttonOf(now, ScreenBook.picture(services, one.getKey()));

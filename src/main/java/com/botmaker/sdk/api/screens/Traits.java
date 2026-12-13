@@ -33,6 +33,15 @@ public record Traits(boolean isTried, boolean isLeaving, boolean isInfo, Verdict
         isOccasional = isOccasional || when != null;
     }
 
+    /**
+     * As it was cut, untried: tried, leaving, failed, never and locked gone; free or spends stay, which say what it
+     * costs, and so do info and when it is there.
+     */
+    public Traits untried() {
+        return new Traits(false, false, isInfo, verdict instanceof Verdict.Never ? Verdict.NONE : verdict,
+                isOccasional, null, when, null);
+    }
+
     /** Tried, opening no screen: its press took, so a failure said before is gone. */
     public Traits tried() {
         return new Traits(true, isLeaving, isInfo, verdict, isOccasional, locked, when, null);

@@ -19,6 +19,13 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **Discovery's map tools keep the bot's own Java** (2026-12-13, plan `2026-12-13-plugin-expressions.md` phase 6):
+  try_input, the marker and look cuts, the group and tree answers, shot naming, a Disabled look cut by a version check,
+  edit_map's `set_input`, `add_fact` and verdicts rewrite only the calls that say what changed — an input's tried,
+  leaving, never, locked, verdict, only telling and at times, a button's looks, copies and look-alikes, a readout's fact,
+  a setup's ways in, way back, groups, selected tab, load time, shot and looks — each other call, constant and comment
+  kept. `Input.untried()` is the object form of an input as it was cut. Removed: `ScreenEdits.setInput`, `setField`,
+  `untried`, `sometimes` and `info`, and `LinkEdits.untried`, `sometimes` and `info`.
 - **Strips, trees, areas, texts and markers keep the bot's own Java too** (2026-12-13, plan
   `2026-12-13-plugin-expressions.md` phase 5, part 2b): grouping buttons into a strip, a tree or an area, linking and
   placing a tree's nodes, adding or taking off a marker, a text, a readout or a spot rewrite only the fields they change,

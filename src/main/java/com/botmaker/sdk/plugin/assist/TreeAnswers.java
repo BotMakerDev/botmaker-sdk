@@ -21,7 +21,6 @@ import com.botmaker.sdk.internal.bot.BotConstants.InputName;
 import com.botmaker.sdk.internal.bot.SdkValues;
 import com.botmaker.sdk.internal.explore.ExploreEvent;
 import com.botmaker.sdk.internal.explore.tree.TreeAnswer;
-import com.botmaker.sdk.internal.screens.LinkEdits;
 import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
 import com.botmaker.sdk.internal.vision.Images;
@@ -222,7 +221,7 @@ final class TreeAnswers {
                         changes.add(new Change(from.get(), s -> {
                             MapScreen clean = withoutNote(s, way.field());
                             return clean.input(way.field())
-                                    .map(i -> clean.withInput(way.field(), ScreenEdits.untried(i))).orElse(clean);
+                                    .map(i -> clean.withInput(way.field(), i.untried())).orElse(clean);
                         }));
                     }
                 }
@@ -357,7 +356,7 @@ final class TreeAnswers {
 
             @Override
             public Optional<String> change(Change change) {
-                return ScreenBook.update(services, change.constant(), change.change());
+                return ScreenEdits.rewrite(services, change.constant(), change.change());
             }
         });
     }
@@ -555,7 +554,7 @@ final class TreeAnswers {
             for (Way way : s.ways()) {
                 if (!names(graph, way.via(), gone)) ways.add(way);
                 else if (!keptIn) {
-                    ways.add(LinkEdits.through(way, kept));
+                    ways.add(GroupEdits.through(way, kept));
                     keptIn = true;
                 }
             }

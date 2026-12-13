@@ -75,6 +75,11 @@ public record Tree(List<Node> nodes, boolean isDragged, int wheel, Traits traits
     }
 
     @Override
+    public Tree untried() {
+        return new Tree(nodes, isDragged, wheel, traits.untried());
+    }
+
+    @Override
     public Tree failed(String why) {
         return new Tree(nodes, isDragged, wheel, traits.failed(why));
     }

@@ -168,6 +168,11 @@ public record TextField(Finder by, Typing typing, Traits traits, boolean repeats
     }
 
     @Override
+    public TextField untried() {
+        return with(traits.untried());
+    }
+
+    @Override
     public TextField failed(String why) {
         return with(traits.failed(why));
     }

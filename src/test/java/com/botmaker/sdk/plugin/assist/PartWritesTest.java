@@ -13,11 +13,14 @@ import com.botmaker.plugin.api.Theme;
 import com.botmaker.plugin.api.value.Expr;
 import com.botmaker.sdk.api.screens.Button;
 import com.botmaker.sdk.api.screens.Input;
+import com.botmaker.sdk.api.screens.Look;
 import com.botmaker.sdk.api.screens.Node;
 import com.botmaker.sdk.api.screens.ScreenPart;
 import com.botmaker.sdk.api.screens.Scrolling;
+import com.botmaker.sdk.api.screens.State;
 import com.botmaker.sdk.api.screens.Strip;
 import com.botmaker.sdk.api.screens.Tree;
+import com.botmaker.sdk.api.screens.Verdict;
 import com.botmaker.sdk.api.vision.ImageTemplate;
 import org.eclipse.jdt.core.dom.QualifiedName;
 import org.junit.jupiter.api.Test;
@@ -133,5 +136,48 @@ class PartWritesTest {
     void aButtonMarkingAddsOneCall() {
         String now = written(SCREENS + "Button.of(Pictures.A).info()", part -> ((Button) part).marking());
         assertTrue(now.contains(".info()") && now.contains(".marking()"), now);
+    }
+
+    @Test
+    void anInputTriedLosesItsNeverAndKeepsItsComment() {
+        String now = written(SCREENS + "Button.of(Pictures.A).never(\"spends gems\")\n        // the shop's buy\n"
+                + "        .occasional()", part -> ((Input) part).untried().tried());
+        assertTrue(now.contains("// the shop's buy") && now.contains(".occasional()"), now);
+        assertTrue(now.contains(".tried()") && !now.contains("never"), now);
+    }
+
+    @Test
+    void aTextFieldTriedIsWrittenByItsTraitsAlone() {
+        String now = written(SCREENS + "TextField.of(Pictures.A).submitting()", part -> ((Input) part).tried());
+        assertTrue(now.contains(".submitting()") && now.contains(".tried()"), now);
+    }
+
+    @Test
+    void aNewLookOfAButtonIsAddedAsItsPicture() {
+        String now = written(SCREENS + "Button.of(Pictures.A).info()",
+                part -> ((Button) part).looks(List.of(Look.of(B, State.DISABLED))));
+        assertTrue(now.contains("Look.of(Pictures.B") && now.contains("DISABLED") && now.contains(".info()"), now);
+    }
+
+    @Test
+    void aLookTakenOffKeepsTheOthersAsWritten() {
+        String now = written(SCREENS + "Button.of(Pictures.A).looks(java.util.List.of(" + SCREENS + "Look.of(Pictures.A, "
+                        + SCREENS + "State.SELECTED), " + SCREENS + "Look.of(Pictures.B, " + SCREENS + "State.DISABLED)))",
+                part -> ((Button) part).looks(List.of(((Button) part).looks().getLast())));
+        assertTrue(now.contains("Look.of(Pictures.B") && !now.contains("SELECTED"), now);
+    }
+
+    @Test
+    void aFreeButtonMadeToSpendNothingLosesFree() {
+        String now = written(SCREENS + "Button.of(Pictures.A).free().info()",
+                part -> ((Button) part).verdict(Verdict.NONE));
+        assertTrue(now.contains(".info()") && !now.contains("free"), now);
+    }
+
+    @Test
+    void aButtonNoLongerRepeatedLosesThatCallAlone() {
+        String now = written(SCREENS + "Button.of(Pictures.A).repeated().info()",
+                part -> ((Button) part).repeats(false));
+        assertTrue(now.contains(".info()") && !now.contains("repeated"), now);
     }
 }

@@ -23,7 +23,9 @@ import com.botmaker.sdk.api.text.Words;
 import com.botmaker.sdk.api.vision.ImageTemplate;
 
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.function.BooleanSupplier;
 import java.util.function.UnaryOperator;
 
@@ -285,13 +287,35 @@ public final class InputExprs {
 
     /** {@code field}'s typing calls in place of the ones it had, saying {@code typing}. */
     private static Expr<TextField> typed(Expr<TextField> field, Typing typing, Expr<Words> text) {
-        // A parameter typed stays as written unless the typing names none: no plugin builds a parameter's reference.
+        // A parameter typed stays as written while the typing names it; another one is written as its method reference.
         Expr<TextField> now = field.removeAll(FIELD_TYPINGS);
-        if (typing.parameter() == null) now = now.removeAll(List.of(TYPES_PARAMETER, TYPES_SECRET));
+        if (typing.parameter() == null) {
+            now = now.removeAll(List.of(TYPES_PARAMETER, TYPES_SECRET));
+        } else if (!typesAlready(field, typing)) {
+            now = now.removeAll(List.of(TYPES_PARAMETER, TYPES_SECRET));
+            now = typing.secret() ? now.add(TYPES_SECRET, InputExprs.<Secret>parameter(typing.parameter()))
+                    : now.add(TYPES_PARAMETER, InputExprs.<Object>parameter(typing.parameter()));
+        }
         if (text != null) now = now.add(TYPES, text);
         if (typing.submits()) now = now.add(SUBMITTING);
         if (typing.clears()) now = now.add(CLEARING);
         return now;
+    }
+
+    /** Whether {@code field} types {@code typing}'s parameter already, secret or not as it says. */
+    private static boolean typesAlready(Expr<TextField> field, Typing typing) {
+        try {
+            Typing had = field.value().typing();
+            return had != null && typing.parameter().equals(had.parameter()) && had.secret() == typing.secret();
+        } catch (Expr.Unreadable unread) {
+            return false;
+        }
+    }
+
+    /** {@code parameter}, a method reference of the bot's {@code params}, written as the grammar spells it. */
+    @SuppressWarnings("unchecked")
+    private static <S> Expr<Params.Of<Object, S>> parameter(Params.Of<?, ?> parameter) {
+        return (Expr<Params.Of<Object, S>>) (Expr<?>) Expr.of(parameter);
     }
 
     /** {@code input} made by the factory of its pair at {@code to}, in place of the one at {@code from} it has. */
@@ -301,6 +325,63 @@ public final class InputExprs {
         }
         throw new Expr.Refused("it is found in a way only a " + (from == 0 ? "button" : "text field")
                 + " is: change it in the Java.");
+    }
+
+    // ---- a button's looks ------------------------------------------------------------------------------------------
+
+    /**
+     * {@code button} as the bot wrote it, {@code look} put in place of its look of the same picture or added last; the
+     * other looks kept as written.
+     *
+     * @throws Expr.Refused when its looks are not a {@code List.of} of {@code Look.of} calls, which a new list would
+     *                      write over
+     */
+    public static Expr<Button> withLook(Expr<Button> button, Expr<Look> look) {
+        List<Expr<? extends Look>> looks = new ArrayList<>();
+        Optional<Expr<List<Look>>> had = button.arg(LOOKS);
+        List<Expr<?>> elements = had.map(Expr::elements).orElse(List.of());
+        // A list not written as List.of(…) (a constant, List.copyOf) has no elements to keep: never written over.
+        if (had.isPresent() && elements.isEmpty() && !emptyList(had.get())) {
+            throw new Expr.Refused("its looks are written by hand: change them in the Java.");
+        }
+        for (Expr<?> held : elements) {
+            if (!Look.class.isAssignableFrom(held.type())) {
+                throw new Expr.Refused("one of its looks is not a Look.of(…): change them in the Java.");
+            }
+            looks.add(asLook(held));
+        }
+        String picture = pictureOf(look);
+        int at = -1;
+        for (int i = 0; i < looks.size() && picture != null && at < 0; i++) {
+            if (picture.equals(pictureOf(looks.get(i)))) at = i;
+        }
+        if (at >= 0) looks.set(at, look);
+        else looks.add(look);
+        Expr<List<Look>> written = Expr.list(looks);
+        return button.has(LOOKS) ? button.set(LOOKS, written) : button.add(LOOKS, written);
+    }
+
+    /** Whether {@code list} reads as an empty list: {@code List.of()}. */
+    private static boolean emptyList(Expr<List<Look>> list) {
+        try {
+            return list.value().isEmpty();
+        } catch (Expr.Unreadable | NullPointerException unread) {
+            return false;
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Expr<? extends Look> asLook(Expr<?> element) {
+        return (Expr<? extends Look>) element;
+    }
+
+    /** The id of the picture {@code look} shows; null when it names one the host does not read. */
+    private static String pictureOf(Expr<? extends Look> look) {
+        try {
+            return look.value().picture().id();
+        } catch (Expr.Unreadable | NullPointerException unread) {
+            return null;
+        }
     }
 
     // ---- cycling ---------------------------------------------------------------------------------------------------

@@ -4,7 +4,6 @@
 package com.botmaker.sdk.plugin.assist;
 
 import com.botmaker.plugin.api.StudioServices;
-import com.botmaker.sdk.internal.screens.LinkEdits;
 import com.botmaker.plugin.api.assist.AgentContext;
 import com.botmaker.plugin.api.source.PluginValues;
 import com.botmaker.plugin.api.source.PluginValues.Component;
@@ -115,31 +114,6 @@ public final class ScreenEdits {
     public static final Duration LONGEST_HOLD = Duration.ofMinutes(1);
 
     private ScreenEdits() {}
-
-    /** {@link LinkEdits#untried}, the object path, until part 2a and phase 6 move its callers to {@link InputExprs}. */
-    public static Input untried(Input input) {
-        return LinkEdits.untried(input);
-    }
-
-    /** {@link LinkEdits#sometimes}, the object path, as {@link #untried(Input)} is. */
-    public static Input sometimes(Input input, boolean sometimes) {
-        return LinkEdits.sometimes(input, sometimes);
-    }
-
-    /** {@link LinkEdits#info}, the object path, as {@link #untried(Input)} is. */
-    public static Input info(Input input, boolean info) {
-        return LinkEdits.info(input, info);
-    }
-
-    /**
-     * Puts {@code now} as {@code constant}'s field {@code field}; {@code now} null removes it. The object path, kept for
-     * edit_map's set_input until phase 6 of plan {@code 2026-12-13-plugin-expressions.md} moves it to {@link #editInput}.
-     */
-    public static String setInput(StudioServices services, String constant, String field, Input now) {
-        return said(ScreenBook.update(services, constant,
-                        s -> now == null ? s.withoutInput(field) : s.withInput(field, now)),
-                now == null ? field + " is off " + constant + "." : "Noted: " + field + ".");
-    }
 
     /**
      * {@code constant}'s field {@code field} as {@code change} edits it as the bot wrote it (2026-12-13): only the calls
@@ -868,7 +842,7 @@ public final class ScreenEdits {
         // The entrance on the parent, untried as the bot wrote it, and the new screen: one step of Studio's undo.
         Optional<String> failed = ScreenBook.step(services, "Add " + name.strip(), () -> ScreenBook.edit(services,
                 parent, had ? inputOf(parent, field, Input.class, InputExprs::untried) : fields -> {
-                    fields.add(field, Expr.of(untried(via)));
+                    fields.add(field, Expr.of(via.untried()));
                     return Optional.empty();
                 })
                 .or(() -> ScreenBook.add(services, constant, made)));
@@ -1318,19 +1292,6 @@ public final class ScreenEdits {
                 : "the bot has no picture " + anchor.strip() + ", this frame does not show it, or the box leaves the"
                 + " frame; cut the anchor first")
                 + ".";
-    }
-
-    /**
-     * {@code constant}'s field {@code field} written as {@code now}, its text kept in the bot's {@code Texts} in the
-     * same step: what {@link #setTyping} and the assistant's set_input write.
-     */
-    static String setField(StudioServices services, String constant, String field, Input now) {
-        Typing typing = now instanceof TextField text ? text.typing() : null;
-        Optional<String> failed = ScreenBook.step(services, "Type in " + field,
-                () -> (typing == null || typing.text() == null ? Optional.<String>empty()
-                        : keptText(services, typing.text()))
-                        .or(() -> ScreenBook.update(services, constant, s -> s.withInput(field, now))));
-        return said(failed, typedSaid(field, typing));
     }
 
     /** {@code words} as a constant of the bot's {@code Texts}: the one holding it already, else a new one. */
@@ -1989,8 +1950,54 @@ public final class ScreenEdits {
     static Optional<String> rewrite(StudioServices services, String constant, UnaryOperator<MapScreen> change) {
         return ScreenBook.edit(services, constant, fields -> {
             MapScreen was = ScreenBook.read(services).screens().get(constant);
-            return PartWrites.written(services, fields, was, change.apply(was));
+            return was == null ? Optional.of("Screens." + constant + " is gone, so it is left as it is.")
+                    : PartWrites.written(services, fields, was, change.apply(was));
         });
+    }
+
+    /**
+     * Each screen of {@code changes} as its change makes it, written as {@link #rewrite} does, the map read once, all in
+     * one step named {@code label} with {@code also}'s writes (none when null): one refused leaves the map as it was and
+     * is the answer.
+     */
+    static Optional<String> rewriteAll(StudioServices services, String label,
+                                       Map<String, UnaryOperator<MapScreen>> changes, Supplier<Optional<String>> also) {
+        return ScreenBook.editAll(services, label, partWrites(services, changes), also);
+    }
+
+    /**
+     * As {@link #rewriteAll}, but each screen the host takes is written even when another is refused: for a
+     * migration, where one screen refused must not hold every other back.
+     */
+    static Optional<String> rewriteEach(StudioServices services, String label,
+                                        Map<String, UnaryOperator<MapScreen>> changes) {
+        return ScreenBook.editEach(services, label, partWrites(services, changes));
+    }
+
+    /** Each change of {@code changes} as the edit of its screen's fields {@link PartWrites} writes, the map read once. */
+    private static Map<String, Function<ScreenFields, Optional<String>>> partWrites(
+            StudioServices services, Map<String, UnaryOperator<MapScreen>> changes) {
+        ScreenGraph graph = ScreenBook.read(services);
+        Map<String, Function<ScreenFields, Optional<String>>> edits = new LinkedHashMap<>();
+        changes.forEach((constant, change) -> edits.put(constant, fields -> {
+            MapScreen was = graph.screens().get(constant);
+            return was == null ? Optional.of("Screens." + constant + " is gone, so it is left as it is.")
+                    : PartWrites.written(services, fields, was, change.apply(was));
+        }));
+        return edits;
+    }
+
+    /**
+     * {@code constant}'s field {@code field} as {@code change} edits it as the bot wrote it, the text {@code typing}
+     * types kept in the bot's {@code Texts} in the same step: what the assistant's set_input writes.
+     */
+    static String editTyped(StudioServices services, String constant, String field,
+                            UnaryOperator<Expr<Input>> change, Typing typing) {
+        Words text = typing == null ? null : typing.text();
+        Optional<String> failed = ScreenBook.step(services, "Type in " + field,
+                () -> (text == null ? Optional.<String>empty() : keptText(services, text))
+                        .or(() -> ScreenBook.edit(services, constant, inputOf(constant, field, Input.class, change))));
+        return said(failed, typing == null ? "Noted: " + field + "." : typedSaid(field, typing));
     }
 
     /** {@code constant}'s ways in as {@code change} makes them, written by {@link SetupExprs#ways}. */

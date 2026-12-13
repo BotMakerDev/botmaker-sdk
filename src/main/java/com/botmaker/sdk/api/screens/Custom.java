@@ -42,6 +42,12 @@ public record Custom(Runnable method, Traits traits) implements Input {
         return this;
     }
 
+    /** The bot's own code is never Discovery's to try: it stays tried. */
+    @Override
+    public Custom untried() {
+        return this;
+    }
+
     /** None: Discovery never runs it, so no press of it fails. */
     @Override
     public String failed() {

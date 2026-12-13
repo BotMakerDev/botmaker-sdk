@@ -24,7 +24,6 @@ import com.botmaker.sdk.internal.bot.ConstantNames;
 import com.botmaker.sdk.internal.bot.SdkValues;
 import com.botmaker.sdk.internal.screens.MapGroup;
 import com.botmaker.sdk.internal.screens.PartKey;
-import com.botmaker.sdk.internal.screens.LinkEdits;
 import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.ScreenClassNames;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
@@ -283,7 +282,7 @@ final class GroupEdits {
             }
         }
         Group named = BotConstants.group(group);
-        return said(ScreenBook.update(services, screen, s -> s.setup(x -> {
+        return said(ScreenEdits.rewrite(services, screen, s -> s.setup(x -> {
             if (has) return withGroup(x, named);
             Setup without = x.has(x.groups().stream().filter(g -> !group.equals(BotConstants.groupName(g))).toList());
             InputName selected = BotConstants.inputName(x.selected());
@@ -296,7 +295,7 @@ final class GroupEdits {
         ScreenGraph graph = ScreenBook.read(services);
         MapScreen on = graph.screens().get(screen);
         if (typed == null || typed.isBlank()) {
-            return said(ScreenBook.update(services, screen, s -> s.setup(x -> x.selected(null))),
+            return said(ScreenEdits.rewrite(services, screen, s -> s.setup(x -> x.selected(null))),
                     graph.shown(screen) + " selects no tab.");
         }
         String asked = typed.strip();
@@ -309,7 +308,7 @@ final class GroupEdits {
             return no(graph.shown(screen) + "'s groups have no part " + asked + (on.groupConstants().isEmpty()
                     ? ": it has no group (has_group)." : "."));
         }
-        return said(ScreenBook.update(services, screen, s -> s.setup(x -> x.selected(key.get().reference(screen)))),
+        return said(ScreenEdits.rewrite(services, screen, s -> s.setup(x -> x.selected(key.get().reference(screen)))),
                 graph.shown(screen) + " selects " + key.get() + ": its selected look tells it.");
     }
 
@@ -359,6 +358,11 @@ final class GroupEdits {
         };
     }
 
+    /** {@code way} through {@code via} instead, its pick, look and condition kept. */
+    static Way through(Way way, Input via) {
+        return new Way(via, way.pick(), way.state(), way.when(), way.after());
+    }
+
     /** {@code setup} showing {@code group} too, after the groups it has. */
     private static Setup withGroup(Setup setup, Group group) {
         List<Group> groups = new ArrayList<>(setup.groups());
@@ -380,7 +384,7 @@ final class GroupEdits {
             boolean aBack = way.via() != null && named(graph, constant, way.via()).filter(gone::contains)
                     .filter(n -> constant.equals(landing.get(n.screen()))).isPresent();
             if (aBack) continue;
-            Way now = way.via() == null ? way : LinkEdits.through(way, to.apply(way.via()));
+            Way now = way.via() == null ? way : through(way, to.apply(way.via()));
             if (!ways.contains(now)) ways.add(now);
         }
         Setup now = setup;

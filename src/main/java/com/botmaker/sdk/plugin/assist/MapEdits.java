@@ -10,6 +10,7 @@ import com.botmaker.plugin.api.assist.AssistantTool;
 import com.botmaker.plugin.api.assist.Describe;
 import com.botmaker.plugin.api.source.ParameterWrite;
 import com.botmaker.plugin.api.source.PluginValues;
+import com.botmaker.plugin.api.value.Expr;
 import com.botmaker.sdk.api.geometry.Rect;
 import com.botmaker.sdk.api.input.Combo;
 import com.botmaker.bot.params.Facts;
@@ -49,6 +50,7 @@ import com.botmaker.sdk.internal.screens.PartKey;
 import com.botmaker.sdk.internal.screens.RowShapes;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
 import com.botmaker.sdk.plugin.pictures.ScreenMapRead;
+import com.botmaker.sdk.plugin.pictures.SdkExprs;
 import com.botmaker.sdk.plugin.types.ScreenTypes;
 
 import java.awt.image.BufferedImage;
@@ -562,7 +564,7 @@ final class MapEdits {
         if (feeding != null) {
             Readout readout = feeding;
             String field = readField;
-            Optional<String> unfed = ScreenBook.update(services, readScreen, s -> s.withReadout(field, readout));
+            Optional<String> unfed = ScreenEdits.rewrite(services, readScreen, s -> s.withReadout(field, readout));
             if (unfed.isPresent()) {
                 return AgentReply.refused(group + "." + name + " is there, but " + readScreen + "." + readField
                         + " was not made to read into it: " + unfed.get() + " Give add_fact again to finish it.");
@@ -742,7 +744,7 @@ final class MapEdits {
         if (byHand.isPresent()) {
             return AgentReply.refused(byHand.get() + " written by hand: judge those in the Java. Nothing was written.");
         }
-        Optional<String> failed = ScreenBook.updateAll(services, "Set verdicts", changes,
+        Optional<String> failed = ScreenEdits.rewriteAll(services, "Set verdicts", changes,
                 () -> GroupEdits.writeParts(values, parts));
         if (failed.isPresent()) return AgentReply.refused(ScreenEdits.NOT_WRITTEN + failed.get());
         int count = judged.values().stream().mapToInt(Map::size).sum() + parts.size();
@@ -1025,58 +1027,84 @@ final class MapEdits {
         if (in instanceof Custom && edit.did() == Result.UNTRIED) {
             return AgentReply.refused(field + " is the bot's own code, never Discovery's to try. Nothing was written.");
         }
-        Input now = in;
-        if (edit.did() != null) {
-            now = switch (edit.did()) {
-                case TRIED -> ScreenEdits.untried(in).tried();
-                case LEAVES -> ScreenEdits.untried(in).leaving();
-                case UNTRIED -> ScreenEdits.untried(in);
-            };
+        StudioServices services = context.services();
+        String lock = edit.locked() == null ? null : edit.locked().strip();
+        if (lock != null && !lock.isEmpty() && !ActTools.exists(context, lock)) {
+            return AgentReply.refused(Frames.noPicture(lock, context));
         }
-        if (edit.never() != null) {
-            now = edit.never().isBlank() ? ScreenEdits.untried(in) : ScreenEdits.untried(in).never(edit.never().strip());
-        }
-        if (edit.locked() != null) {
-            String lock = edit.locked().strip();
-            if (!lock.isEmpty() && !ActTools.exists(context, lock)) return AgentReply.refused(Frames.noPicture(lock, context));
-            now = lock.isEmpty() ? ScreenEdits.untried(in)
-                    : ScreenEdits.untried(in).locked(ScreenBook.picture(context.services(), lock));
-        }
-        if (edit.info() != null) now = ScreenEdits.info(now, edit.info());
-        if (edit.sometimes() != null) now = ScreenEdits.sometimes(now, edit.sometimes());
-        if (edit.repeated() != null && now instanceof Button b) now = b.repeats(edit.repeated());
-        if (edit.unlike() != null && now instanceof Button b) {
+        if (edit.unlike() != null && !unlike.isEmpty()) {
             try {
-                now = b.unlike(unlike);
+                ((Button) in).unlike(unlike);
             } catch (IllegalArgumentException e) {
                 return AgentReply.refused(e.getMessage() + ". Nothing was written.");
             }
         }
         Duration hold = edit.holdMs() == null ? null : Duration.ofMillis(edit.holdMs());
-        if (gestured && now instanceof Button b) {
-            Gesture by = edit.gesture() == null ? Gesture.HOLD : edit.gesture();
-            now = by == Gesture.HOLD && hold != null ? b.hold(hold) : b.gesture(by);
-        }
-        if (hold != null && now instanceof Hotkey h) now = h.combo(h.combo().held(hold));
-        if (drags && now instanceof Button b) now = dragged(context, b, edit, drop);
-        if (typed && Input.buttonOf(now) instanceof Button b) {
-            boolean submits = edit.submits() == null ? b.isSubmitting() : edit.submits();
-            boolean clears = edit.clears() == null ? b.isClearing() : edit.clears();
-            // A parameter given replaces what it typed; a field typing one keeps it unless a text is given in its place.
-            Typing typing;
-            if (parameter != null) {
-                typing = new Typing(null, ScreenTypes.fact(parameter), Boolean.TRUE.equals(edit.secret()),
-                        submits, clears);
-            } else if (edit.types() == null && b.typedParameter() != null) {
-                boolean secret = edit.secret() == null ? b.isSecret() : edit.secret();
-                typing = new Typing(null, b.typedParameter(), secret, submits, clears);
-            } else {
-                typing = new Typing(edit.types() == null ? b.types() : edit.types().isBlank() ? null
-                        : Words.of(edit.types()), submits, clears);
+        Typing typing = typed && Input.buttonOf(in) instanceof Button b ? typing(b, edit, parameter) : null;
+        // Each part said rewritten in the calls that say it, as the bot wrote the input otherwise.
+        UnaryOperator<Expr<Input>> change = x -> {
+            Expr<Input> now = x;
+            if (edit.did() != null) {
+                now = switch (edit.did()) {
+                    case TRIED -> InputExprs.tried(now);
+                    case LEAVES -> InputExprs.leaving(now);
+                    case UNTRIED -> InputExprs.untried(now);
+                };
             }
-            return said(ScreenEdits.setField(context.services(), screen, field, b.field(typing)));
+            if (edit.never() != null) {
+                now = edit.never().isBlank() ? InputExprs.untried(now) : InputExprs.never(now, edit.never().strip());
+            }
+            if (lock != null) {
+                now = lock.isEmpty() ? InputExprs.untried(now)
+                        : InputExprs.locked(now, SdkExprs.picture(services, lock));
+            }
+            if (edit.info() != null) now = InputExprs.info(now, edit.info());
+            if (edit.sometimes() != null) now = InputExprs.sometimes(now, edit.sometimes());
+            if (edit.repeated() != null) {
+                Expr<Button> button = now.as(Button.class);
+                now = (edit.repeated() ? button.ensure(Button::repeated) : button.remove(Button::repeated))
+                        .as(Input.class);
+            }
+            if (edit.unlike() != null) {
+                now = now.as(Button.class).setOrRemove(Button::unlike, unlike.isEmpty() ? null
+                        : Expr.list(unlike.stream().map(p -> SdkExprs.picture(services, p.id())).toList()))
+                        .as(Input.class);
+            }
+            if (gestured && in instanceof Button) {
+                now = InputExprs.gestured(now, edit.gesture() == null ? Gesture.HOLD : edit.gesture(), hold);
+            }
+            if (hold != null && in instanceof Hotkey h) {
+                Combo held = h.combo().held(hold);
+                now = now.as(Hotkey.class).edited(k -> k.combo(held), k -> k.made(Hotkey::of, Expr.of(held)), null)
+                        .as(Input.class);
+            }
+            if (drags) now = dragged(services, now, edit, drop);
+            if (typing != null) {
+                now = InputExprs.typing(now, typing, typing.text() == null ? null
+                        : SdkExprs.text(services, typing.text()));
+            }
+            return now;
+        };
+        return said(typed ? ScreenEdits.editTyped(services, screen, field, change, typing)
+                : ScreenEdits.editInput(services, screen, field, change));
+    }
+
+    /**
+     * What set_input's field types: a parameter given replaces what it typed; a field typing one keeps it unless a
+     * text is given in its place.
+     */
+    private static Typing typing(Button b, SetInput edit, String parameter) {
+        boolean submits = edit.submits() == null ? b.isSubmitting() : edit.submits();
+        boolean clears = edit.clears() == null ? b.isClearing() : edit.clears();
+        if (parameter != null) {
+            return new Typing(null, ScreenTypes.fact(parameter), Boolean.TRUE.equals(edit.secret()), submits, clears);
         }
-        return said(ScreenEdits.setInput(context.services(), screen, field, now));
+        if (edit.types() == null && b.typedParameter() != null) {
+            boolean secret = edit.secret() == null ? b.isSecret() : edit.secret();
+            return new Typing(null, b.typedParameter(), secret, submits, clears);
+        }
+        return new Typing(edit.types() == null ? b.types() : edit.types().isBlank() ? null : Words.of(edit.types()),
+                submits, clears);
     }
 
     /**
@@ -1145,16 +1173,21 @@ final class MapEdits {
     }
 
     /** {@code button} dragged as set_input says, checked by {@link #dragRefused}: a blank drop presses it again. */
-    private static Button dragged(AgentContext context, Button button, SetInput edit, Optional<Area> drop) {
-        Button now = button;
+    private static Expr<Input> dragged(StudioServices services, Expr<Input> button, SetInput edit,
+                                       Optional<Area> drop) {
+        Duration time = edit.dragMs() == null ? null : Duration.ofMillis(edit.dragMs());
         if (has(edit.dragOnto())) {
-            now = now.dragsOnto(ScreenBook.picture(context.services(), edit.dragOnto().strip()));
-        } else if (has(edit.dragInto())) {
-            now = now.dragsInto(drop.orElseThrow());
-        } else if (edit.dragOnto() != null || edit.dragInto() != null) {
-            now = now.drag(null);
+            String onto = edit.dragOnto().strip();
+            return InputExprs.dragged(button, ScreenBook.picture(services, onto), SdkExprs.picture(services, onto),
+                    null, time);
         }
-        return edit.dragMs() == null ? now : now.dragTime(Duration.ofMillis(edit.dragMs()));
+        if (has(edit.dragInto())) return InputExprs.dragged(button, null, null, drop.orElseThrow(), time);
+        if (edit.dragOnto() != null || edit.dragInto() != null) return InputExprs.undragged(button);
+        // A time alone on a drag: dragRefused let it through only when the button drags already.
+        return time == null ? button : button.as(Button.class)
+                .edited(b -> b.dragTime(time), x -> x.setOrRemove(InputExprs.DRAG_TIME, Expr.of(time)),
+                        x -> x.add(InputExprs.DRAG_TIME, Expr.of(time)))
+                .as(Input.class);
     }
 
     /**

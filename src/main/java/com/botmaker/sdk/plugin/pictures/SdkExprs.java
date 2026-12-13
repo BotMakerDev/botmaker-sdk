@@ -6,6 +6,7 @@ package com.botmaker.sdk.plugin.pictures;
 import com.botmaker.plugin.api.StudioServices;
 import com.botmaker.plugin.api.value.Expr;
 import com.botmaker.sdk.api.screens.Element;
+import com.botmaker.sdk.api.screens.Group;
 import com.botmaker.sdk.api.screens.Input;
 import com.botmaker.sdk.api.screens.Order;
 import com.botmaker.sdk.api.screens.Pick;
@@ -86,6 +87,13 @@ public final class SdkExprs {
     /** The screen constant {@code name}, {@code HOME}, as the bot names it. */
     public static Expr<Screen> screen(StudioServices services, String name) {
         return screen(services, BotConstants.screen(name));
+    }
+
+    /** {@code group} as the bot names it, {@code Groups.NAV_BAR}; the reference itself when it has no such constant. */
+    public static Expr<Group> group(StudioServices services, Group group) {
+        String name = BotConstants.groupName(group);
+        return name == null ? Expr.of(group)
+                : named(services, Group.class, "Groups." + name).orElseGet(() -> Expr.of(group));
     }
 
     /**

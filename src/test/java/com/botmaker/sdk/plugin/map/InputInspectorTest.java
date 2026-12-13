@@ -29,6 +29,7 @@ import com.botmaker.sdk.api.vision.ImageTemplate;
 import com.botmaker.sdk.internal.params.RecordPartTest;
 import com.botmaker.sdk.internal.screens.MapFixtures;
 import com.botmaker.sdk.internal.screens.MapScreen;
+import com.botmaker.sdk.plugin.assist.InputExprs;
 import com.botmaker.sdk.plugin.map.InputInspector.Result;
 import com.botmaker.sdk.plugin.map.InputInspector.ScrollKind;
 import com.botmaker.sdk.plugin.map.InputInspector.TreeScroll;
@@ -220,6 +221,6 @@ class InputInspectorTest {
                 .expression(Button.class, SourceNode.parse(written).orElseThrow(), names).orElseThrow();
         Expr<Look> look = Expr.call(Look::of, Expr.of(ok), Expr.of(State.SELECTED));
 
-        assertThrows(Expr.Refused.class, () -> InputInspector.withLook(was, look));
+        assertThrows(Expr.Refused.class, () -> InputExprs.withLook(was, look));
     }
 }

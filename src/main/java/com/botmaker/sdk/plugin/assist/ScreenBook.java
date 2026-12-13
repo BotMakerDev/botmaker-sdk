@@ -115,6 +115,16 @@ final class ScreenBook {
      */
     static Optional<String> editAll(StudioServices services, String label,
                                     Map<String, Function<ScreenFields, Optional<String>>> changes) {
+        return editAll(services, label, changes, null);
+    }
+
+    /**
+     * As {@link #editAll}, with {@code also}'s writes (none when null) sent in the same step. A screen refused before
+     * the step sends nothing; one the host refuses in it takes the whole step back.
+     */
+    static Optional<String> editAll(StudioServices services, String label,
+                                    Map<String, Function<ScreenFields, Optional<String>>> changes,
+                                    Supplier<Optional<String>> also) {
         PluginValues values = services.pluginValues();
         if (values == null) return Optional.of("Studio has no source tree open.");
         List<ScreenFields> edits = new ArrayList<>();
@@ -124,13 +134,39 @@ final class ScreenBook {
             if (refused.isPresent()) return refused;
             if (!fields.unchanged()) edits.add(fields);
         }
-        if (edits.isEmpty()) return Optional.empty();
+        if (edits.isEmpty() && also == null) return Optional.empty();
         return together(services, label, () -> {
+            Optional<String> first = Optional.empty();
             for (ScreenFields fields : edits) {
                 Optional<String> refused = fields.write();
-                if (refused.isPresent()) return refused;
+                if (refused.isPresent()) {
+                    first = refused;
+                    break;
+                }
             }
-            return Optional.empty();
+            Optional<String> more = also == null ? Optional.empty() : also.get();
+            return first.or(() -> more);
+        });
+    }
+
+    /**
+     * Each screen of {@code changes} edited as {@link #edit} does, in one step named {@code label}, each the host takes
+     * made even when another is refused: for a migration, where one screen refused must not hold every other back.
+     * Empty when all were written, else the first why not.
+     */
+    static Optional<String> editEach(StudioServices services, String label,
+                                     Map<String, Function<ScreenFields, Optional<String>>> changes) {
+        PluginValues values = services.pluginValues();
+        if (values == null) return Optional.of("Studio has no source tree open.");
+        return step(services, label, () -> {
+            Optional<String> first = Optional.empty();
+            for (Map.Entry<String, Function<ScreenFields, Optional<String>>> e : changes.entrySet()) {
+                ScreenFields fields = new ScreenFields(values, e.getKey());
+                Optional<String> why = e.getValue().apply(fields);
+                if (why.isEmpty() && !fields.unchanged()) why = fields.write();
+                if (first.isEmpty()) first = why;
+            }
+            return first;
         });
     }
 

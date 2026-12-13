@@ -254,6 +254,11 @@ public record Button(Finder by, Traits traits, List<Look> looks, boolean repeats
     }
 
     @Override
+    public Button untried() {
+        return with(traits.untried());
+    }
+
+    @Override
     public Button failed(String why) {
         return with(traits.failed(why));
     }

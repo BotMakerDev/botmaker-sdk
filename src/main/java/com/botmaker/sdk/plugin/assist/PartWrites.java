@@ -3,12 +3,14 @@
 
 package com.botmaker.sdk.plugin.assist;
 
+import com.botmaker.bot.params.Params;
 import com.botmaker.plugin.api.StudioServices;
 import com.botmaker.plugin.api.value.Expr;
 import com.botmaker.plugin.api.value.Ref;
 import com.botmaker.sdk.api.screens.Area;
 import com.botmaker.sdk.api.screens.Button;
 import com.botmaker.sdk.api.screens.Input;
+import com.botmaker.sdk.api.screens.Look;
 import com.botmaker.sdk.api.screens.Mark;
 import com.botmaker.sdk.api.screens.Node;
 import com.botmaker.sdk.api.screens.Readout;
@@ -18,7 +20,9 @@ import com.botmaker.sdk.api.screens.Scroll;
 import com.botmaker.sdk.api.screens.Scrolling;
 import com.botmaker.sdk.api.screens.Setup;
 import com.botmaker.sdk.api.screens.Strip;
+import com.botmaker.sdk.api.screens.Traits;
 import com.botmaker.sdk.api.screens.Tree;
+import com.botmaker.sdk.api.screens.Verdict;
 import com.botmaker.sdk.api.vision.ImageTemplate;
 import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.PartKey;
@@ -35,10 +39,11 @@ import java.util.stream.Stream;
 
 /**
  * A screen as an edit of the map made it, written field by field as the bot wrote it (2026-12-13, plan
- * {@code 2026-12-13-plugin-expressions.md} phase 5): the edit still decides what changes on the {@link MapScreen}, and
- * each field it changes is rewritten only in the calls that say what changed — a strip's or an area's members and scroll,
- * a tree's nodes and how it scrolls, whether a part marks its screen — its other calls, constants and comments kept. A new
- * field is declared from its value; a field of another kind is declared again.
+ * {@code 2026-12-13-plugin-expressions.md} phases 5 and 6): the edit still decides what changes on the {@link MapScreen},
+ * and each field it changes is rewritten only in the calls that say what changed — a strip's or an area's members and
+ * scroll, a tree's nodes and how it scrolls, whether a part marks its screen, what an input's presses said of it, a
+ * button's looks, the fact a readout feeds, the setup's ways, way back, kind, shot, tab and looks — its other calls,
+ * constants and comments kept. A new field is declared from its value; a field of another kind is declared again.
  */
 final class PartWrites {
 
@@ -48,6 +53,7 @@ final class PartWrites {
     private static final Ref.Of1<List<Node>, Tree> TREE_OF = Tree::of;
     private static final Ref.Of2<Tree, Integer, Tree> WHEEL = Tree::wheel;
     private static final Ref.Of2<ScreenVariant, List<Input>, ScreenVariant> INPUTS = ScreenVariant::inputs;
+    private static final Ref.Of2<Button, Params.Of<Object, Object>, Button> SPENDS = Button::spends;
 
     private PartWrites() {}
 
@@ -84,20 +90,21 @@ final class PartWrites {
             for (String field : had.keySet()) {
                 if (!want.containsKey(field)) fields.remove(field);
             }
+            Setup from = was.own().setup();
             Setup to = now.own().setup();
-            if (!was.own().setup().equals(to)) {
+            if (!from.equals(to)) {
                 Optional<Expr<Setup>> setup = fields.setup();
                 if (setup.isEmpty()) {
                     return Optional.of("Screens." + fields.constant() + "'s setup is written by hand: change it in "
                             + "the Java.");
                 }
                 Expr<Setup> looked = looks(setup.get(), fields.constant(), had, want);
-                Setup reads = followed(looked, fields.constant(), want);
-                if (reads != null && !reads.equals(to)) {
+                Expr<Setup> made = setup(services, looked, from, to, fields.constant(), want);
+                if (!reads(made, fields.constant(), want, to)) {
                     return Optional.of("Screens." + fields.constant() + "'s setup changes in a way this edit cannot "
                             + "write alone: change it in the Java.");
                 }
-                if (looked != setup.get()) fields.setup(looked);
+                if (made != setup.get()) fields.setup(made);
             }
             return Optional.empty();
         } catch (Expr.Refused | IllegalArgumentException refused) {
@@ -108,18 +115,19 @@ final class PartWrites {
     /** {@code written}, the part {@code before}, as {@code part}: only the calls saying what differs rewritten. */
     static Expr<?> edited(StudioServices services, Expr<?> written, ScreenPart before, ScreenPart part) {
         return switch (part) {
-            case Strip s -> written.as(Strip.class).edited(v -> s, x -> strip(services, x, (Strip) before, s), null);
-            case Scrolling a -> written.as(Scrolling.class)
-                    .edited(v -> a, x -> area(services, x, (Scrolling) before, a), null);
-            case Tree t -> written.as(Tree.class).edited(v -> t, x -> tree(services, x, (Tree) before, t), null);
-            case Button b -> written.as(Button.class).edited(v -> b, x -> {
-                Expr<Button> told = x.remove(Button::marking).remove(Button::absent).remove(Button::unmarked);
-                return b.isMarking() ? told.add(Button::marking) : b.isAbsent() ? told.add(Button::absent) : told;
-            }, null);
-            case Readout r -> written.as(Readout.class).edited(v -> r, x -> {
-                Expr<Readout> told = x.remove(Readout::marking).remove(Readout::absent).remove(Readout::unmarked);
-                return r.isMarking() ? told.add(Readout::marking) : r.isAbsent() ? told.add(Readout::absent) : told;
-            }, null);
+            case Strip s -> written.as(Strip.class).edited(v -> s,
+                    x -> traited(services, strip(services, x, (Strip) before, s), Strip.class, (Input) before, s), null);
+            case Scrolling a -> written.as(Scrolling.class).edited(v -> a,
+                    x -> traited(services, area(services, x, (Scrolling) before, a), Scrolling.class, (Input) before, a),
+                    null);
+            case Tree t -> written.as(Tree.class).edited(v -> t,
+                    x -> traited(services, tree(services, x, (Tree) before, t), Tree.class, (Input) before, t), null);
+            case Button b -> written.as(Button.class).edited(v -> b,
+                    x -> traited(services, button(services, x, (Button) before, b), Button.class, (Input) before, b),
+                    null);
+            case Input in -> written.as(Input.class).edited(v -> in,
+                    x -> traits(services, x, ((Input) before).traits(), in.traits()), null);
+            case Readout r -> written.as(Readout.class).edited(v -> r, x -> readout(x, (Readout) before, r), null);
             case Mark m -> written.as(Mark.class)
                     .edited(v -> m, x -> m.isAbsent() ? x.ensure(Mark::absent) : x.remove(Mark::absent), null);
             default -> throw new Expr.Refused("this edit cannot change " + part.getClass().getSimpleName()
@@ -200,6 +208,204 @@ final class PartWrites {
                     : Expr.list(now.beside().stream().map(Expr::of).toList()));
         }
         return made;
+    }
+
+    /** A button's marking, its looks (each new one put in place of its picture's or added last), copies, look-alikes. */
+    private static Expr<Button> button(StudioServices services, Expr<Button> x, Button before, Button now) {
+        Expr<Button> made = x;
+        if (before.isMarking() != now.isMarking() || before.isAbsent() != now.isAbsent()) {
+            Expr<Button> told = made.remove(Button::marking).remove(Button::absent).remove(Button::unmarked);
+            made = now.isMarking() ? told.add(Button::marking) : now.isAbsent() ? told.add(Button::absent) : told;
+        }
+        if (!before.looks().equals(now.looks())) made = looks(services, made, before.looks(), now.looks());
+        // Its cost said by .free() or .spends(…): taken off, so the verdict written after it is the only one.
+        if (!before.traits().verdict().equals(now.traits().verdict())) made = made.remove(Button::free).remove(SPENDS);
+        if (before.repeats() != now.repeats()) {
+            made = now.repeats() ? made.ensure(Button::repeated) : made.remove(Button::repeated);
+        }
+        if (!before.unlike().equals(now.unlike())) {
+            made = made.setOrRemove(Button::unlike, now.unlike().isEmpty() ? null : pictures(services, now.unlike()));
+        }
+        return made;
+    }
+
+    /**
+     * {@code x}'s looks, {@code was}, as {@code now}: each new one put in place of its picture's or added last, when
+     * that makes them; else the list written again, each look it kept as the bot wrote it.
+     */
+    private static Expr<Button> looks(StudioServices services, Expr<Button> x, List<Look> was, List<Look> now) {
+        List<Look> added = new ArrayList<>(was);
+        Expr<Button> made = x;
+        for (Look look : now) {
+            if (was.contains(look)) continue;
+            made = InputExprs.withLook(made, look(services, look));
+            int at = added.stream().map(l -> l.picture().id()).toList().indexOf(look.picture().id());
+            if (at >= 0) added.set(at, look);
+            else added.add(look);
+        }
+        if (added.equals(now)) return made;
+        List<Expr<?>> had = x.arg(InputExprs.LOOKS).map(Expr::elements).orElse(List.of());
+        if (had.size() != was.size()) {
+            throw new Expr.Refused("its looks are not written in a List.of(…) of its looks: change them in the Java.");
+        }
+        List<Expr<Look>> list = now.stream()
+                .map(l -> was.contains(l) ? had.get(was.indexOf(l)).as(Look.class) : look(services, l)).toList();
+        return x.setOrRemove(InputExprs.LOOKS, list.isEmpty() ? null : Expr.list(list));
+    }
+
+    /** {@code look} as its factory call, its picture as the bot names it: {@code Look.of(Pictures.OK, State.DISABLED)}. */
+    private static Expr<Look> look(StudioServices services, Look look) {
+        return Expr.call(Look::of, SdkExprs.picture(services, look.picture().id()), Expr.of(look.state()));
+    }
+
+    /** A readout's marking and the fact it feeds, how long a reading of it holds. */
+    private static Expr<Readout> readout(Expr<Readout> x, Readout before, Readout now) {
+        Expr<Readout> made = x;
+        if (before.isMarking() != now.isMarking() || before.isAbsent() != now.isAbsent()) {
+            Expr<Readout> told = made.remove(Readout::marking).remove(Readout::absent).remove(Readout::unmarked);
+            made = now.isMarking() ? told.add(Readout::marking) : now.isAbsent() ? told.add(Readout::absent) : told;
+        }
+        if (!Objects.equals(before.fact(), now.fact())) {
+            made = made.setOrRemove(Readout::into, now.fact() == null ? null : fact(now.fact()));
+        }
+        if (!Objects.equals(before.staleAfter(), now.staleAfter())) {
+            made = made.setOrRemove(Readout::staleAfter, SetupExprs.plain(now.staleAfter()));
+        }
+        return made;
+    }
+
+    /** {@code fact}, a method reference of a {@code @Facts} group, as {@code Readout.into} takes it. */
+    @SuppressWarnings("unchecked")
+    private static Expr<Params.Of<Object, Object>> fact(Params.Of<?, ?> fact) {
+        return (Expr<Params.Of<Object, Object>>) (Expr<?>) Expr.of(fact);
+    }
+
+    /** {@code x}, a {@code type}, with what {@code now}'s presses said of it in place of what {@code before}'s did. */
+    private static <T extends Input> Expr<T> traited(StudioServices services, Expr<T> x, Class<T> type, Input before,
+                                                     Input now) {
+        return before.traits().equals(now.traits()) ? x
+                : traits(services, x.as(Input.class), before.traits(), now.traits()).as(type);
+    }
+
+    /**
+     * {@code x} saying {@code now} of itself rather than {@code was}: what a press settled (tried, leaving, failed,
+     * never, locked) written again from untried, a verdict, only telling, coming and going, each only when it changed.
+     */
+    private static Expr<Input> traits(StudioServices services, Expr<Input> x, Traits was, Traits now) {
+        Expr<Input> made = x;
+        String never = never(now);
+        if (was.isTried() != now.isTried() || was.isLeaving() != now.isLeaving()
+                || !Objects.equals(was.failed(), now.failed()) || !Objects.equals(never(was), never)
+                || !Objects.equals(was.locked(), now.locked())) {
+            made = InputExprs.untried(made);
+            if (now.isTried()) made = made.add(InputExprs.TRIED);
+            if (now.isLeaving()) made = made.add(InputExprs.LEAVING);
+            if (now.failed() != null) made = made.add(InputExprs.FAILED, Expr.of(now.failed()));
+            if (never != null) made = made.add(InputExprs.NEVER, Expr.of(never));
+            if (now.locked() != null) {
+                made = made.add(InputExprs.LOCKED, SdkExprs.picture(services, now.locked().id()));
+            }
+        }
+        if (!(now.verdict() instanceof Verdict.Never) && !Objects.equals(was.verdict(), now.verdict())) {
+            made = made.setOrRemove(InputExprs.VERDICT, now.verdict() == Verdict.NONE ? null : Expr.of(now.verdict()));
+        }
+        if (was.isInfo() != now.isInfo()) made = InputExprs.info(made, now.isInfo());
+        if (!Objects.equals(was.when(), now.when())) made = InputExprs.when(made, now.when());
+        // A when taken off may leave it at times all the same; sometimes says that alone, when none is left.
+        if (now.when() == null && (was.isOccasional() != now.isOccasional() || was.when() != null)) {
+            made = InputExprs.sometimes(made, now.isOccasional());
+        }
+        return made;
+    }
+
+    private static String never(Traits traits) {
+        return traits.verdict() instanceof Verdict.Never(String why) ? why : null;
+    }
+
+    /**
+     * The setup {@code x}, read as {@code was}, written as {@code to}: its ways in, way back, popup, load time, shot,
+     * selected tab and looks, each only when it changed. What else differs is left for {@link #reads} to refuse.
+     */
+    private static Expr<Setup> setup(StudioServices services, Expr<Setup> x, Setup was, Setup to, String constant,
+                                     Map<String, ScreenPart> want) {
+        Expr<Setup> made = x;
+        if (!Objects.equals(was.from(), to.from()) || !was.alsoFrom().equals(to.alsoFrom())) {
+            made = SetupExprs.ways(services, made, s -> s.fromWay(to.from()).alsoFrom(to.alsoFrom()));
+        }
+        if (!Objects.equals(was.back(), to.back())) {
+            made = SetupExprs.value(made, SetupExprs.BACK, s -> s.back(to.back()),
+                    to.back() == null ? null : SdkExprs.reference(services, to.back()));
+        }
+        if (was.isPopup() != to.isPopup()) made = SetupExprs.popup(made, to.isPopup());
+        if (!Objects.equals(was.takes(), to.takes())) {
+            made = SetupExprs.value(made, Setup::takes, s -> s.takes(to.takes()), SetupExprs.plain(to.takes()));
+        }
+        if (!Objects.equals(was.shot(), to.shot())) {
+            made = SetupExprs.value(made, Setup::shot, s -> s.shot(to.shot()), SetupExprs.plain(to.shot()));
+        }
+        if (!was.groups().equals(to.groups())) {
+            made = SetupExprs.value(made, Setup::has, s -> s.has(to.groups()), to.groups().isEmpty() ? null
+                    : Expr.list(to.groups().stream().map(g -> SdkExprs.group(services, g)).toList()));
+        }
+        if (!Objects.equals(was.selected(), to.selected())) {
+            made = SetupExprs.value(made, Setup::selected, s -> s.selected(to.selected()),
+                    to.selected() == null ? null : SdkExprs.reference(services, to.selected()));
+        }
+        // Read with its references following the new fields, as reads checks it: a look naming a changed field is kept.
+        Setup at = followed(made, constant, want);
+        if (at != null && !at.variants().equals(to.variants())) made = variants(made, at.variants(), to.variants());
+        return made;
+    }
+
+    /**
+     * The setup {@code x}'s looks, read as {@code was}, as {@code to}: each look kept as written, a changed or new one
+     * written from its value.
+     *
+     * @throws Expr.Refused when its looks are not written as a list of looks
+     */
+    private static Expr<Setup> variants(Expr<Setup> x, List<ScreenVariant> was, List<ScreenVariant> to) {
+        List<Expr<?>> had = x.arg(SetupExprs.VARIANTS).map(Expr::elements).orElse(List.of());
+        if (had.size() != was.size()) {
+            throw new Expr.Refused("its looks are not written in a List.of(…) of its looks: change them in the Java.");
+        }
+        List<Expr<ScreenVariant>> now = new ArrayList<>();
+        for (ScreenVariant variant : to) {
+            int at = was.indexOf(variant);
+            now.add(at >= 0 ? had.get(at).as(ScreenVariant.class) : shot(had, was, variant));
+        }
+        return x.setOrRemove(SetupExprs.VARIANTS, now.isEmpty() ? null : Expr.list(now));
+    }
+
+    /**
+     * {@code variant} as the look of its name in {@code had} (read as {@code was}) wrote it, when only its shot differs:
+     * that call rewritten alone. Else written from its value.
+     */
+    private static Expr<ScreenVariant> shot(List<Expr<?>> had, List<ScreenVariant> was, ScreenVariant variant) {
+        for (int i = 0; i < was.size(); i++) {
+            if (!was.get(i).name().equals(variant.name())) continue;
+            if (!was.get(i).shot(variant.shot()).equals(variant)) break;
+            try {
+                return had.get(i).as(ScreenVariant.class).edited(v -> variant,
+                        x -> x.setOrRemove(ScreenVariant::shot, SetupExprs.plain(variant.shot())), null);
+            } catch (Expr.Refused refused) {
+                break;
+            }
+        }
+        return Expr.of(variant);
+    }
+
+    /**
+     * Whether the setup {@code x} reads as {@code to}: as it evaluates, or with its references to {@code constant}'s
+     * fields reading their new values. True when it cannot be read here, so nothing checks it.
+     */
+    private static boolean reads(Expr<Setup> x, String constant, Map<String, ScreenPart> want, Setup to) {
+        try {
+            if (to.equals(x.value())) return true;
+        } catch (Expr.Unreadable unread) {
+            return true;
+        }
+        Setup followed = followed(x, constant, want);
+        return followed == null || followed.equals(to);
     }
 
     /**

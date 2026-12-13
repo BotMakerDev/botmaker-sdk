@@ -180,7 +180,7 @@ public final class ScreenShots {
         String path = named != null ? named : fresh(graph, constant, plain);
         if (!write(resources.resolve(path), frame) || named != null) return;
         try {
-            FxCall.call(() -> ScreenBook.update(services, constant, s -> s.setup(x -> variant.isEmpty() ? x.shot(path)
+            FxCall.call(() -> ScreenEdits.rewrite(services, constant, s -> s.setup(x -> variant.isEmpty() ? x.shot(path)
                     : LinkEdits.withVariant(x, variant.get().shot(path)))));
         } catch (IllegalStateException busy) {
             // The file is kept; the next save names it again.
@@ -285,7 +285,7 @@ public final class ScreenShots {
             changes.merge(shot.constant(), named, (was, then) -> s -> then.apply(was.apply(s)));
         }
         // Each screen named on its own: one the host refuses leaves the other shots named.
-        return ScreenBook.updateEach(services, "Name the screens' shots", changes);
+        return ScreenEdits.rewriteEach(services, "Name the screens' shots", changes);
     }
 
     /** Every path a screen or look of {@code graph} names for its shot. */

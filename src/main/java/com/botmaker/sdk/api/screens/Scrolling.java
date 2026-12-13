@@ -222,6 +222,11 @@ public record Scrolling(Area box, Scroll scroll, Axes axes, String content, doub
     }
 
     @Override
+    public Scrolling untried() {
+        return with(traits.untried());
+    }
+
+    @Override
     public Scrolling failed(String why) {
         return with(traits.failed(why));
     }

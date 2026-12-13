@@ -1663,10 +1663,9 @@ class SdkAssistTest {
         Button click = Button.of(ore);
         put("HOME", MapFixtures.screen(List.of(ore), Setup.named("Home"), click));
 
-        assertEquals("Noted: ore.", ScreenEdits.setInput(host, "HOME", "ore", click.tried()));
+        assertEquals("Noted: ore.", ScreenEdits.editInput(host, "HOME", "ore", InputExprs::tried));
         assertTrue(input("HOME", "ore").isTried());
-        Input inPlace = input("HOME", "ore");
-        ScreenEdits.setInput(host, "HOME", "ore", ScreenEdits.untried(inPlace).never("spends gems"));
+        ScreenEdits.editInput(host, "HOME", "ore", x -> InputExprs.never(x, "spends gems"));
         assertEquals("spends gems", input("HOME", "ore").never());
         assertFalse(input("HOME", "ore").isTried(), "never replaces the result");
 

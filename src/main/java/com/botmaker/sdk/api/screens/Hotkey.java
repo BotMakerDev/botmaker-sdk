@@ -54,6 +54,11 @@ public record Hotkey(Combo combo, Traits traits) implements Input {
     }
 
     @Override
+    public Hotkey untried() {
+        return new Hotkey(combo, traits.untried());
+    }
+
+    @Override
     public Hotkey failed(String why) {
         return new Hotkey(combo, traits.failed(why));
     }
