@@ -11,6 +11,7 @@ import com.botmaker.sdk.api.screens.Element;
 import com.botmaker.sdk.api.screens.Group;
 import com.botmaker.sdk.api.screens.Input;
 import com.botmaker.sdk.api.screens.Inside;
+import com.botmaker.sdk.api.screens.Look;
 import com.botmaker.sdk.api.screens.Mark;
 import com.botmaker.sdk.api.screens.Reached;
 import com.botmaker.sdk.api.screens.Readout;
@@ -644,10 +645,58 @@ public record MapScreen(Setup setup, Map<String, Input> inputs, Map<String, Read
         MapScreen screen = this;
         for (Map.Entry<String, Scrolling> other : areas().entrySet()) {
             if (other.getKey().equals(area)) continue;
-            Scrolling without = LinkEdits.unplacing(other.getValue(), place.element(), place.picture());
+            Scrolling without = unplacing(other.getValue(), place.element(), place.picture());
             if (without != other.getValue()) screen = screen.withInput(other.getKey(), without);
         }
-        return screen.withInput(area, LinkEdits.placing(held, place));
+        return screen.withInput(area, placing(held, place));
+    }
+
+    /**
+     * {@code area} with {@code place} for its part, in place of the one it had: a part placed again moves. A picture
+     * it held unplaced for that part it lets go.
+     */
+    static Scrolling placing(Scrolling area, Inside place) {
+        List<Inside> placed = new ArrayList<>(area.places());
+        int had = indexOf(placed, place.element(), place.picture());
+        if (had < 0) placed.add(place);
+        else placed.set(had, place);
+        Scrolling out = area.places(placed);
+        if (place.picture() == null) return out;
+        List<ImageTemplate> held = area.members().stream()
+                .filter(member -> !member.id().equals(place.picture().id())).toList();
+        return held.size() == area.members().size() ? out : out.members(held);
+    }
+
+    /** {@code area} without the place of the part {@code element} or {@code picture} finds; unchanged when it has none. */
+    static Scrolling unplacing(Scrolling area, Element element, ImageTemplate picture) {
+        List<Inside> placed = new ArrayList<>(area.places());
+        int had = indexOf(placed, element, picture);
+        if (had < 0) return area;
+        placed.remove(had);
+        return area.places(placed);
+    }
+
+    private static int indexOf(List<Inside> places, Element element, ImageTemplate picture) {
+        for (int i = 0; i < places.size(); i++) if (places.get(i).finds(element, picture)) return i;
+        return -1;
+    }
+
+    /** {@code button} with {@code look} put in place of the one of the same picture, or added last. */
+    public static Button withLook(Button button, Look look) {
+        List<Look> now = new ArrayList<>(button.looks());
+        int at = now.stream().map(v -> v.picture().id()).toList().indexOf(look.picture().id());
+        if (at >= 0) now.set(at, look);
+        else now.add(look);
+        return button.looks(now);
+    }
+
+    /** {@code setup} with {@code variant} put in place of the one of the same name, or added last. */
+    public static Setup withVariant(Setup setup, ScreenVariant variant) {
+        List<ScreenVariant> now = new ArrayList<>(setup.variants());
+        int at = now.stream().map(ScreenVariant::name).toList().indexOf(variant.name());
+        if (at >= 0) now.set(at, variant);
+        else now.add(variant);
+        return setup.variants(now);
     }
 
     /** The tree {@code input}'s picture is a node of; empty for a button in no tree, a key, a strip or a tree. */

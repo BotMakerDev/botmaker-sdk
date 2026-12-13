@@ -9,28 +9,22 @@ import com.botmaker.plugin.api.assist.AgentContext;
 import com.botmaker.plugin.api.assist.AgentReply;
 import com.botmaker.plugin.api.assist.AssistantTool;
 import com.botmaker.plugin.api.assist.Describe;
-import com.botmaker.bot.chains.Chains;
 import com.botmaker.bot.params.Facts;
 import com.botmaker.bot.params.Params;
-import com.botmaker.java.grammar.SourceParser;
-import com.botmaker.java.grammar.chains.EnumStandIns;
-import com.botmaker.java.parse.JavaLevel;
 import com.botmaker.plugin.api.source.ParameterWrite;
 import com.botmaker.plugin.api.source.PluginValues;
 import com.botmaker.plugin.api.source.PluginValues.Member;
 import com.botmaker.plugin.api.source.RunParameter;
 import com.botmaker.plugin.api.value.Expr;
-import org.eclipse.jdt.core.dom.QualifiedName;
-import org.eclipse.jdt.core.dom.SimpleName;
+import com.botmaker.plugin.api.value.Ref;
 import com.botmaker.sdk.api.plan.Goal;
 import com.botmaker.sdk.api.screens.Condition;
 import com.botmaker.sdk.api.screens.Do;
 import com.botmaker.sdk.api.screens.Input;
+import com.botmaker.sdk.api.screens.ShapeField;
 import com.botmaker.sdk.api.text.Words;
-import com.botmaker.sdk.internal.bot.BotConstants;
 import com.botmaker.sdk.internal.bot.SdkValues;
 import com.botmaker.sdk.internal.params.ParamCheck;
-import com.botmaker.sdk.internal.screens.LinkEdits;
 import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
 import com.botmaker.sdk.internal.signin.SignedInCheck;
@@ -40,6 +34,7 @@ import com.botmaker.sdk.plugin.pictures.ScreenMapRead;
 import com.botmaker.sdk.plugin.pictures.SdkExprs;
 import com.botmaker.sdk.plugin.plan.GoalsViewModel.Mark;
 import com.botmaker.sdk.plugin.plan.PlanEdits.Shortcut;
+import com.botmaker.sdk.plugin.plan.PlanEdits.TwoWay;
 import com.botmaker.sdk.plugin.types.ScreenTypes;
 
 import java.util.ArrayList;
@@ -47,6 +42,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Function;
+import java.util.function.UnaryOperator;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
@@ -195,10 +192,11 @@ public final class PlanTools {
         String said = FxCall.call(() -> {
             if (services.pluginValues() == null) return NOT_WRITTEN + "Studio has no source tree open.";
             return switch (edit) {
-                case SignedIn in -> !ScreenTypes.isMethod(in.parameter())
-                        ? NOT_WRITTEN + "The parameter is a method reference: Account::login."
-                        : write(services, in.goal(), Goal.of(new SignedInCheck(ScreenTypes.parameterReference(
-                                in.parameter()))), "while " + in.parameter().strip() + "'s account is signed in");
+                case SignedIn in -> referenced(services, Params.Of.class, in.parameter())
+                        .map(email -> write(services, in.goal(), PlanEdits.signedIn(email),
+                                "while " + in.parameter().strip() + "'s account is signed in"))
+                        .orElse(NOT_WRITTEN + "The parameter is a method reference to one of the bot's parameters:"
+                                + " Account::login.");
                 case Done done -> done(services, done);
                 case Fact fact -> fact(services, fact);
                 case Keep keep -> keep(services, keep);
@@ -296,9 +294,18 @@ public final class PlanTools {
         String named = fact.fact().strip();
         String component = parts[0].strip();
         String parameter = parts[1].strip();
-        ParamCheck has = ScreenTypes.rowTest(named, component, parameter);
-        Goal goal = Goal.of(lacks ? Condition.not(has) : has);
-        // Said as given: the parameter is written with an SDK class in full, so the file imports it.
+        Optional<Expr<Object>> list = factOf(services, named);
+        if (list.isEmpty()) return NOT_WRITTEN + "No fact " + named + ": a fact is a method of a @Facts group.";
+        Optional<Expr<ShapeField.Accessor>> field = referenced(services, ShapeField.Accessor.class, component);
+        if (field.isEmpty()) return NOT_WRITTEN + "No row field " + component + " in the bot.";
+        Optional<Expr<Params.Of>> value = referenced(services, Params.Of.class, parameter);
+        if (value.isEmpty()) return NOT_WRITTEN + "No parameter " + parameter + " in the bot.";
+        Expr<Goal> goal;
+        try {
+            goal = PlanEdits.goalOf(PlanEdits.row(list.get(), field.get(), value.get(), lacks));
+        } catch (IllegalArgumentException refused) {
+            return NOT_WRITTEN + refused.getMessage();
+        }
         return write(services, fact.goal(), goal, "while " + named + (lacks ? " lacks" : " has") + " a row whose "
                 + component + " is " + parameter);
     }
@@ -310,16 +317,29 @@ public final class PlanTools {
     private static String twoWay(StudioServices services, Fact fact, boolean sameAs) {
         String named = fact.fact().strip();
         Optional<RunParameter> parameter = runParameter(services, named);
-        if (parameter.isEmpty()) return NOT_WRITTEN + "No fact " + named + "; add it first (add_fact).";
+        Optional<Expr<Object>> tested = parameter.flatMap(p -> services.parameter(Object.class, p));
+        if (tested.isEmpty()) return NOT_WRITTEN + "No fact " + named + "; add it first (add_fact).";
         if (!sameAs) {
-            return write(services, fact.goal(), Goal.of(ScreenTypes.test(named, ParamCheck.Test.IS_UNSET, null)),
+            return write(services, fact.goal(), PlanEdits.goalOf(PlanEdits.test(tested.get(), TwoWay.IS_UNSET)),
                     "while " + named + " is unset");
         }
         Optional<String> refused = ScreenEdits.otherFact(services, named, parameter.get().type(), fact.limit());
         if (refused.isPresent()) return NOT_WRITTEN + refused.get();
         String other = fact.limit().strip();
-        return write(services, fact.goal(), Goal.of(ScreenTypes.sameAsTest(named, other)),
+        Optional<Expr<Object>> otherFact = factOf(services, other);
+        if (otherFact.isEmpty()) return NOT_WRITTEN + "No fact " + other + "; add it first (add_fact).";
+        return write(services, fact.goal(), PlanEdits.goalOf(PlanEdits.sameAs(tested.get(), otherFact.get())),
                 "while " + named + " is the same as " + other);
+    }
+
+    /** The fact {@code reference} names ({@code Progress::gold}) as the host writes it; empty when the bot has none. */
+    private static Optional<Expr<Object>> factOf(StudioServices services, String reference) {
+        return runParameter(services, reference).flatMap(p -> services.parameter(Object.class, p));
+    }
+
+    /** The bot's method {@code typed} names ({@code Login::email}) as a {@code type}, found by the host. */
+    private static <F> Optional<Expr<F>> referenced(StudioServices services, Class<F> type, String typed) {
+        return typed == null || typed.isBlank() ? Optional.empty() : services.reference(type, typed.strip());
     }
 
     /**
@@ -358,9 +378,20 @@ public final class PlanTools {
             if (refused.isPresent()) return NOT_WRITTEN + refused.get();
             added = " " + into + " is added, a " + type + " no screen reads.";
         }
-        Goal keeping = goal.get().keeps(new com.botmaker.sdk.api.plan.Keep(ScreenTypes.fact(into), ScreenTypes.fact(from)));
-        String said = write(services, keep.goal(), keeping, "its check, and keeps " + from + " into " + into
-                + " the first time it holds");
+        Optional<Expr<Object>> intoFact = factOf(services, into);
+        Optional<Expr<Object>> fromFact = factOf(services, from);
+        if (intoFact.isEmpty() || fromFact.isEmpty()) {
+            return NOT_WRITTEN + "The host names no fact " + (intoFact.isEmpty() ? into : from) + "." + added;
+        }
+        // The goal as the bot wrote it, its keep the one call rewritten.
+        Member member = Member.of(keep.goal().strip());
+        String said = said(ScreenEdits.historyStep(services, "Edit Goals." + member.name(),
+                        () -> services.pluginValues().open(SdkValues.GOALS, member)
+                                .map(ctx -> ctx.set(PlanEdits.keeping(ctx.expression(Goal.class), intoFact.get(),
+                                        fromFact.get())))
+                                .orElse(Optional.of("Goals." + member.name() + " is written by hand."))),
+                "Goals." + member.name() + " holds its check, and keeps " + from + " into " + into
+                        + " the first time it holds.");
         return said.startsWith(NOT_WRITTEN) ? said : said + added;
     }
 
@@ -375,14 +406,6 @@ public final class PlanTools {
 
     private static String name(String reference) {
         return reference.substring(reference.indexOf("::") + 2);
-    }
-
-    /**
-     * {@code goal}, built here with its facts as stand-ins, as the constant {@code name} of {@code Goals}: written
-     * whole, until its facts are named by the host's list too (plugin expressions phase 8b).
-     */
-    private static String write(StudioServices services, String name, Goal goal, String holds) {
-        return write(services, name, Expr.of(goal), holds);
     }
 
     /** {@code goal} as the constant {@code name} of {@code Goals}, new or rewritten. */
@@ -459,38 +482,43 @@ public final class PlanTools {
         }
         // By reference, Screens.X.field and Goals.Y: a run serves the goal only by its constant, and a value written out
         // in full is another goal (2026-11-29, GoogleSignIn's finishSignIn served nothing).
-        Do head = ranks ? ranked(found.get(), press.firstOf())
-                : Do.press(BotConstants.input(found.get(), press.input()));
-        Do pressing = head.serves(BotConstants.goal(press.goal().strip()));
-        // An action rewritten keeps what press does not say (its needs, order, timing, checks); its input, goal and calls
-        // are the press's.
-        Do was = screen.get().actions().get(press.name());
-        // A press of the first shown keeps its ways only as recorded calls: over an action read without its chain it is
-        // written alone, since a copy through the record would lose the ways on write.
-        Do serving = was == null || ranks && Chains.of(was).isEmpty() ? pressing : Chains.of(was).isPresent()
-                ? LinkEdits.onto(pressing, was,
-                        LinkEdits.named("serves", "then", "ifShown", "ifUnmet", "answeredBy", "or", "staysFor",
-                                "spentIf").negate())
-                : new Do(pressing.input(), pressing.serves(), was.goalNeeds(),
-                was.conditionNeeds(), was.isFirst(), was.isLast(), was.over(), was.isOnSight(), was.every(), was.daily(),
-                was.isOnce(), was.until(), was.checks(), was.onFail(), was.takes(), null, null, false, null,
-                pressing.ranked());
-        // The bot's own CalledBot, which the host writes as its Bots constant.
-        Do thenCalls = calls ? serving.then(called) : serving;
-        Do action = answers ? thenCalls.ifShown(Words.of(words)).answeredBy(answering)
-                : unmet ? thenCalls.ifUnmet().answeredBy(answering) : thenCalls;
-        // An action there already is rewritten; a new field is declared, last in the screen's class, since writeAction
-        // rewrites only one there already. The words are a Texts constant first, which the action names.
+        Optional<Expr<Goal>> served = SdkExprs.goal(services, press.goal().strip());
+        if (served.isEmpty()) return NOT_WRITTEN + "No goal Goals." + press.goal() + ".";
+        Head head;
+        try {
+            head = ranks ? ranked(services, found.get(), press.firstOf())
+                    : new Head(PRESS, List.of(SdkExprs.input(services, found.get(), press.input())
+                    .orElseThrow(() -> new IllegalArgumentException("Screens." + found.get() + "." + press.input()
+                            + " is no field yet."))), Function.identity());
+        } catch (IllegalArgumentException refused) {
+            return NOT_WRITTEN + refused.getMessage();
+        }
+        String spentIf = ranks && given(press.firstOf().spentIf()) ? press.firstOf().spentIf().strip() : null;
+        boolean onSight = ranks && Boolean.TRUE.equals(press.firstOf().onSight());
+        // The press's own calls after its factory, built once its words are Texts constants the action names.
+        UnaryOperator<Expr<Do>> says = x -> {
+            Expr<Do> at = head.steps().apply(x);
+            if (spentIf != null) at = at.add(PlanEdits.SPENT_IF, SdkExprs.text(services, Words.of(spentIf)));
+            if (onSight && !at.has(Do::onSight)) at = at.add(Do::onSight);
+            at = at.add(PlanEdits.SERVES, List.of(served.get()));
+            // The bot's own CalledBot, which the host writes as its Bots constant.
+            if (calls) at = at.add(PlanEdits.THEN, Expr.of(called));
+            if (answers) at = at.add(PlanEdits.IF_SHOWN, SdkExprs.text(services, Words.of(words)));
+            if (unmet) at = at.add(Do::ifUnmet);
+            if (answers || unmet) at = at.add(PlanEdits.ANSWERED_BY, Expr.of(answering));
+            return at;
+        };
+        // An action rewritten keeps what press does not say (its needs, order, timing, checks), as written; its input,
+        // goal and calls are the press's. A new field is declared, last in the screen's class.
         String answer = said(ScreenEdits.historyStep(services, (replaces ? "Change " : "Add ") + found.get() + "."
                         + press.name(),
                         () -> (answers ? ScreenEdits.keptText(services, Words.of(words)) : Optional.<String>empty())
-                                .or(() -> ranks && given(press.firstOf().spentIf())
-                                        ? ScreenEdits.keptText(services, Words.of(press.firstOf().spentIf().strip()))
-                                        : Optional.empty())
-                                // Written whole until press edits the action as written (plugin expressions phase 8b).
+                                .or(() -> spentIf != null
+                                        ? ScreenEdits.keptText(services, Words.of(spentIf)) : Optional.empty())
                                 .or(() -> replaces ? ScreenMapRead.editAction(values, found.get(), press.name(),
-                                        asWritten -> Expr.of(action))
-                                        : ScreenMapRead.addAction(values, found.get(), press.name(), Expr.of(action)))),
+                                        was -> says.apply(PlanEdits.unpressed(was).made(head.factory(), head.args())))
+                                        : ScreenMapRead.addAction(values, found.get(), press.name(),
+                                        says.apply(Expr.call(head.factory(), head.args()))))),
                 press.screen() + "." + press.name() + " presses " + presses + ", serving Goals."
                         + press.goal().strip() + (answers ? "; if \"" + words + "\" shows, calling Bots." + answerBot
                         + " and pressing again" : "") + (unmet ? "; if the goal stays unmet, calling Bots." + answerBot
@@ -515,22 +543,15 @@ public final class PlanTools {
         List<RankedWay> ways = firstOf.ways() == null ? List.of() : firstOf.ways();
         if (ways.isEmpty()) return Optional.of("firstOf names no way.");
         for (RankedWay way : ways) {
-            if (way == null) return Optional.of("firstOf's ways each give a constant and an input.");
-            if (EnumName.of(way.constant()).isEmpty()) {
-                return Optional.of("A way's constant is its enum's: TwoStepWay.SMS_CODE.");
+            if (way == null || !given(way.constant())) {
+                return Optional.of("firstOf's ways each give a constant and an input.");
             }
             if (way.input() == null || !screen.inputs().containsKey(way.input().strip())) {
                 return Optional.of(press.screen() + " has no input " + way.input() + ".");
             }
         }
-        for (String stay : stays(firstOf)) {
-            if (EnumName.of(stay).isEmpty()) return Optional.of("A stay is its enum's constant: TwoStepWay.TAP_YES.");
-        }
-        List<EnumName> named = named(firstOf);
-        if (named.stream().map(EnumName::type).distinct().count() > 1) {
-            return Optional.of("firstOf's ways and stays are constants of one enum, the parameter's list's.");
-        }
-        Optional<EnumName> twice = named.stream().filter(n -> named.indexOf(n) != named.lastIndexOf(n)).findFirst();
+        List<String> named = named(firstOf);
+        Optional<String> twice = named.stream().filter(n -> named.indexOf(n) != named.lastIndexOf(n)).findFirst();
         if (twice.isPresent()) return Optional.of("firstOf names " + twice.get() + " twice.");
         if (given(firstOf.spentIf()) && (firstOf.spentIf().strip().length() > ScreenEdits.LONGEST_WORDS
                 || firstOf.spentIf().contains("\n"))) {
@@ -543,25 +564,44 @@ public final class PlanTools {
         return Optional.empty();
     }
 
+    /** An action's factory and its arguments, and the calls that follow it there: a press, or a ranked one's ways. */
+    private record Head(Ref factory, List<Expr<?>> args, Function<Expr<Do>, Expr<Do>> steps) {
+    }
+
+    private static final Ref.Of1<Input, Do> PRESS = Do::press;
+    /** {@link Do#pressFirst}, its enum the bot's own, which the plugin cannot name. */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    private static final Ref.Of3<Params.Of, Enum, Input, Do> PRESS_FIRST = Do::pressFirst;
+
     /**
-     * {@code Do.pressFirst(<parameter>, <first constant>, Screens.<screen>.<input>).or(…)…}: each constant the bot's
-     * enum, stood in for by its simple name, so the host writes it as the bot does (2026-12-12).
+     * {@code Do.pressFirst(<parameter>, <first constant>, Screens.<screen>.<input>).or(…)….staysFor(…)}: the parameter
+     * and each constant the bot's own, found by the host as typed (2026-12-14). Throws with why when one is not found.
      */
-    private static Do ranked(String screen, FirstOf firstOf) {
-        // One stand-in enum holds every constant the step names, ways and stays alike.
-        List<String> names = named(firstOf).stream().map(EnumName::name).toList();
-        Params.Of<?, ?> order = ScreenTypes.parameterReference(firstOf.parameter());
-        Do head = null;
+    private static Head ranked(StudioServices services, String screen, FirstOf firstOf) {
+        String parameter = firstOf.parameter().strip();
+        Expr<Params.Of> order = referenced(services, Params.Of.class, parameter)
+                .orElseThrow(() -> new IllegalArgumentException("No parameter " + parameter + " in the bot."));
+        List<Expr<?>> first = null;
+        Function<Expr<Do>, Expr<Do>> steps = Function.identity();
         for (RankedWay way : firstOf.ways()) {
-            Enum<?> constant = EnumName.of(way.constant()).orElseThrow().standIn(names);
-            Input input = BotConstants.input(screen, way.input().strip());
-            head = head == null ? pressFirst(order, constant, input) : head.or(constant, input);
+            Expr<Enum> constant = constant(services, way.constant());
+            Expr<Input> input = SdkExprs.input(services, screen, way.input().strip())
+                    .orElseThrow(() -> new IllegalArgumentException("Screens." + screen + "." + way.input().strip()
+                            + " is no field yet."));
+            if (first == null) first = List.of(order, constant, input);
+            else steps = steps.andThen(x -> x.add(PlanEdits.OR, List.of(constant, input)));
         }
         for (String stay : stays(firstOf)) {
-            head = head.staysFor(EnumName.of(stay).orElseThrow().standIn(names));
+            Expr<Enum> constant = constant(services, stay);
+            steps = steps.andThen(x -> x.add(PlanEdits.STAYS_FOR, List.of(constant)));
         }
-        if (given(firstOf.spentIf())) head = head.spentIf(Words.of(firstOf.spentIf().strip()));
-        return Boolean.TRUE.equals(firstOf.onSight()) ? head.onSight() : head;
+        return new Head(PRESS_FIRST, first, steps);
+    }
+
+    /** The bot's enum constant {@code typed} names ({@code TwoStepWay.SMS_CODE}); throws when the bot has none. */
+    private static Expr<Enum> constant(StudioServices services, String typed) {
+        return referenced(services, Enum.class, typed).orElseThrow(() -> new IllegalArgumentException(
+                "No constant " + typed.strip() + " of the bot's enums: TwoStepWay.SMS_CODE."));
     }
 
     /** {@code firstOf}'s stays, none when it names none. */
@@ -569,38 +609,10 @@ public final class PlanTools {
         return firstOf.stays() == null ? List.of() : firstOf.stays();
     }
 
-    /** Every constant {@code firstOf} names, its ways' then its stays', each read already. */
-    private static List<EnumName> named(FirstOf firstOf) {
+    /** Every constant {@code firstOf} names, as typed: its ways' then its stays'. */
+    private static List<String> named(FirstOf firstOf) {
         return Stream.concat(firstOf.ways().stream().map(RankedWay::constant), stays(firstOf).stream())
-                .map(text -> EnumName.of(text).orElseThrow()).toList();
-    }
-
-    /** {@code TwoStepWay.SMS_CODE} read: a constant of the bot's enum, by its enum's simple name. */
-    private record EnumName(String type, String name) {
-
-        /** {@code text} parsed by JDT as {@code Enum.CONSTANT}, the enum a simple name; empty for anything else. */
-        static Optional<EnumName> of(String text) {
-            return SourceParser.expression(JavaLevel.LATEST, text) instanceof QualifiedName qualified
-                    && qualified.getQualifier() instanceof SimpleName type
-                    ? Optional.of(new EnumName(type.getIdentifier(), qualified.getName().getIdentifier()))
-                    : Optional.empty();
-        }
-
-        /** Its stand-in, of an enum holding {@code names}. */
-        Enum<?> standIn(List<String> names) {
-            return EnumStandIns.of(type, names, name).orElseThrow(() -> new IllegalArgumentException(toString()));
-        }
-
-        @Override
-        public String toString() {
-            return type + "." + name;
-        }
-    }
-
-    /** {@link Do#pressFirst} over a parameter and constant read from text, whose types the plugin cannot name. */
-    @SuppressWarnings({"unchecked", "rawtypes"})
-    private static Do pressFirst(Params.Of<?, ?> order, Enum<?> constant, Input input) {
-        return Do.pressFirst((Params.Of) order, (Enum) constant, input);
+                .map(String::strip).toList();
     }
 
     private static boolean given(String text) {
@@ -628,23 +640,26 @@ public final class PlanTools {
         if (!ScreenTypes.isMethod(needs.fact())) return NOT_WRITTEN + "A fact is a method reference: Progress::gold.";
         String named = needs.fact().strip();
         Optional<RunParameter> parameter = runParameter(services, named);
-        if (parameter.isEmpty()) return NOT_WRITTEN + "No fact " + named + "; add it first (add_fact).";
+        Optional<Expr<Object>> tested = parameter.flatMap(p -> services.parameter(Object.class, p));
+        if (tested.isEmpty()) return NOT_WRITTEN + "No fact " + named + "; add it first (add_fact).";
         String word = needs.test() == null ? "" : needs.test().strip().toLowerCase(Locale.ROOT);
-        ParamCheck need;
+        Expr<Condition> need;
         String says;
         switch (word) {
             case "is_set" -> {
-                need = ScreenTypes.test(named, ParamCheck.Test.IS_SET, null);
+                need = PlanEdits.test(tested.get(), TwoWay.IS_SET);
                 says = named + " is set";
             }
             case "is_unset" -> {
-                need = ScreenTypes.test(named, ParamCheck.Test.IS_UNSET, null);
+                need = PlanEdits.test(tested.get(), TwoWay.IS_UNSET);
                 says = named + " is unset";
             }
             case "same_as" -> {
                 Optional<String> refused = ScreenEdits.otherFact(services, named, parameter.get().type(), needs.limit());
                 if (refused.isPresent()) return NOT_WRITTEN + refused.get();
-                need = ScreenTypes.sameAsTest(named, needs.limit().strip());
+                Optional<Expr<Object>> other = factOf(services, needs.limit().strip());
+                if (other.isEmpty()) return NOT_WRITTEN + "No fact " + needs.limit().strip() + ".";
+                need = PlanEdits.sameAs(tested.get(), other.get());
                 says = named + " is the same as " + needs.limit().strip();
             }
             default -> {
@@ -657,26 +672,28 @@ public final class PlanTools {
         String field = needs.field() == null ? "" : needs.field().strip();
         Optional<Do> written = ScreenMapRead.action(values, Member.of(found.get(), field));
         if (written.isEmpty()) return NOT_WRITTEN + needs.screen() + " has no action " + field + " the map reads.";
-        Do was = written.get();
-        List<Condition> kept = new ArrayList<>();
-        for (Condition condition : was.conditionNeeds()) {
-            boolean sameFact = condition instanceof ParamCheck check
-                    && named.equals(ScreenTypes.referenceOf(check.when().parameter()));
-            if (!sameFact) kept.add(condition);
-        }
-        kept.add(need);
-        // Its conditions said again in one .needs(…), after the calls that stay.
-        Do action = Chains.of(was).isPresent()
-                ? LinkEdits.without(was, call -> call.method().getName().equals("needs")
-                        && call.method().getParameterTypes()[0] == Condition[].class)
-                        .needs(kept.toArray(Condition[]::new))
-                : new Do(was.input(), was.serves(), was.goalNeeds(), kept, was.isFirst(), was.isLast(), was.over(),
-                        was.isOnSight(), was.every(), was.daily(), was.isOnce(), was.until(), was.checks(),
-                        was.onFail(), was.takes(), was.then(), was.ifShown(), was.isIfUnmet(), was.answeredBy(),
-                        was.ranked());
+        Expr<Condition> added = need;
+        // Its conditions said again in its one .needs(…), as written, but one on the same fact.
         return said(ScreenEdits.historyStep(services, "Change " + found.get() + "." + field,
-                        () -> ScreenMapRead.editAction(values, found.get(), field, asWritten -> Expr.of(action))),
+                        () -> ScreenMapRead.editAction(values, found.get(), field, was -> {
+                            List<Expr<? extends Condition>> kept = new ArrayList<>();
+                            for (Expr<?> condition : was.args(PlanEdits.NEEDS)) {
+                                if (!onFact(condition, named)) kept.add(condition.as(Condition.class));
+                            }
+                            kept.add(added);
+                            return was.set(PlanEdits.NEEDS, kept);
+                        })),
                 found.get() + "." + field + " waits until " + says + ".");
+    }
+
+    /** Whether {@code condition} as written tests the fact {@code named}; false when it cannot be read. */
+    private static boolean onFact(Expr<?> condition, String named) {
+        try {
+            return condition.value() instanceof ParamCheck check
+                    && named.equals(ScreenTypes.referenceOf(check.when().parameter()));
+        } catch (RuntimeException unreadable) {
+            return false;
+        }
     }
 
     /** The constant {@code typed} names: the constant itself, or the name the game shows, in any case. */

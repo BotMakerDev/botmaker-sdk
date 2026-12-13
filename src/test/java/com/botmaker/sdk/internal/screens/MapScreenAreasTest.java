@@ -140,10 +140,10 @@ class MapScreenAreasTest {
     void anAreaPlacesEachFinderOnce() {
         assertThrows(IllegalArgumentException.class, () -> LIST.places(List.of(Inside.of(ABOUT, 0, 0),
                 Inside.of(new ImageTemplate("images/about_phone.png"), 1, 1))), "pictures compared by id");
-        Scrolling replaced = LinkEdits.placing(LIST, Inside.of(ABOUT, 0.2, 0.4));
+        Scrolling replaced = MapScreen.placing(LIST, Inside.of(ABOUT, 0.2, 0.4));
         assertEquals(List.of(Inside.of(ABOUT, 0.2, 0.4)), replaced.places());
-        assertEquals(List.of(), LinkEdits.unplacing(replaced, null, ABOUT).places());
-        assertNull(LinkEdits.unplacing(replaced, null, ABOUT).placeOf(null, ABOUT).orElse(null));
+        assertEquals(List.of(), MapScreen.unplacing(replaced, null, ABOUT).places());
+        assertNull(MapScreen.unplacing(replaced, null, ABOUT).placeOf(null, ABOUT).orElse(null));
         assertThrows(IllegalArgumentException.class, () -> Inside.of(ABOUT, -1, 0), "no place above the content");
         assertThrows(IllegalArgumentException.class, () -> Inside.of((Element) null, 0, 0), "a place finds a part");
     }

@@ -3,7 +3,6 @@
 
 package com.botmaker.sdk.plugin.map;
 
-import com.botmaker.bot.chains.Chains;
 import com.botmaker.plugin.api.StudioServices;
 import com.botmaker.plugin.api.assist.AgentContext;
 import com.botmaker.plugin.api.value.Expr;
@@ -35,7 +34,6 @@ import com.botmaker.sdk.api.screens.Verdict;
 import com.botmaker.sdk.api.screens.Typing;
 import com.botmaker.sdk.api.text.Words;
 import com.botmaker.sdk.api.vision.ImageTemplate;
-import com.botmaker.sdk.internal.screens.LinkEdits;
 import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.PartKey;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
@@ -1450,14 +1448,6 @@ final class InputInspector {
     /** {@code tree} scrolled as its editor sets it: {@code notches} only by the wheel. */
     static Tree scrolled(Tree tree, TreeScroll kind, int notches) {
         TreeScroll by = kind == null ? TreeScroll.NONE : kind;
-        if (Chains.of(tree).isPresent()) {
-            Tree plain = LinkEdits.without(tree, LinkEdits.named("dragged", "wheel"));
-            return switch (by) {
-                case DRAG -> plain.dragged();
-                case WHEEL -> plain.wheel(notches);
-                case NONE -> plain;
-            };
-        }
         return new Tree(tree.nodes(), by == TreeScroll.DRAG, by == TreeScroll.WHEEL ? notches : 0, tree.traits());
     }
 

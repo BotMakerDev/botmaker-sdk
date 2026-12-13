@@ -15,7 +15,7 @@ import com.botmaker.sdk.api.text.OcrLanguage;
 import com.botmaker.sdk.api.text.TextMatch;
 import com.botmaker.sdk.api.vision.ImageTemplate;
 import com.botmaker.sdk.internal.bot.BotConstants;
-import com.botmaker.sdk.internal.screens.LinkEdits;
+import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
 import com.botmaker.sdk.internal.screens.ShadeFit;
 import com.botmaker.sdk.internal.screens.ShadeFit.Fit;
@@ -529,7 +529,7 @@ public final class Versions {
                 PictureCuts.Cut cut = PictureCuts.save(services, piece.get(), name, press.before());
                 Look look = Look.of(ScreenBook.picture(services, cut.name()), State.DISABLED);
                 Optional<String> failed = ScreenEdits.rewrite(services, press.screen(),
-                        s -> s.withInput(press.field(), LinkEdits.withLook(press.button(), look)));
+                        s -> s.withInput(press.field(), MapScreen.withLook(press.button(), look)));
                 return failed.map(why -> new Pressing(part + ": cut as " + cut.name() + ", but not noted as its look: "
                                 + why, Optional.<Look>empty()))
                         .orElseGet(() -> new Pressing(part + ": cut as " + cut.name() + ", its Disabled look; a run "

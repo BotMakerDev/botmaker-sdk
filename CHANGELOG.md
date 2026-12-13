@@ -19,6 +19,11 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **Goals and presses keep the bot's Java** (2026-12-14, plan `2026-12-13-plugin-expressions.md` phase 8b):
+  `edit_goals` writes a sign-in, a two-way test, a row test and a keep by `Expr`, the parameter, row field and facts the
+  bot's own (`Need.when(Progress::x).isUnset()` by `Expr.then`); `edit_plan`'s press edits the action as written, a
+  ranked press's parameter and enum constants found by the host, and its needs replace only the one on the same fact.
+  `LinkEdits` is deleted: `placing`, `withLook` and `withVariant` are `MapScreen`'s.
 - **Screens, groups, pictures and plans keep the bot's own Java** (2026-12-13, plan
   `2026-12-13-plugin-expressions.md` phase 8): a screen's actions, a group's members, a picture's tags and look, and
   a plan's tiers, goals and needs are edited by `Expr`, so a goal, tag or parameter the bot names stays named; a

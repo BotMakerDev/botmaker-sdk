@@ -3,16 +3,21 @@
 
 package com.botmaker.sdk.plugin.plan;
 
+import com.botmaker.bot.calls.CalledBot;
 import com.botmaker.bot.params.Params;
 import com.botmaker.plugin.api.StudioServices;
 import com.botmaker.plugin.api.value.Expr;
 import com.botmaker.plugin.api.value.Ref;
 import com.botmaker.sdk.api.plan.Goal;
+import com.botmaker.sdk.api.plan.Keep;
 import com.botmaker.sdk.api.plan.Need;
 import com.botmaker.sdk.api.plan.Plan;
 import com.botmaker.sdk.api.screens.Condition;
 import com.botmaker.sdk.api.screens.Do;
 import com.botmaker.sdk.api.screens.Input;
+import com.botmaker.sdk.api.screens.ShapeField;
+import com.botmaker.sdk.api.signin.Accounts;
+import com.botmaker.sdk.api.text.Words;
 import com.botmaker.sdk.internal.bot.BotConstants;
 import com.botmaker.sdk.internal.bot.BotConstants.InputName;
 import com.botmaker.sdk.internal.plan.PlanModel;
@@ -308,6 +313,92 @@ public final class PlanEdits {
         }, args);
         return Expr.call(GOAL_OF, check);
     }
+
+    /** A two-way test of a fact, {@code Need.when(fact).<test>()}: what an action needs, or a goal checks. */
+    public enum TwoWay {
+        IS_SET, IS_UNSET
+    }
+
+    /** {@code Need.when(fact).isSet()} or {@code .isUnset()}, {@code fact} as the host names it. */
+    public static Expr<Condition> test(Expr<?> fact, TwoWay test) {
+        Expr<Need.When<Object>> when = Expr.call(WHEN, List.of(fact));
+        return switch (test) {
+            case IS_SET -> when.then(Need.When::isSet);
+            case IS_UNSET -> when.then(Need.When::isUnset);
+        };
+    }
+
+    /** {@code Need.when(fact).sameAs(other)}, both facts as the host names them. */
+    public static Expr<Condition> sameAs(Expr<?> fact, Expr<?> other) {
+        Expr<Need.When<Object>> when = Expr.call(WHEN, List.of(fact));
+        return when.then(SAME_AS, List.of(other));
+    }
+
+    /**
+     * {@code Need.when(fact).has(component, value)}, or its {@code Condition.not} for {@code lacks}: {@code component}
+     * the bot's row field ({@code Shapes.Account::email}) and {@code value} its parameter, as the host names them.
+     */
+    public static Expr<Condition> row(Expr<?> fact, Expr<?> component, Expr<?> value, boolean lacks) {
+        Expr<Need.When<Object>> when = Expr.call(WHEN, List.of(fact));
+        Expr<Condition> has = when.then(HAS, List.of(component, value));
+        return lacks ? Expr.call(Condition::not, has) : has;
+    }
+
+    /** {@code Goal.of(check)}. */
+    public static Expr<Goal> goalOf(Expr<Condition> check) {
+        return Expr.call(GOAL_OF, check);
+    }
+
+    /** {@code Goal.of(Accounts.signedIn(email))}, the address's parameter as the host names it. */
+    public static Expr<Goal> signedIn(Expr<?> email) {
+        Expr<Condition> check = Expr.call(SIGNED_IN, List.of(email));
+        return goalOf(check);
+    }
+
+    /**
+     * {@code goal} keeping {@code from}'s value in {@code into} the first time it holds, {@code .keeps(Keep.into(into,
+     * from))}, a keep it had replaced.
+     */
+    public static Expr<Goal> keeping(Expr<Goal> goal, Expr<?> into, Expr<?> from) {
+        Expr<Keep> keep = Expr.call(KEEP_INTO, List.of(into, from));
+        return goal.set(Goal::keeps, keep);
+    }
+
+    /**
+     * {@code action} as written, without what a press says of it: the goals it serves, the bot it calls after, the words
+     * it answers or its unmet goal and the bot answering them, its ranked ways, stays and spent words. Its needs, order,
+     * timing and checks stay.
+     */
+    public static Expr<Do> unpressed(Expr<Do> action) {
+        return action.remove(SERVES).remove(THEN).remove(IF_SHOWN).remove(Do::ifUnmet)
+                .remove(ANSWERED_BY).remove(OR).remove(STAYS_FOR).remove(SPENT_IF);
+    }
+
+    // Named apart from the record's accessors of the same names.
+    /** {@code Do.then(bot)}. */
+    public static final Ref.Of2<Do, CalledBot, Do> THEN = Do::then;
+    /** {@code Do.ifShown(words)}. */
+    public static final Ref.Of2<Do, Words, Do> IF_SHOWN = Do::ifShown;
+    /** {@code Do.answeredBy(bot)}. */
+    public static final Ref.Of2<Do, CalledBot, Do> ANSWERED_BY = Do::answeredBy;
+    /** {@code Do.spentIf(words)}. */
+    public static final Ref.Of2<Do, Words, Do> SPENT_IF = Do::spentIf;
+
+    /** {@code Do.serves(Goal...)}, a varargs method named apart from its arities. */
+    public static final Ref.Of2<Do, Goal[], Do> SERVES = Do::serves;
+    /** {@code Do.or(constant, input)}, a ranked press's next way. */
+    public static final Ref.Of3<Do, Enum<?>, Input, Do> OR = Do::or;
+    /** {@code Do.staysFor(constant)}, a ranked press's way the screen itself is. */
+    public static final Ref.Of2<Do, Enum<?>, Do> STAYS_FOR = Do::staysFor;
+    /** {@code Do.needs(Condition...)}, beside {@code needs(Goal...)}. */
+    public static final Ref.Of2<Do, Condition[], Do> NEEDS = Do::needs;
+
+    private static final Ref.Of1<Params.Of<Object, Object>, Need.When<Object>> WHEN = Need::when;
+    private static final Ref.Of2<Need.When<Object>, Params.Of<Object, Object>, Condition> SAME_AS = Need.When::sameAs;
+    private static final Ref.Of3<Need.When<Object>, ShapeField.Accessor<Object, Object>, Params.Of<Object, Object>,
+            Condition> HAS = Need.When::has;
+    private static final Ref.Of1<Params.Of<Object, String>, Condition> SIGNED_IN = Accounts::signedIn;
+    private static final Ref.Of2<Params.Of<Object, Object>, Params.Of<Object, Object>, Keep> KEEP_INTO = Keep::into;
 
     // Need's shortcuts, generic over the fact's group: typed here so a reference picks the method; a fact fits the
     // Params.Of each takes (Expr#parameter).

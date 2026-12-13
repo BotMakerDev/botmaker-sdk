@@ -115,7 +115,7 @@ class ScreenGraphTest {
         assertEquals(campaign.from(), ScreenGraph.without(campaign, "campaign").from(), "a way in is kept");
         assertTrue(graph.enteredBy("CAMPAIGN", "campaign"), "so the picture it opens by stays used");
         assertFalse(graph.enteredBy("CAMPAIGN", "candy"));
-        Setup withLooks = LinkEdits.withVariant(LinkEdits.withVariant(campaign.setup(), ScreenVariant.named("Winter")),
+        Setup withLooks = MapScreen.withVariant(MapScreen.withVariant(campaign.setup(), ScreenVariant.named("Winter")),
                 ScreenVariant.named("Halloween").markers(marks("bat")));
         assertEquals(List.of("Halloween", "Winter"), withLooks.variants().stream().map(ScreenVariant::name).toList(),
                 "a look edited keeps its place");

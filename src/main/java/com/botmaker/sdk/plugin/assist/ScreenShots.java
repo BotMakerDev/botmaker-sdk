@@ -8,7 +8,6 @@ import com.botmaker.sdk.api.geometry.Size;
 import com.botmaker.sdk.api.screens.ScreenVariant;
 import com.botmaker.sdk.api.screens.Scrolling;
 import com.botmaker.sdk.internal.screens.AreaSurvey;
-import com.botmaker.sdk.internal.screens.LinkEdits;
 import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
 
@@ -181,7 +180,7 @@ public final class ScreenShots {
         if (!write(resources.resolve(path), frame) || named != null) return;
         try {
             FxCall.call(() -> ScreenEdits.rewrite(services, constant, s -> s.setup(x -> variant.isEmpty() ? x.shot(path)
-                    : LinkEdits.withVariant(x, variant.get().shot(path)))));
+                    : MapScreen.withVariant(x, variant.get().shot(path)))));
         } catch (IllegalStateException busy) {
             // The file is kept; the next save names it again.
         }
@@ -281,7 +280,7 @@ public final class ScreenShots {
             UnaryOperator<MapScreen> named = s -> s.setup(x -> shot.look() == null
                     ? x.shot() == null ? x.shot(shot.path()) : x
                     : x.variants().stream().filter(v -> v.name().equals(shot.look()) && v.shot() == null).findFirst()
-                    .map(v -> LinkEdits.withVariant(x, v.shot(shot.path()))).orElse(x));
+                    .map(v -> MapScreen.withVariant(x, v.shot(shot.path()))).orElse(x));
             changes.merge(shot.constant(), named, (was, then) -> s -> then.apply(was.apply(s)));
         }
         // Each screen named on its own: one the host refuses leaves the other shots named.
