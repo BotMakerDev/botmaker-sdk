@@ -9,7 +9,6 @@ import com.botmaker.sdk.api.bot.GameVersion;
 import com.botmaker.sdk.api.console.Debug;
 import com.botmaker.sdk.internal.bot.SdkValues;
 import com.botmaker.sdk.internal.emulator.GameVersions;
-import com.botmaker.sdk.plugin.assist.FxCall;
 import com.botmaker.sdk.plugin.params.LaunchTargets;
 import com.botmaker.sdk.plugin.exprs.ValueExprs;
 import com.botmaker.shared.emulator.AdbDevice;
@@ -45,7 +44,7 @@ public final class MappedOn {
     public static String signer(StudioServices services, String packageName) {
         if (services == null || packageName == null) return "";
         try {
-            return FxCall.call(() -> MAPPED.read(services).orElse(List.of())).stream()
+            return FxThread.call(() -> MAPPED.read(services).orElse(List.of())).stream()
                     .filter(version -> version.packageName().equals(packageName.strip()))
                     .map(GameVersion::signedBy).findFirst().orElse("");
         } catch (RuntimeException unread) {

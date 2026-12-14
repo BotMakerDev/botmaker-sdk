@@ -38,7 +38,7 @@ import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.PartKey;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
 import com.botmaker.sdk.plugin.assist.BotStates;
-import com.botmaker.sdk.plugin.assist.InputExprs;
+import com.botmaker.sdk.plugin.pictures.InputExprs;
 import com.botmaker.sdk.plugin.assist.PartEdits;
 import com.botmaker.sdk.plugin.assist.ScreenDesk;
 import com.botmaker.sdk.plugin.assist.ScreenDesk.Trying;

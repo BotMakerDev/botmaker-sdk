@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 LiQiyeDev
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 
-package com.botmaker.sdk.plugin.assist;
+package com.botmaker.sdk.plugin.pictures;
 
 import com.botmaker.plugin.api.StudioServices;
 import com.botmaker.plugin.api.value.Expr;
@@ -18,7 +18,6 @@ import com.botmaker.sdk.api.screens.ScreenVariant;
 import com.botmaker.sdk.api.screens.Setup;
 import com.botmaker.sdk.api.screens.Way;
 import com.botmaker.sdk.api.signin.Refusal;
-import com.botmaker.sdk.plugin.pictures.SdkExprs;
 
 import java.time.Duration;
 import java.util.ArrayList;
@@ -34,7 +33,7 @@ import java.util.function.UnaryOperator;
  * stay. A setup is immutable and each call a step, so a call appended always makes what the edit means; an edit first
  * tries the tidier form, the calls it overrides taken out, and keeps it when it evaluates to the same setup.
  */
-final class SetupExprs {
+public final class SetupExprs {
 
     // Typed: each name is both a reader and a step of Setup.
     static final Ref.Of2<Setup, String, Setup> NAME = Setup::name;
@@ -55,11 +54,11 @@ final class SetupExprs {
     static final Ref.Of2<Setup, Resend, Setup> RESENDS = Setup::resends;
     static final Ref.Of2<Setup, Refusal, Setup> REFUSES = Setup::refuses;
     static final Ref.Of2<Setup, Duration, Setup> RESTS = Setup::rests;
-    static final Ref.Of2<Setup, Duration, Setup> LOADS = Setup::loads;
-    static final Ref.Of2<Setup, String, Setup> NOTES = Setup::notes;
-    static final Ref.Of2<Setup, Point, Setup> AT = Setup::at;
-    static final Ref.Of2<Setup, Screen, Setup> BACK_TO = Setup::backTo;
-    static final Ref.Of2<Setup, Input, Setup> BACK = Setup::back;
+    public static final Ref.Of2<Setup, Duration, Setup> LOADS = Setup::loads;
+    public static final Ref.Of2<Setup, String, Setup> NOTES = Setup::notes;
+    public static final Ref.Of2<Setup, Point, Setup> AT = Setup::at;
+    public static final Ref.Of2<Setup, Screen, Setup> BACK_TO = Setup::backTo;
+    public static final Ref.Of2<Setup, Input, Setup> BACK = Setup::back;
     static final Ref.Of2<Setup, Input, Setup> FROM = Setup::from;
     static final Ref.Of2<Setup, Screen, Setup> AFTER = Setup::after;
     static final Ref.Of2<Setup, Way, Setup> FROM_WAY = Setup::fromWay;
@@ -75,8 +74,8 @@ final class SetupExprs {
     static final Ref.Of2<Way, ButtonState, Way> WAY_LOOKS = Way::whenLooks;
     static final Ref.Of2<Way, BooleanSupplier, Way> WAY_WHEN = Way::when;
 
-    static final Ref.Of2<ScreenVariant, BooleanSupplier, ScreenVariant> VARIANT_WHEN = ScreenVariant::when;
-    static final Ref.Of1<ScreenVariant, ScreenVariant> STANDALONE = ScreenVariant::standalone;
+    public static final Ref.Of2<ScreenVariant, BooleanSupplier, ScreenVariant> VARIANT_WHEN = ScreenVariant::when;
+    public static final Ref.Of1<ScreenVariant, ScreenVariant> STANDALONE = ScreenVariant::standalone;
 
     /** What sets a screen's kind: a popup, the start screen, a panel or a tab, or none of them. */
     private static final List<Ref> KINDS = List.of(POPUP, NOT_POPUP, START, NOT_START, TAB, NOT_TAB, PANEL_OF);
@@ -88,14 +87,14 @@ final class SetupExprs {
     private SetupExprs() {}
 
     /** {@code value} as a plain expression; null for none. */
-    static <A> Expr<A> plain(A value) {
+    public static <A> Expr<A> plain(A value) {
         return value == null ? null : Expr.of(value);
     }
 
     // ---- what each of ScreenEdits' setup edits writes --------------------------------------------------------
 
     /** The screen called {@code name}: its factory's argument, or the call that renames it. */
-    static Expr<Setup> named(Expr<Setup> was, String name) {
+    public static Expr<Setup> named(Expr<Setup> was, String name) {
         Expr<String> called = Expr.of(name);
         return was.edited(s -> s.name(name), x -> {
             if (x.has(NAME)) return x.set(NAME, called);
@@ -108,18 +107,18 @@ final class SetupExprs {
     }
 
     /** A popup, or a screen of the tree again. */
-    static Expr<Setup> popup(Expr<Setup> was, boolean popup) {
+    public static Expr<Setup> popup(Expr<Setup> was, boolean popup) {
         return popup ? was.edited(Setup::popup, x -> x.removeAll(KINDS).add(POPUP), x -> x.add(POPUP))
                 : was.edited(Setup::notPopup, x -> x.removeAll(List.of(POPUP, NOT_POPUP)), x -> x.add(NOT_POPUP));
     }
 
     /** No popup, start screen, panel or tab. */
-    static Expr<Setup> ofTheTree(Expr<Setup> was) {
+    public static Expr<Setup> ofTheTree(Expr<Setup> was) {
         return was.edited(s -> s.notPopup().notStart().panelOf(null).notTab(), x -> x.removeAll(KINDS), null);
     }
 
     /** A tab of the screen its way in is on, or told by its own markers again. */
-    static Expr<Setup> tab(Expr<Setup> was, boolean tab) {
+    public static Expr<Setup> tab(Expr<Setup> was, boolean tab) {
         return tab ? was.edited(Setup::tab,
                 x -> x.removeAll(List.of(POPUP, NOT_POPUP, START, NOT_START, NOT_TAB)).remove(TAB).add(TAB),
                 x -> x.add(TAB))
@@ -127,14 +126,14 @@ final class SetupExprs {
     }
 
     /** The screen the game opens on, no way in; or no start screen any more. */
-    static Expr<Setup> start(Expr<Setup> was, boolean start) {
+    public static Expr<Setup> start(Expr<Setup> was, boolean start) {
         if (!start) return was.edited(Setup::notStart, x -> x.removeAll(List.of(START, NOT_START)), x -> x.add(NOT_START));
         return was.edited(s -> s.fromWay(null).alsoFrom(List.of()).start(),
                 x -> x.removeAll(WAYS_IN).removeAll(KINDS).add(START), null);
     }
 
     /** A panel of {@code parent}, or a screen of its own again ({@code parent} null). */
-    static Expr<Setup> panelOf(Expr<Setup> was, Screen parent, Expr<Screen> named) {
+    public static Expr<Setup> panelOf(Expr<Setup> was, Screen parent, Expr<Screen> named) {
         if (parent == null) return was.edited(s -> s.panelOf(null), x -> x.remove(PANEL_OF), null);
         return was.edited(s -> s.panelOf(parent),
                 x -> x.removeAll(List.of(POPUP, NOT_POPUP, START, NOT_START, PANEL_OF)).add(PANEL_OF, named),
@@ -142,7 +141,7 @@ final class SetupExprs {
     }
 
     /** Ready to play on it, only a fresh install shows it, or neither. */
-    static Expr<Setup> setupRole(Expr<Setup> was, boolean ready, boolean setupOnly) {
+    public static Expr<Setup> setupRole(Expr<Setup> was, boolean ready, boolean setupOnly) {
         UnaryOperator<Setup> change = s -> {
             Setup now = ready ? s.ready() : s.notReady();
             return setupOnly ? now.setupOnly() : now.notSetupOnly();
@@ -157,12 +156,12 @@ final class SetupExprs {
     }
 
     /** No longer the ready screen. */
-    static Expr<Setup> notReady(Expr<Setup> was) {
+    public static Expr<Setup> notReady(Expr<Setup> was) {
         return was.edited(Setup::notReady, x -> x.removeAll(List.of(READY, NOT_READY)), x -> x.add(NOT_READY));
     }
 
     /** Waited on by its user {@code where}, saying {@code says} (null: as it said) and showing {@code shows} (null: as it showed). */
-    static Expr<Setup> needsYou(Expr<Setup> was, NeedsYou where, String says, Element element, Expr<Element> shows) {
+    public static Expr<Setup> needsYou(Expr<Setup> was, NeedsYou where, String says, Element element, Expr<Element> shows) {
         return was.edited(s -> {
                     Setup now = s.needsYou(where);
                     if (says != null) now = now.says(says);
@@ -179,19 +178,19 @@ final class SetupExprs {
     }
 
     /** Answered by the bot: no user waited on, nothing said, shown or pressed again. */
-    static Expr<Setup> answeredByTheBot(Expr<Setup> was) {
+    public static Expr<Setup> answeredByTheBot(Expr<Setup> was) {
         return was.edited(s -> s.needsYou(null).says(null).shows(null).resends(null),
                 x -> x.removeAll(List.of(NEEDS_YOU, SAYS, SHOWS, RESENDS)), null);
     }
 
     /** Its wait pressing {@code resend}; null presses nothing. */
-    static Expr<Setup> resends(Expr<Setup> was, Resend resend, Expr<Resend> written) {
+    public static Expr<Setup> resends(Expr<Setup> was, Resend resend, Expr<Resend> written) {
         return was.edited(s -> s.resends(resend), x -> x.setOrRemove(RESENDS, written),
                 written == null ? null : x -> x.add(RESENDS, written));
     }
 
     /** Ending a run for {@code refusal}, resting {@code rests}; null refusal ends none. */
-    static Expr<Setup> ends(Expr<Setup> was, Refusal refusal, Duration rests) {
+    public static Expr<Setup> ends(Expr<Setup> was, Refusal refusal, Duration rests) {
         if (refusal == null) return was.edited(s -> s.refuses(null).rests(null),
                 x -> x.removeAll(List.of(REFUSES, RESTS)), null);
         return was.edited(s -> s.refuses(refusal).rests(rests), x -> {
@@ -203,7 +202,7 @@ final class SetupExprs {
     }
 
     /** {@code call(value)} the setup's, null taking it off: its load time, notes, card corner, landing. */
-    static <A> Expr<Setup> value(Expr<Setup> was, Ref.Of2<Setup, A, Setup> call, UnaryOperator<Setup> change,
+    public static <A> Expr<Setup> value(Expr<Setup> was, Ref.Of2<Setup, A, Setup> call, UnaryOperator<Setup> change,
                                  Expr<? extends A> value) {
         return was.edited(change, x -> x.setOrRemove(call, value), value == null ? null : x -> x.add(call, value));
     }
@@ -214,7 +213,7 @@ final class SetupExprs {
      *
      * @throws Expr.Refused when the setup cannot be read here
      */
-    static Expr<Setup> ways(StudioServices services, Expr<Setup> was, UnaryOperator<Setup> change) {
+    public static Expr<Setup> ways(StudioServices services, Expr<Setup> was, UnaryOperator<Setup> change) {
         Setup now;
         try {
             now = was.value();
@@ -333,7 +332,7 @@ final class SetupExprs {
      * @throws Expr.Refused when its looks are not written as a list of looks
      */
     @SuppressWarnings("unchecked")
-    static Expr<Setup> variant(Expr<Setup> was, String name, UnaryOperator<Expr<ScreenVariant>> edit,
+    public static Expr<Setup> variant(Expr<Setup> was, String name, UnaryOperator<Expr<ScreenVariant>> edit,
                                UnaryOperator<ScreenVariant> change) {
         List<Expr<?>> looks = was.arg(VARIANTS).map(Expr::elements).orElse(List.of());
         List<Expr<ScreenVariant>> now = new ArrayList<>();

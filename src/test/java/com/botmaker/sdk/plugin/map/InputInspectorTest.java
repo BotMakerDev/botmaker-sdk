@@ -29,7 +29,7 @@ import com.botmaker.sdk.api.vision.ImageTemplate;
 import com.botmaker.sdk.internal.params.RecordPartTest;
 import com.botmaker.sdk.internal.screens.MapFixtures;
 import com.botmaker.sdk.internal.screens.MapScreen;
-import com.botmaker.sdk.plugin.assist.InputExprs;
+import com.botmaker.sdk.plugin.pictures.InputExprs;
 import com.botmaker.sdk.plugin.map.InputInspector.Result;
 import com.botmaker.sdk.plugin.map.InputInspector.ScrollKind;
 import com.botmaker.sdk.plugin.map.InputInspector.TreeScroll;

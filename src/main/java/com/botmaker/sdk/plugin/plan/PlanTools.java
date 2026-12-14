@@ -85,7 +85,7 @@ public final class PlanTools {
             implements Edit {
     }
 
-    @Describe("make the goal keep a fact's value in another the first time it holds; the kept fact is added when missing")
+    @Describe("keep a fact's value in another the first time the goal holds; the kept fact is added if missing")
     record Keep(String goal,
                 @Describe("the kept fact's @Facts group, no screen reads it: Progress") String group,
                 @Describe("the kept fact's name: boundGameId") String name,
@@ -101,43 +101,38 @@ public final class PlanTools {
     sealed interface PlanEdit {
     }
 
-    @Describe("a screen's action pressing one of its inputs, serving a goal, and calling a linked bot after it")
+    @Describe("a screen's action pressing one of its inputs, serving a goal, then calling a linked bot")
     record Press(String screen,
-                 @Describe(value = "the input's field; with firstOf, left out or its first way's", optional = true)
+                 @Describe(value = "the input's field; with firstOf, optional", optional = true)
                  String input,
                  @Describe("the action's new field") String name,
                  @Describe("UPPER_SNAKE: a plan presses only what serves a goal") String goal,
-                 @Describe(value = "a bot this one links, its constant in calls/Bots.java: GOOGLE_CHOOSE_ACCOUNT; run"
-                         + " once the press went, on the values this bot keeps for it", optional = true) String then,
-                 @Describe(value = "words the game may show just after the press when it cannot go on, as it shows"
-                         + " them: No credentials available; with ifShownCalls", optional = true) String ifShown,
-                 @Describe(value = "a bot this one links, called when ifShown's words show; the input is then pressed"
-                         + " once more: BOTMAKER_GOOGLE_SIGN_IN", optional = true) String ifShownCalls,
-                 @Describe(value = "a bot this one links, called when the press leaves the goal unmet, read again on"
-                         + " the screen; the input is then pressed once more; instead of ifShown: BOTMAKER_GOOGLE_SIGN_IN",
-                         optional = true) String ifUnmetCalls,
-                 @Describe(value = "several inputs of the screen, each named by a constant of the bot's enum: the run"
-                         + " presses the first the screen shows in the order a parameter's list gives; ways the"
-                         + " account lacks are skipped", optional = true) FirstOf firstOf)
+                 @Describe(value = "a linked bot, run after the press on the values kept for it: GOOGLE_CHOOSE_ACCOUNT",
+                         optional = true) String then,
+                 @Describe(value = "words shown after the press when it cannot go on: No credentials available; with"
+                         + " ifShownCalls", optional = true) String ifShown,
+                 @Describe(value = "a linked bot called when ifShown shows, then the press again:"
+                         + " BOTMAKER_GOOGLE_SIGN_IN", optional = true) String ifShownCalls,
+                 @Describe(value = "a linked bot called when the press leaves the goal unmet, then the press again;"
+                         + " instead of ifShown: BOTMAKER_GOOGLE_SIGN_IN", optional = true) String ifUnmetCalls,
+                 @Describe(value = "inputs named by the bot's enum constants: the first shown in a parameter's list"
+                         + " order is pressed; ways the account lacks skipped", optional = true) FirstOf firstOf)
             implements PlanEdit {
     }
 
-    @Describe("the ways of a press that takes the first shown, and the parameter ranking them")
-    record FirstOf(@Describe("the parameter whose list ranks the ways, a method reference: Running::twoStepWays")
-                   String parameter,
-                   @Describe("each way, in any order: the parameter's list ranks them") List<RankedWay> ways,
-                   @Describe(value = "constants whose way is the screen itself: ranked above every way shown, nothing"
-                           + " is pressed and the screen is left to its user: TwoStepWay.TAP_YES", optional = true)
-                   List<String> stays,
-                   @Describe(value = "pressed whenever its screen shows, before the run waits on a screen that needs"
-                           + " its user", optional = true) Boolean onSight,
-                   @Describe(value = "words the game shows after a way's press when that way cannot be used now, as it"
-                           + " shows them: the way is spent for the run and the next one taken: Too many failed"
-                           + " attempts", optional = true) String spentIf) {
+    @Describe("a press of the first way shown")
+    record FirstOf(@Describe("the parameter ranking the ways: Running::twoStepWays") String parameter,
+                   @Describe("each way, any order") List<RankedWay> ways,
+                   @Describe(value = "constants meaning the screen itself: ranked above every way shown, nothing is"
+                           + " pressed, its user acts: TwoStepWay.TAP_YES", optional = true) List<String> stays,
+                   @Describe(value = "pressed whenever its screen shows, before a wait for its user", optional = true)
+                   Boolean onSight,
+                   @Describe(value = "words shown after a way's press when it cannot be used now: that way is spent"
+                           + " for the run, the next taken: Too many failed attempts", optional = true) String spentIf) {
     }
 
-    @Describe("one way of a press that takes the first shown")
-    record RankedWay(@Describe("a constant of the bot's enum the parameter lists: TwoStepWay.SMS_CODE") String constant,
+    @Describe("one way of firstOf")
+    record RankedWay(@Describe("its enum constant: TwoStepWay.SMS_CODE") String constant,
                      @Describe("the input's field pressed for it") String input) {
     }
 
@@ -153,7 +148,7 @@ public final class PlanTools {
     record First(String screen, @Describe("the action's field") String field) implements PlanEdit {
     }
 
-    @Describe("hold a screen's action back until a fact's test holds; a need on that fact already is replaced")
+    @Describe("hold a screen's action until a fact's test holds; replaces a need on that fact")
     record Needs(String screen, @Describe("the action's field") String field,
                  @Describe("method reference: Progress::boundGameId") String fact,
                  @Describe("is_set, is_unset, same_as") String test,
@@ -214,12 +209,12 @@ public final class PlanTools {
             case Press press -> press(services, press);
             case NewPlan plan -> !named(plan.plan()) || !named(plan.goal())
                     ? NOT_WRITTEN + "A plan's and a goal's names are UPPER_SNAKE: SIGN_OUT."
-                    : goal(services, plan.goal()).isEmpty() ? NOT_WRITTEN + "No goal Goals." + plan.goal() + "."
+                    : !hasGoal(services, plan.goal()) ? NOT_WRITTEN + "No goal Goals." + plan.goal() + "."
                     : PlanWrites.addPlan(services, plan.plan(), plan.goal());
             case Tier tier -> tier.tier() < 1 ? NOT_WRITTEN + "A tier is counted from 1."
                     : !named(tier.plan()) || !named(tier.goal())
                     ? NOT_WRITTEN + "A plan's and a goal's names are UPPER_SNAKE: SIGN_OUT."
-                    : goal(services, tier.goal()).isEmpty() ? NOT_WRITTEN + "No goal Goals." + tier.goal() + "."
+                    : !hasGoal(services, tier.goal()) ? NOT_WRITTEN + "No goal Goals." + tier.goal() + "."
                     : PlanWrites.setTier(services, tier.plan(), tier.goal(), tier.tier() - 1, tier.newTier());
             case First first -> find(ScreenMapRead.read(services), first.screen())
                     .map(constant -> PlanWrites.setMark(services, constant, first.field(), Mark.FIRST))
@@ -342,8 +337,7 @@ public final class PlanTools {
      */
     private static String keep(StudioServices services, Keep keep) {
         if (!named(keep.goal())) return NOT_WRITTEN + "A goal's name is UPPER_SNAKE: GOOGLE_LINKED.";
-        Optional<Goal> goal = goal(services, keep.goal());
-        if (goal.isEmpty()) return NOT_WRITTEN + "No goal Goals." + keep.goal() + "; write it first.";
+        if (!hasGoal(services, keep.goal())) return NOT_WRITTEN + "No goal Goals." + keep.goal() + "; write it first.";
         if (!has(keep.group()) || !has(keep.name())) {
             return NOT_WRITTEN + "Give the kept fact's group and name: Progress, boundGameId.";
         }
@@ -421,8 +415,8 @@ public final class PlanTools {
             return NOT_WRITTEN + "An action's name is a field's: remove.";
         }
         // A plan presses only what serves a goal, so a press calling a bot still names the goal it serves.
-        Optional<Goal> goal = named(press.goal()) ? goal(services, press.goal()) : Optional.empty();
-        if (goal.isEmpty()) return NOT_WRITTEN + "No goal Goals." + press.goal() + ".";
+        boolean served = named(press.goal()) && hasGoal(services, press.goal());
+        if (!served) return NOT_WRITTEN + "No goal Goals." + press.goal() + ".";
         boolean calls = given(press.then());
         String bot = calls ? botName(press.then()) : null;
         Map<String, CalledBot> linked = values.calledBots();
@@ -693,8 +687,9 @@ public final class PlanTools {
                         .findFirst());
     }
 
-    private static Optional<Goal> goal(StudioServices services, String name) {
-        return services.pluginValues().open(SdkValues.GOALS, Member.of(name)).flatMap(ctx -> ctx.value(Goal.class));
+    /** Whether the bot's {@code Goals} declares {@code name}, read off its constants, never its evaluated check. */
+    private static boolean hasGoal(StudioServices services, String name) {
+        return services.pluginValues().members(SdkValues.GOALS).contains(Member.of(name));
     }
 
     private static boolean named(String name) {

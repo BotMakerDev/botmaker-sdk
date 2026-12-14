@@ -50,6 +50,7 @@ import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.PartKey;
 import com.botmaker.sdk.internal.screens.RowShapes;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
+import com.botmaker.sdk.plugin.pictures.InputExprs;
 import com.botmaker.sdk.plugin.pictures.ScreenMapRead;
 import com.botmaker.sdk.plugin.pictures.SdkExprs;
 import com.botmaker.sdk.plugin.types.ScreenTypes;
@@ -160,7 +161,7 @@ final class MapEdits {
     }
 
     @Describe("ready: game ready to play here, the setup walk's end (one per map); setup_only: only a fresh install "
-            + "shows it (content download, restart to update); neither clears both")
+            + "shows it (download, restart to update); neither clears both")
     record SetSetup(String screen, SetupRole role) implements Edit {
     }
 
@@ -277,7 +278,7 @@ final class MapEdits {
         WHEEL, DRAG, NONE
     }
 
-    @Describe("buttons scrolled together, written as an area holding them till survey_area places each; by none: "
+    @Describe("buttons scrolled together, an area holding them till survey_area places each; by none: "
             + "a strip off, a tree that fits")
     record Group(String screen, @Describe(value = "", optional = true) GroupKind kind,
                  @Describe(value = "its buttons' pictures, in order", optional = true) List<String> members,

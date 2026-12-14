@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 LiQiyeDev
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 
-package com.botmaker.sdk.plugin.assist;
+package com.botmaker.sdk.plugin.pictures;
 
 import com.botmaker.bot.params.Params;
 import com.botmaker.bot.secrets.Secret;
@@ -38,7 +38,7 @@ import java.util.function.UnaryOperator;
 public final class InputExprs {
 
     // What every input says of itself, Input's own steps: a Button's .tried() is one of them.
-    static final Ref.Of1<Input, Input> TRIED = Input::tried;
+    public static final Ref.Of1<Input, Input> TRIED = Input::tried;
     static final Ref.Of2<Input, String, Input> FAILED = Input::failed;
     static final Ref.Of1<Input, Input> LEAVING = Input::leaving;
     static final Ref.Of1<Input, Input> INFO = Input::info;
@@ -54,7 +54,7 @@ public final class InputExprs {
     static final Ref.Of2<Button, Drag, Button> DRAG = Button::drag;
     static final Ref.Of2<Button, ImageTemplate, Button> DRAGS_ONTO = Button::dragsOnto;
     static final Ref.Of2<Button, Area, Button> DRAGS_INTO = Button::dragsInto;
-    static final Ref.Of2<Button, Duration, Button> DRAG_TIME = Button::dragTime;
+    public static final Ref.Of2<Button, Duration, Button> DRAG_TIME = Button::dragTime;
     static final Ref.Of2<Button, Place, Button> PLACE = Button::place;
     static final Ref.Of2<Button, Typing, Button> TYPING = Button::typing;
     static final Ref.Of2<Button, List<Look>, Button> LOOKS = Button::looks;

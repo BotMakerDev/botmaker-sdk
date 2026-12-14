@@ -78,8 +78,8 @@ final class ExploreTools {
             implements Action {
     }
 
-    @Describe("hand a stop to the user, for a verdict that can spend real money or a call only they can make; the "
-            + "run parks it and goes on")
+    @Describe("hand a stop to the user, for a verdict that can spend real money or only they can make; the run "
+            + "parks it and goes on")
     record Ask(@Describe("the stop's id, from wait") String stop,
                @Describe("one line: what the user is to decide") String question) implements Action {
     }
@@ -94,7 +94,7 @@ final class ExploreTools {
     record Queue() implements Action {
     }
 
-    @Describe("load the fixed bot and go on from a stop; answers once the run reloaded, or why it refused")
+    @Describe("load the fixed bot and go on from a stop; answers once reloaded, or why not")
     record Resume(@Describe("the stop's id, from wait") String stop,
                   @Describe(value = "true: what it stopped on is fine, never raised again", optional = true)
                   Boolean ignore) implements Action {
@@ -104,14 +104,13 @@ final class ExploreTools {
     record Stop() implements Action {
     }
 
-    @Describe("dev mode: hold the open stop as a Discover fault, Discover's own mistake, not the site's, until "
-            + "the SDK is fixed")
+    @Describe("dev mode: hold the open stop as a Discover fault (its mistake, not the site's) till the SDK is fixed")
     record Fault(@Describe("the open stop's id, from wait") String stop,
                  @Describe("one line: what Discover got wrong") String why) implements Action {
     }
 
-    @Describe("dev mode, once the SDK's fix is installed: stop the run, reload the plugins at the rebuilt -SNAPSHOT "
-            + "and start the run again from its memory, which replays the held fault; wait answers the replay")
+    @Describe("dev mode, after the SDK's fix is installed: stop the run, reload plugins at the rebuilt -SNAPSHOT, "
+            + "restart it from its memory, replaying the held fault; wait answers the replay")
     record ReloadSdk(@Describe("the held fault's id, from wait") String stop) implements Action {
     }
 
@@ -119,11 +118,11 @@ final class ExploreTools {
     record Look(@Describe("the stop's id") String stop) implements Action {
     }
 
-    @Describe("rank the presses of a stop's screen by how likely each leads to the goal, and tag how safe each is; "
-            + "the run presses the best first, and never presses a risky or destructive one alone")
+    @Describe("rank a stop's presses by how likely each leads to the goal, and tag each one's safety; the run "
+            + "presses the best first, never a risky or destructive one alone")
     record RankPresses(@Describe("the stop's id") String stop,
                        @Describe("the screen's name, only for a stop on a screen the map lacked, once apply_edit named "
-                               + "it; leave it out otherwise") String screen,
+                               + "it") String screen,
                        @Describe("each press of the screen, with its rank and tag") List<Rank> presses)
             implements Action {
     }
@@ -131,17 +130,17 @@ final class ExploreTools {
     /** One press ranked by the Reader. */
     record Rank(@Describe("the press: an input's name, or the label read on it") String press,
                 @Describe("0 to 10: how likely it leads to the goal, 10 the likeliest") Integer rank,
-                @Describe("safe, risky (an ad, an outside link, a permission) or destructive (sign out, delete, "
+                @Describe("safe, risky (ad, outside link, permission) or destructive (sign out, delete, "
                         + "reset, a purchase)") String tag) {
     }
 
-    @Describe("write an edit of the map, or cut pictures, through the run's one writer, on the stop's own frame; applied "
-            + "once by its id however often it is sent; answers once it was written, or why not")
+    @Describe("write a map edit or cut pictures through the run's one writer, on the stop's frame; applied once per "
+            + "id however often sent; answers once written, or why not")
     record ApplyEdit(@Describe("the stop's id the edit is for") String stop,
-                     @Describe("an id of your own for this edit, unique in the run: the same id is written once")
+                     @Describe("your own id for this edit, unique in the run: one id is written once")
                      String editId,
                      @Describe("the call's arguments as JSON: edit_map's with its action, crop_pictures' boxes in "
-                             + "the stop frame's pixels, or save_element's row")
+                             + "stop-frame pixels, or save_element's row")
                      String edit,
                      @Describe(value = "edit_map (the default), crop_pictures or save_element", optional = true)
                      String tool)

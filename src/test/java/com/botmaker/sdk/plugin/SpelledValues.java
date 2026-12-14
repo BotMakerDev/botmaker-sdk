@@ -77,6 +77,17 @@ public abstract class SpelledValues implements PluginValues {
         return add(set.id(), member.toString(), value);
     }
 
+    /** A constant added as an expression is recorded as the value it evaluates to, as the spelled {@code add} takes. */
+    @Override public <E> Optional<String> add(ManagedValue<E> set, Member member, Expr<? extends E> value) {
+        Object held;
+        try {
+            held = value.value();
+        } catch (Expr.Unreadable unread) {
+            held = value.label().orElse(value.toString());
+        }
+        return add(set.id(), member.toString(), held);
+    }
+
     @Override public final List<Use> uses(ManagedValue<?> set, Member member) {
         return uses(set.id(), member.toString());
     }

@@ -174,7 +174,7 @@ final class SetupTools {
     record SetCaptureSource(@Describe("its title in list_windows") String window) implements Step {
     }
 
-    @Describe("change one of the bot's settings, a method of its Sdk.java or a parameter of its Settings group")
+    @Describe("change a bot setting: a method of its Sdk.java or a parameter of its Settings group")
     record SetSetting(@Describe("which setting; read lists them") Setting setting,
                       @Describe("a number, true or false, or an id")
                       String value) implements Step {
@@ -204,23 +204,23 @@ final class SetupTools {
     record UpdateGame() implements Step {
     }
 
-    @Describe("walk the setup plan on the reference device and keep it as the game's layer; readiness says how")
+    @Describe("walk the setup plan on the reference device, kept as the game's layer; readiness says how")
     record RebuildSetupLayer() implements Step {
     }
 
-    @Describe("this PC's kept devices, under the reference device each is a copy of: writable devices whose games "
-            + "keep their saves between runs, each with its Google account (masked), games, disk use and state")
+    @Describe("this PC's kept devices by reference device: writable copies keeping game saves, each with its "
+            + "Google account (masked), games, disk use, state")
     record KeptDevices() implements Step {
     }
 
-    @Describe("make a kept device of a built reference device, in the background; kept_devices says how it goes. "
-            + "Only the user deletes one, in the Reference devices tab")
+    @Describe("make a kept device of a built reference device in the background; kept_devices says how. Only the "
+            + "user deletes one (Reference devices tab)")
     record NewKeptDevice(@Describe("the reference device: android-34 v1 fast, or its AVD's name") String reference)
             implements Step {
     }
 
-    @Describe("only when the user asks: a browser window to sign in to the Google account Play's files download "
-            + "with; google_status says how it went; no answer carries the password or token")
+    @Describe("only when the user asks: a browser window to sign in to the Google account Play downloads with; "
+            + "google_status says how it went; no answer carries password or token")
     record GoogleSignIn() implements Step {
     }
 
@@ -237,18 +237,17 @@ final class SetupTools {
             implements Step {
     }
 
-    @Describe("set Sdk.renderer(), how the reference device draws: fast, the graphics card, or exact, the same "
-            + "pixels on every PC; each is an AVD of its own")
+    @Describe("set Sdk.renderer(), how the reference device draws: fast (graphics card) or exact (same pixels on "
+            + "every PC); each its own AVD")
     record SetRenderer(@Describe("fast or exact") Renderer renderer) implements Step {
     }
 
-    @Describe("set Sdk.referenceDevice(), the reference version the bot is mapped and runs on; a kept device plays a"
-            + " bot naming its version or a newer one")
+    @Describe("set Sdk.referenceDevice(), the version the bot is mapped and runs on; a kept device plays a bot "
+            + "naming its version or newer")
     record SetReferenceDevice(@Describe("android_34_v2") ReferenceVersion version) implements Step {
     }
 
-    @Describe("set Sdk.keepsState(), whether the game keeps its progress on the device: true deals each run a kept"
-            + " device of the reference device, whose saves stay between runs")
+    @Describe("set Sdk.keepsState(): true deals each run a kept device, whose saves stay between runs")
     record SetKeepsState(@Describe("true or false") boolean keeps) implements Step {
     }
 
@@ -407,7 +406,7 @@ final class SetupTools {
         // Only the key the bot's map was made on, or one rotated from it, is installed (2026-12-11).
         String signer;
         try {
-            signer = MappedOn.signer(context.services(), spec.emulatorPackage());
+            signer = FxCall.call(() -> MappedOn.signer(context.services(), spec.emulatorPackage()));
         } catch (IllegalStateException unread) {
             return AgentReply.refused(unread.getMessage());
         }

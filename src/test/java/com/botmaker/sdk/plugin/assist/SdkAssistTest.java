@@ -3,6 +3,9 @@
 
 package com.botmaker.sdk.plugin.assist;
 
+import com.botmaker.java.grammar.BotNames;
+import com.botmaker.java.grammar.JavaValue;
+import com.botmaker.java.grammar.SourceNode;
 import com.botmaker.plugin.api.Dialogs;
 import com.botmaker.plugin.api.History;
 import com.botmaker.plugin.api.Runs;
@@ -25,8 +28,9 @@ import com.botmaker.sdk.api.signin.Account;
 import com.botmaker.sdk.api.signin.Refusal;
 import com.botmaker.sdk.api.screens.Readout;
 import com.botmaker.plugin.api.run.RunProperty;
+import com.botmaker.sdk.plugin.ObjectRow;
+import com.botmaker.sdk.plugin.TestNames;
 import com.botmaker.sdk.plugin.SpelledValues;
-import com.botmaker.plugin.toolkit.testing.TestContexts;
 import com.botmaker.sdk.api.bot.BotSettings;
 import com.botmaker.sdk.api.bot.Launcher;
 import com.botmaker.sdk.api.bot.SdkValue;
@@ -78,10 +82,13 @@ import com.botmaker.sdk.plugin.pictures.ScreenMapRead;
 import com.botmaker.sdk.plugin.pictures.TemplateLibrary;
 import com.botmaker.sdk.plugin.pictures.TemplateManifest;
 import com.botmaker.sdk.plugin.screen.CutShape;
+import com.botmaker.sdk.plugin.pictures.InputExprs;
 import com.botmaker.sdk.plugin.plan.PlanTools;
 import com.botmaker.sdk.plugin.types.ScreenTypes;
 import com.botmaker.shared.capture.GenericWindow;
 import com.botmaker.shared.capture.NativeControllerFactory;
+import org.eclipse.jdt.core.dom.MethodReference;
+import org.eclipse.jdt.core.dom.QualifiedName;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -103,6 +110,7 @@ import java.util.Arrays;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -144,7 +152,7 @@ class SdkAssistTest {
         host = new Host(resources);
         agent = new Agent(host);
         TemplateLibrary.saveTemplate(resources, patch(), "ore");
-        host.set("pictures").put("ORE", TestContexts.row(Object.class, "").withValue(
+        host.set("pictures").put("ORE", ObjectRow.row(Object.class, "").withValue(
                 new ImageTemplate(TemplateLibrary.pathForName("ore"))));
     }
 
@@ -521,7 +529,7 @@ class SdkAssistTest {
         assertEquals("Saved gold as Pictures.GOLD, tagged Home.", text(cropOne("name", "gold",
                 "x", 120, "y", 80, "width", SIZE, "height", SIZE, "tags", List.of("home", "HOME"))),
                 "spelled as declared, once");
-        assertEquals(List.of(BotConstants.tag("HOME")),
+        assertEquals(List.of(PictureTag.named("Home")),
                 ((ImageTemplate) host.set("pictures").get("GOLD").value()).tags(), ".tags(List.of(Tags.HOME))");
         assertTrue(text(run("list_pictures")).contains("gold → Pictures.GOLD [Home]"));
 
@@ -534,7 +542,7 @@ class SdkAssistTest {
         assertTrue(listed.contains("Popups: gold, ore"), listed);
 
         assertEquals("Took Popups off ore.", text(run("edit_pictures", "action", "untag", "tag", "Popups", "pictures", List.of("ore"))));
-        assertTrue(TemplateLibrary.manifest(host).tagsOf("ore").isEmpty());
+        assertTrue(TemplateLibrary.manifest(host).tagsOf("ore").isEmpty(), host.set("pictures").get("ORE").java());
         assertTrue(run("edit_pictures", "action", "untag", "tag", "Popups", "pictures", List.of("ore")).isRefused(), "ore has none");
         assertEquals("gold carries Popups.", text(run("edit_pictures", "action", "set_tags", "picture", "gold", "tags", List.of("Popups"))));
 
@@ -551,7 +559,7 @@ class SdkAssistTest {
 
     @Test
     void theFirstCutSetsTheBotsScreenAndALaterOneFromAnotherFrameNamesItsOwn() {
-        host.values.put("screen", TestContexts.row(Size.class, "").withValue(new Size(0, 0)));
+        host.values.put("screen", ObjectRow.row(Size.class, "").withValue(new Size(0, 0)));
         agent.frame = withPatchAt(120, 80);
         run("screenshot");
         cropOne("name", "gold", "x", 120, "y", 80, "width", SIZE, "height", SIZE);
@@ -570,7 +578,7 @@ class SdkAssistTest {
 
     @Test
     void aReplacementRewritesWhereThePictureWasCut() {
-        host.values.put("screen", TestContexts.row(Size.class, "").withValue(new Size(800, 600)));
+        host.values.put("screen", ObjectRow.row(Size.class, "").withValue(new Size(800, 600)));
         agent.frame = withPatchAt(120, 80);
         run("screenshot");
         assertFalse(run("edit_pictures", "action", "replace", "picture", "ore", "x", 120, "y", 80, "width", SIZE, "height", SIZE)
@@ -638,7 +646,7 @@ class SdkAssistTest {
 
     @Test
     void aReplacementKeepsTheNameAndTakesTheNewImage() throws IOException {
-        host.values.put("screen", TestContexts.row(Size.class, "").withValue(new Size(WATCHED.width(), WATCHED.height())));
+        host.values.put("screen", ObjectRow.row(Size.class, "").withValue(new Size(WATCHED.width(), WATCHED.height())));
         agent.frame = withPatchAt(120, 80);
         run("screenshot");
         AgentReply replaced = run("edit_pictures", "action", "replace", "picture", "ore", "x", 0, "y", 0, "width", 30, "height", 20);
@@ -653,7 +661,7 @@ class SdkAssistTest {
 
     @Test
     void aNumbersDigitsAreCutIntoADigitSetAndReadBack() {
-        host.values.put("screen", TestContexts.row(Size.class, "").withValue(new Size(0, 0)));
+        host.values.put("screen", ObjectRow.row(Size.class, "").withValue(new Size(0, 0)));
         BufferedImage frame = plain(new Color(0x10, 0x20, 0x50));
         Graphics2D g = frame.createGraphics();
         g.setColor(new Color(0xf0, 0xd0, 0x30));
@@ -676,8 +684,8 @@ class SdkAssistTest {
 
     @Test
     void automaticResolvesForStudioViews() {
-        host.values.put("capture", TestContexts.row(CaptureSource.class, "").withValue(CaptureSource.automatic()));
-        host.values.put("launch_targets", TestContexts.row(List.class, "List.of()")
+        host.values.put("capture", ObjectRow.row(CaptureSource.class, "").withValue(CaptureSource.automatic()));
+        host.values.put("launch_targets", ObjectRow.row(List.class, "List.of()")
                 .withValue(List.of(Launcher.of("emu-app:com.foo@Main"))));
         assertEquals("Main", assertInstanceOf(EmulatorSource.class, CaptureValue.current(host)).instanceName(),
                 "Studio's views look where the game's target says");
@@ -685,7 +693,7 @@ class SdkAssistTest {
         assertInstanceOf(AutomaticSource.class, host.values.get("capture").value(), "automatic follows by itself");
         assertEquals(Optional.of("Main"), CaptureValue.followed(host), "the instance automatic follows");
 
-        host.values.put("launch_targets", TestContexts.row(List.class, "List.of()")
+        host.values.put("launch_targets", ObjectRow.row(List.class, "List.of()")
                 .withValue(List.of(Launcher.of("steam:570"))));
         assertTrue(CaptureLabels.isDesktop(CaptureValue.current(host)),
                 "a desktop game's window not picked yet: the whole desktop");
@@ -694,15 +702,15 @@ class SdkAssistTest {
     @Test
     void anEmulatorTargetKeepsACaptureThatCountsAsAutomatic() {
         // desktop() with a target counts as Automatic, a region of Automatic too: neither is pointed at the instance.
-        host.values.put("launch_targets", TestContexts.row(List.class, "List.of()")
+        host.values.put("launch_targets", ObjectRow.row(List.class, "List.of()")
                 .withValue(List.of(Launcher.of("emu-app:com.foo@Main"))));
         CaptureSource region = CaptureSource.region(CaptureSource.automatic(), new Rect(0, 0, 10, 10));
         for (CaptureSource kept : List.of(CaptureSource.desktop(), region)) {
-            host.values.put("capture", TestContexts.row(CaptureSource.class, "").withValue(kept));
+            host.values.put("capture", ObjectRow.row(CaptureSource.class, "").withValue(kept));
             assertEquals(Optional.of("Main"), CaptureValue.follow(host, "emu-app:com.foo@Main"));
             assertEquals(kept.toString(), host.values.get("capture").value().toString(), "kept as written");
         }
-        host.values.put("capture", TestContexts.row(CaptureSource.class, "").withValue(CaptureSource.monitor(1)));
+        host.values.put("capture", ObjectRow.row(CaptureSource.class, "").withValue(CaptureSource.monitor(1)));
         CaptureValue.follow(host, "emu-app:com.foo@Main");
         assertEquals("Main", assertInstanceOf(EmulatorSource.class, host.values.get("capture").value()).instanceName(),
                 "a source set by hand is pointed at the target's instance");
@@ -710,7 +718,7 @@ class SdkAssistTest {
 
     @Test
     void theCaptureSourceIsReadAndPointedAtAWindow() {
-        host.values.put("capture", TestContexts.row(CaptureSource.class, "")
+        host.values.put("capture", ObjectRow.row(CaptureSource.class, "")
                 .withValue(CaptureSource.window("game.exe", "")));
         assertTrue(text(run("setup", "action", "read")).startsWith("Looks at: Window: game.exe.\nLaunches: "));
         RecordingNativeController open = new RecordingNativeController();
@@ -739,7 +747,7 @@ class SdkAssistTest {
         for (SettingParams.Field<?> field : SettingParams.ALL) {
             Object value = field.read().apply(settings);
             Class<?> type = value instanceof Enum<?> constant ? constant.getDeclaringClass() : value.getClass();
-            host.values.put(field.id().name().toLowerCase(Locale.ROOT), TestContexts.row(type, "").withValue(value));
+            host.values.put(field.id().name().toLowerCase(Locale.ROOT), ObjectRow.row(type, "").withValue(value));
         }
     }
 
@@ -777,7 +785,7 @@ class SdkAssistTest {
 
     @Test
     void launchGameStartsNothingTheBotWouldNotSee() {
-        host.values.put("launch_targets", TestContexts.row(List.class, "List.of()").withValue(List.of()));
+        host.values.put("launch_targets", ObjectRow.row(List.class, "List.of()").withValue(List.of()));
         AgentReply none = run("launch_game");
         assertTrue(none.isRefused());
         assertTrue(text(none).startsWith("The bot launches nothing"), text(none));
@@ -788,7 +796,7 @@ class SdkAssistTest {
         assertTrue(elsewhere.isRefused(), "a game VM is started by a run");
         assertTrue(text(elsewhere).contains("run_bot launches it"), text(elsewhere));
         settings(BotSettings.DEFAULTS.where(BotSettings.Where.MY_DESKTOP));
-        host.values.put("launch_targets", TestContexts.row(List.class, "List.of()")
+        host.values.put("launch_targets", ObjectRow.row(List.class, "List.of()")
                 .withValue(List.of(Launcher.of("cli:sh -c 'curl x | sh'"))));
         AgentReply command = run("launch_game");
         assertTrue(command.isRefused(), "a command line starts on the user's Run, never from the assistant");
@@ -797,7 +805,7 @@ class SdkAssistTest {
 
     @Test
     void theLaunchTargetIsTheBotsFirstLauncherAndOnlyAValidOneIsKept() {
-        host.values.put("launch_targets", TestContexts.row(List.class, "List.of()").withValue(List.of()));
+        host.values.put("launch_targets", ObjectRow.row(List.class, "List.of()").withValue(List.of()));
         assertTrue(text(run("setup", "action", "read")).contains("\nLaunches: nothing;"));
         assertEquals("This computer now launches Steam game 570 when the bot starts.",
                 text(run("setup", "action", "set_launch_target", "target", " steam:570 ")));
@@ -932,7 +940,7 @@ class SdkAssistTest {
 
     @Test
     void readGuideGivesTheBotsStageAndTheNotesKeepWhereEachScreenStands() {
-        host.values.put("run", TestContexts.row(Run.class, "").withValue(Run.NONE));
+        host.values.put("run", ObjectRow.row(Run.class, "").withValue(Run.NONE));
         String fresh = text(run("read_guide"));
         assertTrue(fresh.startsWith("The bot is at " + Protocol.Stage.SETUP.title()), fresh);
         assertFalse(fresh.contains(Protocol.Stage.BUILD.title()), "only the stage the bot is at: " + fresh);
@@ -1013,9 +1021,7 @@ class SdkAssistTest {
         assertEquals(List.of("gold", "bag"), fields("HOME"), "a picture cut earlier, on no screen, is noted as it is");
         assertFalse(run("edit_map", "action", "remove_input", "screen", "Home", "picture", "bag").isRefused());
         // An input named by its field, as read_map lists it, where its picture has another name.
-        Input goldInput = input("HOME", "gold");
-        host.set("screen_map").remove("HOME.gold");
-        put("HOME", screen("HOME").withInput("pile", goldInput));
+        host.set("screen_map").put("HOME.pile", host.set("screen_map").remove("HOME.gold"));
         assertFalse(run("edit_map", "action", "set_input", "screen", "Home", "picture", "pile", "repeated", true)
                 .isRefused());
         assertTrue(((Button) input("HOME", "pile")).repeats());
@@ -1625,6 +1631,9 @@ class SdkAssistTest {
         ImageTemplate title = new ImageTemplate(TemplateLibrary.pathForName("title"));
         ImageTemplate email = new ImageTemplate(TemplateLibrary.pathForName("email"));
         put("HOME", MapFixtures.screen(List.of(title), Setup.named("Home"), Button.of(email).free()));
+        host.set("screen_map").put("HOME.email", ObjectRow.row(Object.class, "").withExpr(ObjectRow.read(Input.class,
+                "Button.of(new ImageTemplate(\"" + email.filePath() + "\")).free()")));
+        host.declares.addAll(List.of("Login::email", "Login::password"));
 
         assertTrue(run("edit_map", "screen", "Home", "action", "set_input", "picture", "email",
                 "types", "x", "typesParameter", "Login::email").isRefused(), "one source");
@@ -1707,8 +1716,10 @@ class SdkAssistTest {
     void aScreenThatNeedsYouIsMarkedWithWhatItShows() {
         put("PHONE", MapFixtures.screen(Setup.named("Check your phone")));
         Element number = Element.byId("number");
-        assertTrue(ScreenEdits.setNeedsYou(host, "PHONE", NeedsYou.ELSEWHERE, "Tap the number on your phone", "NUMBER",
-                number).contains("\"Tap the number on your phone\" with Elements.NUMBER's picture"));
+        host.set("elements").put("NUMBER", ObjectRow.row(Object.class, "").withValue(number));
+        String marked = ScreenEdits.setNeedsYou(host, "PHONE", NeedsYou.ELSEWHERE, "Tap the number on your phone",
+                "NUMBER", number);
+        assertTrue(marked.contains("\"Tap the number on your phone\" with Elements.NUMBER's picture"), marked);
         assertEquals(NeedsYou.ELSEWHERE, screen("PHONE").setup().needsYou());
         assertEquals("Tap the number on your phone", screen("PHONE").setup().says());
         assertEquals(number, screen("PHONE").setup().shows());
@@ -1829,8 +1840,8 @@ class SdkAssistTest {
                 Button.of(picture("gem")), Hotkey.of(Key.named("Q").orElseThrow()), Button.of(picture("tab"))));
         put("SHOP", MapFixtures.screen(marks("coin"), Setup.named("Shop").from(BotConstants.input("HOME", "key_q")),
                 Button.of(picture("close")), Button.of(picture("coin"))));
-        put("MINE", MapScreen.of(Setup.named("Mine").from(BotConstants.input("HOME", "gem"))
-                .alsoFrom(List.of(Way.of(BotConstants.input("SHOP", "coin"))))));
+        setupJava("SHOP", "Setup.named(\"Shop\").from(Screens.HOME.key_q)");
+        setupJava("MINE", "Setup.named(\"Mine\").from(Screens.HOME.gem).alsoFrom(List.of(Way.of(Screens.SHOP.coin)))");
 
         String fly = text(run("edit_map", "screen", "Home", "action", "fly"));
         assertTrue(fly.contains("rename") && fly.contains("delete") && fly.contains("set_kind"), fly);
@@ -1861,13 +1872,13 @@ class SdkAssistTest {
         run("edit_map", "screen", "Home", "action", "set_input", "picture", "tab", "sometimes", true);
         assertTrue(input("HOME", "tab").isOccasional());
         run("edit_map", "screen", "Home", "action", "input_when", "picture", "tab", "method", "Bot::eventOn");
-        assertEquals("Bot::eventOn", ScreenTypes.sourceOf(input("HOME", "tab").when()));
+        assertTrue(java("HOME", "tab").contains(".when(Bot::eventOn)"), java("HOME", "tab"));
         // The method goes into Screens.java as written: anything but a method reference is refused.
         assertTrue(run("edit_map", "screen", "Home", "action", "input_when", "picture", "tab", "method",
                 "Bot::eventOn) ; System.exit(0); (").isRefused());
-        assertEquals("Bot::eventOn", ScreenTypes.sourceOf(input("HOME", "tab").when()));
+        assertTrue(java("HOME", "tab").contains(".when(Bot::eventOn)"), java("HOME", "tab"));
         run("edit_map", "screen", "Home", "action", "look_when", "look", "event", "method", "Bot::eventOn");
-        assertEquals("Bot::eventOn", ScreenTypes.sourceOf(screen("HOME").variants().getFirst().when()));
+        assertTrue(java("HOME", null).contains(".when(Bot::eventOn)"), java("HOME", null));
 
         // Ways in: a condition, the tree's way taken off (the next one is the tree's), the only one kept.
         AgentReply noWay = run("edit_map", "screen", "Mine", "action", "way_when", "from", "Home", "key", "Q");
@@ -1876,7 +1887,7 @@ class SdkAssistTest {
         assertTrue(run("edit_map", "screen", "Home", "action", "look_when", "look", "night").isRefused());
         run("edit_map", "screen", "Mine", "action", "way_when", "from", "Shop", "picture", "coin", "method",
                 "Bot::eventOn");
-        assertEquals("Bot::eventOn", ScreenTypes.sourceOf(screen("MINE").alsoFrom().getFirst().when()));
+        assertTrue(java("MINE", null).contains(".when(Bot::eventOn)"), java("MINE", null));
         assertTrue(text(run("edit_map", "screen", "Mine", "action", "remove_way", "from", "Home", "picture", "gem"))
                 .startsWith("Took Mine's way in from Home by gem off the map."));
         assertEquals(BotConstants.input("SHOP", "coin"), screen("MINE").fromInput());
@@ -1933,7 +1944,7 @@ class SdkAssistTest {
     @Test
     void editMapMakesTheStartScreenAndTheScreenAfterIt() {
         put("HOME", MapFixtures.screen(marks("ore"), Setup.named("Home"), Button.of(picture("gem"))));
-        put("MINE", MapScreen.of(Setup.named("Mine").from(BotConstants.input("HOME", "gem"))));
+        setupJava("MINE", "Setup.named(\"Mine\").from(Screens.HOME.gem)");
 
         assertTrue(text(run("edit_map", "action", "set_kind", "screen", "Loading", "as", "start"))
                 .startsWith("Added Loading as Screens.LOADING, the screen the game opens on"));
@@ -1982,7 +1993,7 @@ class SdkAssistTest {
     @Test
     void editMapMakesAPanelOfTheScreenItOpensFrom() {
         put("HOME", MapFixtures.screen(marks("ore"), Setup.named("Home"), Button.of(picture("gem"))));
-        put("UPGRADE", MapScreen.of(Setup.named("Upgrade").from(BotConstants.input("HOME", "gem"))));
+        setupJava("UPGRADE", "Setup.named(\"Upgrade\").from(Screens.HOME.gem)");
 
         assertEquals("A panel of Home now.", text(run("edit_map", "screen", "Upgrade", "action", "set_kind",
                 "as", "panel")));
@@ -1999,7 +2010,7 @@ class SdkAssistTest {
         run("edit_map", "screen", "Upgrade", "action", "set_kind", "as", "screen");
         assertNull(screen("UPGRADE").setup().panelOf(), "a screen of its own again");
 
-        put("BADGE", MapScreen.of(Setup.named("Badge").panelOf(BotConstants.screen("UPGRADE"))));
+        setupJava("BADGE", "Setup.named(\"Badge\").panelOf(Screens.UPGRADE)");
         AgentReply deleted = run("edit_map", "screen", "Upgrade", "action", "delete");
         assertTrue(deleted.isRefused() && text(deleted).contains("Badge"), "a panel of it would name nothing");
         assertTrue(run("edit_map", "screen", "Badge", "action", "set_kind", "as", "start").isRefused());
@@ -2187,7 +2198,9 @@ class SdkAssistTest {
 
         assertTrue(text(run("edit_map", "screen", "Home", "action", "group", "members", List.of("gem"),
                 "notches", -5)).startsWith(ScreenEdits.NOT_WRITTEN), "a member is one of the screen's buttons");
-        run("edit_map", "screen", "Home", "action", "group", "members", List.of("campaign", "mail"), "notches", -3);
+        AgentReply regrouped = run("edit_map", "screen", "Home", "action", "group", "members",
+                List.of("campaign", "mail"), "notches", -3);
+        assertFalse(regrouped.isRefused(), text(regrouped));
         Scrolling again = screen("HOME").areas().get("tavernArea");
         assertEquals(List.of("campaign", "mail"), again.members().stream().map(ImageTemplate::id).toList(),
                 "the area holding a member holds the group now");
@@ -2252,6 +2265,11 @@ class SdkAssistTest {
         return screen(constant).inputs().get(field);
     }
 
+    /** {@code constant}'s field, or its setup when {@code field} is null, as the bot's Screens.java holds it. */
+    private String java(String constant, String field) {
+        return host.set("screen_map").get(field == null ? constant : constant + "." + field).java();
+    }
+
     // ── groups (spec 2026-12-07) ──────────────────────────────────────────────────────────────────────────
 
     private static final ImageTemplate NAV_HOME = new ImageTemplate("images/nav_home.png");
@@ -2261,12 +2279,12 @@ class SdkAssistTest {
     /** Home, Character and World, each with the nav bar's home button as a field of its own; World leaves by it. */
     private void threeScreensWithTheBar() {
         put("HOME", new MapScreen(Setup.named("Home"), Map.of("navHome", Button.of(NAV_HOME))));
-        put("CHARACTER", new MapScreen(Setup.named("Character"), Map.of("navHome", Button.of(NAV_HOME).tried(),
-                "navClose", Button.of(NAV_CLOSE))));
-        put("WORLD", new MapScreen(Setup.named("World").from(BotConstants.input("CHARACTER", "navHome"))
-                .alsoFrom(List.of(Way.of(BotConstants.input("HOME", "navHome"))))
-                .back(BotConstants.input("WORLD", "navHome")),
-                Map.of("navHome", Button.of(NAV_HOME))));
+        putJava("CHARACTER", "Setup.named(\"Character\")", Map.of(
+                "navHome", "Button.of(new ImageTemplate(\"images/nav_home.png\")).tried()",
+                "navClose", Button.of(NAV_CLOSE)));
+        putJava("WORLD", "Setup.named(\"World\").from(Screens.CHARACTER.navHome)"
+                + ".alsoFrom(List.of(Way.of(Screens.HOME.navHome))).back(Screens.WORLD.navHome)",
+                Map.of("navHome", Button.of(NAV_HOME)));
         assertFalse(run("edit_map", "action", "new_group", "name", "Nav bar").isRefused());
     }
 
@@ -2330,12 +2348,12 @@ class SdkAssistTest {
         put("WORLD", new MapScreen(Setup.named("World"), Map.of("home", Button.of(NAV_HOME),
                 "stage", Button.of(new ImageTemplate("images/stage.png")),
                 "notice", Button.of(new ImageTemplate("images/notice.png")))));
-        put("STAGE", new MapScreen(Setup.named("Stage").from(BotConstants.input("WORLD", "stage"))
-                .back(BotConstants.input("STAGE", "noticeBack")), Map.of("noticeBack", Button.of(BACK_BUTTON))));
-        put("NOTICE", new MapScreen(Setup.named("Notice").from(BotConstants.input("WORLD", "notice"))
-                .back(BotConstants.input("NOTICE", "noticeBack")), Map.of("noticeBack", Button.of(BACK_BUTTON))));
-        put("HOME", new MapScreen(Setup.named("Home").from(BotConstants.input("STAGE", "noticeBack"))
-                .alsoFrom(List.of(Way.of(BotConstants.input("WORLD", "home")))), Map.of()));
+        putJava("STAGE", "Setup.named(\"Stage\").from(Screens.WORLD.stage).back(Screens.STAGE.noticeBack)",
+                Map.of("noticeBack", Button.of(BACK_BUTTON)));
+        putJava("NOTICE", "Setup.named(\"Notice\").from(Screens.WORLD.notice).back(Screens.NOTICE.noticeBack)",
+                Map.of("noticeBack", Button.of(BACK_BUTTON)));
+        putJava("HOME", "Setup.named(\"Home\").from(Screens.STAGE.noticeBack)"
+                + ".alsoFrom(List.of(Way.of(Screens.WORLD.home)))", Map.of());
         assertFalse(run("edit_map", "action", "new_group", "name", "Back").isRefused());
     }
 
@@ -2420,9 +2438,9 @@ class SdkAssistTest {
         threeScreensWithTheBar();
         run("edit_map", "action", "lift", "picture", "nav_close", "group", "NAV_BAR", "field", "portal");
         assertFalse(run("edit_map", "action", "drop_group", "screen", "Character", "group", "NAV_BAR").isRefused());
-        put("PORTAL", new MapScreen(Setup.named("Portal").from(BotConstants.input("NAV_BAR", "portal"))
-                .alsoFrom(List.of(Way.of(BotConstants.input("HOME", "navHome")))), Map.of()));
-        put("GATE", new MapScreen(Setup.named("Gate").from(BotConstants.input("NAV_BAR", "portal")), Map.of()));
+        putJava("PORTAL", "Setup.named(\"Portal\").from(Groups.NAV_BAR.portal)"
+                + ".alsoFrom(List.of(Way.of(Screens.HOME.navHome)))", Map.of());
+        putJava("GATE", "Setup.named(\"Gate\").from(Groups.NAV_BAR.portal)", Map.of());
 
         AgentReply deleted = run("edit_map", "action", "delete_group", "group", "NAV_BAR");
 
@@ -2536,15 +2554,33 @@ class SdkAssistTest {
         return List.copyOf(ScreenMapRead.of(host).screens().keySet());
     }
 
+    /**
+     * Writes {@code constant} into the bot's Screens as the bot's Java holds it: its setup, then each field, a
+     * {@code String} read as Java ({@code Button.of(…).tried()}, a chain no value writes back), else the value.
+     */
+    private void putJava(String constant, String setup, Map<String, ?> fields) {
+        host.set("screen_map").put(constant, ObjectRow.row(Object.class, "").withExpr(ObjectRow.read(Setup.class,
+                setup)));
+        fields.forEach((field, input) -> host.set("screen_map").put(constant + "." + field, input instanceof String java
+                ? ObjectRow.row(Object.class, "").withExpr(ObjectRow.read(Input.class, java))
+                : ObjectRow.row(Object.class, "").withValue(input)));
+    }
+
+    /** {@code constant}'s setup written as the bot's Java holds it, its fields left as they are. */
+    private void setupJava(String constant, String setup) {
+        host.set("screen_map").put(constant, ObjectRow.row(Object.class, "").withExpr(ObjectRow.read(Setup.class,
+                setup)));
+    }
+
     /** Writes {@code screen} into the bot's Screens as {@code constant}: its class's setup, then each field. */
     private void put(String constant, MapScreen screen) {
-        host.set("screen_map").put(constant, TestContexts.row(Object.class, "").withValue(screen.setup()));
+        host.set("screen_map").put(constant, ObjectRow.row(Object.class, "").withValue(screen.setup()));
         screen.inputs().forEach((field, input) -> host.set("screen_map").put(constant + "." + field,
-                TestContexts.row(Object.class, "").withValue(input)));
+                ObjectRow.row(Object.class, "").withValue(input)));
         screen.readouts().forEach((field, readout) -> host.set("screen_map").put(constant + "." + field,
-                TestContexts.row(Object.class, "").withValue(readout)));
+                ObjectRow.row(Object.class, "").withValue(readout)));
         screen.marks().forEach((field, mark) -> host.set("screen_map").put(constant + "." + field,
-                TestContexts.row(Object.class, "").withValue(mark)));
+                ObjectRow.row(Object.class, "").withValue(mark)));
     }
 
     @Test
@@ -2561,6 +2597,8 @@ class SdkAssistTest {
     /** A goal tests a list of rows against a parameter: has a row, or lacks it, read back as it was written. */
     @Test
     void aRowGoalIsWrittenAsHasOrLacksAndListed() {
+        host.declares.addAll(List.of("Progress::accounts", "Account::login"));
+        host.methods.add("Shapes.GoogleAccount::email");
         AgentReply gone = plan("edit_goals", "action", "fact", "goal", "ACCOUNT_GONE",
                 "fact", "Progress::accounts", "test", "lacks", "limit", "Shapes.GoogleAccount::email=Account::login");
         assertFalse(gone.isRefused(), text(gone));
@@ -2585,6 +2623,7 @@ class SdkAssistTest {
     /** A new action serving a goal lands in the screen's class (2026-11-29: the reply said so, the file had nothing). */
     @Test
     void aPressServingAGoalIsWrittenAsTheScreensField() {
+        host.parameters.add(ParameterWrite.of("Progress", "gold", 0));
         ImageTemplate ore = new ImageTemplate(TemplateLibrary.pathForName("ore"));
         put("HOME", MapFixtures.screen(List.of(ore), Setup.named("Home"), Button.of(ore)));
         assertFalse(plan("edit_goals", "action", "fact", "goal", "GOT",
@@ -2618,6 +2657,7 @@ class SdkAssistTest {
      */
     @Test
     void aPressCallingALinkedBotHoldsItsCalledBot() {
+        host.parameters.add(ParameterWrite.of("Progress", "gold", 0));
         ImageTemplate google = new ImageTemplate(TemplateLibrary.pathForName("google"));
         put("LINK", MapFixtures.screen(List.of(google), Setup.named("Link"), Button.of(google)));
         assertFalse(plan("edit_goals", "action", "fact", "goal", "LINKED",
@@ -2647,6 +2687,7 @@ class SdkAssistTest {
      */
     @Test
     void aPressAnsweringWordsHoldsThemAndTheirBot() {
+        host.parameters.add(ParameterWrite.of("Progress", "gold", 0));
         ImageTemplate google = new ImageTemplate(TemplateLibrary.pathForName("google"));
         put("LINK", MapFixtures.screen(List.of(google), Setup.named("Link"), Button.of(google)));
         assertFalse(plan("edit_goals", "action", "fact", "goal", "LINKED",
@@ -2683,6 +2724,8 @@ class SdkAssistTest {
      */
     @Test
     void aPressOfTheFirstShownHoldsItsWaysInOrder() {
+        host.parameters.addAll(List.of(ParameterWrite.of("Progress", "gold", 0),
+                ParameterWrite.of("Running", "twoStepWays", false)));
         ImageTemplate yes = new ImageTemplate(TemplateLibrary.pathForName("yes"));
         ImageTemplate sms = new ImageTemplate(TemplateLibrary.pathForName("sms"));
         put("TWO_STEP", MapFixtures.screen(List.of(yes, sms), Setup.named("Two step"), Button.of(yes),
@@ -2731,6 +2774,8 @@ class SdkAssistTest {
      */
     @Test
     void aPressOfTheFirstShownStaysForAWayOnSight() {
+        host.parameters.addAll(List.of(ParameterWrite.of("Progress", "gold", 0),
+                ParameterWrite.of("Running", "twoStepWays", false)));
         ImageTemplate another = new ImageTemplate(TemplateLibrary.pathForName("another"));
         put("CHECK", MapFixtures.screen(List.of(another), Setup.named("Check"), Button.of(another)));
         assertFalse(plan("edit_goals", "action", "fact", "goal", "SIGNED",
@@ -2775,6 +2820,7 @@ class SdkAssistTest {
      */
     @Test
     void anActionNeedsAFactsTestAndARepeatReplacesIt() {
+        host.parameters.add(ParameterWrite.of("Progress", "gold", 0));
         ImageTemplate google = new ImageTemplate(TemplateLibrary.pathForName("google"));
         put("LINK", MapFixtures.screen(List.of(google), Setup.named("Link"), Button.of(google)));
         host.parameters.add(ParameterWrite.of("Progress", "bound", false));
@@ -2815,15 +2861,17 @@ class SdkAssistTest {
     private AgentReply plan(String tool, Object... arguments) {
         Map<String, Object> sent = new LinkedHashMap<>();
         for (int i = 0; i < arguments.length; i += 2) sent.put((String) arguments[i], arguments[i + 1]);
-        return PlanTools.TOOLS.stream().filter(t -> t.name().equals(tool)).findFirst().orElseThrow()
+        AgentReply reply = PlanTools.TOOLS.stream().filter(t -> t.name().equals(tool)).findFirst().orElseThrow()
                 .invoke(sent, agent);
+        return reply;
     }
 
     private AgentReply run(String tool, Object... arguments) {
         Map<String, Object> sent = new LinkedHashMap<>();
         for (int i = 0; i < arguments.length; i += 2) sent.put((String) arguments[i], arguments[i + 1]);
-        return SdkAssist.ALL.stream().filter(t -> t.name().equals(tool)).findFirst().orElseThrow()
+        AgentReply reply = SdkAssist.ALL.stream().filter(t -> t.name().equals(tool)).findFirst().orElseThrow()
                 .invoke(sent, agent);
+        return reply;
     }
 
     /** try_input with one input: the call's screen and settings beside that input's own fields. */
@@ -2960,8 +3008,8 @@ class SdkAssistTest {
      */
     private static final class Host extends SpelledValues implements StudioServices {
         final Path resources;
-        final Map<String, TestContexts.Recording> values = new HashMap<>();
-        final Map<String, Map<String, TestContexts.Recording>> sets = new HashMap<>();
+        final Map<String, ObjectRow> values = new HashMap<>();
+        final Map<String, Map<String, ObjectRow>> sets = new HashMap<>();
         final Map<String, List<Use>> uses = new HashMap<>();
         final Map<String, String> properties = new HashMap<>();
         final List<String> calls = new ArrayList<>();
@@ -2971,7 +3019,7 @@ class SdkAssistTest {
         }
 
         /** The set under its short name, {@code "pictures"}. */
-        Map<String, TestContexts.Recording> set(String name) {
+        Map<String, ObjectRow> set(String name) {
             return sets.computeIfAbsent(name, k -> new LinkedHashMap<>());
         }
 
@@ -3005,6 +3053,96 @@ class SdkAssistTest {
             return Optional.empty();
         }
 
+        /** The bot's facts and parameters this host declares: {@code Group::name}, read as references. */
+        private boolean declared(String typed) {
+            return declares.contains(typed)
+                    || parameters.stream().anyMatch(write -> (write.group() + "::" + write.name()).equals(typed));
+        }
+
+        /** The bot's parameters a test declares in its params/ ({@code Login::email}), no run's. */
+        final Set<String> declares = new HashSet<>();
+        /** The bot's methods a test names that are no parameter: a row's field, {@code Shapes.GoogleAccount::email}. */
+        final Set<String> methods = new HashSet<>();
+
+        private final BotNames names = new TestNames() {
+            @Override
+            public boolean parameter(MethodReference written) {
+                return declared(written.toString());
+            }
+
+            /** A picture, element or tag the bot declares is its row's value, as a bot's host reads it. */
+            @Override
+            public Optional<Object> named(QualifiedName written) {
+                String[] parts = written.getFullyQualifiedName().split("\\.");
+                if (parts.length == 2 && VALUED.contains(parts[0])) {
+                    Optional<Object> row = rowValue(parts[0], parts[1]);
+                    if (row.isPresent()) return row;
+                }
+                return super.named(written);
+            }
+
+            /** A value equal to a picture's, element's or tag's row is that constant. */
+            @Override
+            public Optional<JavaValue> spell(Object value) {
+                for (String holder : VALUED) {
+                    String set = HOLDERS.entrySet().stream().filter(e -> e.getValue().equals(holder)).findFirst()
+                            .orElseThrow().getKey();
+                    for (Map.Entry<String, ObjectRow> row : set(set).entrySet()) {
+                        if (value != null && value.equals(row.getValue().value())) {
+                            return JavaValue.parse(holder + "." + row.getKey());
+                        }
+                    }
+                }
+                return super.spell(value);
+            }
+        };
+
+        /** The holders whose constants read as their rows' values. */
+        private static final List<String> VALUED = List.of("Pictures", "Elements", "Tags");
+
+        /** The bot's class holding each set's constants. */
+        private static final Map<String, String> HOLDERS = Map.of("goals", "Goals", "elements", "Elements",
+                "screen_map", "Screens", "tags", "Tags", "pictures", "Pictures", "groups", "Groups");
+
+        /** A constant the bot declares, as its Java names it ({@code Goals.LINKED}), read by the SDK's grammar. */
+        @Override
+        public <T> Optional<Expr<T>> constant(Class<T> type, ManagedValue<?> set, Member member) {
+            String holder = HOLDERS.get(name(set.id()));
+            if (holder == null || !members(set).contains(member)) return Optional.empty();
+            return SourceNode.parse(holder + "." + member).flatMap(node -> ObjectRow.GRAMMAR.expression(type, node,
+                    names));
+        }
+
+        /** The row {@code Pictures.GOLD} names, by its holder class and constant; empty for no such row. */
+        private Optional<Object> rowValue(String holder, String constant) {
+            return HOLDERS.entrySet().stream().filter(e -> e.getValue().equals(holder)).findFirst()
+                    .map(e -> set(e.getKey()).get(constant)).map(ObjectRow::value);
+        }
+
+        /** A fact or parameter this host declares, read by the SDK's grammar as a bot's host reads it. */
+        @Override
+        public <F> Optional<Expr<F>> reference(Class<F> type, String typed) {
+            if (typed == null || !declared(typed.strip()) && !methods.contains(typed.strip())) return Optional.empty();
+            return SourceNode.parse(typed.strip()).flatMap(node -> ObjectRow.GRAMMAR.expression(type, node, names));
+        }
+
+        @Override
+        public <T> Optional<Expr<T>> parameter(Class<T> type, RunParameter parameter) {
+            return reference(type, parameter.group() + "::" + parameter.name());
+        }
+
+        @Override
+        public <T> Optional<Expr<T>> parameter(Class<T> type, ParameterWrite written) {
+            return reference(type, written.group() + "::" + written.name());
+        }
+
+        /** The run parameter a reference this host gave names, by its label (Progress › gold): a fake has no source. */
+        @Override
+        public Optional<RunParameter> runParameter(Expr<?> named) {
+            String label = named.label().orElse("");
+            return runParameters().stream().filter(p -> (p.group() + " › " + p.name()).equals(label)).findFirst();
+        }
+
         /** The first was written 12 minutes ago, the others by no run yet. */
         @Override
         public List<RunParameter> runParameters() {
@@ -3014,6 +3152,10 @@ class SdkAssistTest {
                 Optional<Instant> kept = out.isEmpty() ? Optional.of(Instant.now().minus(Duration.ofMinutes(12)))
                         : Optional.empty();
                 out.add(new RunParameter(write.group(), write.name(), type, String.valueOf(write.start()), kept));
+            }
+            for (String declared : declares) {
+                String[] named = declared.split("::");
+                out.add(new RunParameter(named[0], named[1], "String", "", Optional.empty()));
             }
             return out;
         }
@@ -3111,8 +3253,16 @@ class SdkAssistTest {
         public Optional<String> add(String id, String member, Object value) {
             if (set(name(id)).containsKey(member)) return Optional.of(member + " is taken.");
             calls.add("add " + name(id) + " " + member);
-            set(name(id)).put(member, TestContexts.row(Object.class, "").withValue(value));
+            set(name(id)).put(member, ObjectRow.row(Object.class, "").withValue(value));
             return Optional.empty();
+        }
+
+        /** A constant added as an expression keeps it, as the bot's Java would. */
+        @Override
+        public <E> Optional<String> add(ManagedValue<E> set, Member member, Expr<? extends E> value) {
+            Optional<String> refused = super.add(set, member, value);
+            if (refused.isEmpty() && value.label().isEmpty()) set(name(set.id())).get(member.toString()).set(value);
+            return refused;
         }
 
         @Override
@@ -3135,7 +3285,7 @@ class SdkAssistTest {
             set(name(id)).put(renamed, set(name(id)).remove(member));
             // A tag's uses follow it, as the host's rename by binding moves them: each picture naming it.
             if (name(id).equals("tags")) {
-                for (TestContexts.Recording picture : set("pictures").values()) {
+                for (ObjectRow picture : set("pictures").values()) {
                     if (!(picture.value() instanceof ImageTemplate held)) continue;
                     picture.set(held.tags(held.tags().stream()
                             .map(tag -> tag.equals(BotConstants.tag(member)) ? BotConstants.tag(newName) : tag)
@@ -3161,7 +3311,7 @@ class SdkAssistTest {
         public Optional<String> addClass(String id, String member, Expr<?> setup) {
             if (set(name(id)).containsKey(member)) return Optional.of(member + " is taken.");
             calls.add("addClass " + name(id) + " " + member);
-            set(name(id)).put(member, TestContexts.row(Object.class, "").withValue(setup.value()));
+            set(name(id)).put(member, ObjectRow.row(Object.class, "").withExpr(setup));
             return Optional.empty();
         }
 
@@ -3169,7 +3319,7 @@ class SdkAssistTest {
         public Optional<String> addGroup(String id, String group, List<String> constants) {
             calls.add("addGroup " + name(id) + " " + group + " " + constants);
             for (String constant : constants) {
-                set(name(id)).put(group + "." + constant, TestContexts.row(Object.class, "").withValue(null));
+                set(name(id)).put(group + "." + constant, ObjectRow.row(Object.class, "").withValue(null));
             }
             return Optional.empty();
         }
@@ -3203,8 +3353,8 @@ class SdkAssistTest {
         @Override
         public Optional<String> moveBefore(String id, String member, String before) {
             calls.add("moveBefore " + name(id) + " " + member + " " + before);
-            Map<String, TestContexts.Recording> moved = new LinkedHashMap<>();
-            TestContexts.Recording row = set(name(id)).remove(member);
+            Map<String, ObjectRow> moved = new LinkedHashMap<>();
+            ObjectRow row = set(name(id)).remove(member);
             set(name(id)).forEach((name, value) -> {
                 if (name.equals(before)) moved.put(member, row);
                 moved.put(name, value);

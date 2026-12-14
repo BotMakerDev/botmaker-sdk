@@ -32,7 +32,7 @@ final class TagTools {
     }
 
     @Describe("declare a custom tag, for grouping pictures no screen owns (home, popups)")
-    record Declare(@Describe("the tag: a label, spaces allowed; rename and delete take a custom one, as list_tags "
+    record Declare(@Describe("the tag, spaces allowed; rename and delete take a custom one, as list_tags "
             + "names it") String tag) implements Edit {
     }
 

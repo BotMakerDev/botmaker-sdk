@@ -13,7 +13,6 @@ import com.botmaker.sdk.internal.bot.SdkValues;
 import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
 import com.botmaker.sdk.internal.vision.TemplateNames;
-import com.botmaker.sdk.plugin.assist.ScreenEdits;
 
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -107,7 +106,7 @@ public final class TemplateUses {
         for (Map.Entry<String, MapScreen> held : graph.screens().entrySet()) {
             MapScreen without = ScreenGraph.without(held.getValue(), baseName);
             if (without.equals(held.getValue())) continue;
-            Optional<String> refused = ScreenEdits.written(services, held.getKey(), held.getValue(), without);
+            Optional<String> refused = PartWrites.screen(services, held.getKey(), held.getValue(), without);
             // Kept before it is known written: a write refused part-way goes back too.
             kept.add(new MapCut.Kept(held.getKey(), held.getValue(), without));
             if (refused.isPresent()) {
@@ -142,7 +141,7 @@ public final class TemplateUses {
         public void undo(StudioServices services) {
             Map<String, MapScreen> now = ScreenMapRead.of(services.pluginValues()).screens();
             for (Kept screen : kept) {
-                ScreenEdits.written(services, screen.constant(), now.getOrDefault(screen.constant(), screen.now()),
+                PartWrites.screen(services, screen.constant(), now.getOrDefault(screen.constant(), screen.now()),
                         screen.was());
             }
         }

@@ -12,6 +12,7 @@ import com.botmaker.sdk.api.screens.Input;
 import com.botmaker.sdk.internal.bot.SdkValues;
 import com.botmaker.sdk.internal.screens.PartKey;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
+import com.botmaker.sdk.plugin.pictures.PartWrites;
 
 import java.util.Optional;
 import java.util.function.UnaryOperator;

@@ -12,8 +12,11 @@ import com.botmaker.plugin.api.source.PluginValues.Member;
 import com.botmaker.plugin.api.source.PluginValues.RecordOf;
 import com.botmaker.plugin.api.value.Expr;
 import com.botmaker.plugin.api.value.Ref;
+import com.botmaker.sdk.plugin.pictures.InputExprs;
+import com.botmaker.sdk.plugin.pictures.PartWrites;
 import com.botmaker.sdk.plugin.pictures.ScreenFields;
 import com.botmaker.sdk.plugin.pictures.SdkExprs;
+import com.botmaker.sdk.plugin.pictures.SetupExprs;
 import com.botmaker.sdk.internal.params.ParamCheck;
 import com.botmaker.plugin.toolkit.ManagedSet;
 import com.botmaker.sdk.api.geometry.Point;
@@ -1970,18 +1973,6 @@ public final class ScreenEdits {
             return was == null ? Optional.of("Screens." + constant + " is gone, so it is left as it is.")
                     : PartWrites.written(services, fields, was, change.apply(was));
         });
-    }
-
-    /**
-     * {@code constant}, the screen {@code was}, written as {@code now} by {@link PartWrites} at once, in no step of its
-     * own: for a caller inside its own step, or one that puts the screen back. Empty when written, else why not.
-     */
-    public static Optional<String> written(StudioServices services, String constant, MapScreen was, MapScreen now) {
-        PluginValues values = services.pluginValues();
-        if (values == null) return Optional.of("Studio has no source tree open.");
-        ScreenFields fields = new ScreenFields(values, constant);
-        Optional<String> refused = PartWrites.written(services, fields, was, now);
-        return refused.isPresent() || fields.unchanged() ? refused : fields.write();
     }
 
     /**

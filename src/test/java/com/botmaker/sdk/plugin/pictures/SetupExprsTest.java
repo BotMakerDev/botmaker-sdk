@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 LiQiyeDev
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 
-package com.botmaker.sdk.plugin.assist;
+package com.botmaker.sdk.plugin.pictures;
 
 import com.botmaker.java.grammar.BotNames;
 import com.botmaker.java.grammar.JavaValue;

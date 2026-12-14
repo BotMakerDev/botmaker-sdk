@@ -250,7 +250,7 @@ final class PictureTools {
                String verdict) {
     }
 
-    record Crops(@Describe("the boxes to cut, in the last screenshot's pixels; one picture is a list of one")
+    record Crops(@Describe("the boxes to cut, in the last screenshot's pixels; one picture: a list of one")
                  List<Box> boxes,
                  @Describe(value = "the screen they are on, as Screens names it: each noted there as an input, "
                          + "untried until try_input tries it", optional = true)

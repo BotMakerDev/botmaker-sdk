@@ -11,6 +11,7 @@ import com.botmaker.plugin.api.source.PluginValues.Use;
 import com.botmaker.plugin.api.slot.ValueContext;
 import com.botmaker.plugin.api.value.Expr;
 import com.botmaker.plugin.api.value.Ref;
+import com.botmaker.sdk.plugin.pictures.PartWrites;
 import com.botmaker.sdk.plugin.pictures.SdkExprs;
 import com.botmaker.sdk.api.screens.Button;
 import com.botmaker.sdk.api.screens.Do;
@@ -250,7 +251,7 @@ final class GroupEdits {
                                 // The field alone goes: a strip or tree holding the picture is its own and stays.
                                 Map<String, Input> kept = new LinkedHashMap<>(now.inputs());
                                 kept.remove(e.getValue());
-                                Optional<String> why = ScreenEdits.written(services, e.getKey(), now, new MapScreen(
+                                Optional<String> why = PartWrites.screen(services, e.getKey(), now, new MapScreen(
                                         now.setup(), kept, now.readouts(), now.marks(), now.actions(), now.groups()));
                                 if (why.isPresent()) return why;
                             }
@@ -421,7 +422,7 @@ final class GroupEdits {
     private static Optional<String> writeEach(StudioServices services, ScreenGraph graph,
                                               Map<String, MapScreen> changed) {
         for (Map.Entry<String, MapScreen> e : changed.entrySet()) {
-            Optional<String> why = ScreenEdits.written(services, e.getKey(), graph.screens().get(e.getKey()),
+            Optional<String> why = PartWrites.screen(services, e.getKey(), graph.screens().get(e.getKey()),
                     e.getValue());
             if (why.isPresent()) return why;
         }

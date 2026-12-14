@@ -1,10 +1,11 @@
 // SPDX-FileCopyrightText: 2026 LiQiyeDev
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 
-package com.botmaker.sdk.plugin.assist;
+package com.botmaker.sdk.plugin.pictures;
 
 import com.botmaker.bot.params.Params;
 import com.botmaker.plugin.api.StudioServices;
+import com.botmaker.plugin.api.source.PluginValues;
 import com.botmaker.plugin.api.value.Expr;
 import com.botmaker.plugin.api.value.Ref;
 import com.botmaker.sdk.api.screens.Area;
@@ -28,8 +29,6 @@ import com.botmaker.sdk.api.screens.Verdict;
 import com.botmaker.sdk.api.vision.ImageTemplate;
 import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.PartKey;
-import com.botmaker.sdk.plugin.pictures.ScreenFields;
-import com.botmaker.sdk.plugin.pictures.SdkExprs;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -47,7 +46,7 @@ import java.util.stream.Stream;
  * button's looks, the fact a readout feeds, the setup's ways, way back, kind, shot, tab and looks — its other calls,
  * constants and comments kept. A new field is declared from its value; a field of another kind is declared again.
  */
-final class PartWrites {
+public final class PartWrites {
 
     // Only what javac cannot take inline: a factory's arguments read, and an overloaded record name taken off.
     private static final Ref.Of2<Scroll, List<ImageTemplate>, Strip> STRIP_OF = Strip::of;
@@ -63,10 +62,22 @@ final class PartWrites {
     private PartWrites() {}
 
     /**
+     * {@code constant}, the screen {@code was}, written as {@code now} at once, in no step of its own: for a caller
+     * inside its own step, or one that puts the screen back. Empty when written, else why not.
+     */
+    public static Optional<String> screen(StudioServices services, String constant, MapScreen was, MapScreen now) {
+        PluginValues values = services.pluginValues();
+        if (values == null) return Optional.of("Studio has no source tree open.");
+        ScreenFields fields = new ScreenFields(values, constant);
+        Optional<String> refused = written(services, fields, was, now);
+        return refused.isPresent() || fields.unchanged() ? refused : fields.write();
+    }
+
+    /**
      * {@code fields}, the screen {@code was}, queued to be {@code now}. Empty when queued, else why not: a group's part
      * changed (Groups.java holds it), a field or setup the map does not read, or a change no call can say alone.
      */
-    static Optional<String> written(StudioServices services, ScreenFields fields, MapScreen was, MapScreen now) {
+    public static Optional<String> written(StudioServices services, ScreenFields fields, MapScreen was, MapScreen now) {
         Optional<PartKey.OfGroup> group = Stream.of(was.groupParts().keySet(), now.groupParts().keySet())
                 .flatMap(Set::stream)
                 .filter(key -> !Objects.equals(was.groupParts().get(key), now.groupParts().get(key))).findFirst();
@@ -118,7 +129,7 @@ final class PartWrites {
     }
 
     /** {@code written}, the part {@code before}, as {@code part}: only the calls saying what differs rewritten. */
-    static Expr<?> edited(StudioServices services, Expr<?> written, ScreenPart before, ScreenPart part) {
+    public static Expr<?> edited(StudioServices services, Expr<?> written, ScreenPart before, ScreenPart part) {
         return switch (part) {
             case Strip s -> written.as(Strip.class).edited(v -> s,
                     x -> traited(services, strip(services, x, (Strip) before, s), Strip.class, (Input) before, s), null);

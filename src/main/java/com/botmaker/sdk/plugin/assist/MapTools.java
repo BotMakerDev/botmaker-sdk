@@ -129,10 +129,10 @@ final class MapTools {
                 String secret) {
     }
 
-    record Try(@Describe("the screen the inputs are on, as the map names it: Home, or its constant HOME") String screen,
-               @Describe("the inputs, tried in this order; one that leads to a mapped screen is walked back from by "
-                       + "the map; the call stops at a new screen, a popup, a refusal or a failed way back. One input "
-                       + "is a list of one") List<Step> inputs,
+    record Try(@Describe("the screen the inputs are on: Home, or its constant HOME") String screen,
+               @Describe("the inputs, tried in order; one leading to a mapped screen is walked back by the map; "
+                       + "stops at a new screen, a popup, a refusal or a failed way back. One input: a list of one")
+               List<Step> inputs,
                @Describe(value = "the longest each is given to answer, in milliseconds; 5000 when left out",
                        optional = true) Integer settleMs,
                @Describe(value = STAY, optional = true) Boolean stay,
@@ -177,7 +177,7 @@ final class MapTools {
     private static final String STAY = "true stays on the screen when this leaves it finished; left out, the game is "
             + "walked to the next screen to explore";
 
-    record Goal(@Describe("the screen to go to, as the map names it: Campaign, or its constant CAMPAIGN") String screen,
+    record Goal(@Describe("the screen to go to: Campaign, or its constant CAMPAIGN") String screen,
                 @Describe(value = "true to act on the user's own desktop, taking their mouse; refused there "
                         + "otherwise", optional = true) Boolean desktop,
                 @Describe(value = PINS, optional = true) List<String> pins) {

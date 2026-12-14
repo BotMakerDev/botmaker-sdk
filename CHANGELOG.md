@@ -19,6 +19,14 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **The SDK's own checks green again** (2026-12-14, plan `2026-12-13-plugin-expressions.md` phase 12b, part 1): a
+  screen's writes (`PartWrites`, `InputExprs`, `SetupExprs`) and the wait on the FX thread (`FxThread`) sit in
+  `plugin.pictures`, so `pictures` no longer names `assist`; the assistant's test host answers expressions as a bot's
+  host reads them (`ObjectRow` reads and writes through the SDK's grammar, `TestNames` names the bot's constants, a
+  chain is seeded as the bot's Java, facts and parameters are declared and typed, constants found by the host); the
+  tools' wording is shorter, within the tools' budget again; `edit_plan` and `edit_goals` find a goal among the bot's
+  `Goals` constants instead of evaluating its check.
+
 - **Editors write through `set(Object)`** (2026-12-14, plan `2026-12-13-plugin-expressions.md` phase 10): the
   contract's `write(Object)` and `source()` are gone; a screen constant nobody reads is labelled by its expression.
 
