@@ -67,7 +67,7 @@ public final class SettingsValue {
         if (Objects.equals(field.read().apply(was), value)) return Optional.empty();
         ParamSlot.Opened opened = ParamSlot.openOrCreate(services, field.param(), named(field));
         if (opened.ctx().isEmpty()) return Optional.of(opened.refused());
-        return opened.ctx().get().write(value);
+        return opened.ctx().get().set((Object) value);
     }
 
     private static Optional<?> read(StudioServices services, SettingParams.Field<?> field) {

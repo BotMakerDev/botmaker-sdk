@@ -176,11 +176,7 @@ public final class SecretEditors {
     }
 
     private static void choose(ValueContext ctx, MenuButton pill, Secret picked) {
-        Optional<String> refused = ctx.write(picked);
-        if (refused.isPresent()) {
-            if (ctx.services() != null) ctx.services().status(refused.get());
-            return;
-        }
+        if (ctx.set(picked).isPresent()) return;
         pill.setText(label(picked));
     }
 

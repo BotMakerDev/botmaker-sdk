@@ -5,6 +5,7 @@ package com.botmaker.sdk.plugin.map;
 
 import com.botmaker.plugin.api.StudioServices;
 import com.botmaker.plugin.api.slot.ValueContext;
+import com.botmaker.plugin.toolkit.Slots;
 import com.botmaker.sdk.api.screens.ScreenVariant;
 import com.botmaker.sdk.api.screens.Setup;
 import com.botmaker.sdk.internal.screens.MapScreen;
@@ -63,7 +64,7 @@ public final class ScreenConstantView {
         // The map read once, and safely: a map being written draws the slot as written, never a broken editor.
         ScreenGraph graph = read(ctx);
         Optional<String> found = constantOf(graph, ctx.value(Setup.class));
-        if (found.isEmpty()) return new Label(ctx.source());
+        if (found.isEmpty()) return new Label(Slots.raw(ctx));
         String constant = found.get();
         Card card = ScreenCards.card(graph, constant, ScreenDesk.stages(graph).getOrDefault(constant, ""));
         String key = key(services.projectDir(), constant);

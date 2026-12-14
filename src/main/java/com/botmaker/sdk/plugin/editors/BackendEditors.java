@@ -19,7 +19,6 @@ import javafx.scene.layout.VBox;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.function.Function;
 
@@ -85,11 +84,7 @@ public final class BackendEditors {
             List<MenuItem> items = new ArrayList<>();
             for (E constant : type.getEnumConstants()) {
                 items.add(Pills.item(said.apply(constant), () -> {
-                    Optional<String> refused = ctx.write(constant);
-                    if (refused.isPresent()) {
-                        if (ctx.services() != null) ctx.services().status(refused.get());
-                        return;
-                    }
+                    if (ctx.set(constant).isPresent()) return;
                     pill.setText(said.apply(constant));
                     picked.accept(constant);
                 }));

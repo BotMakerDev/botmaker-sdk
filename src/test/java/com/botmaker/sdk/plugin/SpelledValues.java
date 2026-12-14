@@ -6,6 +6,7 @@ package com.botmaker.sdk.plugin;
 import com.botmaker.plugin.api.slot.ValueContext;
 import com.botmaker.plugin.api.source.ManagedValue;
 import com.botmaker.plugin.api.source.PluginValues;
+import com.botmaker.plugin.api.value.Expr;
 
 import java.util.List;
 import java.util.Optional;
@@ -50,7 +51,7 @@ public abstract class SpelledValues implements PluginValues {
     public Optional<String> removeGroup(String id, String group) { return Optional.of(NO_SOURCE_TREE); }
 
     /** A class of the set {@code id} as its constant {@code member}, its setup {@code setup}. */
-    public Optional<String> addClass(String id, String member, Object setup) { return Optional.of(NO_SOURCE_TREE); }
+    public Optional<String> addClass(String id, String member, Expr<?> setup) { return Optional.of(NO_SOURCE_TREE); }
 
     /** The methods returning {@code group} of the set {@code id}; both {@code null} for the {@code void} ones. */
     public List<String> methods(String id, String group) { return List.of(); }
@@ -111,7 +112,7 @@ public abstract class SpelledValues implements PluginValues {
         return removeGroup(set.id(), group);
     }
 
-    @Override public final Optional<String> addClass(ManagedValue<?> set, String member, Object setup) {
+    @Override public final Optional<String> addClass(ManagedValue<?> set, String member, Expr<?> setup) {
         return addClass(set.id(), member, setup);
     }
 

@@ -19,6 +19,9 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **Editors write through `set(Object)`** (2026-12-14, plan `2026-12-13-plugin-expressions.md` phase 10): the
+  contract's `write(Object)` and `source()` are gone; a screen constant nobody reads is labelled by its expression.
+
 - **The SDK's classes are no longer woven** (2026-12-14, plan `2026-12-13-plugin-expressions.md` phase 9): a `Do`,
   `Goal` or input's links are the bot's calls, read by running them and edited as its expression. A linked value a
   run made (`Do.press(x).every(…)`) has no factory that rebuilds it, so the host refuses to write it, naming the type,

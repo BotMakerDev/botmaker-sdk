@@ -43,11 +43,11 @@ public final class MemoryHost implements PluginValues {
                 Object held = values.get(value.id());
                 return type.isInstance(held) ? Optional.of(type.cast(held)) : Optional.empty();
             }
-            public void set(Object next) {
+            public Optional<String> set(Object next) {
                 writes++;
                 values.put(value.id(), next);
+                return Optional.empty();
             }
-            public String source() { return ""; }
             public StudioServices services() { return null; }
         });
     }

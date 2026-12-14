@@ -218,7 +218,7 @@ final class AutomaticTab {
                 HostWindows kept = ctx.get().value(HostWindows.class).orElse(null);
                 if (kept == null) return Optional.of("this PC's picks do not read, so nothing was written over them");
                 HostWindows next = change.apply(kept);
-                return next.equals(kept) ? Optional.empty() : ctx.get().write(next);
+                return next.equals(kept) ? Optional.empty() : ctx.get().set(next);
             }
 
             private Optional<ValueContext> opened() {

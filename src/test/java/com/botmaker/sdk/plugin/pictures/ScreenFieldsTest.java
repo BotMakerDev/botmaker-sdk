@@ -189,7 +189,9 @@ class ScreenFieldsTest {
                 return GRAMMAR.read(type, node(), NAMES).filter(type::isInstance).map(type::cast);
             }
 
-            @Override public void set(Object value) { throw new AssertionError("written by its object: " + value); }
+            @Override public Optional<String> set(Object value) {
+                throw new AssertionError("written by its object: " + value);
+            }
 
             @Override public <T> Expr<T> expression(Class<T> type) {
                 return GRAMMAR.expression(type, node(), NAMES).orElseThrow();
@@ -202,8 +204,6 @@ class ScreenFieldsTest {
                 writes.add("set " + member);
                 return Optional.empty();
             }
-
-            @Override public String source() { return java.get(member); }
 
             @Override public StudioServices services() { return null; }
         }

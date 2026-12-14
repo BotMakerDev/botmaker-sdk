@@ -404,7 +404,7 @@ public final class HostConfig {
                 return Optional.of("This PC's " + name + " could not be read, so nothing was written over them. "
                         + "Look at the file in BotMaker's folder of this PC.");
             }
-            Optional<String> refused = ctx.get().write(next);
+            Optional<String> refused = ctx.get().set(next);
             if (refused.isPresent()) return refused;
             boolean written = services.hostValues().open(value).flatMap(now -> now.value(type))
                     .map(next::equals).orElse(false);

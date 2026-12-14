@@ -18,6 +18,7 @@ import com.botmaker.plugin.api.source.ManagedValue;
 import com.botmaker.plugin.api.source.ParameterWrite;
 import com.botmaker.plugin.api.source.PluginValues;
 import com.botmaker.plugin.api.source.RunParameter;
+import com.botmaker.plugin.api.value.Expr;
 import com.botmaker.bot.calls.CalledBot;
 import com.botmaker.bot.params.Facts;
 import com.botmaker.sdk.api.signin.Account;
@@ -3157,10 +3158,10 @@ class SdkAssistTest {
         }
 
         @Override
-        public Optional<String> addClass(String id, String member, Object setup) {
+        public Optional<String> addClass(String id, String member, Expr<?> setup) {
             if (set(name(id)).containsKey(member)) return Optional.of(member + " is taken.");
             calls.add("addClass " + name(id) + " " + member);
-            set(name(id)).put(member, TestContexts.row(Object.class, "").withValue(setup));
+            set(name(id)).put(member, TestContexts.row(Object.class, "").withValue(setup.value()));
             return Optional.empty();
         }
 

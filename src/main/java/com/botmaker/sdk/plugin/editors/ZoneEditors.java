@@ -16,7 +16,6 @@ import javafx.scene.layout.VBox;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Locale;
-import java.util.Optional;
 import java.util.stream.Stream;
 
 /**
@@ -45,11 +44,7 @@ public final class ZoneEditors {
             String zone = list.getSelectionModel().getSelectedItem();
             if (zone == null && shown.size() == 1) zone = shown.getFirst();
             if (zone == null) return;
-            Optional<String> refused = ctx.write(ZoneId.of(zone));
-            if (refused.isPresent()) {
-                if (ctx.services() != null) ctx.services().status(refused.get());
-                return;
-            }
+            if (ctx.set(ZoneId.of(zone)).isPresent()) return;
             picked.setText(zone);
         };
         list.setOnMouseClicked(e -> choose.run());
