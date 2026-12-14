@@ -18,7 +18,9 @@ import com.botmaker.shared.emulator.EmulatorProbe;
 
 import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
+import java.util.List;
 import java.util.function.Consumer;
+import java.util.stream.IntStream;
 
 /**
  * One frozen frame of what the bot will actually look at, plus the name of the target it came from.
@@ -107,8 +109,27 @@ public record EditorFrame(BufferedImage image, String label, Rectangle bounds, b
      * this.
      */
     public javafx.geometry.Rectangle2D placement() {
-        return onScreen ? FrameShotSource.logical(bounds)
-                : new javafx.geometry.Rectangle2D(bounds.x, bounds.y, bounds.width, bounds.height);
+        if (covered()) return FrameShotSource.logical(bounds);
+        Rectangle at = onScreen ? fitToPrimaryScreen(image.getWidth(), image.getHeight()) : bounds;
+        return new javafx.geometry.Rectangle2D(at.x, at.y, at.width, at.height);
+    }
+
+    /**
+     * Whether a surface can sit over these pixels where they are: on the desktop, and on one monitor. A frame
+     * across several (the whole desktop on two screens) is shown fitted on the primary screen with its picture
+     * drawn, as an off-screen one is: one stage cannot span outputs, and on Wayland the compositor moved it to
+     * one monitor's corner, so the picture lay shifted off what it showed (2026-12-14). {@link #bounds} stays
+     * where the pixels are, which is what a pick's numbers are counted from.
+     */
+    public boolean covered() {
+        if (!onScreen) return false;
+        List<Rectangle> monitors = IntStream.range(0, ScreenCapture.screens().size())
+                .mapToObj(ScreenCapture::monitorBounds).toList();
+        return monitors.isEmpty() || withinOneMonitor(bounds, monitors);
+    }
+
+    static boolean withinOneMonitor(Rectangle frame, List<Rectangle> monitors) {
+        return monitors.stream().anyMatch(m -> m.contains(frame));
     }
 
     /**

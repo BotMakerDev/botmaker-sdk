@@ -19,6 +19,11 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **A pick on a desktop of several monitors lines up** (2026-12-14): one stage cannot span outputs, and on Wayland
+  the compositor put the overlay at one monitor's corner, its picture shifted off what it showed. A frame across
+  monitors (`EditorFrame.covered()` false) is now shown fitted on the primary screen with its picture drawn, as an
+  emulator's is; a pick's numbers still count from the desktop. A Point's *Edit values…* preview draws the
+  monitors and the point on them (`ScreenPicks.space()`).
 - **The input picker, the screen pick and Manage Pictures' screen groups read the map as written** (2026-12-14, plan
   `2026-12-14-tools-read-expr-parts.md` phase 2a): a screen's name, shot and card picture, its inputs and their kinds,
   a strip's members and every picture a screen names come off `MapShape` (`ScreenMapRead.shape`, kept per history

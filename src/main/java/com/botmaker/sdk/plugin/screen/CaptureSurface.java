@@ -94,7 +94,8 @@ public final class CaptureSurface {
         Rectangle2D bounds = frame.placement();
         // The frame isn't on the desktop behind us (an emulator's pixels arrive over ADB), so draw it —
         // otherwise the user rubber-bands over their own desktop and crops something else entirely.
-        BufferedImage backdrop = frame.onScreen() ? null : frame.image();
+        // Likewise a frame across monitors, which is placed fitted rather than over itself.
+        BufferedImage backdrop = frame.covered() ? null : frame.image();
         this.mode = mode;
         this.shape = shape;
         this.onRegion = onRegion;

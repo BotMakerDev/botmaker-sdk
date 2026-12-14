@@ -20,7 +20,9 @@ import com.botmaker.sdk.plugin.source.SurfaceMenu;
 import javafx.stage.Window;
 
 import java.awt.Rectangle;
+import java.util.List;
 import java.util.function.Consumer;
+import java.util.stream.IntStream;
 
 /**
  * The overlay, as the toolkit asks for it: one {@link ScreenCapture} per pick, over this machine's screens.
@@ -93,6 +95,17 @@ public final class SdkScreenPicks implements ScreenPicks {
                 if (!offersChoices) return java.util.List.of();
                 return SurfaceMenu.entries(services).stream()
                         .map(entry -> new Choice(entry.label(), on(services, space, entry.resolve(), false)))
+                        .toList();
+            }
+
+            /** Desktop pixels for a call that reads them: every monitor, where it is. A source's own pixels: unknown here. */
+            @Override
+            public List<Region> space() {
+                if (space != PickSpace.ABSOLUTE) return List.of();
+                int count = com.botmaker.shared.capture.ScreenCapture.screens().size();
+                return IntStream.range(0, count)
+                        .mapToObj(com.botmaker.shared.capture.ScreenCapture::monitorBounds)
+                        .map(b -> new Region(b.x, b.y, b.width, b.height))
                         .toList();
             }
 
