@@ -83,44 +83,34 @@ public final class PictureTags {
         Optional<String> undeclared = TemplateUses.declare(values, baseName);
         if (undeclared.isPresent()) return undeclared;
         Optional<ValueContext> ctx = TemplateUses.SET.open(values, member);
-        Optional<ImageTemplate> held = ctx.flatMap(TemplateUses.SET::read);
-        if (held.isEmpty()) {
+        // Read off its parts, never its value: a tag constant has none the editor can name.
+        if (ctx.isEmpty() || !SdkExprs.built(ctx.get().expression(ImageTemplate.class))) {
             return Optional.of(TemplateNames.CLASS_NAME + "." + member + " is written by hand; its tags were left as they are.");
         }
         Map<String, String> constants = tagConstants(values);
-        // A tag spelled out on the picture by hand is no constant of Tags, so nothing here names it: it stays as written.
+        Map<String, Expr<PictureTag>> declared = new LinkedHashMap<>();
+        constants.forEach((label, constant) -> declared.put(label,
+                services.constant(PictureTag.class, SdkValues.TAGS, Member.of(constant))
+                        .orElseGet(() -> ValueExprs.pictureTag(label))));
         Expr<ImageTemplate> was = ctx.get().expression(ImageTemplate.class);
-        List<Expr<?>> spelled = was.arg(TAGS_OF).map(Expr::elements).orElse(List.of());
-        if (spelled.isEmpty() && !held.get().tags().isEmpty()) {
+        Optional<Expr<List<PictureTag>>> list = was.arg(TAGS_OF);
+        List<Expr<?>> spelled = list.map(Expr::elements).orElse(List.of());
+        if (spelled.isEmpty() && list.isPresent() && !SdkExprs.value(list.get()).map(List::isEmpty).orElse(false)) {
             // Its tags are no list of their own (a constant list, a method): only its Java changes them.
             return Optional.of(TemplateNames.CLASS_NAME + "." + member + "'s tags are written by hand; they were left as they are.");
         }
+        // A tag spelled out on the picture by hand is no constant of Tags, so nothing here names it: it stays as written.
         List<Expr<? extends PictureTag>> tags = new ArrayList<>();
         for (Expr<?> written : spelled) {
-            if (!isConstant(written)) tags.add(written.as(PictureTag.class));
+            if (!declared.containsValue(written)) tags.add(written.as(PictureTag.class));
         }
-        List<PictureTag> now = new ArrayList<>(held.get().tags().stream()
-                .filter(tag -> BotConstants.tagName(tag) == null).toList());
         for (String label : labels) {
-            String constant = constants.get(label);
-            if (constant == null) continue;
-            now.add(BotConstants.tag(constant));
-            tags.add(services.constant(PictureTag.class, SdkValues.TAGS, Member.of(constant))
-                    .orElseGet(() -> ValueExprs.pictureTag(label)));
+            if (constants.containsKey(label)) tags.add(declared.get(label));
         }
-        if (held.get().tags(now).equals(held.get())) return Optional.empty();
+        if (tags.equals(spelled)) return Optional.empty();
         Expr<ImageTemplate> next = tags.isEmpty() ? was.remove(TAGS_OF) : was.set(TAGS_OF, Expr.list(tags));
         return ctx.get().set(next)
                 .map(refused -> TemplateNames.CLASS_NAME + "." + member + " was not rewritten: " + refused);
-    }
-
-    /** Whether {@code written} is one of the bot's {@code Tags}; a tag that cannot be evaluated here is not. */
-    private static boolean isConstant(Expr<?> written) {
-        try {
-            return written.value() instanceof PictureTag tag && BotConstants.tagName(tag) != null;
-        } catch (Expr.Unreadable unreadable) {
-            return false;
-        }
     }
 
     /** Declares the custom tag {@code label} in {@code Tags}, the class made on the first; empty when done. */

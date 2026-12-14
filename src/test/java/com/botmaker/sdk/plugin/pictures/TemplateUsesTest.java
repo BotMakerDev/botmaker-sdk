@@ -5,8 +5,8 @@ package com.botmaker.sdk.plugin.pictures;
 
 import com.botmaker.plugin.api.slot.ValueContext;
 import com.botmaker.plugin.api.source.PluginValues;
+import com.botmaker.sdk.plugin.ObjectRow;
 import com.botmaker.sdk.plugin.SpelledValues;
-import com.botmaker.plugin.toolkit.testing.TestContexts;
 import com.botmaker.sdk.api.geometry.Rect;
 import com.botmaker.sdk.api.geometry.Size;
 import com.botmaker.sdk.api.vision.ImageTemplate;
@@ -115,8 +115,8 @@ class TemplateUsesTest {
     void aRenameKeepsThePicturesTags() {
         Host host = new Host("ORE");
         // What the constant holds once the host has renamed it, before its path is rewritten.
-        host.held.put("IRON", new ImageTemplate(TemplateLibrary.pathForName("ore"))
-                .tags(List.of(BotConstants.tag("UI"))));
+        host.written.put("IRON", "new ImageTemplate(\"" + TemplateLibrary.pathForName("ore") + "\").tags(List.of("
+                + "PictureTag.named(\"" + BotConstants.tag("UI").name() + "\")))");
 
         assertEquals(Optional.empty(), TemplateUses.rename(host, "ore", "iron"));
         ImageTemplate renamed = (ImageTemplate) host.opened.value();
@@ -160,7 +160,7 @@ class TemplateUsesTest {
         final Map<String, List<Use>> uses = new LinkedHashMap<>();
         final List<String> calls = new ArrayList<>();
         String refuseRename;
-        TestContexts.Recording opened;
+        ObjectRow opened;
 
         Host(String... members) {
             this.members.addAll(List.of(members));
@@ -174,12 +174,15 @@ class TemplateUsesTest {
         @Override
         public Optional<ValueContext> open(String id, String member) {
             if (!members.contains(member)) return Optional.empty();
-            opened = TestContexts.row(ImageTemplate.class, "new ImageTemplate(\"old.png\")");
-            String path = paths.get(member);
-            if (path != null) opened = opened.withValue(new ImageTemplate(path));
+            String path = paths.getOrDefault(member, "old.png");
+            String java = written.getOrDefault(member, "new ImageTemplate(\"" + path + "\")");
+            opened = ObjectRow.row(ImageTemplate.class, "").withExpr(ObjectRow.read(ImageTemplate.class, java));
             if (held.containsKey(member)) opened = opened.withValue(held.get(member));
             return Optional.of(opened);
         }
+
+        /** The Java each constant's initialiser holds, for the constants an edit rewrites. */
+        final Map<String, String> written = new LinkedHashMap<>();
 
         /** The path each constant's initialiser holds, for the constants a test reads back. */
         final Map<String, String> paths = new LinkedHashMap<>();

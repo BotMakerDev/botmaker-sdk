@@ -11,6 +11,7 @@ import com.botmaker.plugin.api.assist.AssistantTool;
 import com.botmaker.plugin.api.assist.Describe;
 import com.botmaker.bot.params.Facts;
 import com.botmaker.bot.params.Params;
+import com.botmaker.plugin.api.slot.ValueContext;
 import com.botmaker.plugin.api.source.ParameterWrite;
 import com.botmaker.plugin.api.source.PluginValues;
 import com.botmaker.plugin.api.source.PluginValues.Member;
@@ -30,6 +31,7 @@ import com.botmaker.sdk.internal.screens.ScreenGraph;
 import com.botmaker.sdk.internal.signin.SignedInCheck;
 import com.botmaker.sdk.plugin.assist.FxCall;
 import com.botmaker.sdk.plugin.assist.ScreenEdits;
+import com.botmaker.sdk.plugin.pictures.MapShapes;
 import com.botmaker.sdk.plugin.pictures.ScreenMapRead;
 import com.botmaker.sdk.plugin.pictures.SdkExprs;
 import com.botmaker.sdk.plugin.plan.GoalsViewModel.Mark;
@@ -177,8 +179,12 @@ public final class PlanTools {
             if (values == null) return AgentReply.refused("Studio has no source tree open.");
             List<String> lines = new ArrayList<>();
             for (Member member : values.members(SdkValues.GOALS)) {
-                Optional<Goal> goal = values.open(SdkValues.GOALS, member).flatMap(ctx -> ctx.value(Goal.class));
-                lines.add(member.name() + ": " + goal.map(PlanTools::said).orElse("written by hand"));
+                Optional<ValueContext> ctx = values.open(SdkValues.GOALS, member);
+                Optional<Goal> goal = ctx.flatMap(c -> c.value(Goal.class));
+                // A goal naming a fact has no value in the editor: said off its parts, as written.
+                lines.add(member.name() + ": " + goal.map(PlanTools::said)
+                        .or(() -> ctx.flatMap(c -> PlanEdits.said(c.expression(Goal.class))))
+                        .orElse("written by hand"));
             }
             return AgentReply.text(lines.isEmpty() ? "No goals yet." : String.join("\n", lines));
         });
@@ -461,7 +467,9 @@ public final class PlanTools {
         if (screen.get().inputs().containsKey(press.name())) {
             return NOT_WRITTEN + press.screen() + " has an input " + press.name() + " already.";
         }
-        boolean replaces = screen.get().actions().containsKey(press.name());
+        // Read off its parts: an action naming the bot's own enum (a ranked press) has no value here.
+        boolean replaces = MapShapes.read(values).screen(found.get())
+                .map(shape -> isAction(shape.own().get(press.name()))).orElse(false);
         if (ScreenMapRead.setup(values, found.get()).isEmpty()) {
             return NOT_WRITTEN + "Screens." + found.get() + " is written by hand, so it is left as it is.";
         }
@@ -538,6 +546,11 @@ public final class PlanTools {
         List<String> named = named(firstOf);
         Optional<String> twice = named.stream().filter(n -> named.indexOf(n) != named.lastIndexOf(n)).findFirst();
         if (twice.isPresent()) return Optional.of("firstOf names " + twice.get() + " twice.");
+        // The ways' enum is Do.pressFirst's E: its constants of another enum would not compile.
+        if (named.stream().map(n -> n.contains(".") ? n.substring(0, n.lastIndexOf('.')) : n).distinct().count() > 1) {
+            return Optional.of("firstOf's ways and stays are constants of one enum: TwoStepWay.TAP_YES, "
+                    + "TwoStepWay.SMS_CODE.");
+        }
         if (given(firstOf.spentIf()) && (firstOf.spentIf().strip().length() > ScreenEdits.LONGEST_WORDS
                 || firstOf.spentIf().contains("\n"))) {
             return Optional.of("give spentIf on one line, as the game shows it, up to " + ScreenEdits.LONGEST_WORDS
@@ -652,15 +665,18 @@ public final class PlanTools {
         Optional<String> found = find(graph, needs.screen());
         if (found.isEmpty()) return NOT_WRITTEN + "No screen " + needs.screen() + " on the map.";
         String field = needs.field() == null ? "" : needs.field().strip();
-        Optional<Do> written = ScreenMapRead.action(values, Member.of(found.get(), field));
-        if (written.isEmpty()) return NOT_WRITTEN + needs.screen() + " has no action " + field + " the map reads.";
+        // Read off its parts: an action whose need names a fact has no value here.
+        boolean written = MapShapes.read(values).screen(found.get())
+                .map(shape -> isAction(shape.own().get(field))).orElse(false);
+        if (!written) return NOT_WRITTEN + needs.screen() + " has no action " + field + " the map reads.";
         Expr<Condition> added = need;
+        Expr<Object> tests = fact.get().expr();
         // Its conditions said again in its one .needs(…), as written, but one on the same fact.
         return said(ScreenEdits.historyStep(services, "Change " + found.get() + "." + field,
                         () -> ScreenMapRead.editAction(values, found.get(), field, was -> {
                             List<Expr<? extends Condition>> kept = new ArrayList<>();
                             for (Expr<?> condition : was.args(PlanEdits.NEEDS)) {
-                                if (!onFact(condition, named)) kept.add(condition.as(Condition.class));
+                                if (!onFact(condition, tests)) kept.add(condition.as(Condition.class));
                             }
                             kept.add(added);
                             return was.set(PlanEdits.NEEDS, kept);
@@ -668,14 +684,14 @@ public final class PlanTools {
                 found.get() + "." + field + " waits until " + says + ".");
     }
 
-    /** Whether {@code condition} as written tests the fact {@code named}; false when it cannot be read. */
-    private static boolean onFact(Expr<?> condition, String named) {
-        try {
-            return condition.value() instanceof ParamCheck check
-                    && named.equals(ScreenTypes.referenceOf(check.when().parameter()));
-        } catch (RuntimeException unreadable) {
-            return false;
-        }
+    /** Whether a screen's field, as written, is an action ({@code Do.press(…)}), not an input, mark or readout. */
+    private static boolean isAction(Expr<?> part) {
+        return part != null && part.is(Do.class);
+    }
+
+    /** Whether {@code condition} as written, {@code Need.when(fact)…}, tests {@code fact}: read off its parts. */
+    private static boolean onFact(Expr<?> condition, Expr<Object> fact) {
+        return condition.arg(PlanEdits.WHEN).filter(fact::equals).isPresent();
     }
 
     /** The constant {@code typed} names: the constant itself, or the name the game shows, in any case. */

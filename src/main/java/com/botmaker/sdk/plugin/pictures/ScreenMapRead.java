@@ -176,7 +176,8 @@ public final class ScreenMapRead {
                                               UnaryOperator<Expr<Do>> change) {
         try {
             Optional<ValueContext> ctx = values.open(SdkValues.SCREEN_MAP, Member.of(constant, field));
-            if (ctx.isEmpty() || ctx.get().value(Do.class).isEmpty()) {
+            // Told by its calls, not its value: a ranked press names the bot's own enum, which has none here.
+            if (ctx.isEmpty() || !SdkExprs.built(ctx.get().expression(Do.class))) {
                 return Optional.of(HOLDER + "." + constant + "." + field + " is written by hand, so it is left as it is.");
             }
             Expr<Do> was = ctx.get().expression(Do.class);

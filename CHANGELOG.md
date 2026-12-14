@@ -19,6 +19,16 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **Edits read a value's parts where it has no value in the editor** (2026-12-14, plan
+  `2026-12-14-tools-read-expr-parts.md`): a ranked press naming the bot's own enum (`Do.pressFirst`) is pressed again
+  and replaced, its ways' constants of one enum checked; an action's need on a fact is replaced by the fact as
+  written (`Need.when(fact)`), the action found off its parts; `list_goals` says a goal naming facts off its parts,
+  each fact by its label (`Progress › gold at_least 100`), where it said "written by hand"; tagging, untagging and
+  deleting a tag find the bot's `Tags` constants by their expressions, so untagging a picture takes the tag off.
+- **A cut picture is written again** (2026-12-14): since nothing records calls, a picture cut at a box
+  (`.at(…)`, `.in(…)`, `.frames(…)`) wrote nothing; a cut now edits those calls of the picture as written, its path and
+  tags kept, and a renamed picture has only its path rewritten.
+
 - **A pick on a desktop of several monitors lines up** (2026-12-14): one stage cannot span outputs, and on Wayland
   the compositor put the overlay at one monitor's corner, its picture shifted off what it showed. A frame across
   monitors (`EditorFrame.covered()` false) is now shown fitted on the primary screen with its picture drawn, as an

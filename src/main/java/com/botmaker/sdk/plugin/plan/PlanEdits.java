@@ -24,6 +24,7 @@ import com.botmaker.sdk.internal.plan.PlanModel;
 import com.botmaker.sdk.internal.plan.StudioPlan;
 import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
+import com.botmaker.sdk.plugin.pictures.SdkExprs;
 import com.botmaker.sdk.plugin.plan.GoalsViewModel.Mark;
 
 import java.util.ArrayList;
@@ -302,7 +303,13 @@ public final class PlanEdits {
     public static Expr<Goal> fromNeed(Expr<?> fact, Shortcut shortcut, Object limit) {
         if (shortcut.takesLimit() && limit == null) throw new IllegalArgumentException(shortcut.label() + " takes a limit.");
         List<Expr<?>> args = shortcut.takesLimit() ? List.of(fact, Expr.of(limit)) : List.of(fact);
-        Expr<Condition> check = Expr.call(switch (shortcut) {
+        Expr<Condition> check = Expr.call(factory(shortcut), args);
+        return Expr.call(GOAL_OF, check);
+    }
+
+    /** {@code Need}'s method {@code shortcut} is. */
+    private static Ref factory(Shortcut shortcut) {
+        return switch (shortcut) {
             case AT_LEAST -> AT_LEAST;
             case AT_MOST -> AT_MOST;
             case ABOVE -> ABOVE;
@@ -310,8 +317,55 @@ public final class PlanEdits {
             case EQUAL_TO -> EQUAL_TO;
             case IS -> IS;
             case NOT -> NOT;
-        }, args);
-        return Expr.call(GOAL_OF, check);
+        };
+    }
+
+    /**
+     * What {@code goal} checks, read off its parts as written, each fact and value by what the host shows of it
+     * ({@code Progress › gold at_least 100}): what {@code list_goals} says of a goal whose facts have no value in the
+     * editor. Empty for a goal written in another way.
+     */
+    public static Optional<String> said(Expr<Goal> goal) {
+        String keeps = goal.arg((Ref) KEEPS).map(keep -> keep.args((Ref) KEEP_INTO))
+                .filter(both -> both.size() == 2)
+                .map(both -> "; keeps " + shown(both.get(1)) + " into " + shown(both.get(0))).orElse("");
+        if (goal.has((Ref) DONE)) return Optional.of("done once its action went through" + keeps);
+        String when = goal.arg((Ref) GOAL_WHEN)
+                .map(condition -> ", while " + checked(condition).orElse("a condition")).orElse("");
+        return goal.arg((Ref) GOAL_OF).flatMap(PlanEdits::checked).map(check -> check + when + keeps);
+    }
+
+    /** A check as {@link #said(Expr)} says it; empty when it is none of {@code Need}'s or a sign-in. */
+    private static Optional<String> checked(Expr<?> check) {
+        Optional<Expr<?>> inner = check.arg((Ref) CONDITION_NOT);
+        if (inner.isPresent()) return checked(inner.get()).map(said -> "not (" + said + ")");
+        Optional<Expr<?>> email = check.arg((Ref) SIGNED_IN);
+        if (email.isPresent()) return Optional.of("signed in to " + shown(email.get()));
+        Optional<Expr<?>> fact = check.arg((Ref) WHEN);
+        if (fact.isPresent()) {
+            String named = shown(fact.get());
+            List<Expr<?>> row = check.args((Ref) HAS);
+            if (row.size() == 2) {
+                return Optional.of(named + " has a row whose " + shown(row.get(0)) + " is " + shown(row.get(1)));
+            }
+            List<Expr<?>> other = check.args((Ref) SAME_AS);
+            if (other.size() == 1) return Optional.of(named + " is the same as " + shown(other.getFirst()));
+            if (check.has((Ref) IS_SET)) return Optional.of(named + " is set");
+            if (check.has((Ref) IS_UNSET)) return Optional.of(named + " is unset");
+            return Optional.empty();
+        }
+        for (Shortcut shortcut : Shortcut.values()) {
+            List<Expr<?>> args = check.args(factory(shortcut));
+            if (args.isEmpty()) continue;
+            return Optional.of(shown(args.getFirst()) + " " + shortcut.name().toLowerCase(Locale.ROOT)
+                    + (args.size() > 1 ? " " + shown(args.get(1)) : ""));
+        }
+        return Optional.empty();
+    }
+
+    /** A part as the host shows it: a reference by its label, a plain value by itself. */
+    private static String shown(Expr<?> part) {
+        return part.label().orElseGet(() -> SdkExprs.value(part).map(String::valueOf).orElse("?"));
     }
 
     /** A two-way test of a fact, {@code Need.when(fact).<test>()}: what an action needs, or a goal checks. */
@@ -393,7 +447,8 @@ public final class PlanEdits {
     /** {@code Do.needs(Condition...)}, beside {@code needs(Goal...)}. */
     public static final Ref.Of2<Do, Condition[], Do> NEEDS = Do::needs;
 
-    private static final Ref.Of1<Params.Of<Object, Object>, Need.When<Object>> WHEN = Need::when;
+    /** {@code Need.when(fact)}, which every need on a fact starts with. */
+    static final Ref.Of1<Params.Of<Object, Object>, Need.When<Object>> WHEN = Need::when;
     private static final Ref.Of2<Need.When<Object>, Params.Of<Object, Object>, Condition> SAME_AS = Need.When::sameAs;
     private static final Ref.Of3<Need.When<Object>, ShapeField.Accessor<Object, Object>, Params.Of<Object, Object>,
             Condition> HAS = Need.When::has;
@@ -411,6 +466,11 @@ public final class PlanEdits {
     private static final Ref.Of1<Params.Of<Object, Boolean>, Condition> NOT = Need::not;
     /** {@code Goal.of(Condition)}, beside {@code Goal.of} of a check method. */
     private static final Ref.Of1<Condition, Goal> GOAL_OF = Goal::of;
+    private static final Ref.Of2<Goal, Condition, Goal> GOAL_WHEN = Goal::when;
+    private static final Ref.Of2<Goal, Keep, Goal> KEEPS = Goal::keeps;
+    private static final Ref.Of1<Condition, Condition> CONDITION_NOT = Condition::not;
+    private static final Ref.Of1<Need.When<Object>, Condition> IS_SET = Need.When::isSet;
+    private static final Ref.Of1<Need.When<Object>, Condition> IS_UNSET = Need.When::isUnset;
 
     /**
      * The constant a goal from {@link #fromNeed} is named: {@code GOLD_AT_LEAST_100}, {@code GUILD_JOINED},

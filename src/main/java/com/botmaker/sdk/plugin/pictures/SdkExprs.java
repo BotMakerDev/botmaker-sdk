@@ -42,6 +42,15 @@ public final class SdkExprs {
      * The bot's picture {@code name} as its {@code Pictures} constant names it; the file's own picture when the bot
      * declares none.
      */
+    /**
+     * Whether the bot builds {@code written} by the plugin's own calls, which an edit may rewrite: not a constant, a
+     * parameter or other reference ({@code Pictures.OTHER}, which has a label), nor a part kept as written
+     * ({@code helper()}). Its kind cannot say it: an expression read as a kind is always one.
+     */
+    public static boolean built(Expr<?> written) {
+        return !written.kept() && written.label().isEmpty();
+    }
+
     public static Expr<ImageTemplate> picture(StudioServices services, String name) {
         String constant = TemplateNames.constantFor(name.toLowerCase(Locale.ROOT));
         Optional<Expr<ImageTemplate>> named = constant == null || services == null ? Optional.empty()

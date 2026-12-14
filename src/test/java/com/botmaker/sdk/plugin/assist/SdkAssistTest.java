@@ -549,9 +549,11 @@ class SdkAssistTest {
         assertTrue(run("edit_tags", "action", "rename", "tag", "Popups", "to", "Home").isRefused(), "taken");
         assertEquals("Renamed Popups to Dialogs.", text(run("edit_tags", "action", "rename", "tag", "Popups", "to", "Dialogs")));
         assertEquals(PictureTag.named("Dialogs"), host.set("tags").get("DIALOGS").value(), "constant and words");
-        assertEquals(java.util.Set.of("Dialogs"), TemplateLibrary.manifest(host).tagsOf("gold"));
+        assertEquals(java.util.Set.of("Dialogs"), TemplateLibrary.manifest(host).tagsOf("gold"),
+                host.set("pictures").get("GOLD").java());
         assertEquals("Deleted Dialogs; its pictures stay.", text(run("edit_tags", "action", "delete", "tag", "Dialogs")));
-        assertTrue(TemplateLibrary.manifest(host).tagsOf("gold").isEmpty());
+        assertTrue(TemplateLibrary.manifest(host).tagsOf("gold").isEmpty(), host.set("pictures").get("GOLD").java()
+                + " / " + host.set("tags").keySet());
         assertFalse(host.set("tags").containsKey("DIALOGS"));
         assertTrue(TemplateLibrary.exists(resources, "gold"));
         assertTrue(run("edit_tags", "action", "delete", "tag", "Dialogs").isRefused());
@@ -596,8 +598,10 @@ class SdkAssistTest {
 
     @Test
     void aRenameMovesTheFileAndTheConstant() {
-        host.set("pictures").get("ORE").set(new ImageTemplate(TemplateLibrary.pathForName("ore"))
-                .at(new Rect(1, 2, 3, 4)).in(new Size(800, 600)));
+        // Cut where the bot's Java says, as a capture writes it.
+        host.set("pictures").get("ORE").set(ObjectRow.read(ImageTemplate.class,
+                "new ImageTemplate(\"" + TemplateLibrary.pathForName("ore") + "\").at(new Rect(1, 2, 3, 4))"
+                        + ".in(new Size(800, 600))"));
         assertEquals("Renamed ore to iron.", text(run("edit_pictures", "action", "rename", "picture", "ore", "to", "iron")));
         assertEquals(new ImageTemplate(TemplateLibrary.pathForName("iron")).at(new Rect(1, 2, 3, 4))
                 .in(new Size(800, 600)), host.set("pictures").get("IRON").value(), "where it was cut stays");
@@ -1047,6 +1051,7 @@ class SdkAssistTest {
         assertFalse(run("edit_map", "action", "set_input", "screen", "Home", "picture", "pile", "never", "")
                 .isRefused());
         Input pile = input("HOME", "pile");
+        assertNull(pile.never(), host.set("screen_map").get("HOME.pile").java());
         host.set("screen_map").remove("HOME.pile");
         put("HOME", screen("HOME").withInput("gold", pile));
         assertTrue(cropOne("name", "none_yet", "screen", "Home").isRefused(), "no box names a picture the bot has");
@@ -2608,10 +2613,12 @@ class SdkAssistTest {
         assertFalse(listed.isRefused(), text(listed));
 
         String goals = text(plan("list_goals"));
-        // The SDK's Account is written in full, so the bot's file imports it.
-        assertTrue(goals.contains("not (Progress::accounts has a row whose Shapes.GoogleAccount::email is "
-                + Account.class.getName() + "::login)"), goals);
-        assertTrue(goals.contains("LISTED"), goals);
+        // Facts have no value in the editor: the goals are said off their parts, each fact by its label.
+        assertTrue(goals.contains("ACCOUNT_GONE: not (Progress › accounts has a row whose Shapes.GoogleAccount::email"
+                + " is Account › login)"), goals);
+        assertTrue(goals.contains("LISTED: Progress › accounts has a row whose"), goals);
+        assertEquals("Goal.of(Condition.not(Need.when(Progress::accounts).has(Shapes.GoogleAccount::email,"
+                + " Account::login)))", host.set("goals").get("ACCOUNT_GONE").java());
 
         for (String limit : new String[]{"Account::login", "a=b", "Shapes.GoogleAccount::email=Account::login=x"}) {
             AgentReply refused = plan("edit_goals", "action", "fact", "goal", "BAD",
@@ -2726,6 +2733,8 @@ class SdkAssistTest {
     void aPressOfTheFirstShownHoldsItsWaysInOrder() {
         host.parameters.addAll(List.of(ParameterWrite.of("Progress", "gold", 0),
                 ParameterWrite.of("Running", "twoStepWays", false)));
+        host.enums.put("TwoStepWay", List.of("TAP_YES", "SMS_CODE"));
+        host.enums.put("Other", List.of("SMS_CODE"));
         ImageTemplate yes = new ImageTemplate(TemplateLibrary.pathForName("yes"));
         ImageTemplate sms = new ImageTemplate(TemplateLibrary.pathForName("sms"));
         put("TWO_STEP", MapFixtures.screen(List.of(yes, sms), Setup.named("Two step"), Button.of(yes),
@@ -2751,15 +2760,10 @@ class SdkAssistTest {
         assertFalse(pressed.isRefused(), text(pressed));
         assertTrue(text(pressed).contains("presses the first shown of yes, sms in Running::twoStepWays's order"),
                 text(pressed));
-        Do pick = screen("TWO_STEP").actions().get("pickWay");
-        assertNotNull(pick.ranked(), pick.toString());
-        assertEquals("Running::twoStepWays", ScreenTypes.referenceOf(pick.ranked().order()));
-        assertEquals(List.of("TAP_YES", "SMS_CODE"), pick.ranked().ways().stream()
-                .map(way -> way.constant().name()).toList());
-        assertEquals("TwoStepWay", pick.ranked().ways().getFirst().constant().getDeclaringClass().getName());
-        assertEquals(List.of("TWO_STEP.yes", "TWO_STEP.sms"), pick.ranked().ways().stream()
-                .map(way -> String.valueOf(BotConstants.inputName(way.input()))).toList());
-        assertEquals(Optional.of("SIGNED"), BotConstants.goalName(pick.serves().getFirst()));
+        // The bot's own enum has no value in the editor: the press is read as written.
+        assertEquals("Do.pressFirst(Running::twoStepWays, TwoStepWay.TAP_YES, Screens.TWO_STEP.yes)"
+                        + ".or(TwoStepWay.SMS_CODE, Screens.TWO_STEP.sms).serves(Goals.SIGNED)",
+                host.set("screen_map").get("TWO_STEP.pickWay").java());
 
         // Pressed again as a plain press, the ways go: the press says what is pressed.
         AgentReply plain = plan("edit_plan", "action", "press", "screen", "TWO_STEP", "input", "yes",
@@ -2776,6 +2780,7 @@ class SdkAssistTest {
     void aPressOfTheFirstShownStaysForAWayOnSight() {
         host.parameters.addAll(List.of(ParameterWrite.of("Progress", "gold", 0),
                 ParameterWrite.of("Running", "twoStepWays", false)));
+        host.enums.put("TwoStepWay", List.of("TAP_YES", "SMS_CODE"));
         ImageTemplate another = new ImageTemplate(TemplateLibrary.pathForName("another"));
         put("CHECK", MapFixtures.screen(List.of(another), Setup.named("Check"), Button.of(another)));
         assertFalse(plan("edit_goals", "action", "fact", "goal", "SIGNED",
@@ -2793,16 +2798,17 @@ class SdkAssistTest {
                 "goal", "SIGNED", "firstOf", Map.of("parameter", "Running::twoStepWays", "ways", List.of(sms),
                         "stays", List.of("TwoStepWay.TAP_YES"), "onSight", true));
         assertFalse(pressed.isRefused(), text(pressed));
-        Do leave = screen("CHECK").actions().get("leave");
-        assertEquals(List.of("TAP_YES"), leave.ranked().stays().stream().map(Enum::name).toList());
-        assertEquals("TwoStepWay", leave.ranked().stays().getFirst().getDeclaringClass().getName());
-        assertTrue(leave.isOnSight());
+        assertEquals("Do.pressFirst(Running::twoStepWays, TwoStepWay.SMS_CODE, Screens.CHECK.another)"
+                + ".staysFor(TwoStepWay.TAP_YES).onSight().serves(Goals.SIGNED)",
+                host.set("screen_map").get("CHECK.leave").java());
 
         AgentReply spent = plan("edit_plan", "action", "press", "screen", "CHECK", "name", "choose",
                 "goal", "SIGNED", "firstOf", Map.of("parameter", "Running::twoStepWays", "ways", List.of(sms),
                         "spentIf", "Too many failed attempts"));
         assertFalse(spent.isRefused(), text(spent));
-        assertEquals("Too many failed attempts", screen("CHECK").actions().get("choose").ranked().spentIf().text());
+        assertTrue(host.set("screen_map").get("CHECK.choose").java()
+                        .contains(".spentIf(Words.of(\"Too many failed attempts\"))"),
+                host.set("screen_map").get("CHECK.choose").java());
         AgentReply twoLines = plan("edit_plan", "action", "press", "screen", "CHECK", "name", "choose",
                 "goal", "SIGNED", "firstOf", Map.of("parameter", "Running::twoStepWays", "ways", List.of(sms),
                         "spentIf", "Too many\nfailed attempts"));
@@ -2836,23 +2842,22 @@ class SdkAssistTest {
         AgentReply unset = plan("edit_plan", "action", "needs", "screen", "LINK", "field", "linkGoogle",
                 "fact", "Progress::bound", "test", "is_unset");
         assertFalse(unset.isRefused(), text(unset));
-        Do link = screen("LINK").actions().get("linkGoogle");
-        assertEquals(1, link.conditionNeeds().size(), link.toString());
-        assertEquals(ParamCheck.Test.IS_UNSET, ((ParamCheck) link.conditionNeeds().getFirst()).test());
-        assertEquals(Optional.of("LINKED"), BotConstants.goalName(link.serves().getFirst()));
+        // A fact has no value in the editor: the action is read as written.
+        assertEquals("Do.press(Screens.LINK.google).serves(Goals.LINKED).needs(Need.when(Progress::bound).isUnset())",
+                host.set("screen_map").get("LINK.linkGoogle").java());
 
         AgentReply set = plan("edit_plan", "action", "needs", "screen", "LINK", "field", "linkGoogle",
                 "fact", "Progress::bound", "test", "is_set");
         assertFalse(set.isRefused(), text(set));
-        Do again = screen("LINK").actions().get("linkGoogle");
-        assertEquals(1, again.conditionNeeds().size(), again.toString());
-        assertEquals(ParamCheck.Test.IS_SET, ((ParamCheck) again.conditionNeeds().getFirst()).test());
+        assertEquals("Do.press(Screens.LINK.google).serves(Goals.LINKED).needs(Need.when(Progress::bound).isSet())",
+                host.set("screen_map").get("LINK.linkGoogle").java());
 
         // Pressed again under its name (2026-12-11, linkGoogleAccount lost its need so): what press does not say stays.
         AgentReply pressed = plan("edit_plan", "action", "press", "screen", "LINK", "input", "google",
                 "name", "linkGoogle", "goal", "LINKED");
         assertFalse(pressed.isRefused(), text(pressed));
-        assertEquals(1, screen("LINK").actions().get("linkGoogle").conditionNeeds().size(), "its need is kept");
+        assertTrue(host.set("screen_map").get("LINK.linkGoogle").java()
+                .contains(".needs(Need.when(Progress::bound).isSet())"), "its need is kept");
     }
 
     // ── helpers ─────────────────────────────────────────────────────────────────────────────────────────
@@ -3063,6 +3068,8 @@ class SdkAssistTest {
         final Set<String> declares = new HashSet<>();
         /** The bot's methods a test names that are no parameter: a row's field, {@code Shapes.GoogleAccount::email}. */
         final Set<String> methods = new HashSet<>();
+        /** The bot's own enums a test declares, each by its constants: {@code TwoStepWay} → {@code TAP_YES, SMS_CODE}. */
+        final Map<String, List<String>> enums = new HashMap<>();
 
         private final BotNames names = new TestNames() {
             @Override
@@ -3122,7 +3129,16 @@ class SdkAssistTest {
         /** A fact or parameter this host declares, read by the SDK's grammar as a bot's host reads it. */
         @Override
         public <F> Optional<Expr<F>> reference(Class<F> type, String typed) {
-            if (typed == null || !declared(typed.strip()) && !methods.contains(typed.strip())) return Optional.empty();
+            if (typed == null) return Optional.empty();
+            // For Enum, a constant of one of the bot's enums, as a real host reads the bot's source.
+            if (type == Enum.class) {
+                String[] parts = typed.strip().split("\\.");
+                if (parts.length != 2 || !enums.getOrDefault(parts[0], List.of()).contains(parts[1])) {
+                    return Optional.empty();
+                }
+                return SourceNode.parse(typed.strip()).flatMap(node -> ObjectRow.GRAMMAR.expression(type, node, names));
+            }
+            if (!declared(typed.strip()) && !methods.contains(typed.strip())) return Optional.empty();
             return SourceNode.parse(typed.strip()).flatMap(node -> ObjectRow.GRAMMAR.expression(type, node, names));
         }
 
@@ -3232,7 +3248,7 @@ class SdkAssistTest {
 
         @Override
         public Optional<ValueContext> open(String id) {
-            return Optional.ofNullable(values.get(name(id)));
+            return Optional.ofNullable(values.get(name(id))).map(row -> row.namedBy(names));
         }
 
         @Override
@@ -3246,7 +3262,7 @@ class SdkAssistTest {
 
         @Override
         public Optional<ValueContext> open(String id, String member) {
-            return Optional.ofNullable(set(name(id)).get(member));
+            return Optional.ofNullable(set(name(id)).get(member)).map(row -> row.namedBy(names));
         }
 
         @Override
@@ -3285,11 +3301,14 @@ class SdkAssistTest {
             set(name(id)).put(renamed, set(name(id)).remove(member));
             // A tag's uses follow it, as the host's rename by binding moves them: each picture naming it.
             if (name(id).equals("tags")) {
+                // Its Java with the constant renamed, read back as the host rereads the bot's file.
                 for (ObjectRow picture : set("pictures").values()) {
-                    if (!(picture.value() instanceof ImageTemplate held)) continue;
-                    picture.set(held.tags(held.tags().stream()
-                            .map(tag -> tag.equals(BotConstants.tag(member)) ? BotConstants.tag(newName) : tag)
-                            .toList()));
+                    String java = picture.namedBy(names).java();
+                    String moved = java.replaceAll("\\bTags\\." + member + "\\b", "Tags." + newName);
+                    if (moved.equals(java)) continue;
+                    SourceNode.parse(moved)
+                            .flatMap(node -> ObjectRow.GRAMMAR.expression(ImageTemplate.class, node, names))
+                            .ifPresent(picture::set);
                 }
             }
             return Optional.empty();

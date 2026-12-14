@@ -3,6 +3,7 @@
 
 package com.botmaker.sdk.plugin;
 
+import com.botmaker.java.grammar.BotNames;
 import com.botmaker.java.grammar.JavaValue;
 import com.botmaker.java.grammar.SourceNode;
 import com.botmaker.java.grammar.ValueGrammar;
@@ -13,6 +14,9 @@ import com.botmaker.plugin.api.value.ComponentType;
 import com.botmaker.plugin.api.value.Expr;
 import com.botmaker.plugin.api.value.PluginType;
 import com.botmaker.plugin.basics.BasicsPlugin;
+import org.eclipse.jdt.core.dom.MethodReference;
+import org.eclipse.jdt.core.dom.QualifiedName;
+import org.eclipse.jdt.core.dom.TypeLiteral;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -33,9 +37,47 @@ public final class ObjectRow implements ValueContext {
     /** The expression last written or seeded, kept as written; null while the row holds only a value. */
     private Expr<?> expr;
     private int writes;
+    /** The bot's constants as the host holding this row names them; a row reads its writes back through them. */
+    private BotNames names = TestNames.NAMES;
 
     private ObjectRow(Class<?> type) {
         this.type = type;
+    }
+
+    /**
+     * {@link #names} for this row's own writes: its own value is never spelled as a constant, which would be this row's
+     * own ({@code Pictures.GOLD = Pictures.GOLD.tags(…)}) and read back the old value.
+     */
+    private BotNames writing() {
+        BotNames host = names;
+        Object own = value;
+        return new BotNames() {
+            @Override
+            public Optional<Object> named(QualifiedName written) {
+                return host.named(written);
+            }
+
+            @Override
+            public Optional<Object> type(TypeLiteral written) {
+                return host.type(written);
+            }
+
+            @Override
+            public boolean parameter(MethodReference written) {
+                return host.parameter(written);
+            }
+
+            @Override
+            public Optional<JavaValue> spell(Object spelled) {
+                return own != null && own.equals(spelled) ? Optional.empty() : host.spell(spelled);
+            }
+        };
+    }
+
+    /** This row named by {@code names}, its host's: a constant it writes reads back with the value that host gives. */
+    public ObjectRow namedBy(BotNames names) {
+        this.names = names;
+        return this;
     }
 
     /** A row of {@code type}, no value yet; {@code source} is ignored, kept for the toolkit's signature. */
@@ -62,7 +104,7 @@ public final class ObjectRow implements ValueContext {
 
     /** The row's Java as the bot's file would hold it, or empty when it does not write. */
     public String java() {
-        return GRAMMAR.write(expression(Object.class), null, TestNames.NAMES).map(JavaValue::source).orElse("");
+        return GRAMMAR.write(expression(Object.class), null, writing()).map(JavaValue::source).orElse("");
     }
 
     /** The value held: seeded, or the last written. */
@@ -96,13 +138,23 @@ public final class ObjectRow implements ValueContext {
     @Override
     @SuppressWarnings("unchecked")
     public <T> Expr<T> expression(Class<T> asked) {
-        if (expr != null && (asked == Object.class || asked.isInstance(value))) return (Expr<T>) expr;
+        // An expression with no value here (a bot's own enum in it) is the row's whatever is asked, as a host reads it.
+        if (expr != null && (asked == Object.class || value == null || asked.isAssignableFrom(expr.type()))) {
+            return (Expr<T>) expr;
+        }
+        // Read as a narrower kind than it was stored as (an Input field asked as a Button): its Java read again so.
+        if (expr != null && asked.isInstance(value)) {
+            Optional<Expr<T>> reread = GRAMMAR.write(expr, null, writing()).flatMap(java -> SourceNode.parse(java.source()))
+                    .flatMap(node -> GRAMMAR.expression(asked, node, names));
+            if (reread.isPresent()) return reread.get();
+            return (Expr<T>) expr;
+        }
         if (value == null) return Expr.of(null);
         if (!asked.isInstance(value)) throw new ClassCastException(value.getClass() + " is no " + asked);
         Class<?> written = asked == Object.class ? value.getClass() : asked;
-        return GRAMMAR.write(written, value, TestNames.NAMES)
+        return GRAMMAR.write(written, value, writing())
                 .flatMap(java -> SourceNode.parse(java.source()))
-                .flatMap(node -> GRAMMAR.expression(asked, node, TestNames.NAMES))
+                .flatMap(node -> GRAMMAR.expression(asked, node, names))
                 .orElseGet(() -> Expr.of(asked.cast(value)));
     }
 
@@ -126,16 +178,21 @@ public final class ObjectRow implements ValueContext {
         try {
             now = edited.value();
         } catch (Expr.Unreadable unreadable) {
-            return Optional.of(unreadable.getMessage());
+            // Written as it is, as a host writes the Java: a part only the bot gives a value (its own enum's constant)
+            // leaves the row with none.
+            if (GRAMMAR.write(edited, null, writing()).isEmpty()) return Optional.of(unreadable.getMessage());
+            set((Object) null);
+            expr = edited;
+            return Optional.empty();
         }
         // Read back from the Java written, as a host rereads the bot's file: a constant is the reference it names, a
         // plain value the calls its Java holds.
         Class<?> written = now == null ? type : now.getClass();
-        Optional<SourceNode> java = GRAMMAR.write(edited, null, TestNames.NAMES)
+        Optional<SourceNode> java = GRAMMAR.write(edited, null, writing())
                 .flatMap(source -> SourceNode.parse(source.source()));
-        Optional<Object> reread = java.flatMap(node -> GRAMMAR.read(written, node, TestNames.NAMES));
+        Optional<Object> reread = java.flatMap(node -> GRAMMAR.read(written, node, names));
         set(reread.orElse(now));
-        expr = java.flatMap(node -> GRAMMAR.expression(written, node, TestNames.NAMES)).<Expr<?>>map(e -> e)
+        expr = java.flatMap(node -> GRAMMAR.expression(written, node, names)).<Expr<?>>map(e -> e)
                 .orElse(edited);
         return Optional.empty();
     }

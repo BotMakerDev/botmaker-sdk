@@ -8,8 +8,10 @@ import com.botmaker.plugin.api.source.PluginValues;
 import com.botmaker.plugin.api.source.PluginValues.Member;
 import com.botmaker.plugin.api.slot.ValueContext;
 import com.botmaker.plugin.api.value.Expr;
+import com.botmaker.plugin.api.value.Ref;
 import com.botmaker.plugin.toolkit.ManagedHandle;
 import com.botmaker.plugin.toolkit.ManagedSet;
+import com.botmaker.sdk.api.geometry.Rect;
 import com.botmaker.sdk.api.geometry.Size;
 import com.botmaker.sdk.api.text.DigitSet;
 import com.botmaker.sdk.api.vision.ImageTemplate;
@@ -81,16 +83,22 @@ public final class ScreenSize {
                 .orElseGet(() -> SessionBackends.sizeFor(0, 0));
     }
 
+    private static final Ref.Of2<ImageTemplate, Rect, ImageTemplate> AT = ImageTemplate::at;
+    private static final Ref.Of2<ImageTemplate, Integer, ImageTemplate> FRAMES = ImageTemplate::frames;
+    private static final Ref.Of2<ImageTemplate, Size, ImageTemplate> IN = ImageTemplate::in;
+
     /**
-     * {@code plain} written as cut at {@code cut}: {@code .at(place)} when the box is known, and {@code .in(frame)}
-     * when the frame is not the bot's size. A bot that names no size yet takes this frame's, so its first picture
+     * {@code written}, a picture as the bot writes it, cut at {@code cut}: {@code .at(place)} when the box is known,
+     * {@code .frames(n)} for several frames, and {@code .in(frame)} when the frame is not the bot's size; its path,
+     * tags and other calls stay as written. A bot that names no size yet takes this frame's, so its first picture
      * needs no {@code .in}. On the FX thread, since it may write {@code Sdk.java}.
      */
-    public static ImageTemplate cut(StudioServices services, ImageTemplate plain, FrameCut cut) {
-        ImageTemplate picture = (cut.place() == null ? plain : plain.at(cut.place())).frames(cut.frames());
+    public static Expr<ImageTemplate> cut(StudioServices services, Expr<ImageTemplate> written, FrameCut cut) {
+        Expr<ImageTemplate> placed = written.setOrRemove(AT, cut.place() == null ? null : Expr.of(cut.place()))
+                .setOrRemove(FRAMES, cut.frames() > 1 ? Expr.of(cut.frames()) : null);
         Size frame = cut.frame();
-        if (frame == null || frame.empty()) return picture;
-        return adopt(services, frame).filter(frame::equals).isPresent() ? picture : picture.in(frame);
+        boolean own = frame == null || frame.empty() || adopt(services, frame).filter(frame::equals).isPresent();
+        return placed.setOrRemove(IN, own ? null : Expr.of(frame));
     }
 
     private static final ManagedSet<ImageTemplate> PICTURES = ManagedSet.of(SdkValues.PICTURES);

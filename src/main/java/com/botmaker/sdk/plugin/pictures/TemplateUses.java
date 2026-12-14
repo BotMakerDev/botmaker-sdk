@@ -7,6 +7,8 @@ import com.botmaker.plugin.api.StudioServices;
 import com.botmaker.plugin.api.source.PluginValues;
 import com.botmaker.plugin.api.source.PluginValues.Member;
 import com.botmaker.plugin.api.slot.ValueContext;
+import com.botmaker.plugin.api.value.Expr;
+import com.botmaker.plugin.api.value.Ref;
 import com.botmaker.plugin.toolkit.ManagedSet;
 import com.botmaker.sdk.api.vision.ImageTemplate;
 import com.botmaker.sdk.internal.bot.SdkValues;
@@ -45,6 +47,8 @@ public final class TemplateUses {
 
     /** The open set the pictures are: {@code Pictures.java}. */
     static final ManagedSet<ImageTemplate> SET = ManagedSet.of(SdkValues.PICTURES);
+    /** A picture's file, its constructor's one argument: {@code new ImageTemplate("images/ore.png")}. */
+    private static final Ref.Of1<String, ImageTemplate> NAMED = ImageTemplate::new;
     private static final String SCREENS_FILE = "Screens.java";
 
     private TemplateUses() {}
@@ -175,20 +179,21 @@ public final class TemplateUses {
         PluginValues values = services.pluginValues();
         Member constant = constantFor(baseName);
         if (constant == null) return Optional.empty();
+        if (values == null) return Optional.of(PluginValues.NO_SOURCE_TREE);
         // The game version the map is made on goes with each picture cut on a reference device (2026-12-06).
         MappedOn.record(services);
         try {
             if (!SET.contains(values, constant)) {
-                return SET.add(values, constant, ScreenSize.cut(services, picture(baseName), cut));
+                return values.add(SET.value(), constant, ScreenSize.cut(services, Expr.of(picture(baseName)), cut));
             }
             Optional<ValueContext> ctx = SET.open(values, constant);
-            Optional<ImageTemplate> held = ctx.flatMap(SET::read);
-            if (held.isEmpty()) {
+            Optional<Expr<ImageTemplate>> written = ctx.map(c -> c.expression(ImageTemplate.class))
+                    .filter(SdkExprs::built);
+            if (written.isEmpty()) {
                 return Optional.of("Pictures." + constant + " is written by hand; it was left as it is.");
             }
             // Its own path, which the user may have pointed elsewhere, and its tags: only where it was cut changes.
-            ctx.get().set(ScreenSize.cut(services, filed(new ImageTemplate(held.get().filePath()), held.get()), cut));
-            return Optional.empty();
+            return ctx.get().set(ScreenSize.cut(services, written.get(), cut));
         } catch (RuntimeException refused) {
             return Optional.of("Pictures." + constant + " was not rewritten: " + refused.getMessage());
         }
@@ -210,11 +215,16 @@ public final class TemplateUses {
         Optional<String> refused = SET.rename(values, from, to.name());
         if (refused.isPresent()) return refused;
         return SET.open(values, to).map(value -> {
-            // Where it was cut and its tags stay: the same picture under a new name.
-            ImageTemplate held = SET.read(value).orElse(null);
-            ImageTemplate renamed = picture(newName);
-            value.set(held == null ? renamed : filed(FrameCut.of(held).onto(renamed), held));
-            return Optional.<String>empty();
+            // Where it was cut and its tags stay: the same picture under a new name, only its path rewritten.
+            Expr<ImageTemplate> written = value.expression(ImageTemplate.class);
+            Expr<String> path = Expr.of(TemplateLibrary.pathForName(newName));
+            try {
+                return value.set(SdkExprs.built(written) ? written.made(NAMED, path)
+                        : Expr.of(picture(newName)));
+            } catch (IllegalArgumentException byHand) {
+                return Optional.of(TemplateNames.CLASS_NAME + "." + to + " was renamed, but it is written by hand, so "
+                        + "its path was left as it is.");
+            }
         }).orElse(Optional.of(TemplateNames.CLASS_NAME + "." + to + " was renamed, but its path could not be "
                 + "rewritten."));
     }
@@ -331,10 +341,6 @@ public final class TemplateUses {
     }
 
     /** {@code picture} filed under what {@code held} is: its tags. */
-    private static ImageTemplate filed(ImageTemplate picture, ImageTemplate held) {
-        return picture.tags(held.tags());
-    }
-
     private static ImageTemplate picture(String baseName) {
         return new ImageTemplate(TemplateLibrary.pathForName(baseName));
     }
