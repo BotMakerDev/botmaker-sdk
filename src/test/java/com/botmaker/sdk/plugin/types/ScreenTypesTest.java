@@ -50,6 +50,7 @@ import com.botmaker.sdk.internal.params.ParamCheck;
 import com.botmaker.java.grammar.JavaValue;
 import com.botmaker.java.grammar.ValueGrammar;
 import com.botmaker.java.grammar.chains.StandIns;
+import org.eclipse.jdt.core.dom.Name;
 import com.botmaker.bot.params.Params;
 import com.botmaker.bot.secrets.Secret;
 import com.botmaker.sdk.api.signin.Accounts;
@@ -519,7 +520,7 @@ class ScreenTypesTest {
         each.forEach((java, check) -> {
             JavaValue written = grammar.write(BooleanSupplier.class, check).orElseThrow(() -> new AssertionError(java));
             assertEquals(java, written.source());
-            assertTrue(written.imports().contains(Need.class.getName()), "the host imports Need");
+            assertTrue(imported(written).contains(Need.class.getName()), "the host imports Need");
             // Read with no file around it, Need is named in full: a file names it by its import. A .when(…) part
             // reads it as a BooleanSupplier (SdkAssistTest's facts); alone, an interface nothing declares reads nothing.
             String qualified = Need.class.getPackageName() + "." + java;
@@ -572,7 +573,7 @@ class ScreenTypesTest {
         assertEquals(check, roundTrip(ScreenTypes.SIGNED_IN_SHAPE, check));
         JavaValue written = grammar.write(BooleanSupplier.class, check).orElseThrow();
         assertEquals("Accounts.signedIn(Login::email)", written.source());
-        assertTrue(written.imports().contains(Accounts.class.getName()), "the host imports Accounts");
+        assertTrue(imported(written).contains(Accounts.class.getName()), "the host imports Accounts");
         String qualified = Accounts.class.getPackageName() + "." + written.source();
         assertEquals(check, grammar.read(SignedInCheck.class, qualified).orElseThrow(() -> new AssertionError(qualified)));
     }
@@ -781,5 +782,10 @@ class ScreenTypesTest {
     void theMapsShapesAreHandedToTheHost() {
         assertTrue(new SdkPlugin().componentTypes().containsAll(List.of(ScreenTypes.SETUP_SHAPE,
                 ScreenTypes.WAY_SHAPE, ScreenTypes.BUTTON_SHAPE, ScreenTypes.TREE_SHAPE, ScreenTypes.PICK_UNTIL_SHAPE)));
+    }
+
+    /** The names a written value imports, each as written in an import declaration. */
+    private static List<String> imported(JavaValue written) {
+        return written.imports().stream().map(Name::getFullyQualifiedName).toList();
     }
 }
