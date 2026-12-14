@@ -3,17 +3,10 @@
 
 package com.botmaker.sdk.plugin.pictures;
 
-import com.botmaker.sdk.api.screens.Button;
-import com.botmaker.sdk.api.screens.Setup;
-import com.botmaker.sdk.api.vision.ImageTemplate;
-import com.botmaker.sdk.internal.bot.BotConstants;
-import com.botmaker.sdk.internal.screens.MapFixtures;
-import com.botmaker.sdk.internal.screens.MapScreen;
-import com.botmaker.sdk.internal.screens.ScreenGraph;
+import com.botmaker.sdk.plugin.MapSeeds;
 import org.junit.jupiter.api.Test;
 
 import java.nio.file.Path;
-import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -32,26 +25,20 @@ class ScreenGroupsTest {
     private static final Path TITLE = Path.of("images/campaign_title.png");
     private static final Path ORE = Path.of("images/ore.png");
 
-    private static ImageTemplate picture(String id) {
-        return new ImageTemplate("images/" + id + ".png");
-    }
-
-    /** A screen's markers: the pictures {@code ids}. */
-    private static List<ImageTemplate> marks(String... ids) {
-        return Arrays.stream(ids).map(ScreenGroupsTest::picture).toList();
-    }
-
     @Test
     void eachScreenGroupsThePicturesItsMarkerAndInputsNameAndAPictureMayBeUnderTwo() {
-        Map<String, MapScreen> screens = new LinkedHashMap<>();
-        screens.put("HOME", MapFixtures.screen(marks("home"), Setup.named("Home"),
-                Button.of(picture("campaign_title")), Button.of(picture("close_x"))));
-        screens.put("CAMPAIGN", MapFixtures.screen(marks("campaign_title"), Setup.named("Campaign")
-                .from(BotConstants.input("HOME", "campaign_title")).back(BotConstants.input("CAMPAIGN", "close_x")),
-                Button.of(picture("close_x"))));
-        screens.put("ENGINEER", MapScreen.of(Setup.named("Engineer")));
+        Map<String, String> screens = new LinkedHashMap<>();
+        screens.put("HOME", "Setup.named(\"Home\")");
+        screens.put("HOME.home", "Mark.of(Pictures.HOME)");
+        screens.put("HOME.title", "Button.of(Pictures.CAMPAIGN_TITLE)");
+        screens.put("HOME.close", "Button.of(Pictures.CLOSE_X)");
+        screens.put("CAMPAIGN", "Setup.named(\"Campaign\").from(Screens.HOME.title).back(Screens.CAMPAIGN.close)");
+        screens.put("CAMPAIGN.campaign", "Mark.of(Pictures.CAMPAIGN_TITLE)");
+        screens.put("CAMPAIGN.close", "Button.of(Pictures.CLOSE_X)");
+        screens.put("ENGINEER", "Setup.named(\"Engineer\")");
 
-        Map<String, List<Path>> groups = ScreenGroups.groups(ScreenGraph.of(screens), List.of(HOME, CLOSE, TITLE, ORE));
+        Map<String, List<Path>> groups = ScreenGroups.groups(MapSeeds.shape(screens, Map.of()),
+                List.of(HOME, CLOSE, TITLE, ORE));
 
         assertEquals(List.of("🗺 Home", "🗺 Campaign", "🗺 Engineer"), List.copyOf(groups.keySet()));
         assertEquals(List.of(HOME, TITLE, CLOSE), groups.get("🗺 Home"));

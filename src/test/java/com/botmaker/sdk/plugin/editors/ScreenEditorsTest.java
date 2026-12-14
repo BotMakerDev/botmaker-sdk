@@ -5,6 +5,7 @@ package com.botmaker.sdk.plugin.editors;
 
 import com.botmaker.plugin.api.catalog.PaletteCatalog;
 import com.botmaker.plugin.api.slot.ValueContext;
+import com.botmaker.plugin.api.value.Expr;
 import com.botmaker.plugin.api.value.Ref;
 import com.botmaker.plugin.toolkit.testing.TestContexts;
 import com.botmaker.sdk.api.geometry.Rect;
@@ -16,16 +17,13 @@ import com.botmaker.sdk.api.screens.Input;
 import com.botmaker.sdk.api.screens.Navigate;
 import com.botmaker.sdk.api.screens.Pick;
 import com.botmaker.sdk.api.screens.Screen;
-import com.botmaker.sdk.api.screens.Scroll;
-import com.botmaker.sdk.api.screens.Mark;
-import com.botmaker.sdk.api.screens.Setup;
 import com.botmaker.sdk.api.screens.Strip;
-import com.botmaker.sdk.api.vision.ImageTemplate;
-import com.botmaker.sdk.internal.bot.BotConstants;
-import com.botmaker.sdk.internal.screens.MapScreen;
-import com.botmaker.sdk.internal.screens.ScreenGraph;
+import com.botmaker.sdk.plugin.MapSeeds;
+import com.botmaker.sdk.plugin.ObjectRow;
 import com.botmaker.sdk.plugin.editors.ScreenEditors.Choice;
 import com.botmaker.sdk.plugin.pictures.FrameCut;
+import com.botmaker.sdk.plugin.pictures.MapShape;
+import com.botmaker.sdk.plugin.pictures.MapShape.ScreenShape;
 import org.junit.jupiter.api.DisplayNameGeneration;
 import org.junit.jupiter.api.DisplayNameGenerator.ReplaceUnderscores;
 import org.junit.jupiter.api.Test;
@@ -98,16 +96,14 @@ class ScreenEditorsTest {
      */
     @Test
     void the_input_picker_offers_only_what_its_slot_takes() {
-        Button tavern = Button.of(new ImageTemplate("images/tavern_home.png"));
-        Button arena = Button.of(new ImageTemplate("images/arena_home.png"));
-        Strip column = Strip.of(Scroll.wheel(-5), List.of(tavern.picture(), arena.picture()));
-        Map<String, Input> inputs = new LinkedHashMap<>();
-        inputs.put("market", Button.of(new ImageTemplate("images/market.png")));
-        inputs.put("tavern", tavern);
-        inputs.put("quests", Hotkey.of(Key.Q));
-        inputs.put("column", column);
-        inputs.put("arena", arena);
-        MapScreen home = new MapScreen(Setup.named("Home"), inputs);
+        Map<String, String> screens = new LinkedHashMap<>();
+        screens.put("HOME", "Setup.named(\"Home\")");
+        screens.put("HOME.market", "Button.of(Pictures.MARKET)");
+        screens.put("HOME.tavern", "Button.of(Pictures.TAVERN_HOME)");
+        screens.put("HOME.quests", "Hotkey.of(Key.Q)");
+        screens.put("HOME.column", "Strip.of(Scroll.wheel(-5), List.of(Pictures.TAVERN_HOME, Pictures.ARENA_HOME))");
+        screens.put("HOME.arena", "Button.of(Pictures.ARENA_HOME)");
+        ScreenShape home = MapSeeds.shape(screens, Map.of()).screen("HOME").orElseThrow();
 
         List<InputPicker.Choice> buttons = InputPicker.choices(home, Button.class);
         assertEquals(List.of("market", "column", "tavern", "arena"),
@@ -125,14 +121,14 @@ class ScreenEditorsTest {
     /** A strip is boxed over the band its members were cut in; a hotkey nowhere. */
     @Test
     void a_strips_box_spans_its_members() {
-        Strip column = Strip.of(Scroll.wheel(-5), List.of(new ImageTemplate("images/tavern_home.png"),
-                new ImageTemplate("images/arena_home.png")));
+        Expr<Strip> column = ObjectRow.read(Strip.class,
+                "Strip.of(Scroll.wheel(-5), List.of(Pictures.TAVERN_HOME, Pictures.ARENA_HOME))");
         Map<String, FrameCut> cuts = Map.of("tavern_home", FrameCut.of(1280, 720, new Rect(10, 100, 40, 40)),
                 "arena_home", FrameCut.of(1280, 720, new Rect(12, 200, 40, 40)));
 
         assertEquals(Optional.of(new InputPicker.Cut(new Rect(10, 100, 42, 140), 1280)),
                 InputPicker.place(column, cuts, null));
-        assertEquals(Optional.empty(), InputPicker.place(Hotkey.of(Key.Q), cuts, null));
+        assertEquals(Optional.empty(), InputPicker.place(ObjectRow.read(Hotkey.class, "Hotkey.of(Key.Q)"), cuts, null));
     }
 
     /** A row with no call is not: a screen is an argument. */
@@ -143,17 +139,18 @@ class ScreenEditorsTest {
 
     @Test
     void the_picker_lists_the_maps_screens_in_order_and_its_popups_only_when_asked() {
-        Map<String, MapScreen> screens = new LinkedHashMap<>();
-        screens.put("HOME", MapScreen.of(Setup.named("Home"))
-                .withMark("homeMap", Mark.of(new ImageTemplate("images/home_map.png"))));
-        screens.put("REWARD", MapScreen.of(Setup.named("Reward").popup())
-                .withMark("reward", Mark.of(new ImageTemplate("images/reward.png"))));
-        screens.put("CAMPAIGN", MapScreen.of(Setup.named("Campaign").from(BotConstants.input("HOME", "campaign"))));
+        Map<String, String> screens = new LinkedHashMap<>();
+        screens.put("HOME", "Setup.named(\"Home\")");
+        screens.put("HOME.homeMap", "Mark.of(Pictures.HOME_MAP)");
+        screens.put("HOME.campaign", "Button.of(Pictures.CAMPAIGN)");
+        screens.put("REWARD", "Setup.named(\"Reward\").popup()");
+        screens.put("REWARD.reward", "Mark.of(Pictures.REWARD)");
+        screens.put("CAMPAIGN", "Setup.named(\"Campaign\").from(Screens.HOME.campaign)");
 
-        ScreenGraph graph = ScreenGraph.of(screens);
+        MapShape map = MapSeeds.shape(screens, Map.of());
         assertEquals(List.of(new Choice("HOME", "Home", "home_map"), new Choice("CAMPAIGN", "Campaign", null)),
-                ScreenEditors.choices(graph, false));
+                ScreenEditors.choices(map, false));
         assertEquals(List.of("HOME", "REWARD", "CAMPAIGN"),
-                ScreenEditors.choices(graph, true).stream().map(Choice::constant).toList());
+                ScreenEditors.choices(map, true).stream().map(Choice::constant).toList());
     }
 }

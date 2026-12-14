@@ -306,6 +306,44 @@ public final class ScreenMapRead {
         }
     }
 
+    /**
+     * The map as the editor reads it ({@link MapShapes#read}), kept as {@link #read} keeps the graph: until a change
+     * that alters the files the map is read from. No screens when the class will not read. On the FX thread.
+     */
+    public static MapShape shape(StudioServices services) {
+        if (services == null) return MapShape.EMPTY;
+        PluginValues values = services.pluginValues();
+        History history = services.history();
+        try {
+            if (history == History.NONE) return MapShapes.read(values);
+            long seen = watch(history);
+            KeptShape before = keptShape;
+            boolean same = before != null && before.values() == values && before.history() == history;
+            if (same && before.seen() == seen) return before.shape();
+            String stamp = stamp(services.projectDir());
+            MapShape shape = same && stamp != null && stamp.equals(before.stamp()) ? before.shape()
+                    : readShape(values);
+            keptShape = new KeptShape(values, history, stamp, seen, shape);
+            return shape;
+        } catch (RuntimeException unreadable) {
+            return MapShape.EMPTY;
+        }
+    }
+
+    /** {@link MapShapes#read}, no screens when the class will not read: kept so, until the next change. */
+    private static MapShape readShape(PluginValues values) {
+        try {
+            return MapShapes.read(values);
+        } catch (RuntimeException unreadable) {
+            return MapShape.EMPTY;
+        }
+    }
+
+    /** {@link #shape}'s last read, the changes seen before it and the hash of the files it was read from. */
+    private record KeptShape(PluginValues values, History history, String stamp, long seen, MapShape shape) {}
+
+    private static volatile KeptShape keptShape;
+
     /** The last read and what it read, or why it could not: {@link #read}'s, until the bot's code changes. */
     private record Kept(PluginValues values, History history, ScreenGraph graph, RuntimeException failure,
                         String stamp) {}

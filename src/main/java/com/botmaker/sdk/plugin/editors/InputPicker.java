@@ -8,6 +8,7 @@ import com.botmaker.plugin.api.slot.SlotContext;
 import com.botmaker.plugin.api.slot.ValueContext;
 import com.botmaker.plugin.api.source.PluginValues;
 import com.botmaker.plugin.api.source.PluginValues.Member;
+import com.botmaker.plugin.api.value.Expr;
 import com.botmaker.plugin.toolkit.ManagedSet;
 import com.botmaker.plugin.toolkit.Styles;
 import com.botmaker.sdk.api.geometry.Rect;
@@ -21,14 +22,14 @@ import com.botmaker.sdk.api.screens.Scrolling;
 import com.botmaker.sdk.api.screens.Strip;
 import com.botmaker.sdk.api.screens.TextField;
 import com.botmaker.sdk.api.screens.Tree;
-import com.botmaker.sdk.api.vision.ImageTemplate;
 import com.botmaker.sdk.internal.bot.SdkValues;
-import com.botmaker.sdk.internal.screens.MapScreen;
-import com.botmaker.sdk.internal.screens.ScreenGraph;
 import com.botmaker.sdk.plugin.assist.ScreenShots;
 import com.botmaker.sdk.plugin.pictures.FrameCut;
 import com.botmaker.sdk.plugin.pictures.FrameViews;
+import com.botmaker.sdk.plugin.pictures.MapShape;
+import com.botmaker.sdk.plugin.pictures.MapShape.ScreenShape;
 import com.botmaker.sdk.plugin.pictures.ScreenMapRead;
+import com.botmaker.sdk.plugin.pictures.SetupExprs;
 import com.botmaker.sdk.plugin.pictures.TemplateLibrary;
 import com.botmaker.sdk.plugin.pictures.TemplateUses;
 import javafx.geometry.Bounds;
@@ -54,9 +55,11 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Consumer;
+import java.util.stream.Stream;
 
 /**
  * An input of the bot's map in a block, {@code Navigate.press(Screens.MARKET.beerBuy)} (2026-10-17): the screen
@@ -64,6 +67,8 @@ import java.util.function.Consumer;
  * or from the list beside it. Only the inputs the slot takes are offered: a {@code Button} slot shows the screen's
  * buttons, a strip's members under it, and no hotkey. The pick is written as the field, {@code Screens.MARKET.beerBuy},
  * never spelled out; nothing is read of the statements before the block, so an empty slot opens on the screen list.
+ * Each input is read as the bot wrote it ({@link MapShape}), never evaluated, so one holding a method of the bot is
+ * offered like any other.
  */
 public final class InputPicker {
 
@@ -91,30 +96,42 @@ public final class InputPicker {
         return null;
     }
 
-    /** One input the picker offers: its field, what it is, and the strip it is a member of (null for none). */
-    record Choice(String field, Input input, String strip) {}
+    /** One input the picker offers: its field, the input as written, and the strip it is a member of (null for none). */
+    record Choice(String field, Expr<?> input, String strip) {
+
+        /** Whether its input is a {@code kind}. */
+        boolean is(Class<?> kind) {
+            return input.is(kind);
+        }
+    }
 
     /**
      * The fields of {@code screen} a slot taking {@code kind} can name, in the screen's order, each strip's members
      * right after the strip: a strip in a {@code Button} slot is a heading, its members the choices.
      */
-    static List<Choice> choices(MapScreen screen, Class<? extends Input> kind) {
+    static List<Choice> choices(ScreenShape screen, Class<? extends Input> kind) {
+        Map<String, Expr<?>> inputs = new LinkedHashMap<>();
+        screen.own().forEach((field, part) -> {
+            if (part.is(Input.class)) inputs.put(field, part);
+        });
         List<Choice> choices = new ArrayList<>();
         List<String> placed = new ArrayList<>();
-        screen.inputs().forEach((field, input) -> {
+        inputs.forEach((field, input) -> {
             if (placed.contains(field)) return;
-            if (input instanceof Strip strip) {
-                if (kind.isInstance(strip) || kind == Button.class) {
-                    choices.add(new Choice(field, strip, null));
+            if (input.is(Strip.class)) {
+                if (input.is(kind) || kind == Button.class) {
+                    choices.add(new Choice(field, input, null));
                     placed.add(field);
                 }
-                screen.inputs().forEach((member, in) -> {
-                    if (in instanceof Button b && strip.has(b.picture()) && kind.isInstance(b) && !placed.contains(member)) {
-                        choices.add(new Choice(member, b, field));
+                List<String> members = cut(input);
+                inputs.forEach((member, in) -> {
+                    if (in.is(Button.class) && in.is(kind) && members.contains(picture(in))
+                            && !placed.contains(member)) {
+                        choices.add(new Choice(member, in, field));
                         placed.add(member);
                     }
                 });
-            } else if (kind.isInstance(input) && screen.stripOf(input).isEmpty()) {
+            } else if (input.is(kind) && !held(inputs, input)) {
                 choices.add(new Choice(field, input, null));
                 placed.add(field);
             }
@@ -122,9 +139,48 @@ public final class InputPicker {
         return choices;
     }
 
+    /** Whether {@code input}'s picture is a member of a strip, or an area, of {@code inputs}: it is offered under it. */
+    private static boolean held(Map<String, Expr<?>> inputs, Expr<?> input) {
+        if (!input.is(Button.class) || picture(input) == null) return false;
+        return inputs.values().stream().anyMatch(holder -> (holder.is(Strip.class) || holder.is(Scrolling.class))
+                && cut(holder).contains(picture(input)));
+    }
+
+    /**
+     * The id of {@code input}'s own picture, {@code Button.of(Pictures.OK)}'s; a button found by words has none, and
+     * another input's is its first. Null when it names none with a value here.
+     */
+    private static String picture(Expr<?> input) {
+        Optional<Expr<?>> own = input.arg(SetupExprs.BUTTON_OF);
+        if (own.isEmpty() && input.is(Button.class)) return null;
+        return MapShape.pictures(own.orElse(input)).stream().findFirst().flatMap(MapShape::id).orElse(null);
+    }
+
+    /**
+     * The ids of the pictures {@code input} is cut as: a strip's members, a scrolling area's anchor, a button's own
+     * picture; not its looks, look-alikes or proofs, cut elsewhere on the frame.
+     */
+    private static List<String> cut(Expr<?> input) {
+        if (input.is(Strip.class)) {
+            List<Expr<?>> args = input.args(SetupExprs.STRIP_OF);
+            if (args.size() == 2) return ids(args.get(1));
+        }
+        if (input.is(Scrolling.class)) {
+            return input.arg(SetupExprs.SCROLLING_OF).map(box -> ids(box).stream().limit(1).toList())
+                    .orElse(List.of());
+        }
+        String picture = picture(input);
+        return picture == null ? List.of() : List.of(picture);
+    }
+
+    /** The ids of every picture {@code part} names. */
+    private static List<String> ids(Expr<?> part) {
+        return MapShape.pictures(part).stream().flatMap(picture -> MapShape.id(picture).stream()).toList();
+    }
+
     /** Whether {@code choice} can be written into a slot taking {@code kind}: a strip heading in a button slot is not. */
     static boolean pickable(Choice choice, Class<? extends Input> kind) {
-        return kind.isInstance(choice.input());
+        return choice.is(kind);
     }
 
     /** The picker. The map is read again each time it opens: a screen or an input mapped since then is offered. */
@@ -133,37 +189,35 @@ public final class InputPicker {
         Class<? extends Input> kind = kind(ctx);
         javafx.scene.control.Button button = Styles.on(new javafx.scene.control.Button(), Styles.INSET_FIELD_FLAT);
         Optional<Member> current = SCREENS.picked(ctx).filter(Member::grouped);
-        button.setText(current.map(m -> label(graph(services), m) + "  ▾").orElse(PROMPT));
+        button.setText(current.map(m -> label(map(services), m) + "  ▾").orElse(PROMPT));
         button.setOnAction(e -> {
-            ScreenGraph graph = graph(services);
+            MapShape map = map(services);
             // Read again: a pick made since the picker was drawn opens on its screen.
             Optional<String> on = SCREENS.picked(ctx).filter(Member::grouped).map(Member::group)
-                    .filter(graph.screens()::containsKey);
-            if (on.isPresent()) showScreen(ctx, kind, graph, on.get(), button);
-            else screenMenu(ctx, kind, graph, button);
+                    .filter(map.screens()::containsKey);
+            if (on.isPresent()) showScreen(ctx, kind, map, on.get(), button);
+            else screenMenu(ctx, kind, map, button);
         });
         return button;
     }
 
     /** {@code member} as the button shows it: the screen's name and the field. */
-    private static String label(ScreenGraph graph, Member member) {
-        return (graph.screens().containsKey(member.group()) ? graph.shown(member.group()) : member.group()) + " › "
-                + member.name();
+    private static String label(MapShape map, Member member) {
+        return map.shown(member.group()) + " › " + member.name();
     }
 
     /** Step 1: the map's screens holding an input the slot takes. */
-    private static void screenMenu(ValueContext ctx, Class<? extends Input> kind, ScreenGraph graph,
+    private static void screenMenu(ValueContext ctx, Class<? extends Input> kind, MapShape map,
                                    javafx.scene.control.Button button) {
         ContextMenu menu = new ContextMenu();
-        graph.screens().forEach((constant, screen) -> {
-            if (choices(screen, kind).stream().noneMatch(c -> pickable(c, kind))) return;
+        for (ScreenShape screen : map.screens().values()) {
+            if (choices(screen, kind).stream().noneMatch(c -> pickable(c, kind))) continue;
             // Nothing walks to a popup: its inputs are offered only where any input is taken (a way out).
-            if (screen.isPopup() && kind != Input.class) return;
-            MenuItem item = new MenuItem(graph.shown(constant),
-                    thumb(ctx.services(), screen.firstMarkerId()));
-            item.setOnAction(a -> showScreen(ctx, kind, graph, constant, button));
+            if (screen.popup() && kind != Input.class) continue;
+            MenuItem item = new MenuItem(screen.shown(), thumb(ctx.services(), screen.markerId().orElse(null)));
+            item.setOnAction(a -> showScreen(ctx, kind, map, screen.constant(), button));
             menu.getItems().add(item);
-        });
+        }
         if (menu.getItems().isEmpty()) {
             MenuItem none = new MenuItem(ScreenEditors.NO_MAP);
             none.setDisable(true);
@@ -173,11 +227,11 @@ public final class InputPicker {
     }
 
     /** Step 2: {@code constant}'s shot with its inputs boxed, and the list of them; a pick writes the field. */
-    private static void showScreen(ValueContext ctx, Class<? extends Input> kind, ScreenGraph graph, String constant,
+    private static void showScreen(ValueContext ctx, Class<? extends Input> kind, MapShape map, String constant,
                                    javafx.scene.control.Button button) {
         StudioServices services = ctx.services();
         Path resources = services.resourcesDir();
-        MapScreen screen = graph.screens().get(constant);
+        ScreenShape screen = map.screens().get(constant);
         List<Choice> choices = choices(screen, kind);
         Popup popup = new Popup();
         popup.setAutoHide(true);
@@ -185,9 +239,9 @@ public final class InputPicker {
         javafx.scene.control.Button screens = new javafx.scene.control.Button("‹ Screens");
         screens.setOnAction(e -> {
             popup.hide();
-            screenMenu(ctx, kind, graph, button);
+            screenMenu(ctx, kind, map, button);
         });
-        Label title = new Label(graph.shown(constant) + ": pick its " + kind.getSimpleName().toLowerCase());
+        Label title = new Label(screen.shown() + ": pick its " + kind.getSimpleName().toLowerCase(Locale.ROOT));
         title.setStyle("-fx-font-weight: bold;");
         HBox head = new HBox(8, screens, title);
         head.setAlignment(Pos.CENTER_LEFT);
@@ -196,18 +250,19 @@ public final class InputPicker {
         for (Choice choice : choices) {
             boolean pickable = pickable(choice, kind);
             javafx.scene.control.Button row = new javafx.scene.control.Button(rowText(choice, pickable),
-                    choice.input() instanceof Button b ? thumb(services, b.label()) : null);
+                    choice.is(Button.class) ? thumb(services, picture(choice.input())) : null);
             row.setMaxWidth(Double.MAX_VALUE);
             row.setAlignment(Pos.CENTER_LEFT);
             if (choice.strip() != null) VBox.setMargin(row, new Insets(0, 0, 0, 16));
             row.setDisable(!pickable);
-            row.setOnAction(e -> pick(ctx, constant, choice.field(), popup, button, graph));
+            row.setOnAction(e -> pick(ctx, constant, choice.field(), popup, button, map));
             list.getChildren().add(row);
         }
 
         VBox body = new VBox(6, head);
-        shot(ScreenShots.file(resources, graph, constant).orElse(null), services.pluginValues(), choices, kind,
-                choice -> pick(ctx, constant, choice.field(), popup, button, graph)).ifPresent(body.getChildren()::add);
+        Path shot = resources == null ? null : screen.shot().map(resources::resolve).orElse(null);
+        shot(shot, services.pluginValues(), choices, kind,
+                choice -> pick(ctx, constant, choice.field(), popup, button, map)).ifPresent(body.getChildren()::add);
         ScrollPane rows = new ScrollPane(list);
         rows.setFitToWidth(true);
         rows.setMaxHeight(240);
@@ -220,28 +275,29 @@ public final class InputPicker {
         if (at != null) popup.show(button, at.getMinX(), at.getMaxY());
     }
 
-    /** A row's text: the field, what it is, and what it is for. */
-    private static String rowText(Choice choice, boolean pickable) {
-        String what = switch (choice.input()) {
-            case Button words when words.isWords() -> words.label();
-            case Button b -> (b.isDrag() ? "drag" : b.isField() ? "text field" : "button")
-                    + (b.repeats() ? ", repeated" : "");
-            case TextField f -> "text field" + (f.repeats() ? ", repeated" : "");
-            case Hotkey h -> h.label();
-            case Custom c -> c.label();
-            case Strip s -> pickable ? "strip of " + s.members().size() : "strip:";
-            case Scrolling a -> a.label();
-            case Tree t -> pickable ? "tree of " + t.nodes().size() : "tree:";
-        };
-        return choice.field() + "  —  " + what + (choice.input().isInfo() ? ", info" : "");
+    /** A row's text: the field and what kind of input it is, a strip's or a tree's count of members. */
+    static String rowText(Choice choice, boolean pickable) {
+        int members = MapShape.pictures(choice.input()).size();
+        String what = choice.is(TextField.class) ? "text field"
+                : choice.is(Strip.class) ? pickable ? "strip of " + members : "strip:"
+                : choice.is(Tree.class) ? pickable ? "tree of " + members : "tree:"
+                : choice.is(Scrolling.class) ? "area"
+                : Stream.<Class<?>>of(Button.class, Hotkey.class, Custom.class).filter(choice::is).findFirst()
+                        .orElse(Input.class).getSimpleName().toLowerCase(Locale.ROOT);
+        return choice.field() + "  —  " + what + (info(choice.input()) ? ", info" : "");
+    }
+
+    /** Whether {@code input} calls {@code info()}: it only tells, nothing is pressed. */
+    private static boolean info(Expr<?> input) {
+        return input.as(Input.class).has(Input::info);
     }
 
     private static void pick(ValueContext ctx, String constant, String field, Popup popup,
-                             javafx.scene.control.Button button, ScreenGraph graph) {
+                             javafx.scene.control.Button button, MapShape map) {
         Member member = Member.of(constant, field);
         Optional<String> refused = SCREENS.pick(ctx, member);
         refused.ifPresent(ctx.services()::status);
-        if (refused.isEmpty()) button.setText(label(graph, member) + "  ▾");
+        if (refused.isEmpty()) button.setText(label(map, member) + "  ▾");
         popup.hide();
     }
 
@@ -275,24 +331,15 @@ public final class InputPicker {
     record Cut(Rect place, int frameWidth) {}
 
     /**
-     * Where {@code input} was cut: a button's picture's place, a strip's the band its members' places span; empty for
-     * a hotkey, for pictures cut nowhere known, and for members cut on frames of other widths, whose places do not
-     * add up. A cut that names no frame is taken on the shot's.
+     * Where {@code input} was cut: the band its pictures' places span, a button's one picture, a strip's members, an
+     * area's anchor; empty for a hotkey, for pictures cut nowhere known, and for pictures cut on frames of other
+     * widths, whose places do not add up. A cut that names no frame is taken on the shot's.
      */
-    static Optional<Cut> place(Input input, Map<String, FrameCut> cuts, Size shot) {
-        List<ImageTemplate> pictures = switch (input) {
-            case Button b -> b.picture() == null ? List.of() : List.of(b.picture());
-            case TextField f -> f.picture() == null ? List.of() : List.of(f.picture());
-            case Strip s -> s.members();
-            case Tree t -> t.members();
-            case Scrolling a -> a.box().isOfFrame() ? List.of() : List.of(a.box().anchor());
-            case Hotkey h -> List.of();
-            case Custom c -> List.of();
-        };
+    static Optional<Cut> place(Expr<?> input, Map<String, FrameCut> cuts, Size shot) {
         Rect band = null;
         int frameWidth = 0;
-        for (ImageTemplate picture : pictures) {
-            FrameCut cut = cuts.get(picture.id());
+        for (String id : cut(input)) {
+            FrameCut cut = cuts.get(id);
             if (cut == null || cut.place() == null) continue;
             int width = cut.frame() != null ? cut.frame().width() : shot == null ? 0 : shot.width();
             if (band != null && width != frameWidth) return Optional.empty();
@@ -309,8 +356,8 @@ public final class InputPicker {
                 Math.max(a.y() + a.height(), b.y() + b.height()) - y);
     }
 
-    private static ScreenGraph graph(StudioServices services) {
-        return ScreenMapRead.orEmpty(services);
+    private static MapShape map(StudioServices services) {
+        return ScreenMapRead.shape(services);
     }
 
     /** The picture {@code id} as a small image; null when its file is missing. */

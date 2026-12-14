@@ -9,10 +9,12 @@ import com.botmaker.sdk.api.plan.Goal;
 import com.botmaker.sdk.api.screens.Group;
 import com.botmaker.sdk.api.screens.Input;
 import com.botmaker.sdk.api.screens.Screen;
+import com.botmaker.sdk.api.vision.ImageTemplate;
 import com.botmaker.sdk.api.vision.PictureTag;
 import com.botmaker.sdk.internal.bot.BotConstants;
 import org.eclipse.jdt.core.dom.QualifiedName;
 
+import java.util.Locale;
 import java.util.Optional;
 
 /**
@@ -35,6 +37,9 @@ public class TestNames implements BotNames {
             case "Groups" -> Optional.of(BotConstants.group(parts[1]));
             case "Tags" -> Optional.of(BotConstants.tag(parts[1]));
             case "Goals" -> Optional.of(BotConstants.goal(parts[1]));
+            // A picture constant has its value, as a real host reads it: what picks Mark.of(ImageTemplate) over
+            // Mark.of(Caption) for Pictures.LOGO.
+            case "Pictures" -> Optional.of(new ImageTemplate("images/" + parts[1].toLowerCase(Locale.ROOT) + ".png"));
             default -> Optional.empty();
         };
     }

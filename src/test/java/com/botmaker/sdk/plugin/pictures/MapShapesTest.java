@@ -3,14 +3,9 @@
 
 package com.botmaker.sdk.plugin.pictures;
 
-import com.botmaker.plugin.api.StudioServices;
-import com.botmaker.plugin.api.slot.TypeRef;
-import com.botmaker.plugin.api.slot.ValueContext;
 import com.botmaker.plugin.api.value.Expr;
-import com.botmaker.sdk.internal.bot.SdkValues;
 import com.botmaker.sdk.internal.screens.PartKey;
-import com.botmaker.sdk.plugin.ObjectRow;
-import com.botmaker.sdk.plugin.SpelledValues;
+import com.botmaker.sdk.plugin.MapSeeds;
 import com.botmaker.sdk.plugin.pictures.MapShape.InputAt;
 import com.botmaker.sdk.plugin.pictures.MapShape.ScreenShape;
 import com.botmaker.sdk.plugin.pictures.MapShape.WayIn;
@@ -46,12 +41,17 @@ class MapShapesTest {
                 + ".has(List.of(Groups.NAV_BAR))");
         SCREENS.put("BAG", "Setup.named(\"Bag\").panelOf(Screens.HOME).backTo(Screens.HOME)");
         SCREENS.put("EVENT", "Setup.named(\"Event\").fromWay(Way.of(Screens.HOME.event).when(() -> true))");
-        GROUPS.put("NAV_BAR", "GroupSetup.named(\"Nav bar\").back(Groups.NAV_BAR.home)");
+        SCREENS.put("LOGIN", "Setup.named(\"Login\")");
+        SCREENS.put("LOGIN.gone", "Mark.of(Pictures.CLOSE).absent()");
+        SCREENS.put("LOGIN.sometimes", "Button.of(Pictures.EVENT).marking().occasional()");
+        SCREENS.put("LOGIN.logo", "Mark.of(Pictures.LOGO)");
+        SCREENS.put("LOGIN.email", "TextField.of(Pictures.SEARCH).typesParameter(Login::email)");
+        GROUPS.put("NAV_BAR","GroupSetup.named(\"Nav bar\").back(Groups.NAV_BAR.home)");
         GROUPS.put("NAV_BAR.home", "Button.of(Pictures.NAV_HOME)");
         GROUPS.put("NAV_BAR.character", "Button.of(Pictures.NAV_CHARACTER)");
     }
 
-    private final MapShape map = MapShapes.read(new Seeds());
+    private final MapShape map = MapSeeds.shape(SCREENS, GROUPS);
 
     @Test
     void aScreenReachedFromTwoScreensHasBothWaysIn() {
@@ -97,66 +97,25 @@ class MapShapesTest {
         assertTrue(when.kept(), "a lambda is kept as written, never read for a value");
     }
 
-    /** The bot's {@code Screens} and {@code Groups} as Java seeds, each read as a host reads it. */
-    private static final class Seeds extends SpelledValues {
-
-        @Override
-        public List<String> ids() {
-            return List.of(SdkValues.SCREEN_MAP.id(), SdkValues.GROUPS.id());
-        }
-
-        @Override
-        public Optional<ValueContext> open(String id) {
-            return Optional.empty();
-        }
-
-        @Override
-        public List<String> groups(String id) {
-            return seeds(id).keySet().stream().filter(key -> !key.contains(".")).toList();
-        }
-
-        @Override
-        public List<String> members(String id) {
-            return seeds(id).keySet().stream().filter(key -> key.contains(".")).toList();
-        }
-
-        @Override
-        public Optional<ValueContext> open(String id, String member) {
-            String java = seeds(id).get(member);
-            return java == null ? Optional.empty() : Optional.of(new Written(java));
-        }
-
-        private static Map<String, String> seeds(String id) {
-            return id.equals(SdkValues.SCREEN_MAP.id()) ? SCREENS : id.equals(SdkValues.GROUPS.id()) ? GROUPS : Map.of();
-        }
+    @Test
+    void aScreenIsShownByTheNameItsSetupGives() {
+        assertEquals("Market", map.shown("MARKET"));
+        assertEquals("NOWHERE", map.shown("NOWHERE"));
+        assertEquals(Optional.of("MARKET"), map.named("market"));
+        assertEquals(Optional.of("CHARACTER"), map.named("Character"));
     }
 
-    /** A value as the bot's Java holds it, read only as an expression: nothing here evaluates. */
-    private record Written(String java) implements ValueContext {
+    @Test
+    void aCardsMarkerIsTheFirstMarkThatTellsTheScreen() {
+        assertEquals(Optional.of("logo"), map.screen("LOGIN").orElseThrow().markerId(),
+                "a mark away or a button shown at times tells nothing");
+        assertEquals(Optional.empty(), map.screen("HOME").orElseThrow().markerId());
+    }
 
-        @Override
-        public TypeRef type() {
-            return TypeRef.of(Object.class);
-        }
-
-        @Override
-        public <T> Optional<T> value(Class<T> type) {
-            throw new AssertionError("the map shape evaluated " + java);
-        }
-
-        @Override
-        public Optional<String> set(Object value) {
-            throw new AssertionError("the map shape wrote " + java);
-        }
-
-        @Override
-        public <T> Expr<T> expression(Class<T> type) {
-            return ObjectRow.read(type, java);
-        }
-
-        @Override
-        public StudioServices services() {
-            return null;
-        }
+    @Test
+    void aPartsPicturesAreFoundPastAMethodReference() {
+        Expr<?> email = map.screen("LOGIN").orElseThrow().parts().get(PartKey.own("email"));
+        assertEquals(List.of(Optional.of("search")),
+                MapShape.pictures(email).stream().map(MapShape::id).toList());
     }
 }

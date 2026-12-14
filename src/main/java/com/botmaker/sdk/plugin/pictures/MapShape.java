@@ -4,13 +4,20 @@
 package com.botmaker.sdk.plugin.pictures;
 
 import com.botmaker.plugin.api.value.Expr;
+import com.botmaker.sdk.api.screens.Button;
 import com.botmaker.sdk.api.screens.GroupSetup;
+import com.botmaker.sdk.api.screens.Mark;
 import com.botmaker.sdk.api.screens.Setup;
 import com.botmaker.sdk.api.screens.Way;
+import com.botmaker.sdk.api.vision.ImageTemplate;
 import com.botmaker.sdk.internal.screens.PartKey;
 
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.Set;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -137,6 +144,128 @@ public record MapShape(Map<String, ScreenShape> screens, Map<String, GroupShape>
         /** Whether its setup calls {@code tab()}. */
         public boolean tab() {
             return setup.map(s -> s.has(Setup::tab)).orElse(false);
+        }
+
+        /**
+         * The name the game shows it by, {@code Setup.named("Market")} or a later {@code .name("Market")}; the constant
+         * when its setup gives none, or a name that is no text of its own (a parameter).
+         */
+        public String shown() {
+            return setup.flatMap(s -> s.arg(SetupExprs.NAME).<Expr<?>>map(name -> name)
+                            .or(() -> s.arg(SetupExprs.NAMED)))
+                    .flatMap(MapShape::text).filter(name -> !name.isBlank()).orElse(constant);
+        }
+
+        /** Its shot's path under the bot's resources, {@code .shot("screens/HOME.png")}; empty when it names none. */
+        public Optional<String> shot() {
+            return setup.flatMap(s -> s.arg(SetupExprs.SHOT)).flatMap(MapShape::text);
+        }
+
+        /** Its own fields, in order, its groups' parts left out. */
+        public Map<String, Expr<?>> own() {
+            Map<String, Expr<?>> own = new LinkedHashMap<>();
+            parts.forEach((key, part) -> {
+                if (key.group().isEmpty()) own.put(key.field(), part);
+            });
+            return own;
+        }
+
+        /**
+         * The picture that stands for it on a card: the first of its marking buttons' pictures, {@code
+         * Button.of(Pictures.BATTLE).marking()}, then of its own marks, {@code Mark.of(Pictures.LOGO)}, as the run
+         * weighs them, one with several looks last. A mark or button that is away, or shows only at times, stands for
+         * nothing. Empty when none is written so.
+         */
+        public Optional<Expr<ImageTemplate>> marker() {
+            Optional<Expr<ImageTemplate>> either = Optional.empty();
+            List<Expr<?>> parts = new ArrayList<>(own().values());
+            parts.sort(Comparator.comparing(part -> part.is(Mark.class)));
+            for (Expr<?> part : parts) {
+                if (part.is(Mark.class)) {
+                    Expr<Mark> mark = part.as(Mark.class);
+                    Optional<Expr<ImageTemplate>> picture = mark.has(Mark::absent) ? Optional.empty()
+                            : mark.arg(SetupExprs.MARK_OF).map(MapShape::picture);
+                    if (picture.isPresent()) return picture;
+                } else if (part.is(Button.class)) {
+                    Expr<Button> button = part.as(Button.class);
+                    if (!button.has(Button::marking) || button.has(Button::absent) || button.has(Button::occasional)
+                            || button.has(SetupExprs.BUTTON_WHEN)) continue;
+                    Optional<Expr<ImageTemplate>> picture = button.arg(SetupExprs.BUTTON_OF).map(MapShape::picture);
+                    if (picture.isEmpty()) continue;
+                    if (!button.has(SetupExprs.BUTTON_LOOKS)) return picture;
+                    if (either.isEmpty()) either = picture;
+                }
+            }
+            return either;
+        }
+
+        /**
+         * The ids of every picture it names, each once, in the order written: its setup's (its looks, a way back built
+         * in place), then each of its own fields' (a button's picture and looks, a strip's members, an area's anchor).
+         * Manage Pictures groups the bot's pictures by them; a group's parts name none of its screens'.
+         */
+        public List<String> pictures() {
+            Set<String> ids = new LinkedHashSet<>();
+            List<Expr<?>> named = new ArrayList<>();
+            setup.ifPresent(named::add);
+            named.addAll(own().values());
+            for (Expr<?> part : named) {
+                for (Expr<ImageTemplate> picture : MapShape.pictures(part)) id(picture).ifPresent(ids::add);
+            }
+            return List.copyOf(ids);
+        }
+
+        /** {@link #marker}'s picture id, what {@code TemplateLibrary} files it by; empty when none or unread. */
+        public Optional<String> markerId() {
+            return marker().flatMap(MapShape::id);
+        }
+    }
+
+    /** The name the game shows screen {@code constant} by; the constant itself for a screen the map lacks. */
+    public String shown(String constant) {
+        return screen(constant).map(ScreenShape::shown).orElse(constant);
+    }
+
+    /** The screen {@code typed} names, by constant or by the name the game shows, either case; empty for none. */
+    public Optional<String> named(String typed) {
+        if (typed == null || typed.isBlank()) return Optional.empty();
+        String wanted = typed.strip();
+        return screens.keySet().stream().filter(c -> c.equalsIgnoreCase(wanted)).findFirst()
+                .or(() -> screens.keySet().stream().filter(c -> shown(c).equalsIgnoreCase(wanted)).findFirst());
+    }
+
+    /**
+     * Every picture {@code part} names, in the order written: a button's, a strip's members, an area's anchor. None
+     * when a part it names fails to evaluate: a part that will not read costs its pictures, never the window.
+     */
+    public static List<Expr<ImageTemplate>> pictures(Expr<?> part) {
+        try {
+            return part.all(ImageTemplate.class);
+        } catch (RuntimeException unreadable) {
+            return List.of();
+        }
+    }
+
+    /** {@code picture}'s id, {@code Pictures.OK}'s file name; empty when it has no value here. */
+    public static Optional<String> id(Expr<ImageTemplate> picture) {
+        try {
+            return Optional.ofNullable(picture.value()).map(ImageTemplate::id);
+        } catch (Expr.Unreadable unread) {
+            return Optional.empty();
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Expr<ImageTemplate> picture(Expr<?> arg) {
+        return (Expr<ImageTemplate>) arg;
+    }
+
+    /** {@code expr}'s text when it is a string with a value here. */
+    private static Optional<String> text(Expr<?> expr) {
+        try {
+            return expr.value() instanceof String text ? Optional.of(text) : Optional.empty();
+        } catch (Expr.Unreadable unread) {
+            return Optional.empty();
         }
     }
 

@@ -7,18 +7,26 @@ import com.botmaker.plugin.api.StudioServices;
 import com.botmaker.plugin.api.value.Expr;
 import com.botmaker.plugin.api.value.Ref;
 import com.botmaker.sdk.api.geometry.Point;
+import com.botmaker.sdk.api.screens.Area;
+import com.botmaker.sdk.api.screens.Button;
 import com.botmaker.sdk.api.screens.ButtonState;
 import com.botmaker.sdk.api.screens.Element;
 import com.botmaker.sdk.api.screens.GroupSetup;
 import com.botmaker.sdk.api.screens.Input;
+import com.botmaker.sdk.api.screens.Look;
+import com.botmaker.sdk.api.screens.Mark;
 import com.botmaker.sdk.api.screens.NeedsYou;
 import com.botmaker.sdk.api.screens.Pick;
 import com.botmaker.sdk.api.screens.Resend;
 import com.botmaker.sdk.api.screens.Screen;
 import com.botmaker.sdk.api.screens.ScreenVariant;
+import com.botmaker.sdk.api.screens.Scroll;
+import com.botmaker.sdk.api.screens.Scrolling;
 import com.botmaker.sdk.api.screens.Setup;
+import com.botmaker.sdk.api.screens.Strip;
 import com.botmaker.sdk.api.screens.Way;
 import com.botmaker.sdk.api.signin.Refusal;
+import com.botmaker.sdk.api.vision.ImageTemplate;
 
 import java.time.Duration;
 import java.util.ArrayList;
@@ -38,6 +46,16 @@ public final class SetupExprs {
 
     // Typed: each name is both a reader and a step of Setup.
     static final Ref.Of2<Setup, String, Setup> NAME = Setup::name;
+    static final Ref.Of2<Setup, String, Setup> SHOT = Setup::shot;
+    // Factories: inline, a factory is taken for a step.
+    static final Ref.Of1<String, Setup> NAMED = Setup::named;
+    static final Ref.Of1<ImageTemplate, Mark> MARK_OF = Mark::of;
+    public static final Ref.Of1<ImageTemplate, Button> BUTTON_OF = Button::of;
+    public static final Ref.Of2<Scroll, List<ImageTemplate>, Strip> STRIP_OF = Strip::of;
+    public static final Ref.Of2<Area, Scroll, Scrolling> SCROLLING_OF = Scrolling::of;
+    // Each name is both a reader and a step of Button.
+    static final Ref.Of2<Button, BooleanSupplier, Button> BUTTON_WHEN = Button::when;
+    static final Ref.Of2<Button, List<Look>, Button> BUTTON_LOOKS = Button::looks;
     static final Ref.Of1<Setup, Setup> POPUP = Setup::popup;
     static final Ref.Of1<Setup, Setup> NOT_POPUP = Setup::notPopup;
     static final Ref.Of1<Setup, Setup> START = Setup::start;

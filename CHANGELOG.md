@@ -19,6 +19,12 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **The input picker, the screen pick and Manage Pictures' screen groups read the map as written** (2026-12-14, plan
+  `2026-12-14-tools-read-expr-parts.md` phase 2a): a screen's name, shot and card picture, its inputs and their kinds,
+  a strip's members and every picture a screen names come off `MapShape` (`ScreenMapRead.shape`, kept per history
+  stamp), never an evaluated `MapScreen`, so a field holding a method reference, `typesParameter(Login::email)`, is
+  offered and grouped like any other.
+
 - **The editor's map read as written** (2026-12-14, plan `2026-12-14-tools-read-expr-parts.md` phase 1):
   `MapShapes.read` gives a `MapShape` off the bot's `Screens` and `Groups` expressions, nothing evaluated: each
   screen's parts by `PartKey` (its groups' too), its ways in (`from`, `after`, `fromWay`, `alsoFrom`, with their pick,

@@ -4,7 +4,7 @@
 package com.botmaker.sdk.plugin.pictures;
 
 import com.botmaker.plugin.api.StudioServices;
-import com.botmaker.sdk.internal.screens.ScreenGraph;
+import com.botmaker.sdk.plugin.pictures.MapShape.ScreenShape;
 
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
@@ -15,8 +15,8 @@ import java.util.stream.Stream;
 
 /**
  * The pictures of each screen of the bot's map, read off its {@code Screens} class rather than stored (the user's
- * call, 2026-10-14): a screen's group is the pictures its marker and its inputs name. It is nobody's to edit
- * here; a picture used on two screens is under both, and a renamed picture follows its constant.
+ * call, 2026-10-14): a screen's group is the pictures its setup and its fields name, as written ({@link MapShape}). It
+ * is nobody's to edit here; a picture used on two screens is under both, and a renamed picture follows its constant.
  */
 final class ScreenGroups {
 
@@ -25,20 +25,20 @@ final class ScreenGroups {
     /** Each screen's group of {@code files}, keyed by {@link TemplateGalleryModel#screenKey}. On the FX thread. */
     static Map<String, List<Path>> of(StudioServices services, List<Path> files) {
         // A map that will not read costs its groups, never the pictures window.
-        return groups(ScreenMapRead.orEmpty(services), files);
+        return groups(ScreenMapRead.shape(services), files);
     }
 
     /**
-     * {@code graph}'s screens, each to the {@code files} it names, in the map's order; a screen naming none of them
+     * {@code map}'s screens, each to the {@code files} it names, in the map's order; a screen naming none of them
      * is still a group, the way a declared tag with nothing in it is a row.
      */
-    static Map<String, List<Path>> groups(ScreenGraph graph, List<Path> files) {
+    static Map<String, List<Path>> groups(MapShape map, List<Path> files) {
         Map<String, Path> byName = new LinkedHashMap<>();
         for (Path file : files) byName.putIfAbsent(TemplateLibrary.baseName(file), file);
         Map<String, List<Path>> groups = new LinkedHashMap<>();
-        for (String constant : graph.screens().keySet()) {
-            List<Path> named = graph.pictures(constant).stream().map(byName::get).filter(Objects::nonNull).toList();
-            groups.merge(TemplateGalleryModel.screenKey(graph.shown(constant)), named,
+        for (ScreenShape screen : map.screens().values()) {
+            List<Path> named = screen.pictures().stream().map(byName::get).filter(Objects::nonNull).toList();
+            groups.merge(TemplateGalleryModel.screenKey(screen.shown()), named,
                     (a, b) -> Stream.concat(a.stream(), b.stream()).distinct().toList());
         }
         return groups;

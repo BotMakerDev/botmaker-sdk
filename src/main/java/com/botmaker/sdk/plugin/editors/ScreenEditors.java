@@ -19,8 +19,9 @@ import com.botmaker.sdk.api.screens.State;
 import com.botmaker.sdk.api.text.Words;
 import com.botmaker.sdk.api.vision.ImageTemplate;
 import com.botmaker.sdk.internal.bot.SdkValues;
-import com.botmaker.sdk.internal.screens.ScreenGraph;
 import com.botmaker.sdk.plugin.pictures.FrameViews;
+import com.botmaker.sdk.plugin.pictures.MapShape;
+import com.botmaker.sdk.plugin.pictures.MapShape.ScreenShape;
 import com.botmaker.sdk.plugin.pictures.ScreenMapRead;
 import com.botmaker.sdk.plugin.pictures.SdkExprs;
 import com.botmaker.sdk.plugin.pictures.TemplateLibrary;
@@ -86,22 +87,21 @@ public final class ScreenEditors {
                 .isPresent();
     }
 
-    /** The screens of {@code graph} a block can name, in the map's order: the popups only when {@code popups}. */
-    static List<Choice> choices(ScreenGraph graph, boolean popups) {
+    /** The screens of {@code map} a block can name, in the map's order: the popups only when {@code popups}. */
+    static List<Choice> choices(MapShape map, boolean popups) {
         List<Choice> choices = new ArrayList<>();
-        graph.screens().forEach((constant, screen) -> {
-            if (popups || !screen.isPopup()) {
-                choices.add(new Choice(constant, graph.shown(constant),
-                        screen.firstMarkerId()));
+        for (ScreenShape screen : map.screens().values()) {
+            if (popups || !screen.popup()) {
+                choices.add(new Choice(screen.constant(), screen.shown(), screen.markerId().orElse(null)));
             }
-        });
+        }
         return choices;
     }
 
     /** The bot's map as it is now; empty when there is none or it will not read. */
-    private static ScreenGraph graph(StudioServices services) {
+    private static MapShape map(StudioServices services) {
         // A map that will not read leaves the picker empty, never the block undrawn.
-        return ScreenMapRead.orEmpty(services);
+        return ScreenMapRead.shape(services);
     }
 
     /** The picker. The map is read again each time the list opens: a screen mapped since then is offered. */
@@ -117,12 +117,12 @@ public final class ScreenEditors {
         // A constant the map does not list (it will not read, or the screen is gone) still shows by its name: the
         // Java names it, and a prompt would invite a pick over it.
         Optional<String> current = SCREENS.picked(ctx).map(Member::name);
-        show.accept(current.map(constant -> choices(graph(services), true).stream()
+        show.accept(current.map(constant -> choices(map(services), true).stream()
                 .filter(choice -> choice.constant().equals(constant)).findFirst()
                 .orElse(new Choice(constant, constant, null))));
         button.setOnAction(e -> {
             ContextMenu menu = new ContextMenu();
-            List<Choice> choices = choices(graph(services), popups);
+            List<Choice> choices = choices(map(services), popups);
             if (choices.isEmpty()) {
                 MenuItem none = new MenuItem(NO_MAP);
                 none.setDisable(true);
