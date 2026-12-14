@@ -415,8 +415,8 @@ public final class PlanTools {
             return NOT_WRITTEN + "An action's name is a field's: remove.";
         }
         // A plan presses only what serves a goal, so a press calling a bot still names the goal it serves.
-        boolean served = named(press.goal()) && hasGoal(services, press.goal());
-        if (!served) return NOT_WRITTEN + "No goal Goals." + press.goal() + ".";
+        boolean known = named(press.goal()) && hasGoal(services, press.goal());
+        if (!known) return NOT_WRITTEN + "No goal Goals." + press.goal() + ".";
         boolean calls = given(press.then());
         String bot = calls ? botName(press.then()) : null;
         Map<String, CalledBot> linked = values.calledBots();

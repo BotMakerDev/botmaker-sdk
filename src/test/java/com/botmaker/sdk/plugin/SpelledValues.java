@@ -7,6 +7,7 @@ import com.botmaker.plugin.api.slot.ValueContext;
 import com.botmaker.plugin.api.source.ManagedValue;
 import com.botmaker.plugin.api.source.PluginValues;
 import com.botmaker.plugin.api.value.Expr;
+import com.botmaker.sdk.internal.bot.SdkValues;
 
 import java.util.List;
 import java.util.Optional;
@@ -23,6 +24,19 @@ public abstract class SpelledValues implements PluginValues {
     public Optional<String> create(String id) { return Optional.of(NO_SOURCE_TREE); }
 
     public List<String> members(String id) { return List.of(); }
+
+    /**
+     * The constant of the set {@code id} that {@code named} names, spelled {@code "HOME.market"}: off its label as
+     * {@link TestNames} writes the bot's constants, {@code Screens.HOME.market}, the class carrying {@code id} first —
+     * a test host's own reading, where a real one resolves the node. Empty for a label naming another set's.
+     */
+    public Optional<String> member(String id, Expr<?> named) {
+        String holder = id.equals(SdkValues.SCREEN_MAP.id()) ? "Screens."
+                : id.equals(SdkValues.GROUPS.id()) ? "Groups." : null;
+        return named.label().filter(label -> holder != null && label.startsWith(holder))
+                .map(label -> label.substring(holder.length()))
+                .filter(spelled -> members(id).contains(spelled) || groups(id).contains(spelled));
+    }
 
     public Optional<ValueContext> open(String id, String member) { return Optional.empty(); }
 
@@ -67,6 +81,10 @@ public abstract class SpelledValues implements PluginValues {
 
     @Override public final List<Member> members(ManagedValue<?> set) {
         return members(set.id()).stream().flatMap(spelled -> Member.read(spelled).stream()).toList();
+    }
+
+    @Override public final Optional<Member> member(ManagedValue<?> set, Expr<?> named) {
+        return named == null ? Optional.empty() : member(set.id(), named).flatMap(Member::read);
     }
 
     @Override public final Optional<ValueContext> open(ManagedValue<?> set, Member member) {

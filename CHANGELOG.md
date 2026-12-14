@@ -19,6 +19,13 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **The editor's map read as written** (2026-12-14, plan `2026-12-14-tools-read-expr-parts.md` phase 1):
+  `MapShapes.read` gives a `MapShape` off the bot's `Screens` and `Groups` expressions, nothing evaluated: each
+  screen's parts by `PartKey` (its groups' too), its ways in (`from`, `after`, `fromWay`, `alsoFrom`, with their pick,
+  looks and condition), its way out, `backTo`, `panelOf`, and each group's parts and way out. An input, screen or group
+  an argument names is found by the host (`PluginValues.member`), so a way written `when(Bot::eventOn)` or by a lambda
+  reads like any other. `ScreenExprs` reads one setup or field as written. The tools move onto it next.
+
 - **The SDK's own checks green again** (2026-12-14, plan `2026-12-13-plugin-expressions.md` phase 12b, part 1): a
   screen's writes (`PartWrites`, `InputExprs`, `SetupExprs`) and the wait on the FX thread (`FxThread`) sit in
   `plugin.pictures`, so `pictures` no longer names `assist`; the assistant's test host answers expressions as a bot's

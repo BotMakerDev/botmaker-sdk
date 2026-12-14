@@ -9,6 +9,7 @@ import com.botmaker.plugin.api.value.Ref;
 import com.botmaker.sdk.api.geometry.Point;
 import com.botmaker.sdk.api.screens.ButtonState;
 import com.botmaker.sdk.api.screens.Element;
+import com.botmaker.sdk.api.screens.GroupSetup;
 import com.botmaker.sdk.api.screens.Input;
 import com.botmaker.sdk.api.screens.NeedsYou;
 import com.botmaker.sdk.api.screens.Pick;
@@ -73,6 +74,7 @@ public final class SetupExprs {
     static final Ref.Of2<Way, Pick, Way> WAY_PICK = Way::pick;
     static final Ref.Of2<Way, ButtonState, Way> WAY_LOOKS = Way::whenLooks;
     static final Ref.Of2<Way, BooleanSupplier, Way> WAY_WHEN = Way::when;
+    static final Ref.Of2<GroupSetup, Input, GroupSetup> GROUP_BACK = GroupSetup::back;
 
     public static final Ref.Of2<ScreenVariant, BooleanSupplier, ScreenVariant> VARIANT_WHEN = ScreenVariant::when;
     public static final Ref.Of1<ScreenVariant, ScreenVariant> STANDALONE = ScreenVariant::standalone;
