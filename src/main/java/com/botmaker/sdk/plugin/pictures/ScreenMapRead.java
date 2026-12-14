@@ -206,9 +206,9 @@ public final class ScreenMapRead {
     }
 
     /** Declares each of {@code parts} in {@code constant}'s class, in order, each from its value. Empty when written, else why not. */
-    public static Optional<String> add(PluginValues values, String constant, Map<String, ? extends ScreenPart> parts) {
+    public static Optional<String> add(PluginValues values, String constant, Map<String, ? extends Expr<?>> parts) {
         try {
-            for (Map.Entry<String, ? extends ScreenPart> e : parts.entrySet()) {
+            for (Map.Entry<String, ? extends Expr<?>> e : parts.entrySet()) {
                 Optional<String> refused = addField(values, Member.of(constant, e.getKey()), e.getValue());
                 if (refused.isPresent()) return refused;
             }
@@ -220,8 +220,9 @@ public final class ScreenMapRead {
 
     /** {@code member = part;}: the set is of screens, its fields of inputs and readouts, which the host checks. */
     @SuppressWarnings("unchecked")
-    private static Optional<String> addField(PluginValues values, Member member, ScreenPart part) {
-        return values.add((ManagedValue<ScreenPart>) (ManagedValue<?>) SdkValues.SCREEN_MAP, member, Expr.of(part));
+    private static Optional<String> addField(PluginValues values, Member member, Expr<?> part) {
+        return values.add((ManagedValue<ScreenPart>) (ManagedValue<?>) SdkValues.SCREEN_MAP, member,
+                (Expr<ScreenPart>) part);
     }
 
     /**

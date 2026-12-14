@@ -16,10 +16,12 @@ import com.botmaker.sdk.internal.screens.ScreenClassNames;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
 import com.botmaker.sdk.internal.vision.TemplateNames;
 import com.botmaker.sdk.internal.bot.ConstantNames;
+import com.botmaker.sdk.plugin.pictures.PartWrites;
 import com.botmaker.sdk.plugin.pictures.ScreenFields;
 import com.botmaker.sdk.plugin.pictures.ScreenMapRead;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -73,8 +75,16 @@ final class ScreenBook {
         PluginValues values = services.pluginValues();
         if (values == null) return Optional.of("Studio has no source tree open.");
         return step(services, "Add " + screen.name(), () -> values.create(SCREENS)
-                .or(() -> values.addClass(SCREENS, constant, Expr.of(screen.setup())))
-                .or(() -> ScreenMapRead.add(values, constant, screen.parts())));
+                .or(() -> values.addClass(SCREENS, constant,
+                        PartWrites.fresh(services, constant, screen.setup(), screen.parts())))
+                .or(() -> ScreenMapRead.add(values, constant, fresh(services, screen))));
+    }
+
+    /** {@code screen}'s fields as an edit builds each new one, in their order. */
+    private static Map<String, Expr<?>> fresh(StudioServices services, MapScreen screen) {
+        Map<String, Expr<?>> parts = new LinkedHashMap<>();
+        screen.parts().forEach((field, part) -> parts.put(field, PartWrites.fresh(services, part)));
+        return parts;
     }
 
     /**

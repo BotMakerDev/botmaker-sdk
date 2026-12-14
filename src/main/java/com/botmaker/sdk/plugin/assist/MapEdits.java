@@ -62,7 +62,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.function.BooleanSupplier;
 import java.util.function.Function;
 import java.util.function.UnaryOperator;
 import java.util.stream.Stream;
@@ -621,8 +620,12 @@ final class MapEdits {
                     said(ScreenEdits.setLookStandalone(services, screen, look.look(), look.standalone()));
             case LookWhen look when look.standalone() != null ->
                     AgentReply.refused("Give standalone alone, or a method or fact alone. Nothing was written.");
-            case LookWhen look -> when(ScreenEdits.condition(services, look.method(), look.fact(), look.test(),
-                    look.value()), when -> ScreenEdits.setLookWhen(services, screen, look.look(), when));
+            case LookWhen look -> {
+                ScreenEdits.Given given = ScreenEdits.condition(services, look.method(), look.fact(), look.test(),
+                        look.value());
+                yield given.refused() != null ? AgentReply.refused(given.refused() + " Nothing was written.")
+                        : said(ScreenEdits.setLookWhen(services, screen, look.look(), given));
+            }
             case AddWay way -> addWay(way, graph, screen, context);
             case RemoveWay way -> way(way, way.from(), null, graph, screen, services);
             case WayWhen way -> way(way, way.from(), ScreenEdits.condition(services, way.method(), way.fact(),
@@ -662,9 +665,12 @@ final class MapEdits {
                                     + "which is Android's Back on an emulator. Nothing was written."));
             case UseAsBack back -> onInput(back, graph, screen, on,
                     field -> said(ScreenEdits.useAsBack(services, screen, field)));
-            case InputWhen when -> onInput(when, graph, screen, on,
-                    field -> when(ScreenEdits.condition(services, when.method(), when.fact(), when.test(), when.value()),
-                            given -> ScreenEdits.setInputWhen(services, screen, field, given)));
+            case InputWhen when -> onInput(when, graph, screen, on, field -> {
+                ScreenEdits.Given given = ScreenEdits.condition(services, when.method(), when.fact(), when.test(),
+                        when.value());
+                return given.refused() != null ? AgentReply.refused(given.refused() + " Nothing was written.")
+                        : said(ScreenEdits.setInputWhen(services, screen, field, given));
+            });
             case SetVerdict set -> verdicts(set, graph, services);
             case Group group -> said(grouped(context, screen, on, group));
             case Link link -> said(ScreenEdits.link(services, screen, on, link.picture(),
@@ -927,12 +933,6 @@ final class MapEdits {
     /** The field {@code named} may name by its picture ({@code beerBuy}); null when it names a key or a scroll. */
     private static String asField(OfInput named) {
         return has(named.picture()) && !has(named.key()) && named.scroll() == null ? named.picture().strip() : null;
-    }
-
-    /** {@code edit} given the condition, or the reason it may not be written. */
-    private static AgentReply when(ScreenEdits.Given given, Function<BooleanSupplier, String> edit) {
-        return given.refused() != null ? AgentReply.refused(given.refused() + " Nothing was written.")
-                : said(edit.apply(given.when()));
     }
 
     /**
@@ -1229,7 +1229,7 @@ final class MapEdits {
         Optional<String> via = via(named, ways, graph, from.get());
         if (via.isEmpty()) return noSuchWay(ways, graph, screen);
         return said(given == null ? ScreenEdits.removeWay(services, screen, from.get(), via.get())
-                : ScreenEdits.setWayWhen(services, screen, from.get(), via.get(), given.when()));
+                : ScreenEdits.setWayWhen(services, screen, from.get(), via.get(), given));
     }
 
     /** The field of {@code from}'s input {@code named} that one of {@code ways} goes through. */

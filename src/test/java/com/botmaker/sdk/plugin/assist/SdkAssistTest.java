@@ -1039,6 +1039,7 @@ class SdkAssistTest {
         // A strip's never reaches its members, one with a field of its own and one with none.
         MapScreen noted = screen("HOME");
         Button member = (Button) input("HOME", "pile");
+        ObjectRow written = host.set("screen_map").get("HOME.pile");
         put("HOME", noted.withInput("pile", member.verdict(Verdict.NONE)).withInput("row",
                 Strip.of(Scroll.wheel(-5), List.of(member.picture())).never("deletes")));
         AgentReply inStrip = tryOne("screen", "Home", "picture", "pile");
@@ -1047,7 +1048,9 @@ class SdkAssistTest {
         AgentReply unfielded = tryOne("screen", "Home", "picture", "gold", "desktop", true, "settleMs", 0);
         assertTrue(unfielded.isRefused() && text(unfielded).contains("never clicked: deletes"), text(unfielded));
         host.set("screen_map").remove("HOME.row");
-        put("HOME", screen("HOME").withInput("pile", member));
+        // Back as its Java was written: a value a run built writes no .never(…) back.
+        host.set("screen_map").put("HOME.pile", written);
+        assertEquals(member, input("HOME", "pile"));
         assertFalse(run("edit_map", "action", "set_input", "screen", "Home", "picture", "pile", "never", "")
                 .isRefused());
         Input pile = input("HOME", "pile");
@@ -1840,11 +1843,15 @@ class SdkAssistTest {
         for (String name : List.of("gem", "tab", "coin", "close", "lock")) {
             TemplateLibrary.saveTemplate(resources, patch(), name);
         }
+        host.methods.add("Bot::eventOn");
         put("HOME", MapFixtures.screen(marks("ore"), Setup.named("Home")
                         .variants(List.of(ScreenVariant.named("Event").markers(marks("coin")))),
                 Button.of(picture("gem")), Hotkey.of(Key.named("Q").orElseThrow()), Button.of(picture("tab"))));
         put("SHOP", MapFixtures.screen(marks("coin"), Setup.named("Shop").from(BotConstants.input("HOME", "key_q")),
                 Button.of(picture("close")), Button.of(picture("coin"))));
+        setupJava("HOME", "Setup.named(\"Home\").variants(List.of(ScreenVariant.named(\"Event\")"
+                + ".markers(List.of(Pictures.COIN))))");
+        assertEquals(List.of(ScreenVariant.named("Event").markers(marks("coin"))), screen("HOME").variants());
         setupJava("SHOP", "Setup.named(\"Shop\").from(Screens.HOME.key_q)");
         setupJava("MINE", "Setup.named(\"Mine\").from(Screens.HOME.gem).alsoFrom(List.of(Way.of(Screens.SHOP.coin)))");
 
@@ -1876,14 +1883,16 @@ class SdkAssistTest {
         assertFalse(input("HOME", "tab").settled(), "untried again");
         run("edit_map", "screen", "Home", "action", "set_input", "picture", "tab", "sometimes", true);
         assertTrue(input("HOME", "tab").isOccasional());
-        run("edit_map", "screen", "Home", "action", "input_when", "picture", "tab", "method", "Bot::eventOn");
-        assertTrue(java("HOME", "tab").contains(".when(Bot::eventOn)"), java("HOME", "tab"));
+        String whenSaid = text(run("edit_map", "screen", "Home", "action", "input_when", "picture", "tab", "method",
+                "Bot::eventOn"));
+        assertTrue(java("HOME", "tab").contains(".when(Bot::eventOn)"), whenSaid + " / " + java("HOME", "tab"));
         // The method goes into Screens.java as written: anything but a method reference is refused.
         assertTrue(run("edit_map", "screen", "Home", "action", "input_when", "picture", "tab", "method",
                 "Bot::eventOn) ; System.exit(0); (").isRefused());
         assertTrue(java("HOME", "tab").contains(".when(Bot::eventOn)"), java("HOME", "tab"));
-        run("edit_map", "screen", "Home", "action", "look_when", "look", "event", "method", "Bot::eventOn");
-        assertTrue(java("HOME", null).contains(".when(Bot::eventOn)"), java("HOME", null));
+        String lookSaid = text(run("edit_map", "screen", "Home", "action", "look_when", "look", "event", "method",
+                "Bot::eventOn"));
+        assertTrue(java("HOME", null).contains(".when(Bot::eventOn)"), lookSaid + " / " + java("HOME", null));
 
         // Ways in: a condition, the tree's way taken off (the next one is the tree's), the only one kept.
         AgentReply noWay = run("edit_map", "screen", "Mine", "action", "way_when", "from", "Home", "key", "Q");

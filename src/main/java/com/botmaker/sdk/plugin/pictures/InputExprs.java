@@ -156,9 +156,16 @@ public final class InputExprs {
 
     /** {@code input} there only while {@code when} answers true; null: nothing says when. */
     public static Expr<Input> when(Expr<Input> input, BooleanSupplier when) {
-        Expr<BooleanSupplier> written = when == null ? null : Expr.of(when);
+        return when(input, when, when == null ? null : Expr.of(when));
+    }
+
+    /**
+     * {@code input} there only while {@code written}, the bot's method as the host names it, answers true; {@code when}
+     * its value, null when it cannot be read here. {@code written} null: nothing says when.
+     */
+    public static Expr<Input> when(Expr<Input> input, BooleanSupplier when, Expr<? extends BooleanSupplier> written) {
         return input.edited(in -> in.when(when), x -> x.setOrRemove(WHEN, written),
-                written == null ? null : x -> x.add(WHEN, written));
+                written == null || when == null ? null : x -> x.add(WHEN, written));
     }
 
     // ---- how a button is pressed -------------------------------------------------------------------------------

@@ -28,6 +28,12 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 - **A cut picture is written again** (2026-12-14): since nothing records calls, a picture cut at a box
   (`.at(…)`, `.in(…)`, `.frames(…)`) wrote nothing; a cut now edits those calls of the picture as written, its path and
   tags kept, and a renamed picture has only its path rewritten.
+- **A new screen or input is written with its calls** (2026-12-14): a new screen, a new input or area, was written
+  from its value, which no Java writes back once it is tried, never pressed, a start screen or scrolled
+  (`Button.of(Pictures.GO).tried()`, `Setup.named("Loading").start()`, `Scrolling.of(…, …).members(…)`). Each is now
+  built as its factory and the calls saying the rest, so a later edit moves, scrolls or retypes it. A screen's
+  `.backTo(…)` is written by the map's edits too (`lift`), and `input_when`, `look_when` and `way_when` take a bot
+  method whose value Studio cannot read, written as the bot names it.
 
 - **A pick on a desktop of several monitors lines up** (2026-12-14): one stage cannot span outputs, and on Wayland
   the compositor put the overlay at one monitor's corner, its picture shifted off what it showed. A frame across

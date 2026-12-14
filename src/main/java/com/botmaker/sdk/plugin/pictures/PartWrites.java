@@ -56,6 +56,7 @@ public final class PartWrites {
     private static final Ref.Of2<ScreenVariant, List<Input>, ScreenVariant> INPUTS = ScreenVariant::inputs;
     private static final Ref.Of2<Button, Params.Of<Object, Object>, Button> SPENDS = Button::spends;
     private static final Ref.Of1<Element, Button> BUTTON_OF = Button::of;
+    private static final Ref.Of1<ImageTemplate, Button> PICTURE_BUTTON = Button::of;
     private static final Ref.Of1<Element, Readout> READOUT_OF = Readout::element;
     private static final Ref.Of2<Readout, ShapeField[], Readout> FIELDS = Readout::fields;
 
@@ -93,7 +94,7 @@ public final class PartWrites {
                 ScreenPart part = e.getValue();
                 if (Objects.equals(before, part)) continue;
                 if (before == null || before.getClass() != part.getClass()) {
-                    fields.set(e.getKey(), Expr.of(part));
+                    fields.set(e.getKey(), fresh(services, part));
                     continue;
                 }
                 Optional<? extends Expr<?>> written = fields.field(e.getKey(), before.getClass());
@@ -150,6 +151,59 @@ public final class PartWrites {
             default -> throw new Expr.Refused("this edit cannot change " + part.getClass().getSimpleName()
                     + " fields: change it in the Java.");
         };
+    }
+
+    /**
+     * {@code part}, new to its screen, as its factory's call and the calls saying the rest ({@code Button.of(Pictures.GO)
+     * .tried()}): a value a run built has no Java of its own to write. Else the value itself, for the grammar to write.
+     */
+    public static Expr<?> fresh(StudioServices services, ScreenPart part) {
+        try {
+            Expr<?> made = switch (part) {
+                case Scrolling a -> {
+                    Scrolling bare = Scrolling.of(a.box(), a.scroll());
+                    yield edited(services, Expr.call(AREA_OF, Expr.of(a.box()), Expr.of(a.scroll())), bare, a);
+                }
+                case Strip s -> {
+                    Strip bare = Strip.of(s.scroll(), s.members());
+                    yield edited(services, Expr.call(STRIP_OF, Expr.of(s.scroll()), pictures(services, s.members())),
+                            bare, s);
+                }
+                case Button b when b.isElement() -> edited(services,
+                        Expr.call(BUTTON_OF, SdkExprs.element(services, b.element())), Button.of(b.element()), b);
+                case Button b when b.picture() != null && b.beside() == null -> edited(services,
+                        Expr.call(PICTURE_BUTTON, SdkExprs.picture(services, b.picture().id())),
+                        Button.of(b.picture()), b);
+                default -> Expr.of(part);
+            };
+            // Kept only when it reads as the part: a call it cannot read here may have lost what no call above says.
+            return SdkExprs.value(made).filter(part::equals).isPresent() ? made : Expr.of(part);
+        } catch (Expr.Refused | IllegalArgumentException notSaid) {
+            return Expr.of(part);
+        }
+    }
+
+    /**
+     * {@code to}, the setup of {@code constant}, new to the map with its fields {@code parts}, as {@code Setup.named(…)}
+     * and the calls saying the rest ({@code .start()}, its ways in, its back). Else the value itself.
+     */
+    public static Expr<Setup> fresh(StudioServices services, String constant, Setup to,
+                                    Map<String, ? extends ScreenPart> parts) {
+        try {
+            Setup bare = Setup.named(to.name());
+            Expr<Setup> x = Expr.call(SetupExprs.NAMED, Expr.of(to.name()));
+            if (to.isStart()) {
+                x = SetupExprs.start(x, true);
+                bare = bare.start();
+            }
+            Map<String, ScreenPart> want = Map.copyOf(parts);
+            x = setup(services, x, bare, to, constant, want);
+            Setup read = followed(x, constant, want);
+            if (to.equals(read)) return x;
+        } catch (Expr.Refused | IllegalArgumentException notSaid) {
+            // Said by its value below.
+        }
+        return Expr.of(to);
     }
 
     /** A strip's members and scroll, both its factory's arguments: made again, its scroll kept as written if it stays. */
@@ -391,6 +445,10 @@ public final class PartWrites {
         if (!Objects.equals(was.back(), to.back())) {
             made = SetupExprs.value(made, SetupExprs.BACK, s -> s.back(to.back()),
                     to.back() == null ? null : SdkExprs.reference(services, to.back()));
+        }
+        if (!Objects.equals(was.backTo(), to.backTo())) {
+            made = SetupExprs.value(made, SetupExprs.BACK_TO, s -> s.backTo(to.backTo()),
+                    to.backTo() == null ? null : SdkExprs.screen(services, to.backTo()));
         }
         if (was.isPopup() != to.isPopup()) made = SetupExprs.popup(made, to.isPopup());
         if (!Objects.equals(was.takes(), to.takes())) {

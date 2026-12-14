@@ -31,6 +31,7 @@ import com.botmaker.sdk.api.vision.ImageTemplate;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.function.BooleanSupplier;
@@ -234,6 +235,16 @@ public final class SetupExprs {
      * @throws Expr.Refused when the setup cannot be read here
      */
     public static Expr<Setup> ways(StudioServices services, Expr<Setup> was, UnaryOperator<Setup> change) {
+        return ways(services, was, change, Map.of());
+    }
+
+    /**
+     * {@link #ways(StudioServices, Expr, UnaryOperator)}, a condition {@code change} sets written as {@code spelled}
+     * gives it: a bot's method whose value cannot be read here, {@code change} holding a stand-in for it. Such a setup
+     * cannot be evaluated, so it is not checked against what {@code change} meant.
+     */
+    public static Expr<Setup> ways(StudioServices services, Expr<Setup> was, UnaryOperator<Setup> change,
+                                   Map<BooleanSupplier, Expr<? extends BooleanSupplier>> spelled) {
         Setup now;
         try {
             now = was.value();
@@ -250,18 +261,19 @@ public final class SetupExprs {
                 made = from.via() != null ? made.add(FROM, SdkExprs.reference(services, from.via()))
                         : made.add(AFTER, SdkExprs.screen(services, from.after()));
             } else {
-                made = made.add(FROM_WAY, way(services, had, from));
+                made = made.add(FROM_WAY, way(services, had, from, spelled));
             }
         }
         if (!wanted.alsoFrom().isEmpty()) {
             List<Expr<Way>> also = new ArrayList<>();
-            for (Way way : wanted.alsoFrom()) also.add(way(services, had, way));
+            for (Way way : wanted.alsoFrom()) also.add(way(services, had, way, spelled));
             made = made.add(ALSO_FROM, Expr.list(also));
         }
         try {
             if (wanted.equals(made.value())) return made;
         } catch (Expr.Unreadable unread) {
-            // A way the host cannot evaluate here: no proof it makes the ways meant.
+            // A way the host cannot evaluate here: no proof it makes the ways meant, but for the condition asked.
+            if (!spelled.isEmpty()) return made;
         }
         throw new Expr.Refused("its ways in are written in a way this edit cannot change alone: change them in "
                 + "the Java.");
@@ -314,7 +326,8 @@ public final class SetupExprs {
      * {@code way} as an expression: as it was written when the setup had it, else the one it had from the same input
      * or screen with its pick, looks and condition changed, else built by its calls.
      */
-    private static Expr<Way> way(StudioServices services, List<Written> had, Way way) {
+    private static Expr<Way> way(StudioServices services, List<Written> had, Way way,
+                                 Map<BooleanSupplier, Expr<? extends BooleanSupplier>> spelled) {
         for (Written written : had) if (written.way().equals(way)) return written.expr();
         Optional<Written> same = had.stream()
                 .filter(w -> Objects.equals(w.way().via(), way.via()) && Objects.equals(w.way().after(), way.after()))
@@ -324,7 +337,7 @@ public final class SetupExprs {
                     : Expr.call(ON_ITS_OWN, SdkExprs.screen(services, way.after()));
             if (way.pick() != null) now = now.add(WAY_PICK, SdkExprs.pick(way.pick()));
             if (way.state() != null) now = now.add(WAY_LOOKS, Expr.of(way.state()));
-            return way.when() == null ? now : now.add(WAY_WHEN, Expr.of(way.when()));
+            return way.when() == null ? now : now.add(WAY_WHEN, spelled.getOrDefault(way.when(), Expr.of(way.when())));
         }
         // Only the parts that changed are rewritten: a condition written as a method reference stays one.
         Way was = same.get().way();
@@ -333,7 +346,10 @@ public final class SetupExprs {
             now = now.setOrRemove(WAY_PICK, way.pick() == null ? null : SdkExprs.pick(way.pick()));
         }
         if (!Objects.equals(was.state(), way.state())) now = now.setOrRemove(WAY_LOOKS, plain(way.state()));
-        if (!Objects.equals(was.when(), way.when())) now = now.setOrRemove(WAY_WHEN, plain(way.when()));
+        if (!Objects.equals(was.when(), way.when())) {
+            now = now.setOrRemove(WAY_WHEN, way.when() == null ? null
+                    : spelled.getOrDefault(way.when(), Expr.of(way.when())));
+        }
         return now;
     }
 

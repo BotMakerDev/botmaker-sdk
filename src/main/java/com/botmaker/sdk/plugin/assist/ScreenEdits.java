@@ -882,13 +882,23 @@ public final class ScreenEdits {
      */
     public static String setWayWhen(StudioServices services, String to, String from, String viaField,
                                     BooleanSupplier when) {
+        return setWayWhen(services, to, from, viaField, new Given(when, null));
+    }
+
+    /** {@link #setWayWhen(StudioServices, String, String, String, BooleanSupplier)} by {@code given}'s condition. */
+    static String setWayWhen(StudioServices services, String to, String from, String viaField, Given given) {
         ScreenGraph graph = ScreenBook.read(services);
         if (ways(graph.screens().get(to)).stream().noneMatch(way -> wayFrom(graph, way, from, viaField))) {
             return noWay(graph, to, from, viaField);
         }
-        return said(editWays(services, to, s -> withWayWhen(graph, s, from, viaField, when)),
-                when == null ? "That way is always open now."
-                        : "That way is open only while " + ScreenTypes.sourceOf(when) + ".");
+        // A method whose value cannot be read here: a stand-in holds its place and is written as the method.
+        BooleanSupplier when = given.when() != null || given.written() == null ? given.when() : () -> false;
+        Map<BooleanSupplier, Expr<? extends BooleanSupplier>> spelled = given.written() == null ? Map.of()
+                : Map.of(when, given.written());
+        return said(editSetup(services, to, x -> SetupExprs.ways(services, x,
+                        s -> withWayWhen(graph, MapScreen.of(s), from, viaField, when).setup(), spelled)),
+                when == null ? "That way is always open now." : "That way is open only while " + (given.written() != null
+                        ? given.written().label().orElse("its method") : ScreenTypes.sourceOf(when)) + ".");
     }
 
     /** {@code screen} with its way in through {@code from}'s field {@code viaField} taken only while {@code when}. */
@@ -1683,10 +1693,17 @@ public final class ScreenEdits {
 
     /** {@code constant}'s look {@code look} shown only while {@code when} answers true; {@code null}: nothing says. */
     public static String setLookWhen(StudioServices services, String constant, String look, BooleanSupplier when) {
+        return setLookWhen(services, constant, look, new Given(when, null));
+    }
+
+    /** {@code constant}'s look {@code look} shown only while {@code given}'s condition answers true. */
+    static String setLookWhen(StudioServices services, String constant, String look, Given given) {
+        BooleanSupplier when = given.when();
+        Expr<? extends BooleanSupplier> written = given.written() != null ? given.written() : SetupExprs.plain(when);
         return withLook(services, constant, look, had -> had.when(when),
-                x -> x.setOrRemove(SetupExprs.VARIANT_WHEN, SetupExprs.plain(when)), name -> when == null
-                ? "No method says when " + name + " shows." : name + " shows only while " + ScreenTypes.sourceOf(when)
-                + ".");
+                x -> x.setOrRemove(SetupExprs.VARIANT_WHEN, written), name -> written == null
+                ? "No method says when " + name + " shows." : name + " shows only while " + (given.written() != null
+                ? given.written().label().orElse("its method") : ScreenTypes.sourceOf(when)) + ".");
     }
 
     /**
@@ -1729,10 +1746,19 @@ public final class ScreenEdits {
 
     /** {@code constant}'s field {@code field} there only while {@code when} answers true; {@code null}: nothing says. */
     public static String setInputWhen(StudioServices services, String constant, String field, BooleanSupplier when) {
+        return setInputWhen(services, constant, field, new Given(when, null));
+    }
+
+    /** {@code constant}'s field {@code field} there only while {@code given}'s condition answers true. */
+    static String setInputWhen(StudioServices services, String constant, String field, Given given) {
+        BooleanSupplier when = given.when();
+        Expr<? extends BooleanSupplier> written = given.written() != null ? given.written()
+                : when == null ? null : Expr.of(when);
         return said(ScreenBook.edit(services, constant, inputOf(constant, field, Input.class,
-                        x -> InputExprs.when(x, when))),
-                when == null ? "No method says when " + field + " is there."
-                        : field + " is there only while " + ScreenTypes.sourceOf(when) + ".");
+                        x -> InputExprs.when(x, when, written))),
+                written == null ? "No method says when " + field + " is there."
+                        : field + " is there only while " + (given.written() != null
+                        ? given.written().label().orElse("its method") : ScreenTypes.sourceOf(when)) + ".");
     }
 
     /**
@@ -1797,10 +1823,15 @@ public final class ScreenEdits {
     /**
      * A condition an edit was given, or why it may not be written.
      *
-     * @param when    the condition; {@code null} for none (always)
+     * @param when    the condition; {@code null} for none (always), or for a method whose value cannot be read here
+     * @param written the bot's method as the host names it ({@code Bot::eventOn}); {@code null} for a fact's test
      * @param refused why not; {@code null} when it may
      */
-    record Given(BooleanSupplier when, String refused) {
+    record Given(BooleanSupplier when, Expr<? extends BooleanSupplier> written, String refused) {
+
+        Given(BooleanSupplier when, String refused) {
+            this(when, null, refused);
+        }
 
         static Given refused(String why) {
             return new Given(null, why);
@@ -1824,7 +1855,8 @@ public final class ScreenEdits {
             if (notMethod.isPresent() || method == null || method.isBlank()) {
                 return notMethod.map(Given::refused).orElseGet(() -> new Given(null, null));
             }
-            return SdkExprs.referred(services, Condition.class, method).map(found -> new Given(found, null))
+            return SdkExprs.reference(services, Condition.class, method)
+                    .map(found -> new Given(SdkExprs.value(found).orElse(null), found, null))
                     .orElseGet(() -> Given.refused("The bot has no method " + method.strip()
                             + " answering true or false."));
         }
