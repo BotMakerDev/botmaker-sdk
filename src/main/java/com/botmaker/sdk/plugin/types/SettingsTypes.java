@@ -42,7 +42,7 @@ public final class SettingsTypes implements TypeHolder {
 
     /**
      * {@code BotSettings.defaults()}; its links ({@code .confidence(…)}, {@code .centredClicks()}, …) are the calls
-     * the woven build records, read and written as the bot's chain holds them (2026-12-12).
+     * the bot wrote, read by running them and edited as its expression (2026-12-14).
      */
     public static final DeclaredCall<BotSettings> SETTINGS = ComponentType.part(BotSettings.class)
             .writtenAs(BotSettings::defaults);

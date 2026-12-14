@@ -19,6 +19,11 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **The SDK's classes are no longer woven** (2026-12-14, plan `2026-12-13-plugin-expressions.md` phase 9): a `Do`,
+  `Goal` or input's links are the bot's calls, read by running them and edited as its expression. A linked value a
+  run made (`Do.press(x).every(…)`) has no factory that rebuilds it, so the host refuses to write it, naming the type,
+  rather than drop its links.
+
 - **Agent text is resolved once, at the tool's edge** (2026-12-14, plan `2026-12-13-plugin-expressions.md` phase 8b
   part 2): a fact, condition, row field or parameter an edit names is found by the host (`SdkExprs.fact`,
   `SdkExprs.reference`), and what a write declared comes back from the host (`services.parameter`, `component`):

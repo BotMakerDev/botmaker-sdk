@@ -4,13 +4,12 @@
 package com.botmaker.sdk.plugin.types;
 
 import com.botmaker.bot.calls.CalledBot;
-import com.botmaker.bot.chains.Call;
-import com.botmaker.bot.chains.Chains;
 import com.botmaker.java.grammar.BotNames;
 import com.botmaker.plugin.basics.values.BasicsTypes;
 import com.botmaker.java.grammar.JavaValue;
 import com.botmaker.java.grammar.SourceNode;
 import com.botmaker.java.grammar.ValueGrammar;
+import com.botmaker.plugin.api.value.Expr;
 import com.botmaker.sdk.api.plan.Goal;
 import com.botmaker.sdk.api.plan.Plan;
 import com.botmaker.sdk.api.plan.Reset;
@@ -53,6 +52,8 @@ class PlanTypesTest {
 
     private static final CalledBot CHOOSER = CalledBot.from("com.github.x:GoogleChooseAccount:0.0.1-SNAPSHOT");
     private static final Words NO_CREDENTIALS = Words.of("No credentials available");
+    /** The screen's action {@code Screens.ARENA.fight}, a {@code Do} field of the bot's, as the core's lookup reads it. */
+    private static final Do FIGHT = Do.press(BotConstants.input("ARENA", "fight"));
 
     /**
      * The bot's goals, screens' fields and called bots, as the core's lookup names them: {@code Goals.X},
@@ -65,6 +66,7 @@ class PlanTypesTest {
             if (parts.length == 2 && parts[0].equals("Goals")) return Optional.of(BotConstants.goal(parts[1]));
             if (written.getFullyQualifiedName().equals("Bots.GOOGLE_CHOOSE_ACCOUNT")) return Optional.of(CHOOSER);
             if (written.getFullyQualifiedName().equals("Texts.NO_CREDENTIALS")) return Optional.of(NO_CREDENTIALS);
+            if (written.getFullyQualifiedName().equals("Screens.ARENA.fight")) return Optional.of(FIGHT);
             if (parts.length == 3 && parts[0].equals("Screens")) {
                 return Optional.of(BotConstants.input(parts[1], parts[2]));
             }
@@ -75,6 +77,7 @@ class PlanTypesTest {
         public Optional<JavaValue> spell(Object value) {
             if (CHOOSER.equals(value)) return JavaValue.parse("Bots.GOOGLE_CHOOSE_ACCOUNT");
             if (NO_CREDENTIALS.equals(value)) return JavaValue.parse("Texts.NO_CREDENTIALS");
+            if (FIGHT.equals(value)) return JavaValue.parse("Screens.ARENA.fight");
             if (value instanceof Goal goal) {
                 return BotConstants.goalName(goal).flatMap(name -> JavaValue.parse("Goals." + name));
             }
@@ -85,12 +88,11 @@ class PlanTypesTest {
 
     /**
      * The bot's constant {@code action} stands for, {@code Screens.ARENA.fight}: a lambda's body read as a
-     * {@code Do} is its {@code $named} reference.
+     * {@code Do} is the screen's field the bot's names resolve it to.
      */
     private static String named(Object action) {
         assertInstanceOf(Do.class, action);
-        return Chains.of(action).orElseThrow().getFirst() instanceof Call.Invoked invoked
-                && invoked.method().getName().equals("$named") ? (String) invoked.args().getFirst() : "";
+        return NAMES.spell(action).map(JavaValue::source).orElse("");
     }
 
     private static Object read(Class<?> type, String java) {
@@ -105,11 +107,34 @@ class PlanTypesTest {
         assertEquals(Retry.again(3), read(Retry.class, SCREENS + "Retry.again(3)"));
     }
 
-    /** {@code value} written, then read again: what the editor keeps of it. */
+    /** {@code value} written, then read again: what the editor keeps of a value it writes whole. */
     private static Object again(Class<?> type, Object value) {
         String java = GRAMMAR.write(type, value, NAMES).orElseThrow(() -> new AssertionError("wrote nothing of " + value))
                 .source();
         return read(type, qualified(java));
+    }
+
+    /**
+     * {@code java} read as its expression and written back over its own tree, unchanged: a chain the bot wrote is
+     * edited so, never written again from the value it made (plan {@code 2026-12-13-plugin-expressions.md} phase 9).
+     */
+    private static <T> String rewritten(Class<T> type, String java) {
+        return rewritten(GRAMMAR, type, java);
+    }
+
+    private static <T> String rewritten(ValueGrammar grammar, Class<T> type, String java) {
+        SourceNode old = SourceNode.parse(java).orElseThrow();
+        Expr<T> expr = grammar.expression(type, old, NAMES)
+                .orElseThrow(() -> new AssertionError("read nothing of " + java));
+        return grammar.write(expr, old, NAMES).orElseThrow(() -> new AssertionError("wrote nothing of " + java))
+                .source();
+    }
+
+    /** {@code java} as {@link #rewritten} keeps it, and its value read again equal. */
+    private static void keptAsWritten(Class<?> type, String java) {
+        String back = rewritten(type, java);
+        assertEquals(java, back);
+        assertEquals(read(type, java), read(type, back));
     }
 
     /** {@code java} with the SDK's classes named in full, as a file names them by its imports. */
@@ -139,9 +164,8 @@ class PlanTypesTest {
         Goal.Of goal = (Goal.Of) read(Goal.class, java);
         assertEquals("Progress::boundGameId", ScreenTypes.referenceOf(goal.keeps().into()));
         assertEquals("Progress::gameId", ScreenTypes.referenceOf(goal.keeps().from()));
-        assertEquals(goal, again(Goal.class, goal));
-        String written = GRAMMAR.write(Goal.class, goal, NAMES).orElseThrow().source();
-        assertTrue(written.endsWith(".keeps(Keep.into(Progress::boundGameId, Progress::gameId))"), written);
+        keptAsWritten(Goal.class, java);
+        assertTrue(GRAMMAR.unwritable(goal).isPresent(), "a run's own goal with a keep is not written without it");
     }
 
     @Test
@@ -170,30 +194,27 @@ class PlanTypesTest {
         Supplier<Do> over = action.over().getFirst();
         assertEquals("Screens.ARENA.fight", named(over.get()));
         assertEquals("Progress::full", ScreenTypes.sourceOf(action.until()));
-        assertEquals(action, again(Do.class, action));
+        keptAsWritten(Do.class, java);
     }
 
     /** {@code .then(Bots.X)}: the bot's own constant, read as its CalledBot and written back as the constant. */
     @Test
     void aPressCallingABotReadsAndWritesItsBotsConstant() {
-        Do action = (Do) read(Do.class, SCREENS + "Do.press(Screens.LINK.google).then(Bots.GOOGLE_CHOOSE_ACCOUNT)");
+        String java = SCREENS + "Do.press(Screens.LINK.google).then(Bots.GOOGLE_CHOOSE_ACCOUNT)";
+        Do action = (Do) read(Do.class, java);
         assertEquals(CHOOSER, action.then());
-        String java = GRAMMAR.write(Do.class, action, NAMES).orElseThrow().source();
-        assertTrue(java.contains(".then(Bots.GOOGLE_CHOOSE_ACCOUNT)"), java);
-        assertEquals(action, again(Do.class, action));
+        keptAsWritten(Do.class, java);
     }
 
-    /** {@code .ifShown(words).answeredBy(Bots.X)}: both links read, and written back after {@code then}'s. */
+    /** {@code .ifShown(words).answeredBy(Bots.X)}: both links read, and kept as the bot wrote them. */
     @Test
     void aPressAnsweringWordsReadsAndWritesThemAndTheirBot() {
-        Do action = (Do) read(Do.class, SCREENS + "Do.press(Screens.LINK.google).then(Bots.GOOGLE_CHOOSE_ACCOUNT)"
-                + ".ifShown(Texts.NO_CREDENTIALS).answeredBy(Bots.GOOGLE_CHOOSE_ACCOUNT)");
+        String java = SCREENS + "Do.press(Screens.LINK.google).then(Bots.GOOGLE_CHOOSE_ACCOUNT)"
+                + ".ifShown(Texts.NO_CREDENTIALS).answeredBy(Bots.GOOGLE_CHOOSE_ACCOUNT)";
+        Do action = (Do) read(Do.class, java);
         assertEquals(NO_CREDENTIALS, action.ifShown());
         assertEquals(CHOOSER, action.answeredBy());
-        String java = GRAMMAR.write(Do.class, action, NAMES).orElseThrow().source();
-        assertTrue(java.contains(".ifShown(Texts.NO_CREDENTIALS).answeredBy(Bots.GOOGLE_CHOOSE_ACCOUNT)"), java);
-        assertTrue(java.indexOf(".then(") < java.indexOf(".ifShown("), java);
-        assertEquals(action, again(Do.class, action));
+        keptAsWritten(Do.class, java);
     }
 
     @Test
@@ -206,20 +227,22 @@ class PlanTypesTest {
 
     @Test
     void aGoalsWhenIsReadAndWrittenBackTheSame() {
-        Goal.Of of = (Goal.Of) read(Goal.class, PLAN + "Goal.of(Progress::rich).when(Firestone::eventOn)");
+        String ofJava = PLAN + "Goal.of(Progress::rich).when(Firestone::eventOn)";
+        Goal.Of of = (Goal.Of) read(Goal.class, ofJava);
         assertEquals("Firestone::eventOn", ScreenTypes.sourceOf(of.when()));
-        assertEquals(of, again(Goal.class, of));
-        Goal.Done done = (Goal.Done) read(Goal.class, PLAN + "Goal.done(() -> Screens.ARENA.fight)"
-                + ".when(Firestone::eventOn)");
+        keptAsWritten(Goal.class, ofJava);
+        String doneJava = PLAN + "Goal.done(() -> Screens.ARENA.fight).when(Firestone::eventOn)";
+        Goal.Done done = (Goal.Done) read(Goal.class, doneJava);
         assertEquals("Firestone::eventOn", ScreenTypes.sourceOf(done.when()));
-        assertEquals(done.when(), ((Goal.Done) again(Goal.class, done)).when());
+        assertEquals(doneJava, rewritten(Goal.class, doneJava));
     }
 
     @Test
     void aDoneGoalReadsItsActionLazily() {
-        Goal.Done goal = (Goal.Done) read(Goal.class, PLAN + "Goal.done(() -> Screens.ARENA.fight)");
+        String java = PLAN + "Goal.done(() -> Screens.ARENA.fight)";
+        Goal.Done goal = (Goal.Done) read(Goal.class, java);
         assertEquals("Screens.ARENA.fight", named(goal.action().get()));
-        assertEquals(goal, again(Goal.class, goal));
+        assertEquals(java, rewritten(Goal.class, java));
     }
 
     /** A daily by the game's reset, its zone the game's or its own, read off the bot and written back the same. */
@@ -228,18 +251,16 @@ class PlanTypesTest {
         ValueGrammar grammar = ValueGrammar.of(List.of(BasicsTypes.TIME, PlanTypes.ZONE_ID),
                 List.of(PlanTypes.GOAL_DONE_SHAPE, PlanTypes.DO_SHAPE, PlanTypes.RESET));
         String time = "java.time.LocalTime.of(5, 0, 0)";
-        Goal.Done goal = (Goal.Done) grammar.read(Goal.class, SourceNode.parse(PLAN + "Goal.done(() -> Screens.ARENA.fight)"
-                + ".since(" + PLAN + "Reset.daily(" + time + ").in(java.time.ZoneId.of(\"Europe/Paris\")))").orElseThrow(),
-                NAMES).orElseThrow();
+        String java = PLAN + "Goal.done(() -> Screens.ARENA.fight).since(" + PLAN + "Reset.daily(" + time
+                + ").in(java.time.ZoneId.of(\"Europe/Paris\")))";
+        Goal.Done goal = (Goal.Done) grammar.read(Goal.class, SourceNode.parse(java).orElseThrow(), NAMES).orElseThrow();
         assertEquals(Reset.daily(LocalTime.of(5, 0)).in(ZoneId.of("Europe/Paris")), goal.since());
-        String java = grammar.write(Goal.class, goal, NAMES).orElseThrow().source();
-        assertTrue(java.contains("Reset.daily(LocalTime.of(5, 0, 0)).in(ZoneId.of(\"Europe/Paris\"))"), java);
+        assertEquals(java, rewritten(grammar, Goal.class, java));
 
-        Do action = (Do) grammar.read(Do.class, SourceNode.parse(SCREENS + "Do.press(Screens.SHOP.chest).daily(" + PLAN
-                + "Reset.daily(" + time + "))").orElseThrow(), NAMES).orElseThrow();
+        String daily = SCREENS + "Do.press(Screens.SHOP.chest).daily(" + PLAN + "Reset.daily(" + time + "))";
+        Do action = (Do) grammar.read(Do.class, SourceNode.parse(daily).orElseThrow(), NAMES).orElseThrow();
         assertEquals(Reset.daily(LocalTime.of(5, 0)), action.daily(), "no zone of its own: the game's");
-        String written = grammar.write(Do.class, action, NAMES).orElseThrow().source();
-        assertTrue(written.endsWith(".daily(Reset.daily(LocalTime.of(5, 0, 0)))"), written);
+        assertEquals(daily, rewritten(grammar, Do.class, daily));
     }
 
     /**
@@ -261,13 +282,11 @@ class PlanTypesTest {
     void anActionsTimeReadsAsWrittenByHand() {
         ValueGrammar grammar = ValueGrammar.of(List.of(BasicsTypes.DURATION), List.of(PlanTypes.DO_SHAPE,
                 BasicsTypes.DURATION_SECONDS, BasicsTypes.DURATION_MINUTES, BasicsTypes.DURATION_HOURS));
-        Do action = (Do) grammar.read(Do.class, SourceNode.parse(SCREENS + "Do.press(Screens.SHOP.chest)"
-                + ".every(java.time.Duration.ofHours(4)).takes(java.time.Duration.ofSeconds(40))").orElseThrow(),
-                NAMES).orElseThrow();
+        String java = SCREENS + "Do.press(Screens.SHOP.chest).every(java.time.Duration.ofHours(4))"
+                + ".takes(java.time.Duration.ofSeconds(40))";
+        Do action = (Do) grammar.read(Do.class, SourceNode.parse(java).orElseThrow(), NAMES).orElseThrow();
         assertEquals(Duration.ofSeconds(40), action.takes());
         assertEquals(Duration.ofHours(4), action.every());
-        Do again = (Do) grammar.read(Do.class, SourceNode.parse(grammar.write(Do.class, action, NAMES).orElseThrow()
-                .source()).orElseThrow(), NAMES).orElseThrow();
-        assertEquals(action, again);
+        assertEquals(java, rewritten(grammar, Do.class, java));
     }
 }

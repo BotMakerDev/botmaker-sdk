@@ -23,6 +23,8 @@ import com.botmaker.sdk.api.screens.Strip;
 import com.botmaker.sdk.api.screens.Tree;
 import com.botmaker.sdk.api.screens.Verdict;
 import com.botmaker.sdk.api.vision.ImageTemplate;
+import com.botmaker.sdk.plugin.types.ScreenTypes;
+import com.botmaker.sdk.plugin.types.SdkTypes;
 import org.eclipse.jdt.core.dom.QualifiedName;
 import org.junit.jupiter.api.Test;
 
@@ -42,7 +44,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class PartWritesTest {
 
     private static final String SCREENS = "com.botmaker.sdk.api.screens.";
-    private static final ValueGrammar GRAMMAR = ValueGrammar.of(List.of(), List.of());
+    /** The area's factories, as the SDK declares them: a run's own {@code Area} is written by them alone. */
+    private static final ValueGrammar GRAMMAR = ValueGrammar.of(List.of(),
+            List.of(SdkTypes.AREA, ScreenTypes.AREA_FRAME_SHAPE));
     private static final ImageTemplate A = new ImageTemplate("images/a.png");
     private static final ImageTemplate B = new ImageTemplate("images/b.png");
 

@@ -3,7 +3,7 @@
 
 package com.botmaker.sdk.plugin.types;
 
-import com.botmaker.bot.chains.Chains;
+import com.botmaker.java.grammar.ValueGrammar;
 import com.botmaker.sdk.api.geometry.Rect;
 import com.botmaker.sdk.api.vision.ImageTemplate;
 import com.botmaker.sdk.api.vision.PictureTag;
@@ -12,6 +12,7 @@ import com.botmaker.sdk.plugin.SdkPlugin;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -25,31 +26,31 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class PictureTagsTypeTest {
 
-    private static final ImageTemplate ORE = RoundTrips.picture("src/main/resources/images/ore.png")
+    private static final ImageTemplate ORE = new ImageTemplate("src/main/resources/images/ore.png")
             .at(new Rect(1, 2, 3, 4))
             .tags(List.of(BotConstants.tag("UI"), BotConstants.tag("SHARED")));
 
+    private static final ValueGrammar GRAMMAR = ValueGrammar.of(List.of(), List.of(SdkTypes.IMAGE_TEMPLATE));
+
     @Test
-    void aTaggedPictureComesApartAndGoesBackTogetherWhole() {
-        assertEquals(ORE, RoundTrips.of(SdkTypes.IMAGE_TEMPLATE, ORE));
+    void aPlainPictureIsWrittenByItsFactory() {
         ImageTemplate plain = new ImageTemplate("src/main/resources/images/ore.png");
         assertEquals(plain, RoundTrips.of(SdkTypes.IMAGE_TEMPLATE, plain));
+        assertEquals("new ImageTemplate(\"src/main/resources/images/ore.png\")",
+                GRAMMAR.spell(ImageTemplate.class, plain).orElseThrow().source());
+        assertEquals(Optional.empty(), GRAMMAR.unwritable(plain));
     }
 
+    /** A run's own picture with links its factory does not take is refused, never written without them. */
     @Test
-    void framedPictureComesApartAndGoesBackTogether() {
-        ImageTemplate plant = RoundTrips.picture("src/main/resources/images/plant.png").at(new Rect(1, 2, 30, 40))
+    void aPictureWithLinksIsRefusedNotCut() {
+        ImageTemplate plant = new ImageTemplate("src/main/resources/images/plant.png").at(new Rect(1, 2, 30, 40))
                 .frames(4);
-        assertEquals(plant, RoundTrips.of(SdkTypes.IMAGE_TEMPLATE, plant));
-    }
-
-    @Test
-    void stillPictureWritesNoFrames() {
-        ImageTemplate plain = RoundTrips.picture("src/main/resources/images/plant.png");
-        assertEquals(1, Chains.of(plain).orElseThrow().size(),
-                "only its constructor is recorded, so no frames link is written");
-        assertEquals(plain, SdkTypes.IMAGE_TEMPLATE.build(SdkTypes.IMAGE_TEMPLATE.components(plain)),
-                "the factory alone makes it");
+        for (ImageTemplate linked : List.of(ORE, plant)) {
+            assertEquals(Optional.empty(), GRAMMAR.spell(ImageTemplate.class, linked), linked.toString());
+            assertTrue(GRAMMAR.unwritable(linked).orElseThrow()
+                    .startsWith("ImageTemplate's declared factory does not build this one back whole"));
+        }
     }
 
     @Test

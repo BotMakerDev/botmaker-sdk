@@ -235,7 +235,7 @@ public final class ScreenTypes implements TypeHolder {
     /**
      * {@code TextField.of(ImageTemplate)} and its links: what it types ({@code .types(Texts.X)}, {@code .typed()},
      * a parameter's or a secret's method reference), cleared and submitted when it says, then its traits. Like every
-     * input's, its links are the calls the woven build records (2026-12-12).
+     * input's, its links are the bot's calls, edited as its expression (2026-12-14).
      */
     public static final DeclaredCall<TextField> TEXT_FIELD_SHAPE = ComponentType.part(TextField.class)
             .<ImageTemplate, TextField>writtenAs(TextField::of)

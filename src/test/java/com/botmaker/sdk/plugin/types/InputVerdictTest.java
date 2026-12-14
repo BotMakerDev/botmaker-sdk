@@ -72,10 +72,8 @@ class InputVerdictTest {
                 "Custom.of(Puzzles::solve).never(\"spends gems\")");
         for (int i = 0; i < VERDICTS.size(); i++) {
             Custom custom = (Custom) VERDICTS.get(i).apply(Custom.of(ScreenTypes.method("Puzzles::solve")));
-            String java = grammar.write(Custom.class, custom).orElseThrow().source();
-            assertTrue(java.endsWith(written.get(i)), java);
-            String full = java.startsWith("Custom.") ? Custom.class.getPackageName() + "." + java : java;
-            assertEquals(custom, grammar.read(Custom.class, full).orElseThrow(), java);
+            String full = Custom.class.getPackageName() + "." + written.get(i);
+            assertEquals(custom, RoundTrips.bots(grammar, Custom.class, full), written.get(i));
         }
     }
 }

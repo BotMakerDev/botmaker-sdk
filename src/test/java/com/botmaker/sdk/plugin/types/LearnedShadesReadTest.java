@@ -54,7 +54,7 @@ class LearnedShadesReadTest {
         assertNull(grammar.firstUnknown(Shades.class));
         ValueGrammar recordOnly = ValueGrammar.of(new SdkPlugin().types(), new SdkPlugin().componentTypes().stream()
                 .filter(shape -> shape != ScreenTypes.BUTTON_SHADE_SHAPE).toList());
-        // Read by the woven type's own public calls (2026-12-12): no declared shape is needed for the seven arguments.
+        // Read by the type's own public calls (2026-12-12): no declared shape is needed for the seven arguments.
         assertTrue(read(recordOnly, Shade.class, SEVEN), "read by its own calls, without BUTTON_SHADE_SHAPE");
     }
 

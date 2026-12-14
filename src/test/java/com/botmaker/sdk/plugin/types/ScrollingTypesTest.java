@@ -70,12 +70,12 @@ class ScrollingTypesTest {
         ValueGrammar grammar = ValueGrammar.of(List.of(SdkTypes.ELEMENT, SdkTypes.AREA), parts);
         Scrolling list = Scrolling.of(Area.ofFrame(0, 0.1, 1, 0.9), Scroll.wheel(-3)).tall(3.1)
                 .places(List.of(Inside.of(Element.byId("about"), 0.5, 2.7)));
-        String java = grammar.write(Scrolling.class, list).orElseThrow().source();
-        assertEquals("Scrolling.of(Area.ofFrame(0.0, 0.1, 1.0, 0.9), Scroll.wheel(-3)).tall(3.1)"
-                + ".places(List.of(Inside.of(Element.byId(\"about\"), 0.5, 2.7)))", java);
+        String java = "Scrolling.of(Area.ofFrame(0.0, 0.1, 1.0, 0.9), Scroll.wheel(-3)).tall(3.1)"
+                + ".places(List.of(Inside.of(Element.byId(\"about\"), 0.5, 2.7)))";
         String full = java.replaceAll("(?<![.\\w])(Scrolling|Area|Scroll|Inside|Element)\\.",
                 Scrolling.class.getPackageName() + ".$1.").replace("List.of", "java.util.List.of");
-        assertEquals(list, grammar.read(Scrolling.class, full).orElseThrow(() -> new AssertionError(java)));
+        assertEquals(list, RoundTrips.bots(grammar, Scrolling.class, full));
+        assertTrue(grammar.unwritable(list).isPresent(), "a run's own area is not written without its places");
     }
 
     /** An area surveyed as views and a part placed in one of them (2026-12-08), written and read back the same. */
@@ -89,13 +89,12 @@ class ScrollingTypesTest {
         Inside chest = Inside.of(Element.byId("chest"), 0.4, 0.6, 0.1, 0.1).column(2).row(0);
         Scrolling island = Scrolling.of(Area.ofFrame(0, 0.1, 1, 0.8), Scroll.wheel(-3)).axes(Axes.HORIZONTAL)
                 .views("screens/HOME@island").columns(4).places(List.of(chest));
-        String java = grammar.write(Scrolling.class, island).orElseThrow().source();
-        assertEquals("Scrolling.of(Area.ofFrame(0.0, 0.1, 1.0, 0.8), Scroll.wheel(-3)).axes(Axes.HORIZONTAL)"
+        String java = "Scrolling.of(Area.ofFrame(0.0, 0.1, 1.0, 0.8), Scroll.wheel(-3)).axes(Axes.HORIZONTAL)"
                 + ".views(\"screens/HOME@island\").columns(4)"
-                + ".places(List.of(Inside.of(Element.byId(\"chest\"), 0.4, 0.6, 0.1, 0.1).column(2).row(0)))", java);
+                + ".places(List.of(Inside.of(Element.byId(\"chest\"), 0.4, 0.6, 0.1, 0.1).column(2).row(0)))";
         String full = java.replaceAll("(?<![.\\w])(Scrolling|Area|Scroll|Inside|Element|Axes)\\.",
                 Scrolling.class.getPackageName() + ".$1.").replace("List.of", "java.util.List.of");
-        assertEquals(island, grammar.read(Scrolling.class, full).orElseThrow(() -> new AssertionError(java)));
+        assertEquals(island, RoundTrips.bots(grammar, Scrolling.class, full));
         assertTrue(island.isViewed());
         assertEquals("screens/HOME@island/2-0.png", island.viewFile(2, 0));
         assertTrue(chest.inView());
@@ -130,12 +129,10 @@ class ScrollingTypesTest {
         ValueGrammar grammar = ValueGrammar.of(List.of(SdkTypes.AREA), List.of(ScreenTypes.SCROLLING_SHAPE,
                 ScreenTypes.AREA_FRAME_SHAPE, ScreenTypes.SCROLL_SHAPE));
         Scrolling map = Scrolling.of(Area.ofFrame(0, 0.1, 1, 0.9), Scroll.wheel(-3)).axes(Axes.BOTH).tall(2.5);
-        String java = grammar.write(Scrolling.class, map).orElseThrow().source();
-        assertEquals("Scrolling.of(Area.ofFrame(0.0, 0.1, 1.0, 0.9), Scroll.wheel(-3)).axes(Axes.BOTH).tall(2.5)",
-                java);
+        String java = "Scrolling.of(Area.ofFrame(0.0, 0.1, 1.0, 0.9), Scroll.wheel(-3)).axes(Axes.BOTH).tall(2.5)";
         String full = java.replaceAll("(?<![.\\w])(Scrolling|Area|Scroll|Axes)\\.",
                 Scrolling.class.getPackageName() + ".$1.");
-        assertEquals(map, grammar.read(Scrolling.class, full).orElseThrow(() -> new AssertionError(java)));
+        assertEquals(map, RoundTrips.bots(grammar, Scrolling.class, full));
         assertEquals("0, 0.1 of the frame, 1 x 0.9", map.box().said());
         assertThrows(IllegalArgumentException.class, () -> Area.ofFrame(0.5, 0, 0.8, 1), "a frame box is inside it");
     }

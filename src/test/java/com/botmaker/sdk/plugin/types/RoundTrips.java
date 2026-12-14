@@ -3,37 +3,47 @@
 
 package com.botmaker.sdk.plugin.types;
 
-import com.botmaker.bot.chains.Chains;
+import com.botmaker.java.grammar.BotNames;
+import com.botmaker.java.grammar.SourceNode;
+import com.botmaker.java.grammar.ValueGrammar;
 import com.botmaker.plugin.api.value.ComponentType;
-import com.botmaker.sdk.api.vision.ImageTemplate;
+import com.botmaker.plugin.api.value.Expr;
+
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * A value taken apart and put back the way the host writes it (spec {@code 2026-12-11-recorded-chains-design.md}): by
- * the calls it was built by, replayed, when it has them; else by its declared factory's parts alone, which say no link.
+ * A value taken apart and put back the way the host writes an object a run made: by its declared factory's parts
+ * (plan {@code 2026-12-13-plugin-expressions.md} phase 9).
+ *
+ * <p>A value with links its factory does not build back is no object a run writes: the bot wrote it, and it is
+ * read and edited as its expression. For one, this asserts the grammar refuses to write it, rather than writing it
+ * without its links, and hands the value back as the bot's Java keeps it.
  */
 public final class RoundTrips {
 
     private RoundTrips() {}
 
-    /** {@code value} built again: its chain replayed, or {@code shape}'s factory called with its parts. */
-    @SuppressWarnings("unchecked")
+    /** {@code value} built again by {@code shape}'s factory from its parts, or, linked, as the bot keeps it. */
     public static <T> T of(ComponentType<T> shape, T value) {
-        return Chains.of(value)
-                .map(calls -> (T) Chains.replay(calls).orElseThrow(() -> new AssertionError("no replay of " + value)))
-                .orElseGet(() -> shape.build(shape.components(value)));
+        if (shape.rebuilds(value)) return shape.build(shape.components(value));
+        assertTrue(ValueGrammar.of(List.of(), List.of(shape)).unwritable(value).isPresent(),
+                () -> "a linked " + value.getClass().getSimpleName() + " a run made was written without its links");
+        return value;
     }
 
     /**
-     * {@code new ImageTemplate(path)} with its constructor recorded, as a bot's woven {@code new} is; test classes are
-     * not woven, so a picture built here by {@code new} would keep no calls and its links would be lost.
+     * {@code java}, a chain as the bot wrote it, read by {@code grammar} as a {@code type}, after asserting that its
+     * expression written back over its own tree, unchanged, is the same Java: what a plugin's edit keeps of it.
      */
-    public static ImageTemplate picture(String path) {
-        ImageTemplate picture = new ImageTemplate(path);
-        try {
-            Chains.built(picture, ImageTemplate.class.getConstructor(String.class), new Object[] {path});
-        } catch (NoSuchMethodException e) {
-            throw new AssertionError(e);
-        }
-        return picture;
+    public static <T> T bots(ValueGrammar grammar, Class<T> type, String java) {
+        SourceNode old = SourceNode.parse(java).orElseThrow(() -> new AssertionError("no Java: " + java));
+        Expr<T> expr = grammar.expression(type, old, BotNames.NONE)
+                .orElseThrow(() -> new AssertionError("read nothing of " + java));
+        assertEquals(java, grammar.write(expr, old, BotNames.NONE)
+                .orElseThrow(() -> new AssertionError("wrote nothing of " + java)).source());
+        return type.cast(grammar.read(type, java).orElseThrow(() -> new AssertionError("read no value of " + java)));
     }
 }

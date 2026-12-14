@@ -3,14 +3,12 @@
 
 package com.botmaker.sdk.plugin.types;
 
-import com.botmaker.bot.chains.Chains;
-import com.botmaker.bot.params.Params;
-import com.botmaker.java.grammar.chains.EnumStandIns;
 import com.botmaker.java.grammar.BotNames;
 import com.botmaker.java.grammar.JavaValue;
 import com.botmaker.java.grammar.SourceNode;
 import com.botmaker.java.grammar.ValueGrammar;
-import com.botmaker.java.grammar.chains.StandIns;
+import com.botmaker.plugin.api.value.Expr;
+import com.botmaker.plugin.api.value.Ref;
 import com.botmaker.sdk.api.plan.Goal;
 import com.botmaker.sdk.api.screens.Button;
 import com.botmaker.sdk.api.screens.Condition;
@@ -22,7 +20,6 @@ import com.botmaker.sdk.internal.bot.BotConstants;
 import org.eclipse.jdt.core.dom.QualifiedName;
 import org.junit.jupiter.api.Test;
 
-import java.lang.reflect.Type;
 import java.util.List;
 import java.util.Optional;
 import java.util.function.UnaryOperator;
@@ -31,19 +28,25 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * The SDK's values read off a bot's Java by their recorded calls, changed by one link as the SDK's tools change them,
- * and written back: the text changes only at that call (spec 2026-12-11-recorded-chains-design.md § 4).
+ * The SDK's values read off a bot's Java as the expression the bot wrote, changed by one call as the SDK's tools change
+ * them, and written back: the text changes only at that call (spec 2026-12-13-plugin-expressions-design.md).
  */
 class ChainedTypesTest {
 
     private static final String SCREENS = "com.botmaker.sdk.api.screens.";
     private static final String PLAN = "com.botmaker.sdk.api.plan.";
 
+    private static final Ref.Of1<Do, Do> IF_UNMET = Do::ifUnmet;
+    private static final Ref.Of2<Scrolling, Double, Scrolling> TALL = Scrolling::tall;
+    private static final Ref.Of1<Button, Button> OCCASIONAL = Button::occasional;
+    private static final Ref.Of1<Input, Input> FREE = Input::free;
+    private static final Ref.Of2<Goal, Condition, Goal> WHEN = Goal::when;
+
     /** No declared shape at all: every value here reads by its chain. */
     private static final ValueGrammar GRAMMAR = ValueGrammar.of(List.of(), List.of());
 
     /** A bot's own enum, as the core's lookup hands its constants over. */
-    enum TwoStepWay { TAP_YES, SMS_CODE }
+    enum TwoStepWay { TAP_YES, SMS_CODE, BACKUP_CODE }
 
     private static final ImageTemplate OK = new ImageTemplate("images/ok.png");
 
@@ -78,15 +81,19 @@ class ChainedTypesTest {
         }
     };
 
-    /** {@code java} read as {@code type}, changed by {@code link}, written over its own tree. */
-    @SuppressWarnings("unchecked")
-    private static <T> String edited(Type type, String java, UnaryOperator<T> link) {
+    /** {@code java} read as the expression of a {@code type}, changed by {@code edit}, written over its own tree. */
+    private static <T> String edited(Class<T> type, String java, UnaryOperator<Expr<T>> edit) {
         SourceNode old = SourceNode.parse(java).orElseThrow();
-        T read = (T) GRAMMAR.read(type, old, NAMES).orElseThrow(() -> new AssertionError("read nothing of " + java));
-        assertTrue(Chains.of(read).isPresent(), "read with its calls: " + java);
-        T changed = link.apply(read);
-        return GRAMMAR.rewrite(type, changed, old, NAMES).orElseThrow(() -> new AssertionError("wrote nothing"))
+        Expr<T> read = GRAMMAR.expression(type, old, NAMES)
+                .orElseThrow(() -> new AssertionError("read nothing of " + java));
+        assertTrue(read.value() != null, "read with its calls: " + java);
+        return GRAMMAR.write(edit.apply(read), old, NAMES).orElseThrow(() -> new AssertionError("wrote nothing"))
                 .source();
+    }
+
+    /** {@code java} read as the expression of a {@code type}, as a tool hands an argument the bot wrote. */
+    private static <T> Expr<T> written(Class<T> type, String java) {
+        return GRAMMAR.expression(type, SourceNode.parse(java).orElseThrow(), NAMES).orElseThrow();
     }
 
     /** A picture as a bot's {@code Pictures.java} declares it, its place beside it, read by the grammar. */
@@ -126,7 +133,7 @@ class ChainedTypesTest {
     void anActionGetsOneLinkAndKeepsItsComment() {
         String java = SCREENS + "Do.press(Screens.LINK.google)\n        // the account's own page\n"
                 + "        .serves(Goals.LINKED)";
-        assertEquals(java + ".ifUnmet()", ChainedTypesTest.<Do>edited(Do.class, java, Do::ifUnmet));
+        assertEquals(java + ".ifUnmet()", edited(Do.class, java, expr -> expr.add(IF_UNMET)));
     }
 
     @Test
@@ -134,26 +141,26 @@ class ChainedTypesTest {
         String java = SCREENS + "Scrolling.of(" + SCREENS + "Area.ofFrame(0.0, 0.1, 1.0, 0.9), " + SCREENS
                 + "Scroll.wheel(-3)).tall(3.1).endless()";
         assertEquals(java.replace("tall(3.1)", "tall(4.0)"),
-                ChainedTypesTest.<Scrolling>edited(Scrolling.class, java, area -> area.tall(4.0)));
+                edited(Scrolling.class, java, expr -> expr.set(TALL, Expr.of(4.0))));
     }
 
     @Test
     void aButtonGetsOneLink() {
         String java = SCREENS + "Button.of(Pictures.OK).tried()";
-        assertEquals(java + ".occasional()", ChainedTypesTest.<Button>edited(Button.class, java, Button::occasional));
+        assertEquals(java + ".occasional()", edited(Button.class, java, expr -> expr.add(OCCASIONAL)));
     }
 
     @Test
     void anInputGetsOneLink() {
         String java = SCREENS + "Button.of(Pictures.OK)";
-        assertEquals(java + ".free()", ChainedTypesTest.<Input>edited(Input.class, java, Input::free));
+        assertEquals(java + ".free()", edited(Input.class, java, expr -> expr.add(FREE)));
     }
 
     @Test
     void aGoalGetsOneLink() {
         String java = PLAN + "Goal.of(Progress::linked)";
-        assertEquals(java + ".when(Progress::open)", ChainedTypesTest.<Goal>edited(Goal.class, java,
-                goal -> goal.when((Condition) StandIns.of(Condition.class, "Progress::open"))));
+        assertEquals(java + ".when(Progress::open)", edited(Goal.class, java,
+                expr -> expr.add(WHEN, written(Condition.class, "Progress::open"))));
     }
 
     /** A bot's ways in its parameter's order, two arguments a link: read and written back unchanged. */
@@ -161,43 +168,28 @@ class ChainedTypesTest {
     void pressFirstWritten() {
         String java = SCREENS + "Do.pressFirst(Running::twoStepWays, TwoStepWay.TAP_YES, Screens.SIGN_IN.tapYes)"
                 + ".or(TwoStepWay.SMS_CODE, Screens.SIGN_IN.sms)";
-        assertEquals(java, ChainedTypesTest.<Do>edited(Do.class, java, UnaryOperator.identity()));
+        assertEquals(java, edited(Do.class, java, UnaryOperator.identity()));
     }
 
-    /** edit_plan's firstOf: ways built from stand-ins, the enum by its simple name, written whole with the goal. */
+    /**
+     * A {@code Do} a run built has no declared factory, and nothing recorded its calls: it is refused, by a message
+     * naming {@code Do}, and edited as the bot wrote it instead (plan {@code 2026-12-13-plugin-expressions.md} phase 9).
+     */
     @Test
-    @SuppressWarnings({"unchecked", "rawtypes"})
-    void pressFirstOfStandInsWrittenWhole() {
-        List<String> names = List.of("TAP_YES", "SMS_CODE");
-        Enum<?> yes = EnumStandIns.of("TwoStepWay", names, "TAP_YES").orElseThrow();
-        Enum<?> sms = EnumStandIns.of("TwoStepWay", names, "SMS_CODE").orElseThrow();
-        Do ranked = Do.pressFirst((Params.Of) ScreenTypes.parameterReference("SignIn::twoStepWays"), (Enum) yes,
-                        BotConstants.input("SIGN_IN", "tapYes"))
-                .or((Enum) sms, BotConstants.input("SIGN_IN", "sms"))
-                .serves(BotConstants.goal("SIGNED_IN"));
+    void aRunsOwnDoIsRefused() {
+        Do ranked = Do.press(BotConstants.input("SIGN_IN", "tapYes")).serves(BotConstants.goal("SIGNED_IN"));
 
-        assertEquals("Do.pressFirst(SignIn::twoStepWays, TwoStepWay.TAP_YES, Screens.SIGN_IN.tapYes)"
-                        + ".or(TwoStepWay.SMS_CODE, Screens.SIGN_IN.sms).serves(Goals.SIGNED_IN)",
-                GRAMMAR.write(Do.class, ranked, NAMES).orElseThrow().source());
+        assertEquals(Optional.empty(), GRAMMAR.write(Do.class, ranked, NAMES));
+        assertTrue(GRAMMAR.unwritable(ranked).orElseThrow().startsWith("Do has no declared factory"),
+                GRAMMAR.unwritable(ranked).toString());
     }
 
-    /** A way that is the screen itself, written as the link that declared it, on sight. */
+    /** A way that is the screen itself, read and written back as the link that declared it, on sight. */
     @Test
-    @SuppressWarnings({"unchecked", "rawtypes"})
-    void pressFirstStayingForAWayWrittenWhole() {
-        List<String> names = List.of("SMS_CODE", "TAP_YES");
-        Enum<?> sms = EnumStandIns.of("TwoStepWay", names, "SMS_CODE").orElseThrow();
-        Enum<?> yes = EnumStandIns.of("TwoStepWay", names, "TAP_YES").orElseThrow();
-        Do ranked = Do.pressFirst((Params.Of) ScreenTypes.parameterReference("SignIn::twoStepWays"), (Enum) sms,
-                        BotConstants.input("CHECK", "another"))
-                .staysFor(yes).onSight();
-
-        assertEquals("Do.pressFirst(SignIn::twoStepWays, TwoStepWay.SMS_CODE, Screens.CHECK.another)"
-                        + ".staysFor(TwoStepWay.TAP_YES).onSight()",
-                GRAMMAR.write(Do.class, ranked, NAMES).orElseThrow().source());
+    void pressFirstStayingForAWayReadAndWrittenBack() {
         String java = "Do.pressFirst(SignIn::twoStepWays, TwoStepWay.SMS_CODE, Screens.CHECK.another)"
                 + ".staysFor(TwoStepWay.TAP_YES).onSight()";
-        assertEquals(java, ChainedTypesTest.<Do>edited(Do.class, java, UnaryOperator.identity()));
+        assertEquals(java, edited(Do.class, java, UnaryOperator.identity()));
     }
 
     /** The words that spend a way, read and written back as the link that declared them. */
@@ -205,6 +197,6 @@ class ChainedTypesTest {
     void pressFirstSpentByWordsReadAndWrittenBack() {
         String java = "Do.pressFirst(SignIn::twoStepWays, TwoStepWay.SMS_CODE, Screens.LIST.sms)"
                 + ".or(TwoStepWay.BACKUP_CODE, Screens.LIST.backup).spentIf(Words.of(\"Too many failed attempts\"))";
-        assertEquals(java, ChainedTypesTest.<Do>edited(Do.class, java, UnaryOperator.identity()));
+        assertEquals(java, edited(Do.class, java, UnaryOperator.identity()));
     }
 }

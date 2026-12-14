@@ -103,7 +103,7 @@ public final class PlanTypes implements TypeHolder {
 
     /**
      * {@code Goal.of(check)}: a method reference's text, or the test of a fact. Its links ({@code .when(…)},
-     * {@code .keeps(…)}) are the calls the woven build records.
+     * {@code .keeps(…)}) are the bot's calls, read by running them and edited as its expression.
      */
     public static final DeclaredCall<Goal.Of> GOAL_OF_SHAPE = ComponentType.part(Goal.Of.class)
             .<BooleanSupplier, Goal>writtenAs(Goal::of, Parts.CHECK.part(PlanTypes::condition));
@@ -118,7 +118,7 @@ public final class PlanTypes implements TypeHolder {
 
     /**
      * {@code Goal.done(() -> Screens.ARENA.fight)}, and {@code .within(Duration)} or {@code .since(Reset)} when its last
-     * time is bounded; {@code .when(…)} too. Each link is a call the woven build records.
+     * time is bounded; {@code .when(…)} too. Each link is the bot's call, edited as its expression.
      */
     public static final DeclaredCall<Goal.Done> GOAL_DONE_SHAPE = ComponentType.part(Goal.Done.class)
             .writtenAs(Goal::done);
@@ -127,7 +127,7 @@ public final class PlanTypes implements TypeHolder {
 
     /**
      * {@code Do.press(input)} and each link it has ({@code .serves(…)}, {@code .needs(…)}, {@code .until(…)}, the
-     * flags): calls the woven build records, a condition's lambda kept as written.
+     * flags): the bot's calls, edited as its expression, a condition's lambda kept as written.
      */
     public static final DeclaredCall<Do> DO_SHAPE = ComponentType.part(Do.class)
             .writtenAs(Do::press);

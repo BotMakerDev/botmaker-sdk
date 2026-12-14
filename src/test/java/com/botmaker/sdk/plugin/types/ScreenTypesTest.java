@@ -3,8 +3,6 @@
 
 package com.botmaker.sdk.plugin.types;
 
-import com.botmaker.bot.chains.Call;
-import com.botmaker.bot.chains.Chains;
 import com.botmaker.plugin.api.value.ComponentType;
 import com.botmaker.sdk.api.geometry.Point;
 import com.botmaker.sdk.api.input.Combo;
@@ -95,20 +93,6 @@ class ScreenTypesTest {
         return RoundTrips.of(shape, value);
     }
 
-    /**
-     * The argument of the last call {@code method} the woven build recorded on {@code value}, {@code true} for a call
-     * that takes none; null when the chain never called it, so the host writes no such link.
-     */
-    private static Object link(Object value, String method) {
-        Object found = null;
-        for (Call call : Chains.of(value).orElseThrow()) {
-            if (call instanceof Call.Invoked invoked && invoked.method().getName().equals(method)) {
-                found = invoked.args().isEmpty() ? Boolean.TRUE : invoked.args().getFirst();
-            }
-        }
-        return found;
-    }
-
     private static Setup campaign() {
         return Setup.named("Campaign")
                 .from(BotConstants.input("HOME", "campaign"))
@@ -159,7 +143,7 @@ class ScreenTypesTest {
         Way own = Way.onItsOwn(BotConstants.screen("LOADING")).when(ScreenTypes.condition("Firestone::eventOn"));
         assertEquals(own, roundTrip(ScreenTypes.WAY_ON_ITS_OWN_SHAPE, own));
         assertFalse(ScreenTypes.WAY_SHAPE.rebuilds(own));
-        // A shape rebuilds what its factory alone makes; the links are the recorded chain's.
+        // A shape rebuilds what its factory alone makes; the links are the bot's chain's.
         assertTrue(ScreenTypes.WAY_ON_ITS_OWN_SHAPE.rebuilds(Way.onItsOwn(BotConstants.screen("LOADING"))));
     }
 
@@ -224,8 +208,6 @@ class ScreenTypesTest {
     void aButtonWithNoGestureWritesNone() {
         Button plain = Button.of(picture("claim"));
         assertEquals(Gesture.CLICK, plain.gesture());
-        assertNull(link(plain, "gesture"));
-        assertNull(link(plain, "hold"));
 
         Button twice = Button.of(picture("hero")).gesture(Gesture.DOUBLE).repeated();
         Button held = Button.of(picture("charge")).hold(Duration.ofSeconds(2));
@@ -233,9 +215,6 @@ class ScreenTypesTest {
         assertEquals(twice, roundTrip(ScreenTypes.BUTTON_SHAPE, twice));
         assertEquals(held, roundTrip(ScreenTypes.BUTTON_SHAPE, held));
         assertEquals(heldLong, roundTrip(ScreenTypes.BUTTON_SHAPE, heldLong));
-        assertNull(link(held, "gesture"), "a hold of its own time says it alone");
-        assertEquals(Duration.ofSeconds(2), link(held, "hold"));
-        assertEquals(Gesture.DOUBLE, link(twice, "gesture"));
         Button cycling = Button.cycling(List.of(picture("x1"), picture("x10"))).gesture(Gesture.RIGHT);
         assertEquals(cycling, roundTrip(ScreenTypes.BUTTON_CYCLING_SHAPE, cycling));
     }
@@ -251,7 +230,6 @@ class ScreenTypesTest {
         TextField byBody = TextField.of(picture("search")).typed().submitting();
         assertEquals(search, roundTrip(ScreenTypes.TEXT_FIELD_SHAPE, search));
         assertEquals(byBody, roundTrip(ScreenTypes.TEXT_FIELD_SHAPE, byBody));
-        assertEquals(Words.of("Dragons"), link(search, "types"));
         assertTrue(byBody.isTyped());
         assertFalse(search.isTyped(), "a text of its own is walked through");
         Button old = Button.of(picture("claim")).tried();
@@ -287,10 +265,6 @@ class ScreenTypesTest {
         TextField password = TextField.of(picture("password")).submitting().typesSecret(secret("Login::password"));
         assertEquals(email, roundTrip(ScreenTypes.TEXT_FIELD_SHAPE, email));
         assertEquals(password, roundTrip(ScreenTypes.TEXT_FIELD_SHAPE, password));
-        assertEquals("Login::email", StandIns.source(link(email, "typesParameter")).orElseThrow());
-        assertNull(link(email, "typesSecret"));
-        assertEquals("Login::password", StandIns.source(link(password, "typesSecret")).orElseThrow());
-        assertNull(link(password, "typesParameter"));
         assertTrue(email.isSubmitting() && password.isSubmitting(), "submitting kept whichever comes first");
         assertTrue(password.isSecret());
         assertFalse(email.isTyped() || password.isTyped(), "a parameter is walked through, not the body's");
@@ -318,8 +292,6 @@ class ScreenTypesTest {
         Button into = Button.of(picture("knob")).dragsInto(MapFixtures.area(600, 300, 40, 40));
         assertEquals(onto, roundTrip(ScreenTypes.BUTTON_SHAPE, onto));
         assertEquals(into, roundTrip(ScreenTypes.BUTTON_SHAPE, into));
-        assertEquals(MapFixtures.area(600, 300, 40, 40), link(into, "dragsInto"));
-        assertNull(link(into, "dragTime"), "the usual time is not written");
         assertNull(Button.of(picture("knob")).dragsInto(MapFixtures.area(0, 0, 1, 1)).dragTime(Button.DRAG_TIME).drag().time());
         Button typed = Button.of(picture("search")).typing(new Typing(Words.of("a"), false, false))
                 .dragsOnto(picture("slot"));
@@ -510,9 +482,9 @@ class ScreenTypesTest {
         assertTrue(java.endsWith("Custom.of(Puzzles::solve)"), java);
         assertEquals(solve, grammar.read(Custom.class, qualified(java)).orElseThrow());
 
-        String links = grammar.write(Custom.class, gone).orElseThrow().source();
-        assertTrue(links.endsWith("Custom.of(Puzzles::solve).leaving().never(\"spends gems\")"), links);
-        assertEquals(gone, grammar.read(Custom.class, qualified(links)).orElseThrow());
+        String links = "Custom.of(Puzzles::solve).leaving().never(\"spends gems\")";
+        assertEquals(gone, RoundTrips.bots(grammar, Custom.class, qualified(links)));
+        assertTrue(grammar.unwritable(gone).isPresent(), "a run's own custom input is not written without its links");
     }
 
     /** A parameter's method reference as the reader holds it: its stand-in. */
@@ -717,14 +689,13 @@ class ScreenTypesTest {
         List<ComponentType<?>> parts = new ArrayList<>(SdkTypes.ELEMENT_BY_OTHER_CLUES);
         parts.addAll(List.of(ScreenTypes.READOUT_ELEMENT_SHAPE, ScreenTypes.SHAPE_FIELD_SHAPE));
         ValueGrammar grammar = ValueGrammar.of(List.of(SdkTypes.ELEMENT), parts);
-        String java = grammar.write(Readout.class, rows).orElseThrow().source();
-        assertEquals("Readout.element(Element.byId(\"row\")).fields(ShapeField.of(Shapes.RecentApp::name,"
+        String java = "Readout.element(Element.byId(\"row\")).fields(ShapeField.of(Shapes.RecentApp::name,"
                 + " Readout.element(Element.byId(\"title\"))), ShapeField.of(Shapes.RecentApp::lastOpened,"
-                + " Readout.element(Element.byId(\"summary\")))).into(Progress::recentApps)", java);
+                + " Readout.element(Element.byId(\"summary\")))).into(Progress::recentApps)";
         recent = rows;
-        assertEquals(recent, grammar.read(Readout.class, java.replace("Readout.", Readout.class.getName() + ".")
-                .replace("ShapeField.", ShapeField.class.getName() + ".")
-                .replace("Element.", Element.class.getName() + ".")).orElseThrow(() -> new AssertionError(java)));
+        assertEquals(recent, RoundTrips.bots(grammar, Readout.class, java.replace("Readout.",
+                Readout.class.getName() + ".").replace("ShapeField.", ShapeField.class.getName() + ".")
+                .replace("Element.", Element.class.getName() + ".")));
         assertEquals("Shapes.RecentApp::name", ScreenTypes.componentOf(roundTrip(ScreenTypes.READOUT_ELEMENT_SHAPE,
                 recent).fields().getFirst()));
         // A shape inside a shape: a row's badges.
@@ -734,14 +705,13 @@ class ScreenTypesTest {
                         .fields(ShapeField.of(ScreenTypes.component("Shapes.Badge::label"),
                                 Readout.element(Element.byId("badge"))))));
         assertEquals(badged, roundTrip(ScreenTypes.READOUT_ELEMENT_SHAPE, badged));
-        String nested = grammar.write(Readout.class, badged).orElseThrow().source();
-        assertEquals("Readout.element(Element.byId(\"row\")).fields(ShapeField.of(Shapes.RecentApp::name,"
+        String nested = "Readout.element(Element.byId(\"row\")).fields(ShapeField.of(Shapes.RecentApp::name,"
                 + " Readout.element(Element.byId(\"title\"))), ShapeField.of(Shapes.RecentApp::badges,"
                 + " Readout.element(Element.byId(\"badge\")).fields(ShapeField.of(Shapes.Badge::label,"
-                + " Readout.element(Element.byId(\"badge\"))))))", nested);
-        assertEquals(badged, grammar.read(Readout.class, nested.replace("Readout.", Readout.class.getName() + ".")
-                .replace("ShapeField.", ShapeField.class.getName() + ".")
-                .replace("Element.", Element.class.getName() + ".")).orElseThrow(() -> new AssertionError(nested)));
+                + " Readout.element(Element.byId(\"badge\"))))))";
+        assertEquals(badged, RoundTrips.bots(grammar, Readout.class, nested.replace("Readout.",
+                Readout.class.getName() + ".").replace("ShapeField.", ShapeField.class.getName() + ".")
+                .replace("Element.", Element.class.getName() + ".")));
         Scroll drag = Scroll.drag(Order.NORTH, 400, Duration.ofMillis(100)).in(list);
         assertEquals(drag, roundTrip(ScreenTypes.SCROLL_DRAG_SHAPE, drag));
         Setup settings = Setup.named("Settings");
@@ -800,8 +770,8 @@ class ScreenTypesTest {
         ValueGrammar grammar = ValueGrammar.of(List.of(), List.of(ScreenTypes.RELIT_SHAPE,
                 ScreenTypes.BUTTON_SHADE_SHAPE, ScreenTypes.SHADE_SHAPE, ScreenTypes.CHANNELS_SHAPE,
                 ScreenTypes.GEOMETRY_SHAPE));
-        // A shade's channels are written as they were built, by their factory.
-        assertEquals("new Shade(Shade.Kind.DIM, Shade.Channels.all(0.45), Shade.Channels.all(0.0),"
+        // A shade a run made is written by its declared factory: its channels by the record's constructor.
+        assertEquals("new Shade(Shade.Kind.DIM, new Shade.Channels(0.45, 0.45, 0.45), new Shade.Channels(0.0, 0.0, 0.0),"
                         + " 0.08, Shade.Cause.GAME, State.DISABLED, new Shade.Geometry(0, 1.0, 1.0, 0, 0))",
                 grammar.write(Shade.class, dim).orElseThrow().source());
         assertTrue(new SdkPlugin().componentTypes().contains(ScreenTypes.BUTTON_SHADE_SHAPE));

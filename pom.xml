@@ -355,25 +355,6 @@
              is not merely tidier: it is one less thing that silently drops src/main/resources if edited
              carelessly. -->
         <plugins>
-            <!-- plugin-parent's weave, limited to api: a static helper of internal or plugin answering an api type
-                 (PlanEdits.moved, ScreenTypes.test) is no factory a bot writes, so it must not start a chain
-                 (recorded chains phase 5). -->
-            <plugin>
-                <groupId>org.codehaus.mojo</groupId>
-                <artifactId>exec-maven-plugin</artifactId>
-                <executions>
-                    <execution>
-                        <id>weave-chains</id>
-                        <configuration>
-                            <arguments>
-                                <argument>${project.build.outputDirectory}</argument>
-                                <argument>--package</argument>
-                                <argument>com.botmaker.sdk.api</argument>
-                            </arguments>
-                        </configuration>
-                    </execution>
-                </executions>
-            </plugin>
             <!-- Maven Compiler Plugin — no annotation processor at all, since 2026-08-27.
 
                  There were two passes, then one, and now none. src/apt/java held ApiPointerProcessor and

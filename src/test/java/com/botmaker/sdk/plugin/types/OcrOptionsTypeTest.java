@@ -3,13 +3,15 @@
 
 package com.botmaker.sdk.plugin.types;
 
-import com.botmaker.bot.chains.Chains;
+import com.botmaker.java.grammar.ValueGrammar;
 import com.botmaker.plugin.api.value.DeclaredCall;
 import com.botmaker.sdk.api.text.OcrOptions;
 import com.botmaker.sdk.api.text.Text;
 import com.botmaker.sdk.api.text.TextResult;
 import com.botmaker.sdk.plugin.SdkPlugin;
 import org.junit.jupiter.api.Test;
+
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -38,7 +40,7 @@ class OcrOptionsTypeTest {
     }
 
     /**
-     * {@code defaults()} and the links the woven build recorded: a value replayed from its calls is itself, however
+     * {@code defaults()} and the links a person writes: read off the Java by running them, a value is itself however
      * many links it needs, and {@code defaults()} alone needs none.
      */
     @Test
@@ -48,8 +50,11 @@ class OcrOptionsTypeTest {
         assertEquals(OcrOptions.defaults(), chain.build(chain.components(OcrOptions.defaults())));
         OcrOptions value = OcrOptions.defaults().languages("eng+kor").upscale(3.0)
                 .level(TextResult.Level.LINE).charWhitelist("0123456789").invert(true);
-        assertEquals(6, Chains.of(value).orElseThrow().size());
-        assertEquals(value, Chains.replay(Chains.of(value).orElseThrow()).orElseThrow());
+        String text = "com.botmaker.sdk.api.text.";
+        String java = text + "OcrOptions.defaults().languages(\"eng+kor\").upscale(3.0).level(" + text
+                + "TextResult.Level.LINE).charWhitelist(\"0123456789\").invert(true)";
+        assertEquals(value, ValueGrammar.of(List.of(), List.of(SdkTypes.OCR_OPTIONS))
+                .valueOf(OcrOptions.class, java).orElseThrow(() -> new AssertionError("read nothing of " + java)));
     }
 
     @Test
