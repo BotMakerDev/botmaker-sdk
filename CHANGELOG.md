@@ -17,7 +17,7 @@ bullets per version, and it is read by two things besides you:
 Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from this file predate it; see
 `ROADMAP.md` for those.
 
-## [Unreleased]
+## [1.14.0] — 2026-12-14
 
 - **Edits read a value's parts where it has no value in the editor** (2026-12-14, plan
   `2026-12-14-tools-read-expr-parts.md`): a ranked press naming the bot's own enum (`Do.pressFirst`) is pressed again
@@ -840,6 +840,15 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
   JVM shutdown hook, loaded the map's preferences and failed with `Shutdown in progress`; they now load on first use.
   Closing with no map open no longer touches JavaFX at all, so a headless core logs neither `No toolkit found` nor
   a toolkit failure when it ends (2026-11-30, plan `2026-11-30-core-coexistence.md` phase 8).
+
+### Changed
+
+- Built against botmaker-shared 0.13.0 (was 0.12.0).
+- Built against botmaker-session 0.11.0 (was 0.10.0).
+- Built against botmaker-plugin-host 0.16.0 (was 0.15.0).
+- Built against botmaker-plugin-basics 0.14.0 (was 0.13.0).
+- Built against botmaker-plugin-parent 0.9.0 (was 0.8.0).
+- Built against botmaker-java 0.6.0 (was 0.5.0).
 
 ## [1.13.0] — 2026-11-30
 
