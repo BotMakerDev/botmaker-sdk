@@ -438,16 +438,25 @@ public record Markers(List<ImageTemplate> shown, List<ImageTemplate> absent, Lis
 
     private static List<Boolean> ownEach(Reach reach, List<Markers> sets, BufferedImage frame, boolean near) {
         Map<String, ImageTemplate> markers = new LinkedHashMap<>();
-        Map<String, ImageTemplate> absents = new LinkedHashMap<>();
         for (Markers set : sets) {
             for (ImageTemplate p : set.shown) markers.putIfAbsent(p.id(), p);
             for (List<ImageTemplate> group : set.either) for (ImageTemplate p : group) markers.putIfAbsent(p.id(), p);
-            for (ImageTemplate p : set.absent) absents.putIfAbsent(p.id(), p);
         }
         List<ImageTemplate> looked = List.copyOf(markers.values());
         // A relit screen's marker is the picture model's first, inside the reach (RunReach#modelFirst).
         Map<String, Boolean> shownNear = looked.isEmpty() ? Map.of() : seen(markers,
                 near ? reach.findEachNear(looked, frame) : reach.findEach(looked, frame));
+        Predicate<ImageTemplate> found = p -> shownNear.getOrDefault(p.id(), false);
+        // An absent picture is looked for, all over the frame, only for a set whose markers showed: one whose markers
+        // missed is off whatever its absent pictures do (2026-12-15: every look searched every screen's, a fifth of a
+        // sign-in run's time).
+        Map<String, ImageTemplate> absents = new LinkedHashMap<>();
+        for (Markers set : sets) {
+            if (set.shown.stream().allMatch(found)
+                    && set.either.stream().allMatch(group -> group.stream().anyMatch(found))) {
+                for (ImageTemplate p : set.absent) absents.putIfAbsent(p.id(), p);
+            }
+        }
         // An absent picture is away only when it scores well under the confidence: a shade over the screen dims it.
         List<Boolean> mayShow = absents.isEmpty() ? List.of() : reach.mayShowEach(List.copyOf(absents.values()), frame);
         List<String> absentIds = new ArrayList<>(absents.keySet());
@@ -457,7 +466,6 @@ public record Markers(List<ImageTemplate> shown, List<ImageTemplate> absent, Lis
         Map<Element, Boolean> pickedInTree = new IdentityHashMap<>();
         // Words a read failed on are unknown: neither a marker that shows nor an absent one that is away.
         Map<Caption, Answer> read = new HashMap<>();
-        Predicate<ImageTemplate> found = p -> shownNear.getOrDefault(p.id(), false);
         Predicate<Element> held = element -> inTree.computeIfAbsent(element, e -> !reach.elements(e, frame).isEmpty());
         Predicate<Caption> said = words -> read.computeIfAbsent(words, w -> reach.shows(w, frame)) == Answer.YES;
         Predicate<Caption> away = words -> read.computeIfAbsent(words, w -> reach.shows(w, frame)) == Answer.NO;

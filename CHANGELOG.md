@@ -24,6 +24,16 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 - A run recorded with its boxes (Studio's ● Record ▾ *With the run's boxes*, `run_bot {record: boxed}`) shows what the
   run found and clicked, in the desktop overlay's colours: the SDK's run view paints each recorded picture
   (`RunView.paint`, `run.MarkPainter`), scaled from the device to the picture, each mark fading as in Explore.
+- A run's boxes stay while their screen shows: a picture found, or an area read, keeps its box whole until the game
+  shows another screen, then fades in half a second; found again, it stays one box with its new score. A click or a
+  swipe fades in a second. In Explore, in a boxed recording and on the desktop overlay (`RunMarks`).
+
+### Fixed
+
+- A run starts about 10 s sooner: the start's check that the game takes a key (`GameSmoke`) ends once the key came
+  back, where it waited its whole 10 s for an "isn't responding" that a game that took the key never shows.
+- Telling which screen the game shows is faster: a screen's absent pictures are searched only once its own markers
+  showed, where each look searched every screen's all over the frame (a fifth of a sign-in run's time).
 - 🔭 Explore ▸ Run shows the bot's live runs: a chip per run, naming the device it plays on and the screen it last
   reached. The newest is shown until you pick one, and a picked run stays until it ends. Its game plays live in the
   frame, with a box where it found a picture and a ring where it clicked, each fading out. Several runs at once each

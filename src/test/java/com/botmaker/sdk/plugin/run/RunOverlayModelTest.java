@@ -81,14 +81,15 @@ class RunOverlayModelTest {
 
         List<RunMarks.Mark> start = marks.at(500);
         assertEquals(2, start.size());
-        assertEquals(new RunMarks.Mark(0, RunMarks.Kind.FOUND, 10, 20, 30, 40, 1 - 500.0 / RunMarks.FADE_MILLIS,
-                "90%"), start.getFirst());
+        assertEquals(new RunMarks.Mark(0, RunMarks.Kind.FOUND, 10, 20, 30, 40, 1, "90%"), start.getFirst(),
+                "a box is whole while its screen shows");
         assertEquals(new RunMarks.Mark(1, RunMarks.Kind.CLICK, 100, 200, 0, 0, 1, ""), start.getLast());
         assertEquals(start.getLast().id(), marks.at(600).getLast().id(), "a mark keeps its id while it shows");
 
-        assertEquals(List.of(RunMarks.Kind.CLICK), marks.at(RunMarks.FADE_MILLIS).stream().map(RunMarks.Mark::kind)
-                .toList(), "the box has faded, the later dot has not");
-        assertTrue(marks.at(500 + RunMarks.FADE_MILLIS).isEmpty());
+        assertEquals(List.of(RunMarks.Kind.FOUND), marks.at(500 + RunMarks.PRESS_FADE_MILLIS).stream()
+                .map(RunMarks.Mark::kind).toList(), "the dot has faded, the box is held");
+        marks.add(new RunEvent.Step("", "on screen B B", -1), 2_000);
+        assertTrue(marks.at(2_000 + RunMarks.LEAVE_FADE_MILLIS).isEmpty(), "the screen left, its box faded");
         assertTrue(marks.isEmpty());
     }
 

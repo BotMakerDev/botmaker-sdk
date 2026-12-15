@@ -79,7 +79,7 @@ class SdkRunViewTest {
         // The click at the run's 500,1000 lands at the half-size picture's 250,500, ringed in the click's orange.
         int ring = half.getRGB(250 - 9, 500) & 0xffffff;
         assertTrue(ring != 0, "the click's ring is painted");
-        now[0] += RunMarks.FADE_MILLIS;
+        now[0] += RunMarks.PRESS_FADE_MILLIS;
         BufferedImage later = new BufferedImage(500, 1000, BufferedImage.TYPE_INT_RGB);
         Graphics2D g2 = later.createGraphics();
         view.paint(g2, 500, 1000);

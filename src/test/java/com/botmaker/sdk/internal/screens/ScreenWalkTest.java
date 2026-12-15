@@ -1726,8 +1726,8 @@ class ScreenWalkTest {
         assertTrue(wide.contains("window_title"), "looked for over the whole frame: " + wide);
         wide.clear();
         assertEquals(Optional.empty(), walk.whereOn(frame, null));
-        assertEquals(List.of("close_x"), wide, "with no screen known, only the absent picture is looked for over the "
-                + "whole frame, as always; no marker is");
+        assertEquals(List.of(), wide, "with no screen known, nothing is looked for over the whole frame: no marker, "
+                + "nor an absent picture of a screen whose markers did not show (2026-12-15)");
     }
 
     @Test

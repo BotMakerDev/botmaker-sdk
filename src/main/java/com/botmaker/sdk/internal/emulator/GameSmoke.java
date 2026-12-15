@@ -9,7 +9,13 @@ import com.botmaker.shared.emulator.SystemDialog;
 import com.botmaker.shared.emulator.SystemDialog.Shown;
 
 import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.function.BooleanSupplier;
+import java.util.function.LongSupplier;
+import java.util.function.Supplier;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -26,6 +32,8 @@ public final class GameSmoke {
     /** How long after the key the dialog is watched for: Android puts it up five seconds after an input not taken. */
     static final long WATCH_MS = 10_000;
     private static final long EVERY_MS = 1_000;
+    /** A key back within this took no wait on the game's main thread: it is not hung. */
+    static final long TAKEN_MS = 1_000;
     private static final Pattern UPDATED = Pattern.compile("lastUpdateTime=(\\d{4}-\\d{2}-\\d{2})");
 
     private GameSmoke() {}
@@ -39,22 +47,44 @@ public final class GameSmoke {
         if (emu == null) return false;
         AdbDevice device = emu.device();
         // Beside the held shell, on a thread of its own: a key to a hung game holds its command until the dialog.
+        LongSupplier now = System::currentTimeMillis;
+        long start = now.getAsLong();
+        // When the key's command came back; never, while it is held.
+        CompletableFuture<Long> answered = new CompletableFuture<>();
         Thread.ofVirtual().name("game-smoke").start(() -> {
             try {
                 device.keyAside(KEYCODE_SHIFT_LEFT);
             } catch (RuntimeException e) {
                 Debug.log("the smoke test's key was not sent: " + e.getMessage());
+            } finally {
+                answered.complete(now.getAsLong());
             }
         });
-        long until = System.currentTimeMillis() + WATCH_MS;
-        try {
-            while (System.currentTimeMillis() < until) {
-                Optional<Shown> shown = device.systemDialog();
-                if (notResponding(shown)) return hung(shown, () -> GameCpu.working(device));
-                Thread.sleep(EVERY_MS);
+        return watch(start, answered, device::systemDialog, () -> GameCpu.working(device), now);
+    }
+
+    /**
+     * Watches for the dialog for {@value #WATCH_MS} ms from {@code start}, unless the key's command came back within
+     * {@value #TAKEN_MS} ms: Android's {@code input} answers once the game took the key, so a game that took it at once
+     * is not hung (2026-12-15: every run waited the whole watch). A key held longer may come back with the dialog
+     * itself, so that one is watched to the end. A key not sent comes back at once: nothing to tell by, not hung.
+     */
+    static boolean watch(long start, CompletableFuture<Long> answered, Supplier<Optional<Shown>> dialog,
+                         BooleanSupplier working, LongSupplier now) {
+        long until = start + WATCH_MS;
+        while (now.getAsLong() < until) {
+            if (answered.isDone() && answered.join() - start < TAKEN_MS) return false;
+            Optional<Shown> shown = dialog.get();
+            if (notResponding(shown)) return hung(shown, working);
+            try {
+                if (answered.isDone()) Thread.sleep(EVERY_MS);
+                else answered.get(EVERY_MS, TimeUnit.MILLISECONDS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return false;
+            } catch (TimeoutException | ExecutionException stillHeld) {
+                // looked again on the next turn
             }
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
         }
         return false;
     }

@@ -267,6 +267,27 @@ class MarkersTest {
         assertEquals(List.of(false, true), Markers.onEach(game, List.of(houseView, bare), game.look().orElseThrow()));
     }
 
+    /**
+     * An absent picture is searched only for a screen whose markers showed: the frame-wide search for every screen's
+     * absent pictures was a fifth of a sign-in run (2026-12-15). The verdicts stay the same.
+     */
+    @Test
+    void absentPicturesAreSearchedOnlyForAScreenWhoseMarkersShowed() {
+        List<String> searched = new ArrayList<>();
+        Game game = new Game(Set.of("house"), "") {
+            @Override
+            public List<Boolean> mayShowEach(List<ImageTemplate> pictures, BufferedImage frame) {
+                pictures.forEach(p -> searched.add(p.id()));
+                return pictures.stream().map(p -> shown.contains(p.id())).toList();
+            }
+        };
+        Markers house = new Markers(marks("house"), marks("chat"));
+        Markers shop = new Markers(marks("shop_title"), marks("offer"));
+
+        assertEquals(List.of(true, false), Markers.onEach(game, List.of(house, shop), game.look().orElseThrow()));
+        assertEquals(List.of("chat"), searched, "the shop's title missed: its absent offer is never searched");
+    }
+
     /** A nav bar many screens show tells none of them: its pictures are no screen's markers (spec 2026-12-07). */
     @Test
     void aGroupsPicturesNeverMarkAScreen() {

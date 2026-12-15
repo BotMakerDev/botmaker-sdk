@@ -8,6 +8,7 @@ import com.botmaker.shared.emulator.SystemDialog.Shown;
 import org.junit.jupiter.api.Test;
 
 import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -25,6 +26,32 @@ class GameSmokeTest {
         assertFalse(GameSmoke.hung(Optional.of(new Shown(SystemDialog.NOT_RESPONDING, false)), () -> false),
                 "another app's dialog");
         assertFalse(GameSmoke.hung(Optional.of(new Shown(SystemDialog.CRASHED, true)), () -> false), "a crash");
+    }
+
+    @Test
+    void aKeyTakenEndsTheWatchAtOnceAndAKeyHeldWatchesForTheDialog() {
+        long[] clock = {0};
+        int[] looks = {0};
+        assertFalse(GameSmoke.watch(0, CompletableFuture.completedFuture(20L), () -> {
+            looks[0]++;
+            return Optional.empty();
+        }, () -> false, () -> clock[0]));
+        assertEquals(0, looks[0], "the key came back at once: nothing watched");
+
+        // A key held: the dialog comes up on the second look, the main thread flat.
+        int[] second = {0};
+        assertTrue(GameSmoke.watch(0, new CompletableFuture<>(), () -> ++second[0] < 2 ? Optional.empty() : HUNG,
+                () -> false, () -> clock[0]));
+
+        // A key back only after five seconds, with the dialog it waited on: still told hung.
+        assertTrue(GameSmoke.watch(0, CompletableFuture.completedFuture(5_000L), () -> HUNG, () -> false,
+                () -> clock[0]));
+
+        // A key held and no dialog: the watch ends at its time, not hung.
+        long start = System.nanoTime();
+        assertFalse(GameSmoke.watch(0, new CompletableFuture<>(), Optional::empty, () -> false,
+                () -> clock[0] += GameSmoke.WATCH_MS / 2));
+        assertTrue(System.nanoTime() - start < 5_000_000_000L);
     }
 
     @Test
