@@ -17,6 +17,14 @@ bullets per version, and it is read by two things besides you:
 Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from this file predate it; see
 `ROADMAP.md` for those.
 
+## [Unreleased]
+
+### Added
+
+- The assistant's `setup reference_copies` says how many read-only copies of each reference device may run at once,
+  and sets it (1 to 8), as the Reference devices tab's *Copies at once* does: each copy is one more place a run is
+  dealt, so two runs at once no longer need the tab.
+
 ## [1.14.0] — 2026-12-14
 
 - **Edits read a value's parts where it has no value in the editor** (2026-12-14, plan

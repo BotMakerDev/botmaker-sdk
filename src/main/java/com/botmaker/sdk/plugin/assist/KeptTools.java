@@ -8,7 +8,9 @@ import com.botmaker.plugin.api.assist.AgentContext;
 import com.botmaker.plugin.api.assist.AgentReply;
 import com.botmaker.sdk.plugin.emulator.KeptAccounts;
 import com.botmaker.sdk.plugin.emulator.KeptRow;
+import com.botmaker.sdk.plugin.emulator.host.HostConfig;
 import com.botmaker.shared.emulator.reference.KeptDevices.Made;
+import com.botmaker.shared.emulator.reference.PcSettings;
 import com.botmaker.shared.emulator.reference.ReferenceBoot;
 import com.botmaker.shared.emulator.reference.ReferenceBuild;
 import com.botmaker.shared.emulator.reference.ReferenceDevice;
@@ -24,6 +26,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
 import java.util.function.ToIntFunction;
 
 /**
@@ -124,6 +127,37 @@ final class KeptTools {
         thread.start();
         return AgentReply.text("Making a kept device of " + recipe.displayName() + " in the background; kept_devices"
                 + " says how it goes and lists it once made.");
+    }
+
+    /**
+     * Setup's {@code reference_copies} (2026-12-15): how many read-only copies of each reference device may run at
+     * once, as the Reference devices tab's Copies at once keeps it; {@code copies} null only says the count.
+     */
+    static AgentReply copies(Integer copies, AgentContext context) {
+        StudioServices services = context.services();
+        return copies(copies, () -> HostConfig.referencePc(services),
+                settings -> HostConfig.changeReferencePc(services, "Copies at once", settings));
+    }
+
+    static AgentReply copies(Integer copies, Supplier<Optional<PcSettings>> read,
+                             Function<PcSettings, Optional<String>> write) {
+        Optional<PcSettings> kept = read.get();
+        if (kept.isEmpty()) return AgentReply.refused("This PC's reference device settings could not be read.");
+        PcSettings now = kept.get();
+        if (copies == null) {
+            return AgentReply.text(now.copies() + " cop" + (now.copies() == 1 ? "y" : "ies") + " of each reference"
+                    + " device may run at once, the device itself and \"(2)\" up to \"(" + now.copies() + ")\"; at"
+                    + " most " + PcSettings.MAX_COPIES + ".");
+        }
+        if (copies < 1 || copies > PcSettings.MAX_COPIES) {
+            return AgentReply.refused("Copies at once is 1 to " + PcSettings.MAX_COPIES + ", not " + copies + ".");
+        }
+        if (copies == now.copies()) return AgentReply.text("Copies at once is " + copies + " already.");
+        Optional<String> refused = write.apply(new PcSettings(now.ramMb(), now.cores(), now.scale(), now.sound(),
+                copies));
+        return refused.map(why -> AgentReply.refused("Copies at once was not kept: " + why))
+                .orElseGet(() -> AgentReply.text("Copies at once is " + copies + " now (was " + now.copies()
+                        + "): runs at once are dealt up to " + copies + " places of each reference device."));
     }
 
     /** The recipe a person or an agent typed: its shown name ({@code android-34 v1 fast}) or its AVD's. */

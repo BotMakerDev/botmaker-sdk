@@ -16,6 +16,8 @@ import com.botmaker.sdk.api.capture.Place;
 import com.botmaker.sdk.api.signin.Account;
 import com.botmaker.sdk.plugin.emulator.KeptRow;
 import com.botmaker.shared.emulator.reference.KeptDevice;
+import com.botmaker.shared.emulator.reference.PcSettings;
+import com.botmaker.shared.emulator.reference.PcSettings.WindowScale;
 import com.botmaker.shared.emulator.reference.ReferenceDevice;
 import com.botmaker.shared.emulator.reference.ReferenceDevice.Gpu;
 import com.botmaker.shared.emulator.reference.ReferenceDevices;
@@ -23,6 +25,7 @@ import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Proxy;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -77,6 +80,26 @@ class SetupToolsTest {
         String avd = ReferenceDevices.ANDROID_34_V1.recipe().drawnBy(Gpu.HOST).avdName();
         AgentReply running = KeptTools.make(avd, recipe -> true, recipe -> 2, never);
         assertTrue(running.isRefused() && text(running).contains("at rest"), text(running));
+    }
+
+    /** reference_copies says the count, refuses one out of bounds, and keeps a new one with the other settings. */
+    @Test
+    void referenceCopiesSaysAndSetsTheCount() {
+        PcSettings two = new PcSettings(0, 0, WindowScale.P75, false, 2);
+        List<PcSettings> written = new ArrayList<>();
+        Function<PcSettings, Optional<String>> write = settings -> {
+            written.add(settings);
+            return Optional.empty();
+        };
+        AgentReply said = KeptTools.copies(null, () -> Optional.of(two), write);
+        assertTrue(!said.isRefused() && text(said).startsWith("2 copies"), text(said));
+        AgentReply nine = KeptTools.copies(PcSettings.MAX_COPIES + 1, () -> Optional.of(two), write);
+        assertTrue(nine.isRefused(), text(nine));
+        AgentReply three = KeptTools.copies(3, () -> Optional.of(two), write);
+        assertTrue(!three.isRefused() && text(three).contains("is 3 now"), text(three));
+        assertEquals(List.of(new PcSettings(0, 0, WindowScale.P75, false, 3)), written);
+        AgentReply unread = KeptTools.copies(3, Optional::empty, write);
+        assertTrue(unread.isRefused(), text(unread));
     }
 
     /** Each reference with kept devices heads its rows; an address is masked. */

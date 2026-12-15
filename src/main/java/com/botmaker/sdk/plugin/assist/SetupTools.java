@@ -40,6 +40,7 @@ import com.botmaker.shared.emulator.EmulatorInstance;
 import com.botmaker.shared.emulator.EmulatorInstanceScanner;
 import com.botmaker.shared.emulator.EmulatorLiveness;
 import com.botmaker.shared.emulator.Platforms.PlatformStatus;
+import com.botmaker.shared.emulator.reference.PcSettings;
 import com.botmaker.shared.emulator.reference.ReferenceDevice;
 import com.botmaker.shared.launch.AndroidInstall;
 import com.botmaker.shared.launch.GameInstall;
@@ -219,6 +220,12 @@ final class SetupTools {
             implements Step {
     }
 
+    @Describe("how many read-only copies of each reference device may run at once, each one more place a run is "
+            + "dealt (the Reference devices tab's Copies at once); without copies, says the count")
+    record ReferenceCopies(@Describe(value = "the new count, 1 to " + PcSettings.MAX_COPIES, optional = true)
+                           Integer copies) implements Step {
+    }
+
     @Describe("only when the user asks: a browser window to sign in to the Google account Play downloads with; "
             + "google_status says how it went; no answer carries password or token")
     record GoogleSignIn() implements Step {
@@ -321,6 +328,7 @@ final class SetupTools {
             case RebuildSetupLayer ignored -> rebuildSetupLayer(context);
             case KeptDevices ignored -> KeptTools.list(context);
             case NewKeptDevice kept -> KeptTools.make(kept.reference(), context);
+            case ReferenceCopies copies -> KeptTools.copies(copies.copies(), context);
             case GoogleSignIn ignored -> AgentReply.text(GoogleSignIns.SHARED.start());
             case GoogleStatus ignored -> AgentReply.text(GoogleSignIns.SHARED.status());
             case GoogleSignOut ignored -> AgentReply.text(GoogleSignIns.SHARED.signOut());
