@@ -3,6 +3,7 @@
 
 package com.botmaker.sdk.internal.observe;
 
+import com.botmaker.sdk.api.geometry.Point;
 import com.botmaker.sdk.api.geometry.Rect;
 import com.botmaker.sdk.api.vision.MatchResult;
 import com.botmaker.sdk.internal.screens.ScreenStep;
@@ -36,6 +37,21 @@ public final class IpcObserver implements BotObserver {
     /** Removes the observer, if one is registered. */
     public static void uninstall() {
         Bots.removeObserver(INSTALLED.getAndSet(null));
+    }
+
+    /**
+     * A screen map's walk found a picture at {@code rect}, in {@code surface}'s pixels: told as a match is, so the live
+     * view boxes it. The walk matches on a frame it holds, which {@code ImageFinder}'s probes tell no one about.
+     */
+    public static void found(Surface surface, Rect rect, double confidence) {
+        if (INSTALLED.get() == null || rect == null) return;
+        INSTALLED.get().send(new RunEvent.Match(target(surface), null, rect(rect), confidence, true, botLine()));
+    }
+
+    /** A screen map's walk pressed {@code point}, in {@code surface}'s pixels: told as a click is. */
+    public static void pressed(Surface surface, Point point) {
+        if (INSTALLED.get() == null || point == null) return;
+        INSTALLED.get().send(new RunEvent.Click(target(surface), point.x(), point.y(), ClickEvent.LEFT, botLine()));
     }
 
     @Override

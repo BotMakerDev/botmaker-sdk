@@ -37,6 +37,8 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ### Fixed
 
+- 🔭 Explore boxes what a screen map's run finds and rings where it presses: the walk matched on a frame it held and
+  tapped through its source, and neither was told to the run's watchers, so the live frame showed no mark at all.
 - A button whose looks score alike is told by colour: a match scores shapes, not brightness, so Google's greyed "Tap
   Yes" row scored 0.99 on the row shown normal, and a run skipped the way as greyed. Of looks within the tie, the one
   whose cut is nearest the shown pixels is taken.

@@ -25,6 +25,8 @@ import com.botmaker.sdk.internal.capture.StillSource;
 import com.botmaker.sdk.internal.emulator.AndroidKeys;
 import com.botmaker.sdk.internal.emulator.EmulatorSource;
 import com.botmaker.sdk.internal.emulator.ReadableSource;
+import com.botmaker.sdk.internal.observe.IpcObserver;
+import com.botmaker.sdk.internal.observe.Surface;
 import com.botmaker.sdk.api.geometry.Size;
 import com.botmaker.sdk.internal.trace.Say;
 import com.botmaker.sdk.internal.trace.Trace;
@@ -135,7 +137,22 @@ public final class RunReach implements Reach {
         List<Optional<Found>> found = new ArrayList<>(ImageFinder.bestMatches(pictures, new StillSource(frame)).stream()
                 .map(best -> scored(best, needs)).toList());
         modelFirst(pictures, frame, found, false);
+        told(found);
         return found.stream().map(at -> at.map(Found::place)).toList();
+    }
+
+    /**
+     * Tells the run's watchers where each picture was found, as {@code ImageFinder}'s finds are told: in the source's
+     * pixels, offset by its origin. The walk matches on a frame it holds, which no probe tells anyone about.
+     */
+    private static void told(List<Optional<Found>> found) {
+        CaptureSource source = Source.current();
+        Surface surface = source == null ? Surface.ofScreen() : Surface.of(source.base());
+        Point origin = source == null ? new Point(0, 0) : source.origin();
+        for (Optional<Found> at : found) {
+            at.ifPresent(f -> IpcObserver.found(surface, new Rect(f.place().x() + origin.x(),
+                    f.place().y() + origin.y(), f.place().width(), f.place().height()), f.score()));
+        }
     }
 
     private static Optional<Found> scored(MatchResult best, double needs) {
@@ -419,6 +436,7 @@ public final class RunReach implements Reach {
         }
         rescaled(pictures, frame, found, needs);
         modelFirst(pictures, frame, found, false);
+        told(found);
         return found;
     }
 
@@ -478,6 +496,7 @@ public final class RunReach implements Reach {
         List<Optional<Found>> found = new ArrayList<>(ImageFinder.bestMatchesNear(pictures, MARKER_MARGIN,
                 new StillSource(frame)).stream().map(best -> scored(best, needs)).toList());
         modelFirst(pictures, frame, found, true);
+        told(found);
         return found.stream().map(at -> at.map(Found::place)).toList();
     }
 
@@ -577,6 +596,8 @@ public final class RunReach implements Reach {
         // Stamped when let go: a hold's press shows after it as a click's does.
         try {
             pressAs(source, emulator, at, gesture, hold);
+            // Told as ImageClicker tells its clicks: the live view rings where the walk pressed.
+            if (gesture != Gesture.HOVER) IpcObserver.pressed(Surface.ofScreen(), onScreen(source, at));
         } finally {
             ShadeFit.moved(new ShadeFit.Pointer(at, nowMs(), gesture != Gesture.HOVER, !emulator));
         }

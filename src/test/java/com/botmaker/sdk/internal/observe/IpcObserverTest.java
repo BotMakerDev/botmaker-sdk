@@ -92,6 +92,21 @@ class IpcObserverTest {
         assertEquals("Nested Game", swipe.target().title());
     }
 
+    /** A screen map's walk finds on a frame it holds and presses through its source: both reach the live view. */
+    @Test
+    void aWalksFindAndPressAreSent() throws Exception {
+        IpcObserver.found(Surface.ofScreen(), new Rect(40, 60, 200, 80), 0.93);
+        IpcObserver.pressed(Surface.ofScreen(), new Point(140, 100));
+
+        RunEvent.Match match = assertInstanceOf(RunEvent.Match.class, read(0));
+        assertTrue(match.found());
+        assertEquals(new RunEvent.Rect(40, 60, 200, 80), match.rect());
+        assertEquals(0.93, match.confidence(), 1e-9);
+        RunEvent.Click click = assertInstanceOf(RunEvent.Click.class, read(1));
+        assertEquals(140, click.x());
+        assertEquals(100, click.y());
+    }
+
     @Test
     void aStepRoundTrips() throws Exception {
         new IpcObserver().onScreen("HOME", "Home");
