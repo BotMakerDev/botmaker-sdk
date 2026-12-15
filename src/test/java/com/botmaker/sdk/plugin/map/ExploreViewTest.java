@@ -6,6 +6,11 @@ package com.botmaker.sdk.plugin.map;
 import com.botmaker.plugin.api.Dialogs;
 import com.botmaker.plugin.api.History;
 import com.botmaker.plugin.api.Runs;
+import com.botmaker.plugin.api.run.RunWatcher;
+import com.botmaker.plugin.api.run.ViewedRun;
+import com.botmaker.sdk.internal.observe.RunEvent;
+import com.botmaker.sdk.internal.observe.RunFrames;
+import javafx.scene.control.Button;
 import com.botmaker.plugin.api.StudioServices;
 import com.botmaker.plugin.api.Theme;
 import com.botmaker.plugin.api.run.RunArguments;
@@ -75,6 +80,11 @@ class ExploreViewTest extends ApplicationTest {
     /** The process the fake host runs; none known by default. */
     private OptionalLong pid = OptionalLong.empty();
     private Journal journal;
+    /** The bot's live runs the fake host lists, oldest first; and the watches open now, by run. */
+    private volatile List<ViewedRun> goingRuns = List.of();
+    private final Map<String, RunWatcher> watchers = new java.util.concurrent.ConcurrentHashMap<>();
+    /** The view's clock, in milliseconds. */
+    private volatile long clock = 10_000;
     private ExploreView view;
     private Stage stage;
 
@@ -87,10 +97,105 @@ class ExploreViewTest extends ApplicationTest {
     void build() {
         journal = new Journal(folder.resolve("explore"));
         interact(() -> {
-            view = new ExploreView(services(), () -> ScreenGraph.of(Map.of()), () -> Optional.of(journal), () -> 10_000);
+            view = new ExploreView(services(), () -> ScreenGraph.of(Map.of()), () -> Optional.of(journal), () -> clock);
             stage.setScene(new Scene((Region) view.node(), 900, 600));
             stage.show();
         });
+    }
+
+    /**
+     * Two live runs: a chip each, the newest watched; its frame shows once it told its device, a pick moves the watch,
+     * and a hidden view watches nothing.
+     */
+    @Test
+    void liveRunsAreChipsAndTheShownOneIsWatched() {
+        List<ViewedRun> two = List.of(new ViewedRun("r-1", "GoogleSignIn"), new ViewedRun("r-2", "GoogleSignIn"));
+        goingRuns = two;
+        interact(() -> view.going(two));
+        WaitForAsyncUtils.waitForFxEvents();
+
+        assertEquals(List.of("r-2"), List.copyOf(watchers.keySet()));
+        assertEquals("r-2", view.watchedRun());
+        RunWatcher watcher = watchers.get("r-2");
+        watcher.frame(new BufferedImage(54, 120, BufferedImage.TYPE_INT_RGB));
+        WaitForAsyncUtils.waitForFxEvents();
+        assertEquals(0, view.runTab().frameScale(), 0, "no frame before the run told its device");
+
+        watcher.telemetry(RunFrames.encode(new RunEvent.Device("Pixel 10 copy 2")));
+        watcher.frame(new BufferedImage(54, 120, BufferedImage.TYPE_INT_RGB));
+        WaitForAsyncUtils.waitForFxEvents();
+        interact(() -> stage.getScene().getRoot().layout());
+        assertTrue(view.runTab().frameScale() > 0);
+        assertEquals(List.of(RunChips.DEVICE_NOT_KNOWN, "Pixel 10 copy 2*"), view.runChipTexts());
+
+        Button first = (Button) lookup(".explore-run-chip").queryAll().iterator().next();
+        interact(first::fire);
+        assertEquals(List.of("r-1"), List.copyOf(watchers.keySet()));
+
+        interact(() -> stage.getScene().setRoot(new javafx.scene.layout.Pane()));
+        assertTrue(watchers.isEmpty(), "hidden: nothing watched");
+        assertEquals(null, view.watchedRun());
+    }
+
+    /** The shown run ends: its note and frame stay a moment, and a late frame of it is never drawn as another's. */
+    @Test
+    void endedRunIsHeldAndItsLateFrameDropped() {
+        List<ViewedRun> two = List.of(new ViewedRun("r-1", "GoogleSignIn"), new ViewedRun("r-2", "GoogleSignIn"));
+        goingRuns = two;
+        interact(() -> view.going(two));
+        WaitForAsyncUtils.waitForFxEvents();
+        RunWatcher old = watchers.get("r-2");
+        old.telemetry(RunFrames.encode(new RunEvent.Device("copy 2")));
+        WaitForAsyncUtils.waitForFxEvents();
+
+        goingRuns = List.of(two.getFirst());
+        old.ended();
+        WaitForAsyncUtils.waitForFxEvents();
+        sleep(300);
+        WaitForAsyncUtils.waitForFxEvents();
+
+        assertEquals("r-1", view.watchedRun(), "follows the newest run left");
+        watchers.get("r-1").telemetry(RunFrames.encode(new RunEvent.Device("copy 1")));
+        WaitForAsyncUtils.waitForFxEvents();
+        old.frame(new BufferedImage(54, 120, BufferedImage.TYPE_INT_RGB));
+        WaitForAsyncUtils.waitForFxEvents();
+        interact(() -> stage.getScene().getRoot().layout());
+        assertEquals(0, view.runTab().frameScale(), 0, "r-2's late frame is not r-1's");
+    }
+
+    /** The only run ends: the note says so while its frame is held. */
+    @Test
+    void lastRunEndedSaysSo() {
+        List<ViewedRun> one = List.of(new ViewedRun("r-1", "GoogleSignIn"));
+        goingRuns = one;
+        interact(() -> view.going(one));
+        WaitForAsyncUtils.waitForFxEvents();
+
+        goingRuns = List.of();
+        watchers.get("r-1").ended();
+        WaitForAsyncUtils.waitForFxEvents();
+        sleep(300);
+        WaitForAsyncUtils.waitForFxEvents();
+
+        assertEquals(null, view.watchedRun());
+        assertEquals("This run ended; the frame stays as last seen.", view.runTab().noteText());
+    }
+
+    /** A run that never tells its device still shows, once it had time to. */
+    @Test
+    void silentRunShowsAfterTheWait() {
+        List<ViewedRun> one = List.of(new ViewedRun("r-1", "GoogleSignIn"));
+        goingRuns = one;
+        interact(() -> view.going(one));
+        WaitForAsyncUtils.waitForFxEvents();
+
+        clock += ExploreView.DEVICE_WAIT_MILLIS;
+        watchers.get("r-1").frame(new BufferedImage(54, 120, BufferedImage.TYPE_INT_RGB));
+        WaitForAsyncUtils.waitForFxEvents();
+        interact(() -> stage.getScene().getRoot().layout());
+
+        assertTrue(view.runTab().frameScale() > 0);
+        assertTrue(view.runTab().noteText().startsWith("This run told no device"), view.runTab().noteText());
     }
 
     @Test
@@ -454,6 +559,23 @@ class ExploreViewTest extends ApplicationTest {
             public AutoCloseable onTelemetry(Consumer<byte[]> listener) {
                 return () -> {
                 };
+            }
+
+            @Override
+            public List<ViewedRun> going() {
+                return goingRuns;
+            }
+
+            @Override
+            public AutoCloseable onGoing(Runnable changed) {
+                return () -> {
+                };
+            }
+
+            @Override
+            public AutoCloseable watch(String runId, RunWatcher watcher) {
+                watchers.put(runId, watcher);
+                return () -> watchers.remove(runId);
             }
         };
         return new StudioServices() {

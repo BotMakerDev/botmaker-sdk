@@ -186,6 +186,8 @@ public final class TelemetrySerializer {
                     "a step is not an event the pilot draws: " + s.activity());
             case RunEvent.WindowDoubt _, RunEvent.WindowSettled _ -> throw new IllegalArgumentException(
                     "a question about the game's window is not an event the pilot draws");
+            case RunEvent.Device _ -> throw new IllegalArgumentException(
+                    "the device a run plays on is not an event the pilot draws");
         };
     }
 

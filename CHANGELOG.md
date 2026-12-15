@@ -21,6 +21,10 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ### Added
 
+- 🔭 Explore ▸ Run shows the bot's live runs: a chip per run, naming the device it plays on and the screen it last
+  reached. The newest is shown until you pick one, and a picked run stays until it ends. Its game plays live in the
+  frame, with a box where it found a picture and a ring where it clicked, each fading out. Several runs at once each
+  show their own device: a run tells which one it plays on once it picks it.
 - The assistant's `setup reference_copies` says how many read-only copies of each reference device may run at once,
   and sets it (1 to 8), as the Reference devices tab's *Copies at once* does: each copy is one more place a run is
   dealt, so two runs at once no longer need the tab.

@@ -29,6 +29,15 @@ class RunFramesTest {
         assertEquals(settled, RunFrames.decode(RunFrames.encode(settled)));
     }
 
+    /** The device a run plays on reads back whole, and is drawn nowhere. */
+    @Test
+    void theDeviceReadsBackWhole() throws Exception {
+        RunEvent.Device device = new RunEvent.Device(" Pixel 10 copy 2 ");
+        assertEquals(new RunEvent.Device("Pixel 10 copy 2"), RunFrames.decode(RunFrames.encode(device)));
+        assertEquals(new RunEvent.Device(""), RunFrames.decode(RunFrames.encode(new RunEvent.Device(null))));
+        assertFalse(device.drawn());
+    }
+
     /** Neither is drawn on the screen: the overlay and the pilot skip them. */
     @Test
     void neitherIsDrawn() {

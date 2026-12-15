@@ -94,6 +94,24 @@ class SdkRunViewTest {
         assertTrue(view.target().isPresent() && !(view.target().get() instanceof ViewTarget.Emulator));
     }
 
+    /** One of several runs tells the device it plays on: its view shows it, and the host is told once per change. */
+    @Test
+    void theDeviceARunTellsIsItsTarget() {
+        SdkRunView view = new SdkRunView(() -> CaptureSource.desktop(), new SdkRunView.Probes(
+                w -> Optional.empty(), name -> Optional.of("serial-of-" + name)));
+        int[] changed = {0};
+        view.start(null, new ViewedRun("run-2", "Sign in",
+                java.util.Map.of(InstalledGame.CAPTURE_EMULATOR, "Pixel 10")), () -> changed[0]++);
+
+        view.telemetry(RunFrames.encode(new RunEvent.Device("Pixel 10 copy 2")));
+        view.telemetry(RunFrames.encode(new RunEvent.Device("Pixel 10 copy 2")));
+        view.telemetry(RunFrames.encode(new RunEvent.Click(RunEvent.NO_SURFACE, 1, 2, 1)));
+        view.telemetry(new byte[]{9, 9});
+
+        assertEquals(Optional.of(new ViewTarget.Emulator("serial-of-Pixel 10 copy 2")), view.target());
+        assertEquals(1, changed[0]);
+    }
+
     @Test
     void aSourceNobodyPickedShowsNothing() {
         SdkRunView view = of(null, NOTHING_OPEN);

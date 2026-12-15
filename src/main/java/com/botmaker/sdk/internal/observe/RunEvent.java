@@ -13,7 +13,7 @@ import java.util.List;
  */
 public sealed interface RunEvent
         permits RunEvent.Match, RunEvent.Click, RunEvent.Region, RunEvent.Swipe, RunEvent.Step, RunEvent.WindowDoubt,
-                RunEvent.WindowSettled {
+                RunEvent.WindowSettled, RunEvent.Device {
 
     /** The whole screen: an event about no window. */
     Target NO_SURFACE = new Target(null, 0, 0, 0, 0);
@@ -133,6 +133,34 @@ public sealed interface RunEvent
             title = title == null ? "" : title;
             identity = identity == null ? "" : identity;
             bounds = bounds == null ? NO_SURFACE : bounds;
+        }
+    }
+
+    /**
+     * The device the run plays on, told once its capture is decided and again every few seconds while it goes, so a
+     * view that joins late learns it too (2026-12-15, the user's call "Run tells it"): the emulator instance's name, or
+     * {@code ""} when the run reads what the project's capture settings name. A view of a run started with several
+     * others shows that device; drawn nowhere.
+     */
+    record Device(String instance) implements RunEvent {
+
+        public Device {
+            instance = instance == null ? "" : instance.strip();
+        }
+
+        @Override
+        public Target target() {
+            return NO_SURFACE;
+        }
+
+        @Override
+        public int line() {
+            return -1;
+        }
+
+        @Override
+        public boolean drawn() {
+            return false;
         }
     }
 

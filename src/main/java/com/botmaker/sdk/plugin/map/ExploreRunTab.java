@@ -7,11 +7,18 @@ import com.botmaker.sdk.api.geometry.Rect;
 import com.botmaker.sdk.internal.explore.Agent;
 import com.botmaker.sdk.internal.explore.JournalView;
 import com.botmaker.sdk.internal.explore.Stop;
+import com.botmaker.sdk.plugin.run.RunMarks;
 import com.botmaker.sdk.plugin.run.SdkRuns;
+import javafx.css.PseudoClass;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
+import javafx.scene.control.Button;
 import javafx.scene.control.Label;
+import javafx.scene.control.Tooltip;
+import javafx.scene.layout.FlowPane;
+import javafx.scene.shape.Circle;
+import javafx.scene.shape.Rectangle;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
 import javafx.scene.control.SplitPane;
@@ -26,6 +33,7 @@ import javafx.scene.layout.VBox;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Consumer;
 
 /**
  * The Explore page's Run tab (plan 2026-11-24-explore-drive-fixes, phase 4): on the left the game's frame, fitted whole
@@ -34,7 +42,15 @@ import java.util.Optional;
  */
 final class ExploreRunTab {
 
+    private static final PseudoClass SHOWN = PseudoClass.getPseudoClass("shown");
+    /** The ring a click leaves, in view pixels. */
+    private static final double CLICK_RADIUS = 10;
+
     private final FramePane frame = new FramePane();
+    /** One chip per live run of the bot; hidden while none goes. */
+    private final FlowPane runChips = new FlowPane(6, 4);
+    /** Why the live frame shows nothing, or that its run ended; hidden while it shows. */
+    private final Label liveNote = new Label();
     private final Label screenName = new Label();
     private final VBox facts = new VBox(2);
     private final Label pinnedStop = new Label();
@@ -48,7 +64,11 @@ final class ExploreRunTab {
         this.thumbnails = thumbnails;
         screenName.getStyleClass().add("explore-screen");
         VBox.setVgrow(frame, Priority.ALWAYS);
-        VBox now = new VBox(6, frame, screenName, facts);
+        liveNote.getStyleClass().add("explore-live-note");
+        liveNote.setWrapText(true);
+        note("");
+        chips(List.of(), id -> { });
+        VBox now = new VBox(6, runChips, frame, liveNote, screenName, facts);
         now.setPadding(new Insets(8));
         now.setMinWidth(0);
 
@@ -83,6 +103,46 @@ final class ExploreRunTab {
     /** Draws {@code image}, with {@code areas} (in its pixels) over it. */
     void frame(Image image, Map<String, Rect> areas) {
         frame.show(image, areas);
+    }
+
+    /** The live runs' chips, {@code pick} told the run id of the one clicked; none hides the row. */
+    void chips(List<RunChips.Chip> chips, Consumer<String> pick) {
+        runChips.setVisible(!chips.isEmpty());
+        runChips.setManaged(!chips.isEmpty());
+        List<String> texts = chips.stream().map(c -> c.text() + (c.shown() ? "*" : "")).toList();
+        if (texts.equals(chipTexts())) return;
+        runChips.getChildren().setAll(chips.stream().map(chip -> {
+            Button button = new Button(chip.text());
+            button.getStyleClass().setAll("explore-run-chip");
+            button.pseudoClassStateChanged(SHOWN, chip.shown());
+            button.setTooltip(new Tooltip("Run " + chip.runId() + ": shows its game live, with what it finds and clicks."));
+            button.setOnAction(e -> pick.accept(chip.runId()));
+            return (Node) button;
+        }).toList());
+    }
+
+    /** The live runs' chips as shown, their texts; the shown one ends in {@code *}. */
+    List<String> chipTexts() {
+        return runChips.getChildren().stream()
+                .map(n -> ((Button) n).getText() + (n.getPseudoClassStates().contains(SHOWN) ? "*" : "")).toList();
+    }
+
+    /** Why the live frame shows nothing, or that its run ended; empty hides it. */
+    void note(String text) {
+        boolean any = text != null && !text.isEmpty();
+        liveNote.setText(any ? text : "");
+        liveNote.setVisible(any);
+        liveNote.setManaged(any);
+    }
+
+    /** The note shown under the frame, or empty. */
+    String noteText() {
+        return liveNote.isVisible() ? liveNote.getText() : "";
+    }
+
+    /** The watched run's marks, in the frame's pixels, drawn over it. */
+    void marks(List<RunBoxes.Box> boxes) {
+        frame.marks(boxes);
     }
 
     /** The areas drawn over the frame, which stays as last seen. */
@@ -136,6 +196,9 @@ final class ExploreRunTab {
 
         private final ImageView image = new ImageView();
         private final Pane boxes = new Pane();
+        /** The watched run's marks, redrawn whenever they are set: they fade, so each set differs. */
+        private final Pane marks = new Pane();
+        private List<RunBoxes.Box> marked = List.of();
         private Map<String, Rect> areas = Map.of();
         private double scale;
         /** The areas and scale they were last drawn for, so a layout pass draws them again only when one moved. */
@@ -147,8 +210,10 @@ final class ExploreRunTab {
             image.setSmooth(true);
             boxes.setMouseTransparent(true);
             boxes.setManaged(false);
+            marks.setMouseTransparent(true);
+            marks.setManaged(false);
             image.setManaged(false);
-            getChildren().addAll(image, boxes);
+            getChildren().addAll(image, boxes, marks);
             setMinSize(0, 0);
         }
 
@@ -156,6 +221,40 @@ final class ExploreRunTab {
             image.setImage(frame);
             this.areas = areas;
             requestLayout();
+        }
+
+        void marks(List<RunBoxes.Box> boxes) {
+            if (boxes.isEmpty() && marked.isEmpty()) return;
+            marked = boxes;
+            drawMarks();
+        }
+
+        private void drawMarks() {
+            marks.getChildren().clear();
+            if (scale == 0) return;
+            marks.relocate(0, 0);
+            for (RunBoxes.Box box : marked) {
+                if (box.kind() == RunMarks.Kind.CLICK) {
+                    Circle ring = new Circle(box.x() * scale, box.y() * scale, CLICK_RADIUS);
+                    ring.getStyleClass().add("explore-live-click");
+                    ring.setOpacity(box.opacity());
+                    marks.getChildren().add(ring);
+                    continue;
+                }
+                Rectangle found = new Rectangle(box.x() * scale, box.y() * scale, box.width() * scale,
+                        box.height() * scale);
+                found.getStyleClass().add("explore-live-found");
+                found.setOpacity(box.opacity());
+                Label label = new Label(box.label());
+                label.getStyleClass().add("explore-live-found-label");
+                label.setManaged(false);
+                label.setOpacity(box.opacity());
+                marks.getChildren().addAll(found, label);
+                label.applyCss();
+                label.autosize();
+                double above = box.y() * scale - label.getHeight();
+                label.relocate(box.x() * scale, above >= 0 ? above : (box.y() + box.height()) * scale);
+            }
         }
 
         @Override
@@ -175,6 +274,7 @@ final class ExploreRunTab {
             if (scale == 0) {
                 image.setVisible(false);
                 boxes.getChildren().clear();
+                marks.getChildren().clear();
                 drawnScale = -1;
                 return;
             }
@@ -186,6 +286,7 @@ final class ExploreRunTab {
             if (scale != drawnScale || !areas.equals(drawnAreas)) {
                 boxes.getChildren().clear();
                 FrameBoxes.areas(boxes, areas, scale);
+                drawMarks();
                 drawnScale = scale;
                 drawnAreas = areas;
             }

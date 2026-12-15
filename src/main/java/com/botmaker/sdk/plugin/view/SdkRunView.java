@@ -54,6 +54,10 @@ final class SdkRunView implements RunView {
     private final Probes probes;
     private volatile Supplier<CaptureSource> source = () -> null;
     private volatile StudioServices services;
+    /** Told when the target moves: the host captures again from the next frame. */
+    private volatile Runnable changed = () -> { };
+    /** The device the run last told it plays on ({@link RunEvent.Device}), or null before it told any. */
+    private volatile RunEvent.Device told;
 
     SdkRunView(Probes probes) {
         this.probes = probes;
@@ -68,7 +72,33 @@ final class SdkRunView implements RunView {
     @Override
     public void start(StudioServices services, Runnable changed) {
         this.services = services;
+        this.changed = changed == null ? () -> { } : changed;
         source = () -> CaptureValue.shown(services);
+    }
+
+    /**
+     * The device the run tells it plays on (2026-12-15, the user's call "Run tells it"): one of several runs plays on
+     * its own copy, which the project's capture settings do not name. An empty name is the project's capture again.
+     */
+    @Override
+    public void telemetry(byte[] frame) {
+        if (frame == null || frame.length == 0) return;
+        RunEvent event;
+        try {
+            event = RunFrames.decode(frame);
+        } catch (RunFrames.Unreadable unreadable) {
+            return;
+        }
+        if (!(event instanceof RunEvent.Device device) || device.equals(told)) return;
+        told = device;
+        StudioServices open = services;
+        if (!device.instance().isEmpty()) {
+            CaptureSource emulator = CaptureSource.emulator(device.instance());
+            source = () -> emulator;
+        } else if (open != null) {
+            source = () -> CaptureValue.shown(open);
+        }
+        changed.run();
     }
 
     /**
@@ -98,6 +128,7 @@ final class SdkRunView implements RunView {
         String instance = run.properties().get(InstalledGame.CAPTURE_EMULATOR);
         if (instance != null && !instance.isBlank()) {
             CaptureSource device = CaptureSource.emulator(instance.strip());
+            this.changed = changed == null ? () -> { } : changed;
             source = () -> device;
             return;
         }

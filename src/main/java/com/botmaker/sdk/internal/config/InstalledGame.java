@@ -22,6 +22,7 @@ import com.botmaker.sdk.internal.emulator.EmulatorSource;
 import com.botmaker.sdk.internal.emulator.Emulators;
 import com.botmaker.sdk.internal.emulator.GameVersions;
 import com.botmaker.sdk.internal.emulator.LayerWatch;
+import com.botmaker.sdk.internal.observe.DeviceTold;
 import com.botmaker.sdk.internal.trace.Say;
 import com.botmaker.shared.launch.LaunchKind;
 import com.botmaker.shared.launch.LaunchSpec;
@@ -100,6 +101,8 @@ public final class InstalledGame {
                     && fixed.playsOn() != null ? fixed.playsOn() : on;
             GameVersions.playsOn(device);
             LayerWatch.playsOn(device);
+            // A view of this run shows that device: one of several runs plays on its own copy.
+            DeviceTold.playsOn(on);
         }
         // Before the first click: an instance another run plays is refused here, not fought over.
         PlaceClaims.toClaim(inputs, decision).ifPresent(instance -> PlaceClaims.claim(instance, RunLocks::take));

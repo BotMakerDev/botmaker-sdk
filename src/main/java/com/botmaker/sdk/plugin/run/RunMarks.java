@@ -15,20 +15,20 @@ import java.util.List;
  * each fading out over {@link #FADE_MILLIS}. Both are in absolute screen pixels on the wire, which is the
  * layer's own space, so nothing is offset here. Not thread-safe: the JavaFX thread only.
  */
-final class RunMarks {
+public final class RunMarks {
 
     /** How long a mark stays, fading from opaque to gone. */
-    static final long FADE_MILLIS = 1500;
+    public static final long FADE_MILLIS = 1500;
     /** The most marks kept at once: a bot clicking in a tight loop must not grow this without bound. */
     static final int MAX_MARKS = 64;
 
-    enum Kind { FOUND, CLICK }
+    public enum Kind { FOUND, CLICK }
 
     /**
      * One mark at {@code now}: which one ({@code id}, the same for as long as it shows, so a drawer keeps one
      * node per mark), where, how opaque, and the label a found box carries.
      */
-    record Mark(long id, Kind kind, int x, int y, int width, int height, double opacity, String label) {}
+    public record Mark(long id, Kind kind, int x, int y, int width, int height, double opacity, String label) {}
 
     private record Placed(long id, Kind kind, int x, int y, int width, int height, String label, long at) {}
 
@@ -36,7 +36,7 @@ final class RunMarks {
     private long nextId;
 
     /** Adds the mark {@code event} leaves, if it leaves one. */
-    void add(RunEvent event, long now) {
+    public void add(RunEvent event, long now) {
         switch (event) {
             case RunEvent.Match m when m.found() && m.rect() != null -> placed.addLast(new Placed(nextId++,
                     Kind.FOUND, m.rect().x(), m.rect().y(), m.rect().width(), m.rect().height(),
@@ -49,7 +49,7 @@ final class RunMarks {
     }
 
     /** The marks still showing at {@code now}, oldest first; the ones that have faded out are dropped. */
-    List<Mark> at(long now) {
+    public List<Mark> at(long now) {
         placed.removeIf(p -> now - p.at() >= FADE_MILLIS);
         List<Mark> marks = new ArrayList<>(placed.size());
         for (Placed p : placed) {

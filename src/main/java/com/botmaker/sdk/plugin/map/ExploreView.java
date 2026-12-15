@@ -5,6 +5,8 @@ package com.botmaker.sdk.plugin.map;
 
 import com.botmaker.plugin.api.StudioServices;
 import com.botmaker.plugin.api.run.RunEntry;
+import com.botmaker.plugin.api.run.RunWatcher;
+import com.botmaker.plugin.api.run.ViewedRun;
 import com.botmaker.plugin.api.source.RunParameter;
 import com.botmaker.sdk.api.geometry.Rect;
 import com.botmaker.sdk.api.screens.Readout;
@@ -12,6 +14,8 @@ import com.botmaker.sdk.internal.explore.Agent;
 import com.botmaker.sdk.internal.explore.AgentSummary;
 import com.botmaker.sdk.internal.explore.Journal;
 import com.botmaker.sdk.internal.explore.JournalView;
+import com.botmaker.sdk.internal.observe.RunEvent;
+import com.botmaker.sdk.internal.observe.RunFrames;
 import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
 import com.botmaker.sdk.plugin.assist.Coordinator;
@@ -55,6 +59,8 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import java.util.function.LongSupplier;
 import java.util.function.Supplier;
@@ -133,6 +139,39 @@ final class ExploreView {
     /** The journal as last read, with its files' sizes and times then; the reading thread's, one at a time. */
     private volatile Read lastRead = new Read("", last);
 
+    /** How often the watched run's marks are drawn again, as they fade. */
+    private static final Duration MARKS_TICK = Duration.millis(100);
+    /** How long a watched run may go without telling its device before its frames show all the same. */
+    static final long DEVICE_WAIT_MILLIS = 6_000;
+    /** How long an ended run's last frame stays, with its note, before the view goes on. */
+    static final long ENDED_HOLD_MILLIS = 5_000;
+
+    /** A frame of the watched run, with the run it is of. */
+    private record Shot(String runId, BufferedImage image) {}
+
+    /** The bot's live runs and which one shows (plan 2026-12-15-explore-live-runs, phase 5). FX thread only. */
+    private final RunChips runChips = new RunChips();
+    /** The shown run's marks. FX thread only. */
+    private final RunBoxes runBoxes = new RunBoxes();
+    private final Timeline marksTicker = new Timeline(new KeyFrame(MARKS_TICK, e -> drawMarks()));
+    /** The host's word that the going runs changed, held while the view is shown; null otherwise. */
+    private AutoCloseable goingHeard;
+    /** The watch of the run shown, and its id; null while none is watched. */
+    private AutoCloseable watch;
+    private String watched;
+    /** Whether an explore run went when the watch was last decided: one that starts or ends decides it again. */
+    private boolean exploreWatched;
+    /** The shown run's latest frame, not drawn yet; the host's thread sets it, the FX thread takes it. */
+    private final AtomicReference<Shot> nextFrame = new AtomicReference<>();
+    /** Counts the reads of the going runs: only the latest is shown. */
+    private final AtomicLong goingReads = new AtomicLong();
+    /** When the run shown now was first watched, and until when an ended run's frame is held. FX thread. */
+    private long watchedSince;
+    private long endedHoldUntil;
+    /** The size of the live frame last drawn, which the marks are scaled onto; 0 before any. */
+    private int liveWidth;
+    private int liveHeight;
+
     /** A read of the journal and the stamp of its files it was made at, kept together. */
     private record Read(String stamp, JournalView view) {}
 
@@ -197,12 +236,15 @@ final class ExploreView {
 
         runState = services.runs().onStateChanged(running -> Platform.runLater(this::buttons));
         ticker.setCycleCount(Timeline.INDEFINITE);
+        marksTicker.setCycleCount(Timeline.INDEFINITE);
         root.sceneProperty().addListener((o, was, is) -> {
             if (is != null && !closed) {
                 ticker.play();
+                hearGoing();
                 tick();
             } else {
                 ticker.stop();
+                stopHearing();
             }
         });
         show(new JournalView(List.of(), List.of(), List.of()));
@@ -225,11 +267,199 @@ final class ExploreView {
     void close() {
         closed = true;
         ticker.stop();
+        stopHearing();
         try {
             runState.close();
         } catch (Exception ignored) {
             // the host has let go of it already
         }
+    }
+
+    /** While shown: the host tells when the bot's live runs change, and the newest (or the picked one) is watched. */
+    private void hearGoing() {
+        if (goingHeard != null || closed) return;
+        goingHeard = services.runs().onGoing(this::readGoing);
+        readGoing();
+    }
+
+    /** Hidden or closed: no watch, no capture (Global Constraints: nothing while Explore is hidden). */
+    private void stopHearing() {
+        quietly(goingHeard);
+        goingHeard = null;
+        goingReads.incrementAndGet();
+        endedHoldUntil = 0;
+        unwatch();
+        runChips.going(List.of());
+        runTab.chips(List.of(), this::pickRun);
+    }
+
+    /** The going runs, read off the FX thread (the host reads its registry), then shown on it. */
+    private void readGoing() {
+        // Only the latest read is shown: an older one finishing last would bring back a run that ended.
+        long read = goingReads.incrementAndGet();
+        Thread.ofVirtual().name("explore-going").start(() -> {
+            List<ViewedRun> runs;
+            try {
+                runs = services.runs().going();
+            } catch (RuntimeException unread) {
+                return;
+            }
+            Platform.runLater(() -> {
+                if (read == goingReads.get()) going(runs);
+            });
+        });
+    }
+
+    /** {@code runs} go now: the chips, and the watch of the run they show. */
+    void going(List<ViewedRun> runs) {
+        if (closed || goingHeard == null) return;
+        if (runChips.going(runs)) rewatch();
+        showChips();
+    }
+
+    /** The user clicked {@code runId}'s chip: it stays shown until it ends. */
+    private void pickRun(String runId) {
+        if (runChips.pick(runId)) rewatch();
+        showChips();
+    }
+
+    private void showChips() {
+        runTab.chips(runChips.chips(), this::pickRun);
+    }
+
+    /** Watches the run the chips show, the one watched before let go; none going: today's frame again. */
+    private void rewatch() {
+        unwatch();
+        String id = runChips.shown().orElse(null);
+        // An explore run draws its frame as before, with its readouts' areas or its website's page.
+        exploreWatched = live(last);
+        if (id == null || exploreWatched) return;
+        endedHoldUntil = 0;
+        watched = id;
+        watchedSince = nowMs.getAsLong();
+        runTab.note("The run's device is not known yet: it tells it within seconds.");
+        marksTicker.play();
+        try {
+            watch = services.runs().watch(id, watcher(id));
+        } catch (RuntimeException refused) {
+            unwatch();
+            runTab.note("This run cannot be watched: " + refused.getMessage());
+        }
+    }
+
+    /** What hears the watch of run {@code id}; its calls come on the host's threads. */
+    private RunWatcher watcher(String id) {
+        return new RunWatcher() {
+            @Override
+            public void telemetry(byte[] frame) {
+                RunEvent event;
+                try {
+                    event = RunFrames.decode(frame);
+                } catch (RunFrames.Unreadable unreadable) {
+                    return;
+                }
+                Platform.runLater(() -> heard(id, event));
+            }
+
+            @Override
+            public void frame(BufferedImage image) {
+                // Only the newest is drawn: a slow FX thread skips frames, never queues them.
+                // The run rides with its image: a late frame of a run let go is never drawn as another's.
+                if (nextFrame.getAndSet(new Shot(id, image)) == null) Platform.runLater(() -> drawFrame());
+            }
+
+            @Override
+            public void unavailable(String reason) {
+                Platform.runLater(() -> {
+                    if (id.equals(watched)) runTab.note(reason);
+                });
+            }
+
+            @Override
+            public void ended() {
+                Platform.runLater(() -> {
+                    if (!id.equals(watched)) return;
+                    // Held a moment, so the user sees it ended, before another run or the device's frame.
+                    endedHoldUntil = nowMs.getAsLong() + ENDED_HOLD_MILLIS;
+                    unwatch();
+                    runTab.note("This run ended; the frame stays as last seen.");
+                    readGoing();
+                });
+            }
+        };
+    }
+
+    /** No watch; the note stays while an ended run's frame is held. */
+    private void unwatch() {
+        quietly(watch);
+        watch = null;
+        watched = null;
+        nextFrame.set(null);
+        runBoxes.clear();
+        runTab.marks(List.of());
+        if (!holdingEnded()) runTab.note("");
+        marksTicker.stop();
+    }
+
+    /** Whether an ended run's last frame is still held: the tick captures nothing meanwhile. */
+    private boolean holdingEnded() {
+        return nowMs.getAsLong() < endedHoldUntil;
+    }
+
+    /** The watched run told {@code event}: its chip, its marks, its screen. */
+    private void heard(String runId, RunEvent event) {
+        if (!runId.equals(watched)) return;
+        boolean knew = runChips.deviceKnown(runId);
+        runChips.told(runId, event);
+        runBoxes.add(event, nowMs.getAsLong());
+        if (!knew && runChips.deviceKnown(runId)) runTab.note("");
+        showChips();
+        if (event instanceof RunEvent.Step) runTab.screen(runChips.screen(runId).orElse(null),
+                factLines(runChips.screen(runId).orElse(null)));
+    }
+
+    /**
+     * Draws the watched run's newest frame, once the run told which device it plays on; a run that tells none (a bot
+     * on an older SDK) is drawn after {@link #DEVICE_WAIT_MILLIS}, as the project's capture shows it.
+     */
+    private void drawFrame() {
+        Shot shot = nextFrame.getAndSet(null);
+        if (shot == null || !shot.runId().equals(watched)) return;
+        if (!runChips.deviceKnown(watched)) {
+            if (nowMs.getAsLong() - watchedSince < DEVICE_WAIT_MILLIS) return;
+            runTab.note("This run told no device: the frame is what the project's capture shows.");
+        }
+        BufferedImage image = shot.image();
+        liveWidth = image.getWidth();
+        liveHeight = image.getHeight();
+        runTab.frame(ScreenCapture.toFxImage(image), Map.of());
+        showing = null;
+        liveScreen = null;
+        drawMarks();
+    }
+
+    private void drawMarks() {
+        if (watched == null || liveWidth == 0) return;
+        runTab.marks(runBoxes.at(nowMs.getAsLong(), liveWidth, liveHeight));
+    }
+
+    private static void quietly(AutoCloseable closeable) {
+        if (closeable == null) return;
+        try {
+            closeable.close();
+        } catch (Exception ignored) {
+            // the host has let go of it already
+        }
+    }
+
+    /** The live runs' chips as shown; the shown one ends in {@code *}. For tests. */
+    List<String> runChipTexts() {
+        return runTab.chipTexts();
+    }
+
+    /** The run watched now, or null. For tests. */
+    String watchedRun() {
+        return watched;
     }
 
     /** A chip's click: the Crew tab, on {@code agent}. */
@@ -296,20 +526,33 @@ final class ExploreView {
         Agent agent = tabs.getSelectionModel().getSelectedItem() == crew ? crewTab.selected() : null;
         boolean whole = !crewTab.filled();
         JournalView shownLast = last;
+        // A live run watched draws its own frames: no capture here meanwhile.
+        if (endedHoldUntil != 0 && !holdingEnded()) {
+            // The ended run's frame was held long enough: the view goes on as with no run.
+            endedHoldUntil = 0;
+            if (watched == null) runTab.note("");
+        }
+        boolean watching = watched != null || holdingEnded();
         Thread.ofVirtual().name("explore-view").start(() -> {
             try {
                 Journal journal = journals.get().orElse(null);
                 if (journal != null) journalFolder = journal.folder();
                 JournalView read = journal == null ? shownLast : read(journal);
                 // A website run's browser is its own: its page stands in while it goes.
-                Seen seen = (running && journal != null ? page(journal, read) : Optional.<Seen>empty())
+                Seen seen = watching ? null
+                        : (running && journal != null ? page(journal, read) : Optional.<Seen>empty())
                         .orElseGet(() -> context == null ? null : look(context, map));
                 Optional<List<CrewSessions.Session>> sessions = agent == null || journal == null ? Optional.empty()
                         : crewSessions.read(journal, read, agent, whole);
                 Platform.runLater(() -> {
                     if (closed) return;
-                    if (seen != null) shown(seen);
-                    else forgetFrame();
+                    if (watching) {
+                        // the watch draws the frame, or an ended run's is held
+                    } else if (seen != null) {
+                        shown(seen);
+                    } else {
+                        forgetFrame();
+                    }
                     show(read);
                     // A read for an agent no longer selected is dropped: the next tick reads the one that is.
                     if (sessions.isPresent() && agent == crewTab.selected()) crewTab.sessions(sessions.get());
@@ -423,6 +666,7 @@ final class ExploreView {
         boolean changed = read != last;
         last = read;
         boolean live = live(read);
+        if (goingHeard != null && live != exploreWatched) rewatch();
         long now = nowMs.getAsLong();
         status.setText(ExploreLines.statusLine(read, graph.get().screens().size(), now, live));
         String goalLine = ExploreLines.goalLine(read);
@@ -448,7 +692,8 @@ final class ExploreView {
             if (!lines.equals(summary.getItems())) summary.getItems().setAll(lines);
         }
         // With no run, a frame no marker names is not where the last run ended.
-        String on = liveScreen != null ? liveScreen : live || showing == null ? read.where().orElse(null) : null;
+        String on = watched != null ? runChips.screen(watched).orElse(null)
+                : liveScreen != null ? liveScreen : live || showing == null ? read.where().orElse(null) : null;
         runTab.screen(on, factLines(on));
         buttons();
     }

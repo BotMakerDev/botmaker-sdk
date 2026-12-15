@@ -693,3 +693,32 @@
     -fx-font-size: 0.85em;
     -fx-text-fill: -bm-screen-plain;
 }
+
+/* The live runs' chips above the Run tab's frame (plan 2026-12-15-explore-live-runs, phase 5). */
+.explore-run-chip {
+    -fx-background-color: derive(-bm-screen-card, -8%);
+    -fx-background-radius: 6;
+    -fx-padding: 2 8 2 8;
+    -fx-font-size: 0.85em;
+    -fx-text-fill: -bm-screen-plain;
+}
+.explore-run-chip:shown {
+    -fx-border-color: -bm-screen-area;
+    -fx-border-radius: 6;
+    -fx-font-weight: bold;
+}
+.explore-live-note { -fx-text-fill: -bm-screen-owes; }
+.explore-live-found {
+    -fx-fill: transparent;
+    -fx-stroke: -bm-screen-finished;
+    -fx-stroke-width: 2;
+}
+.explore-live-found-label {
+    -fx-text-fill: -bm-screen-finished;
+    -fx-font-size: 0.8em;
+}
+.explore-live-click {
+    -fx-fill: transparent;
+    -fx-stroke: -bm-screen-owes;
+    -fx-stroke-width: 2;
+}
