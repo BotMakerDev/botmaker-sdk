@@ -230,7 +230,7 @@ public final class RunGame implements PlanRun.Game {
         if (at.isEmpty()) return false;
         RunFacts.readEvery(at.get(), since);
         return new ScreenWalk(map, new RunReach(), ScreenWalk.STEP_MS, null).doing(DoneRecords.run())
-                .doOnSight(at.get());
+                .doOnSightSettled(at.get());
     }
 
     @Override

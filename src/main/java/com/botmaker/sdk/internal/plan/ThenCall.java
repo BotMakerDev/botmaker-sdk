@@ -49,6 +49,8 @@ public final class ThenCall {
     private static final long NO_FRAME_MS = 200;
     /** How many {@link #WATCH}es a ranked press's {@link Do#spentIf} words are looked for: a page loads after it. */
     private static final int SPENT_WATCH_TIMES = 3;
+    /** How many looks in a row without the words on the page a press led to end a {@code spentIf} watch. */
+    private static final int MOVED_LOOKS = 2;
 
     private ThenCall() {}
 
@@ -130,6 +132,8 @@ public final class ThenCall {
                 public boolean movedOn(BufferedImage frame) {
                     if (screen == null) return false;
                     ScreenGraph map = ScreenMaps.installed();
+                    // A popup is never told by whereOn: the page under it would read as the next one at once.
+                    if (map.screens().containsKey(screen) && map.screens().get(screen).isPopup()) return false;
                     return new ScreenWalk(map, new RunReach(), ScreenWalk.STEP_MS, null).whereOn(frame, screen)
                             .filter(at -> !at.equals(screen)).isPresent();
                 }
@@ -203,18 +207,18 @@ public final class ThenCall {
     static boolean shown(Words words, Answering answering, Duration watch, boolean untilMovedOn) {
         long end = System.nanoTime() + watch.toNanos();
         BufferedImage last = null;
+        int movedLooks = 0;
         do {
             Optional<BufferedImage> frame = answering.frame();
             // A frame the same as the one read last reads the same: not read again (OCR is a frame's slowest look).
-            if (frame.isPresent() && last != null && samePixels(frame.get(), last)) {
-                frame = Optional.empty();
-            } else {
-                last = frame.orElse(last);
-            }
+            if (frame.isPresent() && last != null && samePixels(frame.get(), last)) frame = Optional.empty();
             Optional<List<String>> lines = frame.flatMap(f -> read(answering, f));
             if (lines.isPresent()) {
+                last = frame.get();
                 if (lines.get().stream().anyMatch(line -> LineMatch.within(line, words.text()))) return true;
-                if (untilMovedOn && answering.movedOn(frame.get())) return false;
+                // Two looks in a row on the next page: words that come with a page drawn in two steps have their look.
+                movedLooks = untilMovedOn && answering.movedOn(last) ? movedLooks + 1 : 0;
+                if (movedLooks >= MOVED_LOOKS) return false;
                 continue;
             }
             // No frame, or one that did not read: waited a little before the next, so nothing spins.

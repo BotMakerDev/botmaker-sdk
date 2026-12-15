@@ -145,13 +145,22 @@ class ThenCallTest {
         assertEquals(1, game.presses, "pressed once more");
     }
 
-    /** A still game is read once however long the watch: a frame like the one read last reads the same. */
+    /**
+     * A still game is read once however long the watch: a frame like the one read last reads the same. A frame that
+     * did not read is read again.
+     */
     @Test
     void aFrameLikeTheLastIsNotReadAgain() {
         Game still = new Game();
         still.still = true;
         assertFalse(ThenCall.shown(NO_CREDENTIALS, still, Duration.ofMillis(800)));
         assertEquals(1, still.looks);
+
+        Game unread = new Game();
+        unread.still = true;
+        unread.unreadable = true;
+        assertFalse(ThenCall.shown(NO_CREDENTIALS, unread, Duration.ofMillis(800)));
+        assertTrue(unread.looks > 1, "an unread frame is tried again");
     }
 
     /**
@@ -172,7 +181,7 @@ class ThenCallTest {
             long start = System.nanoTime();
             assertTrue(ThenCall.failed(choosing, next, calls(new ArrayList<>(), new CallResult.Done()),
                     Duration.ofSeconds(5)).isEmpty());
-            assertEquals(2, next.looks, "the watch ended on the next page's first frame");
+            assertEquals(3, next.looks, "the watch ended on the next page's second look");
             assertTrue(System.nanoTime() - start < Duration.ofSeconds(5).toNanos());
             assertFalse(SpentWays.spent(RanksTest.Way.SMS_CODE));
 

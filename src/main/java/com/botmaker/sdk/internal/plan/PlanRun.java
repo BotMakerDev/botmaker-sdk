@@ -552,7 +552,7 @@ public final class PlanRun {
     }
 
     /**
-     * Whether the plan is done on what the game says now, no goal taken as assumed: nothing left to plan, and every goal
+     * Whether the plan is done on what the game says now, no goal taken as assumed: nothing left to plan or due, and every goal
      * reads met or does not apply. Asked when the run is stuck, before its recovery restarts the game: a game that left
      * right after the press that met the plan (Google's sign-in flow ends on the home screen, 2026-12-16) is done, not
      * gone. False when a goal cannot be read so.
@@ -560,7 +560,9 @@ public final class PlanRun {
     public boolean metNow() {
         try {
             PlanModel model = new PlanModel(plan, map, records, null, heldOff, Set.of());
-            if (Planner.round(model).tier().isPresent()) return false;
+            // A goal met now that comes due again later is a plan idling, not done: its recovery goes on with it.
+            Round round = Planner.round(model);
+            if (round.tier().isPresent() || round.due().isPresent()) return false;
             return plan.tiers().stream().flatMap(tier -> tier.goals().stream())
                     .allMatch(goal -> goal.applies() == Answer.NO || model.read(goal) == Answer.YES);
         } catch (RuntimeException unread) {

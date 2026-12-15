@@ -655,6 +655,16 @@ public final class ScreenWalk {
     }
 
     /**
+     * {@link #doOnSight}, once the game held still, at most {@link Wait#SETTLE_MS}: a screen just come draws its buttons
+     * after its markers (Google services after a sign-in, looked at as it came, had nothing to press: the run ended
+     * with the page unanswered, 2026-12-16).
+     */
+    public boolean doOnSightSettled(String at) {
+        Wait.settled(reach, null, 0, reach.nowMs() + Wait.SETTLE_MS);
+        return onSight(at);
+    }
+
+    /**
      * Does what {@code at} does on sight and is ready, in the order declared, each on a fresh look with popups closed:
      * only what shows now is pressed, its strip not scrolled and nothing waited for, and once one has left the screen
      * the rest are not looked for. An input another screen holds, or one only a body can type in, is not done. True

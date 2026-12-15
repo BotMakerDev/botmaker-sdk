@@ -92,9 +92,34 @@ public final class Emulator implements CaptureSource {
     private BufferedImage grab() {
         if (Watchdog.watching()) {
             BufferedImage streamed = streamed();
-            if (streamed != null) return streamed;
+            if (streamed != null) {
+                // The stream's newest frame lags the screen by its encode and decode: one asked right after an input
+                // waits that out, so it never shows the screen from before the input, as a screencap never did.
+                long lag = STREAM_LAG_MS - (System.currentTimeMillis() - inputAt);
+                if (lag <= 0) return streamed;
+                try {
+                    Thread.sleep(lag);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    return streamed;
+                }
+                BufferedImage after = streamed();
+                if (after != null) return after;
+            }
         }
         return device.screencap();
+    }
+
+    /** The longest a stream's frame lags the screen: a frame asked sooner after an input waits the rest. */
+    static final long STREAM_LAG_MS = 200;
+
+    /** When this device was last given an input, on the wall clock. */
+    private volatile long inputAt;
+
+    /** A bot's input to the game: the watchdog told, and the stream's next frame made to come after it. */
+    private void acted() {
+        Watchdog.acted();
+        inputAt = System.currentTimeMillis();
     }
 
     /** The stream's newest frame, the stream started or tried again once {@link #STREAM_RETRY_MS} passed; null if none. */
@@ -165,7 +190,7 @@ public final class Emulator implements CaptureSource {
             return;
         }
         Debug.log("click " + p + " on " + name());
-        Watchdog.acted();
+        acted();
         SystemDialogs.during(this, () -> device.tap(p.x(), p.y()));
     }
 
@@ -174,14 +199,14 @@ public final class Emulator implements CaptureSource {
     /** Taps ({@code x},{@code y}) in emulator pixels. */
     public void tap(int x, int y) {
         Debug.log("tap " + x + "," + y + " on " + name());
-        Watchdog.acted();
+        acted();
         SystemDialogs.during(this, () -> device.tap(x, y));
     }
 
     /** Swipes/drags from ({@code x1},{@code y1}) to ({@code x2},{@code y2}) over {@code durationMs}. */
     public void swipe(int x1, int y1, int x2, int y2, long durationMs) {
         Debug.log("swipe " + x1 + "," + y1 + " -> " + x2 + "," + y2 + " over " + durationMs + "ms");
-        Watchdog.acted();
+        acted();
         SystemDialogs.during(this, () -> device.swipe(x1, y1, x2, y2, durationMs));
         // Emulator pixels are already what the pilot streams for this route (origin (0,0)), so the same
         // coordinates ADB was handed are the ones an overlay draws — no mapping, as with click().
@@ -215,7 +240,7 @@ public final class Emulator implements CaptureSource {
     /** Presses the Back button. */
     public void back() {
         Debug.log("back");
-        Watchdog.acted();
+        acted();
         SystemDialogs.during(this, () -> device.key(KEYCODE_BACK));
     }
 
@@ -228,21 +253,21 @@ public final class Emulator implements CaptureSource {
     /** Empties the focused field, which typing alone would add to. */
     public void clearField() {
         Debug.log("clear field");
-        Watchdog.acted();
+        acted();
         device.clearField();
     }
 
     /** Types {@code text} into the focused field; an address in it is logged with its part before the {@code @} masked. */
     public void text(String text) {
         Debug.log("text \"" + masked(text) + "\"");
-        Watchdog.acted();
+        acted();
         device.text(text);
     }
 
     /** Sends an Android key event by keycode. */
     public void key(int keyCode) {
         Debug.log("key " + keyCode);
-        Watchdog.acted();
+        acted();
         SystemDialogs.during(this, () -> device.key(keyCode));
     }
 
@@ -365,6 +390,10 @@ public final class Emulator implements CaptureSource {
     /** Closes the underlying ADB connection. After this the emulator can no longer be captured or tapped. */
     public void disconnect() {
         Debug.log("disconnect " + name());
+        synchronized (streamLock) {
+            if (stream != null) stream.close();
+            stream = null;
+        }
         device.close();
     }
 

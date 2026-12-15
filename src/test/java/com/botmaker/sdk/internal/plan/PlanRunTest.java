@@ -389,6 +389,14 @@ class PlanRunTest {
         assertFalse(run.metNow(), "gold not read met");
         rich.set(true);
         assertTrue(run.metNow());
+
+        // A plan idling toward an action's due time is not met: its recovery goes on with it.
+        AtomicBoolean claimed = new AtomicBoolean();
+        Goal chest = metWhen(claimed);
+        on("HOME", "chest", Do.press(click("chest")).serves(chest).every(Duration.ofHours(2)));
+        DoneRecords records = records();
+        records.done("HOME.chest", true);
+        assertFalse(run(Plan.of(Plan.tier(chest)), new FakeGame(), records).metNow());
     }
 
     @Test

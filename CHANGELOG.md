@@ -42,6 +42,8 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 - A run's frames of an Android device come from a scrcpy stream, taken at no cost, where each `screencap` took ~200 ms
   (a fifth of a sign-in run); the screencap stays the floor when the stream does not start or dies, tried again every
   30 s, and every tool's look stays a lossless screencap, for the pictures cut from it.
+- A plan's end look and its idle looks let the screen hold still (at most 2 s) before doing what it does on sight: a
+  sign-in met on Google terms ended with Google services just come and unanswered.
 - A walk's waits look every 250 ms from one look's start to the next, where they slept 250 ms after each look's own
   ~200 ms.
 - 🔭 Explore ▸ Run shows the bot's live runs: a chip per run, naming the device it plays on and the screen it last
