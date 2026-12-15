@@ -615,17 +615,32 @@ class SdkAssistTest {
         TemplateLibrary.saveTemplate(resources, patch(), "gold");
         host.uses.put("ORE", List.of(new PluginValues.Use(Path.of("/bot/Collect.java"), 4, "click(Pictures.ORE);")));
 
-        AgentReply refused = run("edit_pictures", "action", "delete", "picture", "ore");
+        AgentReply refused = run("edit_pictures", "action", "delete", "pictures", List.of("ore"));
         assertTrue(refused.isRefused());
         assertTrue(text(refused).contains("Collect.java:4"), text(refused));
         assertTrue(TemplateLibrary.exists(resources, "ore"));
 
-        AgentReply deleted = run("edit_pictures", "action", "delete", "picture", "ore", "pointUsesAt", "gold");
+        AgentReply deleted = run("edit_pictures", "action", "delete", "pictures", List.of("ore"), "pointUsesAt", "gold");
         assertFalse(deleted.isRefused(), text(deleted));
         assertFalse(TemplateLibrary.exists(resources, "ore"));
         assertTrue(host.calls.contains("add pictures GOLD"), host.calls.toString());
         assertTrue(host.calls.stream().anyMatch(c -> c.startsWith("repoint pictures ORE GOLD")), host.calls.toString());
         assertTrue(host.calls.contains("remove pictures ORE"), host.calls.toString());
+    }
+
+    @Test
+    void severalPicturesAreDeletedInOneCallAndOneInUseIsKept() throws IOException {
+        TemplateLibrary.saveTemplate(resources, patch(), "gold");
+        host.uses.put("ORE", List.of(new PluginValues.Use(Path.of("/bot/Collect.java"), 4, "click(Pictures.ORE);")));
+
+        assertTrue(run("edit_pictures", "action", "delete", "pictures", List.of("gold", "nothing")).isRefused());
+        assertTrue(TemplateLibrary.exists(resources, "gold"), "an unknown name deletes none");
+
+        AgentReply some = run("edit_pictures", "action", "delete", "pictures", List.of("ore", "gold"));
+        assertFalse(some.isRefused(), text(some));
+        assertTrue(text(some).contains("Collect.java:4") && text(some).contains("Deleted gold"), text(some));
+        assertTrue(TemplateLibrary.exists(resources, "ore"));
+        assertFalse(TemplateLibrary.exists(resources, "gold"));
     }
 
     /** A picture only the bot's Screens use leaves them with its file; a delete that stops puts them back. */
@@ -635,13 +650,13 @@ class SdkAssistTest {
         put("HOME", MapFixtures.screen(List.of(ore), Setup.named("Home"), Button.of(ore)));
         host.uses.put("ORE", List.of(new PluginValues.Use(Path.of("Screens.java"), 40, "helper(Pictures.ORE);")));
 
-        AgentReply kept = run("edit_pictures", "action", "delete", "picture", "ore");
+        AgentReply kept = run("edit_pictures", "action", "delete", "pictures", List.of("ore"));
         assertTrue(kept.isRefused() && text(kept).contains("Screens.java:40"), text(kept));
         assertEquals("ore", screen("HOME").firstMarker().id(), "a use the map cannot take puts the screens back");
         assertEquals(1, screen("HOME").inputs().size());
 
         host.uses.clear();
-        String deleted = text(run("edit_pictures", "action", "delete", "picture", "ore"));
+        String deleted = text(run("edit_pictures", "action", "delete", "pictures", List.of("ore")));
         assertEquals("Deleted ore; it left the map's Home.", deleted);
         assertFalse(screen("HOME").hasMarker());
         assertTrue(screen("HOME").inputs().isEmpty());
@@ -1919,6 +1934,14 @@ class SdkAssistTest {
         assertNull(screen("SHOP").back());
         assertEquals(List.of("close", "coin"), fields("SHOP"));
         assertTrue(run("edit_map", "screen", "Shop", "action", "remove_back").isRefused(), "it has none now");
+
+        // The shot taken off: the Java names none, and a screen with none is refused.
+        assertTrue(run("edit_map", "screen", "Shop", "action", "drop_shot").isRefused(), "it has no shot yet");
+        ScreenEdits.rewrite(host, "SHOP", s -> s.setup(x -> x.shot("screens/SHOP.png")));
+        assertEquals("screens/SHOP.png", screen("SHOP").setup().shot());
+        assertTrue(text(run("edit_map", "screen", "Shop", "action", "drop_shot")).contains("Shop has no shot now"));
+        assertNull(screen("SHOP").setup().shot());
+        assertFalse(java("SHOP", null).contains(".shot("), java("SHOP", null));
         run("edit_map", "screen", "Shop", "action", "use_as_back", "picture", "close");
         run("edit_map", "screen", "Shop", "action", "use_as_back", "picture", "coin");
         assertEquals(BotConstants.input("SHOP", "coin"), screen("SHOP").back());

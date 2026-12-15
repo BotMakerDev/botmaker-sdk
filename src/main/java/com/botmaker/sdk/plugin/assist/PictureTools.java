@@ -63,6 +63,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -271,10 +272,10 @@ final class PictureTools {
                   @Describe("its new name, lowercase with underscores") String to) implements Edit {
     }
 
-    @Describe("delete a picture and its constant. One only the bot's Screens use leaves them with it (unless a way "
-            + "into a screen needs it); one still in use is refused with where, unless pointUsesAt")
-    record Delete(String picture,
-                  @Describe(value = "another picture its uses, the map's too, look for instead", optional = true)
+    @Describe("delete pictures and their constants. One only the bot's Screens use leaves them with it (unless a way "
+            + "into a screen needs it); one still in use is kept, with where, unless pointUsesAt")
+    record Delete(List<String> pictures,
+                  @Describe(value = "another picture their uses, the map's too, look for instead", optional = true)
                   String pointUsesAt) implements Edit {
     }
 
@@ -1073,7 +1074,7 @@ final class PictureTools {
     static AgentReply edit(Edit edit, AgentContext context) {
         return switch (edit) {
             case Rename rename -> renamePicture(rename, context);
-            case Delete delete -> deletePicture(delete, context);
+            case Delete delete -> deletePictures(delete, context);
             case Replace replace -> replacePicture(replace, context);
             case AddFrame add -> addFrame(add, context, Frames.shown());
             case Tag tag -> TagTools.onPictures(tag.tag(), tag.pictures(), context, true);
@@ -1090,12 +1091,24 @@ final class PictureTools {
         return reply(FxCall.call(() -> PictureEdits.rename(context.services(), base.get(), rename.to())));
     }
 
-    static AgentReply deletePicture(Delete delete, AgentContext context) {
+    /** Each picture deleted on its own, one in use kept and said; a name the bot has no picture for deletes none. */
+    static AgentReply deletePictures(Delete delete, AgentContext context) {
         Optional<Path> resources = Frames.resources(context);
         if (resources.isEmpty()) return AgentReply.refused(Frames.noProject());
-        Optional<String> base = Frames.picture(resources.get(), delete.picture());
-        if (base.isEmpty()) return AgentReply.refused(Frames.noPicture(delete.picture()));
-        return reply(FxCall.call(() -> PictureEdits.delete(context.services(), base.get(), delete.pointUsesAt())));
+        if (delete.pictures() == null || delete.pictures().isEmpty()) {
+            return AgentReply.refused("Name the pictures to delete.");
+        }
+        Set<String> bases = new LinkedHashSet<>();
+        for (String picture : delete.pictures()) {
+            Optional<String> base = Frames.picture(resources.get(), picture);
+            if (base.isEmpty()) return AgentReply.refused(Frames.noPicture(picture) + " Nothing was deleted.");
+            bases.add(base.get());
+        }
+        List<PictureEdits.Done> done = bases.stream()
+                .map(base -> FxCall.call(() -> PictureEdits.delete(context.services(), base, delete.pointUsesAt())))
+                .toList();
+        String said = done.stream().map(PictureEdits.Done::said).collect(Collectors.joining("\n"));
+        return done.stream().anyMatch(PictureEdits.Done::ok) ? AgentReply.text(said) : AgentReply.refused(said);
     }
 
     static AgentReply replacePicture(Replace replace, AgentContext context) {

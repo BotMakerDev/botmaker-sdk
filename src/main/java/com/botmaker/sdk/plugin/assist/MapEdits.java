@@ -217,6 +217,10 @@ final class MapEdits {
     record RemoveBack(String screen) implements Edit {
     }
 
+    @Describe("its shot off, its file deleted; the next time the game shows it takes one")
+    record DropShot(String screen) implements Edit {
+    }
+
     @Describe("where its way back lands when not its opener; none clears")
     record BackTo(String screen, @Describe(value = "", optional = true) String to) implements Edit {
     }
@@ -615,6 +619,7 @@ final class MapEdits {
             case SetEnd set -> said(ScreenEdits.setEnd(services, screen, set.refusal(), set.hours()));
             case SetSetup set -> said(ScreenEdits.setSetup(services, screen, set.role()));
             case RemoveBack ignored -> said(ScreenEdits.removeBack(services, screen));
+            case DropShot ignored -> said(ScreenEdits.dropShot(services, screen));
             case BackTo back -> said(ScreenEdits.backTo(services, screen, back.to()));
             case LookWhen look when look.standalone() != null && look.method() == null && look.fact() == null ->
                     said(ScreenEdits.setLookStandalone(services, screen, look.look(), look.standalone()));

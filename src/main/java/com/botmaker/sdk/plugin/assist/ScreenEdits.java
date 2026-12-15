@@ -68,6 +68,8 @@ import com.botmaker.sdk.plugin.pictures.TemplateLibrary;
 import com.botmaker.sdk.plugin.types.ScreenTypes;
 
 import java.awt.image.BufferedImage;
+import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -816,6 +818,27 @@ public final class ScreenEdits {
         String look = ScreenFit.lookShown(reach.get(), graph, constant, frame);
         ScreenShots.save(context.services(), graph, constant, look, frame);
         return look == null ? "Shot taken." : "Shot of its look " + look + " taken.";
+    }
+
+    /**
+     * Takes {@code constant}'s own shot off and deletes its file: one of another device, or one showing what should not
+     * be published (2026-12-15). Its markers and inputs stay; a walk that reaches it takes a new one.
+     */
+    public static String dropShot(StudioServices services, String constant) {
+        ScreenGraph graph = ScreenBook.read(services);
+        MapScreen screen = graph.screens().get(constant);
+        if (screen == null || screen.setup().shot() == null) return NOT_WRITTEN + "it has no shot of its own.";
+        Optional<Path> file = ScreenShots.file(services.resourcesDir(), screen);
+        Optional<String> failed = rewrite(services, constant, s -> s.setup(x -> x.shot(null)));
+        if (failed.isEmpty() && file.isPresent()) {
+            try {
+                Files.deleteIfExists(file.get());
+            } catch (IOException kept) {
+                return graph.shown(constant) + " has no shot now, but its file " + screen.setup().shot()
+                        + " could not be deleted: " + kept.getMessage();
+            }
+        }
+        return said(failed, graph.shown(constant) + " has no shot now: the next one is taken when the game shows it.");
     }
 
     /** place_pictures: pictures the bot has, put on {@code screen} as inputs, its marker or its way back. */

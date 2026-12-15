@@ -56,7 +56,9 @@ class HandParityTest {
             entry("RemoveInput", Hand.now("⋯ input ▸ Remove from this screen")),
             entry("UseAsBack", Hand.now("⋯ input ▸ Use as the way back")),
             entry("RemoveBack", Hand.now("the panel's Way back ✕")),
-            entry("BackTo", Hand.now("the screen's Setup written by hand in Screens.java, .backTo(Screens.X); 🗺 has "
+            entry("DropShot", Hand.now("the screen's Setup's .shot(…) removed by hand in Screens.java, its file "
+                    + "deleted; 🗺 has no form for it yet")),
+            entry("BackTo",Hand.now("the screen's Setup written by hand in Screens.java, .backTo(Screens.X); 🗺 has "
                     + "no form for it yet")),
             // groups: written by hand in Groups.java and a screen's Setup (.has, .selected); 🗺 has no form yet
             entry("NewGroup", Hand.now("a constant written by hand in Groups.java; 🗺 has no form for one yet")),
