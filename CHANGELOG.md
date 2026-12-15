@@ -39,6 +39,8 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
   two-step list spent a sixth of a sign-in run there).
 - A run stuck reads its plan's goals before its recovery restarts the game, and ends done when every goal is met: a
   flow that ends by leaving the game (Google's sign-in, on the home screen) is no longer restarted for nothing.
+- A walk's waits look every 250 ms from one look's start to the next, where they slept 250 ms after each look's own
+  ~200 ms.
 - 🔭 Explore ▸ Run shows the bot's live runs: a chip per run, naming the device it plays on and the screen it last
   reached. The newest is shown until you pick one, and a picked run stays until it ends. Its game plays live in the
   frame, with a box where it found a picture and a ring where it clicked, each fading out. Several runs at once each

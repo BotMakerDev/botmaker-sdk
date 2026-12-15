@@ -30,8 +30,13 @@ final class Wait {
      * least once, though the deadline has passed already. Empty when it never answered.
      */
     static <T> Optional<T> until(Reach reach, long deadline, Supplier<Optional<T>> probe) {
+        long asked = reach.nowMs();
         do {
-            reach.pause(POLL_MS);
+            // Looks are POLL_MS apart from start to start: a look's own time is not waited on top (2026-12-16, a look
+            // takes ~200 ms, and the pause after each made a sign-in run's waits half sleep).
+            long rest = POLL_MS - (reach.nowMs() - asked);
+            if (rest > 0) reach.pause(rest);
+            asked = reach.nowMs();
             Optional<T> answer = probe.get();
             if (answer.isPresent()) return answer;
         } while (reach.nowMs() < deadline && !stopped(reach));

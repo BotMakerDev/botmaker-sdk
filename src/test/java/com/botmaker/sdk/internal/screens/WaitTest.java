@@ -112,6 +112,21 @@ class WaitTest {
         assertEquals(1_500, game.now, "answered: no wait past the answer");
     }
 
+    /** A look's own time counts toward the next poll: looks of 200 ms are asked 250 ms apart, not 450. */
+    @Test
+    void aLooksOwnTimeIsNotWaitedOnTop() {
+        Game game = new Game(t -> BEFORE);
+        List<Long> asked = new ArrayList<>();
+
+        Wait.until(game, 1_000, () -> {
+            asked.add(game.now);
+            game.now += 200;
+            return Optional.empty();
+        });
+
+        assertEquals(List.of(250L, 500L, 750L, 1_000L), asked);
+    }
+
     @Test
     void untilAsksOnceWhenItsDeadlineHasPassed() {
         Game game = new Game(t -> BEFORE);
