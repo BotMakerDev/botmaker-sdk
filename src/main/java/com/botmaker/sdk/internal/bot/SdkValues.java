@@ -676,5 +676,10 @@ public final class SdkValues implements ValueHolder {
         ManagedValues.claim(VM, vm -> { });
         ManagedValues.claim(GUARD_WORDS, words -> { });
         ManagedValues.claim(SETUP_PLAN, plan -> { });
+        // The tuning values, values of the bot since 2026-12-03: InstalledGame reads them by their marks through
+        // SettingParams, beside the machine settings still parameters. Unclaimed, a run said each was ignored.
+        for (SettingParams.Field<?> field : SettingParams.ALL) {
+            if (field.param() instanceof ManagedMethod<?> value) ManagedValues.claim(value, read -> { });
+        }
     }
 }

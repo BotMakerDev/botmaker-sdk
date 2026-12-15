@@ -37,6 +37,8 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ### Fixed
 
+- A run no longer says each tuning value in `Sdk.java` (confidence, delays, patience…) is ignored: they are read by
+  their marks with the settings, and are now claimed like the VM and guard words.
 - 🔭 Explore boxes what a screen map's run finds and rings where it presses: the walk matched on a frame it held and
   tapped through its source, and neither was told to the run's watchers, so the live frame showed no mark at all.
   Every kind is told now: a button the walk is about to press however it was found (a text field, a node, a copy, a
