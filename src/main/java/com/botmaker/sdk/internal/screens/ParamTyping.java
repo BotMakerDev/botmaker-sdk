@@ -156,6 +156,8 @@ public final class ParamTyping {
                     + "came back to its field: the sign-in goes round, so the run ends rather than sign in again.");
         }
         Typed typed = door.type(secret, place);
+        // The door taps the field itself, through no press of the reach: the live view rings it here.
+        if (typed.isTyped()) reach.toldPressed(place.center());
         if (typed.isTyped()) TYPED.add(secret);
         if (typed.isTyped() && button.isSubmitting()) reach.key(Key.ENTER);
         return typed;

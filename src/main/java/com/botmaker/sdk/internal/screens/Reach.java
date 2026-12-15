@@ -237,7 +237,9 @@ public interface Reach {
      * @throws TextUnread when the read failed
      */
     default Optional<Rect> findText(Caption caption, BufferedImage frame) {
-        return located(caption, frame, this::read, this::find);
+        Optional<Rect> at = located(caption, frame, this::read, this::find);
+        at.ifPresent(this::told);
+        return at;
     }
 
     /** {@link #findText(Caption, BufferedImage)}, empty when the read failed: a press or an anchor finds nothing. */
@@ -371,6 +373,7 @@ public interface Reach {
      * @throws TextUnread as {@link #readout}
      */
     private Optional<String> readIn(Readout readout, Rect z, BufferedImage frame) {
+        toldRead(z);
         if (readout.isNumber()) {
             OptionalLong number = number(readout.digits(), z, frame);
             return number.isPresent() ? Optional.of(Long.toString(number.getAsLong())) : Optional.empty();
@@ -1276,9 +1279,23 @@ public interface Reach {
      */
     default Optional<Seen> inView(Button button, Strip strip, Pick pick, BufferedImage frame) {
         Optional<Seen> seen = seen(button, strip, pick, frame);
-        return seen.isPresent() || strip == null || strip.scroll() == null || !strip.scroll().moves() ? seen
-                : scrolledTo(button, strip, pick, frame);
+        Optional<Seen> in = seen.isPresent() || strip == null || strip.scroll() == null || !strip.scroll().moves()
+                ? seen : scrolledTo(button, strip, pick, frame);
+        in.ifPresent(at -> told(at.place()));
+        return in;
     }
+
+    /**
+     * Tells the run's watchers that a button the walk is about to press shows at {@code place} on the frame it read:
+     * a text field, a node or a copy is found by no picture search that tells its finds. Nothing by default.
+     */
+    default void told(Rect place) {}
+
+    /** Tells the run's watchers that {@code at} was pressed by something other than {@link #press}. Nothing by default. */
+    default void toldPressed(Point at) {}
+
+    /** Tells the run's watchers that the area {@code place} of the frame was read for its text or number. Nothing by default. */
+    default void toldRead(Rect place) {}
 
     /**
      * {@code button} once {@code strip} is scrolled to it; empty when neither way brought it. The way back gets the

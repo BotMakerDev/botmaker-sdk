@@ -22,7 +22,12 @@ public final class RunMarks {
     /** The most marks kept at once: a bot clicking in a tight loop must not grow this without bound. */
     static final int MAX_MARKS = 64;
 
-    public enum Kind { FOUND, CLICK }
+    /**
+     * What a mark shows: a picture or words found (a box with its score), a press (a ring), an area read for its
+     * text or number (a box with no score), a scroll or a drag (a line from its {@code x}, {@code y} by its
+     * {@code width}, {@code height}, which may be negative).
+     */
+    public enum Kind { FOUND, CLICK, READ, SWIPE }
 
     /**
      * One mark at {@code now}: which one ({@code id}, the same for as long as it shows, so a drawer keeps one
@@ -43,6 +48,10 @@ public final class RunMarks {
                     Math.round(m.confidence() * 100) + "%", now));
             case RunEvent.Click c -> placed.addLast(new Placed(nextId++, Kind.CLICK, c.x(), c.y(), 0, 0, "",
                     now));
+            case RunEvent.Region r when r.rect() != null -> placed.addLast(new Placed(nextId++, Kind.READ,
+                    r.rect().x(), r.rect().y(), r.rect().width(), r.rect().height(), "", now));
+            case RunEvent.Swipe s -> placed.addLast(new Placed(nextId++, Kind.SWIPE, s.x1(), s.y1(),
+                    s.x2() - s.x1(), s.y2() - s.y1(), "", now));
             default -> { }
         }
         while (placed.size() > MAX_MARKS) placed.removeFirst();

@@ -68,6 +68,11 @@ class ParamTypingTest {
         }
 
         @Override
+        public void toldPressed(Point at) {
+            done.add("told " + at.x() + "," + at.y());
+        }
+
+        @Override
         public void type(String text, boolean clears, boolean submits) {
             done.add("type " + text + (submits ? " ⏎" : ""));
         }
@@ -124,6 +129,9 @@ class ParamTypingTest {
         assertEquals(List.of("farm password at " + FIELD), doorAsked);
         assertTrue(game.done.stream().noneMatch(each -> each.startsWith("type")), "the run types no secret: " + game.done);
         assertTrue(game.done.getLast().startsWith("keys"), "Enter after: " + game.done);
+        Point middle = FIELD.center();
+        assertTrue(game.done.contains("told " + middle.x() + "," + middle.y()),
+                "the door's tap is told to the live view: " + game.done);
     }
 
     @Test

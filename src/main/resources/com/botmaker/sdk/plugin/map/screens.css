@@ -701,3 +701,13 @@
     -fx-stroke: -bm-screen-owes;
     -fx-stroke-width: 2;
 }
+.explore-live-read {
+    -fx-fill: transparent;
+    -fx-stroke: -bm-screen-area;
+    -fx-stroke-width: 2;
+    -fx-stroke-dash-array: 6 4;
+}
+.explore-live-swipe {
+    -fx-stroke: -bm-screen-owes;
+    -fx-stroke-width: 3;
+}

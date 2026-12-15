@@ -18,6 +18,7 @@ import javafx.scene.control.Label;
 import javafx.scene.control.Tooltip;
 import javafx.scene.layout.FlowPane;
 import javafx.scene.shape.Circle;
+import javafx.scene.shape.Line;
 import javafx.scene.shape.Rectangle;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
@@ -240,6 +241,22 @@ final class ExploreRunTab {
                     ring.getStyleClass().add("explore-live-click");
                     ring.setOpacity(box.opacity());
                     marks.getChildren().add(ring);
+                    continue;
+                }
+                if (box.kind() == RunMarks.Kind.SWIPE) {
+                    Line swipe = new Line(box.x() * scale, box.y() * scale, (box.x() + box.width()) * scale,
+                            (box.y() + box.height()) * scale);
+                    swipe.getStyleClass().add("explore-live-swipe");
+                    swipe.setOpacity(box.opacity());
+                    marks.getChildren().add(swipe);
+                    continue;
+                }
+                if (box.kind() == RunMarks.Kind.READ) {
+                    Rectangle read = new Rectangle(box.x() * scale, box.y() * scale, box.width() * scale,
+                            box.height() * scale);
+                    read.getStyleClass().add("explore-live-read");
+                    read.setOpacity(box.opacity());
+                    marks.getChildren().add(read);
                     continue;
                 }
                 Rectangle found = new Rectangle(box.x() * scale, box.y() * scale, box.width() * scale,

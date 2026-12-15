@@ -16,6 +16,7 @@ import javafx.scene.control.Label;
 import javafx.scene.layout.Pane;
 import javafx.scene.paint.Color;
 import javafx.scene.shape.Circle;
+import javafx.scene.shape.Line;
 import javafx.scene.shape.Rectangle;
 
 import java.util.HashMap;
@@ -39,6 +40,7 @@ public final class SdkRunOverlay implements RunOverlayHolder {
 
     private static final Color FOUND = Color.web("#3fb950");
     private static final Color CLICK = Color.web("#f0883e");
+    private static final Color READ = Color.web("#58a6ff");
     private static final double CLICK_RADIUS = 9;
 
     private SdkRunOverlay() {}
@@ -126,6 +128,20 @@ public final class SdkRunOverlay implements RunOverlayHolder {
                 dot.setStroke(CLICK);
                 dot.setStrokeWidth(2);
                 yield dot;
+            }
+            case READ -> {
+                Rectangle box = new Rectangle(mark.x(), mark.y(), mark.width(), mark.height());
+                box.setFill(Color.TRANSPARENT);
+                box.setStroke(READ);
+                box.setStrokeWidth(2);
+                box.getStrokeDashArray().setAll(6.0, 4.0);
+                yield box;
+            }
+            case SWIPE -> {
+                Line line = new Line(mark.x(), mark.y(), mark.x() + mark.width(), mark.y() + mark.height());
+                line.setStroke(CLICK);
+                line.setStrokeWidth(3);
+                yield line;
             }
         };
     }

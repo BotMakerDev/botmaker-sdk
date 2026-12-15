@@ -62,6 +62,8 @@ public final class RunReach implements Reach {
 
     /** Between a double tap's two taps on an emulator: well inside a phone's double-tap time. */
     private static final long DOUBLE_TAP_MS = 80;
+    /** How long the live view's line for one notch of scroll is: a mark of the way, not a measure of it. */
+    private static final int SCROLL_MARK_PX = 120;
 
     /** The tree read for the last frame an element was looked for on. */
     private final FrameTree trees = new FrameTree();
@@ -153,6 +155,26 @@ public final class RunReach implements Reach {
             at.ifPresent(f -> IpcObserver.found(surface, new Rect(f.place().x() + origin.x(),
                     f.place().y() + origin.y(), f.place().width(), f.place().height()), f.score()));
         }
+    }
+
+    @Override
+    public void told(Rect place) {
+        told(List.of(Optional.of(new Found(place, 1.0))));
+    }
+
+    @Override
+    public void toldPressed(Point at) {
+        CaptureSource source = Source.current();
+        IpcObserver.pressed(Surface.ofScreen(), source == null ? at : onScreen(source, at));
+    }
+
+    @Override
+    public void toldRead(Rect place) {
+        CaptureSource source = Source.current();
+        Surface surface = source == null ? Surface.ofScreen() : Surface.of(source.base());
+        Point origin = source == null ? new Point(0, 0) : source.origin();
+        IpcObserver.read(surface, new Rect(place.x() + origin.x(), place.y() + origin.y(), place.width(),
+                place.height()));
     }
 
     private static Optional<Found> scored(MatchResult best, double needs) {
@@ -502,8 +524,9 @@ public final class RunReach implements Reach {
 
     @Override
     public List<Rect> findAll(ImageTemplate picture, BufferedImage frame) {
-        return ImageFinder.allMatches(picture, new StillSource(frame), BotSettings.current().confidence()).stream()
-                .map(MatchResult::rect).toList();
+        List<Found> all = allOf(picture, frame, BotSettings.current().confidence());
+        told(all.stream().map(Optional::of).toList());
+        return all.stream().map(Found::place).toList();
     }
 
     /**
@@ -512,6 +535,12 @@ public final class RunReach implements Reach {
      */
     @Override
     public List<Found> findAllScored(ImageTemplate picture, BufferedImage frame) {
+        List<Found> all = allScored(picture, frame);
+        told(all.stream().map(Optional::of).toList());
+        return all;
+    }
+
+    private List<Found> allScored(ImageTemplate picture, BufferedImage frame) {
         double needs = BotSettings.current().confidence();
         List<Found> all = allOf(picture, frame, needs);
         if (!all.isEmpty()) return all;
@@ -554,6 +583,12 @@ public final class RunReach implements Reach {
 
     @Override
     public Optional<Found> findWithinScored(ImageTemplate picture, Rect area, BufferedImage frame) {
+        Optional<Found> found = withinScored(picture, area, frame);
+        told(List.of(found));
+        return found;
+    }
+
+    private Optional<Found> withinScored(ImageTemplate picture, Rect area, BufferedImage frame) {
         ImageTemplate inArea = picture.at(area);
         try {
             MatchResult best = ImageFinder.bestMatchesNear(List.of(inArea), 0, new StillSource(frame)).getFirst();
@@ -728,6 +763,9 @@ public final class RunReach implements Reach {
     public void scroll(Point at, int notches) {
         CaptureSource source = Source.current();
         source.scroll(onScreen(source, at), notches);
+        // Drawn as a short line along the scroll, SCROLL_MARK_PX a notch.
+        Point from = onScreen(source, at);
+        IpcObserver.swiped(Surface.ofScreen(), from, new Point(from.x(), from.y() - notches * SCROLL_MARK_PX), 0);
         // The cursor rests where it scrolled; nothing there was pressed.
         ShadeFit.moved(new ShadeFit.Pointer(at, nowMs(), false, onDesktop(source)));
     }
@@ -736,6 +774,7 @@ public final class RunReach implements Reach {
     public void drag(Point from, Point to, Duration time) {
         CaptureSource source = Source.current();
         source.drag(onScreen(source, from), onScreen(source, to), time.toMillis());
+        IpcObserver.swiped(Surface.ofScreen(), onScreen(source, from), onScreen(source, to), time.toMillis());
         ShadeFit.moved(new ShadeFit.Pointer(to, nowMs(), false, onDesktop(source)));
     }
 

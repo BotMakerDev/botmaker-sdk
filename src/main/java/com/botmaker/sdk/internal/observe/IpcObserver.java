@@ -54,6 +54,19 @@ public final class IpcObserver implements BotObserver {
         INSTALLED.get().send(new RunEvent.Click(target(surface), point.x(), point.y(), ClickEvent.LEFT, botLine()));
     }
 
+    /** A screen map's walk read the area {@code rect} for its text or number, in {@code surface}'s pixels. */
+    public static void read(Surface surface, Rect rect) {
+        if (INSTALLED.get() == null || rect == null) return;
+        INSTALLED.get().send(new RunEvent.Region(target(surface), rect(rect), botLine()));
+    }
+
+    /** A screen map's walk scrolled or dragged from {@code from} to {@code to}, in {@code surface}'s pixels. */
+    public static void swiped(Surface surface, Point from, Point to, long durationMs) {
+        if (INSTALLED.get() == null || from == null || to == null) return;
+        INSTALLED.get().send(new RunEvent.Swipe(target(surface), from.x(), from.y(), to.x(), to.y(), durationMs,
+                botLine()));
+    }
+
     @Override
     public void onMatch(MatchEvent event) {
         send(toEvent(event));
