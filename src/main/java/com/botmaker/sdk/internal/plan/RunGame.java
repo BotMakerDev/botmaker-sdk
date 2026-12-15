@@ -20,6 +20,7 @@ import com.botmaker.sdk.api.screens.Readout;
 import com.botmaker.sdk.api.screens.NeedsYou;
 import com.botmaker.sdk.api.signin.Refusal;
 import com.botmaker.sdk.api.time.Wait;
+import com.botmaker.sdk.internal.bot.BotStuckException;
 import com.botmaker.sdk.internal.bot.Watchdog;
 import com.botmaker.sdk.internal.config.InstalledGame;
 import com.botmaker.sdk.internal.config.ParamGroups;
@@ -76,7 +77,17 @@ public final class RunGame implements PlanRun.Game {
         PlanRun run = new PlanRun(plan, map, DoneRecords.run(), new RunGame(map), names::get,
                 BotSettings.current().stuckAfter());
         return () -> {
-            switch (run.run()) {
+            PlanRun.End end;
+            try {
+                end = run.run();
+            } catch (BotStuckException stuck) {
+                // Stuck, the game gone or a screen unknown: the plan may be met by what led there. Read before the
+                // recovery restarts a game whose work is done.
+                if (!run.metNow()) throw stuck;
+                Say.info("Stuck (" + stuck.getMessage() + "), but every goal of the plan is met: the plan is done.");
+                end = PlanRun.End.MET;
+            }
+            switch (end) {
                 case MET -> {
                     // Met on a game newer than the map's range with no screen said: the map held, the range may widen.
                     GameVersions.ended();

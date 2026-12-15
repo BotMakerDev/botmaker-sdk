@@ -375,6 +375,22 @@ class PlanRunTest {
         assertEquals(1, game.said.stream().filter(line -> line.startsWith("Every goal of the plan is met")).count());
     }
 
+    /**
+     * A run stuck asks whether the plan is met before its recovery restarts the game: Google's sign-in flow ends on the
+     * home screen, which the watchdog took for the game gone (2026-12-16).
+     */
+    @Test
+    void aPlanIsMetNowOnlyWhenEveryGoalReadsMet() {
+        AtomicBoolean rich = new AtomicBoolean();
+        Goal gold = metWhen(rich);
+        on("SHOP", "sell", Do.press(click("sell")).serves(gold));
+        PlanRun run = run(Plan.of(Plan.tier(gold)), new FakeGame(), records());
+
+        assertFalse(run.metNow(), "gold not read met");
+        rich.set(true);
+        assertTrue(run.metNow());
+    }
+
     @Test
     void aMetPlanStopsLookingOnAScreenThatNeverLetsGo() {
         FakeGame game = new FakeGame() {
