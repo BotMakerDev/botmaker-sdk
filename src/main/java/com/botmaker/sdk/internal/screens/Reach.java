@@ -63,6 +63,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalDouble;
 import java.util.OptionalLong;
 import java.util.function.BiFunction;
 import java.util.function.Function;
@@ -840,6 +841,7 @@ public interface Reach {
             }
         }
         if (best < 0) return Optional.empty();
+        best = byColour(order, found, best, frame);
         Found match = found.get(best).get();
         Rect at = placeOf(button, order.get(best), match.place());
         if (twinHolds(button, at, match.score(), frame)) return Optional.empty();
@@ -914,6 +916,37 @@ public interface Reach {
 
     private static double tie(Look look) {
         return look.state() == State.NORMAL ? LOOK_TIE : 0;
+    }
+
+    /**
+     * Of looks in other states that score within {@link #LOOK_TIE} of {@code best}, the one whose colours the shown
+     * pixels are nearest: a match scores shapes, not brightness, so Google's greyed "Tap Yes" row scored 0.99 on the
+     * row shown normal and won the tie (GoogleSignIn, 2026-12-15). {@code best} when the colours cannot be read.
+     */
+    private int byColour(List<Look> order, List<Optional<Found>> found, int best, BufferedImage frame) {
+        double top = found.get(best).get().score();
+        int nearest = best;
+        double least = Double.MAX_VALUE;
+        boolean other = false;
+        for (int i = 0; i < order.size(); i++) {
+            if (found.get(i).isEmpty() || found.get(i).get().score() < top - LOOK_TIE) continue;
+            if (order.get(i).state() != order.get(best).state()) other = true;
+            OptionalDouble off = colourOff(order.get(i).picture(), found.get(i).get().place(), frame);
+            if (off.isEmpty()) return best;
+            if (off.getAsDouble() < least) {
+                least = off.getAsDouble();
+                nearest = i;
+            }
+        }
+        return other ? nearest : best;
+    }
+
+    /**
+     * How far the pixels {@code frame} shows at {@code found} are from {@code picture}'s own, 0 to 1 averaged over
+     * the channels; empty when either cannot be read.
+     */
+    default OptionalDouble colourOff(ImageTemplate picture, Rect found, BufferedImage frame) {
+        return OptionalDouble.empty();
     }
 
     /**

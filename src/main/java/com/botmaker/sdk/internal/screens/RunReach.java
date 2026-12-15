@@ -43,6 +43,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalDouble;
 import java.util.OptionalInt;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Supplier;
@@ -519,6 +520,11 @@ public final class RunReach implements Reach {
         List<Shade> shades = ShadeFit.learned();
         if (shades.isEmpty()) return Optional.empty();
         return ShadeFit.shown(picture, found, frame, shades, ShadeFit.causes(found, ShadeFit.pointer(), nowMs()));
+    }
+
+    @Override
+    public OptionalDouble colourOff(ImageTemplate picture, Rect found, BufferedImage frame) {
+        return ShadeFit.off(picture, found, frame);
     }
 
     /** Looked for only in {@code area}, scaled to the frame as the picture is: its place there, with no margin. */

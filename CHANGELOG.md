@@ -25,6 +25,12 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
   and sets it (1 to 8), as the Reference devices tab's *Copies at once* does: each copy is one more place a run is
   dealt, so two runs at once no longer need the tab.
 
+### Fixed
+
+- A button whose looks score alike is told by colour: a match scores shapes, not brightness, so Google's greyed "Tap
+  Yes" row scored 0.99 on the row shown normal, and a run skipped the way as greyed. Of looks within the tie, the one
+  whose cut is nearest the shown pixels is taken.
+
 ## [1.14.0] — 2026-12-14
 
 - **Edits read a value's parts where it has no value in the editor** (2026-12-14, plan

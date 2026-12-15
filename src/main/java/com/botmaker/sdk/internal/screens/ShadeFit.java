@@ -498,6 +498,41 @@ public final class ShadeFit {
         return cut(picture).flatMap(cut -> fit(cut, picture.frames(), frame, found));
     }
 
+    /**
+     * How far the pixels {@code frame} shows at {@code found} are from {@code picture}'s first frame as cut, with no
+     * fit: 0 to 1 averaged over the channels and the opaque pixels; empty for a file that cannot be read.
+     */
+    public static OptionalDouble off(ImageTemplate picture, Rect found, BufferedImage frame) {
+        return cut(picture).stream().mapToDouble(cut -> off(cut, picture.frames(), frame, found)).filter(d -> d >= 0)
+                .findFirst();
+    }
+
+    /** {@link #off(ImageTemplate, Rect, BufferedImage)} of a cut already read; -1 when no pixel compares. */
+    static double off(BufferedImage cut, int frames, BufferedImage frame, Rect found) {
+        int width = cut.getWidth() / Math.max(1, frames);
+        int height = cut.getHeight();
+        if (width < 1 || height < 1 || found.width() < 1 || found.height() < 1) return -1;
+        boolean alpha = cut.getColorModel().hasAlpha();
+        double sum = 0;
+        int counted = 0;
+        for (int y = 0; y < height; y++) {
+            int fy = found.y() + y * found.height() / height;
+            for (int x = 0; x < width; x++) {
+                int fx = found.x() + x * found.width() / width;
+                int argb = cut.getRGB(x, y);
+                if (fy < 0 || fy >= frame.getHeight() || fx < 0 || fx >= frame.getWidth()
+                        || alpha && (argb >>> 24) < 128) {
+                    continue;
+                }
+                double[] in = channels(argb);
+                double[] out = channels(frame.getRGB(fx, fy));
+                sum += (Math.abs(out[0] - in[0]) + Math.abs(out[1] - in[1]) + Math.abs(out[2] - in[2])) / 3;
+                counted++;
+            }
+        }
+        return counted == 0 ? -1 : sum / counted;
+    }
+
     /** A pixel off its fit by more than this, 0 to 1 averaged over the channels, is not the fit's. */
     private static final double OFF = 0.2;
     /** The share of the cut's opaque pixels an addition covers: more than a speck, less than half. */
