@@ -20,11 +20,16 @@ import com.botmaker.sdk.internal.capture.Monitor;
 import com.botmaker.sdk.internal.capture.NamedWindow;
 import com.botmaker.sdk.internal.observe.RunEvent;
 import com.botmaker.sdk.internal.observe.RunFrames;
+import com.botmaker.sdk.plugin.run.MarkPainter;
+import com.botmaker.sdk.plugin.run.RunBoxes;
 import com.botmaker.sdk.plugin.screen.CaptureLabels;
 import com.botmaker.sdk.plugin.screen.CaptureValue;
 
+import java.awt.Graphics2D;
+import java.util.List;
 import java.util.Optional;
 import java.util.function.Function;
+import java.util.function.LongSupplier;
 import java.util.function.Supplier;
 
 /**
@@ -58,9 +63,18 @@ final class SdkRunView implements RunView {
     private volatile Runnable changed = () -> { };
     /** The device the run last told it plays on ({@link RunEvent.Device}), or null before it told any. */
     private volatile RunEvent.Device told;
+    /** What the run found and did lately, painted on a recorded picture; guarded by itself. */
+    private final RunBoxes boxes = new RunBoxes();
+    private final LongSupplier now;
 
     SdkRunView(Probes probes) {
+        this(probes, System::currentTimeMillis);
+    }
+
+    /** A view whose marks fade by {@code now}: for the tests. */
+    SdkRunView(Probes probes, LongSupplier now) {
         this.probes = probes;
+        this.now = now;
     }
 
     /** A view reading {@code source} as the bot's capture source: for the tests. */
@@ -88,6 +102,10 @@ final class SdkRunView implements RunView {
             event = RunFrames.decode(frame);
         } catch (RunFrames.Unreadable unreadable) {
             return;
+        }
+        if (event == null) return;
+        synchronized (boxes) {
+            boxes.add(event, now.getAsLong());
         }
         if (!(event instanceof RunEvent.Device device) || device.equals(told)) return;
         told = device;
@@ -143,6 +161,16 @@ final class SdkRunView implements RunView {
     @Override
     public Optional<String> reason() {
         return seen().reason();
+    }
+
+    /** The marks the run's telemetry left so far, as 🔭 Explore draws them: what a video with its boxes shows. */
+    @Override
+    public void paint(Graphics2D on, int width, int height) {
+        List<RunBoxes.Box> shown;
+        synchronized (boxes) {
+            shown = boxes.at(now.getAsLong(), width, height);
+        }
+        MarkPainter.paint(on, shown, width, height);
     }
 
     /** The frame the bot's agent wrote, as the message the phone draws; empty for a step, which is drawn nowhere. */

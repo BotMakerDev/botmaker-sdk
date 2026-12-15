@@ -20,6 +20,7 @@ import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
 import com.botmaker.sdk.plugin.assist.Coordinator;
 import com.botmaker.sdk.plugin.assist.ScreenDesk;
+import com.botmaker.sdk.plugin.run.RunBoxes;
 import com.botmaker.sdk.plugin.run.SdkRuns;
 import com.botmaker.sdk.plugin.screen.CaptureValue;
 import com.botmaker.sdk.plugin.screen.ScreenCapture;

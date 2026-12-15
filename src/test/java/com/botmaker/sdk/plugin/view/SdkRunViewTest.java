@@ -9,7 +9,11 @@ import com.botmaker.sdk.api.capture.CaptureSource;
 import com.botmaker.sdk.internal.config.InstalledGame;
 import com.botmaker.sdk.internal.observe.RunEvent;
 import com.botmaker.sdk.internal.observe.RunFrames;
+import com.botmaker.sdk.plugin.run.RunMarks;
 import org.junit.jupiter.api.Test;
+
+import java.awt.Graphics2D;
+import java.awt.image.BufferedImage;
 
 import java.util.Optional;
 import java.util.function.Supplier;
@@ -58,6 +62,29 @@ class SdkRunViewTest {
     void aMonitorAndTheDesktopAreTargetsOfTheirOwn() {
         assertEquals(Optional.of(new ViewTarget.Monitor(1)), of(CaptureSource.monitor(1), NOTHING_OPEN).target());
         assertEquals(Optional.of(new ViewTarget.Desktop()), of(CaptureSource.desktop(), NOTHING_OPEN).target());
+    }
+
+    @Test
+    void aFoundPictureIsPaintedScaledOntoTheRecordedPictureAndFadesAway() {
+        long[] now = {1_000};
+        SdkRunView view = new SdkRunView(NOTHING_OPEN, () -> now[0]);
+        RunEvent.Target phone = new RunEvent.Target("phone", 0, 0, 1000, 2000);
+        view.telemetry(RunFrames.encode(new RunEvent.Click(phone, 500, 1000, 1)));
+        BufferedImage half = new BufferedImage(500, 1000, BufferedImage.TYPE_INT_RGB);
+
+        Graphics2D g = half.createGraphics();
+        view.paint(g, 500, 1000);
+        g.dispose();
+
+        // The click at the run's 500,1000 lands at the half-size picture's 250,500, ringed in the click's orange.
+        int ring = half.getRGB(250 - 9, 500) & 0xffffff;
+        assertTrue(ring != 0, "the click's ring is painted");
+        now[0] += RunMarks.FADE_MILLIS;
+        BufferedImage later = new BufferedImage(500, 1000, BufferedImage.TYPE_INT_RGB);
+        Graphics2D g2 = later.createGraphics();
+        view.paint(g2, 500, 1000);
+        g2.dispose();
+        assertEquals(0, later.getRGB(250 - 9, 500) & 0xffffff, "a faded mark is gone");
     }
 
     @Test

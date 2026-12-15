@@ -7,6 +7,7 @@ import com.botmaker.sdk.api.geometry.Rect;
 import com.botmaker.sdk.internal.explore.Agent;
 import com.botmaker.sdk.internal.explore.JournalView;
 import com.botmaker.sdk.internal.explore.Stop;
+import com.botmaker.sdk.plugin.run.RunBoxes;
 import com.botmaker.sdk.plugin.run.RunMarks;
 import com.botmaker.sdk.plugin.run.SdkRuns;
 import javafx.css.PseudoClass;

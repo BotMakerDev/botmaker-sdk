@@ -21,6 +21,9 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ### Added
 
+- A run recorded with its boxes (Studio's ● Record ▾ *With the run's boxes*, `run_bot {record: boxed}`) shows what the
+  run found and clicked, in the desktop overlay's colours: the SDK's run view paints each recorded picture
+  (`RunView.paint`, `run.MarkPainter`), scaled from the device to the picture, each mark fading as in Explore.
 - 🔭 Explore ▸ Run shows the bot's live runs: a chip per run, naming the device it plays on and the screen it last
   reached. The newest is shown until you pick one, and a picked run stays until it ends. Its game plays live in the
   frame, with a box where it found a picture and a ring where it clicked, each fading out. Several runs at once each
