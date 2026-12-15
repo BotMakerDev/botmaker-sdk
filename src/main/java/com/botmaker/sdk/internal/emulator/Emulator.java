@@ -12,6 +12,7 @@ import com.botmaker.sdk.internal.bot.Watchdog;
 import com.botmaker.sdk.internal.observe.Bots;
 import com.botmaker.sdk.internal.observe.Surface;
 import com.botmaker.sdk.internal.observe.SwipeEvent;
+import com.botmaker.shared.device.ScrcpyDevice;
 import com.botmaker.shared.emulator.AdbDevice;
 import com.botmaker.shared.emulator.EmulatorInstance;
 import com.botmaker.shared.emulator.EmulatorLauncher;
@@ -64,7 +65,7 @@ public final class Emulator implements CaptureSource {
     @Hidden("the CaptureSource half of this type; hidden there and hidden here, since an override "
             + "carries none of the interface's annotations")
     public BufferedImage capture() {
-        BufferedImage frame = device.screencap();
+        BufferedImage frame = grab();
         boolean black = black(frame);
         // MEmu's alone: a fade through black in any game would otherwise wait each time.
         if (black && !lastBlack && instance.platformId() == PlatformId.MEMU) {
@@ -72,7 +73,7 @@ public final class Emulator implements CaptureSource {
             // a frame that turns black is taken once more before a bot reads it.
             try {
                 Thread.sleep(BLACK_AGAIN_MS);
-                frame = device.screencap();
+                frame = grab();
                 black = black(frame);
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
@@ -81,6 +82,50 @@ public final class Emulator implements CaptureSource {
         lastBlack = black;
         return Watchdog.saw(frame);
     }
+
+    /**
+     * A frame of the device: during a bot's run the newest of a scrcpy stream, which costs nothing to take, where a
+     * {@code screencap} costs ~200 ms (2026-12-16: a fifth of a sign-in run was screencaps); else, and whenever the
+     * stream is not up, a {@code screencap}. A tool's look stays a screencap: lossless, for the pictures cut from it,
+     * where the stream's H.264 moves about one pixel in two hundred by more than 8 levels.
+     */
+    private BufferedImage grab() {
+        if (Watchdog.watching()) {
+            BufferedImage streamed = streamed();
+            if (streamed != null) return streamed;
+        }
+        return device.screencap();
+    }
+
+    /** The stream's newest frame, the stream started or tried again once {@link #STREAM_RETRY_MS} passed; null if none. */
+    private BufferedImage streamed() {
+        synchronized (streamLock) {
+            if (stream != null && !stream.alive()) {
+                stream.close();
+                stream = null;
+            }
+            long now = System.currentTimeMillis();
+            if (stream == null && now >= nextStream) {
+                nextStream = now + STREAM_RETRY_MS;
+                try {
+                    stream = ScrcpyDevice.connect(instance.adb());
+                } catch (RuntimeException | LinkageError failed) {
+                    stream = null;
+                }
+                Debug.log(stream == null ? "no scrcpy stream of " + instance.name() + ": frames by screencap"
+                        : "frames of " + instance.name() + " from its scrcpy stream");
+            }
+            return stream == null ? null : stream.grab();
+        }
+    }
+
+    /** How long after a stream failed to start or died before it is tried again. */
+    static final long STREAM_RETRY_MS = 30_000;
+
+    private final Object streamLock = new Object();
+    /** The run's scrcpy stream of this device, or null; guarded by {@link #streamLock}. */
+    private ScrcpyDevice stream;
+    private long nextStream;
 
     /** How long before a frame that turned black is taken again. */
     static final long BLACK_AGAIN_MS = 300;

@@ -46,6 +46,11 @@ public final class Watchdog {
         }
     }
 
+    /** Whether a bot's run is being watched: a run, not a tool's single look. */
+    public static synchronized boolean watching() {
+        return enabled;
+    }
+
     /** Stop watching (idempotent). */
     public static synchronized void disable() {
         if (enabled) {
