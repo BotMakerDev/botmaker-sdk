@@ -34,6 +34,9 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
   back, where it waited its whole 10 s for an "isn't responding" that a game that took the key never shows.
 - Telling which screen the game shows is faster: a screen's absent pictures are searched only once its own markers
   showed, where each look searched every screen's all over the frame (a fifth of a sign-in run's time).
+- A press's words are read faster: a frame like the one read last is not read again, and a ranked press's
+  `spentIf` watch ends once the page it led to shows without the words, where it always watched 12 s (Google's
+  two-step list spent a sixth of a sign-in run there).
 - 🔭 Explore ▸ Run shows the bot's live runs: a chip per run, naming the device it plays on and the screen it last
   reached. The newest is shown until you pick one, and a picked run stays until it ends. Its game plays live in the
   frame, with a box where it found a picture and a ring where it clicked, each fading out. Several runs at once each

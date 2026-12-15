@@ -18,13 +18,16 @@ import com.botmaker.sdk.internal.bot.Watchdog;
 import com.botmaker.sdk.internal.ocr.LineMatch;
 import com.botmaker.sdk.internal.params.RunFacts;
 import com.botmaker.sdk.internal.screens.Reach;
+import com.botmaker.sdk.internal.screens.RunReach;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
 import com.botmaker.sdk.internal.screens.ScreenMaps;
+import com.botmaker.sdk.internal.screens.ScreenWalk;
 import com.botmaker.sdk.internal.trace.Say;
 
 import java.awt.image.BufferedImage;
 import java.lang.reflect.Method;
 import java.time.Duration;
+import java.util.Arrays;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -79,6 +82,14 @@ public final class ThenCall {
             return true;
         }
 
+        /**
+         * Whether {@code frame} shows a screen of the map other than the one the press was made on: the page the press
+         * led to has loaded. False when the press's screen is not known.
+         */
+        default boolean movedOn(BufferedImage frame) {
+            return false;
+        }
+
         /** An answering of these frames and this press again. */
         static Answering of(Supplier<Optional<BufferedImage>> frames, BooleanSupplier again) {
             return of(frames, again, null);
@@ -114,6 +125,14 @@ public final class ThenCall {
                 public boolean offTheMap() {
                     return screen != null && Navigate.where().isEmpty();
                 }
+
+                @Override
+                public boolean movedOn(BufferedImage frame) {
+                    if (screen == null) return false;
+                    ScreenGraph map = ScreenMaps.installed();
+                    return new ScreenWalk(map, new RunReach(), ScreenWalk.STEP_MS, null).whereOn(frame, screen)
+                            .filter(at -> !at.equals(screen)).isPresent();
+                }
             };
         }
 
@@ -136,7 +155,8 @@ public final class ThenCall {
                                    Duration watch) {
         // A ranked way the game says it cannot use now: spent for the run, so the next press takes the next way. The
         // words may come with the next page, slower than a toast.
-        if (action.spends() && shown(action.ranked().spentIf(), answering, watch.multipliedBy(SPENT_WATCH_TIMES))) {
+        if (action.spends() && shown(action.ranked().spentIf(), answering, watch.multipliedBy(SPENT_WATCH_TIMES),
+                true)) {
             Optional<Enum<?>> spent = SpentWays.spendLast();
             return said("\"" + action.ranked().spentIf().text() + "\" shown after " + action.input().label()
                     + spent.map(way -> ": " + way.name() + " is spent for this run, the next way is taken")
@@ -172,11 +192,29 @@ public final class ThenCall {
 
     /** Whether a frame taken within {@code watch} shows {@code words} on a line of its own or within one. */
     static boolean shown(Words words, Answering answering, Duration watch) {
+        return shown(words, answering, watch, false);
+    }
+
+    /**
+     * {@link #shown(Words, Answering, Duration)}, ended early when {@code untilMovedOn} and a frame without the words
+     * shows the page the press led to ({@link Answering#movedOn}): words that come with the next page are on it once
+     * it shows (2026-12-15: Two step list's every ranked press watched its whole 12 s, a sixth of a sign-in run).
+     */
+    static boolean shown(Words words, Answering answering, Duration watch, boolean untilMovedOn) {
         long end = System.nanoTime() + watch.toNanos();
+        BufferedImage last = null;
         do {
-            Optional<List<String>> lines = answering.frame().flatMap(frame -> read(answering, frame));
+            Optional<BufferedImage> frame = answering.frame();
+            // A frame the same as the one read last reads the same: not read again (OCR is a frame's slowest look).
+            if (frame.isPresent() && last != null && samePixels(frame.get(), last)) {
+                frame = Optional.empty();
+            } else {
+                last = frame.orElse(last);
+            }
+            Optional<List<String>> lines = frame.flatMap(f -> read(answering, f));
             if (lines.isPresent()) {
                 if (lines.get().stream().anyMatch(line -> LineMatch.within(line, words.text()))) return true;
+                if (untilMovedOn && answering.movedOn(frame.get())) return false;
                 continue;
             }
             // No frame, or one that did not read: waited a little before the next, so nothing spins.
@@ -188,6 +226,20 @@ public final class ThenCall {
             }
         } while (System.nanoTime() < end && !Thread.currentThread().isInterrupted());
         return false;
+    }
+
+    /** Whether two frames have the same size and every pixel alike. */
+    static boolean samePixels(BufferedImage a, BufferedImage b) {
+        if (a == b) return true;
+        int w = a.getWidth(), h = a.getHeight();
+        if (w != b.getWidth() || h != b.getHeight()) return false;
+        int[] rowA = new int[w], rowB = new int[w];
+        for (int y = 0; y < h; y++) {
+            a.getRGB(0, y, w, 1, rowA, 0, w);
+            b.getRGB(0, y, w, 1, rowB, 0, w);
+            if (!Arrays.equals(rowA, rowB)) return false;
+        }
+        return true;
     }
 
     /** {@code frame}'s lines; empty when it does not read, so its words are not shown. */

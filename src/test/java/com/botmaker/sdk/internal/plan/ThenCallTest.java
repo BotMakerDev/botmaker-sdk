@@ -41,6 +41,13 @@ class ThenCallTest {
         boolean unmet;
         boolean off;
         int backs;
+        /** The look from which the frames show the next page; 0 for never. */
+        int movedFrom;
+
+        @Override
+        public boolean movedOn(BufferedImage frame) {
+            return movedFrom > 0 && looks >= movedFrom;
+        }
 
         @Override
         public boolean leftUnmet(Do action) {
@@ -63,9 +70,15 @@ class ThenCallTest {
             return this;
         }
 
+        int frames;
+        /** Whether every frame is the same picture; else each differs from the one before. */
+        boolean still;
+
         @Override
         public Optional<BufferedImage> frame() {
-            return Optional.of(new BufferedImage(1, 1, BufferedImage.TYPE_INT_RGB));
+            BufferedImage frame = new BufferedImage(1, 1, BufferedImage.TYPE_INT_RGB);
+            if (!still) frame.setRGB(0, 0, ++frames);
+            return Optional.of(frame);
         }
 
         @Override
@@ -130,6 +143,46 @@ class ThenCallTest {
         assertEquals(List.of("sign-in", "picker"), called);
         assertEquals(1, game.backs, "walked back to the press's screen after the call");
         assertEquals(1, game.presses, "pressed once more");
+    }
+
+    /** A still game is read once however long the watch: a frame like the one read last reads the same. */
+    @Test
+    void aFrameLikeTheLastIsNotReadAgain() {
+        Game still = new Game();
+        still.still = true;
+        assertFalse(ThenCall.shown(NO_CREDENTIALS, still, Duration.ofMillis(800)));
+        assertEquals(1, still.looks);
+    }
+
+    /**
+     * The page a ranked press led to showed without its spent words: the watch ends there, where it watched its whole
+     * three windows (2026-12-15); words on the page before it still spend the way.
+     */
+    @Test
+    void theSpentWatchEndsOnceTheNextPageShowsWithoutTheWords() {
+        SpentWays.forget();
+        try {
+            Do choosing = Do.pressFirst(RanksTest.Running::ways, RanksTest.Way.SMS_CODE, click("sms"))
+                    .or(RanksTest.Way.BACKUP_CODE, click("backup"))
+                    .spentIf(Words.of("Too many failed attempts"));
+            SpentWays.pressed(RanksTest.Way.SMS_CODE);
+            Game next = new Game().reads("Loading").reads("Enter the code");
+            next.movedFrom = 2;
+
+            long start = System.nanoTime();
+            assertTrue(ThenCall.failed(choosing, next, calls(new ArrayList<>(), new CallResult.Done()),
+                    Duration.ofSeconds(5)).isEmpty());
+            assertEquals(2, next.looks, "the watch ended on the next page's first frame");
+            assertTrue(System.nanoTime() - start < Duration.ofSeconds(5).toNanos());
+            assertFalse(SpentWays.spent(RanksTest.Way.SMS_CODE));
+
+            Game locked = new Game().reads("Too many failed attempts");
+            locked.movedFrom = 1;
+            assertTrue(ThenCall.failed(choosing, locked, calls(new ArrayList<>(), new CallResult.Done()),
+                    Duration.ofSeconds(5)).isPresent(), "words on the frame win over the move");
+        } finally {
+            SpentWays.forget();
+        }
     }
 
     /**
