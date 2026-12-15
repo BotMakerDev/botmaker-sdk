@@ -30,6 +30,8 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 - A button whose looks score alike is told by colour: a match scores shapes, not brightness, so Google's greyed "Tap
   Yes" row scored 0.99 on the row shown normal, and a run skipped the way as greyed. Of looks within the tie, the one
   whose cut is nearest the shown pixels is taken.
+- `edit_map add_marker` writes a new marker, absent or not, as its calls (`Mark.of(Pictures.ARROW).absent()`): a new
+  mark fell to its evaluated object, which the host cannot write, so the tool refused "could not write".
 
 ## [1.14.0] — 2026-12-14
 

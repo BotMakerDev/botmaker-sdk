@@ -57,6 +57,7 @@ public final class PartWrites {
     private static final Ref.Of2<Button, Params.Of<Object, Object>, Button> SPENDS = Button::spends;
     private static final Ref.Of1<Element, Button> BUTTON_OF = Button::of;
     private static final Ref.Of1<ImageTemplate, Button> PICTURE_BUTTON = Button::of;
+    private static final Ref.Of1<Element, Mark> ELEMENT_MARK = Mark::of;
     private static final Ref.Of1<Element, Readout> READOUT_OF = Readout::element;
     private static final Ref.Of2<Readout, ShapeField[], Readout> FIELDS = Readout::fields;
 
@@ -153,6 +154,10 @@ public final class PartWrites {
         };
     }
 
+    private static Expr<Mark> marked(Expr<Mark> made, Mark mark) {
+        return mark.isAbsent() ? made.ensure(Mark::absent) : made;
+    }
+
     /**
      * {@code part}, new to its screen, as its factory's call and the calls saying the rest ({@code Button.of(Pictures.GO)
      * .tried()}): a value a run built has no Java of its own to write. Else the value itself, for the grammar to write.
@@ -174,6 +179,11 @@ public final class PartWrites {
                 case Button b when b.picture() != null && b.beside() == null -> edited(services,
                         Expr.call(PICTURE_BUTTON, SdkExprs.picture(services, b.picture().id())),
                         Button.of(b.picture()), b);
+                // An absent mark too: Mark.of(Pictures.ARROW).absent() (GoogleSignIn's two-step list, 2026-12-15).
+                case Mark m when m.picture() != null -> marked(
+                        Expr.call(SetupExprs.MARK_OF, SdkExprs.picture(services, m.picture().id())), m);
+                case Mark m when m.element() != null -> marked(
+                        Expr.call(ELEMENT_MARK, SdkExprs.element(services, m.element())), m);
                 default -> Expr.of(part);
             };
             // Kept only when it reads as the part: a call it cannot read here may have lost what no call above says.

@@ -15,6 +15,7 @@ import com.botmaker.sdk.api.screens.Area;
 import com.botmaker.sdk.api.screens.Button;
 import com.botmaker.sdk.api.screens.Input;
 import com.botmaker.sdk.api.screens.Look;
+import com.botmaker.sdk.api.screens.Mark;
 import com.botmaker.sdk.api.screens.Node;
 import com.botmaker.sdk.api.screens.ScreenPart;
 import com.botmaker.sdk.api.screens.Scrolling;
@@ -199,5 +200,15 @@ class PartWritesTest {
         assertTrue(now.contains("// the island") && now.contains("Pictures.A") && now.contains("wheel(-3)"), now);
         assertTrue(now.contains("0.2") && now.contains("views/home2") && now.contains(".rows(3)")
                 && now.contains(".endless()") && !now.contains("columns"), now);
+    }
+
+    @Test
+    void aNewAbsentMarkIsWrittenAsItsCalls() {
+        // GoogleSignIn's two-step list, 2026-12-15: an absent mark fell to its evaluated object, which no grammar writes.
+        Mark absent = Mark.of(B).absent();
+        Expr<?> fresh = PartWrites.fresh(SERVICES, absent);
+        assertEquals(absent, fresh.value());
+        String java = GRAMMAR.write(fresh, null, NAMES).orElseThrow().source();
+        assertTrue(java.contains("Mark.of(Pictures.B)") && java.contains(".absent()"), java);
     }
 }
