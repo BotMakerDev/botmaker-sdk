@@ -202,7 +202,7 @@ final class ScreenPanel {
                     canvas.forgetPictures();
                     run(doing, screen, work);
                     return true;
-                }, canvas::hidden);
+                });
         content.getStyleClass().add("screen-panel");
         content.setPadding(new Insets(PADDING));
         content.setFillWidth(true);
@@ -586,7 +586,7 @@ final class ScreenPanel {
         first.setPromptText("the first screen's name, as the game shows it");
         Node cut = cutButton("✂ Cut its marker", MapGuide.CUT_MARKER, () -> first.getText().strip(), true);
         return List.of(heading("No map yet"), text("The map is the bot's Screens class, one constant per screen. "
-                + "Start it on the Screen tab: ● Live, then ❄ Freeze on the game's first screen, and name it there; "
+                + "Start it on the Screen tab: ❄ Freeze on the game's first screen, and name it there; "
                 + "or name it here and cut its marker, a part only that screen shows. Then ▶ Try each input: a "
                 + "screen it opens is added, its marker cut next. The assistant's Discovery can fill in the rest."),
                 first, cut);

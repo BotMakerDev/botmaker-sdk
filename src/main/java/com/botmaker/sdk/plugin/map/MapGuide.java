@@ -151,16 +151,15 @@ final class MapGuide {
             + "never a key";
 
     // --- the board, live ---
-    static final String LIVE = "Draw the game here, live: a click, a drag, the wheel or a key on it goes to the game";
-    static final String FREEZE = "Keep the frame shown, lossless, to take a screen's shot or make a new screen of it";
+    static final String FREEZE = "Grab the game's frame now, lossless, to take a screen's shot or make a new screen "
+            + "of it; 🔭 Explore shows the game live";
     static final String MISSED = "A frame the latest run saved when a wait timed out, opened frozen";
     static final String RETAKE_FROZEN = "This frame as the screen's shot, while its markers show on it; a frame showing "
             + "one of its looks is that look's shot";
     static final String LOOK_PICK = "Which look of this screen the shot and the inputs show: a look's own inputs only "
             + "on it, its own shot once one was taken while the game showed it";
-    static final String NEW_FROM_FROZEN = "A new screen with this frame as its shot, opened by the input last clicked; "
-            + "cutting then starts on it, its marker first";
-    static final String RECORD_WAY = "The input clicked opened this screen: one more way into it, as try_input records";
+    static final String NEW_FROM_FROZEN = "A new screen with this frame as its shot; cutting then starts on it, its "
+            + "marker first";
     static final String CUT_FROZEN = "Draw pictures on this frame, then say what each is: a marker, a button, its way "
             + "back, a look, a strip's button, a readout, digits or a new image for a picture";
     static final String CUT_IGNORE = "A drag inside a cut is the part of it a run skips: a timer, a count";
@@ -269,11 +268,8 @@ final class MapGuide {
                     new Entry("Leads to…", null, LEADS_TO + ", as try_input records an input that led to a screen "
                             + "mapped already."),
                     new Entry("Fit", null, "Draws the shot as wide as the tab; the wheel zooms, a drag moves it."),
-                    new Entry("● Live", null, LIVE + ", as the click, key and scroll tools give it. The line under "
-                            + "the bar names the screen it shows, by its markers, which the graph "
-                            + "lights; its inputs are boxed."),
-                    new Entry("Record: A · input → B", null, RECORD_WAY + "."),
-                    new Entry("❄ Freeze", null, FREEZE + ": Retake its shot — " + RETAKE_FROZEN + " — or New "
+                    new Entry("❄ Freeze", null, FREEZE + ". The line under the bar names the screen it shows, by its "
+                            + "markers, which the graph lights; ❄ Again grabs a new one. Retake its shot — " + RETAKE_FROZEN + " — or New "
                             + "screen: " + NEW_FROM_FROZEN + ". A frame of no screen of the map offers New screen "
                             + "first: name it, then cut."),
                     new Entry("✂ Cut", null, CUT_FROZEN + ". ▢ ⬭ ✎ pick the shape (✎: click its corners, then "

@@ -1007,7 +1007,7 @@ public final class ScreenMap {
     private void nextUntried() {
         Optional<String> next = MapReport.nextScreen(graph, Journal.liveAt(project));
         if (next.isEmpty()) {
-            tell(graph.screens().isEmpty() ? "No screen yet: ● Live, then ❄ Freeze on the game's first screen."
+            tell(graph.screens().isEmpty() ? "No screen yet: ❄ Freeze on the game's first screen."
                     : "Nothing is left to try: every screen reached is done.");
             return;
         }

@@ -79,7 +79,7 @@ game's window* on the Automatic tab (a desktop game only) and in the doubt picke
 ### Live frames: a grab kept open (2026-10-22)
 
 `captureWindow` reads one frame and lets go: it finds the window, asks X about it, and allocates a new image, which
-suits a bot's look. 🗺's live board reads 60 times a second, as OBS's X11 capture does, through a grab it keeps open
+suits a bot's look. 🗺's live board read 60 times a second until ● Live went (2026-12-15), as OBS's X11 capture does, through a grab it keeps open
 (shared's `NativeController.grabWindow`, a `FrameGrab` writing into a `FrameSink`'s `int[]`):
 
 - **Linux** (`XShmGrab`): an X connection of its own, an MIT-SHM segment per size, and the window's composite pixmap
@@ -90,9 +90,8 @@ suits a bot's look. 🗺's live board reads 60 times a second, as OBS's X11 capt
 - **A private display**: the display agent holds the grab on `:N` and writes each frame into a file under
   `/dev/shm` that Studio maps (`RemoteDisplay.SharedGrab`, `../docs/display-pipeline.md` §4).
 
-The board (`plugin/map/LiveBoard`) grabs on a platform thread paced on `System.nanoTime`, into four `PixelBuffer`
-slots (`LiveImage`), and an `AnimationTimer` shows the newest one on the FX pulse. Its line says the read and shown
-rates, the ms a read and a draw, and which one is the limit.
+The board (`plugin/map/LiveBoard`) grabs one frame when ❄ Freeze is pressed, through `ScreenDesk.look`. The game
+live is 🔭 Explore's (2026-12-15): the host captures a run's target, and the board's own 60 fps loop went with ● Live.
 
 ### Mouse clicks & the Wayland input limitation
 

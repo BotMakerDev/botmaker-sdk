@@ -242,12 +242,12 @@ final class ScreenBoard {
         }
         if (shotAt == null) {
             holder.getChildren().setAll(said("Pick a screen in the outline or on the graph to see it big here, or "
-                    + "● Live to see the game."));
+                    + "❄ Freeze to see the game now; 🔭 Explore shows it live."));
             return;
         }
         holder.getChildren().setAll(shotAt.apply(width).map(node -> fitted(node, width, w ->
-                shotAt.apply(w).orElse(node))).orElseGet(() -> said("It has no shot yet: ● Live, then ❄ "
-                + "Freeze while the game shows it, or ⋯ Screen ▸ Retake its shot.")));
+                shotAt.apply(w).orElse(node))).orElseGet(() -> said("It has no shot yet: ❄ Freeze "
+                + "while the game shows it, or ⋯ Screen ▸ Retake its shot.")));
     }
 
     /**

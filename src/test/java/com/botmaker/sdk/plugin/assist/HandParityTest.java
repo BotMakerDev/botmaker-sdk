@@ -110,12 +110,13 @@ class HandParityTest {
             entry("survey_area", Hand.now("⋯ Screen ▸ Survey a scrolling area…")),
             entry("edit_map", Hand.now("its actions, each above")),
             // look, act, picture, notes and setup
-            entry("which_screen", Hand.now("● Live's line: On <screen>, lit on the graph and in the outline")),
+            entry("which_screen", Hand.now("❄ Freeze's line: Frozen: <screen>, lit on the graph and in the outline")),
             entry("missed_frames", Hand.now("the board's Missed frames, opened frozen")),
-            entry("click", Hand.now("a click on the live board")),
-            entry("key", Hand.now("a key on the live board")),
-            entry("scroll", Hand.now("the wheel or a drag on the live board")),
-            entry("describe", Hand.now("the live board itself")),
+            // The board took input on the game until ● Live went (2026-12-15): by hand, it is the game's own window.
+            entry("click", Hand.now("a click on the game's own window")),
+            entry("key", Hand.now("a key on the game's own window")),
+            entry("scroll", Hand.now("the wheel or a drag on the game's own window")),
+            entry("describe", Hand.now("❄ Freeze's frame on the board")),
             entry("crop_pictures", Hand.now("✂ Cut on the frozen board, then the cut form")),
             entry("edit_pictures", Hand.now("🖼 Manage Pictures; a cut on the board as a new image for a picture")),
             entry("save_digits", Hand.now("a cut on the board as digits of a number")),

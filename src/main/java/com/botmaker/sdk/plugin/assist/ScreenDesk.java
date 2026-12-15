@@ -29,7 +29,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
-import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
 /**
@@ -200,16 +199,6 @@ public final class ScreenDesk {
      */
     public static Optional<BufferedImage> look(AgentContext context) {
         return Frames.look(context);
-    }
-
-    /**
-     * {@link #look} for many frames when it reads elsewhere than the context's capture source, the private display or
-     * the emulator: where it reads is found once, each call of the answer reads one frame there. Empty for the screen
-     * the context watches, which a live feed grabs itself. A live feed asks again now and then, so a private display
-     * brought up since is read. Off the FX thread.
-     */
-    public static Optional<Supplier<Optional<BufferedImage>>> away(AgentContext context) {
-        return Frames.away(context);
     }
 
     /** The private display the look tools read, or null when they read this desktop or an emulator. Blocking. */

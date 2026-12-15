@@ -29,6 +29,12 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
   and sets it (1 to 8), as the Reference devices tab's *Copies at once* does: each copy is one more place a run is
   dealt, so two runs at once no longer need the tab.
 
+### Removed
+
+- 🗺 Screens' ● Live on a screen's tab: the game live is 🔭 Explore's now. ❄ Freeze grabs one frame of the game
+  when pressed, as it is now, with no live view before it, and ❄ Again grabs another. Clicks, keys and the wheel on
+  the board no longer go to the game, and its *Record* of a way a click proved went with it: ▶ Try records ways.
+
 ### Fixed
 
 - A button whose looks score alike is told by colour: a match scores shapes, not brightness, so Google's greyed "Tap

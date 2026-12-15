@@ -272,7 +272,7 @@ game's, plays where it is placed with the device's own look.
 
   names the map's screens only. 🗺's cut form saves words or digits *read beside a picture* as a readout of the cut's
   name, its area measured from the picture its *beside* names: a stored one, or one cut in the same go as *A picture
-  to measure an area from* (`BoardCuts.Anchor`, a picture of no screen, saved before the areas). The live board draws
+  to measure an area from* (`BoardCuts.Anchor`, a picture of no screen, saved before the areas). 🔭 Explore draws
   each readout's area where its anchor shows now; read_map lists them.
 - **Rows of the user's data** (2026-11-27, spec `../docs/superpowers/specs/2026-11-27-user-data-rows-design.md` in the
   umbrella): what differs per user, account or device (recent apps, a friend list, an inventory) is never in the map.
@@ -725,7 +725,7 @@ Coordinator, a restart with edits queued, done without a witness, a destructive 
   one per agent (`AgentCards`), each its state with a dot while it works; a click opens Crew on that agent. Four tabs
   (2026-11-24):
   - **Run** (`ExploreRunTab`): the frame now (`ScreenDesk.here`), fitted whole in its box by width and height
-    (`FramePane`), its areas boxed (`FrameBoxes`, shared with the live board), its screen's name and the facts it
+    (`FramePane`), its areas boxed (`FrameBoxes`), its screen's name and the facts it
     reads (`pluginValues().runParameters()`); right, the feed newest first, with the open stop and Claude's last tool
     call pinned above it while the run is live. The frame is grabbed by the window, beside the run's own capture.
   - **Crew** (`ExploreCrewTab`): an agent picked, its sessions read off its workers' logs (`CrewSessions`, the stops
@@ -816,13 +816,11 @@ map tool against the hand path that covers it, and fails on one with none.
   box is, the screen's own or a group's (each group one colour on every screen, by its place in `Groups.java`), and
   custom data (a spot, a readout) one colour of its own, drawn dashed with a line to its ⚓ anchor: a spot a circle
   at its press point (`ScreenCanvas.spotOn`), a readout a box. A marker is a white and black double line
-  (`-bm-shot-marker`, fixed whatever the theme; the live board keeps `-bm-screen-marker`); one whose picture an input
+  (`-bm-shot-marker`, fixed whatever the theme); one whose picture an input
   is boxed on at the same place is drawn once, as the input, and shows alone only while that input's layer is
   unticked (`ShotLegend.under`). The legend on the board's bar
   (`ShotLegend`) has a tick per layer; unticked, its boxes hide on every screen until the window closes
-  (`ScreenCanvas.hidden`), never saved. The live board boxes a screen's group parts in their group's colour too, and
-  hides what the legend unticked, but a click there records no field of the screen (`LiveWays.groupBoxes`, kept out
-  of `LiveWays.fieldAt`). A card clicked on the graph brings this tab up at
+  (`ScreenCanvas.hidden`), never saved. A card clicked on the graph brings this tab up at
   once (`ScreenMap`, a still primary click on `ScreenCanvas.CARD_VIEW`), so folding is in the card's right-click menu
   (`ScreenCanvas.fold`; the overlay's pane keeps the double-click). `ScreenPanel` beside it is the inspector, with
   no shot of its own: the picked input first (one inspector, keyed by `PartKey`; a group's part shows what it does,
@@ -836,20 +834,12 @@ map tool against the hand path that covers it, and fails on one with none.
   screen owing its marker picks it, shows it big and starts its marker cut (`ScreenPanel.cutOpened`, once the map is
   read again after the try).
   **Leads to…** records a way into a screen already mapped (`ScreenEdits.addWay`, `MapEdits.AddWay` for the tools).
-- **Live** (`LiveBoard`): the game read on a platform thread of its own, paced on the clock at up to 60 frames a
-  second, straight into one of four reused images (`LiveImage`, each a `PixelBuffer`, swapped as a swap chain), and
-  drawn on the FX pulse only when a new frame came (`LiveBoard.Pulse`, an `AnimationTimer`); a click, drag, wheel or
-  key on it is sent through `ScreenDesk.hands`. A window is read through its grab (`PanelContext.live`, shared's
-  `grabWindow`), kept open while the same window is found; a private session's attached window the same way,
-  its display agent writing the frames into a file both processes map (`docs/display-pipeline.md` §4); an emulator,
-  or a private display with no window attached, through `ScreenDesk.look`. Where the game is read is found once a second on a thread of its own (`PanelContext.found`: the
-  window a class names, so a frame lists no windows). The line says "R fps read, S shown, M ms a read, D ms a draw",
-  and "the capture is the limit" or "drawing is the limit" when one takes longer than a frame. The line under it
-  names the
-  screen the game shows (`which_screen`'s matcher, at most once a second); a click inside an input's box that took
-  the game from one known screen to another with no way between them offers **Record** (`LiveWays`). **❄ Freeze**
-  keeps the last lossless frame: retake a screen's shot, or a new screen under the one last recognised, opened by
-  the input last clicked. A frame of no screen of the map offers New screen… first (its parent, or "none: the game
+- **❄ Freeze** (`LiveBoard`): one lossless frame of the game, grabbed off the FX thread through `ScreenDesk.look`
+  when pressed (`LiveBoard.grabOne`), where the project's capture reads now; ❄ Again grabs another. The old ● Live
+  (a 60 fps loop on the board, input on the game, its own screen recognition and **Record** of a way a click proved)
+  went on 2026-12-15, the user's call: the game live is 🔭 Explore's, a run's target captured by the host. The line
+  names the screen the frame shows (`which_screen`'s matcher); retake a screen's shot, or a new screen under the one
+  it shows. A frame of no screen of the map offers New screen… first (its parent, or "none: the game
   opens on it", a start screen); once written, the frame is that screen's and cutting starts on its marker.
   Missed frames (`missed_frames`, from the bar's ⋯) open frozen. ▶ Launch starts the game when it is not up.
 - **Cuts on the frozen frame** (`CutLayer`, `CutForm`, `assist/BoardCuts`): a box, an oval or a polygon drawn on the
