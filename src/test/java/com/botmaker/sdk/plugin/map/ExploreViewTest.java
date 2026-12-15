@@ -121,14 +121,16 @@ class ExploreViewTest extends ApplicationTest {
         WaitForAsyncUtils.waitForFxEvents();
         assertEquals(0, view.runTab().frameScale(), 0, "no frame before the run told its device");
 
-        watcher.telemetry(RunFrames.encode(new RunEvent.Device("Pixel 10 copy 2")));
+        watcher.telemetry(RunFrames.encode(new RunEvent.Device("BotMaker_android-34_v2_fast (2)")));
         watcher.frame(new BufferedImage(54, 120, BufferedImage.TYPE_INT_RGB));
         WaitForAsyncUtils.waitForFxEvents();
         interact(() -> stage.getScene().getRoot().layout());
         assertTrue(view.runTab().frameScale() > 0);
-        assertEquals(List.of(RunChips.DEVICE_NOT_KNOWN, "Pixel 10 copy 2*"), view.runChipTexts());
+        assertEquals(List.of(RunChips.DEVICE_NOT_KNOWN, "BotMaker_android-34_v2_fast (2)*"), view.runChipTexts());
 
-        Button first = (Button) lookup(".explore-run-chip").queryAll().iterator().next();
+        List<Button> buttons = lookup(".explore-run-chip").queryAllAs(Button.class).stream().toList();
+        assertTrue(buttons.stream().noneMatch(Button::isMnemonicParsing), "a device's _ is shown, not a mnemonic");
+        Button first = buttons.getFirst();
         interact(first::fire);
         assertEquals(List.of("r-1"), List.copyOf(watchers.keySet()));
 

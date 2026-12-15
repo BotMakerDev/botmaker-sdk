@@ -113,6 +113,7 @@ final class ExploreRunTab {
         if (texts.equals(chipTexts())) return;
         runChips.getChildren().setAll(chips.stream().map(chip -> {
             Button button = new Button(chip.text());
+            button.setMnemonicParsing(false); // a device's name keeps its _ (BotMaker_android-34_v2_fast)
             button.getStyleClass().setAll("explore-run-chip");
             button.pseudoClassStateChanged(SHOWN, chip.shown());
             button.setTooltip(new Tooltip("Run " + chip.runId() + ": shows its game live, with what it finds and clicks."));
