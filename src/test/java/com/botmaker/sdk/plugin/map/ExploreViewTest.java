@@ -165,6 +165,26 @@ class ExploreViewTest extends ApplicationTest {
         assertEquals(0, view.runTab().frameScale(), 0, "r-2's late frame is not r-1's");
     }
 
+    /** A capture that failed a moment says so, and its note goes with the next frame drawn. */
+    @Test
+    void aFrameClearsTheCaptureNote() {
+        List<ViewedRun> one = List.of(new ViewedRun("r-1", "GoogleSignIn"));
+        goingRuns = one;
+        interact(() -> view.going(one));
+        WaitForAsyncUtils.waitForFxEvents();
+        RunWatcher watcher = watchers.get("r-1");
+        watcher.telemetry(RunFrames.encode(new RunEvent.Device("copy 1")));
+        WaitForAsyncUtils.waitForFxEvents();
+
+        watcher.unavailable("The run's screen could not be captured just now.");
+        WaitForAsyncUtils.waitForFxEvents();
+        assertEquals("The run's screen could not be captured just now.", view.runTab().noteText());
+
+        watcher.frame(new BufferedImage(54, 120, BufferedImage.TYPE_INT_RGB));
+        WaitForAsyncUtils.waitForFxEvents();
+        assertEquals("", view.runTab().noteText(), "the frame came back");
+    }
+
     /** The only run ends: the note says so while its frame is held. */
     @Test
     void lastRunEndedSaysSo() {

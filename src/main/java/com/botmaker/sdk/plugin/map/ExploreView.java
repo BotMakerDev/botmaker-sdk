@@ -428,6 +428,9 @@ final class ExploreView {
         if (!runChips.deviceKnown(watched)) {
             if (nowMs.getAsLong() - watchedSince < DEVICE_WAIT_MILLIS) return;
             runTab.note("This run told no device: the frame is what the project's capture shows.");
+        } else {
+            // The core tells a capture that failed, never one that came back: a frame drawn is that news.
+            runTab.note("");
         }
         BufferedImage image = shot.image();
         liveWidth = image.getWidth();
