@@ -4,8 +4,13 @@
 package com.botmaker.sdk.plugin.assist;
 
 import com.botmaker.plugin.api.StudioServices;
+import com.botmaker.plugin.api.value.Expr;
+import com.botmaker.plugin.api.value.Ref;
 import com.botmaker.sdk.api.geometry.Size;
 import com.botmaker.sdk.api.screens.ScreenVariant;
+import com.botmaker.sdk.api.screens.Setup;
+import com.botmaker.sdk.plugin.pictures.SdkExprs;
+import com.botmaker.sdk.plugin.pictures.SetupExprs;
 import com.botmaker.sdk.api.screens.Scrolling;
 import com.botmaker.sdk.internal.screens.AreaSurvey;
 import com.botmaker.sdk.internal.screens.MapScreen;
@@ -55,6 +60,8 @@ public final class ScreenShots {
     static final String FOLDER = "screens";
     /** A view's file in its area's folder: {@code column-row.png}. */
     private static final Pattern VIEW_FILE = Pattern.compile("\\d+-\\d+\\.png");
+    private static final Ref.Of2<Setup, String, Setup> SETUP_SHOT = Setup::shot;
+    private static final Ref.Of2<ScreenVariant, String, ScreenVariant> LOOK_SHOT = ScreenVariant::shot;
 
     private ScreenShots() {}
 
@@ -179,8 +186,7 @@ public final class ScreenShots {
         String path = named != null ? named : fresh(graph, constant, plain);
         if (!write(resources.resolve(path), frame) || named != null) return;
         try {
-            FxCall.call(() -> ScreenEdits.rewrite(services, constant, s -> s.setup(x -> variant.isEmpty() ? x.shot(path)
-                    : MapScreen.withVariant(x, variant.get().shot(path)))));
+            FxCall.call(() -> ScreenEdits.editSetup(services, constant, x -> shotNamed(x, plain, path, false)));
         } catch (IllegalStateException busy) {
             // The file is kept; the next save names it again.
         }
@@ -274,17 +280,32 @@ public final class ScreenShots {
      */
     public static Optional<String> adopt(StudioServices services, List<Unnamed> shots) {
         if (services == null || shots.isEmpty()) return Optional.empty();
-        Map<String, UnaryOperator<MapScreen>> changes = new LinkedHashMap<>();
+        Map<String, UnaryOperator<Expr<Setup>>> changes = new LinkedHashMap<>();
         for (Unnamed shot : shots) {
             // Read again by then: a shot the screen or look has come to name since is kept.
-            UnaryOperator<MapScreen> named = s -> s.setup(x -> shot.look() == null
-                    ? x.shot() == null ? x.shot(shot.path()) : x
-                    : x.variants().stream().filter(v -> v.name().equals(shot.look()) && v.shot() == null).findFirst()
-                    .map(v -> MapScreen.withVariant(x, v.shot(shot.path()))).orElse(x));
-            changes.merge(shot.constant(), named, (was, then) -> s -> then.apply(was.apply(s)));
+            UnaryOperator<Expr<Setup>> named = x -> shotNamed(x, shot.look(), shot.path(), true);
+            changes.merge(shot.constant(), named, (was, then) -> x -> then.apply(was.apply(x)));
         }
         // Each screen named on its own: one the host refuses leaves the other shots named.
-        return ScreenEdits.rewriteEach(services, "Name the screens' shots", changes);
+        return ScreenEdits.editSetupEach(services, "Name the screens' shots", changes);
+    }
+
+    /**
+     * The setup {@code x} naming {@code path} the shot of its look {@code look} (null: its own); {@code keep} leaves a
+     * shot it names already.
+     */
+    private static Expr<Setup> shotNamed(Expr<Setup> x, String look, String path, boolean keep) {
+        if (look == null) {
+            return keep && x.has(SETUP_SHOT) ? x
+                    : SetupExprs.value(x, SETUP_SHOT, s -> s.shot(path), Expr.of(path));
+        }
+        // A look gone or renamed since the frame keeps no shot, as before.
+        boolean there = SdkExprs.value(x).map(s -> s.variants().stream().anyMatch(v -> v.name().equals(look)))
+                .orElse(true);
+        if (keep && !there) return x;
+        return SetupExprs.variant(x, look,
+                v -> keep && v.has(LOOK_SHOT) ? v : v.setOrRemove(LOOK_SHOT, Expr.of(path)),
+                v -> keep && v.shot() != null ? v : v.shot(path));
     }
 
     /** Every path a screen or look of {@code graph} names for its shot. */

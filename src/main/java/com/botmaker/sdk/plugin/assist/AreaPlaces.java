@@ -147,7 +147,7 @@ final class AreaPlaces {
                 .ifPresent(p -> places.put(name, p)));
         if (places.isEmpty()) return "";
         List<String> placed = new ArrayList<>();
-        Optional<String> failed = FxCall.call(() -> ScreenEdits.rewrite(services, constant.get(), s -> {
+        Optional<String> failed = FxCall.call(() -> ScreenEdits.editParts(services, constant.get(), s -> {
             MapScreen now = s;
             for (Map.Entry<String, Placed> place : places.entrySet()) {
                 ImageTemplate picture = ScreenBook.picture(services, place.getKey());

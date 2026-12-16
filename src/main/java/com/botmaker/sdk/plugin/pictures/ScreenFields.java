@@ -8,6 +8,7 @@ import com.botmaker.plugin.api.source.ManagedValue;
 import com.botmaker.plugin.api.source.PluginValues;
 import com.botmaker.plugin.api.source.PluginValues.Member;
 import com.botmaker.plugin.api.value.Expr;
+import com.botmaker.sdk.api.screens.ScreenPart;
 import com.botmaker.sdk.api.screens.Setup;
 import com.botmaker.sdk.internal.bot.SdkValues;
 
@@ -150,6 +151,11 @@ public final class ScreenFields {
 
     private boolean has(String name) {
         return values.open(SdkValues.SCREEN_MAP, Member.of(constant, name)).isPresent();
+    }
+
+    /** Whether the screen declares field {@code name} in a way the map does not read as a part: written by hand. */
+    public boolean unread(String name) {
+        return has(name) && field(name, ScreenPart.class).isEmpty();
     }
 
     /** {@code ctx}'s expression as a {@code type}; empty when it is another or the host reads none. */

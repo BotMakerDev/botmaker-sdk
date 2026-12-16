@@ -35,7 +35,7 @@ public final class PartEdits {
         return switch (key) {
             case PartKey.Own own -> {
                 boolean[] off = {false};
-                Optional<String> failed = ScreenEdits.rewrite(services, constant, s -> {
+                Optional<String> failed = ScreenEdits.editParts(services, constant, s -> {
                     Input now = change.apply(s.inputs().get(own.field()));
                     off[0] = now == null;
                     return off[0] ? s.withoutInput(own.field()) : s.withInput(own.field(), now);

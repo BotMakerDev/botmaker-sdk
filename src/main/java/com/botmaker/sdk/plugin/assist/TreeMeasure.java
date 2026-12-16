@@ -3,8 +3,14 @@
 
 package com.botmaker.sdk.plugin.assist;
 
+import com.botmaker.plugin.api.StudioServices;
 import com.botmaker.plugin.api.assist.AgentContext;
 import com.botmaker.plugin.api.assist.AgentReply;
+import com.botmaker.plugin.api.value.Expr;
+import com.botmaker.sdk.api.screens.Input;
+import com.botmaker.sdk.plugin.pictures.InputExprs;
+import com.botmaker.sdk.plugin.pictures.SdkExprs;
+import com.botmaker.sdk.plugin.pictures.TreeExprs;
 import com.botmaker.sdk.api.geometry.Point;
 import com.botmaker.sdk.api.geometry.Rect;
 import com.botmaker.sdk.api.screens.Beside;
@@ -171,9 +177,21 @@ final class TreeMeasure {
             last = after;
         }
         // Written on the tree as it is now: an edit made while the view moved is kept.
-        Optional<String> failed = FxCall.call(() -> ScreenEdits.rewrite(context.services(), screen, s -> s.input(field)
-                .filter(Tree.class::isInstance).map(now -> s.withInput(field, with((Tree) now, offsets).tried()))
-                .orElse(s)));
+        StudioServices services = context.services();
+        Optional<String> failed = FxCall.call(() -> ScreenBook.edit(services, screen, fields -> {
+            Optional<Expr<Tree>> written = fields.field(field, Tree.class);
+            if (written.isEmpty()) return Optional.empty();
+            Optional<Tree> now = SdkExprs.value(written.get());
+            if (now.isEmpty()) return Optional.of(field + " is written in a way BotMaker cannot read here: measure "
+                    + "it after fixing the Java.");
+            try {
+                Expr<Tree> placed = TreeExprs.nodes(services, written.get(), with(now.get(), offsets).nodes());
+                fields.set(field, InputExprs.tried(placed.as(Input.class)));
+                return Optional.empty();
+            } catch (Expr.Refused notSaid) {
+                return Optional.of(notSaid.getMessage());
+            }
+        }));
         if (failed.isPresent()) return AgentReply.refused(ScreenEdits.NOT_WRITTEN + failed.get());
         List<String> unplaced = with(tree, offsets).unplaced();
         List<String> labels = offsets.stream().map(Offset::label).distinct().toList();

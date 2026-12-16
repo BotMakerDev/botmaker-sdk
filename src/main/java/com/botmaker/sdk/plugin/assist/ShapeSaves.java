@@ -10,6 +10,8 @@ import com.botmaker.plugin.api.source.PluginValues;
 import com.botmaker.plugin.api.source.PluginValues.Component;
 import com.botmaker.plugin.api.source.PluginValues.Member;
 import com.botmaker.plugin.api.source.PluginValues.RecordOf;
+import com.botmaker.plugin.api.value.Expr;
+import com.botmaker.plugin.api.value.Ref;
 import com.botmaker.plugin.toolkit.ManagedSet;
 import com.botmaker.sdk.api.screens.Button;
 import com.botmaker.sdk.api.screens.Element;
@@ -57,6 +59,10 @@ public final class ShapeSaves {
     private static final ManagedSet<Element> ELEMENTS = ManagedSet.of(SdkValues.ELEMENTS);
     private static final Pattern SHAPE = Pattern.compile("[A-Z][A-Za-z0-9]*");
     private static final Pattern COMPONENT = Pattern.compile("[a-z][A-Za-z0-9]*");
+    // Only what javac cannot take inline: overloaded factories, and a varargs call.
+    private static final Ref.Of1<Element, Button> BUTTON_OF = Button::of;
+    private static final Ref.Of1<Element, Readout> READOUT_OF = Readout::element;
+    private static final Ref.Of2<Readout, ShapeField[], Readout> FIELDS = Readout::fields;
 
     private ShapeSaves() {}
 
@@ -382,7 +388,10 @@ public final class ShapeSaves {
                     Planned found = plan(tree, row, spec, elements, records, accessors(services));
                     if (found.refusal() != null) return Optional.of(found.refusal());
                     written.add(found.readout());
-                    return ScreenEdits.rewrite(services, screen, s -> s.withReadout(field, found.readout()));
+                    return ScreenBook.edit(services, screen, fields -> {
+                        fields.set(field, shaped(services, fields.field(field, Readout.class), found.readout()));
+                        return Optional.empty();
+                    });
                 }).or(() -> {
                     if (!pressed) return Optional.empty();
                     String pressing = rowButton(services, screen, spec.shape(), before, written.getFirst());
@@ -468,9 +477,23 @@ public final class ShapeSaves {
                 .filter(e -> e.getValue() instanceof Button b && b.isElement() && b.element().equals(before))
                 .map(Map.Entry::getKey).findFirst();
         String field = stale.orElseGet(() -> on.fieldFor(words(shape)));
-        Optional<String> failed = ScreenEdits.rewrite(services, screen,
-                s -> s.withInput(field, Button.of(readout.element()).repeated()));
+        Expr<Element> element = SdkExprs.element(services, readout.element());
+        Optional<String> failed = ScreenBook.edit(services, screen, fields -> {
+            // A stale row button moved onto the new row element, its other calls kept.
+            Expr<Button> made = fields.field(field, Button.class).filter(x -> x.has(BUTTON_OF))
+                    .map(x -> x.made(BUTTON_OF, element)).orElseGet(() -> Expr.call(BUTTON_OF, element));
+            fields.set(field, made.ensure(Button::repeated));
+            return Optional.empty();
+        });
         return failed.isPresent() ? null : field;
+    }
+
+    /** The readout {@code was} (empty: a new one) reading {@code readout}'s rows and fields, its other calls kept. */
+    private static Expr<Readout> shaped(StudioServices services, Optional<Expr<Readout>> was, Readout readout) {
+        Expr<Element> element = SdkExprs.element(services, readout.element());
+        Expr<Readout> made = was.filter(x -> x.has(READOUT_OF)).map(x -> x.made(READOUT_OF, element).remove(FIELDS))
+                .orElseGet(() -> Expr.call(READOUT_OF, element));
+        return readout.fields().isEmpty() ? made : made.add(FIELDS, readout.fields().stream().map(Expr::of).toList());
     }
 
     /** The record {@code readout}'s rows are read into, {@code RecentApp}; null when it reads no shape. */

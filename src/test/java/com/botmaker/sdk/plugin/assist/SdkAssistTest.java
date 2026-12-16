@@ -31,6 +31,7 @@ import com.botmaker.plugin.api.run.RunProperty;
 import com.botmaker.sdk.plugin.ObjectRow;
 import com.botmaker.sdk.plugin.TestNames;
 import com.botmaker.sdk.plugin.SpelledValues;
+import com.botmaker.sdk.plugin.pictures.SetupExprs;
 import com.botmaker.sdk.api.bot.BotSettings;
 import com.botmaker.sdk.api.bot.Launcher;
 import com.botmaker.sdk.api.bot.SdkValue;
@@ -1939,7 +1940,8 @@ class SdkAssistTest {
 
         // The shot taken off: the Java names none, and a screen with none is refused.
         assertTrue(run("edit_map", "screen", "Shop", "action", "drop_shot").isRefused(), "it has no shot yet");
-        ScreenEdits.rewrite(host, "SHOP", s -> s.setup(x -> x.shot("screens/SHOP.png")));
+        ScreenEdits.editSetup(host, "SHOP", x -> SetupExprs.value(x, Setup::shot, s -> s.shot("screens/SHOP.png"),
+                Expr.of("screens/SHOP.png")));
         assertEquals("screens/SHOP.png", screen("SHOP").setup().shot());
         assertTrue(text(run("edit_map", "screen", "Shop", "action", "drop_shot")).contains("Shop has no shot now"));
         assertNull(screen("SHOP").setup().shot());

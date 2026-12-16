@@ -136,7 +136,7 @@ public final class ScreenEdits {
      * trees and areas, an area's place for it, and a look naming it, each as the bot wrote them otherwise.
      */
     public static String removeInput(StudioServices services, String constant, String field) {
-        return said(rewrite(services, constant, s -> s.withoutInput(field)), field + " is off " + constant + ".");
+        return said(editParts(services, constant, s -> s.withoutInput(field)), field + " is off " + constant + ".");
     }
 
     /** {@code input}, as the bot writes it, declared as {@code constant}'s new field {@code field}. */
@@ -155,7 +155,7 @@ public final class ScreenEdits {
     public static String setStrip(StudioServices services, String constant, String field, Strip strip) {
         boolean off = strip.members().isEmpty() || strip.scroll() == null || !strip.scroll().moves();
         String names = strip.members().stream().map(ImageTemplate::id).collect(Collectors.joining(", "));
-        return said(rewrite(services, constant, s -> withStrip(s, field, strip, off)),
+        return said(editParts(services, constant, s -> withStrip(s, field, strip, off)),
                 off ? "The strip is off " + constant + ": its buttons are looked for at their places."
                         : constant + " has a strip of " + names + ", each found anywhere along it and scrolled to by "
                         + strip.scroll().label() + " over another that shows.");
@@ -196,7 +196,7 @@ public final class ScreenEdits {
      */
     public static String setHeld(StudioServices services, String constant, String field, Scrolling area) {
         String names = area.members().stream().map(ImageTemplate::id).collect(Collectors.joining(", "));
-        return said(rewrite(services, constant, s -> withHeld(s, field, area)),
+        return said(editParts(services, constant, s -> withHeld(s, field, area)),
                 constant + " has an area holding " + names + ", each looked for by " + area.scroll().label()
                         + " until survey_area places it in the area's content.");
     }
@@ -251,7 +251,7 @@ public final class ScreenEdits {
         String names = tree.members().stream().map(ImageTemplate::id).collect(Collectors.joining(", "));
         String scrolled = tree.isDragged() ? "dragged" : tree.wheel() != 0 ? "scrolled by the wheel"
                 : "fitting on the screen";
-        return said(rewrite(services, constant, s -> withTree(s, field, tree)),
+        return said(editParts(services, constant, s -> withTree(s, field, tree)),
                 tree.nodes().isEmpty() ? "The tree is off " + constant + ": its buttons are looked for at their places."
                         : constant + " has a tree of " + names + ", " + scrolled + ". Link its nodes (edit_map link), "
                         + "then try_input scroll over one of them to measure where each sits.");
@@ -323,7 +323,7 @@ public final class ScreenEdits {
         String done = after.isEmpty() ? child.id() + " has no lines leading to it."
                 : child.id() + " is unlocked by " + after.stream().map(ImageTemplate::id)
                 .collect(Collectors.joining(", ")) + ".";
-        return said(rewrite(services, constant, s -> s.withInput(held.get().getKey(), tree.nodes(nodes))),
+        return said(editParts(services, constant, s -> s.withInput(held.get().getKey(), tree.nodes(nodes))),
                 done);
     }
 
@@ -333,7 +333,7 @@ public final class ScreenEdits {
      */
     public static String placeNode(StudioServices services, String constant, String field, ImageTemplate node,
                                    Beside beside) {
-        return said(rewrite(services, constant, s -> s.trees().containsKey(field) ? s.withInput(field,
+        return said(editParts(services, constant, s -> s.trees().containsKey(field) ? s.withInput(field,
                         TreeMeasure.with(s.trees().get(field), List.of(new TreeMeasure.Offset(node, beside)))) : s),
                 node.id() + " sits " + beside.across() + " of " + beside.other().id() + "'s widths across and "
                         + beside.down() + " of its heights down from it.");
@@ -342,7 +342,7 @@ public final class ScreenEdits {
     /** Takes off the offset between {@code node} and {@code other} of {@code constant}'s tree {@code field}, either way. */
     public static String unplaceNode(StudioServices services, String constant, String field, String node,
                                      String other) {
-        return said(rewrite(services, constant, s -> s.trees().containsKey(field)
+        return said(editParts(services, constant, s -> s.trees().containsKey(field)
                         ? s.withInput(field, apart(s.trees().get(field), node, other)) : s),
                 node + " is no longer placed from " + other + ".");
     }
@@ -829,7 +829,8 @@ public final class ScreenEdits {
         MapScreen screen = graph.screens().get(constant);
         if (screen == null || screen.setup().shot() == null) return NOT_WRITTEN + "it has no shot of its own.";
         Optional<Path> file = ScreenShots.file(services.resourcesDir(), screen);
-        Optional<String> failed = rewrite(services, constant, s -> s.setup(x -> x.shot(null)));
+        Optional<String> failed = editSetup(services, constant,
+                x -> SetupExprs.value(x, Setup::shot, s -> s.shot(null), (Expr<String>) null));
         if (failed.isEmpty() && file.isPresent()) {
             try {
                 Files.deleteIfExists(file.get());
@@ -1082,13 +1083,13 @@ public final class ScreenEdits {
             List<Caption> now = new ArrayList<>(was.texts());
             now.add(caption);
             return said(ScreenBook.step(services, "Tell " + graph.shown(constant) + " by " + caption.said(),
-                    () -> keptText(services, caption.words()).or(() -> rewrite(services, constant,
+                    () -> keptText(services, caption.words()).or(() -> editParts(services, constant,
                             s -> graph.toldBy(constant, s, was.withTexts(now))))),
                     graph.shown(constant) + " is told by " + caption.said() + " in " + in.said() + " too.");
         }
         String named = on.fieldFor(field);
         return said(ScreenBook.step(services, "Text button " + named,
-                () -> keptText(services, caption.words()).or(() -> rewrite(services, constant,
+                () -> keptText(services, caption.words()).or(() -> editParts(services, constant,
                         s -> s.withInput(named, Button.of(caption))))),
                 named + " clicks " + caption.said() + " where it is read in " + in.said() + ".");
     }
@@ -1120,7 +1121,7 @@ public final class ScreenEdits {
         if (says.isEmpty()) return NOT_WRITTEN + "the bot has no parameter " + reference + ".";
         Caption caption = Caption.saying(says.get(), in);
         String named = on.fieldFor(field);
-        return said(rewrite(services, constant, s -> s.withInput(named, Button.of(caption))),
+        return said(editParts(services, constant, s -> s.withInput(named, Button.of(caption))),
                 named + " clicks the line showing " + reference + "'s value where it is read in " + in.said() + ".");
     }
 
@@ -1142,7 +1143,7 @@ public final class ScreenEdits {
         Readout made = set.map(s -> Readout.digits(in, s)).orElseGet(() -> Readout.text(in));
         Readout readout = subject ? made.subject() : made;
         String named = on.fieldFor(field);
-        return said(rewrite(services, constant, s -> s.withReadout(named, readout)),
+        return said(editParts(services, constant, s -> s.withReadout(named, readout)),
                 named + " reads " + in.said() + set.map(s -> " with Digits." + digits.strip()).orElse("")
                         + " on " + graph.shown(constant) + (subject ? ", naming which one it shows." : "."));
     }
@@ -1190,7 +1191,7 @@ public final class ScreenEdits {
         if (accessor.isEmpty()) return NOT_WRITTEN + "BotMaker finds no Shapes." + record + " " + part + " in the bot.";
         Readout readout = Readout.each(in.anchor()).fields(new ShapeField(accessor.get(), Readout.text(in)));
         String named = on.fieldFor(field);
-        return said(rewrite(services, constant, s -> s.withReadout(named, readout)),
+        return said(editParts(services, constant, s -> s.withReadout(named, readout)),
                 named + " reads each " + in.anchor().id() + " as a row of Shapes." + record + ", its " + part
                         + " in " + in.said() + " on " + graph.shown(constant)
                         + (held.isEmpty() ? "; declared Shapes." + record + "." : "."));
@@ -1208,7 +1209,7 @@ public final class ScreenEdits {
         if (now.size() == was.texts().size()) {
             return NOT_WRITTEN + graph.shown(constant) + " is not told by \"" + words + "\".";
         }
-        return said(rewrite(services, constant, s -> graph.toldBy(constant, s, was.withTexts(now))),
+        return said(editParts(services, constant, s -> graph.toldBy(constant, s, was.withTexts(now))),
                 graph.shown(constant) + " is told by \"" + words + "\" no more.");
     }
 
@@ -1243,7 +1244,7 @@ public final class ScreenEdits {
         if (on == null) return NOT_WRITTEN + "no screen " + constant + ".";
         String named = on.fieldFor(field);
         Button spot = Button.beside(picture(services, anchor.strip()), across, down).grid(grid);
-        return said(rewrite(services, constant, s -> s.withInput(named, spot)),
+        return said(editParts(services, constant, s -> s.withInput(named, spot)),
                 named + " is pressed " + (grid == null ? "" : "on " + grid.rows() + "×" + grid.columns() + " cells ")
                         + "beside " + anchor.strip() + ", only when it shows.");
     }
@@ -1692,7 +1693,7 @@ public final class ScreenEdits {
         Optional<MapAudit.Clash> clash = MapAudit.clash(services.resourcesDir(), MapAudit.confidence(services),
                 MapAudit.cuts(services, graph), graph, constant, now);
         if (clash.isPresent()) return NOT_WRITTEN + MapTools.clashSaid(graph, constant, now, clash.get());
-        return said(FxCall.call(() -> rewrite(services, constant, s -> graph.toldBy(constant, s, now))),
+        return said(FxCall.call(() -> editParts(services, constant, s -> graph.toldBy(constant, s, now))),
                 "Told by " + toldSaid(graph.screens().get(constant), now) + ".");
     }
 
@@ -1977,8 +1978,19 @@ public final class ScreenEdits {
         return ScreenBook.edit(services, constant, setupOf(constant, change));
     }
 
+    /**
+     * Each screen's setup of {@code changes} as its change writes it, in one step named {@code label}; each the host
+     * takes is written even when another is refused. Empty when all were written, else why one was not.
+     */
+    static Optional<String> editSetupEach(StudioServices services, String label,
+                                          Map<String, UnaryOperator<Expr<Setup>>> changes) {
+        Map<String, Function<ScreenFields, Optional<String>>> edits = new LinkedHashMap<>();
+        changes.forEach((constant, change) -> edits.put(constant, setupOf(constant, change)));
+        return ScreenBook.editEach(services, label, edits);
+    }
+
     /** The edit of a screen's fields that writes {@code constant}'s setup as {@code change} does. */
-    private static Function<ScreenFields, Optional<String>> setupOf(String constant, UnaryOperator<Expr<Setup>> change) {
+    static Function<ScreenFields, Optional<String>> setupOf(String constant, UnaryOperator<Expr<Setup>> change) {
         return fields -> {
             Optional<Expr<Setup>> was = fields.setup();
             if (was.isEmpty()) return Optional.of("Screens." + constant + "'s setup is written by hand: change it in "
@@ -2019,47 +2031,112 @@ public final class ScreenEdits {
     }
 
     /**
-     * {@code constant} as {@code change} makes the screen, each field it changes written as the bot wrote it, only in
-     * the calls that say what changed ({@link PartWrites}). Empty when written, else why not.
+     * The edit writing each of {@code parts} as {@code constant}'s field of its name, that field alone: one it has of
+     * that kind edited only in the calls saying what differs, else declared anew by its factory and calls; null takes
+     * the field off. Refused when a field it has is written in a way the map does not read.
      */
-    static Optional<String> rewrite(StudioServices services, String constant, UnaryOperator<MapScreen> change) {
+    static Function<ScreenFields, Optional<String>> partsOf(StudioServices services, String constant,
+                                                           Map<String, ? extends ScreenPart> parts) {
+        return fields -> {
+            try {
+                for (Map.Entry<String, ? extends ScreenPart> e : parts.entrySet()) {
+                    String field = e.getKey();
+                    ScreenPart now = e.getValue();
+                    if (now == null) {
+                        fields.remove(field);
+                        continue;
+                    }
+                    Optional<? extends Expr<? extends ScreenPart>> written = fields.field(field, now.getClass());
+                    if (written.isEmpty() && fields.unread(field)) {
+                        return Optional.of("Screens." + constant + "." + field + " is written in a way the map does "
+                                + "not read: change it in the Java.");
+                    }
+                    if (written.isEmpty()) {
+                        fields.set(field, PartWrites.fresh(services, now));
+                        continue;
+                    }
+                    Optional<? extends ScreenPart> before = SdkExprs.value(written.get());
+                    if (before.isEmpty()) {
+                        return Optional.of("Screens." + constant + "." + field + " is written in a way the map does "
+                                + "not read: change it in the Java.");
+                    }
+                    if (!before.get().equals(now)) {
+                        fields.set(field, PartWrites.edited(services, written.get(), before.get(), now));
+                    }
+                }
+                return Optional.empty();
+            } catch (Expr.Refused refused) {
+                return Optional.of(refused.getMessage());
+            } catch (IllegalArgumentException wrong) {
+                return Optional.of(wrong.getMessage());
+            }
+        };
+    }
+
+    /** {@code constant}'s fields {@code parts} written alone, as {@link #partsOf} does. Empty when written, else why not. */
+    static Optional<String> writeParts(StudioServices services, String constant, Map<String, ? extends ScreenPart> parts) {
+        return ScreenBook.edit(services, constant, partsOf(services, constant, parts));
+    }
+
+    /**
+     * The screen's own fields {@code now} holds otherwise than {@code was}, each its new part, null for one it lost:
+     * for an edit whose rule moves parts between fields it cannot name first (a place moved from one area to another).
+     * Its setup and its groups' parts are never among them.
+     */
+    static Map<String, ScreenPart> partsChanged(MapScreen was, MapScreen now) {
+        Map<String, ScreenPart> had = was.own().parts();
+        Map<String, ScreenPart> changed = new LinkedHashMap<>();
+        now.own().parts().forEach((field, part) -> {
+            if (!part.equals(had.get(field))) changed.put(field, part);
+        });
+        had.keySet().stream().filter(field -> !now.own().parts().containsKey(field))
+                .forEach(field -> changed.put(field, null));
+        return changed;
+    }
+
+    /**
+     * {@code constant}'s own fields as {@code change} makes them, each it changes written alone ({@link #partsOf}), a
+     * look naming a field it takes off unnamed: for an edit whose rule spans fields (a strip taking buttons' places, a
+     * place moved between areas). Refused when it changes a group's part or the setup otherwise, which their own
+     * edits write.
+     */
+    static Optional<String> editParts(StudioServices services, String constant, UnaryOperator<MapScreen> change) {
         return ScreenBook.edit(services, constant, fields -> {
             MapScreen was = ScreenBook.read(services).screens().get(constant);
-            return was == null ? Optional.of("Screens." + constant + " is gone, so it is left as it is.")
-                    : PartWrites.written(services, fields, was, change.apply(was));
+            if (was == null) return Optional.of("Screens." + constant + " is gone, so it is left as it is.");
+            MapScreen now = change.apply(was);
+            if (!was.groupParts().equals(now.groupParts())) {
+                return Optional.of("a group's part is kept in Groups.java: edit the group, not " + constant + ".");
+            }
+            Map<String, ScreenPart> changed = partsChanged(was, now);
+            Optional<String> refused = partsOf(services, constant, changed).apply(fields);
+            Setup from = was.own().setup();
+            Setup to = now.own().setup();
+            if (refused.isPresent() || from.equals(to)) return refused;
+            List<String> gone = changed.entrySet().stream().filter(e -> e.getValue() == null).map(Map.Entry::getKey)
+                    .toList();
+            // Only its way back, whether it is a popup, and its looks' names of a field gone are this edit's to write.
+            Setup said = (to.isPopup() ? from.popup() : from.notPopup()).back(to.back());
+            if (!(gone.isEmpty() ? said : said.variants(to.variants())).equals(to)) {
+                return Optional.of("this edit changes Screens." + constant + "'s setup, which it cannot write alone: "
+                        + "change it in the Java.");
+            }
+            return setupOf(constant, x -> {
+                Expr<Setup> made = x;
+                for (String field : gone) made = SetupExprs.unnamed(made, constant, field);
+                if (from.isPopup() != to.isPopup()) made = SetupExprs.popup(made, to.isPopup());
+                if (!Objects.equals(from.back(), to.back())) {
+                    made = SetupExprs.value(made, SetupExprs.BACK, s -> s.back(to.back()),
+                            to.back() == null ? null : SdkExprs.reference(services, to.back()));
+                }
+                return made;
+            }).apply(fields);
         });
     }
 
-    /**
-     * Each screen of {@code changes} as its change makes it, written as {@link #rewrite} does, the map read once, all in
-     * one step named {@code label} with {@code also}'s writes (none when null): one refused leaves the map as it was and
-     * is the answer.
-     */
-    static Optional<String> rewriteAll(StudioServices services, String label,
-                                       Map<String, UnaryOperator<MapScreen>> changes, Supplier<Optional<String>> also) {
-        return ScreenBook.editAll(services, label, partWrites(services, changes), also);
-    }
-
-    /**
-     * As {@link #rewriteAll}, but each screen the host takes is written even when another is refused: for a
-     * migration, where one screen refused must not hold every other back.
-     */
-    static Optional<String> rewriteEach(StudioServices services, String label,
-                                        Map<String, UnaryOperator<MapScreen>> changes) {
-        return ScreenBook.editEach(services, label, partWrites(services, changes));
-    }
-
-    /** Each change of {@code changes} as the edit of its screen's fields {@link PartWrites} writes, the map read once. */
-    private static Map<String, Function<ScreenFields, Optional<String>>> partWrites(
-            StudioServices services, Map<String, UnaryOperator<MapScreen>> changes) {
-        ScreenGraph graph = ScreenBook.read(services);
-        Map<String, Function<ScreenFields, Optional<String>>> edits = new LinkedHashMap<>();
-        changes.forEach((constant, change) -> edits.put(constant, fields -> {
-            MapScreen was = graph.screens().get(constant);
-            return was == null ? Optional.of("Screens." + constant + " is gone, so it is left as it is.")
-                    : PartWrites.written(services, fields, was, change.apply(was));
-        }));
-        return edits;
+    /** {@code constant}'s field {@code field} written as {@code now} alone, as {@link #partsOf} does. */
+    static Optional<String> writePart(StudioServices services, String constant, String field, ScreenPart now) {
+        return writeParts(services, constant, Map.of(field, now));
     }
 
     /**

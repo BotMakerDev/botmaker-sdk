@@ -5,6 +5,7 @@ package com.botmaker.sdk.plugin.assist;
 
 import com.botmaker.plugin.api.StudioServices;
 import com.botmaker.plugin.api.assist.AgentContext;
+import com.botmaker.plugin.api.value.Expr;
 import com.botmaker.sdk.api.geometry.Rect;
 import com.botmaker.sdk.api.screens.Button;
 import com.botmaker.sdk.api.screens.ButtonState;
@@ -15,9 +16,10 @@ import com.botmaker.sdk.api.text.OcrLanguage;
 import com.botmaker.sdk.api.text.TextMatch;
 import com.botmaker.sdk.api.vision.ImageTemplate;
 import com.botmaker.sdk.internal.bot.BotConstants;
-import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
 import com.botmaker.sdk.internal.screens.ShadeFit;
+import com.botmaker.sdk.plugin.pictures.InputExprs;
+import com.botmaker.sdk.plugin.pictures.SdkExprs;
 import com.botmaker.sdk.internal.screens.ShadeFit.Fit;
 import com.botmaker.sdk.internal.vision.FrameChange;
 import com.botmaker.sdk.internal.vision.FrameChange.Motion;
@@ -528,8 +530,10 @@ public final class Versions {
                 if (piece.isEmpty()) return new Pressing(part + ".", Optional.empty());
                 PictureCuts.Cut cut = PictureCuts.save(services, piece.get(), name, press.before());
                 Look look = Look.of(ScreenBook.picture(services, cut.name()), State.DISABLED);
-                Optional<String> failed = ScreenEdits.rewrite(services, press.screen(),
-                        s -> s.withInput(press.field(), MapScreen.withLook(press.button(), look)));
+                Expr<Look> written = Expr.call(Look::of, SdkExprs.picture(services, cut.name()),
+                        Expr.of(State.DISABLED));
+                Optional<String> failed = ScreenBook.edit(services, press.screen(), ScreenEdits.inputOf(press.screen(),
+                        press.field(), Button.class, x -> InputExprs.withLook(x, written)));
                 return failed.map(why -> new Pressing(part + ": cut as " + cut.name() + ", but not noted as its look: "
                                 + why, Optional.<Look>empty()))
                         .orElseGet(() -> new Pressing(part + ": cut as " + cut.name() + ", its Disabled look; a run "

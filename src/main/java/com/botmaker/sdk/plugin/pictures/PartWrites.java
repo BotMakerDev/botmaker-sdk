@@ -14,7 +14,6 @@ import com.botmaker.sdk.api.screens.Element;
 import com.botmaker.sdk.api.screens.Input;
 import com.botmaker.sdk.api.screens.Look;
 import com.botmaker.sdk.api.screens.Mark;
-import com.botmaker.sdk.api.screens.Node;
 import com.botmaker.sdk.api.screens.Readout;
 import com.botmaker.sdk.api.screens.ScreenPart;
 import com.botmaker.sdk.api.screens.ScreenVariant;
@@ -51,8 +50,6 @@ public final class PartWrites {
     // Only what javac cannot take inline: a factory's arguments read, and an overloaded record name taken off.
     private static final Ref.Of2<Scroll, List<ImageTemplate>, Strip> STRIP_OF = Strip::of;
     private static final Ref.Of2<Area, Scroll, Scrolling> AREA_OF = Scrolling::of;
-    private static final Ref.Of1<List<Node>, Tree> TREE_OF = Tree::of;
-    private static final Ref.Of2<Tree, Integer, Tree> WHEEL = Tree::wheel;
     private static final Ref.Of2<ScreenVariant, List<Input>, ScreenVariant> INPUTS = ScreenVariant::inputs;
     private static final Ref.Of2<Button, Params.Of<Object, Object>, Button> SPENDS = Button::spends;
     private static final Ref.Of1<Element, Button> BUTTON_OF = Button::of;
@@ -275,44 +272,9 @@ public final class PartWrites {
 
     /** A tree's nodes, each node it kept as written, and how it scrolls, each written only when it changed. */
     private static Expr<Tree> tree(StudioServices services, Expr<Tree> x, Tree before, Tree now) {
-        Expr<Tree> made = x;
-        if (!before.nodes().equals(now.nodes())) {
-            List<Expr<?>> args = x.args(TREE_OF);
-            List<Expr<?>> had = args.size() == 1 ? args.getFirst().elements() : List.of();
-            made = made.made(Tree::of, Expr.list(now.nodes().stream().map(n -> node(services, had, n)).toList()));
-        }
-        if (before.isDragged() != now.isDragged()) {
-            made = now.isDragged() ? made.ensure(Tree::dragged) : made.remove(Tree::dragged);
-        }
-        if (before.wheel() != now.wheel()) {
-            made = now.wheel() == 0 ? made.remove(WHEEL) : made.set(Tree::wheel, Expr.of(now.wheel()));
-        }
-        return made;
-    }
-
-    /** {@code node} as the bot wrote the node of its picture in {@code had}, its lines and offsets rewritten; else new. */
-    private static Expr<Node> node(StudioServices services, List<Expr<?>> had, Node node) {
-        if (node.picture() == null) return Expr.of(node);
-        for (Expr<?> element : had) {
-            Node was = readable(element, Node.class);
-            if (was == null || was.picture() == null || !was.picture().id().equals(node.picture().id())) continue;
-            Expr<Node> written = element.as(Node.class);
-            return was.equals(node) ? written : written.edited(v -> node, x -> steps(services, x, was, node), null);
-        }
-        return steps(services, Expr.call(Node::of, SdkExprs.picture(services, node.picture().id())),
-                Node.of(node.picture()), node);
-    }
-
-    /** {@code x}, the node {@code was}, with {@code now}'s lines and offsets. */
-    private static Expr<Node> steps(StudioServices services, Expr<Node> x, Node was, Node now) {
-        Expr<Node> made = x;
-        if (!was.after().equals(now.after())) {
-            made = made.setOrRemove(Node::after, now.after().isEmpty() ? null : pictures(services, now.after()));
-        }
-        if (!was.beside().equals(now.beside())) {
-            made = made.setOrRemove(Node::beside, now.beside().isEmpty() ? null
-                    : Expr.list(now.beside().stream().map(Expr::of).toList()));
-        }
+        Expr<Tree> made = before.nodes().equals(now.nodes()) ? x : TreeExprs.nodes(services, x, now.nodes());
+        if (before.isDragged() != now.isDragged()) made = TreeExprs.dragged(made, now.isDragged());
+        if (before.wheel() != now.wheel()) made = TreeExprs.wheel(made, now.wheel());
         return made;
     }
 

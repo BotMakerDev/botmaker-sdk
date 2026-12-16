@@ -150,7 +150,7 @@ final class AreaTools {
             });
             Map<String, Seen> shown = new LinkedHashMap<>();
             on.forEach((id, views) -> central(views, frameBox).ifPresent(seen -> shown.put(id, seen)));
-            Optional<String> failed = FxCall.call(() -> ScreenEdits.rewrite(services, constant,
+            Optional<String> failed = FxCall.call(() -> ScreenEdits.editParts(services, constant,
                     s -> placeHeld(s.withInput(field, surveyedArea), field, looked, shown, frameBox)));
             if (failed.isPresent()) {
                 return AgentReply.refused("The area was surveyed, but the bot's Screens could not be written: "

@@ -34,6 +34,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.BooleanSupplier;
 import java.util.function.UnaryOperator;
 
@@ -87,6 +88,7 @@ public final class SetupExprs {
     static final Ref.Of2<Setup, BooleanSupplier, Setup> FROM_WHEN = Setup::fromWhen;
     static final Ref.Of2<Setup, List<Way>, Setup> ALSO_FROM = Setup::alsoFrom;
     static final Ref.Of2<Setup, List<ScreenVariant>, Setup> VARIANTS = Setup::variants;
+    static final Ref.Of2<ScreenVariant, List<Input>, ScreenVariant> INPUTS = ScreenVariant::inputs;
 
     static final Ref.Of1<Input, Way> WAY_OF = Way::of;
     static final Ref.Of1<Screen, Way> ON_ITS_OWN = Way::onItsOwn;
@@ -389,6 +391,56 @@ public final class SetupExprs {
             variants.replaceAll(v -> v.name().equalsIgnoreCase(name) ? change.apply(v) : v);
             return s.variants(variants);
         }, x -> x.set(VARIANTS, Expr.list(made)), null);
+    }
+
+    /**
+     * The setup {@code x} with {@code look} in place of its look of that name, else added last; its other looks kept
+     * as written.
+     *
+     * @throws Expr.Refused when its looks are not written as a list of looks
+     */
+    public static Expr<Setup> look(Expr<Setup> x, ScreenVariant look) {
+        Optional<Expr<List<ScreenVariant>>> written = x.arg(VARIANTS);
+        List<Expr<?>> elements = written.map(Expr::elements).orElse(List.of());
+        boolean some = current(x).map(s -> !s.variants().isEmpty()).orElse(true);
+        if (some && elements.isEmpty()) {
+            throw new Expr.Refused("its looks are not written in a List.of(…) of its looks: change them in the Java.");
+        }
+        List<Expr<ScreenVariant>> now = new ArrayList<>();
+        boolean found = false;
+        for (Expr<?> element : elements) {
+            Expr<ScreenVariant> variant = element.as(ScreenVariant.class);
+            if (!found && SdkExprs.value(variant).isEmpty()) {
+                throw new Expr.Refused("one of its looks is written in a way the map does not read: change it in "
+                        + "the Java.");
+            }
+            boolean it = !found && isLook(variant, look.name());
+            found |= it;
+            now.add(it ? Expr.of(look) : variant);
+        }
+        if (!found) now.add(Expr.of(look));
+        return x.set(VARIANTS, Expr.list(now));
+    }
+
+    /**
+     * The setup {@code x} with no look naming {@code constant}'s field {@code field}, {@code Screens.HOME.buy} or {@code
+     * HOME.buy}: each look's input naming it taken off, the rest kept as written. {@code x} itself when none names it.
+     */
+    public static Expr<Setup> unnamed(Expr<Setup> x, String constant, String field) {
+        Optional<Expr<List<ScreenVariant>>> variants = x.arg(VARIANTS);
+        if (variants.isEmpty()) return x;
+        Set<String> names = Set.of("Screens." + constant + "." + field, constant + "." + field);
+        List<Expr<ScreenVariant>> kept = new ArrayList<>();
+        boolean changed = false;
+        for (Expr<?> element : variants.get().elements()) {
+            Expr<ScreenVariant> variant = element.as(ScreenVariant.class);
+            List<Expr<?>> inputs = variant.arg(INPUTS).map(Expr::elements).orElse(List.of());
+            List<Expr<Input>> left = inputs.stream().filter(i -> i.label().filter(names::contains).isEmpty())
+                    .map(i -> i.as(Input.class)).toList();
+            changed |= left.size() != inputs.size();
+            kept.add(left.size() == inputs.size() ? variant : variant.set(INPUTS, Expr.list(left)));
+        }
+        return changed ? x.set(VARIANTS, Expr.list(kept)) : x;
     }
 
     private static boolean isLook(Expr<ScreenVariant> variant, String name) {

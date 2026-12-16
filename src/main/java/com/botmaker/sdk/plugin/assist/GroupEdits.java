@@ -13,6 +13,7 @@ import com.botmaker.plugin.api.value.Expr;
 import com.botmaker.plugin.api.value.Ref;
 import com.botmaker.sdk.plugin.pictures.PartWrites;
 import com.botmaker.sdk.plugin.pictures.SdkExprs;
+import com.botmaker.sdk.plugin.pictures.SetupExprs;
 import com.botmaker.sdk.api.screens.Button;
 import com.botmaker.sdk.api.screens.Do;
 import com.botmaker.sdk.api.screens.Group;
@@ -297,12 +298,18 @@ final class GroupEdits {
             }
         }
         Group named = BotConstants.group(group);
-        return said(ScreenEdits.rewrite(services, screen, s -> s.setup(x -> {
-            if (has) return withGroup(x, named);
-            Setup without = x.has(x.groups().stream().filter(g -> !group.equals(BotConstants.groupName(g))).toList());
-            InputName selected = BotConstants.inputName(x.selected());
-            return selected != null && selected.screen().equals(group) ? without.selected(null) : without;
-        })), graph.shown(screen) + (has ? " has " : " no longer has ") + HOLDER + "." + group + ".");
+        Setup was = on.setup();
+        List<Group> groups = has ? withGroup(was, named).groups()
+                : was.groups().stream().filter(g -> !group.equals(BotConstants.groupName(g))).toList();
+        InputName selected = BotConstants.inputName(was.selected());
+        boolean unselect = !has && selected != null && selected.screen().equals(group);
+        return said(ScreenEdits.editSetup(services, screen, x -> {
+            Expr<List<Group>> listed = groups.isEmpty() ? null
+                    : Expr.list(groups.stream().map(g -> SdkExprs.group(services, g)).toList());
+            Expr<Setup> made = SetupExprs.value(x, Setup::has, s -> s.has(groups), listed);
+            return unselect ? SetupExprs.value(made, Setup::selected, s -> s.selected(null), (Expr<Input>) null)
+                    : made;
+        }), graph.shown(screen) + (has ? " has " : " no longer has ") + HOLDER + "." + group + ".");
     }
 
     /** {@code screen}'s selected tab, a part of one of its groups that {@code typed} names; blank: none. */
@@ -310,7 +317,8 @@ final class GroupEdits {
         ScreenGraph graph = ScreenBook.read(services);
         MapScreen on = graph.screens().get(screen);
         if (typed == null || typed.isBlank()) {
-            return said(ScreenEdits.rewrite(services, screen, s -> s.setup(x -> x.selected(null))),
+            return said(ScreenEdits.editSetup(services, screen,
+                            x -> SetupExprs.value(x, Setup::selected, s -> s.selected(null), (Expr<Input>) null)),
                     graph.shown(screen) + " selects no tab.");
         }
         String asked = typed.strip();
@@ -323,7 +331,9 @@ final class GroupEdits {
             return no(graph.shown(screen) + "'s groups have no part " + asked + (on.groupConstants().isEmpty()
                     ? ": it has no group (has_group)." : "."));
         }
-        return said(ScreenEdits.rewrite(services, screen, s -> s.setup(x -> x.selected(key.get().reference(screen)))),
+        Input tab = key.get().reference(screen);
+        return said(ScreenEdits.editSetup(services, screen, x -> SetupExprs.value(x, Setup::selected,
+                        s -> s.selected(tab), SdkExprs.reference(services, tab))),
                 graph.shown(screen) + " selects " + key.get() + ": its selected look tells it.");
     }
 

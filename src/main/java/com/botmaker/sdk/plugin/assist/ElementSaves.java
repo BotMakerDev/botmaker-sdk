@@ -369,7 +369,7 @@ public final class ElementSaves {
             if (failed.isPresent()) return failed;
         }
         if (screen == null) return Optional.empty();
-        return ScreenEdits.rewrite(services, screen, s -> withParts(s, planned.parts()));
+        return ScreenEdits.editParts(services, screen, s -> withParts(s, planned.parts()));
     }
 
     /**

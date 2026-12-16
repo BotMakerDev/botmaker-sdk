@@ -23,6 +23,7 @@ import com.botmaker.sdk.internal.bot.SdkValues;
 import com.botmaker.sdk.internal.explore.ExploreEvent;
 import com.botmaker.sdk.internal.explore.tree.TreeAnswer;
 import com.botmaker.sdk.internal.screens.MapScreen;
+import com.botmaker.sdk.plugin.pictures.PartWrites;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
 import com.botmaker.sdk.internal.vision.Images;
 import com.botmaker.sdk.plugin.SdkLog;
@@ -357,7 +358,13 @@ final class TreeAnswers {
 
             @Override
             public Optional<String> change(Change change) {
-                return ScreenEdits.rewrite(services, change.constant(), change.change());
+                // A route, a note or a way changes the setup beyond what editParts writes: the whole screen, until
+                // each change edits its own part (plan 2026-12-14, phase 3 part 2b-ii).
+                return ScreenBook.edit(services, change.constant(), fields -> {
+                    MapScreen was = ScreenBook.read(services).screens().get(change.constant());
+                    return was == null ? Optional.of("Screens." + change.constant() + " is gone, so it is left as it is.")
+                            : PartWrites.written(services, fields, was, change.change().apply(was));
+                });
             }
         });
     }

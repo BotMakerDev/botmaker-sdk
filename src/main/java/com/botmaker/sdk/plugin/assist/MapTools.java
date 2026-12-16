@@ -8,6 +8,7 @@ import com.botmaker.plugin.api.assist.AgentContext;
 import com.botmaker.plugin.api.assist.AgentReply;
 import com.botmaker.plugin.api.assist.AssistantTool;
 import com.botmaker.plugin.api.assist.Describe;
+import com.botmaker.plugin.api.value.Expr;
 import com.botmaker.sdk.api.geometry.Rect;
 import com.botmaker.sdk.api.input.Combo;
 import com.botmaker.sdk.api.screens.Area;
@@ -29,6 +30,8 @@ import com.botmaker.sdk.api.screens.Caption;
 import com.botmaker.sdk.api.screens.Finder;
 import com.botmaker.sdk.api.screens.TextField;
 import com.botmaker.sdk.plugin.pictures.InputExprs;
+import com.botmaker.sdk.plugin.pictures.SdkExprs;
+import com.botmaker.sdk.plugin.pictures.SetupExprs;
 import com.botmaker.sdk.api.screens.Traits;
 import com.botmaker.sdk.api.screens.Tree;
 import com.botmaker.sdk.api.screens.Way;
@@ -492,7 +495,7 @@ final class MapTools {
                 return Tried.refused(Frames.noPicture(what, context) + (fields.isEmpty() ? ""
                         : " " + name + "'s inputs closest to it: " + fields + "."));
             }
-            Optional<String> failed = write(() -> ScreenEdits.rewrite(services, screen, s -> s.withoutInput(held.get())));
+            Optional<String> failed = write(() -> ScreenEdits.editParts(services, screen, s -> s.withoutInput(held.get())));
             // Nothing clicked: the game is where it was.
             return new Tried(failed.map(AgentReply::refused).orElseGet(() -> AgentReply.text(what + " is no "
                     + "picture any more (deleted or renamed): taken off " + name + "'s untried inputs. Nothing was "
@@ -1045,7 +1048,7 @@ final class MapTools {
         MapScreen made = MapScreen.of(Setup.named(child).fromWay(way(screen, field, look, pick)).takes(measured(took))
                 .shot(shot));
         // Tried again, what it did before goes: the way it opens is what it does now.
-        Optional<String> failed = write(() -> ScreenEdits.rewrite(services, screen, s -> s.withInput(field,
+        Optional<String> failed = write(() -> ScreenEdits.editParts(services, screen, s -> s.withInput(field,
                         base.untried()))
                 .or(() -> ScreenBook.add(services, constant, made)));
         if (failed.isPresent()) return unwritten(failed.get());
@@ -1089,7 +1092,7 @@ final class MapTools {
                     + back.get().label(), false);
         }
         if (up) {
-            Optional<String> failed = write(() -> ScreenEdits.rewrite(services, screen,
+            Optional<String> failed = write(() -> ScreenEdits.editParts(services, screen,
                     s -> s.withInput(field, base.untried())
                             .setup(x -> x.back(BotConstants.input(screen, field)))));
             return failed.map(MapTools::unwritten).orElseGet(() -> noted(services, screen, field, null,
@@ -1102,16 +1105,20 @@ final class MapTools {
         // A way taken whatever the button looks covers each look; one needing a look covers only that look.
         boolean already = graph.leads(screen, field).stream().anyMatch(lead -> lead.to().equals(known)
                 && (lead.state() == null || lead.state().equals(look)) && Objects.equals(lead.pick(), pick));
-        Optional<String> failed = write(() -> ScreenEdits.rewrite(services, screen, s -> s.withInput(field,
+        Optional<String> failed = write(() -> ScreenEdits.editParts(services, screen, s -> s.withInput(field,
                         base.untried()))
                 .or(() -> already && target.setup().takes() != null ? Optional.empty()
-                        : ScreenEdits.rewrite(services, known, s -> s.setup(x -> {
-                    Setup timed = x.takes() == null ? x.takes(measured(took)) : x;
+                        : ScreenEdits.editSetup(services, known, x -> {
+                    Duration takes = measured(took);
+                    Expr<Setup> timed = target.setup().takes() != null || takes == null ? x
+                            : SetupExprs.value(x, Setup::takes, s -> s.takes(takes), SetupExprs.plain(takes));
                     if (already) return timed;
-                    List<Way> ways = new ArrayList<>(x.alsoFrom());
-                    ways.add(way(screen, field, look, pick));
-                    return timed.alsoFrom(ways);
-                }))));
+                    return SetupExprs.ways(services, timed, s -> {
+                        List<Way> ways = new ArrayList<>(s.alsoFrom());
+                        ways.add(way(screen, field, look, pick));
+                        return s.alsoFrom(ways);
+                    });
+                })));
         if (failed.isPresent()) return unwritten(failed.get());
         return noted(services, screen, field, null, "opens " + to + ", mapped already: a way into it", false);
     }
@@ -1123,7 +1130,7 @@ final class MapTools {
     private static AgentReply noted(StudioServices services, String screen, String field, Input now, String did,
                                     boolean ask) {
         if (now != null) {
-            Optional<String> failed = write(() -> ScreenEdits.rewrite(services, screen, s -> s.withInput(field, now)));
+            Optional<String> failed = write(() -> ScreenEdits.editParts(services, screen, s -> s.withInput(field, now)));
             if (failed.isPresent()) return unwritten(failed.get());
         }
         String what = field;
@@ -1260,7 +1267,7 @@ final class MapTools {
         Optional<MapAudit.Clash> clash = MapAudit.newClash(services.resourcesDir(), MapAudit.confidence(services),
                 MapAudit.cuts(services, graph), graph, constant.get(), now, before);
         if (clash.isEmpty()) return "";
-        Optional<String> failed = FxCall.call(() -> ScreenEdits.rewrite(services, constant.get(),
+        Optional<String> failed = FxCall.call(() -> ScreenEdits.editParts(services, constant.get(),
                 s -> graph.toldBy(constant.get(), s, before)));
         String name = graph.shown(constant.get());
         return " But " + clashSaid(graph, constant.get(), now, clash.get()) + (failed.isPresent() ? " Putting " + name
@@ -1339,7 +1346,7 @@ final class MapTools {
                     return " " + at.name() + " has it as an input already.";
                 }
                 // An input seen to come and go is marked so in place.
-                Optional<String> failed = ScreenEdits.rewrite(services, at.constant(), s -> marker
+                Optional<String> failed = ScreenEdits.editParts(services, at.constant(), s -> marker
                         ? at.popup() ? graph.toldBy(at.constant(), s, now).setup(Setup::popup)
                         : graph.toldBy(at.constant(), s, now)
                         : back ? asBack(s, at.constant(), had.orElse(null), cut)
@@ -1414,8 +1421,10 @@ final class MapTools {
                     return " " + of.get() + " is unlike " + cut.id() + ": a look-alike is no look of it. Clear it "
                             + "from unlike (set_input) first.";
                 }
-                Button now = MapScreen.withLook(was, com.botmaker.sdk.api.screens.Look.of(cut, look.state()));
-                Optional<String> failed = ScreenEdits.rewrite(services, at.constant(), s -> s.withInput(of.get(), now));
+                Expr<com.botmaker.sdk.api.screens.Look> added = Expr.call(com.botmaker.sdk.api.screens.Look::of,
+                        SdkExprs.picture(services, cut.id()), Expr.of(look.state()));
+                Optional<String> failed = ScreenBook.edit(services, at.constant(), ScreenEdits.inputOf(at.constant(),
+                        of.get(), Button.class, x -> InputExprs.withLook(x, added)));
                 if (failed.isPresent()) return " It could not be noted in " + at.name() + ": " + failed.get();
                 String label = look.state().id();
                 return " Noted in " + at.name() + " as the " + label + " look of " + of.get() + ": one input, "
@@ -1456,10 +1465,11 @@ final class MapTools {
                     named.add(BotConstants.input(at.constant(), field));
                 }
                 ScreenVariant now = marker ? marked : was.inputs(named);
-                Optional<String> failed = ScreenEdits.rewrite(services, at.constant(), s -> {
-                    MapScreen looked = s.setup(x -> MapScreen.withVariant(x, now));
-                    return marker ? looked : looked.withInput(field, s.input(field).orElse(input));
-                });
+                boolean declared = marker || screen.input(field).isPresent();
+                Optional<String> failed = ScreenBook.edit(services, at.constant(), fields -> ScreenEdits
+                        .setupOf(at.constant(), x -> SetupExprs.look(x, now)).apply(fields)
+                        .or(() -> declared ? Optional.empty()
+                                : ScreenEdits.partsOf(services, at.constant(), Map.of(field, input)).apply(fields)));
                 if (failed.isPresent()) return " It could not be noted in " + at.name() + ": " + failed.get();
                 return " Noted in " + at.name() + "'s look " + was.name() + (marker ? " as what tells it apart, "
                         + set.said() + (look.when() == null ? "." : ", shown while " + look.when() + " answers true.")
@@ -1525,7 +1535,7 @@ final class MapTools {
     static Optional<String> noteAll(StudioServices services, Placing at, String back, List<String> inputs,
                                     List<String> sometimes, List<String> noted) {
         if (back == null && inputs.isEmpty() && sometimes.isEmpty()) return Optional.empty();
-        return FxCall.call(() -> ScreenEdits.rewrite(services, at.constant(), s -> {
+        return FxCall.call(() -> ScreenEdits.editParts(services, at.constant(), s -> {
             MapScreen now = s;
             if (back != null) {
                 ImageTemplate cut = ScreenBook.picture(services, back);
