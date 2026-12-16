@@ -31,10 +31,12 @@ import com.botmaker.sdk.plugin.pictures.MapShape.GroupShape;
 import com.botmaker.sdk.plugin.pictures.MapShape.ScreenShape;
 import com.botmaker.sdk.plugin.pictures.MapShape.WayIn;
 
+import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.function.BooleanSupplier;
 
 /**
@@ -120,8 +122,10 @@ public final class MapRules {
         // A way back no part names, built in place: a popup's own close.
         Optional<Expr<?>> inPlace = s.back().isPresent() ? Optional.empty()
                 : s.setup().flatMap(setup -> setup.arg(SetupExprs.BACK)).map(back -> back);
+        Duration loads = s.setup().flatMap(setup -> setup.arg(SetupExprs.LOADS)).flatMap(SdkExprs::value).orElse(null);
+        Optional<Duration> takes = s.setup().flatMap(setup -> setup.arg(SetupExprs.TAKES)).flatMap(SdkExprs::value);
         return new ScreenForm<>(s.constant(), s.popup(), s.start(), s.tab(), s.allCut(), parts, s.groups(), ways,
-                s.from().isPresent(), s.back(), inPlace, s.backTo(), s.panelOf(), s.selected());
+                s.from().isPresent(), s.back(), inPlace, s.backTo(), s.panelOf(), s.selected(), loads, takes);
     }
 
     private static GroupForm<Expr<?>> group(GroupShape g) {
@@ -325,5 +329,62 @@ public final class MapRules {
     /** The input {@code constant}'s way out presses, as written: a popup's close; empty for the default one. */
     public Optional<Expr<?>> wayOut(String constant) {
         return laws.wayOut(constant);
+    }
+
+    // ---- the graph: home, traps, costs, what to explore next ----
+
+    /** The game's home ({@link MapLaws#home}): the root, or the screen a start screen's loading ends on. */
+    public Optional<String> home() {
+        return laws.home();
+    }
+
+    /** The screens a run reaches from the {@link #home} and cannot come back from. */
+    public List<String> traps() {
+        return laws.traps();
+    }
+
+    /** What the quickest path from {@code from} costs to each screen it reaches, in ms; itself at 0. */
+    public Map<String, Long> costsFrom(String from) {
+        return laws.costsFrom(from);
+    }
+
+    /** How long the screen after {@code constant} may take to show when it follows on its own, in ms. */
+    public long loadMs(String constant) {
+        return laws.loadMs(constant);
+    }
+
+    /** The screens that follow {@code constant} on its own, one step on, in the order declared. */
+    public List<String> results(String constant) {
+        return laws.results(constant);
+    }
+
+    /** The screens made known from {@code constant}, in declared order. */
+    public List<String> children(String constant) {
+        return laws.children(constant);
+    }
+
+    /** How many {@code from} steps lead from the first screen to {@code constant}; empty for a popup or a loop. */
+    public OptionalInt depth(String constant) {
+        return laws.depth(constant);
+    }
+
+    /** The screen exploring works on next from {@code live}, the screen a live run stands on ({@link MapLaws#nextWork}). */
+    public Optional<String> nextWork(Optional<String> live) {
+        return laws.nextWork(live);
+    }
+
+    /** {@link #nextWork} in words, each screen by its shown name; empty when nothing is left. */
+    public String nextWorkSaid(Optional<String> live) {
+        return laws.nextWorkSaid(live, map::shown);
+    }
+
+    /** The ways {@code constant} says it is reached through a way back, which open nothing. */
+    public List<InputAt> backWaysInto(String constant) {
+        return laws.backWaysInto(constant);
+    }
+
+    /** Every input with no verdict a run exploring alone could judge it by, a group's once. */
+    public List<InputAt> untagged() {
+        return laws.untagged();
     }
 }

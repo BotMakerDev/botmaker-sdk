@@ -3,6 +3,9 @@
 
 package com.botmaker.sdk.internal.screens;
 
+import com.botmaker.sdk.api.screens.Setup;
+
+import java.time.Duration;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -93,16 +96,20 @@ public record MapForm<P, W>(Map<String, ScreenForm<P, W>> screens, Map<String, G
      * @param backTo   the screen its way out lands on; empty for the screen that opened it
      * @param panelOf  the screen it is a panel of; empty for one of its own
      * @param selected its selected tab; empty for none
+     * @param loads    how long the screen after it may take to show ({@code Setup.loadTime})
+     * @param takes    how long it takes to show once its way in is done; empty while not measured
      */
     public record ScreenForm<P, W>(String constant, boolean popup, boolean start, boolean tab, boolean allCut,
                                    Map<PartKey, PartForm<P>> parts, List<String> groups, List<WayForm<W>> ways,
                                    boolean said, Optional<InputAt> back, Optional<P> inPlace, Optional<String> backTo,
-                                   Optional<String> panelOf, Optional<InputAt> selected) {
+                                   Optional<String> panelOf, Optional<InputAt> selected, Duration loads,
+                                   Optional<Duration> takes) {
 
         public ScreenForm {
             parts = Collections.unmodifiableMap(new LinkedHashMap<>(parts));
             groups = List.copyOf(groups);
             ways = List.copyOf(ways);
+            loads = loads == null ? Setup.LOADS : loads;
         }
 
         /** The way it was made known by; empty for one reached by {@code alsoFrom}'s alone. */

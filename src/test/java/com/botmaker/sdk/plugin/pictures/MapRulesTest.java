@@ -3,6 +3,7 @@
 
 package com.botmaker.sdk.plugin.pictures;
 
+import com.botmaker.sdk.internal.screens.InputAt;
 import com.botmaker.sdk.internal.screens.InputStatus;
 import com.botmaker.sdk.internal.screens.PartKey;
 import com.botmaker.sdk.internal.screens.ScreenGraph.Presence;
@@ -106,5 +107,60 @@ class MapRulesTest {
                 && e.to().equals("CHARACTER")), "a group's input opens nothing from the screen it opens");
         assertTrue(edges.stream().anyMatch(e -> e.back() && e.from().equals("CHARACTER") && e.to().equals("HOME")
                 && e.input().equals(Optional.of(PartKey.of("NAV_BAR", "home")))));
+    }
+
+    /**
+     * The graph's rules read off the bot's Java: home past the loading screen, costs by the times the setups write,
+     * a screen with no way back a trap, the screens a fight ends on, and the work left to explore.
+     */
+    @Test
+    void homeTrapsAndCostsAreReadOffTheJava() {
+        Map<String, String> screens = new LinkedHashMap<>();
+        screens.put("LOADING", "Setup.named(\"Loading\").start().loads(Duration.ofSeconds(5))");
+        screens.put("HOME", "Setup.named(\"Home\").after(Screens.LOADING)"
+                + ".alsoFrom(List.of(Way.of(Screens.SHOP.close)))");
+        screens.put("HOME.shop", "Button.of(Pictures.SHOP).free()");
+        screens.put("HOME.pit", "Button.of(Pictures.PIT)");
+        screens.put("HOME.fight", "Button.of(Pictures.FIGHT).free()");
+        screens.put("HOME.gift", "Button.of(Pictures.GIFT)");
+        screens.put("SHOP", "Setup.named(\"Shop\").from(Screens.HOME.shop).back(Screens.SHOP.close)"
+                + ".takes(Duration.ofMillis(700))");
+        screens.put("SHOP.close", "Button.of(Pictures.CLOSE)");
+        screens.put("PIT", "Setup.named(\"Pit\").from(Screens.HOME.pit)");
+        screens.put("FIGHT", "Setup.named(\"Fight\").from(Screens.HOME.fight).loads(Duration.ofSeconds(40))");
+        screens.put("VICTORY", "Setup.named(\"Victory\").after(Screens.FIGHT).back(Screens.VICTORY.ok)");
+        screens.put("VICTORY.ok", "Button.of(Pictures.OK).free()");
+        screens.put("DEFEAT", "Setup.named(\"Defeat\").after(Screens.FIGHT).back(Screens.DEFEAT.ok)");
+        screens.put("DEFEAT.ok", "Button.of(Pictures.OK).free()");
+        MapRules graph = MapRules.of(MapSeeds.shape(screens, Map.of()), false);
+
+        assertEquals(Optional.of("HOME"), graph.home(), "past the start screen it loads");
+        assertEquals(5_000, graph.loadMs("LOADING"));
+        assertEquals(5_000L, graph.costsFrom("LOADING").get("HOME"));
+        assertEquals(1_000L, graph.costsFrom("HOME").get("SHOP"), "its 700 ms and a step");
+        assertEquals(List.of("PIT"), graph.traps(), "no way back, and no usual close button");
+        assertEquals(List.of("VICTORY", "DEFEAT"), graph.results("FIGHT"));
+        assertEquals(List.of("SHOP", "PIT", "FIGHT"), graph.children("HOME"));
+        assertEquals(2, graph.depth("SHOP").orElseThrow());
+        assertEquals(List.of(InputAt.of("SHOP", "close")), graph.backWaysInto("HOME"));
+        assertEquals(List.of(InputAt.of("HOME", "pit"), InputAt.of("HOME", "gift"), InputAt.of("SHOP", "close")),
+                graph.untagged());
+        assertEquals(Optional.of("HOME"), graph.nextWork(Optional.empty()),
+                "the shallowest not done: Loading holds nothing to press");
+        assertEquals("Next to explore: Home, the nearest screen not done from Shop, where the run is.",
+                graph.nextWorkSaid(Optional.of("SHOP")), "Shop's close is its way back: nothing left there; "
+                        + "Home's gift is untried");
+    }
+
+    /** A time written by a method of the bot is no time the editor can read: the usual one, never a failed read. */
+    @Test
+    void aTimeTheEditorCannotEvaluateCostsTheUsual() {
+        Map<String, String> screens = new LinkedHashMap<>();
+        screens.put("HOME", "Setup.named(\"Home\")");
+        screens.put("HOME.shop", "Button.of(Pictures.SHOP)");
+        screens.put("SHOP", "Setup.named(\"Shop\").from(Screens.HOME.shop).takes(Bot.slow())");
+        MapRules graph = MapRules.of(MapSeeds.shape(screens, Map.of()), false);
+
+        assertEquals(1_300L, graph.costsFrom("HOME").get("SHOP"), "the usual second and a step");
     }
 }

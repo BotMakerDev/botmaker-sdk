@@ -76,6 +76,7 @@ public final class SetupExprs {
     static final Ref.Of2<Setup, Refusal, Setup> REFUSES = Setup::refuses;
     static final Ref.Of2<Setup, Duration, Setup> RESTS = Setup::rests;
     public static final Ref.Of2<Setup, Duration, Setup> LOADS = Setup::loads;
+    public static final Ref.Of2<Setup, Duration, Setup> TAKES = Setup::takes;
     public static final Ref.Of2<Setup, String, Setup> NOTES = Setup::notes;
     public static final Ref.Of2<Setup, Point, Setup> AT = Setup::at;
     public static final Ref.Of2<Setup, Screen, Setup> BACK_TO = Setup::backTo;

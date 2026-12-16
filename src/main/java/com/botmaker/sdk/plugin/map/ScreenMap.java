@@ -1005,7 +1005,7 @@ public final class ScreenMap {
      * it. A screen with nothing cut, or not all cut, is shown for its cut.
      */
     private void nextUntried() {
-        Optional<String> next = MapReport.nextScreen(graph, Journal.liveAt(project));
+        Optional<String> next = graph.nextWork(Journal.liveAt(project));
         if (next.isEmpty()) {
             tell(graph.screens().isEmpty() ? "No screen yet: ❄ Freeze on the game's first screen."
                     : "Nothing is left to try: every screen reached is done.");

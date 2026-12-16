@@ -65,7 +65,8 @@ final class RunMapForm {
         return new ScreenForm<>(constant, s.isPopup(), s.isStart(), s.isTab(), s.setup().isAllCut(), parts,
                 s.groupConstants(), ways, s.from() != null, named, inPlace,
                 graph.constantOf(s.setup().backTo()), graph.constantOf(s.setup().panelOf()),
-                at(graph, constant, s.setup().selected()));
+                at(graph, constant, s.setup().selected()), s.setup().loadTime(),
+                Optional.ofNullable(s.setup().takes()));
     }
 
     private static GroupForm<Input> group(ScreenGraph graph, String constant, MapGroup g) {

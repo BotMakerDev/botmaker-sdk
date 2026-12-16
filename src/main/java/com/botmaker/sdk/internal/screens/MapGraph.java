@@ -24,12 +24,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.function.Function;
-import java.util.function.Predicate;
+import java.util.function.IntPredicate;
 
 /**
- * The map's graph algorithms, on JGraphT (spec {@code 2026-11-22-jgrapht-map-graph-design.md}); {@link ScreenGraph}
- * asks them and no other class names a JGraphT type.
+ * The map's graph algorithms, on JGraphT (spec {@code 2026-11-22-jgrapht-map-graph-design.md}); {@link MapLaws} asks
+ * them and no other class names a JGraphT type. It sees the map as {@link Hop}s alone, so a run's map and the bot's
+ * Java as written are searched alike (plan {@code 2026-12-14-tools-read-expr-parts.md}, 2b-iii).
  *
  * <p>A way back returns where the game came from, so whether one may be taken depends on the step before it. The
  * search graph's nodes are therefore walk states, a screen and the screen its last way in left from, and the rule is
@@ -38,6 +38,18 @@ import java.util.function.Predicate;
  * target.
  */
 final class MapGraph {
+
+    /**
+     * One step between two screens, as the search needs it.
+     *
+     * @param back      whether it is a way back
+     * @param onItsOwn  whether {@code to} follows {@code from} by itself, nothing pressed
+     * @param pressed   whether it names the input it presses; a way back of none presses the usual close button
+     * @param landsSaid whether {@code from} says where its way back lands, whatever came before
+     * @param cost      what taking it costs, in ms
+     */
+    record Hop(String from, String to, boolean back, boolean onItsOwn, boolean pressed, boolean landsSaid,
+               long cost) {}
 
     /** What one step weighs beyond its cost: of paths that cost the same, the one of fewer steps is lighter. */
     private static final long PER_STEP = 1024;
@@ -52,87 +64,84 @@ final class MapGraph {
 
     private sealed interface Link permits Move, Arrive {}
 
-    /** Taking the map's edge number {@code index} from {@code from}. */
+    /** Taking the edge number {@code index} from {@code from}. */
     private record Move(State from, int index) implements Link {}
 
     /** Arriving: from a state to its screen's arrival node. */
     private record Arrive(State from) implements Link {}
 
-    /** The search graph of {@link ScreenGraph#edges}, each its number in {@code edges}. */
-    private record Search(List<ScreenGraph.Edge> edges, Graph<Node, Link> graph) {}
+    /** The search graph of {@link #edges}, each its number there. */
+    private record Search(Graph<Node, Link> graph) {}
 
-    private final ScreenGraph map;
-    /** The map's screens: a path begins and ends on one, though an edge may lead to a screen of no map. */
-    private final Set<String> screens;
-    /** The map's ways in, {@link ScreenGraph#ways}, no way back: the screen each is on to the one it opens. */
-    private final List<ScreenGraph.Edge> ways;
+    /** The map's screens in declared order: a path begins and ends on one, though an edge may lead to a screen of none. */
+    private final List<String> screens;
+    private final Set<String> popups;
+    /** Whether the game has a usual close button, which a way back of no input of its own presses. */
+    private final boolean close;
+    /** The map's ways in, no way back: the screen each is on to the one it opens. */
+    private final List<Hop> ways;
+    /** Every edge: the ways in, the ways back and the tabs' copies ({@link MapLaws#edges}). */
+    private final List<Hop> edges;
     /** The screens and their ways in, each edge its number in {@link #ways}. */
     private final Graph<String, Integer> plain;
     /** {@link #search}, once built: only a path or a cost needs it, so a race only builds it twice. */
     private Search search;
 
-    private MapGraph(ScreenGraph map, Set<String> screens, List<ScreenGraph.Edge> ways, Graph<String, Integer> plain) {
-        this.map = map;
-        this.screens = screens;
-        this.ways = ways;
-        this.plain = plain;
-    }
-
-    /**
-     * The graphs of {@code map}: the screens and their ways in, built now, and the search graph of its
-     * {@link ScreenGraph#edges}, each weighted by {@link ScreenGraph#cost}, built when a path or a cost is first asked.
-     */
-    static MapGraph of(ScreenGraph map) {
-        return of(map, map.screens().keySet(), map.ways());
-    }
-
-    /**
-     * The graph of {@code screens} and their ways in alone, as {@link MapWays} hands them: what a map read as written
-     * asks of it ({@link #presences}), never a path or a cost, which need a {@link ScreenGraph}.
-     */
-    static MapGraph of(Collection<String> screens, List<ScreenGraph.Edge> ways) {
-        return of(null, screens, ways);
-    }
-
-    private static MapGraph of(ScreenGraph map, Collection<String> screens, List<ScreenGraph.Edge> edges) {
-        List<ScreenGraph.Edge> ways = List.copyOf(edges);
-        Graph<String, Integer> plain = new DirectedPseudograph<>(Integer.class);
-        screens.forEach(plain::addVertex);
-        for (int i = 0; i < ways.size(); i++) {
-            plain.addVertex(ways.get(i).from());
-            plain.addVertex(ways.get(i).to());
-            plain.addEdge(ways.get(i).from(), ways.get(i).to(), i);
+    private MapGraph(List<String> screens, Set<String> popups, boolean close, List<Hop> ways, List<Hop> edges) {
+        this.screens = List.copyOf(screens);
+        this.popups = Set.copyOf(popups);
+        this.close = close;
+        this.ways = List.copyOf(ways);
+        this.edges = List.copyOf(edges);
+        Graph<String, Integer> graph = new DirectedPseudograph<>(Integer.class);
+        screens.forEach(graph::addVertex);
+        for (int i = 0; i < this.ways.size(); i++) {
+            graph.addVertex(this.ways.get(i).from());
+            graph.addVertex(this.ways.get(i).to());
+            graph.addEdge(this.ways.get(i).from(), this.ways.get(i).to(), i);
         }
-        return new MapGraph(map, Set.copyOf(screens), ways, plain);
+        this.plain = graph;
+    }
+
+    /**
+     * The graphs of a map: its screens and their ways in, built now, and the search graph of its {@code edges}, each
+     * weighted by its cost, built when a path or a cost is first asked.
+     */
+    static MapGraph of(List<String> screens, Set<String> popups, boolean close, List<Hop> ways, List<Hop> edges) {
+        return new MapGraph(screens, popups, close, ways, edges);
+    }
+
+    /** {@code map}'s graphs, as its rules build them. */
+    static MapGraph of(ScreenGraph map) {
+        return map.laws().graph();
     }
 
     private Search search() {
         Search built = search;
-        if (built == null) search = built = search(map);
+        if (built == null) search = built = search(screens, edges);
         return built;
     }
 
-    private static Search search(ScreenGraph map) {
-        List<ScreenGraph.Edge> edges = List.copyOf(map.edges());
+    private static Search search(List<String> screens, List<Hop> edges) {
         Graph<Node, Link> graph = new DirectedWeightedPseudograph<>(Link.class);
         Map<String, List<State>> states = new LinkedHashMap<>();
-        map.screens().keySet().forEach(screen -> state(graph, states, new State(screen, null)));
-        for (ScreenGraph.Edge edge : edges) {
+        screens.forEach(screen -> state(graph, states, new State(screen, null)));
+        for (Hop edge : edges) {
             state(graph, states, new State(edge.from(), null));
             state(graph, states, after(edge));
         }
         for (List<State> at : List.copyOf(states.values())) {
             for (State from : at) {
                 for (int i = 0; i < edges.size(); i++) {
-                    ScreenGraph.Edge edge = edges.get(i);
-                    if (!edge.from().equals(from.screen()) || refused(map, from, edge)) continue;
+                    Hop edge = edges.get(i);
+                    if (!edge.from().equals(from.screen()) || refused(from, edge)) continue;
                     Move move = new Move(from, i);
                     graph.addEdge(from, after(edge), move);
-                    graph.setEdgeWeight(move, map.cost(edge) * PER_STEP + 1);
+                    graph.setEdgeWeight(move, edge.cost() * PER_STEP + 1);
                 }
             }
         }
-        return new Search(edges, graph);
+        return new Search(graph);
     }
 
     private static void state(Graph<Node, Link> graph, Map<String, List<State>> states, State state) {
@@ -148,37 +157,35 @@ final class MapGraph {
     }
 
     /** The state {@code edge} leaves the game in. */
-    private static State after(ScreenGraph.Edge edge) {
+    private static State after(Hop edge) {
         return new State(edge.to(), edge.back() || edge.onItsOwn() ? null : edge.from());
     }
 
     /**
      * A way back returns where the game came from: after a way in from elsewhere it leads there again, not here. One
-     * whose landing its screen states ({@link ScreenGraph#backLandsOn}) lands there whatever came before.
+     * whose landing its screen states lands there whatever came before.
      */
-    private static boolean refused(ScreenGraph map, State from, ScreenGraph.Edge edge) {
-        return edge.back() && from.cameFrom() != null && !from.cameFrom().equals(edge.to())
-                && map.backLandsOn(edge.from()).isEmpty();
+    private static boolean refused(State from, Hop edge) {
+        return edge.back() && from.cameFrom() != null && !from.cameFrom().equals(edge.to()) && !edge.landsSaid();
     }
 
     /**
-     * The quickest edges {@code usable} allows from {@code from} to {@code to}: least total cost; of equal cost, fewest
-     * edges; then, step by step from {@code from}, the edge first in {@link ScreenGraph#edges} order. Empty when none
-     * leads there or either screen is not on the map; no edges from a screen to itself.
+     * The quickest edges {@code usable} allows from {@code from} to {@code to}, by their numbers in the edges: least
+     * total cost; of equal cost, fewest edges; then, step by step from {@code from}, the edge first in order. Empty
+     * when none leads there or either screen is not on the map; no edges from a screen to itself.
      */
-    Optional<List<ScreenGraph.Edge>> pathTo(String from, String to, Predicate<ScreenGraph.Edge> usable) {
+    Optional<List<Integer>> pathTo(String from, String to, IntPredicate usable) {
         if (!screens.contains(from) || !screens.contains(to)) return Optional.empty();
         State start = new State(from, null);
         Arrival end = new Arrival(to);
         if (from.equals(to)) return Optional.of(List.of());
-        Search search = search();
-        Graph<Node, Link> open = usableOnly(search, usable);
+        Graph<Node, Link> open = usableOnly(search(), usable);
         // Searched backward from the screen, so each state knows what is left to it, and the path is chosen forward
         // from the start, the first edge in map order at each step that keeps to the least.
         DijkstraShortestPath.SingleSourcePaths<Node, Link> left =
                 new DijkstraShortestPath<>(new EdgeReversedGraph<>(open)).getPaths(end);
         if (left.getWeight(start) == Double.POSITIVE_INFINITY) return Optional.empty();
-        List<ScreenGraph.Edge> path = new ArrayList<>();
+        List<Integer> path = new ArrayList<>();
         State at = start;
         while (!at.screen().equals(to)) {
             Move best = null;
@@ -189,17 +196,17 @@ final class MapGraph {
                 }
             }
             if (best == null) return Optional.empty();
-            path.add(search.edges().get(best.index()));
+            path.add(best.index());
             at = (State) open.getEdgeTarget(best);
         }
         return Optional.of(List.copyOf(path));
     }
 
     /**
-     * What the quickest path {@code usable} allows from {@code from} costs to each screen it reaches, by
-     * {@link ScreenGraph#cost}: {@code from} itself at 0. Empty for a screen not on the map.
+     * What the quickest path {@code usable} allows from {@code from} costs to each screen it reaches: {@code from}
+     * itself at 0. Empty for a screen not on the map.
      */
-    Map<String, Long> costsFrom(String from, Predicate<ScreenGraph.Edge> usable) {
+    Map<String, Long> costsFrom(String from, IntPredicate usable) {
         if (!screens.contains(from)) return Map.of();
         Search search = search();
         DijkstraShortestPath.SingleSourcePaths<Node, Link> paths =
@@ -215,17 +222,17 @@ final class MapGraph {
 
     /**
      * Every screen's presence: {@link Presence#ALWAYS} for one reached from {@code sources} through ways in that
-     * {@code through} says are always there, else {@link Presence#SOMETIMES} for one reached through ways that are at
-     * least at times, else {@link Presence#LOCKED}. A loop of ways reaches nothing new, so it adds nothing.
+     * {@code each} (one per way in, in order) says are always there, else {@link Presence#SOMETIMES} for one reached
+     * through ways that are at least at times, else {@link Presence#LOCKED}. A loop of ways reaches nothing new, so it
+     * adds nothing.
      */
-    Map<String, Presence> presences(Set<String> sources, Function<ScreenGraph.Edge, Presence> through) {
-        Presence[] each = ways.stream().map(through).toArray(Presence[]::new);
+    Map<String, Presence> presences(Set<String> sources, List<Presence> each) {
         Map<String, Presence> known = new HashMap<>();
         screens.forEach(screen -> known.put(screen, Presence.LOCKED));
         // The worse level first, so the better overwrites what it also reaches.
         for (Presence level : List.of(Presence.SOMETIMES, Presence.ALWAYS)) {
             Graph<String, Integer> open = new MaskSubgraph<>(plain, screen -> false,
-                    way -> each[way].ordinal() > level.ordinal());
+                    way -> each.get(way).ordinal() > level.ordinal());
             reached(open, sources).stream().filter(screens::contains).forEach(screen -> known.put(screen, level));
         }
         return known;
@@ -253,21 +260,20 @@ final class MapGraph {
     }
 
     /**
-     * The screens a run reaches from {@code home} by the map's {@link ScreenGraph#edges} and cannot come back from, in
-     * declared order: no way out of them, nor out of where they lead, leads to {@code home} again. A popup is never
-     * one, the game closes it, nor a screen a way on its own leaves, which the game leaves by itself. A way back of no
-     * input of its own presses the game's usual close button, so it leads nowhere when the map has none. Empty when
-     * {@code home} is not on the map.
+     * The screens a run reaches from {@code home} by the map's edges and cannot come back from, in declared order: no
+     * way out of them, nor out of where they lead, leads to {@code home} again. A popup is never one, the game closes
+     * it, nor a screen a way on its own leaves, which the game leaves by itself. A way back of no input of its own
+     * presses the game's usual close button, so it leads nowhere when the map has none. Empty when {@code home} is not
+     * on the map.
      */
     List<String> traps(String home) {
         if (!screens.contains(home)) return List.of();
-        List<ScreenGraph.Edge> edges = map.edges();
         Graph<String, Integer> every = new DirectedPseudograph<>(Integer.class);
         every.addVertex(home);
         Set<String> leftOnItsOwn = new HashSet<>();
         for (int i = 0; i < edges.size(); i++) {
-            ScreenGraph.Edge edge = edges.get(i);
-            if (edge.via() == null && !edge.onItsOwn() && map.close() == null) continue;
+            Hop edge = edges.get(i);
+            if (!edge.pressed() && !edge.onItsOwn() && !close) continue;
             every.addVertex(edge.from());
             every.addVertex(edge.to());
             every.addEdge(edge.from(), edge.to(), i);
@@ -275,10 +281,8 @@ final class MapGraph {
         }
         Set<String> there = reached(every, List.of(home));
         Set<String> back = reached(new EdgeReversedGraph<>(every), List.of(home));
-        return map.screens().entrySet().stream()
-                .filter(e -> there.contains(e.getKey()) && !back.contains(e.getKey()))
-                .filter(e -> !e.getValue().isPopup() && !leftOnItsOwn.contains(e.getKey()))
-                .map(Map.Entry::getKey).toList();
+        return screens.stream().filter(c -> there.contains(c) && !back.contains(c))
+                .filter(c -> !popups.contains(c) && !leftOnItsOwn.contains(c)).toList();
     }
 
     /**
@@ -299,9 +303,9 @@ final class MapGraph {
      * The graph of the edges {@code usable} allows. It is asked once per edge, before the search: a walk's test may
      * match a picture or read a condition that changes, and the search reads each edge many times.
      */
-    private static Graph<Node, Link> usableOnly(Search search, Predicate<ScreenGraph.Edge> usable) {
-        boolean[] open = new boolean[search.edges().size()];
-        for (int i = 0; i < open.length; i++) open[i] = usable.test(search.edges().get(i));
+    private Graph<Node, Link> usableOnly(Search search, IntPredicate usable) {
+        boolean[] open = new boolean[edges.size()];
+        for (int i = 0; i < open.length; i++) open[i] = usable.test(i);
         return new MaskSubgraph<>(search.graph(), node -> false,
                 link -> link instanceof Move move && !open[move.index()]);
     }

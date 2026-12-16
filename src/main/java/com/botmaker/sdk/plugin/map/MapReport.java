@@ -51,6 +51,7 @@ import com.botmaker.sdk.plugin.assist.Verdicts;
 import com.botmaker.sdk.plugin.map.ScreenCards.Card;
 import com.botmaker.sdk.plugin.map.ScreenCards.Row;
 import com.botmaker.sdk.plugin.pictures.FrameCut;
+import com.botmaker.sdk.plugin.pictures.MapRules;
 import com.botmaker.sdk.plugin.pictures.MapShape;
 import com.botmaker.sdk.plugin.pictures.ScreenMapRead;
 import com.botmaker.sdk.plugin.pictures.ScreenSize;
@@ -99,7 +100,8 @@ public final class MapReport {
     static AgentReply read(Ask ask, AgentContext context) {
         StudioServices services = context.services();
         record Read(ScreenGraph graph, String only, Map<String, String> stages, Set<String> pictures,
-                    List<String> plan, List<String> grouped, List<String> trees, List<String> proposed) {}
+                    List<String> plan, List<String> grouped, List<String> trees, List<String> proposed, String next) {}
+        Optional<String> live = Journal.liveAt(services.projectDir());
         String asked = ask.screen() == null || ask.screen().isBlank() ? null : ask.screen().strip();
         Read read = FxCall.call(() -> {
             ScreenGraph map = ScreenDesk.read(services);
@@ -114,7 +116,8 @@ public final class MapReport {
             MapShape shape = ScreenMapRead.shape(services);
             return new Read(graph, one, ScreenDesk.stages(graph), names, MapAudit.planWarnings(services, graph),
                     MapAudit.groupClashes(shape, one), MapAudit.treeFinders(shape, one),
-                    ServesProposal.open(services.projectDir(), shape, services.pluginValues()));
+                    ServesProposal.open(services.projectDir(), shape, services.pluginValues()),
+                    next(MapRules.of(shape, names.contains(ScreenGraph.CLOSE)), live));
         });
         if (read.graph().screens().isEmpty()) return AgentReply.text("The bot has no Screens yet.");
         String only = read.only();
@@ -155,7 +158,7 @@ public final class MapReport {
         // Kept for Studio's next start, which matches only the shots and pictures changed since.
         MapAudit.keep(resources);
         String map = text(read.graph(), read.stages(), read.pictures()::contains, file, shot, audits, clashes, only,
-                Journal.liveAt(services.projectDir()));
+                read.next());
         // The game's frame now, by the map's own finders: asked, never on every read.
         AgentReply said = AgentReply.text(Boolean.TRUE.equals(ask.live())
                 ? map + "\n" + String.join("\n", ScreenLive.of(context, read.graph(), only)) : map);
@@ -178,17 +181,12 @@ public final class MapReport {
         });
     }
 
-    /** The screen {@link #next} names, ▶▶'s too. */
-    static Optional<String> nextScreen(ScreenGraph graph, Optional<String> live) {
-        return graph.nextWork(live);
-    }
-
     /**
-     * The screen exploring works on next, in words ({@link ScreenGraph#nextWorkSaid}), from {@code live}, the screen a
-     * live run stands on ({@link Journal#liveAt}).
+     * The screen exploring works on next, in words ({@link MapRules#nextWorkSaid}), from {@code live}, the screen a
+     * live run stands on ({@link Journal#liveAt}), read off the bot's Java as written.
      */
-    static String next(ScreenGraph graph, Optional<String> live) {
-        return graph.nextWorkSaid(live);
+    static String next(MapRules rules, Optional<String> live) {
+        return rules.nextWorkSaid(live);
     }
 
     /**
@@ -210,16 +208,13 @@ public final class MapReport {
     /** {@link #text}, with the markers other screens' shots show too ({@link MapAudit#clashes}). */
     static String text(ScreenGraph graph, Map<String, String> stages, Predicate<String> named, Predicate<String> file,
                        Predicate<String> shot, Map<String, Audit> audits, List<String> clashes, String only) {
-        return text(graph, stages, named, file, shot, audits, clashes, only, Optional.empty());
+        return text(graph, stages, named, file, shot, audits, clashes, only, graph.nextWorkSaid(Optional.empty()));
     }
 
-    /**
-     * {@link #text}, the whole map's naming the next screen to explore from {@code live}, the screen a live run stands
-     * on ({@link #next}).
-     */
+    /** {@link #text}, the whole map's naming {@code next}, the screen to explore next in words ({@link #next}). */
     static String text(ScreenGraph graph, Map<String, String> stages, Predicate<String> named, Predicate<String> file,
                        Predicate<String> shot, Map<String, Audit> audits, List<String> clashes, String only,
-                       Optional<String> live) {
+                       String next) {
         StringBuilder out = new StringBuilder();
         Set<String> written = new LinkedHashSet<>();
         if (only != null) {
@@ -234,7 +229,6 @@ public final class MapReport {
             long popups = cards.stream().filter(Card::popup).count();
             out.append("The map: ").append(cards.size()).append(" screens").append(popups > 0 ? ", " + popups
                     + " popup" + (popups > 1 ? "s" : "") : "").append(".\n");
-            String next = next(graph, live);
             if (!next.isEmpty()) out.append(next).append('\n');
             Optional<String> root = ScreenCards.root(graph);
             root.ifPresent(r -> tree(out, graph, stages, shot, r, "", written));

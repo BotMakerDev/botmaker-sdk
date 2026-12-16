@@ -19,6 +19,10 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- `read_map`'s *Next to explore* line reads the bot's Java as written. The map's graph rules (its home, the screens
+  a run cannot come back from, path costs by each screen's `loads` and `takes`, the screens a fight ends on, inputs
+  with no verdict, ways in through a way back, what to explore next) are now one implementation shared by a run and
+  the editor.
 - `read_map`'s checks of a screen mapped by the UI tree, of a picture held twice through groups, and of a goal an
   input may serve read the bot's Java as written: a screen with a part built by a method of the bot is checked like
   any other. A scrolling area whose list is found by an element is said too.

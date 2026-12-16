@@ -23,7 +23,9 @@ import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
 import com.botmaker.sdk.internal.screens.ScreenGroupsTest;
 import com.botmaker.sdk.internal.screens.ScreenMaps;
+import com.botmaker.sdk.plugin.MapSeeds;
 import com.botmaker.sdk.plugin.assist.MapAudit.Audit;
+import com.botmaker.sdk.plugin.pictures.MapRules;
 import com.botmaker.sdk.plugin.assist.MapAudit.Spot;
 import com.botmaker.sdk.plugin.assist.MapAudit.Where;
 import com.botmaker.sdk.plugin.types.ScreenTypes;
@@ -142,21 +144,30 @@ class MapReportTest {
 
     @Test
     void theNextScreenIsTheRunsWhileARunIsLive() {
-        // Home's tavern and Market's gems: Home is the shallowest not done, Market where a run stands.
-        Map<String, MapScreen> screens = screens();
-        screens.put("MARKET", screen(marks("market_title"), Setup.named("Market").from(ref("TAVERN", "market")),
-                click("sort").free()));
-        ScreenGraph graph = ScreenGraph.of(screens);
-        assertEquals("Next to explore: Home, the shallowest screen not done.", MapReport.next(graph, Optional.empty()));
-        assertEquals("Next to explore: Market, where the run is: it finishes a screen before it leaves it.",
-                MapReport.next(graph, Optional.of("MARKET")));
-        String text = MapReport.text(graph, Map.of(), NAMED::contains, id -> true, id -> true, Map.of(), List.of(),
-                null, Optional.of("MARKET"));
+        // Home's tavern and Market's sort: Home is the shallowest not done, Market where a run stands.
+        Map<String, String> seeds = new LinkedHashMap<>();
+        seeds.put("HOME", "Setup.named(\"Home\")");
+        seeds.put("HOME.tavern", "Button.of(Pictures.TAVERN)");
+        seeds.put("HOME.event", "Button.of(Pictures.EVENT).occasional()");
+        seeds.put("TAVERN", "Setup.named(\"Tavern\").from(Screens.HOME.tavern).back(Screens.TAVERN.close)");
+        seeds.put("TAVERN.market", "Button.of(Pictures.MARKET)");
+        seeds.put("TAVERN.play", "Button.of(Pictures.PLAY).tried()");
+        seeds.put("TAVERN.close", "Button.of(Pictures.CLOSE)");
+        seeds.put("MARKET", "Setup.named(\"Market\").from(Screens.TAVERN.market)");
+        seeds.put("MARKET.gems", "Button.of(Pictures.GEMS).never(\"spends gems\")");
+        seeds.put("MARKET.sort", "Button.of(Pictures.SORT).free()");
+        seeds.put("REWARD", "Setup.named(\"Reward\").back(Button.of(Pictures.CLAIM_INLINE)).popup()");
+        MapRules rules = MapRules.of(MapSeeds.shape(seeds, Map.of()), false);
+        assertEquals("Next to explore: Home, the shallowest screen not done.", MapReport.next(rules, Optional.empty()));
+        String market = MapReport.next(rules, Optional.of("MARKET"));
+        assertEquals("Next to explore: Market, where the run is: it finishes a screen before it leaves it.", market);
+        String text = MapReport.text(map(), Map.of(), NAMED::contains, id -> true, id -> true, Map.of(), List.of(),
+                null, market);
         assertTrue(text.startsWith("The map: 4 screens, 1 popup.\nNext to explore: Market, where the run is"), text);
         assertEquals("Next to explore: Market, the nearest screen not done from Tavern, where the run is.",
-                MapReport.next(graph, Optional.of("TAVERN")),
+                MapReport.next(rules, Optional.of("TAVERN")),
                 "Tavern, only not all cut, holds nothing a run presses: it is not the run's next");
-        assertEquals(MapReport.next(graph, Optional.empty()), MapReport.next(graph, Optional.of("GONE")),
+        assertEquals(MapReport.next(rules, Optional.empty()), MapReport.next(rules, Optional.of("GONE")),
                 "a screen the map lost is no place to start from");
     }
 

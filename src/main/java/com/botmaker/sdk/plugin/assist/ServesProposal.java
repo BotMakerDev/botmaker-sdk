@@ -3,11 +3,13 @@
 
 package com.botmaker.sdk.plugin.assist;
 
+import com.botmaker.bot.params.Params;
 import com.botmaker.plugin.api.StudioServices;
 import com.botmaker.plugin.api.assist.AgentContext;
 import com.botmaker.plugin.api.source.PluginValues;
 import com.botmaker.plugin.api.source.PluginValues.Member;
 import com.botmaker.plugin.api.value.Expr;
+import com.botmaker.plugin.api.value.Ref;
 import com.botmaker.sdk.api.plan.Goal;
 import com.botmaker.sdk.api.screens.Answer;
 import com.botmaker.sdk.api.screens.Condition;
@@ -21,8 +23,6 @@ import com.botmaker.sdk.internal.screens.InputAt;
 import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.plugin.pictures.MapShape;
 import com.botmaker.sdk.plugin.pictures.MapShapes;
-import com.botmaker.sdk.plugin.plan.PlanEdits;
-import com.botmaker.sdk.plugin.plan.PlanTools;
 import com.botmaker.sdk.plugin.types.ScreenTypes;
 
 import java.awt.image.BufferedImage;
@@ -45,6 +45,11 @@ import java.util.stream.Stream;
  * and the author writes {@code .serves(Goals.X)} or not. Nothing here writes the bot.
  */
 public final class ServesProposal {
+
+    // Typed here, where Stream.of needs them, so assist names nothing of plan (PluginLayersTest).
+    private static final Ref.Of1<Input, Do> PRESS = Do::press;
+    private static final Ref.Of3<Params.Of, Enum, Input, Do> PRESS_FIRST = Do::pressFirst;
+    private static final Ref.Of2<Do, Goal[], Do> SERVES = Do::serves;
 
     /** What was proposed this Studio session, by project, then by {@code SCREEN.field}: the goals' constants. */
     private static final Map<Path, Map<String, Set<String>>> PROPOSED = new ConcurrentHashMap<>();
@@ -272,14 +277,14 @@ public final class ServesProposal {
 
     /** The input {@code action} presses as the map names it; empty for one built in place, or no press. */
     private static Optional<InputAt> pressed(PluginValues values, Expr<?> action) {
-        return Stream.of(PlanTools.PRESS, PlanTools.PRESS_FIRST).filter(action::has).findFirst()
+        return Stream.of(PRESS, PRESS_FIRST).filter(action::has).findFirst()
                 .flatMap(press -> MapShapes.input(values, action.args(press).getLast()));
     }
 
     /** The constants of the goals {@code action} serves, {@code .serves(Goals.GOLD)}. */
     private static Set<String> served(PluginValues values, Expr<?> action) {
         Set<String> out = new LinkedHashSet<>();
-        action.as(Do.class).allArgs(PlanEdits.SERVES).stream().flatMap(goals -> goals.all(Goal.class).stream())
+        action.as(Do.class).allArgs(SERVES).stream().flatMap(goals -> goals.all(Goal.class).stream())
                 .forEach(goal -> values.member(SdkValues.GOALS, goal).ifPresent(member -> out.add(member.name())));
         return out;
     }

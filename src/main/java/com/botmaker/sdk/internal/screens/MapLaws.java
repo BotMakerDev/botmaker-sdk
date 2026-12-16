@@ -3,6 +3,7 @@
 
 package com.botmaker.sdk.internal.screens;
 
+import com.botmaker.sdk.api.screens.Setup;
 import com.botmaker.sdk.internal.screens.MapForm.GroupForm;
 import com.botmaker.sdk.internal.screens.MapForm.Kind;
 import com.botmaker.sdk.internal.screens.MapForm.PartForm;
@@ -11,6 +12,7 @@ import com.botmaker.sdk.internal.screens.MapForm.WayForm;
 import com.botmaker.sdk.internal.screens.ScreenGraph.Presence;
 import com.botmaker.sdk.internal.screens.ScreenGraph.Shape;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -19,7 +21,10 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.Set;
+import java.util.function.Function;
+import java.util.function.IntPredicate;
 import java.util.function.Predicate;
 
 /**
@@ -62,6 +67,10 @@ public final class MapLaws<P, W> {
 
     private final MapForm<P, W> map;
     private Map<String, Presence> presences;
+    /** {@link #ways}, {@link #edges} and {@link #graph}, once built: the map never changes, so neither do they. */
+    private List<Edge<P, W>> ways;
+    private List<Edge<P, W>> edges;
+    private MapGraph graph;
 
     private MapLaws(MapForm<P, W> map) {
         this.map = map;
@@ -394,10 +403,9 @@ public final class MapLaws<P, W> {
             map.screens().values().forEach(s -> {
                 if (s.popup() || s.ways().isEmpty()) sources.add(s.constant());
             });
-            List<MapWays.Way> ways = ways().stream().map(e -> new MapWays.Way(e.from(), e.to(), e.onItsOwn(),
-                    e.input().flatMap(key -> input(e.from(), key)).map(MapLaws::presenceOf)
-                            .orElse(Presence.ALWAYS))).toList();
-            presences = known = Map.copyOf(MapWays.presences(map.screens().keySet(), ways, sources));
+            List<Presence> each = ways().stream().map(e -> e.input().flatMap(key -> input(e.from(), key))
+                    .map(MapLaws::presenceOf).orElse(Presence.ALWAYS)).toList();
+            presences = known = Map.copyOf(graph().presences(sources, each));
         }
         return known.getOrDefault(constant, Presence.LOCKED);
     }
@@ -408,9 +416,13 @@ public final class MapLaws<P, W> {
 
     /** Every screen's ways in as edges, in declared order. */
     public List<Edge<P, W>> ways() {
-        List<Edge<P, W>> ways = new ArrayList<>();
-        map.screens().keySet().forEach(c -> ways.addAll(waysInto(c)));
-        return ways;
+        List<Edge<P, W>> built = ways;
+        if (built == null) {
+            List<Edge<P, W>> all = new ArrayList<>();
+            map.screens().keySet().forEach(c -> all.addAll(waysInto(c)));
+            ways = built = List.copyOf(all);
+        }
+        return built;
     }
 
     /** {@code constant}'s ways in as edges: one on its own an edge with no input. */
@@ -452,7 +464,13 @@ public final class MapLaws<P, W> {
      * its screen's ways out.
      */
     public List<Edge<P, W>> edges() {
-        List<Edge<P, W>> edges = ways();
+        List<Edge<P, W>> built = edges;
+        if (built == null) edges = built = List.copyOf(allEdges());
+        return built;
+    }
+
+    private List<Edge<P, W>> allEdges() {
+        List<Edge<P, W>> edges = new ArrayList<>(ways());
         Map<String, Set<String>> escapes = escapes(edges);
         map.screens().values().forEach(s -> {
             // A tab is left as the screen it is in is: its way back is that screen's.
@@ -531,5 +549,211 @@ public final class MapLaws<P, W> {
     /** The input {@code constant}'s way out presses, as held: a popup's close; empty for the default one. */
     public Optional<P> wayOut(String constant) {
         return screen(constant).flatMap(s -> back(constant, constant).via());
+    }
+
+    // ---- the map's graph: costs, paths, home and traps ----
+
+    /** The map's graphs over its {@link #ways} and {@link #edges}, built on first use. */
+    MapGraph graph() {
+        MapGraph built = graph;
+        if (built == null) {
+            Set<String> popups = new HashSet<>();
+            map.screens().values().forEach(s -> {
+                if (s.popup()) popups.add(s.constant());
+            });
+            graph = built = MapGraph.of(List.copyOf(map.screens().keySet()), popups, map.close(),
+                    ways().stream().map(this::hop).toList(), edges().stream().map(this::hop).toList());
+        }
+        return built;
+    }
+
+    private MapGraph.Hop hop(Edge<P, W> edge) {
+        return new MapGraph.Hop(edge.from(), edge.to(), edge.back(), edge.onItsOwn(), edge.via().isPresent(),
+                backLandsOn(edge.from()).isPresent(), cost(edge));
+    }
+
+    /**
+     * What taking {@code edge} costs, in ms: the time the screen it reaches takes to show (else
+     * {@link ScreenGraph#TAKES_MS}) and {@link ScreenGraph#STEP_COST_MS}; a way on its own, the time the screen it
+     * leaves loads in.
+     */
+    public long cost(Edge<P, W> edge) {
+        if (edge.onItsOwn()) return loadMs(edge.from());
+        return screen(edge.to()).flatMap(ScreenForm::takes).map(Duration::toMillis).orElse(ScreenGraph.TAKES_MS)
+                + ScreenGraph.STEP_COST_MS;
+    }
+
+    /** How long the screen after {@code constant} may take to show when it follows on its own. */
+    public long loadMs(String constant) {
+        return screen(constant).map(ScreenForm::loads).orElse(Setup.LOADS).toMillis();
+    }
+
+    /** What the quickest path from {@code from} costs to each screen it reaches, by {@link #cost}; itself at 0. */
+    public Map<String, Long> costsFrom(String from) {
+        return graph().costsFrom(from, i -> true);
+    }
+
+    /** The quickest path {@code usable} allows from {@code from} to {@code to}, each edge by its number in {@link #edges}. */
+    Optional<List<Integer>> pathTo(String from, String to, IntPredicate usable) {
+        return graph().pathTo(from, to, usable);
+    }
+
+    /** The screens that follow {@code constant} on its own, and those that follow them, nearest first; at most {@code most}. */
+    List<String> followers(String constant, int most) {
+        return graph().followers(constant, most);
+    }
+
+    /** The screens {@code constant}'s ways in are on, and theirs in turn, at most {@code most}. */
+    Set<String> dependsOn(String constant, int most) {
+        return graph().dependsOn(constant, most);
+    }
+
+    /**
+     * The game's home, which a run with no home method of its own walks to: the {@link #root}, or, past a start screen,
+     * the screen its loading ends on (Home after Loading and Splash).
+     */
+    public Optional<String> home() {
+        Optional<String> start = start();
+        if (start.isEmpty()) return root();
+        String at = start.get();
+        Set<String> seen = new HashSet<>(Set.of(at));
+        for (Optional<String> next = after(at); next.isPresent() && seen.add(next.get()); next = after(at)) {
+            at = next.get();
+        }
+        return Optional.of(at);
+    }
+
+    /** The first screen made known by following {@code constant} on its own, its tree's way in. */
+    private Optional<String> after(String constant) {
+        return map.screens().keySet().stream().filter(c -> followsOnItsOwn(c) && parent(c).filter(constant::equals)
+                .isPresent()).findFirst();
+    }
+
+    /** The screens a run reaches from the {@link #home} and cannot come back from; empty for a map with no home. */
+    public List<String> traps() {
+        return home().map(h -> graph().traps(h)).orElse(List.of());
+    }
+
+    /** The screens that follow {@code constant} on its own, one step on, in the order declared: Victory or Defeat. */
+    public List<String> results(String constant) {
+        List<String> results = new ArrayList<>();
+        map.screens().keySet().forEach(c -> {
+            boolean follows = waysIn(c).stream()
+                    .anyMatch(way -> way.onItsOwn() && onScreen(way).filter(constant::equals).isPresent());
+            if (follows && !c.equals(constant)) results.add(c);
+        });
+        return List.copyOf(results);
+    }
+
+    /** The screens made known from {@code constant}, in declared order. */
+    public List<String> children(String constant) {
+        return map.screens().keySet().stream().filter(c -> !c.equals(constant))
+                .filter(c -> parent(c).filter(constant::equals).isPresent()).toList();
+    }
+
+    /**
+     * How many {@code from} steps lead from the first screen to {@code constant}: 0 for a screen made known from none
+     * that is no popup; empty for a popup, or a chain that loops.
+     */
+    public OptionalInt depth(String constant) {
+        Set<String> seen = new HashSet<>();
+        String at = constant;
+        for (int depth = 0; at != null && depth < ScreenGraph.DEEPEST && seen.add(at); depth++) {
+            Optional<ScreenForm<P, W>> screen = screen(at);
+            if (screen.isEmpty() || screen.get().popup()) return OptionalInt.empty();
+            if (screen.get().from().isEmpty()) return OptionalInt.of(depth);
+            at = parent(at).orElse(null);
+        }
+        return OptionalInt.empty();
+    }
+
+    /** Whether a way on {@code constant}'s path from the first screen is an information input, or names help. */
+    private boolean underInfo(String constant) {
+        Set<String> seen = new HashSet<>();
+        for (String at = constant; at != null && seen.add(at) && seen.size() < ScreenGraph.DEEPEST;
+             at = parent(at).orElse(null)) {
+            Optional<WayForm<W>> from = screen(at).flatMap(ScreenForm::from);
+            if (from.isEmpty()) return false;
+            Optional<InputAt> via = from.get().via();
+            Optional<PartForm<P>> part = via.flatMap(map::part);
+            boolean info = part.filter(p -> p.traits().info()).isPresent() || via.isPresent()
+                    && ScreenGraph.isInfo(via.get().part().field(), part
+                    .filter(p -> p.kind() == Kind.BUTTON || p.kind() == Kind.FIELD)
+                    .flatMap(p -> p.traits().picture()));
+            if (info || ScreenGraph.isInfo(at, Optional.empty())) return true;
+        }
+        return false;
+    }
+
+    /** {@link #nextToExplore(Optional, Predicate)} among the screens not {@link #done}. */
+    public Optional<String> nextToExplore(Optional<String> at) {
+        return nextToExplore(at, c -> !done(c));
+    }
+
+    /**
+     * The screen exploring works on next from {@code at}, among the screens {@code open} keeps: {@code at} itself while
+     * open, else the open screen nearest it by {@link #costsFrom}; ties, and no {@code at}, breadth first: the most
+     * present, those under no information input, the shallowest, the first declared. Empty when none is open.
+     */
+    public Optional<String> nextToExplore(Optional<String> at, Predicate<String> open) {
+        List<String> order = List.copyOf(map.screens().keySet());
+        Comparator<String> breadthFirst = Comparator.<String, Presence>comparing(this::presence)
+                .thenComparing(this::underInfo)
+                .thenComparingInt(c -> depth(c).orElse(ScreenGraph.DEEPEST))
+                .thenComparingInt(order::indexOf);
+        List<String> left = order.stream()
+                .filter(c -> depth(c).isPresent() && presence(c) != Presence.LOCKED && open.test(c)).toList();
+        Optional<String> here = at.filter(map.screens()::containsKey);
+        if (here.isEmpty()) return left.stream().min(breadthFirst);
+        if (left.contains(here.get())) return here;
+        Map<String, Long> away = costsFrom(here.get());
+        // A screen no way reaches from here comes after every one that is, in the breadth-first order.
+        return left.stream().min(Comparator.<String>comparingLong(c -> away.getOrDefault(c, Long.MAX_VALUE))
+                .thenComparing(breadthFirst));
+    }
+
+    /**
+     * The screen exploring works on next from {@code live}, the screen a live run stands on: while it runs, among the
+     * screens with inputs {@link #left}, the run's work; else among those not {@link #done}.
+     */
+    public Optional<String> nextWork(Optional<String> live) {
+        Optional<String> at = live.filter(map.screens()::containsKey);
+        return at.isPresent() ? nextToExplore(at, c -> !left(c).isEmpty()) : nextToExplore(at);
+    }
+
+    /** {@link #nextWork} in words, each screen as {@code shown} names it; empty when nothing is left. */
+    public String nextWorkSaid(Optional<String> live, Function<String, String> shown) {
+        Optional<String> at = live.filter(map.screens()::containsKey);
+        return nextWork(live).map(c -> "Next to explore: " + shown.apply(c) + (at.filter(c::equals).isPresent()
+                ? ", where the run is: it finishes a screen before it leaves it."
+                : at.isPresent() ? ", the nearest screen not done from " + shown.apply(at.get()) + ", where the run is."
+                : ", the shallowest screen not done.")).orElse("");
+    }
+
+    /**
+     * The ways {@code constant} says it is reached through a way back, a screen's own or a group's: none is a way in,
+     * since the back of the screen it closes says where it lands.
+     */
+    public List<InputAt> backWaysInto(String constant) {
+        return screen(constant).map(s -> s.ways().stream().filter(this::throughBack)
+                .flatMap(w -> w.via().stream()).toList()).orElse(List.of());
+    }
+
+    /**
+     * Every input a run exploring on its own cannot judge: it has no verdict, nor its strip's or tree's. An input only
+     * read is never pressed, so it needs none; a strip, a tree or an area is scrolled, its members judged. A group's is
+     * judged once, by its group.
+     */
+    public List<InputAt> untagged() {
+        List<InputAt> untagged = new ArrayList<>();
+        map.screens().keySet().forEach(c -> fields(c).forEach(field -> {
+            if (part(c, PartKey.own(field)).orElseThrow().kind().holder()) return;
+            input(c, field).filter(t -> !t.info() && !t.judged()).ifPresent(t -> untagged.add(InputAt.of(c, field)));
+        }));
+        map.groups().values().forEach(g -> g.parts().forEach((field, part) -> {
+            if (!part.kind().input() || part.kind().holder()) return;
+            if (!part.traits().info() && !part.traits().judged()) untagged.add(InputAt.ofGroup(g.constant(), field));
+        }));
+        return untagged;
     }
 }
