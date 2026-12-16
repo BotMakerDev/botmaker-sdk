@@ -83,7 +83,7 @@ public final class InputWords {
     }
 
     /** {@code text "Claim"} for an input found by words, {@code text the value of Farm › name} for a parameter's. */
-    private static Optional<String> words(Expr<?> input) {
+    static Optional<String> words(Expr<?> input) {
         if (PartLooks.finder(input).orElse(null) instanceof Finder.Words(Caption caption)) {
             return Optional.of("text " + caption.said());
         }
@@ -100,7 +100,7 @@ public final class InputWords {
     }
 
     /** The list a strip scrolls through, or a tree's nodes: the last call's that gives one. */
-    private static Optional<Expr<?>> held(Expr<?> input) {
+    static Optional<Expr<?>> held(Expr<?> input) {
         boolean strip = input.is(Strip.class);
         List<Expr<?>> again = strip ? input.as(Strip.class).allArgs(MEMBERS) : input.as(Tree.class).allArgs(NODES);
         List<Expr<?>> args = again.isEmpty() ? input.args(strip ? SetupExprs.STRIP_OF : TREE_OF) : again;
@@ -108,19 +108,19 @@ public final class InputWords {
     }
 
     /** Whether {@code button} is dragged: a gesture, a hold or typing written after takes the drag's place. */
-    private static boolean drags(Expr<Button> button) {
+    static boolean drags(Expr<Button> button) {
         List<Ref> drags = List.of(InputExprs.DRAG, InputExprs.DRAGS_ONTO, InputExprs.DRAGS_INTO);
         return button.last(List.of(InputExprs.DRAG, InputExprs.DRAGS_ONTO, InputExprs.DRAGS_INTO, InputExprs.GESTURE,
                 InputExprs.HOLD, InputExprs.TYPING)).filter(drags::contains).isPresent();
     }
 
-    private static boolean types(Expr<Button> button) {
+    static boolean types(Expr<Button> button) {
         return button.last(List.of(InputExprs.TYPING, InputExprs.DRAG, InputExprs.DRAGS_ONTO, InputExprs.DRAGS_INTO))
                 .filter(InputExprs.TYPING::equals).isPresent();
     }
 
     /** {@code , repeated} for a button or field the screen shows more than once. */
-    private static String repeats(Expr<?> input) {
+    static String repeats(Expr<?> input) {
         boolean repeats = input.is(Button.class)
                 ? repeats(input.as(Button.class), Button::repeated, Button::repeats) || input.as(Button.class).has(GRID)
                 : repeats(input.as(TextField.class), TextField::repeated, TextField::repeats);
