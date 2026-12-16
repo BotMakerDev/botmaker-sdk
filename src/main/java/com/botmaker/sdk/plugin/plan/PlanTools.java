@@ -569,10 +569,11 @@ public final class PlanTools {
     private record Head(Ref factory, List<Expr<?>> args, Function<Expr<Do>, Expr<Do>> steps) {
     }
 
-    private static final Ref.Of1<Input, Do> PRESS = Do::press;
-    /** {@link Do#pressFirst}, its enum the bot's own, which the plugin cannot name. */
+    /** {@link Do#press}: an action's input is its only argument. */
+    public static final Ref.Of1<Input, Do> PRESS = Do::press;
+    /** {@link Do#pressFirst}, its enum the bot's own, which the plugin cannot name; its input the last argument. */
     @SuppressWarnings({"unchecked", "rawtypes"})
-    private static final Ref.Of3<Params.Of, Enum, Input, Do> PRESS_FIRST = Do::pressFirst;
+    public static final Ref.Of3<Params.Of, Enum, Input, Do> PRESS_FIRST = Do::pressFirst;
 
     /**
      * {@code Do.pressFirst(<parameter>, <first constant>, Screens.<screen>.<input>).or(…)….staysFor(…)}: the parameter

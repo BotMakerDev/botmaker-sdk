@@ -19,6 +19,9 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- `read_map`'s checks of a screen mapped by the UI tree, of a picture held twice through groups, and of a goal an
+  input may serve read the bot's Java as written: a screen with a part built by a method of the bot is checked like
+  any other. A scrolling area whose list is found by an element is said too.
 - A screen whose `back(…)` names an input the map no longer has still counts as having a way back in a run, as it
   did before 2026-12-16 and as the Screens window says; and the Screens window reads a kind written over another
   (`.popup().start()`, `.popup().notPopup()`) as a run does, the last call winning.

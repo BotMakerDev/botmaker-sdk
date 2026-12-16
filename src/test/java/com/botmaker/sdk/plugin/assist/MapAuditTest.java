@@ -28,7 +28,9 @@ import com.botmaker.sdk.internal.screens.ScreenMaps;
 import com.botmaker.sdk.plugin.assist.MapAudit.Audit;
 import com.botmaker.sdk.plugin.assist.MapAudit.Spot;
 import com.botmaker.sdk.plugin.assist.MapAudit.Where;
+import com.botmaker.sdk.plugin.MapSeeds;
 import com.botmaker.sdk.plugin.pictures.FrameCut;
+import com.botmaker.sdk.plugin.pictures.MapShape;
 import com.botmaker.sdk.plugin.pictures.TemplateLibrary;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -415,14 +417,19 @@ class MapAuditTest {
     /** An app's screen told by pictures alone is said; one told by an element too, or by an element only, is not. */
     @Test
     void queryFinderIsAudited() {
-        Map<String, MapScreen> screens = new LinkedHashMap<>();
-        screens.put("HOME", MapFixtures.screen("Home", MapFixtures.click("home")));
-        screens.put("BATTERY", new MapScreen(Setup.named("Battery"), Map.of("on", Button.of(Element.byId("on")))));
-        ScreenGraph graph = ScreenGraph.of(screens);
+        Map<String, String> screens = new LinkedHashMap<>();
+        screens.put("HOME", "Setup.named(\"Home\")");
+        screens.put("HOME.home", "Button.of(Pictures.HOME)");
+        screens.put("BATTERY", "Setup.named(\"Battery\")");
+        screens.put("BATTERY.title", "Mark.of(Element.byId(\"battery_title\"))");
+        screens.put("BATTERY.level", "Readout.element(Element.byId(\"level\"))");
+        screens.put("BATTERY.on", "Button.of(Element.byId(\"on\"))");
+        screens.put("BATTERY.ok", "Button.of(Pictures.OK)");
+        MapShape map = MapSeeds.shape(screens, Map.of());
 
-        assertEquals(List.of("Battery is mapped by the UI tree (on (button)): replace each with a picture, words or a "
-                + "spot."), MapAudit.treeFinders(graph, null));
-        assertEquals(List.of(), MapAudit.treeFinders(graph, "HOME"), "only the screen asked");
+        assertEquals(List.of("Battery is mapped by the UI tree (on (button), level (readout), title (mark)): replace "
+                + "each with a picture, words or a spot."), MapAudit.treeFinders(map, null), "inputs first");
+        assertEquals(List.of(), MapAudit.treeFinders(map, "HOME"), "only the screen asked");
     }
 
     @Test
@@ -559,26 +566,51 @@ class MapAuditTest {
                 "from G1 the chain is 4 deep, as deep as a run follows");
     }
 
+    /** {@code GroupFixtures.Doubled} as the bot's Java. */
+    private static MapShape doubled() {
+        Map<String, String> screens = new LinkedHashMap<>();
+        screens.put("HOME", "Setup.named(\"Home\").has(List.of(Groups.NAV_BAR))");
+        screens.put("HOME.goHome", "Button.of(Pictures.NAV_HOME)");
+        screens.put("SHOP", "Setup.named(\"Shop\").has(List.of(Groups.NAV_BAR))");
+        screens.put("SHOP.lit", "Mark.of(Pictures.NAV_HOME_SELECTED)");
+        Map<String, String> groups = new LinkedHashMap<>();
+        groups.put("NAV_BAR", "GroupSetup.named(\"Nav bar\")");
+        groups.put("NAV_BAR.home", "Button.of(Pictures.NAV_HOME)"
+                + ".looks(List.of(Look.of(Pictures.NAV_HOME_SELECTED, State.SELECTED)))");
+        groups.put("NAV_BAR.close", "Button.of(Pictures.FRAME_CLOSE)");
+        groups.put("FRAME", "GroupSetup.named(\"Frame\")");
+        groups.put("FRAME.close", "Button.of(Pictures.FRAME_CLOSE)");
+        return MapSeeds.shape(screens, groups);
+    }
+
     /** A screen's own field of a picture its group already holds: one of the two goes (spec 2026-12-07). */
     @Test
     void aScreenFieldOfItsGroupsPictureIsNamed() {
-        ScreenGraph graph = ScreenMaps.read(GroupFixtures.Doubled.class);
+        MapShape map = doubled();
 
-        assertTrue(MapAudit.groupClashes(graph).contains(
+        assertTrue(MapAudit.groupClashes(map).contains(
                 "Home: goHome is NAV_BAR.home's picture nav_home; one of the two goes."),
-                MapAudit.groupClashes(graph).toString());
-        assertTrue(MapAudit.groupClashes(graph).contains(
+                MapAudit.groupClashes(map).toString());
+        assertTrue(MapAudit.groupClashes(map).contains(
                 "Shop: lit is NAV_BAR.home's picture nav_home_selected; one of the two goes."),
-                "a look of a group's button too: " + MapAudit.groupClashes(graph));
+                "a look of a group's button too: " + MapAudit.groupClashes(map));
         assertEquals(List.of("Home: goHome is NAV_BAR.home's picture nav_home; one of the two goes."),
-                MapAudit.groupClashes(graph, "HOME").stream().filter(line -> line.startsWith("Home")).toList(),
+                MapAudit.groupClashes(map, "HOME").stream().filter(line -> line.startsWith("Home")).toList(),
                 "one screen's report names its own");
-        assertEquals(List.of(), MapAudit.groupClashes(ScreenMaps.read(GroupFixtures.Bar.class)));
+        Map<String, String> screens = new LinkedHashMap<>();
+        screens.put("HOME", "Setup.named(\"Home\").has(List.of(Groups.NAV_BAR))");
+        screens.put("HOME.world", "Button.of(Pictures.WORLD)");
+        Map<String, String> groups = new LinkedHashMap<>();
+        groups.put("NAV_BAR", "GroupSetup.named(\"Nav bar\")");
+        groups.put("NAV_BAR.home", "Button.of(Pictures.NAV_HOME)"
+                + ".looks(List.of(Look.of(Pictures.NAV_HOME_SELECTED, State.SELECTED))).marking()");
+        groups.put("NAV_BAR.shop", "Button.of(Pictures.NAV_SHOP).marking()");
+        assertEquals(List.of(), MapAudit.groupClashes(MapSeeds.shape(screens, groups)));
     }
 
     @Test
     void onePictureInTwoGroupsIsNamed() {
-        ScreenGraph graph = ScreenMaps.read(GroupFixtures.Doubled.class);
+        MapShape graph = doubled();
 
         assertTrue(MapAudit.groupClashes(graph).contains(
                 "NAV_BAR.close and FRAME.close are one picture, frame_close; one of the two goes."),

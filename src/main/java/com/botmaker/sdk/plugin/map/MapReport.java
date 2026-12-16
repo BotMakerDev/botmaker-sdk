@@ -51,6 +51,8 @@ import com.botmaker.sdk.plugin.assist.Verdicts;
 import com.botmaker.sdk.plugin.map.ScreenCards.Card;
 import com.botmaker.sdk.plugin.map.ScreenCards.Row;
 import com.botmaker.sdk.plugin.pictures.FrameCut;
+import com.botmaker.sdk.plugin.pictures.MapShape;
+import com.botmaker.sdk.plugin.pictures.ScreenMapRead;
 import com.botmaker.sdk.plugin.pictures.ScreenSize;
 import com.botmaker.sdk.plugin.pictures.TemplateLibrary;
 import com.botmaker.sdk.plugin.types.ScreenTypes;
@@ -96,24 +98,28 @@ public final class MapReport {
 
     static AgentReply read(Ask ask, AgentContext context) {
         StudioServices services = context.services();
-        record Read(ScreenGraph graph, Map<String, String> stages, Set<String> pictures, List<String> plan) {}
+        record Read(ScreenGraph graph, String only, Map<String, String> stages, Set<String> pictures,
+                    List<String> plan, List<String> grouped, List<String> trees, List<String> proposed) {}
+        String asked = ask.screen() == null || ask.screen().isBlank() ? null : ask.screen().strip();
         Read read = FxCall.call(() -> {
             ScreenGraph map = ScreenDesk.read(services);
             // Its way back of no input presses the usual close button: without it the screen may be a trap.
             Set<String> names = Set.copyOf(ScreenEdits.pictures(services));
             ScreenGraph graph = names.contains(ScreenGraph.CLOSE)
                     ? map.withClose(Button.of(ScreenEdits.picture(services, ScreenGraph.CLOSE))) : map;
-            return new Read(graph, ScreenDesk.stages(graph), names,
-                    MapAudit.planWarnings(services, graph));
+            String one = asked == null ? null : graph.screens().keySet().stream()
+                    .filter(c -> c.equalsIgnoreCase(asked) || graph.shown(c).equalsIgnoreCase(asked))
+                    .findFirst().orElse(null);
+            // The checks that read the bot's Java as written evaluate its parts: on the FX thread, as the host's are.
+            MapShape shape = ScreenMapRead.shape(services);
+            return new Read(graph, one, ScreenDesk.stages(graph), names, MapAudit.planWarnings(services, graph),
+                    MapAudit.groupClashes(shape, one), MapAudit.treeFinders(shape, one),
+                    ServesProposal.open(services.projectDir(), shape, services.pluginValues()));
         });
         if (read.graph().screens().isEmpty()) return AgentReply.text("The bot has no Screens yet.");
-        String only = null;
-        if (ask.screen() != null && !ask.screen().isBlank()) {
-            only = read.graph().screens().keySet().stream()
-                    .filter(c -> c.equalsIgnoreCase(ask.screen().strip())
-                            || read.graph().shown(c).equalsIgnoreCase(ask.screen().strip()))
-                    .findFirst().orElse(null);
-            if (only == null) return AgentReply.refused("No screen of the map is called " + ask.screen() + ".");
+        String only = read.only();
+        if (asked != null && only == null) {
+            return AgentReply.refused("No screen of the map is called " + ask.screen() + ".");
         }
         if (Boolean.TRUE.equals(ask.live()) && only == null) {
             return AgentReply.refused("live needs a screen: name one in screen.");
@@ -129,12 +135,13 @@ public final class MapReport {
             if (only != null && !only.equals(c)) continue;
             MapAudit.of(resources, confidence, cuts, c, read.graph().screens().get(c)).ifPresent(a -> audits.put(c, a));
         }
-        List<String> clashes = new ArrayList<>(MapAudit.clashes(resources, confidence, cuts, read.graph(), only));
+        List<String> clashes = new ArrayList<>(read.grouped());
+        clashes.addAll(MapAudit.clashes(resources, confidence, cuts, read.graph(), only));
         // A shot taken while the game showed another size than the bot's is no frame a run sees.
         Optional<Size> bot = FxCall.call(() -> ScreenSize.read(services));
         String one = only;
         bot.ifPresent(size -> clashes.addAll(ScreenShots.offSize(resources, read.graph(), one, size)));
-        clashes.addAll(MapAudit.treeFinders(read.graph(), only));
+        clashes.addAll(read.trees());
         // An app's tree survives a density change; its pictures do not. Any emulator gives a tree, a game's an empty
         // one, so the app is one whose map already finds something by an element.
         if (usesTree(read.graph())) {
@@ -143,7 +150,7 @@ public final class MapReport {
         // The goals and plans are the whole bot's: said with the whole map, never with one screen.
         if (only == null) {
             clashes.addAll(read.plan());
-            clashes.addAll(ServesProposal.open(services.projectDir(), read.graph()));
+            clashes.addAll(read.proposed());
         }
         // Kept for Studio's next start, which matches only the shots and pictures changed since.
         MapAudit.keep(resources);

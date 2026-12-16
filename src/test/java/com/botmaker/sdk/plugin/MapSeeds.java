@@ -15,6 +15,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * The bot's {@code Screens} and {@code Groups} as Java seeds, each read as a host reads it and never evaluated: what the
@@ -25,10 +26,24 @@ public final class MapSeeds extends SpelledValues {
 
     private final Map<String, String> screens;
     private final Map<String, String> groups;
+    private final Set<String> goals;
 
     public MapSeeds(Map<String, String> screens, Map<String, String> groups) {
+        this(screens, groups, Set.of());
+    }
+
+    /** The map, and the constants of the bot's {@code Goals} a part may name, {@code Goals.GOLD}. */
+    public MapSeeds(Map<String, String> screens, Map<String, String> groups, Set<String> goals) {
         this.screens = new LinkedHashMap<>(screens);
         this.groups = new LinkedHashMap<>(groups);
+        this.goals = Set.copyOf(goals);
+    }
+
+    @Override
+    public Optional<String> member(String id, Expr<?> named) {
+        if (!id.equals(SdkValues.GOALS.id())) return super.member(id, named);
+        return named.label().filter(label -> label.startsWith("Goals.")).map(label -> label.substring(6))
+                .filter(goals::contains);
     }
 
     /** The map {@code screens} and {@code groups} write. */

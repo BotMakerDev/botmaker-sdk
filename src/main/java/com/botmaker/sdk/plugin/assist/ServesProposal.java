@@ -7,16 +7,22 @@ import com.botmaker.plugin.api.StudioServices;
 import com.botmaker.plugin.api.assist.AgentContext;
 import com.botmaker.plugin.api.source.PluginValues;
 import com.botmaker.plugin.api.source.PluginValues.Member;
+import com.botmaker.plugin.api.value.Expr;
 import com.botmaker.sdk.api.plan.Goal;
 import com.botmaker.sdk.api.screens.Answer;
 import com.botmaker.sdk.api.screens.Condition;
 import com.botmaker.sdk.api.screens.Do;
+import com.botmaker.sdk.api.screens.Input;
 import com.botmaker.sdk.api.screens.Readout;
 import com.botmaker.sdk.internal.bot.SdkValues;
 import com.botmaker.sdk.internal.bot.BotConstants;
 import com.botmaker.sdk.internal.params.ParamCheck;
+import com.botmaker.sdk.internal.screens.InputAt;
 import com.botmaker.sdk.internal.screens.MapScreen;
-import com.botmaker.sdk.internal.screens.ScreenGraph;
+import com.botmaker.sdk.plugin.pictures.MapShape;
+import com.botmaker.sdk.plugin.pictures.MapShapes;
+import com.botmaker.sdk.plugin.plan.PlanEdits;
+import com.botmaker.sdk.plugin.plan.PlanTools;
 import com.botmaker.sdk.plugin.types.ScreenTypes;
 
 import java.awt.image.BufferedImage;
@@ -31,6 +37,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BooleanSupplier;
+import java.util.stream.Stream;
 
 /**
  * Discovery's guess at what an input is for (2026-11-08): the facts read before and after pressing it, and each goal
@@ -228,25 +235,52 @@ public final class ServesProposal {
      * (null for none), does not serve yet: written or turned down, a proposal goes once the author writes it.
      */
     public static List<String> proposed(Path project, String screen, String field, Do action) {
-        if (project == null) return List.of();
-        Set<String> noted = PROPOSED.getOrDefault(project, Map.of()).getOrDefault(screen + "." + field, Set.of());
         Set<String> serves = new LinkedHashSet<>();
         if (action != null) action.serves().forEach(goal -> BotConstants.goalName(goal).ifPresent(serves::add));
+        return proposed(project, screen, field, serves);
+    }
+
+    /** {@link #proposed(Path, String, String, Do)} of an action that serves the goals {@code serves} names. */
+    private static List<String> proposed(Path project, String screen, String field, Set<String> serves) {
+        if (project == null) return List.of();
+        Set<String> noted = PROPOSED.getOrDefault(project, Map.of()).getOrDefault(screen + "." + field, Set.of());
         return noted.stream().filter(goal -> !serves.contains(goal)).sorted().toList();
     }
 
-    /** Every proposal of {@code project} still open on {@code graph}, one line each, as read_map lists them. */
-    public static List<String> open(Path project, ScreenGraph graph) {
+    /**
+     * Every proposal of {@code project} still open on {@code map}, one line each, as read_map lists them: each input
+     * of a screen against the goals the first action pressing it serves, as the bot writes them ({@code values} names
+     * the constants). On the FX thread.
+     */
+    public static List<String> open(Path project, MapShape map, PluginValues values) {
         List<String> out = new ArrayList<>();
-        graph.screens().forEach((screen, on) -> on.inputs().keySet().forEach(field -> {
-            Do action = on.actions().values().stream().filter(a -> presses(a, screen, on, field)).findFirst().orElse(null);
-            List<String> goals = proposed(project, screen, field, action);
+        map.screens().forEach((screen, on) -> on.own().forEach((field, input) -> {
+            if (!input.is(Input.class)) return;
+            InputAt at = InputAt.of(screen, field);
+            Set<String> serves = on.own().values().stream().filter(part -> part.is(Do.class))
+                    .filter(action -> pressed(values, action).filter(at::equals).isPresent()).findFirst()
+                    .map(action -> served(values, action)).orElse(Set.of());
+            List<String> goals = proposed(project, screen, field, serves);
             if (!goals.isEmpty()) {
-                out.add(graph.shown(screen) + "." + field + " may serve " + String.join(", ", goals.stream()
+                out.add(map.shown(screen) + "." + field + " may serve " + String.join(", ", goals.stream()
                         .map(g -> "Goals." + g).toList()) + ": its check turned yes when it was pressed. Proposed, "
                         + "not written: ask the author.");
             }
         }));
+        return out;
+    }
+
+    /** The input {@code action} presses as the map names it; empty for one built in place, or no press. */
+    private static Optional<InputAt> pressed(PluginValues values, Expr<?> action) {
+        return Stream.of(PlanTools.PRESS, PlanTools.PRESS_FIRST).filter(action::has).findFirst()
+                .flatMap(press -> MapShapes.input(values, action.args(press).getLast()));
+    }
+
+    /** The constants of the goals {@code action} serves, {@code .serves(Goals.GOLD)}. */
+    private static Set<String> served(PluginValues values, Expr<?> action) {
+        Set<String> out = new LinkedHashSet<>();
+        action.as(Do.class).allArgs(PlanEdits.SERVES).stream().flatMap(goals -> goals.all(Goal.class).stream())
+                .forEach(goal -> values.member(SdkValues.GOALS, goal).ifPresent(member -> out.add(member.name())));
         return out;
     }
 

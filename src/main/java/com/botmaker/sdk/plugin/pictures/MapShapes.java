@@ -119,7 +119,7 @@ public final class MapShapes {
     }
 
     /** The input {@code named} names, a screen's field or a group's part; empty for one the bot builds in place. */
-    private static Optional<InputAt> input(PluginValues values, Expr<?> named) {
+    public static Optional<InputAt> input(PluginValues values, Expr<?> named) {
         return values.member(SdkValues.SCREEN_MAP, named).filter(Member::grouped)
                 .map(member -> InputAt.of(member.group(), member.name()))
                 .or(() -> values.member(SdkValues.GROUPS, named).filter(Member::grouped)

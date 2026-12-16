@@ -6,17 +6,21 @@ package com.botmaker.sdk.plugin.assist;
 import com.botmaker.plugin.api.StudioServices;
 import com.botmaker.plugin.api.source.PluginValues;
 import com.botmaker.plugin.api.source.PluginValues.Member;
+import com.botmaker.plugin.api.value.Expr;
+import com.botmaker.plugin.api.value.Ref;
 import com.botmaker.sdk.api.geometry.Rect;
 import com.botmaker.sdk.api.geometry.Size;
 import com.botmaker.sdk.api.plan.Goal;
 import com.botmaker.sdk.api.plan.Plan;
 import com.botmaker.sdk.api.screens.Button;
 import com.botmaker.sdk.api.screens.Do;
+import com.botmaker.sdk.api.screens.Element;
+import com.botmaker.sdk.api.screens.Finder;
 import com.botmaker.sdk.api.screens.Input;
+import com.botmaker.sdk.api.screens.Readout;
 import com.botmaker.sdk.api.screens.Scrolling;
 import com.botmaker.sdk.api.screens.Look;
 import com.botmaker.sdk.api.screens.Mark;
-import com.botmaker.sdk.api.screens.ScreenPart;
 import com.botmaker.sdk.api.screens.ScreenVariant;
 import com.botmaker.sdk.api.screens.Strip;
 import com.botmaker.sdk.api.screens.Tree;
@@ -34,9 +38,10 @@ import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.Markers;
 import com.botmaker.sdk.internal.screens.Reach;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
-import com.botmaker.sdk.internal.screens.ScreenQueries;
 import com.botmaker.sdk.internal.vision.Places;
 import com.botmaker.sdk.plugin.pictures.FrameCut;
+import com.botmaker.sdk.plugin.pictures.MapShape;
+import com.botmaker.sdk.plugin.pictures.PartLooks;
 import com.botmaker.sdk.plugin.pictures.TemplateLibrary;
 import com.botmaker.sdk.plugin.pictures.TemplateUses;
 
@@ -68,6 +73,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.LongAdder;
 import java.util.function.Function;
 import java.util.function.IntPredicate;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
 /**
@@ -529,7 +535,7 @@ public final class MapAudit {
     public static List<String> clashes(Path resources, double confidence, Map<String, FrameCut> cuts,
                                        ScreenGraph graph, String only) {
         if (resources != null) remember(resources);
-        List<String> lines = new ArrayList<>(groupClashes(graph, only));
+        List<String> lines = new ArrayList<>();
         // Each shot is read once: every screen's markers are looked for on every other screen's shot.
         Map<MapScreen, Optional<BufferedImage>> read = new IdentityHashMap<>();
         Function<MapScreen, Optional<BufferedImage>> shots = screen -> read.computeIfAbsent(screen,
@@ -563,49 +569,46 @@ public final class MapAudit {
      * The map's pictures held twice through its groups (spec 2026-12-07): a screen's own field of a picture a group it
      * has holds, and one picture in two groups. Either way one of the two goes, as a run cannot tell whose it found.
      */
-    static List<String> groupClashes(ScreenGraph graph) {
-        return groupClashes(graph, null);
+    static List<String> groupClashes(MapShape map) {
+        return groupClashes(map, null);
     }
 
     /**
-     * {@link #groupClashes(ScreenGraph)} for the screen {@code only}, null for every one: its own fields, and the
-     * groups it has.
+     * {@link #groupClashes(MapShape)} for the screen {@code only}, null for every one: its own fields, and the groups it
+     * has. Read off the bot's Java as written; a part that will not read names no picture.
      */
-    static List<String> groupClashes(ScreenGraph graph, String only) {
+    public static List<String> groupClashes(MapShape map, String only) {
         List<String> lines = new ArrayList<>();
         Map<String, PartKey.OfGroup> held = new LinkedHashMap<>();
-        graph.groups().forEach((g, group) -> {
-            Map<String, ScreenPart> parts = new LinkedHashMap<>(group.inputs());
-            parts.putAll(group.marks());
-            parts.forEach((field, part) -> picturesOf(part).forEach(id -> {
-                PartKey.OfGroup key = PartKey.of(g, field);
-                PartKey.OfGroup was = held.putIfAbsent(id, key);
-                if (was != null && !g.equals(was.constant()) && (only == null
-                        || graph.shows(only, was) || graph.shows(only, key))) {
-                    lines.add(was + " and " + key + " are one picture, " + id + "; one of the two goes.");
-                }
-            }));
-        });
-        graph.screens().forEach((c, screen) -> {
+        Predicate<PartKey> shown = key -> only == null
+                || map.screen(only).filter(screen -> screen.parts().containsKey(key)).isPresent();
+        map.groups().forEach((g, group) -> group.parts().forEach((field, part) -> picturesOf(part).forEach(id -> {
+            PartKey.OfGroup key = PartKey.of(g, field);
+            PartKey.OfGroup was = held.putIfAbsent(id, key);
+            if (was != null && !g.equals(was.constant()) && (shown.test(was) || shown.test(key))) {
+                lines.add(was + " and " + key + " are one picture, " + id + "; one of the two goes.");
+            }
+        })));
+        map.screens().forEach((c, screen) -> {
             if (only != null && !only.equals(c)) return;
             Map<String, PartKey.OfGroup> grouped = new LinkedHashMap<>();
-            screen.groupParts().forEach((key, part) -> picturesOf(part).forEach(id -> grouped.putIfAbsent(id, key)));
-            screen.parts().forEach((field, part) -> {
-                picturesOf(part).stream().filter(grouped::containsKey).findFirst().ifPresent(id ->
-                        lines.add(graph.shown(c) + ": " + field + " is " + grouped.get(id) + "'s picture " + id
-                                + "; one of the two goes."));
+            screen.parts().forEach((key, part) -> {
+                if (key instanceof PartKey.OfGroup of) picturesOf(part).forEach(id -> grouped.putIfAbsent(id, of));
             });
+            screen.own().forEach((field, part) -> picturesOf(part).stream().filter(grouped::containsKey).findFirst()
+                    .ifPresent(id -> lines.add(map.shown(c) + ": " + field + " is " + grouped.get(id)
+                            + "'s picture " + id + "; one of the two goes.")));
         });
         return lines;
     }
 
     /** The pictures {@code part} is found or marked by, a button's in each of its looks; none for one found otherwise. */
-    private static List<String> picturesOf(ScreenPart part) {
-        return switch (part) {
-            case Button b -> b.allLooks().stream().map(look -> look.picture().id()).distinct().toList();
-            case Mark m when m.picture() != null -> List.of(m.picture().id());
-            default -> List.of();
-        };
+    private static List<String> picturesOf(Expr<?> part) {
+        if (part.is(Button.class)) {
+            return PartLooks.all(part.as(Button.class)).stream().map(look -> look.picture().id()).distinct().toList();
+        }
+        return part.is(Mark.class) && PartLooks.finder(part).orElse(null) instanceof Finder.Picture(ImageTemplate p)
+                && p != null ? List.of(p.id()) : List.of();
     }
 
     /**
@@ -927,18 +930,38 @@ public final class MapAudit {
      * Each screen ({@code only}, or every one) with a part found by a query of the UI tree, one line each
      * (2026-11-30, the user's rule): a screen is mapped by pictures, words and spots; the tree may only inform.
      */
-    public static List<String> treeFinders(ScreenGraph graph, String only) {
+    public static List<String> treeFinders(MapShape map, String only) {
         List<String> said = new ArrayList<>();
-        graph.screens().forEach((constant, screen) -> {
+        map.screens().forEach((constant, screen) -> {
             if (only != null && !only.equals(constant)) return;
-            List<String> parts = ScreenQueries.in(screen);
+            List<String> parts = new ArrayList<>();
+            // Inputs first, then readouts, then marks, as a screen lists them.
+            for (Class<?> kind : List.of(Input.class, Readout.class, Mark.class)) {
+                screen.own().forEach((field, part) -> {
+                    if (part.is(kind) && byTree(part)) {
+                        parts.add(field + " (" + (kind == Input.class ? part.is(Scrolling.class) ? "area" : "button"
+                                : kind == Readout.class ? "readout" : "mark") + ")");
+                    }
+                });
+            }
             if (!parts.isEmpty()) {
-                said.add(graph.shown(constant) + " is mapped by the UI tree (" + String.join(", ", parts)
+                said.add(map.shown(constant) + " is mapped by the UI tree (" + String.join(", ", parts)
                         + "): replace each with a picture, words or a spot.");
             }
         });
         return said;
     }
+
+    /** Whether {@code part} is found by a query of the UI tree, as its calls write it. */
+    private static boolean byTree(Expr<?> part) {
+        if (part.is(Scrolling.class)) return part.has(SCROLLING_ELEMENT);
+        if (part.is(Readout.class)) return part.has(READOUT_CHECKED) || part.has(READOUT_ELEMENT);
+        return PartLooks.finder(part).orElse(null) instanceof Finder.Query;
+    }
+
+    private static final Ref.Of1<Element, Readout> READOUT_CHECKED = Readout::checked;
+    private static final Ref.Of1<Element, Readout> READOUT_ELEMENT = Readout::element;
+    private static final Ref.Of2<Scrolling, Element, Scrolling> SCROLLING_ELEMENT = Scrolling::element;
 
     /**
      * Each screen of an app with a tree ({@code only}, or every one) told by pictures alone, one line each

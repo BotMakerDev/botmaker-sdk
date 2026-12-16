@@ -9,7 +9,10 @@ import com.botmaker.sdk.api.screens.Do;
 import com.botmaker.sdk.internal.bot.BotConstants;
 import com.botmaker.sdk.internal.params.ParamCheck;
 import com.botmaker.sdk.internal.screens.MapFixtures;
+import com.botmaker.sdk.plugin.MapSeeds;
 import com.botmaker.sdk.plugin.assist.ServesProposal.Proposed;
+import com.botmaker.sdk.plugin.pictures.MapShape;
+import com.botmaker.sdk.plugin.pictures.MapShapes;
 import com.botmaker.sdk.plugin.types.ScreenTypes;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -20,6 +23,7 @@ import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -81,11 +85,33 @@ class ServesProposalTest {
         assertTrue(ServesProposal.presses(selling, "SHOP", null, "sell"));
         assertTrue(!ServesProposal.presses(selling, "HOME", null, "sell"), "another screen's sell is another input");
         // Nothing here can write the bot: no method of its own takes Studio's services, its values or a value's
-        // context (the try's lambdas read the goals and the kept values, as GoalsView does).
+        // context (the try's lambdas read the goals and the kept values, as GoalsView does). read_map's open proposals
+        // ask the values only which constant a part names (PluginValues.member).
+        Set<String> readers = Set.of("open", "pressed", "served");
         List<String> writers = Arrays.stream(ServesProposal.class.getDeclaredMethods()).filter(m -> !m.isSynthetic())
+                .filter(m -> !readers.contains(m.getName()))
                 .filter(m -> Arrays.stream(m.getParameterTypes()).anyMatch(t -> t.getName().endsWith("StudioServices")
                         || t.getName().endsWith("PluginValues") || t.getName().endsWith("ValueContext")))
                 .map(Method::getName).toList();
         assertEquals(List.of(), writers);
+    }
+
+    /** read_map's open proposals, off the bot's Java: an input's badge goes once the action pressing it serves it. */
+    @Test
+    void anOpenProposalIsReadOffTheBotsJava(@TempDir Path project) {
+        Map<String, String> screens = new LinkedHashMap<>();
+        screens.put("SHOP", "Setup.named(\"Shop\")");
+        screens.put("SHOP.sell", "Button.of(Pictures.SELL)");
+        screens.put("SHOP.buy", "Button.of(Pictures.BUY)");
+        screens.put("SHOP.selling", "Do.press(Screens.SHOP.sell).serves(Goals.GUILD_JOINED)");
+        screens.put("SHOP.buying", "Do.press(Screens.SHOP.buy).serves(Goals.GOLD_AT_LEAST_100)");
+        MapSeeds values = new MapSeeds(screens, Map.of(), Set.of("GOLD_AT_LEAST_100", "GUILD_JOINED"));
+        MapShape map = MapShapes.read(values);
+        ServesProposal.note(project, "SHOP", "sell", List.of(new Proposed("GOLD_AT_LEAST_100", "")));
+        ServesProposal.note(project, "SHOP", "buy", List.of(new Proposed("GOLD_AT_LEAST_100", "")));
+
+        assertEquals(List.of("Shop.sell may serve Goals.GOLD_AT_LEAST_100: its check turned yes when it was pressed. "
+                + "Proposed, not written: ask the author."), ServesProposal.open(project, map, values),
+                "buy's action serves it already");
     }
 }
