@@ -7,15 +7,16 @@ import com.botmaker.java.grammar.BotNames;
 import com.botmaker.java.grammar.JavaValue;
 import com.botmaker.java.grammar.SourceNode;
 import com.botmaker.java.grammar.ValueGrammar;
+import com.botmaker.plugin.api.source.PluginValues.Member;
 import com.botmaker.plugin.api.value.Expr;
 import com.botmaker.sdk.api.plan.Goal;
 import com.botmaker.sdk.api.plan.Plan;
 import com.botmaker.sdk.api.screens.Do;
 import com.botmaker.sdk.api.screens.Input;
-import com.botmaker.sdk.api.screens.Setup;
 import com.botmaker.sdk.internal.bot.BotConstants;
-import com.botmaker.sdk.internal.screens.MapScreen;
-import com.botmaker.sdk.internal.screens.ScreenGraph;
+import com.botmaker.sdk.plugin.MapSeeds;
+import com.botmaker.sdk.plugin.pictures.MapShape;
+import com.botmaker.sdk.plugin.pictures.MapShapes;
 import com.botmaker.sdk.plugin.plan.GoalsViewModel.Mark;
 import com.botmaker.sdk.plugin.plan.PlanEdits.Shortcut;
 import com.botmaker.sdk.plugin.types.PlanTypes;
@@ -29,8 +30,6 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
-import static com.botmaker.sdk.internal.screens.MapFixtures.click;
-import static com.botmaker.sdk.internal.screens.MapFixtures.ref;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
@@ -79,6 +78,25 @@ class PlanEditsTest {
     };
 
     private static final String DO = "com.botmaker.sdk.api.screens.";
+
+    /** The bot's screens as Java, nothing evaluated; {@code HOME.opening} is tried before {@code SHOP.selling}. */
+    private static final MapSeeds MAP = new MapSeeds(screens(), Map.of());
+    private static final Member SELLING = Member.of("SHOP", "selling");
+
+    private static Map<String, String> screens() {
+        Map<String, String> screens = new LinkedHashMap<>();
+        screens.put("HOME", "Setup.named(\"Home\").start()");
+        screens.put("HOME.chest", "Button.of(Pictures.MARKET)");
+        screens.put("HOME.shop", "Button.of(Pictures.SHOP)");
+        screens.put("HOME.opening", "Do.press(Screens.HOME.chest).over(() -> Screens.SHOP.selling)");
+        screens.put("SHOP", "Setup.named(\"Shop\").from(Screens.HOME.shop)");
+        screens.put("SHOP.sell", "Button.of(Pictures.CLOSE)");
+        screens.put("SHOP.selling", "Do.press(Screens.SHOP.sell)");
+        screens.put("ARENA", "Setup.named(\"Arena\")");
+        screens.put("ARENA.fight", "Button.of(Pictures.EVENT)");
+        screens.put("ARENA.fighting", "Do.press(Screens.ARENA.fight)");
+        return screens;
+    }
 
     /** {@code java}, a value as the bot wrote it, read as an expression. */
     private static <T> Expr<T> read(Class<T> type, String java) {
@@ -135,31 +153,29 @@ class PlanEditsTest {
     }
 
     @Test
-    void writesOver() {
-        Do opening = Do.press(BotConstants.input("HOME", "chest")).serves(BotConstants.goal("GOLD"));
-
-        Do over = PlanEdits.over(opening, "SHOP", "selling");
-
-        assertEquals(1, over.over().size());
-        assertSame(over, PlanEdits.over(over, "SHOP", "selling"), "named once");
-        Do twice = PlanEdits.over(over, "ARENA", "fighting");
-        assertEquals(2, twice.over().size());
-    }
-
-    @Test
     void writesOverAsTheBotWroteIt() {
         String written = DO + "Do.press(Screens.HOME.chest)\n        // gold first\n        .serves(Goals.GOLD)";
         Expr<Do> was = read(Do.class, written);
-        Do action = Do.press(BotConstants.input("HOME", "chest")).serves(BotConstants.goal("GOLD"));
 
-        String java = java(PlanEdits.over(was, action, "SHOP", "selling", read(Do.class, "Screens.SHOP.selling")),
-                written);
+        Expr<Do> over = PlanEdits.over(MAP, was, SELLING, read(Do.class, "Screens.SHOP.selling"));
 
+        String java = java(over, written);
         assertTrue(java.contains(".over(() -> Screens.SHOP.selling)"), java);
         assertTrue(java.contains(".serves(Goals.GOLD)") && java.contains("// gold first"), "the rest is kept: " + java);
-        Do named = PlanEdits.over(action, "SHOP", "selling");
-        assertSame(was, PlanEdits.over(was, named, "SHOP", "selling", read(Do.class, "Screens.SHOP.selling")),
-                "named once");
+        assertSame(over, PlanEdits.over(MAP, over, SELLING, read(Do.class, "Screens.SHOP.selling")), "named once");
+    }
+
+    /** A bot may write several {@code .over}s, or one of several actions: each is read, a second call too. */
+    @Test
+    void everyOverIsRead() {
+        Expr<Do> calls = read(Do.class, DO + "Do.press(Screens.HOME.chest).over(() -> Screens.ARENA.fighting)"
+                + ".over(() -> Screens.SHOP.selling)");
+        Expr<Do> list = read(Do.class, DO + "Do.press(Screens.HOME.chest).over(() -> Screens.ARENA.fighting,"
+                + " () -> Screens.SHOP.selling)");
+
+        assertEquals(List.of(Member.of("ARENA", "fighting"), SELLING), PlanEdits.above(MAP, calls));
+        assertEquals(List.of(Member.of("ARENA", "fighting"), SELLING), PlanEdits.above(MAP, list));
+        assertSame(calls, PlanEdits.over(MAP, calls, SELLING, read(Do.class, "Screens.SHOP.selling")));
     }
 
     @Test
@@ -182,23 +198,15 @@ class PlanEditsTest {
 
     @Test
     void refusesOverCycle() {
-        Do selling = Do.press(BotConstants.input("SHOP", "sell"));
-        Do opening = PlanEdits.over(Do.press(BotConstants.input("HOME", "chest")), "SHOP", "selling");
-        Map<String, MapScreen> screens = new LinkedHashMap<>();
-        screens.put("HOME", new MapScreen(Setup.named("HOME").start(), Map.of("shop", click("shop"),
-                "chest", click("chest")), Map.of(), Map.of(), Map.of("opening", opening)));
-        screens.put("SHOP", new MapScreen(Setup.named("SHOP").from(ref("HOME", "shop")), Map.of("sell", click("sell")),
-                Map.of(), Map.of(), Map.of("selling", selling)));
-        ScreenGraph map = ScreenGraph.of(screens);
+        MapShape map = MapShapes.read(MAP);
 
-        assertEquals(Optional.empty(), PlanEdits.refusedOver(map, "SHOP", "selling", selling), "no circle yet");
-        Optional<String> refused = PlanEdits.refusedOver(map, "SHOP", "selling",
-                PlanEdits.over(selling, "HOME", "opening"));
-
-        assertTrue(refused.isPresent());
-        assertTrue(refused.get().startsWith("These actions each say to be tried before the next, in a circle: "),
-                refused.get());
-        assertTrue(refused.get().contains("HOME.opening") && refused.get().contains("SHOP.selling"), refused.get());
+        assertEquals(Optional.empty(), PlanEdits.refusedOver(MAP, map, Member.of("ARENA", "fighting"), SELLING),
+                "two over one is no circle");
+        assertEquals(Optional.of("These actions each say to be tried before the next, in a circle: HOME.opening over"
+                        + " SHOP.selling over HOME.opening. Take one .over out, so one of them comes first."),
+                PlanEdits.refusedOver(MAP, map, SELLING, Member.of("HOME", "opening")));
+        assertTrue(PlanEdits.refusedOver(MAP, map, SELLING, SELLING).orElseThrow()
+                .contains("SHOP.selling over SHOP.selling"), "before itself");
     }
 
     @Test

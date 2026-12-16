@@ -29,6 +29,10 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
   writes each field alone and, of the setup, only the calls that changed among its ways in, way back, kind, load
   time, shot, groups, selected tab, looks, and now its notes, route and examples; any other setup change is refused
   with what to change in the Java.
+- The assistant's plan edits and the Goals window's order edits read the actions as the bot wrote them: an action that
+  needs a fact, waits on a method of the bot or presses the first of several ways can be ordered (`.over`, ★, ⤓), named
+  by a done goal and given a bot to call, where it was said to be no action, or written without its call. A circle of
+  `.over`s is found through such actions too.
 
 ### Added
 

@@ -492,7 +492,7 @@ final class SetupTools {
             return installed;
         }
         Optional<ReferenceDevice> recipe = FxCall.call(() -> ScreenSize.playsOn(context.services()));
-        boolean ready = FxCall.call(() -> ScreenMapRead.orEmpty(context.services()).ready().isPresent());
+        boolean ready = FxCall.call(() -> ScreenMapRead.shape(context.services()).ready().isPresent());
         if (recipe.isEmpty() || !ready) return installed;
         String setUp;
         try {

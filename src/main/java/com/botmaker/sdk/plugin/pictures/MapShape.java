@@ -47,6 +47,12 @@ public record MapShape(Map<String, ScreenShape> screens, Map<String, GroupShape>
         return Optional.ofNullable(screens.get(constant));
     }
 
+    /** The first screen marked {@code ready()}, a popup never: what the game's setup ends on; empty when none is. */
+    public Optional<String> ready() {
+        return screens.values().stream().filter(screen -> screen.ready() && !screen.popup())
+                .map(ScreenShape::constant).findFirst();
+    }
+
     /** The screens showing group {@code group}, in the map's order. */
     public List<String> showing(String group) {
         return screens.values().stream().filter(screen -> screen.groups().contains(group))
@@ -159,6 +165,20 @@ public record MapShape(Map<String, ScreenShape> screens, Map<String, GroupShape>
         /** Its shot's path under the bot's resources, {@code .shot("screens/HOME.png")}; empty when it names none. */
         public Optional<String> shot() {
             return setup.flatMap(s -> s.arg(SetupExprs.SHOT)).flatMap(MapShape::text);
+        }
+
+        /** Whether its setup calls {@code ready()}: the screen a freshly installed game is walked to. */
+        public boolean ready() {
+            return setup.map(s -> s.has(Setup::ready)).orElse(false);
+        }
+
+        /**
+         * Whether its own field {@code field} is a {@code kind}, an input or an action, told by the calls that build
+         * it: false for a field it lacks or a group's part.
+         */
+        public boolean holds(String field, Class<?> kind) {
+            return field != null && Optional.<Expr<?>>ofNullable(parts.get(PartKey.own(field)))
+                    .map(part -> part.is(kind)).orElse(false);
         }
 
         /** Its own fields, in order, its groups' parts left out. */

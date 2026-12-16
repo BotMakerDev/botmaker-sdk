@@ -2929,6 +2929,20 @@ class SdkAssistTest {
         assertTrue(host.set("screen_map").get("CHECK.choose").java()
                         .contains(".spentIf(Words.of(\"Too many failed attempts\"))"),
                 host.set("screen_map").get("CHECK.choose").java());
+        // Its enum has no value in the editor, so its call is told as written, not off the whole action's value.
+        host.linked.put("PHONE_TAP", CalledBot.from("com.github.x:PhoneTap:0.0.1-SNAPSHOT"));
+        AgentReply calling = plan("edit_plan", "action", "press", "screen", "CHECK", "name", "choose",
+                "goal", "SIGNED", "firstOf", Map.of("parameter", "Running::twoStepWays", "ways", List.of(sms)),
+                "then", "PHONE_TAP");
+        assertFalse(calling.isRefused(), text(calling));
+
+        AgentReply first = plan("edit_plan", "action", "first", "screen", "check", "field", "choose");
+        assertFalse(first.isRefused(), text(first));
+        assertTrue(host.set("screen_map").get("CHECK.choose").java().endsWith(".first()"),
+                host.set("screen_map").get("CHECK.choose").java());
+        assertTrue(text(plan("edit_plan", "action", "first", "screen", "CHECK", "field", "another"))
+                .contains("is no action of the map"), "an input is no action");
+
         AgentReply twoLines = plan("edit_plan", "action", "press", "screen", "CHECK", "name", "choose",
                 "goal", "SIGNED", "firstOf", Map.of("parameter", "Running::twoStepWays", "ways", List.of(sms),
                         "spentIf", "Too many\nfailed attempts"));

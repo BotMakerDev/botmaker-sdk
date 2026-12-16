@@ -12,14 +12,14 @@ import com.botmaker.sdk.api.plan.Goal;
 import com.botmaker.sdk.api.plan.Plan;
 import com.botmaker.sdk.api.screens.Do;
 import com.botmaker.sdk.internal.bot.SdkValues;
-import com.botmaker.sdk.internal.screens.ScreenGraph;
 import com.botmaker.sdk.plugin.assist.ScreenEdits;
+import com.botmaker.sdk.plugin.pictures.MapShape;
 import com.botmaker.sdk.plugin.pictures.ScreenMapRead;
 import com.botmaker.sdk.plugin.pictures.SdkExprs;
 import com.botmaker.sdk.plugin.plan.GoalsViewModel.Mark;
 
 import java.util.Optional;
-import java.util.function.BiFunction;
+import java.util.function.Function;
 import java.util.function.UnaryOperator;
 
 import static com.botmaker.sdk.plugin.assist.ScreenEdits.NOT_WRITTEN;
@@ -43,15 +43,18 @@ public final class PlanWrites {
                                  String aboveField) {
         Optional<Expr<Do>> above = SdkExprs.action(services, aboveScreen, aboveField);
         if (above.isEmpty()) return NOT_WRITTEN + aboveScreen + "." + aboveField + " is no action of the bot.";
-        return writeAction(services, constant, field, action -> PlanEdits.over(action, aboveScreen, aboveField),
-                (was, action) -> PlanEdits.over(was, action, aboveScreen, aboveField, above.get()),
+        PluginValues values = services.pluginValues();
+        Member named = Member.of(aboveScreen, aboveField);
+        return writeAction(services, constant, field,
+                map -> PlanEdits.refusedOver(values, map, Member.of(constant, field), named),
+                was -> PlanEdits.over(values, was, named, above.get()),
                 field + " is tried before " + aboveScreen + "." + aboveField + ".");
     }
 
     /** Puts the action {@code constant}.{@code field} first among those serving its goals, or last, or neither. */
     public static String setMark(StudioServices services, String constant, String field, Mark mark) {
-        return writeAction(services, constant, field, UnaryOperator.identity(),
-                (was, action) -> PlanEdits.marked(was, mark), switch (mark) {
+        return writeAction(services, constant, field, map -> Optional.empty(),
+                was -> PlanEdits.marked(was, mark), switch (mark) {
                     case FIRST -> field + " is tried first.";
                     case LAST -> field + " is tried last, when nothing else can be.";
                     case NONE -> field + " is tried in its turn.";
@@ -59,20 +62,22 @@ public final class PlanWrites {
     }
 
     /**
-     * The action {@code constant}.{@code field} edited by {@code edit}, its expression and its value; {@code planned}
-     * says what the planner then reads of it, checked for an {@code .over} circle before anything is written.
+     * The action {@code constant}.{@code field} edited by {@code edit}, as the bot wrote it, unless {@code refusal} says
+     * why not of the map before anything is written.
      */
-    private static String writeAction(StudioServices services, String constant, String field, UnaryOperator<Do> planned,
-                                      BiFunction<Expr<Do>, Do, Expr<Do>> edit, String done) {
+    private static String writeAction(StudioServices services, String constant, String field,
+                                      Function<MapShape, Optional<String>> refusal, UnaryOperator<Expr<Do>> edit,
+                                      String done) {
         PluginValues values = services.pluginValues();
         if (values == null) return NOT_WRITTEN + "Studio has no source tree open.";
-        ScreenGraph map = ScreenMapRead.read(services);
-        Optional<Do> now = map.screen(constant).map(screen -> screen.actions().get(field));
-        if (now.isEmpty()) return NOT_WRITTEN + constant + "." + field + " is no action of the map.";
-        Optional<String> refused = PlanEdits.refusedOver(map, constant, field, planned.apply(now.get()));
+        MapShape map = ScreenMapRead.written(services);
+        if (map.screen(constant).filter(screen -> screen.holds(field, Do.class)).isEmpty()) {
+            return NOT_WRITTEN + constant + "." + field + " is no action of the map.";
+        }
+        Optional<String> refused = refusal.apply(map);
         if (refused.isPresent()) return NOT_WRITTEN + refused.get();
         return said(ScreenEdits.historyStep(services, "Edit " + constant + "." + field,
-                () -> ScreenMapRead.editAction(values, constant, field, was -> edit.apply(was, now.get()))), done);
+                () -> ScreenMapRead.editAction(values, constant, field, edit)), done);
     }
 
     /**

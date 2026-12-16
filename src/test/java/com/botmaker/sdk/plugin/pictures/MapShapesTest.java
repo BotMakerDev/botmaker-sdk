@@ -4,6 +4,8 @@
 package com.botmaker.sdk.plugin.pictures;
 
 import com.botmaker.plugin.api.value.Expr;
+import com.botmaker.sdk.api.screens.Do;
+import com.botmaker.sdk.api.screens.Input;
 import com.botmaker.sdk.internal.screens.PartKey;
 import com.botmaker.sdk.plugin.MapSeeds;
 import com.botmaker.sdk.plugin.pictures.MapShape.InputAt;
@@ -35,7 +37,9 @@ class MapShapesTest {
         SCREENS.put("MARKET", "Setup.named(\"Market\").from(Screens.HOME.market).back(Screens.MARKET.close)");
         SCREENS.put("MARKET.close", "Button.of(Pictures.CLOSE)");
         SCREENS.put("MARKET.shop", "Button.of(Pictures.SHOP)");
-        SCREENS.put("SHOP", "Setup.named(\"Shop\").from(Screens.MARKET.shop)"
+        SCREENS.put("MARKET.sell", "Do.press(Screens.MARKET.shop).until(Bot::eventOn)");
+        SCREENS.put("OFFER", "Setup.named(\"Offer\").popup().ready()");
+        SCREENS.put("SHOP", "Setup.named(\"Shop\").ready().from(Screens.MARKET.shop)"
                 + ".alsoFrom(List.of(Way.of(Screens.HOME.shop).when(Bot::eventOn)))");
         SCREENS.put("CHARACTER", "Setup.named(\"Character\").from(Groups.NAV_BAR.character)"
                 + ".has(List.of(Groups.NAV_BAR))");
@@ -76,6 +80,22 @@ class MapShapesTest {
         assertTrue(map.screen("HOME").orElseThrow().parts().containsKey(PartKey.of("NAV_BAR", "home")),
                 "a screen holds its groups' parts");
         assertEquals(Optional.of("home"), map.groups().get("NAV_BAR").back());
+    }
+
+    @Test
+    void theSetupEndsOnTheFirstReadyScreenThatIsNoPopup() {
+        assertEquals(Optional.of("SHOP"), map.ready());
+        assertEquals(Optional.empty(), MapShape.EMPTY.ready());
+    }
+
+    @Test
+    void aFieldsKindIsToldByTheCallsThatBuildIt() {
+        ScreenShape market = map.screen("MARKET").orElseThrow();
+        assertTrue(market.holds("shop", Input.class) && !market.holds("shop", Do.class));
+        assertTrue(market.holds("sell", Do.class) && !market.holds("sell", Input.class),
+                "an action whose condition is a method of the bot is one all the same");
+        assertFalse(market.holds("gone", Input.class) || market.holds(null, Input.class));
+        assertFalse(map.screen("HOME").orElseThrow().holds("home", Input.class), "a group's part is the group's");
     }
 
     @Test

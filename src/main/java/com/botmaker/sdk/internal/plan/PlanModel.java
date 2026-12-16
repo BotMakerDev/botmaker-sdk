@@ -17,6 +17,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
@@ -24,7 +25,6 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Supplier;
-import java.util.stream.Collectors;
 
 /**
  * What {@link Planner} decides from, and nothing else: the plan, the map with every action on it, the done-records with
@@ -94,6 +94,33 @@ public final class PlanModel {
         } catch (IllegalArgumentException cycle) {
             return Optional.of(cycle.getMessage());
         }
+    }
+
+    /**
+     * As {@link #overCycle}, of actions by name alone, {@code SHOP.sell}: {@code over} is each one's {@code .over}s as
+     * written, so an editor asks it of a bot no run has evaluated. A name with no entry of its own ends its chain.
+     */
+    public static Optional<String> circle(Map<String, List<String>> over) {
+        Set<String> read = new HashSet<>();
+        for (String action : over.keySet()) {
+            Optional<String> found = circle(over, action, new ArrayList<>(), read);
+            if (found.isPresent()) return found;
+        }
+        return Optional.empty();
+    }
+
+    private static Optional<String> circle(Map<String, List<String>> over, String action, List<String> path,
+                                           Set<String> read) {
+        int from = path.indexOf(action);
+        if (from >= 0) return Optional.of(circled(path.subList(from, path.size()), action));
+        if (!read.add(action)) return Optional.empty();
+        path.add(action);
+        for (String then : over.getOrDefault(action, List.of())) {
+            Optional<String> found = circle(over, then, path, read);
+            if (found.isPresent()) return found;
+        }
+        path.removeLast();
+        return Optional.empty();
     }
 
     /** The plan. */
@@ -183,9 +210,14 @@ public final class PlanModel {
     private IllegalArgumentException cycle(List<Do> path, Do again) {
         int from = 0;
         while (path.get(from) != again) from++;
-        String around = path.subList(from, path.size()).stream().map(this::name).collect(Collectors.joining(" over "));
-        return new IllegalArgumentException("These actions each say to be tried before the next, in a circle: " + around
-                + " over " + name(again) + ". Take one .over out, so one of them comes first.");
+        return new IllegalArgumentException(
+                circled(path.subList(from, path.size()).stream().map(this::name).toList(), name(again)));
+    }
+
+    /** The sentence for {@code around}, each tried before the next and the last before {@code again}, its first. */
+    private static String circled(List<String> around, String again) {
+        return "These actions each say to be tried before the next, in a circle: " + String.join(" over ", around)
+                + " over " + again + ". Take one .over out, so one of them comes first.";
     }
 
     private String name(Do action) {

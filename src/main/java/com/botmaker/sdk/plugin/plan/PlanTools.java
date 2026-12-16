@@ -26,12 +26,11 @@ import com.botmaker.sdk.api.screens.ShapeField;
 import com.botmaker.sdk.api.text.Words;
 import com.botmaker.sdk.internal.bot.SdkValues;
 import com.botmaker.sdk.internal.params.ParamCheck;
-import com.botmaker.sdk.internal.screens.MapScreen;
-import com.botmaker.sdk.internal.screens.ScreenGraph;
 import com.botmaker.sdk.internal.signin.SignedInCheck;
 import com.botmaker.sdk.plugin.assist.FxCall;
 import com.botmaker.sdk.plugin.assist.ScreenEdits;
-import com.botmaker.sdk.plugin.pictures.MapShapes;
+import com.botmaker.sdk.plugin.pictures.MapShape;
+import com.botmaker.sdk.plugin.pictures.MapShape.ScreenShape;
 import com.botmaker.sdk.plugin.pictures.ScreenMapRead;
 import com.botmaker.sdk.plugin.pictures.SdkExprs;
 import com.botmaker.sdk.plugin.plan.GoalsViewModel.Mark;
@@ -222,7 +221,7 @@ public final class PlanTools {
                     ? NOT_WRITTEN + "A plan's and a goal's names are UPPER_SNAKE: SIGN_OUT."
                     : !hasGoal(services, tier.goal()) ? NOT_WRITTEN + "No goal Goals." + tier.goal() + "."
                     : PlanWrites.setTier(services, tier.plan(), tier.goal(), tier.tier() - 1, tier.newTier());
-            case First first -> find(ScreenMapRead.read(services), first.screen())
+            case First first -> ScreenMapRead.written(services).named(first.screen())
                     .map(constant -> PlanWrites.setMark(services, constant, first.field(), Mark.FIRST))
                     .orElse(NOT_WRITTEN + "No screen " + first.screen() + " on the map.");
             case Needs needs -> needs(services, needs);
@@ -236,10 +235,10 @@ public final class PlanTools {
 
     /** {@code Goal.done(() -> Screens.<screen>.<field>)}, the action one of the map's. */
     private static String done(StudioServices services, Done done) {
-        ScreenGraph graph = ScreenMapRead.read(services);
-        Optional<String> constant = find(graph, done.screen());
+        MapShape map = ScreenMapRead.written(services);
+        Optional<String> constant = map.named(done.screen());
         if (constant.isEmpty()) return NOT_WRITTEN + "No screen " + done.screen() + " on the map.";
-        boolean action = graph.screen(constant.get()).map(s -> s.actions().containsKey(done.field())).orElse(false);
+        boolean action = map.screen(constant.get()).map(s -> s.holds(done.field(), Do.class)).orElse(false);
         if (!action) return NOT_WRITTEN + done.screen() + " has no action " + done.field() + ".";
         Optional<Expr<Do>> named = SdkExprs.action(services, constant.get(), done.field());
         if (named.isEmpty()) return NOT_WRITTEN + "Screens." + constant.get() + "." + done.field() + " is no field yet.";
@@ -445,9 +444,9 @@ public final class PlanTools {
         String answerBot = answers ? botName(press.ifShownCalls()) : unmet ? botName(press.ifUnmetCalls()) : null;
         CalledBot answering = answerBot == null ? null : linked.get(answerBot);
         if (answerBot != null && answering == null) return unlinked(answerBot, linked);
-        ScreenGraph graph = ScreenMapRead.read(services);
-        Optional<String> found = find(graph, press.screen());
-        Optional<MapScreen> screen = found.flatMap(graph::screen);
+        MapShape map = ScreenMapRead.written(services);
+        Optional<String> found = map.named(press.screen());
+        Optional<ScreenShape> screen = found.flatMap(map::screen);
         if (screen.isEmpty()) return NOT_WRITTEN + "No screen " + press.screen() + " on the map.";
         boolean ranks = press.firstOf() != null;
         if (ranks) {
@@ -455,7 +454,7 @@ public final class PlanTools {
             if (refused.isPresent()) return NOT_WRITTEN + refused.get();
         } else {
             if (!given(press.input())) return NOT_WRITTEN + "give the input's field, or firstOf's ways.";
-            if (!screen.get().inputs().containsKey(press.input())) {
+            if (!screen.get().holds(press.input(), Input.class)) {
                 return NOT_WRITTEN + press.screen() + " has no input " + press.input() + ".";
             }
         }
@@ -464,12 +463,10 @@ public final class PlanTools {
                 + (given(press.firstOf().spentIf()) ? ", a way spent for the run when \""
                 + press.firstOf().spentIf().strip() + "\" shows" : "")
                 : press.input();
-        if (screen.get().inputs().containsKey(press.name())) {
+        if (screen.get().holds(press.name(), Input.class)) {
             return NOT_WRITTEN + press.screen() + " has an input " + press.name() + " already.";
         }
-        // Read off its parts: an action naming the bot's own enum (a ranked press) has no value here.
-        boolean replaces = MapShapes.read(values).screen(found.get())
-                .map(shape -> isAction(shape.own().get(press.name()))).orElse(false);
+        boolean replaces = screen.get().holds(press.name(), Do.class);
         if (ScreenMapRead.setup(values, found.get()).isEmpty()) {
             return NOT_WRITTEN + "Screens." + found.get() + " is written by hand, so it is left as it is.";
         }
@@ -518,17 +515,23 @@ public final class PlanTools {
                         + " and pressing again" : "") + (calls ? ", then calling Bots." + bot : "") + ".");
         if (!(calls || answers || unmet) || answer.startsWith(NOT_WRITTEN)) return answer;
         // The host writes a bot only as a constant of calls/Bots.java: one that file lacks yet drops the call unsaid.
-        Optional<Do> written = ScreenMapRead.read(services).screen(found.get())
-                .map(screenNow -> screenNow.actions().get(press.name()));
-        boolean held = written.filter(w -> !calls || called.equals(w.then()))
-                .filter(w -> answerBot == null || answering.equals(w.answeredBy())).isPresent();
+        Optional<Expr<Do>> written = ScreenMapRead.written(services).screen(found.get())
+                .filter(screenNow -> screenNow.holds(press.name(), Do.class))
+                .map(screenNow -> screenNow.own().get(press.name()).as(Do.class));
+        boolean held = written.filter(w -> !calls || names(w.arg(PlanEdits.THEN), called))
+                .filter(w -> answerBot == null || names(w.arg(PlanEdits.ANSWERED_BY), answering)).isPresent();
         return held ? answer : NOT_WRITTEN + press.screen() + "." + press.name() + " was written without its call:"
                 + " calls/Bots.java has no Bots." + (calls ? bot : answerBot)
                 + " yet. Compile the bot once, then press again.";
     }
 
+    /** Whether {@code written}, a call's argument as the bot wrote it, is the linked bot {@code bot}. */
+    private static boolean names(Optional<Expr<CalledBot>> written, CalledBot bot) {
+        return written.flatMap(SdkExprs::value).filter(bot::equals).isPresent();
+    }
+
     /** Why {@code press}'s {@code firstOf} cannot be written on {@code screen}; empty when it can. */
-    private static Optional<String> refusedWays(Press press, MapScreen screen) {
+    private static Optional<String> refusedWays(Press press, ScreenShape screen) {
         FirstOf firstOf = press.firstOf();
         if (!ScreenTypes.isMethod(firstOf.parameter())) {
             return Optional.of("firstOf's parameter is a method reference: Running::twoStepWays.");
@@ -539,7 +542,7 @@ public final class PlanTools {
             if (way == null || !given(way.constant())) {
                 return Optional.of("firstOf's ways each give a constant and an input.");
             }
-            if (way.input() == null || !screen.inputs().containsKey(way.input().strip())) {
+            if (way.input() == null || !screen.holds(way.input().strip(), Input.class)) {
                 return Optional.of(press.screen() + " has no input " + way.input() + ".");
             }
         }
@@ -661,13 +664,11 @@ public final class PlanTools {
                 return NOT_WRITTEN + "An action's need is is_set, is_unset or same_as.";
             }
         }
-        ScreenGraph graph = ScreenMapRead.read(services);
-        Optional<String> found = find(graph, needs.screen());
+        MapShape map = ScreenMapRead.written(services);
+        Optional<String> found = map.named(needs.screen());
         if (found.isEmpty()) return NOT_WRITTEN + "No screen " + needs.screen() + " on the map.";
         String field = needs.field() == null ? "" : needs.field().strip();
-        // Read off its parts: an action whose need names a fact has no value here.
-        boolean written = MapShapes.read(values).screen(found.get())
-                .map(shape -> isAction(shape.own().get(field))).orElse(false);
+        boolean written = map.screen(found.get()).map(screen -> screen.holds(field, Do.class)).orElse(false);
         if (!written) return NOT_WRITTEN + needs.screen() + " has no action " + field + " the map reads.";
         Expr<Condition> added = need;
         Expr<Object> tests = fact.get().expr();
@@ -684,23 +685,9 @@ public final class PlanTools {
                 found.get() + "." + field + " waits until " + says + ".");
     }
 
-    /** Whether a screen's field, as written, is an action ({@code Do.press(…)}), not an input, mark or readout. */
-    private static boolean isAction(Expr<?> part) {
-        return part != null && part.is(Do.class);
-    }
-
     /** Whether {@code condition} as written, {@code Need.when(fact)…}, tests {@code fact}: read off its parts. */
     private static boolean onFact(Expr<?> condition, Expr<Object> fact) {
         return condition.arg(PlanEdits.WHEN).filter(fact::equals).isPresent();
-    }
-
-    /** The constant {@code typed} names: the constant itself, or the name the game shows, in any case. */
-    private static Optional<String> find(ScreenGraph graph, String typed) {
-        if (typed == null || typed.isBlank()) return Optional.empty();
-        String wanted = typed.strip();
-        return graph.screens().keySet().stream().filter(c -> c.equalsIgnoreCase(wanted)).findFirst()
-                .or(() -> graph.screens().keySet().stream().filter(c -> graph.shown(c).equalsIgnoreCase(wanted))
-                        .findFirst());
     }
 
     /** Whether the bot's {@code Goals} declares {@code name}, read off its constants, never its evaluated check. */

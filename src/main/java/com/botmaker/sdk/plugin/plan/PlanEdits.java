@@ -5,7 +5,8 @@ package com.botmaker.sdk.plugin.plan;
 
 import com.botmaker.bot.calls.CalledBot;
 import com.botmaker.bot.params.Params;
-import com.botmaker.plugin.api.StudioServices;
+import com.botmaker.plugin.api.source.PluginValues;
+import com.botmaker.plugin.api.source.PluginValues.Member;
 import com.botmaker.plugin.api.value.Expr;
 import com.botmaker.plugin.api.value.Ref;
 import com.botmaker.sdk.api.plan.Goal;
@@ -19,11 +20,9 @@ import com.botmaker.sdk.api.screens.ShapeField;
 import com.botmaker.sdk.api.signin.Accounts;
 import com.botmaker.sdk.api.text.Words;
 import com.botmaker.sdk.internal.bot.BotConstants;
-import com.botmaker.sdk.internal.bot.BotConstants.InputName;
+import com.botmaker.sdk.internal.bot.SdkValues;
 import com.botmaker.sdk.internal.plan.PlanModel;
-import com.botmaker.sdk.internal.plan.StudioPlan;
-import com.botmaker.sdk.internal.screens.MapScreen;
-import com.botmaker.sdk.internal.screens.ScreenGraph;
+import com.botmaker.sdk.plugin.pictures.MapShape;
 import com.botmaker.sdk.plugin.pictures.SdkExprs;
 import com.botmaker.sdk.plugin.plan.GoalsViewModel.Mark;
 
@@ -167,18 +166,6 @@ public final class PlanEdits {
 
     // ---- an action's order among those serving its goals: the cards' drags ----------------------------------
 
-    /**
-     * {@code action} with one {@code .over} more, naming {@code screen}.{@code field} as Studio's Java does, by
-     * reference; itself when it names that one already.
-     */
-    static Do over(Do action, String screen, String field) {
-        InputName named = new InputName(screen, field);
-        // Read, a supplier gives the field's reference though typed as a Do.
-        boolean already = action.over().stream().<Object>map(Supplier::get)
-                .anyMatch(each -> each instanceof Input input && named.equals(BotConstants.inputName(input)));
-        return already ? action : action.over(reference(screen, field));
-    }
-
     /** {@code Goal.done(Supplier<Do>)}: the goal met once the action {@code action} names went through. */
     public static Expr<Goal> done(Expr<Do> action) {
         return Expr.call(DONE, Expr.supplier(action));
@@ -190,21 +177,21 @@ public final class PlanEdits {
     static final Ref.Of2<Do, Supplier<Do>[], Do> OVER = Do::over;
 
     /**
-     * {@code was}, the action {@code action} as written, with {@code .over(() -> <above>)} added, {@code above} the bot's
-     * constant of {@code screen}.{@code field}; itself when it names that one already.
+     * The actions {@code action}'s {@code .over} calls name, every one of them, in the order written; one the host
+     * finds no field of the map for (a method of the bot's) is left out.
      */
-    static Expr<Do> over(Expr<Do> was, Do action, String screen, String field, Expr<Do> above) {
-        return over(action, screen, field) == action ? was : was.add(OVER, List.of(Expr.supplier(above)));
+    static List<Member> above(PluginValues values, Expr<Do> action) {
+        return action.allArgs(OVER).stream().flatMap(named -> named.all(Do.class).stream())
+                .flatMap(named -> values.member(SdkValues.SCREEN_MAP, named).stream())
+                .filter(Member::grouped).distinct().toList();
     }
 
     /**
-     * {@code () -> Screens.<screen>.<field>} for the planner to read here: the field's input wherever a Do is asked,
-     * which the plan resolves to the action of that name.
+     * {@code was}, an action as written, with {@code .over(() -> <above>)} added, {@code above} the bot's constant of
+     * {@code named}; itself when it names that one already.
      */
-    @SuppressWarnings({"unchecked", "rawtypes"})
-    static Supplier<Do> reference(String screen, String field) {
-        Supplier<Object> named = () -> BotConstants.input(screen, field);
-        return (Supplier<Do>) (Supplier) named;
+    static Expr<Do> over(PluginValues values, Expr<Do> was, Member named, Expr<Do> above) {
+        return above(values, was).contains(named) ? was : was.add(OVER, List.of(Expr.supplier(above)));
     }
 
     /**
@@ -221,15 +208,19 @@ public final class PlanEdits {
     }
 
     /**
-     * The planner's sentence when {@code map}, its action {@code constant}.{@code field} being {@code next}, has
-     * actions each tried before the next in a circle; empty when it has none.
+     * The planner's sentence when {@code map}, its action {@code action} also tried before {@code above}, has actions
+     * each tried before the next in a circle; empty when it has none.
      */
-    static Optional<String> refusedOver(ScreenGraph map, String constant, String field, Do next) {
-        Map<String, MapScreen> screens = new LinkedHashMap<>(map.screens());
-        MapScreen screen = screens.get(constant);
-        if (screen == null) return Optional.empty();
-        screens.put(constant, screen.withAction(field, next));
-        return PlanModel.overCycle(StudioPlan.of(PlanModel.NO_PLAN, Map.of(), ScreenGraph.of(screens)).map());
+    static Optional<String> refusedOver(PluginValues values, MapShape map, Member action, Member above) {
+        Map<String, List<String>> over = new LinkedHashMap<>();
+        map.screens().forEach((constant, screen) -> screen.own().forEach((field, part) -> {
+            if (!part.is(Do.class)) return;
+            Member member = Member.of(constant, field);
+            List<Member> named = new ArrayList<>(above(values, part.as(Do.class)));
+            if (member.equals(action)) named.add(above);
+            over.put(member.toString(), named.stream().map(Member::toString).toList());
+        }));
+        return PlanModel.circle(over);
     }
 
     /** The constant a tier's goal names, or null for one that names none. */

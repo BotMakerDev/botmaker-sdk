@@ -308,41 +308,50 @@ public final class ScreenMapRead {
         }
     }
 
-    /**
-     * The map as the editor reads it ({@link MapShapes#read}), kept as {@link #read} keeps the graph: until a change
-     * that alters the files the map is read from. No screens when the class will not read. On the FX thread.
-     */
+    /** {@link #written}, or no screens when the class will not read: what a view that must draw anyway shows. */
     public static MapShape shape(StudioServices services) {
         if (services == null) return MapShape.EMPTY;
+        try {
+            return written(services);
+        } catch (RuntimeException unreadable) {
+            return MapShape.EMPTY;
+        }
+    }
+
+    /**
+     * The map as the editor reads it ({@link MapShapes#read}), kept as {@link #read} keeps the graph: until a change
+     * that alters the files the map is read from. A class that will not read throws, the same failure each time until
+     * it changes, so a tool says why rather than that the map has no such screen. On the FX thread.
+     */
+    public static MapShape written(StudioServices services) {
         PluginValues values = services.pluginValues();
         History history = services.history();
-        try {
-            if (history == History.NONE) return MapShapes.read(values);
-            long seen = watch(history);
-            KeptShape before = keptShape;
-            boolean same = before != null && before.values() == values && before.history() == history;
-            if (same && before.seen() == seen) return before.shape();
+        if (history == History.NONE) return MapShapes.read(values);
+        long seen = watch(history);
+        KeptShape read = keptShape;
+        boolean same = read != null && read.values() == values && read.history() == history;
+        if (!same || read.seen() != seen) {
             String stamp = stamp(services.projectDir());
-            MapShape shape = same && stamp != null && stamp.equals(before.stamp()) ? before.shape()
-                    : readShape(values);
-            keptShape = new KeptShape(values, history, stamp, seen, shape);
-            return shape;
-        } catch (RuntimeException unreadable) {
-            return MapShape.EMPTY;
+            read = same && stamp != null && stamp.equals(read.stamp())
+                    ? new KeptShape(values, history, stamp, seen, read.shape(), read.failure())
+                    : readShape(values, history, stamp, seen);
+            keptShape = read;
         }
+        if (read.failure() != null) throw read.failure();
+        return read.shape();
     }
 
-    /** {@link MapShapes#read}, no screens when the class will not read: kept so, until the next change. */
-    private static MapShape readShape(PluginValues values) {
+    private static KeptShape readShape(PluginValues values, History history, String stamp, long seen) {
         try {
-            return MapShapes.read(values);
+            return new KeptShape(values, history, stamp, seen, MapShapes.read(values), null);
         } catch (RuntimeException unreadable) {
-            return MapShape.EMPTY;
+            return new KeptShape(values, history, stamp, seen, null, unreadable);
         }
     }
 
-    /** {@link #shape}'s last read, the changes seen before it and the hash of the files it was read from. */
-    private record KeptShape(PluginValues values, History history, String stamp, long seen, MapShape shape) {}
+    /** {@link #written}'s last read or why it failed, the changes seen before it and the hash of the files read. */
+    private record KeptShape(PluginValues values, History history, String stamp, long seen, MapShape shape,
+                             RuntimeException failure) {}
 
     private static volatile KeptShape keptShape;
 
