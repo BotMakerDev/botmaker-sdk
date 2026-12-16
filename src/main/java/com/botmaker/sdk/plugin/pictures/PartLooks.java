@@ -34,11 +34,11 @@ public final class PartLooks {
     private static final Ref.Of1<Element, Mark> MARK_OF_ELEMENT = Mark::of;
     private static final Ref.Of1<Finder, Mark> MARK_BY = Mark::of;
     private static final Ref.Of2<Button, Finder, Button> FOUND_BY = Button::by;
-    private static final Ref.Of2<Button, Grid, Button> GRID = Button::grid;
+    static final Ref.Of2<Button, Grid, Button> GRID = Button::grid;
     private static final Ref.Of2<Button, ImageTemplate, Button> KEEPS = Button::keeps;
-    private static final Ref.Of1<Button, Button> MARKING = Button::marking;
-    private static final Ref.Of1<Button, Button> ABSENT = Button::absent;
-    private static final Ref.Of1<Button, Button> UNMARKED = Button::unmarked;
+    static final Ref.Of1<Button, Button> MARKING = Button::marking;
+    static final Ref.Of1<Button, Button> ABSENT = Button::absent;
+    static final Ref.Of1<Button, Button> UNMARKED = Button::unmarked;
 
     private static final List<Ref> BY_PICTURE = List.of(InputExprs.BUTTON_OF, InputExprs.FIELD_OF, SetupExprs.MARK_OF);
     private static final List<Ref> BY_WORDS = List.of(InputExprs.BUTTON_OF_WORDS, InputExprs.FIELD_OF_WORDS,

@@ -10,7 +10,6 @@ import com.botmaker.plugin.api.assist.AssistantTool;
 import com.botmaker.plugin.api.assist.Describe;
 import com.botmaker.sdk.api.screens.Beside;
 import com.botmaker.sdk.api.screens.Button;
-import com.botmaker.sdk.api.screens.Readout;
 import com.botmaker.sdk.api.screens.Resend;
 import com.botmaker.sdk.api.screens.Caption;
 import com.botmaker.sdk.api.screens.Custom;
@@ -26,14 +25,14 @@ import com.botmaker.sdk.api.screens.Verdict;
 import com.botmaker.sdk.api.screens.Way;
 import com.botmaker.sdk.api.geometry.Size;
 import com.botmaker.sdk.api.vision.ImageTemplate;
-import com.botmaker.sdk.internal.bot.BotConstants.InputName;
+import com.botmaker.sdk.api.screens.Finder;
 import com.botmaker.sdk.internal.explore.Journal;
+import com.botmaker.sdk.internal.screens.InputAt;
 import com.botmaker.sdk.internal.screens.ElementMatch;
 import com.botmaker.sdk.internal.screens.RestTime;
 import com.botmaker.sdk.internal.screens.MapGroup;
 import com.botmaker.sdk.internal.screens.PartKey;
 import com.botmaker.sdk.internal.screens.MapScreen;
-import com.botmaker.sdk.internal.screens.MarkerSets;
 import com.botmaker.sdk.internal.screens.Markers;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
 import com.botmaker.sdk.plugin.assist.FxCall;
@@ -51,11 +50,16 @@ import com.botmaker.sdk.plugin.assist.Verdicts;
 import com.botmaker.sdk.plugin.map.ScreenCards.Card;
 import com.botmaker.sdk.plugin.map.ScreenCards.Row;
 import com.botmaker.sdk.plugin.pictures.FrameCut;
+import com.botmaker.sdk.plugin.pictures.InputShape;
 import com.botmaker.sdk.plugin.pictures.MapRules;
 import com.botmaker.sdk.plugin.pictures.MapShape;
+import com.botmaker.sdk.plugin.pictures.MapShape.ScreenShape;
+import com.botmaker.sdk.plugin.pictures.PartLooks;
 import com.botmaker.sdk.plugin.pictures.ScreenMapRead;
 import com.botmaker.sdk.plugin.pictures.ScreenSize;
+import com.botmaker.sdk.plugin.pictures.ShapeChecks;
 import com.botmaker.sdk.plugin.pictures.TemplateLibrary;
+import com.botmaker.sdk.plugin.pictures.TreeExprs;
 import com.botmaker.sdk.plugin.types.ScreenTypes;
 
 import java.awt.image.BufferedImage;
@@ -99,10 +103,14 @@ public final class MapReport {
 
     static AgentReply read(Ask ask, AgentContext context) {
         StudioServices services = context.services();
-        record Read(ScreenGraph graph, String only, Map<String, String> stages, Set<String> pictures,
-                    List<String> plan, List<String> grouped, List<String> trees, List<String> proposed, String next) {}
+        record Read(ScreenGraph graph, String only, Map<String, String> stages, List<String> checks,
+                    List<String> plan, List<String> grouped, List<String> trees, List<String> picturesOnly,
+                    List<String> proposed, String next) {}
         Optional<String> live = Journal.liveAt(services.projectDir());
         String asked = ask.screen() == null || ask.screen().isBlank() ? null : ask.screen().strip();
+        Path resources = services.resourcesDir();
+        Predicate<String> file = id -> resources != null && Files.isRegularFile(TemplateLibrary.fileForName(resources,
+                id));
         Read read = FxCall.call(() -> {
             ScreenGraph map = ScreenDesk.read(services);
             // Its way back of no input presses the usual close button: without it the screen may be a trap.
@@ -114,10 +122,15 @@ public final class MapReport {
                     .findFirst().orElse(null);
             // The checks that read the bot's Java as written evaluate its parts: on the FX thread, as the host's are.
             MapShape shape = ScreenMapRead.shape(services);
-            return new Read(graph, one, ScreenDesk.stages(graph), names, MapAudit.planWarnings(services, graph),
-                    MapAudit.groupClashes(shape, one), MapAudit.treeFinders(shape, one),
-                    ServesProposal.open(services.projectDir(), shape, services.pluginValues()),
-                    next(MapRules.of(shape, names.contains(ScreenGraph.CLOSE)), live));
+            MapRules rules = MapRules.of(shape, names.contains(ScreenGraph.CLOSE));
+            List<String> checks = new ArrayList<>(problems(rules, names::contains, file, one));
+            checks.addAll(places(rules, one));
+            // An app's tree survives a density change; its pictures do not. Any emulator gives a tree, a game's an
+            // empty one, so the app is one whose map already finds something by an element.
+            List<String> picturesOnly = usesTree(rules) ? MapAudit.picturesOnly(rules, one) : List.of();
+            return new Read(graph, one, ScreenDesk.stages(graph), checks, MapAudit.planWarnings(services, graph),
+                    MapAudit.groupClashes(shape, one), MapAudit.treeFinders(shape, one), picturesOnly,
+                    ServesProposal.open(services.projectDir(), shape, services.pluginValues()), next(rules, live));
         });
         if (read.graph().screens().isEmpty()) return AgentReply.text("The bot has no Screens yet.");
         String only = read.only();
@@ -127,9 +140,6 @@ public final class MapReport {
         if (Boolean.TRUE.equals(ask.live()) && only == null) {
             return AgentReply.refused("live needs a screen: name one in screen.");
         }
-        Path resources = services.resourcesDir();
-        Predicate<String> file = id -> resources != null && Files.isRegularFile(TemplateLibrary.fileForName(resources,
-                id));
         Predicate<String> shot = c -> ScreenShots.has(resources, read.graph(), c);
         Map<String, FrameCut> cuts = MapAudit.cuts(services);
         double confidence = FxCall.call(() -> MapAudit.confidence(services));
@@ -138,27 +148,24 @@ public final class MapReport {
             if (only != null && !only.equals(c)) continue;
             MapAudit.of(resources, confidence, cuts, c, read.graph().screens().get(c)).ifPresent(a -> audits.put(c, a));
         }
-        List<String> clashes = new ArrayList<>(read.grouped());
-        clashes.addAll(MapAudit.clashes(resources, confidence, cuts, read.graph(), only));
+        List<String> problems = new ArrayList<>(read.checks());
+        problems.addAll(misfits(read.graph(), audits, only));
+        problems.addAll(read.grouped());
+        problems.addAll(MapAudit.clashes(resources, confidence, cuts, read.graph(), only));
         // A shot taken while the game showed another size than the bot's is no frame a run sees.
         Optional<Size> bot = FxCall.call(() -> ScreenSize.read(services));
         String one = only;
-        bot.ifPresent(size -> clashes.addAll(ScreenShots.offSize(resources, read.graph(), one, size)));
-        clashes.addAll(read.trees());
-        // An app's tree survives a density change; its pictures do not. Any emulator gives a tree, a game's an empty
-        // one, so the app is one whose map already finds something by an element.
-        if (usesTree(read.graph())) {
-            clashes.addAll(MapAudit.picturesOnly(read.graph(), only));
-        }
+        bot.ifPresent(size -> problems.addAll(ScreenShots.offSize(resources, read.graph(), one, size)));
+        problems.addAll(read.trees());
+        problems.addAll(read.picturesOnly());
         // The goals and plans are the whole bot's: said with the whole map, never with one screen.
         if (only == null) {
-            clashes.addAll(read.plan());
-            clashes.addAll(read.proposed());
+            problems.addAll(read.plan());
+            problems.addAll(read.proposed());
         }
         // Kept for Studio's next start, which matches only the shots and pictures changed since.
         MapAudit.keep(resources);
-        String map = text(read.graph(), read.stages(), read.pictures()::contains, file, shot, audits, clashes, only,
-                read.next());
+        String map = text(read.graph(), read.stages(), shot, problems, only, read.next());
         // The game's frame now, by the map's own finders: asked, never on every read.
         AgentReply said = AgentReply.text(Boolean.TRUE.equals(ask.live())
                 ? map + "\n" + String.join("\n", ScreenLive.of(context, read.graph(), only)) : map);
@@ -168,17 +175,13 @@ public final class MapReport {
     }
 
     /**
-     * Whether any screen of {@code graph} is told by an element, or finds a button or a readout by one: the bot's app
-     * has a tree worth reading. A picture-only game on an emulator has none, and its pictures are kept at the density
-     * they were cut at.
+     * Whether any screen of the map {@code rules} read is told by an element, or finds a button or a readout by one:
+     * the bot's app has a tree worth reading. A picture-only game on an emulator has none, and its pictures are kept
+     * at the density they were cut at.
      */
-    static boolean usesTree(ScreenGraph graph) {
-        return graph.screens().entrySet().stream().anyMatch(e -> {
-            Markers set = graph.markers(e.getKey());
-            return !set.elements().isEmpty() || !set.picked().isEmpty() || e.getValue().parts().values().stream()
-                    .anyMatch(part -> part instanceof Button b && b.isElement()
-                            || part instanceof Readout r && r.element() != null);
-        });
+    static boolean usesTree(MapRules rules) {
+        return rules.map().screens().values().stream()
+                .anyMatch(screen -> ShapeChecks.usesElements(screen, rules.markers(screen.constant())));
     }
 
     /**
@@ -190,31 +193,19 @@ public final class MapReport {
     }
 
     /**
-     * The map in text: the tree from its first screen, then popups and screens off the tree, then what it cannot do.
-     * {@code only} narrows it to one screen; {@code named} says whether a picture is one of the bot's constants,
-     * {@code file} whether it has a file, {@code shot} whether a screen has its shot.
+     * The map in text: the tree from its first screen, then popups and screens off the tree, then what it cannot do,
+     * none here. {@code only} narrows it to one screen; {@code shot} says whether a screen has its shot.
      */
-    static String text(ScreenGraph graph, Map<String, String> stages, Predicate<String> named, Predicate<String> file,
-                       Predicate<String> shot, String only) {
-        return text(graph, stages, named, file, shot, Map.of(), only);
+    static String text(ScreenGraph graph, Map<String, String> stages, Predicate<String> shot, String only) {
+        return text(graph, stages, shot, List.of(), only, graph.nextWorkSaid(Optional.empty()));
     }
 
-    /** {@link #text}, with what each screen's shot does not show ({@code audits}, by constant) among what it cannot do. */
-    static String text(ScreenGraph graph, Map<String, String> stages, Predicate<String> named, Predicate<String> file,
-                       Predicate<String> shot, Map<String, Audit> audits, String only) {
-        return text(graph, stages, named, file, shot, audits, List.of(), only);
-    }
-
-    /** {@link #text}, with the markers other screens' shots show too ({@link MapAudit#clashes}). */
-    static String text(ScreenGraph graph, Map<String, String> stages, Predicate<String> named, Predicate<String> file,
-                       Predicate<String> shot, Map<String, Audit> audits, List<String> clashes, String only) {
-        return text(graph, stages, named, file, shot, audits, clashes, only, graph.nextWorkSaid(Optional.empty()));
-    }
-
-    /** {@link #text}, the whole map's naming {@code next}, the screen to explore next in words ({@link #next}). */
-    static String text(ScreenGraph graph, Map<String, String> stages, Predicate<String> named, Predicate<String> file,
-                       Predicate<String> shot, Map<String, Audit> audits, List<String> clashes, String only,
-                       String next) {
+    /**
+     * {@link #text}, with {@code problems}, what the map cannot do ({@link #problems}, {@link #places}, {@link
+     * #misfits}, the clashes), the whole map's naming {@code next}, the screen to explore next in words ({@link #next}).
+     */
+    static String text(ScreenGraph graph, Map<String, String> stages, Predicate<String> shot, List<String> problems,
+                       String only, String next) {
         StringBuilder out = new StringBuilder();
         Set<String> written = new LinkedHashSet<>();
         if (only != null) {
@@ -251,9 +242,6 @@ public final class MapReport {
                 for (String g : graph.groups().keySet()) group(out, graph, g);
             }
         }
-        List<String> problems = new ArrayList<>(problems(graph, named, file, only));
-        problems.addAll(misfits(graph, audits, only));
-        problems.addAll(clashes);
         out.append(problems.isEmpty() ? "\nNothing the map cannot do.\n" : "\nWhat the map cannot do:\n");
         for (String problem : problems) out.append("- ").append(problem).append('\n');
         return out.toString().stripTrailing();
@@ -513,65 +501,75 @@ public final class MapReport {
         return "by " + via + (needs.isEmpty() ? "" : " (" + String.join(", ", needs) + ")");
     }
 
-    /** What the map cannot do, one line each. */
-    static List<String> problems(ScreenGraph graph, Predicate<String> named, Predicate<String> file, String only) {
+    /**
+     * What the map cannot do, one line each, read off the bot's Java as written ({@code rules}): a screen no way
+     * reaches, a way in through a way back, a trap, a popup with no way out, an input with no verdict, one that comes
+     * and goes unseen with no method saying when, a tree's node no offset places, a picture inline or with no file
+     * ({@code named} says whether a picture is one of the bot's constants, {@code file} whether it has a file), two
+     * screens their markers cannot tell apart.
+     */
+    static List<String> problems(MapRules rules, Predicate<String> named, Predicate<String> file, String only) {
         List<String> problems = new ArrayList<>();
-        Optional<String> root = ScreenCards.root(graph);
-        List<InputName> unjudged = graph.untagged();
-        Set<String> reached = root.map(r -> graph.costsFrom(r).keySet()).orElse(Set.of());
-        Optional<String> home = graph.home();
-        Set<String> traps = Set.copyOf(graph.traps());
-        for (String c : graph.screens().keySet()) {
+        MapShape map = rules.map();
+        Optional<String> root = rules.root();
+        List<InputAt> unjudged = rules.untagged();
+        Set<String> reached = root.map(r -> rules.costsFrom(r).keySet()).orElse(Set.of());
+        Optional<String> home = rules.home();
+        Set<String> traps = Set.copyOf(rules.traps());
+        for (ScreenShape screen : map.screens().values()) {
+            String c = screen.constant();
             if (only != null && !only.equals(c)) continue;
-            MapScreen screen = graph.screens().get(c);
-            String name = graph.shown(c);
-            if (!screen.isPopup() && root.isPresent() && !reached.contains(c)) {
-                problems.add(name + ": no way from " + graph.shown(root.get()) + " reaches it, so a run cannot go "
+            String name = screen.shown();
+            if (!screen.popup() && root.isPresent() && !reached.contains(c)) {
+                problems.add(name + ": no way from " + map.shown(root.get()) + " reaches it, so a run cannot go "
                         + "there.");
             }
-            for (InputName via : graph.backWaysInto(c)) {
-                problems.add(name + ": its way in " + via + " is a way back, which opens nothing: say back_to "
+            for (InputAt via : rules.backWaysInto(c)) {
+                problems.add(name + ": its way in " + said(via) + " is a way back, which opens nothing: say back_to "
                         + name + " on the screen it closes.");
             }
             if (traps.contains(c) && home.isPresent()) {
-                problems.add(name + ": no way leads back to " + graph.shown(home.get()) + " from it, so a run that "
+                problems.add(name + ": no way leads back to " + map.shown(home.get()) + " from it, so a run that "
                         + "goes there is stuck: map its way back.");
             }
             // A walk closes a popup by its way out, else the usual close button, and stops where neither shows
             // (Logging in, a loading popup, 2026-11-09). A key or the bot's own code is never pressed to close one.
-            if (screen.isPopup() && graph.backOf(c).map(ScreenGraph.Edge::via)
-                    .filter(via -> !(via instanceof Hotkey || via instanceof Custom)).isEmpty()) {
+            if (screen.popup() && rules.laws().back(c, null).via()
+                    .filter(via -> !(via.is(Hotkey.class) || via.is(Custom.class))).isEmpty()) {
                 problems.add(name + ": a popup with no way out mapped, so a walk that meets it stops unless the usual "
                         + "close button shows: map its close button, or set_kind screen when it goes by itself.");
             }
             // A group's unjudged input is said on each screen showing it, by its group's name.
-            List<String> untagged = unjudged.stream().filter(n -> n.screen().equals(c)
-                            || graph.shows(c, PartKey.of(n.screen(), n.field())))
-                    .map(n -> n.screen().equals(c) ? n.field() : n.toString()).toList();
+            List<String> untagged = unjudged.stream()
+                    .filter(at -> at.screen().map(c::equals).orElseGet(() -> rules.shows(c, at.part())))
+                    .map(at -> at.screen().isPresent() ? at.part().field() : said(at)).toList();
             if (!untagged.isEmpty()) {
                 problems.add(name + ": " + String.join(", ", untagged) + (untagged.size() == 1 ? " has" : " have")
                         + " no verdict, so a run exploring alone will not press " + (untagged.size() == 1 ? "it" : "them")
                         + ": set_verdict free, spends:<fact> or never:<why>.");
             }
-            for (String field : graph.unseen(c)) {
+            for (String field : rules.unseen(c)) {
                 // Its method says when to look.
-                if (graph.input(c, field).map(Input::when).isPresent()) continue;
+                if (rules.part(c, PartKey.own(field)).flatMap(part -> InputShape.of(part).when()).isPresent()) continue;
                 problems.add(name + ": " + field + " comes and goes and was never seen, and no method says "
                         + "when it is there (a crop_pictures box's when).");
             }
-            screen.trees().forEach((field, tree) -> {
-                List<String> unplaced = tree.unplaced();
+            screen.own().forEach((field, part) -> {
+                if (!part.is(Tree.class)) return;
+                Optional<Tree> tree = TreeExprs.read(part);
+                List<String> unplaced = tree.map(Tree::unplaced).orElse(List.of());
                 if (unplaced.isEmpty()) return;
                 problems.add(name + ": " + field + "'s " + String.join(", ", unplaced) + (unplaced.size() == 1
                         ? " has" : " have") + " no offsets joining " + (unplaced.size() == 1 ? "it" : "them") + " to "
-                        + tree.members().getFirst().id() + ", so a run cannot bring " + (unplaced.size() == 1 ? "it"
-                        : "them") + " into view: link them, then try_input scroll over a node.");
+                        + tree.get().members().getFirst().id() + ", so a run cannot bring " + (unplaced.size() == 1
+                        ? "it" : "them") + " into view: link them, then try_input scroll over a node.");
             });
             // An element's shot is only drawn on 🗺 Screens: it lives beside Elements, never in Pictures.
             Set<String> told = new HashSet<>();
-            screen.inputs().values().stream().filter(i -> i instanceof Button b && b.isElement())
-                    .forEach(i -> told.addAll(ScreenGraph.pictureIds(i)));
-            for (String id : graph.pictures(c)) {
+            screen.own().values().stream().filter(part -> part.is(Button.class)
+                            && PartLooks.finder(part).orElse(null) instanceof Finder.Query)
+                    .forEach(part -> MapShape.pictures(part).forEach(p -> MapShape.id(p).ifPresent(told::add)));
+            for (String id : screen.pictures()) {
                 if (!told.add(id)) continue;
                 if (!named.test(id)) {
                     problems.add(name + ": the picture " + id + " is written inline in Screens.java, not as one of "
@@ -580,8 +578,30 @@ public final class MapReport {
                 if (!file.test(id)) problems.add(name + ": the picture " + id + " has no file.");
             }
         }
-        problems.addAll(MarkerSets.problems(graph, only));
+        problems.addAll(rules.markerProblems(only));
         return problems;
+    }
+
+    /** {@code at} as the bot names it, {@code BACK.close}: its screen's or its group's constant, then its field. */
+    private static String said(InputAt at) {
+        return at.screen().or(() -> at.part().group()).orElse("?") + "." + at.part().field();
+    }
+
+    /**
+     * Each area's places no part of its screen is found by ({@link ShapeChecks#unusedPlaces}), one line each, read off
+     * the bot's Java with or without a shot.
+     */
+    static List<String> places(MapRules rules, String only) {
+        List<String> lines = new ArrayList<>();
+        for (ScreenShape screen : rules.map().screens().values()) {
+            if (only != null && !only.equals(screen.constant())) continue;
+            String name = screen.shown();
+            ShapeChecks.unusedPlaces(screen).forEach((area, places) -> lines.add(name + ": " + area
+                    + " places " + places.stream().map(p -> p.element() != null ? "element " + p.element().shown()
+                    : "picture " + p.picture().id()).collect(Collectors.joining(", ")) + ", which no part of " + name
+                    + " is found by: remove " + (places.size() == 1 ? "it" : "them") + " from " + area + "'s places."));
+        }
+        return lines;
     }
 
     /**
@@ -594,11 +614,6 @@ public final class MapReport {
         for (String c : graph.screens().keySet()) {
             if (only != null && !only.equals(c)) continue;
             String name = graph.shown(c);
-            // A place is of the screen's Java, so it is checked with or without a shot.
-            graph.screens().get(c).unusedPlaces().forEach((area, places) -> lines.add(name + ": " + area
-                    + " places " + places.stream().map(p -> p.element() != null ? "element " + p.element().shown()
-                    : "picture " + p.picture().id()).collect(Collectors.joining(", ")) + ", which no part of " + name
-                    + " is found by: remove " + (places.size() == 1 ? "it" : "them") + " from " + area + "'s places."));
             Audit audit = audits.get(c);
             if (audit == null) continue;
             if (!audit.showsMarker()) {

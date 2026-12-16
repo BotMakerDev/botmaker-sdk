@@ -29,6 +29,7 @@ import com.botmaker.sdk.plugin.assist.MapAudit.Audit;
 import com.botmaker.sdk.plugin.assist.MapAudit.Spot;
 import com.botmaker.sdk.plugin.assist.MapAudit.Where;
 import com.botmaker.sdk.plugin.MapSeeds;
+import com.botmaker.sdk.plugin.pictures.MapRules;
 import com.botmaker.sdk.plugin.pictures.FrameCut;
 import com.botmaker.sdk.plugin.pictures.MapShape;
 import com.botmaker.sdk.plugin.pictures.TemplateLibrary;
@@ -434,17 +435,19 @@ class MapAuditTest {
 
     @Test
     void anAppsScreenMarkedByPicturesOnlyIsSaid() {
-        Map<String, MapScreen> screens = new LinkedHashMap<>();
-        screens.put("WIFI", MapFixtures.screen(marks("wifi_title"), Setup.named("Wi-Fi")));
-        screens.put("BLUETOOTH", MapFixtures.screen(marks("bt_title"), Setup.named("Bluetooth"))
-                .withMark("btHeader", Mark.of(Element.byId("bt_header"))));
-        screens.put("DISPLAY", MapFixtures.screen(Setup.named("Display"))
-                .withMark("display", Mark.of(Element.byId("display"))));
-        ScreenGraph graph = ScreenGraph.of(screens);
+        Map<String, String> screens = new LinkedHashMap<>();
+        screens.put("WIFI", "Setup.named(\"Wi-Fi\")");
+        screens.put("WIFI.title", "Mark.of(Pictures.WIFI_TITLE)");
+        screens.put("BLUETOOTH", "Setup.named(\"Bluetooth\")");
+        screens.put("BLUETOOTH.title", "Mark.of(Pictures.BT_TITLE)");
+        screens.put("BLUETOOTH.btHeader", "Mark.of(Element.byId(\"bt_header\"))");
+        screens.put("DISPLAY", "Setup.named(\"Display\")");
+        screens.put("DISPLAY.display", "Mark.of(Element.byId(\"display\"))");
+        MapRules rules = MapRules.of(MapSeeds.shape(screens, Map.of()), false);
 
         assertEquals(List.of("Wi-Fi is marked by pictures only: a density change loses it; mark it by an element."),
-                MapAudit.picturesOnly(graph, null));
-        assertEquals(List.of(), MapAudit.picturesOnly(graph, "DISPLAY"), "only the screen asked");
+                MapAudit.picturesOnly(rules, null));
+        assertEquals(List.of(), MapAudit.picturesOnly(rules, "DISPLAY"), "only the screen asked");
     }
 
     @Test

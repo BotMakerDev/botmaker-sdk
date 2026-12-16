@@ -19,6 +19,11 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- `read_map`'s checks of what the map cannot do read the bot's Java as written: a screen no way reaches, a way in
+  through a way back, a trap, a popup with no way out, an input with no verdict or seen nowhere, a tree's node no
+  offset places, a picture inline or with no file, two screens their markers cannot tell apart, an area's unused
+  places and an app's screens told by pictures only. A screen with a part built by a method of the bot is checked
+  like any other. A tree's field is named as the bot wrote it (`damageTree`).
 - `read_map`'s *Next to explore* line reads the bot's Java as written. The map's graph rules (its home, the screens
   a run cannot come back from, path costs by each screen's `loads` and `takes`, the screens a fight ends on, inputs
   with no verdict, ways in through a way back, what to explore next) are now one implementation shared by a run and

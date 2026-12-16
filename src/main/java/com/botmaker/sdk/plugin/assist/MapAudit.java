@@ -40,6 +40,7 @@ import com.botmaker.sdk.internal.screens.Reach;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
 import com.botmaker.sdk.internal.vision.Places;
 import com.botmaker.sdk.plugin.pictures.FrameCut;
+import com.botmaker.sdk.plugin.pictures.MapRules;
 import com.botmaker.sdk.plugin.pictures.MapShape;
 import com.botmaker.sdk.plugin.pictures.PartLooks;
 import com.botmaker.sdk.plugin.pictures.TemplateLibrary;
@@ -968,16 +969,16 @@ public final class MapAudit {
      * (2026-11-27): the app lays itself out by density, and a density change moves and resizes every picture, so the
      * run loses the screen. Words, an element or a route tell it too and are left alone.
      */
-    public static List<String> picturesOnly(ScreenGraph graph, String only) {
+    public static List<String> picturesOnly(MapRules rules, String only) {
         List<String> said = new ArrayList<>();
-        for (String constant : graph.screens().keySet()) {
+        for (String constant : rules.map().screens().keySet()) {
             if (only != null && !only.equals(constant)) continue;
-            Markers set = graph.markers(constant);
+            Markers set = rules.markers(constant);
             boolean pictures = !set.shown().isEmpty() || !set.either().isEmpty();
             boolean other = !set.texts().isEmpty() || !set.elements().isEmpty() || !set.picked().isEmpty()
                     || set.route() != null;
             if (pictures && !other) {
-                said.add(graph.shown(constant) + " is marked by pictures only: a density change loses it; mark it by "
+                said.add(rules.map().shown(constant) + " is marked by pictures only: a density change loses it; mark it by "
                         + "an element.");
             }
         }

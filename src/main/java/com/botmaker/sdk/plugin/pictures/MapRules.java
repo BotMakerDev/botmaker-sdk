@@ -14,6 +14,7 @@ import com.botmaker.sdk.api.screens.Scrolling;
 import com.botmaker.sdk.api.screens.Strip;
 import com.botmaker.sdk.api.screens.TextField;
 import com.botmaker.sdk.api.screens.Tree;
+import com.botmaker.sdk.api.vision.ImageTemplate;
 import com.botmaker.sdk.internal.screens.InputAt;
 import com.botmaker.sdk.internal.screens.InputStatus;
 import com.botmaker.sdk.internal.screens.MapForm;
@@ -23,6 +24,8 @@ import com.botmaker.sdk.internal.screens.MapForm.PartForm;
 import com.botmaker.sdk.internal.screens.MapForm.ScreenForm;
 import com.botmaker.sdk.internal.screens.MapForm.WayForm;
 import com.botmaker.sdk.internal.screens.MapLaws;
+import com.botmaker.sdk.internal.screens.MarkerSets;
+import com.botmaker.sdk.internal.screens.Markers;
 import com.botmaker.sdk.internal.screens.PartKey;
 import com.botmaker.sdk.internal.screens.PartTraits;
 import com.botmaker.sdk.internal.screens.ScreenGraph.Presence;
@@ -38,6 +41,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.function.BooleanSupplier;
+import java.util.stream.Stream;
 
 /**
  * The map's rules as Studio's cards say them, over the map as the bot wrote it ({@link MapShape}): {@link MapLaws}
@@ -386,5 +390,22 @@ public final class MapRules {
     /** Every input with no verdict a run exploring alone could judge it by, a group's once. */
     public List<InputAt> untagged() {
         return laws.untagged();
+    }
+
+    // ---- what tells a screen ----
+
+    /** What tells {@code constant} ({@link ShapeChecks#markers}), read off its parts as written. */
+    public Markers markers(String constant) {
+        return ShapeChecks.markers(map, constant);
+    }
+
+    /** The pairs of screens whose sets cannot tell them apart ({@link MarkerSets}), {@code only} alone when not null. */
+    public List<String> markerProblems(String only) {
+        Map<String, Markers> sets = new LinkedHashMap<>();
+        map.screens().keySet().forEach(c -> sets.put(c, markers(c)));
+        // A screen's pictures as a run's map lists them: what tells it first.
+        return MarkerSets.problems(laws, sets, map::shown, c -> Stream.concat(sets.get(c).pictures().stream()
+                .map(ImageTemplate::id), map.screen(c).map(ScreenShape::pictures).orElse(List.of()).stream())
+                .distinct().toList(), only);
     }
 }

@@ -11,6 +11,8 @@ import com.botmaker.sdk.api.screens.Tree;
 import com.botmaker.sdk.api.vision.ImageTemplate;
 
 import java.util.List;
+import java.util.Optional;
+import java.util.stream.Stream;
 
 /**
  * A tree as the bot wrote it, edited in the calls that say what changed (plan {@code 2026-12-14-tools-read-expr-parts.md}
@@ -30,6 +32,20 @@ public final class TreeExprs {
         List<Expr<?>> args = x.args(TREE_OF);
         List<Expr<?>> had = args.size() == 1 ? args.getFirst().elements() : List.of();
         return x.made(Tree::of, Expr.list(now.stream().map(n -> node(services, had, n)).toList()));
+    }
+
+    /**
+     * The tree {@code x} writes, of its nodes as written, how it scrolls aside; empty for one made otherwise than by
+     * its factory's list. A node that has no value here is left out.
+     */
+    public static Optional<Tree> read(Expr<?> x) {
+        List<Expr<?>> args = x.args(TREE_OF);
+        if (args.size() != 1) return Optional.empty();
+        Expr<?> list = args.getFirst();
+        Stream<?> nodes = !list.elements().isEmpty()
+                ? list.elements().stream().flatMap(node -> SdkExprs.value(node).stream())
+                : SdkExprs.value(list).orElse(null) instanceof List<?> held ? held.stream() : Stream.empty();
+        return Optional.of(Tree.of(nodes.filter(Node.class::isInstance).map(Node.class::cast).toList()));
     }
 
     /** {@code x} dragged, or scrolled by its wheel. */
