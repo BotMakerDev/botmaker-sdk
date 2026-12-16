@@ -38,6 +38,15 @@ class RunFramesTest {
         assertFalse(device.drawn());
     }
 
+    /** A box that is gone reads back whole, and is drawn nowhere. */
+    @Test
+    void aGoneBoxReadsBackWhole() throws Exception {
+        RunEvent.Gone gone = new RunEvent.Gone(new RunEvent.Target("Pixel 10", 0, 0, 1080, 1920),
+                new RunEvent.Rect(10, 20, 30, 40));
+        assertEquals(gone, RunFrames.decode(RunFrames.encode(gone)));
+        assertFalse(gone.drawn());
+    }
+
     /** Neither is drawn on the screen: the overlay and the pilot skip them. */
     @Test
     void neitherIsDrawn() {

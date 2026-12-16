@@ -48,6 +48,17 @@ public final class IpcObserver implements BotObserver {
         INSTALLED.get().send(new RunEvent.Match(target(surface), null, rect(rect), confidence, true, botLine()));
     }
 
+    /** Whether a host hears this run: what only its watchers need is worked out only then. */
+    public static boolean isHeard() {
+        return INSTALLED.get() != null;
+    }
+
+    /** What was found or read at {@code rect}, in {@code surface}'s pixels, no longer shows there. */
+    public static void gone(Surface surface, Rect rect) {
+        if (INSTALLED.get() == null || rect == null) return;
+        INSTALLED.get().send(new RunEvent.Gone(target(surface), rect(rect)));
+    }
+
     /** A screen map's walk pressed {@code point}, in {@code surface}'s pixels: told as a click is. */
     public static void pressed(Surface surface, Point point) {
         if (INSTALLED.get() == null || point == null) return;

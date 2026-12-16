@@ -33,6 +33,7 @@ public final class RunFrames {
     private static final int WINDOW_DOUBT = 6;
     private static final int WINDOW_SETTLED = 7;
     private static final int DEVICE = 8;
+    private static final int GONE = 9;
 
     /** The most windows a doubt names: a frame claiming more is cut or corrupt. */
     public static final int MAX_WINDOWS = 64;
@@ -114,6 +115,11 @@ public final class RunFrames {
                     out.writeByte(DEVICE);
                     out.writeUTF(d.instance());
                 }
+                case RunEvent.Gone g -> {
+                    out.writeByte(GONE);
+                    target(out, g.target());
+                    rect(out, g.rect());
+                }
             }
         } catch (IOException impossible) {
             throw new UncheckedIOException(impossible); // an in-memory stream does not fail
@@ -149,6 +155,7 @@ public final class RunFrames {
                 }
                 case WINDOW_SETTLED -> new RunEvent.WindowSettled(in.readUTF());
                 case DEVICE -> new RunEvent.Device(in.readUTF());
+                case GONE -> new RunEvent.Gone(target(in), rect(in));
                 default -> throw new Unreadable("frame type " + type);
             };
         } catch (IOException cut) {

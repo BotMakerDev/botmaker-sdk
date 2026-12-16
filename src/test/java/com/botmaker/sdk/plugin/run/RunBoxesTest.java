@@ -76,6 +76,19 @@ class RunBoxesTest {
         assertTrue(boxes.at(5_000 + RunMarks.LEAVE_FADE_MILLIS, 1080, 2400).isEmpty());
     }
 
+    /** A box whose content the game stopped showing fades at once, whatever screen the run still thinks it is on. */
+    @Test
+    void aBoxTheRunSaysIsGoneFades() {
+        RunBoxes boxes = new RunBoxes();
+        RunEvent.Rect left = new RunEvent.Rect(10, 10, 50, 20);
+        boxes.add(new RunEvent.Match(PHONE, null, left, 0.9, true), 0);
+        boxes.add(new RunEvent.Match(PHONE, null, new RunEvent.Rect(300, 300, 50, 20), 0.9, true), 0);
+        boxes.add(new RunEvent.Gone(PHONE, left), 1_000);
+
+        assertEquals(List.of(300.0), boxes.at(1_000 + RunMarks.LEAVE_FADE_MILLIS, 1080, 2400).stream()
+                .map(RunBoxes.Box::x).toList());
+    }
+
     /**
      * A found box stays whole while its screen shows, however long; once a press led to another screen it fades, and
      * the new screen's own box, found before the screen was told, stays.

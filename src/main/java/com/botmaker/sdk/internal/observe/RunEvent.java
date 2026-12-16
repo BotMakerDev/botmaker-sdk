@@ -13,7 +13,7 @@ import java.util.List;
  */
 public sealed interface RunEvent
         permits RunEvent.Match, RunEvent.Click, RunEvent.Region, RunEvent.Swipe, RunEvent.Step, RunEvent.WindowDoubt,
-                RunEvent.WindowSettled, RunEvent.Device {
+                RunEvent.WindowSettled, RunEvent.Device, RunEvent.Gone {
 
     /** The whole screen: an event about no window. */
     Target NO_SURFACE = new Target(null, 0, 0, 0, 0);
@@ -60,6 +60,23 @@ public sealed interface RunEvent
         /** A region with no bot line. */
         public Region(Target target, Rect rect) {
             this(target, rect, -1);
+        }
+    }
+
+    /**
+     * What a match or a region told at {@code rect} no longer shows there ({@link HeldBoxes}): its box goes. Draws
+     * nothing of its own.
+     */
+    record Gone(Target target, Rect rect) implements RunEvent {
+
+        @Override
+        public int line() {
+            return -1;
+        }
+
+        @Override
+        public boolean drawn() {
+            return false;
         }
     }
 

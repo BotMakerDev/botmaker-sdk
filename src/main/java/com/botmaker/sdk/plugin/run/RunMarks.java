@@ -12,7 +12,8 @@ import java.util.List;
 /**
  * The marks drawn over a running bot's game: a box where it found a picture or read an area, a ring where it
  * clicked, a line where it swiped. A box stays whole while its screen shows and fades over {@link #LEAVE_FADE_MILLIS}
- * once the game shows another (the user's call, 2026-12-15); a press fades over {@link #PRESS_FADE_MILLIS} at once.
+ * once the game shows another (the user's call, 2026-12-15), or once the run says what it boxed no longer shows
+ * ({@link RunEvent.Gone}), which comes before the next screen is known; a press fades over {@link #PRESS_FADE_MILLIS} at once.
  * Both are in the run's pixels on the wire, which is the layer's own space, so nothing is offset here. Not
  * thread-safe: one thread, or the caller's lock.
  */
@@ -80,6 +81,8 @@ public final class RunMarks {
                         "", now, now, PRESS_FADE_MILLIS));
             }
             case RunEvent.Step s when ScreenStep.screen(s.action()).isPresent() -> left(now);
+            case RunEvent.Gone g when g.rect() != null -> placed.replaceAll(p -> p.sameBox(Kind.FOUND, g.rect())
+                    || p.sameBox(Kind.READ, g.rect()) ? p.fadingFrom(now) : p);
             default -> { }
         }
         while (placed.size() > MAX_MARKS) placed.removeFirst();

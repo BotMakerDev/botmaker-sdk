@@ -188,6 +188,8 @@ public final class TelemetrySerializer {
                     "a question about the game's window is not an event the pilot draws");
             case RunEvent.Device _ -> throw new IllegalArgumentException(
                     "the device a run plays on is not an event the pilot draws");
+            case RunEvent.Gone _ -> throw new IllegalArgumentException(
+                    "a box that is gone is not an event the pilot draws");
         };
     }
 

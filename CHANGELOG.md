@@ -37,6 +37,9 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
   button marks by the last of `.marking()`, `.absent()` and `.unmarked()`, and one shown in several looks comes after
   a mark of one picture. An input's row says `drag`, `, repeated`, the words of a button found by text, and a strip's or
   a tree's own count, where a locked strip counted its lock too.
+- A run's box goes as soon as the game stops showing what it boxed, in a recorded video, in Explore and over the game.
+  It stayed until the run knew the next screen, and hung over that screen for seconds. A page that only dims or greys
+  keeps its boxes.
 
 ### Added
 

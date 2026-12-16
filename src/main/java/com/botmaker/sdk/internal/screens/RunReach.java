@@ -25,6 +25,7 @@ import com.botmaker.sdk.internal.capture.StillSource;
 import com.botmaker.sdk.internal.emulator.AndroidKeys;
 import com.botmaker.sdk.internal.emulator.EmulatorSource;
 import com.botmaker.sdk.internal.emulator.ReadableSource;
+import com.botmaker.sdk.internal.observe.HeldBoxes;
 import com.botmaker.sdk.internal.observe.IpcObserver;
 import com.botmaker.sdk.internal.observe.Surface;
 import com.botmaker.sdk.api.geometry.Size;
@@ -86,7 +87,35 @@ public final class RunReach implements Reach {
         // A restart Android's dialogs owe is taken at the next look, a walk's too: one whose taps hang reaches no
         // checkpoint of the plan (Sword x Staff, 2026-12-11: a minute of "isn't responding" in a walk, no restart).
         Watchdog.owedRestart();
-        return Optional.ofNullable(Source.current().capture());
+        Optional<BufferedImage> frame = Optional.ofNullable(Source.current().capture());
+        frame.ifPresent(RunReach::looked);
+        return frame;
+    }
+
+    /** The boxes the run told, whichever reach told them: a walk makes one of its own. */
+    private static final HeldBoxes HELD = new HeldBoxes();
+    /** The last frame looked at, which what is told next was found on. */
+    private static volatile BufferedImage lastLook;
+
+    /** Tells the run's watchers which boxes {@code frame} no longer shows, before anything is looked for on it. */
+    private static void looked(BufferedImage frame) {
+        if (!IpcObserver.isHeard()) return;
+        lastLook = frame;
+        List<Rect> gone = HELD.goneOn(frame);
+        if (gone.isEmpty()) return;
+        CaptureSource source = Source.current();
+        for (Rect box : gone) IpcObserver.gone(Surface.of(source.base()), from(source.origin(), box));
+    }
+
+    /** Keeps {@code box}, in the frame's pixels, until the game no longer shows what it boxes. */
+    private static void held(Rect box) {
+        BufferedImage frame = lastLook;
+        if (frame != null && IpcObserver.isHeard()) HELD.hold(frame, box);
+    }
+
+    /** {@code box} of a frame in its source's pixels, whose frame starts at {@code origin}. */
+    private static Rect from(Point origin, Rect box) {
+        return new Rect(box.x() + origin.x(), box.y() + origin.y(), box.width(), box.height());
     }
 
     @Override
@@ -152,8 +181,10 @@ public final class RunReach implements Reach {
         Surface surface = source == null ? Surface.ofScreen() : Surface.of(source.base());
         Point origin = source == null ? new Point(0, 0) : source.origin();
         for (Optional<Found> at : found) {
-            at.ifPresent(f -> IpcObserver.found(surface, new Rect(f.place().x() + origin.x(),
-                    f.place().y() + origin.y(), f.place().width(), f.place().height()), f.score()));
+            at.ifPresent(f -> {
+                held(f.place());
+                IpcObserver.found(surface, from(origin, f.place()), f.score());
+            });
         }
     }
 
@@ -173,8 +204,8 @@ public final class RunReach implements Reach {
         CaptureSource source = Source.current();
         Surface surface = source == null ? Surface.ofScreen() : Surface.of(source.base());
         Point origin = source == null ? new Point(0, 0) : source.origin();
-        IpcObserver.read(surface, new Rect(place.x() + origin.x(), place.y() + origin.y(), place.width(),
-                place.height()));
+        held(place);
+        IpcObserver.read(surface, from(origin, place));
     }
 
     private static Optional<Found> scored(MatchResult best, double needs) {
