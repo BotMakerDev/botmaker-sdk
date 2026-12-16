@@ -32,6 +32,7 @@ import java.util.Optional;
  * @param leaving    whether it goes to a screen mapped already that it is no way into
  * @param failed     why its last press did not take; empty when none did
  * @param spends     whether a press spends one of the bot's facts
+ * @param judged     whether a verdict is written, never, free or spends: one with none takes its strip's
  * @param info       whether it only tells
  * @param occasional whether it shows only at times, as it does whenever a condition is given
  * @param when       the condition it shows while, as written; empty when none
@@ -39,7 +40,7 @@ import java.util.Optional;
  *                   empty for a key, custom code, words and an area of the frame
  */
 public record InputShape(Optional<String> never, boolean locked, boolean tried, boolean leaving,
-                         Optional<String> failed, boolean spends, boolean info, boolean occasional,
+                         Optional<String> failed, boolean spends, boolean judged, boolean info, boolean occasional,
                          Optional<Expr<?>> when, Optional<String> picture) {
 
     private static final Ref.Of1<Input, Input> UNTRIED = Input::untried;
@@ -56,8 +57,26 @@ public record InputShape(Optional<String> never, boolean locked, boolean tried, 
                 after(input, InputExprs.FAILED, InputExprs.TRIED, UNTRIED)
                         ? lastArg(input, InputExprs.FAILED).flatMap(SdkExprs::value).map(String.class::cast)
                         : Optional.empty(),
-                verdict.filter(v -> v == SPENDS || v instanceof Verdict.Spends).isPresent(), input.has(InputExprs.INFO),
-                input.has(InputExprs.OCCASIONAL) || when.isPresent(), when, picture(input));
+                verdict.filter(v -> v == SPENDS || v instanceof Verdict.Spends).isPresent(), verdict.isPresent(),
+                input.has(InputExprs.INFO), input.has(InputExprs.OCCASIONAL) || when.isPresent(), when,
+                picture(input));
+    }
+
+    /**
+     * This member of a strip, an area or a tree with what {@code holder} says of its members put on it where it says
+     * nothing itself, as {@code MapScreen.effective} does at run time: a strip that comes and goes makes each member
+     * come and go, and a strip never pressed holds every member back.
+     */
+    public InputShape within(InputShape holder) {
+        boolean takes = !judged || holder.never.isPresent() && never.isEmpty();
+        return new InputShape(takes ? holder.never : never, locked || holder.locked, tried, leaving || holder.leaving,
+                failed, takes ? holder.spends : spends, takes ? holder.judged : judged, info || holder.info,
+                occasional || holder.occasional, when.or(() -> holder.when), picture);
+    }
+
+    /** Whether Discovery is done with it: tried, leaving, never pressed or locked ({@code Input.settled}). */
+    public boolean settled() {
+        return tried || leaving || never.isPresent() || locked;
     }
 
     /** Whether {@code call} was written and none of {@code undoing} after it. */

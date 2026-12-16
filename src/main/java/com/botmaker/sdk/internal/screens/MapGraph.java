@@ -83,15 +83,27 @@ final class MapGraph {
      * {@link ScreenGraph#edges}, each weighted by {@link ScreenGraph#cost}, built when a path or a cost is first asked.
      */
     static MapGraph of(ScreenGraph map) {
-        List<ScreenGraph.Edge> ways = List.copyOf(map.ways());
+        return of(map, map.screens().keySet(), map.ways());
+    }
+
+    /**
+     * The graph of {@code screens} and their ways in alone, as {@link MapWays} hands them: what a map read as written
+     * asks of it ({@link #presences}), never a path or a cost, which need a {@link ScreenGraph}.
+     */
+    static MapGraph of(Collection<String> screens, List<ScreenGraph.Edge> ways) {
+        return of(null, screens, ways);
+    }
+
+    private static MapGraph of(ScreenGraph map, Collection<String> screens, List<ScreenGraph.Edge> edges) {
+        List<ScreenGraph.Edge> ways = List.copyOf(edges);
         Graph<String, Integer> plain = new DirectedPseudograph<>(Integer.class);
-        map.screens().keySet().forEach(plain::addVertex);
+        screens.forEach(plain::addVertex);
         for (int i = 0; i < ways.size(); i++) {
             plain.addVertex(ways.get(i).from());
             plain.addVertex(ways.get(i).to());
             plain.addEdge(ways.get(i).from(), ways.get(i).to(), i);
         }
-        return new MapGraph(map, Set.copyOf(map.screens().keySet()), ways, plain);
+        return new MapGraph(map, Set.copyOf(screens), ways, plain);
     }
 
     private Search search() {

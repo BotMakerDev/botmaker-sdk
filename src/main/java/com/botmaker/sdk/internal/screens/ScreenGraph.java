@@ -715,10 +715,13 @@ public final class ScreenGraph {
      */
     public static boolean isInfo(String field, Input input) {
         if (input != null && input.isInfo()) return true;
-        if (Input.buttonOf(input) instanceof Button button && button.picture() != null
-                && INFO.matcher(button.picture().id()).find()) {
-            return true;
-        }
+        return isInfo(field, Input.buttonOf(input) instanceof Button button && button.picture() != null
+                ? Optional.of(button.picture().id()) : Optional.empty());
+    }
+
+    /** {@link #isInfo(String, Input)} by names alone: the field {@code field} and its button's picture's id. */
+    public static boolean isInfo(String field, Optional<String> picture) {
+        if (picture.filter(id -> INFO.matcher(id).find()).isPresent()) return true;
         return field != null && INFO.matcher(snake(field)).find();
     }
 

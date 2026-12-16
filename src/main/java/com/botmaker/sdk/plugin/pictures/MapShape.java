@@ -150,6 +150,21 @@ public record MapShape(Map<String, ScreenShape> screens, Map<String, GroupShape>
             return setup.map(s -> s.has(Setup::start)).orElse(false);
         }
 
+        /**
+         * The way it was made known by, {@code from}, {@code after} or {@code fromWay}; empty for a screen reached by
+         * none of them, {@code alsoFrom}'s alone.
+         */
+        public Optional<WayIn> from() {
+            boolean said = setup.filter(s -> s.has(SetupExprs.FROM) || s.has(SetupExprs.AFTER)
+                    || s.has(SetupExprs.FROM_WAY)).isPresent();
+            return said && !ways.isEmpty() ? Optional.of(ways.getFirst()) : Optional.empty();
+        }
+
+        /** Whether its setup calls {@code allCut()}: every input it shows is in the map. */
+        public boolean allCut() {
+            return setup.map(s -> s.has(Setup::allCut)).orElse(false);
+        }
+
         /** Whether its setup calls {@code tab()}. */
         public boolean tab() {
             return setup.map(s -> s.has(Setup::tab)).orElse(false);
