@@ -12,13 +12,11 @@ import com.botmaker.sdk.api.screens.Area;
 import com.botmaker.sdk.api.screens.Axes;
 import com.botmaker.sdk.api.screens.Beside;
 import com.botmaker.sdk.api.screens.Button;
-import com.botmaker.sdk.api.screens.Caption;
 import com.botmaker.sdk.api.screens.Node;
 import com.botmaker.sdk.api.screens.Order;
 import com.botmaker.sdk.api.screens.Scroll;
 import com.botmaker.sdk.api.screens.Scrolling;
 import com.botmaker.sdk.api.screens.Strip;
-import com.botmaker.sdk.api.screens.TextButton;
 import com.botmaker.sdk.api.screens.TextField;
 import com.botmaker.sdk.api.text.Words;
 import com.botmaker.sdk.api.screens.Traits;
@@ -32,7 +30,8 @@ import java.util.function.BooleanSupplier;
 
 /**
  * The SDK's own migration rules: one {@code @Migrate} method per {@code api} element this release keeps as
- * {@code @Deprecated(forRemoval = true)}, written the way a bot's author writes one (the method's name is the old
+ * {@code @Deprecated(forRemoval = true)} and whose own body does not say what replaces it (an element whose body does,
+ * such as {@code Scrolling.holding}, has no rule here, 2026-12-16), written the way a bot's author writes one (the method's name is the old
  * member's, its parameter types pick the overload, {@code @Migrate.Self} marks the receiver, the owner named by
  * {@code value}, never {@code name}). Studio reads them from the SDK's sources jar and rewrites a bot's uses; a
  * bot's own rule for the same element wins.
@@ -56,13 +55,6 @@ final class Migrations {
     @Migrate(value = Instance.class, kind = Migrate.Kind.TYPE)
     static Place instance(String name) {
         return Place.android(name);
-    }
-
-    /** 2026-11-30: a button of words is a button found by them. */
-    @SuppressWarnings("removal")
-    @Migrate(value = TextButton.class)
-    static Button of(Caption caption) {
-        return Button.of(caption);
     }
 
     // 2026-11-30: typing left Button: a button that types is a text field, which reads the same chain.
@@ -179,15 +171,6 @@ final class Migrations {
     @Migrate(value = Tree.class)
     static Scrolling nodes(@Migrate.Self Scrolling self, List<ImageTemplate> nodes) {
         return self.members(nodes);
-    }
-
-    // 2026-12-12: a link is written as it is named, so an area's members are set by members (recorded chains).
-
-    /** {@code holding(members)}: the area's {@code members(members)}. */
-    @SuppressWarnings("removal")
-    @Migrate(value = Scrolling.class)
-    static Scrolling holding(@Migrate.Self Scrolling self, List<ImageTemplate> members) {
-        return self.members(members);
     }
 
     /** A node is its picture. */

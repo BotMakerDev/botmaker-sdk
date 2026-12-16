@@ -101,7 +101,8 @@ static facades (`ImageFinder`, `ImageClicker`, …) are stateless dispatchers.
 - **No `api` signature names an `internal`, shared or OpenCV type.** `api.*` breaks freely (`api-vs-internal.md`).
 - **Removing or reshaping an `api` element takes two releases** (2026-10-28): release N keeps it
   `@Deprecated(forRemoval = true)` and adds its `@Migrate` rule to `plugin/Migrations` (written with `value =`,
-  compiled here against the element still present); release N+1 deletes the element and its rule together. Studio
+  compiled here against the element still present), unless its own body is one (`holding(x) { return members(x); }`,
+  2026-12-16: `plugin validate` says which are not); release N+1 deletes the element and its rule together. Studio
   reads the rules from the SDK's sources jar; a bot's own rule wins (`../docs/refactor/25-compatibility.md` §8).
   Move the sample bot off the deprecated element in N, so `SampleBotCompileTest` stays green in N+1. One
   exception: flows (`api.flow`, `Outcome`, `ActivitySwitch`, `Routine`) were deleted outright on 2026-11-09, the

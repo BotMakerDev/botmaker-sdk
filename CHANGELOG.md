@@ -19,6 +19,8 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- `Scrolling.holding` and `TextButton.of(Caption)` are carried over by their own bodies, not by a rule of the SDK's
+  (2026-12-16): an upgrade still rewrites your uses, and needs a Studio of this release or newer to do it.
 - The assistant's map edits write the part they change as the bot's Java: a fact's readout names its parameter
   (`.into(Progress::gold)`), a verdict is `.free()`, `.spends(Progress::gems)` or `.never("why")`, a field types its
   parameter by method reference, a lifted part keeps the calls it was written with, and `not_a_screen` marks the
