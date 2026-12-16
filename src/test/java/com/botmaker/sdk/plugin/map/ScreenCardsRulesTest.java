@@ -7,6 +7,7 @@ import com.botmaker.sdk.api.input.Key;
 import com.botmaker.sdk.api.screens.Hotkey;
 import com.botmaker.sdk.api.screens.Setup;
 import com.botmaker.sdk.api.screens.Way;
+import com.botmaker.sdk.internal.screens.MapForm;
 import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
 import com.botmaker.sdk.plugin.MapSeeds;
@@ -79,6 +80,32 @@ class ScreenCardsRulesTest {
 
     private static MapRules rules(Map<String, String> screens) {
         return MapRules.of(MapSeeds.shape(screens, Map.of()), false);
+    }
+
+    /** What {@link MapForm} says of {@code map}, each part and way as held left out: what the laws read. */
+    private static String said(MapForm<?, ?> map) {
+        StringBuilder out = new StringBuilder("close " + map.close() + "\n");
+        map.screens().values().forEach(s -> {
+            out.append(s.constant()).append(' ').append(List.of(s.popup(), s.start(), s.tab(), s.allCut(), s.said()))
+                    .append(" groups ").append(s.groups()).append(" back ").append(s.back())
+                    .append(" in place ").append(s.inPlace().isPresent()).append(" backTo ").append(s.backTo())
+                    .append(" panelOf ").append(s.panelOf()).append(" selected ").append(s.selected()).append('\n');
+            s.parts().forEach((key, part) -> out.append("  ").append(key).append(' ').append(part.kind()).append(' ')
+                    .append(part.traits()).append(' ').append(part.members()).append(part.escape() ? " escape\n" : "\n"));
+            s.ways().forEach(way -> out.append("  way ").append(way.via()).append(' ').append(way.after())
+                    .append(way.conditioned() ? " conditioned\n" : "\n"));
+        });
+        map.groups().values().forEach(g -> {
+            out.append("group ").append(g.constant()).append(" back ").append(g.back()).append('\n');
+            g.parts().forEach((field, part) -> out.append("  ").append(field).append(' ').append(part.kind())
+                    .append(' ').append(part.traits()).append('\n'));
+        });
+        return out.toString();
+    }
+
+    @Test
+    void bothReadersGiveTheSameForm() {
+        assertEquals(said(evaluated().laws().map()), said(rules(written()).laws().map()));
     }
 
     @Test

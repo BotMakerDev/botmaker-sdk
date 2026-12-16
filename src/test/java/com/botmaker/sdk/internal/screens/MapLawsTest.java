@@ -34,7 +34,7 @@ class MapLawsTest {
     private static ScreenForm<String, String> screen(String constant, boolean start, Map<PartKey, PartForm<String>> parts,
                                                      List<WayForm<String>> ways, Optional<InputAt> back) {
         return new ScreenForm<>(constant, false, start, false, true, parts, List.of(), ways, !ways.isEmpty(), back,
-                Optional.empty(), Optional.empty(), Optional.empty());
+                Optional.empty(), Optional.empty(),Optional.empty(), Optional.empty());
     }
 
     private static final MapLaws<String, String> LAWS;

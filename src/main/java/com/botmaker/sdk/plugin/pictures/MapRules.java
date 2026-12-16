@@ -40,7 +40,7 @@ import java.util.function.BooleanSupplier;
 /**
  * The map's rules as Studio's cards say them, over the map as the bot wrote it ({@link MapShape}): {@link MapLaws}
  * over the form this reads off the bot's calls, each part held as written and each way as its {@link WayIn}. Nothing
- * here evaluates an input or asks a condition. A way back built in place, which no {@link InputAt} names, is none here.
+ * here evaluates an input or asks a condition. A way back built in place, which no {@link InputAt} names, is held as written.
  */
 public final class MapRules {
 
@@ -117,8 +117,11 @@ public final class MapRules {
         Map<PartKey, PartForm<Expr<?>>> parts = new LinkedHashMap<>();
         s.parts().forEach((key, part) -> parts.put(key, part(part)));
         List<WayForm<WayIn>> ways = s.ways().stream().map(MapRules::way).toList();
+        // A way back no part names, built in place: a popup's own close.
+        Optional<Expr<?>> inPlace = s.back().isPresent() ? Optional.empty()
+                : s.setup().flatMap(setup -> setup.arg(SetupExprs.BACK)).map(back -> back);
         return new ScreenForm<>(s.constant(), s.popup(), s.start(), s.tab(), s.allCut(), parts, s.groups(), ways,
-                s.from().isPresent(), s.back(), s.backTo(), s.panelOf(), s.selected());
+                s.from().isPresent(), s.back(), inPlace, s.backTo(), s.panelOf(), s.selected());
     }
 
     private static GroupForm<Expr<?>> group(GroupShape g) {

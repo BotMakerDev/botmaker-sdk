@@ -234,15 +234,20 @@ public final class MapLaws<P, W> {
 
     /**
      * The way back a walk takes from {@code constant}: its own {@code back}, else the first of its groups' backs that
-     * it shows; empty for none.
+     * it shows; empty for none, and for one built in place ({@link ScreenForm#inPlace}).
      */
     public Optional<InputAt> wayBack(String constant) {
         Optional<ScreenForm<P, W>> screen = screen(constant);
-        if (screen.isEmpty()) return Optional.empty();
+        if (screen.isEmpty() || screen.get().inPlace().isPresent()) return Optional.empty();
         if (screen.get().back().isPresent()) return screen.get().back();
         return screen.get().groups().stream().map(map.groups()::get).filter(g -> g != null && g.back().isPresent())
                 .map(g -> InputAt.ofGroup(g.constant(), g.back().get()))
                 .filter(at -> shows(constant, at.part())).findFirst();
+    }
+
+    /** Whether {@code constant} has a way back: one named, or one built in place. */
+    private boolean hasBack(String constant) {
+        return wayBack(constant).isPresent() || screen(constant).flatMap(ScreenForm::inPlace).isPresent();
     }
 
     /** Whether the part {@code key} of {@code constant}, its own field or a group's, is its way back. */
@@ -286,11 +291,14 @@ public final class MapLaws<P, W> {
         return it.tried() ? InputStatus.STAYS : InputStatus.UNTRIED;
     }
 
-    /** Whether the field {@code field} of {@code constant} only tells: said so, or a button whose picture says info. */
+    /**
+     * Whether the field {@code field} of {@code constant} only tells: said so, or a button or a text field whose picture
+     * says info.
+     */
     public boolean isInfo(String constant, String field) {
         PartKey key = PartKey.own(field);
         Optional<PartTraits> input = input(constant, key);
-        Optional<String> picture = part(constant, key).filter(p -> p.kind() == Kind.BUTTON)
+        Optional<String> picture = part(constant, key).filter(p -> p.kind() == Kind.BUTTON || p.kind() == Kind.FIELD)
                 .flatMap(p -> input.flatMap(PartTraits::picture));
         return input.filter(PartTraits::info).isPresent() || ScreenGraph.isInfo(field, picture);
     }
@@ -338,7 +346,7 @@ public final class MapLaws<P, W> {
         Optional<ScreenForm<P, W>> screen = screen(constant);
         if (screen.isEmpty()) return true;
         ScreenForm<P, W> s = screen.get();
-        return wayBack(constant).isEmpty() && !s.popup() && !s.start() && s.groups().isEmpty()
+        return !hasBack(constant) && !s.popup() && !s.start() && s.groups().isEmpty()
                 && !(s.allCut() && followed(constant));
     }
 
@@ -477,7 +485,7 @@ public final class MapLaws<P, W> {
 
     /** Whether {@code constant}'s default way back is known to lead elsewhere than {@code to}: its Escape opens another. */
     private boolean backLeadsElsewhere(String constant, Set<String> escapeLeadsTo, String to) {
-        return wayBack(constant).isEmpty() && !map.close() && !escapeLeadsTo.isEmpty() && !escapeLeadsTo.contains(to);
+        return !hasBack(constant) && !map.close() && !escapeLeadsTo.isEmpty() && !escapeLeadsTo.contains(to);
     }
 
     /** The screen {@code constant}'s {@code backTo} names; empty when its way back lands on its opener, a popup's or a tab's. */
@@ -498,16 +506,20 @@ public final class MapLaws<P, W> {
         return up;
     }
 
-    /** The way back from {@code constant} to {@code to}: its back, by its part when it is one it shows. */
-    private Edge<P, W> back(String constant, String to) {
+    /**
+     * The way back from {@code constant} to {@code to}: its back, by its part when it is one it shows; another screen's
+     * input by that input alone; no input for the default.
+     */
+    public Edge<P, W> back(String constant, String to) {
         Optional<InputAt> back = wayBack(constant);
         Optional<PartKey> key = back.flatMap(at -> keyOn(constant, at));
         if (key.isPresent()) {
             return new Edge<>(constant, to, key, part(constant, key.get()).map(PartForm::held), true,
                     Optional.empty());
         }
-        return new Edge<>(constant, to, Optional.empty(), back.flatMap(map::part).map(PartForm::held), true,
-                Optional.empty());
+        Optional<P> via = back.flatMap(map::part).map(PartForm::held)
+                .or(() -> screen(constant).flatMap(ScreenForm::inPlace));
+        return new Edge<>(constant, to, Optional.empty(), via, true, Optional.empty());
     }
 
     /** The input {@code constant}'s way out presses, as held: a popup's close; empty for the default one. */

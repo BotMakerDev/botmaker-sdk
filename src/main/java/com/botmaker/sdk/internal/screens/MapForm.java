@@ -89,13 +89,14 @@ public record MapForm<P, W>(Map<String, ScreenForm<P, W>> screens, Map<String, G
      *
      * @param said     whether its way in is said by {@code from}, {@code after} or {@code fromWay}: its first way
      * @param back     the input that leaves it, its own or a group's; empty when none is named
+     * @param inPlace  its way back built in place, which no {@link InputAt} names, as held; empty for none
      * @param backTo   the screen its way out lands on; empty for the screen that opened it
      * @param panelOf  the screen it is a panel of; empty for one of its own
      * @param selected its selected tab; empty for none
      */
     public record ScreenForm<P, W>(String constant, boolean popup, boolean start, boolean tab, boolean allCut,
                                    Map<PartKey, PartForm<P>> parts, List<String> groups, List<WayForm<W>> ways,
-                                   boolean said, Optional<InputAt> back, Optional<String> backTo,
+                                   boolean said, Optional<InputAt> back, Optional<P> inPlace, Optional<String> backTo,
                                    Optional<String> panelOf, Optional<InputAt> selected) {
 
         public ScreenForm {

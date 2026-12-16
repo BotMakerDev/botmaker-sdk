@@ -41,7 +41,9 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
   It stayed until the run knew the next screen, and hung over that screen for seconds. A page that only dims or greys
   keeps its boxes.
 - The map's card rules (made known from, opens, tried, left, done, presence, ways back) are written once, over a map
-  however it was read; the Screens window's cards answer by them, and a run's map moves onto them next.
+  however it was read; the Screens window's cards and a run's walk answer by the same rules, so the two never
+  disagree on one map. A popup's close button written in place counts as its way back in the window too, and a text
+  field whose picture says help is tried last in the window as in a run. A run reads the map's edges once.
 - A screen's line in `Screens.java` reads the bot's Java as written: it finds its screen by its setup as written, so
   two screens whose setups come out equal stay apart, and a screen reached by a way open only while a method of the
   bot (`.when(Bot::eventOn)`) shows its card where it drew the bare slot. Its way back, looks and notes come off the

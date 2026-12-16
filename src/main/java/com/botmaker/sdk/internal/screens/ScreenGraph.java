@@ -4,12 +4,9 @@
 package com.botmaker.sdk.internal.screens;
 
 import com.botmaker.sdk.api.screens.Button;
-import com.botmaker.sdk.api.screens.Custom;
-import com.botmaker.sdk.api.input.Key;
 import com.botmaker.sdk.api.screens.Do;
 import com.botmaker.sdk.api.screens.Group;
 import com.botmaker.sdk.api.screens.GroupSetup;
-import com.botmaker.sdk.api.screens.Hotkey;
 import com.botmaker.sdk.api.screens.Input;
 import com.botmaker.sdk.api.screens.Look;
 import com.botmaker.sdk.api.screens.Mark;
@@ -35,14 +32,12 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.Set;
@@ -126,8 +121,10 @@ public final class ScreenGraph {
     private final Button close;
     /** {@link #mapGraph}, once built: a cache of what the fields above decide, so a race only builds it twice. */
     private MapGraph mapGraph;
-    /** {@link #presences}, once worked out, the same way. */
-    private Map<String, Presence> presences;
+    /** {@link #laws}, once built, the same way. */
+    private MapLaws<Input, Way> laws;
+    /** {@link #edges}, once built, the same way: a walk reads them at every step. */
+    private List<Edge> edges;
 
     /** The picture name of the game's usual close button, the one a way back with no input clicks: Firestone's. */
     public static final String CLOSE = "close_x";
@@ -274,9 +271,14 @@ public final class ScreenGraph {
      * none.
      */
     public Optional<String> root() {
-        return start().or(() -> screens.entrySet().stream()
-                .filter(e -> e.getValue().from() == null && !e.getValue().isPopup())
-                .map(Map.Entry::getKey).findFirst());
+        return laws().root();
+    }
+
+    /** The map's rules over this map ({@link MapLaws}), built on first use; the map never changes, so neither do they. */
+    public MapLaws<Input, Way> laws() {
+        MapLaws<Input, Way> built = laws;
+        if (built == null) laws = built = MapLaws.of(RunMapForm.of(this));
+        return built;
     }
 
     /**
@@ -302,8 +304,7 @@ public final class ScreenGraph {
 
     /** The screen the game opens on, its loading screen ({@link Setup#start}): the first declared so. */
     public Optional<String> start() {
-        return screens.entrySet().stream().filter(e -> e.getValue().isStart() && !e.getValue().isPopup())
-                .map(Map.Entry::getKey).findFirst();
+        return laws().start();
     }
 
     /**
@@ -336,14 +337,7 @@ public final class ScreenGraph {
      * input, the first screen showing the group that does not select it.
      */
     public Optional<String> onScreen(Way way) {
-        if (way == null) return Optional.empty();
-        if (way.isOnItsOwn()) return constantOf(way.after());
-        Optional<PartKey.OfGroup> group = groupKey(way.via());
-        if (group.isPresent()) {
-            return screens.keySet().stream().filter(c -> shows(c, group.get()) && !selects(c, group.get()))
-                    .findFirst();
-        }
-        return nameOf(way.via()).map(InputName::screen);
+        return way == null ? Optional.empty() : laws().onScreen(RunMapForm.way(this, way));
     }
 
     /** The name the game shows for {@code constant}, or the constant when it has none. */
@@ -449,33 +443,22 @@ public final class ScreenGraph {
      * follows on its own. A {@code from} through a way back is none: its next way in is.
      */
     public Optional<String> parent(String constant) {
-        Optional<Way> from = screen(constant).flatMap(s -> s.from() == null || !throughBack(s.from())
-                ? Optional.ofNullable(s.from()) : waysIn(s).stream().findFirst());
-        Optional<String> on = from.flatMap(this::onScreen);
-        if (on.filter(constant::equals).isEmpty()) return on;
-        // A screen opened by its own group's input (Home by the bar's home): the next screen with the group.
-        PartKey.OfGroup key = from.map(Way::via).flatMap(this::groupKey).orElse(null);
-        if (key == null || !shows(constant, key)) return on;
-        return screens.keySet().stream().filter(c -> !c.equals(constant) && shows(c, key) && !selects(c, key))
-                .findFirst();
+        return laws().parent(constant);
     }
 
     /** Whether {@code constant}'s selected tab ({@link Setup#selected}) is its part {@code key}. */
     public boolean selects(String constant, PartKey key) {
-        return key != null && screen(constant).map(s -> s.setup().selected()).flatMap(tab -> keyOn(constant, tab))
-                .filter(key::equals).isPresent();
+        return laws().selects(constant, key);
     }
 
     /** The screen {@code constant} is a panel of ({@link Setup#panelOf}); empty for a screen of its own. */
     public Optional<String> panelOf(String constant) {
-        return screen(constant).map(s -> s.setup().panelOf()).flatMap(this::constantOf)
-                .filter(c -> !c.equals(constant));
+        return laws().panelOf(constant);
     }
 
     /** The screen {@code constant} is a tab of ({@link Setup#tab}): the one its way in is on; empty for none. */
     public Optional<String> tabParent(String constant) {
-        return screen(constant).filter(MapScreen::isTab).map(MapScreen::from).flatMap(this::onScreen)
-                .filter(c -> !c.equals(constant));
+        return laws().tabParent(constant);
     }
 
     /** Whether {@code constant} is a tab of {@code screen}, or a tab of one of its tabs. */
@@ -533,13 +516,13 @@ public final class ScreenGraph {
     /** Every screen a way into {@code constant} is on: its {@code from}'s, then each {@code alsoFrom}'s. */
     public Set<String> opensFrom(String constant) {
         Set<String> from = new LinkedHashSet<>();
-        screen(constant).ifPresent(screen -> waysIn(screen).forEach(way -> onScreen(way).ifPresent(from::add)));
+        laws().waysIn(constant).forEach(way -> laws().onScreen(way).ifPresent(from::add));
         return from;
     }
 
     /** Whether {@code constant} follows the screen it was made known from on its own: Home after the loading screen. */
     public boolean followsOnItsOwn(String constant) {
-        return screen(constant).map(MapScreen::from).filter(Way::isOnItsOwn).isPresent();
+        return laws().followsOnItsOwn(constant);
     }
 
     /**
@@ -625,15 +608,15 @@ public final class ScreenGraph {
      */
     public Set<String> openedOn(String constant) {
         Set<String> on = new LinkedHashSet<>();
-        screen(constant).ifPresent(screen -> waysIn(screen).forEach(way -> {
-            Optional<PartKey.OfGroup> group = groupKey(way.via());
+        laws().waysIn(constant).forEach(way -> {
+            Optional<PartKey> group = way.via().flatMap(InputAt::groupPart);
             if (group.isPresent()) {
                 screens.keySet().stream().filter(c -> !c.equals(constant) && shows(c, group.get())
                         && !selects(c, group.get())).forEach(on::add);
             } else {
-                onScreen(way).ifPresent(on::add);
+                laws().onScreen(way).ifPresent(on::add);
             }
-        }));
+        });
         return on;
     }
 
@@ -648,18 +631,10 @@ public final class ScreenGraph {
 
     /** {@link #leads(String, String)} of the part {@code key} of {@code constant}, its own field or a group's. */
     public List<Lead> leads(String constant, PartKey key) {
-        List<Lead> leads = new ArrayList<>();
-        boolean group = key instanceof PartKey.OfGroup;
-        for (String c : screens.keySet()) {
-            // A group's input opens nothing from the screen it opens, nor from one whose selected tab it is.
-            if (group && (c.equals(constant) || selects(constant, key))) continue;
-            for (Way way : waysIn(screens.get(c))) {
-                if (keyOn(constant, way.via()).filter(key::equals).isPresent()) {
-                    leads.add(new Lead(way.pick(), way.state(), way.when(), c));
-                }
-            }
-        }
-        return leads;
+        return laws().leads(constant, key).stream().map(lead -> {
+            Way way = lead.way().held();
+            return new Lead(way.pick(), way.state(), way.when(), lead.to());
+        }).toList();
     }
 
     /** Whether the field {@code field} of {@code constant} was tried: settled, its way back, or it opened a screen. */
@@ -669,8 +644,7 @@ public final class ScreenGraph {
 
     /** {@link #tried(String, String)} of the part {@code key} of {@code constant}, its own field or a group's. */
     public boolean tried(String constant, PartKey key) {
-        return input(constant, key).filter(Input::settled).isPresent() || isBack(constant, key)
-                || opens(constant, key).isPresent();
+        return laws().tried(constant, key);
     }
 
     /** Whether the field {@code field} of {@code constant} is its way back. */
@@ -680,8 +654,7 @@ public final class ScreenGraph {
 
     /** Whether the part {@code key} of {@code constant}, its own field or a group's, is its way back. */
     public boolean isBack(String constant, PartKey key) {
-        return Optional.ofNullable(wayBack(constant)).flatMap(back -> keyOn(constant, back)).filter(key::equals)
-                .isPresent();
+        return laws().isBack(constant, key);
     }
 
     /**
@@ -692,9 +665,7 @@ public final class ScreenGraph {
         MapScreen screen = screens.get(constant);
         if (screen == null) return null;
         if (screen.back() != null) return screen.back();
-        return screen.groupConstants().stream().map(groups::get).filter(Objects::nonNull)
-                .map(group -> group.setup().back()).filter(Objects::nonNull)
-                .flatMap(back -> screen.held(back).stream()).findFirst().orElse(null);
+        return laws().wayBack(constant).flatMap(at -> input(constant, at.part())).orElse(null);
     }
 
     /**
@@ -702,8 +673,7 @@ public final class ScreenGraph {
      * screen's own work first, its information ({@link #isInfo}) last.
      */
     public List<String> untried(String constant) {
-        return fields(constant).stream().filter(f -> !comesAndGoes(constant, f) && !tried(constant, f))
-                .sorted(Comparator.comparing(f -> isInfo(f, input(constant, f).orElse(null)))).toList();
+        return laws().untried(constant);
     }
 
     /**
@@ -735,7 +705,7 @@ public final class ScreenGraph {
 
     /** {@code constant}'s fields that come and go and were never seen to try. */
     public List<String> unseen(String constant) {
-        return fields(constant).stream().filter(f -> comesAndGoes(constant, f) && !tried(constant, f)).toList();
+        return laws().unseen(constant);
     }
 
     /** Whether anything on {@code constant} was tried. */
@@ -750,16 +720,7 @@ public final class ScreenGraph {
      * untried. One verdict not said yet is untried: the screen is not done until it is judged.
      */
     public InputStatus status(String constant, String field) {
-        Optional<Input> input = input(constant, field);
-        if (isBack(constant, field) || opens(constant, field).isPresent()
-                || input.filter(Input::isLeaving).isPresent()) {
-            return InputStatus.LINKED;
-        }
-        if (input.isEmpty()) return InputStatus.UNTRIED;
-        Input it = input.get();
-        if (it.never() != null || it.spends() != null || it.locked() != null) return InputStatus.NOT_PRESSED;
-        if (it.failed() != null) return InputStatus.FAILED;
-        return it.isTried() ? InputStatus.STAYS : InputStatus.UNTRIED;
+        return laws().status(constant, field);
     }
 
     /**
@@ -767,8 +728,7 @@ public final class ScreenGraph {
      * own work first, its information ({@link #isInfo}) last. Those that come and go are aside.
      */
     public List<String> left(String constant) {
-        return fields(constant).stream().filter(f -> !comesAndGoes(constant, f) && status(constant, f).counts())
-                .sorted(Comparator.comparing(f -> isInfo(f, input(constant, f).orElse(null)))).toList();
+        return laws().left(constant);
     }
 
     /**
@@ -777,10 +737,7 @@ public final class ScreenGraph {
      * cut on is never done, nor one the map does not hold.
      */
     public boolean done(String constant) {
-        MapScreen screen = screens.get(constant);
-        if (screen == null || noneCut(constant)) return false;
-        boolean allCut = screen.setup().isAllCut() || screen.isPopup() || screen.isStart();
-        return allCut && left(constant).isEmpty();
+        return laws().done(constant);
     }
 
     /**
@@ -790,10 +747,7 @@ public final class ScreenGraph {
      * follows on its own (Logging in): neither has an input of its own to cut.
      */
     public boolean noneCut(String constant) {
-        MapScreen screen = screens.get(constant);
-        return fields(constant).isEmpty() && (screen == null || wayBack(constant) == null && !screen.isPopup()
-                && !screen.isStart() && screen.groupConstants().isEmpty()
-                && !(screen.setup().isAllCut() && !followers(constant).isEmpty()));
+        return laws().noneCut(constant);
     }
 
     /**
@@ -863,13 +817,12 @@ public final class ScreenGraph {
      */
     public Optional<String> nextToExplore(Optional<String> at, Predicate<String> open) {
         List<String> order = new ArrayList<>(screens.keySet());
-        Map<String, Presence> presence = presences();
-        Comparator<String> breadthFirst = Comparator.<String, Presence>comparing(presence::get)
+        Comparator<String> breadthFirst = Comparator.<String, Presence>comparing(this::presence)
                 .thenComparing(this::underInfo)
                 .thenComparingInt(c -> depth(c).orElse(DEEPEST))
                 .thenComparingInt(order::indexOf);
         List<String> left = order.stream()
-                .filter(c -> depth(c).isPresent() && presence.get(c) != Presence.LOCKED && open.test(c)).toList();
+                .filter(c -> depth(c).isPresent() && presence(c) != Presence.LOCKED && open.test(c)).toList();
         Optional<String> here = at.filter(screens::containsKey);
         if (here.isEmpty()) return left.stream().min(breadthFirst);
         if (left.contains(here.get())) return here;
@@ -915,19 +868,7 @@ public final class ScreenGraph {
      * and its way back aside, opened one.
      */
     public Optional<Shape> shape(String constant) {
-        boolean opened = false;
-        for (String field : fields(constant)) {
-            Input input = input(constant, field).orElseThrow();
-            if (input.never() != null || input.locked() != null || input instanceof Strip || input instanceof Tree
-                    || input instanceof Scrolling || input instanceof Custom && opens(constant, field).isEmpty()
-                    || isBack(constant, field)
-                    || input.isLeaving() || !tried(constant, field)) {
-                continue;
-            }
-            if (opens(constant, field).isEmpty()) return Optional.of(Shape.ACTIVITY);
-            opened = true;
-        }
-        return opened ? Optional.of(Shape.MENU) : Optional.empty();
+        return laws().shape(constant);
     }
 
     /**
@@ -935,26 +876,7 @@ public final class ScreenGraph {
      * comes and goes, one locked) and the screen it is on. The first screen and a popup are always there.
      */
     public Presence presence(String constant) {
-        return presences().getOrDefault(constant, Presence.LOCKED);
-    }
-
-    /**
-     * Every screen's presence, reached from the first screens and popups outward through ways in, each as bad as its
-     * input: a way on its own is as good as the screen it follows.
-     */
-    private Map<String, Presence> presences() {
-        Map<String, Presence> known = presences;
-        if (known != null) return known;
-        Set<String> sources = new LinkedHashSet<>();
-        screens.forEach((c, screen) -> {
-            if (screen.isPopup() || screen.ways().isEmpty()) sources.add(c);
-        });
-        return presences = Map.copyOf(mapGraph().presences(sources, edge -> of(edge.via())));
-    }
-
-    private static Presence of(Input input) {
-        if (input == null) return Presence.ALWAYS;
-        return input.locked() != null ? Presence.LOCKED : input.isOccasional() ? Presence.SOMETIMES : Presence.ALWAYS;
+        return laws().presence(constant);
     }
 
     /**
@@ -964,39 +886,23 @@ public final class ScreenGraph {
      * Loading has none.
      */
     public List<Edge> edges() {
-        List<Edge> edges = new ArrayList<>();
-        screens.forEach((c, screen) -> edges.addAll(waysInto(c, screen)));
-        Map<String, Set<String>> escapes = escapes(edges);
-        screens.forEach((c, screen) -> {
-            // A tab is left as the screen it is in is: its way back is that screen's.
-            if (screen.isPopup() || screen.isTab()) return;
-            backTo(c).filter(p -> !backLeadsElsewhere(c, escapes.getOrDefault(c, Set.of()), p))
-                    .ifPresent(p -> edges.add(back(c, p)));
-        });
-        // A tab shows the screen it is in, so that screen's ways out leave from each of its tabs too: a sibling tab's
-        // button is pressed from where the game is.
-        List<Edge> own = List.copyOf(edges);
-        for (String c : screens.keySet()) {
-            Set<String> seen = new HashSet<>();
-            for (Optional<String> up = tabParent(c); up.isPresent() && seen.add(up.get()); up = tabParent(up.get())) {
-                String in = up.get();
-                for (Edge e : own) {
-                    if (!e.from().equals(in) || e.onItsOwn() || e.to().equals(c)) continue;
-                    Edge copy = new Edge(c, e.to(), e.input(), e.via(), e.back(), e.pick(), e.state(), e.when());
-                    // A tab with its screen's group leaves by the group's inputs already, and never by its own
-                    // selected tab.
-                    if (!edges.contains(copy) && (e.input() == null || !selects(c, e.input()))) edges.add(copy);
-                }
-            }
-        }
-        return edges;
+        List<Edge> built = edges;
+        if (built == null) edges = built = laws().edges().stream().map(ScreenGraph::edge).toList();
+        return built;
     }
 
     /** Every screen's ways in as edges, in declared order: {@link #edges} without the ways back and the tabs' copies. */
     List<Edge> ways() {
-        List<Edge> ways = new ArrayList<>();
-        screens.forEach((c, screen) -> ways.addAll(waysInto(c, screen)));
-        return ways;
+        return laws().ways().stream().map(ScreenGraph::edge).toList();
+    }
+
+    /** The laws' {@code edge} as a walk takes it: its way's copy, look and condition on it. */
+    private static Edge edge(MapLaws.Edge<Input, Way> edge) {
+        Way way = edge.way().map(MapForm.WayForm::held).orElse(null);
+        Way pressed = way == null || way.isOnItsOwn() ? null : way;    // a wait keeps only its condition
+        return new Edge(edge.from(), edge.to(), edge.input().orElse(null), edge.via().orElse(null), edge.back(),
+                pressed == null ? null : pressed.pick(), pressed == null ? null : pressed.state(),
+                way == null ? null : way.when());
     }
 
     /**
@@ -1013,72 +919,7 @@ public final class ScreenGraph {
      * not: its close may open another page (Quit?'s yes, Title), and {@link Setup#backTo} says nothing for them.
      */
     public boolean throughBack(Way way) {
-        if (way.isOnItsOwn() || way.via() == null) return false;
-        Optional<PartKey.OfGroup> group = groupKey(way.via());
-        if (group.isPresent()) {
-            MapGroup of = groups.get(group.get().constant());
-            return groupKey(of.setup().back()).filter(group.get()::equals).isPresent();
-        }
-        return nameOf(way.via()).filter(via -> isBack(via.screen(), via.field()))
-                .filter(via -> screen(via.screen()).filter(MapScreen::isPopup).isEmpty()
-                        && tabParent(via.screen()).isEmpty()).isPresent();
-    }
-
-    /** {@code screen}'s ways in, those through a way back left out ({@link #throughBack}). */
-    private List<Way> waysIn(MapScreen screen) {
-        return screen.ways().stream().filter(way -> !throughBack(way)).toList();
-    }
-
-    /** {@code screen}'s ways in, {@code constant} the screen: one on its own an edge with no input. */
-    private List<Edge> waysInto(String constant, MapScreen screen) {
-        List<Edge> ways = new ArrayList<>();
-        // A back lands where the screen it closes says, never where a screen claims it leads.
-        for (Way way : waysIn(screen)) {
-            if (way.isOnItsOwn()) {
-                onScreen(way).ifPresent(after -> ways.add(new Edge(after, constant, null, null, false, null, null,
-                        way.when())));
-                continue;
-            }
-            Optional<PartKey.OfGroup> group = groupKey(way.via());
-            if (group.isPresent()) {
-                // A group's input leaves from every screen with the group, but the one it opens and one whose
-                // selected tab it is: the game is there already.
-                PartKey.OfGroup key = group.get();
-                Input input = groups.get(key.constant()).inputs().get(key.field());
-                screens.forEach((c, from) -> {
-                    if (c.equals(constant) || !from.hasGroup(key.constant()) || selects(c, key)) return;
-                    ways.add(new Edge(c, constant, key, input, false, way.pick(), way.state(), way.when()));
-                });
-                continue;
-            }
-            nameOf(way.via()).ifPresent(via -> ways.add(new Edge(via.screen(), constant, PartKey.own(via.field()),
-                    input(via.screen(), via.field()).orElseThrow(), false, way.pick(), way.state(), way.when())));
-        }
-        return ways;
-    }
-
-    /**
-     * The page each screen's Escape always opens, by its {@code ways}: on Android, Escape is the platform's own Back.
-     * A way open only at times, or into a popup over the page (a Quit? dialog), says nothing of where Back leads.
-     */
-    private Map<String, Set<String>> escapes(List<Edge> ways) {
-        Map<String, Set<String>> escapes = new HashMap<>();
-        for (Edge way : ways) {
-            if (!(way.via() instanceof Hotkey key) || key.key() != Key.ESCAPE) continue;
-            if (way.when() != null || way.state() != null || way.pick() != null) continue;
-            if (screen(way.to()).map(MapScreen::isPopup).orElse(true)) continue;
-            escapes.computeIfAbsent(way.from(), from -> new LinkedHashSet<>()).add(way.to());
-        }
-        return escapes;
-    }
-
-    /**
-     * Whether {@code screen}'s default way back, the platform's own Back where the game has no close button, is known
-     * to lead elsewhere than {@code to}: its Escape opens another screen (Back on Google services shows Account added,
-     * 2026-12-07). A walk then has no way back there, rather than one that goes round.
-     */
-    private boolean backLeadsElsewhere(String constant, Set<String> escapeLeadsTo, String to) {
-        return wayBack(constant) == null && close == null && !escapeLeadsTo.isEmpty() && !escapeLeadsTo.contains(to);
+        return laws().throughBack(RunMapForm.way(this, way));
     }
 
     /**
@@ -1086,8 +927,7 @@ public final class ScreenGraph {
      * popup or tab, whose close shows what it covered.
      */
     public Optional<String> backLandsOn(String constant) {
-        return screen(constant).filter(s -> !s.isPopup() && tabParent(constant).isEmpty())
-                .map(s -> s.setup().backTo()).flatMap(this::constantOf).filter(c -> !c.equals(constant));
+        return laws().backLandsOn(constant);
     }
 
     /**
@@ -1095,32 +935,12 @@ public final class ScreenGraph {
      * screen it followed on its own.
      */
     private Optional<String> backTo(String constant) {
-        Optional<String> said = backLandsOn(constant);
-        if (said.isPresent()) return said;
-        Optional<String> up = parent(constant);
-        Set<String> seen = new HashSet<>();
-        for (String at = constant; followsOnItsOwn(at) && up.isPresent() && seen.add(at); up = parent(at)) {
-            at = up.get();
-        }
-        return up;
-    }
-
-    /**
-     * The way back from {@code constant} to {@code to}: its {@code back}, by its part when it is one it shows; another
-     * screen's input by that input alone; no input for the default, or for a reference to nothing of the map.
-     */
-    private Edge back(String constant, String to) {
-        Input back = wayBack(constant);
-        Optional<PartKey> key = keyOn(constant, back);
-        if (key.isPresent()) return new Edge(constant, to, key.get(), input(constant, key.get()).orElseThrow(), true);
-        return nameOf(back).flatMap(this::input).map(input -> new Edge(constant, to, null, input, true))
-                .orElseGet(() -> new Edge(constant, to, null, BotConstants.inputName(back) == null ? back : null,
-                        true));
+        return laws().backTo(constant);
     }
 
     /** {@code constant}'s way out as a walk does it, leading nowhere in particular: a popup's close. */
     public Optional<Edge> backOf(String constant) {
-        return screen(constant).map(s -> back(constant, null));
+        return screen(constant).map(s -> edge(laws().back(constant, null)));
     }
 
     /** What a screen not measured is taken to need to show once its way in is done, to plan a path by. */
@@ -1383,9 +1203,5 @@ public final class ScreenGraph {
             if (!input.isInfo() && input.verdict() instanceof Verdict.None) untagged.add(new InputName(group, field));
         }));
         return untagged;
-    }
-
-    private boolean comesAndGoes(String constant, String field) {
-        return input(constant, field).filter(Input::isOccasional).isPresent();
     }
 }
