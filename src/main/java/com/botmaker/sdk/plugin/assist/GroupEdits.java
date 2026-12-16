@@ -141,6 +141,8 @@ final class GroupEdits {
         // Each screen's own field showing the picture: a group's part is lifted already.
         Map<String, String> held = new LinkedHashMap<>();
         Input part = null;
+        // The screen field the part is copied from, as the bot wrote it.
+        Member partOf = null;
         for (Map.Entry<String, MapScreen> e : graph.screens().entrySet()) {
             for (Map.Entry<String, Input> in : e.getValue().own().inputs().entrySet()) {
                 if (!shows(in.getValue(), picture.strip())) continue;
@@ -155,7 +157,10 @@ final class GroupEdits {
                             + picture.strip() + " (its when, verdict, area or looks): make them alike first.");
                 }
                 held.put(e.getKey(), in.getKey());
-                if (part == null || in.getValue().traits().isTried()) part = in.getValue();
+                if (part == null || in.getValue().traits().isTried()) {
+                    part = in.getValue();
+                    partOf = Member.of(e.getKey(), in.getKey());
+                }
             }
         }
         if (held.isEmpty()) return no("no screen has " + picture.strip() + " as a field of its own.");
@@ -237,7 +242,11 @@ final class GroupEdits {
             }
             if (!next.setup().equals(was.setup())) mid.put(e.getKey(), next);
         }
-        Input first = part;
+        Optional<ValueContext> copied = values.open(SdkValues.SCREEN_MAP, partOf);
+        if (copied.isEmpty() || copied.get().value(Input.class).isEmpty()) {
+            return no("Screens." + partOf + " is written by hand: lift it in the Java.");
+        }
+        Expr<Input> first = copied.get().expression(Input.class);
         String label = "Lift " + picture.strip() + " into " + HOLDER + "." + group;
         // The part is declared before the writes naming it: a together spells each write as the bot was before it,
         // and a way through a field not yet declared was left out unsaid (Sword x Staff, 2026-12-07). Taken back when
@@ -411,11 +420,10 @@ final class GroupEdits {
                 .or(() -> graph.nameOf(input));
     }
 
-    /** Declares {@code part} as {@code group}'s field {@code field}, last in its class. */
+    /** Declares {@code part}, a screen field's Java as written, as {@code group}'s field {@code field}, last in its class. */
     @SuppressWarnings("unchecked")
-    private static Optional<String> addPart(PluginValues values, String group, String field, Input part) {
-        return values.add((ManagedValue<Input>) (ManagedValue<?>) SdkValues.GROUPS, Member.of(group, field),
-                Expr.of(part));
+    private static Optional<String> addPart(PluginValues values, String group, String field, Expr<Input> part) {
+        return values.add((ManagedValue<Input>) (ManagedValue<?>) SdkValues.GROUPS, Member.of(group, field), part);
     }
 
     /** Each screen of {@code changed} written as it is there, from {@code graph}'s; the first why not. */
@@ -434,21 +442,19 @@ final class GroupEdits {
         return values.open(SdkValues.GROUPS, Member.of(key.constant(), key.field())).isPresent();
     }
 
-    /** Each group part of {@code parts} written as it is there; the first why not. */
-    static Optional<String> writeParts(StudioServices services, PluginValues values,
-                                       Map<PartKey.OfGroup, Input> parts) {
-        for (Map.Entry<PartKey.OfGroup, Input> e : parts.entrySet()) {
+    /** Each group part of {@code parts} edited as its change says, its other calls kept as written; the first why not. */
+    static Optional<String> writeParts(PluginValues values, Map<PartKey.OfGroup, UnaryOperator<Expr<Input>>> parts) {
+        for (Map.Entry<PartKey.OfGroup, UnaryOperator<Expr<Input>>> e : parts.entrySet()) {
             Optional<ValueContext> ctx = values.open(SdkValues.GROUPS, Member.of(e.getKey().constant(),
                     e.getKey().field()));
-            Optional<Input> before = ctx.flatMap(c -> c.value(Input.class));
-            if (before.isEmpty()) return Optional.of(HOLDER + "." + e.getKey() + " is written by hand, so it is left as it is.");
-            if (before.get().equals(e.getValue())) continue;
+            if (ctx.isEmpty() || ctx.get().value(Input.class).isEmpty()) {
+                return Optional.of(HOLDER + "." + e.getKey() + " is written by hand, so it is left as it is.");
+            }
             Optional<String> why;
             try {
-                // Only the calls saying what changed are rewritten; a part of another kind is written anew.
-                why = ctx.get().set(before.get().getClass() != e.getValue().getClass() ? Expr.of(e.getValue())
-                        : PartWrites.edited(services, ctx.get().expression(before.get().getClass()), before.get(),
-                        e.getValue()));
+                Expr<Input> was = ctx.get().expression(Input.class);
+                Expr<Input> now = e.getValue().apply(was);
+                why = now.equals(was) ? Optional.empty() : ctx.get().set(now);
             } catch (Expr.Refused | IllegalArgumentException refused) {
                 why = Optional.of(refused.getMessage());
             }

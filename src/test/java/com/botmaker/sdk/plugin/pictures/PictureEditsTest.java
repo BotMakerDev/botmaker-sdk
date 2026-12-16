@@ -5,9 +5,12 @@ package com.botmaker.sdk.plugin.pictures;
 
 import com.botmaker.plugin.api.StudioServices;
 import com.botmaker.plugin.api.slot.ValueContext;
-import com.botmaker.plugin.toolkit.testing.TestContexts;
+import com.botmaker.plugin.api.source.ManagedValue;
+import com.botmaker.plugin.api.source.PluginValues.Member;
+import com.botmaker.plugin.api.value.Expr;
 import com.botmaker.sdk.api.geometry.Rect;
 import com.botmaker.sdk.api.vision.ImageTemplate;
+import com.botmaker.sdk.plugin.ObjectRow;
 import com.botmaker.sdk.plugin.SpelledValues;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -131,10 +134,10 @@ class PictureEditsTest {
     /** The bot's {@code Pictures}, held in a map: what an edit writes is what the next one reads. */
     private static final class Host extends SpelledValues {
         private final Map<String, ImageTemplate> start = new HashMap<>();
-        private final Map<String, TestContexts.Recording> opened = new HashMap<>();
+        private final Map<String, ObjectRow> opened = new HashMap<>();
 
         ImageTemplate held(String member) {
-            TestContexts.Recording written = opened.get(member);
+            ObjectRow written = opened.get(member);
             return written != null ? (ImageTemplate) written.value() : start.get(member);
         }
 
@@ -154,8 +157,11 @@ class PictureEditsTest {
         @Override
         public Optional<ValueContext> open(String id, String member) {
             if (!start.containsKey(member)) return Optional.empty();
-            TestContexts.Recording row = TestContexts.row(ImageTemplate.class, "new ImageTemplate(\"x.png\")")
-                    .withValue(held(member));
+            // Read as the bot's file holds it: its calls, so an edit can drop one.
+            ObjectRow had = opened.get(member);
+            ObjectRow row = ObjectRow.row(ImageTemplate.class, "");
+            if (had != null) row.withExpr(had.expression(Object.class));
+            else row.withValue(held(member));
             opened.put(member, row);
             return Optional.of(row);
         }
@@ -164,6 +170,14 @@ class PictureEditsTest {
         public Optional<String> add(String id, String member, Object value) {
             start.put(member, (ImageTemplate) value);
             opened.remove(member);
+            return Optional.empty();
+        }
+
+        /** Kept as written, its calls and all, as a host keeps the Java it adds. */
+        @Override
+        public <E> Optional<String> add(ManagedValue<E> set, Member member, Expr<? extends E> value) {
+            start.put(member.toString(), (ImageTemplate) value.value());
+            opened.put(member.toString(), ObjectRow.row(ImageTemplate.class, "").withExpr(value));
             return Optional.empty();
         }
     }

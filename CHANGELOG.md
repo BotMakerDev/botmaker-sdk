@@ -19,6 +19,11 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- The assistant's map edits write the part they change as the bot's Java: a fact's readout names its parameter
+  (`.into(Progress::gold)`), a verdict is `.free()`, `.spends(Progress::gems)` or `.never("why")`, a field types its
+  parameter by method reference, a lifted part keeps the calls it was written with, and `not_a_screen` marks the
+  way in `.tried()`. None of them writes a value a run built any more, which no Java says.
+
 ### Added
 
 - A run recorded with its boxes (Studio's ● Record ▾ *With the run's boxes*, `run_bot {record: boxed}`) shows what the

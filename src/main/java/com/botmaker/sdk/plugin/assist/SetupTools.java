@@ -175,14 +175,14 @@ final class SetupTools {
     record SetCaptureSource(@Describe("its title in list_windows") String window) implements Step {
     }
 
-    @Describe("change a bot setting: a method of its Sdk.java or a parameter of its Settings group")
+    @Describe("a setting: a method of Sdk.java or a Settings parameter")
     record SetSetting(@Describe("which setting; read lists them") Setting setting,
                       @Describe("a number, true or false, or an id")
                       String value) implements Step {
     }
 
     @Describe("point the bot at an emulator; launch app on it")
-    record UseEmulator(@Describe("the emulator's name, as list_emulators gives it") String name,
+    record UseEmulator(@Describe("as list_emulators names it") String name,
                        @Describe(value = "an app's package on it", optional = true) String app)
             implements Step {
     }
@@ -205,29 +205,26 @@ final class SetupTools {
     record UpdateGame() implements Step {
     }
 
-    @Describe("walk the setup plan on the reference device, kept as the game's layer; readiness says how")
+    @Describe("walk the setup plan on the reference device, kept as the game's layer")
     record RebuildSetupLayer() implements Step {
     }
 
-    @Describe("this PC's kept devices by reference device: writable copies keeping game saves, each with its "
-            + "Google account (masked), games, disk use, state")
+    @Describe("kept devices (writable copies keeping saves): account masked, games, disk, state")
     record KeptDevices() implements Step {
     }
 
-    @Describe("make a kept device of a built reference device in the background; kept_devices says how. Only the "
-            + "user deletes one (Reference devices tab)")
-    record NewKeptDevice(@Describe("the reference device: android-34 v1 fast, or its AVD's name") String reference)
+    @Describe("make a kept device of a reference device, in the background; only the user deletes one")
+    record NewKeptDevice(@Describe("android-34 v1 fast, or its AVD") String reference)
             implements Step {
     }
 
-    @Describe("how many read-only copies of each reference device may run at once, each one more place a run is "
-            + "dealt (the Reference devices tab's Copies at once); without copies, says the count")
+    @Describe("read-only copies of each reference device run at once, each one more place; none: says the count")
     record ReferenceCopies(@Describe(value = "the new count, 1 to " + PcSettings.MAX_COPIES, optional = true)
                            Integer copies) implements Step {
     }
 
-    @Describe("only when the user asks: a browser window to sign in to the Google account Play downloads with; "
-            + "google_status says how it went; no answer carries password or token")
+    @Describe("only when the user asks: browser sign-in to Play's Google account; google_status says how; no "
+            + "answer carries a secret")
     record GoogleSignIn() implements Step {
     }
 

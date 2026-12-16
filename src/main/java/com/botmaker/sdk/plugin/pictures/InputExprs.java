@@ -25,6 +25,7 @@ import com.botmaker.sdk.api.vision.ImageTemplate;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.function.BooleanSupplier;
 import java.util.function.UnaryOperator;
@@ -44,6 +45,8 @@ public final class InputExprs {
     static final Ref.Of1<Input, Input> INFO = Input::info;
     static final Ref.Of2<Input, String, Input> NEVER = Input::never;
     static final Ref.Of2<Input, Verdict, Input> VERDICT = Input::verdict;
+    static final Ref.Of1<Input, Input> FREE = Input::free;
+    static final Ref.Of2<Input, Params.Of<Object, Object>, Input> SPENDS = Input::spends;
     static final Ref.Of1<Input, Input> OCCASIONAL = Input::occasional;
     static final Ref.Of2<Input, ImageTemplate, Input> LOCKED = Input::locked;
     static final Ref.Of2<Input, BooleanSupplier, Input> WHEN = Input::when;
@@ -121,6 +124,21 @@ public final class InputExprs {
      */
     public static Expr<Input> untried(Expr<Input> input) {
         return input.removeAll(OUTCOMES).removeWhen(VERDICT, verdict -> verdict instanceof Verdict.Never);
+    }
+
+    /**
+     * {@code input} saying {@code verdict} of what it costs, in place of what it said: {@code .free()}, {@code
+     * .spends(fact)}, {@code .never(why)}, or nothing for none. {@code fact} is the bot's own method reference, which a
+     * spends verdict's value cannot be written back from; unused otherwise.
+     */
+    public static Expr<Input> verdict(Expr<Input> input, Verdict verdict, Expr<Params.Of<Object, Object>> fact) {
+        Expr<Input> made = input.remove(VERDICT).remove(FREE).remove(SPENDS).remove(NEVER);
+        return switch (verdict) {
+            case Verdict.Free ignored -> made.add(FREE);
+            case Verdict.Spends ignored -> made.add(SPENDS, Objects.requireNonNull(fact, "fact"));
+            case Verdict.Never(String why) -> made.add(NEVER, Expr.of(why));
+            case Verdict.None ignored -> made;
+        };
     }
 
     /** {@code input} tried, opening no screen. */
@@ -270,18 +288,27 @@ public final class InputExprs {
      *                      says what a text field cannot (a gesture, a drag, its looks)
      */
     public static Expr<Input> typing(Expr<Input> input, Typing typing, Expr<Words> text) {
+        return typing(input, typing, text, null);
+    }
+
+    /**
+     * {@link #typing(Expr, Typing, Expr)}, {@code parameter} the bot's method reference of the parameter {@code
+     * typing} types, as the host gave it; null keeps the one the field types.
+     */
+    public static Expr<Input> typing(Expr<Input> input, Typing typing, Expr<Words> text,
+                                     Expr<? extends Params.Of> parameter) {
         Input was = readable(input);
         if (was instanceof Button && typing == null) {
             return input.as(Button.class).edited(b -> b.typing(null), x -> x.remove(TYPING), null).as(Input.class);
         }
         if (was instanceof TextField && typing != null) {
-            return input.as(TextField.class).edited(f -> f.typing(typing), x -> typed(x, typing, text), null)
+            return input.as(TextField.class).edited(f -> f.typing(typing), x -> typed(x, typing, text, parameter), null)
                     .as(Input.class);
         }
         if (was instanceof Button) {
             return input.edited(in -> ((Button) in).field(typing),
                     x -> typed(madeAs(x.as(Button.class).removeAll(BUTTON_ONLY).as(Input.class), 0, 1)
-                            .as(TextField.class), typing, text)
+                            .as(TextField.class), typing, text, parameter)
                             .as(Input.class), null);
         }
         if (was instanceof TextField) {
@@ -293,15 +320,20 @@ public final class InputExprs {
     }
 
     /** {@code field}'s typing calls in place of the ones it had, saying {@code typing}. */
-    private static Expr<TextField> typed(Expr<TextField> field, Typing typing, Expr<Words> text) {
+    private static Expr<TextField> typed(Expr<TextField> field, Typing typing, Expr<Words> text,
+                                         Expr<? extends Params.Of> parameter) {
         // A parameter typed stays as written while the typing names it; another one is written as its method reference.
         Expr<TextField> now = field.removeAll(FIELD_TYPINGS);
         if (typing.parameter() == null) {
             now = now.removeAll(List.of(TYPES_PARAMETER, TYPES_SECRET));
         } else if (!typesAlready(field, typing)) {
+            // The bot's method reference: the one given, else the one the field types now (made secret or not).
+            Expr<?> named = parameter != null ? parameter : field.arg(TYPES_PARAMETER).<Expr<?>>map(e -> e)
+                    .or(() -> field.arg(TYPES_SECRET).map(e -> e)).orElseThrow(() -> new Expr.Refused(
+                            "the parameter it types is not one the bot names here."));
             now = now.removeAll(List.of(TYPES_PARAMETER, TYPES_SECRET));
-            now = typing.secret() ? now.add(TYPES_SECRET, InputExprs.<Secret>parameter(typing.parameter()))
-                    : now.add(TYPES_PARAMETER, InputExprs.<Object>parameter(typing.parameter()));
+            now = typing.secret() ? now.add(TYPES_SECRET, InputExprs.<Secret>parameter(named))
+                    : now.add(TYPES_PARAMETER, InputExprs.<Object>parameter(named));
         }
         if (text != null) now = now.add(TYPES, text);
         if (typing.submits()) now = now.add(SUBMITTING);
@@ -319,10 +351,10 @@ public final class InputExprs {
         }
     }
 
-    /** {@code parameter}, a method reference of the bot's {@code params}, written as the grammar spells it. */
+    /** {@code parameter}, a method reference of the bot's {@code params} as the host gave it, as a typing step takes it. */
     @SuppressWarnings("unchecked")
-    private static <S> Expr<Params.Of<Object, S>> parameter(Params.Of<?, ?> parameter) {
-        return (Expr<Params.Of<Object, S>>) (Expr<?>) Expr.of(parameter);
+    private static <S> Expr<Params.Of<Object, S>> parameter(Expr<?> parameter) {
+        return (Expr<Params.Of<Object, S>>) parameter;
     }
 
     /** {@code input} made by the factory of its pair at {@code to}, in place of the one at {@code from} it has. */

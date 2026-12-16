@@ -3,16 +3,18 @@
 
 package com.botmaker.sdk.plugin.assist;
 
+import com.botmaker.bot.params.Params;
 import com.botmaker.plugin.api.StudioServices;
+import com.botmaker.plugin.api.value.Expr;
 import com.botmaker.sdk.api.screens.Input;
 import com.botmaker.sdk.api.screens.Verdict;
+import com.botmaker.sdk.plugin.pictures.InputExprs;
 import com.botmaker.sdk.plugin.pictures.SdkExprs;
 import com.botmaker.sdk.plugin.types.ScreenTypes;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.Objects;
 
 /**
  * An input's verdict as the assistant's tools say it (2026-11-09): {@code free}, {@code spends:Progress::gems},
@@ -26,9 +28,18 @@ public final class Verdicts {
             + "never:<why> (premium currency, real money) or none";
 
     /** {@code text} read as a verdict, or why it is none. */
-    public record Read(Verdict verdict, String refused) {
+    public record Read(Verdict verdict, Expr<Params.Of<Object, Object>> fact, String refused) {
+        Read(Verdict verdict) {
+            this(verdict, null, null);
+        }
+
         static Read refused(String why) {
-            return new Read(null, why);
+            return new Read(null, null, why);
+        }
+
+        /** {@code input} saying this verdict, a spent fact by the bot's own method reference. */
+        public Expr<Input> write(Expr<Input> input) {
+            return InputExprs.verdict(input, verdict, fact);
         }
     }
 
@@ -41,10 +52,10 @@ public final class Verdicts {
         String kind = (colon < 0 ? said : said.substring(0, colon)).strip().toLowerCase(Locale.ROOT);
         String rest = colon < 0 ? "" : said.substring(colon + 1).strip();
         return switch (kind) {
-            case "free" -> rest.isEmpty() ? new Read(Verdict.FREE, null) : Read.refused("free takes nothing after it.");
-            case "none" -> rest.isEmpty() ? new Read(Verdict.NONE, null) : Read.refused("none takes nothing after it.");
+            case "free" -> rest.isEmpty() ? new Read(Verdict.FREE) : Read.refused("free takes nothing after it.");
+            case "none" -> rest.isEmpty() ? new Read(Verdict.NONE) : Read.refused("none takes nothing after it.");
             case "never" -> rest.isEmpty() ? Read.refused("Say why it is never pressed: never:spends gems.")
-                    : new Read(Verdict.never(rest), null);
+                    : new Read(Verdict.never(rest));
             case "spends" -> spends(services, rest);
             default -> Read.refused("No verdict \"" + said + "\": " + SAY + ".");
         };
@@ -52,8 +63,10 @@ public final class Verdicts {
 
     private static Read spends(StudioServices services, String fact) {
         if (!ScreenTypes.isMethod(fact)) return Read.refused("spends names a fact: spends:Progress::gems.");
-        return SdkExprs.fact(services, fact).map(SdkExprs.Fact::held).filter(Objects::nonNull)
-                .map(spent -> new Read(new Verdict.Spends(spent), null))
+        // Typed as the fact it is, which .spends takes: Progress::gems.
+        return SdkExprs.fact(services, fact).filter(f -> f.held() != null)
+                .flatMap(spent -> SdkExprs.reference(services, Params.Of.class, fact)
+                        .map(written -> new Read(new Verdict.Spends(spent.held()), cast(written), null)))
                 .orElseGet(() -> Read.refused("No fact " + fact + "; add it first (add_fact)."));
     }
 
@@ -83,5 +96,10 @@ public final class Verdicts {
             case Verdict.Never(String why) -> "never:" + why;
             case Verdict.None ignored -> "none";
         };
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Expr<Params.Of<Object, Object>> cast(Expr<Params.Of> fact) {
+        return (Expr<Params.Of<Object, Object>>) (Expr<?>) fact;
     }
 }

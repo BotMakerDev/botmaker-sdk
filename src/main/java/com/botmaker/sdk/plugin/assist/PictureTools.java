@@ -21,7 +21,6 @@ import com.botmaker.sdk.api.geometry.Size;
 import com.botmaker.sdk.api.screens.Button;
 import com.botmaker.sdk.api.screens.ButtonState;
 import com.botmaker.sdk.api.screens.State;
-import com.botmaker.sdk.api.screens.Verdict;
 import com.botmaker.sdk.api.text.DigitSet;
 import com.botmaker.sdk.api.vision.ImageFinder;
 import com.botmaker.sdk.api.vision.ImageTemplate;
@@ -405,7 +404,7 @@ final class PictureTools {
             }
         }
         String screen = blankless(crops.screen());
-        Map<String, Verdict> verdicts = new LinkedHashMap<>();
+        Map<String, Verdicts.Read> verdicts = new LinkedHashMap<>();
         for (Box box : boxes) {
             if (blankless(box.verdict()) == null) continue;
             if (screen == null) {
@@ -414,7 +413,7 @@ final class PictureTools {
             }
             Verdicts.Read read = FxCall.call(() -> Verdicts.read(context.services(), box.verdict()));
             if (read.refused() != null) return AgentReply.refused(box.name() + ": " + read.refused() + " Nothing was saved.");
-            verdicts.put(TemplateLibrary.sanitizeName(box.name()), read.verdict());
+            verdicts.put(TemplateLibrary.sanitizeName(box.name()), read);
         }
         AgentReply cut = cut(crops, context, shown, live, watched, boxes, screen);
         if (!cut.isRefused() && screen != null && shown.isPresent()) {
@@ -434,7 +433,8 @@ final class PictureTools {
     }
 
     /** {@code cut} with {@code verdicts} given to the inputs it noted on {@code screen}, and what that said. */
-    private static AgentReply judged(AgentReply cut, AgentContext context, String screen, Map<String, Verdict> verdicts) {
+    private static AgentReply judged(AgentReply cut, AgentContext context, String screen,
+                                     Map<String, Verdicts.Read> verdicts) {
         Optional<String> constant = FxCall.call(() -> ScreenBook.find(ScreenBook.read(context.services()), screen));
         if (constant.isEmpty()) return cut.and(AgentReply.text("\nNo verdict given: no screen " + screen + "."));
         List<String> missed = new ArrayList<>();

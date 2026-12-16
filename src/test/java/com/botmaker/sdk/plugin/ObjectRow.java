@@ -188,8 +188,10 @@ public final class ObjectRow implements ValueContext {
         // Read back from the Java written, as a host rereads the bot's file: a constant is the reference it names, a
         // plain value the calls its Java holds.
         Class<?> written = now == null ? type : now.getClass();
-        Optional<SourceNode> java = GRAMMAR.write(edited, null, writing())
-                .flatMap(source -> SourceNode.parse(source.source()));
+        Optional<JavaValue> source = GRAMMAR.write(edited, null, writing());
+        // Refused as a host refuses it: a value no Java says (one a run built) is never kept evaluated.
+        if (source.isEmpty()) return Optional.of("No Java says " + now + ".");
+        Optional<SourceNode> java = source.flatMap(s -> SourceNode.parse(s.source()));
         Optional<Object> reread = java.flatMap(node -> GRAMMAR.read(written, node, names));
         set(reread.orElse(now));
         expr = java.flatMap(node -> GRAMMAR.expression(written, node, names)).<Expr<?>>map(e -> e)

@@ -1998,9 +1998,9 @@ public final class ScreenEdits {
      * The edit of a screen's fields that writes {@code constant}'s field {@code field}, a {@code type}, as {@code
      * change} does; refused when it has none the map reads.
      */
-    static <T extends Input> Function<ScreenFields, Optional<String>> inputOf(String constant, String field,
-                                                                              Class<T> type,
-                                                                              UnaryOperator<Expr<T>> change) {
+    static <T extends ScreenPart> Function<ScreenFields, Optional<String>> inputOf(String constant, String field,
+                                                                                   Class<T> type,
+                                                                                   UnaryOperator<Expr<T>> change) {
         return fields -> {
             Optional<Expr<T>> was = fields.field(field, type);
             if (was.isEmpty()) {

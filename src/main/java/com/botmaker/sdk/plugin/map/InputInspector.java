@@ -384,7 +384,7 @@ final class InputInspector {
             if (read.refused() != null) panel.wrote(read.refused());
             else if (!read.verdict().equals(judged[0])) {
                 judged[0] = read.verdict();
-                set(constant, key, input.verdict(read.verdict()));
+                edit(constant, key, read::write);
             }
         });
         return new VBox(6, resultLine, new FlowPane(12, 6, info, sometimes), line(new Label("Exploring alone"),

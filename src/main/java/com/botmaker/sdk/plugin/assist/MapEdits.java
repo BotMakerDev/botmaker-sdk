@@ -38,7 +38,6 @@ import com.botmaker.sdk.api.screens.Scrolling;
 import com.botmaker.sdk.api.screens.Strip;
 import com.botmaker.sdk.api.screens.TextField;
 import com.botmaker.sdk.api.screens.Tree;
-import com.botmaker.sdk.api.screens.Verdict;
 import com.botmaker.sdk.api.screens.Typing;
 import com.botmaker.sdk.api.screens.Way;
 import com.botmaker.sdk.api.text.Words;
@@ -51,8 +50,10 @@ import com.botmaker.sdk.internal.screens.PartKey;
 import com.botmaker.sdk.internal.screens.RowShapes;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
 import com.botmaker.sdk.plugin.pictures.InputExprs;
+import com.botmaker.sdk.plugin.pictures.ScreenFields;
 import com.botmaker.sdk.plugin.pictures.ScreenMapRead;
 import com.botmaker.sdk.plugin.pictures.SdkExprs;
+import com.botmaker.sdk.plugin.pictures.SetupExprs;
 import com.botmaker.sdk.plugin.types.ScreenTypes;
 
 import java.awt.image.BufferedImage;
@@ -159,8 +160,8 @@ final class MapEdits {
         READY, SETUP_ONLY, NEITHER
     }
 
-    @Describe("ready: game ready to play here, the setup walk's end (one per map); setup_only: only a fresh install "
-            + "shows it (download, restart to update); neither clears both")
+    @Describe("ready: playable here, the setup walk's end (one per map); setup_only: only after an install "
+            + "(download, update); neither clears")
     record SetSetup(String screen, SetupRole role) implements Edit {
     }
 
@@ -445,8 +446,7 @@ final class MapEdits {
     }
 
     static final List<AssistantTool<?>> TOOLS = List.of(
-            ToolTiming.actions("edit_map", "Fixes the bot's Screens when try_input recorded wrong or the game "
-                    + "changed", Edit.class,
+            ToolTiming.actions("edit_map", "Fixes the bot's Screens", Edit.class,
                     MapEdits::edit));
 
     private MapEdits() {}
@@ -568,17 +568,21 @@ final class MapEdits {
             if (refused.isPresent()) return AgentReply.refused(refused.get() + " Nothing was written.");
         }
         if (feeding != null) {
-            // The fact as the host finds it in the bot, by the write that declares it.
-            Optional<Params.Of> fed = services.parameter(Params.Of.class, write).flatMap(SdkExprs::value);
+            // The fact as the host finds it in the bot, by the write that declares it: its method reference written.
+            Optional<Expr<Params.Of>> fed = services.parameter(Params.Of.class, write);
             if (fed.isEmpty()) {
                 return AgentReply.refused(group + "." + name + " is there, but " + readScreen + "." + readField
                         + " was not made to read into it: BotMaker finds no such fact in the bot. Give add_fact again"
                         + " to finish it.");
             }
-            Readout into = feeding.into(fed.get());
-            Readout readout = fact.minutes() == null ? into : into.staleAfter(Duration.ofMinutes(fact.minutes()));
-            String field = readField;
-            Optional<String> unfed = ScreenEdits.rewrite(services, readScreen, s -> s.withReadout(field, readout));
+            Expr<Params.Of<Object, Object>> into = cast(fed.get());
+            Integer minutes = fact.minutes();
+            Optional<String> unfed = ScreenBook.edit(services, readScreen, ScreenEdits.inputOf(readScreen, readField,
+                    Readout.class, x -> {
+                        Expr<Readout> made = x.setOrRemove(Readout::into, into);
+                        return minutes == null ? made
+                                : made.setOrRemove(Readout::staleAfter, SetupExprs.plain(Duration.ofMinutes(minutes)));
+                    }));
             if (unfed.isPresent()) {
                 return AgentReply.refused(group + "." + name + " is there, but " + readScreen + "." + readField
                         + " was not made to read into it: " + unfed.get() + " Give add_fact again to finish it.");
@@ -718,9 +722,9 @@ final class MapEdits {
     private static AgentReply verdicts(SetVerdict set, ScreenGraph graph, StudioServices services) {
         List<Judged> inputs = set.inputs() == null ? List.of() : set.inputs();
         if (inputs.isEmpty()) return AgentReply.refused("Give the inputs to judge. Nothing was written.");
-        Map<String, Map<String, Verdict>> judged = new LinkedHashMap<>();
+        Map<String, Map<String, Verdicts.Read>> judged = new LinkedHashMap<>();
         // A group's part is judged once, on the group, for every screen showing it.
-        Map<PartKey.OfGroup, Input> parts = new LinkedHashMap<>();
+        Map<PartKey.OfGroup, Verdicts.Read> parts = new LinkedHashMap<>();
         for (Judged one : inputs) {
             String named = has(one.screen()) ? one.screen() : set.screen();
             Optional<String> screen = has(named) ? ScreenBook.find(graph, named) : Optional.empty();
@@ -739,23 +743,23 @@ final class MapEdits {
                         + " Nothing was written.");
             }
             if (part.get() instanceof PartKey.OfGroup of) {
-                Input judgedPart = on.input(of).orElseThrow().verdict(verdict.verdict());
-                Input before = parts.putIfAbsent(of, judgedPart);
-                if (before != null && !before.verdict().equals(judgedPart.verdict())) {
+                Verdicts.Read before = parts.putIfAbsent(of, verdict);
+                if (before != null && !before.verdict().equals(verdict.verdict())) {
                     return AgentReply.refused(of + " is judged twice, differently. Nothing was written.");
                 }
             } else {
-                judged.computeIfAbsent(screen.get(), s -> new LinkedHashMap<>()).put(part.get().field(),
-                        verdict.verdict());
+                judged.computeIfAbsent(screen.get(), s -> new LinkedHashMap<>()).put(part.get().field(), verdict);
             }
         }
-        Map<String, UnaryOperator<MapScreen>> changes = new LinkedHashMap<>();
-        judged.forEach((screen, fields) -> changes.put(screen, s -> {
-            MapScreen now = s;
-            for (Map.Entry<String, Verdict> f : fields.entrySet()) {
-                now = now.withInput(f.getKey(), now.inputs().get(f.getKey()).verdict(f.getValue()));
+        // Each judged field's own calls rewritten, a spent fact by the bot's method reference.
+        Map<String, Function<ScreenFields, Optional<String>>> changes = new LinkedHashMap<>();
+        judged.forEach((screen, fields) -> changes.put(screen, written -> {
+            for (Map.Entry<String, Verdicts.Read> f : fields.entrySet()) {
+                Optional<String> refused = ScreenEdits.inputOf(screen, f.getKey(), Input.class, f.getValue()::write)
+                        .apply(written);
+                if (refused.isPresent()) return refused;
             }
-            return now;
+            return Optional.empty();
         }));
         // Every write checked before any is sent: a refusal on this side would leave the others made.
         PluginValues values = services.pluginValues();
@@ -766,8 +770,10 @@ final class MapEdits {
         if (byHand.isPresent()) {
             return AgentReply.refused(byHand.get() + " written by hand: judge those in the Java. Nothing was written.");
         }
-        Optional<String> failed = ScreenEdits.rewriteAll(services, "Set verdicts", changes,
-                () -> GroupEdits.writeParts(services, values, parts));
+        Map<PartKey.OfGroup, UnaryOperator<Expr<Input>>> partWrites = new LinkedHashMap<>();
+        parts.forEach((key, read) -> partWrites.put(key, read::write));
+        Optional<String> failed = ScreenBook.editAll(services, "Set verdicts", changes,
+                () -> GroupEdits.writeParts(values, partWrites));
         if (failed.isPresent()) return AgentReply.refused(ScreenEdits.NOT_WRITTEN + failed.get());
         int count = judged.values().stream().mapToInt(Map::size).sum() + parts.size();
         int left = ScreenBook.read(services).untagged().size();
@@ -1023,7 +1029,9 @@ final class MapEdits {
         }
         Params.Of<?, ?> typesOf = parameter == null ? null
                 : SdkExprs.referred(context.services(), Params.Of.class, parameter).orElse(null);
-        if (parameter != null && typesOf == null) {
+        Expr<Params.Of> typesNamed = parameter == null ? null
+                : SdkExprs.reference(context.services(), Params.Of.class, parameter).orElse(null);
+        if (parameter != null && (typesOf == null || typesNamed == null)) {
             return AgentReply.refused("The bot has no parameter " + parameter + ": add it first. Nothing was written.");
         }
         boolean typesParameter = parameter != null
@@ -1102,7 +1110,7 @@ final class MapEdits {
             if (drags) now = dragged(services, now, edit, drop);
             if (typing != null) {
                 now = InputExprs.typing(now, typing, typing.text() == null ? null
-                        : SdkExprs.text(services, typing.text()));
+                        : SdkExprs.text(services, typing.text()), typesNamed);
             }
             return now;
         };
@@ -1497,5 +1505,11 @@ final class MapEdits {
 
     private static boolean has(String typed) {
         return typed != null && !typed.isBlank();
+    }
+
+    /** {@code fact} as {@code Readout.into} takes it. */
+    @SuppressWarnings("unchecked")
+    private static Expr<Params.Of<Object, Object>> cast(Expr<Params.Of> fact) {
+        return (Expr<Params.Of<Object, Object>>) (Expr<?>) fact;
     }
 }

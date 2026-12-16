@@ -28,9 +28,9 @@ import com.botmaker.sdk.api.screens.Strip;
 import com.botmaker.sdk.api.screens.Caption;
 import com.botmaker.sdk.api.screens.Finder;
 import com.botmaker.sdk.api.screens.TextField;
+import com.botmaker.sdk.plugin.pictures.InputExprs;
 import com.botmaker.sdk.api.screens.Traits;
 import com.botmaker.sdk.api.screens.Tree;
-import com.botmaker.sdk.api.screens.Verdict;
 import com.botmaker.sdk.api.screens.Way;
 import com.botmaker.sdk.api.text.Words;
 import com.botmaker.sdk.api.vision.ImageTemplate;
@@ -1497,15 +1497,16 @@ final class MapTools {
                 return AgentReply.refused(String.join(", ", after.stream().map(graph::shown).toList())
                         + " is reached from " + graph.shown(constant) + ": it stays.");
             }
-            Optional<String> failed = FxCall.call(() -> {
-                Optional<String> refused = ScreenBook.remove(services, constant);
+            // Its ways in noted first: one refused leaves the screen on the map, not gone with half its ways tried.
+            Optional<String> failed = FxCall.call(() -> ScreenBook.step(services, "Take " + graph.shown(constant)
+                    + " off the map", () -> {
                 for (BotConstants.InputName in : entrances) {
-                    if (refused.isPresent()) break;
-                    refused = ScreenEdits.rewrite(services, in.screen(), s -> s.input(in.field())
-                            .map(held -> s.withInput(in.field(), held.tried())).orElse(s));
+                    Optional<String> refused = ScreenBook.edit(services, in.screen(), ScreenEdits.inputOf(in.screen(),
+                            in.field(), Input.class, InputExprs::tried));
+                    if (refused.isPresent()) return refused;
                 }
-                return refused;
-            });
+                return ScreenBook.remove(services, constant);
+            }));
             if (failed.isPresent()) return unwritten(failed.get());
             ScreenShots.remove(services.resourcesDir(), graph.screens().get(constant));
             return AgentReply.text(graph.shown(constant) + " is off the map; " + String.join(", ", entrances.stream()
@@ -1554,18 +1555,27 @@ final class MapTools {
      * Gives each button of {@code constant} whose picture {@code verdicts} names that verdict, in one write of it; the
      * pictures with no button there are said in {@code missed}. Empty, or why the screen could not be written.
      */
-    static Optional<String> judgeAll(StudioServices services, String constant, Map<String, Verdict> verdicts,
+    static Optional<String> judgeAll(StudioServices services, String constant, Map<String, Verdicts.Read> verdicts,
                                      List<String> missed) {
         if (verdicts.isEmpty()) return Optional.empty();
-        return FxCall.call(() -> ScreenEdits.rewrite(services, constant, s -> {
-            MapScreen now = s;
-            for (Map.Entry<String, Verdict> one : verdicts.entrySet()) {
-                Optional<String> field = buttonOf(now, ScreenBook.picture(services, one.getKey()));
-                if (field.isEmpty()) missed.add(one.getKey());
-                else now = now.withInput(field.get(), now.inputs().get(field.get()).verdict(one.getValue()));
-            }
-            return now;
-        }));
+        return FxCall.call(() -> {
+            MapScreen on = ScreenBook.read(services).screens().get(constant);
+            if (on == null) return Optional.of("Screens." + constant + " is gone, so it is left as it is.");
+            // Each judged button's own calls rewritten, a spent fact by the bot's method reference.
+            return ScreenBook.edit(services, constant, written -> {
+                for (Map.Entry<String, Verdicts.Read> one : verdicts.entrySet()) {
+                    Optional<String> field = buttonOf(on, ScreenBook.picture(services, one.getKey()));
+                    if (field.isEmpty()) {
+                        missed.add(one.getKey());
+                        continue;
+                    }
+                    Optional<String> refused = ScreenEdits.inputOf(constant, field.get(), Input.class,
+                            one.getValue()::write).apply(written);
+                    if (refused.isPresent()) return refused;
+                }
+                return Optional.empty();
+            });
+        });
     }
 
     /** What {@link #noteAll} noted on {@code name}, said on a line of its own; empty when nothing was. */

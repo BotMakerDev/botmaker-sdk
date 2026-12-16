@@ -1078,8 +1078,10 @@ class SdkAssistTest {
                 "a screen's pictures are grouped by the map, never tagged");
 
         // What try_input writes when an input opens a screen: a screen below, reached from Home, owing its marker.
-        put("HOME", screen("HOME").withInput("home", Button.of(screen("HOME").firstMarker())));
-        put("ENGINEER", MapScreen.of(Setup.named("Engineer").from(BotConstants.input("HOME", "home"))));
+        host.set("screen_map").put("HOME.home", ObjectRow.row(Object.class, "")
+                .withExpr(ObjectRow.read(Input.class, "Button.of(Pictures." + screen("HOME").firstMarker().id()
+                        .toUpperCase(Locale.ROOT) + ").marking()")));
+        putJava("ENGINEER", "Setup.named(\"Engineer\").from(Screens.HOME.home)", Map.of());
         AgentReply gated = tryOne("screen", "Home", "picture", "gold", "desktop", true, "settleMs", 0);
         assertTrue(gated.isRefused() && text(gated).startsWith("Engineer still owes its marker"), text(gated));
         // Home's shot is this very frame, coin and all: Engineer's marker would show on it, and be put back.
@@ -1785,10 +1787,10 @@ class SdkAssistTest {
         run("edit_map", "action", "set_setup", "screen", "Title", "role", "ready");
         assertTrue(screen("TITLE").setup().isReady(), "the tool takes it as edit_map's set_setup, by role");
 
-        put("HOME", MapFixtures.screen(Setup.named("Home").ready()));
-        put("OFFER", MapFixtures.screen(Setup.named("Offer").popup().ready()));
-        assertTrue(ScreenEdits.setSetup(host, "DOWNLOAD", MapEdits.SetupRole.READY)
-                .contains("Title, Home, Offer are no ready screen"), "every hand-written mark goes");
+        putJava("HOME", "Setup.named(\"Home\").ready()", Map.of());
+        putJava("OFFER", "Setup.named(\"Offer\").popup().ready()", Map.of());
+        String moved = ScreenEdits.setSetup(host, "DOWNLOAD", MapEdits.SetupRole.READY);
+        assertTrue(moved.contains("Title, Home, Offer are no ready screen"), "every hand-written mark goes: " + moved);
         assertFalse(screen("HOME").setup().isReady());
         assertFalse(screen("OFFER").setup().isReady());
     }
@@ -2611,13 +2613,20 @@ class SdkAssistTest {
 
     /** Writes {@code screen} into the bot's Screens as {@code constant}: its class's setup, then each field. */
     private void put(String constant, MapScreen screen) {
-        host.set("screen_map").put(constant, ObjectRow.row(Object.class, "").withValue(screen.setup()));
-        screen.inputs().forEach((field, input) -> host.set("screen_map").put(constant + "." + field,
-                ObjectRow.row(Object.class, "").withValue(input)));
-        screen.readouts().forEach((field, readout) -> host.set("screen_map").put(constant + "." + field,
-                ObjectRow.row(Object.class, "").withValue(readout)));
-        screen.marks().forEach((field, mark) -> host.set("screen_map").put(constant + "." + field,
-                ObjectRow.row(Object.class, "").withValue(mark)));
+        seed(constant, screen.setup());
+        screen.inputs().forEach((field, input) -> seed(constant + "." + field, input));
+        screen.readouts().forEach((field, readout) -> seed(constant + "." + field, readout));
+        screen.marks().forEach((field, mark) -> seed(constant + "." + field, mark));
+    }
+
+    /**
+     * {@code value} seeded at {@code key}: a row already holding it keeps its Java, as a bot's file would, so a screen
+     * read and put back with one field changed still has the rest as written.
+     */
+    private void seed(String key, Object value) {
+        ObjectRow had = host.set("screen_map").get(key);
+        if (had != null && value.equals(had.value())) return;
+        host.set("screen_map").put(key, ObjectRow.row(Object.class, "").withValue(value));
     }
 
     @Test
