@@ -4,6 +4,7 @@
 package com.botmaker.sdk.plugin.pictures;
 
 import com.botmaker.plugin.api.value.Expr;
+import com.botmaker.plugin.api.value.Ref;
 import com.botmaker.sdk.api.geometry.Point;
 import com.botmaker.sdk.api.screens.Button;
 import com.botmaker.sdk.api.screens.ButtonState;
@@ -132,14 +133,23 @@ public record MapShape(Map<String, ScreenShape> screens, Map<String, GroupShape>
             ways = List.copyOf(ways);
         }
 
-        /** Whether its setup calls {@code popup()}. */
+        /**
+         * Whether it is a popup: {@code popup()} the last of the calls that change a screen's kind, as {@code Setup}
+         * applies them ({@code notStart()} leaves a popup one).
+         */
         public boolean popup() {
-            return setup.map(s -> s.has(Setup::popup)).orElse(false);
+            return kindIs(SetupExprs.POPUP, List.of(SetupExprs.POPUP, SetupExprs.NOT_POPUP, SetupExprs.START,
+                    SetupExprs.TAB, SetupExprs.NOT_TAB, SetupExprs.PANEL_OF));
         }
 
-        /** Whether its setup calls {@code start()}: the screen the game opens on. */
+        /** Whether it is the screen the game opens on: {@code start()} the last of the calls that change its kind. */
         public boolean start() {
-            return setup.map(s -> s.has(Setup::start)).orElse(false);
+            return kindIs(SetupExprs.START, List.of(SetupExprs.START, SetupExprs.NOT_START, SetupExprs.POPUP,
+                    SetupExprs.TAB, SetupExprs.NOT_TAB, SetupExprs.PANEL_OF));
+        }
+
+        private boolean kindIs(Ref kind, List<Ref> changes) {
+            return setup.flatMap(s -> s.last(changes)).filter(kind::equals).isPresent();
         }
 
         /**
@@ -157,9 +167,10 @@ public record MapShape(Map<String, ScreenShape> screens, Map<String, GroupShape>
             return setup.map(s -> s.has(Setup::allCut)).orElse(false);
         }
 
-        /** Whether its setup calls {@code tab()}. */
+        /** Whether it is a tab: {@code tab()} written after any {@code notTab()}, {@code popup()} or {@code start()}. */
         public boolean tab() {
-            return setup.map(s -> s.has(Setup::tab)).orElse(false);
+            return kindIs(SetupExprs.TAB, List.of(SetupExprs.TAB, SetupExprs.NOT_TAB, SetupExprs.POPUP,
+                    SetupExprs.START));
         }
 
         /**

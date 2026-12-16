@@ -19,6 +19,9 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- A screen whose `back(…)` names an input the map no longer has still counts as having a way back in a run, as it
+  did before 2026-12-16 and as the Screens window says; and the Screens window reads a kind written over another
+  (`.popup().start()`, `.popup().notPopup()`) as a run does, the last call winning.
 - `Scrolling.holding` and `TextButton.of(Caption)` are carried over by their own bodies, not by a rule of the SDK's
   (2026-12-16): an upgrade still rewrites your uses, and needs a Studio of this release or newer to do it.
 - The assistant's map edits write the part they change as the bot's Java: a fact's readout names its parameter

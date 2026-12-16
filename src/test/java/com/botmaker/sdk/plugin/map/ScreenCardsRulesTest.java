@@ -123,6 +123,33 @@ class ScreenCardsRulesTest {
     }
 
     @Test
+    void aKindWrittenOverAnotherReadsAsTheRunAppliesIt() {
+        Map<String, MapScreen> screens = new LinkedHashMap<>(evaluated().screens());
+        Map<String, String> written = written();
+        screens.put("OPENING", screen(marks("opening"), Setup.named("Opening").popup().start()));
+        written.put("OPENING", "Setup.named(\"Opening\").popup().start()");
+        written.put("OPENING.mark_opening", "Mark.of(Pictures.OPENING)");
+        screens.put("BACK", screen(marks("back_page"), Setup.named("Back").from(ref("HOME", "gold")).popup()
+                .notPopup().notStart()));
+        written.put("BACK", "Setup.named(\"Back\").from(Screens.HOME.gold).popup().notPopup().notStart()");
+        written.put("BACK.mark_back_page", "Mark.of(Pictures.BACK_PAGE)");
+        assertEquals(said(ScreenGraph.of(screens).laws().map()), said(rules(written).laws().map()));
+    }
+
+    @Test
+    void aBackNamingNoInputOfTheMapIsAWayBackForBoth() {
+        Map<String, MapScreen> screens = new LinkedHashMap<>(evaluated().screens());
+        Map<String, String> written = written();
+        screens.put("LOST", screen(Setup.named("Lost").from(ref("HOME", "event")).back(ref("GONE", "close"))));
+        written.put("LOST", "Setup.named(\"Lost\").from(Screens.HOME.event).back(Screens.GONE.close)");
+        ScreenGraph graph = ScreenGraph.of(screens);
+        MapRules rules = rules(written);
+        assertEquals(said(graph.laws().map()), said(rules.laws().map()));
+        assertEquals(rules.noneCut("LOST"), graph.laws().noneCut("LOST"));
+        assertTrue(!graph.laws().noneCut("LOST"), "a screen with a way back is cut");
+    }
+
+    @Test
     void bothWaysGiveEqualCards() {
         assertEquals(ScreenCards.cards(evaluated(), STAGES), ScreenCards.cards(rules(written()), STAGES));
     }

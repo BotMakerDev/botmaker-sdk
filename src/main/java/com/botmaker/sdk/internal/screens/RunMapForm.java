@@ -15,7 +15,6 @@ import com.botmaker.sdk.api.screens.TextField;
 import com.botmaker.sdk.api.screens.Tree;
 import com.botmaker.sdk.api.screens.Verdict;
 import com.botmaker.sdk.api.screens.Way;
-import com.botmaker.sdk.internal.bot.BotConstants;
 import com.botmaker.sdk.internal.screens.MapForm.GroupForm;
 import com.botmaker.sdk.internal.screens.MapForm.Kind;
 import com.botmaker.sdk.internal.screens.MapForm.PartForm;
@@ -61,8 +60,8 @@ final class RunMapForm {
         List<WayForm<Way>> ways = s.ways().stream().map(way -> way(graph, way)).toList();
         Input back = s.back();
         Optional<InputAt> named = at(graph, constant, back);
-        Optional<Input> inPlace = back != null && named.isEmpty() && BotConstants.inputName(back) == null
-                ? Optional.of(back) : Optional.empty();
+        // A back no input of the map names is held as written, as the editor holds it: it is a way back all the same.
+        Optional<Input> inPlace = back != null && named.isEmpty() ? Optional.of(back) : Optional.empty();
         return new ScreenForm<>(constant, s.isPopup(), s.isStart(), s.isTab(), s.setup().isAllCut(), parts,
                 s.groupConstants(), ways, s.from() != null, named, inPlace,
                 graph.constantOf(s.setup().backTo()), graph.constantOf(s.setup().panelOf()),
