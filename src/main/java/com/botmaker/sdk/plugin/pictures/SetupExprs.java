@@ -17,6 +17,7 @@ import com.botmaker.sdk.api.screens.Look;
 import com.botmaker.sdk.api.screens.Mark;
 import com.botmaker.sdk.api.screens.NeedsYou;
 import com.botmaker.sdk.api.screens.Pick;
+import com.botmaker.sdk.api.screens.Reached;
 import com.botmaker.sdk.api.screens.Resend;
 import com.botmaker.sdk.api.screens.Screen;
 import com.botmaker.sdk.api.screens.ScreenVariant;
@@ -99,6 +100,9 @@ public final class SetupExprs {
 
     public static final Ref.Of2<ScreenVariant, BooleanSupplier, ScreenVariant> VARIANT_WHEN = ScreenVariant::when;
     public static final Ref.Of1<ScreenVariant, ScreenVariant> STANDALONE = ScreenVariant::standalone;
+    static final Ref.Of2<Setup, Reached, Setup> REACHED = Setup::reached;
+    static final Ref.Of1<String, ScreenVariant> LOOK_NAMED = ScreenVariant::named;
+    static final Ref.Of2<ScreenVariant, String, ScreenVariant> LOOK_SHOT = ScreenVariant::shot;
 
     /** What sets a screen's kind: a popup, the start screen, a panel or a tab, or none of them. */
     private static final List<Ref> KINDS = List.of(POPUP, NOT_POPUP, START, NOT_START, TAB, NOT_TAB, PANEL_OF);

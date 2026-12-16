@@ -4,7 +4,10 @@
 package com.botmaker.sdk.plugin.map;
 
 import com.botmaker.bot.params.Params;
+import com.botmaker.plugin.api.value.Expr;
+import com.botmaker.plugin.api.value.Ref;
 import com.botmaker.sdk.api.geometry.Point;
+import com.botmaker.sdk.api.input.Key;
 import com.botmaker.sdk.api.geometry.Rect;
 import com.botmaker.sdk.api.screens.Button;
 import com.botmaker.sdk.api.screens.ButtonState;
@@ -24,6 +27,14 @@ import com.botmaker.sdk.internal.bot.BotConstants.InputName;
 import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.PartKey;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
+import com.botmaker.sdk.plugin.pictures.ConditionWords;
+import com.botmaker.sdk.plugin.pictures.MapRules;
+import com.botmaker.sdk.plugin.pictures.MapShape;
+import com.botmaker.sdk.plugin.pictures.MapShape.InputAt;
+import com.botmaker.sdk.plugin.pictures.MapShape.ScreenShape;
+import com.botmaker.sdk.plugin.pictures.MapShape.WayIn;
+import com.botmaker.sdk.plugin.pictures.SdkExprs;
+import com.botmaker.sdk.plugin.pictures.SetupExprs;
 import com.botmaker.sdk.plugin.types.ScreenTypes;
 
 import java.util.ArrayList;
@@ -115,7 +126,7 @@ final class ScreenCards {
      * One edge: {@code via}, the field {@code field} of {@code from}, reaches {@code to}. The entrance (the screen's
      * {@code from}) is solid and places the cards; another way in and a way back are dashed.
      */
-    record Link(String from, String to, String field, Input via, boolean entrance, boolean back, String when,
+    record Link(String from, String to, String field, Via via, boolean entrance, boolean back, String when,
                 String look) {
 
         /** How the link's input reads; a way back with none of its own reads as the default one. */
@@ -125,6 +136,32 @@ final class ScreenCards {
             return via == null ? "the default way back (the usual close button)" : via.label();
         }
     }
+
+    /**
+     * The input a link goes through, as its arrow shows it: how it reads ({@code key ESCAPE}, {@code market}) and the
+     * picture it acts on, null for a key.
+     */
+    record Via(String label, String picture) {
+
+        static Via of(Input input) {
+            return input == null ? null : new Via(input.label(), ScreenCards.picture(input));
+        }
+
+        /** {@code part} as written: its first picture's id, else what it is ({@code key ESCAPE}); null for none. */
+        static Via of(Optional<Expr<?>> part) {
+            if (part.isEmpty()) return null;
+            Expr<?> written = part.get();
+            Optional<String> picture = MapShape.pictures(written).stream().findFirst().flatMap(p -> MapShape.id(p));
+            // A key's words from its key alone, a plain value: the input itself is never evaluated.
+            Optional<Key> key = written.is(Hotkey.class)
+                    ? written.as(Hotkey.class).arg(HOTKEY_OF).flatMap(k -> SdkExprs.value(k.as(Key.class)))
+                    : Optional.empty();
+            String label = picture.or(() -> key.map(k -> Hotkey.of(k).label())).or(written::label).orElse("?");
+            return new Via(label, picture.orElse(null));
+        }
+    }
+
+    private static final Ref.Of1<Key, Hotkey> HOTKEY_OF = Hotkey::of;
 
     /** One of a card's pills: its words and its style class ({@code screen-pill-untried}). */
     record Pill(String text, String style) {}
@@ -221,31 +258,59 @@ final class ScreenCards {
         int tried = (int) fields.stream().filter(f -> graph.tried(constant, f)).count();
         // What the run reads too: the inputs left (untried or failed), and done (all cut, none left).
         int left = graph.left(constant).size();
-        int unseen = graph.unseen(constant).size();
-        State state;
-        String said;
-        if (!screen.hasMarker()) {
-            state = State.OWES;
-            said = "owes its marker";
-        } else if (graph.noneCut(constant)) {
-            state = State.OWES;
-            said = "nothing cut";
-        } else if (left > 0) {
-            state = State.UNTRIED;
-            said = left + " left";
-        } else if (!graph.done(constant)) {
-            state = State.UNTRIED;
-            said = "not all cut";
-        } else {
-            state = State.FINISHED;
-            said = unseen > 0 ? "✓ done, " + unseen + " not seen" : "✓ done";
-        }
-        String shape = state == State.FINISHED
+        Standing standing = Standing.of(screen.hasMarker(), () -> graph.noneCut(constant), left,
+                () -> graph.done(constant), graph.unseen(constant).size());
+        String shape = standing.state() == State.FINISHED
                 ? graph.shape(constant).map(s -> s.name().toLowerCase(Locale.ROOT)).orElse("") : "";
-        return new Card(constant, graph.shown(constant), screen.firstMarkerId(), state,
-                said, shape, screen.isPopup(), screen.isStart(), graph.panelOf(constant).map(graph::shown).orElse(null),
-                graph.presence(constant), tried, fields.size(),
+        return new Card(constant, graph.shown(constant), screen.firstMarkerId(), standing.state(),
+                standing.said(), shape, screen.isPopup(), screen.isStart(),
+                graph.panelOf(constant).map(graph::shown).orElse(null), graph.presence(constant), tried, fields.size(),
                 stage == null ? "" : stage, screen.at(), shots(screen));
+    }
+
+    /** Every screen's card off the bot's Java as written, in the order the bot declares them; {@code stages} by constant. */
+    static List<Card> cards(MapRules rules, Map<String, String> stages) {
+        List<Card> cards = new ArrayList<>();
+        for (String constant : rules.map().screens().keySet()) {
+            cards.add(card(rules, constant, stages.getOrDefault(constant, "")));
+        }
+        return cards;
+    }
+
+    /** {@code constant}'s card off the bot's Java as written: nothing in it evaluated but plain values. */
+    static Card card(MapRules rules, String constant, String stage) {
+        ScreenShape screen = rules.map().screen(constant).orElseThrow();
+        List<String> fields = rules.fields(constant);
+        int tried = (int) fields.stream().filter(f -> rules.tried(constant, PartKey.own(f))).count();
+        Optional<String> marker = rules.map().markerId(constant);
+        Standing standing = Standing.of(marker.isPresent(), () -> rules.noneCut(constant),
+                rules.left(constant).size(), () -> rules.done(constant), rules.unseen(constant).size());
+        String shape = standing.state() == State.FINISHED
+                ? rules.shape(constant).map(s -> s.name().toLowerCase(Locale.ROOT)).orElse("") : "";
+        Map<String, String> shots = new HashMap<>();
+        screen.shot().ifPresent(shot -> shots.put("", shot));
+        for (MapShape.ScreenLook look : screen.looks()) look.shot().ifPresent(shot -> shots.put(look.name(), shot));
+        return new Card(constant, screen.shown(), marker.orElse(null), standing.state(), standing.said(), shape,
+                screen.popup(), screen.start(), rules.panelOf(constant).map(c -> shown(rules, c)).orElse(null),
+                rules.presence(constant), tried, fields.size(), stage == null ? "" : stage, screen.at().orElse(null),
+                shots);
+    }
+
+    /** The name the game shows {@code constant} by; the constant for one the map lacks. */
+    private static String shown(MapRules rules, String constant) {
+        return rules.map().screen(constant).map(ScreenShape::shown).orElse(constant);
+    }
+
+    /** How far Discovery got with a screen, its card's colour and words, as the run reads it too. */
+    private record Standing(State state, String said) {
+
+        static Standing of(boolean marked, BooleanSupplier noneCut, int left, BooleanSupplier done, int unseen) {
+            if (!marked) return new Standing(State.OWES, "owes its marker");
+            if (noneCut.getAsBoolean()) return new Standing(State.OWES, "nothing cut");
+            if (left > 0) return new Standing(State.UNTRIED, left + " left");
+            if (!done.getAsBoolean()) return new Standing(State.UNTRIED, "not all cut");
+            return new Standing(State.FINISHED, unseen > 0 ? "✓ done, " + unseen + " not seen" : "✓ done");
+        }
     }
 
     /** The shots {@code screen}'s Java names, by look, its own under {@code ""}. */
@@ -288,9 +353,29 @@ final class ScreenCards {
             boolean entrance = (own || !edge.back() && field.isPresent()
                     && tree.filter(n -> n.screen().equals(edge.from()) && n.field().equals(field.get())).isPresent())
                     && entered.add(edge.to());
-            links.add(new Link(edge.from(), edge.to(), field.orElse(null), edge.via(), entrance, edge.back(),
+            links.add(new Link(edge.from(), edge.to(), field.orElse(null), Via.of(edge.via()), entrance, edge.back(),
                     edge.when() == null ? "" : ScreenTypes.sourceOf(edge.when()),
                     edge.state() == null ? "" : edge.state().displayName().toLowerCase(Locale.ROOT)));
+        }
+        return links;
+    }
+
+    /** Every edge off the bot's Java as written, each entrance marked; a condition reads as written, never asked. */
+    static List<Link> links(MapRules rules) {
+        List<Link> links = new ArrayList<>();
+        Set<String> entered = new HashSet<>();
+        for (MapRules.Edge edge : rules.edges()) {
+            Optional<InputAt> tree = rules.map().screen(edge.to()).flatMap(ScreenShape::from).flatMap(WayIn::via);
+            // A screen that follows another on its own is entered by that edge, which has no input.
+            boolean own = edge.onItsOwn() && rules.followsOnItsOwn(edge.to())
+                    && rules.parent(edge.to()).filter(edge.from()::equals).isPresent();
+            Optional<String> field = edge.field();
+            boolean entrance = (own || !edge.back() && field.isPresent() && tree.filter(at -> at.screen()
+                    .equals(Optional.of(edge.from())) && at.part().equals(PartKey.own(field.get()))).isPresent())
+                    && entered.add(edge.to());
+            links.add(new Link(edge.from(), edge.to(), field.orElse(null), Via.of(edge.via()), entrance, edge.back(),
+                    ConditionWords.of(edge.when()), edge.way().flatMap(WayIn::looks)
+                    .map(state -> state.displayName().toLowerCase(Locale.ROOT)).orElse("")));
         }
         return links;
     }
@@ -298,6 +383,37 @@ final class ScreenCards {
     /** The screen the map's tree starts at: the first that is no popup and is made known from none. */
     static Optional<String> root(ScreenGraph graph) {
         return graph.root();
+    }
+
+    /** {@link #path} off the bot's Java as written. */
+    static List<String> path(MapRules rules, String constant) {
+        List<String> names = new ArrayList<>();
+        Set<String> seen = new HashSet<>();
+        for (String at = constant; at != null && seen.add(at); at = rules.parent(at).orElse(null)) {
+            names.addFirst(shown(rules, at));
+        }
+        return names;
+    }
+
+    /** {@link #terms} off the bot's Java as written. */
+    static List<String> terms(MapRules rules, String constant) {
+        List<String> terms = new ArrayList<>(List.of(shown(rules, constant), constant));
+        Optional<ScreenShape> screen = rules.map().screen(constant);
+        if (screen.isEmpty()) return terms;
+        List<String> fields = rules.fields(constant);
+        for (String field : fields) terms.add("input " + field);
+        for (String field : fields) {
+            Expr<?> part = screen.get().own().get(field);
+            List<Expr<ImageTemplate>> pictures = List.of();
+            if (part.is(Button.class)) {
+                pictures = part.as(Button.class).arg(SetupExprs.BUTTON_OF).stream()
+                        .map(p -> p.as(ImageTemplate.class)).toList();
+            }
+            else if (part.is(com.botmaker.sdk.api.screens.Strip.class)) pictures = MapShape.pictures(part);
+            for (Expr<ImageTemplate> picture : pictures) MapShape.id(picture).ifPresent(id -> terms.add("picture " + id));
+        }
+        screen.get().notes().filter(notes -> !notes.isBlank()).ifPresent(notes -> terms.add("notes " + notes.strip()));
+        return terms;
     }
 
     /** The names on the way from the first screen to {@code constant}, both included; just it for a popup. */

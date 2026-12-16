@@ -23,6 +23,7 @@ import com.botmaker.sdk.internal.bot.SdkValues;
 import com.botmaker.sdk.internal.screens.MapGroup;
 import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
+import com.botmaker.sdk.internal.vision.TemplateNames;
 import com.botmaker.shared.Diag;
 
 import java.io.IOException;
@@ -306,6 +307,17 @@ public final class ScreenMapRead {
         } catch (RuntimeException unreadable) {
             return ScreenGraph.of(Map.of());
         }
+    }
+
+    /**
+     * The card rules over {@link #shape}: a screen with no way back of its own leaves by the game's usual close button
+     * when the bot's {@code Pictures} names one ({@value ScreenGraph#CLOSE}), as a run's map says.
+     */
+    public static MapRules rules(StudioServices services) {
+        PluginValues values = services == null ? null : services.pluginValues();
+        String close = TemplateNames.constantFor(ScreenGraph.CLOSE);
+        return MapRules.of(shape(services), values != null && values.members(SdkValues.PICTURES).stream()
+                .anyMatch(member -> member.name().equals(close)));
     }
 
     /** {@link #written}, or no screens when the class will not read: what a view that must draw anyway shows. */

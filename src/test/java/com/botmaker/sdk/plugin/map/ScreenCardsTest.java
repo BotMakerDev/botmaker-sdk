@@ -241,15 +241,6 @@ class ScreenCardsTest {
         assertEquals(List.of(anchor), ScreenCanvas.pressed(click("title"), anchor));
     }
 
-    @Test
-    void theConstantViewFindsItsScreenOnlyOnAMapThatRead() {
-        Setup campaign = map().screens().get("CAMPAIGN").setup();
-        assertEquals(Optional.of("CAMPAIGN"), ScreenConstantView.constantOf(map(), Optional.of(campaign)));
-        assertEquals(Optional.empty(), ScreenConstantView.constantOf(ScreenGraph.of(Map.of()),
-                Optional.of(campaign)), "a map that did not read: the slot draws as written");
-        assertEquals(Optional.empty(), ScreenConstantView.constantOf(map(), Optional.empty()));
-    }
-
     /** A card opened stays open for that project's screen only, until it is shut. */
     @Test
     void aCardOpenedStaysOpenForItsProjectAndScreenOnly() {

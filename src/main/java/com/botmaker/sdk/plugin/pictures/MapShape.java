@@ -4,9 +4,13 @@
 package com.botmaker.sdk.plugin.pictures;
 
 import com.botmaker.plugin.api.value.Expr;
+import com.botmaker.sdk.api.geometry.Point;
 import com.botmaker.sdk.api.screens.Button;
+import com.botmaker.sdk.api.screens.ButtonState;
 import com.botmaker.sdk.api.screens.GroupSetup;
 import com.botmaker.sdk.api.screens.Mark;
+import com.botmaker.sdk.api.screens.Reached;
+import com.botmaker.sdk.api.screens.ScreenVariant;
 import com.botmaker.sdk.api.screens.Setup;
 import com.botmaker.sdk.api.screens.Way;
 import com.botmaker.sdk.api.vision.ImageTemplate;
@@ -114,6 +118,11 @@ public record MapShape(Map<String, ScreenShape> screens, Map<String, GroupShape>
         public Optional<Expr<BooleanSupplier>> when() {
             return written.arg(SetupExprs.WAY_WHEN);
         }
+
+        /** The look its button must have, {@code .whenLooks(ButtonState.BADGE)}; empty for any. */
+        public Optional<ButtonState> looks() {
+            return written.arg(SetupExprs.WAY_LOOKS).flatMap(SdkExprs::value);
+        }
     }
 
     /**
@@ -185,6 +194,27 @@ public record MapShape(Map<String, ScreenShape> screens, Map<String, GroupShape>
             return setup.flatMap(s -> s.arg(SetupExprs.SHOT)).flatMap(MapShape::text);
         }
 
+        /** Where its card was moved to, {@code .at(new Point(…))}; empty for where the layout puts it. */
+        public Optional<Point> at() {
+            return setup.flatMap(s -> s.arg(SetupExprs.AT)).flatMap(SdkExprs::value);
+        }
+
+        /** Its looks as written, {@code .variants(List.of(ScreenVariant.named("Halloween")…))}, in order. */
+        public List<ScreenLook> looks() {
+            return setup.flatMap(s -> s.arg(SetupExprs.VARIANTS)).map(Expr::elements).orElse(List.of()).stream()
+                    .map(look -> new ScreenLook(look.as(ScreenVariant.class))).toList();
+        }
+
+        /** How far automating it got, {@code .reached(Reached.SURVEYED)}; empty for nothing yet. */
+        public Optional<Reached> reached() {
+            return setup.flatMap(s -> s.arg(SetupExprs.REACHED)).flatMap(SdkExprs::value);
+        }
+
+        /** Its notes, {@code .notes("…")}; empty when it has none. */
+        public Optional<String> notes() {
+            return setup.flatMap(s -> s.arg(SetupExprs.NOTES)).flatMap(MapShape::text);
+        }
+
         /** Whether its setup calls {@code ready()}: the screen a freshly installed game is walked to. */
         public boolean ready() {
             return setup.map(s -> s.has(Setup::ready)).orElse(false);
@@ -222,6 +252,25 @@ public record MapShape(Map<String, ScreenShape> screens, Map<String, GroupShape>
                 for (Expr<ImageTemplate> picture : MapShape.pictures(part)) id(picture).ifPresent(ids::add);
             }
             return List.copyOf(ids);
+        }
+    }
+
+    /** One look of a screen as written, {@code ScreenVariant.named("Halloween").shot(…)}. */
+    public record ScreenLook(Expr<ScreenVariant> written) {
+
+        /** Its name, {@code Halloween}; {@code ""} when it is no text of its own. */
+        public String name() {
+            return written.arg(SetupExprs.LOOK_NAMED).flatMap(MapShape::text).orElse("");
+        }
+
+        /** Its shot's path under the bot's resources; empty when it names none. */
+        public Optional<String> shot() {
+            return written.arg(SetupExprs.LOOK_SHOT).flatMap(MapShape::text);
+        }
+
+        /** The condition it shows only while, as written; empty for none. */
+        public Optional<Expr<BooleanSupplier>> when() {
+            return written.arg(SetupExprs.VARIANT_WHEN);
         }
     }
 

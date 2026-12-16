@@ -20,6 +20,7 @@ import com.botmaker.sdk.internal.input.Hands;
 import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.Markers;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
+import com.botmaker.sdk.plugin.pictures.MapShape;
 import com.botmaker.session.PrivateSession;
 import com.botmaker.shared.emulator.tree.UiTree;
 
@@ -50,6 +51,14 @@ public final class ScreenDesk {
         graph.screens().forEach((constant, screen) -> {
             if (screen.reached() != null) stages.put(constant, screen.reached().name().toLowerCase(Locale.ROOT));
         });
+        return stages;
+    }
+
+    /** {@link #stages} off the bot's Java as written: each screen's {@code .reached(…)}. */
+    public static Map<String, String> stages(MapShape map) {
+        Map<String, String> stages = new LinkedHashMap<>();
+        map.screens().forEach((constant, screen) -> screen.reached()
+                .ifPresent(reached -> stages.put(constant, reached.name().toLowerCase(Locale.ROOT))));
         return stages;
     }
 

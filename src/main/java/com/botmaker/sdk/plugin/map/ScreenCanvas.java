@@ -1444,10 +1444,10 @@ final class ScreenCanvas {
      * the look its button must have and the method a way is open only while.
      */
     private Node chip(Link link) {
-        Input via = link.via();
+        ScreenCards.Via via = link.via();
         HBox chip = new HBox(4);
         if (link.entrance() && via != null) {
-            String picture = ScreenCards.picture(via);
+            String picture = via.picture();
             chip.getChildren().add(picture != null ? thumb(picture, EDGE_THUMB, "screen-edge-thumb")
                     : new Label(via.label()));
         }

@@ -40,6 +40,10 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 - A run's box goes as soon as the game stops showing what it boxed, in a recorded video, in Explore and over the game.
   It stayed until the run knew the next screen, and hung over that screen for seconds. A page that only dims or greys
   keeps its boxes.
+- A screen's line in `Screens.java` reads the bot's Java as written: it finds its screen by its setup as written, so
+  two screens whose setups come out equal stay apart, and a screen reached by a way open only while a method of the
+  bot (`.when(Bot::eventOn)`) shows its card where it drew the bare slot. Its way back, looks and notes come off the
+  Java too; its inputs still come off the evaluated map.
 
 ### Added
 

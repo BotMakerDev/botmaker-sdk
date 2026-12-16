@@ -5,19 +5,21 @@ package com.botmaker.sdk.plugin.map;
 
 import com.botmaker.plugin.api.StudioServices;
 import com.botmaker.plugin.api.slot.ValueContext;
+import com.botmaker.plugin.api.value.Expr;
 import com.botmaker.plugin.toolkit.Slots;
-import com.botmaker.sdk.api.screens.ScreenVariant;
 import com.botmaker.sdk.api.screens.Setup;
 import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
 import com.botmaker.sdk.plugin.assist.ScreenDesk;
-import com.botmaker.sdk.plugin.assist.ScreenShots;
 import com.botmaker.sdk.plugin.map.ScreenCards.Card;
 import com.botmaker.sdk.plugin.map.ScreenCards.Row;
+import com.botmaker.sdk.plugin.pictures.ConditionWords;
 import com.botmaker.sdk.plugin.pictures.FrameViews;
+import com.botmaker.sdk.plugin.pictures.MapRules;
+import com.botmaker.sdk.plugin.pictures.MapShape;
+import com.botmaker.sdk.plugin.pictures.MapShape.ScreenShape;
 import com.botmaker.sdk.plugin.pictures.ScreenMapRead;
 import com.botmaker.sdk.plugin.pictures.TemplateLibrary;
-import com.botmaker.sdk.plugin.types.ScreenTypes;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
@@ -32,7 +34,7 @@ import javafx.scene.layout.VBox;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Map;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -52,7 +54,7 @@ public final class ScreenConstantView {
 
     /** Whether {@code ctx} is a {@code Screens} class's setup, the value its {@code setup()} returns. */
     public static boolean isScreenConstant(ValueContext ctx) {
-        return ctx.type().is(Setup.class) && constantOf(read(ctx), ctx.value(Setup.class)).isPresent();
+        return ctx.type().is(Setup.class) && constantOf(rules(ctx).map(), written(ctx)).isPresent();
     }
 
     /**
@@ -62,11 +64,11 @@ public final class ScreenConstantView {
     public static Node node(ValueContext ctx) {
         StudioServices services = ctx.services();
         // The map read once, and safely: a map being written draws the slot as written, never a broken editor.
-        ScreenGraph graph = read(ctx);
-        Optional<String> found = constantOf(graph, ctx.value(Setup.class));
+        MapRules rules = rules(ctx);
+        Optional<String> found = constantOf(rules.map(), written(ctx));
         if (found.isEmpty()) return new Label(Slots.raw(ctx));
         String constant = found.get();
-        Card card = ScreenCards.card(graph, constant, ScreenDesk.stages(graph).getOrDefault(constant, ""));
+        Card card = ScreenCards.card(rules, constant, ScreenDesk.stages(rules.map()).getOrDefault(constant, ""));
         String key = key(services.projectDir(), constant);
 
         Label name = new Label(card.name());
@@ -93,7 +95,7 @@ public final class ScreenConstantView {
         Runnable show = () -> {
             boolean shown = isOpen(key);
             toggle.setText(shown ? "▾" : "▸");
-            if (shown && body[0] == null) body[0] = body(services, graph, constant);
+            if (shown && body[0] == null) body[0] = body(services, rules, read(ctx), constant);
             if (shown && !box.getChildren().contains(body[0])) box.getChildren().add(body[0]);
             if (!shown && body[0] != null) box.getChildren().remove(body[0]);
         };
@@ -107,22 +109,24 @@ public final class ScreenConstantView {
     }
 
     /** What the line opens onto: the shot, the way back, the looks, each input, the debts and the notes. */
-    private static VBox body(StudioServices services, ScreenGraph graph, String constant) {
+    private static VBox body(StudioServices services, MapRules rules, ScreenGraph graph, String constant) {
+        ScreenShape written = rules.map().screen(constant).orElseThrow();
+        // Rows and debts still come off the evaluated map (plan 2026-12-14, part 2b-ii): none when it lacks the screen.
         MapScreen screen = graph.screens().get(constant);
         VBox box = new VBox(6);
         box.setPadding(new Insets(0, 0, 4, 20));
-        shot(services.resourcesDir(), graph, constant).ifPresent(box.getChildren()::add);
-        graph.backOf(constant).filter(back -> back.via() != null)
+        shot(services.resourcesDir(), ScreenCards.card(rules, constant, "")).ifPresent(box.getChildren()::add);
+        Optional.ofNullable(ScreenCards.Via.of(rules.wayOut(constant)))
                 .ifPresent(back -> box.getChildren().add(new Label("Way back: " + back.label())));
-        for (ScreenVariant look : screen.variants()) {
-            String when = ScreenTypes.sourceOf(look.when());
+        for (MapShape.ScreenLook look : written.looks()) {
+            String when = ConditionWords.of(look.when());
             HBox line = new HBox(8, new Label("Look " + look.name() + (when.isEmpty() ? "" : ", while " + when)));
             line.setAlignment(Pos.CENTER_LEFT);
-            thumb(services,look.hasMarker() ? look.firstMarker().id() : null)
-                    .ifPresent(line.getChildren()::addFirst);
+            thumb(services, MapShape.pictures(look.written()).stream().findFirst().flatMap(p -> MapShape.id(p))
+                    .orElse(null)).ifPresent(line.getChildren()::addFirst);
             box.getChildren().add(line);
         }
-        for (Row row : ScreenCards.rows(graph, constant)) {
+        for (Row row : screen == null ? List.<Row>of() : ScreenCards.rows(graph, constant)) {
             Label leads = new Label(row.result());
             Node picture = LookToggle.of(row.looks(), id -> thumb(services,id)
                     .orElseGet(Region::new), leads, row.result());
@@ -134,13 +138,13 @@ public final class ScreenConstantView {
             line.setAlignment(Pos.CENTER_LEFT);
             box.getChildren().add(line);
         }
-        for (String what : screen.owes()) box.getChildren().add(new Label("Owes: " + what));
-        if (screen.notes() != null) {
-            Label notes = new Label(screen.notes());
+        if (screen != null) for (String what : screen.owes()) box.getChildren().add(new Label("Owes: " + what));
+        written.notes().ifPresent(said -> {
+            Label notes = new Label(said);
             notes.setWrapText(true);
             notes.setMaxWidth(720);
             box.getChildren().add(notes);
-        }
+        });
         return box;
     }
 
@@ -175,8 +179,9 @@ public final class ScreenConstantView {
         return Optional.of(view);
     }
 
-    private static Optional<Node> shot(Path resources, ScreenGraph graph, String constant) {
-        Optional<Path> named = ScreenShots.file(resources, graph, constant).filter(Files::isRegularFile);
+    private static Optional<Node> shot(Path resources, Card card) {
+        Optional<Path> named = Optional.ofNullable(resources).flatMap(r -> Optional.ofNullable(card.shot(null))
+                .map(r::resolve)).filter(Files::isRegularFile);
         if (named.isEmpty()) return Optional.empty();
         Path file = named.get();
         ImageView view = new ImageView(new Image(file.toUri().toString(), SHOT * 2, 0, true, true, true));
@@ -190,9 +195,27 @@ public final class ScreenConstantView {
         return ScreenMapRead.orEmpty(ctx.services());
     }
 
-    /** The constant of {@code graph} whose setup is {@code held}; empty for none, and when the map could not be read. */
-    static Optional<String> constantOf(ScreenGraph graph, Optional<Setup> held) {
-        return held.flatMap(setup -> graph.screens().entrySet().stream()
-                .filter(e -> e.getValue().setup().equals(setup)).map(Map.Entry::getKey).findFirst());
+    /** The map as written, with its card rules; no screens when it will not read. */
+    private static MapRules rules(ValueContext ctx) {
+        return ScreenMapRead.rules(ctx.services());
+    }
+
+    /** The setup {@code ctx} holds as written; empty when the host reads none. */
+    private static Optional<Expr<Setup>> written(ValueContext ctx) {
+        try {
+            return Optional.of(ctx.expression(Setup.class));
+        } catch (RuntimeException unread) {
+            return Optional.empty();
+        }
+    }
+
+    /**
+     * The constant of {@code map} whose setup is written as {@code held}, never by its value: two screens whose setups
+     * evaluate equal stay apart, and one whose way is a method of the bot is found. Empty for none.
+     */
+    static Optional<String> constantOf(MapShape map, Optional<Expr<Setup>> held) {
+        return held.flatMap(setup -> map.screens().values().stream()
+                .filter(screen -> screen.setup().filter(setup::equals).isPresent())
+                .map(ScreenShape::constant).findFirst());
     }
 }
