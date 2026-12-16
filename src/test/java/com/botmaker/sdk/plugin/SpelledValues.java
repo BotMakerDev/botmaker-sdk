@@ -97,16 +97,15 @@ public abstract class SpelledValues implements PluginValues {
 
     /**
      * A constant added as an expression is recorded as the value it evaluates to, as the spelled {@code add} takes;
-     * one with no value here (a bot's own enum constant in it) as none, a host keeping the expression as written.
+     * one with no value here (a bot's own enum constant in it) is refused: a fake whose test adds one keeps the
+     * expression by overriding this.
      */
     @Override public <E> Optional<String> add(ManagedValue<E> set, Member member, Expr<? extends E> value) {
-        Object held;
         try {
-            held = value.value();
+            return add(set.id(), member.toString(), value.value());
         } catch (Expr.Unreadable unread) {
-            held = null;
+            return Optional.of(unread.getMessage());
         }
-        return add(set.id(), member.toString(), held);
     }
 
     @Override public final List<Use> uses(ManagedValue<?> set, Member member) {

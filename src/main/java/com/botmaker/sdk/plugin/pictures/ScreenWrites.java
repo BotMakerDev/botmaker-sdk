@@ -218,45 +218,52 @@ public final class ScreenWrites {
         }
         // Read with its references following the new fields, as reads checks it: a look naming a changed field is kept.
         Setup at = followed(made, constant, want);
-        if (at != null && !at.variants().equals(to.variants())) made = variants(made, at.variants(), to.variants());
+        if (at == null) return made;
+        // As the map holds them too: a look naming a field holds the reference, not the field's value.
+        List<ScreenVariant> named = made.value().variants();
+        if (!at.variants().equals(to.variants()) && !named.equals(to.variants())) {
+            made = variants(made, at.variants(), named, to.variants());
+        }
         return made;
     }
 
     /**
-     * The setup {@code x}'s looks, read as {@code was}, as {@code to}: each look kept as written, a changed or new one
-     * written from its value.
+     * The setup {@code x}'s looks, read as {@code was} with their fields' values and as {@code named} with the
+     * references to them, as {@code to}: each look kept as written, a changed or new one written from its value.
      *
      * @throws Expr.Refused when its looks are not written as a list of looks
      */
-    private static Expr<Setup> variants(Expr<Setup> x, List<ScreenVariant> was, List<ScreenVariant> to) {
+    private static Expr<Setup> variants(Expr<Setup> x, List<ScreenVariant> was, List<ScreenVariant> named,
+                                        List<ScreenVariant> to) {
         List<Expr<?>> had = x.arg(SetupExprs.VARIANTS).map(Expr::elements).orElse(List.of());
         if (had.size() != was.size()) {
             throw new Expr.Refused("its looks are not written in a List.of(…) of its looks: change them in the Java.");
         }
         List<Expr<ScreenVariant>> now = new ArrayList<>();
         for (ScreenVariant variant : to) {
-            int at = was.indexOf(variant);
-            now.add(at >= 0 ? had.get(at).as(ScreenVariant.class) : shot(had, was, variant));
+            int at = was.contains(variant) ? was.indexOf(variant) : named.indexOf(variant);
+            now.add(at >= 0 ? had.get(at).as(ScreenVariant.class)
+                    : shot(had, was, variant).or(() -> shot(had, named, variant)).orElseGet(() -> Expr.of(variant)));
         }
         return x.setOrRemove(SetupExprs.VARIANTS, now.isEmpty() ? null : Expr.list(now));
     }
 
     /**
      * {@code variant} as the look of its name in {@code had} (read as {@code was}) wrote it, when only its shot differs:
-     * that call rewritten alone. Else written from its value.
+     * that call rewritten alone. Else empty.
      */
-    private static Expr<ScreenVariant> shot(List<Expr<?>> had, List<ScreenVariant> was, ScreenVariant variant) {
+    private static Optional<Expr<ScreenVariant>> shot(List<Expr<?>> had, List<ScreenVariant> was, ScreenVariant variant) {
         for (int i = 0; i < was.size(); i++) {
             if (!was.get(i).name().equals(variant.name())) continue;
             if (!was.get(i).shot(variant.shot()).equals(variant)) break;
             try {
-                return had.get(i).as(ScreenVariant.class).edited(v -> variant,
-                        x -> x.setOrRemove(ScreenVariant::shot, SetupExprs.plain(variant.shot())), null);
+                return Optional.of(had.get(i).as(ScreenVariant.class).edited(v -> variant,
+                        x -> x.setOrRemove(ScreenVariant::shot, SetupExprs.plain(variant.shot())), null));
             } catch (Expr.Refused refused) {
                 break;
             }
         }
-        return Expr.of(variant);
+        return Optional.empty();
     }
 
     /**

@@ -80,6 +80,8 @@ import com.botmaker.sdk.internal.screens.ScreenGraph;
 import com.botmaker.sdk.internal.trace.MissFrames;
 import com.botmaker.sdk.plugin.pictures.FrameWatch;
 import com.botmaker.sdk.plugin.pictures.ScreenMapRead;
+import com.botmaker.sdk.plugin.pictures.ScreenFields;
+import com.botmaker.sdk.plugin.pictures.ScreenWrites;
 import com.botmaker.sdk.plugin.pictures.TemplateLibrary;
 import com.botmaker.sdk.plugin.pictures.TemplateManifest;
 import com.botmaker.sdk.plugin.screen.CutShape;
@@ -1300,6 +1302,7 @@ class SdkAssistTest {
 
         String still = text(tryOne("screen", "Home", "key", "Q", "desktop", true, "settleMs", 0));
         assertTrue(still.contains("tried keyQ, no visible effect"), still);
+        assertEquals("Hotkey.of(Key.Q).tried()", java("HOME", "keyQ"));
         game.then(noise(WATCHED.width(), WATCHED.height(), 24));
         String away = text(tryOne("screen", "Home", "key", "W", "desktop", true, "settleMs", 0));
         assertTrue(away.contains("Nothing was written: key W opened a screen the map does not have"), away);
@@ -2631,6 +2634,80 @@ class SdkAssistTest {
         host.set("screen_map").put(key, ObjectRow.row(Object.class, "").withValue(value));
     }
 
+    /** A screen's notes, route and examples are written in the setup calls that say them, the others kept. */
+    @Test
+    void aScreenWriteChangesOnlyTheSetupCallsThatChanged() {
+        putJava("HOME", "Setup.named(\"Home\").popup().notes(\"old\")", Map.of("ok", "Button.of(Pictures.ORE).tried()"));
+        MapScreen was = screen("HOME");
+        MapScreen now = was.setup(s -> s.notes("new").route("/home").examples(List.of("/home/1")));
+        String field = java("HOME", "ok");
+
+        assertEquals(Optional.empty(), ScreenWrites.write(host, "HOME", was, now));
+
+        assertEquals(now.setup(), screen("HOME").setup());
+        String setup = java("HOME", null);
+        assertTrue(setup.contains(".popup()") && setup.contains("notes(\"new\")") && setup.contains("route(\"/home\")")
+                && setup.contains("\"/home/1\"") && !setup.contains("old"), setup);
+        assertEquals(field, java("HOME", "ok"), "a field the edit leaves alone is not rewritten");
+
+        assertEquals(Optional.empty(), ScreenWrites.write(host, "HOME", now, was));
+        assertEquals(was.setup(), screen("HOME").setup(), "and back, as an undo writes it");
+    }
+
+    /** A setup change no call of the writer says is refused, and nothing is written. */
+    @Test
+    void aScreenWriteRefusesASetupChangeItCannotSay() {
+        putJava("HOME", "Setup.named(\"Home\")", Map.of());
+        MapScreen was = screen("HOME");
+
+        Optional<String> refused = ScreenWrites.write(host, "HOME", was, was.setup(s -> s.owes(List.of("the shop"))));
+
+        assertTrue(refused.orElse("").contains("in a way this edit cannot write alone"), refused.toString());
+        assertEquals(was, screen("HOME"));
+    }
+
+    /** A field taken off goes from the look that names it too. */
+    @Test
+    void aFieldTakenOffLeavesTheLookNamingIt() {
+        putJava("HOME", "Setup.named(\"Home\")", Map.of("ok", "Button.of(Pictures.ORE)",
+                "gem", "Button.of(Pictures.ORE).tried()"));
+        setupJava("HOME", "Setup.named(\"Home\").variants(List.of(ScreenVariant.named(\"Event\")"
+                + ".inputs(List.of(Screens.HOME.ok, Screens.HOME.gem))))");
+        MapScreen was = screen("HOME");
+
+        assertEquals(Optional.empty(), ScreenWrites.write(host, "HOME", was, was.withoutInput("gem")));
+
+        assertEquals(List.of("ok"), fields("HOME"));
+        String setup = java("HOME", null);
+        assertTrue(setup.contains("Screens.HOME.ok") && !setup.contains("gem"), setup);
+    }
+
+    /** A name the bot declares no constant for is none, whatever its holder, as a bot's host reads it. */
+    @Test
+    void aNameTheBotDoesNotDeclareIsNone() {
+        putJava("HOME", "Setup.named(\"Home\")", Map.of("ok", "Button.of(Pictures.ORE)"));
+        for (String declared : List.of("Screens.HOME", "Screens.HOME.ok", "Pictures.ORE")) {
+            assertTrue(named(declared).isPresent(), declared);
+        }
+        for (String none : List.of("Screens.GONE", "Screens.HOME.gone", "Groups.GONE", "Groups.GONE.ok", "Goals.GONE",
+                "Pictures.GONE", "Elements.GONE", "Tags.GONE")) {
+            assertEquals(Optional.empty(), named(none), none);
+        }
+    }
+
+    private Optional<Object> named(String constant) {
+        return host.names.named((QualifiedName) SourceNode.parse(constant).orElseThrow().node());
+    }
+
+    /** A constant added as a value no Java says is refused, and the set keeps what it had. */
+    @Test
+    void aConstantNoJavaSaysIsNotAdded() {
+        putJava("HOME", "Setup.named(\"Home\")", Map.of());
+        ScreenFields fields = new ScreenFields(host, "HOME").set("odd", Expr.of(new Object()));
+        assertTrue(fields.write().isPresent());
+        assertFalse(host.set("screen_map").containsKey("HOME.odd"));
+    }
+
     @Test
     void theGuideNamesEveryStageInOrder() {
         int at = -1;
@@ -3128,6 +3205,8 @@ class SdkAssistTest {
             @Override
             public Optional<Object> named(QualifiedName written) {
                 String[] parts = written.getFullyQualifiedName().split("\\.");
+                // calls/Bots.java, the host's own: each linked bot by its constant.
+                if (parts.length == 2 && parts[0].equals("Bots")) return Optional.ofNullable(linked.get(parts[1]));
                 if (parts.length == 2 && VALUED.contains(parts[0])) {
                     Optional<Object> row = rowValue(parts[0], parts[1]);
                     if (row.isPresent()) return row;
@@ -3139,7 +3218,7 @@ class SdkAssistTest {
             private boolean declares(String[] parts) {
                 String set = HOLDERS.entrySet().stream().filter(e -> e.getValue().equals(parts[0]))
                         .map(Map.Entry::getKey).findFirst().orElse(null);
-                if (set == null || VALUED.contains(parts[0])) return true;
+                if (set == null) return true;
                 Map<String, ObjectRow> rows = set(set);
                 String member = String.join(".", Arrays.asList(parts).subList(1, parts.length));
                 return rows.containsKey(member)
@@ -3159,6 +3238,9 @@ class SdkAssistTest {
 
             /** A value equal to a picture's, element's or tag's row is that constant. */
             private Optional<JavaValue> spellRow(Object value) {
+                for (Map.Entry<String, CalledBot> bot : linked.entrySet()) {
+                    if (bot.getValue().equals(value)) return JavaValue.parse("Bots." + bot.getKey());
+                }
                 for (String holder : VALUED) {
                     String set = HOLDERS.entrySet().stream().filter(e -> e.getValue().equals(holder)).findFirst()
                             .orElseThrow().getKey();
@@ -3341,12 +3423,20 @@ class SdkAssistTest {
             return Optional.empty();
         }
 
-        /** A constant added as an expression keeps it, as the bot's Java would. */
+        /**
+         * A constant added as an expression keeps it, as the bot's Java would; one no Java says is refused and adds
+         * nothing.
+         */
         @Override
         public <E> Optional<String> add(ManagedValue<E> set, Member member, Expr<? extends E> value) {
-            Optional<String> refused = super.add(set, member, value);
-            if (refused.isEmpty() && value.label().isEmpty()) set(name(set.id())).get(member.toString()).set(value);
-            return refused;
+            Map<String, ObjectRow> rows = set(name(set.id()));
+            if (rows.containsKey(member.toString())) return Optional.of(member + " is taken.");
+            ObjectRow row = ObjectRow.row(Object.class, "").namedBy(names);
+            Optional<String> refused = row.set(value);
+            if (refused.isPresent()) return refused;
+            calls.add("add " + name(set.id()) + " " + member);
+            rows.put(member.toString(), row);
+            return Optional.empty();
         }
 
         @Override

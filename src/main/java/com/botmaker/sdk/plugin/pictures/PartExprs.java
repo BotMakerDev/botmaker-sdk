@@ -10,6 +10,7 @@ import com.botmaker.plugin.api.value.Ref;
 import com.botmaker.sdk.api.screens.Area;
 import com.botmaker.sdk.api.screens.Button;
 import com.botmaker.sdk.api.screens.Element;
+import com.botmaker.sdk.api.screens.Hotkey;
 import com.botmaker.sdk.api.screens.Input;
 import com.botmaker.sdk.api.screens.Look;
 import com.botmaker.sdk.api.screens.Mark;
@@ -103,6 +104,8 @@ public final class PartExprs {
                         Expr.call(SetupExprs.MARK_OF, SdkExprs.picture(services, m.picture().id())), m);
                 case Mark m when m.element() != null -> marked(
                         Expr.call(ELEMENT_MARK, SdkExprs.element(services, m.element())), m);
+                // Its factory is picked by the host: Hotkey.of(Key.Q), or Hotkey.of(Combo.of(…)) for several keys.
+                case Hotkey h -> edited(services, Expr.of(Hotkey.of(h.combo())), Hotkey.of(h.combo()), h);
                 default -> Expr.of(part);
             };
             // Kept only when it reads as the part: a call it cannot read here may have lost what no call above says.
