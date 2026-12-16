@@ -22,6 +22,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.BooleanSupplier;
+import java.util.stream.Stream;
 
 /**
  * The bot's screen map as the editor reads it (2026-12-14, plan {@code 2026-12-14-tools-read-expr-parts.md} phase 1):
@@ -126,10 +127,12 @@ public record MapShape(Map<String, ScreenShape> screens, Map<String, GroupShape>
      * @param back     the input that leaves it, its own or a group's; empty when none is written
      * @param backTo   the screen its way out lands on; empty for the screen that opened it
      * @param panelOf  the screen it is a panel of; empty for a screen of its own
+     * @param selected the tab of one of its groups that is selected on it, {@code .selected(NAV_BAR.home)}; empty for
+     *                 none
      */
     public record ScreenShape(String constant, Optional<Expr<Setup>> setup, Map<PartKey, Expr<?>> parts,
                               List<String> groups, List<WayIn> ways, Optional<InputAt> back, Optional<String> backTo,
-                              Optional<String> panelOf) {
+                              Optional<String> panelOf, Optional<InputAt> selected) {
 
         public ScreenShape {
             parts = Collections.unmodifiableMap(new LinkedHashMap<>(parts));
@@ -191,35 +194,6 @@ public record MapShape(Map<String, ScreenShape> screens, Map<String, GroupShape>
         }
 
         /**
-         * The picture that stands for it on a card: the first of its marking buttons' pictures, {@code
-         * Button.of(Pictures.BATTLE).marking()}, then of its own marks, {@code Mark.of(Pictures.LOGO)}, as the run
-         * weighs them, one with several looks last. A mark or button that is away, or shows only at times, stands for
-         * nothing. Empty when none is written so.
-         */
-        public Optional<Expr<ImageTemplate>> marker() {
-            Optional<Expr<ImageTemplate>> either = Optional.empty();
-            List<Expr<?>> parts = new ArrayList<>(own().values());
-            parts.sort(Comparator.comparing(part -> part.is(Mark.class)));
-            for (Expr<?> part : parts) {
-                if (part.is(Mark.class)) {
-                    Expr<Mark> mark = part.as(Mark.class);
-                    Optional<Expr<ImageTemplate>> picture = mark.has(Mark::absent) ? Optional.empty()
-                            : mark.arg(SetupExprs.MARK_OF).map(MapShape::picture);
-                    if (picture.isPresent()) return picture;
-                } else if (part.is(Button.class)) {
-                    Expr<Button> button = part.as(Button.class);
-                    if (!button.has(Button::marking) || button.has(Button::absent) || button.has(Button::occasional)
-                            || button.has(SetupExprs.BUTTON_WHEN)) continue;
-                    Optional<Expr<ImageTemplate>> picture = button.arg(SetupExprs.BUTTON_OF).map(MapShape::picture);
-                    if (picture.isEmpty()) continue;
-                    if (!button.has(SetupExprs.BUTTON_LOOKS)) return picture;
-                    if (either.isEmpty()) either = picture;
-                }
-            }
-            return either;
-        }
-
-        /**
          * The ids of every picture it names, each once, in the order written: its setup's (its looks, a way back built
          * in place), then each of its own fields' (a button's picture and looks, a strip's members, an area's anchor).
          * Manage Pictures groups the bot's pictures by them; a group's parts name none of its screens'.
@@ -234,11 +208,44 @@ public record MapShape(Map<String, ScreenShape> screens, Map<String, GroupShape>
             }
             return List.copyOf(ids);
         }
+    }
 
-        /** {@link #marker}'s picture id, what {@code TemplateLibrary} files it by; empty when none or unread. */
-        public Optional<String> markerId() {
-            return marker().flatMap(MapShape::id);
+    /** The part {@code at} names, as written; empty when the map holds none. */
+    public Optional<Expr<?>> part(InputAt at) {
+        return at.screen().isPresent() ? screen(at.screen().get()).map(screen -> screen.parts().get(at.part()))
+                : at.part().group().map(groups::get).map(group -> group.parts().get(at.part().field()));
+    }
+
+    /**
+     * The id of the picture that stands for screen {@code constant} on a card, what {@code TemplateLibrary} files it
+     * by, as the run weighs what tells it: the first of its marking buttons' pictures, {@code
+     * Button.of(Pictures.BATTLE).marking()}, then of its own marks, {@code Mark.of(Pictures.LOGO)}, then of the
+     * selected looks of the tab it is opened by or selects, and a button marking in several looks last. Empty when no
+     * picture tells it.
+     */
+    public Optional<String> markerId(String constant) {
+        ScreenShape screen = screens.get(constant);
+        if (screen == null) return Optional.empty();
+        List<ImageTemplate> shown = new ArrayList<>();
+        List<ImageTemplate> either = new ArrayList<>();
+        List<Expr<?>> parts = new ArrayList<>(screen.own().values());
+        parts.sort(Comparator.comparing(part -> part.is(Mark.class)));
+        for (Expr<?> part : parts) {
+            if (part.is(Mark.class)) {
+                PartLooks.marks(part.as(Mark.class)).ifPresent(shown::add);
+            } else if (part.is(Button.class)) {
+                List<ImageTemplate> pictures = PartLooks.marking(part.as(Button.class));
+                (pictures.size() == 1 ? shown : either).addAll(pictures);
+            }
         }
+        // Its own way in alone: one of alsoFrom's opens it without being its tab.
+        boolean opened = screen.tab() && screen.setup()
+                .filter(setup -> setup.has(SetupExprs.FROM) || setup.has(SetupExprs.FROM_WAY)).isPresent();
+        Optional<InputAt> opener = opened ? screen.ways().getFirst().via() : Optional.empty();
+        Stream.concat(opener.stream(), screen.selected().stream()).flatMap(at -> part(at).stream())
+                .filter(part -> part.is(Button.class)).map(part -> PartLooks.selected(part.as(Button.class)))
+                .forEach(shown::addAll);
+        return Stream.concat(shown.stream(), either.stream()).map(ImageTemplate::id).findFirst();
     }
 
     /** The name the game shows screen {@code constant} by; the constant itself for a screen the map lacks. */
@@ -273,11 +280,6 @@ public record MapShape(Map<String, ScreenShape> screens, Map<String, GroupShape>
         } catch (Expr.Unreadable unread) {
             return Optional.empty();
         }
-    }
-
-    @SuppressWarnings("unchecked")
-    private static Expr<ImageTemplate> picture(Expr<?> arg) {
-        return (Expr<ImageTemplate>) arg;
     }
 
     /** {@code expr}'s text when it is a string with a value here. */

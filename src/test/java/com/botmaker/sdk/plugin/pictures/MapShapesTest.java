@@ -127,9 +127,52 @@ class MapShapesTest {
 
     @Test
     void aCardsMarkerIsTheFirstMarkThatTellsTheScreen() {
-        assertEquals(Optional.of("logo"), map.screen("LOGIN").orElseThrow().markerId(),
+        assertEquals(Optional.of("logo"), map.markerId("LOGIN"),
                 "a mark away or a button shown at times tells nothing");
-        assertEquals(Optional.empty(), map.screen("HOME").orElseThrow().markerId());
+        assertEquals(Optional.empty(), map.markerId("HOME"));
+        assertEquals(Optional.empty(), map.markerId("NOWHERE"));
+    }
+
+    @Test
+    void aButtonMarksByWhatItsLastCallSays() {
+        assertEquals(Optional.of("shop"), marker("Button.of(Pictures.SHOP).absent().marking()"));
+        assertEquals(Optional.empty(), marker("Button.of(Pictures.SHOP).marking().absent()"));
+        assertEquals(Optional.empty(), marker("Button.of(Pictures.SHOP).marking().unmarked()"));
+        assertEquals(Optional.empty(), marker("Button.beside(Pictures.SHOP, 1, 2).marking()"));
+        assertEquals(Optional.of("shop"), marker("Button.cycling(List.of(Pictures.SHOP, Pictures.CLOSE)).marking()"));
+    }
+
+    @Test
+    void aMarkOfOnePictureStandsBeforeAButtonOfSeveralLooks() {
+        String close = "Mark.of(Pictures.CLOSE)";
+        assertEquals(Optional.of("close"), marker("Button.of(Pictures.SHOP).marking()"
+                + ".looks(List.of(Look.of(Pictures.SHOP_ON, State.SELECTED)))", close));
+        assertEquals(Optional.of("close"), marker("Button.of(Pictures.SHOP).marking().keeps(Pictures.SHOP_ON)", close));
+        assertEquals(Optional.of("shop"), marker("Button.of(Pictures.SHOP).marking().looks(List.of())", close));
+    }
+
+    @Test
+    void aTabIsToldByItsButtonPicked() {
+        String looks = ".looks(List.of(Look.of(Pictures.NAV_BAG_ON, State.SELECTED)))";
+        Map<String, String> screens = Map.of("BAG", "Setup.named(\"Bag\").selected(Groups.BAR.bag)",
+                "GEAR", "Setup.named(\"Gear\").tab().from(Groups.BAR.gear)",
+                "ALSO", "Setup.named(\"Also\").tab().alsoFrom(List.of(Way.of(Groups.BAR.gear)))");
+        MapShape tabs = MapSeeds.shape(screens, Map.of("BAR", "GroupSetup.named(\"Bar\")",
+                "BAR.bag", "Button.of(Pictures.NAV_BAG)" + looks, "BAR.gear", "Button.of(Pictures.NAV_GEAR)"
+                        + looks.replace("BAG", "GEAR")));
+
+        assertEquals(Optional.of(InputAt.ofGroup("BAR", "bag")), tabs.screen("BAG").orElseThrow().selected());
+        assertEquals(Optional.of("nav_bag_on"), tabs.markerId("BAG"));
+        assertEquals(Optional.of("nav_gear_on"), tabs.markerId("GEAR"));
+        assertEquals(Optional.empty(), tabs.markerId("ALSO"), "only its own way in is its tab");
+    }
+
+    /** What tells a screen holding {@code parts}. */
+    private static Optional<String> marker(String... parts) {
+        Map<String, String> screens = new LinkedHashMap<>();
+        screens.put("SHOP", "Setup.named(\"Shop\")");
+        for (int i = 0; i < parts.length; i++) screens.put("SHOP.part" + i, parts[i]);
+        return MapSeeds.shape(screens, Map.of()).markerId("SHOP");
     }
 
     @Test

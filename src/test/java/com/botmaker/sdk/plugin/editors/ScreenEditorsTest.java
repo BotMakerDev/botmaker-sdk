@@ -118,6 +118,29 @@ class ScreenEditorsTest {
         assertEquals(5, InputPicker.choices(home, Input.class).size());
     }
 
+    /** Each row says what the bot wrote, whatever method of the bot the input holds. */
+    @Test
+    void a_row_says_what_kind_of_input_it_is() {
+        Map<String, String> rows = new LinkedHashMap<>();
+        rows.put("Button.of(Pictures.OK).when(Bot::eventOn)", "button");
+        rows.put("Button.of(Pictures.OK).repeated()", "button, repeated");
+        rows.put("Button.of(Pictures.OK).repeated().repeats(false)", "button");
+        rows.put("Button.of(Pictures.OK).dragsOnto(Pictures.SLOT)", "drag");
+        rows.put("Button.of(Pictures.OK).dragsOnto(Pictures.SLOT).gesture(Gesture.DOUBLE_CLICK)", "button");
+        rows.put("TextField.of(Pictures.SEARCH).typesParameter(Login::email).info()", "text field, info");
+        rows.put("Hotkey.of(Key.Q)", Hotkey.of(Key.Q).label());
+        rows.put("Custom.of(Bot::solve)", "custom code");
+        rows.put("Strip.of(Scroll.wheel(-5), List.of(Pictures.A, Pictures.B)).locked(Pictures.LOCK)", "strip of 2");
+        rows.put("Strip.of(Scroll.wheel(-5), List.of(Pictures.A, Pictures.B)).members(List.of(Pictures.A))", "strip of 1");
+        rows.put("Scrolling.of(Area.of(Pictures.LIST, 0, 0, 1, 1), Bot.scroll()).axes(Axes.HORIZONTAL)",
+                "area horizontal from list");
+        rows.put("Button.of(Caption.of(Words.of(\"Claim\"), Area.of(Pictures.A, 0, 0, 1, 1)))", "text \"Claim\"");
+        rows.put("Tree.of(List.of(Node.of(Pictures.A), Node.of(Pictures.B).after(List.of(Pictures.A))))", "tree of 2");
+
+        rows.forEach((java, said) -> assertEquals("it  —  " + said, InputPicker.rowText(
+                new InputPicker.Choice("it", ObjectRow.read(Input.class, java), null), true), java));
+    }
+
     /** A strip is boxed over the band its members were cut in; a hotkey nowhere. */
     @Test
     void a_strips_box_spans_its_members() {

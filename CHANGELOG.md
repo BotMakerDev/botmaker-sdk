@@ -33,6 +33,10 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
   needs a fact, waits on a method of the bot or presses the first of several ways can be ordered (`.over`, ★, ⤓), named
   by a done goal and given a bot to call, where it was said to be no action, or written without its call. A circle of
   `.over`s is found through such actions too.
+- The screen and input pickers show the picture a run knows the screen by: a tab's is its button's selected look, a
+  button marks by the last of `.marking()`, `.absent()` and `.unmarked()`, and one shown in several looks comes after
+  a mark of one picture. An input's row says `drag`, `, repeated`, the words of a button found by text, and a strip's or
+  a tree's own count, where a locked strip counted its lock too.
 
 ### Added
 

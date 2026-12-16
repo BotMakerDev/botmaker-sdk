@@ -92,7 +92,8 @@ public final class ScreenEditors {
         List<Choice> choices = new ArrayList<>();
         for (ScreenShape screen : map.screens().values()) {
             if (popups || !screen.popup()) {
-                choices.add(new Choice(screen.constant(), screen.shown(), screen.markerId().orElse(null)));
+                choices.add(new Choice(screen.constant(), screen.shown(),
+                        map.markerId(screen.constant()).orElse(null)));
             }
         }
         return choices;

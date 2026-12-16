@@ -20,12 +20,12 @@ import com.botmaker.sdk.api.screens.Input;
 import com.botmaker.sdk.api.screens.Screen;
 import com.botmaker.sdk.api.screens.Scrolling;
 import com.botmaker.sdk.api.screens.Strip;
-import com.botmaker.sdk.api.screens.TextField;
 import com.botmaker.sdk.api.screens.Tree;
 import com.botmaker.sdk.internal.bot.SdkValues;
 import com.botmaker.sdk.plugin.assist.ScreenShots;
 import com.botmaker.sdk.plugin.pictures.FrameCut;
 import com.botmaker.sdk.plugin.pictures.FrameViews;
+import com.botmaker.sdk.plugin.pictures.InputWords;
 import com.botmaker.sdk.plugin.pictures.MapShape;
 import com.botmaker.sdk.plugin.pictures.MapShape.ScreenShape;
 import com.botmaker.sdk.plugin.pictures.ScreenMapRead;
@@ -59,7 +59,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Consumer;
-import java.util.stream.Stream;
 
 /**
  * An input of the bot's map in a block, {@code Navigate.press(Screens.MARKET.beerBuy)} (2026-10-17): the screen
@@ -214,7 +213,8 @@ public final class InputPicker {
             if (choices(screen, kind).stream().noneMatch(c -> pickable(c, kind))) continue;
             // Nothing walks to a popup: its inputs are offered only where any input is taken (a way out).
             if (screen.popup() && kind != Input.class) continue;
-            MenuItem item = new MenuItem(screen.shown(), thumb(ctx.services(), screen.markerId().orElse(null)));
+            MenuItem item = new MenuItem(screen.shown(),
+                    thumb(ctx.services(), map.markerId(screen.constant()).orElse(null)));
             item.setOnAction(a -> showScreen(ctx, kind, map, screen.constant(), button));
             menu.getItems().add(item);
         }
@@ -277,13 +277,8 @@ public final class InputPicker {
 
     /** A row's text: the field and what kind of input it is, a strip's or a tree's count of members. */
     static String rowText(Choice choice, boolean pickable) {
-        int members = MapShape.pictures(choice.input()).size();
-        String what = choice.is(TextField.class) ? "text field"
-                : choice.is(Strip.class) ? pickable ? "strip of " + members : "strip:"
-                : choice.is(Tree.class) ? pickable ? "tree of " + members : "tree:"
-                : choice.is(Scrolling.class) ? "area"
-                : Stream.<Class<?>>of(Button.class, Hotkey.class, Custom.class).filter(choice::is).findFirst()
-                        .orElse(Input.class).getSimpleName().toLowerCase(Locale.ROOT);
+        String what = !pickable && choice.is(Strip.class) ? "strip:" : !pickable && choice.is(Tree.class) ? "tree:"
+                : InputWords.row(choice.input());
         return choice.field() + "  —  " + what + (info(choice.input()) ? ", info" : "");
     }
 

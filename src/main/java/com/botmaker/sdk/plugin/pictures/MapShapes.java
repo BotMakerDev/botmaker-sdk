@@ -23,6 +23,7 @@ import static com.botmaker.sdk.plugin.pictures.SetupExprs.FROM;
 import static com.botmaker.sdk.plugin.pictures.SetupExprs.GROUP_BACK;
 import static com.botmaker.sdk.plugin.pictures.SetupExprs.ON_ITS_OWN;
 import static com.botmaker.sdk.plugin.pictures.SetupExprs.PANEL_OF;
+import static com.botmaker.sdk.plugin.pictures.SetupExprs.SELECTED;
 import static com.botmaker.sdk.plugin.pictures.SetupExprs.WAY_OF;
 import static com.botmaker.sdk.plugin.pictures.SetupExprs.WAY_LOOKS;
 import static com.botmaker.sdk.plugin.pictures.SetupExprs.WAY_PICK;
@@ -79,7 +80,8 @@ public final class MapShapes {
         return new ScreenShape(constant, setup, parts, groups, setup.map(s -> ways(values, s)).orElse(List.of()),
                 setup.flatMap(s -> s.arg(BACK)).flatMap(input -> input(values, input)),
                 setup.flatMap(s -> s.arg(BACK_TO)).flatMap(screen -> screen(values, screen)),
-                setup.flatMap(s -> s.arg(PANEL_OF)).flatMap(screen -> screen(values, screen)));
+                setup.flatMap(s -> s.arg(PANEL_OF)).flatMap(screen -> screen(values, screen)),
+                setup.flatMap(s -> s.arg(SELECTED)).flatMap(tab -> input(values, tab)));
     }
 
     /** {@code setup}'s ways in: {@code from}, {@code after} or {@code fromWay} first, then {@code alsoFrom}'s. */

@@ -79,6 +79,7 @@ public final class SetupExprs {
     public static final Ref.Of2<Setup, Point, Setup> AT = Setup::at;
     public static final Ref.Of2<Setup, Screen, Setup> BACK_TO = Setup::backTo;
     public static final Ref.Of2<Setup, Input, Setup> BACK = Setup::back;
+    static final Ref.Of2<Setup, Input, Setup> SELECTED = Setup::selected;
     static final Ref.Of2<Setup, Input, Setup> FROM = Setup::from;
     static final Ref.Of2<Setup, Screen, Setup> AFTER = Setup::after;
     static final Ref.Of2<Setup, Way, Setup> FROM_WAY = Setup::fromWay;
