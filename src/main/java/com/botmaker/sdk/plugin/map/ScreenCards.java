@@ -30,7 +30,7 @@ import com.botmaker.sdk.internal.screens.ScreenGraph;
 import com.botmaker.sdk.plugin.pictures.ConditionWords;
 import com.botmaker.sdk.plugin.pictures.MapRules;
 import com.botmaker.sdk.plugin.pictures.MapShape;
-import com.botmaker.sdk.plugin.pictures.MapShape.InputAt;
+import com.botmaker.sdk.internal.screens.InputAt;
 import com.botmaker.sdk.plugin.pictures.MapShape.ScreenShape;
 import com.botmaker.sdk.plugin.pictures.MapShape.WayIn;
 import com.botmaker.sdk.plugin.pictures.SdkExprs;

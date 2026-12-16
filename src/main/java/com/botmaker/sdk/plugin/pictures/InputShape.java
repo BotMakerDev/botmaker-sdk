@@ -15,6 +15,8 @@ import com.botmaker.sdk.api.screens.TextField;
 import com.botmaker.sdk.api.screens.Tree;
 import com.botmaker.sdk.api.screens.Verdict;
 import com.botmaker.sdk.api.vision.ImageTemplate;
+import com.botmaker.sdk.internal.screens.MapLaws;
+import com.botmaker.sdk.internal.screens.PartTraits;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -62,21 +64,9 @@ public record InputShape(Optional<String> never, boolean locked, boolean tried, 
                 picture(input));
     }
 
-    /**
-     * This member of a strip, an area or a tree with what {@code holder} says of its members put on it where it says
-     * nothing itself, as {@code MapScreen.effective} does at run time: a strip that comes and goes makes each member
-     * come and go, and a strip never pressed holds every member back.
-     */
-    public InputShape within(InputShape holder) {
-        boolean takes = !judged || holder.never.isPresent() && never.isEmpty();
-        return new InputShape(takes ? holder.never : never, locked || holder.locked, tried, leaving || holder.leaving,
-                failed, takes ? holder.spends : spends, takes ? holder.judged : judged, info || holder.info,
-                occasional || holder.occasional, when.or(() -> holder.when), picture);
-    }
-
-    /** Whether Discovery is done with it: tried, leaving, never pressed or locked ({@code Input.settled}). */
-    public boolean settled() {
-        return tried || leaving || never.isPresent() || locked;
+    /** What the map's rules read of it ({@link MapLaws}): all but its condition. */
+    public PartTraits traits() {
+        return new PartTraits(never, locked, tried, leaving, failed, spends, judged, info, occasional, picture);
     }
 
     /** Whether {@code call} was written and none of {@code undoing} after it. */

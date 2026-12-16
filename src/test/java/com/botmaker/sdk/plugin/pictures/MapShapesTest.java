@@ -8,7 +8,7 @@ import com.botmaker.sdk.api.screens.Do;
 import com.botmaker.sdk.api.screens.Input;
 import com.botmaker.sdk.internal.screens.PartKey;
 import com.botmaker.sdk.plugin.MapSeeds;
-import com.botmaker.sdk.plugin.pictures.MapShape.InputAt;
+import com.botmaker.sdk.internal.screens.InputAt;
 import com.botmaker.sdk.plugin.pictures.MapShape.ScreenShape;
 import com.botmaker.sdk.plugin.pictures.MapShape.WayIn;
 import org.junit.jupiter.api.Test;

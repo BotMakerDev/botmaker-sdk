@@ -12,7 +12,7 @@ import com.botmaker.sdk.api.screens.Way;
 import com.botmaker.sdk.internal.bot.SdkValues;
 import com.botmaker.sdk.internal.screens.PartKey;
 import com.botmaker.sdk.plugin.pictures.MapShape.GroupShape;
-import com.botmaker.sdk.plugin.pictures.MapShape.InputAt;
+import com.botmaker.sdk.internal.screens.InputAt;
 import com.botmaker.sdk.plugin.pictures.MapShape.ScreenShape;
 import com.botmaker.sdk.plugin.pictures.MapShape.WayIn;
 

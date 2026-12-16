@@ -14,6 +14,7 @@ import com.botmaker.sdk.api.screens.ScreenVariant;
 import com.botmaker.sdk.api.screens.Setup;
 import com.botmaker.sdk.api.screens.Way;
 import com.botmaker.sdk.api.vision.ImageTemplate;
+import com.botmaker.sdk.internal.screens.InputAt;
 import com.botmaker.sdk.internal.screens.PartKey;
 
 import java.util.ArrayList;
@@ -72,26 +73,6 @@ public record MapShape(Map<String, ScreenShape> screens, Map<String, GroupShape>
         Optional<String> screen = way.from();
         if (screen.isPresent()) return List.of(screen.get());
         return way.via().flatMap(input -> input.part().group()).map(this::showing).orElse(List.of());
-    }
-
-    /**
-     * An input as the bot names it: a screen's own field, {@code Screens.HOME.market}, or a group's part,
-     * {@code Groups.NAV_BAR.home}, which every screen showing the group holds.
-     *
-     * @param screen the screen whose field it is; empty for a group's part
-     * @param part   the field, its group's when it is one
-     */
-    public record InputAt(Optional<String> screen, PartKey part) {
-
-        /** Screen {@code screen}'s own field {@code field}. */
-        public static InputAt of(String screen, String field) {
-            return new InputAt(Optional.of(screen), PartKey.own(field));
-        }
-
-        /** Group {@code group}'s part {@code field}. */
-        public static InputAt ofGroup(String group, String field) {
-            return new InputAt(Optional.empty(), PartKey.of(group, field));
-        }
     }
 
     /**
