@@ -14,6 +14,7 @@ import com.botmaker.sdk.api.screens.Scrolling;
 import com.botmaker.sdk.api.screens.Setup;
 import com.botmaker.sdk.api.vision.ImageTemplate;
 import com.botmaker.sdk.internal.screens.AreaSurvey;
+import com.botmaker.sdk.internal.screens.MapForm.Kind;
 import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.PartKey;
 import com.botmaker.sdk.plugin.map.ScreenCards.Row;
@@ -42,8 +43,8 @@ class AreaScrollTest {
     @TempDir
     Path resources;
 
-    private static Row row(String field, Button button) {
-        return new Row(field, button, field, field, RowState.UNTRIED, "untried", "button", null, null, List.of(), "",
+    private static Row row(String field) {
+        return new Row(field, Kind.BUTTON, field, field, RowState.UNTRIED, "untried", "button", null, null, List.of(), "",
                 PartKey.own(field));
     }
 
@@ -59,7 +60,7 @@ class AreaScrollTest {
         Button picture = Button.of(ImageTemplate.of("back", new BufferedImage(4, 4, BufferedImage.TYPE_INT_RGB)));
         MapScreen screen = MapScreen.of(Setup.named("Settings")).withInput("list", list).withInput("about", about)
                 .withInput("back", picture);
-        List<Row> rows = List.of(row("about", about), row("back", picture));
+        List<Row> rows = List.of(row("about"), row("back"));
 
         List<AreaScroll.Drawn> drawn = AreaScroll.of(screen, rows, null, 400, 400, resources);
         assertEquals(1, drawn.size());
@@ -87,7 +88,7 @@ class AreaScrollTest {
                 .places(List.of(Inside.of(aboutPicture, 0.5, 2.7, 0.9, 0.2)));
         Button about = Button.of(aboutPicture);
         MapScreen screen = MapScreen.of(Setup.named("Settings")).withInput("list", list).withInput("about", about);
-        AreaScroll.Placed part = AreaScroll.of(screen, List.of(row("about", about)), null, 400, 400, resources)
+        AreaScroll.Placed part = AreaScroll.of(screen, List.of(row("about")), null, 400, 400, resources)
                 .getFirst().parts().getFirst();
         assertEquals(new AreaScroll.Rect2D(20, 780, 360, 60), part.boxIn(400, 300), "0.9 x 0.2 of a 400 x 300 box");
         AreaScroll.Placed unsized = new AreaScroll.Placed(part.row(), 0.5, 2.7, 0, 0);
@@ -128,7 +129,7 @@ class AreaScrollTest {
                 .columns(1).rows(3).places(List.of(Inside.of(aboutPicture, 0.5, 0.4).column(0).row(2)));
         Button about = Button.of(aboutPicture);
         MapScreen screen = MapScreen.of(Setup.named("Settings")).withInput("list", list).withInput("about", about);
-        List<Row> rows = List.of(row("about", about));
+        List<Row> rows = List.of(row("about"));
 
         AreaScroll.Viewed viewed = one(screen, rows, resources);
         assertEquals(new Rect(0, 100, 400, 300), viewed.box());
@@ -209,7 +210,7 @@ class AreaScrollTest {
                 .places(List.of(Inside.of(portalPicture, 0.3, 0.6).column(2).row(0)));
         Button portal = Button.of(portalPicture);
         MapScreen screen = MapScreen.of(Setup.named("Home")).withInput("island", island).withInput("portal", portal);
-        AreaScroll.Viewed viewed = one(screen, List.of(row("portal", portal)), resources);
+        AreaScroll.Viewed viewed = one(screen, List.of(row("portal")), resources);
 
         assertEquals(new AreaSurvey.View(0, 0), AreaScroll.shown(viewed, null, null), "the start, at first");
         assertEquals(new AreaSurvey.View(1, 0), AreaScroll.shown(viewed, null, new AreaSurvey.View(1, 0)),
@@ -231,7 +232,7 @@ class AreaScrollTest {
                 .places(List.of(Inside.of(portalPicture, 0.3, 0.6).column(2).row(0)));
         Button portal = Button.of(portalPicture);
         MapScreen screen = MapScreen.of(Setup.named("Home")).withInput("island", island).withInput("portal", portal);
-        List<Row> rows = List.of(row("portal", portal));
+        List<Row> rows = List.of(row("portal"));
         AreaScroll.Viewed viewed = one(screen, rows, resources);
         assertTrue(viewed.parts().isEmpty(), "its view's picture is gone: nowhere to draw it");
         assertTrue(!AreaScroll.inViews(List.of(viewed), rows.getFirst()), "so it is drawn on the shot, never lost");

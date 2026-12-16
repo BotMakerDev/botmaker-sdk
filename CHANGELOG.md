@@ -46,8 +46,10 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
   field whose picture says help is tried last in the window as in a run. A run reads the map's edges once.
 - A screen's line in `Screens.java` reads the bot's Java as written: it finds its screen by its setup as written, so
   two screens whose setups come out equal stay apart, and a screen reached by a way open only while a method of the
-  bot (`.when(Bot::eventOn)`) shows its card where it drew the bare slot. Its way back, looks and notes come off the
-  Java too; its inputs still come off the evaluated map.
+  bot (`.when(Bot::eventOn)`) shows its card where it drew the bare slot. Its way back, looks, notes and inputs come
+  off the Java too, so a screen the evaluated map lacks still lists its inputs. An input's row reads the same there
+  and in the Screens window, by one set of rules. A button is in a strip, a tree or an area only when that holds its
+  picture: not for being the padlock a strip is locked by, nor a node another one follows.
 
 ### Added
 

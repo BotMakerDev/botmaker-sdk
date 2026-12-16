@@ -76,7 +76,7 @@ final class ScreenHands {
     /** The ⋯ menu of {@code row}, an input of {@code constant}. */
     MenuButton rowMenu(String constant, Row row) {
         String field = row.field();
-        Input input = graph.get().screen(constant).flatMap(s -> s.input(field)).orElse(row.input());
+        Input input = graph.get().screen(constant).flatMap(s -> s.input(row.key())).orElseThrow();
         boolean opens = graph.get().opens(constant, field).isPresent();
         // Each menu marks what the input is now.
         ToggleGroup did = new ToggleGroup();

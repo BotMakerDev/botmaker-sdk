@@ -40,6 +40,10 @@ public final class InputWords {
     private static final Ref.Of2<Scrolling, Axes, Scrolling> AXES = Scrolling::axes;
     private static final Ref.Of2<Hotkey, Combo, Hotkey> COMBO = Hotkey::combo;
     private static final Ref.Of2<Strip, List<ImageTemplate>, Strip> MEMBERS = Strip::members;
+    private static final Ref.Of2<Scrolling, List<ImageTemplate>, Scrolling> AREA_MEMBERS = Scrolling::members;
+    /** {@link Scrolling#members}' name until 2026-12-12, which a bot may still write. */
+    @SuppressWarnings("removal")
+    private static final Ref.Of2<Scrolling, List<ImageTemplate>, Scrolling> AREA_HOLDING = Scrolling::holding;
     private static final Ref.Of1<List<Node>, Tree> TREE_OF = Tree::of;
     private static final Ref.Of2<Tree, List<Node>, Tree> NODES = Tree::nodes;
     private static final Ref.Of2<Button, Grid, Button> GRID = Button::grid;
@@ -97,6 +101,30 @@ public final class InputWords {
         if (list == null) return 0;
         return list.elements().isEmpty() && SdkExprs.value(list).orElse(null) instanceof List<?> held ? held.size()
                 : list.elements().size();
+    }
+
+    /**
+     * The ids of the pictures {@code holder}, a strip, a tree or an area, holds as its members, as each one's own
+     * {@code has} answers: a strip's list, each node's own picture, an area's {@code .members(…)}. Never the proof it
+     * is locked by, a node's lines, nor a part an area places.
+     */
+    static List<String> memberIds(Expr<?> holder) {
+        Optional<Expr<?>> list = holder.is(Scrolling.class) ? unplaced(holder.as(Scrolling.class)) : held(holder);
+        if (list.isEmpty()) return List.of();
+        if (!holder.is(Tree.class)) return ids(MapShape.pictures(list.get()));
+        List<? extends Expr<?>> nodes = list.get().elements();
+        if (!nodes.isEmpty()) return nodes.stream().flatMap(n -> ids(MapShape.pictures(n)).stream().limit(1)).toList();
+        return SdkExprs.value(list.get()).orElse(null) instanceof List<?> made ? made.stream().map(Node.class::cast)
+                .filter(node -> node.picture() != null).map(node -> node.picture().id()).toList() : List.of();
+    }
+
+    /** The buttons {@code area} holds with no place in it, {@code .members(List.of(…))}, by its last such call. */
+    private static Optional<Expr<?>> unplaced(Expr<Scrolling> area) {
+        return area.last(List.of(AREA_MEMBERS, AREA_HOLDING)).map(call -> area.allArgs(call).getLast());
+    }
+
+    private static List<String> ids(List<Expr<ImageTemplate>> pictures) {
+        return pictures.stream().flatMap(picture -> MapShape.id(picture).stream()).toList();
     }
 
     /** The list a strip scrolls through, or a tree's nodes: the last call's that gives one. */

@@ -34,7 +34,6 @@ import javafx.scene.layout.VBox;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -111,7 +110,7 @@ public final class ScreenConstantView {
     /** What the line opens onto: the shot, the way back, the looks, each input, the debts and the notes. */
     private static VBox body(StudioServices services, MapRules rules, ScreenGraph graph, String constant) {
         ScreenShape written = rules.map().screen(constant).orElseThrow();
-        // Rows and debts still come off the evaluated map (plan 2026-12-14, part 2b-ii): none when it lacks the screen.
+        // What it owes still comes off the evaluated map (plan 2026-12-14, part 2b-iii): nothing when it lacks the screen.
         MapScreen screen = graph.screens().get(constant);
         VBox box = new VBox(6);
         box.setPadding(new Insets(0, 0, 4, 20));
@@ -126,7 +125,7 @@ public final class ScreenConstantView {
                     .orElse(null)).ifPresent(line.getChildren()::addFirst);
             box.getChildren().add(line);
         }
-        for (Row row : screen == null ? List.<Row>of() : ScreenCards.rows(graph, constant)) {
+        for (Row row : ScreenCards.rows(rules, constant)) {
             Label leads = new Label(row.result());
             Node picture = LookToggle.of(row.looks(), id -> thumb(services,id)
                     .orElseGet(Region::new), leads, row.result());

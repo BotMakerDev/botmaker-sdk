@@ -142,7 +142,7 @@ public final class MapRules {
         PartTraits traits = InputShape.of(part).traits();
         boolean escape = kind == Kind.KEY && part.as(Hotkey.class).arg(HOTKEY_OF).flatMap(SdkExprs::value)
                 .filter(Key.ESCAPE::equals).isPresent();
-        return new PartForm<>(part, kind, traits, kind.holder() ? members(part, kind, traits) : List.of(), escape);
+        return new PartForm<>(part, kind, traits, kind.holder() ? InputWords.memberIds(part) : List.of(), escape);
     }
 
     private static Kind kind(Expr<?> part) {
@@ -154,13 +154,6 @@ public final class MapRules {
         if (part.is(Custom.class)) return Kind.CUSTOM;
         if (part.is(Hotkey.class)) return Kind.KEY;
         return part.is(Input.class) ? Kind.INPUT : Kind.OTHER;
-    }
-
-    /** The ids of the pictures a strip, an area or a tree holds: every one it names but an area's anchor. */
-    private static List<String> members(Expr<?> holder, Kind kind, PartTraits traits) {
-        Optional<String> anchor = kind == Kind.AREA ? traits.picture() : Optional.empty();
-        return MapShape.pictures(holder).stream().flatMap(p -> MapShape.id(p).stream())
-                .filter(id -> anchor.filter(id::equals).isEmpty()).toList();
     }
 
     // ---- the rules, by MapLaws ----

@@ -123,7 +123,7 @@ public record MapForm<P, W>(Map<String, ScreenForm<P, W>> screens, Map<String, G
     /**
      * A group.
      *
-     * @param back its way back's field; empty for none
+     * @param back its way back's field, one of its own parts; empty for none, and for a button of another group
      */
     public record GroupForm<P>(String constant, Map<String, PartForm<P>> parts, Optional<String> back) {
 

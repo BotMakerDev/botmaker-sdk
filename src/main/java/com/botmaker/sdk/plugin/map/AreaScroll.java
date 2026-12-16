@@ -5,7 +5,6 @@ package com.botmaker.sdk.plugin.map;
 
 import com.botmaker.sdk.api.geometry.Rect;
 import com.botmaker.sdk.api.screens.Inside;
-import com.botmaker.sdk.api.screens.ScreenPart;
 import com.botmaker.sdk.api.screens.Scrolling;
 import com.botmaker.sdk.internal.screens.AreaSurvey;
 import com.botmaker.sdk.internal.screens.MapScreen;
@@ -103,17 +102,17 @@ final class AreaScroll {
             Path content = resources.resolve(area.content());
             if (box.isEmpty() || !Files.isRegularFile(content)) continue;
             List<Placed> parts = new ArrayList<>();
-            placed(area, rows, (row, in) -> parts.add(placed(row, in)));
+            placed(screen, area, rows, (row, in) -> parts.add(placed(row, in)));
             drawn.add(new Drawn(held.getKey(), box.get(), content, List.copyOf(parts)));
         }
         return List.copyOf(drawn);
     }
 
-    /** Each of {@code rows} whose part has a place in {@code area}, with that place. */
-    private static void placed(Scrolling area, List<Row> rows, BiConsumer<Row, Inside> each) {
+    /** Each of {@code rows} whose part of {@code screen} has a place in its {@code area}, with that place. */
+    private static void placed(MapScreen screen, Scrolling area, List<Row> rows, BiConsumer<Row, Inside> each) {
         for (Row row : rows) {
-            if (!(row.input() instanceof ScreenPart part)) continue;
-            area.placeOf(MapScreen.elementOf(part), MapScreen.pictureOf(part)).ifPresent(in -> each.accept(row, in));
+            screen.part(row.key()).flatMap(part -> area.placeOf(MapScreen.elementOf(part), MapScreen.pictureOf(part)))
+                    .ifPresent(in -> each.accept(row, in));
         }
     }
 
@@ -156,7 +155,7 @@ final class AreaScroll {
             }
             if (views.isEmpty()) continue;
             Map<AreaSurvey.View, List<Placed>> parts = new LinkedHashMap<>();
-            placed(area, rows, (row, in) -> {
+            placed(screen, area, rows, (row, in) -> {
                 AreaSurvey.View view = new AreaSurvey.View(in.column(), in.row());
                 // A part of a view with no picture has nowhere to be drawn: it stays on the shot, listed as loose.
                 if (in.inView() && views.containsKey(view)) parts.computeIfAbsent(view, v -> new ArrayList<>())

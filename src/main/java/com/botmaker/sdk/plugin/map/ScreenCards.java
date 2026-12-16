@@ -17,17 +17,19 @@ import com.botmaker.sdk.api.screens.Gesture;
 import com.botmaker.sdk.api.screens.Hotkey;
 import com.botmaker.sdk.api.screens.Input;
 import com.botmaker.sdk.api.screens.ScreenVariant;
-import com.botmaker.sdk.api.screens.Scroll;
 import com.botmaker.sdk.api.screens.Scrolling;
 import com.botmaker.sdk.api.screens.TextField;
 import com.botmaker.sdk.api.screens.Tree;
+import com.botmaker.sdk.api.screens.Way;
 import com.botmaker.sdk.api.text.Words;
 import com.botmaker.sdk.api.vision.ImageTemplate;
 import com.botmaker.sdk.internal.bot.BotConstants.InputName;
+import com.botmaker.sdk.internal.screens.MapForm.Kind;
 import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.PartKey;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
 import com.botmaker.sdk.plugin.pictures.ConditionWords;
+import com.botmaker.sdk.plugin.pictures.InputTraits;
 import com.botmaker.sdk.plugin.pictures.MapRules;
 import com.botmaker.sdk.plugin.pictures.MapShape;
 import com.botmaker.sdk.internal.screens.InputAt;
@@ -144,7 +146,7 @@ final class ScreenCards {
     record Via(String label, String picture) {
 
         static Via of(Input input) {
-            return input == null ? null : new Via(input.label(), ScreenCards.picture(input));
+            return input == null ? null : new Via(input.label(), MapScreen.pictureId(input).orElse(null));
         }
 
         /** {@code part} as written: its first picture's id, else what it is ({@code key ESCAPE}); null for none. */
@@ -171,7 +173,7 @@ final class ScreenCards {
      *
      * @param field   its field on the screen's class, or its group's and its field ({@code NAV_BAR.home}): the name
      *                its boxes are found by; never read back as a part, {@code key} is
-     * @param input   the input as the map holds it
+     * @param what    what it is: a button, a strip, a tree
      * @param label   how it reads: its field, {@code beerBuy}
      * @param picture its picture's id (a strip's first member's), null for a key
      * @param state   how it stands
@@ -185,7 +187,7 @@ final class ScreenCards {
      *                strip's scroll ({@code wheel -5, step 120px, settles in 400 ms}); empty for none
      * @param key     the part it is: the screen's own field or a group's part
      */
-    record Row(String field, Input input, String label, String picture, RowState state, String result, String kind,
+    record Row(String field, Kind what, String label, String picture, RowState state, String result, String kind,
                String look, String when, List<ButtonLook> looks, String traits, PartKey key) {}
 
     /**
@@ -224,7 +226,7 @@ final class ScreenCards {
             Rect place = null;
             List<Row> members = new ArrayList<>();
             for (ImageTemplate member : strip.members()) {
-                rows.stream().filter(r -> r.input() instanceof Button && member.id().equals(r.picture())).findFirst()
+                rows.stream().filter(r -> r.what() == Kind.BUTTON && member.id().equals(r.picture())).findFirst()
                         .ifPresent(members::add);
                 Rect at = member.place();
                 if (at != null) place = place == null ? at : union(place, at);
@@ -450,9 +452,12 @@ final class ScreenCards {
 
     /** {@code constant}'s inputs as the side panel lists them, in the order its class declares them. */
     static List<Row> rows(ScreenGraph graph, String constant) {
-        List<Row> rows = new ArrayList<>();
-        for (String field : graph.fields(constant)) rows.add(row(graph, constant, field));
-        return rows;
+        return InputRows.of(graph).rows(constant);
+    }
+
+    /** {@link #rows} off the bot's Java as written: no input evaluated, a condition read, never asked. */
+    static List<Row> rows(MapRules rules, String constant) {
+        return InputRows.of(rules).rows(constant);
     }
 
     /**
@@ -473,9 +478,10 @@ final class ScreenCards {
         MapScreen screen = graph.screens().get(constant);
         if (screen == null) return List.of();
         List<Row> rows = new ArrayList<>();
+        InputRows<Input, Way> read = InputRows.of(graph);
         for (PartKey key : screen.allInputs().keySet()) {
             if (key instanceof PartKey.OfGroup part) {
-                rows.add(row(graph, constant, part, graph.groupShown(part.constant()) + "'s " + part.field()));
+                rows.add(read.row(constant, part, graph.groupShown(part.constant()) + "'s " + part.field()));
             }
         }
         return rows;
@@ -488,64 +494,20 @@ final class ScreenCards {
         return List.copyOf(looks);
     }
 
-    static Row row(ScreenGraph graph, String constant, String field) {
-        return row(graph, constant, PartKey.own(field), field);
-    }
-
-    /**
-     * The row of the part {@code key} of {@code constant}, its own field or a group's, labelled {@code label}; its
-     * field the key's name ({@code NAV_BAR.home} for a group's).
-     */
-    private static Row row(ScreenGraph graph, String constant, PartKey key, String label) {
-        Input input = graph.input(constant, key).orElseThrow();
-        String field = key.toString();
-        Optional<String> opens = graph.opens(constant, key);
-        RowState state;
-        String result;
-        if (input.never() != null) {
-            state = RowState.NEVER;
-            result = "never: " + input.never();
-        } else if (input.locked() != null) {
-            state = RowState.LOCKED;
-            result = "locked";
-        } else if (graph.tried(constant, key)) {
-            // As the graph counts a tried input, so the card's ring and the rows never disagree.
-            state = RowState.TRIED;
-            result = opens.isPresent() ? "→ " + String.join(" / ", graph.leads(constant, key).stream()
-                    .map(lead -> graph.shown(lead.to()) + said(lead.state(), lead.when())).distinct().toList())
-                    : graph.isBack(constant, key) ? "way back"
-                    : input.isLeaving() ? "leaves" : input instanceof Custom ? "code" : "tried";
-        } else if (input.isOccasional()) {
-            state = RowState.UNSEEN;
-            result = "not seen yet";
-        } else {
-            state = RowState.UNTRIED;
-            result = "untried";
-        }
-        String kind = input.isInfo() ? "info" : input.isOccasional() ? "comes and goes" : "";
-        MapScreen screen = graph.screens().get(constant);
-        // A look holds the screen's own inputs only: a group's part shows on every look.
-        InputName self = new InputName(constant, field);
-        String look = screen == null || key instanceof PartKey.OfGroup ? "" : screen.variants().stream()
-                .filter(v -> v.inputs().stream().anyMatch(i -> graph.nameOf(i).filter(self::equals).isPresent()))
-                .map(ScreenVariant::name).findFirst().orElse("");
-        List<ScreenGraph.Lead> leads = graph.leads(constant, key);
-        List<ButtonLook> looks = input instanceof Button button ? button.allLooks().stream()
-                .map(v -> new ButtonLook(v.picture().id(), v.state(), String.join(" / ", leads.stream()
-                        .filter(l -> l.state() == null || l.state().equals(v.state()))
-                        .map(l -> graph.shown(l.to()) + said(null, l.when())).distinct().toList()))).toList()
-                : List.of();
+    /** How {@code input} acts, as its row says it ({@link InputTraits#of} says it off the bot's Java). */
+    static String traits(Input input) {
         String traits = switch (input) {
             case Button words when words.isWords() -> textTrait(words);
             case Button button -> button.isDrag() ? dragTrait(button) : button.isField() ? fieldTrait(button)
                     : button.cycles() ? "cycling" : button.repeats() ? "repeated" : "";
             case TextField typed -> fieldTrait(typed.button());
-            case com.botmaker.sdk.api.screens.Strip strip -> strip.scroll() == null ? "" : scrolled(strip.scroll());
+            case com.botmaker.sdk.api.screens.Strip strip -> strip.scroll() == null ? ""
+                    : InputTraits.scrolled(strip.scroll());
             case Tree tree -> (tree.isDragged() ? "dragged, " : tree.wheel() != 0 ? "wheel " + tree.wheel() + ", "
                     : "") + tree.nodes().size() + " nodes" + (tree.unplaced().isEmpty() ? ""
                     : ", " + tree.unplaced().size() + " not placed");
-            case Scrolling area -> area.label() + ", " + scrolled(area.scroll()) + (area.isViewed() ? ", views "
-                    + area.columns() + " x " + area.rows() + (area.isEndless() ? ", endless" : "")
+            case Scrolling area -> area.label() + ", " + InputTraits.scrolled(area.scroll()) + (area.isViewed()
+                    ? ", views " + area.columns() + " x " + area.rows() + (area.isEndless() ? ", endless" : "")
                     : area.isMapped() ? ", content " + area.wide() + " x " + area.tall() + " boxes"
                     + (area.isEndless() ? ", endless" : "") : ", not surveyed");
             case Hotkey ignored -> "";
@@ -555,8 +517,7 @@ final class ScreenCards {
             String unlike = "unlike " + String.join(", ", button.unlike().stream().map(ImageTemplate::id).toList());
             traits = traits.isEmpty() ? unlike : traits + ", " + unlike;
         }
-        return new Row(field, input, label, picture(input), state, result, kind, look,
-                ScreenTypes.sourceOf(input.when()), looks, traits, key);
+        return traits;
     }
 
     /** What a text field types: {@code types "Dragons", then Enter}, or {@code types the body's text}. */
@@ -591,34 +552,5 @@ final class ScreenCards {
     static String dragTrait(Button dragged) {
         return "dragged onto " + dragged.drag().target() + (dragged.drag().time() == null ? ""
                 : ", " + dragged.dragTime().toMillis() + " ms");
-    }
-
-    /** How a strip scrolls, as try_input measured it: {@code wheel -5, step 120px, settles in 400 ms}. */
-    static String scrolled(Scroll scroll) {
-        return scroll.label() + (scroll.step() == 0 ? ", not measured" : ", step " + scroll.step() + "px, settles in "
-                + scroll.settle().toMillis() + " ms");
-    }
-
-    /** The picture {@code input} acts on: a button's, a strip's first member's; null for a key. */
-    static String picture(Input input) {
-        return switch (input) {
-            case Button button -> button.picture() == null ? null : button.picture().id();
-            case TextField typed -> typed.picture() == null ? null : typed.picture().id();
-            case com.botmaker.sdk.api.screens.Strip strip -> strip.members().isEmpty() ? null
-                    : strip.members().getFirst().id();
-            case Tree tree -> tree.members().isEmpty() ? null : tree.members().getFirst().id();
-            case Scrolling area -> area.box().isOfFrame() ? null : area.box().anchor().id();
-            case Hotkey ignored -> null;
-            case Custom ignored -> null;
-        };
-    }
-
-    /** What a way needs, in words after the screen it leads to: {@code  (disabled, while Firestone::eventOn)}. */
-    private static String said(ButtonState state, BooleanSupplier when) {
-        List<String> needs = new ArrayList<>();
-        if (state != null) needs.add(state.displayName().toLowerCase(Locale.ROOT));
-        String method = ScreenTypes.sourceOf(when);
-        if (!method.isEmpty()) needs.add("while " + method);
-        return needs.isEmpty() ? "" : " (" + String.join(", ", needs) + ")";
     }
 }

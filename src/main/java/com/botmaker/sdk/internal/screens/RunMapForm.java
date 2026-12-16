@@ -122,10 +122,9 @@ final class RunMapForm {
     }
 
     private static PartTraits traits(Input input) {
-        Button button = Input.buttonOf(input);
-        Optional<String> picture = Optional.ofNullable(button).map(Button::picture).map(p -> p.id());
         return new PartTraits(Optional.ofNullable(input.never()), input.locked() != null, input.isTried(),
                 input.isLeaving(), Optional.ofNullable(input.failed()), input.spends() != null,
-                !(input.verdict() instanceof Verdict.None), input.isInfo(), input.isOccasional(), picture);
+                !(input.verdict() instanceof Verdict.None), input.isInfo(), input.isOccasional(),
+                MapScreen.pictureId(input));
     }
 }

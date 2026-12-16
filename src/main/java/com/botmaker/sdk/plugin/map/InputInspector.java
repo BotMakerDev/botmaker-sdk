@@ -34,6 +34,7 @@ import com.botmaker.sdk.api.screens.Verdict;
 import com.botmaker.sdk.api.screens.Typing;
 import com.botmaker.sdk.api.text.Words;
 import com.botmaker.sdk.api.vision.ImageTemplate;
+import com.botmaker.sdk.internal.screens.MapForm.Kind;
 import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.PartKey;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
@@ -207,7 +208,8 @@ final class InputInspector {
         if (row.key() instanceof PartKey.OfGroup part) return ofGroup(constant, part, row);
         String field = row.field();
         PartKey key = row.key();
-        Input input = graph.input(constant, key).orElse(row.input());
+        Input input = graph.input(constant, key).orElse(null);
+        if (input == null) return List.of();
         List<Node> all = new ArrayList<>();
         all.add(does(constant, key, input));
         switch (input) {
@@ -249,7 +251,8 @@ final class InputInspector {
      * a strip, ▶ Try) is the screen's own inputs' only. A group written by hand is only read, its reason said.
      */
     private List<Node> ofGroup(String constant, PartKey.OfGroup part, Row row) {
-        Input input = graph.input(constant, part).orElse(row.input());
+        Input input = graph.input(constant, part).orElse(null);
+        if (input == null) return List.of();
         List<Node> all = new ArrayList<>();
         Optional<String> byHand = PartEdits.byHand(services.pluginValues(), part);
         byHand.ifPresent(why -> all.add(text(why)));
@@ -1305,7 +1308,7 @@ final class InputInspector {
     /** The node {@code id} clicked in the drawing: its button picked, where its looks are edited. */
     private void pickNode(String constant, String field, String id) {
         ScreenCards.rows(graph, constant).stream()
-                .filter(r -> r.input() instanceof Button && id.equals(r.picture())).findFirst()
+                .filter(r -> r.what() == Kind.BUTTON && id.equals(r.picture())).findFirst()
                 .ifPresentOrElse(r -> panel.pick(constant, r), () -> panel.wrote(id + " is in " + field + " but is no "
                         + "button of " + graph.shown(constant) + ": cut it on the board first."));
     }

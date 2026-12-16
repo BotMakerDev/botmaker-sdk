@@ -344,13 +344,14 @@ public final class MapReport {
                     .append(graph.status(constant, row.field()).id()).append("]: ").append(row.result());
             // Its verdict for a run exploring alone; a never is said in its result already, a read-only one needs none.
             // Free and spends said here; never is the row's own word, and none is listed in the problems.
-            if (row.input().verdict() instanceof Verdict.Free || row.input().verdict() instanceof Verdict.Spends) {
-                out.append(" · ").append(Verdicts.said(row.input()));
+            Input input = graph.input(constant, row.key()).orElseThrow();
+            if (input.verdict() instanceof Verdict.Free || input.verdict() instanceof Verdict.Spends) {
+                out.append(" · ").append(Verdicts.said(input));
             }
             if (!row.kind().isEmpty()) out.append(" (").append(row.kind()).append(')');
             if (!row.traits().isEmpty()) out.append(" {").append(row.traits()).append('}');
-            if (row.input() instanceof Button b && b.isBeside()) out.append(" ").append(b.label());
-            if (row.input() instanceof Button b && b.place() != null) out.append(" ").append(b.place().label());
+            if (input instanceof Button b && b.isBeside()) out.append(" ").append(b.label());
+            if (input instanceof Button b && b.place() != null) out.append(" ").append(b.place().label());
             if (!row.look().isEmpty()) out.append(" [look ").append(row.look()).append(']');
             if (!row.when().isEmpty()) out.append(" while ").append(row.when());
             if (row.looks().size() > 1) {

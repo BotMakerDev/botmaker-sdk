@@ -7,12 +7,14 @@ import com.botmaker.plugin.api.source.PluginValues;
 import com.botmaker.plugin.api.source.PluginValues.Member;
 import com.botmaker.plugin.api.value.Expr;
 import com.botmaker.sdk.api.screens.GroupSetup;
+import com.botmaker.sdk.api.screens.ScreenVariant;
 import com.botmaker.sdk.api.screens.Setup;
 import com.botmaker.sdk.api.screens.Way;
 import com.botmaker.sdk.internal.bot.SdkValues;
 import com.botmaker.sdk.internal.screens.PartKey;
 import com.botmaker.sdk.plugin.pictures.MapShape.GroupShape;
 import com.botmaker.sdk.internal.screens.InputAt;
+import com.botmaker.sdk.plugin.pictures.MapShape.ScreenLook;
 import com.botmaker.sdk.plugin.pictures.MapShape.ScreenShape;
 import com.botmaker.sdk.plugin.pictures.MapShape.WayIn;
 
@@ -21,9 +23,11 @@ import static com.botmaker.sdk.plugin.pictures.SetupExprs.BACK;
 import static com.botmaker.sdk.plugin.pictures.SetupExprs.BACK_TO;
 import static com.botmaker.sdk.plugin.pictures.SetupExprs.FROM;
 import static com.botmaker.sdk.plugin.pictures.SetupExprs.GROUP_BACK;
+import static com.botmaker.sdk.plugin.pictures.SetupExprs.INPUTS;
 import static com.botmaker.sdk.plugin.pictures.SetupExprs.ON_ITS_OWN;
 import static com.botmaker.sdk.plugin.pictures.SetupExprs.PANEL_OF;
 import static com.botmaker.sdk.plugin.pictures.SetupExprs.SELECTED;
+import static com.botmaker.sdk.plugin.pictures.SetupExprs.VARIANTS;
 import static com.botmaker.sdk.plugin.pictures.SetupExprs.WAY_OF;
 import static com.botmaker.sdk.plugin.pictures.SetupExprs.WAY_LOOKS;
 import static com.botmaker.sdk.plugin.pictures.SetupExprs.WAY_PICK;
@@ -81,7 +85,14 @@ public final class MapShapes {
                 setup.flatMap(s -> s.arg(BACK)).flatMap(input -> input(values, input)),
                 setup.flatMap(s -> s.arg(BACK_TO)).flatMap(screen -> screen(values, screen)),
                 setup.flatMap(s -> s.arg(PANEL_OF)).flatMap(screen -> screen(values, screen)),
-                setup.flatMap(s -> s.arg(SELECTED)).flatMap(tab -> input(values, tab)));
+                setup.flatMap(s -> s.arg(SELECTED)).flatMap(tab -> input(values, tab)),
+                setup.flatMap(s -> s.arg(VARIANTS)).map(Expr::elements).orElse(List.of()).stream()
+                        .map(look -> look(values, look.as(ScreenVariant.class))).toList());
+    }
+
+    private static ScreenLook look(PluginValues values, Expr<ScreenVariant> look) {
+        return new ScreenLook(look, look.arg(INPUTS).map(Expr::elements).orElse(List.of()).stream()
+                .flatMap(input -> input(values, input).stream()).toList());
     }
 
     /** {@code setup}'s ways in: {@code from}, {@code after} or {@code fromWay} first, then {@code alsoFrom}'s. */

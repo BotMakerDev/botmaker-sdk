@@ -119,12 +119,14 @@ public record MapShape(Map<String, ScreenShape> screens, Map<String, GroupShape>
      * @param panelOf  the screen it is a panel of; empty for a screen of its own
      * @param selected the tab of one of its groups that is selected on it, {@code .selected(NAV_BAR.home)}; empty for
      *                 none
+     * @param looks    its looks, {@code .variants(List.of(ScreenVariant.named("Halloween")…))}, in order
      */
     public record ScreenShape(String constant, Optional<Expr<Setup>> setup, Map<PartKey, Expr<?>> parts,
                               List<String> groups, List<WayIn> ways, Optional<InputAt> back, Optional<String> backTo,
-                              Optional<String> panelOf, Optional<InputAt> selected) {
+                              Optional<String> panelOf, Optional<InputAt> selected, List<ScreenLook> looks) {
 
         public ScreenShape {
+            looks = List.copyOf(looks);
             parts = Collections.unmodifiableMap(new LinkedHashMap<>(parts));
             groups = List.copyOf(groups);
             ways = List.copyOf(ways);
@@ -180,12 +182,6 @@ public record MapShape(Map<String, ScreenShape> screens, Map<String, GroupShape>
             return setup.flatMap(s -> s.arg(SetupExprs.AT)).flatMap(SdkExprs::value);
         }
 
-        /** Its looks as written, {@code .variants(List.of(ScreenVariant.named("Halloween")…))}, in order. */
-        public List<ScreenLook> looks() {
-            return setup.flatMap(s -> s.arg(SetupExprs.VARIANTS)).map(Expr::elements).orElse(List.of()).stream()
-                    .map(look -> new ScreenLook(look.as(ScreenVariant.class))).toList();
-        }
-
         /** How far automating it got, {@code .reached(Reached.SURVEYED)}; empty for nothing yet. */
         public Optional<Reached> reached() {
             return setup.flatMap(s -> s.arg(SetupExprs.REACHED)).flatMap(SdkExprs::value);
@@ -236,8 +232,17 @@ public record MapShape(Map<String, ScreenShape> screens, Map<String, GroupShape>
         }
     }
 
-    /** One look of a screen as written, {@code ScreenVariant.named("Halloween").shot(…)}. */
-    public record ScreenLook(Expr<ScreenVariant> written) {
+    /**
+     * One look of a screen.
+     *
+     * @param written the look as the bot writes it, {@code ScreenVariant.named("Halloween").shot(…)}
+     * @param inputs  the inputs only it shows, {@code .inputs(List.of(EVENT.pumpkin))}
+     */
+    public record ScreenLook(Expr<ScreenVariant> written, List<InputAt> inputs) {
+
+        public ScreenLook {
+            inputs = List.copyOf(inputs);
+        }
 
         /** Its name, {@code Halloween}; {@code ""} when it is no text of its own. */
         public String name() {

@@ -4,15 +4,28 @@
 package com.botmaker.sdk.plugin.map;
 
 import com.botmaker.sdk.api.input.Key;
+import com.botmaker.sdk.api.screens.Area;
 import com.botmaker.sdk.api.screens.Hotkey;
+import com.botmaker.sdk.api.screens.Look;
+import com.botmaker.sdk.api.screens.Node;
+import com.botmaker.sdk.api.screens.ScreenVariant;
+import com.botmaker.sdk.api.screens.Scroll;
+import com.botmaker.sdk.api.screens.Scrolling;
 import com.botmaker.sdk.api.screens.Setup;
+import com.botmaker.sdk.api.screens.State;
+import com.botmaker.sdk.api.screens.Strip;
+import com.botmaker.sdk.api.screens.TextField;
+import com.botmaker.sdk.api.screens.Tree;
 import com.botmaker.sdk.api.screens.Way;
 import com.botmaker.sdk.internal.screens.MapForm;
+import com.botmaker.sdk.internal.screens.MapGroup;
 import com.botmaker.sdk.internal.screens.MapScreen;
+import com.botmaker.sdk.internal.screens.PartKey;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
 import com.botmaker.sdk.plugin.MapSeeds;
 import com.botmaker.sdk.plugin.map.ScreenCards.Card;
 import com.botmaker.sdk.plugin.map.ScreenCards.Link;
+import com.botmaker.sdk.plugin.map.ScreenCards.Row;
 import com.botmaker.sdk.plugin.pictures.MapRules;
 import com.botmaker.sdk.plugin.pictures.MapShape;
 import org.junit.jupiter.api.Test;
@@ -21,6 +34,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 
 import static com.botmaker.sdk.internal.screens.MapFixtures.click;
 import static com.botmaker.sdk.internal.screens.MapFixtures.marks;
@@ -137,6 +151,111 @@ class ScreenCardsRulesTest {
         Card card = ScreenCards.card(rules, "PARTY", "");
         assertEquals("Party", card.name());
         assertEquals(List.of("Home", "Party"), ScreenCards.path(rules, "PARTY"));
+    }
+
+    /** A map of every kind of input a row names: strips, trees and areas with their members, looks, fields, a group. */
+    private static ScreenGraph everyKind() {
+        MapGroup bar = ShotLayersTest.group("Bar", Map.of("home", click("nav_home").tried()));
+        MapScreen list = screen(marks("list"), Setup.named("List").variants(List.of(
+                        ScreenVariant.named("Halloween").inputs(List.of(ref("LIST", "pumpkin"))))),
+                click("ore"), click("iron").tried(), click("skill"), click("row"), click("padlock"), click("pumpkin"),
+                click("drag_me").dragsOnto(picture("slot")),
+                click("quest").looks(List.of(Look.of(picture("quest_lit"), State.SELECTED))),
+                TextField.of(picture("name_box")),
+                Strip.of(Scroll.wheel(-5), List.of(picture("ore"), picture("iron"), picture("name_box"))).occasional()
+                        .locked(picture("padlock")))
+                .withInput("skills", Tree.of(List.of(Node.of(picture("skill")),
+                        Node.of(picture("skill_two")).after(List.of(picture("pumpkin"))))).never("spends points"))
+                .withInput("rows", Scrolling.of(Area.of(picture("header"), 0, 1, 1, 4), Scroll.wheel(-3))
+                        .members(List.of(picture("row"))).info())
+                .withGroup("BAR", bar);
+        Map<String, MapScreen> screens = new LinkedHashMap<>();
+        screens.put("LIST", list);
+        screens.put("QUEST", screen(marks("quest_title"), Setup.named("Quest")
+                .fromWay(Way.of(ref("LIST", "quest")).whenLooks(State.SELECTED))));
+        screens.put("QUESTS", screen(marks("quests_title"), Setup.named("Quests").from(ref("LIST", "quest"))));
+        return ScreenGraph.of(screens, Map.of("BAR", bar));
+    }
+
+    /** {@link #everyKind} as the bot writes it. */
+    private static MapRules everyKindWritten() {
+        Map<String, String> s = new LinkedHashMap<>();
+        s.put("LIST", "Setup.named(\"List\").variants(List.of(ScreenVariant.named(\"Halloween\")"
+                + ".inputs(List.of(Screens.LIST.pumpkin)))).has(List.of(Groups.BAR))");
+        s.put("LIST.ore", "Button.of(Pictures.ORE)");
+        s.put("LIST.iron", "Button.of(Pictures.IRON).tried()");
+        s.put("LIST.skill", "Button.of(Pictures.SKILL)");
+        s.put("LIST.row", "Button.of(Pictures.ROW)");
+        s.put("LIST.padlock", "Button.of(Pictures.PADLOCK)");
+        s.put("LIST.pumpkin", "Button.of(Pictures.PUMPKIN)");
+        s.put("LIST.drag_me", "Button.of(Pictures.DRAG_ME).dragsOnto(Pictures.SLOT)");
+        s.put("LIST.quest", "Button.of(Pictures.QUEST).looks(List.of(Look.of(Pictures.QUEST_LIT, State.SELECTED)))");
+        s.put("LIST.name_box", "TextField.of(Pictures.NAME_BOX)");
+        s.put("LIST.ore_strip", "Strip.of(Scroll.wheel(-5), List.of(Pictures.ORE, Pictures.IRON, Pictures.NAME_BOX))"
+                + ".occasional().locked(Pictures.PADLOCK)");
+        s.put("LIST.skills", "Tree.of(List.of(Node.of(Pictures.SKILL), Node.of(Pictures.SKILL_TWO)"
+                + ".after(List.of(Pictures.PUMPKIN)))).never(\"spends points\")");
+        s.put("LIST.rows", "Scrolling.of(Area.of(Pictures.HEADER, 0, 1, 1, 4), Scroll.wheel(-3))"
+                + ".members(List.of(Pictures.ROW)).info()");
+        s.put("LIST.mark_list", "Mark.of(Pictures.LIST)");
+        s.put("QUEST", "Setup.named(\"Quest\").fromWay(Way.of(Screens.LIST.quest).whenLooks(State.SELECTED))");
+        s.put("QUEST.mark_quest_title", "Mark.of(Pictures.QUEST_TITLE)");
+        s.put("QUESTS", "Setup.named(\"Quests\").from(Screens.LIST.quest)");
+        s.put("QUESTS.mark_quests_title", "Mark.of(Pictures.QUESTS_TITLE)");
+        return MapRules.of(MapSeeds.shape(s, Map.of("BAR", "GroupSetup.named(\"Bar\")",
+                "BAR.home", "Button.of(Pictures.NAV_HOME).tried()")), false);
+    }
+
+    /** One row's words a line, so a difference names its row. */
+    private static String lines(List<Row> rows) {
+        return String.join("\n", rows.stream().map(Row::toString).toList());
+    }
+
+    @Test
+    void bothWaysGiveEqualRows() {
+        ScreenGraph graph = evaluated();
+        MapRules rules = rules(written());
+        for (String constant : graph.screens().keySet()) {
+            assertEquals(lines(ScreenCards.rows(graph, constant)), lines(ScreenCards.rows(rules, constant)), constant);
+        }
+        ScreenGraph every = everyKind();
+        MapRules everyRules = everyKindWritten();
+        assertEquals(lines(ScreenCards.rows(every, "LIST")), lines(ScreenCards.rows(everyRules, "LIST")));
+        PartKey home = PartKey.of("BAR", "home");
+        assertEquals(InputRows.of(every).row("LIST", home, "Bar's home"),
+                InputRows.of(everyRules).row("LIST", home, "Bar's home"), "a group's part too");
+    }
+
+    @Test
+    void aMemberTakesWhatItsHolderSaysBothWays() {
+        ScreenGraph graph = everyKind();
+        MapRules rules = everyKindWritten();
+        for (String field : graph.fields("LIST")) {
+            PartKey key = PartKey.own(field);
+            assertEquals(graph.laws().input("LIST", key), rules.laws().input("LIST", key), field);
+        }
+        assertTrue(rules.laws().input("LIST", PartKey.own("ore")).orElseThrow().occasional(), "as its strip");
+        assertTrue(rules.laws().input("LIST", PartKey.own("name_box")).orElseThrow().occasional(), "a text field too");
+        assertEquals(Optional.of("spends points"),
+                rules.laws().input("LIST", PartKey.own("skill")).orElseThrow().never(), "as its tree");
+        assertTrue(rules.laws().input("LIST", PartKey.own("row")).orElseThrow().info(), "as its area");
+        assertEquals(Optional.empty(), rules.laws().holder("LIST", PartKey.own("padlock")),
+                "the proof a strip is locked by is no member of it");
+        assertEquals(Optional.empty(), rules.laws().holder("LIST", PartKey.own("pumpkin")),
+                "the node another one follows is named there, not held");
+    }
+
+    @Test
+    void aMemberShowsWhileItsStripDoesAndNoConditionIsAsked() {
+        Map<String, String> screens = written();
+        screens.put("HOME.ores", "Strip.of(Scroll.wheel(-5), List.of(Pictures.GOLD, Pictures.EVENT)).when(Bot::eventOn)");
+        screens.put("HOME.event", "Button.of(Pictures.EVENT).when(Bot::partyOn)");
+        Map<String, String> when = ScreenCards.rows(rules(screens), "HOME").stream()
+                .collect(Collectors.toMap(Row::field, Row::when));
+        assertEquals("Bot::eventOn", when.get("ores"));
+        assertEquals("Bot::eventOn", when.get("gold"), "its strip's, having none of its own");
+        assertEquals("Bot::partyOn", when.get("event"), "its own first");
+        assertEquals("", when.get("campaign"));
     }
 
     @Test

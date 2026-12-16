@@ -20,6 +20,8 @@ import com.botmaker.sdk.api.screens.Tree;
 import com.botmaker.sdk.api.screens.Way;
 import com.botmaker.sdk.api.vision.ImageTemplate;
 import com.botmaker.sdk.internal.bot.BotConstants.InputName;
+import com.botmaker.sdk.api.screens.Input;
+import com.botmaker.sdk.internal.screens.MapForm.Kind;
 import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.Markers;
 import com.botmaker.sdk.internal.screens.PartKey;
@@ -852,7 +854,7 @@ final class ScreenPanel {
             play.setDisable(busy);
             line.getChildren().add(play);
         }
-        if (row.input() instanceof Tree) {
+        if (row.what() == Kind.TREE) {
             line.getChildren().add(action("🌳", "Draw " + row.field() + "'s nodes where their offsets place them",
                     () -> showTree(constant, row.field())));
         }
@@ -1164,7 +1166,7 @@ final class ScreenPanel {
         return viewer.showDrawing(graph.shown(constant) + " · " + field, width -> Optional.of(TreeView.drawing(tree,
                 canvas::pictureSize, width, (id, side) -> canvas.thumb(id, side, "screen-row-thumb"),
                 id -> ScreenCards.rows(graph, constant).stream()
-                        .filter(r -> r.input() instanceof com.botmaker.sdk.api.screens.Button && id.equals(r.picture()))
+                        .filter(r -> r.what() == Kind.BUTTON && id.equals(r.picture()))
                         .findFirst().ifPresentOrElse(r -> picked(r), () -> say(id + " is in "
                                 + field + " but is no button of " + graph.shown(constant) + ": crop_pictures it with "
                                 + "screen " + graph.shown(constant) + ".")))));
@@ -1182,21 +1184,22 @@ final class ScreenPanel {
     }
 
     private void tryRow(String constant, Row row) {
-        if (!ScreenDesk.asksWhatItOpens(graph, constant, row.input())) {
-            tryRow(row, constant, null);
+        Input input = graph.input(constant, row.key()).orElse(null);
+        if (input == null) return;
+        if (!ScreenDesk.asksWhatItOpens(graph, constant, input)) {
+            tryInput(row.label(), constant, input, null);
             return;
         }
         // A hotkey, or a picture whose name names no new screen: the name the screen it opens shows, asked first.
         TextField opens = new TextField();
         Modals.form(services, "Try " + row.label(), new VBox(8, new Label("The name the screen it opens shows, if "
-                + "it opens one; blank when it opens none"), opens), () -> tryRow(row, constant,
-                opens.getText().isBlank() ? null : opens.getText().strip()));
+                + "it opens one; blank when it opens none"), opens), () -> tryInput(row.label(), constant,
+                input, opens.getText().isBlank() ? null : opens.getText().strip()));
     }
 
-    private void tryRow(Row row, String constant, String opens) {
+    private void tryInput(String label, String constant, Input input, String opens) {
         PanelContext context = new PanelContext(services, CaptureValue.current(services));
-        tryIt("Trying " + row.label() + "…", constant, () -> ScreenDesk.tryInput(context, constant, row.input(),
-                opens));
+        tryIt("Trying " + label + "…", constant, () -> ScreenDesk.tryInput(context, constant, input, opens));
     }
 
     /** A try run as {@link #run}, the map watched for a screen it opens: that one's marker cut starts at once. */

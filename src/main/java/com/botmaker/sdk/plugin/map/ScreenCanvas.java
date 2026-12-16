@@ -97,6 +97,7 @@ import java.util.function.BiConsumer;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.function.ToIntFunction;
 
 /**
@@ -1149,16 +1150,17 @@ final class ScreenCanvas {
             Map<Row, Layer> layers = new LinkedHashMap<>();
             rows.forEach(row -> layers.put(row, new Own()));
             Set<Input> ownInputs = Collections.newSetFromMap(new IdentityHashMap<>());
-            rows.forEach(row -> ownInputs.add(row.input()));
+            rows.forEach(row -> map.input(constant, row.key()).ifPresent(ownInputs::add));
             Map<String, Layer> groupOf = ShotLayers.groupLayers(screen);
             for (Row row : groupRows) {
                 // Drawn once, as the screen's own.
-                if (!ownInputs.contains(row.input())) layers.put(row, groupOf.get(row.field()));
+                if (map.input(constant, row.key()).filter(ownInputs::contains).isEmpty()) layers.put(row, groupOf.get(row.field()));
             }
             for (Map.Entry<Row, Layer> entry : layers.entrySet()) {
                 Row row = entry.getKey();
                 Layer layer = entry.getValue();
-                if (row.picture() == null || drawn.stream().anyMatch(s -> s.has(row)) || AreaScroll.inOne(areas, row)
+                Input input = map.input(constant, row.key()).orElse(null);
+                if (input == null || row.picture() == null || drawn.stream().anyMatch(s -> s.has(row)) || AreaScroll.inOne(areas, row)
                         || AreaScroll.inViews(viewed, row)) {
                     continue;
                 }
@@ -1182,7 +1184,7 @@ final class ScreenCanvas {
                     if (cut.isEmpty()) continue;
                     at = cut.get();
                 }
-                List<Box> places = pressed(row.input(), at);
+                List<Box> places = pressed(input, at);
                 Optional<String> inArea = places.stream().map(place -> AreaScroll.over(areaBoxes, place))
                         .flatMap(Optional::stream).findFirst();
                 if (inArea.isPresent()) {
@@ -1203,9 +1205,9 @@ final class ScreenCanvas {
                             + "is elsewhere.";
                 }
                 String style = ShotLayers.style(map, layer);
-                if (!ShotLayers.isSpot(row.input())) {
+                if (!ShotLayers.isSpot(input)) {
                     // Its picture is a marker too, at the same place: this box shows both, the marker drawn no more.
-                    boolean beside = row.input() instanceof Button button && button.isBeside();
+                    boolean beside = input instanceof Button button && button.isBeside();
                     if (markers.contains(row.picture()) && !beside) {
                         boxedMarkers.putIfAbsent(row.picture(), layer);
                         tip += "\nAlso the marker: " + row.picture() + " tells this screen.";
@@ -1263,7 +1265,8 @@ final class ScreenCanvas {
             }
             for (Strip strip : drawn) {
                 boxes.getChildren().add(onLayer(strip(strip, boxOn(strip.place(), shotWidth, shotHeight, width,
-                        height), picked, clicked), new Own()));
+                        height), row -> map.input(constant, row.key()).filter(Input::isOccasional).isPresent(), picked,
+                        clicked), new Own()));
             }
             StackPane layered = new StackPane(shot, boxes);
             layered.setMaxSize(width, height);
@@ -1353,9 +1356,10 @@ final class ScreenCanvas {
     /**
      * {@code strip} drawn {@code at} its place on a shot: each member's picture, the list's own order, as wide as the
      * strip (tall, across), the wheel scrolling it; each picture hands its row to {@code onPick} when clicked, the one
-     * of field {@code picked} drawn picked.
+     * of field {@code picked} drawn picked, each one that {@code comesAndGoes} faint.
      */
-    private Node strip(Strip strip, Box at, String picked, BiConsumer<Row, MouseEvent> clicked) {
+    private Node strip(Strip strip, Box at, Predicate<Row> comesAndGoes, String picked,
+                       BiConsumer<Row, MouseEvent> clicked) {
         double size = Math.max(16, (strip.down() ? at.width() : at.height()) - 4);
         Pane line = strip.down() ? new VBox(2) : new HBox(2);
         for (Row row : strip.members()) {
@@ -1363,7 +1367,7 @@ final class ScreenCanvas {
             picture.getStyleClass().add("screen-strip-member-" + row.state().name().toLowerCase(Locale.ROOT));
             pickable(picture, row.field(), "screen-strip-member-picked", picked);
             // Not on the screen at every time: drawn faint, as the game shows it only at times.
-            if (row.input().isOccasional()) picture.setOpacity(0.45);
+            if (comesAndGoes.test(row)) picture.setOpacity(0.45);
             Tooltip.install(picture, new Tooltip(row.label() + ": " + row.result()));
             picture.setOnMouseClicked(e -> clicked.accept(row, e));
             line.getChildren().add(picture);

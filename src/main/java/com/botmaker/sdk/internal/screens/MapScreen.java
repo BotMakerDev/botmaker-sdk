@@ -637,6 +637,20 @@ public record MapScreen(Setup setup, Map<String, Input> inputs, Map<String, Read
     }
 
     /**
+     * The id of the picture {@code input} acts on: a button's or a field's, a strip's or a tree's first member's, an
+     * area's anchor; empty for a key, custom code, words and an area of the frame.
+     */
+    public static Optional<String> pictureId(Input input) {
+        ImageTemplate picture = switch (input) {
+            case Strip strip -> strip.members().isEmpty() ? null : strip.members().getFirst();
+            case Tree tree -> tree.members().isEmpty() ? null : tree.members().getFirst();
+            case Scrolling area -> area.box().isOfFrame() ? null : area.box().anchor();
+            default -> pictureOf(input);
+        };
+        return Optional.ofNullable(picture).map(ImageTemplate::id);
+    }
+
+    /**
      * This screen with {@code place} in its area {@code area}, in place of any place that area or another had for the
      * same part: a part sits in one area. Unchanged when {@code area} is none of its areas.
      */

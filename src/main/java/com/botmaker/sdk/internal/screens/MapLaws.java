@@ -107,14 +107,20 @@ public final class MapLaws<P, W> {
         Optional<PartForm<P>> part = part(constant, key).filter(p -> p.kind().input());
         if (part.isEmpty()) return Optional.empty();
         PartTraits own = part.get().traits();
-        if (!(key instanceof PartKey.Own) || part.get().kind() != Kind.BUTTON || own.picture().isEmpty()) {
-            return Optional.of(own);
-        }
-        String picture = own.picture().get();
+        return Optional.of(holder(constant, key).map(h -> own.within(h.traits())).orElse(own));
+    }
+
+    /**
+     * The strip, the area or the tree of {@code constant} that holds its own button or text field {@code key} among
+     * its members, the first in that order; empty for one in none, any other part, or a group's.
+     */
+    public Optional<PartForm<P>> holder(String constant, PartKey key) {
+        Optional<String> held = part(constant, key).filter(p -> key instanceof PartKey.Own
+                && (p.kind() == Kind.BUTTON || p.kind() == Kind.FIELD)).flatMap(p -> p.traits().picture());
+        if (held.isEmpty()) return Optional.empty();
         Map<String, PartForm<P>> fields = screen(constant).orElseThrow().own();
-        Optional<PartForm<P>> holder = holder(fields, picture, k -> k == Kind.STRIP || k == Kind.AREA)
-                .or(() -> holder(fields, picture, k -> k == Kind.TREE));
-        return Optional.of(holder.map(h -> own.within(h.traits())).orElse(own));
+        return holder(fields, held.get(), k -> k == Kind.STRIP || k == Kind.AREA)
+                .or(() -> holder(fields, held.get(), k -> k == Kind.TREE));
     }
 
     /** {@link #input(String, PartKey)} of {@code constant}'s own field {@code field}. */
