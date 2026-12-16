@@ -5,7 +5,6 @@ package com.botmaker.sdk.plugin.pictures;
 
 import com.botmaker.bot.params.Params;
 import com.botmaker.plugin.api.StudioServices;
-import com.botmaker.plugin.api.source.PluginValues;
 import com.botmaker.plugin.api.value.Expr;
 import com.botmaker.plugin.api.value.Ref;
 import com.botmaker.sdk.api.screens.Area;
@@ -16,41 +15,31 @@ import com.botmaker.sdk.api.screens.Look;
 import com.botmaker.sdk.api.screens.Mark;
 import com.botmaker.sdk.api.screens.Readout;
 import com.botmaker.sdk.api.screens.ScreenPart;
-import com.botmaker.sdk.api.screens.ScreenVariant;
 import com.botmaker.sdk.api.screens.Scroll;
 import com.botmaker.sdk.api.screens.Scrolling;
-import com.botmaker.sdk.api.screens.Setup;
 import com.botmaker.sdk.api.screens.ShapeField;
 import com.botmaker.sdk.api.screens.Strip;
 import com.botmaker.sdk.api.screens.Traits;
 import com.botmaker.sdk.api.screens.Tree;
 import com.botmaker.sdk.api.screens.Verdict;
 import com.botmaker.sdk.api.vision.ImageTemplate;
-import com.botmaker.sdk.internal.screens.MapScreen;
-import com.botmaker.sdk.internal.screens.PartKey;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
-import java.util.Optional;
-import java.util.Set;
-import java.util.stream.Stream;
 
 /**
- * A screen as an edit of the map made it, written field by field as the bot wrote it (2026-12-13, plan
- * {@code 2026-12-13-plugin-expressions.md} phases 5 and 6): the edit still decides what changes on the {@link MapScreen},
- * and each field it changes is rewritten only in the calls that say what changed — a strip's or an area's members and
- * scroll, a tree's nodes and how it scrolls, whether a part marks its screen, what an input's presses said of it, a
- * button's looks, the fact a readout feeds, the setup's ways, way back, kind, shot, tab and looks — its other calls,
- * constants and comments kept. A new field is declared from its value; a field of another kind is declared again.
+ * A screen's part as the bot wrote it, edited from what it was to what it is (2026-12-13, plan
+ * {@code 2026-12-13-plugin-expressions.md} phases 5 and 6; split from the whole-screen writer 2026-12-16): only the
+ * calls that say what changed are rewritten — a strip's or an area's members and scroll, a tree's nodes and how it
+ * scrolls, whether a part marks its screen, what an input's presses said of it, a button's looks, the fact a readout
+ * feeds — its other calls, constants and comments kept. A new part is written by its factory and calls.
  */
-public final class PartWrites {
+public final class PartExprs {
 
     // Only what javac cannot take inline: a factory's arguments read, and an overloaded record name taken off.
     private static final Ref.Of2<Scroll, List<ImageTemplate>, Strip> STRIP_OF = Strip::of;
     private static final Ref.Of2<Area, Scroll, Scrolling> AREA_OF = Scrolling::of;
-    private static final Ref.Of2<ScreenVariant, List<Input>, ScreenVariant> INPUTS = ScreenVariant::inputs;
     private static final Ref.Of2<Button, Params.Of<Object, Object>, Button> SPENDS = Button::spends;
     private static final Ref.Of1<Element, Button> BUTTON_OF = Button::of;
     private static final Ref.Of1<ImageTemplate, Button> PICTURE_BUTTON = Button::of;
@@ -58,74 +47,7 @@ public final class PartWrites {
     private static final Ref.Of1<Element, Readout> READOUT_OF = Readout::element;
     private static final Ref.Of2<Readout, ShapeField[], Readout> FIELDS = Readout::fields;
 
-    private PartWrites() {}
-
-    /**
-     * {@code constant}, the screen {@code was}, written as {@code now} at once, in no step of its own: for a caller
-     * inside its own step, or one that puts the screen back. Empty when written, else why not.
-     */
-    public static Optional<String> screen(StudioServices services, String constant, MapScreen was, MapScreen now) {
-        PluginValues values = services.pluginValues();
-        if (values == null) return Optional.of("Studio has no source tree open.");
-        ScreenFields fields = new ScreenFields(values, constant);
-        Optional<String> refused = written(services, fields, was, now);
-        return refused.isPresent() || fields.unchanged() ? refused : fields.write();
-    }
-
-    /**
-     * {@code fields}, the screen {@code was}, queued to be {@code now}. Empty when queued, else why not: a group's part
-     * changed (Groups.java holds it), a field or setup the map does not read, or a change no call can say alone.
-     */
-    public static Optional<String> written(StudioServices services, ScreenFields fields, MapScreen was, MapScreen now) {
-        Optional<PartKey.OfGroup> group = Stream.of(was.groupParts().keySet(), now.groupParts().keySet())
-                .flatMap(Set::stream)
-                .filter(key -> !Objects.equals(was.groupParts().get(key), now.groupParts().get(key))).findFirst();
-        if (group.isPresent()) {
-            return Optional.of(group.get() + " is the group's, kept in Groups.java: edit the group, not "
-                    + fields.constant() + ".");
-        }
-        Map<String, ScreenPart> had = was.own().parts();
-        Map<String, ScreenPart> want = now.own().parts();
-        try {
-            for (Map.Entry<String, ScreenPart> e : want.entrySet()) {
-                ScreenPart before = had.get(e.getKey());
-                ScreenPart part = e.getValue();
-                if (Objects.equals(before, part)) continue;
-                if (before == null || before.getClass() != part.getClass()) {
-                    fields.set(e.getKey(), fresh(services, part));
-                    continue;
-                }
-                Optional<? extends Expr<?>> written = fields.field(e.getKey(), before.getClass());
-                if (written.isEmpty()) {
-                    return Optional.of("Screens." + fields.constant() + "." + e.getKey() + " is written in a way the "
-                            + "map does not read: change it in the Java.");
-                }
-                fields.set(e.getKey(), edited(services, written.get(), before, part));
-            }
-            for (String field : had.keySet()) {
-                if (!want.containsKey(field)) fields.remove(field);
-            }
-            Setup from = was.own().setup();
-            Setup to = now.own().setup();
-            if (!from.equals(to)) {
-                Optional<Expr<Setup>> setup = fields.setup();
-                if (setup.isEmpty()) {
-                    return Optional.of("Screens." + fields.constant() + "'s setup is written by hand: change it in "
-                            + "the Java.");
-                }
-                Expr<Setup> looked = looks(setup.get(), fields.constant(), had, want);
-                Expr<Setup> made = setup(services, looked, from, to, fields.constant(), want);
-                if (!reads(made, fields.constant(), want, to)) {
-                    return Optional.of("Screens." + fields.constant() + "'s setup changes in a way this edit cannot "
-                            + "write alone: change it in the Java.");
-                }
-                if (made != setup.get()) fields.setup(made);
-            }
-            return Optional.empty();
-        } catch (Expr.Refused | IllegalArgumentException refused) {
-            return Optional.of(refused.getMessage());
-        }
-    }
+    private PartExprs() {}
 
     /** {@code written}, the part {@code before}, as {@code part}: only the calls saying what differs rewritten. */
     public static Expr<?> edited(StudioServices services, Expr<?> written, ScreenPart before, ScreenPart part) {
@@ -188,29 +110,6 @@ public final class PartWrites {
         } catch (Expr.Refused | IllegalArgumentException notSaid) {
             return Expr.of(part);
         }
-    }
-
-    /**
-     * {@code to}, the setup of {@code constant}, new to the map with its fields {@code parts}, as {@code Setup.named(…)}
-     * and the calls saying the rest ({@code .start()}, its ways in, its back). Else the value itself.
-     */
-    public static Expr<Setup> fresh(StudioServices services, String constant, Setup to,
-                                    Map<String, ? extends ScreenPart> parts) {
-        try {
-            Setup bare = Setup.named(to.name());
-            Expr<Setup> x = Expr.call(SetupExprs.NAMED, Expr.of(to.name()));
-            if (to.isStart()) {
-                x = SetupExprs.start(x, true);
-                bare = bare.start();
-            }
-            Map<String, ScreenPart> want = Map.copyOf(parts);
-            x = setup(services, x, bare, to, constant, want);
-            Setup read = followed(x, constant, want);
-            if (to.equals(read)) return x;
-        } catch (Expr.Refused | IllegalArgumentException notSaid) {
-            // Said by its value below.
-        }
-        return Expr.of(to);
     }
 
     /** A strip's members and scroll, both its factory's arguments: made again, its scroll kept as written if it stays. */
@@ -404,181 +303,8 @@ public final class PartWrites {
         return traits.verdict() instanceof Verdict.Never(String why) ? why : null;
     }
 
-    /**
-     * The setup {@code x}, read as {@code was}, written as {@code to}: its ways in, way back, popup, load time, shot,
-     * selected tab and looks, each only when it changed. What else differs is left for {@link #reads} to refuse.
-     */
-    private static Expr<Setup> setup(StudioServices services, Expr<Setup> x, Setup was, Setup to, String constant,
-                                     Map<String, ScreenPart> want) {
-        Expr<Setup> made = x;
-        if (!Objects.equals(was.from(), to.from()) || !was.alsoFrom().equals(to.alsoFrom())) {
-            made = SetupExprs.ways(services, made, s -> s.fromWay(to.from()).alsoFrom(to.alsoFrom()));
-        }
-        if (!Objects.equals(was.back(), to.back())) {
-            made = SetupExprs.value(made, SetupExprs.BACK, s -> s.back(to.back()),
-                    to.back() == null ? null : SdkExprs.reference(services, to.back()));
-        }
-        if (!Objects.equals(was.backTo(), to.backTo())) {
-            made = SetupExprs.value(made, SetupExprs.BACK_TO, s -> s.backTo(to.backTo()),
-                    to.backTo() == null ? null : SdkExprs.screen(services, to.backTo()));
-        }
-        if (was.isPopup() != to.isPopup()) made = SetupExprs.popup(made, to.isPopup());
-        if (!Objects.equals(was.takes(), to.takes())) {
-            made = SetupExprs.value(made, Setup::takes, s -> s.takes(to.takes()), SetupExprs.plain(to.takes()));
-        }
-        if (!Objects.equals(was.shot(), to.shot())) {
-            made = SetupExprs.value(made, Setup::shot, s -> s.shot(to.shot()), SetupExprs.plain(to.shot()));
-        }
-        if (!was.groups().equals(to.groups())) {
-            made = SetupExprs.value(made, Setup::has, s -> s.has(to.groups()), to.groups().isEmpty() ? null
-                    : Expr.list(to.groups().stream().map(g -> SdkExprs.group(services, g)).toList()));
-        }
-        if (!Objects.equals(was.selected(), to.selected())) {
-            made = SetupExprs.value(made, Setup::selected, s -> s.selected(to.selected()),
-                    to.selected() == null ? null : SdkExprs.reference(services, to.selected()));
-        }
-        // Read with its references following the new fields, as reads checks it: a look naming a changed field is kept.
-        Setup at = followed(made, constant, want);
-        if (at != null && !at.variants().equals(to.variants())) made = variants(made, at.variants(), to.variants());
-        return made;
-    }
-
-    /**
-     * The setup {@code x}'s looks, read as {@code was}, as {@code to}: each look kept as written, a changed or new one
-     * written from its value.
-     *
-     * @throws Expr.Refused when its looks are not written as a list of looks
-     */
-    private static Expr<Setup> variants(Expr<Setup> x, List<ScreenVariant> was, List<ScreenVariant> to) {
-        List<Expr<?>> had = x.arg(SetupExprs.VARIANTS).map(Expr::elements).orElse(List.of());
-        if (had.size() != was.size()) {
-            throw new Expr.Refused("its looks are not written in a List.of(…) of its looks: change them in the Java.");
-        }
-        List<Expr<ScreenVariant>> now = new ArrayList<>();
-        for (ScreenVariant variant : to) {
-            int at = was.indexOf(variant);
-            now.add(at >= 0 ? had.get(at).as(ScreenVariant.class) : shot(had, was, variant));
-        }
-        return x.setOrRemove(SetupExprs.VARIANTS, now.isEmpty() ? null : Expr.list(now));
-    }
-
-    /**
-     * {@code variant} as the look of its name in {@code had} (read as {@code was}) wrote it, when only its shot differs:
-     * that call rewritten alone. Else written from its value.
-     */
-    private static Expr<ScreenVariant> shot(List<Expr<?>> had, List<ScreenVariant> was, ScreenVariant variant) {
-        for (int i = 0; i < was.size(); i++) {
-            if (!was.get(i).name().equals(variant.name())) continue;
-            if (!was.get(i).shot(variant.shot()).equals(variant)) break;
-            try {
-                return had.get(i).as(ScreenVariant.class).edited(v -> variant,
-                        x -> x.setOrRemove(ScreenVariant::shot, SetupExprs.plain(variant.shot())), null);
-            } catch (Expr.Refused refused) {
-                break;
-            }
-        }
-        return Expr.of(variant);
-    }
-
-    /**
-     * Whether the setup {@code x} reads as {@code to}: as it evaluates, or with its references to {@code constant}'s
-     * fields reading their new values. True when it cannot be read here, so nothing checks it.
-     */
-    private static boolean reads(Expr<Setup> x, String constant, Map<String, ScreenPart> want, Setup to) {
-        try {
-            if (to.equals(x.value())) return true;
-        } catch (Expr.Unreadable unread) {
-            return true;
-        }
-        Setup followed = followed(x, constant, want);
-        return followed == null || followed.equals(to);
-    }
-
-    /**
-     * The setup {@code x} with its looks' inputs following the fields as {@code MapScreen.looksSwapping} does: a look's
-     * reference to a field stays while the field does (it reads the field's new value by itself) and goes with it; an
-     * input written inline that equals a field's old value becomes its new one, or goes with it.
-     */
-    private static Expr<Setup> looks(Expr<Setup> x, String constant, Map<String, ScreenPart> had,
-                                     Map<String, ScreenPart> want) {
-        Optional<Expr<List<ScreenVariant>>> variants = x.arg(SetupExprs.VARIANTS);
-        if (variants.isEmpty()) return x;
-        List<Expr<ScreenVariant>> kept = new ArrayList<>();
-        boolean changed = false;
-        for (Expr<?> element : variants.get().elements()) {
-            Expr<ScreenVariant> variant = element.as(ScreenVariant.class);
-            List<Expr<?>> inputs = variant.arg(INPUTS).map(Expr::elements).orElse(List.of());
-            List<Expr<Input>> left = new ArrayList<>();
-            boolean moved = false;
-            for (Expr<?> input : inputs) {
-                Optional<String> field = field(input, constant);
-                if (field.isPresent()) {
-                    if (want.containsKey(field.get())) left.add(input.as(Input.class));
-                    else moved = true;
-                    continue;
-                }
-                Input value = readable(input, Input.class);
-                Optional<String> swapped = value == null ? Optional.empty() : had.entrySet().stream()
-                        .filter(e -> value.equals(e.getValue()) && !value.equals(want.get(e.getKey())))
-                        .map(Map.Entry::getKey).findFirst();
-                if (swapped.isEmpty()) {
-                    left.add(input.as(Input.class));
-                } else {
-                    moved = true;
-                    if (want.get(swapped.get()) instanceof Input now) left.add(Expr.of(now));
-                }
-            }
-            changed |= moved;
-            kept.add(moved ? variant.set(ScreenVariant::inputs, Expr.list(left)) : variant);
-        }
-        return changed ? x.set(SetupExprs.VARIANTS, Expr.list(kept)) : x;
-    }
-
-    /**
-     * What the setup {@code x} reads as once the fields are {@code want}: its references to {@code constant}'s fields
-     * read their new values. Null when it cannot be read here, so nothing checks it.
-     */
-    private static Setup followed(Expr<Setup> x, String constant, Map<String, ScreenPart> want) {
-        try {
-            Setup setup = x.value();
-            Optional<Expr<List<ScreenVariant>>> variants = x.arg(SetupExprs.VARIANTS);
-            if (variants.isEmpty()) return setup;
-            List<ScreenVariant> looks = new ArrayList<>();
-            for (Expr<?> element : variants.get().elements()) {
-                Expr<ScreenVariant> variant = element.as(ScreenVariant.class);
-                List<Input> inputs = new ArrayList<>();
-                for (Expr<?> input : variant.arg(INPUTS).map(Expr::elements).orElse(List.of())) {
-                    Optional<String> field = field(input, constant);
-                    inputs.add(field.isPresent() && want.get(field.get()) instanceof Input now ? now
-                            : (Input) input.value());
-                }
-                looks.add(variant.value().inputs(inputs));
-            }
-            return setup.variants(looks);
-        } catch (Expr.Unreadable unread) {
-            return null;
-        }
-    }
-
-    /** The field of {@code constant} {@code input} names, {@code Screens.HOME.buy} or {@code HOME.buy}: buy. */
-    private static Optional<String> field(Expr<?> input, String constant) {
-        return input.label().flatMap(l -> Stream.of("Screens." + constant + ".", constant + ".")
-                .filter(p -> l.startsWith(p) && l.indexOf('.', p.length()) < 0)
-                .map(p -> l.substring(p.length())).findFirst());
-    }
-
     /** {@code pictures} as the bot names them, {@code List.of(Pictures.TAVERN, Pictures.ARENA)}. */
     private static Expr<List<ImageTemplate>> pictures(StudioServices services, List<ImageTemplate> pictures) {
         return Expr.list(pictures.stream().map(p -> SdkExprs.picture(services, p.id())).toList());
-    }
-
-    /** What {@code x} evaluates to as a {@code type}; null when it is another or cannot be read here. */
-    private static <E> E readable(Expr<?> x, Class<E> type) {
-        try {
-            Object value = x.value();
-            return type.isInstance(value) ? type.cast(value) : null;
-        } catch (Expr.Unreadable unread) {
-            return null;
-        }
     }
 }

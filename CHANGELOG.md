@@ -24,9 +24,11 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
   parameter by method reference, a lifted part keeps the calls it was written with, and `not_a_screen` marks the
   way in `.tried()`. None of them writes a value a run built any more, which no Java says.
 - Every other map edit writes only the part it changes, as the bot wrote it: a shot, a group's tab, a tree's
-  offsets, a disabled look, a shaped readout, a screen's look and its way back are edited in place, and an edit
-  that would change the rest of a screen's setup is refused with what to change in the Java instead of rewriting
-  the whole screen.
+  offsets, a disabled look, a shaped readout, a screen's look and its way back are edited in place. An edit that
+  spans a screen's fields and setup (a tree's answers, lifting a part into a group, a picture taken off the map)
+  writes each field alone and, of the setup, only the calls that changed among its ways in, way back, kind, load
+  time, shot, groups, selected tab, looks, and now its notes, route and examples; any other setup change is refused
+  with what to change in the Java.
 
 ### Added
 

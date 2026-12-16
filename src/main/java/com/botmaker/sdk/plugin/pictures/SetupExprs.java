@@ -34,7 +34,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.Set;
 import java.util.function.BooleanSupplier;
 import java.util.function.UnaryOperator;
 
@@ -420,27 +419,6 @@ public final class SetupExprs {
         }
         if (!found) now.add(Expr.of(look));
         return x.set(VARIANTS, Expr.list(now));
-    }
-
-    /**
-     * The setup {@code x} with no look naming {@code constant}'s field {@code field}, {@code Screens.HOME.buy} or {@code
-     * HOME.buy}: each look's input naming it taken off, the rest kept as written. {@code x} itself when none names it.
-     */
-    public static Expr<Setup> unnamed(Expr<Setup> x, String constant, String field) {
-        Optional<Expr<List<ScreenVariant>>> variants = x.arg(VARIANTS);
-        if (variants.isEmpty()) return x;
-        Set<String> names = Set.of("Screens." + constant + "." + field, constant + "." + field);
-        List<Expr<ScreenVariant>> kept = new ArrayList<>();
-        boolean changed = false;
-        for (Expr<?> element : variants.get().elements()) {
-            Expr<ScreenVariant> variant = element.as(ScreenVariant.class);
-            List<Expr<?>> inputs = variant.arg(INPUTS).map(Expr::elements).orElse(List.of());
-            List<Expr<Input>> left = inputs.stream().filter(i -> i.label().filter(names::contains).isEmpty())
-                    .map(i -> i.as(Input.class)).toList();
-            changed |= left.size() != inputs.size();
-            kept.add(left.size() == inputs.size() ? variant : variant.set(INPUTS, Expr.list(left)));
-        }
-        return changed ? x.set(VARIANTS, Expr.list(kept)) : x;
     }
 
     private static boolean isLook(Expr<ScreenVariant> variant, String name) {

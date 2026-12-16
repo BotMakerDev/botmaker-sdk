@@ -12,7 +12,7 @@ import com.botmaker.sdk.api.screens.Input;
 import com.botmaker.sdk.internal.bot.SdkValues;
 import com.botmaker.sdk.internal.screens.PartKey;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
-import com.botmaker.sdk.plugin.pictures.PartWrites;
+import com.botmaker.sdk.plugin.pictures.PartExprs;
 
 import java.util.Optional;
 import java.util.function.UnaryOperator;
@@ -56,7 +56,7 @@ public final class PartEdits {
                 }
                 // Written as the group wrote it, in only the calls saying what changed.
                 yield edit(services, constant, part, Input.class,
-                        x -> PartWrites.edited(services, x, was.get(), now).as(Input.class));
+                        x -> PartExprs.edited(services, x, was.get(), now).as(Input.class));
             }
         };
     }

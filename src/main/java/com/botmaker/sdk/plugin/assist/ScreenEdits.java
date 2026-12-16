@@ -13,8 +13,8 @@ import com.botmaker.plugin.api.source.PluginValues.RecordOf;
 import com.botmaker.plugin.api.value.Expr;
 import com.botmaker.plugin.api.value.Ref;
 import com.botmaker.sdk.plugin.pictures.InputExprs;
-import com.botmaker.sdk.plugin.pictures.PartWrites;
 import com.botmaker.sdk.plugin.pictures.ScreenFields;
+import com.botmaker.sdk.plugin.pictures.ScreenWrites;
 import com.botmaker.sdk.plugin.pictures.SdkExprs;
 import com.botmaker.sdk.plugin.pictures.SetupExprs;
 import com.botmaker.sdk.internal.params.ParamCheck;
@@ -2037,40 +2037,7 @@ public final class ScreenEdits {
      */
     static Function<ScreenFields, Optional<String>> partsOf(StudioServices services, String constant,
                                                            Map<String, ? extends ScreenPart> parts) {
-        return fields -> {
-            try {
-                for (Map.Entry<String, ? extends ScreenPart> e : parts.entrySet()) {
-                    String field = e.getKey();
-                    ScreenPart now = e.getValue();
-                    if (now == null) {
-                        fields.remove(field);
-                        continue;
-                    }
-                    Optional<? extends Expr<? extends ScreenPart>> written = fields.field(field, now.getClass());
-                    if (written.isEmpty() && fields.unread(field)) {
-                        return Optional.of("Screens." + constant + "." + field + " is written in a way the map does "
-                                + "not read: change it in the Java.");
-                    }
-                    if (written.isEmpty()) {
-                        fields.set(field, PartWrites.fresh(services, now));
-                        continue;
-                    }
-                    Optional<? extends ScreenPart> before = SdkExprs.value(written.get());
-                    if (before.isEmpty()) {
-                        return Optional.of("Screens." + constant + "." + field + " is written in a way the map does "
-                                + "not read: change it in the Java.");
-                    }
-                    if (!before.get().equals(now)) {
-                        fields.set(field, PartWrites.edited(services, written.get(), before.get(), now));
-                    }
-                }
-                return Optional.empty();
-            } catch (Expr.Refused refused) {
-                return Optional.of(refused.getMessage());
-            } catch (IllegalArgumentException wrong) {
-                return Optional.of(wrong.getMessage());
-            }
-        };
+        return fields -> ScreenWrites.parts(services, fields, parts);
     }
 
     /** {@code constant}'s fields {@code parts} written alone, as {@link #partsOf} does. Empty when written, else why not. */
@@ -2079,64 +2046,17 @@ public final class ScreenEdits {
     }
 
     /**
-     * The screen's own fields {@code now} holds otherwise than {@code was}, each its new part, null for one it lost:
-     * for an edit whose rule moves parts between fields it cannot name first (a place moved from one area to another).
-     * Its setup and its groups' parts are never among them.
-     */
-    static Map<String, ScreenPart> partsChanged(MapScreen was, MapScreen now) {
-        Map<String, ScreenPart> had = was.own().parts();
-        Map<String, ScreenPart> changed = new LinkedHashMap<>();
-        now.own().parts().forEach((field, part) -> {
-            if (!part.equals(had.get(field))) changed.put(field, part);
-        });
-        had.keySet().stream().filter(field -> !now.own().parts().containsKey(field))
-                .forEach(field -> changed.put(field, null));
-        return changed;
-    }
-
-    /**
-     * {@code constant}'s own fields as {@code change} makes them, each it changes written alone ({@link #partsOf}), a
-     * look naming a field it takes off unnamed: for an edit whose rule spans fields (a strip taking buttons' places, a
-     * place moved between areas). Refused when it changes a group's part or the setup otherwise, which their own
-     * edits write.
+     * {@code constant} as {@code change} makes it, each own field it changes written alone and its setup only in the
+     * calls that say what changed ({@link ScreenWrites#screen}): for an edit whose rule spans fields or the setup (a
+     * strip taking buttons' places, a place moved between areas, a note and its tried mark). Refused when it changes a
+     * group's part, or what no call can say alone.
      */
     static Optional<String> editParts(StudioServices services, String constant, UnaryOperator<MapScreen> change) {
         return ScreenBook.edit(services, constant, fields -> {
             MapScreen was = ScreenBook.read(services).screens().get(constant);
             if (was == null) return Optional.of("Screens." + constant + " is gone, so it is left as it is.");
-            MapScreen now = change.apply(was);
-            if (!was.groupParts().equals(now.groupParts())) {
-                return Optional.of("a group's part is kept in Groups.java: edit the group, not " + constant + ".");
-            }
-            Map<String, ScreenPart> changed = partsChanged(was, now);
-            Optional<String> refused = partsOf(services, constant, changed).apply(fields);
-            Setup from = was.own().setup();
-            Setup to = now.own().setup();
-            if (refused.isPresent() || from.equals(to)) return refused;
-            List<String> gone = changed.entrySet().stream().filter(e -> e.getValue() == null).map(Map.Entry::getKey)
-                    .toList();
-            // Only its way back, whether it is a popup, and its looks' names of a field gone are this edit's to write.
-            Setup said = (to.isPopup() ? from.popup() : from.notPopup()).back(to.back());
-            if (!(gone.isEmpty() ? said : said.variants(to.variants())).equals(to)) {
-                return Optional.of("this edit changes Screens." + constant + "'s setup, which it cannot write alone: "
-                        + "change it in the Java.");
-            }
-            return setupOf(constant, x -> {
-                Expr<Setup> made = x;
-                for (String field : gone) made = SetupExprs.unnamed(made, constant, field);
-                if (from.isPopup() != to.isPopup()) made = SetupExprs.popup(made, to.isPopup());
-                if (!Objects.equals(from.back(), to.back())) {
-                    made = SetupExprs.value(made, SetupExprs.BACK, s -> s.back(to.back()),
-                            to.back() == null ? null : SdkExprs.reference(services, to.back()));
-                }
-                return made;
-            }).apply(fields);
+            return ScreenWrites.screen(services, fields, was, change.apply(was));
         });
-    }
-
-    /** {@code constant}'s field {@code field} written as {@code now} alone, as {@link #partsOf} does. */
-    static Optional<String> writePart(StudioServices services, String constant, String field, ScreenPart now) {
-        return writeParts(services, constant, Map.of(field, now));
     }
 
     /**

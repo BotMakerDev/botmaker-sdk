@@ -3120,7 +3120,11 @@ class SdkAssistTest {
                 return declared(written.toString());
             }
 
-            /** A picture, element or tag the bot declares is its row's value, as a bot's host reads it. */
+            /**
+             * A picture, element or tag the bot declares is its row's value, as a bot's host reads it; a screen, a
+             * screen's or a group's field, a group, a tag or a goal reads only when the bot declares it, as a real
+             * host resolves only what the bot's source holds.
+             */
             @Override
             public Optional<Object> named(QualifiedName written) {
                 String[] parts = written.getFullyQualifiedName().split("\\.");
@@ -3128,12 +3132,33 @@ class SdkAssistTest {
                     Optional<Object> row = rowValue(parts[0], parts[1]);
                     if (row.isPresent()) return row;
                 }
-                return super.named(written);
+                return declares(parts) ? super.named(written) : Optional.empty();
+            }
+
+            /** Whether the bot declares the constant {@code parts} name; a holder this host keeps no rows of, always. */
+            private boolean declares(String[] parts) {
+                String set = HOLDERS.entrySet().stream().filter(e -> e.getValue().equals(parts[0]))
+                        .map(Map.Entry::getKey).findFirst().orElse(null);
+                if (set == null || VALUED.contains(parts[0])) return true;
+                Map<String, ObjectRow> rows = set(set);
+                String member = String.join(".", Arrays.asList(parts).subList(1, parts.length));
+                return rows.containsKey(member)
+                        || rows.keySet().stream().anyMatch(k -> k.startsWith(member + "."));
+            }
+
+            /** A group's field is spelled {@code Groups.NAV_BAR.home}, as the bot declares it. */
+            @Override
+            public Optional<JavaValue> spell(Object value) {
+                if (value instanceof Input input && BotConstants.inputName(input) instanceof BotConstants.InputName named
+                        && set("groups").containsKey(named.toString())
+                        && !set("screen_map").containsKey(named.toString())) {
+                    return JavaValue.parse("Groups." + named);
+                }
+                return spellRow(value);
             }
 
             /** A value equal to a picture's, element's or tag's row is that constant. */
-            @Override
-            public Optional<JavaValue> spell(Object value) {
+            private Optional<JavaValue> spellRow(Object value) {
                 for (String holder : VALUED) {
                     String set = HOLDERS.entrySet().stream().filter(e -> e.getValue().equals(holder)).findFirst()
                             .orElseThrow().getKey();

@@ -39,10 +39,10 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * {@link PartWrites}: a part an edit of the map changed, written through the host's real grammar in only the calls that
+ * {@link PartExprs}: a part an edit of the map changed, written through the host's real grammar in only the calls that
  * say what changed, and evaluating to what the edit made.
  */
-class PartWritesTest {
+class PartExprsTest {
 
     private static final String SCREENS = "com.botmaker.sdk.api.screens.";
     /** The area's factories, as the SDK declares them: a run's own {@code Area} is written by them alone. */
@@ -89,11 +89,11 @@ class PartWritesTest {
         return GRAMMAR.expression(type, SourceNode.parse(java).orElseThrow(), NAMES).orElseThrow();
     }
 
-    /** {@code java} as {@link PartWrites} writes what {@code change} makes of it, checked to evaluate to that. */
+    /** {@code java} as {@link PartExprs} writes what {@code change} makes of it, checked to evaluate to that. */
     private static String written(String java, UnaryOperator<ScreenPart> change) {
         Expr<Input> was = read(Input.class, java);
         ScreenPart now = change.apply(was.value());
-        Expr<?> edited = PartWrites.edited(SERVICES, was, was.value(), now);
+        Expr<?> edited = PartExprs.edited(SERVICES, was, was.value(), now);
         assertEquals(now, edited.value());
         return GRAMMAR.write(edited, SourceNode.parse(java).orElseThrow(), NAMES).orElseThrow().source();
     }
@@ -206,7 +206,7 @@ class PartWritesTest {
     void aNewAbsentMarkIsWrittenAsItsCalls() {
         // GoogleSignIn's two-step list, 2026-12-15: an absent mark fell to its evaluated object, which no grammar writes.
         Mark absent = Mark.of(B).absent();
-        Expr<?> fresh = PartWrites.fresh(SERVICES, absent);
+        Expr<?> fresh = PartExprs.fresh(SERVICES, absent);
         assertEquals(absent, fresh.value());
         String java = GRAMMAR.write(fresh, null, NAMES).orElseThrow().source();
         assertTrue(java.contains("Mark.of(Pictures.B)") && java.contains(".absent()"), java);
