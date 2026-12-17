@@ -27,13 +27,13 @@ import com.botmaker.sdk.plugin.pictures.SdkExprs;
 import com.botmaker.sdk.plugin.plan.GoalsViewModel.Mark;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.function.Supplier;
 
 /**
@@ -47,33 +47,30 @@ public final class PlanEdits {
     private PlanEdits() {}
 
     /**
-     * {@code plan} with the goal {@code goal} (its constant's name) moved: into tier {@code to}, or, when
-     * {@code newTier}, into a tier of its own put at {@code to} — {@code tiers().size()} puts it last. The tiers it
-     * leaves empty go; each goal is the reference {@code Goals.X}, as Studio reads and writes a tier.
+     * A plan's {@code tiers}, each goal by its constant's name, with the goal {@code goal} moved: into tier {@code to},
+     * or, when {@code newTier}, into a tier of its own put at {@code to} — {@code tiers.size()} puts it last. The tiers
+     * it leaves empty go.
      *
      * @throws IllegalArgumentException when {@code to} is no tier, or no place for a new one
      */
-    public static Plan moved(Plan plan, String goal, int to, boolean newTier) {
-        int size = plan.tiers().size();
+    public static List<List<String>> moved(List<List<String>> tiers, String goal, int to, boolean newTier) {
+        int size = tiers.size();
         if (to < 0 || to > size || (!newTier && to == size)) {
             throw new IllegalArgumentException("The plan has no tier " + (to + 1) + ".");
         }
-        Goal named = BotConstants.goal(goal);
         // Dropped on the tier it is in: a tier has no order, so nothing moves.
-        if (!newTier && plan.tiers().get(to).goals().stream().anyMatch(g -> goal.equals(name(g)))) return plan;
-        List<List<Goal>> tiers = new ArrayList<>();
-        for (Plan.Tier tier : plan.tiers()) {
-            tiers.add(new ArrayList<>(tier.goals().stream().filter(g -> !goal.equals(name(g))).toList()));
-        }
-        if (newTier) tiers.add(to, new ArrayList<>(List.of(named)));
-        else tiers.get(to).add(named);
-        return new Plan(tiers.stream().filter(t -> !t.isEmpty()).map(Plan.Tier::new).toList());
+        if (!newTier && tiers.get(to).contains(goal)) return tiers;
+        List<List<String>> out = new ArrayList<>();
+        for (List<String> tier : tiers) out.add(new ArrayList<>(tier.stream().filter(g -> !goal.equals(g)).toList()));
+        if (newTier) out.add(to, new ArrayList<>(List.of(goal)));
+        else out.get(to).add(goal);
+        return out.stream().filter(t -> !t.isEmpty()).map(List::copyOf).toList();
     }
 
-    /** The first tier of {@code plan} holding the goal {@code goal}, from 0; -1 when none does. */
-    public static int tierOf(Plan plan, String goal) {
-        for (int i = 0; i < plan.tiers().size(); i++) {
-            if (plan.tiers().get(i).goals().stream().anyMatch(g -> goal.equals(name(g)))) return i;
+    /** The first of {@code tiers} holding the goal {@code goal}, from 0; -1 when none does. */
+    public static int tierOf(List<List<String>> tiers, String goal) {
+        for (int i = 0; i < tiers.size(); i++) {
+            if (tiers.get(i).contains(goal)) return i;
         }
         return -1;
     }
@@ -84,37 +81,52 @@ public final class PlanEdits {
     static final Ref.Of1<Goal[], Plan.Tier> TIER = Plan::tier;
 
     /**
-     * {@code was}, a plan written {@code Plan.of(Plan.tier(Goals.A, …), …)}, written again with {@code next}'s tiers,
-     * each goal named as it was there; empty when it is written another way, which only its Java changes.
+     * The tiers of {@code plan}, written {@code Plan.of(Plan.tier(Goals.A, …), …)}, each goal by its {@code Goals}
+     * constant's name, read off the Java as written; empty when it is written another way, which only its Java
+     * changes.
      */
     @SuppressWarnings("unchecked")
-    static Optional<Expr<Plan>> retiered(Expr<Plan> was, Plan next) {
-        if (!was.has(PLAN_OF)) return Optional.empty();
-        Map<String, Expr<Goal>> goals = new HashMap<>();
-        for (Expr<?> tier : was.args(PLAN_OF)) {
-            if (tier.type() != Plan.Tier.class || !((Expr<Plan.Tier>) tier).has(TIER)) return Optional.empty();
+    static Optional<List<List<String>>> tiers(PluginValues values, Expr<Plan> plan) {
+        if (!plan.has(PLAN_OF)) return Optional.empty();
+        List<List<String>> tiers = new ArrayList<>();
+        for (Expr<?> tier : plan.args(PLAN_OF)) {
+            if (tier.type() != Plan.Tier.class) return Optional.empty();
+            if (!((Expr<Plan.Tier>) tier).has(TIER)) {
+                // Plan.tier(Goals.A) of constants alone reads as the plain tier the grammar builds: its goals named
+                // by the references it read, nothing of the bot run.
+                Optional<List<String>> plain = plainTier(tier);
+                if (plain.isEmpty()) return Optional.empty();
+                tiers.add(plain.get());
+                continue;
+            }
+            List<String> names = new ArrayList<>();
             for (Expr<?> goal : ((Expr<Plan.Tier>) tier).args(TIER)) {
-                String name;
-                try {
-                    name = name((Goal) goal.value());
-                } catch (Expr.Unreadable unreadable) {
-                    return Optional.empty();
-                }
-                if (name == null) return Optional.empty();
-                goals.put(name, (Expr<Goal>) goal);
+                Optional<Member> named = values.member(SdkValues.GOALS, goal);
+                if (named.isEmpty()) return Optional.empty();
+                names.add(named.get().name());
             }
+            tiers.add(List.copyOf(names));
         }
-        List<Expr<Plan.Tier>> tiers = new ArrayList<>();
-        for (Plan.Tier tier : next.tiers()) {
-            List<Expr<Goal>> named = new ArrayList<>();
-            for (Goal goal : tier.goals()) {
-                Expr<Goal> written = goals.get(name(goal));
-                if (written == null) return Optional.empty();
-                named.add(written);
-            }
-            tiers.add(Expr.call(TIER, named));
+        return Optional.of(List.copyOf(tiers));
+    }
+
+    /** The goals' names of a tier the grammar read as a plain value; empty when one names no constant. */
+    private static Optional<List<String>> plainTier(Expr<?> tier) {
+        if (tier.kept() || tier.label().isPresent()) return Optional.empty();
+        if (!(SdkExprs.value(tier).orElse(null) instanceof Plan.Tier read)) return Optional.empty();
+        List<String> names = new ArrayList<>();
+        for (Goal goal : read.goals()) {
+            Optional<String> name = BotConstants.goalName(goal);
+            if (name.isEmpty()) return Optional.empty();
+            names.add(name.get());
         }
-        return Optional.of(Expr.call(PLAN_OF, tiers));
+        return Optional.of(List.copyOf(names));
+    }
+
+    /** The plan of {@code tiers}, each goal the reference {@code goal} gives for its name. */
+    static Expr<Plan> written(List<List<String>> tiers, Function<String, Expr<Goal>> goal) {
+        return Expr.call(PLAN_OF, tiers.stream()
+                .map(tier -> Expr.call(TIER, tier.stream().map(goal).toList())).toList());
     }
 
     /** The plan of one tier, {@code goal} alone: what {@code + Plan} writes. */
@@ -221,11 +233,6 @@ public final class PlanEdits {
             over.put(member.toString(), named.stream().map(Member::toString).toList());
         }));
         return PlanModel.circle(over);
-    }
-
-    /** The constant a tier's goal names, or null for one that names none. */
-    static String name(Goal goal) {
-        return BotConstants.goalName(goal).orElse(null);
     }
 
     /** A {@code Need} shortcut, as the {@code + Goal} picker offers it for a fact's type. */

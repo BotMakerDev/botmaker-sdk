@@ -18,6 +18,9 @@ import com.botmaker.sdk.plugin.pictures.ScreenMapRead;
 import com.botmaker.sdk.plugin.pictures.SdkExprs;
 import com.botmaker.sdk.plugin.plan.GoalsViewModel.Mark;
 
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.function.Function;
 import java.util.function.UnaryOperator;
@@ -88,22 +91,33 @@ public final class PlanWrites {
         PluginValues values = services.pluginValues();
         if (values == null) return NOT_WRITTEN + "Studio has no source tree open.";
         Optional<ValueContext> context = values.open(SdkValues.PLANS, Member.of(plan));
-        Optional<Plan> now = context.flatMap(ctx -> ctx.value(Plan.class));
-        if (now.isEmpty()) return NOT_WRITTEN + "Plans." + plan + " is written by hand, so it is left as it is.";
-        Plan next;
+        if (context.isEmpty()) {
+            return NOT_WRITTEN + (values.members(SdkValues.PLANS).contains(Member.of(plan))
+                    ? "Plans." + plan + " is written by hand, so it is left as it is."
+                    : "No plan Plans." + plan + ".");
+        }
+        // Its tiers as written, each goal by its name: no plan is evaluated to move one.
+        Optional<List<List<String>>> now = PlanEdits.tiers(values, context.get().expression(Plan.class));
+        if (now.isEmpty()) {
+            return NOT_WRITTEN + "Plans." + plan + " is not written Plan.of(Plan.tier(Goals.A, …), …): move "
+                    + goal + " in Plans.java.";
+        }
+        List<List<String>> next;
         try {
             next = PlanEdits.moved(now.get(), goal, to, newTier);
         } catch (IllegalArgumentException noTier) {
             return NOT_WRITTEN + noTier.getMessage();
         }
         if (next.equals(now.get())) return goal + " is in that tier already.";
-        Optional<Expr<Plan>> written = PlanEdits.retiered(context.get().expression(Plan.class), next);
-        if (written.isEmpty()) {
-            return NOT_WRITTEN + "Plans." + plan + " is not written Plan.of(Plan.tier(Goals.A, …), …): move "
-                    + goal + " in Plans.java.";
+        Map<String, Expr<Goal>> goals = new HashMap<>();
+        for (String name : next.stream().flatMap(List::stream).toList()) {
+            Optional<Expr<Goal>> named = SdkExprs.goal(services, name);
+            if (named.isEmpty()) return NOT_WRITTEN + "No goal Goals." + name + ".";
+            goals.put(name, named.get());
         }
+        Expr<Plan> written = PlanEdits.written(next, goals::get);
         int tier = PlanEdits.tierOf(next, goal) + 1;
-        return said(ScreenEdits.historyStep(services, "Edit Plans." + plan, () -> context.get().set(written.get())),
+        return said(ScreenEdits.historyStep(services, "Edit Plans." + plan, () -> context.get().set(written)),
                 goal + (newTier ? " has a tier of its own, tier " : " is in tier ") + tier + " of " + plan + ".");
     }
 

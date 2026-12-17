@@ -11,7 +11,6 @@ import com.botmaker.plugin.api.assist.AssistantTool;
 import com.botmaker.plugin.api.assist.Describe;
 import com.botmaker.bot.params.Facts;
 import com.botmaker.bot.params.Params;
-import com.botmaker.plugin.api.slot.ValueContext;
 import com.botmaker.plugin.api.source.ParameterWrite;
 import com.botmaker.plugin.api.source.PluginValues;
 import com.botmaker.plugin.api.source.PluginValues.Member;
@@ -25,8 +24,6 @@ import com.botmaker.sdk.api.screens.Input;
 import com.botmaker.sdk.api.screens.ShapeField;
 import com.botmaker.sdk.api.text.Words;
 import com.botmaker.sdk.internal.bot.SdkValues;
-import com.botmaker.sdk.internal.params.ParamCheck;
-import com.botmaker.sdk.internal.signin.SignedInCheck;
 import com.botmaker.sdk.plugin.assist.FxCall;
 import com.botmaker.sdk.plugin.assist.ScreenEdits;
 import com.botmaker.sdk.plugin.pictures.MapShape;
@@ -178,12 +175,9 @@ public final class PlanTools {
             if (values == null) return AgentReply.refused("Studio has no source tree open.");
             List<String> lines = new ArrayList<>();
             for (Member member : values.members(SdkValues.GOALS)) {
-                Optional<ValueContext> ctx = values.open(SdkValues.GOALS, member);
-                Optional<Goal> goal = ctx.flatMap(c -> c.value(Goal.class));
-                // A goal naming a fact has no value in the editor: said off its parts, as written.
-                lines.add(member.name() + ": " + goal.map(PlanTools::said)
-                        .or(() -> ctx.flatMap(c -> PlanEdits.said(c.expression(Goal.class))))
-                        .orElse("written by hand"));
+                // Said off its parts, as written: a goal naming a fact has no value in the editor.
+                lines.add(member.name() + ": " + values.open(SdkValues.GOALS, member)
+                        .flatMap(c -> PlanEdits.said(c.expression(Goal.class))).orElse("written by hand"));
             }
             return AgentReply.text(lines.isEmpty() ? "No goals yet." : String.join("\n", lines));
         });
@@ -706,34 +700,6 @@ public final class PlanTools {
         if (!values.members(SdkValues.GOALS).contains(member)) return NOT_WRITTEN + "No goal Goals." + name + ".";
         return said(ScreenEdits.historyStep(services, "Delete Goals." + name,
                 () -> values.remove(SdkValues.GOALS, member)), "Goals." + name + " is deleted.");
-    }
-
-    /** A goal as the list says it: a sign-in check by its parameter, a done goal, a fact's test, else its type. */
-    private static String said(Goal goal) {
-        if (goal instanceof Goal.Done) return "done once its action went through" + kept(goal.keeps());
-        if (!(goal instanceof Goal.Of(var check, var when, var keeps))) return goal.getClass().getSimpleName();
-        String what = check instanceof Condition.Not(Condition inner) ? "not (" + checked(inner) + ")" : checked(check);
-        return (when == null ? what : what + ", while " + when.getClass().getSimpleName()) + kept(keeps);
-    }
-
-    /** What a goal keeps when it first holds, as the list says it; {@code ""} for nothing. */
-    private static String kept(com.botmaker.sdk.api.plan.Keep keep) {
-        return keep == null ? "" : "; keeps " + ScreenTypes.referenceOf(keep.from()) + " into "
-                + ScreenTypes.referenceOf(keep.into());
-    }
-
-    /** A sign-in check by its parameter, a fact's test as Need names it ({@code Progress::gold at_least 100}). */
-    private static String checked(Condition check) {
-        if (check instanceof SignedInCheck signedIn) return "signed in to " + ScreenTypes.referenceOf(signedIn.email());
-        if (!(check instanceof ParamCheck need)) return check.getClass().getSimpleName();
-        String fact = ScreenTypes.referenceOf(need.when().parameter());
-        if (need.test() == ParamCheck.Test.HAS) {
-            String row = ScreenTypes.rowOf(need);
-            return fact + (row.isEmpty() ? " has a row" : " has a row whose " + row);
-        }
-        String test = need.test() == ParamCheck.Test.IS_TRUE ? "is" : need.test().name().toLowerCase(Locale.ROOT);
-        Object value = need.other() != null ? ScreenTypes.referenceOf(need.other()) : need.value();
-        return fact + " " + test + (value == null ? "" : " " + value);
     }
 
     private static String said(Optional<String> failed, String done) {

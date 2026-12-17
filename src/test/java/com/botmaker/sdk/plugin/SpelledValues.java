@@ -32,7 +32,8 @@ public abstract class SpelledValues implements PluginValues {
      */
     public Optional<String> member(String id, Expr<?> named) {
         String holder = id.equals(SdkValues.SCREEN_MAP.id()) ? "Screens."
-                : id.equals(SdkValues.GROUPS.id()) ? "Groups." : null;
+                : id.equals(SdkValues.GROUPS.id()) ? "Groups."
+                : id.equals(SdkValues.GOALS.id()) ? "Goals." : null;
         return named.label().filter(label -> holder != null && label.startsWith(holder))
                 .map(label -> label.substring(holder.length()))
                 .filter(spelled -> members(id).contains(spelled) || groups(id).contains(spelled));

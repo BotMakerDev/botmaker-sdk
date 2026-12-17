@@ -113,40 +113,47 @@ class PlanEditsTest {
         return GRAMMAR.write(type, value, NAMES).orElseThrow().source();
     }
 
-    /** {@code Plan.of(Plan.tier(Goals.A, Goals.B), Plan.tier(Goals.C))}, as Studio reads it: references. */
-    private static Plan plan(List<List<String>> tiers) {
-        return new Plan(tiers.stream()
-                .map(tier -> new Plan.Tier(tier.stream().map(BotConstants::goal).toList())).toList());
-    }
-
     @Test
     void moveGoalBetweenTiers() {
-        Plan plan = plan(List.of(List.of("ENERGY"), List.of("GOLD", "GUILD"), List.of("LEVEL")));
+        List<List<String>> plan = List.of(List.of("ENERGY"), List.of("GOLD", "GUILD"), List.of("LEVEL"));
 
-        Plan moved = PlanEdits.moved(plan, "GUILD", 0, false);
+        List<List<String>> moved = PlanEdits.moved(plan, "GUILD", 0, false);
 
-        assertEquals(plan(List.of(List.of("ENERGY", "GUILD"), List.of("GOLD"), List.of("LEVEL"))), moved);
+        assertEquals(List.of(List.of("ENERGY", "GUILD"), List.of("GOLD"), List.of("LEVEL")), moved);
         assertEquals("Plan.of(Plan.tier(Goals.ENERGY, Goals.GUILD), Plan.tier(Goals.GOLD), Plan.tier(Goals.LEVEL))",
-                java(Plan.class, moved));
-        assertEquals(plan(List.of(List.of("ENERGY", "GUILD", "LEVEL"))),
-                PlanEdits.moved(plan(List.of(List.of("ENERGY", "GUILD"), List.of("LEVEL"))), "LEVEL", 0, false),
+                java(PlanEdits.written(moved, name -> read(Goal.class, "Goals." + name)), null).strip());
+        assertEquals(List.of(List.of("ENERGY", "GUILD", "LEVEL")),
+                PlanEdits.moved(List.of(List.of("ENERGY", "GUILD"), List.of("LEVEL")), "LEVEL", 0, false),
                 "the tier it leaves empty goes");
         assertThrows(IllegalArgumentException.class, () -> PlanEdits.moved(plan, "GOLD", 3, false));
         assertEquals(plan, PlanEdits.moved(plan, "GOLD", 1, false), "dropped on its own tier, nothing moves");
         assertEquals(2, PlanEdits.tierOf(PlanEdits.moved(plan, "LEVEL", 3, true), "LEVEL"), "its tier, from 0");
-        assertEquals(1, PlanEdits.tierOf(PlanEdits.moved(plan(List.of(List.of("A"), List.of("B"))), "A", 2, true),
+        assertEquals(1, PlanEdits.tierOf(PlanEdits.moved(List.of(List.of("A"), List.of("B")), "A", 2, true),
                 "A"), "counted after the tier it left went");
+    }
+
+    /**
+     * A plan's tiers are its goals' names read off the Java, a tier of constants alone read plain by the grammar; a
+     * plan written another way has none.
+     */
+    @Test
+    void tiersAreReadOffTheJava() {
+        MapSeeds goals = new MapSeeds(Map.of(), Map.of(), Set.of("ENERGY", "GOLD", "GUILD"));
+
+        assertEquals(Optional.of(List.of(List.of("ENERGY"), List.of("GOLD", "GUILD"))), PlanEdits.tiers(goals,
+                read(Plan.class, "Plan.of(Plan.tier(Goals.ENERGY), Plan.tier(Goals.GOLD, Goals.GUILD))")));
+        assertEquals(Optional.empty(), PlanEdits.tiers(goals, read(Plan.class, "Plan.NONE")), "no Plan.of");
     }
 
     @Test
     void newTier() {
-        Plan plan = plan(List.of(List.of("ENERGY"), List.of("GOLD", "GUILD")));
+        List<List<String>> plan = List.of(List.of("ENERGY"), List.of("GOLD", "GUILD"));
 
-        assertEquals(plan(List.of(List.of("ENERGY"), List.of("GUILD"), List.of("GOLD"))),
+        assertEquals(List.of(List.of("ENERGY"), List.of("GUILD"), List.of("GOLD")),
                 PlanEdits.moved(plan, "GUILD", 1, true), "a tier of its own above the one it was in");
-        assertEquals(plan(List.of(List.of("ENERGY"), List.of("GOLD"), List.of("GUILD"))),
+        assertEquals(List.of(List.of("ENERGY"), List.of("GOLD"), List.of("GUILD")),
                 PlanEdits.moved(plan, "GUILD", 2, true), "last");
-        assertEquals(plan(List.of(List.of("GOLD", "GUILD"), List.of("ENERGY"))),
+        assertEquals(List.of(List.of("GOLD", "GUILD"), List.of("ENERGY")),
                 PlanEdits.moved(plan, "ENERGY", 2, true), "its old tier, left empty, goes");
         assertTrue(java(PlanEdits.startedWith(read(Goal.class, "Goals.START")), null)
                 .endsWith("Plan.of(Plan.tier(Goals.START))"));

@@ -2747,6 +2747,39 @@ class SdkAssistTest {
         }
     }
 
+    /**
+     * A goal moves between a plan's tiers read off Plans.java as written, its goals by name (2026-12-17): the goals
+     * check facts, which have no value in the editor, so no plan is evaluated to move one.
+     */
+    @Test
+    void aGoalMovesBetweenTiersReadOffTheJava() {
+        host.parameters.add(ParameterWrite.of("Progress", "gold", 0));
+        for (String goal : new String[]{"RICH", "POOR"}) {
+            assertFalse(plan("edit_goals", "action", "fact", "goal", goal,
+                    "fact", "Progress::gold", "test", "at_least", "limit", "1").isRefused(), goal);
+        }
+        assertFalse(plan("edit_plan", "action", "new_plan", "plan", "DAILY", "goal", "RICH").isRefused());
+
+        AgentReply apart = plan("edit_plan", "action", "tier", "plan", "DAILY", "goal", "POOR", "tier", "2",
+                "newTier", "true");
+        assertFalse(apart.isRefused(), text(apart));
+        assertEquals("POOR has a tier of its own, tier 2 of DAILY.", text(apart));
+        assertEquals("Plan.of(Plan.tier(Goals.RICH), Plan.tier(Goals.POOR))", host.set("plans").get("DAILY").java());
+
+        AgentReply together = plan("edit_plan", "action", "tier", "plan", "DAILY", "goal", "POOR", "tier", "1",
+                "newTier", "false");
+        assertEquals("POOR is in tier 1 of DAILY.", text(together));
+        assertEquals("Plan.of(Plan.tier(Goals.RICH, Goals.POOR))", host.set("plans").get("DAILY").java());
+        assertEquals("POOR is in that tier already.",
+                text(plan("edit_plan", "action", "tier", "plan", "DAILY", "goal", "POOR", "tier", "1",
+                        "newTier", "false")));
+        assertTrue(plan("edit_plan", "action", "tier", "plan", "DAILY", "goal", "POOR", "tier", "3",
+                "newTier", "false").isRefused());
+        assertTrue(text(plan("edit_plan", "action", "tier", "plan", "NONE", "goal", "POOR", "tier", "1",
+                "newTier", "false"))
+                .contains("No plan Plans.NONE."));
+    }
+
     /** A new action serving a goal lands in the screen's class (2026-11-29: the reply said so, the file had nothing). */
     @Test
     void aPressServingAGoalIsWrittenAsTheScreensField() {
