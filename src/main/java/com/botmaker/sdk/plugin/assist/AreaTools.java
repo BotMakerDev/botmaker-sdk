@@ -22,6 +22,7 @@ import com.botmaker.sdk.api.vision.ImageTemplate;
 import com.botmaker.sdk.internal.screens.AreaSurvey;
 import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
+import com.botmaker.sdk.plugin.pictures.ScreenMapRead;
 
 import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
@@ -115,7 +116,7 @@ final class AreaTools {
             Rect frameBox = surveyed.box();
             Area box = boxOf(frameBox, marker, marked.orElse(null), surveyed.first());
             String folder = before != null && before.isViewed() ? before.views()
-                    : ScreenShots.views(graph, constant, field);
+                    : ScreenShots.views(FxCall.call(() -> ScreenMapRead.shape(services)), constant, field);
             Scrolling area = before == null ? Scrolling.of(box, scroll) : before;
             // Each member the area held, and each button of the screen its shot does not show (cut on a view before the
             // area was surveyed, or placed by an earlier survey), is placed in the view where its picture shows nearest

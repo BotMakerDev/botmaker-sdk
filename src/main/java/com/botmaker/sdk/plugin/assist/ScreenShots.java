@@ -9,13 +9,16 @@ import com.botmaker.plugin.api.value.Ref;
 import com.botmaker.sdk.api.geometry.Size;
 import com.botmaker.sdk.api.screens.ScreenVariant;
 import com.botmaker.sdk.api.screens.Setup;
+import com.botmaker.sdk.plugin.pictures.MapShape;
+import com.botmaker.sdk.plugin.pictures.MapShape.GroupShape;
+import com.botmaker.sdk.plugin.pictures.MapShape.ScreenLook;
 import com.botmaker.sdk.plugin.pictures.MapShape.ScreenShape;
+import com.botmaker.sdk.plugin.pictures.ScreenMapRead;
 import com.botmaker.sdk.plugin.pictures.SdkExprs;
 import com.botmaker.sdk.plugin.pictures.SetupExprs;
 import com.botmaker.sdk.api.screens.Scrolling;
 import com.botmaker.sdk.internal.screens.AreaSurvey;
 import com.botmaker.sdk.internal.screens.MapScreen;
-import com.botmaker.sdk.internal.screens.ScreenGraph;
 
 import javax.imageio.ImageIO;
 import javax.imageio.ImageReader;
@@ -63,6 +66,9 @@ public final class ScreenShots {
     private static final Pattern VIEW_FILE = Pattern.compile("\\d+-\\d+\\.png");
     private static final Ref.Of2<Setup, String, Setup> SETUP_SHOT = Setup::shot;
     private static final Ref.Of2<ScreenVariant, String, ScreenVariant> LOOK_SHOT = ScreenVariant::shot;
+    private static final Ref.Of2<Setup, String, Setup> SETUP_ROUTE = Setup::route;
+    private static final Ref.Of2<Scrolling, String, Scrolling> AREA_CONTENT = Scrolling::content;
+    private static final Ref.Of2<Scrolling, String, Scrolling> AREA_VIEWS = Scrolling::views;
 
     private ScreenShots() {}
 
@@ -94,23 +100,21 @@ public final class ScreenShots {
      * resized, so what it shows and where may not be what a run sees (2026-11-02). Each shot's size is the size its
      * file records. None when the bot names no size.
      */
-    public static List<String> offSize(Path resources, ScreenGraph graph, String only, Size bot) {
+    public static List<String> offSize(Path resources, MapShape map, String only, Size bot) {
         if (resources == null || bot == null || bot.empty()) return List.of();
         List<String> off = new ArrayList<>();
-        boolean website = graph.screens().values().stream().anyMatch(s -> s.setup().route() != null);
-        for (Map.Entry<String, MapScreen> entry : graph.screens().entrySet()) {
-            if (only != null && !only.equals(entry.getKey())) continue;
-            List<String> named = new ArrayList<>();
-            if (entry.getValue().setup().shot() != null) named.add(entry.getValue().setup().shot());
-            for (ScreenVariant variant : entry.getValue().variants()) {
-                if (variant.shot() != null) named.add(variant.shot());
-            }
+        boolean website = map.screens().values().stream()
+                .anyMatch(s -> s.setup().filter(x -> x.has(SETUP_ROUTE)).isPresent());
+        for (ScreenShape screen : map.screens().values()) {
+            if (only != null && !only.equals(screen.constant())) continue;
+            List<String> named = Stream.concat(screen.shot().stream(),
+                    screen.looks().stream().flatMap(look -> look.shot().stream())).toList();
             for (String path : named) {
                 Size size = size(resources.resolve(path));
                 // A website's shot is its whole page: the bot's width, as tall as the page (2026-11-21).
                 if (size.empty() || size.equals(bot)
                         || website && size.width() == bot.width() && size.height() > bot.height()) continue;
-                off.add(graph.shown(entry.getKey()) + "'s shot " + path + " is " + size.width() + "×" + size.height()
+                off.add(screen.shown() + "'s shot " + path + " is " + size.width() + "×" + size.height()
                         + ", not the bot's " + bot.width() + "×" + bot.height() + " (Sdk.screen()): the game showed"
                         + " another size when it was taken. Set the game to the bot's size and take it again.");
             }
@@ -119,18 +123,17 @@ public final class ScreenShots {
     }
 
     /** Where {@code constant}'s shot is in {@code resources}, as its Java names it; empty when it names none. */
-    public static Optional<Path> file(Path resources, ScreenGraph graph, String constant) {
-        return file(resources, graph, constant, null);
+    public static Optional<Path> file(Path resources, MapShape map, String constant) {
+        return file(resources, map, constant, null);
     }
 
     /**
      * Where {@code constant}'s shot in its look {@code look} is, as the look names it; the screen's own for null or
      * blank, the plain look. Empty when it names none, or {@code resources} is not known.
      */
-    public static Optional<Path> file(Path resources, ScreenGraph graph, String constant, String look) {
-        MapScreen screen = graph == null || constant == null ? null : graph.screens().get(constant);
-        if (resources == null || screen == null) return Optional.empty();
-        return Optional.ofNullable(named(screen, look)).map(resources::resolve);
+    public static Optional<Path> file(Path resources, MapShape map, String constant, String look) {
+        if (resources == null || map == null || constant == null) return Optional.empty();
+        return map.screen(constant).flatMap(screen -> named(screen, look)).map(resources::resolve);
     }
 
     /** Where {@code screen}'s own shot is in {@code resources}, as its Java names it; empty when it names none. */
@@ -140,14 +143,14 @@ public final class ScreenShots {
     }
 
     /** The shot shown for {@code constant} in {@code look}: that look's, else the screen's own while the look has none. */
-    public static Optional<Path> shown(Path resources, ScreenGraph graph, String constant, String look) {
-        return file(resources, graph, constant, look).filter(Files::isRegularFile)
-                .or(() -> file(resources, graph, constant));
+    public static Optional<Path> shown(Path resources, MapShape map, String constant, String look) {
+        return file(resources, map, constant, look).filter(Files::isRegularFile)
+                .or(() -> file(resources, map, constant));
     }
 
     /** Whether {@code constant}'s own shot is there: named, and its file on disk. */
-    public static boolean has(Path resources, ScreenGraph graph, String constant) {
-        return file(resources, graph, constant).filter(Files::isRegularFile).isPresent();
+    public static boolean has(Path resources, MapShape map, String constant) {
+        return file(resources, map, constant).filter(Files::isRegularFile).isPresent();
     }
 
     /** {@code look} as its shot's file names it: lower case, a dash for each run of other marks; empty for none. */
@@ -158,11 +161,11 @@ public final class ScreenShots {
 
     /**
      * A path for {@code constant}'s first shot in {@code look} (the screen's own for null) that no screen or look of
-     * {@code graph} names already: {@code screens/HOME.png}, then {@code screens/HOME_2.png}. A file there that no
+     * {@code map} names already: {@code screens/HOME.png}, then {@code screens/HOME_2.png}. A file there that no
      * screen names is nobody's, and is written over.
      */
-    static String fresh(ScreenGraph graph, String constant, String look) {
-        Set<String> taken = taken(graph);
+    static String fresh(MapShape map, String constant, String look) {
+        Set<String> taken = taken(map);
         String id = lookId(look);
         String base = FOLDER + "/" + constant + (id.isEmpty() ? "" : "@" + id);
         String path = base + ".png";
@@ -173,19 +176,20 @@ public final class ScreenShots {
     /**
      * Saves {@code frame} as {@code constant}'s shot in {@code look} (its own for null), over the one it had, and
      * writes the path into its Java when it named none: one step of Studio's history. Off the FX thread: it writes a
-     * file. A shot that cannot be written is left, as is a look the screen does not have.
+     * file. A shot that cannot be written is left, as is a look the screen does not have. The map is read as its Java
+     * is written at the call: one that will not read throws why, for the tool to say rather than that a shot was taken.
      */
-    static void save(StudioServices services, ScreenGraph graph, String constant, String look, BufferedImage frame) {
+    static void save(StudioServices services, String constant, String look, BufferedImage frame) {
         Path resources = services == null ? null : services.resourcesDir();
-        MapScreen screen = graph == null || constant == null ? null : graph.screens().get(constant);
-        if (resources == null || screen == null || frame == null) return;
+        if (resources == null || constant == null || frame == null) return;
+        MapShape map = FxCall.call(() -> ScreenMapRead.written(services));
+        Optional<ScreenShape> screen = map.screen(constant);
+        if (screen.isEmpty()) return;
         String plain = lookId(look).isEmpty() ? null : look;
-        Optional<ScreenVariant> variant = plain == null ? Optional.empty()
-                : screen.variants().stream().filter(v -> v.name().equals(plain)).findFirst();
-        if (plain != null && variant.isEmpty()) return;
-        String named = named(screen, plain);
-        String path = named != null ? named : fresh(graph, constant, plain);
-        if (!write(resources.resolve(path), frame) || named != null) return;
+        if (plain != null && screen.get().looks().stream().noneMatch(v -> v.name().equals(plain))) return;
+        Optional<String> named = named(screen.get(), plain);
+        String path = named.orElseGet(() -> fresh(map, constant, plain));
+        if (!write(resources.resolve(path), frame) || named.isPresent()) return;
         try {
             FxCall.call(() -> ScreenEdits.editSetup(services, constant, x -> shotNamed(x, plain, path, false)));
         } catch (IllegalStateException busy) {
@@ -194,9 +198,19 @@ public final class ScreenShots {
     }
 
     /** As {@link #save}, as the screen's own shot, only when it has none yet. */
-    static void saveIfMissing(StudioServices services, ScreenGraph graph, String constant, BufferedImage frame) {
-        if (services != null && !has(services.resourcesDir(), graph, constant)) {
-            save(services, graph, constant, null, frame);
+    static void saveIfMissing(StudioServices services, String constant, BufferedImage frame) {
+        if (services == null) return;
+        // A file the Java names is the shot, read or not: never written over by a sighting.
+        Path had = written(services, constant);
+        if (had == null || !Files.isRegularFile(had)) sighted(services, constant, frame);
+    }
+
+    /** {@link #save} for a sighting a watch makes: a map that will not read now is left for the next one. */
+    private static void sighted(StudioServices services, String constant, BufferedImage frame) {
+        try {
+            save(services, constant, null, frame);
+        } catch (RuntimeException unread) {
+            // The next sighting saves it.
         }
     }
 
@@ -205,11 +219,21 @@ public final class ScreenShots {
      * page over a shot of its viewport alone, and over an older one of the same page (2026-11-21: one rendered below
      * the viewport left blank what shows only once scrolled to).
      */
-    static void saveIfShorter(StudioServices services, ScreenGraph graph, String constant, BufferedImage frame) {
+    static void saveIfShorter(StudioServices services, String constant, BufferedImage frame) {
         if (services == null || frame == null) return;
-        Size had = size(file(services.resourcesDir(), graph, constant).orElse(null));
+        Size had = size(written(services, constant));
         if (had.empty() || had.width() == frame.getWidth() && had.height() <= frame.getHeight()) {
-            save(services, graph, constant, null, frame);
+            sighted(services, constant, frame);
+        }
+    }
+
+    /** {@code constant}'s own shot as the bot's Java names it now; null when it names none or the map will not read. */
+    private static Path written(StudioServices services, String constant) {
+        try {
+            return file(services.resourcesDir(), FxCall.call(() -> ScreenMapRead.shape(services)), constant)
+                    .orElse(null);
+        } catch (IllegalStateException busy) {
+            return null;
         }
     }
 
@@ -226,19 +250,6 @@ public final class ScreenShots {
     }
 
     /** Removes the files {@code screen} names, its own shot and each of its looks': its screen left the map. */
-    static void remove(Path resources, MapScreen screen) {
-        if (resources == null || screen == null) return;
-        try {
-            if (screen.setup().shot() != null) Files.deleteIfExists(resources.resolve(screen.setup().shot()));
-            for (ScreenVariant variant : screen.variants()) {
-                if (variant.shot() != null) Files.deleteIfExists(resources.resolve(variant.shot()));
-            }
-        } catch (IOException ignored) {
-            // A stray shot is named by no screen: nothing reads it.
-        }
-    }
-
-    /** As {@link #remove(Path, MapScreen)}, the files named as {@code screen}'s Java writes them. */
     static void remove(Path resources, ScreenShape screen) {
         if (resources == null || screen == null) return;
         try {
@@ -262,19 +273,15 @@ public final class ScreenShots {
      * {@code screens/<CONSTANT>.png}, and for a look naming none, {@code screens/<CONSTANT>@<look>.png}, each while the
      * file is in {@code resources} and no other screen or look names it. Off the FX thread: it states files.
      */
-    public static List<Unnamed> unnamed(Path resources, ScreenGraph graph) {
-        if (resources == null || graph == null) return List.of();
-        Set<String> taken = taken(graph);
+    public static List<Unnamed> unnamed(Path resources, MapShape map) {
+        if (resources == null || map == null) return List.of();
+        Set<String> taken = taken(map);
         List<Unnamed> found = new ArrayList<>();
-        for (Map.Entry<String, MapScreen> entry : graph.screens().entrySet()) {
-            String constant = entry.getKey();
-            MapScreen screen = entry.getValue();
-            if (screen.setup().shot() == null) {
-                unnamed(resources, taken, constant, null).ifPresent(found::add);
-            }
-            for (ScreenVariant variant : screen.variants()) {
-                if (variant.shot() == null && !lookId(variant.name()).isEmpty()) {
-                    unnamed(resources, taken, constant, variant.name()).ifPresent(found::add);
+        for (ScreenShape screen : map.screens().values()) {
+            if (screen.shot().isEmpty()) unnamed(resources, taken, screen.constant(), null).ifPresent(found::add);
+            for (ScreenLook look : screen.looks()) {
+                if (look.shot().isEmpty() && !lookId(look.name()).isEmpty()) {
+                    unnamed(resources, taken, screen.constant(), look.name()).ifPresent(found::add);
                 }
             }
         }
@@ -322,26 +329,31 @@ public final class ScreenShots {
                 v -> keep && v.shot() != null ? v : v.shot(path));
     }
 
-    /** Every path a screen or look of {@code graph} names for its shot. */
-    private static Set<String> taken(ScreenGraph graph) {
+    /** Every path a screen, look or area of {@code map} names for its shot, its content or its views, as written. */
+    private static Set<String> taken(MapShape map) {
         Set<String> taken = new HashSet<>();
-        for (MapScreen screen : graph.screens().values()) {
-            if (screen.setup().shot() != null) taken.add(screen.setup().shot());
-            for (ScreenVariant variant : screen.variants()) if (variant.shot() != null) taken.add(variant.shot());
-            for (Scrolling area : screen.areas().values()) {
-                if (area.content() != null) taken.add(area.content());
-                if (area.isViewed()) taken.add(area.views());
-            }
+        List<Expr<?>> parts = new ArrayList<>();
+        for (ScreenShape screen : map.screens().values()) {
+            screen.shot().ifPresent(taken::add);
+            for (ScreenLook look : screen.looks()) look.shot().ifPresent(taken::add);
+            parts.addAll(screen.parts().values());
+        }
+        for (GroupShape group : map.groups().values()) parts.addAll(group.parts().values());
+        for (Expr<?> part : parts) {
+            if (!part.is(Scrolling.class)) continue;
+            Expr<Scrolling> area = part.as(Scrolling.class);
+            area.arg(AREA_CONTENT).flatMap(SdkExprs::value).filter(p -> !p.isBlank()).ifPresent(taken::add);
+            area.arg(AREA_VIEWS).flatMap(SdkExprs::value).filter(p -> !p.isBlank()).ifPresent(taken::add);
         }
         return taken;
     }
 
     /**
      * A path for the whole content of {@code constant}'s area {@code field} that no screen, look or area of
-     * {@code graph} names already: {@code screens/SETTINGS@list.png}, then {@code screens/SETTINGS@list_2.png}.
+     * {@code map} names already: {@code screens/SETTINGS@list.png}, then {@code screens/SETTINGS@list_2.png}.
      */
-    static String content(ScreenGraph graph, String constant, String field) {
-        Set<String> taken = taken(graph);
+    static String content(MapShape map, String constant, String field) {
+        Set<String> taken = taken(map);
         String base = FOLDER + "/" + constant + "@" + field;
         String path = base + ".png";
         for (int n = 2; taken.contains(path); n++) path = base + "_" + n + ".png";
@@ -349,11 +361,11 @@ public final class ScreenShots {
     }
 
     /**
-     * A folder for the views of {@code constant}'s area {@code field} that no screen, look or area of {@code graph}
+     * A folder for the views of {@code constant}'s area {@code field} that no screen, look or area of {@code map}
      * names already (2026-12-08): {@code screens/HOME@island}, then {@code screens/HOME@island_2}.
      */
-    static String views(ScreenGraph graph, String constant, String field) {
-        Set<String> taken = taken(graph);
+    static String views(MapShape map, String constant, String field) {
+        Set<String> taken = taken(map);
         String base = FOLDER + "/" + constant + "@" + field;
         String path = base;
         for (int n = 2; taken.contains(path); n++) path = base + "_" + n;
@@ -387,10 +399,9 @@ public final class ScreenShots {
         return true;
     }
 
-    /** The path {@code screen}'s Java names for its shot in {@code look}, its own for null or blank; null for none. */
-    private static String named(MapScreen screen, String look) {
-        if (lookId(look).isEmpty()) return screen.setup().shot();
-        return screen.variants().stream().filter(v -> v.name().equals(look)).findFirst().map(ScreenVariant::shot)
-                .orElse(null);
+    /** The path {@code screen}'s Java names for its shot in {@code look}, its own for null or blank; empty for none. */
+    private static Optional<String> named(ScreenShape screen, String look) {
+        if (lookId(look).isEmpty()) return screen.shot();
+        return screen.looks().stream().filter(v -> v.name().equals(look)).findFirst().flatMap(ScreenLook::shot);
     }
 }

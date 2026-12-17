@@ -82,7 +82,7 @@ final class TreeAnswerWatch {
         for (TreeAnswer answer : answers) {
             if (answer instanceof TreeAnswer.NewScreen screen) {
                 ScreenBook.find(graph, screen.name())
-                        .ifPresent(constant -> ScreenShots.saveIfMissing(services, graph, constant, frame));
+                        .ifPresent(constant -> ScreenShots.saveIfMissing(services, constant, frame));
             }
         }
     }

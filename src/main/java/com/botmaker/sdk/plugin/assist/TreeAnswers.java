@@ -25,13 +25,13 @@ import com.botmaker.sdk.internal.explore.tree.TreeAnswer;
 import com.botmaker.sdk.internal.screens.InputAt;
 import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.PartKey;
-import com.botmaker.sdk.internal.screens.ScreenGraph;
 import com.botmaker.sdk.internal.vision.Images;
 import com.botmaker.sdk.plugin.SdkLog;
 import com.botmaker.sdk.plugin.pictures.MapRules;
 import com.botmaker.sdk.plugin.pictures.MapShape;
 import com.botmaker.sdk.plugin.pictures.MapShape.ScreenShape;
 import com.botmaker.sdk.plugin.pictures.ScreenMapRead;
+import com.botmaker.sdk.plugin.pictures.SdkExprs;
 import com.botmaker.sdk.plugin.pictures.SetupExprs;
 import com.botmaker.sdk.plugin.settings.LaunchTargetValue;
 
@@ -594,22 +594,24 @@ final class TreeAnswers {
      * of Studio's history; what has a picture keeps it, and what fails is said and left.
      */
     static void pictured(StudioServices services, ExploreEvent.Pictured pictured) {
-        ScreenGraph graph = FxCall.call(() -> ScreenBook.read(services));
-        Optional<String> constant = ScreenBook.find(graph, pictured.screen());
+        MapShape map = FxCall.call(() -> ScreenMapRead.shape(services));
+        Optional<String> constant = map.named(pictured.screen());
         if (constant.isEmpty()) return;
         if (!pictured.frame().isEmpty()) {
             try {
                 BufferedImage frame = ImageIO.read(Path.of(pictured.frame()).toFile());
-                if (frame != null) ScreenShots.saveIfShorter(services, graph, constant.get(), frame);
+                if (frame != null) ScreenShots.saveIfShorter(services, constant.get(), frame);
             } catch (IOException | RuntimeException unread) {
                 // The screen keeps showing its marker.
             }
         }
-        MapScreen screen = graph.screens().get(constant.get());
-        if (pictured.inputs().isEmpty() || screen == null) return;
+        if (pictured.inputs().isEmpty()) return;
         Optional<String> failed = FxCall.call(() -> {
             PluginValues values = services.pluginValues();
             if (values == null) return Optional.of("Studio has no source tree open.");
+            // Read again: the shot's path may have been written into the screen's Java just above.
+            ScreenShape screen = ScreenMapRead.shape(services).screens().get(constant.get());
+            if (screen == null) return Optional.empty();
             return ScreenBook.step(services, "Explore: " + pictured.screen() + " pictured",
                     () -> elementShots(services, values, screen, pictured.inputs()));
         });
@@ -617,15 +619,18 @@ final class TreeAnswers {
     }
 
     /** Each of {@code screen}'s inputs in {@code pictures} gives its element, when it shows none, its picture. */
-    private static Optional<String> elementShots(StudioServices services, PluginValues values, MapScreen screen,
+    private static Optional<String> elementShots(StudioServices services, PluginValues values, ScreenShape screen,
                                                  Map<String, String> pictures) {
         for (Map.Entry<String, String> picture : pictures.entrySet()) {
-            if (!(screen.input(picture.getKey()).orElse(null) instanceof Button button)
-                    || button.element() == null) continue;
+            // The button's element as its own field writes it; a group's part, or one that will not read, is skipped.
+            Optional<Element> element = Optional.<Expr<?>>ofNullable(screen.parts().get(PartKey.own(picture.getKey())))
+                    .filter(part -> part.is(Button.class)).flatMap(part -> SdkExprs.value(part.as(Button.class)))
+                    .map(Button::element);
+            if (element.isEmpty()) continue;
             for (Member member : ELEMENTS.members(values)) {
                 Optional<ValueContext> ctx = ELEMENTS.open(values, member);
                 Optional<Element> held = ctx.flatMap(ELEMENTS::read);
-                if (held.isEmpty() || !ElementSaves.sameClues(held.get(), button.element())) continue;
+                if (held.isEmpty() || !ElementSaves.sameClues(held.get(), element.get())) continue;
                 // A flat shot, cut before its section showed, is taken again in its own file.
                 if (held.get().shot() != null) {
                     if (flat(services, held.get().shot())) copy(services, held.get().shot(), picture.getValue());

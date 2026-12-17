@@ -14,6 +14,7 @@ import com.botmaker.sdk.internal.screens.PartKey;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
 import com.botmaker.sdk.internal.screens.ScreenStep;
 import com.botmaker.sdk.plugin.HistoryKeys;
+import com.botmaker.sdk.plugin.assist.FxCall;
 import com.botmaker.sdk.plugin.assist.ScreenDesk;
 import com.botmaker.sdk.plugin.assist.ScreenEdits;
 import com.botmaker.sdk.plugin.assist.ScreenShots;
@@ -764,7 +765,7 @@ public final class ScreenMap {
         Read done = read;
         // Null while there is nothing to look in: no source tree yet reads as an empty map, not a failed one.
         List<ScreenShots.Unnamed> unnamed = nameShots && done.failed() == null && services.pluginValues() != null
-                ? ScreenShots.unnamed(services.resourcesDir(), done.graph()) : null;
+                ? ScreenShots.unnamed(services.resourcesDir(), FxCall.call(() -> ScreenMapRead.shape(services))) : null;
         Platform.runLater(() -> {
             // Only the latest read frees the next: an older one ending early would let a poll start beside it.
             if (asked != reads) return;

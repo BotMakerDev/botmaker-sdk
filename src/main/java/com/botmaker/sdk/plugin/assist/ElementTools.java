@@ -104,7 +104,8 @@ final class ElementTools {
      * {@link #listed(List, String)}; empty when it names no shot, or neither reads any text.
      */
     private static Optional<String> shotText(StudioServices services, ScreenGraph graph, String constant) {
-        Optional<Path> file = ScreenShots.file(services.resourcesDir(), graph, constant).filter(Files::isRegularFile);
+        Optional<Path> file = ScreenShots.file(services.resourcesDir(), FxCall.call(() -> ScreenMapRead.shape(services)),
+                constant).filter(Files::isRegularFile);
         if (file.isEmpty()) return Optional.empty();
         List<Path> pictures = new ArrayList<>(List.of(file.get()));
         MapScreen screen = graph.screens().get(constant);

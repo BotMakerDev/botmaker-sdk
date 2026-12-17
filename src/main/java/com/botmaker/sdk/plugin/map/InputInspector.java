@@ -1343,7 +1343,7 @@ final class InputInspector {
         }
         ticks.getChildren().addAll(boxes);
         Modals.form(services, "What unlocks " + id, new VBox(8, new Label("The nodes whose line leads to it"), ticks),
-                () -> panel.wrote(ScreenEdits.link(services, constant, graph.screens().get(constant), id,
+                () -> panel.wrote(ScreenEdits.link(services, constant, id,
                         boxes.stream().filter(CheckBox::isSelected).map(CheckBox::getText).toList())));
     }
 

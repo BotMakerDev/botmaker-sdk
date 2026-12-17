@@ -306,11 +306,13 @@ public final class ScreenEdits {
     }
 
     /**
-     * Records that the lines of {@code parents} lead to {@code node}, each a node of the same tree of {@code on}
-     * ({@code constant}): they unlock it. No parent clears its lines. By picture id, any case.
+     * Records that the lines of {@code parents} lead to {@code node}, each a node of the same tree of {@code constant}:
+     * they unlock it. No parent clears its lines. By picture id, any case. The tree is read evaluated, as the write
+     * that rebuilds it is (Phase 3 writes the node alone).
      */
-    public static String link(StudioServices services, String constant, MapScreen on, String node,
-                              List<String> parents) {
+    public static String link(StudioServices services, String constant, String node, List<String> parents) {
+        MapScreen on = ScreenBook.read(services).screens().get(constant);
+        if (on == null) return NOT_WRITTEN + "no screen " + constant + " in the map.";
         Optional<Map.Entry<String, Tree>> held = on.trees().entrySet().stream()
                 .filter(e -> idOf(e.getValue(), node).isPresent()).findFirst();
         if (held.isEmpty()) {
@@ -840,7 +842,7 @@ public final class ScreenEdits {
                     + "kept; go there first.";
         }
         String look = ScreenFit.lookShown(reach.get(), graph, constant, frame);
-        ScreenShots.save(context.services(), graph, constant, look, frame);
+        ScreenShots.save(context.services(), constant, look, frame);
         return look == null ? "Shot taken." : "Shot of its look " + look + " taken.";
     }
 

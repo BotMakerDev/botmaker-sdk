@@ -39,7 +39,6 @@ import com.botmaker.sdk.api.screens.Strip;
 import com.botmaker.sdk.api.screens.TextField;
 import com.botmaker.sdk.api.screens.Tree;
 import com.botmaker.sdk.api.screens.Typing;
-import com.botmaker.sdk.api.screens.Way;
 import com.botmaker.sdk.api.text.Words;
 import com.botmaker.sdk.api.vision.ImageTemplate;
 import com.botmaker.sdk.internal.bot.SdkValues;
@@ -50,6 +49,10 @@ import com.botmaker.sdk.internal.screens.PartKey;
 import com.botmaker.sdk.internal.screens.RowShapes;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
 import com.botmaker.sdk.plugin.pictures.InputExprs;
+import com.botmaker.sdk.plugin.pictures.MapRules;
+import com.botmaker.sdk.plugin.pictures.MapShape;
+import com.botmaker.sdk.plugin.pictures.MapShape.ScreenShape;
+import com.botmaker.sdk.plugin.pictures.MapShape.WayIn;
 import com.botmaker.sdk.plugin.pictures.ScreenFields;
 import com.botmaker.sdk.plugin.pictures.ScreenMapRead;
 import com.botmaker.sdk.plugin.pictures.SdkExprs;
@@ -491,6 +494,8 @@ final class MapEdits {
                 return FxCall.call(() -> ofGroups(edit, context.services()));
             }
             return FxCall.call(() -> {
+                // Compared by value: a write may respell what it keeps (calls reordered), which the Java's shape
+                // would count as a change. Evaluated until each part is written alone and a kept one is not (Phase 3).
                 ScreenGraph before = ScreenBook.read(context.services());
                 AgentReply reply = edited(edit, context);
                 // What ScreenEdits would not write (a name taken, no such way) is refused already. A write that
@@ -527,20 +532,20 @@ final class MapEdits {
                 return AgentReply.refused("A flag is set by a step of the bot: it takes no screen, field or minutes.");
             }
         } else {
-            ScreenGraph graph = ScreenBook.read(services);
-            Optional<String> screen = has(fact.screen()) ? ScreenBook.find(graph, fact.screen()) : Optional.empty();
+            MapShape map = ScreenMapRead.written(services);
+            Optional<String> screen = has(fact.screen()) ? map.named(fact.screen()) : Optional.empty();
             if (screen.isEmpty()) {
                 return AgentReply.refused("A fact read off the game needs a screen of the bot's Screens. Nothing was written.");
             }
-            MapScreen on = graph.screens().get(screen.get());
-            if (!has(fact.field()) || !on.readouts().containsKey(fact.field().strip())) {
+            Map<String, Readout> readouts = own(map.screens().get(screen.get()), Readout.class);
+            if (!has(fact.field()) || !readouts.containsKey(fact.field().strip())) {
                 return AgentReply.refused(screen.get() + " has no readout " + fact.field() + ": it has "
-                        + on.readouts().keySet() + ". Save one first: add_readout, beside its icon. Nothing was written.");
+                        + readouts.keySet() + ". Save one first: add_readout, beside its icon. Nothing was written.");
             }
             String field = fact.field().strip();
             if (fact.minutes() != null && fact.minutes() <= 0) return AgentReply.refused("minutes is above 0.");
             // Rows are the list a shaped readout reads, each a record of the bot's Shapes (2026-12-01).
-            String shape = ShapeSaves.shapeOf(on.readouts().get(field));
+            String shape = ShapeSaves.shapeOf(readouts.get(field));
             if ((fact.holds() == FactKind.ROWS) != (shape != null)) {
                 return AgentReply.refused(screen.get() + "." + field + (shape == null ? " reads no rows: rows come"
                         + " from a shaped readout (add_readout shape)." : " reads rows of Shapes." + shape
@@ -548,14 +553,14 @@ final class MapEdits {
             }
             if (shape != null) write = ParameterWrite.rows(group, name, SdkValues.SHAPES, shape);
             // A readout feeds one fact: the one it reads into now, compared as the host reads both, never by name.
-            Params.Of<?, ?> reads = on.readouts().get(field).fact();
+            Params.Of<?, ?> reads = readouts.get(field).fact();
             Optional<Params.Of> same = services.parameter(Params.Of.class, write).flatMap(SdkExprs::value);
             if (reads != null && !same.map(reads::equals).orElse(false)) {
-                String feeds = ScreenTypes.factOf(on.readouts().get(field));
+                String feeds = ScreenTypes.factOf(readouts.get(field));
                 return AgentReply.refused(screen.get() + "." + field + " already reads into " + feeds
                         + ": a readout feeds one fact. Save another readout first. Nothing was written.");
             }
-            feeding = on.readouts().get(field);
+            feeding = readouts.get(field);
             readScreen = screen.get();
             readField = field;
             read = "read off " + readScreen + "." + readField;
@@ -601,10 +606,11 @@ final class MapEdits {
     /** {@code edit} done on the FX thread. */
     private static AgentReply edited(Edit edit, AgentContext context) {
         StudioServices services = context.services();
-        ScreenGraph graph = ScreenBook.read(services);
+        // Read as written: a class that will not read throws why, for the tool to say.
+        MapRules rules = ScreenMapRead.writtenRules(services);
         // Many screens' inputs in one call: each names its own screen, or the call's.
-        if (edit instanceof SetVerdict set) return verdicts(set, graph, services);
-        Optional<String> found = ScreenBook.find(graph, edit.screen());
+        if (edit instanceof SetVerdict set) return verdicts(set, rules, services);
+        Optional<String> found = rules.map().named(edit.screen());
         // A start screen the map lacks is added.
         if (found.isEmpty() && edit instanceof SetKind set && set.as() == Kind.START) {
             return said(ScreenEdits.newStartScreen(services, set.screen()));
@@ -613,7 +619,7 @@ final class MapEdits {
             return AgentReply.refused("No screen " + edit.screen() + " in the bot's Screens. Nothing was written.");
         }
         String screen = found.get();
-        MapScreen on = graph.screens().get(screen);
+        ScreenShape on = rules.map().screens().get(screen);
         return switch (edit) {
             case AddFact fact -> addFact(fact, services);
             case Rename rename -> said(ScreenEdits.rename(services, screen, rename.name()));
@@ -635,12 +641,12 @@ final class MapEdits {
                 yield given.refused() != null ? AgentReply.refused(given.refused() + " Nothing was written.")
                         : said(ScreenEdits.setLookWhen(services, screen, look.look(), given));
             }
-            case AddWay way -> addWay(way, graph, screen, context);
-            case RemoveWay way -> way(way, way.from(), null, graph, screen, services);
+            case AddWay way -> addWay(way, rules, screen, context);
+            case RemoveWay way -> way(way, way.from(), null, rules, screen, services);
             case WayWhen way -> way(way, way.from(), ScreenEdits.condition(services, way.method(), way.fact(),
-                    way.test(), way.value()), graph, screen, services);
-            case WayPick way -> wayPick(way, graph, screen, services);
-            case NewScreen opened -> newScreen(opened, graph, screen, context);
+                    way.test(), way.value()), rules, screen, services);
+            case WayPick way -> wayPick(way, rules, screen, services);
+            case NewScreen opened -> newScreen(opened, rules, screen, context);
             case AddMarker ignored -> marker(edit, context);
             case RemoveMarker ignored -> marker(edit, context);
             case SetClue ignored -> AgentReply.refused("set_clue changes an element, on every screen.");
@@ -661,10 +667,10 @@ final class MapEdits {
                             has(readout.digits()) ? readout.digits() : null, false)));
             case AddSpot spot -> said(ScreenEdits.addSpot(services, screen, spot.field(), spot.anchor(),
                     spot.across() == null ? 0 : spot.across(), spot.down() == null ? 0 : spot.down(), grid(spot)));
-            case SetInput set -> onInput(set, graph, screen, on, field -> setInput(context, screen, on, field, set));
-            case ResetInput reset -> onInput(reset, graph, screen, on, field -> said(ScreenEdits.editInput(services,
+            case SetInput set -> onInput(set, rules, screen, on, field -> setInput(context, screen, on, field, set));
+            case ResetInput reset -> onInput(reset, rules, screen, on, field -> said(ScreenEdits.editInput(services,
                     screen, field, InputExprs::untried)));
-            case RemoveInput remove -> onInput(remove, graph, screen, on,
+            case RemoveInput remove -> onInput(remove, rules, screen, on,
                     field -> said(ScreenEdits.removeInput(services, screen, field)));
             // A key the screen has no field for yet (Android's Back, Escape) is made its way back as a new one.
             case UseAsBack back when has(back.key()) && !has(back.picture()) && field(on, back).isEmpty() ->
@@ -672,17 +678,17 @@ final class MapEdits {
                             .map(combo -> said(ScreenEdits.useKeyAsBack(services, screen, combo)))
                             .orElseGet(() -> AgentReply.refused("\"" + back.key().strip() + "\" is no key: Escape, "
                                     + "which is Android's Back on an emulator. Nothing was written."));
-            case UseAsBack back -> onInput(back, graph, screen, on,
+            case UseAsBack back -> onInput(back, rules, screen, on,
                     field -> said(ScreenEdits.useAsBack(services, screen, field)));
-            case InputWhen when -> onInput(when, graph, screen, on, field -> {
+            case InputWhen when -> onInput(when, rules, screen, on, field -> {
                 ScreenEdits.Given given = ScreenEdits.condition(services, when.method(), when.fact(), when.test(),
                         when.value());
                 return given.refused() != null ? AgentReply.refused(given.refused() + " Nothing was written.")
                         : said(ScreenEdits.setInputWhen(services, screen, field, given));
             });
-            case SetVerdict set -> verdicts(set, graph, services);
+            case SetVerdict set -> verdicts(set, rules, services);
             case Group group -> said(grouped(context, screen, on, group));
-            case Link link -> said(ScreenEdits.link(services, screen, on, link.picture(),
+            case Link link -> said(ScreenEdits.link(services, screen, link.picture(),
                     link.after() == null ? List.of() : link.after()));
             case NewGroup ignored -> ofGroups(edit, services);
             case Lift ignored -> ofGroups(edit, services);
@@ -698,7 +704,7 @@ final class MapEdits {
     private static AgentReply ofGroups(Edit edit, StudioServices services) {
         Optional<String> screen = Optional.empty();
         if (edit instanceof HasGroup || edit instanceof DropGroup || edit instanceof Selected) {
-            screen = ScreenBook.find(ScreenBook.read(services), edit.screen());
+            screen = ScreenMapRead.written(services).named(edit.screen());
             if (screen.isEmpty()) {
                 return AgentReply.refused("No screen " + edit.screen() + " in the bot's Screens. Nothing was written.");
             }
@@ -719,7 +725,8 @@ final class MapEdits {
      * set_verdict: each input of {@code set} given its verdict, every one checked before any is written, all in one
      * step of Studio's undo. Refused whole when one names no input or no verdict.
      */
-    private static AgentReply verdicts(SetVerdict set, ScreenGraph graph, StudioServices services) {
+    private static AgentReply verdicts(SetVerdict set, MapRules rules, StudioServices services) {
+        MapShape map = rules.map();
         List<Judged> inputs = set.inputs() == null ? List.of() : set.inputs();
         if (inputs.isEmpty()) return AgentReply.refused("Give the inputs to judge. Nothing was written.");
         Map<String, Map<String, Verdicts.Read>> judged = new LinkedHashMap<>();
@@ -727,19 +734,19 @@ final class MapEdits {
         Map<PartKey.OfGroup, Verdicts.Read> parts = new LinkedHashMap<>();
         for (Judged one : inputs) {
             String named = has(one.screen()) ? one.screen() : set.screen();
-            Optional<String> screen = has(named) ? ScreenBook.find(graph, named) : Optional.empty();
+            Optional<String> screen = has(named) ? map.named(named) : Optional.empty();
             if (screen.isEmpty()) {
                 return AgentReply.refused("No screen " + (has(named) ? named.strip() : "named") + " in the bot's Screens"
                         + ". Nothing was written.");
             }
             String unnamed = unnamed(one);
             if (unnamed != null) return AgentReply.refused(unnamed);
-            MapScreen on = graph.screens().get(screen.get());
+            ScreenShape on = map.screens().get(screen.get());
             Optional<PartKey> part = field(on, one).<PartKey>map(PartKey::own).or(() -> groupPart(on, one));
-            if (part.isEmpty()) return AgentReply.refused(noInput(graph, screen.get(), one));
+            if (part.isEmpty()) return AgentReply.refused(noInput(rules, screen.get(), one));
             Verdicts.Read verdict = Verdicts.read(services, one.verdict());
             if (verdict.refused() != null) {
-                return AgentReply.refused(part.get() + " of " + graph.shown(screen.get()) + ": " + verdict.refused()
+                return AgentReply.refused(part.get() + " of " + map.shown(screen.get()) + ": " + verdict.refused()
                         + " Nothing was written.");
             }
             if (part.get() instanceof PartKey.OfGroup of) {
@@ -764,7 +771,7 @@ final class MapEdits {
         // Every write checked before any is sent: a refusal on this side would leave the others made.
         PluginValues values = services.pluginValues();
         Optional<String> byHand = values == null ? Optional.empty() : Stream.concat(
-                judged.keySet().stream().filter(c -> ScreenMapRead.setup(values, c).isEmpty()).map(graph::shown),
+                judged.keySet().stream().filter(c -> ScreenMapRead.setup(values, c).isEmpty()).map(map::shown),
                 parts.keySet().stream().filter(k -> !GroupEdits.writable(values, k)).map(PartKey::toString))
                 .reduce((a, b) -> a + ", " + b);
         if (byHand.isPresent()) {
@@ -776,7 +783,7 @@ final class MapEdits {
                 () -> GroupEdits.writeParts(values, partWrites));
         if (failed.isPresent()) return AgentReply.refused(ScreenEdits.NOT_WRITTEN + failed.get());
         int count = judged.values().stream().mapToInt(Map::size).sum() + parts.size();
-        int left = ScreenBook.read(services).untagged().size();
+        int left = ScreenMapRead.rules(services).untagged().size();
         return AgentReply.text("Judged " + count + (count == 1 ? " input" : " inputs") + "; "
                 + (left == 0 ? "every input has its verdict." : left + " still " + (left == 1 ? "has" : "have")
                 + " none (read_map lists them)."));
@@ -797,17 +804,18 @@ final class MapEdits {
      * remove_input on its field).
      * Said in a sentence, beginning {@link ScreenEdits#NOT_WRITTEN} when nothing was. On the FX thread.
      */
-    static String grouped(AgentContext context, String screen, MapScreen on, Group group) {
+    static String grouped(AgentContext context, String screen, ScreenShape on, Group group) {
         List<String> names = group.members() == null ? List.of()
                 : group.members().stream().filter(MapEdits::has).map(String::strip).toList();
         if (names.isEmpty()) return ScreenEdits.NOT_WRITTEN + "name the pictures of the buttons in it (members).";
         List<ImageTemplate> members = new ArrayList<>();
+        Map<String, Input> inputs = own(on, Input.class);
         for (String name : names) {
-            Optional<ImageTemplate> member = on.inputs().values().stream()
-                    .flatMap(i -> i instanceof Button b ? Stream.of(b.picture()) : Stream.empty())
+            Optional<ImageTemplate> member = inputs.values().stream()
+                    .flatMap(i -> i instanceof Button b && b.picture() != null ? Stream.of(b.picture()) : Stream.empty())
                     .filter(p -> p.id().equalsIgnoreCase(name)).findFirst();
             if (member.isEmpty()) {
-                return ScreenEdits.NOT_WRITTEN + name + " is no button of " + on.name() + ": cut it there with "
+                return ScreenEdits.NOT_WRITTEN + name + " is no button of " + on.shown() + ": cut it there with "
                         + "crop_pictures first.";
             }
             members.add(member.get());
@@ -908,10 +916,10 @@ final class MapEdits {
      * add_way with no input: {@code screen} follows {@code after} by itself, a way in added unless it has it, then
      * {@code way.seconds()} as how long {@code after} gives it.
      */
-    private static AgentReply onItsOwn(AddWay way, ScreenGraph graph, String screen, String after,
+    private static AgentReply onItsOwn(AddWay way, MapRules rules, String screen, String after,
                                        StudioServices services) {
-        boolean follows = graph.screens().get(screen).ways().stream()
-                .anyMatch(w -> w.isOnItsOwn() && graph.onScreen(w).filter(after::equals).isPresent());
+        boolean follows = rules.map().screens().get(screen).ways().stream()
+                .anyMatch(w -> w.onItsOwn() && rules.onScreen(w).filter(after::equals).isPresent());
         List<String> said = new ArrayList<>();
         if (!follows) {
             String added = ScreenEdits.addWayOnItsOwn(services, screen, after);
@@ -925,20 +933,39 @@ final class MapEdits {
     }
 
     /** {@code then} on the field of {@code on} that {@code named} names; refused when it names none. */
-    private static AgentReply onInput(OfInput named, ScreenGraph graph, String screen, MapScreen on,
+    private static AgentReply onInput(OfInput named, MapRules rules, String screen, ScreenShape on,
                                       Function<String, AgentReply> then) {
         String unnamed = unnamed(named);
         if (unnamed != null) return AgentReply.refused(unnamed);
-        return field(on, named).map(then).orElseGet(() -> AgentReply.refused(noInput(graph, screen, named)));
+        return field(on, named).map(then).orElseGet(() -> AgentReply.refused(noInput(rules, screen, named)));
     }
 
     /**
      * The field of {@code on} that {@code named} names: by its picture or key, else by the field itself; a picture
-     * wins, so a call by picture reads as it always did.
+     * wins, so a call by picture reads as it always did. Each of its own inputs read as written, alone.
      */
-    static Optional<String> field(MapScreen on, OfInput named) {
-        return on.inputs().entrySet().stream().filter(e -> named(e.getValue(), named)).map(Map.Entry::getKey)
-                .findFirst().or(() -> Optional.ofNullable(asField(named)).filter(on.inputs()::containsKey));
+    static Optional<String> field(ScreenShape on, OfInput named) {
+        return own(on, Input.class).entrySet().stream().filter(e -> named(e.getValue(), named))
+                .map(Map.Entry::getKey).findFirst()
+                .or(() -> Optional.ofNullable(asField(named)).filter(f -> on.holds(f, Input.class)));
+    }
+
+    /**
+     * {@code on}'s own fields of {@code kind}, each evaluated alone from its Java, in order: one that will not read is
+     * left out, as a field the map does not hold.
+     */
+    private static <T> Map<String, T> own(ScreenShape on, Class<T> kind) {
+        Map<String, T> found = new LinkedHashMap<>();
+        on.own().forEach((field, part) -> {
+            if (part.is(kind)) SdkExprs.value(part.as(kind)).ifPresent(value -> found.put(field, value));
+        });
+        return found;
+    }
+
+    /** {@code constant}'s part {@code key} as an input, evaluated alone from its Java; empty for none. */
+    private static Optional<Input> input(MapRules rules, String constant, PartKey key) {
+        return rules.part(constant, key).filter(part -> part.is(Input.class))
+                .flatMap(part -> SdkExprs.value(part.as(Input.class)));
     }
 
     /** The field {@code named} may name by its picture ({@code beerBuy}); null when it names a key or a scroll. */
@@ -950,7 +977,7 @@ final class MapEdits {
      * set_input: the result, never or lock given (one of them, each replacing the others), whether it only tells, the
      * coming and going.
      */
-    private static AgentReply setInput(AgentContext context, String screen, MapScreen on, String field,
+    private static AgentReply setInput(AgentContext context, String screen, ScreenShape on, String field,
                                        SetInput edit) {
         long settles = Stream.of(edit.did(), edit.never(), edit.locked()).filter(v -> v != null).count();
         if (settles > 1) {
@@ -979,7 +1006,11 @@ final class MapEdits {
                     + "holdMs, types, typesParameter, secret, submits, clears, dragOnto, dragInto, dragMs, unlike or "
                     + "side. Nothing was written.");
         }
-        Input in = on.inputs().get(field);
+        Input in = own(on, Input.class).get(field);
+        if (in == null) {
+            return AgentReply.refused(field + " is written in a way the map does not read: change it in the Java. "
+                    + "Nothing was written.");
+        }
         if (edit.repeated() != null && !(in instanceof Button)) {
             return AgentReply.refused(field + " is no button: only a button has copies. Nothing was written.");
         }
@@ -1223,40 +1254,42 @@ final class MapEdits {
      * remove_way ({@code given} null) and way_when: {@code screen}'s way in from {@code typedFrom} by the input
      * named, as the map holds it.
      */
-    private static AgentReply way(OfInput named, String typedFrom, ScreenEdits.Given given, ScreenGraph graph,
+    private static AgentReply way(OfInput named, String typedFrom, ScreenEdits.Given given, MapRules rules,
                                   String screen, StudioServices services) {
         if (given != null && given.refused() != null) return AgentReply.refused(given.refused() + " Nothing was written.");
-        Optional<String> from = ScreenBook.find(graph, typedFrom);
+        Optional<String> from = rules.map().named(typedFrom);
         if (from.isEmpty()) {
             return AgentReply.refused((has(typedFrom) ? "No screen " + typedFrom.strip() + " in the bot's "
                     + "Screens" : "Give from, the screen the way in leaves") + ". Nothing was written.");
         }
-        List<Way> ways = graph.screens().get(screen).ways();
+        List<WayIn> ways = rules.map().screens().get(screen).ways();
         // A way on its own is named by its screen alone.
         if (given == null && !has(named.picture()) && !has(named.key()) && ways.stream()
-                .anyMatch(w -> w.isOnItsOwn() && graph.onScreen(w).filter(from.get()::equals).isPresent())) {
+                .anyMatch(w -> w.onItsOwn() && rules.onScreen(w).filter(from.get()::equals).isPresent())) {
             return said(ScreenEdits.removeWay(services, screen, from.get(), null));
         }
         String unnamed = unnamed(named);
         if (unnamed != null) return AgentReply.refused(unnamed);
-        Optional<String> via = via(named, ways, graph, from.get());
-        if (via.isEmpty()) return noSuchWay(ways, graph, screen);
+        Optional<String> via = via(named, ways, rules, from.get());
+        if (via.isEmpty()) return noSuchWay(ways, rules.map(), screen);
         return said(given == null ? ScreenEdits.removeWay(services, screen, from.get(), via.get())
                 : ScreenEdits.setWayWhen(services, screen, from.get(), via.get(), given));
     }
 
     /** The field of {@code from}'s input {@code named} that one of {@code ways} goes through. */
-    private static Optional<String> via(OfInput named, List<Way> ways, ScreenGraph graph, String from) {
-        List<String> leaving = ways.stream().map(w -> graph.keyOn(from, w.via())).flatMap(Optional::stream)
-                .filter(PartKey.Own.class::isInstance).map(PartKey::field).toList();
-        return leaving.stream().filter(f -> graph.input(from, f).filter(i -> named(i, named)).isPresent()).findFirst()
+    private static Optional<String> via(OfInput named, List<WayIn> ways, MapRules rules, String from) {
+        List<String> leaving = ways.stream().flatMap(w -> w.via().stream()).map(at -> rules.keyOn(from, at))
+                .flatMap(Optional::stream).filter(PartKey.Own.class::isInstance).map(PartKey::field).toList();
+        return leaving.stream().filter(f -> input(rules, from, PartKey.own(f)).filter(i -> named(i, named))
+                        .isPresent()).findFirst()
                 .or(() -> leaving.stream().filter(f -> f.equals(asField(named))).findFirst());
     }
 
-    private static AgentReply noSuchWay(List<Way> ways, ScreenGraph graph, String screen) {
-        List<String> each = ways.stream().map(w -> graph.nameOf(w.via())).flatMap(Optional::stream)
-                .map(n -> "from " + graph.shown(n.screen()) + " by " + n.field()).toList();
-        return AgentReply.refused(graph.shown(screen) + " has no such way in" + (each.isEmpty() ? ""
+    private static AgentReply noSuchWay(List<WayIn> ways, MapShape map, String screen) {
+        List<String> each = ways.stream().flatMap(w -> w.via().stream())
+                .map(at -> "from " + at.screen().map(map::shown).or(() -> at.part().group()).orElse("?") + " by "
+                        + at.part().field()).toList();
+        return AgentReply.refused(map.shown(screen) + " has no such way in" + (each.isEmpty() ? ""
                 : "; its ways in: " + String.join(", ", each)) + ". Nothing was written.");
     }
 
@@ -1266,17 +1299,18 @@ final class MapEdits {
      * (2026-11-27); the parameter, the bot's own or a part of the account a run is dealt, found by the host, refused
      * when the bot lacks it.
      */
-    private static AgentReply wayPick(WayPick edit, ScreenGraph graph, String screen, StudioServices services) {
-        Optional<String> from = ScreenBook.find(graph, edit.from());
+    private static AgentReply wayPick(WayPick edit, MapRules rules, String screen, StudioServices services) {
+        MapShape map = rules.map();
+        Optional<String> from = map.named(edit.from());
         if (from.isEmpty()) {
             return AgentReply.refused((has(edit.from()) ? "No screen " + edit.from().strip() + " in the bot's "
                     + "Screens" : "Give from, the screen the way in leaves") + ". Nothing was written.");
         }
         String unnamed = unnamed(edit);
         if (unnamed != null) return AgentReply.refused(unnamed);
-        List<Way> ways = graph.screens().get(screen).ways();
-        Optional<String> via = via(edit, ways, graph, from.get());
-        if (via.isEmpty()) return noSuchWay(ways, graph, screen);
+        List<WayIn> ways = map.screens().get(screen).ways();
+        Optional<String> via = via(edit, ways, rules, from.get());
+        if (via.isEmpty()) return noSuchWay(ways, map, screen);
         if (!has(edit.component()) || !ScreenTypes.isMethod(edit.component())) {
             return AgentReply.refused("component is a shape's accessor, RecentApp::name. Nothing was written.");
         }
@@ -1292,7 +1326,7 @@ final class MapEdits {
                     + " written.");
         }
         RowShapes.Component compared = RowShapes.componentOf(accessor.get());
-        Input pressed = graph.input(from.get(), via.get()).orElse(null);
+        Input pressed = input(rules, from.get(), PartKey.own(via.get())).orElse(null);
         // A row is found by the element its shaped readout reads rows of, or, without the tree, by the picture each
         // of whose copies it reads as a row (Readout.each, 2026-12-01).
         boolean byPicture = pressed instanceof Button b && !b.isElement() && b.picture() != null && b.repeats();
@@ -1300,12 +1334,12 @@ final class MapEdits {
             return AgentReply.refused(via.get() + " is no row button: a row is pressed by the element, or the repeated"
                     + " picture, its shaped readout reads rows of. Nothing was written.");
         }
-        boolean read = graph.screens().get(from.get()).readouts().values().stream()
+        boolean read = own(map.screens().get(from.get()), Readout.class).values().stream()
                 .anyMatch(r -> r.isShaped() && (button.isElement() ? button.element().equals(r.element())
                         : r.picture() != null && r.picture().id().equals(button.picture().id()))
                         && r.fields().stream().anyMatch(f -> !f.readout().isShaped() && sameComponent(f, compared)));
         if (!read) {
-            return AgentReply.refused(graph.shown(from.get()) + " reads no rows of " + via.get() + " with " + written
+            return AgentReply.refused(map.shown(from.get()) + " reads no rows of " + via.get() + " with " + written
                     + ": save the list as a shape first (save_element shape, or add_readout shape for a picture's"
                     + " copies). Nothing was written.");
         }
@@ -1330,9 +1364,9 @@ final class MapEdits {
     }
 
     /** add_way: {@code screen} reached from {@code from} by the input of {@code from} named. */
-    private static AgentReply addWay(AddWay edit, ScreenGraph graph, String screen, AgentContext context) {
+    private static AgentReply addWay(AddWay edit, MapRules rules, String screen, AgentContext context) {
         StudioServices services = context.services();
-        Optional<String> from = ScreenBook.find(graph, edit.from());
+        Optional<String> from = rules.map().named(edit.from());
         if (from.isEmpty()) {
             return AgentReply.refused((has(edit.from()) ? "No screen " + edit.from().strip() + " in the bot's "
                     + "Screens" : "Give from, the screen the input is on") + ". Nothing was written.");
@@ -1340,44 +1374,59 @@ final class MapEdits {
         // No input, its seconds given: the screen shows by itself after from, a loading screen or a transition. With
         // no seconds either, it is an input left out, refused below.
         boolean input = has(edit.picture()) || has(edit.key()) || edit.scroll() != null;
-        if (!input && edit.seconds() != null) return onItsOwn(edit, graph, screen, from.get(), services);
-        MapScreen on = graph.screens().get(from.get());
+        if (!input && edit.seconds() != null) return onItsOwn(edit, rules, screen, from.get(), services);
+        ScreenShape on = rules.map().screens().get(from.get());
         String unnamed = unnamed(edit);
         if (unnamed != null) return AgentReply.refused(unnamed);
         // The screen's own input first, else a part of one of its groups: the way then goes through the group's.
         Optional<PartKey> part = field(on, edit).<PartKey>map(PartKey::own).or(() -> groupPart(on, edit));
-        if (part.isEmpty()) return AgentReply.refused(noInput(graph, from.get(), edit));
-        Optional<String> data = on.input(part.get()).orElse(null) instanceof Button button
-                ? dataClash(context, on, button.element()) : Optional.empty();
+        if (part.isEmpty()) return AgentReply.refused(noInput(rules, from.get(), edit));
+        // Matched against the app's tree now, over the evaluated screen: with the live checks (2b-vi).
+        Optional<Element> element = input(rules, from.get(), part.get())
+                .flatMap(in -> in instanceof Button button ? Optional.ofNullable(button.element()) : Optional.empty());
+        // The evaluated screen, for the live tree's check only; a screen that will not evaluate is not checked.
+        Optional<MapScreen> evaluated = element.flatMap(e -> evaluated(services, from.get()));
+        Optional<String> data = evaluated.flatMap(at -> dataClash(context, at, element.get()));
         if (data.isPresent()) return AgentReply.refused(ShapeSaves.dataRefusal(data.get()));
         // Seconds with an input: how long the screen the press lands on may take to draw (black for over a minute
         // after Sword x Staff's Consent on a first boot drawn by the graphics card, 2026-12-07); a way the map has
         // already only gets its time.
-        boolean has = graph.opens(from.get(), part.get()).filter(screen::equals).isPresent();
+        boolean has = rules.opens(from.get(), part.get()).filter(screen::equals).isPresent();
         if (edit.seconds() != null && has) return said(ScreenEdits.setLoads(services, from.get(), edit.seconds()));
         String added = ScreenEdits.addWay(context.services(), screen, from.get(), part.get());
         if (edit.seconds() == null || added.startsWith(ScreenEdits.NOT_WRITTEN)) return said(added);
         return said(added + " " + ScreenEdits.setLoads(services, from.get(), edit.seconds()));
     }
 
+    /** {@code constant} evaluated with the whole map; empty when the map or the screen will not evaluate. */
+    private static Optional<MapScreen> evaluated(StudioServices services, String constant) {
+        try {
+            return Optional.ofNullable(ScreenBook.read(services).screens().get(constant));
+        } catch (RuntimeException unread) {
+            return Optional.empty();
+        }
+    }
+
     /** The part of one of {@code on}'s groups that {@code named} names, by its picture or key, else by its field. */
-    private static Optional<PartKey> groupPart(MapScreen on, OfInput named) {
-        Map<PartKey, Input> all = on.allInputs();
-        return all.entrySet().stream().filter(e -> e.getKey() instanceof PartKey.OfGroup)
-                .filter(e -> named(e.getValue(), named)).<PartKey>map(Map.Entry::getKey).findFirst()
-                .or(() -> all.keySet().stream().filter(k -> k instanceof PartKey.OfGroup
-                        && k.field().equals(asField(named))).findFirst());
+    private static Optional<PartKey> groupPart(ScreenShape on, OfInput named) {
+        // Each group part read as written, alone: one that will not read is named by its field only.
+        List<PartKey> keys = on.parts().entrySet().stream()
+                .filter(e -> e.getKey() instanceof PartKey.OfGroup && e.getValue().is(Input.class))
+                .map(Map.Entry::getKey).toList();
+        return keys.stream().filter(k -> SdkExprs.value(on.parts().get(k).as(Input.class))
+                        .filter(i -> named(i, named)).isPresent()).findFirst()
+                .or(() -> keys.stream().filter(k -> k.field().equals(asField(named))).findFirst());
     }
 
     /** new_screen: a screen under {@code parent}, opened by the input named, put on {@code parent} when it lacks it. */
-    private static AgentReply newScreen(NewScreen edit, ScreenGraph graph, String parent, AgentContext context) {
+    private static AgentReply newScreen(NewScreen edit, MapRules rules, String parent, AgentContext context) {
         // No input at all: it shows by itself after parent (a page after an approval on the user's phone).
         if (!has(edit.picture()) && !has(edit.key()) && edit.scroll() == null) {
             return said(ScreenEdits.newScreenAfter(context.services(), parent, edit.name()));
         }
         String unnamed = unnamed(edit);
         if (unnamed != null) return AgentReply.refused(unnamed);
-        Optional<String> held = field(graph.screens().get(parent), edit);
+        Optional<String> held = field(rules.map().screens().get(parent), edit);
         if (held.isPresent()) {
             return said(ScreenEdits.newScreen(context.services(), parent, edit.name(), held.get(), null));
         }
@@ -1432,11 +1481,11 @@ final class MapEdits {
         };
     }
 
-    private static String noInput(ScreenGraph graph, String screen, OfInput edit) {
-        List<String> all = graph.fields(screen);
+    private static String noInput(MapRules rules, String screen, OfInput edit) {
+        List<String> all = rules.fields(screen);
         String asked = has(edit.key()) ? "key " + edit.key().strip() : (edit.scroll() == null ? "click " : "scroll ")
                 + edit.picture().strip() + (edit.scroll() == null ? "" : " " + edit.scroll());
-        return graph.shown(screen) + " has no input " + asked + (all.isEmpty() ? "" : "; its inputs: "
+        return rules.map().shown(screen) + " has no input " + asked + (all.isEmpty() ? "" : "; its inputs: "
                 + String.join(", ", all)) + ". Nothing was written.";
     }
 

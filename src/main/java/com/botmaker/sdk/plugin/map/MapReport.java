@@ -144,7 +144,7 @@ public final class MapReport {
         if (Boolean.TRUE.equals(ask.live()) && only == null) {
             return AgentReply.refused("live needs a screen: name one in screen.");
         }
-        Predicate<String> shot = c -> ScreenShots.has(resources, read.graph(), c);
+        Predicate<String> shot = c -> ScreenShots.has(resources, read.rules().map(), c);
         Map<String, FrameCut> cuts = MapAudit.cuts(services);
         double confidence = FxCall.call(() -> MapAudit.confidence(services));
         Map<String, Audit> audits = new HashMap<>();
@@ -159,7 +159,7 @@ public final class MapReport {
         // A shot taken while the game showed another size than the bot's is no frame a run sees.
         Optional<Size> bot = FxCall.call(() -> ScreenSize.read(services));
         String one = only;
-        bot.ifPresent(size -> problems.addAll(ScreenShots.offSize(resources, read.graph(), one, size)));
+        bot.ifPresent(size -> problems.addAll(ScreenShots.offSize(resources, read.rules().map(), one, size)));
         problems.addAll(read.trees());
         problems.addAll(read.picturesOnly());
         // The goals and plans are the whole bot's: said with the whole map, never with one screen.

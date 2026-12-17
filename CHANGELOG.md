@@ -19,6 +19,10 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- The map's own edits (edit_map: inputs, verdicts, ways, a way's pick, new screens, facts, groups and their parts,
+  a screen's selected tab and a group's way back) look up screens, groups and inputs in the bot's Java as written,
+  each part read alone. A part the map cannot read is named in the refusal rather than failing the whole edit.
+  Screenshots are found, named and saved by the paths the Java writes, an area's pages included.
 - What a website discovery run settled is written over the map as the bot's Java holds it: the screens it names,
   whether a link is a page's way back, a way it may not add, and the ways an input made twice still goes through.
 

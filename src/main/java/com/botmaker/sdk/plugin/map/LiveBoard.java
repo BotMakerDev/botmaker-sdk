@@ -17,6 +17,7 @@ import com.botmaker.sdk.plugin.assist.ScreenEdits;
 import com.botmaker.sdk.plugin.assist.ScreenShots;
 import com.botmaker.sdk.plugin.launch.QuickLaunch;
 import com.botmaker.sdk.plugin.pictures.FrameWatch;
+import com.botmaker.sdk.plugin.pictures.ScreenMapRead;
 import com.botmaker.sdk.plugin.screen.CaptureValue;
 import com.botmaker.sdk.plugin.screen.CutShape;
 import com.botmaker.sdk.plugin.screen.ScreenCapture;
@@ -491,7 +492,7 @@ final class LiveBoard {
         if (resources == null || constant == null || !graph.get().screens().containsKey(constant)) {
             return Optional.empty();
         }
-        Path file = ScreenShots.file(resources, graph.get(), constant).orElse(null);
+        Path file = ScreenShots.file(resources, ScreenMapRead.shape(services), constant).orElse(null);
         try {
             return file != null && Files.isRegularFile(file) ? Optional.ofNullable(ImageIO.read(file.toFile()))
                     : Optional.empty();
