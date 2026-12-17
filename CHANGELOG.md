@@ -19,6 +19,10 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- What matches the map against the game as it shows now (🗺 Screens' live view and Explore, try_input,
+  go_to_screen, the picture and marker checks) reads the screens from the bot's Java as written, each part
+  evaluated alone. A part Studio cannot evaluate, such as one a method of the bot builds, is left out of the
+  match, and the rest of its screen still matches. The map is read once for both the editor and the matcher.
 - The map's own edits (edit_map: inputs, verdicts, ways, a way's pick, new screens, facts, groups and their parts,
   a screen's selected tab and a group's way back) look up screens, groups and inputs in the bot's Java as written,
   each part read alone. A part the map cannot read is named in the refusal rather than failing the whole edit.

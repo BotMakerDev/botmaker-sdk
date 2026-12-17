@@ -24,6 +24,8 @@ import com.botmaker.sdk.internal.screens.MapGroup;
 import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
 import com.botmaker.sdk.internal.vision.TemplateNames;
+import com.botmaker.sdk.plugin.pictures.MapShape.GroupShape;
+import com.botmaker.sdk.plugin.pictures.MapShape.ScreenShape;
 import com.botmaker.shared.Diag;
 
 import java.io.IOException;
@@ -34,7 +36,6 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.UnaryOperator;
@@ -56,89 +57,87 @@ public final class ScreenMapRead {
 
     private ScreenMapRead() {}
 
-    /**
-     * The map, in the order the bot declares its screens; a field the grammar cannot read is left out, and a setup
-     * it cannot read is the screen's name alone. Throws when the class will not read at all: 🗺 Screens keeps its last
-     * drawing then. On the FX thread.
-     */
+    /** {@link #of(MapShape)} over the map {@code values} write: what a test or a read outside a project makes. */
     public static ScreenGraph of(PluginValues values) {
+        return of(values == null ? MapShape.EMPTY : MapShapes.read(values));
+    }
+
+    /**
+     * The map as a run reads it, made from the Java as written ({@code shape}), in the order the bot declares its
+     * screens: each part evaluated alone, so one the editor cannot evaluate (a method of the bot, a lambda) is left
+     * out and the rest stays, and a setup it cannot evaluate is the screen's name alone. What matches a live frame or
+     * walks the map as a run does needs it: pictures, areas and markers are values there (2026-12-17, 2b-vi). Every
+     * other reader takes the shape.
+     */
+    public static ScreenGraph of(MapShape shape) {
         long start = System.nanoTime();
+        Map<String, MapGroup> groups = new LinkedHashMap<>();
+        shape.groups().forEach((constant, group) -> groups.put(constant, group(group)));
         Map<String, MapScreen> screens = new LinkedHashMap<>();
         int inputs = 0;
-        if (values != null) {
-            for (String constant : values.groups(SdkValues.SCREEN_MAP)) {
-                screens.put(constant, new MapScreen(setup(values, constant).orElse(Setup.named(constant)),
-                        Map.of()));
-            }
-            for (Member member : values.members(SdkValues.SCREEN_MAP)) {
-                MapScreen screen = member.grouped() ? screens.get(member.group()) : null;
-                if (screen == null) continue;
+        for (ScreenShape on : shape.screens().values()) {
+            MapScreen screen = new MapScreen(on.setup().flatMap(setup -> evaluated(setup, Setup.class))
+                    .orElse(Setup.named(on.constant())), Map.of());
+            for (Map.Entry<String, Expr<?>> field : on.own().entrySet()) {
                 inputs++;
-                Optional<ScreenPart> read = part(values, member);
-                read.ifPresent(part -> screens.put(member.group(), switch (part) {
-                    case Input input -> screens.get(member.group()).withInput(member.name(), input);
-                    case Readout readout -> screens.get(member.group()).withReadout(member.name(), readout);
-                    case Mark mark -> screens.get(member.group()).withMark(member.name(), mark);
-                }));
-                // What is done there is no part of what it shows, but a field of it all the same (2026-11-06).
-                if (read.isEmpty()) {
-                    action(values, member).ifPresent(action -> screens.put(member.group(),
-                            screens.get(member.group()).withAction(member.name(), action)));
-                }
+                screen = withPart(screen, field.getKey(), field.getValue());
             }
-        }
-        Map<String, MapGroup> groups = groups(values);
-        // Each screen holds the parts of the groups its setup has, after its own, as a run's read folds them.
-        screens.replaceAll((constant, screen) -> {
-            MapScreen folded = screen;
+            // Each screen holds the parts of the groups its setup has, after its own, as a run's read folds them.
             for (Group group : screen.setup().groups()) {
                 String named = BotConstants.groupName(group);
-                if (named != null && groups.containsKey(named)) folded = folded.withGroup(named, groups.get(named));
+                if (named != null && groups.containsKey(named)) screen = screen.withGroup(named, groups.get(named));
             }
-            return folded;
-        });
+            screens.put(on.constant(), screen);
+        }
         Diag.log("map read: " + screens.size() + " screens, " + groups.size() + " groups, " + inputs + " inputs in "
                 + (System.nanoTime() - start) / 1_000_000 + " ms on " + Thread.currentThread().getName() + ", for "
                 + askedBy());
         return ScreenGraph.of(screens, groups);
     }
 
-    /**
-     * The bot's groups ({@code Groups.java}), by constant, in the order it declares them: each its setup and its parts
-     * as the grammar reads them; a setup it cannot read is the constant's name alone.
-     */
-    private static Map<String, MapGroup> groups(PluginValues values) {
-        Map<String, MapGroup> groups = new LinkedHashMap<>();
-        if (values == null) return groups;
-        Map<String, Map<String, Input>> inputs = new LinkedHashMap<>();
-        Map<String, Map<String, Readout>> readouts = new LinkedHashMap<>();
-        Map<String, Map<String, Mark>> marks = new LinkedHashMap<>();
-        List<String> constants = values.groups(SdkValues.GROUPS);
-        for (String constant : constants) {
-            inputs.put(constant, new LinkedHashMap<>());
-            readouts.put(constant, new LinkedHashMap<>());
-            marks.put(constant, new LinkedHashMap<>());
+    /** {@code screen} with its field {@code field}: an input, a readout, a mark, else an action; as it was when none. */
+    private static MapScreen withPart(MapScreen screen, String field, Expr<?> part) {
+        Optional<Input> input = evaluated(part, Input.class);
+        if (input.isPresent()) return screen.withInput(field, input.get());
+        Optional<Readout> readout = evaluated(part, Readout.class);
+        if (readout.isPresent()) return screen.withReadout(field, readout.get());
+        Optional<Mark> mark = evaluated(part, Mark.class);
+        if (mark.isPresent()) return screen.withMark(field, mark.get());
+        // What is done there is no part of what it shows, but a field of it all the same (2026-11-06).
+        return evaluated(part, Do.class).map(action -> screen.withAction(field, action)).orElse(screen);
+    }
+
+    /** A group as a run reads it: its setup (its constant's name alone when it cannot be evaluated) and its parts. */
+    private static MapGroup group(GroupShape group) {
+        Map<String, Input> inputs = new LinkedHashMap<>();
+        Map<String, Readout> readouts = new LinkedHashMap<>();
+        Map<String, Mark> marks = new LinkedHashMap<>();
+        group.parts().forEach((field, part) -> {
+            Optional<Input> input = evaluated(part, Input.class);
+            if (input.isPresent()) {
+                inputs.put(field, input.get());
+                return;
+            }
+            Optional<Readout> readout = evaluated(part, Readout.class);
+            if (readout.isPresent()) {
+                readouts.put(field, readout.get());
+                return;
+            }
+            evaluated(part, Mark.class).ifPresent(mark -> marks.put(field, mark));
+        });
+        GroupSetup setup = group.setup().flatMap(s -> evaluated(s, GroupSetup.class))
+                .orElse(GroupSetup.named(group.constant()));
+        return new MapGroup(setup, inputs, readouts, marks);
+    }
+
+    /** {@code part}'s value when it is a {@code kind} the editor can evaluate alone; empty for any other. */
+    private static <T> Optional<T> evaluated(Expr<?> part, Class<T> kind) {
+        try {
+            // Its value checked too: a field typed as one kind may name a part of another (an alias).
+            return part.is(kind) ? SdkExprs.value(part.as(kind)).filter(kind::isInstance) : Optional.empty();
+        } catch (RuntimeException unread) {
+            return Optional.empty();
         }
-        for (Member member : values.members(SdkValues.GROUPS)) {
-            if (!member.grouped() || !inputs.containsKey(member.group())) continue;
-            values.open(SdkValues.GROUPS, member)
-                    .flatMap(ctx -> ctx.value(Input.class).<ScreenPart>map(input -> input)
-                            .or(() -> ctx.value(Readout.class)).or(() -> ctx.value(Mark.class)))
-                    .ifPresent(part -> {
-                        switch (part) {
-                            case Input input -> inputs.get(member.group()).put(member.name(), input);
-                            case Readout readout -> readouts.get(member.group()).put(member.name(), readout);
-                            case Mark mark -> marks.get(member.group()).put(member.name(), mark);
-                        }
-                    });
-        }
-        for (String constant : constants) {
-            GroupSetup setup = values.open(SdkValues.GROUPS, Member.of(constant))
-                    .flatMap(ctx -> ctx.value(GroupSetup.class)).orElse(GroupSetup.named(constant));
-            groups.put(constant, new MapGroup(setup, inputs.get(constant), readouts.get(constant),
-                    marks.get(constant)));
-        }
-        return groups;
     }
 
     /** The three frames that asked for a read, outside this class: which view or tool reads the map so often. */
@@ -227,38 +226,24 @@ public final class ScreenMapRead {
     }
 
     /**
-     * {@link #of} the project's map, kept until the bot's code changes (2026-10-19): a read of fifty screens holds the
-     * FX thread 300–900 ms, and the live feed asks once a second and every {@code Screens.java} card at each draw.
-     * Every change Studio makes is a history step ({@link History#onChanged}); a write here and a {@code Screens.java}
-     * changed on disk drop it too ({@link #forget}). A host whose history is {@link History#NONE} says nothing of
-     * changes, so nothing is kept there. A class that will not read throws, the same failure each time until it changes.
+     * {@link #of(MapShape)} over {@link #written}, kept while that shape is (2026-10-19): a read of fifty screens holds
+     * the FX thread 300–900 ms, and the live feed asks once a second. The shape is kept until the files the map is
+     * read from change, so this is too. A class that will not read throws, the same failure each time until it
+     * changes. On the FX thread.
      */
     public static ScreenGraph read(StudioServices services) {
-        PluginValues values = services.pluginValues();
-        History history = services.history();
-        if (history == History.NONE) return of(values);
-        Kept read = kept;
-        if (read == null || read.values() != values || read.history() != history) {
-            long seen = watch(history);
-            // A step that left the map's files as they were, an edit to a body or an undo back to them, reads nothing
-            // (2026-10-22): the files are hashed in a few milliseconds, the map read in up to a second.
-            String stamp = stamp(services.projectDir());
-            Kept before = last;
-            read = stamp != null && before != null && before.values() == values && before.history() == history
-                    && stamp.equals(before.stamp()) ? before : readKept(values, history, stamp);
-            keep(seen, read);
-        }
-        if (read.failure() != null) throw read.failure();
-        return read.graph();
+        MapShape shape = written(services);
+        Evaluated was = evaluated;
+        if (was != null && was.shape() == shape) return was.graph();
+        ScreenGraph graph = of(shape);
+        evaluated = new Evaluated(shape, graph);
+        return graph;
     }
 
-    private static Kept readKept(PluginValues values, History history, String stamp) {
-        try {
-            return new Kept(values, history, of(values), null, stamp);
-        } catch (RuntimeException unreadable) {
-            return new Kept(values, history, null, unreadable, stamp);
-        }
-    }
+    /** {@link #read}'s last graph and the shape it was made from. */
+    private record Evaluated(MapShape shape, ScreenGraph graph) {}
+
+    private static volatile Evaluated evaluated;
 
     /**
      * The bot's {@code Screens.java} under {@code project}'s sources, its main ones first (a test copy is not the one
@@ -376,13 +361,6 @@ public final class ScreenMapRead {
 
     private static volatile KeptShape keptShape;
 
-    /** The last read and what it read, or why it could not: {@link #read}'s, until the bot's code changes. */
-    private record Kept(PluginValues values, History history, ScreenGraph graph, RuntimeException failure,
-                        String stamp) {}
-
-    private static volatile Kept kept;
-    /** The last read, {@link #forget} or not: reused while the files it was read from hash the same. */
-    private static volatile Kept last;
     /** Counts {@link #forget}s, so a read a change overtook is not kept. */
     private static long changes;
     private static History watched;
@@ -402,17 +380,11 @@ public final class ScreenMapRead {
         return changes;
     }
 
-    private static synchronized void keep(long seen, Kept read) {
-        if (changes == seen) kept = read;
-        last = read;
-    }
-
     /**
      * Drops the read kept: each history step does, a write here, and 🗺 Screens when {@code Screens.java} changed on
-     * disk, so the next view reads the class again.
+     * disk, so the next view hashes the files again, and reads the class when they changed.
      */
     public static synchronized void forget() {
         changes++;
-        kept = null;
     }
 }
