@@ -417,7 +417,7 @@ final class MapTools {
 
     /**
      * {@link #goesBack(MapRules, String, String)} over the evaluated map, for what still reads it: try_input's
-     * {@link #reached} (2b-vi) and {@link TreeAnswers#plan} (2b-v-4-2).
+     * {@link #reached} (2b-vi).
      */
     static boolean goesBack(ScreenGraph graph, String screen, String known) {
         if (graph.screens().get(screen).isPopup()) return true;

@@ -19,6 +19,9 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- What a website discovery run settled is written over the map as the bot's Java holds it: the screens it names,
+  whether a link is a page's way back, a way it may not add, and the ways an input made twice still goes through.
+
 - Adding a way into a screen (🗺 Screens' map, add_way) checks the bot's Java as written: whether the part is an
   input of its screen, whether it is the way back up, the screen it is reached through, or a way the map has
   already, a group's part included. A screen's markers, as the picture tools and the screen desk compare them before

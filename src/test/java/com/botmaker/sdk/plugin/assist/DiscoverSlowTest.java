@@ -9,6 +9,7 @@ import com.botmaker.sdk.api.screens.Condition;
 import com.botmaker.sdk.api.screens.Element;
 import com.botmaker.sdk.api.screens.Field;
 import com.botmaker.sdk.api.screens.Input;
+import com.botmaker.sdk.internal.bot.BotConstants.InputName;
 import com.botmaker.sdk.internal.explore.ExploreLoop;
 import com.botmaker.sdk.internal.explore.Guards;
 import com.botmaker.sdk.internal.explore.Journal;
@@ -49,7 +50,6 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Predicate;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -182,7 +182,7 @@ class DiscoverSlowTest {
             Set<String> done = new HashSet<>();
             while (!Thread.currentThread().isInterrupted()) {
                 TreeAnswerWatch.round(journal, done, (id, answers) -> {
-                    TreeAnswers.Planned planned = TreeAnswers.plan(graph.get(), answers, elements);
+                    TreeAnswers.Planned planned = TreeAnswers.plan(known(graph.get()), answers, elements);
                     elements.putAll(planned.elements());
                     targets.addAll(planned.targets());
                     planned.skipped().forEach(why -> System.out.println("[test] " + id + " left out " + why));
@@ -234,6 +234,68 @@ class DiscoverSlowTest {
     }
 
     /** {@code graph} with {@code planned}'s screens added and its changes made, as the plugin writes them. */
+    /**
+     * The walk's map, which has no Java, as {@link TreeAnswers#plan} reads one: a way refused only into the start, a
+     * popup, the screen itself or one above it, which is what a site's links meet.
+     */
+    private static TreeAnswers.Known known(ScreenGraph graph) {
+        return new TreeAnswers.Known() {
+            @Override
+            public Set<String> constants() {
+                return graph.screens().keySet();
+            }
+
+            @Override
+            public Optional<String> named(String typed) {
+                return graph.named(typed);
+            }
+
+            @Override
+            public String shown(String constant) {
+                return graph.shown(constant);
+            }
+
+            @Override
+            public boolean hasInput(String constant, String field) {
+                MapScreen screen = graph.screens().get(constant);
+                return screen != null && screen.input(field).isPresent();
+            }
+
+            @Override
+            public boolean hasBack(String constant) {
+                MapScreen screen = graph.screens().get(constant);
+                return screen != null && screen.setup().back() != null;
+            }
+
+            @Override
+            public boolean goesBack(String screen, String known) {
+                Map<String, MapScreen> screens = new LinkedHashMap<>(graph.screens());
+                screens.computeIfPresent(screen, (c, s) -> ScreenEdits.rooted(s));
+                return MapTools.goesBack(ScreenGraph.of(screens), screen, known);
+            }
+
+            @Override
+            public Optional<String> wayRefused(String to, String from, String field) {
+                MapScreen target = graph.screens().get(to);
+                if (target == null || !hasInput(from, field)) return Optional.of("no such screen or input");
+                boolean refused = to.equals(from) || target.isPopup() || target.isStart()
+                        || graph.above(from).contains(to);
+                return refused ? Optional.of("no way leads there") : Optional.empty();
+            }
+
+            @Override
+            public List<Optional<InputName>> waysIn(String to) {
+                return graph.screens().get(to).ways().stream().map(way -> graph.nameOf(way.via())).toList();
+            }
+
+            @Override
+            public Optional<InputName> back(String to) {
+                Input back = graph.screens().get(to).setup().back();
+                return back == null ? Optional.empty() : graph.nameOf(back);
+            }
+        };
+    }
+
     private static ScreenGraph applied(ScreenGraph graph, TreeAnswers.Planned planned) {
         Map<String, MapScreen> screens = new LinkedHashMap<>(graph.screens());
         for (TreeAnswers.Added added : planned.added()) screens.put(added.constant(), added.screen());

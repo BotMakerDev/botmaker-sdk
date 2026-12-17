@@ -88,10 +88,12 @@ public final class MapRules {
     private static final Ref.Of1<Key, Hotkey> HOTKEY_OF = Hotkey::of;
 
     private final MapShape map;
+    private final boolean close;
     private final MapLaws<Expr<?>, WayIn> laws;
 
-    private MapRules(MapShape map, MapLaws<Expr<?>, WayIn> laws) {
+    private MapRules(MapShape map, boolean close, MapLaws<Expr<?>, WayIn> laws) {
         this.map = map;
+        this.close = close;
         this.laws = laws;
     }
 
@@ -100,7 +102,15 @@ public final class MapRules {
      * way back of its own leaves by.
      */
     public static MapRules of(MapShape map, boolean close) {
-        return new MapRules(map, MapLaws.of(form(map, close)));
+        return new MapRules(map, close, MapLaws.of(form(map, close, null)));
+    }
+
+    /**
+     * These rules with the screen {@code constant} hung under its first way in when it has only {@code alsoFrom}'s,
+     * as a write that roots it ({@code ScreenEdits.rooted}) would: whether a link of it is its way back is asked so.
+     */
+    public MapRules rooted(String constant) {
+        return new MapRules(map, close, MapLaws.of(form(map, close, constant)));
     }
 
     public MapShape map() {
@@ -116,14 +126,19 @@ public final class MapRules {
 
     /** {@code map} as {@link MapLaws} reads it. */
     static MapForm<Expr<?>, WayIn> form(MapShape map, boolean close) {
+        return form(map, close, null);
+    }
+
+    /** As {@link #form(MapShape, boolean)}, the screen {@code rooted} (null: none) given its first way as the tree's. */
+    private static MapForm<Expr<?>, WayIn> form(MapShape map, boolean close, String rooted) {
         Map<String, ScreenForm<Expr<?>, WayIn>> screens = new LinkedHashMap<>();
-        map.screens().values().forEach(s -> screens.put(s.constant(), screen(s)));
+        map.screens().values().forEach(s -> screens.put(s.constant(), screen(s, s.constant().equals(rooted))));
         Map<String, GroupForm<Expr<?>>> groups = new LinkedHashMap<>();
         map.groups().values().forEach(g -> groups.put(g.constant(), group(g)));
         return new MapForm<>(screens, groups, close);
     }
 
-    private static ScreenForm<Expr<?>, WayIn> screen(ScreenShape s) {
+    private static ScreenForm<Expr<?>, WayIn> screen(ScreenShape s, boolean rooted) {
         Map<PartKey, PartForm<Expr<?>>> parts = new LinkedHashMap<>();
         s.parts().forEach((key, part) -> parts.put(key, part(part)));
         List<WayForm<WayIn>> ways = s.ways().stream().map(MapRules::way).toList();
@@ -133,7 +148,7 @@ public final class MapRules {
         Duration loads = s.setup().flatMap(setup -> setup.arg(SetupExprs.LOADS)).flatMap(SdkExprs::value).orElse(null);
         Optional<Duration> takes = s.setup().flatMap(setup -> setup.arg(SetupExprs.TAKES)).flatMap(SdkExprs::value);
         return new ScreenForm<>(s.constant(), s.popup(), s.start(), s.tab(), s.allCut(), parts, s.groups(), ways,
-                s.from().isPresent(), s.back(), inPlace, s.backTo(), s.panelOf(), s.selected(), loads, takes);
+                s.from().isPresent() || rooted && !s.ways().isEmpty(), s.back(), inPlace, s.backTo(), s.panelOf(), s.selected(), loads, takes);
     }
 
     private static GroupForm<Expr<?>> group(GroupShape g) {

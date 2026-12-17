@@ -20,7 +20,10 @@ import com.botmaker.sdk.internal.bot.BotConstants;
 import com.botmaker.sdk.internal.screens.MapFixtures;
 import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.Markers;
+import com.botmaker.sdk.internal.screens.PartKey;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
+import com.botmaker.sdk.plugin.MapSeeds;
+import com.botmaker.sdk.plugin.pictures.MapRules;
 import com.botmaker.sdk.internal.vision.FrameChange.Motion;
 import org.junit.jupiter.api.Test;
 
@@ -155,21 +158,36 @@ class MapToolsTest {
         screens.put("MAP", MapFixtures.screen(Setup.named("Map").from(BotConstants.input("CAMPAIGN", "map")),
                 MapFixtures.click("up")));
         screens.put("REWARD", MapFixtures.screen(Setup.named("Reward").popup()));
-        ScreenGraph graph = ScreenGraph.of(screens);
+        Map<String, String> java = new LinkedHashMap<>();
+        java.put("HOME", "Setup.named(\"Home\")");
+        java.put("HOME.campaign", "Button.of(Pictures.CAMPAIGN)");
+        java.put("HOME.m_key", "Button.of(Pictures.M_KEY)");
+        java.put("CAMPAIGN", "Setup.named(\"Campaign\").from(Screens.HOME.campaign)");
+        java.put("CAMPAIGN.map", "Button.of(Pictures.MAP)");
+        java.put("CAMPAIGN.home", "Button.of(Pictures.HOME)");
+        java.put("MAP", "Setup.named(\"Map\").from(Screens.CAMPAIGN.map)");
+        java.put("MAP.up", "Button.of(Pictures.UP)");
+        java.put("REWARD", "Setup.named(\"Reward\").popup()");
 
-        assertEquals(Optional.empty(), ScreenEdits.wayRefused(graph, "MAP", "HOME", "m_key"));
+        assertEquals(Optional.empty(), ScreenEdits.wayRefused(rules(java), "MAP", "HOME", PartKey.own("m_key")));
         MapScreen map = ScreenEdits.withWay(screens.get("MAP"), "HOME", "m_key");
         assertEquals(screens.get("MAP").from(), map.from(), "the way it was found stays first");
         assertEquals(List.of(Way.of(BotConstants.input("HOME", "m_key"))), map.alsoFrom());
 
-        screens.put("MAP", map);
-        ScreenGraph added = ScreenGraph.of(screens);
-        assertTrue(ScreenEdits.wayRefused(added, "MAP", "HOME", "m_key").isPresent(), "once");
-        assertTrue(ScreenEdits.wayRefused(added, "MAP", "HOME", "nothing").isPresent(), "no such input");
-        assertTrue(ScreenEdits.wayRefused(added, "HOME", "HOME", "m_key").isPresent(), "into itself");
-        assertTrue(ScreenEdits.wayRefused(added, "REWARD", "HOME", "m_key").isPresent(), "a popup");
-        assertTrue(ScreenEdits.wayRefused(added, "HOME", "CAMPAIGN", "home").isPresent(), "its way back");
-        assertTrue(ScreenEdits.wayRefused(added, "HOME", "MAP", "up").isPresent(), "a screen it is reached through");
+        java.put("MAP", "Setup.named(\"Map\").from(Screens.CAMPAIGN.map).alsoFrom(List.of(Way.of(Screens.HOME.m_key)))");
+        MapRules added = rules(java);
+        assertTrue(ScreenEdits.wayRefused(added, "MAP", "HOME", PartKey.own("m_key")).isPresent(), "once");
+        assertTrue(ScreenEdits.wayRefused(added, "MAP", "HOME", PartKey.own("nothing")).isPresent(), "no such input");
+        assertTrue(ScreenEdits.wayRefused(added, "HOME", "HOME", PartKey.own("m_key")).isPresent(), "into itself");
+        assertTrue(ScreenEdits.wayRefused(added, "REWARD", "HOME", PartKey.own("m_key")).isPresent(), "a popup");
+        assertEquals(Optional.of("Home is the screen above it: use home as its way back."),
+                ScreenEdits.wayRefused(added, "HOME", "CAMPAIGN", PartKey.own("home")), "its way back");
+        assertTrue(ScreenEdits.wayRefused(added, "HOME", "MAP", PartKey.own("up")).isPresent(),
+                "a screen it is reached through");
+    }
+
+    private static MapRules rules(Map<String, String> java) {
+        return MapRules.of(MapSeeds.shape(java, Map.of()), false);
     }
 
     /**

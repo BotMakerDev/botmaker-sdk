@@ -76,6 +76,11 @@ final class ScreenBook {
         return constantFor(map.screens().keySet(), name, own);
     }
 
+    /** A constant for a screen the game calls {@code name}, none of {@code taken}. */
+    static String constantFor(Set<String> taken, String name) {
+        return constantFor(taken, name, null);
+    }
+
     private static String constantFor(Set<String> taken, String name, String own) {
         // Its class may never be the one it extends: a screen called "Screen" is PAGE, not SCREEN (ScreenClassNames).
         String base = ScreenClassNames.constant(Optional.ofNullable(ConstantNames.constantFor(name)).orElse("SCREEN"));

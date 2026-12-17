@@ -22,10 +22,17 @@ import com.botmaker.sdk.internal.bot.BotConstants.InputName;
 import com.botmaker.sdk.internal.bot.SdkValues;
 import com.botmaker.sdk.internal.explore.ExploreEvent;
 import com.botmaker.sdk.internal.explore.tree.TreeAnswer;
+import com.botmaker.sdk.internal.screens.InputAt;
 import com.botmaker.sdk.internal.screens.MapScreen;
+import com.botmaker.sdk.internal.screens.PartKey;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
 import com.botmaker.sdk.internal.vision.Images;
 import com.botmaker.sdk.plugin.SdkLog;
+import com.botmaker.sdk.plugin.pictures.MapRules;
+import com.botmaker.sdk.plugin.pictures.MapShape;
+import com.botmaker.sdk.plugin.pictures.MapShape.ScreenShape;
+import com.botmaker.sdk.plugin.pictures.ScreenMapRead;
+import com.botmaker.sdk.plugin.pictures.SetupExprs;
 import com.botmaker.sdk.plugin.settings.LaunchTargetValue;
 
 import javax.imageio.ImageIO;
@@ -49,6 +56,7 @@ import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
 import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 /**
  * What a run settled off a screen's tree ({@link TreeAnswer}, web discovery phase 6b), written into the bot as
@@ -86,10 +94,164 @@ final class TreeAnswers {
     }
 
     /**
-     * {@code answers} planned on {@code graph}, the bot's {@code Elements} by name {@code existing}. A screen is named
-     * by its constant or the name it shows; a screen added here by its {@link TreeAnswer.NewScreen#name}.
+     * What {@link #plan} reads of the map: the bot's Java as written ({@link #known(MapRules)}), or a test's map that
+     * has none.
      */
-    static Planned plan(ScreenGraph graph, List<TreeAnswer> answers, Map<String, Element> existing) {
+    interface Known {
+        Set<String> constants();
+
+        /** The screen {@code typed} names, by constant or by the name it shows; empty for none. */
+        Optional<String> named(String typed);
+
+        String shown(String constant);
+
+        boolean hasInput(String constant, String field);
+
+        /** Whether the screen {@code constant} writes a way back of its own. */
+        boolean hasBack(String constant);
+
+        /**
+         * Whether a link of {@code screen} to {@code known} is its way back ({@link MapTools#goesBack}), the screen
+         * taken as {@link ScreenEdits#rooted} hangs it: a page whose every way in is from {@code known} goes back there.
+         */
+        boolean goesBack(String screen, String known);
+
+        /** Why {@code from}'s {@code field} may not be a way into {@code to}; empty when it may. */
+        Optional<String> wayRefused(String to, String from, String field);
+
+        /** The input each of {@code to}'s ways in goes through, in {@link MapScreen#ways}' order; empty for none named. */
+        List<Optional<InputName>> waysIn(String to);
+
+        /** The input {@code to}'s way back is; empty for none named. */
+        Optional<InputName> back(String to);
+    }
+
+    /** The map as the bot's Java writes it. */
+    static Known known(MapRules rules) {
+        MapShape map = rules.map();
+        return new Known() {
+            @Override
+            public Set<String> constants() {
+                return map.screens().keySet();
+            }
+
+            @Override
+            public Optional<String> named(String typed) {
+                return map.named(typed);
+            }
+
+            @Override
+            public String shown(String constant) {
+                return map.shown(constant);
+            }
+
+            @Override
+            public boolean hasInput(String constant, String field) {
+                return rules.input(constant, field).isPresent();
+            }
+
+            @Override
+            public boolean hasBack(String constant) {
+                return map.screen(constant).flatMap(ScreenShape::setup)
+                        .flatMap(setup -> setup.arg(SetupExprs.BACK)).isPresent();
+            }
+
+            @Override
+            public boolean goesBack(String screen, String known) {
+                return MapTools.goesBack(rules.rooted(screen), screen, known);
+            }
+
+            @Override
+            public Optional<String> wayRefused(String to, String from, String field) {
+                return ScreenEdits.wayRefused(rules, to, from, PartKey.own(field));
+            }
+
+            @Override
+            public List<Optional<InputName>> waysIn(String to) {
+                return map.screen(to).map(ScreenShape::ways).orElse(List.of()).stream()
+                        .map(way -> way.via().flatMap(TreeAnswers::named)).toList();
+            }
+
+            @Override
+            public Optional<InputName> back(String to) {
+                return map.screen(to).flatMap(ScreenShape::back).flatMap(TreeAnswers::named);
+            }
+        };
+    }
+
+    /** {@code at} as a screen's own field; empty for a group's part. */
+    private static Optional<InputName> named(InputAt at) {
+        return at.screen().filter(s -> at.part() instanceof PartKey.Own)
+                .map(s -> new InputName(s, ((PartKey.Own) at.part()).field()));
+    }
+
+    /**
+     * A screen's ways in and its way back as the answers' merges leave them, each way by its place in the screen as
+     * written ({@code at}) and the input it goes through after them ({@code through}, null: as written): every merge
+     * of a batch on the screen, written as one change before the others, so no place moves under a later one.
+     */
+    private static final class Repoint {
+        private record Slot(int at, Optional<InputName> name, Input through) {}
+
+        private final int size;
+        private List<Slot> slots;
+        private Optional<InputName> backName;
+        private Input back;
+
+        Repoint(List<Optional<InputName>> ways, Optional<InputName> back) {
+            this.size = ways.size();
+            this.slots = IntStream.range(0, ways.size()).mapToObj(i -> new Slot(i, ways.get(i), null)).toList();
+            this.backName = back;
+        }
+
+        boolean names(InputName input) {
+            return slots.stream().anyMatch(s -> s.name().filter(input::equals).isPresent())
+                    || backName.filter(input::equals).isPresent();
+        }
+
+        /** The ways and way back through {@code gone} through {@code kept} instead; a way {@code kept} has goes. */
+        void merge(InputName gone, InputName keptName, Input kept) {
+            boolean in = slots.stream().anyMatch(s -> s.name().filter(keptName::equals).isPresent());
+            List<Slot> now = new ArrayList<>();
+            for (Slot slot : slots) {
+                if (slot.name().filter(gone::equals).isEmpty()) now.add(slot);
+                else if (!in) {
+                    now.add(new Slot(slot.at(), Optional.of(keptName), kept));
+                    in = true;
+                }
+            }
+            slots = List.copyOf(now);
+            if (backName.filter(gone::equals).isPresent()) {
+                backName = Optional.of(keptName);
+                back = kept;
+            }
+        }
+
+        /** {@code screen} so; unchanged when its ways are no longer the ones planned on. */
+        MapScreen apply(MapScreen screen) {
+            return screen.setup(s -> {
+                List<Way> all = s.ways();
+                if (all.size() != size) return s;
+                List<Way> ways = slots.stream().map(slot -> slot.through() == null ? all.get(slot.at())
+                        : GroupEdits.through(all.get(slot.at()), slot.through())).toList();
+                Setup now = s;
+                // The tree's way in is the first, as it was when it stays.
+                if (s.from() != null) {
+                    now = ways.isEmpty() ? now.fromWay(null).alsoFrom(List.of())
+                            : now.fromWay(ways.getFirst()).alsoFrom(ways.subList(1, ways.size()));
+                } else {
+                    now = now.alsoFrom(ways);
+                }
+                return back != null ? now.back(back) : now;
+            });
+        }
+    }
+
+    /**
+     * {@code answers} planned on {@code map}, the bot's {@code Elements} by name {@code existing}. A screen is named by
+     * its constant or the name it shows; a screen added here by its {@link TreeAnswer.NewScreen#name}.
+     */
+    static Planned plan(Known map, List<TreeAnswer> answers, Map<String, Element> existing) {
         Map<String, Element> known = new LinkedHashMap<>(existing);
         Map<String, Element> made = new LinkedHashMap<>();
         Set<Words> words = new LinkedHashSet<>();
@@ -97,19 +259,19 @@ final class TreeAnswers {
         List<String> skipped = new ArrayList<>();
         // The new screens' constants, by the name the answers call them.
         Map<String, String> newConstants = new HashMap<>();
-        Set<String> takenConstants = new LinkedHashSet<>(graph.screens().keySet());
+        Set<String> takenConstants = new LinkedHashSet<>(map.constants());
         Set<String> wayTargets = new LinkedHashSet<>();
         for (TreeAnswer answer : answers) if (answer instanceof TreeAnswer.NewWay way) wayTargets.add(way.to());
 
         Map<String, MapScreen> screens = new LinkedHashMap<>();
-        boolean empty = graph.screens().isEmpty();
+        boolean empty = map.constants().isEmpty();
         for (TreeAnswer answer : answers) {
             if (!(answer instanceof TreeAnswer.NewScreen screen)) continue;
-            if (ScreenBook.find(graph, screen.name()).isPresent() || newConstants.containsKey(screen.name())) {
+            if (map.named(screen.name()).isPresent() || newConstants.containsKey(screen.name())) {
                 skipped.add(screen.name() + ": the map has it already.");
                 continue;
             }
-            String constant = free(ScreenBook.constantFor(graph, screen.name()), takenConstants);
+            String constant = ScreenBook.constantFor(takenConstants, screen.name());
             takenConstants.add(constant);
             newConstants.put(screen.name(), constant);
             List<Element> markers = screen.markers().stream()
@@ -117,7 +279,7 @@ final class TreeAnswers {
             Setup setup = Setup.named(screen.name());
             if (screen.route() != null) setup = setup.route(screen.route()).examples(screen.examples());
             if (screen.panelOf() != null) {
-                Optional<String> holder = constantOf(graph, newConstants, screen.panelOf());
+                Optional<String> holder = constantOf(map, newConstants,screen.panelOf());
                 if (holder.isPresent()) setup = setup.panelOf(BotConstants.screen(holder.get()));
                 else skipped.add(screen.name() + ": no screen " + screen.panelOf() + " in the map to be a panel of.");
             }
@@ -135,6 +297,8 @@ final class TreeAnswers {
         List<String> targets = new ArrayList<>();
         // The screens given a way back by this plan: one each.
         Set<String> backs = new HashSet<>();
+        // The screens whose ways a merged input repoints, each one change.
+        Map<String, Repoint> repoints = new LinkedHashMap<>();
         for (TreeAnswer answer : answers) {
             switch (answer) {
                 case TreeAnswer.NewScreen ignored -> {
@@ -144,7 +308,7 @@ final class TreeAnswers {
                     else targets.add(target.spec().strip());
                 }
                 case TreeAnswer.NewInput input -> {
-                    Optional<String> constant = constantOf(graph, newConstants, input.screen());
+                    Optional<String> constant = constantOf(map, newConstants,input.screen());
                     if (constant.isEmpty()) {
                         skipped.add(input.field() + ": no screen " + input.screen() + " in the map.");
                         continue;
@@ -169,7 +333,7 @@ final class TreeAnswers {
                     else changes.add(new Change(constant.get(), add));
                 }
                 case TreeAnswer.NewRoute route -> {
-                    Optional<String> constant = constantOf(graph, newConstants, route.screen());
+                    Optional<String> constant = constantOf(map, newConstants,route.screen());
                     if (constant.isEmpty()) {
                         skipped.add(route.route() + ": no screen " + route.screen() + " in the map.");
                         continue;
@@ -178,8 +342,8 @@ final class TreeAnswers {
                             .examples(examples(x.examples(), route.examples())))));
                 }
                 case TreeAnswer.NewWay way -> {
-                    Optional<String> from = constantOf(graph, newConstants, way.screen());
-                    Optional<String> to = constantOf(graph, newConstants, way.to());
+                    Optional<String> from = constantOf(map, newConstants,way.screen());
+                    Optional<String> to = constantOf(map, newConstants,way.to());
                     if (from.isEmpty() || to.isEmpty()) {
                         skipped.add(way.screen() + "'s " + way.field() + ": no screen "
                                 + (from.isEmpty() ? way.screen() : way.to()) + " in the map.");
@@ -189,8 +353,8 @@ final class TreeAnswers {
                         // Its way in, read once the field it names is written.
                         Way in = Way.of(BotConstants.input(from.get(), way.field()));
                         screens.compute(to.get(), (c, s) -> s.setup(x -> x.fromWay(in)));
-                    } else if (graph.screens().get(from.get()) instanceof MapScreen on && on.setup().back() == null
-                            && on.input(way.field()).isPresent() && goesBack(graph, from.get(), to.get())
+                    } else if (map.constants().contains(from.get()) && !map.hasBack(from.get())
+                            && map.hasInput(from.get(), way.field()) && map.goesBack(from.get(), to.get())
                             && backs.add(from.get())) {
                         // A link up to the screen it was reached from is its way back, as Discovery makes it; the
                         // first such link of a batch, the rest ways as any.
@@ -200,15 +364,14 @@ final class TreeAnswers {
                                 .setup(x -> x.back(back))));
                         continue;
                     } else {
-                        Optional<String> refused = ScreenEdits.wayRefused(graph, to.get(), from.get(), way.field());
+                        Optional<String> refused = map.wayRefused(to.get(), from.get(), way.field());
                         if (refused.isPresent()) {
                             // A link to a screen no way may lead into (the start, a popup, one this screen is
                             // reached through) is what the page is, not a mistake: noted and tried, so no run
                             // presses it as new and nothing settled is left unwritten.
-                            MapScreen source = graph.screens().get(from.get());
-                            if (source != null && source.input(way.field()).isPresent()) {
+                            if (map.hasInput(from.get(), way.field())) {
                                 TreeAnswer.InputNote leads = new TreeAnswer.InputNote(way.screen(), way.field(),
-                                        "Leads to " + graph.shown(to.get()));
+                                        "Leads to " + map.shown(to.get()));
                                 changes.add(new Change(from.get(), s -> noted(s, leads)));
                             } else {
                                 skipped.add(way.screen() + "'s " + way.field() + ": " + refused.get());
@@ -227,7 +390,7 @@ final class TreeAnswers {
                     }
                 }
                 case TreeAnswer.InputNote note -> {
-                    Optional<String> constant = constantOf(graph, newConstants, note.screen());
+                    Optional<String> constant = constantOf(map, newConstants,note.screen());
                     if (constant.isEmpty()) {
                         skipped.add(note.field() + ": no screen " + note.screen() + " in the map.");
                         continue;
@@ -235,7 +398,7 @@ final class TreeAnswers {
                     changes.add(new Change(constant.get(), s -> noted(s, note)));
                 }
                 case TreeAnswer.SameInput same -> {
-                    Optional<String> constant = constantOf(graph, newConstants, same.screen());
+                    Optional<String> constant = constantOf(map, newConstants,same.screen());
                     if (constant.isEmpty()) {
                         skipped.add(same.field() + ": no screen " + same.screen() + " in the map.");
                         continue;
@@ -245,17 +408,20 @@ final class TreeAnswers {
                     InputName gone = new InputName(constant.get(), same.field());
                     Input kept = BotConstants.input(constant.get(), same.kept());
                     InputName keptName = new InputName(constant.get(), same.kept());
-                    graph.screens().forEach((to, screen) -> {
-                        if (screen.ways().stream().anyMatch(w -> names(graph, w.via(), gone))
-                                || names(graph, screen.back(), gone)) {
-                            changes.add(new Change(to, s -> repointed(graph, s, gone, keptName, kept)));
+                    for (String to : map.constants()) {
+                        Repoint repoint = repoints.get(to);
+                        if (repoint == null) {
+                            Repoint fresh = new Repoint(map.waysIn(to), map.back(to));
+                            if (!fresh.names(gone)) continue;
+                            repoints.put(to, repoint = fresh);
                         }
-                    });
+                        repoint.merge(gone, keptName, kept);
+                    }
                     changes.add(new Change(constant.get(), s -> s.input(same.field()).isEmpty() ? s
                             : withoutNote(s, same.field()).withoutInput(same.field())));
                 }
                 case TreeAnswer.InputRule rule -> {
-                    Optional<String> constant = constantOf(graph, newConstants, rule.screen());
+                    Optional<String> constant = constantOf(map, newConstants,rule.screen());
                     if (constant.isEmpty()) {
                         skipped.add(rule.field() + "'s rule: no screen " + rule.screen() + " in the map.");
                         continue;
@@ -271,6 +437,10 @@ final class TreeAnswers {
                 }
             }
         }
+        // First, on the screens as written, whose ways they name by place.
+        List<Change> repointed = new ArrayList<>();
+        repoints.forEach((to, repoint) -> repointed.add(new Change(to, repoint::apply)));
+        changes.addAll(0, repointed);
         List<Added> added = new ArrayList<>();
         screens.forEach((constant, screen) -> added.add(new Added(constant, screen)));
         // In the order found, so the same page writes its constants in the same order each time.
@@ -298,7 +468,7 @@ final class TreeAnswers {
         return FxCall.call(() -> {
             PluginValues values = services.pluginValues();
             if (values == null) return new Written(Optional.of("Studio has no source tree open."), List.of());
-            Planned planned = plan(ScreenBook.read(services), answers, elements(values));
+            Planned planned = plan(known(ScreenMapRead.writtenRules(services)), answers, elements(values));
             List<String> skipped = new ArrayList<>(planned.skipped());
             if (!planned.empty()) {
                 ScreenBook.step(services, label, () -> {
@@ -494,33 +664,15 @@ final class TreeAnswers {
         return element;
     }
 
-    /**
-     * Whether a link of {@code screen} to {@code known} is its way back ({@link MapTools#goesBack}), the screen taken
-     * as {@link ScreenEdits#rooted} hangs it: a page whose every way in is from {@code known} goes back there.
-     */
-    private static boolean goesBack(ScreenGraph graph, String screen, String known) {
-        MapScreen on = graph.screens().get(screen);
-        if (on == null || on.from() != null) return MapTools.goesBack(graph, screen, known);
-        Map<String, MapScreen> screens = new LinkedHashMap<>(graph.screens());
-        screens.put(screen, ScreenEdits.rooted(on));
-        return MapTools.goesBack(ScreenGraph.of(screens), screen, known);
-    }
-
     /** The name {@code made} gives {@code element}, the very one; empty when it is none of them. */
     private static Optional<String> nameOf(Map<String, Element> made, Element element) {
         return made.entrySet().stream().filter(e -> e.getValue() == element).map(Map.Entry::getKey).findFirst();
     }
 
     /** The constant of the screen {@code name}: one added here, else the map's. */
-    private static Optional<String> constantOf(ScreenGraph graph, Map<String, String> added, String name) {
+    private static Optional<String> constantOf(Known map, Map<String, String> added, String name) {
         String constant = added.get(name);
-        return constant != null ? Optional.of(constant) : ScreenBook.find(graph, name);
-    }
-
-    private static String free(String constant, Set<String> taken) {
-        String name = constant;
-        for (int n = 2; taken.contains(name); n++) name = constant + "_" + n;
-        return name;
+        return constant != null ? Optional.of(constant) : map.named(name);
     }
 
     /** {@code had} then each of {@code seen} it lacks, at most {@link Setup#EXAMPLES}. */
@@ -540,37 +692,6 @@ final class TreeAnswers {
                 note.failed() == null ? i.tried() : i.failed(note.failed()))).orElse(now);
     }
 
-    /** Whether {@code input} is the field {@code name} of the map {@code graph}. */
-    private static boolean names(ScreenGraph graph, Input input, InputName name) {
-        return input != null && graph.nameOf(input).filter(name::equals).isPresent();
-    }
-
-    /**
-     * {@code screen} with its ways in and its way back through {@code gone} through {@code kept} instead, as one
-     * control's two inputs merged; a way in {@code kept} already has goes, not twice.
-     */
-    static MapScreen repointed(ScreenGraph graph, MapScreen screen, InputName gone, InputName keptName, Input kept) {
-        return screen.setup(s -> {
-            List<Way> ways = new ArrayList<>();
-            boolean keptIn = s.ways().stream().anyMatch(w -> names(graph, w.via(), keptName));
-            for (Way way : s.ways()) {
-                if (!names(graph, way.via(), gone)) ways.add(way);
-                else if (!keptIn) {
-                    ways.add(GroupEdits.through(way, kept));
-                    keptIn = true;
-                }
-            }
-            Setup now = s;
-            // The tree's way in is the first, as it was when it stays.
-            if (s.from() != null) {
-                now = ways.isEmpty() ? now.fromWay(null).alsoFrom(List.of())
-                        : now.fromWay(ways.getFirst()).alsoFrom(ways.subList(1, ways.size()));
-            } else {
-                now = now.alsoFrom(ways);
-            }
-            return names(graph, s.back(), gone) ? now.back(kept) : now;
-        });
-    }
 
     /** {@code screen} without the lines of its notes that say something of its input {@code field}. */
     private static MapScreen withoutNote(MapScreen screen, String field) {
