@@ -15,8 +15,10 @@ import com.botmaker.plugin.api.value.Ref;
 import com.botmaker.sdk.plugin.pictures.InputExprs;
 import com.botmaker.sdk.plugin.pictures.MapRules;
 import com.botmaker.sdk.plugin.pictures.MapShape;
+import com.botmaker.sdk.plugin.pictures.MapShape.ScreenLook;
 import com.botmaker.sdk.plugin.pictures.MapShape.ScreenShape;
 import com.botmaker.sdk.plugin.pictures.MapShape.WayIn;
+import com.botmaker.sdk.plugin.pictures.MapShapes;
 import com.botmaker.sdk.plugin.pictures.PartLooks;
 import com.botmaker.sdk.plugin.pictures.ScreenMapRead;
 import com.botmaker.sdk.plugin.pictures.ScreenFields;
@@ -62,7 +64,6 @@ import com.botmaker.sdk.api.text.Words;
 import com.botmaker.sdk.api.vision.ImageTemplate;
 import com.botmaker.sdk.internal.bot.SdkValues;
 import com.botmaker.sdk.internal.bot.BotConstants;
-import com.botmaker.sdk.internal.bot.BotConstants.InputName;
 import com.botmaker.sdk.internal.screens.ElementMatch;
 import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.PartKey;
@@ -389,10 +390,11 @@ public final class ScreenEdits {
      * without a key leads on (2026-11-28). A way back it had that was no field of its own is an untried input again.
      */
     public static String useKeyAsBack(StudioServices services, String constant, Combo combo) {
-        MapScreen screen = ScreenBook.read(services).screens().get(constant);
+        ScreenShape screen = ScreenMapRead.written(services).screen(constant).orElse(null);
         if (screen == null) return NOT_WRITTEN + "no screen " + constant + " in the map.";
-        Optional<String> had = screen.inputs().entrySet().stream().filter(e -> e.getValue() instanceof Hotkey key
-                && combo.equals(key.combo())).map(Map.Entry::getKey).findFirst();
+        Optional<String> had = screen.own().entrySet().stream().filter(e -> SdkExprs.value(e.getValue())
+                .filter(part -> part instanceof Hotkey key && combo.equals(key.combo())).isPresent())
+                .map(Map.Entry::getKey).findFirst();
         String field = had.orElseGet(() -> screen.fieldFor("key " + combo.caps()));
         return said(ScreenBook.edit(services, constant, fields -> {
             if (had.isEmpty()) {
@@ -414,13 +416,15 @@ public final class ScreenEdits {
         Optional<Expr<Setup>> setup = fields.setup();
         if (setup.isEmpty()) return Optional.of("Screens." + constant + "'s setup is written by hand: change it in the"
                 + " Java.");
-        MapScreen screen = ScreenBook.read(services).screens().get(constant);
-        Input back = screen == null ? null : screen.back();
-        if (back != null && BotConstants.inputName(back) == null && screen.fieldOf(back).isEmpty()) {
-            Optional<Expr<Input>> own = setup.get().arg(SetupExprs.BACK);
-            if (own.isEmpty()) return Optional.of("its way back is written in a way this edit cannot keep: change it"
-                    + " in the Java.");
-            fields.add(screen.fieldFor(back.label()), InputExprs.untried(own.get()));
+        // A way back built in place, naming no field: kept as an input of its own.
+        Optional<Expr<Input>> own = setup.get().arg(SetupExprs.BACK)
+                .filter(input -> services.pluginValues() != null
+                        && MapShapes.input(services.pluginValues(), input).isEmpty());
+        if (own.isPresent()) {
+            ScreenShape screen = ScreenMapRead.written(services).screen(constant).orElse(null);
+            if (screen == null) return Optional.of("Screens." + constant + " is gone, so it is left as it is.");
+            String label = SdkExprs.value(own.get()).map(Input::label).orElse("back");
+            fields.add(screen.fieldFor(label), InputExprs.untried(own.get()));
         }
         Input now = field == null ? null : BotConstants.input(constant, field);
         try {
@@ -875,18 +879,21 @@ public final class ScreenEdits {
      */
     public static String newScreen(StudioServices services, String parent, String name, String viaField, Input via) {
         if (name == null || !MapTools.isName(name.strip())) return NOT_WRITTEN + "name it in plain words, on one line.";
-        ScreenGraph graph = ScreenBook.read(services);
-        if (ScreenBook.find(graph, name.strip()).isPresent()) {
+        MapShape map = ScreenMapRead.written(services);
+        if (map.named(name.strip()).isPresent()) {
             return NOT_WRITTEN + "the map has " + name.strip() + " already.";
         }
-        MapScreen on = graph.screens().get(parent);
+        ScreenShape on = map.screen(parent).orElse(null);
         if (on == null) return NOT_WRITTEN + "no screen " + parent + " in the map.";
         if (viaField == null && via == null) return NOT_WRITTEN + "name the input that opens it.";
-        String field = viaField != null ? viaField : on.fieldOf(via).orElseGet(() -> on.fieldFor(via.label()));
-        if (on.input(field).isEmpty() && via == null) return NOT_WRITTEN + parent + " has no input " + field + ".";
-        String constant = ScreenBook.constantFor(graph, name.strip());
+        // The field already holding that input, as its one part evaluates, else a new one named from it.
+        String field = viaField != null ? viaField : on.own().entrySet().stream()
+                .filter(e -> SdkExprs.value(e.getValue()).filter(via::equals).isPresent()).map(Map.Entry::getKey)
+                .findFirst().orElseGet(() -> on.fieldFor(via.label()));
+        boolean had = on.holds(field, Input.class);
+        if (!had && via == null) return NOT_WRITTEN + parent + " has no input " + field + ".";
+        String constant = ScreenBook.constantFor(map, name.strip());
         MapScreen made = MapScreen.of(Setup.named(name.strip()).from(BotConstants.input(parent, field)));
-        boolean had = on.input(field).isPresent();
         // The entrance on the parent, untried as the bot wrote it, and the new screen: one step of Studio's undo.
         Optional<String> failed = ScreenBook.step(services, "Add " + name.strip(), () -> ScreenBook.edit(services,
                 parent, had ? inputOf(parent, field, Input.class, InputExprs::untried) : fields -> {
@@ -931,16 +938,15 @@ public final class ScreenEdits {
 
     /** {@link #setWayWhen(StudioServices, String, String, String, BooleanSupplier)} by {@code given}'s condition. */
     static String setWayWhen(StudioServices services, String to, String from, String viaField, Given given) {
-        ScreenGraph graph = ScreenBook.read(services);
-        if (ways(graph.screens().get(to)).stream().noneMatch(way -> wayFrom(graph, way, from, viaField))) {
-            return noWay(graph, to, from, viaField);
-        }
+        MapRules rules = ScreenMapRead.writtenRules(services);
+        if (!hasWay(rules, to, from, viaField)) return noWay(rules.map(), to, from, viaField);
         // A method whose value cannot be read here: a stand-in holds its place and is written as the method.
         BooleanSupplier when = given.when() != null || given.written() == null ? given.when() : () -> false;
         Map<BooleanSupplier, Expr<? extends BooleanSupplier>> spelled = given.written() == null ? Map.of()
                 : Map.of(when, given.written());
-        return said(editSetup(services, to, x -> SetupExprs.ways(services, x,
-                        s -> withWayWhen(graph, MapScreen.of(s), from, viaField, when).setup(), spelled)),
+        // The write still changes the evaluated ways (Phase 3 writes the way's part alone).
+        return said(editSetup(services, to, x -> SetupExprs.ways(services, x, s -> withWayWhen(
+                        ScreenBook.read(services), MapScreen.of(s), from, viaField, when).setup(), spelled)),
                 when == null ? "That way is always open now." : "That way is open only while " + (given.written() != null
                         ? given.written().label().orElse("its method") : ScreenTypes.sourceOf(when)) + ".");
     }
@@ -956,16 +962,15 @@ public final class ScreenEdits {
      * that repeated button; {@code pick} null, or its first copy from the north, for the topmost one.
      */
     public static String setWayPick(StudioServices services, String to, String from, String viaField, Pick pick) {
-        ScreenGraph graph = ScreenBook.read(services);
-        if (ways(graph.screens().get(to)).stream().noneMatch(way -> wayFrom(graph, way, from, viaField))) {
-            return noWay(graph, to, from, viaField);
-        }
+        MapRules rules = ScreenMapRead.writtenRules(services);
+        if (!hasWay(rules, to, from, viaField)) return noWay(rules.map(), to, from, viaField);
         Pick kept = pick == null || pick.equals(Pick.first()) ? null : pick;
-        if (kept != null && !(graph.input(from, viaField).orElse(null) instanceof Button button && button.repeats())) {
-            return NOT_WRITTEN + viaField + " is no button " + graph.shown(from) + " shows more than once: make it "
-                    + "repeated first.";
+        if (kept != null && !(viaField != null && rules.part(from, PartKey.own(viaField)).flatMap(SdkExprs::value)
+                .orElse(null) instanceof Button button && button.repeats())) {
+            return NOT_WRITTEN + viaField + " is no button " + rules.map().shown(from) + " shows more than once: make "
+                    + "it repeated first.";
         }
-        return said(editWays(services, to, s -> withWayPick(graph, s, from, viaField, kept)),
+        return said(editWays(services, to, s -> withWayPick(ScreenBook.read(services), s, from, viaField, kept)),
                 "That way goes through " + (kept == null ? Pick.first() : kept).label() + " now.");
     }
 
@@ -1499,18 +1504,33 @@ public final class ScreenEdits {
      * instead. A way on its own ({@code viaField} null) may go last: the screen is the first one again.
      */
     public static String removeWay(StudioServices services, String to, String from, String viaField) {
-        ScreenGraph graph = ScreenBook.read(services);
-        MapScreen screen = graph.screens().get(to);
-        if (ways(screen).stream().noneMatch(way -> wayFrom(graph, way, from, viaField))) {
-            return noWay(graph, to, from, viaField);
+        MapRules rules = ScreenMapRead.writtenRules(services);
+        MapShape map = rules.map();
+        if (!hasWay(rules, to, from, viaField)) return noWay(map, to, from, viaField);
+        ScreenShape screen = map.screen(to).orElseThrow();
+        if (viaField != null && screen.from().isPresent()
+                && screen.ways().stream().allMatch(way -> leaves(rules, way, from, viaField))) {
+            return NOT_WRITTEN + "that is " + map.shown(to) + "'s only way in: delete " + map.shown(to)
+                    + " instead, or take it for a change of " + map.shown(from) + " in place (not a screen).";
         }
-        if (viaField != null && screen.from() != null && withoutWay(graph, screen, from, viaField).ways().isEmpty()) {
-            return NOT_WRITTEN + "that is " + graph.shown(to) + "'s only way in: delete " + graph.shown(to)
-                    + " instead, or take it for a change of " + graph.shown(from) + " in place (not a screen).";
-        }
-        return said(editWays(services, to, s -> withoutWay(graph, s, from, viaField)),
-                "Took " + graph.shown(to) + "'s way in from " + graph.shown(from)
+        return said(editWays(services, to, s -> withoutWay(ScreenBook.read(services), s, from, viaField)),
+                "Took " + map.shown(to) + "'s way in from " + map.shown(from)
                         + (viaField == null ? " on its own" : " by " + viaField) + " off the map.");
+    }
+
+    /** Whether {@code to}'s ways in, as written, hold one leaving {@code from} by {@code viaField} ({@link #leaves}). */
+    public static boolean hasWay(MapRules rules, String to, String from, String viaField) {
+        return rules.map().screen(to).map(ScreenShape::ways).orElse(List.of()).stream()
+                .anyMatch(way -> leaves(rules, way, from, viaField));
+    }
+
+    /**
+     * Whether {@code way}, as written, leaves {@code from} by its own field {@code viaField}, or on its own
+     * ({@code viaField} null): {@link #wayFrom} over the Java.
+     */
+    private static boolean leaves(MapRules rules, WayIn way, String from, String viaField) {
+        if (viaField == null) return way.onItsOwn() && way.from().filter(from::equals).isPresent();
+        return way.via().flatMap(at -> rules.keyOn(from, at)).filter(PartKey.own(viaField)::equals).isPresent();
     }
 
     /** {@code screen} without its ways in through {@code from}'s {@code viaField}; the tree's is its next one. */
@@ -1523,13 +1543,8 @@ public final class ScreenEdits {
         });
     }
 
-    /** {@code screen}'s ways in, the tree's first; none for no screen. */
-    private static List<Way> ways(MapScreen screen) {
-        return screen == null ? List.of() : screen.ways();
-    }
-
-    private static String noWay(ScreenGraph graph, String to, String from, String viaField) {
-        return NOT_WRITTEN + graph.shown(to) + " has no way in from " + graph.shown(from)
+    private static String noWay(MapShape map, String to, String from, String viaField) {
+        return NOT_WRITTEN + map.shown(to) + " has no way in from " + map.shown(from)
                 + (viaField == null ? " on its own." : " by " + viaField + ".");
     }
 
@@ -1549,12 +1564,13 @@ public final class ScreenEdits {
      * it was stays an input of the screen, untried again.
      */
     public static String removeBack(StudioServices services, String constant) {
-        ScreenGraph graph = ScreenBook.read(services);
-        MapScreen screen = graph.screens().get(constant);
-        if (screen == null || screen.back() == null) return NOT_WRITTEN + "it has no way back of its own.";
-        Optional<String> field = graph.nameOf(screen.back()).filter(n -> n.screen().equals(constant))
-                .map(InputName::field);
-        String was = field.orElse(screen.back().label());
+        ScreenShape screen = ScreenMapRead.written(services).screen(constant).orElse(null);
+        Optional<Expr<Input>> back = screen == null ? Optional.empty()
+                : screen.setup().flatMap(s -> s.arg(SetupExprs.BACK));
+        if (back.isEmpty()) return NOT_WRITTEN + "it has no way back of its own.";
+        Optional<String> field = screen.back().filter(at -> at.screen().filter(constant::equals).isPresent())
+                .map(at -> at.part().field());
+        String was = field.orElseGet(() -> SdkExprs.value(back.get()).map(Input::label).orElse("its way back"));
         return said(ScreenBook.edit(services, constant, fields -> {
                     field.flatMap(f -> fields.field(f, Input.class))
                             .ifPresent(input -> fields.set(field.get(), InputExprs.untried(input)));
@@ -1569,19 +1585,19 @@ public final class ScreenEdits {
      * screen {@code typed} names, or its opener again when blank.
      */
     public static String backTo(StudioServices services, String constant, String typed) {
-        ScreenGraph graph = ScreenBook.read(services);
+        MapShape map = ScreenMapRead.written(services);
         if (typed == null || typed.isBlank()) {
             return said(editSetup(services, constant, x -> SetupExprs.value(x, SetupExprs.BACK_TO,
                             s -> s.backTo(null), null)),
-                    graph.shown(constant) + "'s way back lands on the screen that opened it again.");
+                    map.shown(constant) + "'s way back lands on the screen that opened it again.");
         }
-        Optional<String> to = ScreenBook.find(graph, typed);
+        Optional<String> to = map.named(typed);
         if (to.isEmpty()) return NOT_WRITTEN + "no screen " + typed.strip() + " in the map.";
         if (to.get().equals(constant)) return NOT_WRITTEN + "a way back lands on another screen than its own.";
         Screen landing = BotConstants.screen(to.get());
         return said(editSetup(services, constant, x -> SetupExprs.value(x, SetupExprs.BACK_TO,
                         s -> s.backTo(landing), SdkExprs.screen(services, landing))),
-                graph.shown(constant) + "'s way back lands on " + graph.shown(to.get()) + ".");
+                map.shown(constant) + "'s way back lands on " + map.shown(to.get()) + ".");
     }
 
     /**
@@ -1785,26 +1801,25 @@ public final class ScreenEdits {
     }
 
     private static boolean looksMarked(StudioServices services, String constant, String look) {
-        MapScreen screen = ScreenBook.read(services).screens().get(constant);
-        return screen != null && screen.variants().stream()
-                .anyMatch(v -> v.name().equalsIgnoreCase(look.strip()) && v.hasMarker());
+        return ScreenMapRead.written(services).screen(constant).map(ScreenShape::looks).orElse(List.of()).stream()
+                .anyMatch(l -> l.name().equalsIgnoreCase(look.strip()) && !l.markers().isEmpty());
     }
 
     /** {@code constant}'s look {@code look} as {@code change} makes it, {@code done} saying so; why not otherwise. */
     private static String withLook(StudioServices services, String constant, String look,
                                    UnaryOperator<ScreenVariant> change, UnaryOperator<Expr<ScreenVariant>> written,
                                    Function<String, String> done) {
-        MapScreen screen = ScreenBook.read(services).screens().get(constant);
-        Optional<ScreenVariant> had = screen == null || look == null ? Optional.empty() : screen.variants().stream()
-                .filter(v -> v.name().equalsIgnoreCase(look.strip())).findFirst();
+        List<String> looks = ScreenMapRead.written(services).screen(constant).map(ScreenShape::looks)
+                .orElse(List.of()).stream().map(ScreenLook::name).toList();
+        Optional<String> had = look == null ? Optional.empty()
+                : looks.stream().filter(name -> name.equalsIgnoreCase(look.strip())).findFirst();
         if (had.isEmpty()) {
-            return NOT_WRITTEN + "no look " + look + " of it" + (screen == null || screen.variants().isEmpty() ? ""
-                    : ": its looks are " + String.join(", ", screen.variants().stream().map(ScreenVariant::name)
-                    .toList())) + ".";
+            return NOT_WRITTEN + "no look " + look + " of it" + (looks.isEmpty() ? ""
+                    : ": its looks are " + String.join(", ", looks)) + ".";
         }
-        String name = had.get().name();
+        String name = had.get();
         return said(editSetup(services, constant, x -> SetupExprs.variant(x, name, written, change)),
-                done.apply(had.get().name()));
+                done.apply(name));
     }
 
     /** {@code constant}'s field {@code field} there only while {@code when} answers true; {@code null}: nothing says. */
@@ -1829,15 +1844,14 @@ public final class ScreenEdits {
      * written. Nothing a run reads changes.
      */
     public static String move(StudioServices services, Map<String, Point> corners) {
-        ScreenGraph graph = ScreenBook.read(services);
+        MapShape map = ScreenMapRead.written(services);
         Map<String, Point> moving = new LinkedHashMap<>();
-        corners.forEach((constant, corner) -> {
-            MapScreen screen = graph.screens().get(constant);
-            if (screen != null && !Objects.equals(screen.at(), corner)) moving.put(constant, corner);
-        });
+        corners.forEach((constant, corner) -> map.screen(constant)
+                .filter(screen -> !screen.at().equals(Optional.ofNullable(corner)))
+                .ifPresent(screen -> moving.put(constant, corner)));
         if (moving.isEmpty()) return "Nothing moved.";
         // One step of Studio's undo for the whole drag, however many cards it pinned.
-        String label = moving.size() == 1 ? "Move " + graph.shown(moving.keySet().iterator().next())
+        String label = moving.size() == 1 ? "Move " + map.shown(moving.keySet().iterator().next())
                 : "Move " + moving.size() + " cards";
         // The map read once for every card: one read per card took Tidy half a minute on 63 screens (2026-11-21).
         Map<String, Function<ScreenFields, Optional<String>>> changes = new LinkedHashMap<>();
@@ -1849,10 +1863,9 @@ public final class ScreenEdits {
 
     /** Puts every card of 🗺 Screens' map back where the layout puts it: no screen keeps a corner of its own. */
     public static String tidy(StudioServices services) {
-        ScreenGraph graph = ScreenBook.read(services);
         Map<String, Function<ScreenFields, Optional<String>>> changes = new LinkedHashMap<>();
-        graph.screens().forEach((constant, screen) -> {
-            if (screen.at() != null) {
+        ScreenMapRead.written(services).screens().forEach((constant, screen) -> {
+            if (screen.at().isPresent()) {
                 changes.put(constant, setupOf(constant, x -> SetupExprs.value(x, SetupExprs.AT, s -> s.at(null), null)));
             }
         });

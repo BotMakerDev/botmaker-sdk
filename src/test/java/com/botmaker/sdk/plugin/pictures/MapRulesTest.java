@@ -89,6 +89,16 @@ class MapRulesTest {
     }
 
     @Test
+    void aWayEditFindsTheWayAsWritten() {
+        assertTrue(ScreenEdits.hasWay(rules, "MARKET", "HOME", "market"));
+        assertTrue(ScreenEdits.hasWay(rules, "EVENT", "HOME", "event"), "a fromWay with its condition");
+        assertFalse(ScreenEdits.hasWay(rules, "MARKET", "HOME", "event"));
+        assertFalse(ScreenEdits.hasWay(rules, "CHARACTER", "HOME", "character"), "a group's part is no own field");
+        assertFalse(ScreenEdits.hasWay(rules, "ARENA", "HOME", null), "a way through an input is not on its own");
+        assertFalse(ScreenEdits.hasWay(rules, "NOWHERE", "HOME", "market"));
+    }
+
+    @Test
     void aScreensKindIsItsLastKindCall() {
         Map<String, String> screens = new LinkedHashMap<>();
         screens.put("HOME", "Setup.named(\"Home\").start()");

@@ -19,6 +19,10 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- A way's condition and pick, taking a way off, a new screen under another, the way back (a key as the way back,
+  taking it off, where it lands), a look's condition and markers, and moving or tidying the map's cards look the
+  screen, its ways and its looks up in the bot's Java as written: a way whose condition is a method of the bot is
+  found, and a way through a group's part is not taken for one through a field of the same name.
 - The input edits — needs you, resend, gesture, typing, drag, place, a text button, a button on a parameter's line,
   a readout, a row readout and a spot — check the screen and its input in the bot's Java as written, and name a new
   field beside the fields the Java declares; a hold's or a drag's time and the gesture a button keeps are said as the
