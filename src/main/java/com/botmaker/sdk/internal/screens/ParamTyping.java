@@ -4,7 +4,6 @@
 package com.botmaker.sdk.internal.screens;
 
 import com.botmaker.bot.calls.Ending;
-import com.botmaker.java.grammar.chains.StandIns;
 import com.botmaker.sdk.api.geometry.Rect;
 import com.botmaker.sdk.api.input.Key;
 import com.botmaker.bot.params.Params;
@@ -86,20 +85,11 @@ public final class ParamTyping {
     }
 
     /**
-     * The parameter {@code button} types, as it is written ({@code GoogleAccount::password}), when only a run of the bot
-     * could type it: the map was read by the plugin, which holds a parameter by its name and is dealt no value (spec
-     * {@code 2026-12-06-tool-walks-and-rests-design.md}, the walk entry). Empty in a run, and for a field typing none.
-     */
-    public static Optional<String> onlyARunTypes(Button button) {
-        return StandIns.source(button.typedParameter());
-    }
-
-    /**
      * The value {@code button}'s parameter holds as this run reads it; empty when it is none, its text blank (a login
-     * not dealt), or it cannot be read.
+     * not dealt), or it cannot be read (the map as the plugin reads it, which is dealt no value: {@link
+     * Reach#onlyARunTypes}).
      */
     public static Optional<Object> dealt(Button button) {
-        if (onlyARunTypes(button).isPresent()) return Optional.empty();
         try {
             return read(button);
         } catch (RuntimeException unread) {
@@ -112,8 +102,6 @@ public final class ParamTyping {
      * no parameter of the bot holds is refused with; empty when it can.
      */
     public static Optional<String> unready(Button button) {
-        Optional<String> named = onlyARunTypes(button);
-        if (named.isPresent()) return Optional.of(named.get() + " is dealt only to a run of the bot");
         try {
             return read(button).isPresent() ? Optional.empty() : Optional.of(NO_VALUE);
         } catch (RuntimeException unread) {

@@ -19,6 +19,9 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- A field that types a parameter is told by the assistant's tools (try_input, go_to_screen) from the bot's Java as
+  written, its last call counting. The 🎯 Goals window and the map audit plan through a `Custom` input as a run does;
+  no tool runs its method.
 - Moving a goal to another tier of a plan (edit_plan's tier, the 🎯 Goals window) reads the plan's tiers from
   `Plans.java` as written, each goal by its name, so a plan whose goals check facts moves its goals too.
   list_goals says each goal from its parts as written; a goal written another way is listed "written by hand".

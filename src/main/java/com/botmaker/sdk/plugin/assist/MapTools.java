@@ -30,6 +30,7 @@ import com.botmaker.sdk.api.screens.Caption;
 import com.botmaker.sdk.api.screens.Finder;
 import com.botmaker.sdk.api.screens.TextField;
 import com.botmaker.sdk.plugin.pictures.InputExprs;
+import com.botmaker.sdk.plugin.pictures.InputTraits;
 import com.botmaker.sdk.plugin.pictures.MapRules;
 import com.botmaker.sdk.plugin.pictures.MapShape;
 import com.botmaker.sdk.plugin.pictures.MapShape.ScreenShape;
@@ -48,7 +49,6 @@ import com.botmaker.sdk.internal.screens.Markers;
 import com.botmaker.sdk.internal.screens.PartKey;
 import com.botmaker.sdk.internal.screens.Reach;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
-import com.botmaker.sdk.internal.screens.ParamTyping;
 import com.botmaker.sdk.internal.screens.ScreenWalk;
 import com.botmaker.sdk.internal.screens.WalkWords;
 import com.botmaker.sdk.internal.vision.FrameChange;
@@ -1736,9 +1736,9 @@ final class MapTools {
         }
         Optional<String> screen = ScreenBook.find(graph, call.screen());
         String field = step.picture().strip();
-        Optional<String> parameter = screen.flatMap(graph::screen).flatMap(s -> s.effective(field))
-                .map(Input::buttonOf).flatMap(button -> button == null ? Optional.empty()
-                        : ParamTyping.onlyARunTypes(button));
+        Optional<String> parameter = screen
+                .flatMap(FxCall.call(() -> ScreenMapRead.shape(context.services()))::screen)
+                .map(on -> on.parts().get(PartKey.own(field))).flatMap(InputTraits::typedParameter);
         if (parameter.isEmpty()) return Optional.empty();
         Optional<ScreenGraph.Edge> way = graph.edges().stream()
                 .filter(edge -> edge.from().equals(screen.get()) && PartKey.own(field).equals(edge.input()))

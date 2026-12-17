@@ -49,6 +49,10 @@ public final class InputTraits {
     private static final Ref.Of2<Scrolling, Integer, Scrolling> COLUMNS = Scrolling::columns;
     private static final Ref.Of2<Scrolling, Integer, Scrolling> ROWS = Scrolling::rows;
 
+    /** Every call saying what a field types; the last written is the one that counts. */
+    private static final List<Ref> TYPINGS = List.of(InputExprs.TYPES, InputExprs.TYPED, InputExprs.TYPES_PARAMETER,
+            InputExprs.TYPES_SECRET, InputExprs.FIELD_TYPING);
+
     private InputTraits() {}
 
     /** What {@code input} does when pressed, as a card's row says it; {@code ""} for a key, or a plain press. */
@@ -112,8 +116,7 @@ public final class InputTraits {
 
     /** What a text field types: its text, a parameter by reference, else the body's. */
     private static String field(Expr<TextField> field) {
-        Optional<Ref> source = field.last(List.of(InputExprs.TYPES, InputExprs.TYPED, InputExprs.TYPES_PARAMETER,
-                InputExprs.TYPES_SECRET, InputExprs.FIELD_TYPING));
+        Optional<Ref> source = field.last(TYPINGS);
         Optional<Typing> typing = last(field, InputExprs.FIELD_TYPING);
         boolean submits = field.has(InputExprs.SUBMITTING) || typing.filter(Typing::submits).isPresent();
         Ref from = source.orElse(InputExprs.TYPED);
@@ -130,6 +133,20 @@ public final class InputTraits {
                     t.secret(), submits)).orElse(typing(null, null, true, false, submits));
         }
         return typing(null, null, false, false, submits);
+    }
+
+    /**
+     * The parameter the field {@code part} types, as the host labels it ({@code Login › password}, or the reference as
+     * written), when that is the last of the calls saying what it types; empty for any other part, and for a
+     * parameter the bot does not name.
+     */
+    public static Optional<String> typedParameter(Expr<?> part) {
+        // A call is asked only of a part it is a step of: on any other it is refused, not absent.
+        if (!part.is(TextField.class)) return Optional.empty();
+        Expr<TextField> field = part.as(TextField.class);
+        return field.last(TYPINGS)
+                .filter(call -> call.equals(InputExprs.TYPES_PARAMETER) || call.equals(InputExprs.TYPES_SECRET))
+                .flatMap(call -> InputTraits.<Expr<?>>lastArg(field, call)).flatMap(Expr::label);
     }
 
     /**

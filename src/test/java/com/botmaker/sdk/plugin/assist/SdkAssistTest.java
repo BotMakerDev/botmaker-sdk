@@ -75,6 +75,7 @@ import com.botmaker.sdk.internal.bot.SettingParams;
 import com.botmaker.sdk.plugin.settings.SettingsValue;
 import com.botmaker.sdk.internal.params.ParamCheck;
 import com.botmaker.sdk.internal.screens.MapFixtures;
+import com.botmaker.sdk.internal.screens.PartKey;
 import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
 import com.botmaker.sdk.internal.trace.MissFrames;
@@ -1680,6 +1681,12 @@ class SdkAssistTest {
         assertEquals(ScreenTypes.fact("Login::email"), field.typedParameter());
         assertTrue(field.isSubmitting());
         assertFalse(field.isSecret());
+        ToolReach reach = new ToolReach(agent, Path.of("."), 0.9, null, null, null);
+        assertEquals(Optional.of("Login › email"), reach.onlyARunTypes("HOME", PartKey.own("email")),
+                "a tool's walk reads it off the Java, as the host labels a parameter");
+        assertEquals(Optional.empty(), reach.onlyARunTypes("HOME", PartKey.own("gone")));
+        assertEquals(Optional.empty(), reach.onlyARunTypes("GONE", PartKey.own("email")));
+        assertFalse(reach.runsBotCode());
 
         assertFalse(run("edit_map", "screen", "Home", "action", "set_input", "picture", "email",
                 "typesParameter", "Login::password", "secret", true).isRefused());

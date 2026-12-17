@@ -57,6 +57,7 @@ import com.botmaker.sdk.plugin.pictures.ScreenFields;
 import com.botmaker.sdk.plugin.pictures.ScreenMapRead;
 import com.botmaker.sdk.plugin.pictures.SdkExprs;
 import com.botmaker.sdk.plugin.pictures.SetupExprs;
+import com.botmaker.sdk.plugin.pictures.ShapeFields;
 import com.botmaker.sdk.plugin.types.ScreenTypes;
 
 import java.awt.image.BufferedImage;
@@ -1325,7 +1326,7 @@ final class MapEdits {
             return AgentReply.refused("The bot has no row field " + written + " (Shapes.Account::email). Nothing was"
                     + " written.");
         }
-        RowShapes.Component compared = RowShapes.componentOf(accessor.get());
+        RowShapes.Component compared = RowShapes.named(written);
         Input pressed = input(rules, from.get(), PartKey.own(via.get())).orElse(null);
         // A row is found by the element its shaped readout reads rows of, or, without the tree, by the picture each
         // of whose copies it reads as a row (Readout.each, 2026-12-01).
@@ -1334,10 +1335,13 @@ final class MapEdits {
             return AgentReply.refused(via.get() + " is no row button: a row is pressed by the element, or the repeated"
                     + " picture, its shaped readout reads rows of. Nothing was written.");
         }
-        boolean read = own(map.screens().get(from.get()), Readout.class).values().stream()
-                .anyMatch(r -> r.isShaped() && (button.isElement() ? button.element().equals(r.element())
-                        : r.picture() != null && r.picture().id().equals(button.picture().id()))
-                        && r.fields().stream().anyMatch(f -> !f.readout().isShaped() && sameComponent(f, compared)));
+        ScreenShape on = map.screens().get(from.get());
+        boolean read = own(on, Readout.class).entrySet().stream().anyMatch(row -> {
+            Readout r = row.getValue();
+            return r.isShaped() && (button.isElement() ? button.element().equals(r.element())
+                    : r.picture() != null && r.picture().id().equals(button.picture().id()))
+                    && ShapeFields.reads(on.own().get(row.getKey()).as(Readout.class), compared);
+        });
         if (!read) {
             return AgentReply.refused(map.shown(from.get()) + " reads no rows of " + via.get() + " with " + written
                     + ": save the list as a shape first (save_element shape, or add_readout shape for a picture's"
@@ -1352,15 +1356,6 @@ final class MapEdits {
         }
         return said(ScreenEdits.setWayPick(services, screen, from.get(), via.get(),
                 new Pick(Pick.Mode.WHERE, 0, Order.NORTH, null, 0, null, accessor.get(), picked.get())));
-    }
-
-    /** Whether {@code field} reads {@code component}; a field naming no component reads none. */
-    private static boolean sameComponent(ShapeField field, RowShapes.Component component) {
-        try {
-            return RowShapes.componentOf(field).equals(component);
-        } catch (IllegalArgumentException notAComponent) {
-            return false;
-        }
     }
 
     /** add_way: {@code screen} reached from {@code from} by the input of {@code from} named. */

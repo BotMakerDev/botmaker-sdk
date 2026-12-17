@@ -3,7 +3,6 @@
 
 package com.botmaker.sdk.internal.screens;
 
-import com.botmaker.java.grammar.chains.StandIns;
 import com.botmaker.sdk.api.geometry.Point;
 import com.botmaker.sdk.api.geometry.Rect;
 import com.botmaker.sdk.api.input.Combo;
@@ -31,7 +30,6 @@ import com.botmaker.sdk.api.screens.State;
 import com.botmaker.sdk.api.screens.Strip;
 import com.botmaker.sdk.api.screens.Tree;
 import com.botmaker.sdk.api.screens.Way;
-import com.botmaker.bot.params.Params;
 import com.botmaker.bot.params.ParamsMemory;
 import com.botmaker.bot.secrets.Secret;
 import com.botmaker.sdk.api.text.Words;
@@ -573,11 +571,16 @@ class ScreenWalkTest {
         assertNotEquals(ScreenWalk.Outcome.ARRIVED, walked.outcome(), walked.why());
         assertEquals(1, runs.get(), "nor a step of a walk");
 
-        // Studio holds its name: no way for a walk there, and nothing is thrown.
-        Map<String, MapScreen> named = new HashMap<>(screens);
-        named.put("HOME", screen(named("Home", "home_title", null, null), Custom.of((Runnable) StandIns.of(Runnable.class, "Puzzles::solve"))));
-        ScreenGraph studio = ScreenGraph.of(named);
-        assertNotEquals(ScreenWalk.Outcome.ARRIVED, go(new Game("HOME", studio), "PUZZLE", new ArrayList<>()).outcome());
+        // Studio runs none of the bot: no way for a walk there, and the method is not run.
+        runs.set(0);
+        Game studio = new Game("HOME", map) {
+            @Override
+            public boolean runsBotCode() {
+                return false;
+            }
+        };
+        assertNotEquals(ScreenWalk.Outcome.ARRIVED, go(studio, "PUZZLE", new ArrayList<>()).outcome());
+        assertEquals(0, runs.get());
     }
 
     /** Still on its screen after the second press, though the map says it leads away: not what the map says. */
@@ -1226,23 +1229,23 @@ class ScreenWalkTest {
         }
     }
 
-    /** A parameter as the plugin's map holds it: its name only, dealt to no tool. */
-    @SuppressWarnings("unchecked")
-    private static Params.Of<Object, Object> named(String source) {
-        return (Params.Of<Object, Object>) StandIns.of(Params.Of.class, source);
-    }
-
     /**
-     * A tool's walk through a field typing a parameter it holds by name ends there, saying only a run types it: the
-     * tool hands the walk to one. Nothing is pressed, and no picture is "not found".
+     * A tool's walk through a field typing a parameter ends there, saying only a run types it: the tool reads the
+     * parameter's name off the bot's Java and hands the walk to a run. Nothing is pressed, no picture is "not found".
      */
     @Test
     void aToolsWalkThroughAParameterFieldIsARunsToWalk() {
         Map<String, MapScreen> screens = screens();
         screens.put("HOME", with(screens.get("HOME"),
-                click("email").typesParameter(named("Login::email")).submitting()));
+                click("email").typesParameter((Object login) -> "").submitting()));
         screens.put("NEXT", screen(named("Next", "next_title", "HOME", "email")));
-        Game game = new Game("HOME", ScreenGraph.of(screens));
+        Game game = new Game("HOME", ScreenGraph.of(screens)) {
+            @Override
+            public Optional<String> onlyARunTypes(String screen, PartKey input) {
+                return screen.equals("HOME") && PartKey.own("email").equals(input)
+                        ? Optional.of("Login::email") : Optional.empty();
+            }
+        };
         ScreenWalk walk = new ScreenWalk(game.map, game, STEP_MS, null);
 
         ScreenWalk.Result walked = walk.go("NEXT", null);

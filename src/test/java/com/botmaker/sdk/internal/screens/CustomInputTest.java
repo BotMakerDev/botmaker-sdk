@@ -10,7 +10,6 @@ import com.botmaker.sdk.api.screens.Custom;
 import com.botmaker.sdk.api.screens.Gesture;
 import com.botmaker.sdk.api.screens.Input;
 import com.botmaker.sdk.api.vision.ImageTemplate;
-import com.botmaker.sdk.plugin.types.ScreenTypes;
 import org.junit.jupiter.api.Test;
 
 import java.awt.image.BufferedImage;
@@ -23,6 +22,7 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -30,7 +30,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class CustomInputTest {
 
     /** A game that was asked to do nothing: whatever it is asked is noted. */
-    private static final class Still implements Reach {
+    private static class Still implements Reach {
         final List<String> done = new ArrayList<>();
         final BufferedImage frame = new BufferedImage(1, 1, BufferedImage.TYPE_INT_RGB);
 
@@ -100,12 +100,19 @@ class CustomInputTest {
         }), game.frame));
     }
 
-    /** Studio reads the method's name off the source, which nothing can run: not pressed, and no throw in a walk. */
+    /** Studio reads the bot's Java and runs none of it: a method is not pressed, and nothing throws in a walk. */
     @Test
-    void aNameIsNotPressed() {
-        Still game = new Still();
+    void aToolRunsNoMethod() {
+        AtomicReference<Thread> ranOn = new AtomicReference<>();
+        Still game = new Still() {
+            @Override
+            public boolean runsBotCode() {
+                return false;
+            }
+        };
 
-        assertFalse(game.perform(Custom.of(ScreenTypes.method("Puzzles::solve")), game.frame));
+        assertFalse(game.perform(Custom.of(() -> ranOn.set(Thread.currentThread())), game.frame));
+        assertNull(ranOn.get());
     }
 
     @Test

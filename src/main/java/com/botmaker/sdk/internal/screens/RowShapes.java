@@ -3,7 +3,6 @@
 
 package com.botmaker.sdk.internal.screens;
 
-import com.botmaker.java.grammar.chains.StandIns;
 import com.botmaker.sdk.api.screens.ShapeField;
 import com.botmaker.sdk.api.screens.Readout;
 import com.botmaker.sdk.internal.vision.DigitReader;
@@ -34,8 +33,8 @@ public final class RowShapes {
     private RowShapes() {}
 
     /**
-     * One record component a field names: the record (null for a named accessor, the reader's stand-in of
-     * {@code Shapes.RecentApp::name} when the plugin reads the bot's map without loading its records, 2026-11-27),
+     * One record component a field names: the record (null for a named accessor, {@code Shapes.RecentApp::name} as the
+     * plugin reads it off the bot's Java without loading its records, {@link #named}, 2026-11-27),
      * the component's name and the record's simple name.
      */
     public record Component(Class<?> shape, String name, String shapeName) {
@@ -83,20 +82,27 @@ public final class RowShapes {
     }
 
     /**
+     * The component an accessor written {@code source} names, {@code Shapes.RecentApp::name}, its record unloaded: what
+     * the editor reads off the bot's Java, where the map's records are no classes it holds.
+     *
+     * @throws IllegalArgumentException when {@code source} is no {@code Owner::component}
+     */
+    public static Component named(String source) {
+        int split = source == null ? -1 : source.indexOf("::");
+        if (split > 0 && split + 2 < source.length()) {
+            String owner = source.substring(0, split);
+            return new Component(null, source.substring(split + 2), owner.substring(owner.lastIndexOf('.') + 1));
+        }
+        throw new IllegalArgumentException("A field names a record's component by its accessor, "
+                + "Shapes.RecentApp::name, not " + source);
+    }
+
+    /**
      * The component {@code accessor} names, {@code Shapes.RecentApp::name}.
      *
      * @throws IllegalArgumentException when it is no method reference to a record's component
      */
     public static Component componentOf(ShapeField.Accessor<?, ?> accessor) {
-        if (StandIns.source(accessor).orElse(null) instanceof String source) {
-            int split = source.indexOf("::");
-            if (split > 0 && split + 2 < source.length()) {
-                String owner = source.substring(0, split);
-                return new Component(null, source.substring(split + 2), owner.substring(owner.lastIndexOf('.') + 1));
-            }
-            throw new IllegalArgumentException("A field names a record's component by its accessor, "
-                    + "Shapes.RecentApp::name, not " + source);
-        }
         try {
             Method replace = accessor.getClass().getDeclaredMethod("writeReplace");
             replace.setAccessible(true);
@@ -115,15 +121,18 @@ public final class RowShapes {
 
     /**
      * What builds one row of {@code readout} from its readings: its record ({@link #build}), or, when its fields name
-     * components by named accessors, a {@link Row} of the record's simple name and each reading.
+     * components by named accessors, a {@link Row} of the record's simple name and each reading; each field's
+     * component as {@code components} names it (a run's {@link #componentOf}, the editor's by name).
      *
      * @throws IllegalArgumentException as {@link #shapeOf} does, or when named fields name different records
      */
-    public static Function<Map<String, ?>, Object> builder(Readout readout) {
-        if (!readout.fields().isEmpty() && componentOf(readout.fields().getFirst()).shape() == null) {
-            String shape = componentOf(readout.fields().getFirst()).shapeName();
+    public static Function<Map<String, ?>, Object> builder(Readout readout,
+            Function<ShapeField.Accessor<?, ?>, Component> components) {
+        if (!readout.fields().isEmpty()
+                && components.apply(readout.fields().getFirst().component()).shape() == null) {
+            String shape = components.apply(readout.fields().getFirst().component()).shapeName();
             for (ShapeField field : readout.fields()) {
-                Component component = componentOf(field);
+                Component component = components.apply(field.component());
                 if (component.shape() != null || !component.shapeName().equals(shape)) {
                     throw new IllegalArgumentException("A readout's fields are components of one shape, not of "
                             + shape + " and " + component.shapeName());

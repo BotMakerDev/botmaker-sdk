@@ -5,6 +5,8 @@ package com.botmaker.sdk.plugin.pictures;
 
 import com.botmaker.plugin.api.value.Expr;
 import com.botmaker.sdk.api.screens.Input;
+import com.botmaker.sdk.api.screens.Readout;
+import com.botmaker.sdk.internal.screens.RowShapes;
 import com.botmaker.sdk.plugin.ObjectRow;
 import org.junit.jupiter.api.Test;
 
@@ -78,6 +80,42 @@ class InputShapeTest {
         said.put("Scrolling.of(Area.of(Pictures.LIST, 0, 0, 1, 1), Scroll.wheel(-5))",
                 "area vertical from list, wheel -5, not measured, not surveyed");
         said.forEach((java, traits) -> assertEquals(traits, InputTraits.of(ObjectRow.read(Input.class, java)), java));
+    }
+
+    @Test
+    void theParameterAFieldTypesIsTheOneItsLastCallNames() {
+        Map<String, Optional<String>> typed = new LinkedHashMap<>();
+        typed.put("TextField.of(Pictures.SEARCH).typesParameter(Login::email).submitting()",
+                Optional.of("Login::email"));
+        typed.put("TextField.of(Pictures.SEARCH).typesSecret(Login::password)", Optional.of("Login::password"));
+        typed.put("TextField.of(Pictures.SEARCH).typesParameter(Login::email).typesSecret(Login::password)",
+                Optional.of("Login::password"));
+        typed.put("TextField.of(Pictures.SEARCH).typesParameter(Login::email).types(Words.of(\"Lia\"))",
+                Optional.empty());
+        typed.put("Button.of(Pictures.SEARCH).typesParameter(Login::email)", Optional.of("Login::email"));
+        typed.put("TextField.of(Pictures.SEARCH)", Optional.empty());
+        typed.put("Button.of(Pictures.OK)", Optional.empty());
+        typed.put("Custom.of(Bot::solve)", Optional.empty());
+        typed.forEach((java, parameter) ->
+                assertEquals(parameter, InputTraits.typedParameter(ObjectRow.read(Input.class, java)), java));
+    }
+
+    @Test
+    void aShapedReadoutReadsTheComponentsItsFieldsName() {
+        Expr<Readout> rows = ObjectRow.read(Readout.class, "Readout.each(Pictures.A).fields("
+                + "ShapeField.of(Shapes.Account::email, Readout.element(Element.byId(\"mail\"))), "
+                + "ShapeField.of(Shapes.Account::games, Readout.element(Element.byId(\"game\")).fields("
+                + "ShapeField.of(Shapes.Game::title, Readout.element(Element.byId(\"title\"))))))");
+        assertTrue(ShapeFields.reads(rows, RowShapes.named("Shapes.Account::email")));
+        assertFalse(ShapeFields.reads(rows, RowShapes.named("Shapes.Account::name")), "no field reads it");
+        assertFalse(ShapeFields.reads(rows, RowShapes.named("Shapes.Account::games")), "rows, not a text");
+        assertFalse(ShapeFields.reads(rows, RowShapes.named("Shapes.Game::title")), "another record's");
+
+        Expr<Readout> twice = ObjectRow.read(Readout.class, "Readout.each(Pictures.A).fields("
+                + "ShapeField.of(Shapes.Account::name, Readout.element(Element.byId(\"name\")))).fields("
+                + "ShapeField.of(Shapes.Account::email, Readout.element(Element.byId(\"mail\"))))");
+        assertTrue(ShapeFields.reads(twice, RowShapes.named("Shapes.Account::name")));
+        assertTrue(ShapeFields.reads(twice, RowShapes.named("Shapes.Account::email")), "written twice, they add up");
     }
 
     @Test

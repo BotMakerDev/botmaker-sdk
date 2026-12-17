@@ -3,7 +3,6 @@
 
 package com.botmaker.sdk.internal.screens;
 
-import com.botmaker.java.grammar.chains.StandIns;
 import com.botmaker.sdk.api.bot.BotSettings;
 import com.botmaker.sdk.api.console.Debug;
 import com.botmaker.sdk.api.signin.Typed;
@@ -404,7 +403,7 @@ public interface Reach {
      * area placed on that copy; a field it could not read takes its blank.
      */
     default List<Object> rows(Readout readout, BufferedImage frame) {
-        Function<Map<String, ?>, Object> shape = RowShapes.builder(readout);
+        Function<Map<String, ?>, Object> shape = RowShapes.builder(readout, this::component);
         if (readout.picture() != null) return copyRows(shape, readout, frame);
         if (!readsTrees()) {
             stop(ElementMatch.named(readout.element()) + ": this target shows no tree; an element is found only in an"
@@ -433,7 +432,7 @@ public interface Reach {
                 } catch (TextUnread unread) {
                     value = Optional.empty();
                 }
-                read.put(RowShapes.componentOf(field).name(), value);
+                read.put(component(field.component()).name(), value);
             }
             rows.add(shape.apply(read));
         }
@@ -450,6 +449,32 @@ public interface Reach {
     }
 
     /**
+     * The record component {@code accessor} names: in a run, the bot's record itself; the assistant's reach names it
+     * as the bot's Java writes it, its records no classes the plugin holds.
+     *
+     * @throws IllegalArgumentException when it is no accessor of a record's component
+     */
+    default RowShapes.Component component(ShapeField.Accessor<?, ?> accessor) {
+        return RowShapes.componentOf(accessor);
+    }
+
+    /**
+     * Whether a {@link Custom} input's method, the bot's own code, runs here: in a run, yes; the assistant's reach holds
+     * the map as the editor reads it and runs none of the bot.
+     */
+    default boolean runsBotCode() {
+        return true;
+    }
+
+    /**
+     * The parameter the field {@code input} of {@code screen} types, as a message names it, when only a run of the bot could type it (spec {@code 2026-12-06-tool-walks-and-rests-design.md}, the walk
+     * entry): empty in a run, which is dealt its values; the assistant's reach reads it off the bot's Java.
+     */
+    default Optional<String> onlyARunTypes(String screen, PartKey input) {
+        return Optional.empty();
+    }
+
+    /**
      * The copy {@code pick} names by a field's value ({@link Pick#where}) as the nth copy along the north, on
      * {@code frame}: the first row {@code rows} reads, from the top as the copies are ordered, whose component equals
      * the parameter's value, its text stripped. Empty when no row does, or the parameter holds no value.
@@ -457,7 +482,7 @@ public interface Reach {
     default Optional<Pick> where(Pick pick, Readout rows, BufferedImage frame) {
         Object wanted = valueOf(pick.value());
         if (wanted == null || String.valueOf(wanted).isBlank()) return Optional.empty();
-        RowShapes.Component component = RowShapes.componentOf(pick.component());
+        RowShapes.Component component = component(pick.component());
         List<Object> read = rows(rows, frame);
         for (int i = 0; i < read.size(); i++) {
             if (String.valueOf(RowShapes.valueOf(read.get(i), component)).strip()
@@ -472,12 +497,12 @@ public interface Reach {
      * {@code rows}, each read whole into {@code readout}'s shape on {@code tree}, every field looked for inside
      * {@code ceiling}: the outer row they are rows of, the screen when null.
      */
-    private static List<Object> shapes(ElementMatch.Matcher tree, Readout readout, List<UiNode> rows, UiNode ceiling,
+    private List<Object> shapes(ElementMatch.Matcher tree, Readout readout, List<UiNode> rows, UiNode ceiling,
             Size size) {
         List<Map<String, Object>> read = new ArrayList<>();
         rows.forEach(row -> read.add(new LinkedHashMap<>()));
         for (ShapeField field : readout.fields()) {
-            String component = RowShapes.componentOf(field).name();
+            String component = component(field.component()).name();
             Readout part = field.readout();
             // An area field is a picture game's (a later phase): it reads blank for now.
             if (part.element() == null) continue;
@@ -495,7 +520,7 @@ public interface Reach {
                 read.get(i).put(component, parts.get(i).map(Reach::said).filter(text -> !text.isEmpty()));
             }
         }
-        Function<Map<String, ?>, Object> shape = RowShapes.builder(readout);
+        Function<Map<String, ?>, Object> shape = RowShapes.builder(readout, this::component);
         return read.stream().map(shape).toList();
     }
 
@@ -1129,8 +1154,8 @@ public interface Reach {
      * order: a card claimed and gone shifts the ones after it, never one still to press. False for that one when no
      * copy was pressed.
      *
-     * <p>A {@link Custom} runs its method here, on this thread. Studio holds only its name, which nothing can run: false,
-     * and nothing done.
+     * <p>A {@link Custom} runs its method here, on this thread. A reach that runs none of the bot
+     * ({@link #runsBotCode}) answers false, nothing done.
      */
     default boolean perform(Input input, Strip strip, Pick pick, BufferedImage frame) {
         return perform(input, strip, null, pick, frame);
@@ -1143,7 +1168,7 @@ public interface Reach {
     default boolean perform(Input input, Strip strip, Scrolling area, Pick pick, BufferedImage frame) {
         return switch (input) {
             case Custom custom -> {
-                if (custom.method() == null || StandIns.source(custom.method()).isPresent()) yield false;
+                if (custom.method() == null || !runsBotCode()) yield false;
                 custom.method().run();
                 yield true;
             }

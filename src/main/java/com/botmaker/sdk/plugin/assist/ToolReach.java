@@ -19,6 +19,7 @@ import com.botmaker.sdk.api.screens.Gesture;
 import com.botmaker.sdk.api.screens.Scrolling;
 import com.botmaker.sdk.api.screens.Shade;
 import com.botmaker.sdk.api.screens.Shades;
+import com.botmaker.sdk.api.screens.ShapeField;
 import com.botmaker.sdk.api.vision.ImageFinder;
 import com.botmaker.sdk.api.vision.ImageTemplate;
 import com.botmaker.sdk.api.vision.MatchResult;
@@ -30,10 +31,14 @@ import com.botmaker.sdk.internal.input.Hands;
 import com.botmaker.sdk.internal.screens.ElementMatch;
 import com.botmaker.sdk.internal.screens.FrameTree;
 import com.botmaker.sdk.internal.screens.MapScreen;
+import com.botmaker.sdk.internal.screens.PartKey;
 import com.botmaker.sdk.internal.screens.Reach;
+import com.botmaker.sdk.internal.screens.RowShapes;
 import com.botmaker.sdk.internal.screens.RunReach;
 import com.botmaker.sdk.internal.screens.ShadeFit;
 import com.botmaker.sdk.plugin.pictures.FrameCut;
+import com.botmaker.sdk.plugin.pictures.InputTraits;
+import com.botmaker.sdk.plugin.pictures.ScreenMapRead;
 import com.botmaker.sdk.internal.emulator.EmulatorSource;
 import com.botmaker.sdk.plugin.pictures.TemplateLibrary;
 
@@ -112,6 +117,29 @@ record ToolReach(AgentContext context, Path resources, double confidence, Hands 
         return FxCall.call(() -> SdkExprs.reference(services, Params.Of.class, named)
                 .flatMap(services.pluginValues()::runParameter)
                 .map(RunParameter::value).orElse(null));
+    }
+
+    /**
+     * The component as the bot's Java writes its accessor, {@code Shapes.RecentApp::name}. The last of the facts a
+     * value carries rather than the map's Java: a tool also reads rows of a readout it has not written yet. It goes
+     * with the reader's stand-ins (plan {@code 2026-12-14-tools-read-expr-parts.md}, phase 4).
+     */
+    @Override
+    public RowShapes.Component component(ShapeField.Accessor<?, ?> accessor) {
+        return RowShapes.named(ScreenTypes.nameOf(accessor));
+    }
+
+    /** Never: a tool reads the bot's Java and runs none of it. */
+    @Override
+    public boolean runsBotCode() {
+        return false;
+    }
+
+    /** Read off the field as the bot's Java writes it. */
+    @Override
+    public Optional<String> onlyARunTypes(String screen, PartKey input) {
+        return FxCall.call(() -> ScreenMapRead.shape(context.services())).screen(screen)
+                .map(on -> on.parts().get(input)).flatMap(InputTraits::typedParameter);
     }
 
     @Override

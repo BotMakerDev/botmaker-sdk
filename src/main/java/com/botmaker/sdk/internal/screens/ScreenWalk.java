@@ -3,7 +3,6 @@
 
 package com.botmaker.sdk.internal.screens;
 
-import com.botmaker.java.grammar.chains.StandIns;
 import com.botmaker.sdk.api.console.Debug;
 import com.botmaker.sdk.api.geometry.Rect;
 import com.botmaker.sdk.api.input.Key;
@@ -18,6 +17,7 @@ import com.botmaker.sdk.api.screens.Readout;
 import com.botmaker.sdk.api.screens.ScreenPart;
 import com.botmaker.sdk.api.screens.ScreenVariant;
 import com.botmaker.sdk.api.screens.Scrolling;
+import com.botmaker.sdk.api.screens.ShapeField;
 import com.botmaker.sdk.api.screens.ButtonState;
 import com.botmaker.sdk.api.screens.State;
 import com.botmaker.sdk.api.screens.Strip;
@@ -75,7 +75,7 @@ import java.util.stream.Collectors;
  * keep landing elsewhere are {@link Outcome#STUCK}: the map may be right and the game slow or in another state.
  *
  * <p>A walk of the assistant's tools, whose map holds a parameter by its name, ends {@link Outcome#RUN_TYPES} at a way
- * through a field typing one ({@link ParamTyping#onlyARunTypes}): only a run of the bot is dealt it, so the tool hands
+ * through a field typing one ({@link Reach#onlyARunTypes}): only a run of the bot is dealt it, so the tool hands
  * the walk to one (spec {@code 2026-12-06-tool-walks-and-rests-design.md}).
  */
 public final class ScreenWalk {
@@ -853,7 +853,8 @@ public final class ScreenWalk {
         }
         Optional<String> unready = typed == null && Input.buttonOf(input) instanceof Button b
                 && ParamTyping.typesParameter(b)
-                ? ParamTyping.unready(b) : Optional.empty();
+                ? reach.onlyARunTypes(constant, field).map(parameter -> parameter + " is dealt only to a run of the bot")
+                .or(() -> ParamTyping.unready(b)) : Optional.empty();
         if (unready.isPresent()) {
             return new Press(Pressed.Result.NOT_NOW, constant, 0, name + " types a parameter: " + unready.get() + ".");
         }
@@ -1036,7 +1037,7 @@ public final class ScreenWalk {
      * The readout of {@code screen} that reads the rows {@code pick} ({@link Pick#where}) compares: shaped, of the
      * shape its component names, on the element of {@code input}. Empty for an input of no element, or no such readout.
      */
-    private static Optional<Readout> rowsOf(MapScreen screen, Input input, Pick pick) {
+    private Optional<Readout> rowsOf(MapScreen screen, Input input, Pick pick) {
         // A row is a copy only of a repeated element or picture pressed on itself: a spot beside it or a place would count
         // copies the rows do not. A picture's other looks are copies too, which its rows do not count either.
         // A strip's member counts only the copies along its band, which the rows, read on the whole frame, do not.
@@ -1047,7 +1048,7 @@ public final class ScreenWalk {
         }
         RowShapes.Component compared;
         try {
-            compared = RowShapes.componentOf(pick.component());
+            compared = reach.component(pick.component());
         } catch (IllegalArgumentException notAnAccessor) {
             return Optional.empty();
         }
@@ -1056,8 +1057,17 @@ public final class ScreenWalk {
                         ? button.element().equals(readout.element())
                         : readout.picture() != null && readout.picture().id().equals(button.picture().id())))
                 .filter(readout -> readout.fields().stream().anyMatch(field -> !field.readout().isShaped()
-                        && RowShapes.componentOf(field).equals(compared)))
+                        && sameComponent(field, compared)))
                 .findFirst();
+    }
+
+    /** Whether {@code field} reads {@code component}; a field naming no component reads none. */
+    private boolean sameComponent(ShapeField field, RowShapes.Component component) {
+        try {
+            return reach.component(field.component()).equals(component);
+        } catch (IllegalArgumentException notAComponent) {
+            return false;
+        }
     }
 
     /** The copy {@code pick} presses on {@code frame}: itself, or for a row named by a value the nth that holds it. */
@@ -1181,7 +1191,7 @@ public final class ScreenWalk {
     private boolean open(ScreenGraph.Edge edge, String at, BufferedImage frame, boolean search) {
         Input via = edge.via();
         if (via == null) return Conditions.holds(edge.when());    // a way on its own may be open only while
-        if (!walkable(via)) return false;
+        if (!walkable(via) || via instanceof Custom && !reach.runsBotCode()) return false;
         if (!Conditions.holds(edge.when()) || !Conditions.holds(via.when())) return false;
         // Further on, what comes and goes is planned with only when nothing else is open: planned first, Home's
         // Tavern icon pulled a walk on Town back to Home, which found it gone and went to Town again.
@@ -1205,12 +1215,11 @@ public final class ScreenWalk {
 
     /**
      * Whether a walk could ever go through {@code via}, whatever the game shows: never a lock, a key, a text field whose
-     * text only a body gives, or the name of the bot's own code, as Studio holds it, which it cannot run.
+     * text only a body gives. A reach that runs none of the bot takes no {@link Custom} either ({@link #open}).
      */
     public static boolean walkable(Input via) {
         if (via.locked() != null) return false;
-        if (Input.buttonOf(via) instanceof Button button && button.isTyped()) return false;
-        return !(via instanceof Custom custom && StandIns.source(custom.method()).isPresent());
+        return !(Input.buttonOf(via) instanceof Button button && button.isTyped());
     }
 
     /** Whether {@code edge} is taken without a key: no key way, and a way back with no input only by the close button. */
@@ -1256,10 +1265,13 @@ public final class ScreenWalk {
      * ({@link Outcome#RUN_TYPES}): said before anything is pressed, never a picture "not found".
      */
     private Optional<Result> runTypes(ScreenGraph.Edge edge, String at, List<String> walked) {
-        if (!(Input.buttonOf(edge.via()) instanceof Button field)) return Optional.empty();
-        return ParamTyping.onlyARunTypes(field).map(parameter -> new Result(Outcome.RUN_TYPES, at, walked,
-                graph.shown(edge.from()) + "'s " + edge.input() + " types " + parameter + ", which only a run of "
-                        + "the bot is dealt."));
+        // An edge whose input is no part of the screen names none.
+        if (edge.input() == null || !(Input.buttonOf(edge.via()) instanceof Button button && button.isField())) {
+            return Optional.empty();
+        }
+        return reach.onlyARunTypes(graph.holder(edge), edge.input()).map(parameter -> new Result(Outcome.RUN_TYPES,
+                at, walked, graph.shown(edge.from()) + "'s " + edge.input() + " types " + parameter
+                        + ", which only a run of the bot is dealt."));
     }
 
     /** Whether {@code edge} goes through a text field whose text only a body gives: no walk types it. */
