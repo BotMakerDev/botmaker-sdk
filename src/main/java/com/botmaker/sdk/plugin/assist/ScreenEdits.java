@@ -13,6 +13,12 @@ import com.botmaker.plugin.api.source.PluginValues.RecordOf;
 import com.botmaker.plugin.api.value.Expr;
 import com.botmaker.plugin.api.value.Ref;
 import com.botmaker.sdk.plugin.pictures.InputExprs;
+import com.botmaker.sdk.plugin.pictures.MapRules;
+import com.botmaker.sdk.plugin.pictures.MapShape;
+import com.botmaker.sdk.plugin.pictures.MapShape.ScreenShape;
+import com.botmaker.sdk.plugin.pictures.MapShape.WayIn;
+import com.botmaker.sdk.plugin.pictures.PartLooks;
+import com.botmaker.sdk.plugin.pictures.ScreenMapRead;
 import com.botmaker.sdk.plugin.pictures.ScreenFields;
 import com.botmaker.sdk.plugin.pictures.ScreenWrites;
 import com.botmaker.sdk.plugin.pictures.SdkExprs;
@@ -47,7 +53,6 @@ import com.botmaker.sdk.api.screens.Scrolling;
 import com.botmaker.sdk.api.screens.NeedsYou;
 import com.botmaker.sdk.api.signin.Refusal;
 import com.botmaker.sdk.api.screens.Setup;
-import com.botmaker.sdk.api.screens.State;
 import com.botmaker.sdk.api.screens.Strip;
 import com.botmaker.sdk.api.screens.Tree;
 import com.botmaker.sdk.api.screens.Typing;
@@ -434,11 +439,11 @@ public final class ScreenEdits {
     public static String rename(StudioServices services, String constant, String name) {
         if (name == null || !MapTools.isName(name.strip())) return NOT_WRITTEN + "name it in plain words, on one line.";
         String typed = name.strip();
-        ScreenGraph graph = ScreenBook.read(services);
-        Optional<String> taken = ScreenBook.find(graph, typed).filter(c -> !c.equals(constant));
+        MapShape map = ScreenMapRead.written(services);
+        Optional<String> taken = map.named(typed).filter(c -> !c.equals(constant));
         if (taken.isPresent()) return NOT_WRITTEN + "Screens." + taken.get() + " is called " + typed + " already.";
-        String renamed = ScreenBook.constantFor(graph, typed, constant);
-        Optional<String> failed = ScreenBook.step(services, "Rename " + graph.shown(constant) + " to " + typed,
+        String renamed = ScreenBook.constantFor(map, typed, constant);
+        Optional<String> failed = ScreenBook.step(services, "Rename " + map.shown(constant) + " to " + typed,
                 () -> editSetup(services, constant, x -> SetupExprs.named(x, typed))
                         .or(() -> renamed.equals(constant) ? Optional.empty()
                                 : ScreenBook.renameConstant(services, constant, renamed)));
@@ -447,16 +452,16 @@ public final class ScreenEdits {
 
     /** Makes {@code constant} a popup, or a screen of the tree again ({@code popup} false). */
     public static String setPopup(StudioServices services, String constant, boolean popup) {
-        boolean panel = ScreenBook.read(services).screen(constant).filter(MapScreen::isPanel).isPresent();
+        boolean panel = ScreenMapRead.written(services).screen(constant).filter(ScreenShape::panel).isPresent();
         return said(editSetup(services, constant, x -> SetupExprs.popup(x, popup)),
                 popup ? "A popup now" + (panel ? ", no longer a panel." : ".") : "No longer a popup.");
     }
 
     /** Makes {@code constant} a screen of the tree: no popup, start screen or panel, whichever marks it had. */
     public static String ofTheTree(StudioServices services, String constant) {
-        MapScreen screen = ScreenBook.read(services).screens().get(constant);
+        ScreenShape screen = ScreenMapRead.written(services).screen(constant).orElse(null);
         if (screen == null) return NOT_WRITTEN + "no screen " + constant + " in the map.";
-        if (!screen.isPopup() && !screen.isStart() && !screen.isPanel() && !screen.isTab()) {
+        if (!screen.popup() && !screen.start() && !screen.panel() && !screen.tab()) {
             return "A screen of the tree already: nothing to change.";
         }
         return said(editSetup(services, constant, SetupExprs::ofTheTree), "A screen of the tree now.");
@@ -547,17 +552,24 @@ public final class ScreenEdits {
      * {@code refusal} clears both. {@link Refusal#UNKNOWN} is refused: it is only what a newer bot's id reads as.
      */
     public static String setEnd(StudioServices services, String constant, Refusal refusal, Integer hours) {
-        ScreenGraph graph = ScreenBook.read(services);
-        MapScreen screen = graph.screens().get(constant);
+        MapShape map = ScreenMapRead.written(services);
+        ScreenShape screen = map.screen(constant).orElse(null);
         if (screen == null) return NOT_WRITTEN + "no screen " + constant + " in the map.";
         if (refusal == null) {
             return said(editSetup(services, constant, x -> SetupExprs.ends(x, null, null)),
-                    graph.shown(constant) + " ends no run now.");
+                    map.shown(constant) + " ends no run now.");
         }
         if (refusal == Refusal.UNKNOWN) return NOT_WRITTEN + "name the refusal: unknown is no refusal of its own.";
-        Duration rests = hours == null ? screen.setup().rests() : hours <= 0 ? null : Duration.ofHours(hours);
+        // A rest kept as written must read as a plain time, else writing it back would drop it.
+        boolean restWritten = screen.setup().flatMap(s -> s.arg(SetupExprs.RESTS)).isPresent();
+        Optional<Duration> kept = screen.said(SetupExprs.RESTS);
+        if (hours == null && restWritten && kept.isEmpty()) {
+            return NOT_WRITTEN + map.shown(constant) + "'s rest is written in a way this edit cannot keep: give hours,"
+                    + " or change it in the Java.";
+        }
+        Duration rests = hours == null ? kept.orElse(null) : hours <= 0 ? null : Duration.ofHours(hours);
         return said(editSetup(services, constant, x -> SetupExprs.ends(x, refusal, rests)),
-                "A run that reaches " + graph.shown(constant) + " ends" + (rests == null ? ""
+                "A run that reaches " + map.shown(constant) + " ends" + (rests == null ? ""
                         : " and rests its account " + RestTime.words(rests)) + ": " + refusal.displayName());
     }
 
@@ -568,24 +580,23 @@ public final class ScreenEdits {
      * the ready screen: it opens over any screen.
      */
     public static String setSetup(StudioServices services, String constant, MapEdits.SetupRole as) {
-        ScreenGraph graph = ScreenBook.read(services);
-        MapScreen screen = graph.screens().get(constant);
+        MapShape map = ScreenMapRead.written(services);
+        ScreenShape screen = map.screen(constant).orElse(null);
         if (screen == null) return NOT_WRITTEN + "no screen " + constant + " in the map.";
-        String shown = graph.shown(constant);
+        String shown = map.shown(constant);
         return switch (as == null ? MapEdits.SetupRole.NEITHER : as) {
             case NEITHER -> said(editSetup(services, constant, x -> SetupExprs.setupRole(x, false, false)),
                     shown + " plays no part in the game's setup now.");
             case SETUP_ONLY -> said(editSetup(services, constant, x -> SetupExprs.setupRole(x, false, true)),
                     "A run that reaches " + shown + " says the game's setup must be done again.");
             case READY -> {
-                if (screen.isPopup()) {
+                if (screen.popup()) {
                     yield NOT_WRITTEN + shown + " is a popup, opened over any screen: the game is ready on a screen "
                             + "of the tree.";
                 }
                 // Every other ready mark goes, popups' and hand-written seconds' too: one ready screen per map.
-                List<String> was = graph.screens().entrySet().stream()
-                        .filter(e -> e.getValue().setup().isReady() && !e.getKey().equals(constant))
-                        .map(Map.Entry::getKey).toList();
+                List<String> was = map.screens().values().stream()
+                        .filter(s -> s.ready() && !s.constant().equals(constant)).map(ScreenShape::constant).toList();
                 Optional<String> failed = ScreenBook.step(services, "Make " + shown + " the ready screen", () -> {
                     for (String other : was) {
                         Optional<String> refused = editSetup(services, other, SetupExprs::notReady);
@@ -594,7 +605,7 @@ public final class ScreenEdits {
                     return editSetup(services, constant, x -> SetupExprs.setupRole(x, true, false));
                 });
                 yield said(failed, "The game's setup ends on " + shown + " now" + (was.isEmpty() ? "."
-                        : "; " + String.join(", ", was.stream().map(graph::shown).toList())
+                        : "; " + String.join(", ", was.stream().map(map::shown).toList())
                         + (was.size() == 1 ? " is" : " are") + " no ready screen any more."));
             }
         };
@@ -606,26 +617,29 @@ public final class ScreenEdits {
      * screen, and a screen no button of another opens.
      */
     public static String setTab(StudioServices services, String constant, boolean tab) {
-        ScreenGraph graph = ScreenBook.read(services);
-        MapScreen screen = graph.screens().get(constant);
+        MapRules rules = ScreenMapRead.writtenRules(services);
+        MapShape map = rules.map();
+        ScreenShape screen = map.screen(constant).orElse(null);
         if (screen == null) return NOT_WRITTEN + "no screen " + constant + " in the map.";
         if (!tab) return said(editSetup(services, constant, x -> SetupExprs.tab(x, false)),
                 "Told by its own markers now.");
-        if (screen.isPopup() || screen.isStart()) {
-            return NOT_WRITTEN + graph.shown(constant) + " is " + (screen.isPopup() ? "a popup" : "the start screen")
+        if (screen.popup() || screen.start()) {
+            return NOT_WRITTEN + map.shown(constant) + " is " + (screen.popup() ? "a popup" : "the start screen")
                     + ": a tab is opened by its tab button, on the screen it is in.";
         }
-        Optional<String> in = graph.parent(constant).filter(c -> !graph.followsOnItsOwn(constant));
-        Optional<Input> button = graph.nameOf(screen.fromInput()).flatMap(graph::input)
-                .filter(Button.class::isInstance);
+        Optional<String> in = rules.parent(constant).filter(c -> !rules.followsOnItsOwn(constant));
+        Optional<WayIn> way = screen.from().filter(w -> w.via().isPresent());
+        Optional<Expr<Button>> button = way.flatMap(w -> rules.onScreen(w).flatMap(on -> rules.keyOn(on,
+                        w.via().get()).flatMap(key -> rules.part(on, key))))
+                .filter(part -> part.is(Button.class)).map(part -> part.as(Button.class));
         if (in.isEmpty() || button.isEmpty()) {
             return NOT_WRITTEN + "a tab is opened by its tab button, and no button of another screen opens "
-                    + graph.shown(constant) + ": give it a way in first.";
+                    + map.shown(constant) + ": give it a way in first.";
         }
-        boolean picked = ((Button) button.get()).looks().stream().anyMatch(l -> l.state() == State.SELECTED);
+        boolean picked = !PartLooks.selected(button.get()).isEmpty();
         return said(editSetup(services, constant, x -> SetupExprs.tab(x, true)), "A tab of "
-                + graph.shown(in.get()) + " now" + (picked ? "." : "; its button has no Selected look yet, so nothing "
-                + "tells it: add one to " + graph.nameOf(screen.fromInput()).orElseThrow().field() + "."));
+                + map.shown(in.get()) + " now" + (picked ? "." : "; its button has no Selected look yet, so nothing "
+                + "tells it: add one to " + way.get().via().get().part().field() + "."));
     }
 
     /**
@@ -636,36 +650,37 @@ public final class ScreenEdits {
      * step of Studio's undo: the map has one.
      */
     public static String setStart(StudioServices services, String constant, boolean start) {
-        ScreenGraph graph = ScreenBook.read(services);
-        MapScreen screen = graph.screens().get(constant);
+        MapRules rules = ScreenMapRead.writtenRules(services);
+        MapShape map = rules.map();
+        ScreenShape screen = map.screen(constant).orElse(null);
         if (screen == null) return NOT_WRITTEN + "no screen " + constant + " in the map.";
         if (!start) return said(editSetup(services, constant, x -> SetupExprs.start(x, false)),
                 "No longer the start screen.");
-        if (screen.isPopup()) {
-            return NOT_WRITTEN + graph.shown(constant) + " is a popup, opened over any screen: make it a screen of "
+        if (screen.popup()) {
+            return NOT_WRITTEN + map.shown(constant) + " is a popup, opened over any screen: make it a screen of "
                     + "the tree first.";
         }
-        if (screen.isPanel()) {
-            return NOT_WRITTEN + graph.shown(constant) + " is a panel, shown inside another screen: make it a screen "
+        if (screen.panel()) {
+            return NOT_WRITTEN + map.shown(constant) + " is a panel, shown inside another screen: make it a screen "
                     + "of its own first.";
         }
-        List<String> waysOff = screen.ways().stream().map(way -> wayText(graph, way)).toList();
-        Optional<String> was = graph.start().filter(c -> !c.equals(constant));
-        Optional<String> failed = ScreenBook.step(services, "Make " + graph.shown(constant) + " the start screen",
+        List<String> waysOff = screen.ways().stream().map(way -> wayText(rules, way)).toList();
+        Optional<String> was = rules.start().filter(c -> !c.equals(constant));
+        Optional<String> failed = ScreenBook.step(services, "Make " + map.shown(constant) + " the start screen",
                 () -> was.flatMap(c -> editSetup(services, c, x -> SetupExprs.start(x, false)))
                         .or(() -> editSetup(services, constant, x -> SetupExprs.start(x, true))));
-        return said(failed, "The game opens on " + graph.shown(constant) + " now"
+        return said(failed, "The game opens on " + map.shown(constant) + " now"
                 + (waysOff.isEmpty() ? "" : "; its way" + (waysOff.size() == 1 ? "" : "s") + " in "
                         + String.join(", ", waysOff) + (waysOff.size() == 1 ? " is" : " are") + " off the map")
-                + was.map(c -> "; " + graph.shown(c) + " is no start screen any more.").orElse(".")
+                + was.map(c -> "; " + map.shown(c) + " is no start screen any more.").orElse(".")
                 + " Give the screen after it a way on its own.");
     }
 
     /** A way in as a sentence says it: from Home by gem, or from Loading on its own. */
-    private static String wayText(ScreenGraph graph, Way way) {
-        String from = graph.onScreen(way).map(graph::shown).orElse("another screen");
-        return "from " + from + (way.isOnItsOwn() ? " on its own"
-                : graph.nameOf(way.via()).map(n -> " by " + n.field()).orElse(""));
+    private static String wayText(MapRules rules, WayIn way) {
+        String from = rules.onScreen(way).map(rules.map()::shown).orElse("another screen");
+        return "from " + from + (way.onItsOwn() ? " on its own"
+                : way.via().map(at -> " by " + at.part().field()).orElse(""));
     }
 
     /**
@@ -673,23 +688,24 @@ public final class ScreenEdits {
      * a screen of its own again. Refused for a popup, a start screen, and a screen no input of another opens.
      */
     public static String setPanel(StudioServices services, String constant, boolean panel) {
-        ScreenGraph graph = ScreenBook.read(services);
-        MapScreen screen = graph.screens().get(constant);
+        MapRules rules = ScreenMapRead.writtenRules(services);
+        MapShape map = rules.map();
+        ScreenShape screen = map.screen(constant).orElse(null);
         if (screen == null) return NOT_WRITTEN + "no screen " + constant + " in the map.";
         if (!panel) return said(editSetup(services, constant, x -> SetupExprs.panelOf(x, null, null)),
                 "A screen of its own now.");
-        if (screen.isPopup() || screen.isStart()) {
-            return NOT_WRITTEN + graph.shown(constant) + " is " + (screen.isPopup() ? "a popup, opened over any screen"
+        if (screen.popup() || screen.start()) {
+            return NOT_WRITTEN + map.shown(constant) + " is " + (screen.popup() ? "a popup, opened over any screen"
                     : "the start screen, in no other") + ": a panel is opened by an input of the screen it is in.";
         }
-        Optional<String> parent = graph.parent(constant).filter(c -> !graph.followsOnItsOwn(constant));
+        Optional<String> parent = rules.parent(constant).filter(c -> !rules.followsOnItsOwn(constant));
         if (parent.isEmpty()) {
             return NOT_WRITTEN + "a panel is opened by an input of the screen it is in, and no input opens "
-                    + graph.shown(constant) + ": give it a way in first.";
+                    + map.shown(constant) + ": give it a way in first.";
         }
         Screen of = BotConstants.screen(parent.get());
         return said(editSetup(services, constant, x -> SetupExprs.panelOf(x, of, SdkExprs.screen(services, of))),
-                "A panel of " + graph.shown(parent.get()) + " now.");
+                "A panel of " + map.shown(parent.get()) + " now.");
     }
 
     /**
@@ -707,13 +723,13 @@ public final class ScreenEdits {
     /** Adds the screen the game opens on, called {@code name}: a start screen with no way in, owing its marker. */
     public static String newStartScreen(StudioServices services, String name) {
         if (name == null || !MapTools.isName(name.strip())) return NOT_WRITTEN + "name it in plain words, on one line.";
-        ScreenGraph graph = ScreenBook.read(services);
-        if (ScreenBook.find(graph, name.strip()).isPresent()) {
+        MapRules rules = ScreenMapRead.writtenRules(services);
+        if (rules.map().named(name.strip()).isPresent()) {
             return NOT_WRITTEN + "the map has " + name.strip() + " already.";
         }
-        Optional<String> was = graph.start();
-        if (was.isPresent()) return NOT_WRITTEN + "the game opens on " + graph.shown(was.get()) + " already.";
-        String constant = ScreenBook.constantFor(graph, name.strip());
+        Optional<String> was = rules.start();
+        if (was.isPresent()) return NOT_WRITTEN + "the game opens on " + rules.map().shown(was.get()) + " already.";
+        String constant = ScreenBook.constantFor(rules.map(), name.strip());
         return said(ScreenBook.add(services, constant, MapScreen.of(Setup.named(name.strip()).start())),
                 "Added " + name.strip() + " as Screens." + constant + ", the screen the game opens on: it owes its "
                         + "marker.");
@@ -724,23 +740,25 @@ public final class ScreenEdits {
      * Its way in, when it has none, else one more.
      */
     public static String addWayOnItsOwn(StudioServices services, String to, String after) {
-        ScreenGraph graph = ScreenBook.read(services);
-        MapScreen target = graph.screens().get(to);
-        MapScreen before = graph.screens().get(after);
+        MapRules rules = ScreenMapRead.writtenRules(services);
+        MapShape map = rules.map();
+        ScreenShape target = map.screen(to).orElse(null);
+        ScreenShape before = map.screen(after).orElse(null);
         if (target == null || before == null) {
             return NOT_WRITTEN + "no screen " + (target == null ? to : after) + " in the map.";
         }
         if (to.equals(after)) return NOT_WRITTEN + "a screen does not follow itself.";
-        if (target.isPopup() || before.isPopup()) {
-            return NOT_WRITTEN + graph.shown(target.isPopup() ? to : after) + " is a popup, opened by the game "
+        if (target.popup() || before.popup()) {
+            return NOT_WRITTEN + map.shown(target.popup() ? to : after) + " is a popup, opened by the game "
                     + "itself: it is followed by no screen of the tree.";
         }
-        if (target.isStart()) return NOT_WRITTEN + graph.shown(to) + " is the start screen: nothing leads into it.";
-        if (graph.dependsOn(after).contains(to)) {
-            return NOT_WRITTEN + graph.shown(after) + " is reached through " + graph.shown(to) + ".";
+        if (target.start()) return NOT_WRITTEN + map.shown(to) + " is the start screen: nothing leads into it.";
+        if (rules.dependsOn(after).contains(to)) {
+            return NOT_WRITTEN + map.shown(after) + " is reached through " + map.shown(to) + ".";
         }
-        if (target.ways().stream().anyMatch(way -> wayFrom(graph, way, after, (String) null))) {
-            return NOT_WRITTEN + graph.shown(to) + " follows " + graph.shown(after) + " on its own already.";
+        if (target.ways().stream().anyMatch(way -> way.onItsOwn()
+                && rules.onScreen(way).filter(after::equals).isPresent())) {
+            return NOT_WRITTEN + map.shown(to) + " follows " + map.shown(after) + " on its own already.";
         }
         Way way = Way.onItsOwn(BotConstants.screen(after));
         return said(editSetup(services, to, x -> SetupExprs.ways(services, x, s -> {
@@ -749,7 +767,7 @@ public final class ScreenEdits {
                     also.add(way);
                     return s.alsoFrom(also);
                 })),
-                graph.shown(to) + " follows " + graph.shown(after) + " on its own.");
+                map.shown(to) + " follows " + map.shown(after) + " on its own.");
     }
 
     /** Puts {@code notes} on {@code constant}, over what it had; blank removes them. */
@@ -767,23 +785,24 @@ public final class ScreenEdits {
 
     /** Deletes {@code constant} and its shot; refused while another screen is reached through one of its inputs. */
     public static String delete(StudioServices services, String constant) {
-        ScreenGraph graph = ScreenBook.read(services);
-        List<String> after = graph.screens().keySet().stream()
-                .filter(c -> !c.equals(constant) && (graph.opensFrom(c).contains(constant)
-                        || graph.panelOf(c).filter(constant::equals).isPresent())).map(graph::shown).toList();
+        MapRules rules = ScreenMapRead.writtenRules(services);
+        MapShape map = rules.map();
+        List<String> after = map.screens().keySet().stream()
+                .filter(c -> !c.equals(constant) && (rules.opensFrom(c).contains(constant)
+                        || rules.panelOf(c).filter(constant::equals).isPresent())).map(map::shown).toList();
         if (!after.isEmpty()) {
             return NOT_WRITTEN + String.join(", ", after) + " is reached from it or a panel of it: delete those "
                     + "first.";
         }
-        List<String> landing = graph.screens().keySet().stream()
-                .filter(c -> graph.backLandsOn(c).filter(constant::equals).isPresent()).map(graph::shown).toList();
+        List<String> landing = map.screens().keySet().stream()
+                .filter(c -> rules.backLandsOn(c).filter(constant::equals).isPresent()).map(map::shown).toList();
         if (!landing.isEmpty()) {
             return NOT_WRITTEN + String.join(", ", landing) + "'s way back lands on it: back_to elsewhere first.";
         }
-        Optional<String> failed = ScreenBook.step(services, "Delete " + graph.shown(constant),
+        Optional<String> failed = ScreenBook.step(services, "Delete " + map.shown(constant),
                 () -> ScreenBook.remove(services, constant));
-        if (failed.isEmpty()) ScreenShots.remove(services.resourcesDir(), graph.screens().get(constant));
-        return said(failed, "Deleted " + graph.shown(constant) + ".");
+        if (failed.isEmpty()) ScreenShots.remove(services.resourcesDir(), map.screen(constant).orElse(null));
+        return said(failed, "Deleted " + map.shown(constant) + ".");
     }
 
     /**
@@ -825,21 +844,21 @@ public final class ScreenEdits {
      * be published (2026-12-15). Its markers and inputs stay; a walk that reaches it takes a new one.
      */
     public static String dropShot(StudioServices services, String constant) {
-        ScreenGraph graph = ScreenBook.read(services);
-        MapScreen screen = graph.screens().get(constant);
-        if (screen == null || screen.setup().shot() == null) return NOT_WRITTEN + "it has no shot of its own.";
-        Optional<Path> file = ScreenShots.file(services.resourcesDir(), screen);
+        MapShape map = ScreenMapRead.written(services);
+        Optional<String> shot = map.screen(constant).flatMap(ScreenShape::shot);
+        if (shot.isEmpty()) return NOT_WRITTEN + "it has no shot of its own.";
+        Optional<Path> file = Optional.ofNullable(services.resourcesDir()).map(dir -> dir.resolve(shot.get()));
         Optional<String> failed = editSetup(services, constant,
                 x -> SetupExprs.value(x, Setup::shot, s -> s.shot(null), (Expr<String>) null));
         if (failed.isEmpty() && file.isPresent()) {
             try {
                 Files.deleteIfExists(file.get());
             } catch (IOException kept) {
-                return graph.shown(constant) + " has no shot now, but its file " + screen.setup().shot()
+                return map.shown(constant) + " has no shot now, but its file " + shot.get()
                         + " could not be deleted: " + kept.getMessage();
             }
         }
-        return said(failed, graph.shown(constant) + " has no shot now: the next one is taken when the game shows it.");
+        return said(failed, map.shown(constant) + " has no shot now: the next one is taken when the game shows it.");
     }
 
     /** place_pictures: pictures the bot has, put on {@code screen} as inputs, its marker or its way back. */
@@ -883,20 +902,20 @@ public final class ScreenEdits {
      */
     public static String newScreenAfter(StudioServices services, String after, String name) {
         if (name == null || !MapTools.isName(name.strip())) return NOT_WRITTEN + "name it in plain words, on one line.";
-        ScreenGraph graph = ScreenBook.read(services);
-        if (ScreenBook.find(graph, name.strip()).isPresent()) {
+        MapShape map = ScreenMapRead.written(services);
+        if (map.named(name.strip()).isPresent()) {
             return NOT_WRITTEN + "the map has " + name.strip() + " already.";
         }
-        MapScreen before = graph.screens().get(after);
+        ScreenShape before = map.screen(after).orElse(null);
         if (before == null) return NOT_WRITTEN + "no screen " + after + " in the map.";
-        if (before.isPopup()) {
-            return NOT_WRITTEN + graph.shown(after) + " is a popup, opened by the game itself: it is followed by no "
+        if (before.popup()) {
+            return NOT_WRITTEN + map.shown(after) + " is a popup, opened by the game itself: it is followed by no "
                     + "screen of the tree.";
         }
-        String constant = ScreenBook.constantFor(graph, name.strip());
+        String constant = ScreenBook.constantFor(map, name.strip());
         MapScreen made = MapScreen.of(Setup.named(name.strip()).after(BotConstants.screen(after)));
         return said(ScreenBook.add(services, constant, made), "Added " + name.strip() + " as Screens." + constant
-                + ", shown by itself after " + graph.shown(after) + ": it owes its marker.");
+                + ", shown by itself after " + map.shown(after) + ": it owes its marker.");
     }
 
     /**

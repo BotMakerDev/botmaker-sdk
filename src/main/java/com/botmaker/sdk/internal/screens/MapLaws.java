@@ -603,9 +603,9 @@ public final class MapLaws<P, W> {
         return graph().followers(constant, most);
     }
 
-    /** The screens {@code constant}'s ways in are on, and theirs in turn, at most {@code most}. */
-    Set<String> dependsOn(String constant, int most) {
-        return graph().dependsOn(constant, most);
+    /** The screens {@code constant}'s ways in are on, and theirs in turn: every screen it is reached through. */
+    public Set<String> dependsOn(String constant) {
+        return graph().dependsOn(constant, ScreenGraph.DEEPEST * ScreenGraph.DEEPEST);
     }
 
     /**

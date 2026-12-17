@@ -521,7 +521,7 @@ public final class ScreenGraph {
 
     /** The screens {@code constant}'s ways in are on, and theirs in turn: every screen it is reached through. */
     public Set<String> dependsOn(String constant) {
-        return laws().dependsOn(constant, DEEPEST * DEEPEST);
+        return laws().dependsOn(constant);
     }
 
     /** The screens above {@code constant} in the tree: its parent, the parent's, and so on to the first screen. */

@@ -162,6 +162,15 @@ public record MapShape(Map<String, ScreenShape> screens, Map<String, GroupShape>
                     SetupExprs.TAB, SetupExprs.NOT_TAB, SetupExprs.PANEL_OF));
         }
 
+        /**
+         * Whether it is a panel of another screen: {@code panelOf(…)} with no {@code popup()} or {@code start()} after
+         * it, which a later {@code notPopup()} or {@code notStart()} makes a screen of the tree, never a panel again.
+         */
+        public boolean panel() {
+            return panelOf.isPresent() && kindIs(SetupExprs.PANEL_OF, List.of(SetupExprs.PANEL_OF, SetupExprs.POPUP,
+                    SetupExprs.START));
+        }
+
         private boolean kindIs(Ref kind, List<Ref> changes) {
             return setup.flatMap(s -> s.last(changes)).filter(kind::equals).isPresent();
         }
@@ -227,9 +236,12 @@ public record MapShape(Map<String, ScreenShape> screens, Map<String, GroupShape>
             return setup.map(s -> s.has(SetupExprs.FORCED_UPDATE)).orElse(false);
         }
 
-        /** Whether its setup calls {@code ready()}: the screen a freshly installed game is walked to. */
+        /**
+         * Whether its setup calls {@code ready()} with no {@code notReady()} after: the screen a freshly installed
+         * game is walked to.
+         */
         public boolean ready() {
-            return setup.map(s -> s.has(Setup::ready)).orElse(false);
+            return kindIs(SetupExprs.READY, List.of(SetupExprs.READY, SetupExprs.NOT_READY));
         }
 
         /**

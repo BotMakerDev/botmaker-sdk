@@ -19,6 +19,11 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- The screen edits — rename, popup, screen of the tree, end, setup role, tab, start, panel, a new start screen or
+  screen after another, a way on its own, delete and drop shot — check the bot's Java as written: a refusal names
+  why the Screens class will not read instead of evaluating it, and a screen whose kind is written by hand reads as
+  the Java says. Deleting a screen, or taking it off the map, removes the shots its Java names even when its map
+  would not evaluate.
 - `try_input`, `crop_pictures`, `not_a_screen` and `save_element` read the bot's Java as written where they look a
   screen up or answer from the map's structure: which screen a cut goes to, whether one may become a popup, which
   screen still owes its marker, what is left after a try and where Discovery goes next, and why a screen cannot be

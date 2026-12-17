@@ -9,6 +9,7 @@ import com.botmaker.plugin.api.value.Ref;
 import com.botmaker.sdk.api.geometry.Size;
 import com.botmaker.sdk.api.screens.ScreenVariant;
 import com.botmaker.sdk.api.screens.Setup;
+import com.botmaker.sdk.plugin.pictures.MapShape.ScreenShape;
 import com.botmaker.sdk.plugin.pictures.SdkExprs;
 import com.botmaker.sdk.plugin.pictures.SetupExprs;
 import com.botmaker.sdk.api.screens.Scrolling;
@@ -231,6 +232,19 @@ public final class ScreenShots {
             if (screen.setup().shot() != null) Files.deleteIfExists(resources.resolve(screen.setup().shot()));
             for (ScreenVariant variant : screen.variants()) {
                 if (variant.shot() != null) Files.deleteIfExists(resources.resolve(variant.shot()));
+            }
+        } catch (IOException ignored) {
+            // A stray shot is named by no screen: nothing reads it.
+        }
+    }
+
+    /** As {@link #remove(Path, MapScreen)}, the files named as {@code screen}'s Java writes them. */
+    static void remove(Path resources, ScreenShape screen) {
+        if (resources == null || screen == null) return;
+        try {
+            for (String shot : Stream.concat(screen.shot().stream(),
+                    screen.looks().stream().flatMap(look -> look.shot().stream())).toList()) {
+                Files.deleteIfExists(resources.resolve(shot));
             }
         } catch (IOException ignored) {
             // A stray shot is named by no screen: nothing reads it.

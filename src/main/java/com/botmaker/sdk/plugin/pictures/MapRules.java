@@ -217,6 +217,11 @@ public final class MapRules {
         return from;
     }
 
+    /** Every screen {@code constant} is reached through ({@link MapLaws#dependsOn}). */
+    public Set<String> dependsOn(String constant) {
+        return laws.dependsOn(constant);
+    }
+
     /** The screen {@code constant} was made known from ({@link MapLaws#parent}). */
     public Optional<String> parent(String constant) {
         return laws.parent(constant);

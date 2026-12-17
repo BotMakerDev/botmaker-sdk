@@ -1522,14 +1522,6 @@ final class MapTools {
                 return AgentReply.refused(String.join(", ", after.stream().map(map::shown).toList())
                         + " is reached from " + map.shown(constant) + ": it stays.");
             }
-            // Its shots are named by the screen as a run evaluates it, read before it goes; a map that will not
-            // evaluate leaves them, never the removal.
-            MapScreen shot;
-            try {
-                shot = FxCall.call(() -> ScreenBook.read(services)).screens().get(constant);
-            } catch (RuntimeException unevaluated) {
-                shot = null;
-            }
             // Its ways in noted first: one refused leaves the screen on the map, not gone with half its ways tried.
             Optional<String> failed = FxCall.call(() -> ScreenBook.step(services, "Take " + map.shown(constant)
                     + " off the map", () -> {
@@ -1541,7 +1533,7 @@ final class MapTools {
                 return ScreenBook.remove(services, constant);
             }));
             if (failed.isPresent()) return unwritten(failed.get());
-            if (shot != null) ScreenShots.remove(services.resourcesDir(), shot);
+            ScreenShots.remove(services.resourcesDir(), screen);
             return AgentReply.text(map.shown(constant) + " is off the map; " + String.join(", ", entrances.stream()
                     .map(in -> in.field() + " is noted in " + map.shown(in.screen())).toList())
                     + " as changing it in place.");

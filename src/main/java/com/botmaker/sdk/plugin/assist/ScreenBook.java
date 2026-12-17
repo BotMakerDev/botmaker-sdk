@@ -68,7 +68,12 @@ final class ScreenBook {
 
     /** As {@link #constantFor(ScreenGraph, String)}, the map's screens read as written. */
     static String constantFor(MapShape map, String name) {
-        return constantFor(map.screens().keySet(), name, null);
+        return constantFor(map, name, null);
+    }
+
+    /** As {@link #constantFor(MapShape, String)}, {@code own} counted free: the constant of the screen renamed. */
+    static String constantFor(MapShape map, String name, String own) {
+        return constantFor(map.screens().keySet(), name, own);
     }
 
     private static String constantFor(Set<String> taken, String name, String own) {

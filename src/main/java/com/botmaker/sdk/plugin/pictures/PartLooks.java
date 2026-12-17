@@ -139,7 +139,7 @@ public final class PartLooks {
      * The pictures {@code button} shows while it is selected: what tells the screen its tab opens. None for one of
      * words, which has no looks, or of an element, which is picked in the screen's tree.
      */
-    static List<ImageTemplate> selected(Expr<Button> button) {
+    public static List<ImageTemplate> selected(Expr<Button> button) {
         Finder by = finder(button).orElse(null);
         if (!(by instanceof Finder.Picture || by instanceof Finder.Beside)) return List.of();
         return written(button).stream().filter(look -> look.state() == State.SELECTED).map(Look::picture).toList();

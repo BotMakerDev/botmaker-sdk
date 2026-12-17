@@ -63,11 +63,27 @@ class MapRulesTest {
         assertEquals(Optional.of("HOME"), rules.panelOf("BAG"));
         assertEquals(Set.of("HOME"), rules.opensFrom("CHARACTER"), "a group's input, on the screen showing it");
         assertEquals(Set.of(), rules.opensFrom("OFFER"), "a popup opens on its own");
+        assertEquals(Set.of("HOME"), rules.dependsOn("MARKET"));
+        assertTrue(rules.map().screen("BAG").orElseThrow().panel());
+        assertFalse(rules.map().screen("OFFER").orElseThrow().panel());
         List<MapRules.Lead> leads = rules.leads("HOME", PartKey.own("event"));
         assertEquals(1, leads.size());
         assertEquals("EVENT", leads.getFirst().to());
         assertEquals(Optional.of("Bot::eventOn"), leads.getFirst().way().when().orElseThrow().label(),
                 "a condition kept as written, never asked");
+    }
+
+    @Test
+    void aScreensKindIsItsLastKindCall() {
+        Map<String, String> screens = new LinkedHashMap<>();
+        screens.put("HOME", "Setup.named(\"Home\").start()");
+        screens.put("BAG", "Setup.named(\"Bag\").panelOf(Screens.HOME).popup().notPopup()");
+        screens.put("PACK", "Setup.named(\"Pack\").panelOf(Screens.HOME).notPopup()");
+        screens.put("SHOP", "Setup.named(\"Shop\").ready().notReady()");
+        MapShape map = MapSeeds.shape(screens, Map.of());
+        assertFalse(map.screen("BAG").orElseThrow().panel(), "a popup made a screen of the tree again");
+        assertTrue(map.screen("PACK").orElseThrow().panel(), "notPopup on no popup changes nothing");
+        assertFalse(map.screen("SHOP").orElseThrow().ready());
     }
 
     @Test
@@ -151,7 +167,8 @@ class MapRulesTest {
         assertEquals(Optional.of("HOME"), graph.nextWork(Optional.empty()),
                 "the shallowest not done: Loading holds nothing to press");
         assertEquals(Optional.of("SHOP"), graph.nextToExplore(Optional.of("SHOP")),
-                "the nearest not done: Shop itself, not all cut");        assertEquals(Set.of("HOME"), graph.opensFrom("SHOP"));
+                "the nearest not done: Shop itself, not all cut");
+        assertEquals(Set.of("HOME"), graph.opensFrom("SHOP"));
         assertEquals("Next to explore: Home, the nearest screen not done from Shop, where the run is.",
                 graph.nextWorkSaid(Optional.of("SHOP")), "Shop's close is its way back: nothing left there; "
                         + "Home's gift is untried");
