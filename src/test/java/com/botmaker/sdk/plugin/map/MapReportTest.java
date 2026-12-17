@@ -17,17 +17,13 @@ import com.botmaker.sdk.api.screens.ShapeField;
 import com.botmaker.sdk.api.screens.Setup;
 import com.botmaker.sdk.api.screens.Tree;
 import com.botmaker.sdk.api.screens.Way;
-import com.botmaker.sdk.internal.screens.GroupFixtures;
-import com.botmaker.sdk.internal.screens.MapFixtures;
 import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
-import com.botmaker.sdk.internal.screens.ScreenMaps;
 import com.botmaker.sdk.plugin.MapSeeds;
 import com.botmaker.sdk.plugin.assist.MapAudit.Audit;
-import com.botmaker.sdk.plugin.pictures.MapRules;
 import com.botmaker.sdk.plugin.assist.MapAudit.Spot;
 import com.botmaker.sdk.plugin.assist.MapAudit.Where;
-import com.botmaker.sdk.plugin.types.ScreenTypes;
+import com.botmaker.sdk.plugin.pictures.MapRules;
 import org.junit.jupiter.api.Test;
 
 import java.util.LinkedHashMap;
@@ -52,8 +48,7 @@ class MapReportTest {
     /** A group is listed once with its parts and screens; each screen that has it says so, and its selected tab. */
     @Test
     void aGroupIsListedOnceAndEachScreenSaysItHasIt() {
-        ScreenGraph graph = ScreenMaps.read(GroupFixtures.Bar.class);
-        String text = MapReport.text(graph, Map.of(), id -> true,null);
+        String text = MapReport.text(bar(), Map.of(), id -> true, null);
 
         assertTrue(text.contains("\n  has Nav bar [NAV_BAR], selected home\n"), text);
         assertTrue(text.contains("\n      has Nav bar [NAV_BAR]\n"), "World selects no tab: " + text);
@@ -66,31 +61,47 @@ class MapReportTest {
     /** One screen's report lists the groups it has, whose parts its own lines leave out. */
     @Test
     void oneScreensReportListsItsGroups() {
-        ScreenGraph graph = ScreenMaps.read(GroupFixtures.Bar.class);
-        String text = MapReport.text(graph, Map.of(), id -> true,"WORLD");
+        String text = MapReport.text(bar(), Map.of(), id -> true, "WORLD");
 
         assertTrue(text.contains("\nNav bar [NAV_BAR] on Home, World, Character\n  - home"), text);
     }
 
-    /** Home opens Tavern, which opens Market; Reward is a popup closed by a button written inline. */
+    /** A nav bar on three screens, Home and Character each with its tab selected, and a popup off Home. */
+    private static MapRules bar() {
+        Map<String, String> screens = new LinkedHashMap<>();
+        screens.put("HOME", "Setup.named(\"Home\").has(List.of(Groups.NAV_BAR)).selected(Groups.NAV_BAR.home)");
+        screens.put("HOME.world", "Button.of(Pictures.WORLD)");
+        screens.put("HOME.gift", "Button.of(Pictures.GIFT)");
+        screens.put("WORLD", "Setup.named(\"World\").from(Screens.HOME.world).has(List.of(Groups.NAV_BAR))");
+        screens.put("WORLD.title", "Mark.of(Pictures.WORLD_TITLE)");
+        screens.put("CHARACTER", "Setup.named(\"Character\").from(Groups.NAV_BAR.character)"
+                + ".has(List.of(Groups.NAV_BAR)).selected(Groups.NAV_BAR.character)");
+        screens.put("GIFT", "Setup.named(\"Gift\").from(Screens.HOME.gift).popup().back(Screens.GIFT.ok)");
+        screens.put("GIFT.ok", "Button.of(Pictures.OK).marking()");
+        Map<String, String> groups = new LinkedHashMap<>();
+        groups.put("NAV_BAR", "GroupSetup.named(\"Nav bar\")");
+        groups.put("NAV_BAR.home", "Button.of(Pictures.NAV_HOME)"
+                + ".looks(List.of(Look.of(Pictures.NAV_HOME_SELECTED, State.SELECTED))).marking()");
+        groups.put("NAV_BAR.character", "Button.of(Pictures.NAV_CHARACTER)"
+                + ".looks(List.of(Look.of(Pictures.NAV_CHARACTER_SELECTED, State.SELECTED))).marking()");
+        groups.put("NAV_BAR.shop", "Button.of(Pictures.NAV_SHOP).marking()");
+        return MapRules.of(MapSeeds.shape(screens, groups), false);
+    }
+
     /**
      * An app's screen told by its tree: its element marker is said, and its element button's shot, kept beside
      * Elements, is no picture missing from Pictures (Sword x Staff's consent page, 2026-11-01).
      */
     @Test
     void anAppsElementsAreItsMarkerAndNoMissingPicture() {
-        Map<String, MapScreen> screens = new LinkedHashMap<>();
-        screens.put("CONSENT", screen(Setup.named("Consent").start(), Button.of(Element.byText(Words.of("Confirm"))
-                .shot("elements/confirm.png")).free())
-                .withMark("userAgreement", Mark.of(Element.byLabel(Words.of("User Agreement")))));
-        String text = MapReport.text(ScreenGraph.of(screens), Map.of(), id -> false, "CONSENT");
-        assertTrue(text.contains("marker element \"User Agreement\""), text);
-        assertTrue(text.contains(" · free"), "a verdict given is said on its row: " + text);
         Map<String, String> seeds = new LinkedHashMap<>();
         seeds.put("CONSENT", "Setup.named(\"Consent\").start()");
         seeds.put("CONSENT.confirm", "Button.of(Element.byText(Words.of(\"Confirm\")).shot(\"elements/confirm.png\"))"
                 + ".free()");
         seeds.put("CONSENT.userAgreement", "Mark.of(Element.byLabel(Words.of(\"User Agreement\")))");
+        String text = MapReport.text(rules(seeds), Map.of(), id -> false, "CONSENT");
+        assertTrue(text.contains("marker element \"User Agreement\""), text);
+        assertTrue(text.contains(" · free"), "a verdict given is said on its row: " + text);
         assertEquals(List.of(), MapReport.problems(rules(seeds), id -> false, id -> false, "CONSENT"));
     }
 
@@ -132,6 +143,7 @@ class MapReportTest {
         return screens;
     }
 
+    /** {@link #seeds()}'s map, the map shots are matched against. */
     private static ScreenGraph map() {
         return ScreenGraph.of(screens());
     }
@@ -141,7 +153,7 @@ class MapReportTest {
 
     @Test
     void theTreeIsIndentedUnderTheScreenThatOpensEach() {
-        String text = MapReport.text(map(), Map.of(), "TAVERN"::equals, null);
+        String text = MapReport.text(rules(seeds()), Map.of(), "TAVERN"::equals, null);
         assertTrue(text.startsWith("The map: 4 screens, 1 popup.\nNext to explore: Home, the shallowest screen not "
                 + "done.\nHome [HOME] "), text);
         assertTrue(text.contains("\n    Tavern [TAVERN] not all cut\n"
@@ -156,14 +168,14 @@ class MapReportTest {
 
     @Test
     void readMapNamesEachInputsStatus() {
-        Map<String, MapScreen> screens = screens();
-        screens.put("MARKET", screen(marks("market_title"), Setup.named("Market").from(ref("TAVERN", "market")),
-                click("gems").never("spends gems"), click("buy").failed("no reply"), click("sort")));
-        String text = MapReport.text(ScreenGraph.of(screens), Map.of(), id -> true, "MARKET");
+        Map<String, String> seeds = seeds();
+        seeds.put("MARKET.buy", "Button.of(Pictures.BUY).failed(\"no reply\")");
+        seeds.put("MARKET.sort", "Button.of(Pictures.SORT)");
+        String text = MapReport.text(rules(seeds), Map.of(), id -> true, "MARKET");
         assertTrue(text.contains("- gems [not_pressed]: "), text);
         assertTrue(text.contains("- buy [failed]: "), text);
         assertTrue(text.contains("- sort [untried]: "), text);
-        String tavern = MapReport.text(map(), Map.of(), id -> true, "TAVERN");
+        String tavern = MapReport.text(rules(seeds()), Map.of(), id -> true, "TAVERN");
         assertTrue(tavern.contains("- market [linked]: → Market\n") && tavern.contains("- play [stays]: tried\n")
                 && tavern.contains("- close [linked]: way back\n"), tavern);
     }
@@ -187,7 +199,7 @@ class MapReportTest {
         assertEquals("Next to explore: Home, the shallowest screen not done.", MapReport.next(rules, Optional.empty()));
         String market = MapReport.next(rules, Optional.of("MARKET"));
         assertEquals("Next to explore: Market, where the run is: it finishes a screen before it leaves it.", market);
-        String text = MapReport.text(map(), Map.of(), id -> true, List.of(), null, market);
+        String text = MapReport.text(rules, Map.of(), id -> true, List.of(), null, market);
         assertTrue(text.startsWith("The map: 4 screens, 1 popup.\nNext to explore: Market, where the run is"), text);
         assertEquals("Next to explore: Market, the nearest screen not done from Tavern, where the run is.",
                 MapReport.next(rules, Optional.of("TAVERN")),
@@ -243,26 +255,22 @@ class MapReportTest {
 
     @Test
     void looksAndTheMethodsSayingWhenAreRead() {
-        Map<String, MapScreen> screens = screens();
-        screens.put("HOME", with(screens.get("HOME"),
-                click("tavern").looks(List.of(Look.of(picture("tavern_badge"), MapFixtures.BADGE))),
-                click("event").when(ScreenTypes.condition("Firestone::eventOn"))));
-        screens.put("TAVERN", with(screens.get("TAVERN").setup(s -> s.fromWhen(
-                        ScreenTypes.condition("Firestone::tavernOpen")).variants(List.of(ScreenVariant
-                        .named("Halloween").markers(marks("pumpkin")).inputs(List.of(ref("TAVERN", "candy")))))),
-                click("candy")));
-        ScreenGraph graph = ScreenGraph.of(screens);
+        Map<String, String> seeds = seeds();
+        seeds.put("HOME.tavern", "Button.of(Pictures.TAVERN)"
+                + ".looks(List.of(Look.of(Pictures.TAVERN_BADGE, State.SELECTED)))");
+        seeds.put("HOME.event", "Button.of(Pictures.EVENT).occasional().when(Bot::eventOn)");
+        seeds.put("TAVERN", "Setup.named(\"Tavern\").from(Screens.HOME.tavern).fromWhen(Bot::tavernOpen)"
+                + ".back(Screens.TAVERN.close).variants(List.of(ScreenVariant.named(\"Halloween\")"
+                + ".markers(List.of(Pictures.PUMPKIN)).inputs(List.of(Screens.TAVERN.candy))))");
+        seeds.put("TAVERN.candy", "Button.of(Pictures.CANDY)");
 
-        String text = MapReport.text(graph, Map.of(), id -> true, null);
-        assertTrue(text.contains("- event [untried]: not seen yet (comes and goes) while Firestone::eventOn\n"), text);
-        assertTrue(text.contains("- tavern [linked]: → Tavern (while Firestone::tavernOpen); looks normal tavern → "
-                + "Tavern (while Firestone::tavernOpen), Presses.BADGE tavern_badge → Tavern (while Firestone::tavernOpen)\n"),
-                text);
-        assertTrue(text.contains("in from Home by tavern (while Firestone::tavernOpen)\n"), text);
+        String text = MapReport.text(rules(seeds), Map.of(), id -> true, null);
+        assertTrue(text.contains("- event [untried]: not seen yet (comes and goes) while Bot::eventOn\n"), text);
+        assertTrue(text.contains("- tavern [linked]: → Tavern (while Bot::tavernOpen); looks normal tavern → "
+                + "Tavern (while Bot::tavernOpen), selected tavern_badge → Tavern (while Bot::tavernOpen)\n"), text);
+        assertTrue(text.contains("in from Home by tavern (while Bot::tavernOpen)\n"), text);
         assertTrue(text.contains("look Halloween: marker pumpkin\n"), text);
         assertTrue(text.contains("- candy [untried]: untried [look Halloween]\n"), text);
-        Map<String, String> seeds = seeds();
-        seeds.put("HOME.event", "Button.of(Pictures.EVENT).occasional().when(Bot::eventOn)");
         assertTrue(MapReport.problems(rules(seeds), id -> true, id -> true, null).stream()
                         .noneMatch(p -> p.contains("comes and goes")),
                 "a method saying when it is there answers for what comes and goes");
@@ -271,25 +279,60 @@ class MapReportTest {
     /** A shaped readout is said as the JSON save_element takes, its elements by their clues. */
     @Test
     void aShapedReadoutIsSaidAsItsJson() {
-        Readout rows = Readout.element(Element.byId("title")).fields(new ShapeField(
-                ScreenTypes.component("Shapes.RecentApp::name"), Readout.element(Element.byId("title"))));
-        Map<String, MapScreen> screens = new LinkedHashMap<>();
-        screens.put("SETTINGS", screen(Setup.named("Settings").start())
-                .withMark("recentApps", Mark.of(Element.byLabel(Words.of("Recent apps"))))
-                .withReadout("recentAppRows", rows));
-        String text = MapReport.text(ScreenGraph.of(screens), Map.of(), id -> true, null);
+        Map<String, String> seeds = new LinkedHashMap<>();
+        seeds.put("SETTINGS", "Setup.named(\"Settings\").start()");
+        seeds.put("SETTINGS.recentApps", "Mark.of(Element.byLabel(Words.of(\"Recent apps\")))");
+        seeds.put("SETTINGS.recentAppRows", "Readout.element(Element.byId(\"title\")).fields(new ShapeField("
+                + "Shapes.RecentApp::name, Readout.element(Element.byId(\"title\"))))");
+        String text = MapReport.text(rules(seeds), Map.of(), id -> true, null);
         assertTrue(text.contains("  reads recentAppRows: rows {\"shape\":\"RecentApp\",\"each\":"), text);
         assertTrue(text.contains("\"fields\":{\"name\":"), text);
     }
 
+    /** What a setup says of a run, each read off its own call's value: who it waits on, what ends it, what it owes. */
+    @Test
+    void aSetupsRunWordsAreReadOffItsCalls() {
+        Map<String, String> seeds = seeds();
+        seeds.put("MARKET", "Setup.named(\"Market\").from(Screens.TAVERN.market).needsYou(NeedsYou.ELSEWHERE)"
+                + ".takes(Duration.ofSeconds(3)).refuses(Refusal.WRONG_PASSWORD).owes(List.of(\"its shot\"))"
+                + ".forcedUpdate()");
+        String text = MapReport.text(rules(seeds), Map.of(), id -> true, "MARKET");
+        assertTrue(text.contains("; shows within 3.0 s of its way in\n"), text);
+        assertTrue(text.contains("\n  needs you elsewhere: \"Answer the prompt the game sent you elsewhere, then the "
+                + "run goes on.\"\n"), text);
+        assertTrue(text.contains("\n  ends the run: Google refused the password: change it in BotMaker's Accounts "
+                + "window.\n"), text);
+        assertTrue(text.contains("\n  the game's forced update: ends the run"), text);
+        assertTrue(text.contains("\n  owes: its shot\n"), text);
+    }
+
+    /**
+     * A resend of a group's part names its field, a group back that names no part of the group is said unknown, and a
+     * spends written whole in {@code verdict(…)} names its fact.
+     */
+    @Test
+    void groupPartsAndWholeVerdictsAreNamedAsWritten() {
+        Map<String, String> screens = new LinkedHashMap<>();
+        screens.put("HOME", "Setup.named(\"Home\").has(List.of(Groups.NAV_BAR)).needsYou(NeedsYou.ELSEWHERE)"
+                + ".resends(Resend.of(Groups.NAV_BAR.shop, Duration.ofSeconds(30), 2))");
+        screens.put("HOME.gems", "Button.of(Pictures.GEMS).verdict(new Verdict.Spends(Progress::gems))");
+        screens.put("HOME.ok", "Button.of(Pictures.OK)");
+        Map<String, String> groups = new LinkedHashMap<>();
+        groups.put("NAV_BAR", "GroupSetup.named(\"Nav bar\").back(Screens.HOME.ok)");
+        groups.put("NAV_BAR.shop", "Button.of(Pictures.NAV_SHOP).marking()");
+        String text = MapReport.text(MapRules.of(MapSeeds.shape(screens, groups), false), Map.of(), id -> true, null);
+        assertTrue(text.contains("\n  resends shop after 30 s unanswered, at most 2 times\n"), text);
+        assertTrue(text.contains("Nav bar [NAV_BAR] on Home · back ?\n"), text);
+        assertTrue(text.contains(" · spends:Progress::gems"), text);
+    }
+
     @Test
     void theFirstScreensOtherWaysInAreSaidToo() {
-        Map<String, MapScreen> screens = screens();
-        screens.put("TAVERN", with(screens.get("TAVERN"), click("home_button")));
-        screens.put("HOME", screens.get("HOME").setup(s -> s.alsoFrom(List.of(Way.of(ref("TAVERN",
-                "home_button"))))));
-        String text = MapReport.text(ScreenGraph.of(screens), Map.of(), id -> true, "HOME");
-        assertTrue(text.contains("\n  also from Tavern by home_button\n"), text);
+        Map<String, String> seeds = seeds();
+        seeds.put("TAVERN.homeButton", "Button.of(Pictures.HOME_BUTTON)");
+        seeds.put("HOME", "Setup.named(\"Home\").alsoFrom(List.of(Way.of(Screens.TAVERN.homeButton)))");
+        String text = MapReport.text(rules(seeds), Map.of(), id -> true, "HOME");
+        assertTrue(text.contains("\n  also from Tavern by homeButton\n"), text);
     }
 
     @Test
@@ -307,7 +350,7 @@ class MapReportTest {
         Audit home = new Audit(List.of(
                 new Spot("home", true, false, true, Where.AT_PLACE, new Rect(10, 10, 40, 40), null),
                 new Spot("upgrade", false, true, false, Where.AT_PLACE, new Rect(300, 300, 40, 40), null)));
-        String text = MapReport.text(map(), Map.of(), id -> true,
+        String text = MapReport.text(rules(seeds()), Map.of(), id -> true,
                 MapReport.misfits(map(), Map.of("TAVERN", tavern, "MARKET", market, "HOME", home), null), null,
                 "");
         assertTrue(text.contains("- Home: its shot shows upgrade, which Home never shows: take the shot again while "
@@ -343,30 +386,23 @@ class MapReportTest {
 
     @Test
     void aTreesNodesAreListedByTheirLinesAndANodeNoOffsetPlacesIsSaid() {
-        Map<String, MapScreen> screens = screens();
-        Tree tree = Tree.of(List.of(Node.of(picture("damage")),
-                Node.of(picture("health")).after(List.of(picture("damage")))
-                        .beside(List.of(Beside.of(picture("damage"), 1.2, -0.6))),
-                Node.of(picture("speed")).after(List.of(picture("health"))))).dragged();
-        screens.put("RESEARCH", screen(marks("research"), Setup.named("Research").from(ref("HOME", "tavern")),
-                click("damage"), click("health").looks(List.of(Look.of(picture("health_max"), MapFixtures.MAXED))),
-                click("speed"), tree));
-        ScreenGraph graph = ScreenGraph.of(screens).withClose(click("close_x"));
-
-        String text = MapReport.text(graph, Map.of(), id -> true, "RESEARCH");
-        assertTrue(text.contains("  damage_tree nodes:\n"
-                + "    damage\n"
-                + "      health: from damage (1.2, -0.6); Blocks.MAXED health_max\n"
-                + "        speed\n"), text);
         Map<String, String> seeds = seeds();
         seeds.put("RESEARCH", "Setup.named(\"Research\").from(Screens.HOME.tavern)");
         seeds.put("RESEARCH.research", "Mark.of(Pictures.RESEARCH)");
         seeds.put("RESEARCH.damage", "Button.of(Pictures.DAMAGE)");
-        seeds.put("RESEARCH.health", "Button.of(Pictures.HEALTH)");
+        seeds.put("RESEARCH.health", "Button.of(Pictures.HEALTH)"
+                + ".looks(List.of(Look.of(Pictures.HEALTH_MAX, State.DISABLED)))");
         seeds.put("RESEARCH.speed", "Button.of(Pictures.SPEED)");
         seeds.put("RESEARCH.damageTree", "Tree.of(List.of(Node.of(Pictures.DAMAGE), Node.of(Pictures.HEALTH)"
                 + ".after(List.of(Pictures.DAMAGE)).beside(List.of(Beside.of(Pictures.DAMAGE, 1.2, -0.6))), "
                 + "Node.of(Pictures.SPEED).after(List.of(Pictures.HEALTH)))).dragged()");
+
+        String text = MapReport.text(MapRules.of(MapSeeds.shape(seeds, Map.of()), true), Map.of(), id -> true,
+                "RESEARCH");
+        assertTrue(text.contains("  damageTree nodes:\n"
+                + "    damage\n"
+                + "      health: from damage (1.2, -0.6); disabled health_max\n"
+                + "        speed\n"), text);
         assertEquals(List.of("Research: damage, health, speed have no verdict, so a run exploring alone "
                 + "will not press them: set_verdict free, spends:<fact> or never:<why>.",
                 "Research: damageTree's speed has no offsets joining it to damage, so a run cannot "

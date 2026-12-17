@@ -69,12 +69,19 @@ public final class SetupExprs {
     static final Ref.Of1<Setup, Setup> NOT_READY = Setup::notReady;
     static final Ref.Of1<Setup, Setup> SETUP_ONLY = Setup::setupOnly;
     static final Ref.Of1<Setup, Setup> NOT_SETUP_ONLY = Setup::notSetupOnly;
-    static final Ref.Of2<Setup, NeedsYou, Setup> NEEDS_YOU = Setup::needsYou;
-    static final Ref.Of2<Setup, String, Setup> SAYS = Setup::says;
-    static final Ref.Of2<Setup, Element, Setup> SHOWS = Setup::shows;
-    static final Ref.Of2<Setup, Resend, Setup> RESENDS = Setup::resends;
-    static final Ref.Of2<Setup, Refusal, Setup> REFUSES = Setup::refuses;
-    static final Ref.Of2<Setup, Duration, Setup> RESTS = Setup::rests;
+    public static final Ref.Of2<Setup, NeedsYou, Setup> NEEDS_YOU = Setup::needsYou;
+    public static final Ref.Of2<Setup, String, Setup> SAYS = Setup::says;
+    public static final Ref.Of2<Setup, Element, Setup> SHOWS = Setup::shows;
+    public static final Ref.Of2<Setup, Resend, Setup> RESENDS = Setup::resends;
+    static final Ref.Of3<Input, Duration, Integer, Resend> RESEND_OF = Resend::of;
+    public static final Ref.Of2<Setup, Refusal, Setup> REFUSES = Setup::refuses;
+    public static final Ref.Of2<Setup, Duration, Setup> RESTS = Setup::rests;
+    public static final Ref.Of2<Setup, List<String>, Setup> OWES = Setup::owes;
+    static final Ref.Of1<Setup, Setup> FORCED_UPDATE = Setup::forcedUpdate;
+    static final Ref.Of1<String, GroupSetup> GROUP_NAMED = GroupSetup::named;
+    static final Ref.Of2<GroupSetup, String, GroupSetup> GROUP_NOTES = GroupSetup::notes;
+    static final Ref.Of2<ScreenVariant, List<ImageTemplate>, ScreenVariant> LOOK_MARKERS = ScreenVariant::markers;
+    static final Ref.Of2<ScreenVariant, List<ImageTemplate>, ScreenVariant> LOOK_ABSENT = ScreenVariant::absent;
     public static final Ref.Of2<Setup, Duration, Setup> LOADS = Setup::loads;
     public static final Ref.Of2<Setup, Duration, Setup> TAKES = Setup::takes;
     public static final Ref.Of2<Setup, String, Setup> NOTES = Setup::notes;
@@ -97,7 +104,7 @@ public final class SetupExprs {
     static final Ref.Of2<Way, Pick, Way> WAY_PICK = Way::pick;
     static final Ref.Of2<Way, ButtonState, Way> WAY_LOOKS = Way::whenLooks;
     static final Ref.Of2<Way, BooleanSupplier, Way> WAY_WHEN = Way::when;
-    static final Ref.Of2<GroupSetup, Input, GroupSetup> GROUP_BACK = GroupSetup::back;
+    public static final Ref.Of2<GroupSetup, Input, GroupSetup> GROUP_BACK = GroupSetup::back;
 
     public static final Ref.Of2<ScreenVariant, BooleanSupplier, ScreenVariant> VARIANT_WHEN = ScreenVariant::when;
     public static final Ref.Of1<ScreenVariant, ScreenVariant> STANDALONE = ScreenVariant::standalone;

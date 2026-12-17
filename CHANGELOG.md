@@ -19,6 +19,11 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- `read_map`'s screen and group lines read the bot's Java as written: the tree of cards, each screen's marker, back,
+  ways in, groups, selected look, setup words (needs you, says, shows, resends, refuses, rests, takes, owes, forced
+  update), looks, rows and what a press costs, trees and notes, and each group's screens, back, parts and notes. A
+  screen with a part built by a method of the bot is listed like any other; only a part's own words (a mark's label,
+  an action's line, a readout's area) are still worked out from the part alone.
 - `read_map`'s checks of what the map cannot do read the bot's Java as written: a screen no way reaches, a way in
   through a way back, a trap, a popup with no way out, an input with no verdict or seen nowhere, a tree's node no
   offset places, a picture inline or with no file, two screens their markers cannot tell apart, an area's unused

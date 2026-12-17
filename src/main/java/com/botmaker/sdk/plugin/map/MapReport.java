@@ -8,32 +8,31 @@ import com.botmaker.plugin.api.assist.AgentContext;
 import com.botmaker.plugin.api.assist.AgentReply;
 import com.botmaker.plugin.api.assist.AssistantTool;
 import com.botmaker.plugin.api.assist.Describe;
+import com.botmaker.plugin.api.value.Expr;
+import com.botmaker.sdk.api.geometry.Size;
 import com.botmaker.sdk.api.screens.Beside;
 import com.botmaker.sdk.api.screens.Button;
-import com.botmaker.sdk.api.screens.Resend;
 import com.botmaker.sdk.api.screens.Caption;
 import com.botmaker.sdk.api.screens.Custom;
 import com.botmaker.sdk.api.screens.Element;
+import com.botmaker.sdk.api.screens.Finder;
 import com.botmaker.sdk.api.screens.Hotkey;
 import com.botmaker.sdk.api.screens.Input;
 import com.botmaker.sdk.api.screens.Look;
+import com.botmaker.sdk.api.screens.Mark;
+import com.botmaker.sdk.api.screens.NeedsYou;
 import com.botmaker.sdk.api.screens.Node;
-import com.botmaker.sdk.api.screens.ScreenVariant;
+import com.botmaker.sdk.api.screens.Readout;
 import com.botmaker.sdk.api.screens.Setup;
 import com.botmaker.sdk.api.screens.Tree;
-import com.botmaker.sdk.api.screens.Verdict;
-import com.botmaker.sdk.api.screens.Way;
-import com.botmaker.sdk.api.geometry.Size;
 import com.botmaker.sdk.api.vision.ImageTemplate;
-import com.botmaker.sdk.api.screens.Finder;
 import com.botmaker.sdk.internal.explore.Journal;
-import com.botmaker.sdk.internal.screens.InputAt;
 import com.botmaker.sdk.internal.screens.ElementMatch;
-import com.botmaker.sdk.internal.screens.RestTime;
-import com.botmaker.sdk.internal.screens.MapGroup;
-import com.botmaker.sdk.internal.screens.PartKey;
-import com.botmaker.sdk.internal.screens.MapScreen;
+import com.botmaker.sdk.internal.screens.InputAt;
+import com.botmaker.sdk.internal.screens.MapLaws;
 import com.botmaker.sdk.internal.screens.Markers;
+import com.botmaker.sdk.internal.screens.PartKey;
+import com.botmaker.sdk.internal.screens.RestTime;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
 import com.botmaker.sdk.plugin.assist.FxCall;
 import com.botmaker.sdk.plugin.assist.MapAudit;
@@ -46,21 +45,25 @@ import com.botmaker.sdk.plugin.assist.ScreenLive;
 import com.botmaker.sdk.plugin.assist.ScreenShots;
 import com.botmaker.sdk.plugin.assist.ServesProposal;
 import com.botmaker.sdk.plugin.assist.ShapeSaves;
-import com.botmaker.sdk.plugin.assist.Verdicts;
 import com.botmaker.sdk.plugin.map.ScreenCards.Card;
 import com.botmaker.sdk.plugin.map.ScreenCards.Row;
+import com.botmaker.sdk.plugin.pictures.ConditionWords;
 import com.botmaker.sdk.plugin.pictures.FrameCut;
 import com.botmaker.sdk.plugin.pictures.InputShape;
 import com.botmaker.sdk.plugin.pictures.MapRules;
 import com.botmaker.sdk.plugin.pictures.MapShape;
+import com.botmaker.sdk.plugin.pictures.MapShape.GroupShape;
+import com.botmaker.sdk.plugin.pictures.MapShape.ScreenLook;
 import com.botmaker.sdk.plugin.pictures.MapShape.ScreenShape;
+import com.botmaker.sdk.plugin.pictures.MapShape.WayIn;
 import com.botmaker.sdk.plugin.pictures.PartLooks;
 import com.botmaker.sdk.plugin.pictures.ScreenMapRead;
 import com.botmaker.sdk.plugin.pictures.ScreenSize;
+import com.botmaker.sdk.plugin.pictures.SdkExprs;
+import com.botmaker.sdk.plugin.pictures.SetupExprs;
 import com.botmaker.sdk.plugin.pictures.ShapeChecks;
 import com.botmaker.sdk.plugin.pictures.TemplateLibrary;
 import com.botmaker.sdk.plugin.pictures.TreeExprs;
-import com.botmaker.sdk.plugin.types.ScreenTypes;
 
 import java.awt.image.BufferedImage;
 import java.nio.file.Files;
@@ -68,6 +71,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -103,7 +107,7 @@ public final class MapReport {
 
     static AgentReply read(Ask ask, AgentContext context) {
         StudioServices services = context.services();
-        record Read(ScreenGraph graph, String only, Map<String, String> stages, List<String> checks,
+        record Read(ScreenGraph graph, MapRules rules, String only, Map<String, String> stages, List<String> checks,
                     List<String> plan, List<String> grouped, List<String> trees, List<String> picturesOnly,
                     List<String> proposed, String next) {}
         Optional<String> live = Journal.liveAt(services.projectDir());
@@ -128,7 +132,7 @@ public final class MapReport {
             // An app's tree survives a density change; its pictures do not. Any emulator gives a tree, a game's an
             // empty one, so the app is one whose map already finds something by an element.
             List<String> picturesOnly = usesTree(rules) ? MapAudit.picturesOnly(rules, one) : List.of();
-            return new Read(graph, one, ScreenDesk.stages(graph), checks, MapAudit.planWarnings(services, graph),
+            return new Read(graph, rules, one, ScreenDesk.stages(graph), checks, MapAudit.planWarnings(services, graph),
                     MapAudit.groupClashes(shape, one), MapAudit.treeFinders(shape, one), picturesOnly,
                     ServesProposal.open(services.projectDir(), shape, services.pluginValues()), next(rules, live));
         });
@@ -165,7 +169,7 @@ public final class MapReport {
         }
         // Kept for Studio's next start, which matches only the shots and pictures changed since.
         MapAudit.keep(resources);
-        String map = text(read.graph(), read.stages(), shot, problems, only, read.next());
+        String map = text(read.rules(), read.stages(), shot, problems, only, read.next());
         // The game's frame now, by the map's own finders: asked, never on every read.
         AgentReply said = AgentReply.text(Boolean.TRUE.equals(ask.live())
                 ? map + "\n" + String.join("\n", ScreenLive.of(context, read.graph(), only)) : map);
@@ -196,50 +200,50 @@ public final class MapReport {
      * The map in text: the tree from its first screen, then popups and screens off the tree, then what it cannot do,
      * none here. {@code only} narrows it to one screen; {@code shot} says whether a screen has its shot.
      */
-    static String text(ScreenGraph graph, Map<String, String> stages, Predicate<String> shot, String only) {
-        return text(graph, stages, shot, List.of(), only, graph.nextWorkSaid(Optional.empty()));
+    static String text(MapRules rules, Map<String, String> stages, Predicate<String> shot, String only) {
+        return text(rules, stages, shot, List.of(), only, rules.nextWorkSaid(Optional.empty()));
     }
 
     /**
      * {@link #text}, with {@code problems}, what the map cannot do ({@link #problems}, {@link #places}, {@link
      * #misfits}, the clashes), the whole map's naming {@code next}, the screen to explore next in words ({@link #next}).
+     * Read off the bot's Java as written ({@code rules}).
      */
-    static String text(ScreenGraph graph, Map<String, String> stages, Predicate<String> shot, List<String> problems,
+    static String text(MapRules rules, Map<String, String> stages, Predicate<String> shot, List<String> problems,
                        String only, String next) {
+        MapShape map = rules.map();
         StringBuilder out = new StringBuilder();
         Set<String> written = new LinkedHashSet<>();
         if (only != null) {
-            screen(out, graph, stages, shot, only, "");
+            screen(out, rules, stages, shot, only, "");
             // Its groups' parts, which its own lines leave out.
-            MapScreen asked = graph.screens().get(only);
-            for (String g : asked == null ? List.<String>of() : asked.groupConstants()) {
-                if (graph.groups().containsKey(g)) group(out, graph, g);
+            for (String g : map.screen(only).map(ScreenShape::groups).orElse(List.of())) {
+                if (map.groups().containsKey(g)) group(out, rules, g);
             }
         } else {
-            List<Card> cards = ScreenCards.cards(graph, stages);
+            List<Card> cards = ScreenCards.cards(rules, stages);
             long popups = cards.stream().filter(Card::popup).count();
             out.append("The map: ").append(cards.size()).append(" screens").append(popups > 0 ? ", " + popups
                     + " popup" + (popups > 1 ? "s" : "") : "").append(".\n");
             if (!next.isEmpty()) out.append(next).append('\n');
-            Optional<String> root = ScreenCards.root(graph);
-            root.ifPresent(r -> tree(out, graph, stages, shot, r, "", written));
-            List<String> popupList = graph.screens().keySet().stream()
-                    .filter(c -> graph.screens().get(c).isPopup()).toList();
+            rules.root().ifPresent(r -> tree(out, rules, stages, shot, r, "", written));
+            List<String> popupList = map.screens().values().stream().filter(ScreenShape::popup)
+                    .map(ScreenShape::constant).toList();
             if (!popupList.isEmpty()) {
                 out.append("\nPopups (opened by the game itself):\n");
                 for (String c : popupList) {
-                    screen(out, graph, stages, shot, c, "");
+                    screen(out, rules, stages, shot, c, "");
                     written.add(c);
                 }
             }
-            List<String> off = graph.screens().keySet().stream().filter(c -> !written.contains(c)).toList();
+            List<String> off = map.screens().keySet().stream().filter(c -> !written.contains(c)).toList();
             if (!off.isEmpty()) {
                 out.append("\nOff the tree (no screen opens them):\n");
-                for (String c : off) screen(out, graph, stages, shot, c, "");
+                for (String c : off) screen(out, rules, stages, shot, c, "");
             }
-            if (!graph.groups().isEmpty()) {
+            if (!map.groups().isEmpty()) {
                 out.append("\nGroups (what many screens show alike):\n");
-                for (String g : graph.groups().keySet()) group(out, graph, g);
+                for (String g : map.groups().keySet()) group(out, rules, g);
             }
         }
         out.append(problems.isEmpty() ? "\nNothing the map cannot do.\n" : "\nWhat the map cannot do:\n");
@@ -247,98 +251,101 @@ public final class MapReport {
         return out.toString().stripTrailing();
     }
 
-    private static void tree(StringBuilder out, ScreenGraph graph, Map<String, String> stages, Predicate<String> shot,
+    private static void tree(StringBuilder out, MapRules rules, Map<String, String> stages, Predicate<String> shot,
                              String constant, String indent, Set<String> written) {
         if (!written.add(constant)) return;
-        screen(out, graph, stages, shot, constant, indent);
-        for (String child : graph.children(constant)) tree(out, graph, stages, shot, child, indent + "    ", written);
+        screen(out, rules, stages, shot, constant, indent);
+        for (String child : rules.children(constant)) tree(out, rules, stages, shot, child, indent + "    ", written);
     }
 
     /** One screen: its card, its marker, way back and shot, how it is reached, then a line per input. */
-    private static void screen(StringBuilder out, ScreenGraph graph, Map<String, String> stages,
+    private static void screen(StringBuilder out, MapRules rules, Map<String, String> stages,
                                Predicate<String> shot, String constant, String indent) {
-        Card card = ScreenCards.card(graph, constant, stages.getOrDefault(constant, ""));
-        MapScreen screen = graph.screens().get(constant);
+        MapShape map = rules.map();
+        ScreenShape screen = map.screen(constant).orElseThrow();
+        Card card = ScreenCards.card(rules, constant, stages.getOrDefault(constant, ""));
+        // Its own inputs with a value here, for the words only a part's value says yet: each evaluated alone.
+        Map<String, Input> inputs = new LinkedHashMap<>();
+        screen.own().forEach((field, part) -> {
+            if (part.is(Input.class)) SdkExprs.value(part.as(Input.class)).ifPresent(input -> inputs.put(field, input));
+        });
         // The card's pills, in the card's words.
         out.append(indent).append(card.name()).append(" [").append(constant).append("] ")
                 .append(String.join(", ", ScreenCards.pills(card).stream().map(ScreenCards.Pill::text).toList()))
                 .append('\n');
         // What tells it: its setup's lists and its parts that mark, merged as a run reads them.
-        Markers told = graph.markers(constant);
+        Markers told = rules.markers(constant);
         out.append(indent).append("  ").append(markers(told))
                 .append(told.texts().isEmpty() ? "" : " · reads " + String.join(" + ",
                         told.texts().stream().map(Caption::said).toList()))
-                .append(" · back ").append(graph.backOf(constant).filter(b -> b.via() != null)
-                        .map(ScreenGraph.Edge::label).orElse("the default (the usual close button)"))
-                .append(graph.backLandsOn(constant).map(to -> " → " + graph.shown(to)).orElse(""))
+                .append(" · back ").append(back(rules, constant))
+                .append(rules.backLandsOn(constant).map(to -> " → " + map.shown(to)).orElse(""))
                 .append(" · shot ").append(shot.test(constant) ? "yes" : "none").append('\n');
         // The tree's way in, then every other: a first screen has no tree's way in and may have others.
         List<String> ins = new ArrayList<>();
-        if (screen.isStart()) ins.add("the game opens on it");
-        graph.panelOf(constant).filter(p -> !graph.parent(constant).equals(Optional.of(p))).ifPresent(p -> ins.add(
-                "a panel of " + graph.shown(p) + ", though its way in is not an input of it"));
-        graph.tabParent(constant).ifPresent(p -> ins.add("a tab of " + graph.shown(p) + ", told by its tab picked"
-                + (graph.markers(constant).size() > Markers.of(screen, null).size() ? ""
+        if (screen.start()) ins.add("the game opens on it");
+        rules.panelOf(constant).filter(p -> !rules.parent(constant).equals(Optional.of(p))).ifPresent(p -> ins.add(
+                "a panel of " + map.shown(p) + ", though its way in is not an input of it"));
+        rules.tabParent(constant).ifPresent(p -> ins.add("a tab of " + map.shown(p) + ", told by its tab picked"
+                + (ShapeChecks.tabTold(map, constant) ? ""
                 : ": its button has no Selected look yet, so nothing tells it")));
-        List<String> next = graph.results(constant);
+        List<String> next = rules.results(constant);
         if (!next.isEmpty()) {
-            ins.add(String.join(" or ", next.stream().map(graph::shown).toList()) + " follows it on its own, given "
-                    + graph.loadMs(constant) / 1000 + " s to show");
+            ins.add(String.join(" or ", next.stream().map(map::shown).toList()) + " follows it on its own, given "
+                    + rules.loadMs(constant) / 1000 + " s to show");
         }
-        if (screen.from() != null && (screen.from().via() != null || screen.from().isOnItsOwn())) {
-            ins.add("in " + wayIn(graph, constant, screen.from(), graph.parent(constant)));
-        }
-        screen.alsoFrom().forEach(way -> ins.add("also " + wayIn(graph, constant, way, graph.onScreen(way))));
-        graph.takes(constant).ifPresent(t -> ins.add("shows within " + t.toMillis() / 1000.0 + " s of its way in"));
+        Optional<WayIn> from = screen.from();
+        from.filter(way -> way.onItsOwn() || way.input().isPresent())
+                .ifPresent(way -> ins.add("in " + wayIn(map, way, rules.parent(constant))));
+        screen.ways().stream().skip(from.isPresent() ? 1 : 0)
+                .forEach(way -> ins.add("also " + wayIn(map, way, rules.onScreen(way))));
+        screen.said(SetupExprs.TAKES)
+                .ifPresent(t -> ins.add("shows within " + t.toMillis() / 1000.0 + " s of its way in"));
         if (!ins.isEmpty()) out.append(indent).append("  ").append(String.join("; ", ins)).append('\n');
-        List<String> has = screen.groupConstants().stream().filter(graph.groups()::containsKey).toList();
+        List<String> has = screen.groups().stream().filter(map.groups()::containsKey).toList();
         if (!has.isEmpty()) {
             out.append(indent).append("  has ").append(String.join(", ", has.stream()
-                            .map(g -> graph.groupShown(g) + " [" + g + "]").toList()))
-                    .append(Optional.ofNullable(screen.setup().selected()).flatMap(screen::keyOf)
-                            .map(key -> ", selected " + key.field()).orElse(""))
+                            .map(g -> map.groups().get(g).shown() + " [" + g + "]").toList()))
+                    .append(screen.selected().map(at -> ", selected " + at.part().field()).orElse(""))
                     .append('\n');
         }
-        Setup setup = screen.setup();
-        if (setup.needsYou() != null) {
-            out.append(indent).append("  needs you ").append(setup.needsYou().id()).append(": \"")
-                    .append(setup.waitWords()).append('"')
-                    .append(setup.shows() == null ? "" : ", showing " + ElementMatch.named(setup.shows())).append('\n');
+        Optional<NeedsYou> needsYou = screen.said(SetupExprs.NEEDS_YOU);
+        if (needsYou.isPresent()) {
+            out.append(indent).append("  needs you ").append(needsYou.get().id()).append(": \"")
+                    .append(screen.said(SetupExprs.SAYS)
+                            .orElseGet(() -> Setup.named(constant).needsYou(needsYou.get()).waitWords())).append('"')
+                    .append(screen.said(SetupExprs.SHOWS).map(shows -> ", showing " + ElementMatch.named(shows))
+                            .orElse("")).append('\n');
         }
-        if (setup.resends() != null) {
-            Resend resend = setup.resends();
-            out.append(indent).append("  resends ")
-                    .append(graph.nameOf(resend.input()).map(n -> n.field()).orElse(resend.input().label()))
-                    .append(" after ").append(resend.after().toSeconds()).append(" s unanswered, at most ")
-                    .append(resend.times()).append(resend.times() == 1 ? " time" : " times").append('\n');
-        }
-        if (setup.refuses() != null) {
-            out.append(indent).append("  ends the run").append(setup.rests() == null ? ""
-                    : " and rests its account " + RestTime.words(setup.rests()))
-                    .append(": ").append(setup.refuses().displayName()).append('\n');
-        }
-        if (setup.isForcedUpdate()) {
+        screen.said(SetupExprs.RESENDS).ifPresent(resend -> out.append(indent).append("  resends ")
+                .append(screen.resends().map(at -> at.part().field()).orElse(resend.input().label()))
+                .append(" after ").append(resend.after().toSeconds()).append(" s unanswered, at most ")
+                .append(resend.times()).append(resend.times() == 1 ? " time" : " times").append('\n'));
+        screen.said(SetupExprs.REFUSES).ifPresent(refusal -> out.append(indent).append("  ends the run")
+                .append(screen.said(SetupExprs.RESTS).map(rests -> " and rests its account " + RestTime.words(rests))
+                        .orElse(""))
+                .append(": ").append(refusal.displayName()).append('\n'));
+        if (screen.forcedUpdate()) {
             out.append(indent).append("  the game's forced update: ends the run, the game updated when it follows the"
                     + " latest\n");
         }
-        for (ScreenVariant look : screen.variants()) {
-            String when = ScreenTypes.sourceOf(look.when());
+        for (ScreenLook look : screen.looks()) {
+            String when = ConditionWords.of(look.when());
             out.append(indent).append("  look ").append(look.name()).append(": ")
                     .append(markers(look.markers(), look.absent()))
                     .append(when.isEmpty() ? "" : ", while " + when).append('\n');
         }
-        for (Row row : ScreenCards.rows(graph, constant)) {
+        for (Row row : ScreenCards.rows(rules, constant)) {
             // Its status for exploring, as the run and the window read it (linked, stays, not_pressed, failed, untried).
             out.append(indent).append("  - ").append(row.label()).append(" [")
-                    .append(graph.status(constant, row.field()).id()).append("]: ").append(row.result());
+                    .append(rules.status(constant, row.field()).id()).append("]: ").append(row.result());
             // Its verdict for a run exploring alone; a never is said in its result already, a read-only one needs none.
             // Free and spends said here; never is the row's own word, and none is listed in the problems.
-            Input input = graph.input(constant, row.key()).orElseThrow();
-            if (input.verdict() instanceof Verdict.Free || input.verdict() instanceof Verdict.Spends) {
-                out.append(" · ").append(Verdicts.said(input));
-            }
+            rules.part(constant, row.key()).flatMap(InputShape::pressWords)
+                    .ifPresent(words -> out.append(" · ").append(words));
             if (!row.kind().isEmpty()) out.append(" (").append(row.kind()).append(')');
             if (!row.traits().isEmpty()) out.append(" {").append(row.traits()).append('}');
+            Input input = inputs.get(row.field());
             if (input instanceof Button b && b.isBeside()) out.append(" ").append(b.label());
             if (input instanceof Button b && b.place() != null) out.append(" ").append(b.place().label());
             if (!row.look().isEmpty()) out.append(" [look ").append(row.look()).append(']');
@@ -350,60 +357,87 @@ public final class MapReport {
             out.append('\n');
         }
         // A shaped readout is said as the JSON save_element takes, its rows the user's and never a clue.
-        screen.readouts().forEach((field, readout) -> out.append(indent).append("  reads ").append(field).append(": ")
-                .append(readout.isShaped() ? "rows " + ShapeSaves.json(readout) : readout.label() + " in "
-                        + (readout.area() == null ? "nowhere" : readout.area().said())).append('\n'));
-        for (String line : ScreenDetail.lines(screen)) out.append(indent).append("  ").append(line).append('\n');
-        screen.trees().forEach((field, tree) -> nodes(out, indent + "  ", screen, field, tree));
-        for (String what : screen.owes()) out.append(indent).append("  owes: ").append(what).append('\n');
-        if (screen.notes() != null) {
-            // The bot's words, a stranger's in a gallery bot: said as data, as read_notes says them.
-            for (String line : screen.notes().strip().split("\n")) {
-                out.append(indent).append("  | ").append(line).append('\n');
-            }
+        screen.own().forEach((field, part) -> {
+            if (!part.is(Readout.class)) return;
+            SdkExprs.value(part.as(Readout.class)).ifPresent(readout -> out.append(indent).append("  reads ")
+                    .append(field).append(": ").append(readout.isShaped() ? "rows " + ShapeSaves.json(readout)
+                            : readout.label() + " in " + (readout.area() == null ? "nowhere" : readout.area().said()))
+                    .append('\n'));
+        });
+        for (String line : ScreenDetail.lines(screen.own(), inputs)) {
+            out.append(indent).append("  ").append(line).append('\n');
         }
+        screen.own().forEach((field, part) -> {
+            if (part.is(Tree.class)) TreeExprs.read(part).ifPresent(tree -> nodes(out, indent + "  ", inputs, field, tree));
+        });
+        for (String what : screen.said(SetupExprs.OWES).orElse(List.of())) {
+            out.append(indent).append("  owes: ").append(what).append('\n');
+        }
+        // The bot's words, a stranger's in a gallery bot: said as data, as read_notes says them.
+        screen.notes().ifPresent(notes -> {
+            for (String line : notes.strip().split("\n")) out.append(indent).append("  | ").append(line).append('\n');
+        });
+    }
+
+    /** The way back a walk takes from {@code constant}, by its input's field; the default when it names none. */
+    private static String back(MapRules rules, String constant) {
+        MapLaws.Edge<Expr<?>, WayIn> back = rules.laws().back(constant, null);
+        if (back.via().isEmpty()) return "the default (the usual close button)";
+        return back.input().map(PartKey::toString).orElseGet(() -> SdkExprs.value(back.via().get())
+                .filter(Input.class::isInstance).map(input -> ((Input) input).label()).orElse("?"));
     }
 
     /**
      * One group: its name, the screens that show it and its way back, then a line per part, each input with what it
      * does from the first of those screens.
      */
-    private static void group(StringBuilder out, ScreenGraph graph, String constant) {
-        MapGroup group = graph.groups().get(constant);
-        List<String> on = graph.screens().keySet().stream()
-                .filter(c -> graph.screens().get(c).groupConstants().contains(constant)).toList();
-        out.append(graph.groupShown(constant)).append(" [").append(constant).append("] on ")
-                .append(on.isEmpty() ? "no screen" : String.join(", ", on.stream().map(graph::shown).toList()))
-                .append(group.setup().back() == null ? "" : " · back " + on.stream().findFirst()
-                        .flatMap(c -> graph.screens().get(c).keyOf(group.setup().back()))
-                        .map(PartKey::field).orElse("?"))
+    private static void group(StringBuilder out, MapRules rules, String constant) {
+        MapShape map = rules.map();
+        GroupShape group = map.groups().get(constant);
+        List<String> on = map.showing(constant);
+        out.append(group.shown()).append(" [").append(constant).append("] on ")
+                .append(on.isEmpty() ? "no screen" : String.join(", ", on.stream().map(map::shown).toList()))
+                .append(group.back().map(field -> " · back " + field)
+                        .or(() -> group.setup().filter(s -> s.has(SetupExprs.GROUP_BACK)).map(s -> " · back ?"))
+                        .orElse(""))
                 .append('\n');
-        group.inputs().keySet().forEach(field -> {
+        group.parts().forEach((field, part) -> {
+            if (!part.is(Input.class)) return;
             PartKey.OfGroup key = PartKey.of(constant, field);
             // What it does from a screen where it is not the selected tab, which opens nothing there.
-            String result = on.stream().filter(c -> !graph.selects(c, key)).findFirst()
+            String result = on.stream().filter(c -> !rules.selects(c, key)).findFirst()
                     .or(() -> on.stream().findFirst()).map(c -> {
-                        List<String> to = graph.leads(c, key).stream().map(lead -> graph.shown(lead.to()))
+                        List<String> to = rules.leads(c, key).stream().map(lead -> map.shown(lead.to()))
                                 .distinct().toList();
-                        return !to.isEmpty() ? "→ " + String.join(" / ", to) : graph.isBack(c, key) ? "way back" : "";
+                        return !to.isEmpty() ? "→ " + String.join(" / ", to) : rules.isBack(c, key) ? "way back" : "";
                     }).orElse("");
             out.append("  - ").append(field).append(result.isEmpty() ? "" : ": " + result).append('\n');
         });
-        group.marks().forEach((field, mark) -> out.append("  - ").append(field).append(" (mark)\n"));
-        group.readouts().forEach((field, readout) -> out.append("  reads ").append(field).append(": ")
-                .append(readout.label()).append('\n'));
-        if (group.setup().notes() != null) {
-            for (String line : group.setup().notes().strip().split("\n")) out.append("  | ").append(line).append('\n');
-        }
+        group.parts().forEach((field, part) -> {
+            if (part.is(Mark.class)) out.append("  - ").append(field).append(" (mark)\n");
+        });
+        group.parts().forEach((field, part) -> {
+            if (!part.is(Readout.class)) return;
+            SdkExprs.value(part.as(Readout.class)).ifPresent(readout -> out.append("  reads ").append(field)
+                    .append(": ").append(readout.label()).append('\n'));
+        });
+        group.notes().ifPresent(notes -> {
+            for (String line : notes.strip().split("\n")) out.append("  | ").append(line).append('\n');
+        });
     }
 
     /**
      * A tree's nodes as a list indented by its unlock lines, each under its first parent: where it sits from the nodes
-     * it is placed by, its other parents, and its looks.
+     * it is placed by, its other parents, and its looks ({@code inputs}' buttons on its nodes).
      */
-    private static void nodes(StringBuilder out, String indent, MapScreen screen, String field, Tree tree) {
+    private static void nodes(StringBuilder out, String indent, Map<String, Input> inputs, String field, Tree tree) {
         out.append(indent).append(field).append(" nodes:\n");
-        Map<String, Button> buttons = screen.nodeButtons(tree);
+        Map<String, Button> buttons = new LinkedHashMap<>();
+        for (Input input : inputs.values()) {
+            if (input instanceof Button button && button.picture() != null && tree.has(button.picture())) {
+                buttons.putIfAbsent(button.picture().id(), button);
+            }
+        }
         Set<String> written = new HashSet<>();
         for (Node node : tree.nodes()) {
             if (node.picture() != null && node.after().stream().noneMatch(tree::has)) {
@@ -474,29 +508,32 @@ public final class MapReport {
      * A way into {@code constant}, after {@code from} that it leaves: a group's part leaves every screen showing the
      * group, which the group's own line lists, so it is named by its group rather than by one of them.
      */
-    private static String wayIn(ScreenGraph graph, String constant, Way way, Optional<String> from) {
-        Optional<PartKey.OfGroup> group = way.isOnItsOwn() ? Optional.empty() : graph.groupKey(way.via());
+    private static String wayIn(MapShape map, WayIn way, Optional<String> from) {
+        Optional<PartKey> group = way.via().filter(at -> at.screen().isEmpty()).map(InputAt::part)
+                .filter(part -> part.group().isPresent());
         if (group.isPresent()) {
-            return way(graph, way, graph.groupShown(group.get().constant()) + "'s " + group.get().field());
+            String g = group.get().group().orElseThrow();
+            return way(way, Optional.ofNullable(map.groups().get(g)).map(GroupShape::shown).orElse(g) + "'s "
+                    + group.get().field());
         }
-        return (way.isOnItsOwn() ? "after " : "from ") + from.map(graph::shown).orElse("?") + " " + way(graph, way);
+        return (way.onItsOwn() ? "after " : "from ") + from.map(map::shown).orElse("?") + " " + way(way);
     }
 
-    private static String way(ScreenGraph graph, Way way) {
-        return way(graph, way, graph.nameOf(way.via()).map(n -> n.field())
-                .orElse(way.via() == null ? "?" : way.via().label()));
+    private static String way(WayIn way) {
+        return way(way, way.via().map(at -> at.part().field()).orElseGet(() -> way.input()
+                .flatMap(SdkExprs::value).map(Input::label).orElse("?")));
     }
 
     /** {@code way}, pressing {@code via}, with what else it needs. */
-    private static String way(ScreenGraph graph, Way way, String via) {
-        if (way.isOnItsOwn()) {
-            String when = ScreenTypes.sourceOf(way.when());
+    private static String way(WayIn way, String via) {
+        if (way.onItsOwn()) {
+            String when = ConditionWords.of(way.when());
             return "on its own" + (when.isEmpty() ? "" : " (while " + when + ")");
         }
         List<String> needs = new ArrayList<>();
-        if (way.pick() != null) needs.add(way.pick().label());
-        if (way.state() != null) needs.add(way.state().id());
-        String when = ScreenTypes.sourceOf(way.when());
+        way.pick().ifPresent(pick -> needs.add(pick.label()));
+        way.looks().ifPresent(state -> needs.add(state.id()));
+        String when = ConditionWords.of(way.when());
         if (!when.isEmpty()) needs.add("while " + when);
         return "by " + via + (needs.isEmpty() ? "" : " (" + String.join(", ", needs) + ")");
     }

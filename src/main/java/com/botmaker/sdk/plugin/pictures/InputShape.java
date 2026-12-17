@@ -102,6 +102,19 @@ public record InputShape(Optional<String> never, boolean locked, boolean tried, 
         return said.filter(v -> !(v instanceof Verdict.None) || v == SPENDS);
     }
 
+    /**
+     * {@code input}'s verdict in a row's words when it lets a run press it: {@code free}, or {@code spends:} and its
+     * fact as written ({@code spends:Progress::gems}); empty for none and for never, which a row says otherwise.
+     */
+    public static Optional<String> pressWords(Expr<?> input) {
+        return verdict(input).flatMap(verdict -> verdict instanceof Verdict.Free ? Optional.of("free")
+                : verdict == SPENDS || verdict instanceof Verdict.Spends
+                ? Optional.of("spends:" + lastArg(input, InputExprs.SPENDS)
+                        .or(() -> lastArg(input, InputExprs.VERDICT).flatMap(v -> v.arg(InputExprs.SPENDS_MADE)))
+                        .flatMap(Expr::label).orElse("?"))
+                : Optional.empty());
+    }
+
     private static Optional<String> picture(Expr<?> input) {
         if (input.is(Button.class) || input.is(TextField.class)) {
             return PartLooks.finder(input).flatMap(PartLooks::usual).map(ImageTemplate::id);

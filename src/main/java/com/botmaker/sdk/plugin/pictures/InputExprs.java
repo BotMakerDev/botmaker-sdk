@@ -45,6 +45,8 @@ public final class InputExprs {
     static final Ref.Of1<Input, Input> INFO = Input::info;
     static final Ref.Of2<Input, String, Input> NEVER = Input::never;
     static final Ref.Of2<Input, Verdict, Input> VERDICT = Input::verdict;
+    /** {@code .verdict(new Verdict.Spends(fact))}, a spends written whole. */
+    static final Ref.Of1<Params.Of<?, ?>, Verdict.Spends> SPENDS_MADE = Verdict.Spends::new;
     static final Ref.Of1<Input, Input> FREE = Input::free;
     static final Ref.Of2<Input, Params.Of<Object, Object>, Input> SPENDS = Input::spends;
     static final Ref.Of1<Input, Input> OCCASIONAL = Input::occasional;

@@ -3,6 +3,7 @@
 
 package com.botmaker.sdk.plugin.map;
 
+import com.botmaker.plugin.api.value.Expr;
 import com.botmaker.sdk.api.plan.Goal;
 import com.botmaker.sdk.api.screens.Condition;
 import com.botmaker.sdk.api.screens.Do;
@@ -10,7 +11,7 @@ import com.botmaker.sdk.api.screens.Input;
 import com.botmaker.sdk.api.screens.Mark;
 import com.botmaker.sdk.api.screens.Retry;
 import com.botmaker.sdk.api.screens.TextField;
-import com.botmaker.sdk.internal.screens.MapScreen;
+import com.botmaker.sdk.plugin.pictures.SdkExprs;
 import com.botmaker.sdk.plugin.types.ScreenTypes;
 
 import java.time.Duration;
@@ -28,11 +29,21 @@ final class ScreenDetail {
 
     private ScreenDetail() {}
 
-    /** The marks, then the actions of {@code screen}, one line each, without indent. */
-    static List<String> lines(MapScreen screen) {
+    /**
+     * The marks, then the actions of a screen whose own fields are {@code own}, one line each, without indent: each
+     * part evaluated alone, its {@code inputs} ({@code own}'s inputs evaluated) naming what an action presses. A part
+     * with no value here says nothing.
+     */
+    static List<String> lines(Map<String, Expr<?>> own, Map<String, Input> inputs) {
         List<String> lines = new ArrayList<>();
-        screen.marks().forEach((field, mark) -> lines.add(mark(field, mark)));
-        screen.actions().forEach((field, action) -> lines.add(action(screen.inputs(), field, action)));
+        own.forEach((field, part) -> {
+            if (part.is(Mark.class)) SdkExprs.value(part.as(Mark.class)).ifPresent(m -> lines.add(mark(field, m)));
+        });
+        own.forEach((field, part) -> {
+            if (part.is(Do.class)) {
+                SdkExprs.value(part.as(Do.class)).ifPresent(action -> lines.add(action(inputs, field, action)));
+            }
+        });
         return lines;
     }
 

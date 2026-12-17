@@ -86,6 +86,8 @@ public final class MapShapes {
                 setup.flatMap(s -> s.arg(BACK_TO)).flatMap(screen -> screen(values, screen)),
                 setup.flatMap(s -> s.arg(PANEL_OF)).flatMap(screen -> screen(values, screen)),
                 setup.flatMap(s -> s.arg(SELECTED)).flatMap(tab -> input(values, tab)),
+                setup.flatMap(s -> s.arg(SetupExprs.RESENDS)).flatMap(resend -> resend.arg(SetupExprs.RESEND_OF))
+                        .flatMap(input -> input(values, input)),
                 setup.flatMap(s -> s.arg(VARIANTS)).map(Expr::elements).orElse(List.of()).stream()
                         .map(look -> look(values, look.as(ScreenVariant.class))).toList());
     }

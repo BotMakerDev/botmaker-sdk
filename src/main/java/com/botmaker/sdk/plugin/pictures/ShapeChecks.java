@@ -95,6 +95,18 @@ public final class ShapeChecks {
         return sets.markers();
     }
 
+    /**
+     * Whether tab {@code constant}'s own way-in button tells it, picked: found by an element, or with a Selected look;
+     * false for a screen that is no tab, or whose way in presses no button.
+     */
+    public static boolean tabTold(MapShape map, String constant) {
+        ScreenShape screen = map.screens().get(constant);
+        if (screen == null || screen.ways().isEmpty()) return false;
+        return buttonAt(map, screen.ways().getFirst().via())
+                .filter(tab -> PartLooks.finder(tab).orElse(null) instanceof Finder.Query
+                        || !PartLooks.selected(tab).isEmpty()).isPresent();
+    }
+
     /** The button {@code at} names in {@code map}, as written; empty for none, or a part that is no button. */
     private static Optional<Expr<Button>> buttonAt(MapShape map, Optional<InputAt> at) {
         return at.flatMap(map::part).filter(part -> part.is(Button.class)).map(part -> part.as(Button.class));

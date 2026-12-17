@@ -9,7 +9,9 @@ import com.botmaker.sdk.api.geometry.Point;
 import com.botmaker.sdk.api.screens.Button;
 import com.botmaker.sdk.api.screens.ButtonState;
 import com.botmaker.sdk.api.screens.GroupSetup;
+import com.botmaker.sdk.api.screens.Input;
 import com.botmaker.sdk.api.screens.Mark;
+import com.botmaker.sdk.api.screens.Pick;
 import com.botmaker.sdk.api.screens.Reached;
 import com.botmaker.sdk.api.screens.ScreenVariant;
 import com.botmaker.sdk.api.screens.Setup;
@@ -105,6 +107,16 @@ public record MapShape(Map<String, ScreenShape> screens, Map<String, GroupShape>
         public Optional<ButtonState> looks() {
             return written.arg(SetupExprs.WAY_LOOKS).flatMap(SdkExprs::value);
         }
+
+        /** The copy it presses, {@code .pick(Pick.of(…))}; empty for none. */
+        public Optional<Pick> pick() {
+            return written.arg(SetupExprs.WAY_PICK).flatMap(SdkExprs::value);
+        }
+
+        /** The input it presses as written, a field's or one built in place; empty for a way on its own. */
+        public Optional<Expr<Input>> input() {
+            return written.arg(SetupExprs.WAY_OF).map(input -> input.as(Input.class));
+        }
     }
 
     /**
@@ -120,11 +132,13 @@ public record MapShape(Map<String, ScreenShape> screens, Map<String, GroupShape>
      * @param panelOf  the screen it is a panel of; empty for a screen of its own
      * @param selected the tab of one of its groups that is selected on it, {@code .selected(NAV_BAR.home)}; empty for
      *                 none
+     * @param resends  the input {@code .resends(Resend.of(input, …))} presses again, its own or a group's; empty for none
      * @param looks    its looks, {@code .variants(List.of(ScreenVariant.named("Halloween")…))}, in order
      */
     public record ScreenShape(String constant, Optional<Expr<Setup>> setup, Map<PartKey, Expr<?>> parts,
                               List<String> groups, List<WayIn> ways, Optional<InputAt> back, Optional<String> backTo,
-                              Optional<String> panelOf, Optional<InputAt> selected, List<ScreenLook> looks) {
+                              Optional<String> panelOf, Optional<InputAt> selected, Optional<InputAt> resends,
+                              List<ScreenLook> looks) {
 
         public ScreenShape {
             looks = List.copyOf(looks);
@@ -203,6 +217,16 @@ public record MapShape(Map<String, ScreenShape> screens, Map<String, GroupShape>
             return setup.flatMap(s -> s.arg(SetupExprs.NOTES)).flatMap(MapShape::text);
         }
 
+        /** The plain value its setup's last {@code call} gives, {@code .takes(Duration.ofSeconds(3))}; empty for none. */
+        public <A> Optional<A> said(Ref.Of2<Setup, A, Setup> call) {
+            return setup.flatMap(s -> s.arg(call)).flatMap(SdkExprs::value);
+        }
+
+        /** Whether its setup calls {@code forcedUpdate()}: the game's forced update. */
+        public boolean forcedUpdate() {
+            return setup.map(s -> s.has(SetupExprs.FORCED_UPDATE)).orElse(false);
+        }
+
         /** Whether its setup calls {@code ready()}: the screen a freshly installed game is walked to. */
         public boolean ready() {
             return setup.map(s -> s.has(Setup::ready)).orElse(false);
@@ -268,6 +292,16 @@ public record MapShape(Map<String, ScreenShape> screens, Map<String, GroupShape>
         /** The condition it shows only while, as written; empty for none. */
         public Optional<Expr<BooleanSupplier>> when() {
             return written.arg(SetupExprs.VARIANT_WHEN);
+        }
+
+        /** The pictures that tell it, {@code .markers(List.of(Pictures.PUMPKIN))}; none when it names none. */
+        public List<ImageTemplate> markers() {
+            return written.arg(SetupExprs.LOOK_MARKERS).flatMap(SdkExprs::value).orElse(List.of());
+        }
+
+        /** The pictures it never shows, {@code .absent(…)}; none when it names none. */
+        public List<ImageTemplate> absent() {
+            return written.arg(SetupExprs.LOOK_ABSENT).flatMap(SdkExprs::value).orElse(List.of());
         }
     }
 
@@ -365,6 +399,17 @@ public record MapShape(Map<String, ScreenShape> screens, Map<String, GroupShape>
 
         public GroupShape {
             parts = Collections.unmodifiableMap(new LinkedHashMap<>(parts));
+        }
+
+        /** The name the game shows it by, {@code GroupSetup.named("Nav bar")}; the constant when it gives none. */
+        public String shown() {
+            return setup.flatMap(s -> s.arg(SetupExprs.GROUP_NAMED)).flatMap(MapShape::text)
+                    .filter(name -> !name.isBlank()).orElse(constant);
+        }
+
+        /** Its notes, {@code .notes("…")}; empty when it has none. */
+        public Optional<String> notes() {
+            return setup.flatMap(s -> s.arg(SetupExprs.GROUP_NOTES)).flatMap(MapShape::text);
         }
     }
 }
