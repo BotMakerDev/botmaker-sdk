@@ -1423,51 +1423,76 @@ public final class ScreenEdits {
      * writes the group's reference ({@code Groups.NAV_BAR.portal}), and leaves the group's part as it is.
      */
     public static String addWay(StudioServices services, String to, String from, PartKey part) {
-        ScreenGraph graph = ScreenBook.read(services);
-        Optional<String> refused = wayRefused(graph, to, from, part);
+        MapRules rules = ScreenMapRead.writtenRules(services);
+        MapShape map = rules.map();
+        Optional<String> refused = wayRefused(rules, to, from, part);
         if (refused.isPresent()) return NOT_WRITTEN + refused.get();
-        Optional<String> failed = ScreenBook.step(services, "Add a way into " + graph.shown(to),
+        Optional<String> failed = ScreenBook.step(services, "Add a way into " + map.shown(to),
                 () -> (part instanceof PartKey.Own own
                         ? ScreenBook.edit(services, from, inputOf(from, own.field(), Input.class, InputExprs::untried))
                         : Optional.<String>empty())
                         .or(() -> editWays(services, to, s -> withWay(s, from, part))));
-        return said(failed, graph.shown(from) + "'s " + part + " leads to " + graph.shown(to) + ".");
+        return said(failed, map.shown(from) + "'s " + part + " leads to " + map.shown(to) + ".");
     }
 
-    /** Why {@code from}'s {@code viaField} may not be made a way into {@code to}; empty when it may. */
-    public static Optional<String> wayRefused(ScreenGraph graph, String to, String from, String viaField) {
-        return wayRefused(graph, to, from, PartKey.own(viaField));
+    /**
+     * Why {@code from}'s part {@code part}, its own field or a group's, may not be made a way into {@code to}; empty
+     * when it may. Read off the Java as written.
+     */
+    public static Optional<String> wayRefused(MapRules rules, String to, String from, PartKey part) {
+        Optional<ScreenShape> target = rules.map().screen(to);
+        Optional<ScreenShape> on = rules.map().screen(from);
+        if (target.isEmpty() || on.isEmpty()) return wayRefused(target.isEmpty() ? to : from);
+        return wayRefused(new WayFacts(rules.map()::shown, rules.input(from, part).isPresent(), target.get().popup(),
+                target.get().start(), () -> !on.get().popup() && MapTools.goesBack(rules, from, to),
+                () -> rules.above(from).contains(to),
+                () -> target.get().ways().stream().anyMatch(way -> leaves(rules, way, from, part))), to, from, part);
     }
 
-    /** Why {@code from}'s part {@code part}, its own field or a group's, may not be made a way into {@code to}. */
-    public static Optional<String> wayRefused(ScreenGraph graph, String to, String from, PartKey part) {
+    /**
+     * {@link #wayRefused(MapRules, String, String, PartKey)} over the evaluated map, for {@link TreeAnswers#plan}
+     * till it reads the Java (2b-v-4-2).
+     */
+    static Optional<String> wayRefused(ScreenGraph graph, String to, String from, String viaField) {
+        PartKey part = PartKey.own(viaField);
         MapScreen target = graph.screens().get(to);
         MapScreen on = graph.screens().get(from);
-        if (target == null || on == null) {
-            return Optional.of("no screen " + (target == null ? to : from) + " in the map.");
-        }
+        if (target == null || on == null) return wayRefused(target == null ? to : from);
+        return wayRefused(new WayFacts(graph::shown, on.input(part).isPresent(), target.isPopup(), target.isStart(),
+                () -> !on.isPopup() && MapTools.goesBack(graph, from, to), () -> graph.above(from).contains(to),
+                () -> target.ways().stream().anyMatch(way -> wayFrom(graph, way, from, part))), to, from, part);
+    }
+
+    private static Optional<String> wayRefused(String missing) {
+        return Optional.of("no screen " + missing + " in the map.");
+    }
+
+    /**
+     * What {@link #wayRefused} weighs of a way into a screen: how screens are shown, whether the part is an input of
+     * the screen it leaves, whether the target is a popup or the start, and, asked only when it comes to them, whether
+     * the part is the screen's way back, whether the target is above it, and whether the part leads there already.
+     */
+    private record WayFacts(Function<String, String> shown, boolean input, boolean popup, boolean start,
+                            BooleanSupplier back, BooleanSupplier above, BooleanSupplier already) {}
+
+    private static Optional<String> wayRefused(WayFacts facts, String to, String from, PartKey part) {
         String viaField = part.toString();
-        if (on.input(part).isEmpty()) return Optional.of(graph.shown(from) + " has no input " + viaField + ".");
+        if (!facts.input()) return Optional.of(facts.shown().apply(from) + " has no input " + viaField + ".");
         if (to.equals(from)) {
             return Optional.of("an input that stays on its own screen changes it in place: set it tried, opening "
                     + "nothing.");
         }
-        if (target.isPopup()) {
-            return Optional.of(graph.shown(to) + " is a popup, opened by the game itself: no way leads into it.");
+        String target = facts.shown().apply(to);
+        if (facts.popup()) return Optional.of(target + " is a popup, opened by the game itself: no way leads into it.");
+        if (facts.start()) return Optional.of(target + " is the screen the game opens on: no way leads into it.");
+        if (facts.back().getAsBoolean()) {
+            return Optional.of(target + " is the screen above it: use " + viaField + " as its way back.");
         }
-        if (target.isStart()) {
-            return Optional.of(graph.shown(to) + " is the screen the game opens on: no way leads into it.");
-        }
-        if (!on.isPopup() && MapTools.goesBack(graph, from, to)) {
-            return Optional.of(graph.shown(to) + " is the screen above it: use " + viaField + " as its way back.");
-        }
-        if (graph.above(from).contains(to)) {
-            return Optional.of(graph.shown(from) + " is reached through " + graph.shown(to) + ": set " + viaField
+        if (facts.above().getAsBoolean()) {
+            return Optional.of(facts.shown().apply(from) + " is reached through " + target + ": set " + viaField
                     + " as leaving for a screen reached otherwise.");
         }
-        if (target.ways().stream().anyMatch(way -> wayFrom(graph, way, from, part))) {
-            return Optional.of(viaField + " leads to " + graph.shown(to) + " already.");
-        }
+        if (facts.already().getAsBoolean()) return Optional.of(viaField + " leads to " + target + " already.");
         return Optional.empty();
     }
 
@@ -1530,7 +1555,12 @@ public final class ScreenEdits {
      */
     private static boolean leaves(MapRules rules, WayIn way, String from, String viaField) {
         if (viaField == null) return way.onItsOwn() && way.from().filter(from::equals).isPresent();
-        return way.via().flatMap(at -> rules.keyOn(from, at)).filter(PartKey.own(viaField)::equals).isPresent();
+        return leaves(rules, way, from, PartKey.own(viaField));
+    }
+
+    /** Whether {@code way}, as written, leaves {@code from} by its part {@code part}, its own field or a group's. */
+    private static boolean leaves(MapRules rules, WayIn way, String from, PartKey part) {
+        return way.via().flatMap(at -> rules.keyOn(from, at)).filter(part::equals).isPresent();
     }
 
     /** {@code screen} without its ways in through {@code from}'s {@code viaField}; the tree's is its next one. */

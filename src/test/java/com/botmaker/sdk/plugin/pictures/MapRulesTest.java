@@ -99,6 +99,23 @@ class MapRulesTest {
     }
 
     @Test
+    void aNewWayIsRefusedByTheMapAsWritten() {
+        assertEquals(Optional.empty(), ScreenEdits.wayRefused(rules, "MARKET", "HOME", PartKey.own("help")));
+        assertEquals(Optional.of("market leads to Market already."),
+                ScreenEdits.wayRefused(rules, "MARKET", "HOME", PartKey.own("market")));
+        assertEquals(Optional.of("NAV_BAR.character leads to Character already."), ScreenEdits.wayRefused(rules,
+                "CHARACTER", "HOME", new PartKey.OfGroup("NAV_BAR", "character")), "a group's part, as written");
+        assertEquals(Optional.of("Home has no input nothing."),
+                ScreenEdits.wayRefused(rules, "MARKET", "HOME", PartKey.own("nothing")));
+        assertEquals(Optional.of("Offer is a popup, opened by the game itself: no way leads into it."),
+                ScreenEdits.wayRefused(rules, "OFFER", "HOME", PartKey.own("help")));
+        assertEquals(Optional.of("Home is the screen the game opens on: no way leads into it."),
+                ScreenEdits.wayRefused(rules, "HOME", "MARKET", PartKey.own("claim")));
+        assertEquals(Optional.of("no screen NOWHERE in the map."),
+                ScreenEdits.wayRefused(rules, "NOWHERE", "HOME", PartKey.own("help")));
+    }
+
+    @Test
     void aScreensKindIsItsLastKindCall() {
         Map<String, String> screens = new LinkedHashMap<>();
         screens.put("HOME", "Setup.named(\"Home\").start()");

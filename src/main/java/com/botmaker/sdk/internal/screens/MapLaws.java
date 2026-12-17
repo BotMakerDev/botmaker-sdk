@@ -188,6 +188,16 @@ public final class MapLaws<P, W> {
                 .filter(c -> !c.equals(constant) && shows(c, key.get()) && !selects(c, key.get())).findFirst();
     }
 
+    /** The screens above {@code constant} in the tree: its parent, the parent's, and so on to the first screen. */
+    public Set<String> above(String constant) {
+        Set<String> up = new LinkedHashSet<>();
+        for (Optional<String> at = parent(constant); at.isPresent() && up.add(at.get())
+                && up.size() < ScreenGraph.DEEPEST; ) {
+            at = parent(at.get());
+        }
+        return up;
+    }
+
     /** The screen {@code constant} is a panel of; empty for a screen of its own. */
     public Optional<String> panelOf(String constant) {
         return screen(constant).flatMap(ScreenForm::panelOf).filter(map.screens()::containsKey)

@@ -526,11 +526,7 @@ public final class ScreenGraph {
 
     /** The screens above {@code constant} in the tree: its parent, the parent's, and so on to the first screen. */
     public Set<String> above(String constant) {
-        Set<String> up = new LinkedHashSet<>();
-        for (Optional<String> at = parent(constant); at.isPresent() && up.add(at.get()) && up.size() < DEEPEST; ) {
-            at = parent(at.get());
-        }
-        return up;
+        return laws().above(constant);
     }
 
     /** The screens made known from {@code constant}, in declared order. */

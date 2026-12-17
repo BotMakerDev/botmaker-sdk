@@ -409,6 +409,16 @@ final class MapTools {
      * gear and Character) goes back where it came from, so a button leading to one of them is a way in there, not
      * back: Sword x Staff's Replace, whose screen's Escape returns to Gear details, looped a walk (2026-11-02).
      */
+    static boolean goesBack(MapRules rules, String screen, String known) {
+        if (rules.map().screen(screen).filter(ScreenShape::popup).isPresent()) return true;
+        if (rules.backLandsOn(screen).filter(known::equals).isPresent()) return true;
+        return rules.parent(screen).filter(known::equals).isPresent() && rules.opensFrom(screen).size() <= 1;
+    }
+
+    /**
+     * {@link #goesBack(MapRules, String, String)} over the evaluated map, for what still reads it: try_input's
+     * {@link #reached} (2b-vi) and {@link TreeAnswers#plan} (2b-v-4-2).
+     */
     static boolean goesBack(ScreenGraph graph, String screen, String known) {
         if (graph.screens().get(screen).isPopup()) return true;
         if (graph.backLandsOn(screen).filter(known::equals).isPresent()) return true;
@@ -1255,9 +1265,10 @@ final class MapTools {
     /** {@code screen}'s markers and absent pictures, read from the map; empty while the map lacks it. */
     static Optional<Markers> markers(StudioServices services, String typed) {
         try {
-            ScreenGraph graph = FxCall.call(() -> ScreenBook.read(services));
-            return ScreenBook.find(graph, typed).map(graph::markers);
+            MapRules rules = FxCall.call(() -> ScreenMapRead.rules(services));
+            return rules.map().named(typed).map(rules::markers);
         } catch (IllegalStateException busy) {
+            // FxCall's: Studio did not answer.
             return Optional.empty();
         }
     }
@@ -1276,8 +1287,10 @@ final class MapTools {
         }
         Optional<String> constant = ScreenBook.find(graph, typed);
         if (constant.isEmpty()) return "";
-        Markers now = graph.markers(constant.get());
-        if (now.same(before)) return "";
+        // Read as before was ({@link #markers}), off the Java, so the two compare alike.
+        Optional<Markers> written = markers(services, constant.get());
+        if (written.isEmpty() || written.get().same(before)) return "";
+        Markers now = written.get();
         Optional<MapAudit.Clash> clash = MapAudit.newClash(services.resourcesDir(), MapAudit.confidence(services),
                 MapAudit.cuts(services, graph), graph, constant.get(), now, before);
         if (clash.isEmpty()) return "";

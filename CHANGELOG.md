@@ -19,6 +19,10 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- Adding a way into a screen (🗺 Screens' map, add_way) checks the bot's Java as written: whether the part is an
+  input of its screen, whether it is the way back up, the screen it is reached through, or a way the map has
+  already, a group's part included. A screen's markers, as the picture tools and the screen desk compare them before
+  and after a cut, are read off the Java too.
 - A way's condition and pick, taking a way off, a new screen under another, the way back (a key as the way back,
   taking it off, where it lands), a look's condition and markers, and moving or tidying the map's cards look the
   screen, its ways and its looks up in the bot's Java as written: a way whose condition is a method of the bot is

@@ -227,6 +227,11 @@ public final class MapRules {
         return laws.parent(constant);
     }
 
+    /** The screens above {@code constant} in the tree ({@link MapLaws#above}). */
+    public Set<String> above(String constant) {
+        return laws.above(constant);
+    }
+
     /** The screen {@code constant} is a panel of; empty for a screen of its own. */
     public Optional<String> panelOf(String constant) {
         return laws.panelOf(constant);
