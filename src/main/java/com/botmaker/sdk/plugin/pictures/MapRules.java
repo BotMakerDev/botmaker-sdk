@@ -28,6 +28,7 @@ import com.botmaker.sdk.internal.screens.MarkerSets;
 import com.botmaker.sdk.internal.screens.Markers;
 import com.botmaker.sdk.internal.screens.PartKey;
 import com.botmaker.sdk.internal.screens.PartTraits;
+import com.botmaker.sdk.internal.screens.ScreenGraph;
 import com.botmaker.sdk.internal.screens.ScreenGraph.Presence;
 import com.botmaker.sdk.internal.screens.ScreenGraph.Shape;
 import com.botmaker.sdk.plugin.pictures.MapShape.GroupShape;
@@ -35,6 +36,7 @@ import com.botmaker.sdk.plugin.pictures.MapShape.ScreenShape;
 import com.botmaker.sdk.plugin.pictures.MapShape.WayIn;
 
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -299,6 +301,47 @@ public final class MapRules {
     /** Whether {@code constant} has nothing cut on it ({@link MapLaws#noneCut}). */
     public boolean noneCut(String constant) {
         return laws.noneCut(constant);
+    }
+
+    /**
+     * What Discovery still owes, one line each as {@code Campaign: untried claim}, as {@link ScreenGraph#owed} says it:
+     * a marker, the inputs left to try, a screen with none cut, the ones that come and go never seen, and what each
+     * screen's {@code .owes(…)} says. A marker the screen says why it has none ({@code marker — <why>}) is owed no more.
+     */
+    public List<String> owed() {
+        List<String> owed = new ArrayList<>();
+        for (ScreenShape screen : map.screens().values()) {
+            String c = screen.constant();
+            String name = screen.shown();
+            if (owesMarker(screen)) owed.add(name + ": marker");
+            List<String> untried = untried(c).stream().filter(f -> status(c, f) != InputStatus.FAILED).toList();
+            if (!untried.isEmpty()) owed.add(name + ": untried " + String.join(", ", untried));
+            else if (noneCut(c)) owed.add(name + ": no input cut yet");
+            else if (left(c).isEmpty() && !done(c)) owed.add(name + ": not all cut (cut what is left, then allCut)");
+            List<String> failed = fields(c).stream().filter(f -> status(c, f) == InputStatus.FAILED).toList();
+            if (!failed.isEmpty()) owed.add(name + ": failed " + String.join(", ", failed));
+            List<String> unseen = unseen(c);
+            if (!unseen.isEmpty()) {
+                owed.add(name + ": never seen to try " + String.join(", ", unseen) + " (comes and goes)");
+            }
+            for (String what : owes(screen)) if (!ScreenGraph.markerWithReason(what)) owed.add(name + ": " + what);
+        }
+        return owed;
+    }
+
+    /** The first screen, popups included, that nothing tells and that does not say why ({@link ScreenGraph#owingMarker}). */
+    public Optional<String> owingMarker() {
+        return map.screens().values().stream().filter(this::owesMarker).map(ScreenShape::constant).findFirst();
+    }
+
+    /** Whether nothing tells {@code screen}, a tab by its button picked aside, and its owes give no reason why. */
+    private boolean owesMarker(ScreenShape screen) {
+        return !screen.tab() && !markers(screen.constant()).any()
+                && owes(screen).stream().noneMatch(ScreenGraph::markerWithReason);
+    }
+
+    private static List<String> owes(ScreenShape screen) {
+        return screen.said(SetupExprs.OWES).orElse(List.of());
     }
 
     /** A finished screen's shape ({@link MapLaws#shape}). */

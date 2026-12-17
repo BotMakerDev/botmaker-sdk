@@ -16,8 +16,9 @@ import com.botmaker.sdk.api.text.OcrLanguage;
 import com.botmaker.sdk.api.text.TextMatch;
 import com.botmaker.sdk.api.vision.ImageTemplate;
 import com.botmaker.sdk.internal.bot.BotConstants;
-import com.botmaker.sdk.internal.screens.ScreenGraph;
 import com.botmaker.sdk.internal.screens.ShadeFit;
+import com.botmaker.sdk.plugin.pictures.MapShape;
+import com.botmaker.sdk.plugin.pictures.ScreenMapRead;
 import com.botmaker.sdk.plugin.pictures.InputExprs;
 import com.botmaker.sdk.plugin.pictures.SdkExprs;
 import com.botmaker.sdk.internal.screens.ShadeFit.Fit;
@@ -276,18 +277,18 @@ public final class Versions {
                 .allMatch(its -> its.isEmpty() || its.stream().anyMatch(on::contains));
     }
 
-    /** The screens each picture is on in {@code graph}, by picture id. */
-    static Map<String, Set<String>> screensOf(ScreenGraph graph) {
+    /** The screens each picture is on in {@code map}, by picture id, as the bot's Java names them. */
+    static Map<String, Set<String>> screensOf(MapShape map) {
         Map<String, Set<String>> screens = new HashMap<>();
-        graph.screens().keySet().forEach(constant -> graph.pictures(constant)
-                .forEach(id -> screens.computeIfAbsent(id, k -> new HashSet<>()).add(constant)));
+        map.screens().values().forEach(screen -> screen.pictures()
+                .forEach(id -> screens.computeIfAbsent(id, k -> new HashSet<>()).add(screen.constant())));
         return screens;
     }
 
     /** {@link #screensOf} the project's map, read on the FX thread; none when it does not read. */
     private static Map<String, Set<String>> screensOf(StudioServices services) {
         try {
-            return screensOf(FxCall.call(() -> ScreenDesk.read(services)));
+            return screensOf(FxCall.call(() -> ScreenMapRead.shape(services)));
         } catch (RuntimeException unread) {
             return Map.of();
         }

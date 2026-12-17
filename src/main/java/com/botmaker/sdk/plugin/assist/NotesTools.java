@@ -16,8 +16,10 @@ import com.botmaker.sdk.api.screens.Reached;
 import com.botmaker.sdk.api.screens.Setup;
 import com.botmaker.sdk.internal.bot.SdkValues;
 import com.botmaker.sdk.internal.explore.Journal;
-import com.botmaker.sdk.internal.screens.MapScreen;
-import com.botmaker.sdk.internal.screens.ScreenGraph;
+import com.botmaker.sdk.plugin.pictures.MapRules;
+import com.botmaker.sdk.plugin.pictures.MapShape;
+import com.botmaker.sdk.plugin.pictures.MapShape.ScreenShape;
+import com.botmaker.sdk.plugin.pictures.ScreenMapRead;
 import com.botmaker.sdk.plugin.pictures.SetupExprs;
 
 import java.util.Arrays;
@@ -106,30 +108,30 @@ final class NotesTools {
     static AgentReply readNotes(Section section, AgentContext context) {
         StudioServices services = context.services();
         if (services.projectDir() == null) return AgentReply.refused(Frames.noProject());
-        record Read(ScreenGraph graph, RunRead target) {}
-        Read read = FxCall.call(() -> new Read(ScreenBook.read(services), readRun(services)));
-        ScreenGraph graph = read.graph();
+        record Read(MapShape map, RunRead target) {}
+        Read read = FxCall.call(() -> new Read(ScreenMapRead.written(services), readRun(services)));
+        MapShape map = read.map();
         if (section.screen() != null && !section.screen().isBlank()) {
-            Optional<String> constant = ScreenBook.find(graph, section.screen());
-            if (constant.isEmpty()) return AgentReply.refused(noScreen(graph, section.screen()));
-            return AgentReply.text(FROM + screen(graph, constant.get()));
+            Optional<String> constant = map.named(section.screen());
+            if (constant.isEmpty()) return AgentReply.refused(noScreen(map, section.screen()));
+            return AgentReply.text(FROM + screen(map.screens().get(constant.get())));
         }
         StringBuilder out = new StringBuilder(FROM).append("The game:\n");
         String game = read.target().problem() == null ? read.target().run().notes() : null;
         out.append(game == null ? "(nothing yet: write_notes with no screen)" : game.strip()).append('\n');
-        for (String constant : graph.screens().keySet()) out.append('\n').append(screen(graph, constant));
+        for (ScreenShape screen : map.screens().values()) out.append('\n').append(screen(screen));
         return AgentReply.text(out.toString().stripTrailing());
     }
 
-    /** One screen's notes as read_notes says them: its name, how far it got, what it owes, then its notes. */
-    private static String screen(ScreenGraph graph, String constant) {
-        MapScreen screen = graph.screens().get(constant);
-        StringBuilder out = new StringBuilder(graph.shown(constant)).append(" [").append(constant).append("]: ")
-                .append(screen.reached() == null ? "not surveyed" : screen.reached().name().toLowerCase(Locale.ROOT));
-        if (!screen.owes().isEmpty()) out.append("; owes ").append(String.join("; ", screen.owes()));
-        if (screen.setup().isAllCut()) out.append("; all cut");
+    /** One screen's notes as read_notes says them, off its setup as written: its name, how far it got, what it owes, then its notes. */
+    private static String screen(ScreenShape screen) {
+        StringBuilder out = new StringBuilder(screen.shown()).append(" [").append(screen.constant()).append("]: ")
+                .append(screen.reached().map(r -> r.name().toLowerCase(Locale.ROOT)).orElse("not surveyed"));
+        List<String> owes = screen.said(SetupExprs.OWES).orElse(List.of());
+        if (!owes.isEmpty()) out.append("; owes ").append(String.join("; ", owes));
+        if (screen.allCut()) out.append("; all cut");
         out.append('\n');
-        if (screen.notes() != null) out.append(screen.notes().strip()).append('\n');
+        screen.notes().filter(notes -> !notes.isBlank()).ifPresent(notes -> out.append(notes.strip()).append('\n'));
         return out.toString();
     }
 
@@ -160,9 +162,9 @@ final class NotesTools {
                 return failed.map(AgentReply::refused).orElseGet(() -> AgentReply.text(note.text().isBlank()
                         ? "Removed the game's notes." : "Kept the game's notes, on the run in Sdk."));
             }
-            ScreenGraph graph = FxCall.call(() -> ScreenBook.read(services));
-            Optional<String> constant = ScreenBook.find(graph, note.screen());
-            if (constant.isEmpty()) return AgentReply.refused(noScreen(graph, note.screen()));
+            MapShape map = FxCall.call(() -> ScreenMapRead.written(services));
+            Optional<String> constant = map.named(note.screen());
+            if (constant.isEmpty()) return AgentReply.refused(noScreen(map, note.screen()));
             // Each call written as the bot wrote its setup, the others kept.
             Optional<String> failed = FxCall.call(() -> ScreenEdits.editSetup(services, constant.get(), x -> {
                 Expr<Setup> now = x;
@@ -185,15 +187,15 @@ final class NotesTools {
                 return now;
             }));
             return failed.map(AgentReply::refused).orElseGet(() -> AgentReply.text("Kept on "
-                    + graph.shown(constant.get()) + " (Screens." + constant.get() + ")."));
+                    + map.shown(constant.get()) + " (Screens." + constant.get() + ")."));
         } catch (IllegalStateException busy) {
             return AgentReply.refused("Studio did not hand over the bot: " + busy.getMessage());
         }
     }
 
-    private static String noScreen(ScreenGraph graph, String typed) {
+    private static String noScreen(MapShape map, String typed) {
         return "No screen " + typed.strip() + " in the bot's Screens. It has: " + String.join(", ",
-                graph.screens().keySet().stream().map(graph::shown).toList()) + ".";
+                map.screens().values().stream().map(ScreenShape::shown).toList()) + ".";
     }
 
     static AgentReply readGuide(Which which, AgentContext context) {
@@ -206,8 +208,8 @@ final class NotesTools {
         StudioServices services = context.services();
         if (services.projectDir() == null) return AgentReply.refused(Frames.noProject());
         try {
-            ScreenGraph map = FxCall.call(() -> ScreenBook.read(services));
-            return AgentReply.text(Protocol.where(map, Journal.liveAt(services.projectDir())).said());
+            MapRules rules = FxCall.call(() -> ScreenMapRead.writtenRules(services));
+            return AgentReply.text(Protocol.where(rules, Journal.liveAt(services.projectDir())).said());
         } catch (IllegalArgumentException | IllegalStateException e) {
             return AgentReply.refused(e.getMessage());
         }

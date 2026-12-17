@@ -19,6 +19,9 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- `read_notes`, `read_guide` and `write_notes` read the bot's Java as written: each screen's name, how far it got,
+  what it owes, whether it is all cut and its notes, and the stage the bot is at with what Discovery still owes. A
+  screen with a part built by a method of the bot no longer stops them.
 - `read_map`'s screen and group lines read the bot's Java as written: the tree of cards, each screen's marker, back,
   ways in, groups, selected look, setup words (needs you, says, shows, resends, refuses, rests, takes, owes, forced
   update), looks, rows and what a press costs, trees and notes, and each group's screens, back, parts and notes. A

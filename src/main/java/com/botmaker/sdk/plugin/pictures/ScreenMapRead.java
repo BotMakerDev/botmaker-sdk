@@ -314,9 +314,18 @@ public final class ScreenMapRead {
      * when the bot's {@code Pictures} names one ({@value ScreenGraph#CLOSE}), as a run's map says.
      */
     public static MapRules rules(StudioServices services) {
+        return rules(services, shape(services));
+    }
+
+    /** {@link #rules} over {@link #written}: a class that will not read throws why, for a tool to say. On the FX thread. */
+    public static MapRules writtenRules(StudioServices services) {
+        return rules(services, written(services));
+    }
+
+    private static MapRules rules(StudioServices services, MapShape shape) {
         PluginValues values = services == null ? null : services.pluginValues();
         String close = TemplateNames.constantFor(ScreenGraph.CLOSE);
-        return MapRules.of(shape(services), values != null && values.members(SdkValues.PICTURES).stream()
+        return MapRules.of(shape, values != null && values.members(SdkValues.PICTURES).stream()
                 .anyMatch(member -> member.name().equals(close)));
     }
 

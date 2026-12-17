@@ -5,8 +5,9 @@ package com.botmaker.sdk.plugin.assist;
 
 import com.botmaker.sdk.api.screens.Reached;
 import com.botmaker.sdk.api.screens.Setup;
-import com.botmaker.sdk.internal.screens.MapScreen;
-import com.botmaker.sdk.internal.screens.ScreenGraph;
+import com.botmaker.sdk.plugin.pictures.MapRules;
+import com.botmaker.sdk.plugin.pictures.MapShape;
+import com.botmaker.sdk.plugin.pictures.MapShape.ScreenShape;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -19,7 +20,7 @@ import java.util.Optional;
  * How the assistant automates a game, in stages (the user's call, 2026-10-14: a flat list of rules let it follow
  * one control deep and miss the screen's others). The plugin's guide ({@link SdkAssist#GUIDE}) names the stages;
  * read_guide gives the steps of the one the bot is at, worked out from its screen
- * map ({@link ScreenGraph}) with how far each screen got, so the assistant reads what it needs now rather than every
+ * map ({@link MapRules}) with how far each screen got, so the assistant reads what it needs now rather than every
  * stage at connect.
  */
 final class Protocol {
@@ -287,38 +288,41 @@ final class Protocol {
      * the earliest stage any screen goes through next. Popups go through no stage. A run's way home is the walk to the
      * map's root (the bot's home method went on 2026-12-07).
      */
-    static Where where(ScreenGraph graph) {
-        return where(graph, Optional.empty());
+    static Where where(MapRules rules) {
+        return where(rules, Optional.empty());
     }
 
-    /** {@link #where(ScreenGraph)}, the next screen to explore named from {@code live}, a live run's screen. */
-    static Where where(ScreenGraph graph, Optional<String> live) {
+    /**
+     * {@link #where(MapRules)}, the next screen to explore named from {@code live}, a live run's screen. Read off the
+     * bot's Java: how far a screen got is its {@code .reached(…)} as written.
+     */
+    static Where where(MapRules rules, Optional<String> live) {
+        MapShape map = rules.map();
         Map<String, String> screens = new LinkedHashMap<>();
-        if (graph.screens().isEmpty()) {
+        if (map.screens().isEmpty()) {
             return new Where(Stage.SETUP, "the bot has no map of the game's screens yet (its Screens class): put the "
                     + "game in view, then crop_pictures the first screen's marker with its screen and marker set to "
                     + "start it.", screens);
         }
         // The map is the run's only way home: one with no screen reached from none leaves a run nowhere to go back to.
-        if (graph.root().isEmpty()) {
+        if (rules.root().isEmpty()) {
             return new Where(Stage.SETUP, "the bot's map has no screen to walk home to: every screen is a popup or "
                     + "opened from another. Make the first screen the game shows a start or home screen.", screens);
         }
         Stage earliest = null;
-        for (String constant : graph.screens().keySet()) {
-            MapScreen at = graph.screens().get(constant);
-            if (at.isPopup()) continue;
-            Optional<Reached> reached = Optional.ofNullable(at.reached());
-            screens.putIfAbsent(graph.shown(constant), reached.map(r -> r.name().toLowerCase(Locale.ROOT))
+        for (ScreenShape at : map.screens().values()) {
+            if (at.popup()) continue;
+            Optional<Reached> reached = at.reached();
+            screens.putIfAbsent(at.shown(), reached.map(r -> r.name().toLowerCase(Locale.ROOT))
                     .orElse("not surveyed"));
             Stage next = reached.isEmpty() ? Stage.DISCOVERY : next(reached.get()).orElse(null);
             if (next != null && (earliest == null || next.ordinal() < earliest.ordinal())) earliest = next;
         }
         // What a screen owes (an input not tried, a picture not cut, a fact not found) is Discovery's, whatever stage
         // the screen is at.
-        List<String> owed = new ArrayList<>(graph.owed());
+        List<String> owed = new ArrayList<>(rules.owed());
         if (!owed.isEmpty()) {
-            String next = graph.nextWorkSaid(live);
+            String next = rules.nextWorkSaid(live);
             return new Where(Stage.DISCOVERY, owed.size() + (owed.size() == 1 ? " thing is" : " things are")
                     + " still owed: Discovery is done when none is." + (next.isEmpty() ? "" : " " + next), screens,
                     owed);
