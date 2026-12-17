@@ -20,6 +20,8 @@ import com.botmaker.sdk.internal.screens.ScreenGraph;
 import com.botmaker.sdk.plugin.assist.ElementRows.Row;
 import com.botmaker.sdk.plugin.assist.ElementSaves.As;
 import com.botmaker.sdk.plugin.assist.ElementSaves.Pick;
+import com.botmaker.sdk.plugin.pictures.MapShape;
+import com.botmaker.sdk.plugin.pictures.ScreenMapRead;
 import com.botmaker.shared.emulator.tree.UiNode;
 import com.botmaker.shared.emulator.tree.UiTree;
 
@@ -356,11 +358,11 @@ final class ElementTools {
 
     /** The screen's constant; on a map with no screen yet, a marker's screen started as the one the game opens on. */
     private static Optional<String> screenFor(StudioServices services, String typed, As as) {
-        ScreenGraph graph = FxCall.call(() -> ScreenBook.read(services));
-        Optional<String> found = ScreenBook.find(graph, typed);
-        if (found.isPresent() || as != As.MARKER || !graph.screens().isEmpty()) return found;
+        MapShape map = FxCall.call(() -> ScreenMapRead.written(services));
+        Optional<String> found = map.named(typed);
+        if (found.isPresent() || as != As.MARKER || !map.screens().isEmpty()) return found;
         FxCall.call(() -> ScreenEdits.newStartScreen(services, typed));
-        return ScreenBook.find(FxCall.call(() -> ScreenBook.read(services)), typed);
+        return FxCall.call(() -> ScreenMapRead.written(services)).named(typed);
     }
 
     /** One row of {@code rows} chosen, with what it is saved as; or why none is, naming the candidates. */

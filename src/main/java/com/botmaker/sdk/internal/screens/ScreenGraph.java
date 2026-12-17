@@ -727,15 +727,6 @@ public final class ScreenGraph {
         return laws().noneCut(constant);
     }
 
-    /**
-     * The first screen, popups included, with no marker that does not say why it has none ({@code marker — every
-     * icon here animates} among its {@link Setup#owes}): one with a reason holds no other screen back.
-     */
-    public Optional<String> owingMarker() {
-        return screens.entrySet().stream().filter(e -> !e.getValue().hasMarker() && !markerExplained(e.getValue()))
-                .map(Map.Entry::getKey).findFirst();
-    }
-
     /** Whether a thing owed is the marker, with why: {@code marker — every icon here animates}. */
     public static boolean markerWithReason(String owed) {
         return MARKER_REASON.matcher(owed).matches();

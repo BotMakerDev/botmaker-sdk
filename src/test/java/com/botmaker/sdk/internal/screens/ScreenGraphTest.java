@@ -643,12 +643,11 @@ class ScreenGraphTest {
         assertFalse(ScreenGraph.markerWithReason("weekly tab picture"));
 
         Map<String, MapScreen> screens = firestone();
-        assertEquals(Optional.of("ENGINEER"), ScreenGraph.of(screens).owingMarker());
+        assertTrue(ScreenGraph.of(screens).owed().contains("Engineer: marker"));
         screens.put("ENGINEER", screens.get("ENGINEER").setup(s -> s.owes(List.of("marker — every icon animates",
                 "its timer"))));
         ScreenGraph graph = ScreenGraph.of(screens);
 
-        assertEquals(Optional.empty(), graph.owingMarker());
         assertTrue(graph.owed().contains("Engineer: its timer"), graph.owed().toString());
         assertTrue(graph.owed().stream().noneMatch(line -> line.startsWith("Engineer: marker")), graph.owed().toString());
     }

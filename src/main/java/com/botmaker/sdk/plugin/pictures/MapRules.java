@@ -38,10 +38,12 @@ import com.botmaker.sdk.plugin.pictures.MapShape.WayIn;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
+import java.util.Set;
 import java.util.function.BooleanSupplier;
 import java.util.stream.Stream;
 
@@ -208,6 +210,13 @@ public final class MapRules {
         return way == null ? Optional.empty() : laws.onScreen(way(way));
     }
 
+    /** Every screen a way into {@code constant} is on ({@link ScreenGraph#opensFrom}), in declared order. */
+    public Set<String> opensFrom(String constant) {
+        Set<String> from = new LinkedHashSet<>();
+        laws.waysIn(constant).forEach(way -> laws.onScreen(way).ifPresent(from::add));
+        return from;
+    }
+
     /** The screen {@code constant} was made known from ({@link MapLaws#parent}). */
     public Optional<String> parent(String constant) {
         return laws.parent(constant);
@@ -329,7 +338,7 @@ public final class MapRules {
         return owed;
     }
 
-    /** The first screen, popups included, that nothing tells and that does not say why ({@link ScreenGraph#owingMarker}). */
+    /** The first screen, popups included, that nothing tells and that does not say why: the marker {@link #owed} lists first. */
     public Optional<String> owingMarker() {
         return map.screens().values().stream().filter(this::owesMarker).map(ScreenShape::constant).findFirst();
     }
@@ -413,6 +422,11 @@ public final class MapRules {
     /** How many {@code from} steps lead from the first screen to {@code constant}; empty for a popup or a loop. */
     public OptionalInt depth(String constant) {
         return laws.depth(constant);
+    }
+
+    /** The nearest screen from {@code at} with work left ({@link MapLaws#nextToExplore(Optional)}). */
+    public Optional<String> nextToExplore(Optional<String> at) {
+        return laws.nextToExplore(at);
     }
 
     /** The screen exploring works on next from {@code live}, the screen a live run stands on ({@link MapLaws#nextWork}). */

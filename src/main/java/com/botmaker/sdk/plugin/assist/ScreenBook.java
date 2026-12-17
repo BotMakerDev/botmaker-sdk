@@ -16,6 +16,7 @@ import com.botmaker.sdk.internal.screens.ScreenClassNames;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
 import com.botmaker.sdk.internal.vision.TemplateNames;
 import com.botmaker.sdk.internal.bot.ConstantNames;
+import com.botmaker.sdk.plugin.pictures.MapShape;
 import com.botmaker.sdk.plugin.pictures.PartExprs;
 import com.botmaker.sdk.plugin.pictures.ScreenWrites;
 import com.botmaker.sdk.plugin.pictures.ScreenFields;
@@ -27,6 +28,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
@@ -61,10 +63,19 @@ final class ScreenBook {
 
     /** As {@link #constantFor(ScreenGraph, String)}, {@code own} counted free: the constant of the screen renamed. */
     static String constantFor(ScreenGraph graph, String name, String own) {
+        return constantFor(graph.screens().keySet(), name, own);
+    }
+
+    /** As {@link #constantFor(ScreenGraph, String)}, the map's screens read as written. */
+    static String constantFor(MapShape map, String name) {
+        return constantFor(map.screens().keySet(), name, null);
+    }
+
+    private static String constantFor(Set<String> taken, String name, String own) {
         // Its class may never be the one it extends: a screen called "Screen" is PAGE, not SCREEN (ScreenClassNames).
         String base = ScreenClassNames.constant(Optional.ofNullable(ConstantNames.constantFor(name)).orElse("SCREEN"));
         String constant = base;
-        for (int n = 2; !constant.equals(own) && graph.screens().containsKey(constant); n++) constant = base + "_" + n;
+        for (int n = 2; !constant.equals(own) && taken.contains(constant); n++) constant = base + "_" + n;
         return constant;
     }
 

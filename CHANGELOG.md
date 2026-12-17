@@ -19,6 +19,10 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- `try_input`, `crop_pictures`, `not_a_screen` and `save_element` read the bot's Java as written where they look a
+  screen up or answer from the map's structure: which screen a cut goes to, whether one may become a popup, which
+  screen still owes its marker, what is left after a try and where Discovery goes next, and why a screen cannot be
+  taken off the map.
 - `read_notes`, `read_guide` and `write_notes` read the bot's Java as written: each screen's name, how far it got,
   what it owes, whether it is all cut and its notes, and the stage the bot is at with what Discovery still owes. A
   screen with a part built by a method of the bot no longer stops them.

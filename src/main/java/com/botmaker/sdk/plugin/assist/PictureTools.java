@@ -42,6 +42,7 @@ import com.botmaker.sdk.plugin.pictures.FrameStrip;
 import com.botmaker.sdk.plugin.pictures.FrameWatch;
 import com.botmaker.sdk.plugin.pictures.PictureCuts;
 import com.botmaker.sdk.plugin.pictures.PictureEdits;
+import com.botmaker.sdk.plugin.pictures.ScreenMapRead;
 import com.botmaker.sdk.plugin.pictures.ScreenSize;
 import com.botmaker.sdk.plugin.pictures.SdkExprs;
 import com.botmaker.sdk.api.screens.Condition;
@@ -435,7 +436,7 @@ final class PictureTools {
     /** {@code cut} with {@code verdicts} given to the inputs it noted on {@code screen}, and what that said. */
     private static AgentReply judged(AgentReply cut, AgentContext context, String screen,
                                      Map<String, Verdicts.Read> verdicts) {
-        Optional<String> constant = FxCall.call(() -> ScreenBook.find(ScreenBook.read(context.services()), screen));
+        Optional<String> constant = FxCall.call(() -> ScreenMapRead.written(context.services()).named(screen));
         if (constant.isEmpty()) return cut.and(AgentReply.text("\nNo verdict given: no screen " + screen + "."));
         List<String> missed = new ArrayList<>();
         Optional<String> failed = MapTools.judgeAll(context.services(), constant.get(), verdicts, missed);

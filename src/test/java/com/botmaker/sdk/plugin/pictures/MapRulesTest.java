@@ -15,6 +15,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -60,6 +61,8 @@ class MapRulesTest {
         assertEquals(Optional.of("HOME"), rules.parent("CHARACTER"), "a group's input, from the first screen with it");
         assertEquals(Optional.empty(), rules.parent("BAG"));
         assertEquals(Optional.of("HOME"), rules.panelOf("BAG"));
+        assertEquals(Set.of("HOME"), rules.opensFrom("CHARACTER"), "a group's input, on the screen showing it");
+        assertEquals(Set.of(), rules.opensFrom("OFFER"), "a popup opens on its own");
         List<MapRules.Lead> leads = rules.leads("HOME", PartKey.own("event"));
         assertEquals(1, leads.size());
         assertEquals("EVENT", leads.getFirst().to());
@@ -147,6 +150,8 @@ class MapRulesTest {
                 graph.untagged());
         assertEquals(Optional.of("HOME"), graph.nextWork(Optional.empty()),
                 "the shallowest not done: Loading holds nothing to press");
+        assertEquals(Optional.of("SHOP"), graph.nextToExplore(Optional.of("SHOP")),
+                "the nearest not done: Shop itself, not all cut");        assertEquals(Set.of("HOME"), graph.opensFrom("SHOP"));
         assertEquals("Next to explore: Home, the nearest screen not done from Shop, where the run is.",
                 graph.nextWorkSaid(Optional.of("SHOP")), "Shop's close is its way back: nothing left there; "
                         + "Home's gift is untried");

@@ -30,6 +30,10 @@ import com.botmaker.sdk.api.screens.Caption;
 import com.botmaker.sdk.api.screens.Finder;
 import com.botmaker.sdk.api.screens.TextField;
 import com.botmaker.sdk.plugin.pictures.InputExprs;
+import com.botmaker.sdk.plugin.pictures.MapRules;
+import com.botmaker.sdk.plugin.pictures.MapShape;
+import com.botmaker.sdk.plugin.pictures.MapShape.ScreenShape;
+import com.botmaker.sdk.plugin.pictures.ScreenMapRead;
 import com.botmaker.sdk.plugin.pictures.SdkExprs;
 import com.botmaker.sdk.plugin.pictures.SetupExprs;
 import com.botmaker.sdk.api.screens.Traits;
@@ -414,7 +418,7 @@ final class MapTools {
     /** The constant {@code typed} names in the map; empty when none or Studio is busy. */
     private static Optional<String> readScreen(AgentContext context, String typed) {
         try {
-            return ScreenBook.find(FxCall.call(() -> ScreenBook.read(context.services())), typed);
+            return FxCall.call(() -> ScreenMapRead.shape(context.services())).named(typed);
         } catch (IllegalStateException busy) {
             return Optional.empty();
         }
@@ -463,8 +467,9 @@ final class MapTools {
         }
         String screen = found.get();
         String name = graph.shown(screen);
-        Optional<String> owing = graph.owingMarker();
-        if (owing.isPresent()) return Tried.refused(owes(graph.shown(owing.get())));
+        MapRules rules = FxCall.call(() -> ScreenMapRead.rules(services));
+        Optional<String> owing = rules.owingMarker();
+        if (owing.isPresent()) return Tried.refused(owes(rules.map().shown(owing.get())));
         MapScreen on = graph.screens().get(screen);
         String typed = byPicture ? input.picture().strip() : null;
         // A spot is pressed by its field beside its anchor, which is the picture looked for.
@@ -908,26 +913,33 @@ final class MapTools {
      */
     private static AgentReply up(AgentContext context, AgentReply said, String screen, One input) {
         if (said.isRefused() || Boolean.TRUE.equals(input.stay())) return said;
+        MapRules rules;
+        try {
+            rules = FxCall.call(() -> ScreenMapRead.rules(context.services()));
+        } catch (IllegalStateException busy) {
+            return said;
+        }
+        boolean stays = !rules.done(screen) || rules.map().screen(screen).filter(ScreenShape::popup).isPresent();
+        Optional<String> to = stays ? Optional.empty()
+                : rules.nextToExplore(Optional.of(screen)).filter(c -> !c.equals(screen));
+        Optional<ToolReach> reach = ToolReach.of(context);
+        if (to.isEmpty() || reach.isEmpty()
+                || ActTools.desktopRefusal(context, reach.get().hands(), input.desktop()).isPresent()) {
+            return said;
+        }
+        // The walk itself is a run's, over the map as a run evaluates it.
         ScreenGraph graph;
         try {
             graph = FxCall.call(() -> ScreenBook.read(context.services()));
         } catch (IllegalStateException busy) {
             return said;
         }
-        boolean stays = !graph.done(screen) || graph.screen(screen).filter(MapScreen::isPopup).isPresent();
-        Optional<String> to = stays ? Optional.empty()
-                : graph.nextToExplore(Optional.of(screen)).filter(c -> !c.equals(screen));
-        Optional<ToolReach> reach = ToolReach.of(context);
-        if (to.isEmpty() || reach.isEmpty()
-                || ActTools.desktopRefusal(context, reach.get().hands(), input.desktop()).isPresent()) {
-            return said;
-        }
         ScreenWalk.Result walked = closing(context, graph, reach.get()).go(to.get(),
                 screen);
         seen(graph, walked.at());
         if (walked.arrived()) retakeShot(context, reach.get(), graph, walked.at());
-        String back = graph.shown(to.get());
-        String left = graph.shown(screen);
+        String back = rules.map().shown(to.get());
+        String left = rules.map().shown(screen);
         return said.and(AgentReply.text(walked.arrived()
                 ? "Nothing left to try on " + left + ": went to " + back + ", the next screen to explore (the "
                 + "shallowest with inputs left). Anything on " + left + " not cut yet (a tab's buttons, a list's far "
@@ -1134,19 +1146,19 @@ final class MapTools {
             if (failed.isPresent()) return unwritten(failed.get());
         }
         String what = field;
-        ScreenGraph graph;
+        MapRules rules;
         try {
-            graph = FxCall.call(() -> ScreenBook.read(services));
+            rules = FxCall.call(() -> ScreenMapRead.rules(services));
         } catch (IllegalStateException busy) {
             return AgentReply.text("Noted: tried " + what + ", " + did + ". Studio did not answer when the map was "
                     + "read again: read_guide says what is left.");
         }
-        String name = graph.shown(screen);
-        List<String> left = graph.left(screen);
+        String name = rules.map().shown(screen);
+        List<String> left = rules.left(screen);
         return AgentReply.text("Noted in " + name + ": tried " + what + ", " + did + "." + (left.isEmpty()
-                ? " Every input cut on it is tried" + graph.shape(screen).map(s -> s == ScreenGraph.Shape.MENU
+                ? " Every input cut on it is tried" + rules.shape(screen).map(s -> s == ScreenGraph.Shape.MENU
                 ? ": a menu." : ": an activity.").orElse(".")
-                + (graph.done(screen) ? "" : " " + name + " is not done until it is all cut: once every input on "
+                + (rules.done(screen) ? "" : " " + name + " is not done until it is all cut: once every input on "
                 + "it is cut, write_notes with screen " + name + " and allCut true.")
                 + (ask ? " Before leaving " + name + ": was every list and panel on it scrolled to both ends "
                 + "(try_input with scroll), every tab opened, every toggle flipped, every arrow paged? Each one "
@@ -1168,22 +1180,24 @@ final class MapTools {
      */
     static Placing placing(StudioServices services, String typed, boolean marker, boolean popup) {
         if (!isName(typed)) return Placing.refused(plainName());
-        ScreenGraph graph = FxCall.call(() -> ScreenBook.read(services));
-        Optional<String> found = ScreenBook.find(graph, typed);
+        // Read as written, and a class that will not read refused: a screen added to it would write blind.
+        MapRules rules = FxCall.call(() -> ScreenMapRead.writtenRules(services));
+        MapShape map = rules.map();
+        Optional<String> found = map.named(typed);
         if (found.isPresent()) {
-            boolean becomes = marker && popup && !graph.screens().get(found.get()).isPopup();
-            List<String> after = graph.screens().keySet().stream()
-                    .filter(c -> !c.equals(found.get()) && graph.opensFrom(c).contains(found.get())).toList();
+            boolean becomes = marker && popup && !map.screens().get(found.get()).popup();
+            List<String> after = map.screens().keySet().stream()
+                    .filter(c -> !c.equals(found.get()) && rules.opensFrom(c).contains(found.get())).toList();
             if (becomes && !after.isEmpty()) {
-                return Placing.refused(graph.shown(found.get()) + " cannot be a popup: " + String.join(", ",
-                        after.stream().map(graph::shown).toList()) + " is reached from it, and a popup opens on its "
+                return Placing.refused(map.shown(found.get()) + " cannot be a popup: " + String.join(", ",
+                        after.stream().map(map::shown).toList()) + " is reached from it, and a popup opens on its "
                         + "own and leads nowhere. Nothing was saved.");
             }
-            return new Placing(found.get(), graph.shown(found.get()), false, becomes, null);
+            return new Placing(found.get(), map.shown(found.get()), false, becomes, null);
         }
-        boolean first = graph.screens().values().stream().allMatch(MapScreen::isPopup);
+        boolean first = map.screens().values().stream().allMatch(ScreenShape::popup);
         if (marker && (popup || first)) {
-            return new Placing(ScreenBook.constantFor(graph, typed), typed, true, popup, null);
+            return new Placing(ScreenBook.constantFor(map, typed), typed, true, popup, null);
         }
         return Placing.refused("No screen " + typed + " in the bot's Screens: " + (first ? "the first screen starts "
                 + "the map with its marker, marker set." : "try_input adds a screen when an input opens it; a popup "
@@ -1488,27 +1502,36 @@ final class MapTools {
         StudioServices services = context.services();
         if (services == null || services.projectDir() == null) return AgentReply.refused(Frames.noProject());
         try {
-            ScreenGraph graph = FxCall.call(() -> ScreenBook.read(services));
-            Optional<String> found = mistake.screen() == null ? Optional.empty()
-                    : ScreenBook.find(graph, mistake.screen().strip());
+            // Read as written, and a class that will not read refused: the screen is taken out of it.
+            MapRules rules = FxCall.call(() -> ScreenMapRead.writtenRules(services));
+            MapShape map = rules.map();
+            Optional<String> found = mistake.screen() == null ? Optional.empty() : map.named(mistake.screen().strip());
             if (found.isEmpty()) return AgentReply.refused("No screen " + mistake.screen() + " in the bot's Screens.");
             String constant = found.get();
-            MapScreen screen = graph.screens().get(constant);
-            List<BotConstants.InputName> entrances = screen.ways().stream().map(way -> graph.nameOf(way.via()))
-                    .flatMap(Optional::stream)
+            ScreenShape screen = map.screens().get(constant);
+            List<BotConstants.InputName> entrances = screen.ways().stream().flatMap(way -> way.via().stream())
                     // A group's input is the group's: nothing of a screen's is set tried for it.
-                    .filter(n -> !n.screen().equals(constant) && graph.screens().containsKey(n.screen())).toList();
-            if (screen.isPopup() || entrances.isEmpty()) {
-                return AgentReply.refused(graph.shown(constant) + " was not opened by an input: nothing to take back.");
+                    .flatMap(at -> at.screen().map(s -> new BotConstants.InputName(s, at.part().field())).stream())
+                    .filter(n -> !n.screen().equals(constant) && map.screens().containsKey(n.screen())).toList();
+            if (screen.popup() || entrances.isEmpty()) {
+                return AgentReply.refused(map.shown(constant) + " was not opened by an input: nothing to take back.");
             }
-            List<String> after = graph.screens().keySet().stream()
-                    .filter(c -> !c.equals(constant) && graph.opensFrom(c).contains(constant)).toList();
+            List<String> after = map.screens().keySet().stream()
+                    .filter(c -> !c.equals(constant) && rules.opensFrom(c).contains(constant)).toList();
             if (!after.isEmpty()) {
-                return AgentReply.refused(String.join(", ", after.stream().map(graph::shown).toList())
-                        + " is reached from " + graph.shown(constant) + ": it stays.");
+                return AgentReply.refused(String.join(", ", after.stream().map(map::shown).toList())
+                        + " is reached from " + map.shown(constant) + ": it stays.");
+            }
+            // Its shots are named by the screen as a run evaluates it, read before it goes; a map that will not
+            // evaluate leaves them, never the removal.
+            MapScreen shot;
+            try {
+                shot = FxCall.call(() -> ScreenBook.read(services)).screens().get(constant);
+            } catch (RuntimeException unevaluated) {
+                shot = null;
             }
             // Its ways in noted first: one refused leaves the screen on the map, not gone with half its ways tried.
-            Optional<String> failed = FxCall.call(() -> ScreenBook.step(services, "Take " + graph.shown(constant)
+            Optional<String> failed = FxCall.call(() -> ScreenBook.step(services, "Take " + map.shown(constant)
                     + " off the map", () -> {
                 for (BotConstants.InputName in : entrances) {
                     Optional<String> refused = ScreenBook.edit(services, in.screen(), ScreenEdits.inputOf(in.screen(),
@@ -1518,9 +1541,9 @@ final class MapTools {
                 return ScreenBook.remove(services, constant);
             }));
             if (failed.isPresent()) return unwritten(failed.get());
-            ScreenShots.remove(services.resourcesDir(), graph.screens().get(constant));
-            return AgentReply.text(graph.shown(constant) + " is off the map; " + String.join(", ", entrances.stream()
-                    .map(in -> in.field() + " is noted in " + graph.shown(in.screen())).toList())
+            if (shot != null) ScreenShots.remove(services.resourcesDir(), shot);
+            return AgentReply.text(map.shown(constant) + " is off the map; " + String.join(", ", entrances.stream()
+                    .map(in -> in.field() + " is noted in " + map.shown(in.screen())).toList())
                     + " as changing it in place.");
         } catch (IllegalStateException busy) {
             return AgentReply.refused("Studio did not hand over the bot's Screens: " + busy.getMessage());
