@@ -9,6 +9,8 @@ import com.botmaker.sdk.internal.screens.PartKey;
 import com.botmaker.sdk.internal.screens.ScreenGraph.Presence;
 import com.botmaker.sdk.internal.screens.ScreenGraph.Shape;
 import com.botmaker.sdk.plugin.MapSeeds;
+import com.botmaker.sdk.plugin.assist.ScreenEdits;
+import com.botmaker.sdk.plugin.pictures.MapShape.ScreenShape;
 import org.junit.jupiter.api.Test;
 
 import java.util.LinkedHashMap;
@@ -71,6 +73,19 @@ class MapRulesTest {
         assertEquals("EVENT", leads.getFirst().to());
         assertEquals(Optional.of("Bot::eventOn"), leads.getFirst().way().when().orElseThrow().label(),
                 "a condition kept as written, never asked");
+    }
+
+    @Test
+    void aNewFieldIsNamedBesideTheScreensOwnAndAResendIsAnInputAWalkPresses() {
+        ScreenShape home = rules.map().screen("HOME").orElseThrow();
+        assertEquals("market2", home.fieldFor("Market"));
+        assertEquals("newThing", home.fieldFor("new thing"));
+        assertEquals("home", home.fieldFor("home"), "a group's part is no field of its own");
+        assertEquals(Optional.empty(), ScreenEdits.resendProblem(rules, "HOME", "help", 45, 1));
+        assertTrue(ScreenEdits.resendProblem(rules, "HOME", "arena", 45, 1).isPresent(), "locked");
+        assertTrue(ScreenEdits.resendProblem(rules, "HOME", "nothing", 45, 1).orElseThrow().contains("its inputs"));
+        assertTrue(ScreenEdits.resendProblem(rules, "HOME", "help", 45, 0).isPresent(), "times below 1");
+        assertTrue(ScreenEdits.resendProblem(rules, "NOWHERE", "help", 45, 1).isPresent(), "no screen");
     }
 
     @Test

@@ -512,6 +512,12 @@ public record MapScreen(Setup setup, Map<String, Input> inputs, Map<String, Read
      * lowerCamelCase, {@code beerBuyTavern} (a camelCase name keeps its words), numbered when taken, {@code input} when no word is left.
      */
     public String fieldFor(String words) {
+        return fieldFor(words, field -> inputs.containsKey(field) || readouts.containsKey(field)
+                || marks.containsKey(field));
+    }
+
+    /** {@link #fieldFor(String)} beside the fields {@code taken} names: a screen read as written names its own. */
+    public static String fieldFor(String words, Predicate<String> taken) {
         StringBuilder name = new StringBuilder();
         // A camelCase name keeps its words: slotWeapon is slot and Weapon.
         String spaced = (words == null ? "" : words).replaceAll("(?<=[a-z0-9])(?=[A-Z])", " ");
@@ -523,7 +529,7 @@ public record MapScreen(Setup setup, Map<String, Input> inputs, Map<String, Read
         String base = name.isEmpty() ? "input" : Character.isDigit(name.charAt(0)) ? "n" + name : name.toString();
         if (SourceVersion.isKeyword(base)) base = base + "Input";
         String field = base;
-        for (int n = 2; inputs.containsKey(field) || readouts.containsKey(field) || marks.containsKey(field); n++) {
+        for (int n = 2; taken.test(field); n++) {
             field = base + n;
         }
         return field;

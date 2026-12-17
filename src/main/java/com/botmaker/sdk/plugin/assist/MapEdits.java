@@ -1471,7 +1471,7 @@ final class MapEdits {
         int seconds = set.seconds() == null ? 45 : set.seconds();
         int times = set.times() == null ? 1 : set.times();
         if (!field.isEmpty()) {
-            Optional<String> wrong = ScreenEdits.resendProblem(ScreenBook.read(services), screen, field, seconds, times);
+            Optional<String> wrong = ScreenEdits.resendProblem(ScreenMapRead.writtenRules(services), screen, field, seconds, times);
             if (wrong.isPresent()) return AgentReply.refused(wrong.get() + " Nothing was written.");
         }
         AgentReply wait = waitAsked ? waitOn(set, services, screen) : null;

@@ -66,6 +66,7 @@ import com.botmaker.sdk.internal.bot.BotConstants.InputName;
 import com.botmaker.sdk.internal.screens.ElementMatch;
 import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.PartKey;
+import com.botmaker.sdk.internal.screens.PartTraits;
 import com.botmaker.sdk.internal.screens.Markers;
 import com.botmaker.sdk.internal.screens.RestTime;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
@@ -476,25 +477,25 @@ public final class ScreenEdits {
      */
     public static String setNeedsYou(StudioServices services, String constant, NeedsYou where, String says,
                                      String name, Element shows) {
-        ScreenGraph graph = ScreenBook.read(services);
-        MapScreen screen = graph.screens().get(constant);
+        MapShape map = ScreenMapRead.written(services);
+        ScreenShape screen = map.screen(constant).orElse(null);
         if (screen == null) return NOT_WRITTEN + "no screen " + constant + " in the map.";
         if (where == null) {
             return said(editSetup(services, constant, SetupExprs::answeredByTheBot),
-                    graph.shown(constant) + " is answered by the bot now.");
+                    map.shown(constant) + " is answered by the bot now.");
         }
         if (where == NeedsYou.UNKNOWN) return NOT_WRITTEN + "where is on_screen or elsewhere.";
-        Element element = shows != null ? shows : screen.setup().shows();
-        String sentence = says != null && !says.isBlank() ? says : screen.setup().says();
-        Setup told = screen.setup().needsYou(where).says(sentence);
+        boolean element = shows != null || screen.setup().flatMap(s -> s.arg(SetupExprs.SHOWS)).isPresent();
+        String sentence = says != null && !says.isBlank() ? says : screen.said(SetupExprs.SAYS).orElse(null);
+        String words = Setup.named(map.shown(constant)).needsYou(where).says(sentence).waitWords();
         // The element by the bot's own constant, Elements.<name>; one it showed already stays as written.
         Expr<Element> written = shows == null ? null : SdkExprs.element(services, name).orElse(null);
         if (shows != null && written == null) return NOT_WRITTEN + "the bot has no element Elements." + name + ".";
         return said(editSetup(services, constant, x -> SetupExprs.needsYou(x, where, says != null && !says.isBlank()
                         ? says : null, shows, written)),
-                "A run that reaches " + graph.shown(constant) + " waits on its user, " + where.displayName()
-                        .toLowerCase(Locale.ROOT) + ", telling them \"" + told.waitWords() + "\""
-                        + (element == null ? "" : " with " + (shows != null ? "Elements." + name : "its element")
+                "A run that reaches " + map.shown(constant) + " waits on its user, " + where.displayName()
+                        .toLowerCase(Locale.ROOT) + ", telling them \"" + words + "\""
+                        + (!element ? "" : " with " + (shows != null ? "Elements." + name : "its element")
                         + "'s picture and words") + ".");
     }
 
@@ -504,24 +505,25 @@ public final class ScreenEdits {
      * screen that waits on no user, and for times below 1.
      */
     public static String setResends(StudioServices services, String constant, String field, int seconds, int times) {
-        ScreenGraph graph = ScreenBook.read(services);
-        MapScreen screen = graph.screens().get(constant);
+        MapRules rules = ScreenMapRead.writtenRules(services);
+        MapShape map = rules.map();
+        ScreenShape screen = map.screen(constant).orElse(null);
         if (screen == null) return NOT_WRITTEN + "no screen " + constant + " in the map.";
         if (field == null) {
             return said(editSetup(services, constant, x -> SetupExprs.resends(x, null, null)),
-                    graph.shown(constant) + "'s wait presses nothing now.");
+                    map.shown(constant) + "'s wait presses nothing now.");
         }
-        if (screen.setup().needsYou() == null) {
-            return NOT_WRITTEN + graph.shown(constant) + " waits on no user: set_needs_you first.";
+        if (screen.setup().flatMap(s -> s.arg(SetupExprs.NEEDS_YOU)).isEmpty()) {
+            return NOT_WRITTEN + map.shown(constant) + " waits on no user: set_needs_you first.";
         }
-        Optional<String> wrong = resendProblem(graph, constant, field, seconds, times);
+        Optional<String> wrong = resendProblem(rules, constant, field, seconds, times);
         if (wrong.isPresent()) return NOT_WRITTEN + wrong.get();
         Button pressed = BotConstants.input(constant, field);
         Resend resend = Resend.of(pressed, Duration.ofSeconds(seconds), times);
         Expr<Resend> written = Expr.call(Resend::of, SdkExprs.reference(services, pressed),
                 Expr.of(Duration.ofSeconds(seconds)), Expr.of(times));
         return said(editSetup(services, constant, x -> SetupExprs.resends(x, resend, written)),
-                "A run waiting on " + graph.shown(constant) + " presses " + field + " after " + seconds
+                "A run waiting on " + map.shown(constant) + " presses " + field + " after " + seconds
                         + " s unanswered, at most " + times + (times == 1 ? " time." : " times."));
     }
 
@@ -530,17 +532,16 @@ public final class ScreenEdits {
      * {@code times}: a time or count below 1, no such input, or one a walk never presses (never or locked, its own or
      * its strip's or tree's). Empty when it can.
      */
-    public static Optional<String> resendProblem(ScreenGraph graph, String constant, String field, int seconds,
+    public static Optional<String> resendProblem(MapRules rules, String constant, String field, int seconds,
                                                  int times) {
-        MapScreen screen = graph.screens().get(constant);
-        if (screen == null) return Optional.of("no screen " + constant + " in the map.");
+        if (rules.map().screen(constant).isEmpty()) return Optional.of("no screen " + constant + " in the map.");
         if (times < 1 || seconds < 1) return Optional.of("seconds and times are at least 1.");
-        Optional<Input> input = screen.effective(field);
+        Optional<PartTraits> input = rules.input(constant, field);
         if (input.isEmpty()) {
-            return Optional.of(graph.shown(constant) + " has no input " + field + "; its inputs: "
-                    + String.join(", ", graph.fields(constant)) + ".");
+            return Optional.of(rules.map().shown(constant) + " has no input " + field + "; its inputs: "
+                    + String.join(", ", rules.fields(constant)) + ".");
         }
-        if (input.get().never() != null || input.get().locked() != null) {
+        if (input.get().never().isPresent() || input.get().locked()) {
             return Optional.of(field + " is marked never or locked, and such an input is not pressed: clear it first.");
         }
         return Optional.empty();
@@ -994,15 +995,28 @@ public final class ScreenEdits {
         if (hold != null && (hold.isNegative() || hold.compareTo(LONGEST_HOLD) > 0)) {
             return NOT_WRITTEN + "a hold lasts 0 to " + LONGEST_HOLD.toMillis() + " ms.";
         }
-        ScreenGraph graph = ScreenBook.read(services);
-        if (!(graph.input(constant, field).orElse(null) instanceof Button button)) {
-            return NOT_WRITTEN + field + " is no button of " + graph.shown(constant) + ": only a button has a gesture.";
+        MapRules rules = ScreenMapRead.writtenRules(services);
+        Expr<Button> button = button(rules, constant, field).orElse(null);
+        if (button == null) {
+            return NOT_WRITTEN + field + " is no button of " + rules.map().shown(constant)
+                    + ": only a button has a gesture.";
         }
-        Button now = gesture == Gesture.HOLD && hold != null ? button.hold(hold) : button.gesture(gesture);
+        Duration held = hold != null ? hold
+                : button.arg(HOLD).flatMap(SdkExprs::value).orElse(Button.HOLD_TIME);
         return said(ScreenBook.edit(services, constant, inputOf(constant, field, Input.class,
                         x -> InputExprs.gestured(x, gesture, hold))),
-                field + " is pressed by " + (now.gesture() == Gesture.HOLD
-                        ? "a hold of " + now.holdTime().toMillis() + " ms" : now.gesture().displayName()) + " now.");
+                field + " is pressed by " + (gesture == Gesture.HOLD ? "a hold of " + held.toMillis() + " ms"
+                        : (gesture == null ? Gesture.CLICK : gesture).displayName()) + " now.");
+    }
+
+    /** A button's gesture and hold as written, read back for what an edit says. */
+    private static final Ref.Of2<Button, Gesture, Button> GESTURE = Button::gesture;
+    private static final Ref.Of2<Button, Duration, Button> HOLD = Button::hold;
+
+    /** {@code constant}'s own field {@code field} as written, when it is a button; else empty. */
+    private static Optional<Expr<Button>> button(MapRules rules, String constant, String field) {
+        return field == null ? Optional.empty() : rules.part(constant, PartKey.own(field))
+                .filter(part -> part.is(Button.class)).map(part -> part.as(Button.class));
     }
 
     /**
@@ -1015,10 +1029,11 @@ public final class ScreenEdits {
         if (typing != null && typing.text() != null && typing.text().text().length() > LONGEST_TEXT) {
             return NOT_WRITTEN + "a field types at most " + LONGEST_TEXT + " characters.";
         }
-        ScreenGraph graph = ScreenBook.read(services);
-        Input was = graph.input(constant, field).orElse(null);
-        if (!(was instanceof Button || was instanceof TextField)) {
-            return NOT_WRITTEN + field + " is no button of " + graph.shown(constant) + ": only a button is typed into.";
+        MapRules rules = ScreenMapRead.writtenRules(services);
+        if (field == null || !rules.part(constant, PartKey.own(field))
+                .filter(part -> part.is(Button.class) || part.is(TextField.class)).isPresent()) {
+            return NOT_WRITTEN + field + " is no button of " + rules.map().shown(constant)
+                    + ": only a button is typed into.";
         }
         Words text = typing == null ? null : typing.text();
         Optional<String> failed = ScreenBook.step(services, "Type in " + field,
@@ -1051,26 +1066,31 @@ public final class ScreenEdits {
         if (time != null && (time.isNegative() || time.isZero() || time.compareTo(LONGEST_HOLD) > 0)) {
             return NOT_WRITTEN + "a drag takes 1 to " + LONGEST_HOLD.toMillis() + " ms.";
         }
-        ScreenGraph graph = ScreenBook.read(services);
-        if (!(graph.input(constant, field).orElse(null) instanceof Button button)) {
-            return NOT_WRITTEN + field + " is no button of " + graph.shown(constant) + ": only a button is dragged.";
+        MapRules rules = ScreenMapRead.writtenRules(services);
+        Expr<Button> button = button(rules, constant, field).orElse(null);
+        if (button == null) {
+            return NOT_WRITTEN + field + " is no button of " + rules.map().shown(constant)
+                    + ": only a button is dragged.";
         }
         if (!picture && !area) {
+            // .hold(d) makes a hold with no gesture call: the last of the two says what presses it.
+            Gesture gesture = button.last(List.of(GESTURE, HOLD)).filter(HOLD::equals).isPresent() ? Gesture.HOLD
+                    : button.arg(GESTURE).flatMap(SdkExprs::value).orElse(Gesture.CLICK);
             return said(ScreenBook.edit(services, constant, inputOf(constant, field, Input.class,
                             InputExprs::undragged)),
-                    field + " is pressed by " + button.gesture().displayName() + " now.");
+                    field + " is pressed by " + gesture.displayName() + " now.");
         }
         if (picture && !pictures(services).contains(onto.strip())) {
             return NOT_WRITTEN + "the bot has no picture " + onto + ".";
         }
         ImageTemplate dropOn = picture ? picture(services, onto.strip()) : null;
         Expr<ImageTemplate> dropWritten = picture ? SdkExprs.picture(services, onto.strip()) : null;
-        Button now = picture ? button.dragsOnto(dropOn) : button.dragsInto(into);
-        Button timed = time == null ? now : now.dragTime(time);
+        Duration takes = time != null ? time
+                : button.arg(InputExprs.DRAG_TIME).flatMap(SdkExprs::value).orElse(Button.DRAG_TIME);
         return said(ScreenBook.edit(services, constant, inputOf(constant, field, Input.class,
                         x -> InputExprs.dragged(x, dropOn, dropWritten, picture ? null : into, time))),
                 field + " is dragged onto " + (picture ? onto.strip() : "area " + into.said()) + " in "
-                        + timed.dragTime().toMillis() + " ms now.");
+                        + takes.toMillis() + " ms now.");
     }
 
     /** The longest words a text marker or a text button reads: a title or a label, never a paragraph. */
@@ -1088,11 +1108,12 @@ public final class ScreenEdits {
                     + " letters.";
         }
         if (in == null) return NOT_WRITTEN + "words are read in an area: give its anchor picture and its box.";
-        ScreenGraph graph = ScreenBook.read(services);
-        MapScreen on = graph.screens().get(constant);
+        ScreenShape on = ScreenMapRead.written(services).screen(constant).orElse(null);
         if (on == null) return NOT_WRITTEN + "no screen " + constant + ".";
         Caption caption = Caption.of(Words.of(words), in);
         if (field == null || field.isBlank()) {
+            // What tells a screen is still written as an evaluated screen: it moves with the marker edits.
+            ScreenGraph graph = ScreenBook.read(services);
             Markers was = graph.markers(constant);
             // The same words beside the same picture: a second cut measures a hair apart, and is the same caption.
             if (was.texts().stream().anyMatch(t -> t.words().equals(caption.words())
@@ -1133,8 +1154,7 @@ public final class ScreenEdits {
                     + " the button pressed on them.";
         }
         if (in == null) return NOT_WRITTEN + "words are read in an area: give its anchor picture and its box.";
-        ScreenGraph graph = ScreenBook.read(services);
-        MapScreen on = graph.screens().get(constant);
+        ScreenShape on = ScreenMapRead.written(services).screen(constant).orElse(null);
         if (on == null) return NOT_WRITTEN + "no screen " + constant + ".";
         Optional<Params.Of> says = SdkExprs.referred(services, Params.Of.class, reference);
         if (says.isEmpty()) return NOT_WRITTEN + "the bot has no parameter " + reference + ".";
@@ -1156,15 +1176,15 @@ public final class ScreenEdits {
         Optional<DigitSet> set = digits == null || values == null ? Optional.empty()
                 : DIGITS.read(values, Member.of(digits.strip()));
         if (digits != null && set.isEmpty()) return NOT_WRITTEN + "the bot has no digits " + digits + " in Digits.";
-        ScreenGraph graph = ScreenBook.read(services);
-        MapScreen on = graph.screens().get(constant);
+        MapShape map = ScreenMapRead.written(services);
+        ScreenShape on = map.screen(constant).orElse(null);
         if (on == null) return NOT_WRITTEN + "no screen " + constant + ".";
         Readout made = set.map(s -> Readout.digits(in, s)).orElseGet(() -> Readout.text(in));
         Readout readout = subject ? made.subject() : made;
         String named = on.fieldFor(field);
         return said(editParts(services, constant, s -> s.withReadout(named, readout)),
                 named + " reads " + in.said() + set.map(s -> " with Digits." + digits.strip()).orElse("")
-                        + " on " + graph.shown(constant) + (subject ? ", naming which one it shows." : "."));
+                        + " on " + map.shown(constant) + (subject ? ", naming which one it shows." : "."));
     }
 
     private static final Pattern SHAPE_NAME = Pattern.compile("[A-Z][A-Za-z0-9]*");
@@ -1185,8 +1205,8 @@ public final class ScreenEdits {
         if (!SHAPE_NAME.matcher(record).matches() || !COMPONENT_NAME.matcher(part).matches()) {
             return NOT_WRITTEN + "shape is a record's name (GoogleAccount) and component one of its parts (email).";
         }
-        ScreenGraph graph = ScreenBook.read(services);
-        MapScreen on = graph.screens().get(constant);
+        MapShape map = ScreenMapRead.written(services);
+        ScreenShape on = map.screen(constant).orElse(null);
         if (on == null) return NOT_WRITTEN + "no screen " + constant + ".";
         PluginValues values = services.pluginValues();
         Optional<RecordOf> held = values.records(SdkValues.SHAPES).stream()
@@ -1212,7 +1232,7 @@ public final class ScreenEdits {
         String named = on.fieldFor(field);
         return said(editParts(services, constant, s -> s.withReadout(named, readout)),
                 named + " reads each " + in.anchor().id() + " as a row of Shapes." + record + ", its " + part
-                        + " in " + in.said() + " on " + graph.shown(constant)
+                        + " in " + in.said() + " on " + map.shown(constant)
                         + (held.isEmpty() ? "; declared Shapes." + record + "." : "."));
     }
 
@@ -1258,8 +1278,7 @@ public final class ScreenEdits {
         if (anchor == null || !pictures(services).contains(anchor.strip())) {
             return NOT_WRITTEN + "the bot has no picture " + anchor + ": cut the anchor first.";
         }
-        ScreenGraph graph = ScreenBook.read(services);
-        MapScreen on = graph.screens().get(constant);
+        ScreenShape on = ScreenMapRead.written(services).screen(constant).orElse(null);
         if (on == null) return NOT_WRITTEN + "no screen " + constant + ".";
         String named = on.fieldFor(field);
         Button spot = Button.beside(picture(services, anchor.strip()), across, down).grid(grid);
@@ -1275,14 +1294,15 @@ public final class ScreenEdits {
      */
     public static String setPlace(StudioServices services, String constant, String field, Place.Side side,
                                   String anchor, String other, String words, Area in) {
-        ScreenGraph graph = ScreenBook.read(services);
-        if (!(graph.input(constant, field).orElse(null) instanceof Button button)) {
-            return NOT_WRITTEN + field + " is no button of " + graph.shown(constant) + ": only a button is placed.";
+        MapRules rules = ScreenMapRead.writtenRules(services);
+        if (button(rules, constant, field).isEmpty()) {
+            return NOT_WRITTEN + field + " is no button of " + rules.map().shown(constant)
+                    + ": only a button is placed.";
         }
         if (side == null || side == Place.Side.UNKNOWN) {
             return said(ScreenBook.edit(services, constant, inputOf(constant, field, Input.class,
                             x -> InputExprs.placed(x, null, null))),
-                    field + " is found anywhere on " + graph.shown(constant) + " now.");
+                    field + " is found anywhere on " + rules.map().shown(constant) + " now.");
         }
         boolean byPicture = anchor != null && !anchor.isBlank();
         boolean byWords = words != null && !words.isBlank();

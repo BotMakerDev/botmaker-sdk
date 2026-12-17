@@ -18,6 +18,7 @@ import com.botmaker.sdk.api.screens.Setup;
 import com.botmaker.sdk.api.screens.Way;
 import com.botmaker.sdk.api.vision.ImageTemplate;
 import com.botmaker.sdk.internal.screens.InputAt;
+import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.PartKey;
 
 import java.util.ArrayList;
@@ -251,6 +252,11 @@ public record MapShape(Map<String, ScreenShape> screens, Map<String, GroupShape>
         public boolean holds(String field, Class<?> kind) {
             return field != null && Optional.<Expr<?>>ofNullable(parts.get(PartKey.own(field)))
                     .map(part -> part.is(kind)).orElse(false);
+        }
+
+        /** A free field name for a new part called {@code words}, beside its own fields ({@link MapScreen#fieldFor}). */
+        public String fieldFor(String words) {
+            return MapScreen.fieldFor(words, field -> parts.containsKey(PartKey.own(field)));
         }
 
         /** Its own fields, in order, its groups' parts left out. */

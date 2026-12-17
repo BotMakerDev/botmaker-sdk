@@ -19,6 +19,10 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- The input edits — needs you, resend, gesture, typing, drag, place, a text button, a button on a parameter's line,
+  a readout, a row readout and a spot — check the screen and its input in the bot's Java as written, and name a new
+  field beside the fields the Java declares; a hold's or a drag's time and the gesture a button keeps are said as the
+  Java writes them.
 - The screen edits — rename, popup, screen of the tree, end, setup role, tab, start, panel, a new start screen or
   screen after another, a way on its own, delete and drop shot — check the bot's Java as written: a refusal names
   why the Screens class will not read instead of evaluating it, and a screen whose kind is written by hand reads as
