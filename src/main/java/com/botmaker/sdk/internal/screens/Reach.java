@@ -13,6 +13,8 @@ import com.botmaker.sdk.api.geometry.Size;
 import com.botmaker.sdk.api.input.Combo;
 import com.botmaker.sdk.api.input.Key;
 import com.botmaker.bot.params.Params;
+import com.botmaker.bot.params.ParamsMemory;
+import com.botmaker.sdk.internal.params.LearnedChoices;
 import com.botmaker.sdk.api.screens.Answer;
 import com.botmaker.sdk.api.screens.Area;
 import com.botmaker.sdk.api.screens.Button;
@@ -443,6 +445,14 @@ public interface Reach {
     @SuppressWarnings("unchecked")
     default void keepOrder(Params.Of<?, ? extends List<String>> order, List<String> ranked) {
         Params.set((Params.Of<Object, List<String>>) order, List.copyOf(ranked));
+    }
+
+    /**
+     * Adds {@code rows}, read off the app for {@code order}, to the fact a {@code @Choices} class names for it
+     * ({@link LearnedChoices}): what the Parameters window offers to rank next time.
+     */
+    default void learnRows(Params.Of<?, ? extends List<String>> order, List<String> rows) {
+        LearnedChoices.learn(ParamsMemory.parameterOf(order), rows);
     }
 
     /** Each copy of {@code readout}'s picture on {@code frame}, from the top, read whole into {@code shape}. */

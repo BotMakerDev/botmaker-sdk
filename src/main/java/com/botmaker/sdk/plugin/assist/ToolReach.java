@@ -140,6 +140,11 @@ record ToolReach(AgentContext context, Path resources, double confidence, Hands 
     public void keepOrder(Params.Of<?, ? extends List<String>> order, List<String> ranked) {
     }
 
+    /** Never: a tool's look learns nothing the bot keeps. */
+    @Override
+    public void learnRows(Params.Of<?, ? extends List<String>> order, List<String> rows) {
+    }
+
     /** Never: a tool reads the bot's Java and runs none of it. */
     @Override
     public boolean runsBotCode() {

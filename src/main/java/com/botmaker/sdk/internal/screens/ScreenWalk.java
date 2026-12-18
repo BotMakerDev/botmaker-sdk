@@ -852,6 +852,7 @@ public final class ScreenWalk {
         if (choices.isEmpty()) {
             return new Press(Pressed.Result.ABSENT, constant, 0, named + " shows no row with words.");
         }
+        reach.learnRows(action.saying().order(), choices);
         Object order = reach.valueOf(action.saying().order());
         OptionalInt row = RowWords.first(order instanceof List<?> list ? list : List.of(), words);
         if (row.isEmpty()) {

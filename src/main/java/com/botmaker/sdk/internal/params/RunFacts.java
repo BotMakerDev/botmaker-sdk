@@ -69,6 +69,7 @@ public final class RunFacts {
     public static void install(Class<?>... holders) {
         List<Class<?>> groups = ParamGroups.allBeside(holders);
         ParamsMemory.groups(groups);
+        LearnedChoices.use(groups);
         use(groups, RunFacts::readNow);
     }
 

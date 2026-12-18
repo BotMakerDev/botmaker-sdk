@@ -19,6 +19,9 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **The learned list** (2026-12-18): when a `@Choices` class names a fact for a `pressFirstSaying` parameter
+  (`Choice.from(Seen::devices).ranks(Account::codeDevices)`), every rows read on the screen adds the new ones to that
+  fact, after those it holds, so it lists each row the account ever saw. A tool's look adds nothing.
 - **`Do.pressFirstSaying(order, rows)`** (2026-12-18): presses the row of a repeated button whose words come first in
   a `List<String>` parameter, the words read by OCR beside each copy, never by the app's tree:
   `Do.pressFirstSaying(SignIn::codeDevices, deviceRow)`. When no row is listed, or the list is empty, the run asks its

@@ -19,6 +19,10 @@ public class Progress {
     @Param.Shown(changes = Param.Changes.DURING_RUN)
     public String player() { return ""; }
 
+    /** Every recent app a row showed, first seen first: what the Parameters window offers for Choices::apps. */
+    @Param.Shown(changes = Param.Changes.DURING_RUN)
+    public List<String> seenApps() { return List.of(); }
+
     /** The player kept the first time NAMED_KEPT held; no readout feeds it. */
     @Param.Shown(changes = Param.Changes.DURING_RUN)
     public String keptPlayer() { return ""; }
