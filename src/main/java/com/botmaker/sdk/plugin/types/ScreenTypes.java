@@ -6,7 +6,6 @@ package com.botmaker.sdk.plugin.types;
 import com.botmaker.plugin.api.TypeHolder;
 import com.botmaker.plugin.api.value.ComponentType;
 import com.botmaker.plugin.api.value.DeclaredCall;
-import com.botmaker.plugin.api.value.Held;
 import com.botmaker.plugin.api.value.PluginType;
 import com.botmaker.plugin.api.value.Ref;
 import com.botmaker.bot.params.Params;
@@ -58,7 +57,7 @@ import com.botmaker.sdk.api.vision.ImageTemplate;
 import com.botmaker.sdk.internal.bot.BotConstants;
 import com.botmaker.sdk.internal.params.ParamCheck;
 import com.botmaker.sdk.internal.signin.SignedInCheck;
-import com.botmaker.java.grammar.chains.StandIns;
+import com.botmaker.java.grammar.expr.StandIns;
 
 import java.time.Duration;
 import java.util.List;
@@ -72,6 +71,10 @@ import java.util.regex.Pattern;
  *
  * <p>An input named inside a setup — the {@code HOME.market} of {@code .from(HOME.market)} — is a reference to that
  * field, held by its screen and field ({@code BotConstants.input}) and written back as the field, never spelled out.
+ *
+ * <p>A method reference ({@code Firestone::eventOn}, {@code Progress::gold}, {@code Shapes.RecentApp::name}) is held as
+ * a stand-in of the type the call takes: it knows the text the bot wrote, {@link #nameOf}, is written back as it, and
+ * is never asked.
  */
 public final class ScreenTypes implements TypeHolder {
 
@@ -113,34 +116,6 @@ public final class ScreenTypes implements TypeHolder {
      */
     public static final DeclaredCall<Setup> SETUP_SHAPE = ComponentType.part(Setup.class)
             .writtenAs(Setup::named);
-
-    /**
-     * The conditions: a method reference crossing as the text it is written as, {@code Firestone::eventOn}, a name the
-     * editor holds and never asks (the user's call, 2026-10-15), or a test of a parameter, a typed value
-     * ({@link #WHEN_SHAPE}). An expression is a bot method of its own.
-     */
-    private static final class Parts {
-        static final Held<Need.When, String> WHEN_PARAMETER = Held.as(String.class,
-                when -> nameOf(when.parameter()));
-        static final Held<SignedInCheck, String> SIGNED_IN_EMAIL = Held.as(String.class,
-                check -> nameOf(check.email()));
-        static final Held<Caption, String> CAPTION_SAYS = Held.as(String.class,
-                caption -> nameOf(caption.says()));
-        static final Held<ShapeField, String> SHAPE_COMPONENT = Held.as(String.class,
-                field -> componentOf(field).isEmpty() ? null : componentOf(field));
-        static final Held<Pick, String> PICK_COMPONENT = Held.as(String.class,
-                pick -> StandIns.source(pick.component()).orElse(null));
-        static final Held<Pick, String> PICK_VALUE = Held.as(String.class,
-                pick -> StandIns.source(pick.value()).orElse(null));
-        static final Held<ParamCheck, String> ROW_COMPONENT = Held.as(String.class,
-                check -> StandIns.source(check.rowComponent()).orElse(null));
-        static final Held<ParamCheck, String> ROW_VALUE = Held.as(String.class,
-                check -> StandIns.source(check.rowValue()).orElse(null));
-        static final Held<ParamCheck, String> SAME_AS_OTHER = Held.as(String.class,
-                check -> StandIns.source(check.other()).orElse(null));
-        static final Held<Custom, String> CUSTOM_METHOD = Held.as(String.class, ScreenTypes::methodOf);
-        static final Held<Condition.Of, Object> OF_METHOD = Held.as(Object.class, of -> held(of.method()));
-    }
 
     /**
      * {@code Way.of(Input)}, {@code .pick(Pick)} through one copy of a repeated button, {@code .whenLooks(ButtonState)}
@@ -304,9 +279,9 @@ public final class ScreenTypes implements TypeHolder {
     public static final DeclaredCall<Hotkey> HOTKEY_COMBO_SHAPE = ComponentType.part(Hotkey.class)
             .<Combo, Hotkey>writtenAs(Hotkey::of);
 
-    /** {@code Custom.of(Puzzles::solve)} and its links: the bot's own method, crossing as the text it is written as. */
+    /** {@code Custom.of(Puzzles::solve)} and its links: the bot's own method. */
     public static final DeclaredCall<Custom> CUSTOM_SHAPE = ComponentType.part(Custom.class)
-            .<Runnable, Custom>writtenAs(Custom::of, Parts.CUSTOM_METHOD.part(ScreenTypes::method));
+            .<Runnable, Custom>writtenAs(Custom::of, Custom::method);
 
     /** {@code Caption.of(Words, Area)}: words a screen shows, one of the bot's {@code Texts}, read in an area. */
     public static final DeclaredCall<Caption> CAPTION_SHAPE = ComponentType.part(Caption.class).writtenAs(Caption::of)
@@ -314,11 +289,10 @@ public final class ScreenTypes implements TypeHolder {
 
     /**
      * {@code Caption.saying(GoogleAccount::login, Area)} (2026-12-09): words that are a parameter's value as the run
-     * reads it, the parameter crossing as the method reference it is written as.
+     * reads it.
      */
     public static final DeclaredCall<Caption> CAPTION_SAYING_SHAPE = ComponentType.part(Caption.class)
-            .<Params.Of, Area, Caption>writtenAs(Caption::saying, Parts.CAPTION_SAYS.part(ScreenTypes::parameter),
-                    Caption::in)
+            .<Params.Of, Area, Caption>writtenAs(Caption::saying, Caption::says, Caption::in)
             .when(Caption::isSaying);
 
     /**
@@ -361,11 +335,11 @@ public final class ScreenTypes implements TypeHolder {
 
     /**
      * {@code ShapeField.of(Shapes.RecentApp::name, Readout.element(…))}: a shape's component and what reads it in a
-     * row (2026-11-27), the accessor crossing as the text it is written as.
+     * row (2026-11-27).
      */
     public static final DeclaredCall<ShapeField> SHAPE_FIELD_SHAPE = ComponentType.part(ShapeField.class)
-            .<ShapeField.Accessor, Readout, ShapeField>writtenAs(ShapeField::of,
-                    Parts.SHAPE_COMPONENT.part(ScreenTypes::component), ShapeField::readout);
+            .<ShapeField.Accessor, Readout, ShapeField>writtenAs(ShapeField::of, ShapeField::component,
+                    ShapeField::readout);
 
     /** {@code reference}, a shape's accessor ({@code Shapes.RecentApp::name}), as the editor holds it. */
     public static ShapeField.Accessor<?, ?> component(String reference) {
@@ -477,12 +451,10 @@ public final class ScreenTypes implements TypeHolder {
             .<Integer, Integer, Pick>writtenAs(Pick::cell, Pick::nth, Pick::column);
 
     /**
-     * {@code Pick.where(Shapes.RecentApp::name, Choices::app)} (2026-11-27): the shape's accessor and the parameter,
-     * each crossing as the text it is written as.
+     * {@code Pick.where(Shapes.RecentApp::name, Choices::app)} (2026-11-27): the shape's accessor and the parameter.
      */
     public static final DeclaredCall<Pick> PICK_WHERE_SHAPE = ComponentType.part(Pick.class)
-            .<ShapeField.Accessor, Params.Of, Pick>writtenAs(Pick::where,
-                    Parts.PICK_COMPONENT.part(ScreenTypes::component), Parts.PICK_VALUE.part(ScreenTypes::fact));
+            .<ShapeField.Accessor, Params.Of, Pick>writtenAs(Pick::where, Pick::component, Pick::value);
 
     /*
      * A test of a during-a-run parameter, Need.when(Progress::gold).atLeast(5), is a typed chain (2026-11-04): the
@@ -490,9 +462,9 @@ public final class ScreenTypes implements TypeHolder {
      * written on the When it holds.
      */
 
-    /** {@code Need.when(Progress::gold)}: the parameter, as the method reference it is written as. */
+    /** {@code Need.when(Progress::gold)}. */
     public static final DeclaredCall<Need.When> WHEN_SHAPE = ComponentType.part(Need.When.class)
-            .<Params.Of, Need.When>writtenAs(Need::when, Parts.WHEN_PARAMETER.part(ScreenTypes::parameter));
+            .<Params.Of, Need.When>writtenAs(Need::when, Need.When::parameter);
 
     /** {@code <when>.atLeast(5)}. */
     public static final DeclaredCall<ParamCheck> AT_LEAST_SHAPE = ComponentType.part(ParamCheck.class)
@@ -518,25 +490,21 @@ public final class ScreenTypes implements TypeHolder {
     public static final DeclaredCall<ParamCheck> IS_UNSET_SHAPE = ComponentType.part(ParamCheck.class)
             .<Need.When, Condition>writtenAs(Need.When::isUnset, ParamCheck::when);
 
-    /**
-     * {@code <when>.sameAs(Progress::boundGameId)} (2026-12-09): two facts equal as text, the other crossing as the
-     * text it is written as.
-     */
+    /** {@code <when>.sameAs(Progress::boundGameId)} (2026-12-09): two facts equal as text. */
     public static final DeclaredCall<ParamCheck> SAME_AS_SHAPE = ComponentType.part(ParamCheck.class)
-            .<Need.When, Params.Of, Condition>writtenAs(Need.When::sameAs, ParamCheck::when,
-                    Parts.SAME_AS_OTHER.part(ScreenTypes::fact));
+            .<Need.When, Params.Of, Condition>writtenAs(Need.When::sameAs, ParamCheck::when, ParamCheck::other);
 
     /**
      * {@code <when>.has(Shapes.GoogleAccount::email, Account::login)} (2026-11-29): a row of a list fact holding a
-     * parameter's value, the accessor and the parameter each crossing as the text it is written as.
+     * parameter's value.
      */
     public static final DeclaredCall<ParamCheck> HAS_SHAPE = ComponentType.part(ParamCheck.class)
             .<Need.When, ShapeField.Accessor, Params.Of, Condition>writtenAs(Need.When::has, ParamCheck::when,
-                    Parts.ROW_COMPONENT.part(ScreenTypes::component), Parts.ROW_VALUE.part(ScreenTypes::fact));
+                    ParamCheck::rowComponent, ParamCheck::rowValue);
 
-    /** {@code Accounts.signedIn(Login::email)}: the parameter, as the method reference it is written as. */
+    /** {@code Accounts.signedIn(Login::email)}. */
     public static final DeclaredCall<SignedInCheck> SIGNED_IN_SHAPE = ComponentType.part(SignedInCheck.class)
-            .<Params.Of, Condition>writtenAs(Accounts::signedIn, Parts.SIGNED_IN_EMAIL.part(ScreenTypes::parameter));
+            .<Params.Of, Condition>writtenAs(Accounts::signedIn, SignedInCheck::email);
 
     /*
      * A form's rule, a check of what a text field holds (web discovery phase 7): the field a lazy reference to its
@@ -569,9 +537,9 @@ public final class ScreenTypes implements TypeHolder {
             .<Supplier<Button>, Double, Double, Field>writtenAs(Field::inRange, Field.InRange::input,
                     Field.InRange::min, Field.InRange::max);
 
-    /** {@code Condition.of(Firestone::eventOn)}: a bot method asked, its reference crossing as the text it is written as. */
+    /** {@code Condition.of(Firestone::eventOn)}: a bot method asked. */
     public static final DeclaredCall<Condition.Of> CONDITION_OF_SHAPE = ComponentType.part(Condition.Of.class)
-            .<BooleanSupplier, Condition>writtenAs(Condition::of, Parts.OF_METHOD.part(ScreenTypes::condition));
+            .<BooleanSupplier, Condition>writtenAs(Condition::of, Condition.Of::method);
 
     /** {@code Condition.all(…)}: every one of its conditions, each written as itself. */
     public static final DeclaredCall<Condition.All> CONDITION_ALL_SHAPE = ComponentType.part(Condition.All.class)
@@ -594,26 +562,9 @@ public final class ScreenTypes implements TypeHolder {
             .when(not -> !(not.condition() instanceof ParamCheck check && check.byNeed()
                     && check.test() != ParamCheck.Test.IS));
 
-    /**
-     * The condition a {@code .when(…)} part holds: a method reference, {@code Firestone::eventOn}, as the text it is
-     * written as, or {@code null} when blank; a test of a parameter as the value it is.
-     */
-    public static BooleanSupplier condition(Object held) {
-        return switch (held) {
-            case BooleanSupplier typed -> typed;
-            case String source when !source.isBlank() -> standIn(Condition.class, source);
-            case null, default -> null;
-        };
-    }
-
-    /**
-     * What a condition part gives to be written, here and in {@code PlanTypes}: a method reference's text, any other
-     * condition as itself (a test, a {@code Need}, {@code Condition.all(…)}), or {@code ""} for none, which writes no
-     * link.
-     */
-    static Object held(BooleanSupplier condition) {
-        if (condition == null) return "";
-        return StandIns.source(condition).<Object>map(source -> source).orElse(condition);
+    /** {@code reference}, a method the bot asks ({@code Firestone::eventOn}), as the editor holds it; null when blank. */
+    public static Condition condition(String reference) {
+        return reference == null || reference.isBlank() ? null : standIn(Condition.class, reference);
     }
 
     private static final Pattern METHOD = Pattern.compile("[A-Za-z_$][\\w$]*(\\.[A-Za-z_$][\\w$]*)*::[A-Za-z_$][\\w$]*");
@@ -724,6 +675,7 @@ public final class ScreenTypes implements TypeHolder {
      * {@code Progress::gold at least 5}; {@code ""} for none or a live one.
      */
     public static String sourceOf(BooleanSupplier condition) {
+        if (condition instanceof Condition.Of(BooleanSupplier method)) return sourceOf(method);
         if (StandIns.source(condition).isPresent()) return nameOf(condition);
         if (!(condition instanceof ParamCheck(var when, ParamCheck.Test test, Object value, var byNeed))) return "";
         String fact = factOf(condition);

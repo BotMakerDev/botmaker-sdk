@@ -19,6 +19,9 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- A method reference in a screen, a goal or a need (`Custom.of`, `Pick.where`, `Need.atLeast(Progress::gold, 100)`,
+  `Accounts.signedIn`) is held by Studio as the reference itself, no longer as its text (2026-12-17). It is written as
+  before, and the bot's code does not change.
 - A field that types a parameter is told by the assistant's tools (try_input, go_to_screen) from the bot's Java as
   written, its last call counting. The 🎯 Goals window and the map audit plan through a `Custom` input as a run does;
   no tool runs its method.

@@ -49,7 +49,7 @@ import com.botmaker.sdk.internal.bot.BotConstants;
 import com.botmaker.sdk.internal.params.ParamCheck;
 import com.botmaker.java.grammar.JavaValue;
 import com.botmaker.java.grammar.ValueGrammar;
-import com.botmaker.java.grammar.chains.StandIns;
+import com.botmaker.java.grammar.expr.StandIns;
 import org.eclipse.jdt.core.dom.Name;
 import com.botmaker.bot.params.Params;
 import com.botmaker.bot.secrets.Secret;

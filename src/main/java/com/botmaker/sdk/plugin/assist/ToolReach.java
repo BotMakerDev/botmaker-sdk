@@ -121,8 +121,7 @@ record ToolReach(AgentContext context, Path resources, double confidence, Hands 
 
     /**
      * The component as the bot's Java writes its accessor, {@code Shapes.RecentApp::name}. The last of the facts a
-     * value carries rather than the map's Java: a tool also reads rows of a readout it has not written yet. It goes
-     * with the reader's stand-ins (plan {@code 2026-12-14-tools-read-expr-parts.md}, phase 4).
+     * value carries rather than the map's Java: a tool also reads rows of a readout it has not written yet.
      */
     @Override
     public RowShapes.Component component(ShapeField.Accessor<?, ?> accessor) {
