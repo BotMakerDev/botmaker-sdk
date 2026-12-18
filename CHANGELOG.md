@@ -22,7 +22,9 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 - **`api.console.Ask` is deprecated for removal** (2026-12-18): asking is the plugin contract's
   `com.botmaker.plugin.api.ask.Ask`, which plugins extend. Studio's upgrade rewrites `text`, `number`, `whole`, `yesNo` and `choice` to
   `Ask.value(prompt, String.class)`, `double.class`, `int.class`, `boolean.class` and `Ask.one(prompt, List.of(…))`.
-  In a run the new `Ask` asks through the run's host (`internal.trace.RunAskDoor`).
+  In a run the new `Ask` asks through the run's host and, on a PC with a desktop, in a window of its own beside it:
+  a click on a choice, clicks in order for an ordered one, a field for a plain value (`plugin.run.WindowAskDoor`, the
+  toolkit's `Asks.window`). The first answer wins, from the window, Studio, a tool or the phone; the others close.
 - A method reference in a screen, a goal or a need (`Custom.of`, `Pick.where`, `Need.atLeast(Progress::gold, 100)`,
   `Accounts.signedIn`) is held by Studio as the reference itself, no longer as its text (2026-12-17). It is written as
   before, and the bot's code does not change.
