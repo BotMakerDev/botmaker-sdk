@@ -6,6 +6,7 @@ package com.botmaker.sdk.internal.screens;
 import com.botmaker.sdk.api.geometry.Point;
 import com.botmaker.sdk.api.geometry.Rect;
 import com.botmaker.sdk.api.input.Combo;
+import com.botmaker.sdk.api.screens.Area;
 import com.botmaker.sdk.api.screens.Button;
 import com.botmaker.sdk.api.screens.Gesture;
 import com.botmaker.sdk.api.text.TextResult;
@@ -93,6 +94,22 @@ class RowWordsTest {
         Button row = Button.of(PHONE).repeated();
         assertEquals(List.of("Pixel 10", "Galaxy S24", "iPad"), sheet.rowWords(row, sheet.frame),
                 "the title above the rows belongs to none; a row's two lines join from the left");
+    }
+
+    @Test
+    void aListOfWordsOnlyHasALineForEachRowInsideItsArea() {
+        Sheet sheet = new Sheet();
+        // Measured from the phone found first (20,300 30×30): x 50..290, y 90..330, so the title is outside.
+        Button rows = Button.lines(Area.of(PHONE, 1, -7, 8, 8));
+        assertEquals(List.of("Pixel 10", "Galaxy", "S24", "iPad"), sheet.rowWords(rows, sheet.frame),
+                "each line inside is a row of its own, saying its own words only, from the top");
+    }
+
+    @Test
+    void aListOfWordsOnlyHasNoRowsWhileItsAnchorIsNotShown() {
+        Sheet sheet = new Sheet();
+        Button rows = Button.lines(Area.of(new ImageTemplate("images/sheet.png"), 0, 1, 8, 8));
+        assertEquals(List.of(), sheet.rowWords(rows, sheet.frame), "a closed sheet shows no row");
     }
 
     @Test

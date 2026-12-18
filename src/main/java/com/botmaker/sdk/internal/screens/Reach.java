@@ -428,6 +428,12 @@ public interface Reach {
      * @throws TextUnread when the read fails
      */
     default List<String> rowWords(Button rows, BufferedImage frame) {
+        if (rows.linesIn() != null) {
+            // A row is one line: its own words, never a line beside it.
+            List<TextResult> lines = linesInside(rows.linesIn(), frame);
+            return ordered(lines, TextResult::bounds, Order.NORTH, new Size(frame.getWidth(), frame.getHeight()))
+                    .stream().map(line -> line.text().strip()).toList();
+        }
         List<Rect> copies = copies(rows, null, Order.NORTH, frame).stream().map(Seen::place).toList();
         return copies.isEmpty() ? List.of() : RowWords.of(copies, read(frame));
     }
@@ -1050,6 +1056,7 @@ public interface Reach {
     default List<Seen> copies(Button button, Strip strip, Order order, BufferedImage frame) {
         List<Seen> found = button.isElement()
                 ? elements(button.element(), frame).stream().map(node -> seenAs(button, node)).toList()
+                : button.linesIn() != null ? lineCopies(button.linesIn(), frame)
                 : pictureCopies(button, strip, frame);
         if (button.isBeside()) {
             found = found.stream().flatMap(copy -> button.spots(copy.place()).stream()
@@ -1057,6 +1064,28 @@ public interface Reach {
         }
         if (button.place() != null) return placed(found, button.place(), frame);
         return ordered(found, Seen::place, order, new Size(frame.getWidth(), frame.getHeight()));
+    }
+
+    /**
+     * Each line of text whose middle lies inside {@code area} on {@code frame}, a copy of a {@link Button#lines} button
+     * at the line's place; none while the area's anchor is not shown.
+     */
+    private List<Seen> lineCopies(Area area, BufferedImage frame) {
+        try {
+            return linesInside(area, frame).stream().map(line -> new Seen(State.NORMAL, line.bounds(), null))
+                    .toList();
+        } catch (TextUnread unread) {
+            // A failed read is a list not seen, as a picture not matched: never an error out of a press.
+            return List.of();
+        }
+    }
+
+    /** The lines of text on {@code frame} whose middle lies inside {@code area}; none while its anchor is not shown. */
+    private List<TextResult> linesInside(Area area, BufferedImage frame) {
+        Optional<Rect> in = onFrame(area, frame);
+        if (in.isEmpty()) return List.of();
+        return read(frame).stream().filter(line -> !line.text().isBlank())
+                .filter(line -> in.get().contains(line.bounds().center())).toList();
     }
 
     /** Every copy of {@code button}'s picture on {@code frame}, in no order, as {@link #copies} finds them. */

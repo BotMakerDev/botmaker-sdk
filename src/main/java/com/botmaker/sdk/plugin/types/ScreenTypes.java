@@ -90,7 +90,7 @@ public final class ScreenTypes implements TypeHolder {
         return List.of(SETUP_SHAPE, GROUP_SETUP_SHAPE, WAY_SHAPE, WAY_ON_ITS_OWN_SHAPE, SCREEN_VARIANT_SHAPE, LOOK_SHAPE, RESEND_SHAPE,
                 SHADES_SHAPE,
                 RELIT_SHAPE, BUTTON_SHADE_SHAPE, SHADE_SHAPE, CHANNELS_SHAPE, GEOMETRY_SHAPE, BUTTON_SHAPE,
-                BUTTON_BESIDE_SHAPE, BUTTON_ELEMENT_SHAPE, GRID_SHAPE, PLACE_ABOVE_SHAPE, PLACE_ABOVE_WORDS_SHAPE,
+                BUTTON_BESIDE_SHAPE, BUTTON_ELEMENT_SHAPE, BUTTON_LINES_SHAPE, GRID_SHAPE, PLACE_ABOVE_SHAPE, PLACE_ABOVE_WORDS_SHAPE,
                 PLACE_BELOW_SHAPE, PLACE_BELOW_WORDS_SHAPE, PLACE_LEFT_OF_SHAPE, PLACE_LEFT_OF_WORDS_SHAPE, PLACE_RIGHT_OF_SHAPE,
                 PLACE_RIGHT_OF_WORDS_SHAPE, PLACE_NEAREST_SHAPE, PLACE_NEAREST_WORDS_SHAPE, PLACE_BETWEEN_SHAPE,
                 PLACE_BETWEEN_WORDS_SHAPE, BUTTON_CYCLING_SHAPE, TEXT_FIELD_SHAPE, TEXT_FIELD_WORDS_SHAPE, TEXT_FIELD_BESIDE_SHAPE, HOTKEY_KEY_SHAPE, HOTKEY_COMBO_SHAPE, CUSTOM_SHAPE, CAPTION_SHAPE, CAPTION_SAYING_SHAPE,
@@ -182,7 +182,12 @@ public final class ScreenTypes implements TypeHolder {
     public static final DeclaredCall<Button> BUTTON_SHAPE = ComponentType.part(Button.class)
             .<ImageTemplate, Button>writtenAs(Button::of)
             .when(button -> BotConstants.inputName(button) == null && !button.cycles() && button.beside() == null
-                    && !button.isElement() && !button.isWords());
+                    && !button.isElement() && !button.isWords() && button.linesIn() == null);
+
+    /** {@code Button.lines(Area)} and its links: the lines read inside an area, each a row (2026-12-18). */
+    public static final DeclaredCall<Button> BUTTON_LINES_SHAPE = ComponentType.part(Button.class)
+            .<Area, Button>writtenAs(Button::lines, Button::linesIn)
+            .when(button -> button.linesIn() != null);
 
     /** {@code Button.of(Caption)} and the same links: words clicked where they are read, pressed by a gesture. */
     public static final DeclaredCall<Button> BUTTON_WORDS_SHAPE = ComponentType.part(Button.class)

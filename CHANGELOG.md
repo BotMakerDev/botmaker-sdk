@@ -19,6 +19,10 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **`Button.lines(Area)`** (2026-12-18): a list whose rows are words only, with no picture of their own (Google's
+  device sheet), is a repeated button whose copies are the lines read inside an area measured from a picture:
+  `Do.pressFirstSaying(SignIn::codeDevices, Button.lines(Area.of(Pictures.SHEET_CORNER, -9, 0.2, 10, 14)))`. A line
+  counts when its middle lies inside; the area is read only while its anchor shows, so a closed list has no rows.
 - **The learned list** (2026-12-18): when a `@Choices` class names a fact for a `pressFirstSaying` parameter
   (`Choice.from(Seen::devices).ranks(Account::codeDevices)`), every rows read on the screen adds the new ones to that
   fact, after those it holds, so it lists each row the account ever saw. A tool's look adds nothing.

@@ -130,11 +130,11 @@ public record Button(Finder by, Traits traits, List<Look> looks, boolean repeats
         }
         // A node of the tree is pressed where the tree puts it, and words where they are read: no grid, no steps
         // through looks, no picture to keep.
-        if (by instanceof Finder.Query || by instanceof Finder.Words) {
+        if (by instanceof Finder.Query || by instanceof Finder.Words || by instanceof Finder.Spot) {
             grid = null;
             cycles = false;
         }
-        if (by instanceof Finder.Words) {
+        if (by instanceof Finder.Words || by instanceof Finder.Spot) {
             keeps = null;
             looks = List.of();
         }
@@ -195,6 +195,22 @@ public record Button(Finder by, Traits traits, List<Look> looks, boolean repeats
     public static Button of(Caption caption) {
         if (caption == null) throw new IllegalArgumentException("A button of words needs the caption");
         return of(new Finder.Words(caption));
+    }
+
+    /**
+     * The lines of a list with no picture of its own, each a copy, read by OCR inside {@code in}: a device sheet whose
+     * rows are words only, {@code Button.lines(Area.of(Pictures.SHEET_CORNER, -9, 0.2, 10, 14))}, pressed by
+     * {@link Do#pressFirstSaying}. A line counts when its middle lies inside the area, which is read only while its
+     * anchor shows, so a closed list has no rows (2026-12-18).
+     */
+    public static Button lines(Area in) {
+        if (in == null) throw new IllegalArgumentException("A button of lines needs the area they are read in");
+        return of(new Finder.Spot(in)).repeated();
+    }
+
+    /** The area whose lines are its copies, for a button of {@link #lines}; null for any other. */
+    public Area linesIn() {
+        return by instanceof Finder.Spot(Area area) ? area : null;
     }
 
     /** A button found by {@code by}, clicked at its best match. */
