@@ -27,6 +27,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @DisplayNameGeneration(ReplaceUnderscores.class)
+@SuppressWarnings("removal") // the SDK's Ask stays one release beside bot-api's
 class AskTest {
 
     /** Answers in order, and remembers each prompt it was shown. */

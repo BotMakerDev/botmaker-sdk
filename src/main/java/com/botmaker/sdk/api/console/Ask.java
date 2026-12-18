@@ -35,7 +35,11 @@ import java.util.function.Function;
  *
  * <p>Replaces {@code BotMaker.readLine()}/{@code readInt()}/{@code readDouble()}/{@code readBoolean()}
  * (2026-10-01), which printed a marker Studio scanned the run's output for, and could not say what they asked.
+ *
+ * @deprecated asking is the plugin contract's since 2026-12-18: {@link com.botmaker.plugin.api.ask.Ask}
+ * asks a value of any type, one choice or several in order. Studio's upgrade rewrites each use by the SDK's rules.
  */
+@Deprecated(forRemoval = true)
 @Palette(category = "console", categoryLabel = "Console", icon = "❓")
 public final class Ask {
 

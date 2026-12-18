@@ -3,6 +3,7 @@
 
 package com.botmaker.sdk.plugin;
 
+import com.botmaker.plugin.api.ask.Ask;
 import com.botmaker.bot.params.Params;
 import com.botmaker.bot.secrets.Secret;
 import com.botmaker.plugin.api.meta.Migrate;
@@ -199,5 +200,43 @@ final class Migrations {
     @Migrate(value = Node.class)
     static ImageTemplate beside(@Migrate.Self ImageTemplate self, List<Beside> offsets) {
         return self;
+    }
+
+    // 2026-12-18: asking the person running the bot is the plugin contract's, which plugins extend (spec
+    // 2026-12-12-ask-once-choices-design.md): a value of its type, or one of its choices.
+
+    /** A line of text: a {@code String} asked. */
+    @SuppressWarnings("removal")
+    @Migrate(value = com.botmaker.sdk.api.console.Ask.class)
+    static String text(String prompt) {
+        return Ask.value(prompt, String.class);
+    }
+
+    /** A number: a {@code double} asked. */
+    @SuppressWarnings("removal")
+    @Migrate(value = com.botmaker.sdk.api.console.Ask.class)
+    static double number(String prompt) {
+        return Ask.value(prompt, double.class);
+    }
+
+    /** A whole number: an {@code int} asked. */
+    @SuppressWarnings("removal")
+    @Migrate(value = com.botmaker.sdk.api.console.Ask.class)
+    static int whole(String prompt) {
+        return Ask.value(prompt, int.class);
+    }
+
+    /** Yes or no: a {@code boolean} asked. */
+    @SuppressWarnings("removal")
+    @Migrate(value = com.botmaker.sdk.api.console.Ask.class)
+    static boolean yesNo(String prompt) {
+        return Ask.value(prompt, boolean.class);
+    }
+
+    /** One of the options: one of the list's. */
+    @SuppressWarnings("removal")
+    @Migrate(value = com.botmaker.sdk.api.console.Ask.class)
+    static String choice(String prompt, String... options) {
+        return Ask.one(prompt, List.of(options));
     }
 }

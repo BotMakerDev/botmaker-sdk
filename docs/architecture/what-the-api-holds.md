@@ -31,6 +31,9 @@
   `TelemetryEvent.Ask` on the run's telemetry socket (`IpcObserver.client()`) and blocks on the `Answer` Studio
   writes back; with no Studio it prints the prompt and reads stdin. Bad input re-asks; cancel throws
   `CancellationException`. `BotMaker` and its `BM-INPUT` stdout marker were deleted on 2026-10-01.
+  **Deprecated for removal on 2026-12-18**: asking is the contract's `com.botmaker.plugin.api.ask.Ask` (`value` of any
+  type, `one`, `ordered`), which plugins extend; `plugin/Migrations` rewrites each use. In a run, it finds the
+  SDK's `internal.trace.RunAskDoor` (a `META-INF/services` provider), which asks over `SdkRun.channel()`.
 - **Api parameters that want an editor carry an annotation**: `internal.emulator.@EmulatorName` on `Emulators`, whose device picker no offered call reaches any more
   (kept, flagged 2026-10-01). The launch annotations and their game grids went on 2026-10-01. `SdkEditors.ALL`
   is `SlotEditor.onParameter(X.class).draw(…)`. The `BotSettings` withers carry nothing since 2026-10-01:
