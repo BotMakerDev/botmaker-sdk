@@ -538,6 +538,14 @@ drawn as pictures (the user's rule of 2026-11-28: a screen's structure is BotMak
 
 - **`ScreenBook`** reads and writes `Screens.java` through the host, on the FX thread; `plugin/pictures/ScreenMapRead`
   is the one safe read the editors, picture groups and the constant view share.
+- **The editor's map is the Java as written** (2026-12-14 to 12-17, plan `../docs/superpowers/plans/2026-12-14-tools-read-expr-parts.md`
+  in the umbrella): `plugin/pictures/MapShape`, read by `MapShapes.read` off the `Expr`s of `Screens.java` and
+  `Groups.java`, never evaluated, holds each screen's and group's parts, ways in and way back. A run walks its own
+  `ScreenGraph` of real screens; the tools, cards, checks (`ShapeChecks`) and the graph a live picture is matched
+  against read the shape, so a way written by a lambda or a method of the bot is a part like any other. A write edits
+  one part: `ScreenWrites` queues a screen's changed fields and setup calls, `PartExprs` rewrites only the calls that
+  say what changed, keeping the rest, its constants and comments. What only a run can say (a field typing a
+  parameter) the tool does not guess: it answers that a run is needed, naming the parameter.
 - **Discovery** (`MapTools`): `crop_pictures` cuts a screen's inputs, marker, back, looks (`variantOf`,
   `screenLook`, `when`), `sometimes` and `popup`; `place_pictures` puts pictures the bot already has on a screen;
   `try_input` clicks each input of its list and records what it did — opened a new screen (owing its marker), led to a mapped one
