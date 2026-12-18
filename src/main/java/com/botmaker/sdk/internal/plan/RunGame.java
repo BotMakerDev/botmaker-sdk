@@ -170,6 +170,7 @@ public final class RunGame implements PlanRun.Game {
         ScreenWalk walk = new ScreenWalk(map, reach, ScreenWalk.STEP_MS, null).uncovering();
         // The plan chose this action for a goal it serves: an input never for exploring is pressed too.
         ScreenWalk.Press press = action != null && action.ranked() != null ? walk.pressFirst(screen, action)
+                : action != null && action.saying() != null ? walk.pressFirstSaying(screen, action)
                 : walk.pressChosen(screen, field);
         if (press.result() != Pressed.Result.DONE) Debug.log(press.why());
         String at = press.at();

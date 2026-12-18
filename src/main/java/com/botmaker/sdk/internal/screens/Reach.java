@@ -3,6 +3,7 @@
 
 package com.botmaker.sdk.internal.screens;
 
+import com.botmaker.plugin.api.ask.Ask;
 import com.botmaker.sdk.api.bot.BotSettings;
 import com.botmaker.sdk.api.console.Debug;
 import com.botmaker.sdk.api.signin.Typed;
@@ -415,6 +416,33 @@ public interface Reach {
         Size size = new Size(frame.getWidth(), frame.getHeight());
         return shapes(tree.get(), readout, ordered(tree.get().matches(readout.element()), ElementMatch::place,
                 Order.NORTH, size), null, size);
+    }
+
+    /**
+     * The words of each copy of {@code rows} on {@code frame}, from the top, as {@link RowWords#of} reads them from one
+     * OCR read of the frame: what a {@link com.botmaker.sdk.api.screens.Do#pressFirstSaying ranked press by text}
+     * compares. None when no copy shows.
+     *
+     * @throws TextUnread when the read fails
+     */
+    default List<String> rowWords(Button rows, BufferedImage frame) {
+        List<Rect> copies = copies(rows, null, Order.NORTH, frame).stream().map(Seen::place).toList();
+        return copies.isEmpty() ? List.of() : RowWords.of(copies, read(frame));
+    }
+
+    /**
+     * The run's user's ranking of {@code rows}, first first, asked with {@code prompt} ({@link Ask#ordered}).
+     *
+     * @throws java.util.concurrent.CancellationException when the user cancels: the run ends
+     */
+    default List<String> askOrder(String prompt, List<String> rows) {
+        return Ask.ordered(prompt, rows);
+    }
+
+    /** Keeps {@code ranked} as {@code order}'s value for the rest of the run and the next ({@link Params#set}). */
+    @SuppressWarnings("unchecked")
+    default void keepOrder(Params.Of<?, ? extends List<String>> order, List<String> ranked) {
+        Params.set((Params.Of<Object, List<String>>) order, List.copyOf(ranked));
     }
 
     /** Each copy of {@code readout}'s picture on {@code frame}, from the top, read whole into {@code shape}. */

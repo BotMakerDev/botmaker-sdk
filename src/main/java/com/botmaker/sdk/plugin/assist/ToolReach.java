@@ -128,6 +128,18 @@ record ToolReach(AgentContext context, Path resources, double confidence, Hands 
         return RowShapes.named(ScreenTypes.nameOf(accessor));
     }
 
+    /** Never: only a run asks its user; a tool stops, saying where the ranking is set. */
+    @Override
+    public List<String> askOrder(String prompt, List<String> rows) {
+        stop(prompt + " A run asks its user this; set the parameter's list in the Parameters window: " + rows + ".");
+        return List.of();
+    }
+
+    /** Nothing: a tool changes no parameter of the bot's. */
+    @Override
+    public void keepOrder(Params.Of<?, ? extends List<String>> order, List<String> ranked) {
+    }
+
     /** Never: a tool reads the bot's Java and runs none of it. */
     @Override
     public boolean runsBotCode() {

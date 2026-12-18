@@ -32,7 +32,8 @@ public final class Readiness {
      * user's order chose, so an input marked never holds it back no more than a plan's choice ({@link #canChoose}).
      */
     public static boolean ready(Do action, Input input, Optional<Done> last, Clock clock) {
-        if ((action.ranked() == null ? canPress(input) : canChoose(input)) == Answer.NO) return false;
+        boolean chooses = action.ranked() != null || action.saying() != null;
+        if ((chooses ? canChoose(input) : canPress(input)) == Answer.NO) return false;
         for (Goal goal : action.goalNeeds()) {
             if (goal.applies() != Answer.NO && goal.answer() == Answer.NO) return false;
         }

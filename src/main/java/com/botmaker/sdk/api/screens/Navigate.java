@@ -234,11 +234,12 @@ public final class Navigate {
      * the first of its ways the screen shows, in its parameter's order.
      */
     private static Pressed pressedAction(Do action, String constant) {
-        if (action.ranked() == null) return pressed(action.input(), null);
+        if (action.ranked() == null && action.saying() == null) return pressed(action.input(), null);
         ScreenGraph map = ScreenMaps.installed();
         if (!to(map.instance(constant).orElse(null))) return new Pressed(Pressed.Result.NOT_NOW, null, 0);
-        ScreenWalk.Press press = new ScreenWalk(map, new RunReach(), ScreenWalk.STEP_MS, null)
-                .pressFirst(constant, action);
+        ScreenWalk walk = new ScreenWalk(map, new RunReach(), ScreenWalk.STEP_MS, null);
+        ScreenWalk.Press press = action.ranked() != null ? walk.pressFirst(constant, action)
+                : walk.pressFirstSaying(constant, action);
         if (press.at() != null) tell(map, press.at());
         if (press.result() != Pressed.Result.DONE) Debug.log(press.why());
         return new Pressed(press.result(), press.at() == null ? null : map.instance(press.at()).orElse(null),

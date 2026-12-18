@@ -58,11 +58,13 @@ import java.util.function.Supplier;
  * @param answeredBy     the bot called when {@code ifShown}'s words show, or the goals stay unmet, before the press is
  *                       made once more; null when none
  * @param ranked         the ways {@link #pressFirst} chooses among, by a parameter's order; null for a plain press
+ * @param saying         the list whose words {@link #pressFirstSaying} ranks {@code input}'s rows by; null when it
+ *                       ranks none
  */
 public record Do(Input input, List<Goal> serves, List<Goal> goalNeeds, List<Condition> conditionNeeds, boolean isFirst,
                  boolean isLast, List<Supplier<Do>> over, boolean isOnSight, Duration every, Reset daily,
                  boolean isOnce, Condition until, Condition checks, Retry onFail, Duration takes, CalledBot then,
-                 Words ifShown, boolean isIfUnmet, CalledBot answeredBy, Ranked ranked)
+                 Words ifShown, boolean isIfUnmet, CalledBot answeredBy, Ranked ranked, Saying saying)
         implements ScreenField {
 
     public Do {
@@ -77,44 +79,44 @@ public record Do(Input input, List<Goal> serves, List<Goal> goalNeeds, List<Cond
     /** The action of pressing {@code input}, a field of its screen declared above it. */
     public static Do press(Input input) {
         return new Do(input, List.of(), List.of(), List.of(), false, false, List.of(), false, null, null, false, null,
-                null, null, null, null, null, false, null, null);
+                null, null, null, null, null, false, null, null, null);
     }
 
     /** These goals too are what it is meant to meet; the planner chains only through what an action serves. */
     public Do serves(Goal... goals) {
         return new Do(input, plus(serves, goals), goalNeeds, conditionNeeds, isFirst, isLast, over, isOnSight, every,
-                daily, isOnce, until, checks, onFail, takes, then, ifShown, isIfUnmet, answeredBy, ranked);
+                daily, isOnce, until, checks, onFail, takes, then, ifShown, isIfUnmet, answeredBy, ranked, saying);
     }
 
     /** These goals must be met first: an unmet one becomes a sub-goal. */
     public Do needs(Goal... goals) {
         return new Do(input, serves, plus(goalNeeds, goals), conditionNeeds, isFirst, isLast, over, isOnSight, every,
-                daily, isOnce, until, checks, onFail, takes, then, ifShown, isIfUnmet, answeredBy, ranked);
+                daily, isOnce, until, checks, onFail, takes, then, ifShown, isIfUnmet, answeredBy, ranked, saying);
     }
 
     /** These must hold first: one that says no only blocks. */
     public Do needs(Condition... conditions) {
         return new Do(input, serves, goalNeeds, plus(conditionNeeds, conditions), isFirst, isLast, over, isOnSight,
-                every, daily, isOnce, until, checks, onFail, takes, then, ifShown, isIfUnmet, answeredBy, ranked);
+                every, daily, isOnce, until, checks, onFail, takes, then, ifShown, isIfUnmet, answeredBy, ranked, saying);
     }
 
     /** Preferred among the actions serving the same goal; no more a {@link #last}. */
     public Do first() {
         return new Do(input, serves, goalNeeds, conditionNeeds, true, false, over, isOnSight, every, daily, isOnce,
-                until, checks, onFail, takes, then, ifShown, isIfUnmet, answeredBy, ranked);
+                until, checks, onFail, takes, then, ifShown, isIfUnmet, answeredBy, ranked, saying);
     }
 
     /** The last resort among the actions serving the same goal; no more a {@link #first}. */
     public Do last() {
         return new Do(input, serves, goalNeeds, conditionNeeds, false, true, over, isOnSight, every, daily, isOnce,
-                until, checks, onFail, takes, then, ifShown, isIfUnmet, answeredBy, ranked);
+                until, checks, onFail, takes, then, ifShown, isIfUnmet, answeredBy, ranked, saying);
     }
 
     /** Tried before these, for a goal both serve: {@code .over(() -> Screens.ARENA.fight)}. */
     @SafeVarargs
     public final Do over(Supplier<Do>... others) {
         return new Do(input, serves, goalNeeds, conditionNeeds, isFirst, isLast, plus(over, others), isOnSight, every,
-                daily, isOnce, until, checks, onFail, takes, then, ifShown, isIfUnmet, answeredBy, ranked);
+                daily, isOnce, until, checks, onFail, takes, then, ifShown, isIfUnmet, answeredBy, ranked, saying);
     }
 
     /**
@@ -123,7 +125,7 @@ public record Do(Input input, List<Goal> serves, List<Goal> goalNeeds, List<Cond
      */
     public Do onSight() {
         return new Do(input, serves, goalNeeds, conditionNeeds, isFirst, isLast, over, true, every, daily, isOnce,
-                until, checks, onFail, takes, then, ifShown, isIfUnmet, answeredBy, ranked);
+                until, checks, onFail, takes, then, ifShown, isIfUnmet, answeredBy, ranked, saying);
     }
 
     /** Done again only {@code time} after it was last done, in place of any {@link #daily} or {@link #once}. */
@@ -133,7 +135,7 @@ public record Do(Input input, List<Goal> serves, List<Goal> goalNeeds, List<Cond
             throw new IllegalArgumentException("Do.every takes a time ahead, not " + time + ".");
         }
         return new Do(input, serves, goalNeeds, conditionNeeds, isFirst, isLast, over, isOnSight, time, null, false,
-                until, checks, onFail, takes, then, ifShown, isIfUnmet, answeredBy, ranked);
+                until, checks, onFail, takes, then, ifShown, isIfUnmet, answeredBy, ranked, saying);
     }
 
     /**
@@ -142,31 +144,31 @@ public record Do(Input input, List<Goal> serves, List<Goal> goalNeeds, List<Cond
      */
     public Do daily(Reset reset) {
         return new Do(input, serves, goalNeeds, conditionNeeds, isFirst, isLast, over, isOnSight, null,
-                Objects.requireNonNull(reset, "reset"), false, until, checks, onFail, takes, then, ifShown, isIfUnmet, answeredBy, ranked);
+                Objects.requireNonNull(reset, "reset"), false, until, checks, onFail, takes, then, ifShown, isIfUnmet, answeredBy, ranked, saying);
     }
 
     /** Done once for good, in place of any {@link #every} or {@link #daily}. */
     public Do once() {
         return new Do(input, serves, goalNeeds, conditionNeeds, isFirst, isLast, over, isOnSight, null, null, true,
-                until, checks, onFail, takes, then, ifShown, isIfUnmet, answeredBy, ranked);
+                until, checks, onFail, takes, then, ifShown, isIfUnmet, answeredBy, ranked, saying);
     }
 
     /** Not done once {@code condition} says yes: "fight until the enemy falls". */
     public Do until(Condition condition) {
         return new Do(input, serves, goalNeeds, conditionNeeds, isFirst, isLast, over, isOnSight, every, daily, isOnce,
-                condition, checks, onFail, takes, then, ifShown, isIfUnmet, answeredBy, ranked);
+                condition, checks, onFail, takes, then, ifShown, isIfUnmet, answeredBy, ranked, saying);
     }
 
     /** How a run knows it worked: it held unless {@code condition} says no. */
     public Do checks(Condition condition) {
         return new Do(input, serves, goalNeeds, conditionNeeds, isFirst, isLast, over, isOnSight, every, daily, isOnce,
-                until, condition, onFail, takes, then, ifShown, isIfUnmet, answeredBy, ranked);
+                until, condition, onFail, takes, then, ifShown, isIfUnmet, answeredBy, ranked, saying);
     }
 
     /** What it does once its check says no, in place of {@link Retry#DEFAULT}. */
     public Do onFail(Retry retry) {
         return new Do(input, serves, goalNeeds, conditionNeeds, isFirst, isLast, over, isOnSight, every, daily, isOnce,
-                until, checks, retry, takes, then, ifShown, isIfUnmet, answeredBy, ranked);
+                until, checks, retry, takes, then, ifShown, isIfUnmet, answeredBy, ranked, saying);
     }
 
     /**
@@ -180,7 +182,7 @@ public record Do(Input input, List<Goal> serves, List<Goal> goalNeeds, List<Cond
             throw new IllegalArgumentException("Do.takes takes a length of time up to a day, not " + time + ".");
         }
         return new Do(input, serves, goalNeeds, conditionNeeds, isFirst, isLast, over, isOnSight, every, daily, isOnce,
-                until, checks, onFail, time, then, ifShown, isIfUnmet, answeredBy, ranked);
+                until, checks, onFail, time, then, ifShown, isIfUnmet, answeredBy, ranked, saying);
     }
 
     /**
@@ -191,7 +193,7 @@ public record Do(Input input, List<Goal> serves, List<Goal> goalNeeds, List<Cond
      */
     public Do then(CalledBot bot) {
         return new Do(input, serves, goalNeeds, conditionNeeds, isFirst, isLast, over, isOnSight, every, daily, isOnce,
-                until, checks, onFail, takes, Objects.requireNonNull(bot, "bot"), ifShown, isIfUnmet, answeredBy, ranked);
+                until, checks, onFail, takes, Objects.requireNonNull(bot, "bot"), ifShown, isIfUnmet, answeredBy, ranked, saying);
     }
 
     /**
@@ -201,7 +203,7 @@ public record Do(Input input, List<Goal> serves, List<Goal> goalNeeds, List<Cond
      */
     public Do ifShown(Words words) {
         return new Do(input, serves, goalNeeds, conditionNeeds, isFirst, isLast, over, isOnSight, every, daily, isOnce,
-                until, checks, onFail, takes, then, Objects.requireNonNull(words, "words"), isIfUnmet, answeredBy, ranked);
+                until, checks, onFail, takes, then, Objects.requireNonNull(words, "words"), isIfUnmet, answeredBy, ranked, saying);
     }
 
     /**
@@ -215,7 +217,7 @@ public record Do(Input input, List<Goal> serves, List<Goal> goalNeeds, List<Cond
      */
     public Do ifUnmet() {
         return new Do(input, serves, goalNeeds, conditionNeeds, isFirst, isLast, over, isOnSight, every, daily, isOnce,
-                until, checks, onFail, takes, then, ifShown, true, answeredBy, ranked);
+                until, checks, onFail, takes, then, ifShown, true, answeredBy, ranked, saying);
     }
 
     /**
@@ -225,7 +227,8 @@ public record Do(Input input, List<Goal> serves, List<Goal> goalNeeds, List<Cond
      */
     public Do answeredBy(CalledBot bot) {
         return new Do(input, serves, goalNeeds, conditionNeeds, isFirst, isLast, over, isOnSight, every, daily, isOnce,
-                until, checks, onFail, takes, then, ifShown, isIfUnmet, Objects.requireNonNull(bot, "bot"), ranked);
+                until, checks, onFail, takes, then, ifShown, isIfUnmet, Objects.requireNonNull(bot, "bot"), ranked,
+                saying);
     }
 
     /**
@@ -241,7 +244,21 @@ public record Do(Input input, List<Goal> serves, List<Goal> goalNeeds, List<Cond
         return new Do(Objects.requireNonNull(input, "input"), List.of(), List.of(), List.of(), false, false, List.of(),
                 false, null, null, false, null, null, null, null, null, null, false, null,
                 new Ranked(order, List.of(new Way(Objects.requireNonNull(constant, "constant"), input)), List.of(),
-                        null));
+                        null), null);
+    }
+
+    /**
+     * Presses the row of {@code rows}, a repeated button of its screen, whose words come first in the list
+     * {@code order}'s parameter gives: {@code Do.pressFirstSaying(SignIn::codeDevices, deviceRow)}. Each row's words
+     * are read on the frame by OCR, never by the app's tree; a row matches an entry when both read the same, case and
+     * spaces aside. When no row matches, or the list is empty, the run asks its user to rank the rows it read
+     * ({@code Ask.ordered}), keeps the answer in the parameter ({@code Params.set}, so it is changed during a run) and
+     * presses the first; the next run asks nothing. Cancelled, the run ends saying so.
+     */
+    public static <G> Do pressFirstSaying(Params.Of<G, List<String>> order, Input rows) {
+        return new Do(Objects.requireNonNull(rows, "rows"), List.of(), List.of(), List.of(), false, false, List.of(),
+                false, null, null, false, null, null, null, null, null, null, false, null, null,
+                new Saying(Objects.requireNonNull(order, "order")));
     }
 
     /**
@@ -254,7 +271,7 @@ public record Do(Input input, List<Goal> serves, List<Goal> goalNeeds, List<Cond
         ways.add(new Way(Objects.requireNonNull(constant, "constant"), Objects.requireNonNull(input, "input")));
         return new Do(this.input, serves, goalNeeds, conditionNeeds, isFirst, isLast, over, isOnSight, every, daily,
                 isOnce, until, checks, onFail, takes, then, ifShown, isIfUnmet, answeredBy,
-                new Ranked(ranked.order(), ways, ranked.stays(), ranked.spentIf()));
+                new Ranked(ranked.order(), ways, ranked.stays(), ranked.spentIf()), saying);
     }
 
     /**
@@ -270,7 +287,7 @@ public record Do(Input input, List<Goal> serves, List<Goal> goalNeeds, List<Cond
         if (!stays.contains(Objects.requireNonNull(constant, "constant"))) stays.add(constant);
         return new Do(input, serves, goalNeeds, conditionNeeds, isFirst, isLast, over, isOnSight, every, daily,
                 isOnce, until, checks, onFail, takes, then, ifShown, isIfUnmet, answeredBy,
-                new Ranked(ranked.order(), ranked.ways(), stays, ranked.spentIf()));
+                new Ranked(ranked.order(), ranked.ways(), stays, ranked.spentIf()), saying);
     }
 
     /**
@@ -283,7 +300,8 @@ public record Do(Input input, List<Goal> serves, List<Goal> goalNeeds, List<Cond
         if (ranked == null) throw new IllegalStateException("Do.spentIf follows Do.pressFirst.");
         return new Do(input, serves, goalNeeds, conditionNeeds, isFirst, isLast, over, isOnSight, every, daily,
                 isOnce, until, checks, onFail, takes, then, ifShown, isIfUnmet, answeredBy,
-                new Ranked(ranked.order(), ranked.ways(), ranked.stays(), Objects.requireNonNull(words, "words")));
+                new Ranked(ranked.order(), ranked.ways(), ranked.stays(), Objects.requireNonNull(words, "words")),
+                saying);
     }
 
     /**
@@ -300,6 +318,17 @@ public record Do(Input input, List<Goal> serves, List<Goal> goalNeeds, List<Cond
             Objects.requireNonNull(order, "order");
             ways = List.copyOf(ways);
             stays = List.copyOf(stays);
+        }
+    }
+
+    /**
+     * {@link #pressFirstSaying}'s list.
+     *
+     * @param order the parameter whose words, first first, rank the rows
+     */
+    public record Saying(Params.Of<?, ? extends List<String>> order) {
+        public Saying {
+            Objects.requireNonNull(order, "order");
         }
     }
 

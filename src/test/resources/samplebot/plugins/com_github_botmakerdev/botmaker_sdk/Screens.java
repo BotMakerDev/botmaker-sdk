@@ -3,6 +3,7 @@ package samplebot.plugins.com_github_botmakerdev.botmaker_sdk;
 import samplebot.Login;
 import samplebot.SampleBot;
 import samplebot.calls.Bots;
+import samplebot.params.bot.Choices;
 import samplebot.params.bot.Progress;
 
 import com.botmaker.sdk.api.bot.SdkValue;
@@ -114,6 +115,7 @@ public final class Screens {
         public final Button sound = Button.of(Elements.SOUND).tried().free();
         public final Readout volume = Readout.element(Elements.VOLUME).into(Progress::soundShown);
         public final Button recentApp = Button.of(Elements.RECENT_APP).free().repeated();
+        public final Do openApp = Do.pressFirstSaying(Choices::apps, recentApp);
         public final Readout recent = Readout.element(Elements.RECENT_APP)
                 .fields(ShapeField.of(Shapes.RecentApp::name, Readout.element(Elements.APP_NAME)),
                         ShapeField.of(Shapes.RecentApp::lastOpened, Readout.element(Elements.APP_SUMMARY)))

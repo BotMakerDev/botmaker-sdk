@@ -77,7 +77,7 @@ public record StudioPlan(Plan plan, ScreenGraph map, Map<Goal, String> names) {
                 action.isFirst(), action.isLast(), action.over().stream().map(over -> lazily(over, actions)).toList(),
                 action.isOnSight(), action.every(), action.daily(), action.isOnce(), action.until(), action.checks(),
                 action.onFail(), action.takes(), action.then(), action.ifShown(), action.isIfUnmet(),
-                action.answeredBy(), ranked);
+                action.answeredBy(), ranked, action.saying());
     }
 
     /** {@code input} as the map holds it, by its name; as it is when it has none. */

@@ -3,6 +3,7 @@
 
 package com.botmaker.sdk.plugin.map;
 
+import com.botmaker.bot.params.Params;
 import com.botmaker.plugin.api.value.Expr;
 import com.botmaker.sdk.api.plan.Goal;
 import com.botmaker.sdk.api.screens.Condition;
@@ -55,10 +56,13 @@ final class ScreenDetail {
     /** {@code do fight: presses fightButton; serves ENOUGH_GOLD; first; takes 40 s}. */
     static String action(Map<String, Input> inputs, String field, Do action) {
         List<String> terms = new ArrayList<>();
-        terms.add(action.ranked() == null ? "presses " + nameOf(inputs, action.input())
+        terms.add(action.saying() != null ? "presses the row of " + nameOf(inputs, action.input())
+                + " whose words come first in " + orderOf(action.saying().order())
+                + "'s list, asking its user to rank the rows when none is listed"
+                : action.ranked() == null ? "presses " + nameOf(inputs, action.input())
                 : "presses the first shown of " + String.join(", ", action.ranked().ways().stream()
                         .map(way -> nameOf(inputs, way.input()) + " (" + way.constant().name() + ")").toList())
-                        + ", in " + orderOf(action.ranked()) + "'s order"
+                        + ", in " + orderOf(action.ranked().order()) + "'s order"
                         + (action.ranked().stays().isEmpty() ? "" : ", staying for " + String.join(", ",
                         action.ranked().stays().stream().map(Enum::name).toList()))
                         + (action.spends() ? ", a way spent for the run when \"" + action.ranked().spentIf().text()
@@ -86,9 +90,9 @@ final class ScreenDetail {
         return "do " + field + ": " + String.join("; ", terms);
     }
 
-    /** The parameter ranking a press's ways, as its method reference, else {@code ?}. */
-    private static String orderOf(Do.Ranked ranked) {
-        String reference = ScreenTypes.referenceOf(ranked.order());
+    /** The parameter ranking a press's ways or rows, as its method reference, else {@code ?}. */
+    private static String orderOf(Params.Of<?, ?> order) {
+        String reference = ScreenTypes.referenceOf(order);
         return reference.isEmpty() ? "?" : reference;
     }
 

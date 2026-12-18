@@ -19,6 +19,12 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **`Do.pressFirstSaying(order, rows)`** (2026-12-18): presses the row of a repeated button whose words come first in
+  a `List<String>` parameter, the words read by OCR beside each copy, never by the app's tree:
+  `Do.pressFirstSaying(SignIn::codeDevices, deviceRow)`. When no row is listed, or the list is empty, the run asks its
+  user to rank the rows it read (`Ask.ordered`), keeps the answer in the parameter (`Params.set`, so give it
+  `@Param.Shown(changes = DURING_RUN)`) and presses its first; the next run asks nothing. Cancel ends the run.
+  `edit_plan`'s `press` takes it as `firstSaying`, and `read_map` shows it.
 - **`api.console.Ask` is deprecated for removal** (2026-12-18): asking is the plugin contract's
   `com.botmaker.plugin.api.ask.Ask`, which plugins extend. Studio's upgrade rewrites `text`, `number`, `whole`, `yesNo` and `choice` to
   `Ask.value(prompt, String.class)`, `double.class`, `int.class`, `boolean.class` and `Ask.one(prompt, List.of(…))`.

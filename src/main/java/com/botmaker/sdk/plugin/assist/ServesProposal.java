@@ -49,6 +49,7 @@ public final class ServesProposal {
     // Typed here, where Stream.of needs them, so assist names nothing of plan (PluginLayersTest).
     private static final Ref.Of1<Input, Do> PRESS = Do::press;
     private static final Ref.Of3<Params.Of, Enum, Input, Do> PRESS_FIRST = Do::pressFirst;
+    private static final Ref.Of2<Params.Of, Input, Do> PRESS_FIRST_SAYING = Do::pressFirstSaying;
     private static final Ref.Of2<Do, Goal[], Do> SERVES = Do::serves;
 
     /** What was proposed this Studio session, by project, then by {@code SCREEN.field}: the goals' constants. */
@@ -277,7 +278,7 @@ public final class ServesProposal {
 
     /** The input {@code action} presses as the map names it; empty for one built in place, or no press. */
     private static Optional<InputAt> pressed(PluginValues values, Expr<?> action) {
-        return Stream.of(PRESS, PRESS_FIRST).filter(action::has).findFirst()
+        return Stream.of(PRESS, PRESS_FIRST, PRESS_FIRST_SAYING).filter(action::has).findFirst()
                 .flatMap(press -> MapShapes.input(values, action.args(press).getLast()));
     }
 

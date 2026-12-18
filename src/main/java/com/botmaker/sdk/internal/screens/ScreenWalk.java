@@ -11,6 +11,7 @@ import com.botmaker.sdk.api.screens.Custom;
 import com.botmaker.sdk.api.screens.Do;
 import com.botmaker.sdk.api.screens.Hotkey;
 import com.botmaker.sdk.api.screens.Input;
+import com.botmaker.sdk.api.screens.Order;
 import com.botmaker.sdk.api.screens.Pick;
 import com.botmaker.sdk.api.screens.Pressed;
 import com.botmaker.sdk.api.screens.Readout;
@@ -45,7 +46,9 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.Set;
+import java.util.concurrent.CancellationException;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
@@ -697,7 +700,11 @@ public final class ScreenWalk {
             // Its own method may walk here again, and a flow pressing it walked here to: it is not done twice.
             if (!records.start(action)) continue;
             try {
-                if (!reach.perform(input, strip, areaOf(screen, input), null, frame.get())) continue;
+                // A press by text ranks its rows, and may ask, as a plan's press of it does.
+                boolean pressed = action.saying() != null
+                        ? pressFirstSaying(at, action).result() == Pressed.Result.DONE
+                        : reach.perform(input, strip, areaOf(screen, input), null, frame.get());
+                if (!pressed) continue;
                 any = true;
                 way.ifPresent(w -> SpentWays.pressed(w.constant()));
                 // Kept before the wait where nothing is to be asked after it (no check, no call): a stop then loses no
@@ -811,6 +818,66 @@ public final class ScreenWalk {
         Press press = pressChosen(constant, field);
         if (press.result() == Pressed.Result.DONE) SpentWays.pressed(way.get().constant());
         return press;
+    }
+
+    /**
+     * {@link #pressChosen} of a {@link Do#pressFirstSaying ranked press by text} on {@code constant}, the game showing
+     * it: the row whose words come first in its parameter's list. None matching, or the list empty, its user ranks the
+     * rows read, the answer is kept in the parameter and its first pressed. {@code ABSENT} when no row shows.
+     *
+     * @throws java.util.concurrent.CancellationException when its user cancels the question: the run ends
+     */
+    public Press pressFirstSaying(String constant, Do action) {
+        MapScreen screen = graph.screens().get(constant);
+        String name = graph.shown(constant);
+        if (screen == null) return new Press(Pressed.Result.ABSENT, constant, 0, name + " is not in the map.");
+        Optional<String> field = screen.fieldOf(action.input());
+        Optional<Input> rows = field.flatMap(f -> screen.effective(PartKey.own(f)));
+        if (rows.isEmpty()) return new Press(Pressed.Result.ABSENT, constant, 0, name + " has no such rows.");
+        String named = name + "'s " + field.get();
+        if (!(Input.buttonOf(rows.get()) instanceof Button button) || !button.repeats()
+                || screen.stripOf(rows.get()).isPresent()) {
+            return new Press(Pressed.Result.NOT_NOW, constant, 0, named + " is no repeated button off a strip: its rows"
+                    + " cannot be read.");
+        }
+        Optional<BufferedImage> frame = closePopups(reach.look());
+        if (frame.isEmpty()) return new Press(Pressed.Result.ABSENT, constant, 0, "The screen could not be captured.");
+        List<String> words;
+        try {
+            words = reach.rowWords(button, frame.get());
+        } catch (Reach.TextUnread unread) {
+            return new Press(Pressed.Result.NOT_NOW, constant, 0, named + "'s words could not be read.");
+        }
+        List<String> choices = RowWords.choices(words);
+        if (choices.isEmpty()) {
+            return new Press(Pressed.Result.ABSENT, constant, 0, named + " shows no row with words.");
+        }
+        Object order = reach.valueOf(action.saying().order());
+        OptionalInt row = RowWords.first(order instanceof List<?> list ? list : List.of(), words);
+        if (row.isEmpty()) {
+            // Asked once: the answer is the parameter's from now on, so the next run finds its first row itself.
+            List<String> ranked;
+            try {
+                ranked = reach.askOrder(name + ": which of these first?", choices);
+            } catch (CancellationException cancelled) {
+                // Cancel is the user's no: the run ends, never recovers into the same question.
+                reach.stop(named + ": the question which row first was cancelled.");
+                return new Press(Pressed.Result.NOT_NOW, constant, 0, named + ": the question was cancelled.");
+            }
+            try {
+                reach.keepOrder(action.saying().order(), ranked);
+            } catch (IllegalArgumentException notDuringRun) {
+                Say.warn(named + ": the answer is used now only, and asked again next run: "
+                        + notDuringRun.getMessage());
+            }
+            row = RowWords.first(ranked, words);
+            if (row.isEmpty()) {
+                return new Press(Pressed.Result.NOT_NOW, constant, 0, named + ": none of the rows was ranked.");
+            }
+        }
+        Debug.log(name + " shows \"" + words.get(row.getAsInt()) + "\" first of the rows its list ranks: row "
+                + (row.getAsInt() + 1) + " pressed.");
+        return press(constant, PartKey.own(field.get()), Pick.nth(row.getAsInt() + 1, Order.NORTH), null, true);
     }
 
     /** {@code action}'s first way, in its parameter's order, whose input {@code screen} shows on {@code frame}. */

@@ -114,7 +114,11 @@ public final class PlanTools {
                  @Describe(value = "a linked bot called when the press leaves the goal unmet, then the press again;"
                          + " instead of ifShown: BOTMAKER_GOOGLE_SIGN_IN", optional = true) String ifUnmetCalls,
                  @Describe(value = "inputs named by the bot's enum constants: the first shown in a parameter's list"
-                         + " order is pressed; ways the account lacks skipped", optional = true) FirstOf firstOf)
+                         + " order is pressed; ways the account lacks skipped", optional = true) FirstOf firstOf,
+                 @Describe(value = "a parameter listing words, first first: of the input's rows, a repeated button,"
+                         + " the one whose words come first is pressed; none listed, the run asks its user to rank the"
+                         + " rows and keeps the answer: SignIn::codeDevices; instead of firstOf", optional = true)
+                 String firstSaying)
             implements PlanEdit {
     }
 
@@ -443,6 +447,11 @@ public final class PlanTools {
         Optional<ScreenShape> screen = found.flatMap(map::screen);
         if (screen.isEmpty()) return NOT_WRITTEN + "No screen " + press.screen() + " on the map.";
         boolean ranks = press.firstOf() != null;
+        boolean byText = given(press.firstSaying());
+        if (ranks && byText) return NOT_WRITTEN + "firstOf or firstSaying, not both.";
+        if (byText && !ScreenTypes.isMethod(press.firstSaying())) {
+            return NOT_WRITTEN + "firstSaying is a method reference: SignIn::codeDevices.";
+        }
         if (ranks) {
             Optional<String> refused = refusedWays(press, screen.get());
             if (refused.isPresent()) return NOT_WRITTEN + refused.get();
@@ -456,6 +465,7 @@ public final class PlanTools {
                 .map(way -> way.input().strip()).toList()) + " in " + press.firstOf().parameter().strip() + "'s order"
                 + (given(press.firstOf().spentIf()) ? ", a way spent for the run when \""
                 + press.firstOf().spentIf().strip() + "\" shows" : "")
+                : byText ? "the row of " + press.input() + " first in " + press.firstSaying().strip() + "'s list"
                 : press.input();
         if (screen.get().holds(press.name(), Input.class)) {
             return NOT_WRITTEN + press.screen() + " has an input " + press.name() + " already.";
@@ -471,7 +481,8 @@ public final class PlanTools {
         Head head;
         try {
             head = ranks ? ranked(services, found.get(), press.firstOf())
-                    : new Head(PRESS, List.of(SdkExprs.input(services, found.get(), press.input())
+                    : byText ? saying(services, found.get(), press)
+                    : new Head(PRESS,List.of(SdkExprs.input(services, found.get(), press.input())
                     .orElseThrow(() -> new IllegalArgumentException("Screens." + found.get() + "." + press.input()
                             + " is no field yet."))), Function.identity());
         } catch (IllegalArgumentException refused) {
@@ -592,6 +603,24 @@ public final class PlanTools {
             steps = steps.andThen(x -> x.add(PlanEdits.STAYS_FOR, List.of(constant)));
         }
         return new Head(PRESS_FIRST, first, steps);
+    }
+
+    /** {@link Do#pressFirstSaying}: the list's parameter and the rows' input. */
+    @SuppressWarnings("rawtypes")
+    public static final Ref.Of2<Params.Of, Input, Do> PRESS_FIRST_SAYING = Do::pressFirstSaying;
+
+    /**
+     * {@code Do.pressFirstSaying(<parameter>, Screens.<screen>.<input>)}: the parameter the bot's own, found by the
+     * host as typed. Throws with why when it or the input is not found.
+     */
+    private static Head saying(StudioServices services, String screen, Press press) {
+        String parameter = press.firstSaying().strip();
+        Expr<Params.Of> order = referenced(services, Params.Of.class, parameter)
+                .orElseThrow(() -> new IllegalArgumentException("No parameter " + parameter + " in the bot."));
+        Expr<Input> rows = SdkExprs.input(services, screen, press.input().strip())
+                .orElseThrow(() -> new IllegalArgumentException("Screens." + screen + "." + press.input().strip()
+                        + " is no field yet."));
+        return new Head(PRESS_FIRST_SAYING, List.of(order, rows), Function.identity());
     }
 
     /** The bot's enum constant {@code typed} names ({@code TwoStepWay.SMS_CODE}); throws when the bot has none. */
