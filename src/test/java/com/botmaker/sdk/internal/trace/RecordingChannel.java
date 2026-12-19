@@ -3,16 +3,16 @@
 
 package com.botmaker.sdk.internal.trace;
 
-import com.botmaker.plugin.api.TraceLine;
-import com.botmaker.plugin.api.run.RunChannel;
+import com.botmaker.sdk.internal.host.RunHost;
+import com.botmaker.sdk.internal.host.RunLine;
 
 import java.util.ArrayList;
 import java.util.List;
 
 /** A run channel that keeps every line it is handed, with its own debug switch; tests start a run on it. */
-public final class RecordingChannel implements RunChannel {
+public final class RecordingChannel implements RunHost {
 
-    public final List<TraceLine> lines = new ArrayList<>();
+    public final List<RunLine> lines = new ArrayList<>();
     private volatile boolean debug;
 
     public RecordingChannel(boolean debug) {
@@ -32,7 +32,7 @@ public final class RecordingChannel implements RunChannel {
     }
 
     @Override
-    public void line(TraceLine line, Throwable cause) {
+    public void line(RunLine line, Throwable cause) {
         lines.add(line);
     }
 

@@ -6,7 +6,7 @@ package com.botmaker.sdk.internal.plan;
 import com.botmaker.bot.calls.CalledBot;
 import com.botmaker.bot.params.Params;
 import com.botmaker.bot.params.ParamsMemory;
-import com.botmaker.plugin.api.run.RunStatus;
+import com.botmaker.sdk.internal.host.RunCard;
 import com.botmaker.sdk.api.plan.Goal;
 import com.botmaker.sdk.api.plan.Keep;
 import com.botmaker.sdk.api.plan.Need;
@@ -111,7 +111,7 @@ class PlanRunTest {
         /** What the run told BotMaker of a marked screen. */
         final List<String> told = new ArrayList<>();
         /** Each status the run told, in order. */
-        final List<RunStatus> statuses = new ArrayList<>();
+        final List<RunCard> statuses = new ArrayList<>();
         /** The frame's still; null when none reads. */
         byte[] still;
         int stills;
@@ -228,7 +228,7 @@ class PlanRunTest {
         }
 
         @Override
-        public void tell(RunStatus status) {
+        public void tell(RunCard status) {
             statuses.add(status);
         }
 
@@ -1295,7 +1295,7 @@ class PlanRunTest {
                 Duration.ofMinutes(1));
 
         run.round();
-        RunStatus waiting = game.statuses.getLast();
+        RunCard waiting = game.statuses.getLast();
         assertTrue(waiting.isWaiting());
         assertEquals("Tap the number on your phone", waiting.headline());
         assertEquals("waydroid", fact(waiting, "Place"));
@@ -1306,7 +1306,7 @@ class PlanRunTest {
         game.crops.clear();
         game.words.put(number, "17");
         run.round();
-        RunStatus uncut = game.statuses.getLast();
+        RunCard uncut = game.statuses.getLast();
         assertEquals("Tap the number on your phone", uncut.headline(), "the sentence holds without the cut");
         assertArrayEquals(png(2), uncut.pictures().getFirst().bytes(), "the still stands in for the cut");
 
@@ -1335,7 +1335,7 @@ class PlanRunTest {
                 Duration.ofMinutes(1));
 
         run.round();
-        RunStatus working = game.statuses.getLast();
+        RunCard working = game.statuses.getLast();
         assertFalse(working.isWaiting());
         assertEquals("Working on GOAL", working.headline());
         assertEquals(0, working.done());
@@ -1367,10 +1367,10 @@ class PlanRunTest {
                 Duration.ofMinutes(1));
 
         run.round();
-        assertTrue(game.statuses.stream().noneMatch(RunStatus::isWaiting), "not at once");
+        assertTrue(game.statuses.stream().noneMatch(RunCard::isWaiting), "not at once");
         clock.now = clock.now.plusSeconds(21);
         run.round();
-        RunStatus unknown = game.statuses.getLast();
+        RunCard unknown = game.statuses.getLast();
         assertEquals(PlanRun.UNKNOWN_PAGE, unknown.headline());
         assertTrue(unknown.isWaiting());
         assertEquals(1, unknown.pictures().size());
@@ -1380,8 +1380,8 @@ class PlanRunTest {
         assertEquals(stills, game.stills, "the unknown page's still is taken once, not each round");
     }
 
-    private static String fact(RunStatus status, String name) {
-        return status.facts().stream().filter(fact -> fact.name().equals(name)).map(RunStatus.Fact::value).findFirst()
+    private static String fact(RunCard status, String name) {
+        return status.facts().stream().filter(fact -> fact.name().equals(name)).map(RunCard.Fact::value).findFirst()
                 .orElse(null);
     }
 

@@ -3,7 +3,6 @@
 
 package com.botmaker.sdk.internal.screens;
 
-import com.botmaker.plugin.api.ask.Ask;
 import com.botmaker.sdk.api.bot.BotSettings;
 import com.botmaker.sdk.api.console.Debug;
 import com.botmaker.sdk.api.signin.Typed;
@@ -46,9 +45,11 @@ import com.botmaker.sdk.api.text.Text;
 import com.botmaker.sdk.api.text.TextResult;
 import com.botmaker.sdk.api.text.Words;
 import com.botmaker.sdk.api.vision.ImageTemplate;
+import com.botmaker.sdk.internal.host.RunHost;
 import com.botmaker.sdk.internal.ocr.LineMatch;
 import com.botmaker.sdk.internal.ocr.OcrEngine;
 import com.botmaker.sdk.internal.vision.DigitReader;
+import com.botmaker.sdk.internal.trace.SdkRun;
 import com.botmaker.sdk.internal.vision.TemplateCache;
 import com.botmaker.shared.emulator.tree.Trait;
 import com.botmaker.shared.emulator.tree.UiNode;
@@ -439,12 +440,12 @@ public interface Reach {
     }
 
     /**
-     * The run's user's ranking of {@code rows}, first first, asked with {@code prompt} ({@link Ask#ordered}).
+     * The run's user's ranking of {@code rows}, first first, asked with {@code prompt} through the run's host ({@link RunHost#ordered}).
      *
      * @throws java.util.concurrent.CancellationException when the user cancels: the run ends
      */
     default List<String> askOrder(String prompt, List<String> rows) {
-        return Ask.ordered(prompt, rows);
+        return SdkRun.channel().ordered(prompt, rows);
     }
 
     /** Keeps {@code ranked} as {@code order}'s value for the rest of the run and the next ({@link Params#set}). */

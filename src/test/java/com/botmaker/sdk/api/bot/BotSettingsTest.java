@@ -3,8 +3,8 @@
 
 package com.botmaker.sdk.api.bot;
 
-import com.botmaker.plugin.api.Runs;
-import com.botmaker.plugin.api.run.Lock;
+import com.botmaker.sdk.internal.host.Claim;
+import com.botmaker.sdk.internal.host.RunHost;
 import com.botmaker.sdk.internal.config.PointerClaims;
 import com.botmaker.sdk.internal.bot.Session;
 import com.botmaker.sdk.internal.config.InstalledGame;
@@ -145,7 +145,7 @@ class BotSettingsTest {
     void aTakeOverClaimsTheDesktopPointerAndStopsWithWordsWhenAnotherRunHoldsIt() {
         RecordingInput input = new RecordingInput();
         NativeControllerFactory.setForTesting(input);
-        List<Lock> asked = new ArrayList<>();
+        List<Claim> asked = new ArrayList<>();
         BotSettings.claimPointerWithForTesting(lock -> asked.add(lock) && false, lock -> fail("nothing was claimed"));
 
         IllegalStateException refused = assertThrows(IllegalStateException.class,
@@ -169,7 +169,7 @@ class BotSettingsTest {
         RecordingInput input = new RecordingInput();
         input.available = false;
         NativeControllerFactory.setForTesting(input);
-        List<Lock> released = new ArrayList<>();
+        List<Claim> released = new ArrayList<>();
         BotSettings.claimPointerWithForTesting(lock -> true, released::add);
 
         BotSettings.use(onDesktop(true));
@@ -231,19 +231,19 @@ class BotSettingsTest {
     @Test
     void theRunsDebugPropertyWinsOverTheBotsSetting() {
         try {
-            System.setProperty(Runs.DEBUG.name(), "false");
+            System.setProperty(RunHost.DEBUG_PROPERTY, "false");
             BotSettings.use(BotSettings.DEFAULTS.debug(true));
             assertFalse(Debug.isEnabled(), "Studio's toggle off silences a bot whose setting is on");
 
-            System.setProperty(Runs.DEBUG.name(), "true");
+            System.setProperty(RunHost.DEBUG_PROPERTY, "true");
             BotSettings.use(BotSettings.DEFAULTS.debug(false));
             assertTrue(Debug.isEnabled(), "and turns on one whose setting is off");
 
-            System.clearProperty(Runs.DEBUG.name());
+            System.clearProperty(RunHost.DEBUG_PROPERTY);
             BotSettings.use(BotSettings.DEFAULTS.debug(false));
             assertFalse(Debug.isEnabled(), "with no toggle the bot decides");
         } finally {
-            System.clearProperty(Runs.DEBUG.name());
+            System.clearProperty(RunHost.DEBUG_PROPERTY);
             Debug.enable();
         }
     }

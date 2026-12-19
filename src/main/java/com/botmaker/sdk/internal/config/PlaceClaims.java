@@ -3,9 +3,8 @@
 
 package com.botmaker.sdk.internal.config;
 
-import com.botmaker.plugin.api.run.Lock;
-import com.botmaker.plugin.api.run.Scope;
 import com.botmaker.sdk.internal.capture.AutoCapture;
+import com.botmaker.sdk.internal.host.Claim;
 import com.botmaker.sdk.internal.plan.DoneKey;
 
 import java.util.Optional;
@@ -13,7 +12,7 @@ import java.util.function.Predicate;
 
 /**
  * What a run that was dealt nothing takes before its first click (spec {@code 2026-11-26-run-places-design.md} §5): the
- * emulator instance it plays on, as a lock of {@link HostAxis#INSTANCE} (typed 2026-12-04), the lock the SDK pool's
+ * emulator instance it plays on, as a lock of {@link Claim.Axis#INSTANCE} (typed 2026-12-04), the lock the SDK pool's
  * row of that instance holds too ({@link PointerClaims#heldWith}). So a ▶ Run on an instance a pooled run plays is
  * refused, and a deal skips an instance a lone run plays.
  */
@@ -22,8 +21,8 @@ public final class PlaceClaims {
     private PlaceClaims() {}
 
     /** The lock of {@code instance}: one run plays there at a time. */
-    public static Lock lock(String instance) {
-        return Lock.alone(Scope.of(HostAxis.INSTANCE, instance));
+    public static Claim lock(String instance) {
+        return Claim.alone(Claim.Axis.INSTANCE, instance);
     }
 
     /**
@@ -40,11 +39,11 @@ public final class PlaceClaims {
     }
 
     /**
-     * Takes {@code instance} through {@code locks} ({@code RunLocks::take} in a run), or throws the words that stop the
+     * Takes {@code instance} through {@code locks} (the run host's {@code take} in a run), or throws the words that stop the
      * run: another run plays there. The contract's take says no holder, and answers no too when the live runs cannot
      * be read, so the words name no holder and say both.
      */
-    public static void claim(String instance, Predicate<Lock> locks) {
+    public static void claim(String instance, Predicate<Claim> locks) {
         if (!locks.test(lock(instance))) {
             throw new IllegalStateException(instance + " is played by another run, or this PC's runs could not be"
                     + " read; stop it, or run on another instance");

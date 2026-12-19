@@ -3,7 +3,7 @@
 
 package com.botmaker.sdk.internal.emulator;
 
-import com.botmaker.plugin.api.TraceLine;
+import com.botmaker.sdk.internal.host.RunLine;
 import com.botmaker.sdk.api.bot.GameUpdates;
 import com.botmaker.sdk.api.bot.GameVersion;
 import com.botmaker.sdk.internal.screens.ScreenValues;
@@ -64,7 +64,7 @@ class GameVersionsTest {
         assertTrue(GameVersions.unmatched("Shop"));
         assertFalse(GameVersions.unmatched("Shop"), "said once per run");
 
-        List<TraceLine> warned = channel.lines.stream().filter(line -> line.level() == TraceLine.Level.WARN).toList();
+        List<RunLine> warned = channel.lines.stream().filter(line -> line.level() == RunLine.Level.WARN).toList();
         assertEquals(2, warned.size(), channel.lines.toString());
         assertEquals("The map was made on v1.4.1, the game is v1.4.2: screens may differ", warned.getFirst().text());
         assertEquals("v1.4.2", warned.getFirst().values().get(ScreenValues.GAME_VERSION));

@@ -12,7 +12,6 @@ import com.botmaker.sdk.api.bot.Bot;
 import com.botmaker.sdk.internal.bot.SdkValues;
 import com.botmaker.sdk.internal.emulator.DeviceLook;
 import com.botmaker.sdk.internal.emulator.EmulatorSize;
-import com.botmaker.sdk.internal.trace.SdkRun;
 import com.botmaker.sdk.plugin.assist.SdkAssist;
 import com.botmaker.sdk.plugin.assist.SdkCompanions;
 import com.botmaker.sdk.plugin.view.SdkStatusViews;
@@ -36,6 +35,7 @@ import com.botmaker.sdk.plugin.map.ScreenMap;
 import com.botmaker.sdk.plugin.overlay.SdkOverlay;
 import com.botmaker.sdk.plugin.editors.SdkEditors;
 import com.botmaker.sdk.plugin.pictures.MoveOffer;
+import com.botmaker.sdk.plugin.run.ChannelHost;
 import com.botmaker.sdk.plugin.run.SdkReportViews;
 import com.botmaker.sdk.plugin.run.SdkRunOverlay;
 import com.botmaker.sdk.plugin.run.SdkRuns;
@@ -107,7 +107,7 @@ public final class SdkPlugin extends DeclaredPlugin {
                 .readiness(GameReady::now)
                 .onProjectOpened(SdkPlugin::opened)
                 .onProjectClosing(SdkPlugin::closing)
-                .onBotRun(SdkRun::started)
+                .onBotRun(ChannelHost::started)
                 .reportViews(SdkReportViews.class)
                 .runs(SdkRuns.class)
                 .companions(SdkCompanions.class)

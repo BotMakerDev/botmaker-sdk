@@ -3,7 +3,7 @@
 
 package com.botmaker.sdk.internal.trace;
 
-import com.botmaker.plugin.api.TraceLine;
+import com.botmaker.sdk.internal.host.RunLine;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -16,7 +16,7 @@ class SdkRunValuesTest {
 
     @Test
     void aLineCarriesTheScreenKnownAndItsOwnValuesOverIt() {
-        List<TraceLine> lines;
+        List<RunLine> lines;
         try {
             lines = RecordingChannel.start(true).lines;
             SdkRun.debug("Test", "before");
@@ -32,13 +32,13 @@ class SdkRunValuesTest {
         assertEquals(Map.of(), lines.get(0).values());
         assertEquals(Map.of("screen", "Shop"), lines.get(1).values());
         assertEquals(Map.of("screen", "none", "target", "Shop"), lines.get(2).values());
-        assertEquals(TraceLine.Level.WARN, lines.get(2).level());
+        assertEquals(RunLine.Level.WARN, lines.get(2).level());
         assertEquals(Map.of(), lines.get(3).values());
     }
 
     @Test
     void theRunsLastLinesAreSaidOnce() {
-        List<TraceLine> lines;
+        List<RunLine> lines;
         try {
             lines = RecordingChannel.start(false).lines;
             SdkRun.atEnd(() -> Say.info("spent", Map.of("millis", "5")));

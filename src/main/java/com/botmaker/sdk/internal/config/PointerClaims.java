@@ -3,9 +3,8 @@
 
 package com.botmaker.sdk.internal.config;
 
-import com.botmaker.plugin.api.run.Lock;
-import com.botmaker.plugin.api.run.Scope;
 import com.botmaker.sdk.api.capture.Place;
+import com.botmaker.sdk.internal.host.Claim;
 
 import java.util.List;
 import java.util.function.Predicate;
@@ -21,11 +20,11 @@ public final class PointerClaims {
     private PointerClaims() {}
 
     /** The lock of this PC's desktop pointer, {@code (POINTER=this-pc)}. */
-    public static final Lock LOCK = lock(Place.desktop());
+    public static final Claim LOCK = lock(Place.desktop());
 
     /** The lock of {@code desktop}'s pointer: its PC's. */
-    static Lock lock(Place desktop) {
-        return Lock.alone(Scope.of(HostAxis.POINTER, desktop.pc()));
+    static Claim lock(Place desktop) {
+        return Claim.alone(Claim.Axis.POINTER, desktop.pc());
     }
 
     /**
@@ -33,7 +32,7 @@ public final class PointerClaims {
      * an Android place's instance ({@link PlaceClaims#lock}), so a lone run on it is refused; none for a private
      * display, which is the run's own.
      */
-    public static List<Lock> heldWith(Place place, boolean takesOver) {
+    public static List<Claim> heldWith(Place place, boolean takesOver) {
         if (place.kind() == Place.Kind.DESKTOP) return takesOver ? List.of(lock(place)) : List.of();
         if (place.kind() == Place.Kind.ANDROID) {
             return place.name().isBlank() ? List.of() : List.of(PlaceClaims.lock(place.name()));
@@ -42,11 +41,11 @@ public final class PointerClaims {
     }
 
     /**
-     * Takes the pointer through {@code locks} ({@code RunLocks::take} in a run), or throws the words that stop the
+     * Takes the pointer through {@code locks} (the run host's {@code take} in a run), or throws the words that stop the
      * run. A run dealt this desktop to take over holds it already, so its take is granted. The contract's take says no
      * holder, and answers no too when the live runs cannot be read, so the words name no holder and say both.
      */
-    public static void claim(Predicate<Lock> locks) {
+    public static void claim(Predicate<Claim> locks) {
         if (!locks.test(LOCK)) {
             throw new IllegalStateException("This run now needs the mouse and keyboard, which another run holds (or"
                     + " this PC's runs could not be read); give it a private display or run it alone");

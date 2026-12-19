@@ -13,6 +13,7 @@ import com.botmaker.sdk.api.bot.BotSettings;
 import com.botmaker.sdk.api.capture.Place;
 import com.botmaker.sdk.internal.config.PointerClaims;
 import com.botmaker.sdk.plugin.emulator.host.HostConfig;
+import com.botmaker.sdk.plugin.run.ChannelHost;
 import com.botmaker.shared.emulator.PlatformId;
 import com.botmaker.shared.emulator.config.EmulatorConfig;
 import com.botmaker.shared.emulator.config.InstanceKey;
@@ -177,7 +178,7 @@ class SdkPoolsTest {
     @Test
     void aRunThatTakesOverThisDesktopHoldsItsPointerAndAnInstanceRunHoldsItsInstance() {
         assertEquals(List.of(Lock.alone(Scope.of(HostAxis.POINTER, "this-pc"))),
-                PointerClaims.heldWith(Place.desktop(), true));
+                PointerClaims.heldWith(Place.desktop(), true).stream().map(ChannelHost::lock).toList());
         assertEquals(PointerClaims.LOCK, PointerClaims.heldWith(Place.desktop(), true).getFirst());
         assertEquals(List.of(), PointerClaims.heldWith(Place.desktop(), false), "posted input shares this desktop");
         assertEquals(List.of(), PointerClaims.heldWith(Place.privateDisplay(1), true),

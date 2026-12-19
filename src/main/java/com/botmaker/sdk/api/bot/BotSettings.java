@@ -3,12 +3,12 @@
 
 package com.botmaker.sdk.api.bot;
 
-import com.botmaker.plugin.api.Runs;
-import com.botmaker.plugin.api.run.Lock;
-import com.botmaker.plugin.api.run.RunLocks;
 import com.botmaker.sdk.api.console.Debug;
 import com.botmaker.sdk.internal.config.PointerClaims;
+import com.botmaker.sdk.internal.host.Claim;
+import com.botmaker.sdk.internal.host.RunHost;
 import com.botmaker.sdk.internal.session.SessionBootstrap;
+import com.botmaker.sdk.internal.trace.SdkRun;
 import com.botmaker.shared.capture.NativeControllerFactory;
 
 import java.time.Duration;
@@ -396,7 +396,7 @@ public record BotSettings(Clicks clicks, Vision vision, Loops loops, RunIn runIn
             }
         }
         // The run's -Dbotmaker.debug (a host's Debug output toggle) wins over the bot's own default.
-        Debug.set(Runs.DEBUG.read(System.getProperty(Runs.DEBUG.name())).orElse(next.debug));
+        Debug.set(RunHost.debugAsked().orElse(next.debug));
     }
 
     /** The system property {@code LinuxController} reads its backend from. */
@@ -406,10 +406,10 @@ public record BotSettings(Clicks clicks, Vision vision, Loops loops, RunIn runIn
     private static boolean takenOver;
 
     /** What takes this desktop's pointer before a take-over: the run's locks, which a test stands in for. */
-    private static Predicate<Lock> pointerClaims = RunLocks::take;
+    private static Predicate<Claim> pointerClaims = SdkRun::take;
 
     /** What gives the pointer back when the swap found no real input to use. */
-    private static Consumer<Lock> pointerReleases = RunLocks::release;
+    private static Consumer<Claim> pointerReleases = SdkRun::release;
 
     /**
      * Whether the game runs on the user's desktop: unless the bot's resolved choice is a private display on
@@ -427,12 +427,12 @@ public record BotSettings(Clicks clicks, Vision vision, Loops loops, RunIn runIn
     static synchronized void resetForTesting() {
         current = DEFAULTS;
         takenOver = false;
-        pointerClaims = RunLocks::take;
-        pointerReleases = RunLocks::release;
+        pointerClaims = SdkRun::take;
+        pointerReleases = SdkRun::release;
     }
 
     /** Test seam: {@code claims} answers this run's take of the desktop pointer; {@code releases} hears it go back. */
-    static synchronized void claimPointerWithForTesting(Predicate<Lock> claims, Consumer<Lock> releases) {
+    static synchronized void claimPointerWithForTesting(Predicate<Claim> claims, Consumer<Claim> releases) {
         pointerClaims = claims;
         pointerReleases = releases;
     }

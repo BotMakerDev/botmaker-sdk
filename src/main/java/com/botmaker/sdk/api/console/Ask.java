@@ -17,6 +17,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.CancellationException;
 import java.util.function.Function;
+import java.util.function.Supplier;
 
 /**
  * Asks the person running the bot a question and waits for the answer.
@@ -86,7 +87,9 @@ public final class Ask {
 
     /** The host's dialog when the run's host can ask, the console otherwise. */
     private static Channel channel() {
-        RunChannel run = SdkRun.channel();
+        // The plugin's host hands its channel over as a Supplier, which this deprecated class may read unnamed.
+        RunChannel run = SdkRun.channel() instanceof Supplier<?> host && host.get() instanceof RunChannel channel
+                ? channel : RunChannel.console();
         Channel console = console(System.out);
         return (kind, prompt, choices) -> run.ask(kind, prompt, choices)
                 .orElseGet(() -> console.ask(kind, prompt, choices));

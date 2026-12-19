@@ -5,7 +5,7 @@ package com.botmaker.sdk.internal.plan;
 
 import com.botmaker.bot.calls.Ending;
 import com.botmaker.bot.pools.Rests;
-import com.botmaker.plugin.api.run.RunStatus;
+import com.botmaker.sdk.internal.host.RunCard;
 import com.botmaker.sdk.api.bot.Bot;
 import com.botmaker.sdk.api.bot.BotSettings;
 import com.botmaker.sdk.api.console.Debug;
@@ -266,7 +266,7 @@ public final class RunGame implements PlanRun.Game {
 
     /** Told to the host the run goes in: the Runs window's card, a notification, the phone. */
     @Override
-    public void tell(RunStatus status) {
+    public void tell(RunCard status) {
         if (status.headline().equals(PlanRun.UNKNOWN_PAGE)) UnknownPages.now();
         SdkRun.channel().status(status);
     }

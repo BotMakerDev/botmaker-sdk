@@ -3,7 +3,7 @@
 
 package com.botmaker.sdk.internal.observe;
 
-import com.botmaker.plugin.api.run.RunChannel;
+import com.botmaker.sdk.internal.host.RunHost;
 import com.botmaker.sdk.api.geometry.Point;
 import com.botmaker.sdk.api.geometry.Rect;
 import com.botmaker.sdk.internal.screens.ScreenStep;
@@ -28,7 +28,7 @@ class IpcObserverTest {
 
     @BeforeEach
     void channel() {
-        SdkRun.started(new RunChannel() {
+        SdkRun.started(new RunHost() {
             @Override
             public void frame(byte[] frame) {
                 frames.add(frame);

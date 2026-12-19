@@ -3,11 +3,10 @@
 
 package com.botmaker.sdk.internal.config;
 
-import com.botmaker.plugin.api.run.Lock;
-import com.botmaker.plugin.api.run.Scope;
 import com.botmaker.sdk.api.capture.CaptureSource;
 import com.botmaker.sdk.api.capture.Place;
 import com.botmaker.sdk.internal.capture.AutoCapture;
+import com.botmaker.sdk.internal.host.Claim;
 import com.botmaker.shared.launch.LaunchSpec;
 import org.junit.jupiter.api.Test;
 
@@ -34,8 +33,8 @@ class PlaceClaimsTest {
 
     @Test
     void theLockIsTheOneTheSdkPoolsRowOfTheInstanceHolds() {
-        Lock lock = PlaceClaims.lock("Pixel 10");
-        assertEquals(Scope.of(HostAxis.INSTANCE, "Pixel 10"), lock.scope());
+        Claim lock = PlaceClaims.lock("Pixel 10");
+        assertEquals(List.of(new Claim.Part(Claim.Axis.INSTANCE, "Pixel 10")), lock.parts());
         assertEquals(1, lock.capacity());
         assertEquals(List.of(lock), PointerClaims.heldWith(Place.android("Pixel 10"), false));
     }
@@ -58,7 +57,7 @@ class PlaceClaimsTest {
 
     @Test
     void aRefusedClaimStopsTheRunWithWords() {
-        List<Lock> asked = new ArrayList<>();
+        List<Claim> asked = new ArrayList<>();
         PlaceClaims.claim("Pixel 10", asked::add);
         assertEquals(List.of(PlaceClaims.lock("Pixel 10")), asked);
 

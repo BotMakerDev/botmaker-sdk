@@ -21,6 +21,7 @@ import com.botmaker.sdk.plugin.emulator.host.HostConfig;
 import com.botmaker.sdk.plugin.emulator.window.EmulatorsWindow;
 import com.botmaker.sdk.plugin.params.LaunchTargets;
 import com.botmaker.sdk.plugin.pictures.ScreenSize;
+import com.botmaker.sdk.plugin.run.ChannelHost;
 import com.botmaker.sdk.plugin.settings.SettingsValue;
 import com.botmaker.shared.emulator.config.InstanceKey;
 import com.botmaker.shared.emulator.config.InstanceMemory;
@@ -103,7 +104,8 @@ public final class SdkPools implements PoolHolder {
      * do.
      */
     static List<Lock> heldWith(Place place, StudioServices services) {
-        return PointerClaims.heldWith(place, SettingsValue.current(services).takeOver());
+        return PointerClaims.heldWith(place, SettingsValue.current(services).takeOver()).stream()
+                .map(ChannelHost::lock).toList();
     }
 
     /** How many runs may play at {@code place} at once: any number on this desktop, one anywhere else. */

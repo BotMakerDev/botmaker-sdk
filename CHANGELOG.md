@@ -19,6 +19,11 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **The run reaches its host through the SDK's own seam** (the first step of splitting the SDK into a library and a
+  plugin). A run's lines, card, locks and questions go through `internal.host.RunHost`, which the plugin fills with
+  the contract's channel, locks and `Ask`. Nothing changes in a bot. A run that nobody hosts still writes on the
+  console. `LibraryLayerTest` lists the classes that still name a plugin type.
+
 - **`Button.lines(Area)`** (2026-12-18): a list whose rows are words only, with no picture of their own (Google's
   device sheet), is a repeated button whose copies are the lines read inside an area measured from a picture:
   `Do.pressFirstSaying(SignIn::codeDevices, Button.lines(Area.of(Pictures.SHEET_CORNER, -9, 0.2, 10, 14)))`. A line

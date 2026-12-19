@@ -3,7 +3,7 @@
 
 package com.botmaker.sdk.internal.vision;
 
-import com.botmaker.plugin.api.TraceLine;
+import com.botmaker.sdk.internal.host.RunLine;
 import com.botmaker.sdk.api.bot.Renderer;
 import com.botmaker.sdk.internal.screens.ScreenValues;
 import com.botmaker.sdk.internal.trace.RecordingChannel;
@@ -44,9 +44,9 @@ class FastMissesTest {
         assertFalse(FastMisses.missed(Renderer.FAST, "Pictures.SELL", 0.40, 0.85), "not on the screen at all");
         assertFalse(FastMisses.missed(Renderer.FAST, "Pictures.OK", 0.93, 0.85), "matched, lost to a look-alike");
 
-        List<TraceLine> warned = channel.lines.stream().filter(line -> line.level() == TraceLine.Level.WARN).toList();
+        List<RunLine> warned = channel.lines.stream().filter(line -> line.level() == RunLine.Level.WARN).toList();
         assertEquals(1, warned.size(), channel.lines.toString());
-        TraceLine line = warned.getFirst();
+        RunLine line = warned.getFirst();
         assertEquals("Shop", line.values().get(ScreenValues.SCREEN));
         assertEquals("Pictures.BUY", line.values().get(ScreenValues.PICTURE));
         assertEquals("0.78", line.values().get(ScreenValues.SCORE));

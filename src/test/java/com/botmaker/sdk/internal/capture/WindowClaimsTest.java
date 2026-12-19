@@ -3,9 +3,7 @@
 
 package com.botmaker.sdk.internal.capture;
 
-import com.botmaker.plugin.api.run.Lock;
-import com.botmaker.plugin.api.run.Scope;
-import com.botmaker.sdk.internal.config.HostAxis;
+import com.botmaker.sdk.internal.host.Claim;
 import com.botmaker.shared.capture.GenericWindow;
 import com.botmaker.shared.launch.WindowIdentity;
 import org.junit.jupiter.api.AfterEach;
@@ -31,8 +29,8 @@ class WindowClaimsTest {
     }
 
     /** The lock of this desktop's window {@code id}. */
-    private static Lock of(String id) {
-        return Lock.alone(Scope.of(HostAxis.PC, "this-pc").and(HostAxis.WINDOW, id));
+    private static Claim of(String id) {
+        return Claim.alone(Claim.Axis.PC, "this-pc").and(Claim.Axis.WINDOW, id);
     }
 
     @AfterEach
@@ -42,7 +40,7 @@ class WindowClaimsTest {
 
     @Test
     void thePickClaimsItsWindowOnceAndKeepsItWhileItIsOpen() {
-        List<Lock> asked = new ArrayList<>();
+        List<Claim> asked = new ArrayList<>();
         WindowClaims.claimWithForTesting(asked::add, lock -> {});
 
         assertSame(FIRST, WindowClaims.pick(GAME, List.of(FIRST, SECOND)).orElseThrow());
@@ -52,7 +50,7 @@ class WindowClaimsTest {
 
     @Test
     void aWindowAnotherRunClaimedIsPassedForTheNext() {
-        List<Lock> asked = new ArrayList<>();
+        List<Claim> asked = new ArrayList<>();
         WindowClaims.claimWithForTesting(lock -> asked.add(lock) && !lock.equals(of("3a00007")), lock -> {});
 
         assertSame(SECOND, WindowClaims.pick(GAME, List.of(FIRST, SECOND)).orElseThrow());
@@ -64,7 +62,7 @@ class WindowClaimsTest {
         WindowClaims.claimWithForTesting(lock -> false, lock -> {});
         assertEquals(Optional.empty(), WindowClaims.pick(GAME, List.of(FIRST, SECOND)));
 
-        List<Lock> released = new ArrayList<>();
+        List<Claim> released = new ArrayList<>();
         WindowClaims.claimWithForTesting(lock -> true, released::add);
         WindowClaims.pick(GAME, List.of(FIRST));
         assertSame(SECOND, WindowClaims.pick(GAME, List.of(SECOND)).orElseThrow(), "its window closed: pick again");
@@ -73,7 +71,7 @@ class WindowClaimsTest {
 
     @Test
     void aClosedPickIsFreedEvenWhenNoOtherWindowIsOpen() {
-        List<Lock> released = new ArrayList<>();
+        List<Claim> released = new ArrayList<>();
         WindowClaims.claimWithForTesting(lock -> true, released::add);
         WindowClaims.pick(GAME, List.of(FIRST));
 

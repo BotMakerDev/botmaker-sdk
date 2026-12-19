@@ -3,11 +3,9 @@
 
 package com.botmaker.sdk.internal.capture;
 
-import com.botmaker.plugin.api.run.Lock;
-import com.botmaker.plugin.api.run.RunLocks;
-import com.botmaker.plugin.api.run.Scope;
 import com.botmaker.sdk.api.capture.Place;
-import com.botmaker.sdk.internal.config.HostAxis;
+import com.botmaker.sdk.internal.host.Claim;
+import com.botmaker.sdk.internal.trace.SdkRun;
 import com.botmaker.shared.capture.GenericWindow;
 import com.botmaker.shared.launch.GameWindows;
 import com.botmaker.shared.launch.WindowIdentity;
@@ -33,15 +31,15 @@ final class WindowClaims {
 
     private WindowClaims() {}
 
-    private static volatile Predicate<Lock> claims = RunLocks::take;
-    private static volatile Consumer<Lock> releases = RunLocks::release;
+    private static volatile Predicate<Claim> claims = SdkRun::take;
+    private static volatile Consumer<Claim> releases = SdkRun::release;
 
     /** The id of the window each identity picked, while it stays open. */
     private static final Map<WindowIdentity, String> PICKED = new ConcurrentHashMap<>();
 
     /** The lock of this desktop's window {@code id}, {@code (PC=this-pc, WINDOW=<id>)}. */
-    static Lock lock(String id) {
-        return Lock.alone(Scope.of(HostAxis.PC, Place.desktop().pc()).and(HostAxis.WINDOW, id));
+    static Claim lock(String id) {
+        return Claim.alone(Claim.Axis.PC, Place.desktop().pc()).and(Claim.Axis.WINDOW, id);
     }
 
     /**
@@ -72,7 +70,7 @@ final class WindowClaims {
     }
 
     /** Claims through {@code claimed} and frees through {@code released}, and forgets every pick; for tests. */
-    static void claimWithForTesting(Predicate<Lock> claimed, Consumer<Lock> released) {
+    static void claimWithForTesting(Predicate<Claim> claimed, Consumer<Claim> released) {
         claims = claimed;
         releases = released;
         PICKED.clear();
@@ -80,6 +78,6 @@ final class WindowClaims {
 
     /** Back to the run's locks, no pick remembered. */
     static void resetForTesting() {
-        claimWithForTesting(RunLocks::take, RunLocks::release);
+        claimWithForTesting(SdkRun::take, SdkRun::release);
     }
 }

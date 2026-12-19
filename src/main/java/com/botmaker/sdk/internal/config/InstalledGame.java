@@ -3,7 +3,6 @@
 
 package com.botmaker.sdk.internal.config;
 
-import com.botmaker.plugin.api.run.RunLocks;
 import com.botmaker.sdk.api.bot.BotSettings;
 import com.botmaker.sdk.api.bot.GameVm;
 import com.botmaker.sdk.api.bot.LaunchChoice;
@@ -24,6 +23,7 @@ import com.botmaker.sdk.internal.emulator.GameVersions;
 import com.botmaker.sdk.internal.emulator.LayerWatch;
 import com.botmaker.sdk.internal.observe.DeviceTold;
 import com.botmaker.sdk.internal.trace.Say;
+import com.botmaker.sdk.internal.trace.SdkRun;
 import com.botmaker.shared.launch.LaunchKind;
 import com.botmaker.shared.launch.LaunchSpec;
 import com.botmaker.shared.platform.Os;
@@ -105,7 +105,7 @@ public final class InstalledGame {
             DeviceTold.playsOn(on);
         }
         // Before the first click: an instance another run plays is refused here, not fought over.
-        PlaceClaims.toClaim(inputs, decision).ifPresent(instance -> PlaceClaims.claim(instance, RunLocks::take));
+        PlaceClaims.toClaim(inputs, decision).ifPresent(instance -> PlaceClaims.claim(instance, SdkRun::take));
         switch (decision) {
             case AutoCapture.Decision.Fixed fixed -> {
                 // The game is launched and restarted where the run plays: the dealt instance, not the author's.

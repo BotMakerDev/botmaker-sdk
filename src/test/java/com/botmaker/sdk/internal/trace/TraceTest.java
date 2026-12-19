@@ -3,7 +3,7 @@
 
 package com.botmaker.sdk.internal.trace;
 
-import com.botmaker.plugin.api.TraceLine;
+import com.botmaker.sdk.internal.host.RunLine;
 import com.botmaker.sdk.api.geometry.Rect;
 import org.junit.jupiter.api.Test;
 
@@ -54,7 +54,7 @@ class TraceTest {
     /** A collapsed run crosses as one trace line with its count, and a located one with its rectangle. */
     @Test
     void aTracedLineCarriesItsCountAndWhere() {
-        List<TraceLine> lines;
+        List<RunLine> lines;
         try {
             lines = RecordingChannel.start(true).lines;
             Trace.log("[Vision] ore not found", new Trace.Runs.Run(47, 3_400));
@@ -67,7 +67,7 @@ class TraceTest {
         assertEquals("Vision", lines.getFirst().source());
         assertEquals("ore not found over 3.4s", lines.getFirst().text(), "the count is the host's to show, once");
         assertEquals(47, lines.getFirst().count());
-        assertEquals(Optional.of(new TraceLine.Region(1, 2, 8, 8)), lines.get(1).where());
+        assertEquals(Optional.of(new Rect(1, 2, 8, 8)), lines.get(1).where());
     }
 
     @Test

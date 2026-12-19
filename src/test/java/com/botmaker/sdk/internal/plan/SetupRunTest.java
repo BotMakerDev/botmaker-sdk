@@ -3,7 +3,7 @@
 
 package com.botmaker.sdk.internal.plan;
 
-import com.botmaker.plugin.api.run.RunStatus;
+import com.botmaker.sdk.internal.host.RunCard;
 import com.botmaker.sdk.api.plan.Goal;
 import com.botmaker.sdk.api.plan.Plan;
 import com.botmaker.sdk.api.screens.Answer;
@@ -144,7 +144,7 @@ class SetupRunTest {
         }
 
         @Override
-        public void tell(RunStatus status) {}
+        public void tell(RunCard status) {}
 
         @Override
         public Optional<byte[]> still() {

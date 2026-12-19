@@ -3,16 +3,16 @@
 
 package com.botmaker.sdk.internal.trace;
 
-import com.botmaker.plugin.api.TraceLine;
-import com.botmaker.plugin.api.run.RunChannel;
 import com.botmaker.sdk.api.geometry.Rect;
+import com.botmaker.sdk.internal.host.Claim;
+import com.botmaker.sdk.internal.host.RunHost;
+import com.botmaker.sdk.internal.host.RunLine;
 import com.botmaker.sdk.internal.observe.IpcObserver;
 
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Optional;
-import java.util.OptionalInt;
 import java.util.function.Predicate;
 
 /**
@@ -20,7 +20,7 @@ import java.util.function.Predicate;
  * channel the host handed the SDK for this run, and the one way the bot half writes a line to it. Every SDK line
  * goes through here; none through {@code botmaker-shared}.
  *
- * <p>A run no host started keeps {@link RunChannel#console()}: lines on the console, no log, no telemetry.
+ * <p>A run no host started keeps {@link RunHost#found()}: lines on the console, no log, no telemetry.
  */
 public final class SdkRun {
 
@@ -31,7 +31,7 @@ public final class SdkRun {
     /** The value key of the screen the game was last seen on, which every line said while one is known carries. */
     public static final String SCREEN = "screen";
 
-    private static volatile RunChannel channel = RunChannel.console();
+    private static volatile RunHost channel = RunHost.found();
     private static volatile boolean hosted;
     /** The screen the game was last seen on, as the map shows it; null while none is known. */
     private static volatile String screen;
@@ -41,8 +41,8 @@ public final class SdkRun {
 
     private SdkRun() {}
 
-    /** The host's channel for this run, before the bot's {@code main}: {@code SdkPlugin}'s {@code onBotRun}. */
-    public static void started(RunChannel given) {
+    /** The host of this run, before the bot's {@code main}: {@code SdkPlugin}'s {@code onBotRun} wraps its channel. */
+    public static void started(RunHost given) {
         if (given == null) return;
         channel = given;
         hosted = true;
@@ -86,17 +86,27 @@ public final class SdkRun {
         }
     }
 
-    /** Back to {@link RunChannel#console()}, with no observer encoding frames nobody reads. */
+    /** Back to {@link RunHost#found()}, with no observer encoding frames nobody reads. */
     public static void ended() {
-        channel = RunChannel.console();
+        channel = RunHost.found();
         hosted = false;
         screen = null;
         IpcObserver.uninstall();
     }
 
-    /** This run's channel. */
-    public static RunChannel channel() {
+    /** This run's host. */
+    public static RunHost channel() {
         return channel;
+    }
+
+    /** Takes {@code claim} through this run's host ({@link RunHost#take}). */
+    public static boolean take(Claim claim) {
+        return channel.take(claim);
+    }
+
+    /** Gives {@code claim} back through this run's host ({@link RunHost#release}). */
+    public static void release(Claim claim) {
+        channel.release(claim);
     }
 
     /** Where a line was written: the source it is shown under, and the class and method that wrote it. */
@@ -110,16 +120,16 @@ public final class SdkRun {
 
     /** A debug line, built only when the channel keeps one. */
     public static void debug(Origin origin, String message, int count, Rect where) {
-        RunChannel to = channel;
+        RunHost to = channel;
         if (!to.recorded()) return;
-        write(to, TraceLine.Level.DEBUG, origin, message, count, where, null, Map.of());
+        write(to, RunLine.Level.DEBUG, origin, message, count, where, null, Map.of());
     }
 
     /** A debug line under {@code source}, written by the first class calling in. */
     public static void debug(String source, String message) {
-        RunChannel to = channel;
+        RunHost to = channel;
         if (!to.recorded()) return;
-        write(to, TraceLine.Level.DEBUG, named(source), message, 1, null, null, Map.of());
+        write(to, RunLine.Level.DEBUG, named(source), message, 1, null, null, Map.of());
     }
 
     /** What the bot's code handled, said even with debugging off. */
@@ -132,17 +142,17 @@ public final class SdkRun {
      * report views count ({@code plugin/run/SdkReportViews}); one named {@value #SCREEN} wins over the one known.
      */
     public static void info(Origin origin, String message, Map<String, String> values) {
-        write(channel, TraceLine.Level.INFO, origin, message, 1, null, null, values);
+        write(channel, RunLine.Level.INFO, origin, message, 1, null, null, values);
     }
 
     /** {@link #warn(Origin, String)} carrying {@code values}, as {@link #info(Origin, String, Map)}. */
     public static void warn(Origin origin, String message, Map<String, String> values) {
-        write(channel, TraceLine.Level.WARN, origin, message, 1, null, null, values);
+        write(channel, RunLine.Level.WARN, origin, message, 1, null, null, values);
     }
 
     /** {@link #error(Origin, String, Throwable)} carrying {@code values}, as {@link #info(Origin, String, Map)}. */
     public static void error(Origin origin, String message, Throwable cause, Map<String, String> values) {
-        write(channel, TraceLine.Level.ERROR, origin, message, 1, null, cause, values);
+        write(channel, RunLine.Level.ERROR, origin, message, 1, null, cause, values);
     }
 
     /** {@link #info(Origin, String)} under {@code source}. */
@@ -186,7 +196,7 @@ public final class SdkRun {
                 .orElse(new Origin(source, "", ""));
     }
 
-    private static void write(RunChannel to, TraceLine.Level level, Origin origin, String message, int count,
+    private static void write(RunHost to, RunLine.Level level, Origin origin, String message, int count,
                               Rect where, Throwable cause, Map<String, String> given) {
         Map<String, String> values = new LinkedHashMap<>();
         String known = screen;
@@ -195,7 +205,7 @@ public final class SdkRun {
         send(to, level, origin, message, count, where, cause, values);
     }
 
-    private static void send(RunChannel to, TraceLine.Level level, Origin origin, String message, int count,
+    private static void send(RunHost to, RunLine.Level level, Origin origin, String message, int count,
                              Rect where, Throwable cause, Map<String, String> values) {
         Origin given = origin == null ? new Origin("", "", "") : origin;
         String text = message == null ? "" : message;
@@ -205,10 +215,8 @@ public final class SdkRun {
         } else {
             text = text.substring(source.length() + 2).stripLeading();
         }
-        Optional<TraceLine.Region> region = where == null ? Optional.empty()
-                : Optional.of(new TraceLine.Region(where.x(), where.y(), where.width(), where.height()));
-        to.line(new TraceLine(Instant.now(), level, source, text, count, given.className(), given.method(), "",
-                OptionalInt.empty(), region, values), cause);
+        to.line(new RunLine(Instant.now(), level, source, text, count, given.className(), given.method(),
+                Optional.ofNullable(where), values), cause);
     }
 
     /** The name in a leading {@code [Name]}, or empty when {@code message} does not start with one. */

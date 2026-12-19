@@ -3,8 +3,8 @@
 
 package com.botmaker.sdk.internal.bot;
 
-import com.botmaker.plugin.api.TraceLine;
-import com.botmaker.plugin.api.run.RunChannel;
+import com.botmaker.sdk.internal.host.RunHost;
+import com.botmaker.sdk.internal.host.RunLine;
 import com.botmaker.sdk.internal.trace.Say;
 import com.botmaker.sdk.internal.trace.SdkRun;
 import org.junit.jupiter.api.AfterEach;
@@ -22,16 +22,16 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class RunDetailsTest {
 
     private final Map<String, String> details = new LinkedHashMap<>();
-    private final List<TraceLine> lines = new ArrayList<>();
+    private final List<RunLine> lines = new ArrayList<>();
 
-    private final RunChannel channel = new RunChannel() {
+    private final RunHost channel = new RunHost() {
         @Override
         public void details(Map<String, String> given) {
             details.putAll(given);
         }
 
         @Override
-        public void line(TraceLine line, Throwable cause) {
+        public void line(RunLine line, Throwable cause) {
             lines.add(line);
         }
     };
@@ -56,8 +56,8 @@ class RunDetailsTest {
         SdkRun.started(channel);
         Say.warn("Stuck going to Market: no way there.");
         assertEquals(1, lines.size());
-        TraceLine warning = lines.getFirst();
-        assertEquals(TraceLine.Level.WARN, warning.level());
+        RunLine warning = lines.getFirst();
+        assertEquals(RunLine.Level.WARN, warning.level());
         assertEquals("Stuck going to Market: no way there.", warning.text());
         assertEquals(RunDetailsTest.class.getName(), warning.writerClass());
     }

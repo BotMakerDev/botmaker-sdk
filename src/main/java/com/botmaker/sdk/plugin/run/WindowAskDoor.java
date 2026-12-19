@@ -9,7 +9,6 @@ import com.botmaker.plugin.api.ask.AskWindow;
 import com.botmaker.plugin.api.ask.Question;
 import com.botmaker.plugin.api.run.RunStatus;
 import com.botmaker.plugin.toolkit.Asks;
-import com.botmaker.sdk.internal.trace.SdkRun;
 
 import java.util.Locale;
 import java.util.Optional;
@@ -26,7 +25,7 @@ public final class WindowAskDoor implements AskDoor {
 
     @Override
     public Optional<Answer> ask(Question question) {
-        return SdkRun.channel().ask(RunStatus.none(), question, window().orElse(null));
+        return ChannelHost.current().ask(RunStatus.none(), question, window().orElse(null));
     }
 
     /** The window to show the question in, empty when this run has no desktop or no JavaFX. */

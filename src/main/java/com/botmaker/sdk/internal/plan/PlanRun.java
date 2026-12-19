@@ -3,7 +3,7 @@
 
 package com.botmaker.sdk.internal.plan;
 
-import com.botmaker.plugin.api.run.RunStatus;
+import com.botmaker.sdk.internal.host.RunCard;
 import com.botmaker.sdk.api.bot.Bot;
 import com.botmaker.sdk.api.bot.BotSettings;
 import com.botmaker.sdk.api.plan.Goal;
@@ -169,7 +169,7 @@ public final class PlanRun {
         Pressed.Result resend(String screen, Input input);
 
         /** Tells the run's host how it is going: a new status, never twice the same one in a row. */
-        void tell(RunStatus status);
+        void tell(RunCard status);
 
         /**
          * A still of the game's frame, PNG, {@link #STILL_WIDTH} pixels wide; empty when no frame reads or a secret
@@ -251,7 +251,7 @@ public final class PlanRun {
     private String resentOn;
     private Instant resentLast;
     /** The status last told the run's host; null before the first. */
-    private RunStatus toldStatus;
+    private RunCard toldStatus;
     /** The latest still of the frame, the screen it was taken on, and when; null before the first. */
     private byte[] still;
     private String stillAt;
@@ -434,9 +434,9 @@ public final class PlanRun {
      * The status of a wait on {@code setup}'s screen {@code at}: its sentence, the screen and place, and the element it
      * shows its user cut off the frame at full size, its words the caption; a cut that fails gives the still instead.
      */
-    private RunStatus waiting(Setup setup, String at, String shows) {
-        RunStatus status = facts(RunStatus.of(setup.waitWords()).waitsOnYou(), at);
-        Optional<RunStatus> cut = (setup.shows() == null ? Optional.<byte[]>empty() : game.crop(setup.shows()))
+    private RunCard waiting(Setup setup, String at, String shows) {
+        RunCard status = facts(RunCard.of(setup.waitWords()).waitsOnYou(), at);
+        Optional<RunCard> cut = (setup.shows() == null ? Optional.<byte[]>empty() : game.crop(setup.shows()))
                 .map(crop -> status.picture(crop, shows))
                 // a cut over the status's picture size is dropped by it: the still stands in, as for a failed cut
                 .filter(with -> with.pictures().size() > status.pictures().size());
@@ -453,7 +453,7 @@ public final class PlanRun {
         if (at != null) unknownSince = null;
         else if (unknownSince == null) unknownSince = now;
         if (at == null && !now.isBefore(unknownSince.plus(UNKNOWN_AFTER))) {
-            RunStatus unknown = facts(RunStatus.of(UNKNOWN_PAGE).waitsOnYou(), null);
+            RunCard unknown = facts(RunCard.of(UNKNOWN_PAGE).waitsOnYou(), null);
             takeStill(UNKNOWN_PAGE, now);
             tell(still == null ? unknown : unknown.picture(still));
             toldHeld = null;
@@ -467,7 +467,7 @@ public final class PlanRun {
             if (!held.get().equals(toldHeld)) say(held.get(), null, null);
             toldHeld = held.get();
             if (at != null) takeStill(at, now);
-            RunStatus waits = facts(RunStatus.of(held.get()).waitsOnYou(), at);
+            RunCard waits = facts(RunCard.of(held.get()).waitsOnYou(), at);
             tell(still == null ? waits : waits.picture(still));
             return;
         }
@@ -478,7 +478,7 @@ public final class PlanRun {
         Goal working = round.doing().isEmpty() ? null : goalOf(round, round.doing().getFirst());
         String headline = working != null ? "Working on " + name(working)
                 : met == goals.size() ? "Every goal is met" : "Waiting for a goal to come due";
-        RunStatus status = facts(RunStatus.of(headline).progress(met, goals.size()), at);
+        RunCard status = facts(RunCard.of(headline).progress(met, goals.size()), at);
         if (at != null) takeStill(at, now);
         tell(still == null ? status : status.picture(still));
     }
@@ -496,13 +496,13 @@ public final class PlanRun {
     }
 
     /** {@code status} with the screen {@code at} (when it shows one) and the place the run plays at. */
-    private RunStatus facts(RunStatus status, String at) {
-        RunStatus with = at == null ? status : status.fact("Screen", map.shown(at));
+    private RunCard facts(RunCard status, String at) {
+        RunCard with = at == null ? status : status.fact("Screen", map.shown(at));
         return game.place().map(place -> with.fact("Place", place)).orElse(with);
     }
 
     /** Tells {@code status} unless it is the one told last. */
-    private void tell(RunStatus status) {
+    private void tell(RunCard status) {
         if (status.equals(toldStatus)) return;
         toldStatus = status;
         game.tell(status);
