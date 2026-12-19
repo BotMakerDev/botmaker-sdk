@@ -19,6 +19,12 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **The map's edits of a button, an input and a screen's setup follow what each call means.** Setting a gesture or a
+  hold ends a drag, a drag keeps the gesture, and a verdict replaces the one before. A popup, the start screen, a
+  panel and a tab clear each other the way the screen's kind does, and *no popup* only takes `.popup()` off. Every
+  other call the bot wrote stays as written. An edit that only takes calls off (no drag, no place, no typing, no
+  notes, answered by the bot) is no longer checked against the value; an edit that writes a call still is, and falls
+  back to appending the call.
 - **The SDK is two artifacts: a library and its plugin.** `com.github.BotMakerDev.botmaker-sdk:sdk` is what a bot
   runs on, and it names no Studio type except the palette annotations. `com.github.BotMakerDev.botmaker-sdk:sdk-plugin`
   is what Studio shows. Its former coordinate, `com.github.BotMakerDev:botmaker-sdk`, is in its pom, so Studio's

@@ -53,22 +53,20 @@ public final class PartExprs {
     /** {@code written}, the part {@code before}, as {@code part}: only the calls saying what differs rewritten. */
     public static Expr<?> edited(StudioServices services, Expr<?> written, ScreenPart before, ScreenPart part) {
         return switch (part) {
-            case Strip s -> written.as(Strip.class).edited(v -> s,
-                    x -> traited(services, strip(services, x, (Strip) before, s), Strip.class, (Input) before, s), null);
-            case Scrolling a -> written.as(Scrolling.class).edited(v -> a,
-                    x -> traited(services, area(services, x, (Scrolling) before, a), Scrolling.class, (Input) before, a),
-                    null);
-            case Tree t -> written.as(Tree.class).edited(v -> t,
-                    x -> traited(services, tree(services, x, (Tree) before, t), Tree.class, (Input) before, t), null);
-            case Button b -> written.as(Button.class).edited(v -> b,
-                    x -> traited(services, button(services, x, (Button) before, b), Button.class, (Input) before, b),
-                    null);
-            case Input in -> written.as(Input.class).edited(v -> in,
-                    x -> traits(services, x, ((Input) before).traits(), in.traits()), null);
-            case Readout r -> written.as(Readout.class).edited(v -> r,
-                    x -> readout(services, x, (Readout) before, r), null);
+            case Strip s -> written.as(Strip.class).rewritten(v -> s,
+                    x -> traited(services, strip(services, x, (Strip) before, s), Strip.class, (Input) before, s));
+            case Scrolling a -> written.as(Scrolling.class).rewritten(v -> a,
+                    x -> traited(services, area(services, x, (Scrolling) before, a), Scrolling.class, (Input) before, a));
+            case Tree t -> written.as(Tree.class).rewritten(v -> t,
+                    x -> traited(services, tree(services, x, (Tree) before, t), Tree.class, (Input) before, t));
+            case Button b -> written.as(Button.class).rewritten(v -> b,
+                    x -> traited(services, button(services, x, (Button) before, b), Button.class, (Input) before, b));
+            case Input in -> written.as(Input.class).rewritten(v -> in,
+                    x -> traits(services, x, ((Input) before).traits(), in.traits()));
+            case Readout r -> written.as(Readout.class).rewritten(v -> r,
+                    x -> readout(services, x, (Readout) before, r));
             case Mark m -> written.as(Mark.class)
-                    .edited(v -> m, x -> m.isAbsent() ? x.ensure(Mark::absent) : x.remove(Mark::absent), null);
+                    .rewritten(v -> m, x ->m.isAbsent() ? x.ensure(Mark::absent) : x.remove(Mark::absent));
             default -> throw new Expr.Refused("this edit cannot change " + part.getClass().getSimpleName()
                     + " fields: change it in the Java.");
         };

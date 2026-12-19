@@ -170,20 +170,20 @@ final class NotesTools {
                 Expr<Setup> now = x;
                 if (note.text() != null) {
                     String text = note.text().strip();
-                    now = SetupExprs.value(now, SetupExprs.NOTES, s -> s.notes(text),
+                    now = SetupExprs.value(now, SetupExprs.NOTES,
                             text.isEmpty() ? null : Expr.of(text));
                 }
                 if (note.reached() != null) {
                     Reached reached = note.reached().reached();
-                    now = SetupExprs.value(now, Setup::reached, s -> s.reached(reached),
+                    now = SetupExprs.value(now, Setup::reached,
                             reached == null ? null : Expr.of(reached));
                 }
                 if (note.owes() != null) {
                     List<String> owes = note.owes().stream().map(String::strip).filter(w -> !w.isEmpty()).toList();
-                    now = SetupExprs.value(now, Setup::owes, s -> s.owes(owes),
+                    now = SetupExprs.value(now, Setup::owes,
                             owes.isEmpty() ? null : Expr.list(owes.stream().map(Expr::of).toList()));
                 }
-                if (Boolean.TRUE.equals(note.allCut())) now = now.edited(Setup::allCut, e -> e.ensure(Setup::allCut), null);
+                if (Boolean.TRUE.equals(note.allCut())) now = SetupExprs.SETUPS.set(now, Setup::allCut);
                 return now;
             }));
             return failed.map(AgentReply::refused).orElseGet(() -> AgentReply.text("Kept on "

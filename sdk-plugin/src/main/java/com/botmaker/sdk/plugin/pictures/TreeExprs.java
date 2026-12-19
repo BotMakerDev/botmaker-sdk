@@ -67,7 +67,7 @@ public final class TreeExprs {
                 continue;
             }
             Expr<Node> written = element.as(Node.class);
-            return was.equals(node) ? written : written.edited(v -> node, x -> steps(services, x, was, node), null);
+            return was.equals(node) ? written : written.rewritten(v -> node, x -> steps(services, x, was, node));
         }
         return steps(services, Expr.call(Node::of, SdkExprs.picture(services, node.picture().id())),
                 Node.of(node.picture()), node);

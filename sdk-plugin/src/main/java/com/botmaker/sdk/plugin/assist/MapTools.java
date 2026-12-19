@@ -1133,7 +1133,7 @@ final class MapTools {
                         : ScreenEdits.editSetup(services, known, x -> {
                     Duration takes = measured(took);
                     Expr<Setup> timed = target.setup().takes() != null || takes == null ? x
-                            : SetupExprs.value(x, Setup::takes, s -> s.takes(takes), SetupExprs.plain(takes));
+                            : SetupExprs.value(x, Setup::takes,SetupExprs.plain(takes));
                     if (already) return timed;
                     return SetupExprs.ways(services, timed, s -> {
                         List<Way> ways = new ArrayList<>(s.alsoFrom());

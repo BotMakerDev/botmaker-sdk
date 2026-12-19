@@ -183,37 +183,37 @@ public final class ScreenWrites {
             made = SetupExprs.ways(services, made, s -> s.fromWay(to.from()).alsoFrom(to.alsoFrom()));
         }
         if (!Objects.equals(was.back(), to.back())) {
-            made = SetupExprs.value(made, SetupExprs.BACK, s -> s.back(to.back()),
+            made = SetupExprs.value(made, SetupExprs.BACK,
                     to.back() == null ? null : SdkExprs.reference(services, to.back()));
         }
         if (!Objects.equals(was.backTo(), to.backTo())) {
-            made = SetupExprs.value(made, SetupExprs.BACK_TO, s -> s.backTo(to.backTo()),
+            made = SetupExprs.value(made, SetupExprs.BACK_TO,
                     to.backTo() == null ? null : SdkExprs.screen(services, to.backTo()));
         }
         if (was.isPopup() != to.isPopup()) made = SetupExprs.popup(made, to.isPopup());
         if (!Objects.equals(was.takes(), to.takes())) {
-            made = SetupExprs.value(made, Setup::takes, s -> s.takes(to.takes()), SetupExprs.plain(to.takes()));
+            made = SetupExprs.value(made, Setup::takes,SetupExprs.plain(to.takes()));
         }
         if (!Objects.equals(was.shot(), to.shot())) {
-            made = SetupExprs.value(made, Setup::shot, s -> s.shot(to.shot()), SetupExprs.plain(to.shot()));
+            made = SetupExprs.value(made, Setup::shot,SetupExprs.plain(to.shot()));
         }
         if (!was.groups().equals(to.groups())) {
-            made = SetupExprs.value(made, Setup::has, s -> s.has(to.groups()), to.groups().isEmpty() ? null
+            made = SetupExprs.value(made, Setup::has,to.groups().isEmpty() ? null
                     : Expr.list(to.groups().stream().map(g -> SdkExprs.group(services, g)).toList()));
         }
         if (!Objects.equals(was.selected(), to.selected())) {
-            made = SetupExprs.value(made, Setup::selected, s -> s.selected(to.selected()),
+            made = SetupExprs.value(made, Setup::selected,
                     to.selected() == null ? null : SdkExprs.reference(services, to.selected()));
         }
         if (!Objects.equals(was.notes(), to.notes())) {
             String notes = to.notes() == null || to.notes().isBlank() ? null : to.notes();
-            made = SetupExprs.value(made, SetupExprs.NOTES, s -> s.notes(to.notes()), SetupExprs.plain(notes));
+            made = SetupExprs.value(made, SetupExprs.NOTES,SetupExprs.plain(notes));
         }
         if (!Objects.equals(was.route(), to.route())) {
-            made = SetupExprs.value(made, Setup::route, s -> s.route(to.route()), SetupExprs.plain(to.route()));
+            made = SetupExprs.value(made, Setup::route,SetupExprs.plain(to.route()));
         }
         if (!Objects.equals(was.examples(), to.examples())) {
-            made = SetupExprs.value(made, Setup::examples, s -> s.examples(to.examples()), to.examples().isEmpty()
+            made = SetupExprs.value(made, Setup::examples,to.examples().isEmpty()
                     ? null : Expr.list(to.examples().stream().map(Expr::of).toList()));
         }
         // Read with its references following the new fields, as reads checks it: a look naming a changed field is kept.
@@ -257,8 +257,8 @@ public final class ScreenWrites {
             if (!was.get(i).name().equals(variant.name())) continue;
             if (!was.get(i).shot(variant.shot()).equals(variant)) break;
             try {
-                return Optional.of(had.get(i).as(ScreenVariant.class).edited(v -> variant,
-                        x -> x.setOrRemove(ScreenVariant::shot, SetupExprs.plain(variant.shot())), null));
+                return Optional.of(had.get(i).as(ScreenVariant.class).rewritten(v -> variant,
+                        x -> x.setOrRemove(ScreenVariant::shot, SetupExprs.plain(variant.shot()))));
             } catch (Expr.Refused refused) {
                 break;
             }

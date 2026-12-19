@@ -80,14 +80,14 @@ final class ElementClues {
      *                      Words)}
      */
     static Expr<Element> withContaining(Expr<Element> element, Expr<Words> words) {
-        return element.edited(e -> withContaining(e, words.value()), x -> {
+        return element.rewritten(e -> withContaining(e, words.value()), x -> {
             Expr<Element> bare = x.removeAll(List.of(LABEL, TEXT, HOLDING, CONTAINING));
             if (Stream.of(BY_LABEL, BY_TEXT, BY_HOLDING, BY_CONTAINING).anyMatch(x::has)) {
                 return bare.made(BY_CONTAINING, words);
             }
             if (x.has(BY_ROLE)) bare = bare.made(Element::ofRole, x.args(BY_ROLE).getFirst().as(Role.class));
             return bare.add(Element::containing, words);
-        }, null);
+        });
     }
 
     /** {@code element}'s value with {@code words} its only words clue, every other clue kept. */

@@ -318,7 +318,7 @@ public final class ScreenShots {
     private static Expr<Setup> shotNamed(Expr<Setup> x, String look, String path, boolean keep) {
         if (look == null) {
             return keep && x.has(SETUP_SHOT) ? x
-                    : SetupExprs.value(x, SETUP_SHOT, s -> s.shot(path), Expr.of(path));
+                    : SetupExprs.value(x, SETUP_SHOT,Expr.of(path));
         }
         // A look gone or renamed since the frame keeps no shot, as before.
         boolean there = SdkExprs.value(x).map(s -> s.variants().stream().anyMatch(v -> v.name().equals(look)))

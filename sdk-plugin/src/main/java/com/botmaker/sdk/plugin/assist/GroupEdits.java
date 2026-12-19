@@ -312,8 +312,8 @@ final class GroupEdits {
         return said(ScreenEdits.editSetup(services, screen, x -> {
             Expr<List<Group>> listed = groups.isEmpty() ? null
                     : Expr.list(groups.stream().map(g -> SdkExprs.group(services, g)).toList());
-            Expr<Setup> made = SetupExprs.value(x, Setup::has, s -> s.has(groups), listed);
-            return unselect ? SetupExprs.value(made, Setup::selected, s -> s.selected(null), (Expr<Input>) null)
+            Expr<Setup> made = SetupExprs.value(x, Setup::has,listed);
+            return unselect ? SetupExprs.value(made, Setup::selected, (Expr<Input>) null)
                     : made;
         }), map.shown(screen) + (has ? " has " : " no longer has ") + HOLDER + "." + group + ".");
     }
@@ -324,7 +324,7 @@ final class GroupEdits {
         ScreenShape on = map.screens().get(screen);
         if (typed == null || typed.isBlank()) {
             return said(ScreenEdits.editSetup(services, screen,
-                            x -> SetupExprs.value(x, Setup::selected, s -> s.selected(null), (Expr<Input>) null)),
+                            x -> SetupExprs.value(x, Setup::selected, (Expr<Input>) null)),
                     map.shown(screen) + " selects no tab.");
         }
         String asked = typed.strip();
@@ -340,7 +340,7 @@ final class GroupEdits {
         }
         Input tab = key.get().reference(screen);
         return said(ScreenEdits.editSetup(services, screen, x -> SetupExprs.value(x, Setup::selected,
-                        s -> s.selected(tab), SdkExprs.reference(services, tab))),
+                        SdkExprs.reference(services, tab))),
                 map.shown(screen) + " selects " + key.get() + ": its selected look tells it.");
     }
 

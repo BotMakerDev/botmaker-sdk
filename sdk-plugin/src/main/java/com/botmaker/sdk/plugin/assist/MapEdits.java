@@ -1136,7 +1136,7 @@ final class MapEdits {
             }
             if (hold != null && in instanceof Hotkey h) {
                 Combo held = h.combo().held(hold);
-                now = now.as(Hotkey.class).edited(k -> k.combo(held), k -> k.made(Hotkey::of, Expr.of(held)), null)
+                now = now.as(Hotkey.class).rewritten(k -> k.combo(held), k -> k.made(Hotkey::of, Expr.of(held)))
                         .as(Input.class);
             }
             if (drags) now = dragged(services, now, edit, drop);
@@ -1245,10 +1245,8 @@ final class MapEdits {
         if (has(edit.dragInto())) return InputExprs.dragged(button, null, null, drop.orElseThrow(), time);
         if (edit.dragOnto() != null || edit.dragInto() != null) return InputExprs.undragged(button);
         // A time alone on a drag: dragRefused let it through only when the button drags already.
-        return time == null ? button : button.as(Button.class)
-                .edited(b -> b.dragTime(time), x -> x.setOrRemove(InputExprs.DRAG_TIME, Expr.of(time)),
-                        x -> x.add(InputExprs.DRAG_TIME, Expr.of(time)))
-                .as(Input.class);
+        return time == null ? button
+                : InputExprs.BUTTONS.set(button.as(Button.class), InputExprs.DRAG_TIME, Expr.of(time)).as(Input.class);
     }
 
     /**

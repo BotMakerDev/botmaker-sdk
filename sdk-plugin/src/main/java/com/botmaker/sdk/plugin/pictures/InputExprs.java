@@ -5,6 +5,7 @@ package com.botmaker.sdk.plugin.pictures;
 
 import com.botmaker.bot.params.Params;
 import com.botmaker.bot.secrets.Secret;
+import com.botmaker.plugin.api.value.CallSchema;
 import com.botmaker.plugin.api.value.Expr;
 import com.botmaker.plugin.api.value.Ref;
 import com.botmaker.sdk.api.screens.Area;
@@ -28,7 +29,6 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.function.BooleanSupplier;
-import java.util.function.UnaryOperator;
 
 /**
  * A screen's input edited as the bot wrote it (2026-12-13, plan {@code 2026-12-13-plugin-expressions.md} phase 5):
@@ -84,8 +84,6 @@ public final class InputExprs {
     static final Ref.Of1<Caption, TextField> FIELD_OF_WORDS = TextField::of;
     static final Ref.Of1<Finder, TextField> FIELD_BY = TextField::of;
     static final Ref.Of3<ImageTemplate, Double, Double, TextField> FIELD_BESIDE = TextField::beside;
-    private static final List<List<Ref>> KINDS = List.of(List.of(BUTTON_OF, FIELD_OF),
-            List.of(BUTTON_OF_WORDS, FIELD_OF_WORDS), List.of(BUTTON_BY, FIELD_BY), List.of(BUTTON_BESIDE, FIELD_BESIDE));
 
     // Places, by the anchor they are measured from.
     static final Ref.Of1<ImageTemplate, Place> ABOVE = Place::above;
@@ -103,11 +101,30 @@ public final class InputExprs {
     /** What says an input's outcome when tried: taken off when it is cut again. */
     private static final List<Ref> OUTCOMES = List.of(TRIED, LEAVING, FAILED, NEVER, LOCKED);
 
-    /** What a button says of how it is dragged. */
-    private static final List<Ref> DRAGS = List.of(DRAG, DRAGS_ONTO, DRAGS_INTO, DRAG_TIME);
+    /** What an input says of what it costs, one at a time. */
+    private static final Ref[] VERDICTS = {VERDICT, FREE, SPENDS, NEVER};
 
-    /** What a button says of how it is pressed instead of a click: a gesture, a hold, a drag. */
-    private static final List<Ref> PRESSES = List.of(GESTURE, HOLD, DRAG, DRAGS_ONTO, DRAGS_INTO, DRAG_TIME);
+    /** Where a button is dragged, one at a time. */
+    private static final Ref[] DRAGGED = {DRAG, DRAGS_ONTO, DRAGS_INTO};
+
+    /** An input's calls: one verdict; a button and a text field made by the same finder are one input of two kinds. */
+    static final CallSchema<Input> INPUTS = CallSchema.of(Input.class)
+            .exclusive(VERDICTS)
+            .converts(BUTTON_OF, FIELD_OF)
+            .converts(BUTTON_OF_WORDS, FIELD_OF_WORDS)
+            .converts(BUTTON_BY, FIELD_BY)
+            .converts(BUTTON_BESIDE, FIELD_BESIDE);
+
+    /** A button's presses: a gesture or a hold, a drag and its time after it; a gesture or a hold ends a drag. */
+    public static final CallSchema<Button> BUTTONS =CallSchema.of(Button.class)
+            .exclusive(GESTURE, HOLD)
+            .exclusive(DRAGGED)
+            .after(DRAG_TIME, DRAGGED)
+            .clearedOn(GESTURE, DRAGGED)
+            .clearedOn(HOLD, DRAGGED);
+
+    /** A text field's calls, which state nothing of each other its edits use. */
+    static final CallSchema<TextField> FIELDS = CallSchema.of(TextField.class);
 
     /** What a button alone says, which a text field cannot. */
     private static final List<Ref> BUTTON_ONLY = List.of(GESTURE, HOLD, DRAG, DRAGS_ONTO, DRAGS_INTO, DRAG_TIME, LOOKS,
@@ -134,12 +151,11 @@ public final class InputExprs {
      * spends verdict's value cannot be written back from; unused otherwise.
      */
     public static Expr<Input> verdict(Expr<Input> input, Verdict verdict, Expr<Params.Of<Object, Object>> fact) {
-        Expr<Input> made = input.remove(VERDICT).remove(FREE).remove(SPENDS).remove(NEVER);
         return switch (verdict) {
-            case Verdict.Free ignored -> made.add(FREE);
-            case Verdict.Spends ignored -> made.add(SPENDS, Objects.requireNonNull(fact, "fact"));
-            case Verdict.Never(String why) -> made.add(NEVER, Expr.of(why));
-            case Verdict.None ignored -> made;
+            case Verdict.Free ignored -> INPUTS.set(input, FREE);
+            case Verdict.Spends ignored -> INPUTS.set(input, SPENDS, Objects.requireNonNull(fact, "fact"));
+            case Verdict.Never(String why) -> INPUTS.set(input, NEVER, Expr.of(why));
+            case Verdict.None ignored -> input.removeAll(List.of(VERDICTS));
         };
     }
 
@@ -176,16 +192,12 @@ public final class InputExprs {
 
     /** {@code input} there only while {@code when} answers true; null: nothing says when. */
     public static Expr<Input> when(Expr<Input> input, BooleanSupplier when) {
-        return when(input, when, when == null ? null : Expr.of(when));
+        return when(input, when == null ? null : Expr.of(when));
     }
 
-    /**
-     * {@code input} there only while {@code written}, the bot's method as the host names it, answers true; {@code when}
-     * its value, null when it cannot be read here. {@code written} null: nothing says when.
-     */
-    public static Expr<Input> when(Expr<Input> input, BooleanSupplier when, Expr<? extends BooleanSupplier> written) {
-        return input.edited(in -> in.when(when), x -> x.setOrRemove(WHEN, written),
-                written == null || when == null ? null : x -> x.add(WHEN, written));
+    /** {@code input} there only while {@code written}, the bot's method as the host names it, answers true; null: nothing says when. */
+    public static Expr<Input> when(Expr<Input> input, Expr<? extends BooleanSupplier> written) {
+        return written == null ? INPUTS.unset(input, WHEN) : INPUTS.set(input, WHEN, written);
     }
 
     // ---- how a button is pressed -------------------------------------------------------------------------------
@@ -196,17 +208,16 @@ public final class InputExprs {
      * @throws IllegalArgumentException for an input that is no button
      */
     public static Expr<Input> gestured(Expr<Input> input, Gesture gesture, Duration hold) {
-        boolean held = gesture == Gesture.HOLD && hold != null;
-        UnaryOperator<Expr<Button>> pressed = x -> held ? x.add(HOLD, Expr.of(hold)) : x.add(GESTURE, Expr.of(gesture));
-        return input.as(Button.class)
-                .edited(b -> held ? b.hold(hold) : b.gesture(gesture), x -> pressed.apply(x.removeAll(PRESSES)),
-                        pressed)
-                .as(Input.class);
+        Expr<Button> button = input.as(Button.class);
+        return (gesture == Gesture.HOLD && hold != null ? BUTTONS.set(button, HOLD, Expr.of(hold))
+                : BUTTONS.set(button, GESTURE, Expr.of(gesture))).as(Input.class);
     }
 
     /** {@code input}, a button, pressed by its gesture again, dragged no more. */
     public static Expr<Input> undragged(Expr<Input> input) {
-        return input.as(Button.class).edited(b -> b.drag(null), x -> x.removeAll(DRAGS), null).as(Input.class);
+        Expr<Button> button = input.as(Button.class);
+        for (Ref drag : DRAGGED) button = BUTTONS.unset(button, drag);
+        return button.as(Input.class);
     }
 
     /**
@@ -218,17 +229,10 @@ public final class InputExprs {
     public static Expr<Input> dragged(Expr<Input> input, ImageTemplate onto, Expr<ImageTemplate> ontoExpr, Area into,
                                       Duration time) {
         if (onto != null && ontoExpr == null) throw new Expr.Refused("the picture it drags onto is none of the bot's.");
-        UnaryOperator<Expr<Button>> drop = x -> onto != null ? x.add(DRAGS_ONTO, ontoExpr)
-                : x.add(DRAGS_INTO, Expr.of(into));
-        return input.as(Button.class).edited(b -> {
-            Button now = onto != null ? b.dragsOnto(onto) : b.dragsInto(into);
-            return time == null ? now : now.dragTime(time);
-        }, x -> {
-            // A time kept goes after the drag it times: before it, it times no drag.
-            Expr<Duration> took = time != null ? Expr.of(time) : x.arg(DRAG_TIME).orElse(null);
-            Expr<Button> now = drop.apply(x.removeAll(DRAGS));
-            return took == null ? now : now.add(DRAG_TIME, took);
-        }, x -> time == null ? drop.apply(x) : drop.apply(x).add(DRAG_TIME, Expr.of(time))).as(Input.class);
+        Expr<Button> button = input.as(Button.class);
+        Expr<Button> dropped = onto != null ? BUTTONS.set(button, DRAGS_ONTO, ontoExpr)
+                : BUTTONS.set(button, DRAGS_INTO, Expr.of(into));
+        return (time == null ? dropped : BUTTONS.set(dropped, DRAG_TIME, Expr.of(time))).as(Input.class);
     }
 
     /**
@@ -240,12 +244,14 @@ public final class InputExprs {
     public static Expr<Input> placed(Expr<Input> input, Place place, Expr<Place> written) {
         Input was = readable(input);
         if (was instanceof TextField) {
-            return input.as(TextField.class).edited(f -> f.place(place), x -> x.setOrRemove(FIELD_PLACE, written),
-                    written == null ? null : x -> x.add(FIELD_PLACE, written)).as(Input.class);
+            Expr<TextField> field = input.as(TextField.class);
+            return (written == null ? FIELDS.unset(field, FIELD_PLACE) : FIELDS.set(field, FIELD_PLACE, written))
+                    .as(Input.class);
         }
         if (was instanceof Button) {
-            return input.as(Button.class).edited(b -> b.place(place), x -> x.setOrRemove(PLACE, written),
-                    written == null ? null : x -> x.add(PLACE, written)).as(Input.class);
+            Expr<Button> button = input.as(Button.class);
+            return (written == null ? BUTTONS.unset(button, PLACE) : BUTTONS.set(button, PLACE, written))
+                    .as(Input.class);
         }
         throw new Expr.Refused("only a button or a text field is found by its place.");
     }
@@ -301,22 +307,20 @@ public final class InputExprs {
                                      Expr<? extends Params.Of> parameter) {
         Input was = readable(input);
         if (was instanceof Button && typing == null) {
-            return input.as(Button.class).edited(b -> b.typing(null), x -> x.remove(TYPING), null).as(Input.class);
+            return BUTTONS.unset(input.as(Button.class), TYPING).as(Input.class);
         }
         if (was instanceof TextField && typing != null) {
-            return input.as(TextField.class).edited(f -> f.typing(typing), x -> typed(x, typing, text, parameter), null)
+            return input.as(TextField.class).rewritten(f -> f.typing(typing), x -> typed(x, typing, text, parameter))
                     .as(Input.class);
         }
-        if (was instanceof Button) {
-            return input.edited(in -> ((Button) in).field(typing),
-                    x -> typed(madeAs(x.as(Button.class).removeAll(BUTTON_ONLY).as(Input.class), 0, 1)
-                            .as(TextField.class), typing, text, parameter)
-                            .as(Input.class), null);
+        if (was instanceof Button button) {
+            return input.rewritten(v -> button.field(typing),
+                    x -> typed(INPUTS.convert(x.as(Button.class).removeAll(BUTTON_ONLY).as(Input.class))
+                            .as(TextField.class), typing, text, parameter).as(Input.class));
         }
-        if (was instanceof TextField) {
-            return input.edited(in -> ((TextField) in).button().typing(null),
-                    x -> madeAs(x.as(TextField.class).removeAll(FIELD_TYPINGS).as(Input.class), 1, 0)
-                            .as(Input.class), null);
+        if (was instanceof TextField field) {
+            return input.rewritten(v -> field.button().typing(null),
+                    x -> INPUTS.convert(x.as(TextField.class).removeAll(FIELD_TYPINGS).as(Input.class)));
         }
         throw new Expr.Refused("only a button or a text field is typed into.");
     }
@@ -357,15 +361,6 @@ public final class InputExprs {
     @SuppressWarnings("unchecked")
     private static <S> Expr<Params.Of<Object, S>> parameter(Expr<?> parameter) {
         return (Expr<Params.Of<Object, S>>) parameter;
-    }
-
-    /** {@code input} made by the factory of its pair at {@code to}, in place of the one at {@code from} it has. */
-    private static Expr<Input> madeAs(Expr<Input> input, int from, int to) {
-        for (List<Ref> pair : KINDS) {
-            if (input.has(pair.get(from))) return input.made(pair.get(to), input.args(pair.get(from)));
-        }
-        throw new Expr.Refused("it is found in a way only a " + (from == 0 ? "button" : "text field")
-                + " is: change it in the Java.");
     }
 
     // ---- a button's looks ------------------------------------------------------------------------------------------

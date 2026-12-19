@@ -1950,7 +1950,7 @@ class SdkAssistTest {
 
         // The shot taken off: the Java names none, and a screen with none is refused.
         assertTrue(run("edit_map", "screen", "Shop", "action", "drop_shot").isRefused(), "it has no shot yet");
-        ScreenEdits.editSetup(host, "SHOP", x -> SetupExprs.value(x, Setup::shot, s -> s.shot("screens/SHOP.png"),
+        ScreenEdits.editSetup(host, "SHOP", x -> SetupExprs.value(x, Setup::shot,
                 Expr.of("screens/SHOP.png")));
         assertEquals("screens/SHOP.png", screen("SHOP").setup().shot());
         assertTrue(text(run("edit_map", "screen", "Shop", "action", "drop_shot")).contains("Shop has no shot now"));

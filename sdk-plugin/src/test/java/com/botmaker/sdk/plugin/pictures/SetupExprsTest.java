@@ -107,9 +107,19 @@ class SetupExprsTest {
     }
 
     @Test
+    void aSetupThatCannotBeReadOnlyLosesItsKindCalls() {
+        String java = SCREENS + "Setup.named(\"Home\").panelOf(Screens.OTHER).popup()";
+        Expr<Setup> was = read(java);
+        assertThrows(Expr.Unreadable.class, was::value);
+        String now = GRAMMAR.write(SetupExprs.ofTheTree(was), SourceNode.parse(java).orElseThrow(), NAMES)
+                .orElseThrow().source();
+        assertTrue(now.endsWith("Setup.named(\"Home\")"), now);
+    }
+
+    @Test
     void aClearedValueTakesItsCallOff() {
         String now = edited(SCREENS + "Setup.named(\"Home\").notes(\"old\").popup()",
-                x -> SetupExprs.value(x, SetupExprs.NOTES, s -> s.notes(null), null), s -> s.notes(null));
+                x -> SetupExprs.value(x, SetupExprs.NOTES, null), s -> s.notes(null));
         assertFalse(now.contains("notes"), now);
         assertTrue(now.contains(".popup()"), now);
     }
@@ -117,7 +127,7 @@ class SetupExprsTest {
     @Test
     void aValueIsSetInPlace() {
         String now = edited(SCREENS + "Setup.named(\"Home\").notes(\"old\").popup()",
-                x -> SetupExprs.value(x, SetupExprs.NOTES, s -> s.notes("new"), Expr.of("new")), s -> s.notes("new"));
+                x -> SetupExprs.value(x, SetupExprs.NOTES, Expr.of("new")), s -> s.notes("new"));
         assertTrue(now.contains(".notes(\"new\").popup()") && !now.contains("old"), now);
     }
 

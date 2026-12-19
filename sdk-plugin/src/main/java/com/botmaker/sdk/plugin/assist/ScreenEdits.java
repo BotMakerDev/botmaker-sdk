@@ -430,7 +430,7 @@ public final class ScreenEdits {
         }
         Input now = field == null ? null : BotConstants.input(constant, field);
         try {
-            fields.setup(SetupExprs.value(setup.get(), SetupExprs.BACK, s -> s.back(now),
+            fields.setup(SetupExprs.value(setup.get(), SetupExprs.BACK,
                     now == null ? null : SdkExprs.reference(services, now)));
             return Optional.empty();
         } catch (Expr.Refused refused) {
@@ -498,7 +498,7 @@ public final class ScreenEdits {
         Expr<Element> written = shows == null ? null : SdkExprs.element(services, name).orElse(null);
         if (shows != null && written == null) return NOT_WRITTEN + "the bot has no element Elements." + name + ".";
         return said(editSetup(services, constant, x -> SetupExprs.needsYou(x, where, says != null && !says.isBlank()
-                        ? says : null, shows, written)),
+                        ? says : null, written)),
                 "A run that reaches " + map.shown(constant) + " waits on its user, " + where.displayName()
                         .toLowerCase(Locale.ROOT) + ", telling them \"" + words + "\""
                         + (!element ? "" : " with " + (shows != null ? "Elements." + name : "its element")
@@ -516,7 +516,7 @@ public final class ScreenEdits {
         ScreenShape screen = map.screen(constant).orElse(null);
         if (screen == null) return NOT_WRITTEN + "no screen " + constant + " in the map.";
         if (field == null) {
-            return said(editSetup(services, constant, x -> SetupExprs.resends(x, null, null)),
+            return said(editSetup(services, constant, x -> SetupExprs.resends(x, null)),
                     map.shown(constant) + "'s wait presses nothing now.");
         }
         if (screen.setup().flatMap(s -> s.arg(SetupExprs.NEEDS_YOU)).isEmpty()) {
@@ -525,10 +525,9 @@ public final class ScreenEdits {
         Optional<String> wrong = resendProblem(rules, constant, field, seconds, times);
         if (wrong.isPresent()) return NOT_WRITTEN + wrong.get();
         Button pressed = BotConstants.input(constant, field);
-        Resend resend = Resend.of(pressed, Duration.ofSeconds(seconds), times);
         Expr<Resend> written = Expr.call(Resend::of, SdkExprs.reference(services, pressed),
                 Expr.of(Duration.ofSeconds(seconds)), Expr.of(times));
-        return said(editSetup(services, constant, x -> SetupExprs.resends(x, resend, written)),
+        return said(editSetup(services, constant, x -> SetupExprs.resends(x, written)),
                 "A run waiting on " + map.shown(constant) + " presses " + field + " after " + seconds
                         + " s unanswered, at most " + times + (times == 1 ? " time." : " times."));
     }
@@ -699,7 +698,7 @@ public final class ScreenEdits {
         MapShape map = rules.map();
         ScreenShape screen = map.screen(constant).orElse(null);
         if (screen == null) return NOT_WRITTEN + "no screen " + constant + " in the map.";
-        if (!panel) return said(editSetup(services, constant, x -> SetupExprs.panelOf(x, null, null)),
+        if (!panel) return said(editSetup(services, constant, x -> SetupExprs.panelOf(x, null)),
                 "A screen of its own now.");
         if (screen.popup() || screen.start()) {
             return NOT_WRITTEN + map.shown(constant) + " is " + (screen.popup() ? "a popup, opened over any screen"
@@ -711,7 +710,7 @@ public final class ScreenEdits {
                     + map.shown(constant) + ": give it a way in first.";
         }
         Screen of = BotConstants.screen(parent.get());
-        return said(editSetup(services, constant, x -> SetupExprs.panelOf(x, of, SdkExprs.screen(services, of))),
+        return said(editSetup(services, constant, x -> SetupExprs.panelOf(x, SdkExprs.screen(services, of))),
                 "A panel of " + map.shown(parent.get()) + " now.");
     }
 
@@ -722,7 +721,7 @@ public final class ScreenEdits {
     public static String setLoads(StudioServices services, String constant, int seconds) {
         if (seconds < 0 || seconds > 3600) return NOT_WRITTEN + "give it 1 to 3600 seconds, or 0 for the default.";
         Duration loads = seconds == 0 ? null : Duration.ofSeconds(seconds);
-        return said(editSetup(services, constant, x -> SetupExprs.value(x, SetupExprs.LOADS, s -> s.loads(loads),
+        return said(editSetup(services, constant, x -> SetupExprs.value(x, SetupExprs.LOADS,
                         SetupExprs.plain(loads))),
                 "The screen after it is given " + (loads == null ? Setup.LOADS : loads).toSeconds() + " s to show.");
     }
@@ -780,7 +779,7 @@ public final class ScreenEdits {
     /** Puts {@code notes} on {@code constant}, over what it had; blank removes them. */
     public static String setNotes(StudioServices services, String constant, String notes) {
         String kept = notes == null || notes.isBlank() ? null : notes.strip();
-        return said(editSetup(services, constant, x -> SetupExprs.value(x, SetupExprs.NOTES, s -> s.notes(kept),
+        return said(editSetup(services, constant, x -> SetupExprs.value(x, SetupExprs.NOTES,
                         SetupExprs.plain(kept))),
                 notes == null || notes.isBlank() ? "Notes removed." : "Notes saved.");
     }
@@ -856,7 +855,7 @@ public final class ScreenEdits {
         if (shot.isEmpty()) return NOT_WRITTEN + "it has no shot of its own.";
         Optional<Path> file = Optional.ofNullable(services.resourcesDir()).map(dir -> dir.resolve(shot.get()));
         Optional<String> failed = editSetup(services, constant,
-                x -> SetupExprs.value(x, Setup::shot, s -> s.shot(null), (Expr<String>) null));
+                x -> SetupExprs.value(x, Setup::shot, (Expr<String>) null));
         if (failed.isEmpty() && file.isPresent()) {
             try {
                 Files.deleteIfExists(file.get());
@@ -1592,8 +1591,7 @@ public final class ScreenEdits {
     public static String backTo(StudioServices services, String constant, String typed) {
         MapShape map = ScreenMapRead.written(services);
         if (typed == null || typed.isBlank()) {
-            return said(editSetup(services, constant, x -> SetupExprs.value(x, SetupExprs.BACK_TO,
-                            s -> s.backTo(null), null)),
+            return said(editSetup(services, constant, x -> SetupExprs.value(x, SetupExprs.BACK_TO, null)),
                     map.shown(constant) + "'s way back lands on the screen that opened it again.");
         }
         Optional<String> to = map.named(typed);
@@ -1601,7 +1599,7 @@ public final class ScreenEdits {
         if (to.get().equals(constant)) return NOT_WRITTEN + "a way back lands on another screen than its own.";
         Screen landing = BotConstants.screen(to.get());
         return said(editSetup(services, constant, x -> SetupExprs.value(x, SetupExprs.BACK_TO,
-                        s -> s.backTo(landing), SdkExprs.screen(services, landing))),
+                        SdkExprs.screen(services, landing))),
                 map.shown(constant) + "'s way back lands on " + map.shown(to.get()) + ".");
     }
 
@@ -1838,7 +1836,7 @@ public final class ScreenEdits {
         Expr<? extends BooleanSupplier> written = given.written() != null ? given.written()
                 : when == null ? null : Expr.of(when);
         return said(ScreenBook.edit(services, constant, inputOf(constant, field, Input.class,
-                        x -> InputExprs.when(x, when, written))),
+                        x -> InputExprs.when(x, written))),
                 written == null ? "No method says when " + field + " is there."
                         : field + " is there only while " + (given.written() != null
                         ? given.written().label().orElse("its method") : ScreenTypes.sourceOf(when)) + ".");
@@ -1861,7 +1859,7 @@ public final class ScreenEdits {
         // The map read once for every card: one read per card took Tidy half a minute on 63 screens (2026-11-21).
         Map<String, Function<ScreenFields, Optional<String>>> changes = new LinkedHashMap<>();
         moving.forEach((constant, corner) -> changes.put(constant, setupOf(constant,
-                x -> SetupExprs.value(x, SetupExprs.AT, s -> s.at(corner), SetupExprs.plain(corner)))));
+                x -> SetupExprs.value(x, SetupExprs.AT,SetupExprs.plain(corner)))));
         return said(ScreenBook.editAll(services, label, changes),
                 moving.size() == 1 ? "Moved 1 screen." : "Moved " + moving.size() + " screens.");
     }
@@ -1871,7 +1869,7 @@ public final class ScreenEdits {
         Map<String, Function<ScreenFields, Optional<String>>> changes = new LinkedHashMap<>();
         ScreenMapRead.written(services).screens().forEach((constant, screen) -> {
             if (screen.at().isPresent()) {
-                changes.put(constant, setupOf(constant, x -> SetupExprs.value(x, SetupExprs.AT, s -> s.at(null), null)));
+                changes.put(constant, setupOf(constant, x -> SetupExprs.value(x, SetupExprs.AT, null)));
             }
         });
         if (changes.isEmpty()) return "Every card is where the layout puts it.";
