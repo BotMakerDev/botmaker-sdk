@@ -11,7 +11,7 @@ import com.botmaker.plugin.api.Theme;
 import com.botmaker.plugin.api.source.ManagedValue;
 import com.botmaker.plugin.api.value.ComponentType;
 import com.botmaker.sdk.plugin.types.RoundTrips;
-import com.botmaker.sdk.internal.config.GoogleReads;
+import com.botmaker.sdk.plugin.values.SdkRunValues;
 import com.botmaker.sdk.internal.config.HostGoogleReads;
 import com.botmaker.sdk.plugin.SdkPlugin;
 import com.botmaker.sdk.plugin.types.HostTypes;
@@ -316,8 +316,8 @@ class HostConfigTest {
         String readsJava = grammar.write(HostGoogleReads.class, reads).orElseThrow().source();
         assertEquals(reads, grammar.read(HostGoogleReads.class, readsJava
                 .replaceAll("\\bHostGoogleReads\\b", HostGoogleReads.class.getName())).orElseThrow());
-        assertTrue(new SdkPlugin().managedValues().contains(GoogleReads.VALUE));
-        assertTrue(GoogleReads.VALUE.onHost());
+        assertTrue(new SdkPlugin().managedValues().contains(SdkRunValues.GOOGLE_READS));
+        assertTrue(SdkRunValues.GOOGLE_READS.onHost());
     }
 
     /** {@code java} with the host types named in full, as a file names them by its imports. */

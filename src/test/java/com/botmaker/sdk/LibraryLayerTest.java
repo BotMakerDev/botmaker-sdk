@@ -33,33 +33,25 @@ class LibraryLayerTest {
     private static final Pattern PLUGIN_TYPE =
             Pattern.compile("com\\.botmaker\\.plugin\\.(?!api\\.palette\\.)[a-z]|com\\.botmaker\\.sdk\\.plugin\\.[a-z]");
 
-    private static final String RUN_ENTRY = "a run entry only the plugin's tools start, its arguments a tool's: plugin-bound";
-    private static final String TOOL_ARGS = "a tool's arguments (assist.Describe): plugin-bound";
-    private static final String MANAGED = "a managed value or this PC's values (phase 3)";
+    private static final String RUN_ENTRY = "a run entry only the plugin's tools start, its arguments a tool's";
+    private static final String TOOL_ARGS = "a tool's arguments (assist.Describe)";
+    private static final String GLUE = "the plugin's glue: its marker, its managed values, their reading";
 
+    /** Every class left is plugin-bound (phase 3's sort): phase 4 moves each to the plugin module, same name. */
     private static final Map<String, String> LEFT = Map.ofEntries(
-            Map.entry("api/bot/Bot.java", MANAGED),
             Map.entry("api/bot/ExploreEntry.java", RUN_ENTRY),
             Map.entry("api/bot/ExploreMap.java", RUN_ENTRY),
-            Map.entry("api/bot/SdkValue.java", "the plugin's marker and a @Migrate rule (phase 3)"),
+            Map.entry("api/bot/SdkValue.java", GLUE + "; its @Migrate.Dropped sits on the element"),
             Map.entry("api/bot/SetupWalk.java", RUN_ENTRY),
             Map.entry("api/bot/WalkToScreen.java", RUN_ENTRY),
-            Map.entry("api/console/Ask.java", "deprecated for the contract's Ask, asks through its channel: plugin-bound"),
-            Map.entry("api/signin/SignIn.java", "a @Migrate rule (phase 3)"),
-            Map.entry("api/vision/Rounds.java", "value.Ref (phase 3)"),
-            Map.entry("internal/bot/SdkValues.java", MANAGED),
-            Map.entry("internal/bot/SettingParams.java", MANAGED),
-            Map.entry("internal/capture/AutoPicks.java", MANAGED),
-            Map.entry("internal/config/GameAxis.java", "the contract's lock axis, used by the plugin's pools: plugin-bound"),
-            Map.entry("internal/config/GoogleReads.java", MANAGED),
-            Map.entry("internal/config/HostAxis.java", "the contract's lock axis of a Claim.Axis: plugin-bound"),
-            Map.entry("internal/emulator/ReferencePc.java", MANAGED),
+            Map.entry("api/console/Ask.java", "deprecated for the contract's Ask, asks through its channel"),
+            Map.entry("internal/bot/SdkValues.java", GLUE),
+            Map.entry("internal/bot/SettingParams.java", GLUE),
+            Map.entry("internal/config/GameAxis.java", "the contract's lock axis, used by the plugin's pools"),
+            Map.entry("internal/config/HostAxis.java", "the contract's lock axis of a Claim.Axis"),
             Map.entry("internal/explore/DiscoverArgs.java", TOOL_ARGS),
             Map.entry("internal/explore/ExploreBudget.java", TOOL_ARGS),
-            Map.entry("internal/explore/Generation.java", MANAGED),
-            Map.entry("internal/explore/Journal.java", "PluginState, the plugin's folder in the bot (phase 3)"),
-            Map.entry("internal/plan/DoneRecords.java", MANAGED),
-            Map.entry("internal/plan/SdkRunValue.java", MANAGED),
+            Map.entry("internal/plan/SdkRunValue.java", GLUE),
             Map.entry("internal/plan/SetupArgs.java", TOOL_ARGS),
             Map.entry("internal/screens/MapCheckBudget.java", TOOL_ARGS),
             Map.entry("internal/screens/WalkArgs.java", TOOL_ARGS));

@@ -8,7 +8,7 @@ import com.botmaker.shared.emulator.reference.PcSettings.WindowScale;
 
 /**
  * This PC's settings for every reference device on it (spec {@code 2026-12-06-reference-pc-settings-design.md}): the
- * {@link ReferencePc#VALUE} value, shared's {@link PcSettings} as the host keeps it.
+ * {@code SdkRunValues.REFERENCE_PC} value, shared's {@link PcSettings} as the host keeps it.
  *
  * @param ramMb  the memory, in megabytes; 0 for the recipe's own
  * @param cores  the processor cores; 0 for the recipe's own

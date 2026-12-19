@@ -11,6 +11,7 @@ import com.botmaker.sdk.api.geometry.Rect;
 import com.botmaker.sdk.internal.bot.SdkValues;
 import com.botmaker.sdk.internal.capture.AutoCapture;
 import com.botmaker.sdk.internal.capture.AutoPicks;
+import com.botmaker.sdk.plugin.values.SdkRunValues;
 import com.botmaker.sdk.internal.capture.HostWindows;
 import com.botmaker.sdk.internal.capture.CurrentSource;
 import com.botmaker.sdk.internal.capture.Desktop;
@@ -117,7 +118,7 @@ public final class CaptureValue {
                                                        CaptureSource written) {
         if (services == null || !AutoCapture.wantsSavedWindow(written, target)) return Optional.empty();
         try {
-            HostWindows kept = services.hostValues().open(AutoPicks.VALUE)
+            HostWindows kept = services.hostValues().open(SdkRunValues.WINDOWS)
                     .flatMap(ctx -> ctx.value(HostWindows.class)).orElse(null);
             return AutoPicks.shown(kept).saved(target);
         } catch (RuntimeException unreadable) {

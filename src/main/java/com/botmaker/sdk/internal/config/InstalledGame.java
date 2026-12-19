@@ -7,11 +7,10 @@ import com.botmaker.sdk.api.bot.BotSettings;
 import com.botmaker.sdk.api.bot.GameVm;
 import com.botmaker.sdk.api.bot.LaunchChoice;
 import com.botmaker.sdk.api.bot.Launcher;
-import com.botmaker.sdk.api.bot.SdkValue;
 import com.botmaker.sdk.api.capture.CaptureSource;
 import com.botmaker.sdk.api.capture.Place;
 import com.botmaker.sdk.api.capture.Source;
-import com.botmaker.sdk.internal.bot.SettingParams;
+import com.botmaker.sdk.internal.host.BotMarks;
 import com.botmaker.sdk.internal.capture.AutoCapture;
 import com.botmaker.sdk.internal.capture.AutoCapture.Decision.WatchLaunch;
 import com.botmaker.sdk.internal.capture.AutoPicks;
@@ -35,7 +34,7 @@ import java.util.Optional;
 
 /**
  * The game half of the bot's {@code Sdk} values, read off the classes {@code Bot.run} is handed and the parameter
- * group beside them ({@link ParamGroups}): the launchers the bot supports and the game VM it runs in (the author's,
+ * group beside them, as the plugin reads their marks ({@link BotMarks}): the launchers the bot supports and the game VM it runs in (the author's,
  * in {@code Sdk.java}), the one launcher its runner picked and the capture source it reads (the runner's, in
  * {@code params/}) — and the launch target a run starts ({@link #launchTarget}). A {@code -D} given to a bot started
  * by hand wins over the launchers.
@@ -76,16 +75,17 @@ public final class InstalledGame {
      * {@code Source.current()} names none: it is what this sets.
      */
     public static void install(Class<?>... values) {
-        settings(values);
+        BotMarks marks = SdkRun.channel().marks(values);
+        settings(marks);
         playsOn = "";
         pendingWatch = null;
         rewatch = null;
         LaunchSpec target = LaunchSpec.parse(launchTarget());
-        CaptureSource capture = marked(SdkValue.Id.CAPTURE, values) instanceof CaptureSource source ? source : null;
+        CaptureSource capture = marks.capture() instanceof CaptureSource source ? source : null;
         Optional<CaptureSource> saved = AutoCapture.wantsSavedWindow(capture, target)
                 ? AutoPicks.run().saved(target) : Optional.empty();
         AutoCapture.Inputs inputs = new AutoCapture.Inputs(System.getProperty(CAPTURE_EMULATOR), target, capture,
-                marked(SdkValue.Id.PLACE, values), saved, InstalledGame::runningInstances);
+                marks.place(), saved, InstalledGame::runningInstances);
         AutoCapture.Decision decision = AutoCapture.decide(inputs);
         // A bot mapped on a reference device plays on a copy of it or not at all (2026-12-06): its map holds there only.
         if (!(decision instanceof AutoCapture.Decision.Fail)) {
@@ -190,14 +190,17 @@ public final class InstalledGame {
      * ({@link BotSettings#use}), before anything clicks.
      */
     public static void settings(Class<?>... values) {
-        List<String> targets = specs(marked(SdkValue.Id.LAUNCH_TARGETS, values));
+        settings(SdkRun.channel().marks(values));
+    }
+
+    private static void settings(BotMarks marks) {
+        List<String> targets = specs(marks.launchTargets());
         launchTargets = targets == null ? List.of() : targets;
-        launchChoice = marked(SdkValue.Id.LAUNCH_TARGET, values) instanceof LaunchChoice choice ? choice.spec() : "";
-        vm = marked(SdkValue.Id.VM, values) instanceof GameVm named ? named.name() : "";
-        gameZone = zone(marked(SdkValue.Id.GAME_ZONE, values));
-        place = marked(SdkValue.Id.PLACE, values) instanceof Place given ? given : null;
-        List<Object> groups = values == null ? List.of() : ParamGroups.groups(values);
-        BotSettings.use(SettingParams.from(field -> Optional.ofNullable(ParamGroups.marked(field.id(), groups, values))));
+        launchChoice = marks.launchTarget() instanceof LaunchChoice choice ? choice.spec() : "";
+        vm = marks.vm() instanceof GameVm named ? named.name() : "";
+        gameZone = zone(marks.gameZone());
+        place = marks.place() instanceof Place given ? given : null;
+        BotSettings.use(marks.settings());
     }
 
     /** The launch specs the bot lists, preferred first; empty when it lists none. */
@@ -299,14 +302,6 @@ public final class InstalledGame {
         if (spec == null) return "";
         LaunchSpec parsed = LaunchSpec.parse(spec);
         return parsed == null ? spec.trim() : parsed.spec();
-    }
-
-    /**
-     * The value marked {@code id} in {@code values} or the parameter group beside them ({@link ParamGroups}), or null
-     * when none marks it — how {@code Bot.run} reads the run's own parameters ({@code plan}).
-     */
-    public static Object marked(SdkValue.Id id, Class<?>... values) {
-        return ParamGroups.marked(id, values);
     }
 
     /**

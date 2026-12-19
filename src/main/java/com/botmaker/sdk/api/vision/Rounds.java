@@ -3,7 +3,6 @@
 
 package com.botmaker.sdk.api.vision;
 
-import com.botmaker.plugin.api.value.Ref;
 import com.botmaker.sdk.api.bot.BotSettings;
 import com.botmaker.sdk.api.geometry.Point;
 import com.botmaker.sdk.api.geometry.Rect;
@@ -47,8 +46,26 @@ final class Rounds {
     /** A mean difference per channel above this, out of 255, is a change; below it, noise and compression. */
     static final double CHANGED = 6;
 
-    /** The loop method, by reference, and the arguments it was called with: what a loop that throws names. */
-    private final Ref loop;
+    /** {@link ImageFinder}'s vision loops: the method a loop that throws names. */
+    enum Loop {
+        WHILE_FIND("whileFind"), WHILE_FIND_COMPARE("whileFindCompare"), UNTIL_FIND("untilFind"),
+        WHILE_FIND_ANY("whileFindAny"), WHILE_FIND_ALL("whileFindAll"), UNTIL_FIND_ANY("untilFindAny"),
+        UNTIL_FIND_ALL("untilFindAll");
+
+        private final String method;
+
+        Loop(String method) {
+            this.method = method;
+        }
+
+        /** The loop's method name, as a bot calls it. */
+        String method() {
+            return method;
+        }
+    }
+
+    /** The loop and the arguments it was called with: what a loop that throws names. */
+    private final Loop loop;
     private final Object[] args;
     private final int max;
     private final int frozenAfter;
@@ -56,35 +73,24 @@ final class Rounds {
     /** This loop's own frames and acts: how long its screen stayed still while it acted. */
     private final Stillness still = new Stillness();
 
-    private Rounds(Ref loop, Object... args) {
+    private Rounds(Loop loop, Object... args) {
         this.loop = loop;
         this.args = args;
         this.max = BotSettings.current().maxRounds();
         this.frozenAfter = BotSettings.current().frozenAfter();
     }
 
-    /** The rounds of {@code loop}, called with {@code a}, {@code b}, {@code c}: {@code ImageFinder::whileFindAny}. */
-    static <A, B, C> Rounds of(Ref.Void3<A, B, C> loop, A a, B b, C c) {
-        return new Rounds(loop, a, b, c);
-    }
-
-    /** The rounds of a loop of four arguments: {@code ImageFinder::untilFind} with its patience. */
-    static <A, B, C, D> Rounds of(Ref.Void4<A, B, C, D> loop, A a, B b, C c, D d) {
-        return new Rounds(loop, a, b, c, d);
+    /** The rounds of {@code loop}, called with {@code args}: {@code Loop.WHILE_FIND_ANY, group, source, action}. */
+    static Rounds of(Loop loop, Object... args) {
+        return new Rounds(loop, args);
     }
 
     /**
-     * {@code whileFindAny(mail, claim)}: the loop's method and the pictures it looks for, resolved only when a
+     * {@code whileFindAny(mail, claim)}: the loop's method and the pictures it looks for, shown only when a
      * loop throws. The source and the action say nothing a reader can use, so they are left out.
      */
     String named() {
-        String name;
-        try {
-            name = Ref.resolve(loop).getName();
-        } catch (IllegalArgumentException e) {
-            name = "a vision loop";
-        }
-        return name + "(" + Arrays.stream(args).map(Rounds::shown).filter(Objects::nonNull)
+        return loop.method() + "(" + Arrays.stream(args).map(Rounds::shown).filter(Objects::nonNull)
                 .collect(Collectors.joining(", ")) + ")";
     }
 

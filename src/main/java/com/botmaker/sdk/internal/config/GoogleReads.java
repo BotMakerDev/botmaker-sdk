@@ -3,10 +3,7 @@
 
 package com.botmaker.sdk.internal.config;
 
-import com.botmaker.plugin.api.managed.RunHostValues;
-import com.botmaker.plugin.api.source.ManagedMethod;
-import com.botmaker.plugin.api.source.ManagedValue;
-import com.botmaker.sdk.internal.plan.SdkRunValue;
+import com.botmaker.sdk.internal.trace.SdkRun;
 
 import java.time.Instant;
 import java.time.format.DateTimeParseException;
@@ -25,13 +22,6 @@ import java.util.TreeSet;
  * history: the row's time is when Android first listed the accounts so.
  */
 public final class GoogleReads {
-
-    /** Every instance's last read, in {@code Runs.java} of the SDK's folder of this PC. */
-    public static final ManagedMethod<HostGoogleReads> VALUE = ManagedValue.method(SdkRunValue.Id.GOOGLE_READS)
-            .in(SdkRunValue.Holder.RUNS)
-            .holds(HostGoogleReads.class, HostGoogleReads.none())
-            .because("These are the Google accounts each emulator instance last said it holds, and since when."
-                    + " BotMaker writes them each time it reads an instance.");
 
     private GoogleReads() {}
 
@@ -85,7 +75,7 @@ public final class GoogleReads {
      */
     public static Optional<String> noteFromRun(String instance, Set<String> accounts) {
         Instant now = Instant.now();
-        return RunHostValues.update(VALUE, kept -> noted(kept, instance, accounts, now));
+        return SdkRun.channel().googleReads().update(kept -> noted(kept, instance, accounts, now));
     }
 
     private static Instant time(String at) {

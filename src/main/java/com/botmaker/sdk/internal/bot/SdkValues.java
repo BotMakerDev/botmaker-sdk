@@ -265,7 +265,7 @@ public final class SdkValues implements ValueHolder {
      */
     public static final ManagedMethod<Renderer> RENDERER = ManagedValue.method(SdkValue.Id.RENDERER)
             .in(SdkValue.Holder.SDK)
-            .holds(Renderer.class, Renderer.FAST)
+            .holds(Renderer.class, BotReference.INITIAL_RENDERER)
             .because("This is how the reference device draws: Fast draws on the graphics card, its pictures "
                     + "differing slightly between cards; Exact gives the same pixels on every PC, drawn slowly in "
                     + "software.");

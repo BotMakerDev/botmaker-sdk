@@ -3,7 +3,6 @@
 
 package com.botmaker.sdk.api.bot;
 import com.botmaker.bot.calls.Ending;
-import com.botmaker.plugin.api.managed.ManagedValues;
 import com.botmaker.plugin.api.palette.EntryPoint;
 import com.botmaker.plugin.api.palette.Hidden;
 import com.botmaker.plugin.api.palette.Palette;
@@ -27,7 +26,7 @@ import com.botmaker.sdk.internal.plan.SetupRun;
 import com.botmaker.bot.params.ParamKey;
 import com.botmaker.sdk.internal.bot.RestartCap;
 import com.botmaker.sdk.internal.bot.RunDetails;
-import com.botmaker.sdk.internal.bot.SdkValues;
+import com.botmaker.sdk.internal.trace.SdkRun;
 import com.botmaker.sdk.internal.bot.Watchdog;
 import com.botmaker.sdk.internal.config.GoogleReads;
 import com.botmaker.sdk.internal.config.InstalledGame;
@@ -123,13 +122,12 @@ public class Bot {
     public static void run(Class<?>... values) {
         observe();
         MissFrames.start();
-        SdkValues.claim();
         BotReference.reset();
         ReferencePc.forRun();
         GameVersions.reset();
         LayerWatch.reset();
         ParamTyping.forgetTyped();
-        ManagedValues.install(values);
+        SdkRun.channel().install(values);
         InstalledGame.install(values);
         ScreenMaps.install(values);
         RunFacts.install(values);
@@ -178,8 +176,7 @@ public class Bot {
      */
     private static void watchLayer(Class<?>... values) {
         try {
-            Plan setup = InstalledGame.marked(SdkValue.Id.SETUP_PLAN, values) instanceof Plan marked ? marked
-                    : Plan.NONE;
+            Plan setup = SdkRun.channel().marks(values).setupPlan() instanceof Plan marked ? marked : Plan.NONE;
             LayerWatch.arm(SetupRun.fingerprint(setup, values), System.getProperty(ParamKey.BOT_PROPERTY));
         } catch (RuntimeException unread) {
             Debug.log("the bot's setup not read, its game layer not watched: " + unread.getMessage());
@@ -188,8 +185,7 @@ public class Bot {
 
     /** What a run runs: the {@code plan} parameter; null when the bot has none, or it is {@link Plan#NONE}. */
     static Plan plan(Class<?>... values) {
-        return InstalledGame.marked(SdkValue.Id.PLAN, values) instanceof Plan plan && !plan.tiers().isEmpty() ? plan
-                : null;
+        return SdkRun.channel().marks(values).plan() instanceof Plan plan && !plan.tiers().isEmpty() ? plan : null;
     }
 
     /**
@@ -221,14 +217,13 @@ public class Bot {
     public static void trial(Runnable body, Class<?>... values) {
         observe();
         MissFrames.start();
-        SdkValues.claim();
         BotReference.reset();
         ReferencePc.forRun();
         GameVersions.reset();
         LayerWatch.reset();
         // A warm JVM keeps the secrets a try before typed: each try types its own once.
         ParamTyping.forgetTyped();
-        ManagedValues.install(values);
+        SdkRun.channel().install(values);
         InstalledGame.install(values);
         ScreenMaps.install(values);
         RunFacts.install(values);

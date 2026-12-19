@@ -13,6 +13,7 @@ import com.botmaker.sdk.api.capture.Source;
 import com.botmaker.sdk.api.geometry.Rect;
 import com.botmaker.sdk.internal.capture.AutoCapture.Decision.WatchLaunch;
 import com.botmaker.sdk.internal.emulator.EmulatorSource;
+import com.botmaker.sdk.plugin.run.MarkedValues;
 import com.botmaker.shared.launch.LaunchSpec;
 import com.botmaker.shared.platform.Os;
 import org.junit.jupiter.api.AfterEach;
@@ -90,23 +91,23 @@ class InstalledGameTest {
 
     @Test
     void theRunsOwnParametersAreReadByTheirMarksFromTheFirstClassMarkingThem() {
-        assertEquals(1, InstalledGame.marked(SdkValue.Id.PLANS, null, Object.class, Sdk.class));
-        assertNull(InstalledGame.marked(SdkValue.Id.PLAN, Sdk.class), "a bot with no plan method has none");
-        assertNull(InstalledGame.marked(SdkValue.Id.PLAN, (Class<?>[]) null));
+        assertEquals(1, MarkedValues.marked(SdkValue.Id.PLANS, (Class<?>) null, Object.class, Sdk.class));
+        assertNull(MarkedValues.marked(SdkValue.Id.PLAN, Sdk.class), "a bot with no plan method has none");
+        assertNull(MarkedValues.marked(SdkValue.Id.PLAN, (Class<?>[]) null));
     }
 
     @Test
     void aHoldersParametersAreReadFromTheGroupBesideIt() {
         Class<?> holder = com.botmaker.sdk.internal.config.fixture.plugins.g.a.Sdk.class;
-        assertEquals("com.botmaker.sdk.internal.config.fixture.params.g.a", ParamGroups.paramsPackage(holder.getName()));
-        assertEquals(2, InstalledGame.marked(SdkValue.Id.PLANS, holder),
+        assertEquals("com.botmaker.sdk.internal.config.fixture.params.g.a", MarkedValues.paramsPackage(holder.getName()));
+        assertEquals(2, MarkedValues.marked(SdkValue.Id.PLANS, holder),
                 "main hands the holder; the value is the group's method");
         InstalledGame.install(holder);
         assertEquals(List.of("faugus:abc", "steam:570"), InstalledGame.launchTargets(), "the author's, in the holder");
         assertEquals("steam:570", InstalledGame.launchChoice(), "the runner's, in the group");
-        assertEquals(2, ParamGroups.groups(holder).size(), "every @Param group of the plugin's package, Game and Running");
-        assertEquals(2, ParamGroups.groups(holder, holder).size(), "each group made once");
-        assertTrue(ParamGroups.groups(Sdk.class).isEmpty(), "a class outside plugins/ has no group");
+        assertEquals(2, MarkedValues.groups(holder).size(), "every @Param group of the plugin's package, Game and Running");
+        assertEquals(2, MarkedValues.groups(holder, holder).size(), "each group made once");
+        assertTrue(MarkedValues.groups(Sdk.class).isEmpty(), "a class outside plugins/ has no group");
     }
 
     /** ▶ Try runs no start-up step: a watch left pending is dropped once, so nothing later watches it unasked. */

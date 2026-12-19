@@ -8,6 +8,7 @@ import com.botmaker.plugin.api.slot.ValueContext;
 import com.botmaker.plugin.toolkit.Styles;
 import com.botmaker.sdk.api.capture.CaptureSource;
 import com.botmaker.sdk.internal.capture.AutoPicks;
+import com.botmaker.sdk.plugin.values.SdkRunValues;
 import com.botmaker.sdk.internal.capture.HostWindows;
 import com.botmaker.sdk.internal.capture.NamedWindow;
 import com.botmaker.sdk.plugin.params.LaunchTargets;
@@ -203,16 +204,16 @@ final class AutomaticTab {
             public Optional<String> update(UnaryOperator<HostWindows> change) {
                 Optional<ValueContext> ctx;
                 try {
-                    ctx = services.hostValues().open(AutoPicks.VALUE);
+                    ctx = services.hostValues().open(SdkRunValues.WINDOWS);
                 } catch (RuntimeException unreadable) {
                     return Optional.of("this PC's values do not open: " + unreadable.getMessage());
                 }
                 if (ctx.isEmpty()) {
                     // Nothing kept: nothing to forget, and a first pick (the doubt picker's) makes the value first.
                     if (change.apply(HostWindows.none()).equals(HostWindows.none())) return Optional.empty();
-                    Optional<String> refused = services.hostValues().create(AutoPicks.VALUE);
+                    Optional<String> refused = services.hostValues().create(SdkRunValues.WINDOWS);
                     if (refused.isPresent()) return refused;
-                    ctx = services.hostValues().open(AutoPicks.VALUE);
+                    ctx = services.hostValues().open(SdkRunValues.WINDOWS);
                     if (ctx.isEmpty()) return Optional.of("BotMaker could not open its values of this PC.");
                 }
                 HostWindows kept = ctx.get().value(HostWindows.class).orElse(null);
@@ -223,7 +224,7 @@ final class AutomaticTab {
 
             private Optional<ValueContext> opened() {
                 try {
-                    return services.hostValues().open(AutoPicks.VALUE);
+                    return services.hostValues().open(SdkRunValues.WINDOWS);
                 } catch (RuntimeException unreadable) {
                     return Optional.empty();
                 }

@@ -3,6 +3,11 @@
 
 package com.botmaker.sdk.internal.host;
 
+import com.botmaker.sdk.internal.capture.HostWindows;
+import com.botmaker.sdk.internal.config.HostGoogleReads;
+import com.botmaker.sdk.internal.emulator.HostReferencePc;
+import com.botmaker.sdk.internal.plan.HostDone;
+
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
@@ -116,4 +121,44 @@ public interface RunHost {
     default List<String> ordered(String prompt, List<String> rows) {
         throw new CancellationException("Nobody to ask \"" + prompt + "\": this run has no plugin to ask through");
     }
+
+    /**
+     * Hands the bot's marked values in {@code values} to whoever takes them (phase 3): the plugin owns the marks, so
+     * it reads them; nothing when no plugin does.
+     */
+    default void install(Class<?>... values) {
+    }
+
+    /** What the marked values in {@code values}, and the parameter groups beside them, say: none when no plugin reads them. */
+    default BotMarks marks(Class<?>... values) {
+        return BotMarks.NONE;
+    }
+
+    /** What the runs of this PC did, per game and instance. */
+    default Kept<HostDone> done() {
+        return Kept.none(NOT_KEPT);
+    }
+
+    /** The windows the runs of this PC picked for their games. */
+    default Kept<HostWindows> windows() {
+        return Kept.none(NOT_KEPT);
+    }
+
+    /** The Google accounts each instance last said it holds. */
+    default Kept<HostGoogleReads> googleReads() {
+        return Kept.none(NOT_KEPT);
+    }
+
+    /** This PC's settings for every reference device. */
+    default Kept<HostReferencePc> referencePc() {
+        return Kept.none(NOT_KEPT);
+    }
+
+    /** The folder the SDK keeps its state in inside the bot at {@code project}; nothing is created. */
+    default Path stateFolder(Path project) {
+        return project.resolve(".botmaker");
+    }
+
+    /** Why a value of this PC is not kept when no plugin keeps it. */
+    String NOT_KEPT = "no plugin keeps this PC's values for this run";
 }

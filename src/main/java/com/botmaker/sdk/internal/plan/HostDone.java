@@ -8,7 +8,7 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * What the runs of this PC did ({@link SdkRunValue.Id#DONE}): one row per action of a game on an instance. Rows of
+ * What the runs of this PC did ({@code SdkRunValue.Id.DONE}): one row per action of a game on an instance. Rows of
  * text, as the SDK's other values of this PC are, so one a newer BotMaker wrote is kept by an older one as it is.
  */
 public record HostDone(List<Row> list) {

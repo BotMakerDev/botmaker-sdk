@@ -3,9 +3,8 @@
 
 package com.botmaker.sdk.internal.explore;
 
-import com.botmaker.plugin.api.managed.ManagedValues;
-import com.botmaker.sdk.api.bot.SdkValue;
 import com.botmaker.sdk.api.plan.Plan;
+import com.botmaker.sdk.internal.trace.SdkRun;
 import com.botmaker.sdk.internal.config.InstalledGame;
 import com.botmaker.sdk.internal.emulator.BotReference;
 import com.botmaker.sdk.internal.params.RunFacts;
@@ -229,7 +228,7 @@ public final class Generation {
         // The run's values first, so nothing installed after reads a fact as compiled rather than as the run knows it.
         ParamsMemory.newGeneration(loader);
         BotReference.reset();
-        ManagedValues.install(holders);
+        SdkRun.channel().install(holders);
         InstalledGame.settings(holders);
         ScreenMaps.install(holders);
         RunFacts.install(holders);
@@ -237,7 +236,7 @@ public final class Generation {
 
     /** The plan the bot's {@code plan} parameter picks in this generation; null when none, or it has no goals. */
     public Plan plan() {
-        return InstalledGame.marked(SdkValue.Id.PLAN, holders()) instanceof Plan plan && !plan.tiers().isEmpty()
+        return SdkRun.channel().marks(holders()).plan() instanceof Plan plan && !plan.tiers().isEmpty()
                 ? plan : null;
     }
 

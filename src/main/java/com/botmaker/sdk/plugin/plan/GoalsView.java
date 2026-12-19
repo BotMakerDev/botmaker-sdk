@@ -18,6 +18,7 @@ import com.botmaker.sdk.internal.bot.SdkValues;
 import com.botmaker.sdk.internal.config.InstalledGame;
 import com.botmaker.sdk.internal.plan.DoneKey;
 import com.botmaker.sdk.internal.plan.DoneRecords;
+import com.botmaker.sdk.plugin.values.SdkRunValues;
 import com.botmaker.sdk.internal.plan.HostDone;
 import com.botmaker.sdk.internal.plan.PlanModel;
 import com.botmaker.sdk.internal.plan.PlanValues;
@@ -267,7 +268,7 @@ public final class GoalsView {
             Clock clock = Clock.system(InstalledGame.zone(values.open(SdkValues.GAME_ZONE)
                     .flatMap(ctx -> ctx.value(ZoneId.class)).orElse(null)));
             // What the runs did on the instance the bot reads, in the game it launches: the rows a run would read.
-            HostDone kept = services.hostValues().open(DoneRecords.VALUE).flatMap(ctx -> ctx.value(HostDone.class))
+            HostDone kept = services.hostValues().open(SdkRunValues.DONE).flatMap(ctx -> ctx.value(HostDone.class))
                     .orElse(null);
             DoneRecords records = DoneRecords.shown(kept, CaptureValue.followed(services).orElse("").strip(),
                     DoneKey.game(LaunchTargetValue.current(services)), clock);

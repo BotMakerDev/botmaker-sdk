@@ -3,7 +3,6 @@
 
 package com.botmaker.sdk.internal.explore;
 
-import com.botmaker.sdk.api.bot.SdkValue;
 import com.botmaker.sdk.api.capture.CaptureSource;
 import com.botmaker.sdk.api.capture.Source;
 import com.botmaker.sdk.api.geometry.Point;
@@ -14,7 +13,6 @@ import com.botmaker.sdk.api.screens.Input;
 import com.botmaker.sdk.api.screens.Readout;
 import com.botmaker.sdk.api.text.TextResult;
 import com.botmaker.sdk.api.time.Wait;
-import com.botmaker.sdk.internal.config.InstalledGame;
 import com.botmaker.sdk.internal.emulator.EmulatorSource;
 import com.botmaker.sdk.internal.emulator.ReadableSource;
 import com.botmaker.sdk.internal.explore.tree.Effect;
@@ -22,6 +20,7 @@ import com.botmaker.sdk.internal.explore.tree.Locator;
 import com.botmaker.sdk.internal.explore.tree.TreeAnswer;
 import com.botmaker.sdk.internal.launch.LaunchTarget;
 import com.botmaker.sdk.internal.launch.Target;
+import com.botmaker.sdk.internal.trace.SdkRun;
 import com.botmaker.sdk.internal.web.WebSource;
 import com.botmaker.shared.emulator.tree.UiNode;
 import com.botmaker.shared.emulator.tree.UiTree;
@@ -140,7 +139,7 @@ public final class LivePlay implements ExploreLoop.Play {
 
     /** The guards with the author's words of {@code generation}'s bot. */
     private static Guards guards(Generation generation) {
-        return Guards.with(InstalledGame.marked(SdkValue.Id.GUARD_WORDS, generation.holders()) instanceof List<?> words
+        return Guards.with(SdkRun.channel().marks(generation.holders()).guardWords() instanceof List<?> words
                 ? words.stream().map(String::valueOf).toList() : List.of());
     }
 

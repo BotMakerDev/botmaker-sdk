@@ -3,8 +3,7 @@
 
 package com.botmaker.sdk.internal.explore;
 
-import com.botmaker.plugin.api.PluginState;
-import com.botmaker.sdk.internal.plan.DoneRecords;
+import com.botmaker.sdk.internal.trace.SdkRun;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.DeserializationFeature;
@@ -207,7 +206,7 @@ public final class Journal {
     }
 
     private static Path root(Path project) {
-        return PluginState.folder(project, DoneRecords.GROUP, DoneRecords.ARTIFACT).resolve(FOLDER);
+        return SdkRun.channel().stateFolder(project).resolve(FOLDER);
     }
 
     public Path folder() {

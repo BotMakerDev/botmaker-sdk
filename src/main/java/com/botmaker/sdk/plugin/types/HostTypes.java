@@ -43,7 +43,7 @@ public final class HostTypes implements TypeHolder {
                 WORLDS, WORLD, REFERENCE_PC);
     }
 
-    /** This PC's settings for every reference device ({@code ReferencePc.VALUE}), which the Emulators window writes. */
+    /** This PC's settings for every reference device ({@code SdkRunValues.REFERENCE_PC}), which the Emulators window writes. */
     public static final DeclaredCall<HostReferencePc> REFERENCE_PC = ComponentType.part(HostReferencePc.class)
             .writtenAsRecord();
 

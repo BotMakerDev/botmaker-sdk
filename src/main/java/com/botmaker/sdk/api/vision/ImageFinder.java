@@ -1162,7 +1162,7 @@ public class ImageFinder {
      */
     public static void whileFind(ImageTemplate template, CaptureSource source, Consumer<MatchResult> action) {
         PopupGuard.check();
-        Rounds rounds = Rounds.of(ImageFinder::whileFind, template, source, action);
+        Rounds rounds = Rounds.of(Rounds.Loop.WHILE_FIND, template, source, action);
         ImageTemplateGroup one = ImageTemplateGroup.of(template);
         Vision.Frame frame;
         try {
@@ -1204,7 +1204,7 @@ public class ImageFinder {
     public static void whileFindCompare(ImageTemplateGroup good, ImageTemplateGroup bad, CaptureSource source,
                                         Consumer<Matches> action) {
         PopupGuard.check();
-        Rounds rounds = Rounds.of(ImageFinder::whileFindCompare, good, bad, source, action);
+        Rounds rounds = Rounds.of(Rounds.Loop.WHILE_FIND_COMPARE, good, bad, source, action);
         Vision.Frame frame;
         try {
             while (!(frame = compareFrame(good, bad, source, confidence(), margin())).matches().isEmpty()) {
@@ -1261,7 +1261,7 @@ public class ImageFinder {
      * @param action   the action to run
      */
     public static void untilFind(ImageTemplate template, CaptureSource source, Duration patience, Runnable action) {
-        untilSeen(Rounds.of(ImageFinder::untilFind, template, source, patience, action), source,
+        untilSeen(Rounds.of(Rounds.Loop.UNTIL_FIND, template, source, patience, action), source,
                 () -> find(template, source), patience, action);
     }
 
@@ -1374,7 +1374,7 @@ public class ImageFinder {
      */
     public static void whileFindAny(ImageTemplateGroup group, CaptureSource source, Consumer<Matches> action) {
         PopupGuard.check();
-        Rounds rounds = Rounds.of(ImageFinder::whileFindAny, group, source, action);
+        Rounds rounds = Rounds.of(Rounds.Loop.WHILE_FIND_ANY, group, source, action);
         Vision.Frame frame;
         try {
             while (!(frame = findFrame(group, source, BotSettings.current().confidence())).matches().isEmpty()) {
@@ -1409,7 +1409,7 @@ public class ImageFinder {
     public static void whileFindAll(ImageTemplateGroup group, CaptureSource source, Consumer<Matches> action) {
         if (group.isEmpty()) return;   // vacuous hasAll would spin this loop forever on an empty group
         PopupGuard.check();
-        Rounds rounds = Rounds.of(ImageFinder::whileFindAll, group, source, action);
+        Rounds rounds = Rounds.of(Rounds.Loop.WHILE_FIND_ALL, group, source, action);
         Vision.Frame frame;
         try {
             while ((frame = findFrame(group, source, BotSettings.current().confidence())).matches()
@@ -1442,7 +1442,7 @@ public class ImageFinder {
      */
     public static void untilFindAny(ImageTemplateGroup group, CaptureSource source, Runnable action) {
         if (group.isEmpty()) return;   // nothing can ever appear, so this would run action forever
-        untilSeen(Rounds.of(ImageFinder::untilFindAny, group, source, action), source, () -> findAny(group, source),
+        untilSeen(Rounds.of(Rounds.Loop.UNTIL_FIND_ANY, group, source, action), source, () -> findAny(group, source),
                 Duration.ofMillis(BotSettings.current().patience()), action);
     }
 
@@ -1465,7 +1465,7 @@ public class ImageFinder {
      */
     public static void untilFindAll(ImageTemplateGroup group, CaptureSource source, Runnable action) {
         if (group.isEmpty()) return;   // allMatch over nothing is vacuously true; keep it "matches nothing"
-        untilSeen(Rounds.of(ImageFinder::untilFindAll, group, source, action), source, () -> group.templates().stream().allMatch(t -> find(t, source)),
+        untilSeen(Rounds.of(Rounds.Loop.UNTIL_FIND_ALL, group, source, action), source, () -> group.templates().stream().allMatch(t -> find(t, source)),
                 Duration.ofMillis(BotSettings.current().patience()), action);
     }
 }

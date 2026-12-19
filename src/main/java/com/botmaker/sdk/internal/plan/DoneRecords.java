@@ -3,12 +3,10 @@
 
 package com.botmaker.sdk.internal.plan;
 
-import com.botmaker.plugin.api.managed.RunHostValues;
-import com.botmaker.plugin.api.source.ManagedMethod;
-import com.botmaker.plugin.api.source.ManagedValue;
 import com.botmaker.sdk.api.screens.Do;
 import com.botmaker.sdk.internal.config.InstalledGame;
 import com.botmaker.sdk.internal.screens.Conditions;
+import com.botmaker.sdk.internal.trace.SdkRun;
 
 import java.time.Clock;
 import java.time.DateTimeException;
@@ -27,23 +25,12 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * When each {@code Do} was last done and whether its check held, keyed {@code <Screen constant>.<field>}: what runs
- * learned of a game, kept in the SDK's values of this PC ({@link #VALUE}, 2026-11-15), one set per instance and game
+ * learned of a game, kept in the SDK's values of this PC ({@code SdkRunValues.DONE}, 2026-11-15), one set per instance and game
  * ({@link DoneKey}), so every bot that plays a game on an instance reads the same dailies, and two runs on two
  * instances never mix theirs. Never in a bot, versioned or published. Nothing kept is no record yet, and a value
  * that cannot be written leaves the run's own memory of it: neither ends a run.
  */
 public final class DoneRecords {
-
-    /** The SDK's coordinate, which names its state folder. */
-    public static final String GROUP = "com.github.BotMakerDev";
-    public static final String ARTIFACT = "botmaker-sdk";
-
-    /** Every instance's records, in {@code Runs.java} of the SDK's folder of this PC. */
-    public static final ManagedMethod<HostDone> VALUE = ManagedValue.method(SdkRunValue.Id.DONE)
-            .in(SdkRunValue.Holder.RUNS)
-            .holds(HostDone.class, HostDone.none())
-            .because("These are when each action was last done in a game on an instance, and whether it held."
-                    + " The bots' runs write them.");
 
     /**
      * An action's last time.
@@ -230,7 +217,7 @@ public final class DoneRecords {
     }
 
     /**
-     * A run's records, in the SDK's values of this PC ({@link RunHostValues}): read whole, and each write puts back
+     * A run's records, in the SDK's values of this PC ({@code RunHost.done()}): read whole, and each write puts back
      * only this instance's rows of this game, over what another run may have written since.
      */
     static final class HostStore implements Store {
@@ -247,12 +234,12 @@ public final class DoneRecords {
 
         @Override
         public Map<String, Done> read() {
-            return rows(RunHostValues.read(VALUE).orElse(null), instance, game);
+            return rows(SdkRun.channel().done().read().orElse(null), instance, game);
         }
 
         @Override
         public synchronized void write(Map<String, Done> all) {
-            RunHostValues.update(VALUE, kept -> replaced(kept, instance, game, all)).ifPresent(why -> {
+            SdkRun.channel().done().update(kept -> replaced(kept, instance, game, all)).ifPresent(why -> {
                 if (!said.getAndSet(true)) System.err.println("What this run did is not kept on this PC: " + why);
             });
         }

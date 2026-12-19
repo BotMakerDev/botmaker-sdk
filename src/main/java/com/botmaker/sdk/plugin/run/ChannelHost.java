@@ -3,20 +3,32 @@
 
 package com.botmaker.sdk.plugin.run;
 
+import com.botmaker.plugin.api.PluginState;
 import com.botmaker.plugin.api.TraceLine;
 import com.botmaker.plugin.api.ask.Ask;
+import com.botmaker.plugin.api.managed.ManagedValues;
+import com.botmaker.plugin.api.managed.RunHostValues;
+import com.botmaker.plugin.api.source.ManagedMethod;
 import com.botmaker.plugin.api.run.Lock;
 import com.botmaker.plugin.api.run.RunChannel;
 import com.botmaker.plugin.api.run.RunLocks;
 import com.botmaker.plugin.api.run.RunStatus;
 import com.botmaker.plugin.api.run.Scope;
 import com.botmaker.plugin.api.run.ScopePart;
+import com.botmaker.sdk.internal.bot.SdkValues;
+import com.botmaker.sdk.internal.capture.HostWindows;
 import com.botmaker.sdk.internal.config.HostAxis;
+import com.botmaker.sdk.internal.config.HostGoogleReads;
+import com.botmaker.sdk.internal.emulator.HostReferencePc;
+import com.botmaker.sdk.internal.host.BotMarks;
 import com.botmaker.sdk.internal.host.Claim;
+import com.botmaker.sdk.internal.host.Kept;
 import com.botmaker.sdk.internal.host.RunCard;
 import com.botmaker.sdk.internal.host.RunHost;
 import com.botmaker.sdk.internal.host.RunLine;
+import com.botmaker.sdk.internal.plan.HostDone;
 import com.botmaker.sdk.internal.trace.SdkRun;
+import com.botmaker.sdk.plugin.values.SdkRunValues;
 
 import java.nio.file.Path;
 import java.util.List;
@@ -25,6 +37,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.function.Supplier;
+import java.util.function.UnaryOperator;
 
 /**
  * The library's run host filled by the contract (plan {@code 2026-12-19-sdk-split.md}, phase 2): lines, details,
@@ -139,5 +152,62 @@ public final class ChannelHost implements RunHost, Supplier<RunChannel> {
     @Override
     public List<String> ordered(String prompt, List<String> rows) {
         return Ask.ordered(prompt, rows);
+    }
+
+    /** Claims the SDK's values, then hands the bot's to whoever claimed them. */
+    @Override
+    public void install(Class<?>... values) {
+        SdkValues.claim();
+        ManagedValues.install(values);
+    }
+
+    @Override
+    public BotMarks marks(Class<?>... values) {
+        return MarkedValues.read(values);
+    }
+
+    @Override
+    public Kept<HostDone> done() {
+        return kept(SdkRunValues.DONE);
+    }
+
+    @Override
+    public Kept<HostWindows> windows() {
+        return kept(SdkRunValues.WINDOWS);
+    }
+
+    @Override
+    public Kept<HostGoogleReads> googleReads() {
+        return kept(SdkRunValues.GOOGLE_READS);
+    }
+
+    @Override
+    public Kept<HostReferencePc> referencePc() {
+        return kept(SdkRunValues.REFERENCE_PC);
+    }
+
+    /** The SDK's state folder in the bot, named by the plugin's coordinate. */
+    @Override
+    public Path stateFolder(Path project) {
+        return PluginState.folder(project, GROUP, ARTIFACT);
+    }
+
+    /** The SDK's coordinate, which names its state folder. */
+    static final String GROUP = "com.github.BotMakerDev";
+    static final String ARTIFACT = "botmaker-sdk";
+
+    /** {@code value} in the run's values of this PC ({@link RunHostValues}). */
+    static <T> Kept<T> kept(ManagedMethod<T> value) {
+        return new Kept<>() {
+            @Override
+            public Optional<T> read() {
+                return RunHostValues.read(value);
+            }
+
+            @Override
+            public Optional<String> update(UnaryOperator<T> change) {
+                return RunHostValues.update(value, change);
+            }
+        };
     }
 }

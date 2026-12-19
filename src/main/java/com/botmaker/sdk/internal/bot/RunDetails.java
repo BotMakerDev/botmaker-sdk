@@ -3,9 +3,7 @@
 
 package com.botmaker.sdk.internal.bot;
 
-import com.botmaker.sdk.api.bot.SdkValue;
 import com.botmaker.sdk.api.plan.Plan;
-import com.botmaker.sdk.internal.config.InstalledGame;
 import com.botmaker.sdk.internal.config.ParamGroups;
 import com.botmaker.sdk.internal.launch.LaunchTarget;
 import com.botmaker.sdk.internal.launch.Target;
@@ -47,7 +45,7 @@ public final class RunDetails {
         out.put("gameVersion", target == null ? GameVersion.UNKNOWN : GameVersion.of(target.launchSpec()));
         out.put("platform", target instanceof LaunchTarget.EmulatorApp app && app.instance() != null
                 && !app.instance().isBlank() ? app.instance() : System.getProperty("os.name", ""));
-        for (Object group : ParamGroups.groups(values)) {
+        for (Object group : SdkRun.channel().marks(values).groups()) {
             for (Method method : group.getClass().getDeclaredMethods()) {
                 // A parameter is a public instance method with no argument, as Studio's Parameters window reads one.
                 if (Modifier.isStatic(method.getModifiers()) || !Modifier.isPublic(method.getModifiers())
@@ -73,7 +71,7 @@ public final class RunDetails {
      * elsewhere.
      */
     static String planName(Class<?>... values) {
-        if (!(InstalledGame.marked(SdkValue.Id.PLAN, values) instanceof Plan picked)) return "";
+        if (!(SdkRun.channel().marks(values).plan() instanceof Plan picked)) return "";
         for (Class<?> holder : values == null ? new Class<?>[0] : values) {
             if (holder == null) continue;
             try {

@@ -12,6 +12,7 @@ import com.botmaker.sdk.internal.config.InstalledGame;
 import com.botmaker.sdk.internal.plan.SetupArgs;
 import com.botmaker.sdk.internal.plan.SetupRun;
 import com.botmaker.sdk.internal.trace.Say;
+import com.botmaker.sdk.internal.trace.SdkRun;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -60,8 +61,7 @@ public final class SetupWalk {
         String said = SetupRun.said(new SetupRun.Unmet("the walk stopped before its end"), null, null);
         String fingerprint = null;
         try {
-            Plan authors = InstalledGame.marked(SdkValue.Id.SETUP_PLAN, values) instanceof Plan plan ? plan
-                    : Plan.NONE;
+            Plan authors = SdkRun.channel().marks(values).setupPlan() instanceof Plan plan ? plan : Plan.NONE;
             fingerprint = SetupRun.fingerprint(authors, values);
             said = SetupRun.said(new SetupRun.Unmet("the game did not start"), fingerprint, null);
             Bot.launchConfiguredTarget(Bot.StartMode.COLD);

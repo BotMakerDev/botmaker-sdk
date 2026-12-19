@@ -6,7 +6,6 @@ package com.botmaker.sdk.internal.emulator;
 import com.botmaker.sdk.api.bot.ReferenceVersion;
 import com.botmaker.sdk.api.bot.Renderer;
 import com.botmaker.sdk.api.capture.Place;
-import com.botmaker.sdk.internal.bot.SdkValues;
 import com.botmaker.sdk.internal.vision.FastMisses;
 import com.botmaker.shared.emulator.reference.KeptDevice;
 import com.botmaker.shared.emulator.reference.KeptDevices;
@@ -26,20 +25,23 @@ import java.util.Optional;
 public final class BotReference {
 
     private static volatile ReferenceVersion version = ReferenceVersion.NONE;
-    private static volatile Renderer renderer = SdkValues.RENDERER.initial();
+    /** The renderer a bot that names none is drawn by: the {@code RENDERER} value's first. */
+    public static final Renderer INITIAL_RENDERER = Renderer.FAST;
+
+    private static volatile Renderer renderer = INITIAL_RENDERER;
     private static volatile ReferenceVersion tried;
     private static volatile boolean keepsState;
 
     private BotReference() {}
 
     /**
-     * Back to no reference, drawn as {@link SdkValues#RENDERER} starts, no picture said: called before a run installs
+     * Back to no reference, drawn by {@link #INITIAL_RENDERER}, no picture said: called before a run installs
      * its values, which hand over only what the bot holds, so a bot naming none does not keep the last run's in a warm
      * JVM (▶ Try).
      */
     public static void reset() {
         version = ReferenceVersion.NONE;
-        renderer = SdkValues.RENDERER.initial();
+        renderer = INITIAL_RENDERER;
         keepsState = false;
         FastMisses.reset();
     }
@@ -54,7 +56,7 @@ public final class BotReference {
      * and the run refused ({@link #refusal}).
      */
     public static void drawnBy(Renderer named) {
-        renderer = named == null ? SdkValues.RENDERER.initial() : named;
+        renderer = named == null ? INITIAL_RENDERER : named;
         FastMisses.reset();
     }
 

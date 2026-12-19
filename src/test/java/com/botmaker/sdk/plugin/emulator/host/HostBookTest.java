@@ -5,6 +5,7 @@ package com.botmaker.sdk.plugin.emulator.host;
 
 import com.botmaker.plugin.api.StudioServices;
 import com.botmaker.sdk.internal.config.GoogleReads;
+import com.botmaker.sdk.plugin.values.SdkRunValues;
 import com.botmaker.sdk.internal.config.HostGoogleReads;
 import com.botmaker.shared.emulator.PlatformId;
 import com.botmaker.shared.emulator.config.AccountRecord;
@@ -631,7 +632,7 @@ class HostBookTest {
         Instant first = Instant.parse("2026-11-27T10:00:00Z");
         assertEquals(Optional.empty(), HostConfig.notedGoogle(services,
                 Map.of("MEmu_1", Set.of("Farm@Example.com"), "MEmu_2", Set.of()), first));
-        HostGoogleReads kept = (HostGoogleReads) host.values.get(GoogleReads.VALUE.id());
+        HostGoogleReads kept = (HostGoogleReads) host.values.get(SdkRunValues.GOOGLE_READS.id());
         assertEquals(new GoogleReads.Read(Set.of("farm@example.com"), first),
                 GoogleReads.last(kept, "MEmu_1").orElseThrow());
         assertEquals(Set.of(), GoogleReads.last(kept, "MEmu_2").orElseThrow().accounts());
@@ -642,12 +643,12 @@ class HostBookTest {
         int writes = host.writes;
         HostConfig.notedGoogle(services, Map.of("MEmu_1", Set.of("farm@example.com")), first.plusSeconds(60));
         assertEquals(writes, host.writes, "the same accounts read again write nothing");
-        assertEquals(first, GoogleReads.last((HostGoogleReads) host.values.get(GoogleReads.VALUE.id()), "MEmu_1")
+        assertEquals(first, GoogleReads.last((HostGoogleReads) host.values.get(SdkRunValues.GOOGLE_READS.id()), "MEmu_1")
                 .orElseThrow().at(), "the time is when Android first listed them so");
 
         HostConfig.notedGoogle(services, Map.of("MEmu_1", Set.of("other@example.com")), first.plusSeconds(120));
         assertEquals(steps + 2, host.steps.size());
         assertEquals(Set.of("other@example.com"), GoogleReads.last(
-                (HostGoogleReads) host.values.get(GoogleReads.VALUE.id()), "MEmu_1").orElseThrow().accounts());
+                (HostGoogleReads) host.values.get(SdkRunValues.GOOGLE_READS.id()), "MEmu_1").orElseThrow().accounts());
     }
 }

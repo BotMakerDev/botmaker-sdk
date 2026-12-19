@@ -3,11 +3,8 @@
 
 package com.botmaker.sdk.internal.capture;
 
-import com.botmaker.plugin.api.managed.RunHostValues;
-import com.botmaker.plugin.api.source.ManagedMethod;
-import com.botmaker.plugin.api.source.ManagedValue;
 import com.botmaker.sdk.api.capture.CaptureSource;
-import com.botmaker.sdk.internal.plan.SdkRunValue;
+import com.botmaker.sdk.internal.trace.SdkRun;
 import com.botmaker.shared.launch.LaunchSpec;
 import com.botmaker.shared.launch.WindowIdentity;
 
@@ -17,18 +14,12 @@ import java.util.function.UnaryOperator;
 
 /**
  * The window a run picked for a desktop game when its capture is automatic (2026-11-25, spec
- * {@code 2026-11-25-auto-capture-design.md}), kept by launch target in the SDK's values of this PC ({@link #VALUE}):
+ * {@code 2026-11-25-auto-capture-design.md}), kept by launch target in the SDK's values of this PC ({@code SdkRunValues.WINDOWS}):
  * a window's class is a fact of this PC, which every bot that launches the game reads, and a run writes values of this
  * PC, never a parameter that is not during-a-run. Nothing kept means the next launch is watched; a value that cannot
  * be read or written means the same, and neither ends a run.
  */
 public final class AutoPicks {
-
-    /** Every game's window, in {@code Runs.java} of the SDK's folder of this PC. */
-    public static final ManagedMethod<HostWindows> VALUE = ManagedValue.method(SdkRunValue.Id.WINDOWS)
-            .in(SdkRunValue.Holder.RUNS)
-            .holds(HostWindows.class, HostWindows.none())
-            .because("These are the windows the bots' runs picked for their games on this PC.");
 
     /** Where the picks are kept. */
     public interface Store {
@@ -109,7 +100,7 @@ public final class AutoPicks {
         return kept == null ? HostWindows.none() : kept;
     }
 
-    /** A run's picks, in the SDK's values of this PC ({@link RunHostValues}); each write changes one game's row. */
+    /** A run's picks, in the SDK's values of this PC ({@code RunHost.windows()}); each write changes one game's row. */
     static final class HostStore implements Store {
 
         /** Whether a refused write was said already, so a run says it once. */
@@ -117,12 +108,12 @@ public final class AutoPicks {
 
         @Override
         public HostWindows read() {
-            return RunHostValues.read(VALUE).orElse(HostWindows.none());
+            return SdkRun.channel().windows().read().orElse(HostWindows.none());
         }
 
         @Override
         public Optional<String> update(UnaryOperator<HostWindows> change) {
-            Optional<String> refused = RunHostValues.update(VALUE, change);
+            Optional<String> refused = SdkRun.channel().windows().update(change);
             refused.ifPresent(why -> {
                 if (!said.getAndSet(true)) System.err.println("The game's window is not kept on this PC: " + why);
             });

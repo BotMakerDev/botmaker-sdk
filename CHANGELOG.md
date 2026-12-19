@@ -23,6 +23,12 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
   plugin). A run's lines, card, locks and questions go through `internal.host.RunHost`, which the plugin fills with
   the contract's channel, locks and `Ask`. Nothing changes in a bot. A run that nobody hosts still writes on the
   console. `LibraryLayerTest` lists the classes that still name a plugin type.
+- **The library reads the bot's marked values through that seam too.** The plugin reads every `@SdkValue` method and
+  parameter group (`plugin/run/MarkedValues`) and hands the run what they say (`BotMarks`); this PC's values (done
+  records, picked windows, Google reads, the reference PC) reach the run as `RunHost` values, declared in the
+  plugin's `SdkRunValues`. Nothing changes in a bot.
+- **Removed:** `SignIn.typeEmail`, `typePassword`, `typeCode`, `signedIn` and `refused`, deprecated in 1.14.0 for the
+  sign-in bot's own mapped steps.
 
 - **`Button.lines(Area)`** (2026-12-18): a list whose rows are words only, with no picture of their own (Google's
   device sheet), is a repeated button whose copies are the lines read inside an area measured from a picture:

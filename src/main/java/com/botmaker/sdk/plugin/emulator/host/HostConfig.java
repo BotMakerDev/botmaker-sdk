@@ -12,7 +12,7 @@ import com.botmaker.sdk.internal.config.GoogleReads;
 import com.botmaker.sdk.internal.config.HostGoogleReads;
 import com.botmaker.sdk.internal.config.PlaceKeys;
 import com.botmaker.sdk.internal.emulator.HostReferencePc;
-import com.botmaker.sdk.internal.emulator.ReferencePc;
+import com.botmaker.sdk.plugin.values.SdkRunValues;
 import com.botmaker.shared.emulator.GoogleAccount;
 import com.botmaker.shared.emulator.PlatformId;
 import com.botmaker.shared.emulator.config.AccountRecord;
@@ -175,9 +175,9 @@ public final class HostConfig {
                 refused = write(services, SdkHostValues.BOOK, HostKnown.class, book, movedPlaysAt(book, from, to));
                 if (refused.isPresent()) return refused;
             }
-            HostGoogleReads reads = read(services, GoogleReads.VALUE, HostGoogleReads.class, null);
+            HostGoogleReads reads = read(services, SdkRunValues.GOOGLE_READS, HostGoogleReads.class, null);
             return reads == null ? Optional.empty()
-                    : write(services, GoogleReads.VALUE, HostGoogleReads.class, reads, movedRead(reads, from, to));
+                    : write(services, SdkRunValues.GOOGLE_READS, HostGoogleReads.class, reads, movedRead(reads, from, to));
         });
     }
 
@@ -212,7 +212,7 @@ public final class HostConfig {
 
     /** Each instance's last-read Google accounts ({@link GoogleReads}); none when unread. */
     public static HostGoogleReads googleReads(StudioServices services) {
-        return read(services, GoogleReads.VALUE, HostGoogleReads.class, HostGoogleReads.none());
+        return read(services, SdkRunValues.GOOGLE_READS, HostGoogleReads.class, HostGoogleReads.none());
     }
 
     /**
@@ -222,12 +222,12 @@ public final class HostConfig {
     public static Optional<String> notedGoogle(StudioServices services, Map<String, Set<String>> read, Instant at) {
         if (services == null || read.isEmpty()) return Optional.empty();
         return step(services, GOOGLE_READ, () -> {
-            HostGoogleReads before = read(services, GoogleReads.VALUE, HostGoogleReads.class, null);
+            HostGoogleReads before = read(services, SdkRunValues.GOOGLE_READS, HostGoogleReads.class, null);
             HostGoogleReads next = before == null ? HostGoogleReads.none() : before;
             for (Map.Entry<String, Set<String>> one : read.entrySet()) {
                 next = GoogleReads.noted(next, one.getKey(), one.getValue(), at);
             }
-            return write(services, GoogleReads.VALUE, HostGoogleReads.class, before, next);
+            return write(services, SdkRunValues.GOOGLE_READS, HostGoogleReads.class, before, next);
         });
     }
 
@@ -277,7 +277,7 @@ public final class HostConfig {
     public static Optional<PcSettings> referencePc(StudioServices services) {
         if (services == null) return Optional.empty();
         try {
-            return Optional.of(services.hostValues().open(ReferencePc.VALUE)
+            return Optional.of(services.hostValues().open(SdkRunValues.REFERENCE_PC)
                     .flatMap(ctx -> ctx.value(HostReferencePc.class)).orElseGet(HostReferencePc::none).settings());
         } catch (RuntimeException unreadable) {
             return Optional.empty();
@@ -294,8 +294,8 @@ public final class HostConfig {
     public static Optional<String> changeReferencePc(StudioServices services, String label, PcSettings settings) {
         Optional<String> unfit = settings.refusal(Limits.host());
         if (unfit.isPresent()) return unfit;
-        return step(services, label, () -> write(services, ReferencePc.VALUE, HostReferencePc.class,
-                read(services, ReferencePc.VALUE, HostReferencePc.class, HostReferencePc.none()),
+        return step(services, label, () -> write(services, SdkRunValues.REFERENCE_PC, HostReferencePc.class,
+                read(services, SdkRunValues.REFERENCE_PC, HostReferencePc.class, HostReferencePc.none()),
                 HostReferencePc.of(settings)));
     }
 
