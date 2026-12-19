@@ -80,8 +80,8 @@
                 <version>${botmaker.botapi.version}</version>
             </dependency>
             <dependency>
-                <groupId>com.github.BotMakerDev</groupId>
-                <artifactId>botmaker-plugin-basics</artifactId>
+                <groupId>com.github.BotMakerDev.botmaker-plugin-basics</groupId>
+                <artifactId>basics-plugin</artifactId>
                 <version>${botmaker.pluginbasics.version}</version>
             </dependency>
             <dependency>

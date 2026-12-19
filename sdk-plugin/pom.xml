@@ -95,8 +95,8 @@
              2026-09-28 (the @Managed runtime is the contract's); in a bot it is one inert jar. Nothing may
              declare it directly beside this SDK in a bot's pom (nearest-wins). -->
         <dependency>
-            <groupId>com.github.BotMakerDev</groupId>
-            <artifactId>botmaker-plugin-basics</artifactId>
+            <groupId>com.github.BotMakerDev.botmaker-plugin-basics</groupId>
+            <artifactId>basics-plugin</artifactId>
         </dependency>
 
         <!-- JavaFX and ZXing are `optional`: only Studio's side links them, and a headless bot must resolve

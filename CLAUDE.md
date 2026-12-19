@@ -12,7 +12,7 @@ the aggregator `pom.xml`:
 - **`sdk-plugin`**, **plugin #1** (`SdkPlugin`, `com.github.BotMakerDev.botmaker-sdk:sdk-plugin`, formerly
   `com.github.BotMakerDev:botmaker-sdk`): `plugin`, and the classes that only it uses under their old `api` and
   `internal` names (the exploring run entries, `internal.explore`, `@SdkValue`, `console.Ask`). It depends on the
-  library, the contract at `compile` (a bot has `@Param` and `@SdkValue`'s `@ManagedMarker`), **botmaker-plugin-basics**,
+  library, the contract at `compile` (a bot has `@Param` and `@SdkValue`'s `@ManagedMarker`), **botmaker-plugin-basics** (its module `basics-plugin`),
   **botmaker-plugin-host** and **botmaker-java**, which brings JDT (a call's values are spelled as Java through the
   value grammar, in the bot's own JVM, by plugin-host's `RunSpeller`, bot-api's `ValueSpeller`), and
   **botmaker-plugin-toolkit**. Its palette is `SdkCatalog`: the library's `@Palette` classes and its own. Its tests
