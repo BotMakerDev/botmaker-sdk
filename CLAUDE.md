@@ -86,8 +86,13 @@ A bot pins `com.github.BotMakerDev.botmaker-sdk:sdk-plugin:<version>` (one still
 the SDK and what it builds on at their `main` `-SNAPSHOT` from the umbrella root:
 
 ```bash
-mvn -pl botmaker-sdk -am install     # shared, session, contract, toolkit, host, basics, then the SDK
+mvn -pl botmaker-sdk/sdk-plugin -am install     # shared, session, contract, toolkit, host, basics, then the SDK
 ```
+
+Both module poms name the repository's `pom.xml` as `<parent>` and carry no version or pin of their own: the
+version, every upstream pin (properties) and their versions (`dependencyManagement`) are the repository pom's, the one
+pom sluice reads and `versions:set` moves. Its own `<parent>` is `botmaker-plugin-parent`, whose flatten publishes
+each module's pom without a parent.
 
 Re-run it after each SDK edit; a bot pinned to the SDK pom's `-SNAPSHOT` resolves the fresh jar on its next
 classpath resolve, and Studio's **Project ▸ Plugins & Libraries ▸ Reload plugins** re-opens the plugin loader over it. A dev-run

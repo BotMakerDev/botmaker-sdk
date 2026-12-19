@@ -165,7 +165,9 @@ class SdkPluginSurfaceTest {
         assertTrue(pom.contains("<botmaker.plugin>" + SdkPlugin.class.getName() + "</botmaker.plugin>"),
                 "pom.xml's botmaker.plugin must name " + SdkPlugin.class.getName());
         assertTrue(pom.contains("<name>BotMaker SDK</name>"), "pom.xml's <name> is what Studio shows");
-        assertTrue(pom.contains("<artifactId>botmaker-plugin-parent</artifactId>"),
+        // The parent is the repository's pom (SDK split phase 5), whose own parent is the plugins' one.
+        String repository = Files.readString(Path.of("../pom.xml"));
+        assertTrue(repository.contains("<artifactId>botmaker-plugin-parent</artifactId>"),
                 "the parent's flatten keeps properties, without which the jar's pom loses botmaker.plugin");
     }
 

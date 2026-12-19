@@ -10,11 +10,22 @@
       com.github.BotMakerDev.botmaker-sdk:<artifactId>:<tag>, the groupId both modules' poms write. This pom keeps the
       repository's name, by which JitPack's build API and its whole-repository coordinate go; before the split it was
       the plugin itself, the coordinate sdk-plugin names as its former one.
+
+      Both modules name this pom as their <parent>, as sluice's own modules do, so the release reads the one version
+      and every pin here and versions:set moves the modules' <parent> with it (SDK split phase 5). The parent's flatten
+      (`oss`) publishes each module's pom without a <parent>, so a bot never resolves this one.
     -->
+    <parent>
+        <groupId>com.github.BotMakerDev</groupId>
+        <artifactId>botmaker-plugin-parent</artifactId>
+        <version>0.9.2-SNAPSHOT</version>
+        <relativePath>../botmaker-plugin-parent/pom.xml</relativePath>
+    </parent>
+
     <groupId>com.github.BotMakerDev</groupId>
     <artifactId>botmaker-sdk</artifactId>
     <!-- Real: -SNAPSHOT on main, the release version on a tag; only the release moves it (umbrella
-         docs/refactor/43-real-versions.md). Each module carries the same one: their parent is the plugins'. -->
+         docs/refactor/43-real-versions.md). Both modules inherit it. -->
     <version>1.14.1-SNAPSHOT</version>
     <packaging>pom</packaging>
     <name>BotMaker SDK (repository)</name>
@@ -25,6 +36,74 @@
             <url>https://polyformproject.org/licenses/noncommercial/1.0.0</url>
         </license>
     </licenses>
+
+    <properties>
+        <!-- Each upstream's version, the modules' pins in one place. On main each is that upstream's main
+             -SNAPSHOT, which resolves the sibling module in the umbrella reactor or a local install; the release
+             commit sets the released version (doc 43), so a tag's pom names what it was built against.
+
+             flatten-maven-plugin (the parent's) writes the literal version into each published pom. It was what
+             made the old -D injection reach CONSUMERS: Maven installs and publishes the COMMITTED pom, not the
+             effective one, and without flatten the published pom said botmaker-shared:${botmaker.shared.version}
+             with the property at 0.0.0-SNAPSHOT, so every released SDK failed to resolve on any machine that
+             had never built this repo locally. -->
+        <!-- The library's: shared, session, and bot-api (@Param, Params, pools, calls, the Refresh service). The
+             contract brought bot-api until the split; the library has the contract at `provided`, so it names
+             bot-api itself. -->
+        <botmaker.shared.version>0.13.1-SNAPSHOT</botmaker.shared.version>
+        <botmaker.session.version>0.11.1-SNAPSHOT</botmaker.session.version>
+        <botmaker.botapi.version>0.2.1-SNAPSHOT</botmaker.botapi.version>
+        <!-- The plugin's: plugin-basics (PLUGIN #2, the JDK value types and their editors; cutting it forces an SDK
+             release), plugin-host (ClasspathGrammar, which a running bot builds the value grammar with for its
+             during-a-run parameters, Params.set, 2026-11-04) and botmaker-java (the value grammar itself, and JDT
+             with it; plugin-host's is `optional`). -->
+        <botmaker.pluginbasics.version>0.14.1-SNAPSHOT</botmaker.pluginbasics.version>
+        <botmaker.pluginhost.version>0.16.2-SNAPSHOT</botmaker.pluginhost.version>
+        <botmaker.java.version>0.6.2-SNAPSHOT</botmaker.java.version>
+    </properties>
+
+    <dependencyManagement>
+        <dependencies>
+            <dependency>
+                <groupId>com.github.BotMakerDev</groupId>
+                <artifactId>botmaker-shared</artifactId>
+                <version>${botmaker.shared.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.github.BotMakerDev</groupId>
+                <artifactId>botmaker-session</artifactId>
+                <version>${botmaker.session.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.github.BotMakerDev</groupId>
+                <artifactId>botmaker-bot-api</artifactId>
+                <version>${botmaker.botapi.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.github.BotMakerDev</groupId>
+                <artifactId>botmaker-plugin-basics</artifactId>
+                <version>${botmaker.pluginbasics.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.github.BotMakerDev</groupId>
+                <artifactId>botmaker-plugin-host</artifactId>
+                <version>${botmaker.pluginhost.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.github.BotMakerDev</groupId>
+                <artifactId>botmaker-java</artifactId>
+                <version>${botmaker.java.version}</version>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
+
+    <repositories>
+        <!-- JitPack: resolves this pom's <parent>, botmaker-plugin-parent, at its tag before any module is read. -->
+        <repository>
+            <id>jitpack.io</id>
+            <url>https://jitpack.io</url>
+        </repository>
+    </repositories>
 
     <modules>
         <!-- The library a bot runs on: api and the runtime of internal. -->

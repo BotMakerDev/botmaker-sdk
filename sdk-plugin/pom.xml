@@ -5,26 +5,23 @@
     <modelVersion>4.0.0</modelVersion>
 
     <!--
-      THE PARENT (2026-11-26), as every plugin's. It gives the contract's and the toolkit's versions
+      The repository's pom, for its version and its upstreams' pins (SDK split phase 5), and through it THE PARENT
+      (2026-11-26), as every plugin's. That gives the contract's and the toolkit's versions
       (botmaker.studioapi.version, botmaker.plugintoolkit.version), JavaFX's, Java 25, UTF-8, compiler 3.11.0 with
       -parameters, flatten 1.4.1 keeping <properties> and <repositories>, the sources jar, and CHANGELOG.md and icon.png
-      copied into the jar (from the repository's root here: see plugin-files below). Its version is a pin like the
-      others below (doc 43).
+      copied into the jar (from the repository's root here: see plugin-files below).
     -->
     <parent>
         <groupId>com.github.BotMakerDev</groupId>
-        <artifactId>botmaker-plugin-parent</artifactId>
-        <version>0.9.2-SNAPSHOT</version>
-        <relativePath>../../botmaker-plugin-parent/pom.xml</relativePath>
+        <artifactId>botmaker-sdk</artifactId>
+        <version>1.14.1-SNAPSHOT</version>
     </parent>
 
     <!-- Plugin #1 (SDK split, 2026-12-19): what Studio shows to make a bot, over the library `sdk`. This pom's
-         groupId:artifactId is the plugin's identity, JitPack's coordinate for this module. -->
+         groupId:artifactId is the plugin's identity, JitPack's coordinate for this module. The version is the
+         parent's. -->
     <groupId>com.github.BotMakerDev.botmaker-sdk</groupId>
     <artifactId>sdk-plugin</artifactId>
-    <!-- Real: -SNAPSHOT on main, the release version on a tag; only the release moves it (umbrella
-         docs/refactor/43-real-versions.md). One version for both modules and the aggregator. -->
-    <version>1.14.1-SNAPSHOT</version>
     <licenses>
         <license>
             <name>PolyForm-Noncommercial-1.0.0</name>
@@ -45,16 +42,6 @@
              (plugin-host's LoadedPlugin.formerly, plan 2026-12-19-sdk-split.md phase 1). -->
         <botmaker.plugin.formerly>com.github.BotMakerDev:botmaker-sdk</botmaker.plugin.formerly>
         <maven.build.timestamp.format>yyyy-MM-dd'T'HH:mm:ss'Z'</maven.build.timestamp.format>
-        <!-- botmaker-plugin-basics version: PLUGIN #2, which owns the JDK value types and their editors.
-             An ordinary <dependencies> entry, so the published pom must carry a resolvable version (the parent's
-             flatten writes it), and cutting plugin-basics therefore forces an SDK release. -->
-        <botmaker.pluginbasics.version>0.14.1-SNAPSHOT</botmaker.pluginbasics.version>
-        <!-- botmaker-plugin-host version: ClasspathGrammar, which a running bot builds the value grammar with for
-             its during-a-run parameters (Params.set, 2026-11-04). plugin-host's botmaker-java is `optional`, so it
-             is declared below. -->
-        <botmaker.pluginhost.version>0.16.2-SNAPSHOT</botmaker.pluginhost.version>
-        <!-- botmaker-java version: the value grammar itself, and JDT with it. -->
-        <botmaker.java.version>0.6.2-SNAPSHOT</botmaker.java.version>
         <surefire.excludedGroups>slow</surefire.excludedGroups>
     </properties>
 
@@ -74,16 +61,15 @@
         </dependency>
 
         <!-- The value grammar and JDT, in every bot (the user's call, 2026-11-04, about 10 MB): any run keeps what
-             it learned, in Studio, `botmaker plugin run` or plain `java`. -->
+             it learned, in Studio, `botmaker plugin run` or plain `java`. Their versions, and plugin-basics' below,
+             are the repository pom's pins; plugin-host's botmaker-java is `optional`, so it is declared here. -->
         <dependency>
             <groupId>com.github.BotMakerDev</groupId>
             <artifactId>botmaker-plugin-host</artifactId>
-            <version>${botmaker.pluginhost.version}</version>
         </dependency>
         <dependency>
             <groupId>com.github.BotMakerDev</groupId>
             <artifactId>botmaker-java</artifactId>
-            <version>${botmaker.java.version}</version>
         </dependency>
 
         <!-- The Studio plugin contract, at `compile`: a bot's own code carries @Param and @SdkValue's
@@ -111,7 +97,6 @@
         <dependency>
             <groupId>com.github.BotMakerDev</groupId>
             <artifactId>botmaker-plugin-basics</artifactId>
-            <version>${botmaker.pluginbasics.version}</version>
         </dependency>
 
         <!-- JavaFX and ZXing are `optional`: only Studio's side links them, and a headless bot must resolve

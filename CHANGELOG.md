@@ -26,6 +26,8 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
   entries of exploring (`Discover`, `KeepExploring`, `ExploreEntry`, `ExploreMap`, `SetupWalk`, `WalkToScreen`), all of
   `internal.explore`, `@SdkValue` and the deprecated `console.Ask` are in the plugin. The plugin's palette is the
   library's `@Palette` classes and its own.
+- **One version and one set of pins for both.** Both module poms name the repository's pom as their parent, which
+  carries the version and every upstream pin, so a release moves them together. A published module pom has no parent.
 
 - **The run reaches its host through the SDK's own seam** (the first step of splitting the SDK into a library and a
   plugin). A run's lines, card, locks and questions go through `internal.host.RunHost`, which the plugin fills with
