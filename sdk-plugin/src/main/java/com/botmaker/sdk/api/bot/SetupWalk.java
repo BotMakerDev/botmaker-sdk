@@ -4,7 +4,6 @@
 package com.botmaker.sdk.api.bot;
 
 import com.botmaker.bot.params.ParamKey;
-import com.botmaker.plugin.api.palette.Hidden;
 import com.botmaker.plugin.api.run.RunArguments;
 import com.botmaker.sdk.api.console.Debug;
 import com.botmaker.sdk.api.plan.Plan;
@@ -31,7 +30,6 @@ public final class SetupWalk {
      * The run's main: {@code args} are the binary names of the bot's value holders, as Studio hands a declared run; the
      * device is its {@link SetupArgs}. An arg that does not load is said, and nothing is walked.
      */
-    @Hidden("the SDK's Set up the game run")
     public static void main(String[] args) {
         SetupArgs setup;
         try {

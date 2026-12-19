@@ -3,8 +3,6 @@
 
 package com.botmaker.sdk.api.vision;
 
-import com.botmaker.plugin.api.palette.Hidden;
-import com.botmaker.plugin.api.palette.Palette;
 import com.botmaker.sdk.api.bot.BotSettings;
 import com.botmaker.sdk.api.bot.PopupGuard;
 import com.botmaker.sdk.api.capture.CaptureSource;
@@ -53,7 +51,6 @@ import java.util.stream.Collectors;
  * calls {@code BotSettings.use(…)}. The per-call {@code double} overloads that answered those questions a second
  * time, and the {@code ImageTemplate...} spellings of the group operations, were deleted on 2026-10-01.
  */
-@Palette(category = "vision", categoryLabel = "Vision", icon = "🔍")
 public class ImageFinder {
 
     // --- find (single template) ---
@@ -95,7 +92,6 @@ public class ImageFinder {
      * clears the bot's confidence. It stores nothing in {@link Vision}, sends no telemetry and writes no trace,
      * so asking it twice a second leaves no mark. A bot asks {@link #find}.
      */
-    @Hidden("the overlay editor's probe; a bot asks find(), which applies its confidence")
     public static MatchResult bestMatch(ImageTemplate template, CaptureSource source) {
         Mat background = null;
         try {
@@ -119,7 +115,6 @@ public class ImageFinder {
      * read from the same frame. For the assistant's look at which pictures a screen shows; like {@code bestMatch}
      * it stores nothing in {@link Vision}, sends no telemetry and writes no trace.
      */
-    @Hidden("the assistant's look at a whole screen; a bot asks find() or a group's whileFind")
     public static List<MatchResult> bestMatches(List<ImageTemplate> templates, CaptureSource source) {
         return bestMatches(templates, source, EVERYWHERE);
     }
@@ -131,7 +126,6 @@ public class ImageFinder {
      * For the assistant's list of what an action left on screen: a picture's own corner costs a fraction of the
      * whole frame, and a picture away from its place is not listed.
      */
-    @Hidden("the assistant's look at what an action left on screen; a bot asks find() or a group's whileFind")
     public static List<MatchResult> bestMatchesNear(List<ImageTemplate> templates, int margin, CaptureSource source) {
         return bestMatches(templates, source, Math.max(0, margin));
     }
@@ -141,7 +135,6 @@ public class ImageFinder {
      * one button that a screen map tells apart ({@code Input.nth}). Like {@code bestMatch} it stores nothing in
      * {@link Vision}, sends no telemetry and writes no trace.
      */
-    @Hidden("a screen map's copies of one button; a bot asks findAll()")
     public static List<MatchResult> allMatches(ImageTemplate template, CaptureSource source, double confidence) {
         Mat background = null;
         try {

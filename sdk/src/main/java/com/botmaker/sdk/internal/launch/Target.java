@@ -2,8 +2,6 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 
 package com.botmaker.sdk.internal.launch;
-import com.botmaker.plugin.api.palette.Hidden;
-import com.botmaker.plugin.api.palette.PaletteDefault;
 import com.botmaker.sdk.api.bot.BotSettings;
 import com.botmaker.sdk.api.console.Debug;
 import com.botmaker.sdk.api.capture.Source;
@@ -26,7 +24,7 @@ import com.botmaker.sdk.internal.session.SessionBootstrap;
  *
  * <p><b>Not in the palette</b>: {@code Bot.start} launches the target itself, so a block doing it
  * again is a second way to say what the run already does. The class stays public for a hand-written bot, and
- * its {@code @Hidden} members say what reaches nothing if a later palette class ever returns a {@code Target}.
+ * the members {@code SdkPalette} hides say what reaches nothing if a later palette class ever returns a {@code Target}.
  */
 public final class Target {
 
@@ -39,7 +37,6 @@ public final class Target {
      * The current launch target, initialised lazily from the project default. May be {@code null} when no target
      * is configured.
      */
-    @Hidden("hands back a LaunchTarget, which a bot cannot declare, store or pass on in Studio")
     public static LaunchTarget current() {
         if (!initialised) {
             synchronized (Target.class) {
@@ -56,7 +53,6 @@ public final class Target {
      * Overrides the current target. Accepts a {@code launch.target} spec string (see {@link LaunchTarget});
      * {@code null}/blank or an unparseable spec clears it back to "no target".
      */
-    @Hidden("both overloads take what an editor cannot build: a LaunchTarget, or the launch.target spec grammar")
     public static void set(String spec) {
         current = LaunchTarget.parse(spec);
         initialised = true;
@@ -187,7 +183,6 @@ public final class Target {
      * Waits up to {@code timeout} for the current target's window to appear. The palette's lead: a dropped
      * block starts at the editor's {@code Duration}, where a {@code long} would start at 0 ms and give up at once.
      */
-    @PaletteDefault
     public static boolean waitForLaunch(java.time.Duration timeout) {
         return waitForLaunch(timeout.toMillis());
     }

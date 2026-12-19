@@ -68,7 +68,7 @@ import java.util.List;
  * The types the SDK declares and the calls inside its values that are not types of their own: a picture and a
  * group of them, how exactly to match one, how to read text, three geometry shapes, three enums, a key
  * combination and a key sequence, and the capture source. The vision results a bot holds but nobody edits are
- * not here: each is its {@code api} method marked {@code @Fills} ({@code Vision.lastMatch()}), and the host
+ * not here: each is its {@code api} method named by a {@code fills} step of {@code SdkPalette} ({@code Vision.lastMatch()}), and the host
  * declares them.
  *
  * <p>{@code SdkPlugin} names this class and the other holders ({@code .types(SdkTypes.class, …)}); the host

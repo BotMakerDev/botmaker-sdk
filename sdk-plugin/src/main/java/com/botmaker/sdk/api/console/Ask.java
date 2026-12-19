@@ -3,7 +3,6 @@
 
 package com.botmaker.sdk.api.console;
 
-import com.botmaker.plugin.api.palette.Palette;
 import com.botmaker.plugin.api.run.AskKind;
 import com.botmaker.plugin.api.run.RunChannel;
 import com.botmaker.sdk.internal.trace.SdkRun;
@@ -41,7 +40,6 @@ import java.util.function.Supplier;
  * asks a value of any type, one choice or several in order. Studio's upgrade rewrites each use by the SDK's rules.
  */
 @Deprecated(forRemoval = true)
-@Palette(category = "console", categoryLabel = "Console", icon = "❓")
 public final class Ask {
 
     private Ask() {}

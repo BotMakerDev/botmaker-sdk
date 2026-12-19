@@ -238,8 +238,8 @@
 
     <build>
         <plugins>
-            <!-- No annotation processor: the catalog is built at load time by reflection over the library's
-                 @Palette classes (SdkPlugin, PaletteCatalog.of). -->
+            <!-- No annotation processor: the catalog is built at load time by reflection over the classes
+                 SdkPalette offers (PaletteCatalog.of). -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-compiler-plugin</artifactId>

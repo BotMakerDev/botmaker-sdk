@@ -18,7 +18,7 @@ import java.awt.Color;
  * <p>All coordinates are <b>absolute screen coordinates</b> (the search's capture-source origin is already
  * applied), so they can be handed straight to {@code Mouse}.
  *
- * <p><b>Curated for the palette</b> (see {@code @Palette}): all nine are offered, the same verdict and the same
+ * <p><b>Curated for the palette</b> (see the SDK plugin's {@code SdkPalette}): all nine are offered, the same verdict and the same
  * reason as {@link MatchResult} — a result type has no rival spellings, only different questions about one
  * finding. {@link #color()} is the only member whose type comes from outside the SDK, and it is offered rather
  * than hidden because {@code java.awt.Color} is precisely the type Studio's own colour picker reads and

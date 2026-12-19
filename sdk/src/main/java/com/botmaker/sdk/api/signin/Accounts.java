@@ -3,7 +3,6 @@
 
 package com.botmaker.sdk.api.signin;
 
-import com.botmaker.plugin.api.palette.Palette;
 import com.botmaker.bot.params.Params;
 import com.botmaker.sdk.api.screens.Condition;
 import com.botmaker.sdk.internal.signin.SignedInCheck;
@@ -16,7 +15,6 @@ import com.botmaker.sdk.internal.signin.SignedInCheck;
  * public static final Goal SIGNED_IN = Goal.of(Accounts.signedIn(Login::email));
  * }</pre>
  */
-@Palette(category = "signin", categoryLabel = "Sign-in", icon = "🔑")
 public final class Accounts {
 
     private Accounts() {}

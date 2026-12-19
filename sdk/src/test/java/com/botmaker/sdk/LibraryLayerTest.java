@@ -16,18 +16,18 @@ import java.util.stream.Stream;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
- * The library names no plugin type (plan {@code 2026-12-19-sdk-split.md}): a class of this module names no type of
- * the plugin contract but its palette annotations, and nothing of {@code com.botmaker.sdk.plugin}. It reaches its
- * host through {@code internal.host.RunHost}, which the plugin fills. Maven already refuses a plugin type this module
- * does not depend on; this also holds the contract, which it has at {@code provided} for the annotations.
+ * The library is plain (plans {@code 2026-12-19-sdk-split.md}, {@code 2026-12-19-plugin-engine.md} phase 4): a class
+ * of this module names no type of the plugin contract and nothing of {@code com.botmaker.sdk.plugin}; its palette is
+ * the plugin's {@code SdkPalette}. It reaches its host through {@code internal.host.RunHost}, which the plugin fills.
+ * The module does not depend on the contract, so Maven refuses one already; this says where it goes instead.
  */
 class LibraryLayerTest {
 
     private static final Path ROOT = Path.of("src/main/java/com/botmaker/sdk");
 
-    /** A contract type but a palette annotation, or a type of the SDK's plugin half. */
+    /** A type of the plugin contract, or of the SDK's plugin half. */
     private static final Pattern PLUGIN_TYPE =
-            Pattern.compile("com\\.botmaker\\.plugin\\.(?!api\\.palette\\.)[a-z]|com\\.botmaker\\.sdk\\.plugin\\.[a-z]");
+            Pattern.compile("com\\.botmaker\\.plugin\\.[a-z]|com\\.botmaker\\.sdk\\.plugin\\.[a-z]");
 
     @Test
     void theLibraryNamesNoPluginType() throws IOException {

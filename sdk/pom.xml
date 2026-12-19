@@ -104,14 +104,6 @@
             <artifactId>botmaker-bot-api</artifactId>
         </dependency>
 
-        <!-- The contract, `provided`, for its palette annotations only (@Palette, @Hidden, @PaletteDefault, @Fills,
-             @ReadsScreen: decision 7 of the library-to-plugin design). A bot gets the contract from the plugin. -->
-        <dependency>
-            <groupId>com.github.BotMakerDev</groupId>
-            <artifactId>botmaker-studio-api</artifactId>
-            <scope>provided</scope>
-        </dependency>
-
         <!-- JavaCV / OpenCV (native bindings used for image matching) -->
         <dependency>
             <groupId>org.openpnp</groupId>

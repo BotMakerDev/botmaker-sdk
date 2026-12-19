@@ -3,7 +3,6 @@
 
 package com.botmaker.sdk.api.bot;
 
-import com.botmaker.plugin.api.palette.Hidden;
 import com.botmaker.sdk.api.capture.Source;
 import com.botmaker.sdk.api.console.Debug;
 import com.botmaker.sdk.internal.config.InstalledGame;
@@ -31,7 +30,6 @@ public final class Discover {
     private Discover() {}
 
     /** The run's main: {@code args} are the binary names of the bot's value holders, as for {@link KeepExploring}. */
-    @Hidden("Studio's Discover run")
     public static void main(String[] args) {
         ExploreEntry.main("Discover", args, DiscoverArgs.class, (given, pending) -> {
             DiscoverArgs started = ResumeFile.discoverOf(given, pending);

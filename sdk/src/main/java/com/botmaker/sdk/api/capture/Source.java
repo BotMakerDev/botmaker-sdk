@@ -3,7 +3,6 @@
 
 package com.botmaker.sdk.api.capture;
 
-import com.botmaker.plugin.api.palette.Palette;
 import com.botmaker.sdk.api.console.Debug;
 import com.botmaker.sdk.internal.capture.Desktop;
 import com.botmaker.sdk.internal.capture.NamedWindow;
@@ -26,11 +25,10 @@ import com.botmaker.session.DesktopSession;
  * <p>Methods that <em>do</em> take an explicit {@link CaptureSource} always use that argument and
  * ignore this global; the global only fills in the no-source overloads.
  *
- * <p><b>Curated for the palette</b> (see {@code @Palette}): both are offered. A two-method facade has nothing
+ * <p><b>Curated for the palette</b> (see the SDK plugin's {@code SdkPalette}): both are offered. A two-method facade has nothing
  * to trim, and the pair is the read and the write of one property — which is the shape the rest of this sweep
  * hides <em>arguments</em> in favour of, not one it hides.
  */
-@Palette(category = "capture", categoryLabel = "Capture", icon = "🎯")
 public final class Source {
 
     private static volatile CaptureSource current;

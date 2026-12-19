@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 
 package com.botmaker.sdk.api.vision;
-import com.botmaker.plugin.api.palette.Palette;
 import com.botmaker.sdk.api.console.Debug;
 
 import com.botmaker.sdk.api.bot.BotSettings;
@@ -28,7 +27,6 @@ import java.time.Duration;
  * it is the question these methods exist to ask. The whole-seconds {@code int} spellings and the per-call
  * {@code double confidence} ones were deleted on 2026-10-01; the confidence is {@link BotSettings}'.
  */
-@Palette(category = "vision", categoryLabel = "Vision", icon = "⏳")
 public class ImageWaiter {
 
     // --- waitFor ---

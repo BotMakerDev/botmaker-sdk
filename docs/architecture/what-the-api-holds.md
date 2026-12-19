@@ -8,7 +8,7 @@
   `of(…)`, withers): a type because ΔE has no obvious scale and the pixel count is an *area* routinely misread
   as a width, and because an editor is claimed by **type**, never by a method and an argument index.
 - `api.bot` — `Bot.run(Sdk.class)`, "Run the bot's plan", offered in
-  `main` only (`@EntryPoint`; installs every managed value in the classes it is handed, `@SdkValue` or another
+  `main` only (`SdkPalette`'s `entryPoint` step; installs every managed value in the classes it is handed, `@SdkValue` or another
   plugin's mark, reads the run's `@Param` `plan` by its mark, and runs that plan round after
   round, `internal/plan/RunGame`; no plan, or one with no goals, runs nothing and says so). It was
   `Bot.runFlow(Sdk.class)`, walking a flow of activities, until 2026-11-09, when flows were deleted outright

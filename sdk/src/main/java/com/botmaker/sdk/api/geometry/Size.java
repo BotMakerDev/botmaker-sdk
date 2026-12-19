@@ -13,7 +13,7 @@ package com.botmaker.sdk.api.geometry;
  * the previous {@code double} fields were a vestige of the OpenCV type this class was copied from, and
  * every consumer cast them straight back to {@code int}, {@link #toString()} included.
  *
- * <p><b>Curated for the palette</b> (see {@code @Palette}): everything is offered, as for {@link Point} and
+ * <p><b>Curated for the palette</b> (see the SDK plugin's {@code SdkPalette}): everything is offered, as for {@link Point} and
  * {@link Rect} and for the same reason — nothing here is a second spelling of anything else.
  *
  * @param width  pixels across

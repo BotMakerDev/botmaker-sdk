@@ -23,7 +23,7 @@
 - **A type is declared once, in `plugin/types/SdkTypes`**, as a contract `PluginType.value(X.class)` whose
   steps ask for the fresh value, the editor (`() -> X::editor`) and the Java (`writtenAs(Owner::factory,
   X::part, …)`, `writtenAsRecord()`, `writtenAsEach` or `writtenAsConstant()`). A result nobody edits is
-  declared by the host: its method carries `@Fills(label = …)` (`Vision.lastMatch()`). A part never picked on its own is `ComponentType.part(X.class).writtenAs(…)`, a
+  declared by the host: `SdkPalette` names its method in a `fills(Vision::lastMatch, "Picture match")` step. A part never picked on its own is `ComponentType.part(X.class).writtenAs(…)`, a
   field of a holder `SdkPlugin` names; a `Run` is its parts (`RunTypes`), a `CaptureSource` six calls
   (`CaptureTypes`). The host takes what each holder's `types()` and `components()` list, in that order, which
   is the menu's order and the order two shapes of one class are tried. Adding a type is one constant, listed.

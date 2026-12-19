@@ -3,7 +3,6 @@
 
 package com.botmaker.sdk.api.input;
 
-import com.botmaker.plugin.api.palette.Hidden;
 import com.sun.jna.Platform;
 
 import java.util.Locale;
@@ -20,7 +19,7 @@ import java.util.Optional;
  * <p>Since 2026-09-26 it also has the US punctuation keys, Home/End/Page Up/Page Down/Insert, Caps and Num Lock
  * and the numpad, appended after the first sixty-two so no earlier constant changes place.
  *
- * <p><b>Curated for the palette</b> (see {@code @Palette}): <b>no methods offered</b> — the only one there is,
+ * <p><b>Curated for the palette</b> (see the SDK plugin's {@code SdkPalette}): <b>no methods offered</b> — the only one there is,
  * {@link #nativeCode()}, is the platform translation this enum exists to spare a bot from doing, so a menu
  * entry handing back {@code 0xFFBE} would be an invitation to write exactly the hard-coded key code the class
  * javadoc above promises it never has to. The <em>constants</em> are unaffected and remain the whole point:
@@ -86,8 +85,6 @@ public enum Key {
     }
 
     /** The key code to feed the native controller on the current OS. */
-    @Hidden("the platform translation this enum exists to spare a bot from doing; a menu offering it "
-            + "invites a bot to reason about key codes, which is exactly what Key removes")
     public int nativeCode() {
         return Platform.isWindows() ? windowsVk : linuxKeySym;
     }
@@ -104,7 +101,6 @@ public enum Key {
      * The key as it is printed on the cap: {@code Ctrl}, {@code F5}, {@code Page Up}, {@code [}, {@code Num 5}.
      * What an editor shows, and what {@link Combo#toString()} joins with {@code +}.
      */
-    @Hidden("display text for an editor; a bot compares keys, never their labels")
     public String label() {
         return switch (this) {
             case ESCAPE -> "Esc";
@@ -138,7 +134,6 @@ public enum Key {
      * The key {@code typed} names: as this enum names it ({@code PAGE_UP}, {@code page up}), as {@link #label()}
      * prints it ({@code Esc}, {@code [}), or a digit ({@code 5} is the top row's); empty for anything else.
      */
-    @Hidden("reads a key a person typed, for an assistant or an editor; a bot names the constant")
     public static Optional<Key> named(String typed) {
         if (typed == null || typed.isBlank()) return Optional.empty();
         String text = typed.strip();

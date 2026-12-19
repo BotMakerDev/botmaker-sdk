@@ -3,7 +3,6 @@
 
 package com.botmaker.sdk.api.vision;
 
-import com.botmaker.plugin.api.palette.Hidden;
 
 import java.util.function.Predicate;
 
@@ -89,7 +88,6 @@ public final class MatchBranch {
     }
 
     /** Whether some branch has already matched — the question every later {@link #when} asks. */
-    @Hidden("plumbing: a bot reads the chain by writing branches, not by inspecting it")
     public boolean settled() {
         return settled;
     }

@@ -3,7 +3,6 @@
 
 package com.botmaker.sdk.api.vision;
 
-import com.botmaker.plugin.api.palette.Palette;
 import com.botmaker.sdk.api.bot.BotSettings;
 import com.botmaker.sdk.api.bot.PopupGuard;
 import com.botmaker.sdk.api.capture.CaptureSource;
@@ -32,7 +31,6 @@ import java.util.List;
  * ({@link BotSettings#foundDelay()}); the per-call {@code double} and {@code delayMs} overloads and the
  * {@code ImageTemplate...} spellings of the group operations were deleted on 2026-10-01.
  */
-@Palette(category = "vision", categoryLabel = "Vision", icon = "👆")
 public class ImageClicker {
 
     // --- click (single template) ---

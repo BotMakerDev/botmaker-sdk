@@ -13,7 +13,7 @@ package com.botmaker.sdk.api.geometry;
  * {@code x} and false for {@code x + width}. That is the same convention the capture stack uses, and it is
  * what makes two abutting regions tile without overlapping.
  *
- * <p><b>Curated for the palette</b> (see {@code @Palette}): everything is offered — the static
+ * <p><b>Curated for the palette</b> (see the SDK plugin's {@code SdkPalette}): everything is offered — the static
  * {@link #around(Point, int, int)}, all fourteen declared instance methods, and the four record components,
  * which carry the annotation on the component so it propagates to the generated accessor. This is the first
  * record in the sweep, and the reason it is fully offered is that a geometry type has no <em>spellings</em>

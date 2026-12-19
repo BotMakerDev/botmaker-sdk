@@ -3,7 +3,6 @@
 
 package com.botmaker.sdk.api.time;
 
-import com.botmaker.plugin.api.palette.Palette;
 
 import java.time.DayOfWeek;
 import java.time.LocalDate;
@@ -26,7 +25,6 @@ import java.time.format.DateTimeFormatter;
  * spelling of a member kept here or a question a {@code java.time} value already answers
  * ({@code Time.today().getYear()}).
  */
-@Palette(category = "util", categoryLabel = "Utilities")
 public final class Time {
 
     private Time() {}

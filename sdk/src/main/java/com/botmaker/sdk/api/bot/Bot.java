@@ -3,11 +3,6 @@
 
 package com.botmaker.sdk.api.bot;
 import com.botmaker.bot.calls.Ending;
-import com.botmaker.plugin.api.palette.EntryPoint;
-import com.botmaker.plugin.api.palette.Hidden;
-import com.botmaker.plugin.api.palette.Palette;
-import com.botmaker.plugin.api.palette.PaletteLabel;
-import com.botmaker.plugin.api.palette.Untraced;
 import com.botmaker.sdk.api.capture.Source;
 import com.botmaker.sdk.api.console.Debug;
 import com.botmaker.sdk.internal.bot.BotStuckException;
@@ -75,11 +70,10 @@ import java.util.function.Consumer;
  * cannot go on, or by the plan run once no goal of it comes due again. {@code stop()} unwinds the supervise loop
  * cleanly and {@code supervise} returns, rather than treating it as a crash to recover from.
  *
- * <p><b>Curated for the palette</b> (see {@code @Palette}): {@link #stop()} is offered, from anywhere in the call
+ * <p><b>Curated for the palette</b> (see the SDK plugin's {@code SdkPalette}): {@link #stop()} is offered, from anywhere in the call
  * stack. {@link #run} is offered inside {@code main} only: it <em>is</em> the bot, and it does not return. It
  * replaced {@code runFlow} on 2026-11-09, when flows were deleted.
  */
-@Palette(category = "bot", categoryLabel = "Bot", icon = "🤖")
 public class Bot {
 
     /**
@@ -110,15 +104,12 @@ public class Bot {
      * popups included ({@link #watch}). What gets the game back to a known screen, at start-up and after anything
      * unexpected, is a walk to the map's home screen.
      *
-     * <p>Offered in the insert menu inside {@code main} only ({@link EntryPoint}): anywhere else it would start
+     * <p>Offered in the insert menu inside {@code main} only (an entry point of the SDK plugin's {@code SdkPalette}): anywhere else it would start
      * a second supervised run inside the first.
      *
      * @param values  each plugin's values class in this bot — {@code Sdk.class}, the file that plugin shipped and
      *                this project now owns
      */
-    @EntryPoint
-    @PaletteLabel("Run the bot's plan")
-    @Untraced("holds the whole run")
     public static void run(Class<?>... values) {
         observe();
         MissFrames.start();
@@ -212,8 +203,6 @@ public class Bot {
      * @param body   the statement, and the locals it reads
      * @param values each plugin's values class, as {@link #run} takes them
      */
-    @Hidden("the entry Studio's Try calls; a bot runs through run()")
-    @Untraced("holds the whole try")
     public static void trial(Runnable body, Class<?>... values) {
         observe();
         MissFrames.start();
@@ -272,7 +261,6 @@ public class Bot {
      * calls when the game is not as the bot needs it and the bot cannot change it itself —
      * {@code Bot.stop("Set the game to windowed mode in Settings ▸ Display.")}.
      */
-    @PaletteLabel("Stop, saying why")
     public static void stop(String whatToChange) {
         Debug.error(whatToChange);
         stop();

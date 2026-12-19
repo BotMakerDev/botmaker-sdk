@@ -3,7 +3,6 @@
 
 package com.botmaker.sdk.api.capture;
 
-import com.botmaker.plugin.api.palette.Hidden;
 import com.botmaker.sdk.api.geometry.Point;
 import com.botmaker.sdk.api.geometry.Rect;
 import com.botmaker.sdk.internal.capture.AutomaticSource;
@@ -31,7 +30,7 @@ import java.awt.image.BufferedImage;
  * matches within) that rectangle. Regions compose, so
  * {@code CaptureSource.window("game.exe", "").region(topBar)} is itself just another {@code CaptureSource}.
  *
- * <p><b>Curated for the palette</b> (see {@code @Palette}): eight of fourteen. What is offered is the whole of
+ * <p><b>Curated for the palette</b> (see the SDK plugin's {@code SdkPalette}): eight of fourteen. What is offered is the whole of
  * how a bot <em>builds</em> a source — the four factories and the {@link #region(Rect) region} narrowings,
  * each of which hands back another {@code CaptureSource} the editor can hold — plus {@link #isPresent()}, the
  * one question a bot asks of a source it already has.
@@ -50,8 +49,6 @@ import java.awt.image.BufferedImage;
 public interface CaptureSource {
 
     /** Pixels of this source. May return {@code null} if the capture failed. */
-    @Hidden("raw pixels are what Vision, Pixel and Text consume on the bot's behalf; a bot holding a "
-            + "BufferedImage has left the API and has nothing in it to call")
     BufferedImage capture();
 
     /**
@@ -80,7 +77,6 @@ public interface CaptureSource {
      * <p>Used by the launch stack's {@code LaunchTarget.startIfNotRunning()} to decide whether the
      * ambient source can answer "already running", or whether it must fall back to a process-name probe.
      */
-    @Hidden("how the launch stack decides whether a source can be focused; not a question a bot asks")
     default boolean hasWindowIdentity() {
         return false;
     }
@@ -196,7 +192,6 @@ public interface CaptureSource {
      * The underlying whole-surface source (a {@link Window} or the screen) this source draws from, unwrapping
      * any {@link #region(Rect)} narrowing. Defaults to {@code this}; only region sub-sources override it.
      */
-    @Hidden("the other half of region()'s bookkeeping — see subRegion()")
     default CaptureSource base() {
         return this;
     }
@@ -205,8 +200,6 @@ public interface CaptureSource {
      * The searched rectangle within {@link #base()} (in that surface's pixel space), or {@code null} when
      * this source captures the whole surface. Only region sub-sources return a non-null value.
      */
-    @Hidden("how a region source reports the crop it applies, so coordinates can be shifted back; a "
-            + "bot names the region it wants with region(), it does not read one back")
     default Rect subRegion() {
         return null;
     }

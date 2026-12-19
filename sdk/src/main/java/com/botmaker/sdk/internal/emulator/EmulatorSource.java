@@ -3,7 +3,6 @@
 
 package com.botmaker.sdk.internal.emulator;
 
-import com.botmaker.plugin.api.palette.Hidden;
 import com.botmaker.sdk.api.geometry.Point;
 import com.botmaker.sdk.api.capture.CaptureSource;
 import com.botmaker.sdk.api.console.Debug;
@@ -71,8 +70,6 @@ public final class EmulatorSource implements CaptureSource, ReadableSource {
     }
 
     @Override
-    @Hidden("the CaptureSource half of this type; hidden there and hidden here, since an override "
-            + "carries none of the interface's annotations")
     public BufferedImage capture() {
         Emulator emu = resolve();
         if (emu == null) return null;
@@ -221,7 +218,6 @@ public final class EmulatorSource implements CaptureSource, ReadableSource {
      * The Google accounts Android lists on the instance now, lower case; empty when it is not connected or does not
      * answer. What a run notes when it starts there ({@code GoogleReads}).
      */
-    @Hidden("what a run notes of its instance; a bot never reads the accounts")
     public Optional<Set<String>> googleAccounts() {
         try {
             Emulator emu = resolve();
@@ -242,7 +238,6 @@ public final class EmulatorSource implements CaptureSource, ReadableSource {
      * read takes no longer than the slower of the two.
      */
     @Override
-    @Hidden("what Screens finds a bot's Elements in; a bot names an element, never a tree")
     public Optional<UiTree> tree() {
         Emulator emu = resolve();
         if (emu == null) return Optional.empty();

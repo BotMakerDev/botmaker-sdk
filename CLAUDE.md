@@ -6,16 +6,17 @@ The **BotMaker SDK** is two Maven modules (2026-12-19, plan `../docs/superpowers
 the aggregator `pom.xml`:
 
 - **`sdk`**, the runtime library that user bots compile against (`com.github.BotMakerDev.botmaker-sdk:sdk`): `api` and
-  the runtime of `internal`. It depends on **botmaker-shared**, **botmaker-session**, **botmaker-bot-api**, and the
-  contract (`botmaker-studio-api`) at `provided` for its palette annotations only (`LibraryLayerTest`). It reaches its
-  host through `internal.host.RunHost`.
+  the runtime of `internal`. It depends on **botmaker-shared**, **botmaker-session**, and **botmaker-bot-api**; it
+  names no contract type and carries no palette mark (`LibraryLayerTest`, 2026-12-19). It reaches its host through
+  `internal.host.RunHost`.
 - **`sdk-plugin`**, **plugin #1** (`SdkPlugin`, `com.github.BotMakerDev.botmaker-sdk:sdk-plugin`, formerly
   `com.github.BotMakerDev:botmaker-sdk`): `plugin`, and the classes that only it uses under their old `api` and
   `internal` names (the exploring run entries, `internal.explore`, `@SdkValue`, `console.Ask`). It depends on the
   library, the contract at `compile` (a bot has `@Param` and `@SdkValue`'s `@ManagedMarker`), **botmaker-plugin-basics** (its module `basics-plugin`),
   **botmaker-plugin-host** and **botmaker-java**, which brings JDT (a call's values are spelled as Java through the
   value grammar, in the bot's own JVM, by plugin-host's `RunSpeller`, bot-api's `ValueSpeller`), and
-  **botmaker-plugin-toolkit**. Its palette is `SdkCatalog`: the library's `@Palette` classes and its own. Its tests
+  **botmaker-plugin-toolkit**. Its palette is `SdkPalette`, steps naming the classes it offers from both modules and
+  what menus and the run's trace say of their members. Its tests
   use the library's test jar (`MapFixtures`, `tree/`); `samplebot` and `SampleBotCompileTest` are here.
 
 The sibling **botmaker-studio** app (`../botmaker-studio`) loads the plugin off an open project's classpath and never
@@ -35,7 +36,7 @@ Graph algorithms over the screen map (paths, costs, presence, followers, traps) 
 
 | Touching | Read (`docs/architecture/`) |
 |---|---|
-| what goes in `api` vs `internal` vs `plugin`, `@Palette`, recording, renames and removals | `api-vs-internal.md` |
+| what goes in `api` vs `internal` vs `plugin`, `SdkPalette`, recording, renames and removals | `api-vs-internal.md` |
 | a class in `api.*` (`vision`, `text`, `bot`, `capture`, `console.Ask`, `BotSettings`, `Run`) | `what-the-api-holds.md` |
 | `api/plan`, `Do`, `Goals.java`/`Plans.java`, `internal/plan` (the plan run) | `screens.md` |
 | `internal/*` (`observe`, `config`, `ocr`, `trace`, …) | `internal.md` |
@@ -126,7 +127,8 @@ static facades (`ImageFinder`, `ImageClicker`, …) are stateless dispatchers.
   Move the sample bot off the deprecated element in N, so `SampleBotCompileTest` stays green in N+1. One
   exception: flows (`api.flow`, `Outcome`, `ActivitySwitch`, `Routine`) were deleted outright on 2026-11-09, the
   user's call, with no deprecated release and no rule.
-- **The palette is discovered, never listed**: `@Palette` marks what is offered, value types carry nothing.
+- **The palette is `plugin/SdkPalette`, its steps only**: it offers a class, hides, labels, fills and marks a member;
+  the library carries no mark, and value types are reached, never offered (2026-12-19, plugin engine phase 4).
 - **No class under `plugin/` reads or writes Java text**; an editor reads the value and hands one back.
 - **Nothing is stored outside the bot's Java (`Sdk.java`, `Pictures.java`, its private `params/`) and run properties; no reader of
   the old files** (`plugin-values.md`); what a run learned of the game is the SDK's value of this PC (`DoneRecords`,

@@ -7,11 +7,8 @@ import com.botmaker.plugin.api.catalog.FacadeEntry;
 import com.botmaker.plugin.api.catalog.MemberEntry;
 import com.botmaker.plugin.api.catalog.MemberId;
 import com.botmaker.plugin.api.catalog.PaletteCatalog;
-import com.botmaker.plugin.api.palette.Hidden;
-import com.botmaker.plugin.api.palette.Palette;
+import com.botmaker.plugin.api.palette.PaletteSteps;
 import com.botmaker.sdk.api.bot.Bot;
-import io.github.classgraph.ClassGraph;
-import io.github.classgraph.ScanResult;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -30,38 +27,27 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * The catalog's build gate: <b>a broken entry fails the build, not a menu.</b>
  *
- * <p>The host builds the catalog from every {@code @Palette} class in this jar ({@code botmaker-plugin-host}'s
- * {@code Palettes}); classes and members are both discovered, so nothing in it can go stale against a
- * rename. This test finds the same classes with ClassGraph over {@code target/classes} and catalogues them
- * the same way, since the SDK's tests carry no host.
+ * <p>The host builds the catalog from the plugin's palette steps ({@link SdkPalette}); classes are named by class
+ * literal and members by method reference, so nothing in it can go stale against a rename.
  *
- * <p>What is still worth checking is everything reflection cannot decide on its own: that every id names a
+ * <p>What is still worth checking is everything the compiler cannot decide on its own: that every id names a
  * public member of its own facade, that nothing is offered twice, that no simple name is claimed twice (the
  * editor keys imports on it), that nothing outside {@code com.botmaker.sdk.api} — nothing a bot can write down
- * — reached the palette, that nothing {@code @Hidden} was offered anyway, and that offered means
- * {@code @Palette} while plumbing stays out of the catalogue.
+ * — reached the palette, that nothing hidden was offered anyway, and that offered means an {@code offer} step
+ * while plumbing stays out of the catalogue.
  *
- * <p>And one that is new and load-bearing: {@link PaletteCatalog#problems()} must be <b>empty</b>. Load-time
- * validation degrades rather than throwing — the precedent is {@code ValueCatalog.merge}, because a malformed
- * catalog must never be the reason a project will not open — so in production a duplicated
- * {@code @PaletteDefault} costs one entry and a logged sentence. Here it costs a red build, which is where that
- * mistake should actually be found.
+ * <p>And one that is load-bearing: {@link PaletteCatalog#problems()} must be <b>empty</b>. Load-time
+ * validation degrades rather than throwing, because a malformed catalog must never be the reason a project will
+ * not open, so in production a duplicated {@code byDefault} costs one entry and a logged sentence. Here it costs a
+ * red build, which is where that mistake should actually be found.
  */
 class ApiCatalogTest {
 
     private static final String API_PACKAGE = "com.botmaker.sdk.api.";
 
-    private static final PaletteCatalog CATALOG = discovered();
+    private static final PaletteSteps PALETTE = new SdkPalette().palette();
 
-    /** Every {@code @Palette} class in this module's classes and the library's, catalogued as the host does it. */
-    private static PaletteCatalog discovered() {
-        String classes = SdkPlugin.class.getProtectionDomain().getCodeSource().getLocation().getPath();
-        String library = Bot.class.getProtectionDomain().getCodeSource().getLocation().getPath();
-        try (ScanResult scan = new ClassGraph().overrideClasspath(classes, library).enableAnnotationInfo().scan()) {
-            return PaletteCatalog.of(scan.getClassesWithAnnotation(Palette.class).loadClasses()
-                    .toArray(Class<?>[]::new));
-        }
-    }
+    private static final PaletteCatalog CATALOG = new SdkPlugin().catalog();
 
     private static PaletteCatalog catalog() {
         return CATALOG;
@@ -70,17 +56,15 @@ class ApiCatalogTest {
     @Test
     @DisplayName("the catalog builds and is not empty")
     void catalogBuilds() {
-        assertFalse(catalog().isEmpty(), "no class in this module carries @Palette");
+        assertFalse(catalog().isEmpty(), "the SDK's palette offers nothing");
     }
 
     @Test
-    @DisplayName("the plugin offers the library's palette and its own")
-    void thePluginsCatalogIsBothJars() {
-        PaletteCatalog offered = new SdkCatalog().catalog();
-        assertEquals(catalog().facades().stream().map(FacadeEntry::qualifiedName).sorted().toList(),
-                offered.facades().stream().map(FacadeEntry::qualifiedName).sorted().toList());
-        assertTrue(offered.facade(Bot.class.getName()).isPresent(), "the library's Bot is offered");
-        assertTrue(offered.problems().isEmpty(), String.join("; ", offered.problems()));
+    @DisplayName("the plugin's catalog is its palette's, the library's classes among them")
+    void thePluginsCatalogIsItsPalette() {
+        assertEquals(PaletteCatalog.of(PALETTE).facades().stream().map(FacadeEntry::qualifiedName).toList(),
+                catalog().facades().stream().map(FacadeEntry::qualifiedName).toList());
+        assertTrue(catalog().facade(Bot.class.getName()).isPresent(), "the library's Bot is offered");
     }
 
     @Test
@@ -118,16 +102,17 @@ class ApiCatalogTest {
     }
 
     /**
-     * Since 2026-09-30 {@code @Palette} is what offers a class and the rest of the catalogue is what offered
-     * calls reach: a value type is catalogued because a call takes it, and plumbing no call hands over is not
-     * catalogued at all.
+     * An {@code offer} step is what offers a class and the rest of the catalogue is what offered calls reach: a
+     * value type is catalogued because a call takes it, and plumbing no call hands over is not catalogued at all.
      */
     @Test
-    @DisplayName("offered is @Palette; value types are reached, plumbing is not")
+    @DisplayName("offered is an offer step; value types are reached, plumbing is not")
     void offeredIsPaletteAndTheRestIsReached() {
+        Set<Class<?>> offers = new HashSet<>();
+        for (PaletteSteps.Offer offer : PALETTE.offers()) offers.add(offer.owner());
         for (FacadeEntry facade : catalog().facades()) {
-            assertEquals(facade.type().isAnnotationPresent(Palette.class), facade.offered(),
-                    facade.qualifiedName() + ": offered disagrees with @Palette");
+            assertEquals(offers.contains(facade.type()), facade.offered(),
+                    facade.qualifiedName() + ": offered disagrees with the offer steps");
         }
         for (Class<?> value : new Class<?>[]{com.botmaker.sdk.api.geometry.Point.class,
                 com.botmaker.sdk.api.vision.MatchResult.class, com.botmaker.sdk.api.vision.ImageTemplate.class,
@@ -141,13 +126,12 @@ class ApiCatalogTest {
     }
 
     @Test
-    @DisplayName("nothing @Hidden reached the palette")
+    @DisplayName("nothing hidden reached the palette")
     void nothingHiddenIsOffered() {
         for (FacadeEntry facade : catalog().facades()) {
             for (MemberEntry member : facade.members()) {
-                Executable resolved = resolve(member.id());
-                assertTrue(resolved == null || !resolved.isAnnotationPresent(Hidden.class),
-                        member.id() + " is @Hidden and was offered anyway");
+                assertFalse(PALETTE.hidden(member.id().declaringClass(), member.id().name()),
+                        member.id() + " is hidden and was offered anyway");
             }
         }
     }

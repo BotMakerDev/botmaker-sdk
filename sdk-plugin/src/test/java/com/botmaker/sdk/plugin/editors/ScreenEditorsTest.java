@@ -3,7 +3,7 @@
 
 package com.botmaker.sdk.plugin.editors;
 
-import com.botmaker.plugin.api.catalog.PaletteCatalog;
+import com.botmaker.sdk.plugin.SdkPlugin;
 import com.botmaker.plugin.api.slot.ValueContext;
 import com.botmaker.plugin.api.value.Expr;
 import com.botmaker.plugin.api.value.Ref;
@@ -52,7 +52,7 @@ class ScreenEditorsTest {
 
     @Test
     void navigate_is_offered_in_the_palette() {
-        assertTrue(PaletteCatalog.of(Navigate.class).facades().stream()
+        assertTrue(new SdkPlugin().catalog().facades().stream()
                 .anyMatch(facade -> facade.type() == Navigate.class && facade.offered()));
     }
 

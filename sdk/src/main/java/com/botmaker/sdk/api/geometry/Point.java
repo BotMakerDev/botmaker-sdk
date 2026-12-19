@@ -15,7 +15,7 @@ package com.botmaker.sdk.api.geometry;
  * there rather than carried through the type: a bot that clicks the centre of a match wants the pixel
  * nearest the centre, and had to round anyway.
  *
- * <p><b>Curated for the palette</b> (see {@code @Palette}): everything is offered — {@code Rect}'s verdict for
+ * <p><b>Curated for the palette</b> (see the SDK plugin's {@code SdkPalette}): everything is offered — {@code Rect}'s verdict for
  * {@code Rect}'s reason, that a geometry type has no rival spellings to choose between, every member answering
  * a different question about the same two numbers. The annotation is still worth carrying: it is what makes
  * "this type was looked at and nothing was hidden" a recorded fact rather than an omission, which is the whole

@@ -3,7 +3,6 @@
 
 package com.botmaker.sdk.api.vision;
 
-import com.botmaker.plugin.api.palette.Fills;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -44,7 +43,7 @@ import java.util.function.Predicate;
  *
  * <p>Immutable and iteration-ordered by the group's declaration order.
  *
- * <p><b>Curated for the palette</b> (see {@code @Palette}): everything a bot asks a frame is offered. The
+ * <p><b>Curated for the palette</b> (see the SDK plugin's {@code SdkPalette}): everything a bot asks a frame is offered. The
  * verdict covers the instance methods as well as {@link #none()}, because this is a value a bot holds — the
  * lambda parameter of {@code ifFindAny}/{@code whileFindAny} — and the questions it answers are asked through
  * that value, not through a static facade submenu.
@@ -60,7 +59,6 @@ public final class Matches {
     }
 
     /** The empty result — nothing in the group was visible. A fresh {@code Matches} the bot holds starts as it. */
-    @Fills(label = "Pictures found")
     public static Matches none() {
         return NONE;
     }

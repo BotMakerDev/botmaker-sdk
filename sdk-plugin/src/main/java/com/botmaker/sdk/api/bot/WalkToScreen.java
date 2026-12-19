@@ -4,7 +4,6 @@
 package com.botmaker.sdk.api.bot;
 
 import com.botmaker.bot.calls.Ending;
-import com.botmaker.plugin.api.palette.Hidden;
 import com.botmaker.plugin.api.run.RunArguments;
 import com.botmaker.sdk.api.console.Debug;
 import com.botmaker.sdk.internal.plan.DoneRecords;
@@ -35,7 +34,6 @@ public final class WalkToScreen {
      * The run's main: {@code args} are the binary names of the bot's value holders, as Studio hands a declared run; the
      * screen is its {@link WalkArgs}. An arg that does not load is said, and nothing is walked.
      */
-    @Hidden("Studio's Walk to screen run")
     public static void main(String[] args) {
         WalkArgs walk;
         try {

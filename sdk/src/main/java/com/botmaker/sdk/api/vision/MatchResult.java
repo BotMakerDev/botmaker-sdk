@@ -13,7 +13,7 @@ import java.util.Random;
  * ready to hand to {@code Mouse}. A not-found result is a real object rather than {@code null}, with
  * {@link #isFound()} false and every point accessor returning {@code null}.
  *
- * <p><b>Curated for the palette</b> (see {@code @Palette}): all thirteen are offered, which is
+ * <p><b>Curated for the palette</b> (see the SDK plugin's {@code SdkPalette}): all thirteen are offered, which is
  * {@link com.botmaker.sdk.api.geometry.Rect}'s verdict for a reason worth restating, because phase 3.10 had
  * skipped this type on the opposite one. It was left uncurated then on the grounds that a result is
  * <em>received</em> rather than called — true of the statement menu, which is the only surface curation

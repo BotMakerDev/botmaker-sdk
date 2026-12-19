@@ -19,6 +19,9 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **The library is plain Java.** `sdk` no longer depends on the plugin contract and carries no palette annotation;
+  what Studio's menus offer, hide, label and fill, and what a run's trace leaves out or marks as read off the screen,
+  is the plugin's `SdkPalette`. The menus offer the same calls as before.
 - **The map's edits of a button, an input and a screen's setup follow what each call means.** Setting a gesture or a
   hold ends a drag, a drag keeps the gesture, and a verdict replaces the one before. A popup, the start screen, a
   panel and a tab clear each other the way the screen's kind does, and *no popup* only takes `.popup()` off. Every

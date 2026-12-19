@@ -3,7 +3,6 @@
 
 package com.botmaker.sdk.api.vision;
 
-import com.botmaker.plugin.api.palette.Palette;
 import com.botmaker.sdk.api.bot.BotSettings;
 import com.botmaker.sdk.api.bot.PopupGuard;
 import com.botmaker.sdk.api.capture.CaptureSource;
@@ -27,7 +26,6 @@ import java.util.List;
  * picture first, act on it, and give the game the bot's patience ({@link BotSettings#patience()}) to move it.
  * Each also has the {@link CaptureSource} form {@link ImageClicker} has; an emulator source swipes.
  */
-@Palette(category = "vision", categoryLabel = "Vision", icon = "👆")
 public final class ImageScroller {
 
     /** How far, in pixels, a picture's centre has to go to have moved, past a match's own jitter. */

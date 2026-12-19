@@ -3,8 +3,6 @@
 
 package com.botmaker.sdk.api.input;
 
-import com.botmaker.plugin.api.palette.Palette;
-import com.botmaker.plugin.api.palette.PaletteDefault;
 import com.botmaker.sdk.api.console.Debug;
 import com.botmaker.sdk.api.capture.CaptureSource;
 import com.botmaker.sdk.api.capture.Source;
@@ -41,14 +39,13 @@ import java.util.function.Consumer;
  * type</em>. Keys therefore reach the game, but the game is brought to the foreground first. There is no
  * mechanism on X11 that is both background and accepted by a game; that trade is the whole choice.
  *
- * <p><b>Curated for the palette</b> (see {@code @Palette}): all sixteen are offered. The shape is exactly the
+ * <p><b>Curated for the palette</b> (see the SDK plugin's {@code SdkPalette}): all sixteen are offered. The shape is exactly the
  * one {@code ImageFinder}'s rule keeps — eight methods, each in the plain form and the {@link CaptureSource}
  * form — with no third variant carrying a value a property already holds, so there is nothing here to trim.
  * {@code hold} (2026-10-11) presses a key for a {@link Duration} and always releases it.
  * {@code sequence} (2026-09-27) presses a {@link KeySequence}: combos with a wait after each.
  * {@code combo} leads with its {@link Combo} shape (2026-09-26); the varargs one is in its submenu.
  */
-@Palette(category = "interaction", categoryLabel = "Interaction", icon = "⌨")
 public class Keyboard {
 
     /**
@@ -114,7 +111,6 @@ public class Keyboard {
      * Press {@code combo}: hold every key in order, wait its {@link Combo#hold() hold}, then release them in
      * reverse — e.g. {@code Keyboard.combo(Combo.of(Key.CTRL, Key.C))} for copy.
      */
-    @PaletteDefault   // ties with combo(Key...) on width; the value is what the editor writes
     public static void combo(Combo combo) {
         combo(Source.current(), combo);
     }

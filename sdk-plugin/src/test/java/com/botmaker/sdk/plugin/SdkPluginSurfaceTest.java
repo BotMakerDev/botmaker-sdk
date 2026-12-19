@@ -3,7 +3,7 @@
 
 package com.botmaker.sdk.plugin;
 
-import com.botmaker.plugin.api.palette.Fills;
+import com.botmaker.plugin.api.palette.PaletteSteps;
 import com.botmaker.plugin.api.slot.SlotEditor;
 import com.botmaker.plugin.api.source.ManagedMethod;
 import com.botmaker.plugin.api.source.ManagedOpenSet;
@@ -138,7 +138,7 @@ class SdkPluginSurfaceTest {
             com.botmaker.sdk.api.bot.BotSettings.InputBackend.class, java.time.ZoneId.class);
 
     /**
-     * The four vision results, each declared by the host off its {@code @Fills} method: what the pill says
+     * The four vision results, each declared by the host off its palette {@code fills} step: what the pill says
      * names the type, never the call, so no label says "last" (it also draws {@code ImageFinder.find(…)}).
      */
     @Test
@@ -148,8 +148,10 @@ class SdkPluginSurfaceTest {
                 Matches.class.getMethod("none"), "Pictures found",
                 com.botmaker.sdk.api.vision.Vision.class.getMethod("lastColorMatch"), "Colour match",
                 com.botmaker.sdk.api.text.Text.class.getMethod("lastMatch"), "Text found");
+        Map<Method, String> declared = new java.util.HashMap<>();
+        for (PaletteSteps.Fill fill : new SdkPalette().palette().fills()) declared.put(fill.call(), fill.label());
+        assertEquals(filled, declared);
         filled.forEach((method, label) -> {
-            assertEquals(label, method.getAnnotation(Fills.class).label(), method::toString);
             assertFalse(label.toLowerCase(java.util.Locale.ROOT).contains("last"), label);
         });
         assertEquals(Set.of(MatchResult.class, Matches.class, ColorMatch.class, TextMatch.class),
@@ -263,13 +265,15 @@ class SdkPluginSurfaceTest {
     }
 
     /**
-     * The palette is discovered from {@code @Palette}, never listed: {@link SdkCatalog} discovers the library's jar and
-     * this one, as the host discovers a plugin's; {@link ApiCatalogTest} checks what it finds.
+     * The palette is {@link SdkPalette}'s steps, offering classes of the library's jar and of this one;
+     * {@link ApiCatalogTest} checks what it builds.
      */
     @Test
-    void the_plugin_discovers_its_palette_in_both_jars() {
-        assertEquals(new SdkCatalog().catalog().facades().stream().map(f -> f.qualifiedName()).toList(),
-                plugin.catalog().facades().stream().map(f -> f.qualifiedName()).toList());
+    void the_plugins_palette_offers_from_both_jars() {
+        List<String> offered = plugin.catalog().facades().stream().filter(f -> f.offered())
+                .map(f -> f.qualifiedName()).toList();
+        assertTrue(offered.contains(com.botmaker.sdk.api.bot.Bot.class.getName()), "the library's Bot: " + offered);
+        assertTrue(offered.contains(com.botmaker.sdk.api.console.Ask.class.getName()), "the plugin's Ask: " + offered);
     }
 
     @Test
@@ -411,7 +415,7 @@ class SdkPluginSurfaceTest {
 
     /**
      * Every SDK type draws itself (6f, 6d, 6e) as a real picker — so `plugin validate`'s pickers check has
-     * nothing to refuse here. The four vision results are the host's pills ({@code @Fills}).
+     * nothing to refuse here. The four vision results are the host's pills ({@link SdkPalette}'s {@code fills}).
      */
     @Test
     void every_sdk_type_draws_itself() {

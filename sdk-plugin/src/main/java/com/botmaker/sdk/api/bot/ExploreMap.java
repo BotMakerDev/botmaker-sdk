@@ -3,7 +3,6 @@
 
 package com.botmaker.sdk.api.bot;
 
-import com.botmaker.plugin.api.palette.Hidden;
 import com.botmaker.plugin.api.run.RunArguments;
 import com.botmaker.sdk.api.console.Debug;
 import com.botmaker.sdk.api.time.Wait;
@@ -37,7 +36,6 @@ public final class ExploreMap {
      * The run's main: {@code args} are the binary names of the bot's value holders, as Studio hands a declared run.
      * An arg that does not load is said, and nothing is walked.
      */
-    @Hidden("Studio's Explore map run")
     public static void main(String[] args) {
         MapCheckBudget budget;
         try {

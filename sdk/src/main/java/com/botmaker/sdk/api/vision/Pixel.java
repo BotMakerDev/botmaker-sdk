@@ -2,7 +2,6 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 
 package com.botmaker.sdk.api.vision;
-import com.botmaker.plugin.api.palette.Palette;
 import com.botmaker.sdk.api.console.Debug;
 
 import com.botmaker.sdk.api.geometry.Point;
@@ -54,7 +53,6 @@ import java.util.function.BooleanSupplier;
  * form. A point is a {@link Point} and a timeout a {@link Duration}; the {@code x, y} and {@code long} spellings,
  * and the shapes that defaulted the {@link Precision}, were deleted on 2026-10-01.
  */
-@Palette(category = "vision", categoryLabel = "Vision", icon = "🎨")
 public class Pixel {
 
     // ---------------------------------------------------------------------

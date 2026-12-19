@@ -7,7 +7,6 @@ import com.botmaker.sdk.api.capture.CaptureSource;
 import com.botmaker.sdk.api.console.Debug;
 import com.botmaker.sdk.api.geometry.Point;
 import com.botmaker.sdk.api.geometry.Rect;
-import com.botmaker.plugin.api.palette.Hidden;
 import com.botmaker.sdk.internal.bot.Watchdog;
 import com.botmaker.sdk.internal.session.BotSession;
 import com.botmaker.session.DesktopSession;
@@ -34,7 +33,7 @@ import java.util.concurrent.ConcurrentHashMap;
  *
  * <p>The underlying native handle is kept opaque; obtain a {@code Window} via the static factories.
  *
- * <p><b>No raw pixels, no native handle.</b> {@link #capture()} is {@code @Hidden}: it is the
+ * <p><b>No raw pixels, no native handle.</b> {@link #capture()} is hidden from the palette: it is the
  * {@link CaptureSource} contract the vision layer calls, and a {@code BufferedImage} is nothing a bot block can
  * name, store or pass on — passing a {@code Window} straight into {@code ImageFinder.find} <em>is</em> how a bot
  * uses it. The native handle has no public method at all, since it is botmaker-shared's
@@ -108,8 +107,6 @@ public class Window implements CaptureSource {
     // --- CaptureSource ---
 
     @Override
-    @Hidden("the CaptureSource half of this type; hidden there and hidden here, since an override "
-            + "carries none of the interface's annotations")
     public BufferedImage capture() {
         return Watchdog.saw(controller().captureWindow(handle));
     }

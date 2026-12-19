@@ -3,7 +3,6 @@
 
 package com.botmaker.sdk.api.text;
 
-import com.botmaker.plugin.api.palette.ReadsScreen;
 import com.botmaker.sdk.api.geometry.Point;
 import com.botmaker.sdk.api.geometry.Rect;
 
@@ -17,7 +16,7 @@ import com.botmaker.sdk.api.geometry.Rect;
  * <p>The bounding box is in <b>absolute screen coordinates</b> (the search's capture-source origin is
  * already applied), so {@link #center()} can be handed straight to {@code Mouse}.
  *
- * <p><b>Curated for the palette</b> (see {@code @Palette}): all six are offered, the verdict {@link MatchResult}
+ * <p><b>Curated for the palette</b> (see the SDK plugin's {@code SdkPalette}): all six are offered, the verdict {@link MatchResult}
  * and {@link ColorMatch} reached and for the same reason — the questions a result type answers are different
  * questions, not competing spellings of one. This is the smallest of the three and the one that most looks like
  * it should have been a record; it is not, because a public record cannot keep the package-private constructor
@@ -54,7 +53,6 @@ public class TextMatch {
     }
 
     /** The recognized text, or {@code null} if not found. */
-    @ReadsScreen
     public String text() {
         return text;
     }

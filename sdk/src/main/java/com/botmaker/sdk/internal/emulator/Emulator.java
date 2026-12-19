@@ -3,7 +3,6 @@
 
 package com.botmaker.sdk.internal.emulator;
 
-import com.botmaker.plugin.api.palette.Hidden;
 import com.botmaker.sdk.api.capture.CaptureSource;
 import com.botmaker.sdk.api.capture.Source;
 import com.botmaker.sdk.api.console.Debug;
@@ -62,8 +61,6 @@ public final class Emulator implements CaptureSource {
     // --- CaptureSource: makes the emulator a first-class vision target ---
 
     @Override
-    @Hidden("the CaptureSource half of this type; hidden there and hidden here, since an override "
-            + "carries none of the interface's annotations")
     public BufferedImage capture() {
         BufferedImage frame = grab();
         boolean black = black(frame);

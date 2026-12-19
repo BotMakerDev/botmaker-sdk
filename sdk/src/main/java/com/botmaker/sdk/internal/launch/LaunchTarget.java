@@ -3,7 +3,6 @@
 
 package com.botmaker.sdk.internal.launch;
 
-import com.botmaker.plugin.api.palette.Hidden;
 import com.botmaker.sdk.api.console.Debug;
 import com.botmaker.sdk.api.capture.CaptureSource;
 import com.botmaker.sdk.api.capture.Source;
@@ -40,7 +39,7 @@ import com.botmaker.shared.launch.Launcher;
  * switchable hierarchy a bot's generated code names, and the one running-detection layer shared cannot see —
  * the ambient {@link Source#current() capture source}'s own window.
  *
- * <p><b>Curated for the palette</b> (see {@code @Palette}): five of eight, and they are the five a bot actually
+ * <p><b>Curated for the palette</b> (see the SDK plugin's {@code SdkPalette}): five of eight, and they are the five a bot actually
  * does to a target — {@link #start()}, {@link #startIfNotRunning()}, {@link #restart()}, {@link #isRunning()}
  * and {@link #spec()}, the last being how a target names itself in a log or a comparison.
  *
@@ -56,8 +55,6 @@ import com.botmaker.shared.launch.Launcher;
 public sealed interface LaunchTarget {
 
     /** The parsed spec this target wraps — the value {@code shared.launch} operates on. */
-    @Hidden("names a botmaker-shared type, which an api signature must never put in a bot's hands; "
-            + "spec() is the same answer as a String")
     LaunchSpec launchSpec();
 
     /** Brings the target up (launches the game/app). Best-effort — logs rather than throwing on failure. */
@@ -104,7 +101,6 @@ public sealed interface LaunchTarget {
      * launch identity ({@code AppId=570}, an Epic/Heroic {@code AppName}, an executable's file name).
      * {@code null} when the variant has no such token and answers {@link #isRunning()} another way.
      */
-    @Hidden("what isRunning() matches on internally; a bot asks isRunning(), not what it looked for")
     default String runningToken() {
         return launchSpec().runningToken();
     }

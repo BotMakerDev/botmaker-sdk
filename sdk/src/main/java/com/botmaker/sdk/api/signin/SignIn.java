@@ -3,7 +3,6 @@
 
 package com.botmaker.sdk.api.signin;
 
-import com.botmaker.plugin.api.palette.Palette;
 import com.botmaker.sdk.internal.signin.SignInClient;
 
 import java.util.Optional;
@@ -16,7 +15,6 @@ import java.util.Optional;
  *
  * <p>A run the host did not start as a sign-in has no {@link #request()}.
  */
-@Palette(category = "signin", categoryLabel = "Sign-in", icon = "🔑")
 public final class SignIn {
 
     private SignIn() {}

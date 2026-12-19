@@ -60,9 +60,9 @@ import com.botmaker.sdk.plugin.types.SettingsTypes;
  *
  * <h2>The palette</h2>
  *
- * <p>Nothing here lists it: {@link SdkCatalog} scans the library's jar and this one for {@code @Palette}, and every
- * {@code com.botmaker.sdk.api} class carrying one is catalogued. What an older pin may be offered is that catalog <b>intersected with the
- * bot's own resolved jar</b>, which the host computes from bytecode.
+ * <p>{@link SdkPalette} states it as steps: the classes offered, and what menus and the run's trace say of their
+ * members; the library carries no mark of it. What an older pin may be offered is that catalog <b>intersected with
+ * the bot's own resolved jar</b>, which the host computes from bytecode.
  *
  * <h2>Where this class may live, and where it may not</h2>
  *
@@ -97,7 +97,7 @@ public final class SdkPlugin extends DeclaredPlugin {
                 .types(SdkTypes.class, RunTypes.class, ScreenTypes.class, PlanTypes.class, CaptureTypes.class,
                         SettingsTypes.class, HostTypes.class)
                 .editors(SdkEditors.class)
-                .catalog(SdkCatalog.class)
+                .palette(SdkPalette.class)
                 .values(SdkValues.class, SdkHostValues.class)
                 .toolbar(SdkToolbarItems.class)
                 .runOverlay(SdkRunOverlay.class)

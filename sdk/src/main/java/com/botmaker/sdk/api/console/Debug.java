@@ -32,7 +32,7 @@ import com.botmaker.sdk.internal.trace.TraceSources;
  * delegates to: the host decides where a line goes and whether it is kept (spec
  * {@code docs/superpowers/specs/2026-11-03-run-reports-design.md} §7).
  *
- * <p><b>Curated for the palette</b> (see {@code @Palette}): six of the seven are offered. The one hidden is
+ * <p><b>Curated for the palette</b> (see the SDK plugin's {@code SdkPalette}): six of the seven are offered. The one hidden is
  * {@link #set(boolean)}, and it is the third instance of a shape this sweep keeps finding — a method whose
  * {@code boolean} argument selects between two behaviours that <em>already have their own names</em>. It is
  * {@code Mouse.scroll(int)} again with a flag instead of a sign: {@link #enable()} and {@link #disable()} say

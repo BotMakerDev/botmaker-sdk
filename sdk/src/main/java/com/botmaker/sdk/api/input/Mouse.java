@@ -3,8 +3,6 @@
 
 package com.botmaker.sdk.api.input;
 
-import com.botmaker.plugin.api.palette.Hidden;
-import com.botmaker.plugin.api.palette.Palette;
 import com.botmaker.sdk.api.capture.CaptureSource;
 import com.botmaker.sdk.api.geometry.Point;
 import com.botmaker.sdk.internal.bot.Watchdog;
@@ -23,7 +21,7 @@ import java.time.Duration;
 /**
  * Real pointer input — clicks, moves, drags and the wheel.
  *
- * <p><b>Curated for the palette</b> (see {@code @Palette}): all but one are offered, {@code hold} (2026-10-11)
+ * <p><b>Curated for the palette</b> (see the SDK plugin's {@code SdkPalette}): all but one are offered, {@code hold} (2026-10-11)
  * included. There is no named spot to click (gone 2026-10-15): a bot clicks pictures, never places. The one hidden is
  * {@link #scroll(int)}, and the reason was already written down before this sweep existed — its own javadoc ends
  * <em>"Prefer the clearer {@link #scrollUp(int)} / {@link #scrollDown(int)}"</em>. Until now the menu offered all
@@ -37,7 +35,6 @@ import java.time.Duration;
  * {@code durationMs} has no property home, unlike {@code ImageClicker}'s {@code delayMs}, so both drag shapes
  * stay.
  */
-@Palette(category = "interaction", categoryLabel = "Interaction", icon = "🖱")
 public class Mouse {
 
     /**
@@ -271,8 +268,6 @@ public class Mouse {
      * Scroll the wheel by {@code notches}. Positive scrolls up / away from you, negative scrolls
      * down / toward you. Prefer the clearer {@link #scrollUp(int)} / {@link #scrollDown(int)}.
      */
-    @Hidden("a signed notches is the ambiguity scrollUp/scrollDown remove; this method's own javadoc "
-            + "already prefers them, and the menu offering all three as equals contradicted it")
     public static void scroll(int notches) {
         Watchdog.acted();
         controller().scroll(notches);

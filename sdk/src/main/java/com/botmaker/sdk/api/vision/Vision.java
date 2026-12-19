@@ -3,8 +3,6 @@
 
 package com.botmaker.sdk.api.vision;
 
-import com.botmaker.plugin.api.palette.Fills;
-import com.botmaker.plugin.api.palette.Palette;
 import com.botmaker.sdk.api.capture.CaptureSource;
 
 import java.util.ArrayList;
@@ -40,12 +38,11 @@ import java.util.List;
  * noun for a class that is really <em>what the last search saw</em>, and the call site is what a bot author
  * reads: {@code VisionContext.getLastMatch().getCenter()} against {@code Vision.lastMatch().center()}.
  *
- * <p><b>Curated for the palette</b> (see {@code @Palette}): everything is offered. There is no ×4 artefact to
+ * <p><b>Curated for the palette</b> (see the SDK plugin's {@code SdkPalette}): everything is offered. There is no ×4 artefact to
  * trim here — the methods are two parallel families (image, colour) plus {@link #inFrame()}, and each one asks
  * a different question rather than the same question a different way. The text family moved to
  * {@code Text.lastMatch()} with OCR's own package on 2026-10-01.
  */
-@Palette(category = "vision", categoryLabel = "Vision", icon = "👁")
 public final class Vision {
 
     private static final ThreadLocal<MatchResult> lastMatch = new ThreadLocal<>();
@@ -62,7 +59,6 @@ public final class Vision {
      *
      * @return the last match result, never null
      */
-    @Fills(label = "Picture match")
     public static MatchResult lastMatch() {
         MatchResult result = lastMatch.get();
         return result != null ? result : MatchResult.notFound();
@@ -256,7 +252,6 @@ public final class Vision {
      *
      * @return the last colour match, never null
      */
-    @Fills(label = "Colour match")
     public static ColorMatch lastColorMatch() {
         ColorMatch result = lastColorMatch.get();
         return result != null ? result : ColorMatch.notFound();

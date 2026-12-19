@@ -3,7 +3,6 @@
 
 package com.botmaker.sdk.api.input;
 
-import com.botmaker.plugin.api.palette.Hidden;
 
 
 /**
@@ -18,7 +17,7 @@ import com.botmaker.plugin.api.palette.Hidden;
  * <p>The numbers are X11's button numbering, which the Linux backends pass through untouched; Windows
  * translates them (the side buttons become {@code MOUSEEVENTF_XDOWN} plus an {@code XBUTTON} selector).
  *
- * <p><b>Curated for the palette</b> (see {@code @Palette}): <b>no methods offered</b>, {@link Key}'s verdict for
+ * <p><b>Curated for the palette</b> (see the SDK plugin's {@code SdkPalette}): <b>no methods offered</b>, {@link Key}'s verdict for
  * {@link Key}'s reason. {@link #code()} is X11's button numbering, which is precisely the "where it sits"
  * answer the paragraph above says this enum exists to replace with a "what it does" one. The constants are
  * untouched and are the entire surface a bot wants.
@@ -37,7 +36,6 @@ public enum MouseButton {
     }
 
     /** Native button number (1=left, 2=middle, 3=right, 8=back, 9=forward) understood by the controllers. */
-    @Hidden("the native button number is the detail this enum exists to name; a bot picks a constant")
     public int code() {
         return code;
     }

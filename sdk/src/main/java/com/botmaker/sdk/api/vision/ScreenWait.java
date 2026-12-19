@@ -3,7 +3,6 @@
 
 package com.botmaker.sdk.api.vision;
 
-import com.botmaker.plugin.api.palette.Palette;
 import com.botmaker.sdk.api.bot.PopupGuard;
 import com.botmaker.sdk.api.capture.CaptureSource;
 import com.botmaker.sdk.api.capture.Source;
@@ -23,10 +22,9 @@ import java.time.Duration;
  * a new screen always does. Each polls every 100ms, checks for popups on each poll as the other waits do, and on
  * a timeout saves the frame it last saw, named in the trace.
  *
- * <p><b>Curated for the palette</b> (see {@code @Palette}): all four are offered, each wait on the current
+ * <p><b>Curated for the palette</b> (see the SDK plugin's {@code SdkPalette}): all four are offered, each wait on the current
  * source and on a named one.
  */
-@Palette(category = "vision", categoryLabel = "Vision", icon = "🖥")
 public final class ScreenWait {
 
     private static final long POLL_MS = 100;

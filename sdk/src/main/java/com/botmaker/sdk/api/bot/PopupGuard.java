@@ -3,7 +3,6 @@
 
 package com.botmaker.sdk.api.bot;
 
-import com.botmaker.plugin.api.palette.Hidden;
 import com.botmaker.sdk.api.console.Debug;
 import com.botmaker.sdk.internal.bot.BotStuckException;
 import com.botmaker.sdk.internal.screens.RunReach;
@@ -101,7 +100,6 @@ public final class PopupGuard {
      * buttons; never a key) and warns that an unmapped popup covered the screen it was last seen on. Nothing while the
      * guard is off or already running on this thread, or while the map tells no screen yet.
      */
-    @Hidden("called by the waits when they time out; a bot never calls it")
     public static void uncover() {
         if (!enabled || Boolean.TRUE.equals(running.get()) || Thread.currentThread().isInterrupted()) return;
         ScreenWalk walk = walk(ScreenMaps.installed());

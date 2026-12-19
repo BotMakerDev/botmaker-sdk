@@ -3,7 +3,6 @@
 
 package com.botmaker.sdk.api.random;
 
-import com.botmaker.plugin.api.palette.Palette;
 
 import java.time.Duration;
 import java.util.concurrent.ThreadLocalRandom;
@@ -22,7 +21,6 @@ import java.util.concurrent.ThreadLocalRandom;
  * on {@link ThreadLocalRandom}, so two bot threads never contend for one generator. A random pause is
  * {@code Wait.between(min, max)}, which already logs the length it rolled; it has no second spelling here.
  */
-@Palette(category = "util", categoryLabel = "Utilities", icon = "🎲")
 public final class Chance {
 
     private Chance() {}

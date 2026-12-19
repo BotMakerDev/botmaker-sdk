@@ -3,8 +3,6 @@
 
 package com.botmaker.sdk.api.time;
 
-import com.botmaker.plugin.api.palette.Palette;
-import com.botmaker.plugin.api.palette.PaletteDefault;
 import com.botmaker.sdk.api.console.Debug;
 
 import java.time.Duration;
@@ -32,7 +30,7 @@ import java.util.concurrent.ThreadLocalRandom;
  * <p>{@link #milliseconds(int)} / {@link #seconds(double)} remain as literal shorthands — they are what a
  * one-off fixed pause reads best as, and the SDK itself uses them for its own fixed poll intervals.
  *
- * <p><b>Curated for the palette</b> (see {@code @Palette}): five of the six are offered, the paragraph above
+ * <p><b>Curated for the palette</b> (see the SDK plugin's {@code SdkPalette}): five of the six are offered, the paragraph above
  * having already decided four of them. The one hidden is {@link #seconds(int)}, which is not a second
  * operation but a second spelling — {@code seconds(5)} and {@code seconds(5.0)} sleep the same 5000ms, and
  * the class javadoc's own list of the shorthands names {@code milliseconds(int)} and {@code seconds(double)}
@@ -47,7 +45,6 @@ import java.util.concurrent.ThreadLocalRandom;
  * records that this is precisely why the Wait block inserts the {@code Duration} form. A JDK type with a
  * picker is fillable; an SDK type without one would not be.
  */
-@Palette(category = "interaction", categoryLabel = "Interaction", icon = "⏱")
 public class Wait {
 
     /**
@@ -110,7 +107,6 @@ public class Wait {
      *
      * @param seconds Time to wait (can be fractional, e.g., 0.5)
      */
-    @PaletteDefault  // ties with seconds(int) on width; the fractional spelling accepts whole seconds too
     public static void seconds(double seconds) {
         milliseconds((int) (seconds * 1000));
     }

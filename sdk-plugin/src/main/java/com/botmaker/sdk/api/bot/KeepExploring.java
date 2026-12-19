@@ -3,7 +3,6 @@
 
 package com.botmaker.sdk.api.bot;
 
-import com.botmaker.plugin.api.palette.Hidden;
 import com.botmaker.sdk.internal.explore.ExploreBudget;
 import com.botmaker.sdk.internal.explore.ResumeFile;
 
@@ -23,7 +22,6 @@ public final class KeepExploring {
      * The run's main: {@code args} are the binary names of the bot's value holders, as Studio hands a declared run.
      * The bot's classes are loaded as the run's first generation, so a resume can load the next one beside them.
      */
-    @Hidden("Studio's Keep exploring run")
     public static void main(String[] args) {
         // A goal given goes toward it, with its crew; else a Discover's arguments a restart through this entry keeps
         // on for the next.

@@ -3,7 +3,6 @@
 
 package com.botmaker.sdk.api.vision;
 
-import com.botmaker.plugin.api.palette.Hidden;
 import com.botmaker.sdk.api.geometry.Rect;
 import com.botmaker.sdk.api.geometry.Size;
 import com.botmaker.sdk.internal.vision.BotScreen;
@@ -29,7 +28,7 @@ import java.util.Set;
  * match must be is {@code BotSettings}' confidence, not the template's: the per-template threshold was never
  * read by a matcher nor set by the picture picker, and was deleted on 2026-10-01.
  *
- * <p><b>Curated for the palette</b> (see {@code @Palette}): the members that describe the template are offered
+ * <p><b>Curated for the palette</b> (see the SDK plugin's {@code SdkPalette}): the members that describe the template are offered
  * ({@link #id()}, {@link #filePath()}, {@link #width()}, {@link #height()}). {@link #unload()} and
  * {@link #close()} are hidden as the pair they are: they are memory management for a {@code Mat} the bot
  * cannot see, on a handle whose loading is lazy precisely so nobody has to think about it. A bot that offers
@@ -69,7 +68,6 @@ public class ImageTemplate implements AutoCloseable {
      * A picture held in memory, matched as one read from a file would be: the assistant checks a cut before it is
      * saved without writing it to disk. {@code name} stands for the file's path and is its {@link #id()}.
      */
-    @Hidden("the assistant's check of a picture it has not saved yet; a bot names its pictures by file")
     public static ImageTemplate of(String name, BufferedImage image) {
         return new ImageTemplate(name, null, null, Objects.requireNonNull(image, "image"));
     }
@@ -272,8 +270,6 @@ public class ImageTemplate implements AutoCloseable {
      * Releases the underlying image memory. Safe to call repeatedly; the Mat is reloaded on the
      * next {@link #getMat()}.
      */
-    @Hidden("memory management the runtime does on its own; a bot that unloads a template mid-run "
-            + "pays a reload on the next find and gains nothing")
     public synchronized void unload() {
         releaseFrames();
         if (mat != null) {
@@ -283,7 +279,6 @@ public class ImageTemplate implements AutoCloseable {
     }
 
     @Override
-    @Hidden("the AutoCloseable half of unload(), and hidden for the same reason")
     public void close() {
         unload();
     }

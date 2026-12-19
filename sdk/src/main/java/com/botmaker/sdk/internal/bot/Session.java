@@ -40,7 +40,7 @@ import com.botmaker.sdk.internal.session.SessionBootstrap;
  * <p>On Windows the place off the desktop is a game VM ({@code BotSettings.Where.VM}), and {@link #enable()} keeps
  * the bot there only when its settings name one; a private display isn't there, and the bot runs on the desktop.
  *
- * <p><b>Curated for the palette</b> (see {@code @Palette}): four of the eight are offered, and the split here
+ * <p><b>Curated for the palette</b> (see the SDK plugin's {@code SdkPalette}): four of the eight are offered, and the split here
  * is unusually clean because this class already says which half is which in its own javadoc. The vocabulary —
  * {@link #isEnabled()}, {@link #enable()}, {@link #disable()}, {@link #useBackend(String)} — is offered.
  * {@link #set(boolean)} is not: it is {@code Debug.set(boolean)} exactly, a flag whose two values already have

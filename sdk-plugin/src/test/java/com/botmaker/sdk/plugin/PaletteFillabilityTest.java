@@ -36,7 +36,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * block either threw on its first run or did nothing: {@code Text}'s {@code OcrOptions} overloads did both
  * until the SDK declared {@code OcrOptions} (2026-09-29), and {@code Time}'s {@code ZoneId} ones until they
  * read a {@code null} as the default zone (and were deleted, 2026-09-30). Hiding one overload is impossible
- * ({@code @Hidden} hides a name), so such a member must take the {@code null}, and is listed below with why.
+ * ({@code SdkPalette}'s {@code hidden} step hides a name), so such a member must take the {@code null}, and is listed below with why.
  */
 class PaletteFillabilityTest {
 
@@ -47,7 +47,7 @@ class PaletteFillabilityTest {
     private static final Set<String> NULL_MEANS_DEFAULT = Set.of();
 
     /**
-     * Offered members whose parameter the host fills itself: an entry point's ({@code @EntryPoint}) run of
+     * Offered members whose parameter the host fills itself: an entry point's (an {@code entryPoint} step) run of
      * classes is the bot's classes holding managed values, which only the host knows ({@code Sdk.class}).
      */
     private static final Set<String> FILLED_BY_THE_HOST = Set.of("Bot#run(Class[])");
@@ -103,17 +103,17 @@ class PaletteFillabilityTest {
         return type.isInterface() && type.isAnnotationPresent(FunctionalInterface.class); // a lambda body
     }
 
-    /** The classes the host declares off the SDK's {@code @Fills} methods, found as the host finds them. */
+    /** The classes the host declares off the SDK palette's {@code fills} steps, found as the host finds them. */
     private static Set<Class<?>> filled() {
         FilledTypes.Found found = FilledTypes.of(new SdkPlugin());
         assertTrue(found.problems().isEmpty(), String.join("; ", found.problems()));
         Set<Class<?>> filled = new HashSet<>();
         for (FilledTypes.Filled one : found.filled()) filled.add(one.type());
-        assertFalse(filled.isEmpty(), "the host finds none of the library's @Fills methods");
+        assertFalse(filled.isEmpty(), "the host finds none of the palette's fills steps");
         return filled;
     }
 
     private static PaletteCatalog catalog() {
-        return new SdkCatalog().catalog();
+        return new SdkPlugin().catalog();
     }
 }

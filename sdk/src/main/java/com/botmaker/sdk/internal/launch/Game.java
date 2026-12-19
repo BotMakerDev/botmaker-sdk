@@ -3,7 +3,6 @@
 
 package com.botmaker.sdk.internal.launch;
 
-import com.botmaker.plugin.api.palette.PaletteDefault;
 import com.botmaker.sdk.api.bot.BotSettings;
 import com.botmaker.sdk.api.console.Debug;
 import com.botmaker.sdk.api.capture.CaptureSource;
@@ -330,7 +329,6 @@ public class Game {
      * {@code waitForLaunch}: a dropped block starts at the editor's {@code Duration}, where a {@code long} would
      * start at 0 ms and give up at once.
      */
-    @PaletteDefault
     public static boolean waitForLaunch(CaptureSource source, Duration timeout) {
         return waitForLaunch(source, timeout.toMillis());
     }
@@ -342,7 +340,6 @@ public class Game {
     }
 
     /** Waits up to {@code timeout} for the default capture source. The palette's lead, as for waitForLaunch. */
-    @PaletteDefault
     public static boolean waitForDefaultSource(Duration timeout) {
         return waitForDefaultSource(timeout.toMillis());
     }

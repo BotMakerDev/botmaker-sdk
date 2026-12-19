@@ -3,9 +3,6 @@
 
 package com.botmaker.sdk.api.screens;
 
-import com.botmaker.plugin.api.palette.Hidden;
-import com.botmaker.plugin.api.palette.Palette;
-import com.botmaker.plugin.api.palette.ReadsScreen;
 import com.botmaker.sdk.api.console.Debug;
 import com.botmaker.sdk.api.text.Words;
 import com.botmaker.sdk.internal.bot.BotStuckException;
@@ -48,7 +45,6 @@ import java.util.stream.Collectors;
  * <p>A block's screen is picked from the map ({@code ScreenEditors}); one dropped and not picked yet is {@code null},
  * which every method here reads as no screen.
  */
-@Palette(category = "interaction", categoryLabel = "Interaction", icon = "🗺")
 public final class Navigate {
 
     private Navigate() {}
@@ -161,7 +157,6 @@ public final class Navigate {
      *
      * @throws BotStuckException as {@link #to} does, when the walk to its screen gets stuck
      */
-    @Hidden("no block can pick an action yet: written in Java")
     public static Pressed press(Do action) {
         ScreenGraph map = ScreenMaps.installed();
         Optional<BotConstants.InputName> name = map.nameOf(action);
@@ -299,8 +294,6 @@ public final class Navigate {
      * its area, or the number its digits spell. Nothing is walked to: empty when the game does not show its screen, a
      * panel of it covers it ({@link Setup#panelOf}), or nothing is read there.
      */
-    @Hidden("no block can pick a readout yet: Studio reads Screens.HOME.gold as an input; written in Java")
-    @ReadsScreen
     public static Optional<String> read(Readout readout) {
         ScreenGraph map = ScreenMaps.installed();
         Optional<BotConstants.InputName> name = map.nameOf(readout);
@@ -318,8 +311,6 @@ public final class Navigate {
      * {@link #read} would read nothing; a readout of no shape gives its one reading, a {@code String}. What it gives is
      * the user's own: the bot handles it, the map never keeps it.
      */
-    @Hidden("as read: no block can pick a readout yet")
-    @ReadsScreen
     public static <T> List<T> reads(Readout readout, Class<T> shape) {
         ScreenGraph map = ScreenMaps.installed();
         Optional<BotConstants.InputName> name = map.nameOf(readout);
@@ -337,8 +328,6 @@ public final class Navigate {
      * {@code 350/500} 350, the count before the most (2026-11-09); empty as for {@link #read}, or when it shows no
      * digit.
      */
-    @Hidden("as read: no block can pick a readout yet")
-    @ReadsScreen
     public static OptionalLong number(Readout readout) {
         return read(readout).map(DigitReader::shown).orElse(OptionalLong.empty());
     }
