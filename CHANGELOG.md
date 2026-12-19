@@ -19,6 +19,14 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **The SDK is two artifacts: a library and its plugin.** `com.github.BotMakerDev.botmaker-sdk:sdk` is what a bot
+  runs on, and it names no Studio type except the palette annotations. `com.github.BotMakerDev.botmaker-sdk:sdk-plugin`
+  is what Studio shows. Its former coordinate, `com.github.BotMakerDev:botmaker-sdk`, is in its pom, so Studio's
+  upgrade moves a bot over to the new coordinate. Packages keep their names, so a bot's imports do not change. The run
+  entries of exploring (`Discover`, `KeepExploring`, `ExploreEntry`, `ExploreMap`, `SetupWalk`, `WalkToScreen`), all of
+  `internal.explore`, `@SdkValue` and the deprecated `console.Ask` are in the plugin. The plugin's palette is the
+  library's `@Palette` classes and its own.
+
 - **The run reaches its host through the SDK's own seam** (the first step of splitting the SDK into a library and a
   plugin). A run's lines, card, locks and questions go through `internal.host.RunHost`, which the plugin fills with
   the contract's channel, locks and `Ask`. Nothing changes in a bot. A run that nobody hosts still writes on the

@@ -1,0 +1,307 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <!--
+      THE PARENT (2026-11-26), as every plugin's. It gives the contract's and the toolkit's versions
+      (botmaker.studioapi.version, botmaker.plugintoolkit.version), JavaFX's, Java 25, UTF-8, compiler 3.11.0 with
+      -parameters, flatten 1.4.1 keeping <properties> and <repositories>, the sources jar, and CHANGELOG.md and icon.png
+      copied into the jar (from the repository's root here: see plugin-files below). Its version is a pin like the
+      others below (doc 43).
+    -->
+    <parent>
+        <groupId>com.github.BotMakerDev</groupId>
+        <artifactId>botmaker-plugin-parent</artifactId>
+        <version>0.9.2-SNAPSHOT</version>
+        <relativePath>../../botmaker-plugin-parent/pom.xml</relativePath>
+    </parent>
+
+    <!-- Plugin #1 (SDK split, 2026-12-19): what Studio shows to make a bot, over the library `sdk`. This pom's
+         groupId:artifactId is the plugin's identity, JitPack's coordinate for this module. -->
+    <groupId>com.github.BotMakerDev.botmaker-sdk</groupId>
+    <artifactId>sdk-plugin</artifactId>
+    <!-- Real: -SNAPSHOT on main, the release version on a tag; only the release moves it (umbrella
+         docs/refactor/43-real-versions.md). One version for both modules and the aggregator. -->
+    <version>1.14.1-SNAPSHOT</version>
+    <licenses>
+        <license>
+            <name>PolyForm-Noncommercial-1.0.0</name>
+            <url>https://polyformproject.org/licenses/noncommercial/1.0.0</url>
+        </license>
+    </licenses>
+
+    <!-- What Studio shows for this plugin: a plugin's name is its pom's <name> (2026-10-27). -->
+    <name>BotMaker SDK</name>
+    <!-- Said here, or the published pom would carry the parent's. -->
+    <description>Plugin #1: what Studio shows to make a BotMaker bot, over the SDK's library.</description>
+
+    <properties>
+        <!-- The plugin class this jar is: the host reads it off the pom Maven copies into the jar, and this
+             pom's groupId:artifactId is the plugin's identity. Literal, and kept by the parent's flatten. -->
+        <botmaker.plugin>com.botmaker.sdk.plugin.SdkPlugin</botmaker.plugin>
+        <!-- The coordinate this plugin had before the split: Studio's upgrade moves a bot naming it here
+             (plugin-host's LoadedPlugin.formerly, plan 2026-12-19-sdk-split.md phase 1). -->
+        <botmaker.plugin.formerly>com.github.BotMakerDev:botmaker-sdk</botmaker.plugin.formerly>
+        <maven.build.timestamp.format>yyyy-MM-dd'T'HH:mm:ss'Z'</maven.build.timestamp.format>
+        <!-- botmaker-plugin-basics version: PLUGIN #2, which owns the JDK value types and their editors.
+             An ordinary <dependencies> entry, so the published pom must carry a resolvable version (the parent's
+             flatten writes it), and cutting plugin-basics therefore forces an SDK release. -->
+        <botmaker.pluginbasics.version>0.14.1-SNAPSHOT</botmaker.pluginbasics.version>
+        <!-- botmaker-plugin-host version: ClasspathGrammar, which a running bot builds the value grammar with for
+             its during-a-run parameters (Params.set, 2026-11-04). plugin-host's botmaker-java is `optional`, so it
+             is declared below. -->
+        <botmaker.pluginhost.version>0.16.2-SNAPSHOT</botmaker.pluginhost.version>
+        <!-- botmaker-java version: the value grammar itself, and JDT with it. -->
+        <botmaker.java.version>0.6.2-SNAPSHOT</botmaker.java.version>
+        <surefire.excludedGroups>slow</surefire.excludedGroups>
+    </properties>
+
+    <repositories>
+        <repository>
+            <id>jitpack.io</id>
+            <url>https://jitpack.io</url>
+        </repository>
+    </repositories>
+
+    <dependencies>
+        <!-- The library this plugin shows. -->
+        <dependency>
+            <groupId>com.github.BotMakerDev.botmaker-sdk</groupId>
+            <artifactId>sdk</artifactId>
+            <version>${project.version}</version>
+        </dependency>
+
+        <!-- The value grammar and JDT, in every bot (the user's call, 2026-11-04, about 10 MB): any run keeps what
+             it learned, in Studio, `botmaker plugin run` or plain `java`. -->
+        <dependency>
+            <groupId>com.github.BotMakerDev</groupId>
+            <artifactId>botmaker-plugin-host</artifactId>
+            <version>${botmaker.pluginhost.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>com.github.BotMakerDev</groupId>
+            <artifactId>botmaker-java</artifactId>
+            <version>${botmaker.java.version}</version>
+        </dependency>
+
+        <!-- The Studio plugin contract, at `compile`: a bot's own code carries @Param and @SdkValue's
+             @ManagedMarker, so it needs the contract jar to compile. PluginLoader is parent-first for
+             com.botmaker.plugin.api.**, so a plugin still links the host's copy. Nothing may declare the contract
+             directly beside this SDK in a bot's pom (nearest-wins would pin a version this jar was not built
+             against). -->
+        <dependency>
+            <groupId>com.github.BotMakerDev</groupId>
+            <artifactId>botmaker-studio-api</artifactId>
+        </dependency>
+
+        <!-- The plugin toolkit, at plain `compile` and never `optional`: PluginLoader is child-first for it,
+             so a plugin brings its own, and `optional` (not transitive) would leave SdkPlugin unloadable in a
+             project that adds the SDK. It has no dependencies, so a bot pays only its own jar. -->
+        <dependency>
+            <groupId>com.github.BotMakerDev</groupId>
+            <artifactId>botmaker-plugin-toolkit</artifactId>
+        </dependency>
+
+        <!-- Plugin #2 (the JDK value types and their editors), at `compile`: an ordinary plugin-to-plugin
+             dependency, so a project with the SDK can edit a String or a Duration. No SDK code names it since
+             2026-09-28 (the @Managed runtime is the contract's); in a bot it is one inert jar. Nothing may
+             declare it directly beside this SDK in a bot's pom (nearest-wins). -->
+        <dependency>
+            <groupId>com.github.BotMakerDev</groupId>
+            <artifactId>botmaker-plugin-basics</artifactId>
+            <version>${botmaker.pluginbasics.version}</version>
+        </dependency>
+
+        <!-- JavaFX and ZXing are `optional`: only Studio's side links them, and a headless bot must resolve
+             none of them. javafx.* is parent-first, so the host supplies it. The two JavaFX artifacts move
+             together (javafx.version, the parent's). `compile` is said because the parent manages
+             javafx-controls as `provided`, which this pom has never published. -->
+        <dependency>
+            <groupId>org.openjfx</groupId>
+            <artifactId>javafx-controls</artifactId>
+            <scope>compile</scope>
+            <optional>true</optional>
+        </dependency>
+        <dependency>
+            <groupId>org.openjfx</groupId>
+            <artifactId>javafx-graphics</artifactId>
+            <version>${javafx.version}</version>
+            <optional>true</optional>
+        </dependency>
+
+        <!-- ZXing core: the connect-a-phone window's QR codes, drawn straight into a JavaFX WritableImage. -->
+        <dependency>
+            <groupId>com.google.zxing</groupId>
+            <artifactId>core</artifactId>
+            <version>3.5.3</version>
+            <optional>true</optional>
+        </dependency>
+
+        <!-- Markdown read as a tree, not by line: the bot's GAME.md, edited a section at a time by the assistant
+             (its source spans). Studio draws the same file with the same version. -->
+        <dependency>
+            <groupId>org.commonmark</groupId>
+            <artifactId>commonmark</artifactId>
+            <version>0.21.0</version>
+        </dependency>
+
+        <!-- ELK's layered layout: 🗺 Screens lays the map out by it (plugin.map.ElkLayout). At `compile`, so every
+             bot carries it with EMF and Guava, about 8.4 MB: the user's call (2026-10-22), over the toolkit's own
+             layout. The toolkit itself stays without it. -->
+        <dependency>
+            <groupId>org.eclipse.elk</groupId>
+            <artifactId>org.eclipse.elk.alg.layered</artifactId>
+            <version>0.12.0</version>
+        </dependency>
+        <!-- The map's other layout modes (plugin.map.LayoutMode): a tree, a hub, the stress layout (shipped in the
+             force artifact), and disco, which packs the parts of a map no way joins. -->
+        <dependency>
+            <groupId>org.eclipse.elk</groupId>
+            <artifactId>org.eclipse.elk.alg.mrtree</artifactId>
+            <version>0.12.0</version>
+        </dependency>
+        <dependency>
+            <groupId>org.eclipse.elk</groupId>
+            <artifactId>org.eclipse.elk.alg.radial</artifactId>
+            <version>0.12.0</version>
+        </dependency>
+        <dependency>
+            <groupId>org.eclipse.elk</groupId>
+            <artifactId>org.eclipse.elk.alg.force</artifactId>
+            <version>0.12.0</version>
+        </dependency>
+        <dependency>
+            <groupId>org.eclipse.elk</groupId>
+            <artifactId>org.eclipse.elk.alg.disco</artifactId>
+            <version>0.12.0</version>
+        </dependency>
+        <!-- Xbase's runtime library, which ELK's classes call and its poms leave out (its OSGi manifest asks for the
+             bundle instead): without it ELK's options fail to load. -->
+        <dependency>
+            <groupId>org.eclipse.xtext</groupId>
+            <artifactId>org.eclipse.xtext.xbase.lib</artifactId>
+            <version>2.44.0</version>
+        </dependency>
+        <!-- Guava pinned: ELK's graph asks for the range [15.0,), which Maven resolves to whatever is newest the day a
+             build runs, and offline to whichever ~/.m2 happens to hold. -->
+        <dependency>
+            <groupId>com.google.guava</groupId>
+            <artifactId>guava</artifactId>
+            <version>33.7.2-jre</version>
+        </dependency>
+
+        <!-- Test Dependencies -->
+        <!-- The library's test fixtures (MapFixtures, the tree/ dumps), shared with the plugin's tests. -->
+        <dependency>
+            <groupId>com.github.BotMakerDev.botmaker-sdk</groupId>
+            <artifactId>sdk</artifactId>
+            <version>${project.version}</version>
+            <type>test-jar</type>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter-api</artifactId>
+            <version>5.10.2</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.junit.jupiter</groupId>
+            <artifactId>junit-jupiter-engine</artifactId>
+            <version>5.10.2</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.junit.platform</groupId>
+            <artifactId>junit-platform-launcher</artifactId>
+            <version>1.10.2</version>
+            <scope>test</scope>
+        </dependency>
+
+        <!-- ClassGraph, test only: ApiCatalogTest and PaletteFillabilityTest scan the compiled classes. Same
+             version as Studio, which scans a resolved SDK jar the same way. -->
+        <dependency>
+            <groupId>io.github.classgraph</groupId>
+            <artifactId>classgraph</artifactId>
+            <version>4.8.179</version>
+            <scope>test</scope>
+        </dependency>
+
+        <!-- TestFX on Monocle's headless platform, test only: a window's bar laid out and read with no display
+             (ScreenMapBarTest). The versions Studio's pom pins, Monocle 21.0.2 included. -->
+        <dependency>
+            <groupId>org.testfx</groupId>
+            <artifactId>testfx-core</artifactId>
+            <version>4.0.18</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.testfx</groupId>
+            <artifactId>testfx-junit5</artifactId>
+            <version>4.0.18</version>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.testfx</groupId>
+            <artifactId>openjfx-monocle</artifactId>
+            <version>21.0.2</version>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <plugins>
+            <!-- No annotation processor: the catalog is built at load time by reflection over the library's
+                 @Palette classes (SdkPlugin, PaletteCatalog.of). -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <configuration>
+                    <proc>none</proc>
+                </configuration>
+            </plugin>
+
+            <!-- The parent's plugin-files, pointed at the repository's root: the changelog and the icon are the
+                 repository's, one level above this module. -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-antrun-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>plugin-files</id>
+                        <configuration>
+                            <target>
+                                <copy file="${project.basedir}/../CHANGELOG.md"
+                                      tofile="${project.build.outputDirectory}/META-INF/botmaker/changelog.md"
+                                      failonerror="true" overwrite="true"/>
+                                <copy file="${project.basedir}/../icon.png"
+                                      tofile="${project.build.outputDirectory}/META-INF/botmaker/icon.png"
+                                      failonerror="true" overwrite="true"/>
+                            </target>
+                        </configuration>
+                    </execution>
+                </executions>
+            </plugin>
+
+            <!-- Jar Plugin: the manifest's Implementation-* and Build-Time, as the library's. -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-jar-plugin</artifactId>
+                <version>3.3.0</version>
+                <configuration>
+                    <archive>
+                        <manifest>
+                            <addDefaultImplementationEntries>true</addDefaultImplementationEntries>
+                        </manifest>
+                        <manifestEntries>
+                            <Build-Time>${maven.build.timestamp}</Build-Time>
+                        </manifestEntries>
+                    </archive>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+
+</project>

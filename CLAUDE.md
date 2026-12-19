@@ -2,13 +2,24 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-The **BotMaker SDK** is the runtime library that user bots compile against, **and plugin #1** (`SdkPlugin`).
-The sibling **botmaker-studio** app (`../botmaker-studio`) loads it as a plugin off an open project's
-classpath and never depends on it. The SDK depends on **botmaker-shared** (`../botmaker-shared`,
-cross-platform native window plumbing), **botmaker-session**, the contract (`botmaker-studio-api`, at
-`compile` so a bot has `@Param` and `@SdkValue`'s `@ManagedMarker`), **botmaker-plugin-basics**,
-**botmaker-plugin-host** and **botmaker-java**, which brings JDT (a call's values are spelled as Java through the value
-grammar, in the bot's own JVM, by plugin-host's `RunSpeller`, bot-api's `ValueSpeller`) and, for its plugin half only, **botmaker-plugin-toolkit**.
+The **BotMaker SDK** is two Maven modules (2026-12-19, plan `../docs/superpowers/plans/2026-12-19-sdk-split.md`), under
+the aggregator `pom.xml`:
+
+- **`sdk`**, the runtime library that user bots compile against (`com.github.BotMakerDev.botmaker-sdk:sdk`): `api` and
+  the runtime of `internal`. It depends on **botmaker-shared**, **botmaker-session**, **botmaker-bot-api**, and the
+  contract (`botmaker-studio-api`) at `provided` for its palette annotations only (`LibraryLayerTest`). It reaches its
+  host through `internal.host.RunHost`.
+- **`sdk-plugin`**, **plugin #1** (`SdkPlugin`, `com.github.BotMakerDev.botmaker-sdk:sdk-plugin`, formerly
+  `com.github.BotMakerDev:botmaker-sdk`): `plugin`, and the classes that only it uses under their old `api` and
+  `internal` names (the exploring run entries, `internal.explore`, `@SdkValue`, `console.Ask`). It depends on the
+  library, the contract at `compile` (a bot has `@Param` and `@SdkValue`'s `@ManagedMarker`), **botmaker-plugin-basics**,
+  **botmaker-plugin-host** and **botmaker-java**, which brings JDT (a call's values are spelled as Java through the
+  value grammar, in the bot's own JVM, by plugin-host's `RunSpeller`, bot-api's `ValueSpeller`), and
+  **botmaker-plugin-toolkit**. Its palette is `SdkCatalog`: the library's `@Palette` classes and its own. Its tests
+  use the library's test jar (`MapFixtures`, `tree/`); `samplebot` and `SampleBotCompileTest` are here.
+
+The sibling **botmaker-studio** app (`../botmaker-studio`) loads the plugin off an open project's classpath and never
+depends on it.
 
 This file states what is true now. How it got here — the generated sources, `activities.json`, `Wire`,
 `capture.json`, the seeds, the codecs, and every dated section this file carried until 2026-09-28 — is in
@@ -47,28 +58,31 @@ A finished change writes `CHANGELOG.md` under `## [Unreleased]`. There is no roa
 ## Commands
 
 ```bash
-mvn compile        # Build
+mvn compile        # Build both modules
 mvn test           # Run tests (JUnit Jupiter)
-mvn install        # Install to ~/.m2 at the coordinate a bot resolves (see Local dev)
+mvn -pl sdk test   # The library's alone
+mvn install        # Install to ~/.m2 at the coordinates a bot resolves (see Local dev)
 ```
 
-There are no `main`-method entry points. The module is a library: everything under `src/main` is
-reachable from a generated bot, and everything that verifies it is JUnit under `src/test`. A new diagnostic
-goes in `src/test` with the JUnit the rest of the module uses.
+There are no `main`-method entry points a bot calls. Everything under `sdk/src/main` is reachable from a generated
+bot, and everything that verifies it is JUnit under `sdk/src/test`; the plugin's under `sdk-plugin/`. A new
+diagnostic goes in `src/test` of its module, with the JUnit the rest uses.
 
 ## Publishing
 
 The SDK is consumed by **bot projects** (not by Studio), via JitPack as
-`com.github.BotMakerDev:botmaker-sdk:<tag>`. JitPack builds each git tag on demand and serves it under that
-coordinate; a tag's pom carries its release version and `main` a `-SNAPSHOT` (umbrella doc 43). **The maintainer
+`com.github.BotMakerDev.botmaker-sdk:sdk-plugin:<tag>` (which brings `…:sdk`). JitPack builds each git tag on demand
+and serves each module under that coordinate, the groupId both module poms write; a tag's pom carries its release version and `main` a `-SNAPSHOT` (umbrella doc 43). **The maintainer
 owns the SDK → JitPack publish — don't push or publish the SDK yourself;** releases are cut from the
 umbrella with `sluice`. The whole `CHANGELOG.md` is copied into the jar as
 `META-INF/botmaker/changelog.md` and `icon.png` as `META-INF/botmaker/icon.png`, where Studio reads every
-plugin's (`botmaker-plugin-parent`, which this pom names, copies them).
+plugin's (`botmaker-plugin-parent`, which both module poms name, copies them; `sdk-plugin` points its
+`plugin-files` at the repository's root, and `sdk` turns it off).
 
 ### Local dev (test SDK changes without pushing a tag)
 
-A bot pins `com.github.BotMakerDev:botmaker-sdk:<version>`, and `~/.m2` is checked before JitPack. Install
+A bot pins `com.github.BotMakerDev.botmaker-sdk:sdk-plugin:<version>` (one still naming the former
+`com.github.BotMakerDev:botmaker-sdk` is moved by Studio's upgrade), and `~/.m2` is checked before JitPack. Install
 the SDK and what it builds on at their `main` `-SNAPSHOT` from the umbrella root:
 
 ```bash
