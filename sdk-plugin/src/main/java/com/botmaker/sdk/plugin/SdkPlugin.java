@@ -116,7 +116,8 @@ public final class SdkPlugin extends DeclaredPlugin {
                 .statusViews(SdkStatusViews.class)
                 .reopen(SdkWindows.class)
                 .pools(SdkPools.class)
-                .starts(SdkStarts.class));
+                .starts(SdkStarts.class)
+                .showcase(SdkShowcase.class));
     }
 
     /** Whether the window-doubt picker listens to this project's runs: in a process with a screen only. */

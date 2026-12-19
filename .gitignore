@@ -17,6 +17,9 @@ images
 *.png
 # The plugin's icon, copied into the jar as META-INF/botmaker/icon.png.
 !/icon.png
+# The showcase's pictures (SdkShowcase), copied into the plugin's showcase bot.
+!/sdk-plugin/src/main/resources/showcase/images/
+!/sdk-plugin/src/main/resources/showcase/images/*.png
 # ── Gradle (legacy, no longer used) ───────────────────────
 .gradle/
 build/

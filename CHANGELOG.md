@@ -19,6 +19,9 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **The SDK's showcase** (`SdkShowcase`): the plugin window's *Looks like* tab draws the SDK's types in a bot holding
+  three pictures (`CAMP`, `CLAIM`, `BACK`, from `showcase/images/` of the plugin jar), a screen map of one start screen
+  `HOME` with a button on each, and `Button.of(Pictures.CAMP)` in a `Button` slot.
 - **The library is plain Java.** `sdk` no longer depends on the plugin contract and carries no palette annotation;
   what Studio's menus offer, hide, label and fill, and what a run's trace leaves out or marks as read off the screen,
   is the plugin's `SdkPalette`. The menus offer the same calls as before.
