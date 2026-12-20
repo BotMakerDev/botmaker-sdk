@@ -19,6 +19,10 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **The plugin's glue covers more of the library** (2026-12-20): Studio's *Fix the easy ones* wrote 119 of the gaps
+  the plugin engine found, `Ref` constants in the new `plugin/LibraryRefs` and shapes in `CaptureTypes`, `HostTypes`,
+  `ScreenTypes` and `SettingsTypes`; what is the author's call (palette choices, shapes with no accessor per part) is
+  left.
 - **The SDK's showcase** (`SdkShowcase`): the plugin window's *Looks like* tab draws the SDK's types in a bot holding
   three pictures (`CAMP`, `CLAIM`, `BACK`, from `showcase/images/` of the plugin jar), a screen map of one start screen
   `HOME` with a button on each, and `Button.of(Pictures.CAMP)` in a `Button` slot.

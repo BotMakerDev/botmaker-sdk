@@ -40,7 +40,7 @@ public final class HostTypes implements TypeHolder {
     public List<ComponentType<?>> components() {
         return List.of(SETTINGS, SETTING, GAMES, GAME, ACCOUNTS, ACCOUNT, LABELS, LABEL, KNOWN, KNOWN_PLAIN,
                 KNOWN_ALIASED, KNOWN_LINKED, KNOWN_ENTRY, SECRETS, SECRET, DONE, DONE_ROW, WINDOWS, WINDOW, GOOGLE_READS, GOOGLE_READ,
-                WORLDS, WORLD, REFERENCE_PC);
+                WORLDS, WORLD, REFERENCE_PC, HOST_WINDOWS_NONE, HOST_GOOGLE_READS_NONE, HOST_REFERENCE_PC_NONE, HOST_REFERENCE_PC_OF, HOST_DONE_NONE);
     }
 
     /** This PC's settings for every reference device ({@code SdkRunValues.REFERENCE_PC}), which the Emulators window writes. */
@@ -136,4 +136,19 @@ public final class HostTypes implements TypeHolder {
     /** An entry kept from every run's deal. */
     public static final DeclaredCall<HostKnown.Entry> KNOWN_ENTRY = ComponentType.part(HostKnown.Entry.class)
             .writtenAsRecord();
+
+    public static final DeclaredCall<HostWindows> HOST_WINDOWS_NONE = ComponentType.part(HostWindows.class)
+            .writtenAs(HostWindows::none);
+
+    public static final DeclaredCall<HostGoogleReads> HOST_GOOGLE_READS_NONE = ComponentType.part(HostGoogleReads.class)
+            .writtenAs(HostGoogleReads::none);
+
+    public static final DeclaredCall<HostReferencePc> HOST_REFERENCE_PC_NONE = ComponentType.part(HostReferencePc.class)
+            .writtenAs(HostReferencePc::none);
+
+    public static final DeclaredCall<HostReferencePc> HOST_REFERENCE_PC_OF = ComponentType.part(HostReferencePc.class)
+            .writtenAs(HostReferencePc::of);
+
+    public static final DeclaredCall<HostDone> HOST_DONE_NONE = ComponentType.part(HostDone.class)
+            .writtenAs(HostDone::none);
 }

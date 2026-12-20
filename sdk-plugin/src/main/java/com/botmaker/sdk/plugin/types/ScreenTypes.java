@@ -103,7 +103,7 @@ public final class ScreenTypes implements TypeHolder {
                 AT_MOST_SHAPE, IS_SHAPE, IS_TRUE_SHAPE, IS_SET_SHAPE, IS_UNSET_SHAPE, SAME_AS_SHAPE, HAS_SHAPE,
                 CONDITION_OF_SHAPE, CONDITION_ALL_SHAPE, CONDITION_ANY_SHAPE,
                 CONDITION_XOR_SHAPE, CONDITION_NOT_SHAPE, SIGNED_IN_SHAPE, FIELD_FILLED_SHAPE, FIELD_VALID_SHAPE,
-                FIELD_HOLDS_SHAPE, FIELD_LACKS_SHAPE, FIELD_AT_LEAST_SHAPE, FIELD_IN_RANGE_SHAPE);
+                FIELD_HOLDS_SHAPE, FIELD_LACKS_SHAPE, FIELD_AT_LEAST_SHAPE, FIELD_IN_RANGE_SHAPE, BUTTON_OF, PICK_FIRST, PLACE_ABOVE, PLACE_BELOW, PLACE_LEFT_OF, PLACE_NEAREST, PLACE_RIGHT_OF, SHADES_NONE, TEXT_FIELD_OF);
     }
 
     /**
@@ -573,6 +573,32 @@ public final class ScreenTypes implements TypeHolder {
     }
 
     private static final Pattern METHOD = Pattern.compile("[A-Za-z_$][\\w$]*(\\.[A-Za-z_$][\\w$]*)*::[A-Za-z_$][\\w$]*");
+
+    public static final DeclaredCall<Button> BUTTON_OF = ComponentType.part(Button.class)
+            .writtenAs((Ref.Of1<Finder, Button>) Button::of);
+
+    public static final DeclaredCall<Pick> PICK_FIRST = ComponentType.part(Pick.class)
+            .writtenAs((Ref.Of0<Pick>) Pick::first);
+
+    public static final DeclaredCall<Place> PLACE_ABOVE = ComponentType.part(Place.class)
+            .writtenAs((Ref.Of1<Caption, Place>) Place::above);
+
+    public static final DeclaredCall<Place> PLACE_BELOW = ComponentType.part(Place.class)
+            .writtenAs((Ref.Of1<Caption, Place>) Place::below);
+
+    public static final DeclaredCall<Place> PLACE_LEFT_OF = ComponentType.part(Place.class)
+            .writtenAs((Ref.Of1<Caption, Place>) Place::leftOf);
+
+    public static final DeclaredCall<Place> PLACE_NEAREST = ComponentType.part(Place.class)
+            .writtenAs((Ref.Of1<Caption, Place>) Place::nearest);
+
+    public static final DeclaredCall<Place> PLACE_RIGHT_OF = ComponentType.part(Place.class)
+            .writtenAs((Ref.Of1<Caption, Place>) Place::rightOf);
+
+    public static final DeclaredCall<Shades> SHADES_NONE = ComponentType.part(Shades.class).writtenAs(Shades::none);
+
+    public static final DeclaredCall<TextField> TEXT_FIELD_OF = ComponentType.part(TextField.class)
+            .writtenAs((Ref.Of1<Finder, TextField>) TextField::of);
 
     /**
      * Whether {@code name} is a method reference, {@code Firestone::eventOn}: what a condition or a tested parameter

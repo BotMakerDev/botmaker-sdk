@@ -20,6 +20,18 @@ import com.botmaker.sdk.internal.capture.NamedWindow;
 import com.botmaker.sdk.internal.capture.RegionSource;
 
 import java.util.List;
+import com.botmaker.sdk.internal.host.RunCard;
+import com.botmaker.sdk.internal.host.RunHost;
+import com.botmaker.sdk.internal.launch.LaunchTarget;
+import com.botmaker.sdk.internal.screens.MapLaws;
+import com.botmaker.sdk.internal.screens.MapForm;
+import com.botmaker.sdk.internal.screens.ScreenGraph;
+import java.util.Map;
+import com.botmaker.sdk.internal.screens.MapScreen;
+import com.botmaker.sdk.internal.screens.MapGroup;
+import com.botmaker.sdk.api.screens.Screen;
+import com.botmaker.sdk.api.screens.Group;
+import com.botmaker.sdk.internal.web.WebSource;
 
 
 /**
@@ -47,7 +59,7 @@ public final class CaptureTypes implements TypeHolder {
 
     @Override
     public List<ComponentType<?>> components() {
-        return List.of(CURRENT, AUTOMATIC, DESKTOP, MONITOR, WINDOW, EMULATOR, REGION, REGION_CHAIN);
+        return List.of(CURRENT, AUTOMATIC, DESKTOP, MONITOR, WINDOW, EMULATOR, REGION, REGION_CHAIN, RUN_CARD_OF, RUN_HOST_CONSOLE, RUN_HOST_FOUND, LAUNCH_TARGET_PARSE, MAP_LAWS_OF, SCREEN_GRAPH_OF, SCREEN_GRAPH_OF_2, SCREEN_GRAPH_OF_SCREENS, SCREEN_GRAPH_OF_SCREENS_2, WEB_SOURCE_OVER, OPTIONS_DEFAULTS);
     }
 
     /** {@code CaptureSource.automatic()}: where the game's launch target says its pixels are (2026-11-25). */
@@ -105,4 +117,36 @@ public final class CaptureTypes implements TypeHolder {
     public static final DeclaredCall<RegionSource> REGION_CHAIN = ComponentType.part(RegionSource.class)
             .writtenAsMember(Ref.member(CaptureSource.class, "region", Rect.class),
                     RegionSource::parent, RegionSource::sub);
+
+    public static final DeclaredCall<RunCard> RUN_CARD_OF = ComponentType.part(RunCard.class).writtenAs(RunCard::of);
+
+    public static final DeclaredCall<RunHost> RUN_HOST_CONSOLE = ComponentType.part(RunHost.class)
+            .writtenAs(RunHost::console);
+
+    public static final DeclaredCall<RunHost> RUN_HOST_FOUND = ComponentType.part(RunHost.class)
+            .writtenAs(RunHost::found);
+
+    public static final DeclaredCall<LaunchTarget> LAUNCH_TARGET_PARSE = ComponentType.part(LaunchTarget.class)
+            .writtenAs(LaunchTarget::parse);
+
+    public static final DeclaredCall<MapLaws> MAP_LAWS_OF = ComponentType.part(MapLaws.class)
+            .writtenAs((Ref.Of1<MapForm<Object, Object>, MapLaws<Object, Object>>) MapLaws::of);
+
+    public static final DeclaredCall<ScreenGraph> SCREEN_GRAPH_OF = ComponentType.part(ScreenGraph.class)
+            .writtenAs((Ref.Of1<Map<String, MapScreen>, ScreenGraph>) ScreenGraph::of);
+
+    public static final DeclaredCall<ScreenGraph> SCREEN_GRAPH_OF_2 = ComponentType.part(ScreenGraph.class)
+            .writtenAs((Ref.Of2<Map<String, MapScreen>, Map<String, MapGroup>, ScreenGraph>) ScreenGraph::of);
+
+    public static final DeclaredCall<ScreenGraph> SCREEN_GRAPH_OF_SCREENS = ComponentType.part(ScreenGraph.class)
+            .writtenAs((Ref.Of1<Map<String, Screen>, ScreenGraph>) ScreenGraph::ofScreens);
+
+    public static final DeclaredCall<ScreenGraph> SCREEN_GRAPH_OF_SCREENS_2 = ComponentType.part(ScreenGraph.class)
+            .writtenAs((Ref.Of2<Map<String, Screen>, Map<String, Group>, ScreenGraph>) ScreenGraph::ofScreens);
+
+    public static final DeclaredCall<WebSource> WEB_SOURCE_OVER = ComponentType.part(WebSource.class)
+            .writtenAs(WebSource::over);
+
+    public static final DeclaredCall<WebSource.Options> OPTIONS_DEFAULTS = ComponentType.part(WebSource.Options.class)
+            .writtenAs(WebSource.Options::defaults);
 }

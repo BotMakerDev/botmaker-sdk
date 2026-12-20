@@ -37,7 +37,7 @@ public final class SettingsTypes implements TypeHolder {
 
     @Override
     public List<ComponentType<?>> components() {
-        return List.of(SETTINGS);
+        return List.of(SETTINGS, BOT_SETTINGS_CURRENT);
     }
 
     /**
@@ -46,4 +46,6 @@ public final class SettingsTypes implements TypeHolder {
      */
     public static final DeclaredCall<BotSettings> SETTINGS = ComponentType.part(BotSettings.class)
             .writtenAs(BotSettings::defaults);
+    public static final DeclaredCall<BotSettings> BOT_SETTINGS_CURRENT = ComponentType.part(BotSettings.class)
+            .writtenAs(BotSettings::current);
 }
