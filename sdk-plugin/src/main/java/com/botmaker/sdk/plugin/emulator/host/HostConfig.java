@@ -10,7 +10,7 @@ import com.botmaker.plugin.api.source.ManagedMethod;
 import com.botmaker.sdk.api.capture.Place;
 import com.botmaker.sdk.internal.config.GoogleReads;
 import com.botmaker.sdk.internal.config.HostGoogleReads;
-import com.botmaker.sdk.internal.config.PlaceKeys;
+import com.botmaker.sdk.internal.place.PlaceKeys;
 import com.botmaker.sdk.internal.emulator.HostReferencePc;
 import com.botmaker.sdk.plugin.values.SdkRunValues;
 import com.botmaker.shared.emulator.GoogleAccount;

@@ -7,7 +7,7 @@ import com.botmaker.plugin.api.StudioServices;
 import com.botmaker.plugin.toolkit.ManagedHandle;
 import com.botmaker.sdk.api.bot.GameVersion;
 import com.botmaker.sdk.api.console.Debug;
-import com.botmaker.sdk.internal.bot.SdkValues;
+import com.botmaker.sdk.internal.values.SdkValues;
 import com.botmaker.sdk.internal.emulator.GameVersions;
 import com.botmaker.sdk.plugin.params.LaunchTargets;
 import com.botmaker.sdk.plugin.exprs.ValueExprs;

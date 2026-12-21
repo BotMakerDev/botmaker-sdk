@@ -16,7 +16,7 @@ import com.botmaker.sdk.api.screens.Condition;
 import com.botmaker.sdk.api.screens.Do;
 import com.botmaker.sdk.api.screens.Input;
 import com.botmaker.sdk.api.screens.Readout;
-import com.botmaker.sdk.internal.bot.SdkValues;
+import com.botmaker.sdk.internal.values.SdkValues;
 import com.botmaker.sdk.internal.bot.BotConstants;
 import com.botmaker.sdk.internal.params.ParamCheck;
 import com.botmaker.sdk.internal.screens.InputAt;

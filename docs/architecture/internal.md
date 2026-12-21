@@ -16,8 +16,8 @@ launch, the emulator transport, OpenCV matching) lives in **shared**, where Stud
   both before bumping anything in that stack.
 - `internal/plan` (the plan run: `RunGame`, `PlanRun`, `Planner`), `internal/bot`, `internal/capture` (the `CaptureSource` implementations, `RegionSource`,
   `CurrentSource`, `WindowBacked`, `StillSource` for one image already taken), `internal/session`,
-  `internal/vision` (`TemplateNames`, the `img:` prefix; `Images` cuts and resizes a frame, `ColorText` reads and
-  writes `#RRGGBB`), `internal/trace`, `internal/sound`, `internal/input` (`Hands`: the assistant's click, key and scroll
+  `internal/vision` (`TemplateNames`, the `img:` prefix; `Images` cuts and resizes a frame; the plugin's
+  `plugin/assist/ColorText` reads and writes `#RRGGBB`), `internal/trace`, `internal/sound`, `internal/input` (`Hands`: the assistant's click, key and scroll
   outside a run, on a private display, an emulator or this desktop).
 - `internal/trace` — `Trace` (collapsed runs, located lines) and `TraceSources`: **a debug line never writes its
   own `[Name]`**. `Debug.log("…")` is printed and traced under the calling top-level class's simple name, and

@@ -24,7 +24,7 @@ import com.botmaker.sdk.internal.screens.MapForm.PartForm;
 import com.botmaker.sdk.internal.screens.MapForm.ScreenForm;
 import com.botmaker.sdk.internal.screens.MapForm.WayForm;
 import com.botmaker.sdk.internal.screens.MapLaws;
-import com.botmaker.sdk.internal.screens.MarkerSets;
+import com.botmaker.sdk.internal.mapcheck.MarkerSets;
 import com.botmaker.sdk.internal.screens.Markers;
 import com.botmaker.sdk.internal.screens.PartKey;
 import com.botmaker.sdk.internal.screens.PartTraits;

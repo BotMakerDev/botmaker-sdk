@@ -8,7 +8,7 @@ import com.botmaker.plugin.api.source.ManagedParam;
 import com.botmaker.sdk.api.capture.CaptureSource;
 import com.botmaker.sdk.api.capture.Place;
 import com.botmaker.sdk.api.geometry.Rect;
-import com.botmaker.sdk.internal.bot.SdkValues;
+import com.botmaker.sdk.internal.values.SdkValues;
 import com.botmaker.sdk.internal.capture.AutoCapture;
 import com.botmaker.sdk.internal.capture.AutoPicks;
 import com.botmaker.sdk.plugin.values.SdkRunValues;

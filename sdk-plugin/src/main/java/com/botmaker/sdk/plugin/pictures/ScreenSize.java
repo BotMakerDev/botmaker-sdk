@@ -17,7 +17,7 @@ import com.botmaker.sdk.api.text.DigitSet;
 import com.botmaker.sdk.api.vision.ImageTemplate;
 import com.botmaker.sdk.api.bot.ReferenceVersion;
 import com.botmaker.sdk.api.bot.Renderer;
-import com.botmaker.sdk.internal.bot.SdkValues;
+import com.botmaker.sdk.internal.values.SdkValues;
 import com.botmaker.sdk.internal.emulator.BotReference;
 import com.botmaker.sdk.internal.emulator.DeviceLook;
 import com.botmaker.sdk.plugin.params.LaunchTargets;

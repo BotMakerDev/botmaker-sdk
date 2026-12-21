@@ -14,7 +14,7 @@ import com.botmaker.plugin.toolkit.ManagedHandle;
 import com.botmaker.sdk.api.bot.Run;
 import com.botmaker.sdk.api.screens.Reached;
 import com.botmaker.sdk.api.screens.Setup;
-import com.botmaker.sdk.internal.bot.SdkValues;
+import com.botmaker.sdk.internal.values.SdkValues;
 import com.botmaker.sdk.internal.explore.Journal;
 import com.botmaker.sdk.plugin.pictures.MapRules;
 import com.botmaker.sdk.plugin.pictures.MapShape;

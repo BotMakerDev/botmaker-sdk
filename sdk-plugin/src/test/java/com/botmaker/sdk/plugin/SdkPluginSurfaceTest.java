@@ -17,7 +17,7 @@ import com.botmaker.plugin.api.value.Ref;
 import com.botmaker.plugin.toolkit.testing.PluginTests;
 import com.botmaker.plugin.toolkit.testing.TestContexts;
 import com.botmaker.sdk.api.bot.Run;
-import com.botmaker.sdk.api.bot.SdkValue;
+import com.botmaker.sdk.api.values.SdkValue;
 import com.botmaker.sdk.api.capture.CaptureSource;
 import com.botmaker.sdk.api.geometry.Point;
 import com.botmaker.sdk.api.geometry.Rect;
@@ -37,10 +37,10 @@ import com.botmaker.sdk.api.vision.ImageTemplateGroup;
 import com.botmaker.sdk.api.vision.MatchResult;
 import com.botmaker.sdk.api.vision.Matches;
 import com.botmaker.sdk.api.vision.Precision;
-import com.botmaker.sdk.internal.bot.SdkValues;
+import com.botmaker.sdk.internal.values.SdkValues;
 import com.botmaker.sdk.internal.launch.Game;
 import com.botmaker.sdk.plugin.editors.SdkEditors;
-import com.botmaker.sdk.internal.plan.SdkRunValue;
+import com.botmaker.sdk.internal.values.SdkRunValue;
 import com.botmaker.sdk.plugin.emulator.host.SdkHostValue;
 import com.botmaker.sdk.plugin.emulator.host.SdkHostValues;
 import com.botmaker.sdk.plugin.overlay.SdkOverlay;
@@ -273,7 +273,7 @@ class SdkPluginSurfaceTest {
         List<String> offered = plugin.catalog().facades().stream().filter(f -> f.offered())
                 .map(f -> f.qualifiedName()).toList();
         assertTrue(offered.contains(com.botmaker.sdk.api.bot.Bot.class.getName()), "the library's Bot: " + offered);
-        assertTrue(offered.contains(com.botmaker.sdk.api.console.Ask.class.getName()), "the plugin's Ask: " + offered);
+        assertTrue(offered.contains(com.botmaker.sdk.api.ask.Ask.class.getName()), "the plugin's Ask: " + offered);
     }
 
     @Test

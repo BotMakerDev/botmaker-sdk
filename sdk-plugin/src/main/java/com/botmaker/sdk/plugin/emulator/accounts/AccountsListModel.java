@@ -6,7 +6,7 @@ package com.botmaker.sdk.plugin.emulator.accounts;
 import com.botmaker.sdk.api.capture.Place;
 import com.botmaker.bot.secrets.Secret;
 import com.botmaker.sdk.api.signin.Account;
-import com.botmaker.sdk.internal.config.PlaceKeys;
+import com.botmaker.sdk.internal.place.PlaceKeys;
 import com.botmaker.sdk.plugin.emulator.AccountPool;
 import com.botmaker.sdk.plugin.emulator.host.HostBook;
 import com.botmaker.sdk.plugin.emulator.window.Look;

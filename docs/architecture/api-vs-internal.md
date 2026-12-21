@@ -32,12 +32,13 @@
 - **`com.botmaker.sdk.api.*` is what a bot writes, in packages named by what a bot does** (2026-10-01):
   `api.bot`, `api.screens`, `api.plan`, `api.capture`, `api.input` (`Mouse`, `MouseButton`, `Keyboard`, `Key`, `Combo`,
   `KeySequence`), `api.time` (`Wait`, `Time`), `api.vision`, `api.text` (OCR), `api.geometry` (`Point`,
-  `Rect`, `Size`), `api.sound`, `api.random` (`Chance`), `api.console` (`Debug`, `Ask`) —
-  `PluginLayersTest` holds the list.
+  `Rect`, `Size`), `api.sound`, `api.random` (`Chance`), `api.console` (`Debug`).
+  The plugin module's are `api.ask` (`Ask`), `api.values` (`SdkValue`) and `api.explore` (the exploring runs):
+  **no package has classes in both modules**, or a host refuses the library (`PluginLayersTest`, 2026-12-21).
   **The `api` root holds no classes**. Plumbing the plugin half needs and a bot never names is public in
   `internal`: `internal.launch` (`Game`, `Target`, `LaunchTarget`), `internal.emulator`, `internal.bot`
   (`Session`, `Watchdog`, `BotStuckException`), `internal.capture.Window`.
-  **One exception (2026-11-04, the user's call): `api.bot.SdkValue.Holder`.** A bot never names it, but the
+  **One exception (2026-11-04, the user's call): `api.values.SdkValue.Holder`.** A bot never names it, but the
   contract checks at compile time that a value's holder is a constant of the enum its marker's `Id` names
   (`enum Id implements ManagedId<Holder>`), so it sits beside `Id`. The `ManagedId` it names is a contract type
   in an `api` signature; it counts as the annotation exception.

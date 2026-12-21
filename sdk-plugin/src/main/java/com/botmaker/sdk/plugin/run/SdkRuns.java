@@ -5,16 +5,16 @@ package com.botmaker.sdk.plugin.run;
 
 import com.botmaker.plugin.api.RunEntryHolder;
 import com.botmaker.plugin.api.run.RunEntry;
-import com.botmaker.sdk.api.bot.Discover;
-import com.botmaker.sdk.api.bot.ExploreMap;
-import com.botmaker.sdk.api.bot.KeepExploring;
-import com.botmaker.sdk.api.bot.SetupWalk;
-import com.botmaker.sdk.api.bot.WalkToScreen;
+import com.botmaker.sdk.api.explore.Discover;
+import com.botmaker.sdk.api.explore.ExploreMap;
+import com.botmaker.sdk.api.explore.KeepExploring;
+import com.botmaker.sdk.api.explore.SetupWalk;
+import com.botmaker.sdk.api.explore.WalkToScreen;
 import com.botmaker.sdk.internal.explore.DiscoverArgs;
 import com.botmaker.sdk.internal.explore.ExploreBudget;
-import com.botmaker.sdk.internal.plan.SetupArgs;
-import com.botmaker.sdk.internal.screens.MapCheckBudget;
-import com.botmaker.sdk.internal.screens.WalkArgs;
+import com.botmaker.sdk.internal.args.SetupArgs;
+import com.botmaker.sdk.internal.mapcheck.MapCheckBudget;
+import com.botmaker.sdk.internal.args.WalkArgs;
 
 import java.util.List;
 import java.util.Optional;

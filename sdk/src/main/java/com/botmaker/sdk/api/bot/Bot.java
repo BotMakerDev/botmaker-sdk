@@ -233,6 +233,23 @@ public class Bot {
         }
     }
 
+    /**
+     * Brings the game up as a run's first start does: what BotMaker's own runs in a {@link #trial} (exploring, a
+     * walk) call, which have no {@link #run} around them. A bot's {@code run} does it itself.
+     */
+    public static void startGame() {
+        launchConfiguredTarget(StartMode.COLD);
+    }
+
+    /**
+     * Restarts the game as a run's recovery does, {@link #startGame}'s counterpart: the {@code inARow}-th restart in a
+     * row, which waits longer each time.
+     */
+    public static void restartGame(int inARow) {
+        Wait.time(backOff(inARow));
+        launchConfiguredTarget(StartMode.RESTART);
+    }
+
     /** Why the supervisor invokes the start-up step: the first launch, or a recovery after a crash. */
     enum StartMode {
         /** First launch, before the loop: bring the game up only if it isn't already running. */

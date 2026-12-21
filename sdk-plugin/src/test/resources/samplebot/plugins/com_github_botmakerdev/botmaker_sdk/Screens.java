@@ -6,7 +6,7 @@ import samplebot.calls.Bots;
 import samplebot.params.bot.Choices;
 import samplebot.params.bot.Progress;
 
-import com.botmaker.sdk.api.bot.SdkValue;
+import com.botmaker.sdk.api.values.SdkValue;
 import com.botmaker.sdk.api.plan.Need;
 import com.botmaker.sdk.api.plan.Reset;
 import com.botmaker.sdk.api.screens.Area;

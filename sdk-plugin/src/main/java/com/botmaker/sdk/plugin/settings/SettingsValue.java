@@ -6,8 +6,8 @@ package com.botmaker.sdk.plugin.settings;
 import com.botmaker.plugin.api.StudioServices;
 import com.botmaker.plugin.api.source.ManagedMethod;
 import com.botmaker.sdk.api.bot.BotSettings;
-import com.botmaker.sdk.internal.bot.SdkValues;
-import com.botmaker.sdk.internal.bot.SettingParams;
+import com.botmaker.sdk.internal.values.SdkValues;
+import com.botmaker.sdk.internal.values.SettingParams;
 import com.botmaker.sdk.plugin.params.ParamSlot;
 
 import java.util.Locale;

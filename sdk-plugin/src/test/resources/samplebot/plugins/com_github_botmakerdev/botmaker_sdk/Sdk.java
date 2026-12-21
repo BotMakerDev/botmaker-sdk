@@ -6,7 +6,7 @@ import com.botmaker.sdk.api.bot.GameVm;
 import com.botmaker.sdk.api.bot.Launcher;
 import com.botmaker.sdk.api.bot.ReferenceVersion;
 import com.botmaker.sdk.api.bot.Renderer;
-import com.botmaker.sdk.api.bot.SdkValue;
+import com.botmaker.sdk.api.values.SdkValue;
 import com.botmaker.sdk.api.bot.Run;
 import com.botmaker.sdk.api.plan.Plan;
 import com.botmaker.sdk.api.screens.Shade;

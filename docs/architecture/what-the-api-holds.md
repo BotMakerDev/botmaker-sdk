@@ -18,7 +18,7 @@
   first), the walk always ending on `api.plan.SetupGoal.READY`, met on the screen the map marks `Setup.ready()`
   (no plan holds it: the grammar writes only a goal of the bot's own `Goals`); `RunTypes` declares it, `internal.bot.InstalledRun` holds what `Bot.run` installed),
   `Bot.stop("…")` (ends the run saying why), and **`BotSettings`**, the runtime tuning
-  as an immutable value: one parameter per setting in the SDK's Settings group (`internal.bot.SettingParams`,
+  as an immutable value: one parameter per setting in the SDK's Settings group (`internal.values.SettingParams`,
   2026-11-09), read as `BotSettings.current()`, changed for a while with `BotSettings.use(…)`, edited in the
   Parameters window (`plugin/settings/SettingsValue` writes them).
 - `api.plan` (`Goal`, `Need`, `Plan`, `Reset`) and the map's `Do` and `Custom` (`api.screens`) are what a run
@@ -27,7 +27,7 @@
 - `api.capture` — `CaptureSource` (`desktop()`, `monitor(i)`, `window(title)`, `emulator(name)`, `region(…)`;
   `capture()` and `origin()` go together), `Source.current()` (what `Bot.run` installed, or the whole desktop).
 - `api.input` (`Mouse`, `Keyboard`, …), `api.time` (`Wait`, `Time`), `api.sound`, `api.geometry`.
-- `api.console.Ask` — asks the user (`text`, `number`, `whole`, `yesNo`, `choice`). Under Studio it sends a
+- `api.ask.Ask` — asks the user (`text`, `number`, `whole`, `yesNo`, `choice`). Under Studio it sends a
   `TelemetryEvent.Ask` on the run's telemetry socket (`IpcObserver.client()`) and blocks on the `Answer` Studio
   writes back; with no Studio it prints the prompt and reads stdin. Bad input re-asks; cancel throws
   `CancellationException`. `BotMaker` and its `BM-INPUT` stdout marker were deleted on 2026-10-01.

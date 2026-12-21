@@ -30,7 +30,7 @@ import com.botmaker.sdk.internal.screens.ScreenGraph;
 import com.botmaker.sdk.internal.screens.ShadeFit;
 import com.botmaker.sdk.internal.screens.Reach;
 import com.botmaker.sdk.internal.trace.MissFrames;
-import com.botmaker.sdk.internal.vision.ColorText;
+import com.botmaker.sdk.plugin.assist.ColorText;
 import com.botmaker.sdk.internal.vision.Images;
 import com.botmaker.sdk.plugin.pictures.FrameCut;
 import com.botmaker.sdk.plugin.pictures.TemplateLibrary;

@@ -3,6 +3,7 @@
 
 package com.botmaker.sdk.api.bot;
 
+import com.botmaker.sdk.api.values.SdkValue;
 import com.botmaker.sdk.internal.host.Claim;
 import com.botmaker.sdk.internal.host.RunHost;
 import com.botmaker.sdk.internal.config.PointerClaims;

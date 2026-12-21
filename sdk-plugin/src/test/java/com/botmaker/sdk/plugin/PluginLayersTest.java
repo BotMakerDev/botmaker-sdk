@@ -17,6 +17,7 @@ import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -49,7 +50,7 @@ class PluginLayersTest {
 
     /**
      * The library's sources, the module beside this one (the SDK split, 2026-12-19): one tree over two modules,
-     * held as one. The plugin keeps a few classes under {@code api} and {@code internal} by their old names.
+     * held as one. The plugin keeps a few classes under {@code api} and {@code internal}, in packages of its own.
      */
     private static final Path LIBRARY = Path.of("../sdk/src/main/java/com/botmaker/sdk");
 
@@ -68,6 +69,23 @@ class PluginLayersTest {
             }
         }
         assertEquals(Set.of("api", "internal", "plugin"), children);
+    }
+
+    /**
+     * No package has classes in both modules: a host loads a plugin's packages in the plugin's own loader and
+     * refuses a library jar that has classes in one of them, so a shared package left the library out and the
+     * plugin unloadable (v1.15.0, 2026-12-21).
+     */
+    @Test
+    void noPackageIsSplitOverTheLibraryAndThePlugin() {
+        Set<Path> shared = packages(LIBRARY);
+        shared.retainAll(packages(ROOT));
+        assertEquals(Set.of(), shared, "move the plugin's classes to a package only sdk-plugin has");
+    }
+
+    private static Set<Path> packages(Path root) {
+        return sources(root).stream().map(file -> root.relativize(file).getParent())
+                .collect(Collectors.toCollection(TreeSet::new));
     }
 
     @Test
@@ -160,8 +178,8 @@ class PluginLayersTest {
                 list.filter(Files::isDirectory).forEach(p -> packages.add(p.getFileName().toString()));
             }
         }
-        assertEquals(new TreeSet<>(Set.of("bot", "capture", "console", "geometry", "input", "plan",
-                "random", "screens", "signin", "sound", "text", "time", "vision")), packages);
+        assertEquals(new TreeSet<>(Set.of("ask", "bot", "capture", "console", "explore", "geometry", "input", "plan",
+                "random", "screens", "signin", "sound", "text", "time", "values", "vision")), packages);
     }
 
     /** Rule 4: no public {@code api} member takes, returns or exposes an {@code internal} type. */

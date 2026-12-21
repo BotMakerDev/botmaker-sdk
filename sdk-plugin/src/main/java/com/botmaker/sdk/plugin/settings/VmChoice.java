@@ -9,7 +9,7 @@ import com.botmaker.plugin.api.slot.ValueContext;
 import com.botmaker.sdk.plugin.exprs.ValueExprs;
 import com.botmaker.sdk.api.bot.BotSettings;
 import com.botmaker.sdk.api.bot.GameVm;
-import com.botmaker.sdk.internal.bot.SdkValues;
+import com.botmaker.sdk.internal.values.SdkValues;
 import com.botmaker.sdk.internal.session.SessionBootstrap;
 import com.botmaker.shared.vm.VmRecord;
 

@@ -8,7 +8,7 @@ import com.botmaker.plugin.api.run.Lock;
 import com.botmaker.plugin.api.run.RunStatus;
 import com.botmaker.plugin.api.run.Scope;
 import com.botmaker.sdk.api.geometry.Rect;
-import com.botmaker.sdk.internal.config.HostAxis;
+import com.botmaker.sdk.internal.place.HostAxis;
 import com.botmaker.sdk.internal.host.Claim;
 import com.botmaker.sdk.internal.host.RunCard;
 import com.botmaker.sdk.internal.host.RunHost;

@@ -8,7 +8,7 @@ import com.botmaker.plugin.api.StudioServices;
 import com.botmaker.plugin.api.run.Pin;
 import com.botmaker.plugin.api.run.RunEntry;
 import com.botmaker.sdk.api.capture.Place;
-import com.botmaker.sdk.internal.bot.SdkValues;
+import com.botmaker.sdk.internal.values.SdkValues;
 import com.botmaker.sdk.internal.plan.SetupRun;
 import com.botmaker.sdk.plugin.pictures.MappedOn;
 import com.botmaker.sdk.plugin.run.RunAwait;

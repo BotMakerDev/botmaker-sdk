@@ -13,7 +13,7 @@ import com.botmaker.sdk.api.bot.BotSettings;
 import com.botmaker.sdk.api.capture.Place;
 import com.botmaker.sdk.api.signin.Account;
 import com.botmaker.sdk.api.signin.GoogleAccount;
-import com.botmaker.sdk.internal.bot.SdkValues;
+import com.botmaker.sdk.internal.values.SdkValues;
 import com.botmaker.sdk.internal.config.PointerClaims;
 import com.botmaker.sdk.internal.emulator.BotReference;
 import com.botmaker.sdk.internal.session.SessionBootstrap;

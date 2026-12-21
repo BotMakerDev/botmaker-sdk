@@ -2,7 +2,7 @@ package samplebot.params.com_github_botmakerdev.botmaker_sdk;
 
 import com.botmaker.bot.params.Param;
 import com.botmaker.sdk.api.bot.BotSettings;
-import com.botmaker.sdk.api.bot.SdkValue;
+import com.botmaker.sdk.api.values.SdkValue;
 
 import java.time.Duration;
 

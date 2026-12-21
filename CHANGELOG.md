@@ -17,6 +17,16 @@ bullets per version, and it is read by two things besides you:
 Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from this file predate it; see
 `ROADMAP.md` for those.
 
+## [Unreleased]
+
+- **The SDK loads in a bot again.** 1.15.0 split the SDK in two jars that both had classes in the same packages, and
+  BotMaker refuses such a library, so no bot could use it: go from 1.14 straight to this version. The plugin's classes
+  have packages of their own now: `@SdkValue` is in `api.values`, `Ask` in `api.ask`, and the exploring runs
+  (`Discover`, `ExploreMap`, `KeepExploring`, `SetupWalk`, `WalkToScreen`) in `api.explore`. Studio's upgrade rewrites
+  a bot's imports; nothing else about them changed.
+- `Bot.startGame()` and `Bot.restartGame(int)`, the start and restart BotMaker's own runs use. The menus do not offer
+  them: `Bot.run` starts and recovers the game itself.
+
 ## [1.15.0] — 2026-12-21
 
 - **The plugin's glue covers more of the library** (2026-12-20): Studio's *Fix the easy ones* wrote 119 of the gaps

@@ -10,7 +10,7 @@ import com.botmaker.sdk.api.bot.GameUpdates;
 import com.botmaker.sdk.api.bot.GameVersion;
 import com.botmaker.sdk.api.bot.ReferenceVersion;
 import com.botmaker.sdk.api.bot.Renderer;
-import com.botmaker.sdk.internal.bot.SdkValues;
+import com.botmaker.sdk.internal.values.SdkValues;
 import javafx.scene.Node;
 import javafx.scene.control.Label;
 import javafx.scene.control.MenuButton;

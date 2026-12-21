@@ -41,7 +41,7 @@ class LibraryLayerTest {
         }
         assertEquals(List.of(), found,
                 "a library class names a plugin type: reach it through internal.host.RunHost, or move the class to"
-                        + " sdk-plugin under the same name");
+                        + " sdk-plugin, in a package of its own");
     }
 
     private static String read(Path file) {

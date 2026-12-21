@@ -5,7 +5,7 @@ package com.botmaker.sdk.plugin.emulator;
 
 import com.botmaker.sdk.api.capture.Place;
 import com.botmaker.sdk.api.signin.Account;
-import com.botmaker.sdk.internal.config.PlaceKeys;
+import com.botmaker.sdk.internal.place.PlaceKeys;
 import com.botmaker.shared.emulator.config.AccountRecord;
 import com.botmaker.shared.emulator.reference.KeptDevice;
 import com.botmaker.shared.emulator.reference.ReferenceDevice.Gpu;

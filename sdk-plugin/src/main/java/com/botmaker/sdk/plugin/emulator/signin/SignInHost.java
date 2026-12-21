@@ -6,7 +6,7 @@ package com.botmaker.sdk.plugin.emulator.signin;
 import com.botmaker.sdk.api.screens.NeedsYou;
 import com.botmaker.sdk.api.signin.Refusal;
 import com.botmaker.sdk.api.signin.SecondStep;
-import com.botmaker.sdk.internal.signin.DoorLines;
+import com.botmaker.sdk.internal.door.DoorLines;
 import com.botmaker.sdk.internal.signin.SignInClient;
 import com.botmaker.shared.emulator.config.AccountRecord.Verification;
 import com.botmaker.shared.emulator.config.Operation;

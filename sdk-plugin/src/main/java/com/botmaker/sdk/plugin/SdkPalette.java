@@ -8,15 +8,15 @@ import com.botmaker.plugin.api.catalog.Category;
 import com.botmaker.plugin.api.palette.PaletteSteps;
 import com.botmaker.plugin.api.value.Ref;
 import com.botmaker.sdk.api.bot.Bot;
-import com.botmaker.sdk.api.bot.Discover;
-import com.botmaker.sdk.api.bot.ExploreMap;
-import com.botmaker.sdk.api.bot.KeepExploring;
+import com.botmaker.sdk.api.explore.Discover;
+import com.botmaker.sdk.api.explore.ExploreMap;
+import com.botmaker.sdk.api.explore.KeepExploring;
 import com.botmaker.sdk.api.bot.PopupGuard;
-import com.botmaker.sdk.api.bot.SetupWalk;
-import com.botmaker.sdk.api.bot.WalkToScreen;
+import com.botmaker.sdk.api.explore.SetupWalk;
+import com.botmaker.sdk.api.explore.WalkToScreen;
 import com.botmaker.sdk.api.capture.CaptureSource;
 import com.botmaker.sdk.api.capture.Source;
-import com.botmaker.sdk.api.console.Ask;
+import com.botmaker.sdk.api.ask.Ask;
 import com.botmaker.sdk.api.geometry.Rect;
 import com.botmaker.sdk.api.input.Combo;
 import com.botmaker.sdk.api.input.Key;
@@ -87,7 +87,7 @@ public final class SdkPalette implements PaletteHolder {
     private static final String NO_READOUT = "as read: no block can pick a readout yet";
 
     @Override
-    @SuppressWarnings("deprecation") // console.Ask stays offered until it is removed
+    @SuppressWarnings("deprecation") // ask.Ask stays offered until it is removed
     public PaletteSteps palette() {
         return PaletteSteps.of()
                 .offer(Bot.class, BOT, "🤖", "")
@@ -142,6 +142,9 @@ public final class SdkPalette implements PaletteHolder {
 
                 .hidden((Ref.Void2<Runnable, Class<?>[]>) Bot::trial,
                         "the entry Studio's Try calls; a bot runs through run()")
+                .hidden((Ref.Void0) Bot::startGame, "the start BotMaker's own runs call; run() starts the game itself")
+                .hidden((Ref.Void1<Integer>) Bot::restartGame,
+                        "the restart BotMaker's own runs call; run() recovers the game itself")
                 .hidden((Ref.Void1<String[]>) Discover::main, "Studio's Discover run")
                 .hidden((Ref.Void1<String[]>) ExploreMap::main, "Studio's Explore map run")
                 .hidden((Ref.Void1<String[]>) KeepExploring::main, "Studio's Keep exploring run")

@@ -1,6 +1,6 @@
 package samplebot.plugins.com_github_botmakerdev.botmaker_sdk;
 
-import com.botmaker.sdk.api.bot.SdkValue;
+import com.botmaker.sdk.api.values.SdkValue;
 import com.botmaker.sdk.api.screens.ButtonState;
 
 /**

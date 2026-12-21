@@ -5,7 +5,7 @@ package com.botmaker.sdk.internal.config.fixture.params.g.a;
 
 import com.botmaker.bot.params.Param;
 import com.botmaker.sdk.api.bot.LaunchChoice;
-import com.botmaker.sdk.api.bot.SdkValue;
+import com.botmaker.sdk.api.values.SdkValue;
 
 /** Another group beside {@code fixture.plugins.g.a.Sdk}, named apart from it: a plugin declares several. */
 @Param

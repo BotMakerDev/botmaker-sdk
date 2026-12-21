@@ -8,7 +8,7 @@ import com.botmaker.plugin.api.TraceLine;
 import com.botmaker.plugin.api.run.Pin;
 import com.botmaker.plugin.api.run.RunEntry;
 import com.botmaker.sdk.api.capture.Place;
-import com.botmaker.sdk.internal.bot.SdkValues;
+import com.botmaker.sdk.internal.values.SdkValues;
 import com.botmaker.sdk.internal.screens.WalkWords;
 import com.botmaker.sdk.plugin.run.RunAwait;
 import com.botmaker.sdk.plugin.run.SdkRuns;

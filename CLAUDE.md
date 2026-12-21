@@ -10,8 +10,9 @@ the aggregator `pom.xml`:
   names no contract type and carries no palette mark (`LibraryLayerTest`, 2026-12-19). It reaches its host through
   `internal.host.RunHost`.
 - **`sdk-plugin`**, **plugin #1** (`SdkPlugin`, `com.github.BotMakerDev.botmaker-sdk:sdk-plugin`, formerly
-  `com.github.BotMakerDev:botmaker-sdk`): `plugin`, and the classes that only it uses under their old `api` and
-  `internal` names (the exploring run entries, `internal.explore`, `@SdkValue`, `console.Ask`). It depends on the
+  `com.github.BotMakerDev:botmaker-sdk`): `plugin`, and the classes that only it uses under `api` and
+  `internal`, in packages the library does not have, or no host loads the SDK (`PluginLayersTest`, 2026-12-21:
+  `api.explore`, `api.values`, `api.ask`, `internal.values`, …). It depends on the
   library, the contract at `compile` (a bot has `@Param` and `@SdkValue`'s `@ManagedMarker`), **botmaker-plugin-basics** (its module `basics-plugin`),
   **botmaker-plugin-host** and **botmaker-java**, which brings JDT (a call's values are spelled as Java through the
   value grammar, in the bot's own JVM, by plugin-host's `RunSpeller`, bot-api's `ValueSpeller`), and
@@ -37,7 +38,7 @@ Graph algorithms over the screen map (paths, costs, presence, followers, traps) 
 | Touching | Read (`docs/architecture/`) |
 |---|---|
 | what goes in `api` vs `internal` vs `plugin`, `SdkPalette`, recording, renames and removals | `api-vs-internal.md` |
-| a class in `api.*` (`vision`, `text`, `bot`, `capture`, `console.Ask`, `BotSettings`, `Run`) | `what-the-api-holds.md` |
+| a class in `api.*` (`vision`, `text`, `bot`, `capture`, `ask.Ask`, `BotSettings`, `Run`) | `what-the-api-holds.md` |
 | `api/plan`, `Do`, `Goals.java`/`Plans.java`, `internal/plan` (the plan run) | `screens.md` |
 | `internal/*` (`observe`, `config`, `ocr`, `trace`, …) | `internal.md` |
 | `Sdk.java`, `Pictures.java`, `SdkValues` | `plugin-values.md` |

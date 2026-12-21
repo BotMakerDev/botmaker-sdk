@@ -1,6 +1,6 @@
 # A plugin's values are Java this plugin ships
 
-`../docs/refactor/33-plugin-java.md`. Each value is marked `@SdkValue(SdkValue.Id.…)` (`api.bot.SdkValue`,
+`../docs/refactor/33-plugin-java.md`. Each value is marked `@SdkValue(SdkValue.Id.…)` (`api.values.SdkValue`,
 meta-annotated `@ManagedMarker`), so a misspelt id is a compile error. A project's files are in
 `src/main/java/<bot package>/plugins/sdk/`; the core writes, from what the plugin declares, each one a project lacks
 when it opens it (templates are gone since 2026-10-23): **`Sdk.java`** — `RUN` returning a `Run` (the game's

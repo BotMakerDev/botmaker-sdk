@@ -6,7 +6,7 @@ package com.botmaker.sdk.plugin.emulator;
 import com.botmaker.plugin.api.run.Lock;
 import com.botmaker.plugin.api.run.RunStart;
 import com.botmaker.plugin.api.run.Scope;
-import com.botmaker.sdk.internal.config.GameAxis;
+import com.botmaker.sdk.internal.place.GameAxis;
 import com.botmaker.sdk.plugin.emulator.host.HostWorlds;
 import com.botmaker.sdk.plugin.emulator.worlds.Worlds;
 import org.junit.jupiter.api.Test;

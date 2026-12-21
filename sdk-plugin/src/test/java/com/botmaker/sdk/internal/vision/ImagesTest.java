@@ -3,6 +3,7 @@
 
 package com.botmaker.sdk.internal.vision;
 
+import com.botmaker.sdk.plugin.assist.ColorText;
 import com.botmaker.sdk.api.geometry.Rect;
 import org.junit.jupiter.api.Test;
 

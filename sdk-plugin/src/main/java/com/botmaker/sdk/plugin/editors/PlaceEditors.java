@@ -7,7 +7,7 @@ import com.botmaker.plugin.api.slot.ValueContext;
 import com.botmaker.plugin.toolkit.Pills;
 import com.botmaker.sdk.api.capture.Instance;
 import com.botmaker.sdk.api.capture.Place;
-import com.botmaker.sdk.internal.config.PlaceKeys;
+import com.botmaker.sdk.internal.place.PlaceKeys;
 import com.botmaker.sdk.plugin.emulator.SdkPools;
 import com.botmaker.sdk.plugin.exprs.ValueExprs;
 import javafx.scene.Node;

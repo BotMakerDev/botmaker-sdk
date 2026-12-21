@@ -2,7 +2,7 @@ package samplebot.params.com_github_botmakerdev.botmaker_sdk;
 
 import com.botmaker.bot.params.Param;
 import com.botmaker.sdk.api.bot.LaunchChoice;
-import com.botmaker.sdk.api.bot.SdkValue;
+import com.botmaker.sdk.api.values.SdkValue;
 import com.botmaker.sdk.api.capture.CaptureSource;
 
 import java.time.ZoneId;

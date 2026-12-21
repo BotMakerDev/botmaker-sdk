@@ -9,7 +9,7 @@ import com.botmaker.plugin.api.StudioServices;
 import com.botmaker.sdk.plugin.launch.GameButton;
 import com.botmaker.sdk.plugin.launch.GameReady;
 import com.botmaker.sdk.api.bot.Bot;
-import com.botmaker.sdk.internal.bot.SdkValues;
+import com.botmaker.sdk.internal.values.SdkValues;
 import com.botmaker.sdk.internal.emulator.DeviceLook;
 import com.botmaker.sdk.internal.emulator.EmulatorSize;
 import com.botmaker.sdk.plugin.assist.SdkAssist;

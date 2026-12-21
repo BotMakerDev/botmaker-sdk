@@ -10,7 +10,7 @@ import com.botmaker.plugin.api.value.Ref;
 import com.botmaker.plugin.toolkit.ManagedSet;
 import com.botmaker.plugin.toolkit.Styles;
 import com.botmaker.sdk.api.plan.Plan;
-import com.botmaker.sdk.internal.bot.SdkValues;
+import com.botmaker.sdk.internal.values.SdkValues;
 import javafx.scene.Node;
 import javafx.scene.control.ComboBox;
 

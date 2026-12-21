@@ -6,7 +6,7 @@ package com.botmaker.sdk.plugin.emulator.window;
 import com.botmaker.plugin.api.run.LiveRuns;
 import com.botmaker.plugin.api.source.ManagedParam;
 import com.botmaker.sdk.api.capture.Place;
-import com.botmaker.sdk.internal.bot.SdkValues;
+import com.botmaker.sdk.internal.values.SdkValues;
 import com.botmaker.shared.emulator.EmulatorInstance;
 import com.botmaker.shared.emulator.PlatformId;
 import com.botmaker.shared.emulator.config.Operation;

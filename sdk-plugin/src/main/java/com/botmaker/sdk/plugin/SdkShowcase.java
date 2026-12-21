@@ -12,7 +12,7 @@ import com.botmaker.plugin.api.value.Ref;
 import com.botmaker.sdk.api.screens.Button;
 import com.botmaker.sdk.api.screens.Setup;
 import com.botmaker.sdk.api.vision.ImageTemplate;
-import com.botmaker.sdk.internal.bot.SdkValues;
+import com.botmaker.sdk.internal.values.SdkValues;
 import com.botmaker.sdk.internal.vision.TemplateNames;
 
 import java.util.List;

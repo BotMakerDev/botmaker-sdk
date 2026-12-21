@@ -4,7 +4,7 @@
 package com.botmaker.sdk.internal.config.fixture.params.g.a;
 
 import com.botmaker.bot.params.Param;
-import com.botmaker.sdk.api.bot.SdkValue;
+import com.botmaker.sdk.api.values.SdkValue;
 
 /** One of the groups beside {@code fixture.plugins.g.a.Sdk}: this computer's run values, one method each. */
 @Param

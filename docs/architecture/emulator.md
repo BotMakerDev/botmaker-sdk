@@ -71,7 +71,7 @@ Spec `../docs/superpowers/specs/2026-11-12-emulators-window-design.md`, plan `â€
   `BOTMAKER_LIVE_GOOGLE` lists the accounts.
 - **A run's place and its account** (2026-11-27, specs `../docs/superpowers/specs/2026-11-26-run-places-design.md` and
   `2026-11-27-claimed-accounts-design.md`): a run plays at a place, `api.capture.Place` (this PC, or an Android
-  instance on it named by its name only; key `this-pc/android/<name>`, read by `internal.config.PlaceKeys`), which
+  instance on it named by its name only; key `this-pc/android/<name>`, read by `internal.place.PlaceKeys`), which
   the SDK's first pool (`SdkPools.PLACES`) deals into `place()`; the PC is a place too and may hold several runs
   (`PluginPool.sharing`), an Android instance one. Its game account, `api.signin.Account`, is the second pool's
   (`SdkPools.ACCOUNTS`, `plugin.emulator.AccountPool`), dealt after the place from the book's entries of kind Launch

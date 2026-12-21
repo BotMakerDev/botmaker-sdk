@@ -5,8 +5,8 @@ package com.botmaker.sdk.plugin.run;
 
 import com.botmaker.bot.params.Param;
 import com.botmaker.sdk.api.bot.BotSettings;
-import com.botmaker.sdk.api.bot.SdkValue;
-import com.botmaker.sdk.internal.bot.SettingParams;
+import com.botmaker.sdk.api.values.SdkValue;
+import com.botmaker.sdk.internal.values.SettingParams;
 import com.botmaker.sdk.internal.config.ParamGroups;
 import com.botmaker.sdk.internal.host.BotMarks;
 

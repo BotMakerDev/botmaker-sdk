@@ -207,35 +207,35 @@ final class Migrations {
 
     /** A line of text: a {@code String} asked. */
     @SuppressWarnings("removal")
-    @Migrate(value = com.botmaker.sdk.api.console.Ask.class)
+    @Migrate(value = com.botmaker.sdk.api.ask.Ask.class)
     static String text(String prompt) {
         return Ask.value(prompt, String.class);
     }
 
     /** A number: a {@code double} asked. */
     @SuppressWarnings("removal")
-    @Migrate(value = com.botmaker.sdk.api.console.Ask.class)
+    @Migrate(value = com.botmaker.sdk.api.ask.Ask.class)
     static double number(String prompt) {
         return Ask.value(prompt, double.class);
     }
 
     /** A whole number: an {@code int} asked. */
     @SuppressWarnings("removal")
-    @Migrate(value = com.botmaker.sdk.api.console.Ask.class)
+    @Migrate(value = com.botmaker.sdk.api.ask.Ask.class)
     static int whole(String prompt) {
         return Ask.value(prompt, int.class);
     }
 
     /** Yes or no: a {@code boolean} asked. */
     @SuppressWarnings("removal")
-    @Migrate(value = com.botmaker.sdk.api.console.Ask.class)
+    @Migrate(value = com.botmaker.sdk.api.ask.Ask.class)
     static boolean yesNo(String prompt) {
         return Ask.value(prompt, boolean.class);
     }
 
     /** One of the options: one of the list's. */
     @SuppressWarnings("removal")
-    @Migrate(value = com.botmaker.sdk.api.console.Ask.class)
+    @Migrate(value = com.botmaker.sdk.api.ask.Ask.class)
     static String choice(String prompt, String... options) {
         return Ask.one(prompt, List.of(options));
     }

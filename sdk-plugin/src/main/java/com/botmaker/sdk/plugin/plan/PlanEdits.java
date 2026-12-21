@@ -20,7 +20,7 @@ import com.botmaker.sdk.api.screens.ShapeField;
 import com.botmaker.sdk.api.signin.Accounts;
 import com.botmaker.sdk.api.text.Words;
 import com.botmaker.sdk.internal.bot.BotConstants;
-import com.botmaker.sdk.internal.bot.SdkValues;
+import com.botmaker.sdk.internal.values.SdkValues;
 import com.botmaker.sdk.internal.plan.PlanModel;
 import com.botmaker.sdk.plugin.pictures.MapShape;
 import com.botmaker.sdk.plugin.pictures.SdkExprs;

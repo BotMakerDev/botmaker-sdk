@@ -41,6 +41,14 @@
         <!-- The coordinate this plugin had before the split: Studio's upgrade moves a bot naming it here
              (plugin-host's LoadedPlugin.formerly, plan 2026-12-19-sdk-split.md phase 1). -->
         <botmaker.plugin.formerly>com.github.BotMakerDev:botmaker-sdk</botmaker.plugin.formerly>
+        <!-- Moved to packages the library does not have (2026-12-21), not removed: an upgrade follows a type that
+             only changed package (the core's MovedTypes). Empty it after the release that ships the move. -->
+        <botmaker.removed>
+            com.botmaker.sdk.api.bot.Discover com.botmaker.sdk.api.bot.ExploreMap
+            com.botmaker.sdk.api.bot.KeepExploring com.botmaker.sdk.api.bot.SdkValue
+            com.botmaker.sdk.api.bot.SetupWalk com.botmaker.sdk.api.bot.WalkToScreen
+            com.botmaker.sdk.api.console.Ask
+        </botmaker.removed>
         <maven.build.timestamp.format>yyyy-MM-dd'T'HH:mm:ss'Z'</maven.build.timestamp.format>
         <surefire.excludedGroups>slow</surefire.excludedGroups>
     </properties>

@@ -1,6 +1,6 @@
 package samplebot.plugins.com_github_botmakerdev.botmaker_sdk;
 
-import com.botmaker.sdk.api.bot.SdkValue;
+import com.botmaker.sdk.api.values.SdkValue;
 import com.botmaker.sdk.api.screens.Element;
 
 /** The app's inputs found in its screen's tree, one constant each, as {@link Pictures} holds its pictures. */

@@ -12,7 +12,7 @@ import com.botmaker.plugin.toolkit.ManagedSet;
 import com.botmaker.sdk.api.screens.Element;
 import com.botmaker.sdk.api.screens.Role;
 import com.botmaker.sdk.api.text.Words;
-import com.botmaker.sdk.internal.bot.SdkValues;
+import com.botmaker.sdk.internal.values.SdkValues;
 import com.botmaker.sdk.plugin.pictures.SdkExprs;
 
 import java.util.List;

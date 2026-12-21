@@ -4,7 +4,7 @@
 package com.botmaker.sdk.internal.config.fixture.plugins.g.a;
 
 import com.botmaker.sdk.api.bot.Launcher;
-import com.botmaker.sdk.api.bot.SdkValue;
+import com.botmaker.sdk.api.values.SdkValue;
 
 import java.util.List;
 

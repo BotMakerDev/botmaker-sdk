@@ -6,7 +6,7 @@ package com.botmaker.sdk.plugin.emulator;
 import com.botmaker.plugin.api.run.Lock;
 import com.botmaker.plugin.api.run.PluginPool;
 import com.botmaker.plugin.api.run.Scope;
-import com.botmaker.sdk.internal.config.HostAxis;
+import com.botmaker.sdk.internal.place.HostAxis;
 import com.botmaker.sdk.internal.config.PlaceClaims;
 import com.botmaker.plugin.api.run.PoolOffer;
 import com.botmaker.sdk.api.bot.BotSettings;
