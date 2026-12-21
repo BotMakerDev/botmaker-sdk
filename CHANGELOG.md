@@ -17,7 +17,7 @@ bullets per version, and it is read by two things besides you:
 Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from this file predate it; see
 `ROADMAP.md` for those.
 
-## [Unreleased]
+## [1.15.0] — 2026-12-21
 
 - **The plugin's glue covers more of the library** (2026-12-20): Studio's *Fix the easy ones* wrote 119 of the gaps
   the plugin engine found, `Ref` constants in the new `plugin/LibraryRefs` and shapes in `CaptureTypes`, `HostTypes`,
@@ -237,6 +237,16 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
   whose cut is nearest the shown pixels is taken.
 - `edit_map add_marker` writes a new marker, absent or not, as its calls (`Mark.of(Pictures.ARROW).absent()`): a new
   mark fell to its evaluated object, which the host cannot write, so the tool refused "could not write".
+
+### Changed
+
+- Built against botmaker-shared 0.14.0 (was 0.13.0).
+- Built against botmaker-session 0.12.0 (was 0.11.0).
+- Built against botmaker-plugin-host 0.17.0 (was 0.16.0).
+- Built against botmaker-plugin-basics 0.15.0 (was 0.14.0).
+- Built against botmaker-plugin-parent 0.10.0 (was 0.9.0).
+- Built against botmaker-java 0.7.0 (was 0.6.0).
+- Built against botmaker-bot-api 0.3.0.
 
 ## [1.14.0] — 2026-12-14
 
