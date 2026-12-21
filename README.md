@@ -66,8 +66,8 @@ public final Do claim = Do.press(collect).serves(Goals.CLAIMED_TODAY);
 
 A bot's facts are Java in its own project:
 
-The SDK's files are in the bot's `plugins/com_github_botmakerdev/botmaker_sdk/` (its coordinate; `plugins/sdk/`
-before 2026-10-27, still found):
+The SDK's files are in the bot's `plugins/com_github_botmakerdev_botmaker_sdk/sdk_plugin/` (its coordinate;
+`plugins/com_github_botmakerdev/botmaker_sdk/` before 1.15, which BotMaker moves):
 
 - **screens** are classes in `Screens.java`, their buttons, readouts and `Do` actions fields of them;
 - **goals** are constants in `Goals.java`, **plans** constants in `Plans.java`;
@@ -77,7 +77,7 @@ before 2026-10-27, still found):
 - **pictures** are constants in `Pictures.java`, one per file under `src/main/resources/images`;
 - **parameters** are methods of `@Param` groups in the bot's `params` package (the annotation is the plugin
   contract's, which the SDK brings). The run's own — `plan`, in
-  `params/com_github_botmakerdev/botmaker_sdk/Running.java` — also carries `@SdkValue(…)`: the SDK declared it,
+  `params/com_github_botmakerdev_botmaker_sdk/sdk_plugin/Running.java` — also carries `@SdkValue(…)`: the SDK declared it,
   so Studio writes it back if it goes missing.
 
 The map and the code are joined by method reference (`Custom.of(MyBot::solvePuzzle)`), so a renamed or deleted

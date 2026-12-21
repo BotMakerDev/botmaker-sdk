@@ -26,6 +26,10 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
   a bot's imports; nothing else about them changed.
 - `Bot.startGame()` and `Bot.restartGame(int)`, the start and restart BotMaker's own runs use. The menus do not offer
   them: `Bot.run` starts and recovers the game itself.
+- **A run looks for pictures where Studio keeps them.** The SDK's new coordinate names new folders in a bot and on this
+  PC, and the SDK still read its former ones: a picture cut on the new version was not found by a run, an exploring
+  run's journal was not the one Studio showed, and the explore crew's workers asked for tools under names that were
+  gone. BotMaker moves a bot's files to the new folder.
 
 ## [1.15.0] — 2026-12-21
 

@@ -16,7 +16,7 @@ Spec `../docs/superpowers/specs/2026-11-12-emulators-window-design.md`, plan `â€
 
 - **The configuration is the SDK's values of this PC** (`plugin/emulator/host`): `@SdkHostValue`, seven method
   values in three host holders (`Emulators.java`, `Instances.java`, `Accounts.java` in
-  `UserDirs.config()/plugins/com_github_botmakerdev/botmaker_sdk/`), each a list of text rows
+  `UserDirs.config()/plugins/com_github_botmakerdev_botmaker_sdk/sdk_plugin/`), each a list of text rows
   (`HostSettings.of(new HostSettings.Setting("ldplayer", "screen", "1080x1920@320"))`). The types are under
   `plugin`, not `api`: no bot names them and no run reads them. `HostConfig` turns the rows into shared's
   `EmulatorConfig` and back, keeping every row it does not understand; rows of text are what lets an older BotMaker
@@ -89,7 +89,7 @@ Spec `../docs/superpowers/specs/2026-11-12-emulators-window-design.md`, plan `â€
   the main run's values behind it; the look and act tools, ðŸ—º's board and the explore crew set them before they read or
   press (`holdAt`, through `Frames.emulator`) and put them back when the project closes (`releaseAll`, from
   `SdkPlugin.closing`). A bot killed outright leaves them: `adb shell wm size reset` and `wm density reset`.
-- **Android keys and the tree** (2026-11-27): `botmaker_sdk_key` presses an Android key (Back, Home, Enter, â€¦) on an
+- **Android keys and the tree** (2026-11-27): `sdk_plugin_key` presses an Android key (Back, Home, Enter, â€¦) on an
   emulator outside a run. The tree is read through `TreeReaders` (the u2 server, else `uiautomator dump`) over a
   `TreeLease` that closes after 30 s idle; a wordless toggle is named by its row's title.
 - **A game that hangs** (`internal.emulator.GameSmoke`, `SystemDialogs`, 2026-12-11): once a run has its first screen

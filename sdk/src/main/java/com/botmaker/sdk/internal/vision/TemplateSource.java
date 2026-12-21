@@ -36,10 +36,10 @@ public final class TemplateSource {
     private static final String RESOURCES = "src/main/resources/";
 
     /**
-     * The SDK's folder of a bot's resources, as Studio names a plugin's ({@code StudioServices.resourcesDir}): its
-     * groupId and artifactId, each as a package name.
+     * The SDK's folder of a bot's resources, as Studio names a plugin's ({@code StudioServices.resourcesDir}): the
+     * plugin module's groupId and artifactId, each as a package name ({@code SdkCoordinateTest} holds it to the pom).
      */
-    public static final String FOLDER = "plugins/com_github_botmakerdev/botmaker_sdk/";
+    public static final String FOLDER = "plugins/com_github_botmakerdev_botmaker_sdk/sdk_plugin/";
 
     /** The bytes, and a description of where they were found. */
     public record Found(byte[] bytes, String where) {

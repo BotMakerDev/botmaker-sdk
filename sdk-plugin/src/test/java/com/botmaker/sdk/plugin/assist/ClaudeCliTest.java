@@ -36,7 +36,7 @@ class ClaudeCliTest {
             assertTrue(command.containsAll(List.of("--disable-slash-commands", "--no-session-persistence",
                     "--strict-mcp-config")), command.toString());
             assertFalse(command.contains("--bare"), "--bare reads only an API key");
-            assertTrue(after(command, "--allowedTools").startsWith("mcp__botmaker__botmaker_sdk_explore"));
+            assertTrue(after(command, "--allowedTools").startsWith("mcp__botmaker__sdk_plugin_explore"));
         }
     }
 

@@ -12,6 +12,7 @@ import com.botmaker.sdk.internal.config.GoogleReads;
 import com.botmaker.sdk.internal.config.HostGoogleReads;
 import com.botmaker.sdk.internal.place.PlaceKeys;
 import com.botmaker.sdk.internal.emulator.HostReferencePc;
+import com.botmaker.sdk.plugin.run.ChannelHost;
 import com.botmaker.sdk.plugin.values.SdkRunValues;
 import com.botmaker.shared.emulator.GoogleAccount;
 import com.botmaker.shared.emulator.PlatformId;
@@ -83,8 +84,8 @@ public final class HostConfig {
      * of this PC, beside the classes the host writes.
      */
     public static Path stateDir() {
-        return UserDirs.config().resolve("plugins").resolve(PluginState.part("com.github.BotMakerDev"))
-                .resolve(PluginState.part("botmaker-sdk")).resolve("state");
+        return UserDirs.config().resolve("plugins").resolve(PluginState.part(ChannelHost.GROUP))
+                .resolve(PluginState.part(ChannelHost.ARTIFACT)).resolve("state");
     }
 
     /**

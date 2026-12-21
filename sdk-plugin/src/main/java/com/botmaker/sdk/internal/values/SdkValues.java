@@ -67,7 +67,7 @@ import java.util.List;
  * what the bot wants, {@code RUN} the game's notes, {@code SETUP_PLAN} what sets the game up on its reference device, {@code SCREEN} the size its pictures were cut at, and {@code PICTURES}, {@code TAGS},
  * {@code DIGITS}, {@code TEXTS}, {@code ELEMENTS}, {@code STATES} and {@code SCREEN_MAP} the classes of
  * constants the bot grows, and {@code SHAPES} its records of the user's own data. {@code PLAN} is the
- * run's parameter, methods of the SDK's group {@code params/com_github_botmakerdev/botmaker_sdk/Running.java}, and
+ * run's parameter, methods of the SDK's group {@code params/com_github_botmakerdev_botmaker_sdk/sdk_plugin/Running.java}, and
  * {@code LAUNCH_TARGET} and {@code CAPTURE} (where pixels are read from) the game's, in {@code Game.java} beside it
  * (2026-11-05: a group per holder, which is its category); {@code Bot.run} reads them by their marks and nothing
  * claims them. {@code LAUNCH_TARGETS} and {@code VM} are the author's game data in

@@ -16,9 +16,9 @@ import java.util.Optional;
  */
 public enum WorkerRole {
     /** Reads a stop's frame and ranks its presses toward the goal; does the Cartographer's map work too. */
-    READER("reader", "Reader", "sonnet", List.of("botmaker_sdk_explore", "botmaker_sdk_read_map")),
+    READER("reader", "Reader", "sonnet", List.of("sdk_plugin_explore", "sdk_plugin_read_map")),
     /** Judges the run's progress toward the goal, and grades the map at the end. */
-    EVALUATOR("evaluator", "Evaluator", "sonnet", List.of("botmaker_sdk_explore", "botmaker_sdk_read_map")),
+    EVALUATOR("evaluator", "Evaluator", "sonnet", List.of("sdk_plugin_explore", "sdk_plugin_read_map")),
     /** Fixes Discover's own faults in a worktree lane ({@link MechanicLane}): no tool of the bot's, only the lane. */
     MECHANIC("mechanic", "Mechanic", "opus", List.of()),
     /** A role this SDK does not know; no stop is handed to it. */

@@ -192,9 +192,9 @@ public final class ChannelHost implements RunHost, Supplier<RunChannel> {
         return PluginState.folder(project, GROUP, ARTIFACT);
     }
 
-    /** The SDK's coordinate, which names its state folder. */
-    static final String GROUP = "com.github.BotMakerDev";
-    static final String ARTIFACT = "botmaker-sdk";
+    /** The SDK's coordinate, its pom's: it names its folders in a bot and on this PC, and starts its tools' names. */
+    public static final String GROUP = "com.github.BotMakerDev.botmaker-sdk";
+    public static final String ARTIFACT = "sdk-plugin";
 
     /** {@code value} in the run's values of this PC ({@link RunHostValues}). */
     static <T> Kept<T> kept(ManagedMethod<T> value) {
