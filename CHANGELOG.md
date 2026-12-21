@@ -22,7 +22,9 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 - **The plugin's glue covers more of the library** (2026-12-20): Studio's *Fix the easy ones* wrote 119 of the gaps
   the plugin engine found, `Ref` constants in the new `plugin/LibraryRefs` and shapes in `CaptureTypes`, `HostTypes`,
   `ScreenTypes` and `SettingsTypes`; what is the author's call (palette choices, shapes with no accessor per part) is
-  left.
+  left. Six of its shapes are gone again (2026-12-21), as `plugin validate` refused them: `Button.of` and
+  `TextField.of` (a `Finder`), `HostReferencePc.of` (a `PcSettings`), `MapLaws.of` (a `MapForm`) and both
+  `ScreenGraph.of` (a `MapScreen`, a `MapGroup`) hold a part no plugin declares, so no host could write one.
 - **The SDK's showcase** (`SdkShowcase`): the plugin window's *Looks like* tab draws the SDK's types in a bot holding
   three pictures (`CAMP`, `CLAIM`, `BACK`, from `showcase/images/` of the plugin jar), a screen map of one start screen
   `HOME` with a button on each, and `Button.of(Pictures.CAMP)` in a `Button` slot.
