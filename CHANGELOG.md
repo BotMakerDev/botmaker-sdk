@@ -23,6 +23,9 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
   that stream stopped while the screen went on, the bot kept seeing the old page: a Google sign-in stopped on the
   password page it had already passed. After a second without a new picture the run now compares the stream with a
   screenshot, goes on from the screenshot if they differ, and starts the stream again.
+- **An account book that cannot be read is said, never taken as empty.** A run was started with no account, and failed
+  later on a sign-in page's first field. Now it does not start and says why, and the account lists show the reason
+  instead of the accounts.
 
 ## [1.15.1] — 2026-12-22
 

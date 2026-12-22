@@ -12,6 +12,7 @@ import com.botmaker.shared.emulator.reference.ReferenceDevice;
 import com.botmaker.shared.emulator.reference.ReferenceDevices;
 import com.botmaker.shared.launch.LaunchSpec;
 
+import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
@@ -134,7 +135,7 @@ public record KeptRow(KeptDevice device, String name, List<String> google, List<
 
     /** Every kept device of this PC, under the recipe it is on (drawn by its renderer), in the order they list. */
     public static Map<ReferenceDevice, List<KeptRow>> read(StudioServices services) {
-        List<Account> book = AccountPool.candidates(services);
+        List<Account> book = book(services);
         Map<ReferenceDevice, List<KeptRow>> out = new LinkedHashMap<>();
         for (KeptDevice device : KeptDevices.list()) {
             device.recipe().ifPresent(recipe -> out.computeIfAbsent(recipe, key -> new ArrayList<>())
@@ -142,6 +143,15 @@ public record KeptRow(KeptDevice device, String name, List<String> google, List<
         }
         out.replaceAll((recipe, rows) -> List.copyOf(rows));
         return out;
+    }
+
+    /** The accounts the rows name; none when the book cannot be read, since a device is there whoever plays on it. */
+    static List<Account> book(StudioServices services) {
+        try {
+            return AccountPool.candidates(services);
+        } catch (UncheckedIOException unread) {
+            return List.of();
+        }
     }
 
     private static Status status(KeptDevice device) {

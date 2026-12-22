@@ -6,6 +6,7 @@ package com.botmaker.sdk.plugin.emulator;
 import com.botmaker.sdk.api.capture.Place;
 import com.botmaker.sdk.api.signin.Account;
 import com.botmaker.sdk.internal.place.PlaceKeys;
+import com.botmaker.sdk.plugin.emulator.host.MemoryHost;
 import com.botmaker.shared.emulator.config.AccountRecord;
 import com.botmaker.shared.emulator.reference.KeptDevice;
 import com.botmaker.shared.emulator.reference.ReferenceDevice.Gpu;
@@ -45,6 +46,12 @@ class KeptRowTest {
         assertEquals("Free", row.state());
         assertTrue(row.down());
         assertEquals("—", KeptRow.of(KEPT, List.of(), 0, new KeptRow.Status.Free()).googleSaid());
+    }
+
+    /** The devices are listed though the account book cannot be read, no account named on them. */
+    @Test
+    void aBookThatCannotBeReadNamesNoAccount() {
+        assertEquals(List.of(), KeptRow.book(MemoryHost.withUnreadableBook()));
     }
 
     /**

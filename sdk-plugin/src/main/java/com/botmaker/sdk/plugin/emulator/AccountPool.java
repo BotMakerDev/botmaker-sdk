@@ -21,6 +21,7 @@ import com.botmaker.shared.vm.VmInventory;
 import com.botmaker.shared.vm.VmRecord;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashSet;
@@ -68,15 +69,18 @@ public final class AccountPool {
 
     // ---- through the host ----
 
-    /** The candidates: every account of the book, else no account, which any run takes. */
+    /**
+     * The candidates: every account of the book, else no account, which any run takes.
+     *
+     * @throws UncheckedIOException when the book is there but cannot be read, its message a sentence for a person: a
+     *                              run is never dealt no account for it (2026-12-22), the dealing fails and says so
+     */
     public static List<Account> candidates(StudioServices services) {
-        List<AccountRecord> book;
         try {
-            book = HostConfig.accounts(services).kept();
+            return candidates(HostConfig.accounts(services).kept());
         } catch (IOException unread) {
-            book = List.of();
+            throw new UncheckedIOException(unread.getMessage(), unread);
         }
-        return candidates(book);
     }
 
     /** The accounts {@code picks}' place can play, linked first ({@link #left(List, Optional, Pc)}). */
@@ -114,7 +118,8 @@ public final class AccountPool {
 
     /** The Google accounts {@code picks}' place can play, linked first ({@link #googleLeft}). */
     static List<GoogleAccount> googleLeft(List<GoogleAccount> free, PluginPool.Picks picks, StudioServices services) {
-        return googleLeft(free, picks.of(SdkValues.PLACE), pc(services), candidates(services));
+        List<Account> book = candidates(services);
+        return googleLeft(free, picks.of(SdkValues.PLACE), pc(services), book);
     }
 
     /** As many runs as ask share no account; each Google account is one run's. */

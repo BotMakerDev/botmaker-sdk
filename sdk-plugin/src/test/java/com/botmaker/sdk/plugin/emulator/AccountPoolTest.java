@@ -3,16 +3,20 @@
 
 package com.botmaker.sdk.plugin.emulator;
 
+import com.botmaker.plugin.api.StudioServices;
 import com.botmaker.plugin.api.run.PluginPool;
 import com.botmaker.sdk.api.capture.Place;
 import com.botmaker.sdk.api.signin.Account;
 import com.botmaker.sdk.api.signin.GoogleAccount;
 import com.botmaker.sdk.internal.place.PlaceKeys;
+import com.botmaker.sdk.plugin.emulator.host.MemoryHost;
 import com.botmaker.shared.emulator.config.AccountRecord;
 import com.botmaker.shared.emulator.reference.KeptDevice;
 import com.botmaker.shared.emulator.reference.ReferenceDevice.Gpu;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.function.Executable;
 
+import java.io.UncheckedIOException;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -22,6 +26,7 @@ import java.util.Optional;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** The SDK's account pool, dealt after the place (claimed accounts spec § Dealing, run-places phase 7c). */
@@ -165,6 +170,24 @@ class AccountPoolTest {
         assertEquals(PluginPool.Sharing.ANY, SdkPools.ACCOUNTS.sharedBy(Account.none()));
         assertEquals(1, SdkPools.ACCOUNTS.sharedBy(Account.of(GAME, "main")));
         assertTrue(AccountPool.left(List.of(Account.none()), Optional.of(ONE), PC).contains(Account.none()));
+    }
+
+    /**
+     * A book that is there but cannot be read is never dealt as an empty one (2026-12-22: GoogleSignIn started with no
+     * account and failed on its first field); the dealing fails with the reason instead.
+     */
+    @Test
+    void aBookThatCannotBeReadIsSaidNotDealtAsNoAccount() {
+        StudioServices services = MemoryHost.withUnreadableBook();
+        String why = "This PC's account book could not be read";
+
+        for (Executable deal : List.<Executable>of(() -> AccountPool.candidates(services),
+                () -> AccountPool.googleCandidates(services),
+                () -> AccountPool.googleLeft(List.of(GoogleAccount.none()), null, services),
+                () -> SdkPools.accounts(services))) {
+            String said = assertThrows(UncheckedIOException.class, deal).getMessage();
+            assertTrue(said.startsWith(why), said);
+        }
     }
 
     /** The user's own account stays in the book, dealt to no run, nor is a game's account that signs in with it. */

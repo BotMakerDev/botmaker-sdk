@@ -29,6 +29,13 @@ public final class MemoryHost implements PluginValues {
     /** How many writes reached a value. */
     public int writes;
 
+    /** Services of a PC whose account book is there but does not read as one. */
+    public static StudioServices withUnreadableBook() {
+        MemoryHost host = new MemoryHost();
+        host.values.put(SdkHostValues.BOOK.id(), "not a book");
+        return host.services();
+    }
+
     @Override
     public List<String> ids() {
         return List.copyOf(values.keySet());

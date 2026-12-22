@@ -19,9 +19,12 @@ import javafx.scene.control.MenuButton;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.SeparatorMenuItem;
 
+import java.io.UncheckedIOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Function;
+import java.util.function.Supplier;
 
 /**
  * The editor of the bot's {@code Account account()} (2026-11-27): a pill offering no account and every account of this
@@ -42,9 +45,8 @@ public final class AccountEditors {
         Pills.onOpen(pill, () -> {
             List<MenuItem> items = new ArrayList<>();
             items.add(Pills.item(NONE, () -> choose(ctx, pill, Account.none())));
-            for (Account each : SdkPools.accounts(ctx.services())) {
-                items.add(Pills.item(label(each), () -> choose(ctx, pill, each)));
-            }
+            items.addAll(offered(() -> SdkPools.accounts(ctx.services()),
+                    each -> Pills.item(label(each), () -> choose(ctx, pill, each))));
             StudioServices services = ctx.services();
             if (services != null && services.hasUi()) {
                 items.add(new SeparatorMenuItem());
@@ -64,9 +66,8 @@ public final class AccountEditors {
         Pills.onOpen(pill, () -> {
             List<MenuItem> items = new ArrayList<>();
             items.add(Pills.item(NONE, () -> chooseGoogle(ctx, pill, GoogleAccount.none())));
-            for (GoogleAccount each : googleOffered(ctx.services())) {
-                items.add(Pills.item(googleLabel(each), () -> chooseGoogle(ctx, pill, each)));
-            }
+            items.addAll(offered(() -> googleOffered(ctx.services()),
+                    each -> Pills.item(googleLabel(each), () -> chooseGoogle(ctx, pill, each))));
             StudioServices services = ctx.services();
             if (services != null && services.hasUi()) {
                 items.add(new SeparatorMenuItem());
@@ -75,6 +76,17 @@ public final class AccountEditors {
             return items;
         });
         return pill;
+    }
+
+    /** An item per account of {@code accounts}; one nobody can pick, saying why, when the book cannot be read. */
+    static <A> List<MenuItem> offered(Supplier<List<A>> accounts, Function<A, MenuItem> item) {
+        try {
+            return accounts.get().stream().map(item).toList();
+        } catch (UncheckedIOException unread) {
+            MenuItem why = new MenuItem(unread.getMessage());
+            why.setDisable(true);
+            return List.of(why);
+        }
     }
 
     /** A Google account beside a declared value, as the pill says it. */
