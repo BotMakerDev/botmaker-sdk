@@ -14,7 +14,7 @@
     <parent>
         <groupId>com.github.BotMakerDev</groupId>
         <artifactId>botmaker-sdk</artifactId>
-        <version>1.15.1</version>
+        <version>1.15.2-SNAPSHOT</version>
     </parent>
 
     <!-- Plugin #1 (SDK split, 2026-12-19): what Studio shows to make a bot, over the library `sdk`. This pom's

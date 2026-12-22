@@ -14,7 +14,7 @@
     <parent>
         <groupId>com.github.BotMakerDev</groupId>
         <artifactId>botmaker-sdk</artifactId>
-        <version>1.15.1</version>
+        <version>1.15.2-SNAPSHOT</version>
     </parent>
 
     <!-- JitPack's coordinate for a module of this repository, written here so a local build, the published jar and
