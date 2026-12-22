@@ -119,7 +119,10 @@ public final class Emulator implements CaptureSource {
         inputAt = System.currentTimeMillis();
     }
 
-    /** The stream's newest frame, the stream started or tried again once {@link #STREAM_RETRY_MS} passed; null if none. */
+    /**
+     * The stream's newest frame, the stream started or tried again once {@link #STREAM_RETRY_MS} passed; null if none.
+     * A stream that {@link StreamCheck} finds behind the screen gives the {@code screencap} and is closed.
+     */
     private BufferedImage streamed() {
         synchronized (streamLock) {
             if (stream != null && !stream.alive()) {
@@ -129,6 +132,7 @@ public final class Emulator implements CaptureSource {
             long now = System.currentTimeMillis();
             if (stream == null && now >= nextStream) {
                 nextStream = now + STREAM_RETRY_MS;
+                streamCheck = new StreamCheck();
                 try {
                     stream = ScrcpyDevice.connect(instance.adb());
                 } catch (RuntimeException | LinkageError failed) {
@@ -137,7 +141,14 @@ public final class Emulator implements CaptureSource {
                 Debug.log(stream == null ? "no scrcpy stream of " + instance.name() + ": frames by screencap"
                         : "frames of " + instance.name() + " from its scrcpy stream");
             }
-            return stream == null ? null : stream.grab();
+            if (stream == null) return null;
+            BufferedImage picture = streamCheck.picture(stream::grab, device::screencap, now);
+            if (streamCheck.behind()) {
+                Debug.log("the scrcpy stream of " + instance.name() + " stalled: its screen by screencap");
+                stream.close();
+                stream = null;
+            }
+            return picture;
         }
     }
 
@@ -147,6 +158,8 @@ public final class Emulator implements CaptureSource {
     private final Object streamLock = new Object();
     /** The run's scrcpy stream of this device, or null; guarded by {@link #streamLock}. */
     private ScrcpyDevice stream;
+    /** Whether {@link #stream} still shows the screen, one per stream; guarded by {@link #streamLock}. */
+    private StreamCheck streamCheck;
     private long nextStream;
 
     /** How long before a frame that turned black is taken again. */

@@ -17,6 +17,13 @@ bullets per version, and it is read by two things besides you:
 Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from this file predate it; see
 `ROADMAP.md` for those.
 
+## [Unreleased]
+
+- **A run no longer trusts a video stream that stalled.** On an emulator a run reads its screen from a video stream. When
+  that stream stopped while the screen went on, the bot kept seeing the old page: a Google sign-in stopped on the
+  password page it had already passed. After a second without a new picture the run now compares the stream with a
+  screenshot, goes on from the screenshot if they differ, and starts the stream again.
+
 ## [1.15.1] — 2026-12-22
 
 - **The SDK loads in a bot again.** 1.15.0 split the SDK in two jars that both had classes in the same packages, and
