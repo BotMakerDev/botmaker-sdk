@@ -17,7 +17,7 @@ bullets per version, and it is read by two things besides you:
 Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from this file predate it; see
 `ROADMAP.md` for those.
 
-## [Unreleased]
+## [1.15.1] — 2026-12-22
 
 - **The SDK loads in a bot again.** 1.15.0 split the SDK in two jars that both had classes in the same packages, and
   BotMaker refuses such a library, so no bot could use it: go from 1.14 straight to this version. The plugin's classes
