@@ -137,11 +137,13 @@ class SignInClientTest {
         assertEquals("waydroid", heard.get(1).path("instance").asText());
     }
 
+    /** The host is gone once its thread has ended: until then a closed socket's port can still take one connection. */
     @Test
-    void aGoneHostRefuses() throws IOException {
+    void aGoneHostRefuses() throws Exception {
         host(message -> "{\"ok\":true}");
         int port = server.getLocalPort();
         server.close();
+        assertTrue(serving.join(Duration.ofSeconds(10)), "the host's thread ends with its socket");
         SignInClient client = new SignInClient(port, TOKEN);
         assertFalse(client.type(SignInClient.Value.EMAIL, new Rect(0, 0, 1, 1)).isTyped());
         assertFalse(client.signedIn());
