@@ -18,7 +18,7 @@
     <parent>
         <groupId>com.github.BotMakerDev</groupId>
         <artifactId>botmaker-plugin-parent</artifactId>
-        <version>0.10.2-SNAPSHOT</version>
+        <version>v0.10.1</version>
         <relativePath>../botmaker-plugin-parent/pom.xml</relativePath>
     </parent>
 
@@ -26,7 +26,7 @@
     <artifactId>botmaker-sdk</artifactId>
     <!-- Real: -SNAPSHOT on main, the release version on a tag; only the release moves it (umbrella
          docs/refactor/43-real-versions.md). Both modules inherit it. -->
-    <version>1.15.2-SNAPSHOT</version>
+    <version>1.15.2</version>
     <packaging>pom</packaging>
     <name>BotMaker SDK (repository)</name>
     <description>The SDK's library and its plugin.</description>
@@ -50,16 +50,16 @@
         <!-- The library's: shared, session, and bot-api (@Param, Params, pools, calls, the Refresh service). The
              contract brought bot-api until the split; the library has the contract at `provided`, so it names
              bot-api itself. -->
-        <botmaker.shared.version>0.14.2-SNAPSHOT</botmaker.shared.version>
-        <botmaker.session.version>0.12.2-SNAPSHOT</botmaker.session.version>
-        <botmaker.botapi.version>0.3.1-SNAPSHOT</botmaker.botapi.version>
+        <botmaker.shared.version>v0.14.1</botmaker.shared.version>
+        <botmaker.session.version>v0.12.1</botmaker.session.version>
+        <botmaker.botapi.version>v0.3.0</botmaker.botapi.version>
         <!-- The plugin's: plugin-basics (PLUGIN #2, the JDK value types and their editors; cutting it forces an SDK
              release), plugin-host (ClasspathGrammar, which a running bot builds the value grammar with for its
              during-a-run parameters, Params.set, 2026-11-04) and botmaker-java (the value grammar itself, and JDT
              with it; plugin-host's is `optional`). -->
-        <botmaker.pluginbasics.version>0.15.2-SNAPSHOT</botmaker.pluginbasics.version>
-        <botmaker.pluginhost.version>0.17.2-SNAPSHOT</botmaker.pluginhost.version>
-        <botmaker.java.version>0.8.1-SNAPSHOT</botmaker.java.version>
+        <botmaker.pluginbasics.version>v0.15.1</botmaker.pluginbasics.version>
+        <botmaker.pluginhost.version>v0.17.1</botmaker.pluginhost.version>
+        <botmaker.java.version>v0.8.0</botmaker.java.version>
     </properties>
 
     <dependencyManagement>

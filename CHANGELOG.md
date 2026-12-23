@@ -17,7 +17,7 @@ bullets per version, and it is read by two things besides you:
 Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from this file predate it; see
 `ROADMAP.md` for those.
 
-## [Unreleased]
+## [1.15.2] — 2026-12-23
 
 - **A run no longer trusts a video stream that stalled.** On an emulator a run reads its screen from a video stream. When
   that stream stopped while the screen went on, the bot kept seeing the old page: a Google sign-in stopped on the
@@ -26,6 +26,15 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 - **An account book that cannot be read is said, never taken as empty.** A run was started with no account, and failed
   later on a sign-in page's first field. Now it does not start and says why, and the account lists show the reason
   instead of the accounts.
+
+### Changed
+
+- Built against botmaker-shared 0.14.1 (was 0.14.0).
+- Built against botmaker-session 0.12.1 (was 0.12.0).
+- Built against botmaker-plugin-host 0.17.1 (was 0.17.0).
+- Built against botmaker-plugin-basics 0.15.1 (was 0.15.0).
+- Built against botmaker-plugin-parent 0.10.1 (was 0.10.0).
+- Built against botmaker-java 0.8.0 (was 0.7.0).
 
 ## [1.15.1] — 2026-12-22
 
