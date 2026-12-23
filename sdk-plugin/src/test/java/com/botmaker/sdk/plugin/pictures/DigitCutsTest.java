@@ -42,7 +42,10 @@ class DigitCutsTest {
             g.fillRect(0, 0, image.getWidth(), image.getHeight());
             g.setColor(new Color(0xf0, 0xd0, 0x30));
             g.setFont(font);
-            g.drawString(text, 8, points * 26 / 22);
+            // One by one: small digits touch in some systems' monospaced font.
+            for (int i = 0; i < text.length(); i++) {
+                g.drawString(text.substring(i, i + 1), 8 + i * points * 16 / 22, points * 26 / 22);
+            }
         } finally {
             g.dispose();
         }

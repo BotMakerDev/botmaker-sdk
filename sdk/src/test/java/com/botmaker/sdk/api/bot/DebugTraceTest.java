@@ -129,6 +129,10 @@ class DebugTraceTest {
 
     @Test
     void aSlowPopupCheckIsCalledOutWhileTheFastOnesAreNot(@TempDir Path tmp) throws Exception {
+        // A slow check closes the run of quiet ones an earlier test class left open, which would report itself below.
+        popupOver(tmp, true, 600);
+        printed(PopupGuard::check);
+
         popupOver(tmp, false, 0);
         String quiet = printed(PopupGuard::check);
         assertEquals("", quiet, "a check that costs nothing is not news: " + quiet);

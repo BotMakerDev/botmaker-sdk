@@ -105,23 +105,27 @@ class ScaledMatchTest {
         for (int i = 0; i < 40; i++) pictures.add(saved(i, placeOf(i)));
         BufferedImage frame = frame(40, -1);
         RunReach reach = new RunReach();
-        long none = fastest(reach, pictures, frame, Shades.none());
-        long scaled = fastest(reach, pictures, frame, Shades.of(GROWN));
+        // One poll of each to load the pictures, then the fastest of several, in turns: what else the machine does
+        // slows both alike.
+        poll(reach, pictures, frame, Shades.none());
+        poll(reach, pictures, frame, Shades.of(GROWN));
+        long none = Long.MAX_VALUE;
+        long scaled = Long.MAX_VALUE;
+        for (int run = 0; run < 7; run++) {
+            none = Math.min(none, poll(reach, pictures, frame, Shades.none()));
+            scaled = Math.min(scaled, poll(reach, pictures, frame, Shades.of(GROWN)));
+        }
         assertTrue(scaled <= none * 1.3, "with a scale " + scaled / 1_000_000 + " ms, without "
                 + none / 1_000_000 + " ms");
     }
 
-    /** The fastest of several polls, after one to load the pictures: a busy machine's slow run is not the code's. */
-    private static long fastest(RunReach reach, List<ImageTemplate> pictures, BufferedImage frame, Shades shades) {
+    /** How long one poll takes, in nanoseconds. */
+    private static long poll(RunReach reach, List<ImageTemplate> pictures, BufferedImage frame, Shades shades) {
         ShadeFit.use(shades);
-        reach.findEachScored(pictures, frame);
-        long best = Long.MAX_VALUE;
-        for (int run = 0; run < 7; run++) {
-            long start = System.nanoTime();
-            List<Optional<Reach.Found>> found = reach.findEachScored(pictures, frame);
-            best = Math.min(best, System.nanoTime() - start);
-            assertTrue(found.stream().allMatch(Optional::isPresent), "every button found");
-        }
-        return best;
+        long start = System.nanoTime();
+        List<Optional<Reach.Found>> found = reach.findEachScored(pictures, frame);
+        long took = System.nanoTime() - start;
+        assertTrue(found.stream().allMatch(Optional::isPresent), "every button found");
+        return took;
     }
 }
