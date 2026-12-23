@@ -93,9 +93,8 @@ final class LookTools {
     }
 
     record Shown(@Describe(value = SHOW, optional = true) Boolean show,
-                 @Describe(value = "true looks for every picture all over the frame, slow (a second per ten "
-                         + "pictures), and numbers each copy of one found more than once as try_input's match "
-                         + "counts them; left out, each is looked for near where it was cut", optional = true)
+                 @Describe(value = "true looks all over the frame, slow (a second per ten pictures), and numbers "
+                         + "a repeated picture's copies as try_input's match does; left out, near where each was cut", optional = true)
                  Boolean everywhere) {
     }
 

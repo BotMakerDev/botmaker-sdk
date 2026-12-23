@@ -114,9 +114,8 @@ final class MapTools {
     record Step(@Describe(value = "a picture cut on that screen, clicked at its best match, or an input's field "
             + "(beerBuy)", optional = true)
                 String picture,
-                @Describe(value = "notches to scroll over the picture instead of clicking it, for a list or a panel "
-                        + "that scrolls: positive up or away, negative down or toward you; over a tree node, measures "
-                        + "the tree", optional = true)
+                @Describe(value = "notches to scroll over the picture instead of clicking it: positive up or away, "
+                        + "negative down or toward you; over a tree node, measures the tree", optional = true)
                 Integer scroll,
                 @Describe(value = "which copy of a picture the screen shows more than once, from 1 in reading order: "
                         + "the button is noted as repeated; left out, its best match", optional = true)
@@ -137,8 +136,8 @@ final class MapTools {
     }
 
     record Try(@Describe("the screen the inputs are on: Home, or its constant HOME") String screen,
-               @Describe("the inputs, tried in order; one leading to a mapped screen is walked back by the map; "
-                       + "stops at a new screen, a popup, a refusal or a failed way back. One input: a list of one")
+               @Describe("one input or more, tried in order; one leading to a mapped screen is walked back by the "
+                       + "map; stops at a new screen, a popup, a refusal or a failed way back")
                List<Step> inputs,
                @Describe(value = "the longest each is given to answer, in milliseconds; 5000 when left out",
                        optional = true) Integer settleMs,

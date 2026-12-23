@@ -99,7 +99,7 @@ public final class PlanTools {
     sealed interface PlanEdit {
     }
 
-    @Describe("a screen's action pressing one of its inputs, serving a goal, then calling a linked bot")
+    @Describe("a screen's action: presses an input, serves a goal, may call a linked bot")
     record Press(String screen,
                  @Describe(value = "the input's field; with firstOf, optional", optional = true)
                  String input,
@@ -107,17 +107,17 @@ public final class PlanTools {
                  @Describe("UPPER_SNAKE: a plan presses only what serves a goal") String goal,
                  @Describe(value = "a linked bot, run after the press on the values kept for it: GOOGLE_CHOOSE_ACCOUNT",
                          optional = true) String then,
-                 @Describe(value = "words shown after the press when it cannot go on: No credentials available; with"
-                         + " ifShownCalls", optional = true) String ifShown,
+                 @Describe(value = "with ifShownCalls, words shown when the press cannot go on: No credentials available",
+                         optional = true) String ifShown,
                  @Describe(value = "a linked bot called when ifShown shows, then the press again:"
                          + " BOTMAKER_GOOGLE_SIGN_IN", optional = true) String ifShownCalls,
-                 @Describe(value = "a linked bot called when the press leaves the goal unmet, then the press again;"
-                         + " instead of ifShown: BOTMAKER_GOOGLE_SIGN_IN", optional = true) String ifUnmetCalls,
-                 @Describe(value = "inputs named by the bot's enum constants: the first shown in a parameter's list"
-                         + " order is pressed; ways the account lacks skipped", optional = true) FirstOf firstOf,
-                 @Describe(value = "a parameter listing words, first first: of the input's rows, a repeated button,"
-                         + " the one whose words come first is pressed; none listed, the run asks its user to rank the"
-                         + " rows and keeps the answer: SignIn::codeDevices; instead of firstOf", optional = true)
+                 @Describe(value = "instead of ifShown, a linked bot called when the press leaves the goal unmet, then"
+                         + " the press again", optional = true) String ifUnmetCalls,
+                 @Describe(value = "inputs named by the bot's enum constants: the first shown, in a parameter's order,"
+                         + " is pressed; ways the account lacks skipped", optional = true) FirstOf firstOf,
+                 @Describe(value = "instead of firstOf, a parameter listing words, best first: of a repeated button's"
+                         + " rows, the first listed is pressed; none listed, the user ranks them once:"
+                         + " SignIn::codeDevices", optional = true)
                  String firstSaying)
             implements PlanEdit {
     }
@@ -125,17 +125,17 @@ public final class PlanTools {
     @Describe("a press of the first way shown")
     record FirstOf(@Describe("the parameter ranking the ways: Running::twoStepWays") String parameter,
                    @Describe("each way, any order") List<RankedWay> ways,
-                   @Describe(value = "constants meaning the screen itself: ranked above every way shown, nothing is"
-                           + " pressed, its user acts: TwoStepWay.TAP_YES", optional = true) List<String> stays,
+                   @Describe(value = "constants for the screen itself: ranked above every way shown, its user acts:"
+                           + " TwoStepWay.TAP_YES", optional = true) List<String> stays,
                    @Describe(value = "pressed whenever its screen shows, before a wait for its user", optional = true)
                    Boolean onSight,
-                   @Describe(value = "words shown after a way's press when it cannot be used now: that way is spent"
-                           + " for the run, the next taken: Too many failed attempts", optional = true) String spentIf) {
+                   @Describe(value = "words shown when a pressed way cannot be used now; the run takes the next:"
+                           + " Too many failed attempts", optional = true) String spentIf) {
     }
 
     @Describe("one way of firstOf")
     record RankedWay(@Describe("its enum constant: TwoStepWay.SMS_CODE") String constant,
-                     @Describe("the input's field pressed for it") String input) {
+                     @Describe("its input's field") String input) {
     }
 
     @Describe("a new plan, its one tier the goal")
