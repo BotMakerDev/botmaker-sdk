@@ -388,7 +388,7 @@ public class Bot {
         LayerWatch.checkLaunched(InstalledGame.launchTarget());
         // The game is up: a window of another size than the pictures were cut at is resized, else the trace says.
         BotScreen.fit(Source.current());
-        // An emulator's other apps are kept off it: no notification covers the game, and it asks no permission.
+        // Other apps are kept off the game: no notification covers it and, on an emulator, it asks no permission.
         if (Source.current() instanceof EmulatorSource emulator
                 && Target.current() instanceof LaunchTarget.EmulatorApp app) {
             emulator.quiet(app.packageName());

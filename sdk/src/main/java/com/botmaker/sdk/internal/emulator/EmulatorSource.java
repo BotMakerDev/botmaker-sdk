@@ -196,16 +196,17 @@ public final class EmulatorSource implements CaptureSource, ReadableSource {
     /**
      * Keeps other apps off {@code packageName} for the rest of the run (the user's call, 2026-11-01): every
      * permission it asks for granted (2026-11-02), and Do Not Disturb on until this JVM ends, then put back as it
-     * was. Once per instance whatever the restarts; the permissions again each time, which is cheap.
+     * was. Once per instance whatever the restarts; the permissions again each time, which is cheap. A phone gets
+     * only the Do Not Disturb, which is put back: {@link QuietRun} changes nothing on one for good.
      */
     public void quiet(String packageName) {
         Emulator emu = resolve();
         if (emu == null) return;
-        QuietRun.grantRequested(emu.device(), packageName);
+        QuietRun.grantRequested(emu.instance(), emu.device(), packageName);
         // The device asked outside the map's lock: a slow ADB must not hold up another instance's entry.
         if (QUIET.containsKey(instanceName)) return;
         // A run that joins a game already up never went through the launcher, which shuts the popups off.
-        QuietRun.calm(emu.device(), packageName);
+        QuietRun.calm(emu.instance(), emu.device(), packageName);
         QuietRun.Was was = QuietRun.start(emu.device());
         if (QUIET.putIfAbsent(instanceName, was) != null) return;
         Debug.log("Do Not Disturb on " + instanceName + " while the bot runs");

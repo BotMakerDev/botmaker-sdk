@@ -19,6 +19,11 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **A bot leaves your phone's apps and permissions as they are.** Starting a game or a run on a real phone turned off
+  Gmail, Maps, Photos and other Google apps, the assistant and autofill, and gave the game every permission it asks for,
+  for good. It no longer does. A permission is given only when the game asks for it: a run still presses *Allow* then. What
+  a run changes for its own length (Do Not Disturb, the screen's size) is put back as it ends, as before. A phone that an
+  earlier version changed is not put back: turn those apps on again in its settings.
 - **A game is named by its Android package name everywhere.** The Emulators window's game dialog adds a game only once its
   package name is one. In an imported configuration, a game whose name is not one is left out and counted as not
   understood, and the others are read; on this PC, such a game is kept as stored but not used.

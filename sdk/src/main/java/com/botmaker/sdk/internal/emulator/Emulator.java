@@ -58,6 +58,11 @@ public final class Emulator implements CaptureSource {
         return device;
     }
 
+    /** The instance it is connected to, which says whether it is a phone. */
+    EmulatorInstance instance() {
+        return instance;
+    }
+
     // --- CaptureSource: makes the emulator a first-class vision target ---
 
     @Override
