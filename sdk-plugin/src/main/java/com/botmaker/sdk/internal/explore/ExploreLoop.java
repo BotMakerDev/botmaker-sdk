@@ -1316,6 +1316,11 @@ public final class ExploreLoop {
     /** Whether the closing press {@code asked} waits on the user: its own way's, else any way back by the same button. */
     private boolean heldBack(PressGate.Asked asked, String label) {
         if (asked.edge() != null) return frontier.held(asked.screen(), label);
+        // On a popup with no button of its own, the usual close button is its way back.
+        if (asked.screen() != null && map.backOf(asked.screen())
+                .filter(back -> back.via() == null && frontier.held(back.from(), back.label())).isPresent()) {
+            return true;
+        }
         return map.edges().stream().anyMatch(e -> e.back() && asked.input().equals(e.via())
                 && frontier.held(e.from(), e.label()));
     }

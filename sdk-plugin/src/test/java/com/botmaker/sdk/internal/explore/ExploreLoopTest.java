@@ -1688,6 +1688,21 @@ class ExploreLoopTest {
         }
     }
 
+    /** A popup with no button of its own, its way back held: the usual close button is that way, on it alone. */
+    @Test
+    void aPopupWhoseWayBackIsHeldIsNotClosedByTheUsualButton() {
+        Map<String, MapScreen> screens = new LinkedHashMap<>(map().screens());
+        screens.put("OFFER", screen(Setup.named("Offer").popup()));
+        screens.put("NEWS", screen(Setup.named("News").popup()));
+        ScreenGraph map = ScreenGraph.of(screens).withClose(click("close_x"));
+        journal().append(new ExploreEvent.Ranked("OFFER", "the way back", 0, PressTag.DESTRUCTIVE, 0));
+        Game game = new Game();
+        loop(map, game, same(map), Duration.ofMillis(1)).run();
+
+        assertFalse(game.gate.opens(new PressGate.Asked("OFFER", null, map.close(), null, null, null, true)));
+        assertTrue(game.gate.opens(new PressGate.Asked("NEWS", null, map.close(), null, null, null, true)));
+    }
+
     /** Over what the map lacks, no close button is pressed that spends or that only the user presses. */
     @Test
     void anOverlayIsNotClosedByWhatSpendsOrDeletes() {
