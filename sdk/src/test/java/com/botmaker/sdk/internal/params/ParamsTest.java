@@ -12,6 +12,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
+import java.util.List;
+import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -97,6 +99,9 @@ class ParamsTest {
     void aValueSetMovesToTheBotLoadedAgain() throws Exception {
         Params.set(Progress::level, 5);
         Params.set(Progress::rank, Progress.Rank.HIGH);
+        Params.set(Progress::unspellable, List.of(Optional.of(new Progress.Row("old"))));
+        Params.set(Progress::rows, List.of(new Progress.Row("old")));
+        Params.set(Progress::names, List.of("kept"));
         long at = ParamsMemory.keptAt(Progress.class.getDeclaredMethod("level")).orElseThrow();
         ClassLoader again = new ClassLoader(getClass().getClassLoader()) {
             @Override
@@ -124,5 +129,8 @@ class ParamsTest {
         Object rank = ParamsMemory.setValue(reloaded.getDeclaredMethod("rank")).orElseThrow();
         assertEquals("HIGH", ((Enum<?>) rank).name());
         assertSame(again, rank.getClass().getClassLoader(), "the bot's own enum, as the new classes load it");
+        assertTrue(ParamsMemory.keptAt(reloaded.getDeclaredMethod("rows")).isEmpty(), "rows of the old classes");
+        assertTrue(ParamsMemory.keptAt(reloaded.getDeclaredMethod("unspellable")).isEmpty(), "one deeper");
+        assertEquals(List.of("kept"), ParamsMemory.setValue(reloaded.getDeclaredMethod("names")).orElseThrow());
     }
 }

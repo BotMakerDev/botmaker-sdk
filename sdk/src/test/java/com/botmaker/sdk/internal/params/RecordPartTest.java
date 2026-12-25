@@ -9,10 +9,19 @@ import com.botmaker.bot.params.ParamsMemory;
 import com.botmaker.bot.secrets.Secret;
 import com.botmaker.sdk.api.plan.Need;
 import com.botmaker.sdk.api.screens.Answer;
+import com.botmaker.sdk.api.screens.Readout;
+import com.botmaker.sdk.internal.params.fixture.Screens;
+import com.botmaker.sdk.internal.params.fixture.Shapes;
+import com.botmaker.sdk.internal.params.fixture.params.bot.Wallet;
+import com.botmaker.sdk.internal.screens.ScreenGraph;
+import com.botmaker.sdk.internal.screens.ScreenMaps;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.concurrent.atomic.AtomicLong;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -78,6 +87,46 @@ public class RecordPartTest {
         IllegalArgumentException set = assertThrows(IllegalArgumentException.class,
                 () -> Params.set(Login::email, "x@example.com"));
         assertTrue(set.getMessage().contains("set or forget the whole parameter"), set.getMessage());
+    }
+
+    @Test
+    void aPartOfAFactIsKnownWhileTheFactIs() {
+        AtomicLong now = new AtomicLong(1_000);
+        ParamsMemory.startOver();
+        ParamsMemory.clock(now::get);
+        ParamsMemory.groups(List.of(Wallet.class));
+        ScreenMaps.use(ScreenGraph.ofScreens(Map.of("SHOP", new Screens.Shop())));
+        RunFacts.use(List.of(Wallet.class), (constant, fields) -> Optional.empty());
+        try {
+            assertEquals(Optional.empty(), Params.known(Shapes.Visit::app), "never read");
+            assertEquals(Answer.UNKNOWN, Need.when(Shapes.Visit::app).is("Mail").answer());
+
+            Params.set(Wallet::last, new Shapes.Visit("Mail", "today"));
+            assertEquals(Optional.of("Mail"), Params.known(Shapes.Visit::app));
+            assertEquals(Answer.YES, Need.when(Shapes.Visit::app).is("Mail").answer());
+
+            now.addAndGet(Readout.READING_HOLDS.toMillis() + 1);
+            assertEquals(Optional.empty(), Params.known(Shapes.Visit::app), "stale");
+
+            Params.set(Wallet::last, new Shapes.Visit("Mail", "today"));
+            Params.forget(Wallet::last);
+            assertEquals(Optional.empty(), Params.known(Shapes.Visit::app), "forgotten");
+        } finally {
+            RunFacts.use(List.of(), (constant, fields) -> Optional.empty());
+            ScreenMaps.use(null);
+            ParamsMemory.startOver();
+        }
+    }
+
+    @Test
+    void refreshingAPartRefreshesItsParameter() {
+        ParamsMemory.startOver();
+        ParamsMemory.groups(List.of(Wallet.class));
+        assertEquals(Optional.empty(), Params.refresh(Shapes.Visit::app), "no screen feeds it, and it was never set");
+
+        Params.set(Wallet::last, new Shapes.Visit("Mail", "today"));
+        assertEquals(Optional.of("Mail"), Params.refresh(Shapes.Visit::app));
+        ParamsMemory.startOver();
     }
 
     @Test

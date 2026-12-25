@@ -19,6 +19,9 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **A check on a part of a fact waits for the fact.** `Need.when(Shop::price).atLeast(5)` answered from the method's
+  body before your bot had read the `Shop` fact, or once its reading was too old. It now answers unknown then, and a
+  plan goes to read the fact first.
 - **A number beside a word is read as that number.** A readout showing `10 min` gave 10,000,000 and `5 Keys` gave 5,000,
   because the word's first letter was taken for a multiplier. `K`, `M` and `B` now multiply only right after the digits
   and with no letter after them: `5K` is still 5,000 and `1.2M` 1,200,000, but `3 B`, with a space, is 3. This is

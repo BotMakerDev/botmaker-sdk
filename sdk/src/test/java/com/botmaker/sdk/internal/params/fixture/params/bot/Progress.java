@@ -34,5 +34,14 @@ public class Progress {
     @Param.Shown(changes = Param.Changes.DURING_RUN)
     public List<CaptureSource> sources() { return List.of(); }
 
+    /** A row of the bot's own, so of its own classes. */
+    public record Row(String name) {}
+
+    @Param.Shown(changes = Param.Changes.DURING_RUN)
+    public List<Row> rows() { return List.of(); }
+
+    @Param.Shown(changes = Param.Changes.DURING_RUN)
+    public List<String> names() { return List.of(); }
+
     public int tries() { return 10; }
 }
