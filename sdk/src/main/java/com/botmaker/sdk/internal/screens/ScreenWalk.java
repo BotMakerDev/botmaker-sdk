@@ -1417,7 +1417,12 @@ public final class ScreenWalk {
      */
     private boolean perform(ScreenGraph.Edge edge, BufferedImage frame) {
         if (edge.onItsOwn()) return true;    // nothing to press: arrives waits for it
-        if (edge.via() == null) return gate.opens(PressGate.Asked.step(edge, null, null, frame)) && backWithNone(frame);
+        if (edge.via() == null) {
+            // Pressed as the usual close button when the game has one: that is what the gate is asked of.
+            return !(close != null && absent(close, null, frame))
+                    && gate.opens(new PressGate.Asked(edge.from(), edge, close, null, null, frame, false))
+                    && backWithNone(frame);
+        }
         Optional<Tree> tree = treeOf(edge);
         if (Input.buttonOf(edge.via()) instanceof Button button && tree.isPresent()) {
             Map<String, Button> buttons = graph.screen(graph.holder(edge)).map(from -> from.nodeButtons(tree.get()))

@@ -1123,6 +1123,22 @@ class ScreenWalkTest {
         assertEquals(List.of(), game.done);
     }
 
+    /** A way back with no button of its own presses the usual close button: that is what the gate is asked of. */
+    @Test
+    void aWayBackIsAskedAsTheUsualCloseButton() {
+        Map<String, MapScreen> screens = screens();
+        screens.put("LOBBY", screen(marks("lobby_title"), Setup.named("Lobby").from(ref("HOME", "lobby"))));
+        Game game = new Game("LOBBY", ScreenGraph.of(screens).withClose(click("close_x")));
+        game.shows.get("LOBBY").add("close_x");
+        game.leads.put("LOBBY click close_x", "HOME");
+        Refusing gate = new Refusing(click("close_x").label());
+
+        assertFalse(go(game, game.map, gate, "HOME").arrived());
+
+        assertEquals(List.of(), game.done);
+        assertTrue(gate.asked.contains("LOBBY " + click("close_x").label()), gate.asked.toString());
+    }
+
     /** Words not on the frame are pressed by nothing: asked with no place, any price on the screen would refuse them. */
     @Test
     void wordsNotOnTheScreenAreNotAskedOf() {

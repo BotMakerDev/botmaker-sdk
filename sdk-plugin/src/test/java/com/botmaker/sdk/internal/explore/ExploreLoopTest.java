@@ -1667,6 +1667,43 @@ class ExploreLoopTest {
         }
     }
 
+    /** A screen left by the usual close button: a price beside it refuses it, in a walk and as the run's own press. */
+    @Test
+    void aWayBackByTheUsualCloseButtonIsReadForAPrice() {
+        for (String priced : List.of("", click("close_x").picture().id())) {
+            Game game = new Game();
+            game.pricedPicture = priced;
+            Map<String, MapScreen> screens = new LinkedHashMap<>();
+            screens.put("A", screen(Setup.named("A").start(), click("b").free()));
+            screens.put("B", screen(Setup.named("B").from(ref("A", "b"))));
+            ScreenGraph map = ScreenGraph.of(screens).withClose(click("close_x"));
+            Edge back = map.backOf("B").orElseThrow();
+            assertEquals(Optional.empty(), Optional.ofNullable(back.via()));
+
+            loop(map, game, same(map), Duration.ofHours(1)).run();
+
+            assertEquals(priced.isEmpty(), game.taken.contains("B.the way back→A"), game.taken.toString());
+            assertEquals(priced.isEmpty(), game.gate.opens(
+                    new PressGate.Asked("B", back, map.close(), null, null, null, false)));
+        }
+    }
+
+    /** Over what the map lacks, no close button is pressed that spends or that only the user presses. */
+    @Test
+    void anOverlayIsNotClosedByWhatSpendsOrDeletes() {
+        Game game = new Game();
+        ScreenGraph map = map();
+        loop(map, game, same(map), Duration.ofMillis(1)).run();
+
+        assertTrue(game.gate.opens(overlay(click("close_x").free())));
+        assertFalse(game.gate.opens(overlay(click("claim").spends(Progress::gems))));
+        assertFalse(game.gate.opens(overlay(click("delete_account").free())));
+    }
+
+    private static PressGate.Asked overlay(Button close) {
+        return new PressGate.Asked(null, null, close, null, null, null, true);
+    }
+
     /** Android's Back, let through once and the popup still there, is not pressed again each round. */
     @Test
     void whatDidNotCloseAPopupIsNotPressedAgain() {

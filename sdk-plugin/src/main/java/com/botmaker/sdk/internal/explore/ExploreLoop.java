@@ -1300,13 +1300,24 @@ public final class ExploreLoop {
         if (asked.input() == null || !asked.closing() && cleared.contains(press)) {
             return guards.front(play.around(null, null));
         }
-        if (asked.closing() && asked.edge() != null
-                && (frontier.held(asked.screen(), label) || Frontier.denied(label))) {
+        if (asked.closing() && (Frontier.denied(label) || heldBack(asked, label))) {
             return new Guards.Refusal(Guards.Kind.NEVER, "It is a press only you make.");
         }
+        // Nothing says what an overlay the map lacks would spend on.
+        if (asked.closing() && asked.screen() == null && asked.input().verdict() instanceof Verdict.Spends) {
+            return new Guards.Refusal(Guards.Kind.NEVER, "It spends, on a popup the map lacks.");
+        }
         Guards.Around around = play.around(asked);
-        return asked.edge() == null && asked.input().equals(map.close()) ? guards.closes(asked.input(), around)
+        boolean usual = asked.edge() == null || asked.edge().via() == null;
+        return usual && asked.input().equals(map.close()) ? guards.closes(asked.input(), around)
                 : guards.check(asked.input(), around);
+    }
+
+    /** Whether the closing press {@code asked} waits on the user: its own way's, else any way back by the same button. */
+    private boolean heldBack(PressGate.Asked asked, String label) {
+        if (asked.edge() != null) return frontier.held(asked.screen(), label);
+        return map.edges().stream().anyMatch(e -> e.back() && asked.input().equals(e.via())
+                && frontier.held(e.from(), e.label()));
     }
 
     /**
@@ -1465,8 +1476,11 @@ public final class ExploreLoop {
 
     private boolean press(String screen, Edge edge, Mode mode, Look look) {
         String key = key(edge);
-        Guards.Around around = play.around(edge.via(), edge.pick());
-        Guards.Refusal refusal = edge.via() == null ? guards.front(around) : guards.check(edge.via(), around);
+        // A way back with no input presses the usual close button, or the platform's Back when the game has none.
+        Input input = edge.via() == null ? map.close() : edge.via();
+        Guards.Around around = play.around(input, edge.pick());
+        Guards.Refusal refusal = input == null ? guards.front(around)
+                : edge.via() == null ? guards.closes(input, around) : guards.check(input, around);
         Optional<Boolean> refused = refused(screen, key, edge.label(), refusal, look);
         if (refused.isPresent()) return refused.get();
         if (denied(screen, key, edge.label())) return true;

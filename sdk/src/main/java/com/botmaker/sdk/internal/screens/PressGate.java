@@ -31,7 +31,7 @@ public interface PressGate {
      *
      * @param screen  the screen or the popup it is on; null for an overlay the map lacks
      * @param edge    the way of the map it takes; null for the game's usual close button and for the platform's Back
-     * @param input   what is pressed; null for the platform's Back, or a way back with no input
+     * @param input   what is pressed, the usual close button for a way back with no input; null for the platform's Back
      * @param pick    the copy pressed; null for the first
      * @param place   where it was found on {@code frame}; null when it is still to be found there
      * @param closing whether it closes a popup or an overlay, rather than walks on
