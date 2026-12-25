@@ -17,6 +17,8 @@ import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.FileTime;
+import java.time.Instant;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.stream.Stream;
@@ -111,7 +113,10 @@ class MissFramesTest {
     void onlyTheLatestRunsAreKept() throws IOException {
         MissFrames.stop();
         Path runs = bot.resolve(MissFrames.FOLDER);
-        for (int i = 0; i < 7; i++) Files.createDirectories(runs.resolve("20200101-00000" + i));
+        FileTime then = FileTime.from(Instant.parse("2020-01-01T00:00:00Z"));
+        for (int i = 0; i < 7; i++) {
+            Files.setLastModifiedTime(Files.createDirectories(runs.resolve("20200101-00000" + i)), then);
+        }
         MissFrames.start(runs, now::get);
         try (Stream<Path> dirs = Files.list(runs)) {
             assertEquals(MissFrames.KEEP_RUNS, dirs.count());
