@@ -48,6 +48,11 @@ final class ContentTop {
         return top;
     }
 
+    /** {@link #last()}, read through {@code read} when no frame was handed out yet. */
+    int lastOr(IntSupplier read) {
+        return readAt == Long.MIN_VALUE ? of(read) : top;
+    }
+
     /** {@code frame} moved up {@code top} rows, the same size, black below; itself when there is nothing to move. */
     static BufferedImage raised(BufferedImage frame, int top) {
         if (frame == null || top <= 0 || top >= frame.getHeight()) return frame;

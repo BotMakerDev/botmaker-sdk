@@ -7,11 +7,12 @@ import com.botmaker.sdk.api.geometry.Point;
 import com.botmaker.sdk.api.geometry.Rect;
 import com.botmaker.sdk.internal.capture.AutomaticSource;
 import com.botmaker.sdk.internal.capture.Desktop;
+import com.botmaker.sdk.internal.capture.DesktopMouse;
 import com.botmaker.sdk.internal.capture.Monitor;
 import com.botmaker.sdk.internal.capture.NamedWindow;
 import com.botmaker.sdk.internal.capture.RegionSource;
 import com.botmaker.sdk.internal.emulator.EmulatorSource;
-import com.botmaker.sdk.api.input.Mouse;
+import com.botmaker.sdk.api.input.MouseButton;
 
 import java.awt.image.BufferedImage;
 
@@ -43,7 +44,7 @@ import java.awt.image.BufferedImage;
  * {@code internal.observe}, not by bots. {@link #hasWindowIdentity()} and {@link #click(Point)} are
  * <b>implementor surface</b>: they exist so a new kind of source can describe and route itself — {@code click}
  * says so in as many words, "the single seam that lets the whole vision→click pipeline target an emulator" —
- * and the supported bot path is {@code Emulators.use()} followed by plain {@code Mouse}. An override point is
+ * and a bot uses plain {@code Mouse}, which goes through it. An override point is
  * not a menu entry; that is the same verdict {@code Emulators} reached from the other direction.
  */
 public interface CaptureSource {
@@ -83,7 +84,7 @@ public interface CaptureSource {
 
     /**
      * Sends a primary click at absolute point {@code p} — the location a matcher produced on <em>this</em>
-     * source. The default is a real desktop click ({@link Mouse#click(Point)}),
+     * source. The default is a real desktop click,
      * which is correct for the on-screen sources (desktop / monitor / window). A source whose pixels are
      * <em>not</em> on the desktop — an emulator captured over ADB — overrides this to inject the click through
      * its own channel (e.g. {@code adb input tap}); because such a source reports {@link #origin()} as
@@ -91,7 +92,7 @@ public interface CaptureSource {
      * seam that lets the whole vision→click pipeline target an emulator without any matcher change.
      */
     default void click(Point p) {
-        Mouse.click(p);
+        DesktopMouse.click(p, MouseButton.LEFT);
     }
 
     /**
@@ -99,7 +100,7 @@ public interface CaptureSource {
      * them. The default is a real desktop drag; an emulator swipes through its own channel.
      */
     default void drag(Point from, Point to, long durationMs) {
-        Mouse.drag(from, to, durationMs);
+        DesktopMouse.drag(from, to, durationMs);
     }
 
     /**
@@ -108,8 +109,8 @@ public interface CaptureSource {
      * no wheel, swipes.
      */
     default void scroll(Point at, int notches) {
-        Mouse.move(at);
-        Mouse.scroll(notches);
+        DesktopMouse.move(at);
+        DesktopMouse.scroll(notches);
     }
 
     // --- The canonical sources ---

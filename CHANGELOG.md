@@ -19,6 +19,19 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **`Mouse` and `Keyboard` act on the source your bot captures.** With an emulator or a website as the source, they
+  pressed your own desktop. Clicks, holds, scrolls, text and single keys now go to the emulator or the website's page;
+  drags and double clicks go to the emulator. A long scroll on an emulator is made in several swipes, none past its edge.
+- **What an emulator or a website cannot do now throws**, with the name of the call: `Mouse.move`, `down`, `up`,
+  `rightClick` and `middleClick`, `Keyboard.press`, `release` and `hold`, keys held together, a key Android lacks, a
+  website's drag or double click. **Update a bot that calls one there**: `Mouse.hold` with the left button for a long
+  press, `Keyboard.tap` for a key.
+- **`ImageWaiter.waitAndClick` clicks the source it searched**, as `ImageClicker.click` does. On an emulator the picture
+  is tapped there. The live view shows the click.
+- **A click inside a window that is not open throws "The window is not open."** It landed in the desktop's top left
+  corner. Check `isPresent()` first if your bot may run before the window does.
+- **`Mouse.drag` always lets the button go**, even when the drag fails on the way, and does nothing when one of its
+  points is missing.
 - **A game VM's shutdown settings are kept.** *Shut it down when Studio closes* and *when nothing has used it for*, in
   the `vm()` editor, were never saved. They are now saved, and apply, as you change them.
 - **Closing the Choose capture source window changes nothing.** Its ✕ wrote the source it had marked, often the whole

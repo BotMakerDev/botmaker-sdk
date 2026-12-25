@@ -3,9 +3,11 @@
 
 package com.botmaker.sdk.internal.emulator;
 
+import com.botmaker.sdk.api.input.Combo;
 import com.botmaker.sdk.api.input.Key;
 import org.junit.jupiter.api.Test;
 
+import java.time.Duration;
 import java.util.OptionalInt;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -33,5 +35,12 @@ class AndroidKeysTest {
         assertEquals(OptionalInt.empty(), AndroidKeys.of(Key.F5));
         assertEquals(OptionalInt.empty(), AndroidKeys.of(Key.SHIFT));
         assertEquals(OptionalInt.empty(), AndroidKeys.of(null));
+    }
+
+    @Test
+    void aComboIsItsOneKey() {
+        assertEquals(OptionalInt.of(66), AndroidKeys.single(Combo.of(Key.ENTER).held(Duration.ofMillis(80))));
+        assertEquals(OptionalInt.empty(), AndroidKeys.single(Combo.of(Key.CTRL, Key.C)));
+        assertEquals(OptionalInt.empty(), AndroidKeys.single(Combo.of(Key.F5)));
     }
 }

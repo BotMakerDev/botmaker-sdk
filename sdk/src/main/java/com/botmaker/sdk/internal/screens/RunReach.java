@@ -21,8 +21,8 @@ import com.botmaker.sdk.api.vision.ImageFinder;
 import com.botmaker.sdk.api.vision.ImageTemplate;
 import com.botmaker.sdk.api.vision.MatchResult;
 import com.botmaker.sdk.internal.bot.Watchdog;
+import com.botmaker.sdk.internal.capture.OwnInput;
 import com.botmaker.sdk.internal.capture.StillSource;
-import com.botmaker.sdk.internal.emulator.AndroidKeys;
 import com.botmaker.sdk.internal.emulator.EmulatorSource;
 import com.botmaker.sdk.internal.emulator.ReadableSource;
 import com.botmaker.sdk.internal.observe.HeldBoxes;
@@ -47,7 +47,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalDouble;
-import java.util.OptionalInt;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
@@ -671,7 +670,7 @@ public final class RunReach implements Reach {
 
     /** Whether {@code source}'s input is the desktop's mouse and keyboard: neither an emulator's nor a website's. */
     private static boolean onDesktop(CaptureSource source) {
-        return !(source.base() instanceof EmulatorSource) && !(source.base() instanceof WebSource);
+        return OwnInput.of(source).isEmpty();
     }
 
     private void pressAs(CaptureSource source, boolean emulator, Point at, Gesture gesture, Duration hold) {
@@ -758,11 +757,9 @@ public final class RunReach implements Reach {
         // An emulator's key goes over adb: the desktop's keyboard pressed the user's focused window instead, Enter
         // after a secret typed (2026-11-29). A combo or a key Android lacks is refused rather than sent there.
         if (Source.current().base() instanceof EmulatorSource emulator) {
-            OptionalInt code = combo.keys().size() == 1 ? AndroidKeys.of(combo.keys().getFirst()) : OptionalInt.empty();
-            if (code.isEmpty()) {
+            if (!emulator.press(combo)) {
                 throw new UnsupportedOperationException("An emulator takes one key Android has, not " + combo + ".");
             }
-            emulator.key(code.getAsInt());
             return;
         }
         Keyboard.combo(Source.current(), combo.hold().isZero() ? combo.held(KEY_HOLD) : combo);

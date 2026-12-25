@@ -5,11 +5,9 @@ package com.botmaker.sdk.api.vision;
 import com.botmaker.sdk.api.console.Debug;
 
 import com.botmaker.sdk.api.bot.BotSettings;
-import com.botmaker.sdk.api.geometry.Point;
 import com.botmaker.sdk.api.bot.PopupGuard;
 import com.botmaker.sdk.api.capture.CaptureSource;
 import com.botmaker.sdk.api.capture.Source;
-import com.botmaker.sdk.api.input.Mouse;
 import com.botmaker.sdk.api.time.Wait;
 import com.botmaker.sdk.internal.trace.MissFrames;
 
@@ -139,14 +137,6 @@ public class ImageWaiter {
 
     private static boolean awaitAndClick(ImageTemplate template, CaptureSource source, long timeoutMs,
                                          double confidence) {
-        if (awaitFor(template, source, timeoutMs, confidence)) {
-            MatchResult result = Vision.lastMatch();
-            Point clickPoint = BotSettings.current().randomizeClicks() ? result.randomClickPoint() : result.center();
-            Mouse.click(clickPoint);
-            Wait.milliseconds(BotSettings.current().foundDelay());
-            Debug.log("found and clicked " + template.id());
-            return true;
-        }
-        return false;
+        return awaitFor(template, source, timeoutMs, confidence) && ImageClicker.click(Vision.lastMatch(), source);
     }
 }

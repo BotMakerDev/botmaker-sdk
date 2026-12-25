@@ -3,6 +3,7 @@
 
 package com.botmaker.sdk.internal.emulator;
 
+import com.botmaker.sdk.api.input.Combo;
 import com.botmaker.sdk.api.input.Key;
 
 import java.util.EnumMap;
@@ -52,5 +53,10 @@ public final class AndroidKeys {
     public static OptionalInt of(Key key) {
         Integer code = key == null ? null : CODES.get(key);
         return code == null ? OptionalInt.empty() : OptionalInt.of(code);
+    }
+
+    /** {@link #of(Key)} for a combo of one key, its hold left out; empty for keys held together. */
+    static OptionalInt single(Combo combo) {
+        return combo.keys().size() == 1 ? of(combo.keys().getFirst()) : OptionalInt.empty();
     }
 }

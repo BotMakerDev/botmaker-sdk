@@ -95,7 +95,12 @@ live is 🔭 Explore's (2026-12-15): the host captures a run's target, and the b
 
 ### Mouse clicks & the Wayland input limitation
 
-`api.input.Mouse.click` routes through `NativeControllerFactory.get()` (Windows → `WindowsController`:
+`api.input.Mouse` and `Keyboard` ask the capture source first (2026-12-25): one with an input of its own
+(`internal.capture.OwnInput`: an emulator, a website) gets the gesture or the key through its own channel, and what it
+cannot do throws with the call's name. `Mouse` calls the source's `click`, `drag` and `scroll`, whose defaults are
+`internal.capture.DesktopMouse`: a default never calls `Mouse`, which would come back to the source.
+
+`DesktopMouse.click` routes through `NativeControllerFactory.get()` (Windows → `WindowsController`:
 posted messages, or `SendInput` once the bot takes over; Linux → `LinuxController` XTest, with an AWT
 `Robot` fallback).
 

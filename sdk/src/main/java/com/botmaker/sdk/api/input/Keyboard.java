@@ -7,6 +7,7 @@ import com.botmaker.sdk.api.console.Debug;
 import com.botmaker.sdk.api.capture.CaptureSource;
 import com.botmaker.sdk.api.capture.Source;
 import com.botmaker.sdk.internal.bot.Watchdog;
+import com.botmaker.sdk.internal.capture.OwnInput;
 import com.botmaker.sdk.internal.capture.WindowBacked;
 import com.botmaker.shared.capture.GenericWindow;
 import com.botmaker.shared.capture.NativeController;
@@ -15,6 +16,7 @@ import com.botmaker.sdk.internal.session.BotSession;
 import com.botmaker.session.DesktopSession;
 
 import java.time.Duration;
+import java.util.Optional;
 import java.util.function.Consumer;
 
 /**
@@ -27,9 +29,13 @@ import java.util.function.Consumer;
  * "where" every no-source vision/mouse call uses — so a bot configured to a game window types into that window
  * rather than whatever happens to have focus. Each also has a {@link CaptureSource}-first overload that
  * <em>targets</em> an explicit window — the keyboard counterpart of {@link Mouse#click(CaptureSource, int, int)}.
- * When the source has no single desktop window ({@code desktop()}/{@code monitor()}/an unopened window/an
- * emulator — no window behind it) the call transparently falls back to the
+ * When the source has no single desktop window ({@code desktop()}/{@code monitor()}/an unopened window — no window
+ * behind it) the call transparently falls back to the
  * focused-window path.
+ *
+ * <p><b>An emulator and a website take their keys through their own channel</b>, never the desktop's keyboard: text,
+ * and one key at a time, a combo's hold left out. A key they lack, keys held together, and {@code press},
+ * {@code release} and {@code hold} throw {@link UnsupportedOperationException} with the name of the call.
  *
  * <p><b>What "targets a window" costs, on Linux.</b> Under the cursor-safe default backend the key is
  * delivered to the window in the background — but games and many toolkits reject those synthetic events, so
@@ -82,8 +88,7 @@ public class Keyboard {
 
     /** Press then release a key. */
     public static void tap(Key key) {
-        press(key);
-        release(key);
+        tap(Source.current(), key);
     }
 
     /**
@@ -99,12 +104,7 @@ public class Keyboard {
      * {@code Keyboard.combo(Key.CTRL, Key.C)} for copy.
      */
     public static void combo(Key... keys) {
-        for (Key key : keys) {
-            press(key);
-        }
-        for (int i = keys.length - 1; i >= 0; i--) {
-            release(keys[i]);
-        }
+        combo(Source.current(), keys);
     }
 
     /**
@@ -135,6 +135,7 @@ public class Keyboard {
 
     /** Press and hold {@code key}, delivered to {@code source}'s window (remember to {@link #release}). */
     public static void press(CaptureSource source, Key key) {
+        onDesktop("Keyboard.press", source);
         GenericWindow w = WindowBacked.of(source);
         Debug.log("press " + key + (w == null ? " (focused window)" : " -> " + w.getTitle()));
         Watchdog.acted();
@@ -147,6 +148,7 @@ public class Keyboard {
 
     /** Release a held {@code key} on {@code source}'s window. */
     public static void release(CaptureSource source, Key key) {
+        onDesktop("Keyboard.release", source);
         GenericWindow w = WindowBacked.of(source);
         Debug.log("release " + key + (w == null ? " (focused window)" : " -> " + w.getTitle()));
         if (w == null) {
@@ -158,12 +160,14 @@ public class Keyboard {
 
     /** Press then release {@code key} on {@code source}'s window. */
     public static void tap(CaptureSource source, Key key) {
+        if (pressedOnOwn("Keyboard.tap", source, key)) return;
         press(source, key);
         release(source, key);
     }
 
     /** {@link #hold(Key, Duration)} on {@code source}'s window. */
     public static void hold(CaptureSource source, Key key, Duration duration) {
+        onDesktop("Keyboard.hold", source);
         press(source, key);
         try {
             if (duration != null && duration.isPositive()) pause.accept(duration);
@@ -174,6 +178,7 @@ public class Keyboard {
 
     /** Press a chord on {@code source}'s window: hold each key in order, release in reverse. */
     public static void combo(CaptureSource source, Key... keys) {
+        if (keys.length == 0 || pressedOnOwn("Keyboard.combo", source, keys)) return;
         for (Key key : keys) {
             press(source, key);
         }
@@ -188,6 +193,7 @@ public class Keyboard {
      */
     public static void combo(CaptureSource source, Combo combo) {
         java.util.List<Key> keys = combo.keys();
+        if (pressedOnOwn("Keyboard.combo", source, keys.toArray(Key[]::new))) return;
         for (Key key : keys) {
             press(source, key);
         }
@@ -207,6 +213,11 @@ public class Keyboard {
 
     /** Type {@code text} into {@code source}'s window (see {@link #type(String)}). */
     public static void type(CaptureSource source, String text) {
+        Optional<OwnInput> own = OwnInput.of(source);
+        if (own.isPresent()) {
+            own.get().text(text);
+            return;
+        }
         GenericWindow w = WindowBacked.of(source);
         Debug.log("type \"" + text + "\""
                 + (w == null ? " (focused window)" : " -> " + w.getTitle()));
@@ -216,5 +227,23 @@ public class Keyboard {
             return;
         }
         controller().typeText(w, text);
+    }
+
+    // --- Where a call goes ---
+
+    /**
+     * Whether {@code keys} went to a source with an input of its own; false for one on the desktop, whose keyboard is
+     * the caller's to press.
+     */
+    private static boolean pressedOnOwn(String call, CaptureSource source, Key... keys) {
+        Optional<OwnInput> own = OwnInput.of(source);
+        if (own.isEmpty()) return false;
+        if (!own.get().press(Combo.of(keys))) throw OwnInput.refused(call, source);
+        return true;
+    }
+
+    /** Refuses {@code call} on a source with an input of its own, which has no way to do it. */
+    private static void onDesktop(String call, CaptureSource source) {
+        if (OwnInput.of(source).isPresent()) throw OwnInput.refused(call, source);
     }
 }

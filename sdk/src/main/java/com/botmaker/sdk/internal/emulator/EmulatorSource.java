@@ -6,6 +6,8 @@ package com.botmaker.sdk.internal.emulator;
 import com.botmaker.sdk.api.geometry.Point;
 import com.botmaker.sdk.api.capture.CaptureSource;
 import com.botmaker.sdk.api.console.Debug;
+import com.botmaker.sdk.api.input.Combo;
+import com.botmaker.sdk.internal.capture.OwnInput;
 import com.botmaker.shared.emulator.EmulatorInstance;
 import com.botmaker.shared.emulator.Platforms;
 import com.botmaker.shared.emulator.QuietRun;
@@ -19,6 +21,7 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
@@ -39,7 +42,7 @@ import java.util.concurrent.TimeUnit;
  * visible yet" and retries, and a later capture connects once the instance has booted. A dropped connection
  * re-resolves on the next call.
  */
-public final class EmulatorSource implements CaptureSource, ReadableSource {
+public final class EmulatorSource implements CaptureSource, ReadableSource, OwnInput {
 
     /** How old a scan of the emulators may be to answer whether this one is up. */
     private static final Duration RECENT = Duration.ofSeconds(2);
@@ -91,8 +94,8 @@ public final class EmulatorSource implements CaptureSource, ReadableSource {
     }
 
     /** {@code p} of a frame this source handed out, on the device's own screen. */
-    private Point onDevice(Point p) {
-        int top = contentTop.last();
+    private Point onDevice(Emulator emu, Point p) {
+        int top = contentTop.lastOr(() -> emu.device().statusBarHeight());
         return top == 0 ? p : new Point(p.x(), p.y() + top);
     }
 
@@ -118,20 +121,20 @@ public final class EmulatorSource implements CaptureSource, ReadableSource {
     public void click(Point p) {
         Emulator emu = resolve();
         if (emu != null) {
-            emu.click(onDevice(p));
+            emu.click(onDevice(emu, p));
         }
     }
 
     @Override
     public void drag(Point from, Point to, long durationMs) {
         Emulator emu = resolve();
-        if (emu != null) emu.drag(onDevice(from), onDevice(to), durationMs);
+        if (emu != null) emu.drag(onDevice(emu, from), onDevice(emu, to), durationMs);
     }
 
     @Override
     public void scroll(Point at, int notches) {
         Emulator emu = resolve();
-        if (emu != null) emu.scroll(onDevice(at), notches);
+        if (emu != null) emu.scroll(onDevice(emu, at), notches);
     }
 
     /** Empties the emulator's focused field: its text input has no select-all. */
@@ -141,9 +144,18 @@ public final class EmulatorSource implements CaptureSource, ReadableSource {
     }
 
     /** Types {@code text} into the emulator's focused field. */
+    @Override
     public void text(String text) {
         Emulator emu = resolve();
         if (emu != null) emu.text(text);
+    }
+
+    /** Whether Android has {@code combo}, known with no emulator connected, where nothing is sent. */
+    @Override
+    public boolean press(Combo combo) {
+        OptionalInt code = AndroidKeys.single(combo);
+        code.ifPresent(this::key);
+        return code.isPresent();
     }
 
     /** Sends the Android key event {@code keyCode}: {@link #KEYCODE_ENTER} once a field's text is typed. */

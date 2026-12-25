@@ -9,6 +9,7 @@ import com.botmaker.sdk.api.console.Debug;
 import com.botmaker.sdk.api.geometry.Point;
 import com.botmaker.sdk.api.input.Combo;
 import com.botmaker.sdk.api.input.Key;
+import com.botmaker.sdk.internal.capture.OwnInput;
 import com.botmaker.sdk.internal.emulator.ReadableSource;
 import com.botmaker.sdk.internal.trace.MissFrames;
 import com.botmaker.shared.emulator.tree.UiTree;
@@ -62,7 +63,7 @@ import java.util.function.Supplier;
  * closed or the run's JVM ends. A run's page is recorded: its video is {@code recording/raw.webm} in the run's folder
  * once the page closes.
  */
-public final class WebSource implements CaptureSource, ReadableSource, AutoCloseable {
+public final class WebSource implements CaptureSource, ReadableSource, OwnInput, AutoCloseable {
 
     /**
      * What a source is built with: what installs Chromium (whether it is there now) and its extra switches, the rules
@@ -305,14 +306,27 @@ public final class WebSource implements CaptureSource, ReadableSource, AutoClose
     static final int WHEEL_STEP = 100;
 
     /** {@code combo} as one key on the page; a combination with a modifier is not pressed, being no browsing. */
-    public synchronized void keys(Combo combo) {
+    public void keys(Combo combo) {
+        if (!press(combo)) Debug.log("not pressed on a website: " + combo + " (one key is, no combination)");
+    }
+
+    @Override
+    public synchronized boolean press(Combo combo) {
         List<Key> keys = combo.keys();
         Optional<String> name = keys.size() == 1 ? domKey(keys.getFirst()) : Optional.empty();
-        if (name.isEmpty()) {
-            Debug.log("not pressed on a website: " + combo + " (one key is, no combination)");
-            return;
-        }
-        act(() -> guard.key(name.get()));
+        name.ifPresent(key -> act(() -> guard.key(key)));
+        return name.isPresent();
+    }
+
+    /** {@link #type} where the focus is, with nothing cleared nor sent. */
+    @Override
+    public void text(String text) {
+        type(text, false, false);
+    }
+
+    @Override
+    public boolean gestures() {
+        return false;
     }
 
     /**

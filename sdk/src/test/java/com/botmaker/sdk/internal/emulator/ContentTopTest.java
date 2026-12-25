@@ -43,4 +43,14 @@ class ContentTopTest {
         assertEquals(0, top.of(() -> { asked.incrementAndGet(); return 0; }), "a game went full screen");
         assertEquals(0, top.last());
     }
+
+    @Test
+    void aPointGivenBeforeAnyFrameAsksForTheHeight() {
+        AtomicLong now = new AtomicLong(1000);
+        ContentTop top = new ContentTop(now::get);
+
+        assertEquals(63, top.lastOr(() -> 63));
+        now.addAndGet(ContentTop.FRESH * 2);
+        assertEquals(63, top.lastOr(() -> 0), "the height of the last frame, however old");
+    }
 }

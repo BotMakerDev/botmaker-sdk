@@ -7,7 +7,9 @@ import com.botmaker.sdk.api.capture.CaptureSource;
 import com.botmaker.sdk.api.capture.Source;
 import com.botmaker.sdk.api.console.Debug;
 import com.botmaker.sdk.api.geometry.Point;
+import com.botmaker.sdk.api.input.Combo;
 import com.botmaker.sdk.internal.bot.Watchdog;
+import com.botmaker.sdk.internal.capture.OwnInput;
 import com.botmaker.sdk.internal.observe.Bots;
 import com.botmaker.sdk.internal.observe.Surface;
 import com.botmaker.sdk.internal.observe.SwipeEvent;
@@ -19,7 +21,9 @@ import com.botmaker.shared.emulator.EmulatorLauncher;
 import com.botmaker.shared.emulator.PlatformId;
 
 import java.awt.image.BufferedImage;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.OptionalInt;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
@@ -42,7 +46,7 @@ import java.util.regex.Pattern;
  * {@link #back}, {@link #home}, {@link #text}, {@link #key}, {@link #startApp}). Obtain instances from
  * {@link Emulators}. Not thread-safe for concurrent capture on one connection.
  */
-public final class Emulator implements CaptureSource {
+public final class Emulator implements CaptureSource, OwnInput {
 
     // Common Android key codes for the two verbs bots reach for most.
     private static final int KEYCODE_HOME = 3;
@@ -101,6 +105,7 @@ public final class Emulator implements CaptureSource {
             }
         }
         lastBlack = black;
+        if (frame != null) frameHeight = frame.getHeight();
         return Watchdog.saw(frame);
     }
 
@@ -262,13 +267,31 @@ public final class Emulator implements CaptureSource {
         swipe(from.x(), from.y(), to.x(), to.y(), durationMs);
     }
 
-    /** A swipe from {@code at}: up the wheel (positive) moves the content down, as the finger does. */
+    /** The last frame's height; 0 before the first one. */
+    private volatile int frameHeight;
+
+    /** Swipes from {@code at}: up the wheel (positive) moves the content down, as the finger does. */
     @Override
     public void scroll(Point at, int notches) {
-        if (at == null || notches == 0) return;
-        // Kept on the screen's top edge: a swipe ending above it is dropped or flings. The bottom edge is the
-        // device's, which this does not ask for.
-        swipe(at.x(), at.y(), at.x(), Math.max(0, at.y() + notches * NOTCH_PX), NOTCH_SWIPE_MS);
+        if (at == null) return;
+        for (int end : swipeEnds(at.y(), notches, frameHeight)) swipe(at.x(), at.y(), at.x(), end, NOTCH_SWIPE_MS);
+    }
+
+    /**
+     * Where each swipe of {@code notches} from the row {@code y} ends, on a screen {@code height} high: a swipe ending
+     * past an edge is dropped or flings, so notches that do not fit in one are made in several. A place with no room
+     * for a notch gets one short swipe; a height not known yet (0) bounds nothing below.
+     */
+    static List<Integer> swipeEnds(int y, int notches, int height) {
+        int bottom = height > 0 ? Math.max(y, height - 1) : Integer.MAX_VALUE;
+        int fit = (notches < 0 ? y : bottom - y) / NOTCH_PX;
+        List<Integer> ends = new ArrayList<>();
+        for (int left = notches; left != 0; ) {
+            int made = fit == 0 ? left : Math.clamp(left, -fit, fit);
+            ends.add(Math.clamp(y + (long) made * NOTCH_PX, 0, bottom));
+            left -= made;
+        }
+        return ends;
     }
 
     /** Presses the Back button. */
@@ -292,10 +315,19 @@ public final class Emulator implements CaptureSource {
     }
 
     /** Types {@code text} into the focused field; an address in it is logged with its part before the {@code @} masked. */
+    @Override
     public void text(String text) {
         Debug.log("text \"" + masked(text) + "\"");
         acted();
         device.text(text);
+    }
+
+    /** One key Android has is sent as its key event; keys held together are not. */
+    @Override
+    public boolean press(Combo combo) {
+        OptionalInt code = AndroidKeys.single(combo);
+        code.ifPresent(this::key);
+        return code.isPresent();
     }
 
     /** Sends an Android key event by keycode. */
