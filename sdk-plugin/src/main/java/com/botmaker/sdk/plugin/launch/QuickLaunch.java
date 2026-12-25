@@ -107,9 +107,21 @@ public final class QuickLaunch {
     /**
      * Points {@code button} at {@code spec} itself rather than at the one this machine launches: a launcher
      * editor's ▶ Launch, so the game is up and its window can be picked as the capture source. Disabled with an
-     * explanatory tooltip for {@code null}.
+     * explanatory tooltip for {@code null}, and while any of the project's launch buttons is starting a game
+     * ({@link Starting}).
      */
     public static void bind(Button button, LaunchSpec spec, StudioServices services, Report report) {
+        bind(button, spec, services, report, QuickLaunch::launch);
+    }
+
+    /** How a press starts a game; a test gives its own. {@code ended} is run once nothing is starting any more. */
+    @FunctionalInterface
+    interface Start {
+        void start(Button button, LaunchSpec spec, Report report, StudioServices services, Runnable ended);
+    }
+
+    static void bind(Button button, LaunchSpec spec, StudioServices services, Report report, Start start) {
+        button.disableProperty().unbind();
         if (spec == null) {
             button.setDisable(true);
             button.setOnAction(null);
@@ -118,9 +130,10 @@ public final class QuickLaunch {
                             + "emulator app in an Emulators block"));
             return;
         }
-        button.setDisable(false);
+        Starting starting = Starting.of(services);
+        button.disableProperty().bind(starting.underWay());
         button.setTooltip(new Tooltip("Start " + spec.describe() + " now, without running the bot"));
-        button.setOnAction(e -> launch(button, spec, report, services));
+        button.setOnAction(e -> starting.press(ended -> start.start(button, spec, report, services, ended)));
     }
 
     /**
@@ -151,24 +164,26 @@ public final class QuickLaunch {
                 : "";
     }
 
-    private static void launch(Button button, LaunchSpec spec, Report report, StudioServices services) {
-        button.setDisable(true);
+    private static void launch(Button button, LaunchSpec spec, Report report, StudioServices services,
+                               Runnable ended) {
         BotSettings settings = SettingsValue.current(services);
         if (SessionBootstrap.wantsVm(settings)) {
-            launchInVm(button, spec, report, VmChoice.current(services));
+            // The settings say a game VM (Windows): it is started if it is off, then the game on its desktop, where
+            // it goes on running for the bot's run to drive.
+            inVm(spec, report, VmChoice.current(services), launched -> ended.run());
             return;
         }
         // A game VM's game is the guest's: this computer's launcher files say nothing of it.
         ReadinessPrompt.clearThen(services, button.getScene() == null ? null : button.getScene().getWindow(), spec,
-                report, () -> {
+                report, Starting.orEnd(() -> {
                     if (usesBackgroundSession(spec, SessionBootstrap.wantsPrivateDisplay(settings))) {
                         launchInBackground(button, spec, report, services,
-                                SessionBootstrap.backendFor(spec, settings.runIn().displayBackend()));
+                                SessionBootstrap.backendFor(spec, settings.runIn().displayBackend()), ended);
                         return;
                     }
-                    onDesktop(spec, services, report, launched -> button.setDisable(false));
-                }, (ok, why) -> {
-                    button.setDisable(false);
+                    onDesktop(spec, services, report, launched -> ended.run());
+                }, ended), (ok, why) -> {
+                    ended.run();
                     report.accept(ok, why);
                 });
     }
@@ -219,14 +234,6 @@ public final class QuickLaunch {
         });
     }
 
-    /**
-     * The VM path (Windows, the settings say a game VM): start the VM if it is off, start the game on its
-     * desktop, and disconnect. The game goes on running there for the bot's run to drive.
-     */
-    private static void launchInVm(Button button, LaunchSpec spec, Report report, String vmName) {
-        inVm(spec, report, vmName, launched -> button.setDisable(false));
-    }
-
     private static void inVm(LaunchSpec spec, Report report, String vmName, Consumer<Boolean> ended) {
         Optional<String> refused = SessionBootstrap.vmRefusal(spec);
         if (refused.isPresent()) {
@@ -259,9 +266,9 @@ public final class QuickLaunch {
      * it, never the desktop they didn't ask for.
      */
     private static void launchInBackground(Button button, LaunchSpec spec, Report report, StudioServices services,
-                                           SessionBackend backend) {
+                                           SessionBackend backend, Runnable ended) {
         if (!SessionBackends.isAvailable(backend)) {
-            button.setDisable(false);
+            ended.run();
             report.accept(false, SessionBootstrap.missingBackend(backend));
             BackendInstallPrompt.offer(services, button.getScene() == null ? null : button.getScene().getWindow(),
                     backend, (installed, message) -> report.accept(installed, installed
@@ -269,30 +276,46 @@ public final class QuickLaunch {
             return;
         }
         Window owner = button.getScene() == null ? null : button.getScene().getWindow();
-        HostLauncherPrompt.clearThen(services, owner, spec, () -> {
+        HostLauncherPrompt.clearThen(services, owner, spec, Starting.orEnd(() -> {
             Path resourcesDir = services.resourcesDir();
             // The session is made at the bot's screen size, not a fixed 1280x720: gamescope's -w/-h *is* the
             // screen the game inside sees, so another size caps the game's own resolution options at it — and
             // makes the capture a scaled copy of what the pictures were cut from.
             SessionBackends.DisplaySize size = ScreenSize.display(services);
             BackgroundLauncher launcher = BackgroundLauncher.forProject(ResourceMove.resourcesRoot(resourcesDir));
-            closeIfAndroidStoppedThen(spec, services, launcher, () -> launcher.start(
+            closeIfAndroidStoppedThen(spec, services, launcher, Starting.orEnd(() -> launcher.start(
                     backend, spec,
                     size.width(),
                     size.height(),
-                    // The hop is the caller's: BackgroundLauncher lives in botmaker-session, which has no JavaFX,
-                    // so the outcome arrives on whichever thread produced it and this one touches a button.
-                    (ok, message) -> Platform.runLater(() -> {
-                        button.setDisable(false);
+                    untilUp(line -> report.accept(true, line), (ok, message) -> {
+                        ended.run();
                         report.accept(ok, message);
                         if (ok && launcher.session() != null) {
                             SessionHandoff.offer(services, launcher.session(), spec);
                         }
-                    })));
-        }, (ok, why) -> {
-            button.setDisable(false);
+                    })), ended));
+        }, ended), (ok, why) -> {
+            ended.run();
             report.accept(ok, why);
         });
+    }
+
+    /**
+     * What {@link BackgroundLauncher#start} is given to report to. It says "Bringing up…" at once when it starts, long
+     * before the game is up: {@code progress} hears that line, {@code outcome} how the bring-up ended, or a refusal,
+     * which comes first. Both run on the FX thread, a hop made here since botmaker-session has no JavaFX.
+     */
+    static BackgroundLauncher.Report untilUp(Consumer<String> progress, BiConsumer<Boolean, String> outcome) {
+        // Counted as it is reported, since the session may be held by the time the FX thread reads it.
+        boolean[] first = {true};
+        return (ok, message) -> {
+            boolean starting = ok && first[0];
+            first[0] = false;
+            Platform.runLater(() -> {
+                if (starting) progress.accept(message);
+                else outcome.accept(ok, message);
+            });
+        };
     }
 
     /**
@@ -394,7 +417,8 @@ public final class QuickLaunch {
 
     /**
      * Runs {@code next}, first closing a display whose Android stopped: it outlives the session, and a held display
-     * would refuse the new one. Holding none, {@code next} runs at once; else on the FX thread after the check.
+     * would refuse the new one. Holding none, {@code next} runs at once; else on the FX thread after the check. A check
+     * that fails closes nothing, and {@code next} hears that the display is held.
      */
     private static void closeIfAndroidStoppedThen(LaunchSpec spec, StudioServices services,
                                                   BackgroundLauncher launcher, Runnable next) {
@@ -402,33 +426,25 @@ public final class QuickLaunch {
             next.run();
             return;
         }
-        Thread.startVirtualThread(() -> {
+        Async.load("private-display-check", () -> {
             boolean stopped = gameStopped(spec);
             if (stopped) launcher.stop();
-            Platform.runLater(() -> {
-                if (stopped) SessionHandoff.offer(services, null, null);
-                next.run();
-            });
-        });
+            return stopped;
+        }, stopped -> {
+            if (stopped) SessionHandoff.offer(services, null, null);
+            next.run();
+        }, why -> next.run());
     }
 
     private static void startPrivately(LaunchSpec spec, StudioServices services, SessionBackend backend,
                                        BiConsumer<Boolean, String> done) {
         SessionBackends.DisplaySize size = ScreenSize.display(services);
         BackgroundLauncher launcher = BackgroundLauncher.forProject(ResourceMove.resourcesRoot(services.resourcesDir()));
-        // start reports "Bringing up…" first, at once, on success: only a refusal ends the launch then.
-        // Counted here, as it is reported, since the session may be held by the time the FX thread reads it.
-        boolean[] first = {true};
         closeIfAndroidStoppedThen(spec, services, launcher, () ->
-                launcher.start(backend, spec, size.width(), size.height(), (ok, message) -> {
-                    boolean progress = ok && first[0];
-                    first[0] = false;
-                    if (progress) return;
-                    Platform.runLater(() -> {
-                        PrivateSession session = launcher.session();
-                        if (ok && session != null) SessionHandoff.offer(services, session, spec);
-                        done.accept(ok && session != null, message);
-                    });
-                }));
+                launcher.start(backend, spec, size.width(), size.height(), untilUp(line -> { }, (ok, message) -> {
+                    PrivateSession session = launcher.session();
+                    if (ok && session != null) SessionHandoff.offer(services, session, spec);
+                    done.accept(ok && session != null, message);
+                })));
     }
 }

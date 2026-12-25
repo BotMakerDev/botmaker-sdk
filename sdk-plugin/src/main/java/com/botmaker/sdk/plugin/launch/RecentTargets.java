@@ -52,10 +52,13 @@ public final class RecentTargets {
         return services == null ? List.of() : services.runs().get(PROPERTY).orElse(List.of());
     }
 
-    /** The remembered entry for {@code spec}, if it was picked from the dialog. */
+    /** The remembered entry for {@code spec}, if it was picked from the dialog ({@link GameCatalog#match}). */
     public static Optional<Recent> find(StudioServices services, String spec) {
-        if (spec == null) return Optional.empty();
-        return list(services).stream().filter(r -> r.spec().equals(spec)).findFirst();
+        return find(list(services), spec);
+    }
+
+    static Optional<Recent> find(List<Recent> recents, String spec) {
+        return GameCatalog.match(recents, Recent::spec, spec);
     }
 
     /** Puts {@code recent} first, dropping its older copy and anything past {@link #LIMIT}. */

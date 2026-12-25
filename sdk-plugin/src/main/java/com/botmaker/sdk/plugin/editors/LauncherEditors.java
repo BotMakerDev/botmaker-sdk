@@ -66,8 +66,8 @@ public final class LauncherEditors {
                     Launcher picked = Launcher.of(spec);
                     ctx.set(ValueExprs.launcher(spec)).ifPresent(ctx.services()::status);
                     pill.setText(label(ctx.services(), picked.spec()));
-                    // A new button rather than the old one re-pointed: a launch still running re-enables the
-                    // button it started from when it ends, which must not be the one for the new game.
+                    // A new button rather than the old one re-pointed: launchButton says for each game why it
+                    // cannot start here.
                     row.getChildren().set(1, launchButton(ctx.services(), picked.spec()));
                 }))));
         return row;

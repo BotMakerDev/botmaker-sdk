@@ -19,6 +19,12 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **The Runner menu knows the Android games that are installed.** A game your bot supports on any emulator was greyed as
+  "(not installed)" even when an emulator had it, and the toolbar and the Game window showed its package name and no
+  cover. It can now be picked, under its name and with its cover.
+- **A second press on ▶ Launch no longer starts the game twice.** While a game comes up, every launch button of the
+  project waits: ▶ Launch, ▶ Launch now, the Game window's ▶ Try and the source picker's ▶ Launch. They work again once
+  it is up, or could not start.
 - **Apply in the Emulators window writes every setting you configured.** FPS, CPU cores or root on a new LDPlayer
   instance was skipped, and the window said there was nothing to apply, because LDPlayer names them only once they are
   set. They now count as changes, shown as "not read → 60". *Popups and Gemini off* is applied too, once the instance

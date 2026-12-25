@@ -185,6 +185,37 @@ class GameCatalogTest {
         assertEquals(Optional.of(false), GameCatalog.installed("nonsense", listed));
     }
 
+    /** A bot writes its app naming no instance; a scan lists it once per instance it is on. */
+    @Test
+    void anAppTheBotNamesWithoutAnInstanceIsTheOneAScanListsOnTwo() {
+        GameCatalog.Item one = new GameCatalog.Item("emu-app:com.phase16.farm@ldplayer:0", "Farm", null);
+        GameCatalog.Item two = new GameCatalog.Item("emu-app:com.phase16.farm@mumu:1", "Farm", null);
+        List<GameCatalog.Section> scanned = List.of(
+                new GameCatalog.Section(GameCatalog.Kind.EMULATOR, "LDPlayer", false, List.of(one)),
+                new GameCatalog.Section(GameCatalog.Kind.EMULATOR, "MuMu Player", false, List.of(two)));
+        Set<String> listed = GameCatalog.listedIn(scanned);
+        GameCatalog.remember(scanned);
+        for (String asked : List.of("emu-app:com.phase16.farm", "emu-app:com.phase16.farm#shop",
+                "emu-app:com.phase16.farm@mumu:1#shop")) {
+            assertEquals(Optional.of(true), GameCatalog.installed(asked, listed), asked);
+            assertEquals(Optional.of("Farm"), GameCatalog.nameOf(asked), asked);
+        }
+        assertEquals(Optional.of(false), GameCatalog.installed("emu-app:com.phase16.far", listed));
+        assertEquals(Optional.empty(), GameCatalog.nameOf("emu-app:com.phase16.far"));
+    }
+
+    @Test
+    void anAppPickedOnAnInstanceKeepsItsNameAndCoverWithoutOne() {
+        var other = new RecentTargets.Recent("emu-app:com.other@ldplayer:0", "Other", null);
+        var newest = new RecentTargets.Recent("emu-app:com.farm@mumu:1", "Farm", Path.of("/covers/farm.png"));
+        var older = new RecentTargets.Recent("emu-app:com.farm@ldplayer:0", "Farm (old)", null);
+        List<RecentTargets.Recent> list = List.of(other, newest, older);
+        assertEquals(Optional.of(newest), RecentTargets.find(list, "emu-app:com.farm"));
+        assertEquals(Optional.of(older), RecentTargets.find(list, "emu-app:com.farm@ldplayer:0"), "exact first");
+        assertEquals(Optional.empty(), RecentTargets.find(list, "emu-app:com.gone"));
+        assertEquals(Optional.empty(), RecentTargets.find(list, "steam:570"));
+    }
+
     @Test
     void theSavedListReadsBackAsItWasShown(@TempDir Path dir) {
         Path file = dir.resolve("cache/games.json");

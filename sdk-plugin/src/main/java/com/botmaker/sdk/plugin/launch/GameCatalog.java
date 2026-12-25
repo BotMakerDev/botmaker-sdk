@@ -33,6 +33,7 @@ import java.nio.file.StandardCopyOption;
 import java.text.Normalizer;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -77,7 +78,29 @@ public final class GameCatalog {
 
     /** What {@code spec}'s game is called, as a scan or the saved list found it; reads a field only. */
     public static Optional<String> nameOf(String spec) {
-        return spec == null ? Optional.empty() : Optional.ofNullable(names.get(key(spec)));
+        Map<String, String> known = names;
+        // Sorted: an app on several instances is called the same at every look.
+        return match(known.keySet().stream().sorted().toList(), Function.identity(), spec).map(known::get);
+    }
+
+    /**
+     * The one of {@code all} that is {@code spec}'s game: the same target, else the first that is the same emulator
+     * app, whatever instance or page either names. A bot writes its app without an instance, while a scan and a pick
+     * name the one it was seen on. Pure.
+     */
+    static <T> Optional<T> match(Collection<T> all, Function<T, String> specOf, String spec) {
+        if (spec == null) return Optional.empty();
+        String key = key(spec);
+        Optional<T> exact = all.stream().filter(each -> key(specOf.apply(each)).equals(key)).findFirst();
+        String app = app(spec);
+        if (exact.isPresent() || app == null) return exact;
+        return all.stream().filter(each -> app.equals(app(specOf.apply(each)))).findFirst();
+    }
+
+    /** The package of {@code spec}'s emulator app; null when it is no emulator app. */
+    private static String app(String spec) {
+        LaunchSpec parsed = LaunchSpec.parse(spec);
+        return parsed == null ? null : parsed.emulatorPackage();
     }
 
     /** {@code spec} whatever its spacing, so two spellings of one launcher name one game. */
@@ -459,7 +482,8 @@ public final class GameCatalog {
                 return Optional.of(false);
             }
         }
-        return listed == null ? Optional.empty() : Optional.of(listed.contains(parsed.spec()));
+        return listed == null ? Optional.empty()
+                : Optional.of(match(listed, Function.identity(), spec).isPresent());
     }
 
     /** Every target {@code sections} list, as {@link LaunchSpec#spec()} writes it. */

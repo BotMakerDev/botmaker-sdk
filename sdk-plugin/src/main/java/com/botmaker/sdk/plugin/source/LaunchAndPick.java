@@ -15,6 +15,7 @@ import com.botmaker.sdk.internal.session.SessionBootstrap;
 import com.botmaker.sdk.plugin.launch.GameButton;
 import com.botmaker.sdk.plugin.launch.QuickLaunch;
 import com.botmaker.sdk.plugin.launch.SessionHandoff;
+import com.botmaker.sdk.plugin.launch.Starting;
 import com.botmaker.sdk.plugin.pictures.ResourceMove;
 import com.botmaker.sdk.plugin.settings.SettingsValue;
 import com.botmaker.sdk.plugin.settings.LaunchTargetValue;
@@ -30,6 +31,8 @@ import com.botmaker.shared.launch.LaunchSpec;
 import com.botmaker.shared.launch.RunningProbe;
 import com.botmaker.shared.platform.Os;
 import javafx.application.Platform;
+import javafx.beans.property.BooleanProperty;
+import javafx.beans.property.SimpleBooleanProperty;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.control.Button;
@@ -101,24 +104,27 @@ final class LaunchAndPick {
 
         Button launch = Styles.on(new Button("▶ Launch"), Styles.PRIMARY_BUTTON);
         String refusal = refusal(spec);
-        launch.setDisable(refusal != null);
+        // Off for this dialog's own reasons, and while another button of the project starts a game.
+        BooleanProperty off = new SimpleBooleanProperty(refusal != null);
+        Starting starting = Starting.of(services);
+        launch.disableProperty().bind(off.or(starting.underWay()));
         status.setText(refusal == null ? place(spec).describe() + " Its windows are listed here as they open."
                 : refusal);
         status.setWrapText(true);
-        launch.setOnAction(e -> {
-            launch.setDisable(true);
+        launch.setOnAction(e -> starting.press(ended -> {
+            off.set(true);
             rows.getChildren().clear();
             // Asked again on each press: an install or a VM made ready meanwhile counts.
             Place place = desktopAfterFailure ? new Place(BotSettings.Where.MY_DESKTOP, null) : place(spec);
-            start(spec, place.where(), () -> {
+            start(spec, place.where(), ended, () -> {
                 // A launch that failed elsewhere can be tried again on this desktop, the window being the same.
                 if (place.where() != BotSettings.Where.MY_DESKTOP) {
                     desktopAfterFailure = true;
                     launch.setText("▶ Launch on this desktop");
                 }
-                launch.setDisable(false);
+                off.set(false);
             });
-        });
+        }));
 
         ScrollPane list = new ScrollPane(rows);
         list.setFitToWidth(true);
@@ -199,21 +205,23 @@ final class LaunchAndPick {
     }
 
     /**
-     * Starts {@code spec} in {@code place}, then watches the windows that open there; {@code failed} runs when it
-     * did not start. FX thread.
+     * Starts {@code spec} in {@code place}, then watches the windows that open there; {@code ended} runs once it is up
+     * or did not start, and {@code failed} after it when it did not. FX thread.
      */
-    private void start(LaunchSpec spec, BotSettings.Where place, Runnable failed) {
+    private void start(LaunchSpec spec, BotSettings.Where place, Runnable ended, Runnable failed) {
         switch (place) {
             case MY_DESKTOP -> {
                 // Listed before the launch: a launcher hands the game off and returns long before its window opens.
                 NativeController desktop = NativeControllerFactory.get();
                 Set<Object> before = WindowWatch.handles(windows(desktop));
                 QuickLaunch.launchOnDesktop(spec, services, (ok, message) -> status.setText(message), launched -> {
+                    ended.run();
                     if (launched) watch(desktop, before, spec);
                     else failed.run();
                 });
             }
             case PRIVATE_DISPLAY -> QuickLaunch.launchPrivately(spec, services, (ok, message) -> {
+                ended.run();
                 status.setText(message);
                 PrivateSession session = ok
                         ? SessionHandoff.rejoin(services, BackgroundLauncher.forProject(
@@ -223,6 +231,7 @@ final class LaunchAndPick {
                 else failed.run();
             });
             case VM -> QuickLaunch.launchInVm(spec, services, (ok, message) -> status.setText(message), launched -> {
+                ended.run();
                 if (!launched) {
                     failed.run();
                     return;
