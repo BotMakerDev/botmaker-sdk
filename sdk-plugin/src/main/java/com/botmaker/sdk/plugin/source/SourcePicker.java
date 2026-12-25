@@ -44,7 +44,7 @@ import com.botmaker.shared.vm.VmInventory;
 import com.botmaker.shared.vm.VmRecord;
 import com.botmaker.shared.vm.VmSetup;
 import com.botmaker.shared.vnc.GuestWindow;
-import com.botmaker.shared.vnc.Keysyms;
+import com.botmaker.shared.input.Keysyms;
 import com.botmaker.shared.vnc.VncController;
 import com.botmaker.sdk.plugin.settings.VmChoice;
 import javafx.application.Platform;

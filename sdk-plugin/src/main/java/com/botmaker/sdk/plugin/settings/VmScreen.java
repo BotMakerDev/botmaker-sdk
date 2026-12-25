@@ -19,7 +19,7 @@ import com.botmaker.shared.vm.VmCredentials;
 import com.botmaker.shared.vm.VmInventory;
 import com.botmaker.shared.vm.VmRecord;
 import com.botmaker.shared.vm.VmSetup;
-import com.botmaker.shared.vnc.Keysyms;
+import com.botmaker.shared.input.Keysyms;
 import com.botmaker.shared.vnc.VncController;
 import javafx.animation.AnimationTimer;
 import javafx.application.Platform;
