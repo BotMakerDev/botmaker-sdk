@@ -3,6 +3,7 @@
 
 package com.botmaker.sdk.plugin.launch;
 
+import com.botmaker.session.impl.AdoptedSession;
 import com.botmaker.shared.launch.LaunchSpec;
 import org.junit.jupiter.api.Test;
 
@@ -22,6 +23,12 @@ class SessionHandoffTest {
         assertEquals("gamescope", SessionHandoff.value(args, "botmaker.session.owner.backend"));
         assertNull(SessionHandoff.value(args, "botmaker.session.window"), "no window known: the offer clears it");
         assertNull(SessionHandoff.value(List.of(), "botmaker.session.display"), "no session: every one cleared");
+    }
+
+    @Test
+    void theDisplaysCookieFileIsOfferedWithIt() {
+        assertTrue(SessionHandoff.PROPERTIES.stream()
+                .anyMatch(property -> property.name().equals(AdoptedSession.AUTHORITY_PROPERTY)));
     }
 
     @Test

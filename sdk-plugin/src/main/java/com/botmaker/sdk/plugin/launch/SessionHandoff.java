@@ -13,6 +13,7 @@ import com.botmaker.session.launch.BackgroundLauncher;
 import com.botmaker.shared.launch.LaunchSpec;
 import javafx.application.Platform;
 
+import java.nio.file.Path;
 import java.util.List;
 
 /**
@@ -30,7 +31,8 @@ public final class SessionHandoff {
     private static final RunProperty<String> DISPLAY = RunProperty.text(AdoptedSession.DISPLAY_PROPERTY);
     private static final RunProperty<String> WINDOW = RunProperty.text(AdoptedSession.WINDOW_PROPERTY);
     private static final RunProperty<String> BACKEND = RunProperty.text(AdoptedSession.BACKEND_PROPERTY);
-    private static final List<RunProperty<String>> PROPERTIES = List.of(DISPLAY, WINDOW, BACKEND);
+    private static final RunProperty<String> AUTHORITY = RunProperty.text(AdoptedSession.AUTHORITY_PROPERTY);
+    static final List<RunProperty<String>> PROPERTIES = List.of(DISPLAY, WINDOW, BACKEND, AUTHORITY);
     /**
      * The launch target the offered display was brought up for: once the bot's target changes, that display runs
      * another game, and a launch must not take it for this one (2026-10-30, Firestone's display still held Sword x
@@ -87,7 +89,9 @@ public final class SessionHandoff {
         String window = services.runs().get(WINDOW).orElse(null);
         SessionBackend backend = services.runs().get(BACKEND).flatMap(SessionBackend::fromId)
                 .orElse(SessionBackend.GAMESCOPE);
-        PrivateSession joined = launcher.adopt(display, window, backend, services.runs().get(SESSION).orElse(null));
+        Path authority = services.runs().get(AUTHORITY).filter(file -> !file.isBlank()).map(Path::of).orElse(null);
+        PrivateSession joined = launcher.adopt(display, window, backend, authority,
+                services.runs().get(SESSION).orElse(null));
         // A display that has gone is withdrawn, so the next look does not try to join it again.
         if (joined == null) offer(services, null, null);
         return joined;

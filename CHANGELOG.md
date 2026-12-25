@@ -81,6 +81,8 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 - **A game is named by its Android package name everywhere.** The Emulators window's game dialog adds a game only once its
   package name is one. In an imported configuration, a game whose name is not one is left out and counted as not
   understood, and the others are read; on this PC, such a game is kept as stored but not used.
+- **A run is given the cookie file of the private display it joins.** A Xephyr display now takes only its session's own
+  programs, so ▶ Launch hands a bot the file with the display, as the run property `botmaker.session.authority`.
 
 ## [1.15.2] — 2026-12-23
 
