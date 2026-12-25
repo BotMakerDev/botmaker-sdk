@@ -19,6 +19,14 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **A game VM's shutdown settings are kept.** *Shut it down when Studio closes* and *when nothing has used it for*, in
+  the `vm()` editor, were never saved. They are now saved, and apply, as you change them.
+- **Closing the Choose capture source window changes nothing.** Its ✕ wrote the source it had marked, often the whole
+  desktop, over your bot's. Only *Select*, *Use*, a double click and a window picked by *Launch and pick* write one now.
+- **The source you click stays picked.** The bot's old source took its place when its tile was listed late, or again
+  after ↻.
+- **`Game.isRunning(name)` needs the program's whole file name**, as `Game.kill(name)` does. **Update a bot that passes a
+  part of a name**: `Game.isRunning("Firestone")` is false now, `Game.isRunning("Firestone.exe")` finds the game.
 - **The Runner menu knows the Android games that are installed.** A game your bot supports on any emulator was greyed as
   "(not installed)" even when an emulator had it, and the toolbar and the Game window showed its package name and no
   cover. It can now be picked, under its name and with its cover.

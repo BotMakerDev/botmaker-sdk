@@ -363,11 +363,11 @@ public class Game {
     }
 
     /**
-     * Whether any process whose executable matches {@code processName} is currently running — the name-based
-     * counterpart to {@link #isRunning(CaptureSource)}. Uses {@code tasklist} on Windows, {@code pgrep -f}
-     * elsewhere. Returns {@code false} (rather than throwing) if the check itself cannot run.
+     * Whether a process runs the program {@code processName} — the name-based counterpart to
+     * {@link #isRunning(CaptureSource)}, the name read as {@link #kill} reads it: the program's whole file name.
+     * Returns {@code false} (rather than throwing) if the check itself cannot run.
      *
-     * @param processName the executable name to look for
+     * @param processName the program's file name, e.g. {@code "Firestone.exe"} or {@code "firestone.x86_64"}
      * @throws IllegalArgumentException if {@code processName} is null/blank
      */
     public static boolean isRunning(String processName) {

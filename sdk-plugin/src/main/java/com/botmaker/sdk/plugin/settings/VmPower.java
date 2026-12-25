@@ -19,8 +19,7 @@ import javafx.scene.control.Spinner;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.VBox;
 
-import java.util.HashMap;
-import java.util.Map;
+import java.io.IOException;
 import java.util.function.Consumer;
 
 /**
@@ -41,8 +40,8 @@ final class VmPower {
     private final Label idleNote = new Label();
     private final VBox node;
     private VmRecord vm;
-    /** The settings chosen for each VM shown before the one shown now, until {@link #save()}. */
-    private final Map<VmRecord, VmAutoStop> chosen = new HashMap<>();
+    /** Whether {@link #show} is setting the controls, whose changes are then not the user's to save. */
+    private boolean showing;
 
     VmPower(StudioServices services) {
         this.services = services;
@@ -64,6 +63,15 @@ final class VmPower {
                 shutDown.setDisable(false);
             });
         });
+        withStudio.selectedProperty().addListener((o, was, now) -> save());
+        whenIdle.selectedProperty().addListener((o, was, now) -> save());
+        minutes.valueProperty().addListener((o, was, now) -> {
+            if (now == null) minutes.getValueFactory().setValue(was); // the field was emptied: the last one stands
+            else save();
+        });
+        minutes.focusedProperty().addListener((o, was, now) -> {
+            if (!now) takeTyped();
+        });
         HBox power = new HBox(8, state, shutDown);
         power.setAlignment(Pos.CENTER_LEFT);
         HBox idle = new HBox(8, whenIdle, minutes, new Label("minutes"));
@@ -75,18 +83,23 @@ final class VmPower {
         return node;
     }
 
-    /**
-     * Shows {@code next}'s state and settings; nothing to show for none, or one not set up yet. What was chosen
-     * for the VM shown until now is kept, for {@link #save()}.
-     */
+    /** Shows {@code next}'s state and settings, writing nothing; nothing to show for none, or one not set up yet. */
     void show(VmRecord next) {
-        if (vm != null && vm.stage() == VmRecord.Stage.READY) chosen.put(vm, shown());
+        showing = true;
+        try {
+            fill(next);
+        } finally {
+            showing = false;
+        }
+    }
+
+    private void fill(VmRecord next) {
         vm = next;
         boolean ready = next != null && next.stage() == VmRecord.Stage.READY;
         node.setVisible(ready);
         node.setManaged(ready);
         if (!ready) return;
-        VmAutoStop settings = chosen.getOrDefault(next, VmAutoStop.load(next));
+        VmAutoStop settings = VmAutoStop.load(next);
         withStudio.setSelected(settings.withStudio());
         whenIdle.setSelected(settings.idleMinutes() > 0);
         minutes.getValueFactory().setValue(settings.idleMinutes() > 0 ? settings.idleMinutes() : DEFAULT_IDLE_MINUTES);
@@ -100,33 +113,28 @@ final class VmPower {
         look(next);
     }
 
-    /** Writes the settings chosen for each VM shown, and has the keeper apply them now. */
-    void save() {
-        if (vm != null && vm.stage() == VmRecord.Stage.READY) chosen.put(vm, shown());
-        boolean changed = false;
-        for (Map.Entry<VmRecord, VmAutoStop> e : chosen.entrySet()) {
-            if (e.getValue().equals(VmAutoStop.load(e.getKey()))) continue;
-            try {
-                e.getValue().save(e.getKey());
-                changed = true;
-            } catch (java.io.IOException failed) {
-                services.status("The game VM " + e.getKey().name() + "'s shutdown settings weren't saved: "
-                        + failed.getMessage());
-            }
+    /** Writes what the user just changed for the VM shown, and has the keeper apply it now. */
+    private void save() {
+        if (showing || vm == null || vm.stage() != VmRecord.Stage.READY) return;
+        VmAutoStop chosen = new VmAutoStop(withStudio.isSelected(),
+                whenIdle.isSelected() && !whenIdle.isDisabled() ? minutes.getValue() : 0);
+        if (chosen.equals(VmAutoStop.load(vm))) return;
+        try {
+            chosen.save(vm);
+            VmKeeper.checkNow();
+        } catch (IOException failed) {
+            services.status("The game VM " + vm.name() + "'s shutdown settings weren't saved: " + failed.getMessage());
         }
-        if (changed) VmKeeper.checkNow();
     }
 
-    /** What the controls say now. The minutes as typed: a spinner takes typing only on Enter or leaving it. */
-    private VmAutoStop shown() {
+    /** The minutes as typed become the spinner's value, which saves them. */
+    private void takeTyped() {
         try {
             minutes.getValueFactory().setValue(
                     minutes.getValueFactory().getConverter().fromString(minutes.getEditor().getText()));
         } catch (RuntimeException e) {
             minutes.getEditor().setText(Integer.toString(minutes.getValue())); // not a number: the last one stands
         }
-        return new VmAutoStop(withStudio.isSelected(),
-                whenIdle.isSelected() && !whenIdle.isDisabled() ? minutes.getValue() : 0);
     }
 
     /** Whether {@code target} runs, off the JavaFX thread. */

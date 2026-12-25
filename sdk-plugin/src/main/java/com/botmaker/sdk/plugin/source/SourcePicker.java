@@ -81,6 +81,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.function.Consumer;
 
 /**
  * The Choose capture source window (layout A, spec {@code 2026-11-25-auto-capture-design.md}), framed like the Game
@@ -130,8 +131,13 @@ public final class SourcePicker {
     private CaptureSource initial;
     /** Whether the Automatic tab and the region are offered; a caller that uses only the surface turns them off. */
     private boolean whole = true;
-    /** Whether the picker opened on the Automatic tab, so no hand tile claims the selection. */
-    private boolean onAutomatic;
+    /** Whether {@link #selected} is the answer: Select, Use, a double click or Launch and pick, never a close. */
+    private boolean confirmed;
+    /**
+     * Whether the pick is made, so a tile listed later does not claim it: the picker opened on the Automatic tab, or
+     * the user clicked a tile or Automatic.
+     */
+    private boolean settled;
     private VBox selectedTile;
     private Stage stage;
     private ExecutorService thumbExec;
@@ -185,9 +191,18 @@ public final class SourcePicker {
         return this;
     }
 
-    /** Selects {@code tile} when it stands for the surface this picker opened on, region aside. */
-    private void offer(VBox tile, CaptureSource target) {
-        if (onAutomatic) return;
+    /**
+     * Selects {@code tile} when it stands for the surface this picker opened on, region aside. Once the pick is made
+     * it changes nothing, but marks the picked surface's tile again when ↻ replaced it.
+     */
+    void offer(VBox tile, CaptureSource target) {
+        if (settled) {
+            if (selectedTile.getParent() == null && selected instanceof Selection.Concrete c
+                    && CaptureLabels.same(c.target(), target)) {
+                select(tile, selected);
+            }
+            return;
+        }
         if (CaptureLabels.same(CaptureLabels.whole(initial), target)) pick(tile, target);
     }
 
@@ -196,8 +211,9 @@ public final class SourcePicker {
      * click on another surface than the one the region fields were filled for empties them — a region is a
      * rectangle of one surface's pixels, and the same numbers on another are a different place.
      */
-    private void clickable(VBox tile, CaptureSource target) {
+    void clickable(VBox tile, CaptureSource target) {
         tile.setOnMouseClicked(e -> {
+            settled = true;
             if (!(selected instanceof Selection.Concrete c && CaptureLabels.same(c.target(), target))) {
                 strip.setRegion(null);
             }
@@ -206,8 +222,26 @@ public final class SourcePicker {
         });
     }
 
-    /** Shows the picker modally and returns the chosen source, or empty when it was cancelled. */
+    /** Shows the picker modally and returns the chosen source, or empty when it was cancelled or closed. */
     public Optional<Selection> showAndWait() {
+        return showAndWait(this::loadAll);
+    }
+
+    /** The panes the tiles go in, one a section; {@code vmName} is the bot's game VM, {@code null} for none. */
+    record Grids(FlowPane windows, FlowPane desktop, FlowPane monitors, FlowPane emulators, FlowPane phones,
+                 FlowPane vm, String vmName) {}
+
+    private void loadAll(Grids into) {
+        loadWindows(into.windows());
+        loadDesktopAndScreens(into.desktop(), into.monitors());
+        // A phone on a cable is listed only by an adb server: started first, on the same thread, so the list has it.
+        thumbs().submit(AdbTools::wake);
+        loadEmulators(into.emulators(), into.phones());
+        if (into.vmName() != null) loadVm(into.vm(), into.vmName());
+    }
+
+    /** {@link #showAndWait()} with its tiles from {@code load}, called just before the window shows. */
+    Optional<Selection> showAndWait(Consumer<Grids> load) {
         FlowPane windows = category();
         FlowPane monitors = category();
         FlowPane desktop = category();
@@ -257,6 +291,7 @@ public final class SourcePicker {
                 case LaunchAndPick.Outcome.Picked picked -> {
                     strip.setRegion(null);
                     selected = new Selection.Concrete(picked.window());
+                    confirmed = true;
                     close();
                 }
                 // The game VM's windows are the guest's, listed in its own tab.
@@ -290,15 +325,11 @@ public final class SourcePicker {
         SourceTab opening = SourceTab.opening(initial, target, whole, vmName != null);
         tabs.getSelectionModel().select(shown.indexOf(opening));
         VBox.setVgrow(tabs, Priority.ALWAYS);
-        onAutomatic = opening == SourceTab.AUTOMATIC;
-        if (onAutomatic) pickAutomatic();
+        if (opening == SourceTab.AUTOMATIC) pickAutomatic();
 
         Button cancel = new Button("Cancel");
         cancel.setCancelButton(true);
-        cancel.setOnAction(e -> {
-            selected = null;
-            close();
-        });
+        cancel.setOnAction(e -> close());
         Button ok = new Button("Select");
         ok.setDefaultButton(true);
         ok.setOnAction(e -> use());
@@ -314,15 +345,10 @@ public final class SourcePicker {
                 root);
         stage.setOnHidden(e -> stopThumbs());
 
-        loadWindows(windows);
-        loadDesktopAndScreens(desktop, monitors);
-        // A phone on a cable is listed only by an adb server: started first, on the same thread, so the list has it.
-        thumbs().submit(AdbTools::wake);
-        loadEmulators(emulators, phones);
-        if (vmName != null) loadVm(vm, vmName);
+        load.accept(new Grids(windows, desktop, monitors, emulators, phones, vm, vmName));
 
         stage.showAndWait();
-        return Optional.ofNullable(selected);
+        return confirmed ? Optional.ofNullable(selected) : Optional.empty();
     }
 
     private static Node scroll(Node... sections) {
@@ -346,6 +372,7 @@ public final class SourcePicker {
     /** Use and Select: the picked source, narrowed to the region typed, and the window closes. */
     private void use() {
         applyRegion();
+        confirmed = true;
         close();
     }
 
@@ -428,6 +455,7 @@ public final class SourcePicker {
 
     /** The Automatic card picked: the top bar says what it reads for this bot now. */
     private void pickAutomatic() {
+        settled = true;
         CaptureSource auto = CaptureSource.automatic();
         select(automatic.card(), new Selection.Concrete(auto));
         strip.show(CaptureLabels.AUTOMATIC, auto, null);
@@ -567,6 +595,7 @@ public final class SourcePicker {
         // One replace, not adds: a Connect's list and a Refresh's can overlap, and each must leave one copy.
         Platform.runLater(() -> {
             List<Node> nodes = new ArrayList<>();
+            into.getChildren().clear(); // before the offers, which mark the picked tile again only once it is gone
             for (int i = 0; i < phones.size(); i++) {
                 EmulatorInstance phone = phones.get(i);
                 PhoneState state = states.get(i);
@@ -751,7 +780,7 @@ public final class SourcePicker {
         return label;
     }
 
-    private VBox tile(String name, String subtitle) {
+    VBox tile(String name, String subtitle) {
         StackPane holder = new StackPane();
         holder.setMinSize(TILE_W, THUMB_H);
         holder.setPrefSize(TILE_W, THUMB_H);
