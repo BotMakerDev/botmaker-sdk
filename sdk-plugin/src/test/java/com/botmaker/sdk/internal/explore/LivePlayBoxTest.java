@@ -24,7 +24,6 @@ import java.util.Optional;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
 
 /** Where the guards look for the text beside a button: a tree element's node, never the whole page. */
 class LivePlayBoxTest {
@@ -87,8 +86,8 @@ class LivePlayBoxTest {
     void aTreeElementIsBoxedByItsNode() {
         Button blog = Button.of(Element.byRole(Role.LINK, Words.of("Blog")));
 
-        assertEquals(new Rect(20, 900, 40, 16), LivePlay.box(new Page(true, List.of(link(20, 900), link(80, 40))),
-                blog, FRAME));
+        assertEquals(List.of(new Rect(20, 900, 40, 16)),
+                LivePlay.places(new Page(true, List.of(link(20, 900), link(80, 40))), blog, null, FRAME));
     }
 
     /** One the tree does not show, or a target with no tree, is unboxed: the guards then read every word. */
@@ -96,7 +95,7 @@ class LivePlayBoxTest {
     void anElementNotFoundIsUnboxed() {
         Button blog = Button.of(Element.byRole(Role.LINK, Words.of("Blog")));
 
-        assertNull(LivePlay.box(new Page(true, List.of()), blog, FRAME));
-        assertNull(LivePlay.box(new Page(false, List.of(link(20, 900))), blog, FRAME));
+        assertEquals(List.of(), LivePlay.places(new Page(true, List.of()), blog, null, FRAME));
+        assertEquals(List.of(), LivePlay.places(new Page(false, List.of(link(20, 900))), blog, null, FRAME));
     }
 }

@@ -234,6 +234,25 @@ public final class Generation {
         RunFacts.install(holders);
     }
 
+    /**
+     * {@link #install}s this generation once its holders load, and checks that its groups did: a class that throws as
+     * it loads is thrown here, where {@link #install} leaves it out as one the bot does not have.
+     */
+    void installWhole() {
+        for (String name : holderNames) load(name);
+        install();
+        for (Class<?> holder : holders()) load(holder.getPackageName() + "." + ScreenMaps.GROUPS);
+    }
+
+    /** Loads the class {@code name} and runs its initialisers; one this generation lacks is none to load. */
+    private void load(String name) {
+        try {
+            Class.forName(name, true, loader);
+        } catch (ClassNotFoundException none) {
+            // the bot has no such class
+        }
+    }
+
     /** The plan the bot's {@code plan} parameter picks in this generation; null when none, or it has no goals. */
     public Plan plan() {
         return SdkRun.channel().marks(holders()).plan() instanceof Plan plan && !plan.tiers().isEmpty()

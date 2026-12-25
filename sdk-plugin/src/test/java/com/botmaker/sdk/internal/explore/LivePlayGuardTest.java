@@ -1,0 +1,164 @@
+// SPDX-FileCopyrightText: 2026 LiQiyeDev
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+
+package com.botmaker.sdk.internal.explore;
+
+import com.botmaker.sdk.api.geometry.Point;
+import com.botmaker.sdk.api.geometry.Rect;
+import com.botmaker.sdk.api.input.Combo;
+import com.botmaker.sdk.api.screens.Area;
+import com.botmaker.sdk.api.screens.Button;
+import com.botmaker.sdk.api.screens.Caption;
+import com.botmaker.sdk.api.screens.Gesture;
+import com.botmaker.sdk.api.screens.Grid;
+import com.botmaker.sdk.api.screens.Input;
+import com.botmaker.sdk.api.screens.Pick;
+import com.botmaker.sdk.api.text.TextResult;
+import com.botmaker.sdk.api.text.Words;
+import com.botmaker.sdk.api.vision.ImageTemplate;
+import com.botmaker.sdk.internal.screens.Reach;
+import org.junit.jupiter.api.Test;
+
+import java.awt.image.BufferedImage;
+import java.time.Duration;
+import java.util.List;
+import java.util.Optional;
+import java.util.concurrent.atomic.AtomicInteger;
+
+import static com.botmaker.sdk.internal.screens.MapFixtures.click;
+import static com.botmaker.sdk.internal.screens.MapFixtures.picture;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+/** What the guards are given around a press, whatever finds the button: the text beside the place pressed. */
+class LivePlayGuardTest {
+
+    private static final BufferedImage FRAME = new BufferedImage(1000, 1000, BufferedImage.TYPE_INT_RGB);
+    private static final ImageTemplate ANCHOR = picture("anchor");
+    private static final Rect ANCHOR_AT = new Rect(100, 100, 50, 50);
+
+    /** A game window showing the anchor and {@code lines}; null: its text cannot be read. */
+    private static class Sheet implements Reach {
+
+        private final List<TextResult> lines;
+
+        Sheet(List<TextResult> lines) {
+            this.lines = lines;
+        }
+
+        @Override
+        public Optional<BufferedImage> look() {
+            return Optional.of(FRAME);
+        }
+
+        @Override
+        public Optional<Rect> find(ImageTemplate picture, BufferedImage frame) {
+            return picture.id().equals(ANCHOR.id()) ? Optional.of(ANCHOR_AT) : Optional.empty();
+        }
+
+        @Override
+        public List<TextResult> read(BufferedImage image) {
+            if (lines == null) throw new TextUnread(new IllegalStateException("no OCR"));
+            return lines;
+        }
+
+        @Override
+        public void press(Point at, Gesture gesture, Duration hold) {}
+
+        @Override
+        public void keys(Combo combo) {}
+
+        @Override
+        public void type(String text, boolean clears, boolean submits) {}
+
+        @Override
+        public void scroll(Point at, int notches) {}
+
+        @Override
+        public void drag(Point from, Point to, Duration time) {}
+
+        @Override
+        public long nowMs() {
+            return 0;
+        }
+
+        @Override
+        public void pause(long ms) {}
+    }
+
+    private static TextResult line(String text, int x, int y) {
+        return new TextResult(text, new Rect(x, y, 60, 20), 90, TextResult.Level.LINE);
+    }
+
+    private static Guards.Kind judged(Input input, Pick pick, TextResult... lines) {
+        return judged(new Sheet(List.of(lines)), input, pick);
+    }
+
+    private static Guards.Kind judged(Reach reach, Input input, Pick pick) {
+        return Guards.with(List.of()).check(input, LivePlay.around(reach, input, pick, () -> Foreground.UNKNOWN)).kind();
+    }
+
+    @Test
+    void aWordsButtonIsJudgedByTheTextBesideItsWords() {
+        Button open = Button.of(Caption.of(Words.of("Open"), Area.ofFrame(0, 0, 1, 1))).free();
+
+        assertEquals(Guards.Kind.TEXT, judged(open, null, line("Open", 100, 100), line("€ 4.99", 170, 100)));
+        assertEquals(Guards.Kind.NONE, judged(open, null, line("Open", 100, 100), line("€ 4.99", 100, 800)));
+    }
+
+    @Test
+    void aSpotIsJudgedByTheTextBesideItsArea() {
+        Button rows = Button.lines(Area.of(ANCHOR, 1, 0, 1, 1)).free();
+
+        assertEquals(Guards.Kind.TEXT, judged(rows, null, line("€ 4.99", 210, 110)));
+        assertEquals(Guards.Kind.NONE, judged(rows, null, line("€ 4.99", 100, 800)));
+    }
+
+    /** Nothing says where the press lands, so a price anywhere refuses it. */
+    @Test
+    void aButtonNotPlacedIsJudgedByAllTheText() {
+        assertEquals(Guards.Kind.TEXT, judged(click("missing").free(), null, line("€ 4.99", 100, 800)));
+        assertEquals(Guards.Kind.NONE, judged(click("missing").free(), null, line("Open", 100, 800)));
+    }
+
+    /** The button comes up after the screen: a price elsewhere on it, read before, is not beside the button. */
+    @Test
+    void aButtonDrawnLateIsJudgedWhereItShows() {
+        AtomicInteger looks = new AtomicInteger();
+        Reach late = new Sheet(List.of(line("€ 4.99", 100, 800))) {
+            @Override
+            public Optional<Rect> find(ImageTemplate picture, BufferedImage frame) {
+                return looks.incrementAndGet() < 3 ? Optional.empty() : super.find(picture, frame);
+            }
+        };
+
+        assertEquals(Guards.Kind.NONE, judged(late, Button.of(ANCHOR).free(), null));
+    }
+
+    @Test
+    void aFailedReadRefusesAFreePress() {
+        Button open = Button.of(Caption.of(Words.of("Open"), Area.ofFrame(0, 0, 1, 1))).free();
+
+        assertEquals(Guards.Kind.TEXT, judged(new Sheet(null), open, null));
+        assertEquals(Guards.Kind.TEXT, judged(new Sheet(null), Button.of(ANCHOR).free(), null));
+    }
+
+    /** The press lands ten widths from the picture it is measured from: only a price there counts. */
+    @Test
+    void aButtonBesideAPictureIsJudgedWhereItIsPressed() {
+        Button beside = Button.beside(ANCHOR, 10, 0).free();
+
+        assertEquals(Guards.Kind.TEXT, judged(beside, null, line("€ 4.99", 660, 110)));
+        assertEquals(Guards.Kind.NONE, judged(beside, null, line("€ 4.99", 160, 110)));
+    }
+
+    /** Three cells four widths apart: the way's own cell is judged, each one when all are pressed. */
+    @Test
+    void aGridIsJudgedAtTheCellPressed() {
+        Button cells = Button.of(ANCHOR).grid(Grid.of(1, 3, 4, 0)).free();
+        TextResult besideTheThird = line("€ 4.99", 650, 110);
+
+        assertEquals(Guards.Kind.NONE, judged(cells, Pick.cell(1, 2), besideTheThird));
+        assertEquals(Guards.Kind.TEXT, judged(cells, Pick.cell(1, 3), besideTheThird));
+        assertEquals(Guards.Kind.TEXT, judged(cells, Pick.each(null), besideTheThird));
+    }
+}

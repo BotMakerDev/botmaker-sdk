@@ -50,12 +50,23 @@ public final class Guards {
      * @param text       the text read near the input ({@link #near})
      * @param foreground what is in front and what should be
      * @param at         the screen tree's nodes under the press point, smallest first; empty without a tree
+     * @param unread     whether the text could not be read: {@code text} is then empty, and says nothing
      */
-    public record Around(List<TextResult> text, Foreground foreground, List<UiNode> at) {
+    public record Around(List<TextResult> text, Foreground foreground, List<UiNode> at, boolean unread) {
         public Around {
             text = text == null ? List.of() : List.copyOf(text);
             foreground = foreground == null ? Foreground.UNKNOWN : foreground;
             at = at == null ? List.of() : List.copyOf(at);
+        }
+
+        /** What is around a press whose text was read. */
+        public Around(List<TextResult> text, Foreground foreground, List<UiNode> at) {
+            this(text, foreground, at, false);
+        }
+
+        /** What is around a press whose text could not be read: a free press is refused. */
+        public static Around unread(Foreground foreground, List<UiNode> at) {
+            return new Around(List.of(), foreground, at, true);
         }
     }
 
@@ -131,6 +142,9 @@ public final class Guards {
                 return PRESS;
             }
             case Verdict.Free ignored -> {}
+        }
+        if (around.unread()) {
+            return new Refusal(Kind.TEXT, "The text beside it could not be read; it may spend: say spends or never.");
         }
         for (TextResult read : around.text()) {
             String text = read.text() == null ? "" : read.text();

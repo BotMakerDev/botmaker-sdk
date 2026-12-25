@@ -30,6 +30,14 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
   for good. It no longer does. A permission is given only when the game asks for it: a run still presses *Allow* then. What
   a run changes for its own length (Do Not Disturb, the screen's size) is put back as it ends, as before. A phone that an
   earlier version changed is not put back: turn those apps on again in its settings.
+- **An explore run is stricter about what it presses.** On its way to a screen it no longer goes through a button marked
+  *never*, one with no verdict yet, or one it refused earlier in the run. A screen reached only that way is left to you,
+  and the run says so. A price is looked for beside the place really pressed, whatever finds the button: its picture, its
+  words, an area, a grid's cell or a place beside a picture. When the button is not found, a price anywhere on the screen
+  refuses a *free* press, and so does text that could not be read. Expect a few more refusals: mark the button *spends* or
+  *never* to settle one.
+- **A fix that compiles but does not load no longer ends an explore run.** The resume is refused with the error and its
+  line, and the run goes on with the bot as it was before the fix.
 - **A game is named by its Android package name everywhere.** The Emulators window's game dialog adds a game only once its
   package name is one. In an imported configuration, a game whose name is not one is left out and counted as not
   understood, and the others are read; on this PC, such a game is kept as stored but not used.

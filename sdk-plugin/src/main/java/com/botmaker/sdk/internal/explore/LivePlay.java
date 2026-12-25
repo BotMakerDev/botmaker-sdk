@@ -10,6 +10,7 @@ import com.botmaker.sdk.api.geometry.Rect;
 import com.botmaker.sdk.api.plan.Plan;
 import com.botmaker.sdk.api.screens.Button;
 import com.botmaker.sdk.api.screens.Input;
+import com.botmaker.sdk.api.screens.Pick;
 import com.botmaker.sdk.api.screens.Readout;
 import com.botmaker.sdk.api.text.TextResult;
 import com.botmaker.sdk.api.time.Wait;
@@ -59,6 +60,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
 
 /**
  * {@link ExploreLoop}'s play on the running bot's game: the map's walk and presses by {@link LiveMoves}, the frame read
@@ -95,33 +97,64 @@ public final class LivePlay implements ExploreLoop.Play {
         journal.forgetPage();
         LivePlay play = new LivePlay(ScreenMaps.installed(), plan, restart, journal);
         AtomicReference<Generation> current = new AtomicReference<>(first);
-        ExploreLoop.Reload reload = () -> switch (current.get().next(project, current.get().number() + 1)) {
-            case Generation.Ok(Generation next) -> {
-                try {
-                    next.install();
-                } catch (RuntimeException | LinkageError e) {
-                    next.close();
-                    throw e;
-                }
-                // Nothing of a reloaded generation runs now: its loader is let go, not kept for the run's length. The
-                // first stays open: the run's entry still holds its holders until the run ends.
-                Generation old = current.getAndSet(next);
-                if (old.number() > 0) old.close();
-                play.use(ScreenMaps.installed(), next.plan());
-                yield new ExploreLoop.Reload.Reloaded(next.number(), ScreenMaps.installed(), guards(next), List.of());
-            }
-            // No source changed: the generation serving goes on, nothing compiled.
-            case Generation.Unchanged() -> new ExploreLoop.Reload.Reloaded(current.get().number(),
-                    ScreenMaps.installed(), guards(current.get()), List.of());
-            case Generation.Refused(List<String> errors) ->
-                    new ExploreLoop.Reload.Reloaded(current.get().number(), ScreenMaps.installed(), null, errors);
-        };
-        return new ExploreLoop(ScreenMaps.installed(), play, reload, guards(first), journal,
+        return new ExploreLoop(ScreenMaps.installed(), play, reloading(play, current, project), guards(first), journal,
                 ExploreLoop.Settings.DEFAULT.within(budget.time() != null ? budget.time() : hours())
                         .upTo(budget.screens()).spending(budget.presses(), budget.calls()),
                 System::currentTimeMillis).handOn(settled)
                 .startedWith(budget, discover).resuming(pending)
                 .toward(discover == null ? ExploreGoal.NONE : discover.explores()).run();
+    }
+
+    /**
+     * The reload of a run {@code play} plays: the bot in {@code project} compiled as the generation after
+     * {@code current}, which it becomes. A bot that does not compile, or whose classes throw as they load, is answered
+     * as errors, and the generation before serves on.
+     */
+    static ExploreLoop.Reload reloading(LivePlay play, AtomicReference<Generation> current, Path project) {
+        return () -> switch (current.get().next(project, current.get().number() + 1)) {
+            case Generation.Ok(Generation next) -> installed(play, current, next);
+            // No source changed: the generation serving goes on, nothing compiled.
+            case Generation.Unchanged() -> new ExploreLoop.Reload.Reloaded(current.get().number(),
+                    ScreenMaps.installed(), guards(current.get()), List.of());
+            case Generation.Refused(List<String> errors) -> refused(current.get(), errors);
+        };
+    }
+
+    /** {@code next} installed and serving, or why its classes do not load, the one before installed again. */
+    private static ExploreLoop.Reload.Reloaded installed(LivePlay play, AtomicReference<Generation> current,
+                                                         Generation next) {
+        Plan plan;
+        Guards guards;
+        try {
+            next.installWhole();
+            plan = next.plan();
+            guards = guards(next);
+        } catch (Throwable e) {
+            // Any error of the bot's own initialisers, an AssertionError too: the bot's to fix, never the run's end.
+            next.close();
+            current.get().install();
+            if (e instanceof RuntimeException stop) ExploreLoop.rethrowStop(stop);
+            return refused(current.get(), List.of("The bot compiled, but its classes do not load: " + said(e)));
+        }
+        // Nothing of a reloaded generation runs now: its loader is let go, not kept for the run's length. The first
+        // stays open: the run's entry still holds its holders until the run ends.
+        Generation old = current.getAndSet(next);
+        if (old.number() > 0) old.close();
+        play.use(ScreenMaps.installed(), plan);
+        return new ExploreLoop.Reload.Reloaded(next.number(), ScreenMaps.installed(), guards, List.of());
+    }
+
+    private static ExploreLoop.Reload.Reloaded refused(Generation serving, List<String> errors) {
+        return new ExploreLoop.Reload.Reloaded(serving.number(), ScreenMaps.installed(), null, errors);
+    }
+
+    /** {@code thrown}'s first cause and the line it was thrown at: {@code IllegalStateException: why (Screens.java:7)}. */
+    private static String said(Throwable thrown) {
+        Throwable first = thrown;
+        while (first.getCause() != null && first.getCause() != first) first = first.getCause();
+        StackTraceElement[] trace = first.getStackTrace();
+        return first.getClass().getSimpleName() + (first.getMessage() == null ? "" : ": " + first.getMessage())
+                + (trace.length == 0 ? "" : " (" + trace[0].getFileName() + ":" + trace[0].getLineNumber() + ")");
     }
 
     /**
@@ -155,6 +188,9 @@ public final class LivePlay implements ExploreLoop.Play {
 
     /** How many of the tree's nodes a stop carries: a long list's rows would cost more than a look at the frame. */
     static final int ELEMENTS = 40;
+    /** How many times a button not shown is looked for before a press of it is judged by the whole frame. */
+    private static final int LOOKS = 7;
+    private static final long BETWEEN_LOOKS_MS = 500;
 
     private final Reach reach = new RunReach();
     private final Runnable restart;
@@ -317,19 +353,38 @@ public final class LivePlay implements ExploreLoop.Play {
         }
     }
 
-    /**
-     * The text near {@code input}'s button, found by its picture or, a tree element, by its node's place, and the nodes
-     * it is found at for the field guards; no text when a button is not found. Any other input has no box of its own
-     * to find: it is judged by all the frame's text, so a price on a text button still refuses it.
-     */
     @Override
-    public Guards.Around around(Input input) {
-        Optional<BufferedImage> frame = reach.look();
-        if (input == null || frame.isEmpty()) return new Guards.Around(List.of(), Foreground.now(), List.of());
-        List<TextResult> text = read(reach, frame.get());
-        if (!(Input.buttonOf(input) instanceof Button button)) return new Guards.Around(text, Foreground.now(), List.of());
-        List<UiNode> at = nodes(reach, button, frame.get());
-        return new Guards.Around(Guards.near(box(reach, button, frame.get(), at), text), Foreground.now(), at);
+    public Guards.Around around(Input input, Pick pick) {
+        return around(reach, input, pick, Foreground::now);
+    }
+
+    /**
+     * The text near the places a press of {@code input} lands on, and the tree's nodes it is found at for the field
+     * guards. An input with no place found (a key, a button not shown) is judged by all the frame's text, so a price
+     * anywhere refuses it; text that could not be read is told as such. A button drawn late is looked for again, as its
+     * press would. {@code front} is read last, once the slow reads are over.
+     */
+    static Guards.Around around(Reach reach, Input input, Pick pick, Supplier<Foreground> front) {
+        if (input == null) return new Guards.Around(List.of(), front.get(), List.of());
+        Button button = Input.buttonOf(input);
+        List<UiNode> at = List.of();
+        try {
+            BufferedImage frame = null;
+            List<Rect> places = List.of();
+            for (int looks = 0; looks < LOOKS && (frame == null || button != null && places.isEmpty()); looks++) {
+                if (looks > 0) reach.pause(BETWEEN_LOOKS_MS);
+                frame = reach.look().orElse(null);
+                if (frame == null || button == null) continue;
+                at = nodes(reach, button, frame);
+                places = places(reach, button, pick, frame, at);
+            }
+            if (frame == null) return Guards.Around.unread(front.get(), List.of());
+            List<TextResult> text = reach.read(frame);
+            List<TextResult> near = places.isEmpty() ? text : places.stream().flatMap(place -> Guards.near(place, text).stream()).distinct().toList();
+            return new Guards.Around(near, front.get(), at);
+        } catch (Reach.TextUnread unread) {
+            return Guards.Around.unread(front.get(), at);
+        }
     }
 
     /** The tree's nodes {@code button}, a tree element, is found at on {@code frame}; none for a picture's button. */
@@ -337,18 +392,36 @@ public final class LivePlay implements ExploreLoop.Play {
         return button.isElement() && reach.readsTrees() ? reach.elements(button.element(), frame) : List.of();
     }
 
-    /** Where {@code button} is on {@code frame}, or null ({@link #box(Reach, Button, BufferedImage, List)}). */
-    static Rect box(Reach reach, Button button, BufferedImage frame) {
-        return box(reach, button, frame, nodes(reach, button, frame));
+    /** The places {@code pick} (null: the first copy) of {@code button} presses on {@code frame}; none when not found. */
+    static List<Rect> places(Reach reach, Button button, Pick pick, BufferedImage frame) {
+        return places(reach, button, pick, frame, nodes(reach, button, frame));
     }
 
     /**
-     * Where {@code button} is on {@code frame}, or null: a tree element is the place of {@code nodes}' first, the nodes
-     * found for it. Without it, a page's footer link was judged by every price on the page (2026-11-20).
+     * Where {@code pick} of {@code button} is pressed on {@code frame}: its words, the area its lines are in, or the
+     * copy pressed, every one for a pick that presses them all. A tree element is the place of {@code nodes}' first,
+     * the nodes found for it: without it, a page's footer link was judged by every price on the page (2026-11-20).
+     *
+     * @throws Reach.TextUnread when its words could not be read
      */
-    private static Rect box(Reach reach, Button button, BufferedImage frame, List<UiNode> nodes) {
-        if (button.isElement()) return nodes.isEmpty() ? null : ElementMatch.place(nodes.getFirst());
-        return button.picture() == null ? null : reach.find(button.picture(), frame).orElse(null);
+    private static List<Rect> places(Reach reach, Button button, Pick pick, BufferedImage frame, List<UiNode> nodes) {
+        Pick p = pick == null ? Pick.first() : pick;
+        List<Rect> found;
+        if (button.isElement() && nodes.isEmpty()) {
+            found = List.of();
+        } else if (button.isElement() && !button.repeats() && button.place() == null && p.place() == null) {
+            found = List.of(ElementMatch.place(nodes.getFirst()));
+        } else if (button.isWords()) {
+            found = reach.findText(button.caption(), frame).stream().toList();
+        } else if (button.linesIn() != null) {
+            found = reach.onFrame(button.linesIn(), frame).stream().toList();
+        } else if (p.mode() == Pick.Mode.EACH || p.mode() == Pick.Mode.UNTIL_NONE && button.repeats()) {
+            found = reach.copies(button, null, p.order(), frame).stream().map(Reach.Seen::place).toList();
+        } else {
+            found = reach.seen(button, null, p, frame).map(Reach.Seen::place).stream().toList();
+        }
+        // A place of no size has nothing beside it: not a place at all.
+        return found.stream().filter(place -> place.width() > 0 && place.height() > 0).toList();
     }
 
     @Override
@@ -459,6 +532,11 @@ public final class LivePlay implements ExploreLoop.Play {
     @Override
     public boolean recover() {
         return moves.recover();
+    }
+
+    @Override
+    public boolean recover(Predicate<Edge> refused) {
+        return moves.recover(refused);
     }
 
     @Override

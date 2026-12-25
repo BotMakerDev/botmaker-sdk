@@ -11,6 +11,7 @@ import com.botmaker.sdk.api.screens.Verdict;
 import com.botmaker.sdk.api.screens.Do;
 import com.botmaker.sdk.api.screens.Element;
 import com.botmaker.sdk.api.screens.Input;
+import com.botmaker.sdk.api.screens.Pick;
 import com.botmaker.sdk.api.screens.Pressed;
 import com.botmaker.sdk.internal.bot.BotConstants.InputName;
 import com.botmaker.sdk.internal.bot.InstalledRun;
@@ -287,8 +288,11 @@ public final class ExploreLoop {
             return Shown.NOTHING;
         }
 
-        /** What is around a press of {@code input} now, for the guards; null: a press of no input, its front only. */
-        Guards.Around around(Input input);
+        /**
+         * What is around a press of {@code pick} (null: the first copy) of {@code input} now, for the guards; a null
+         * {@code input}: a press of no input, its front only.
+         */
+        Guards.Around around(Input input, Pick pick);
 
         /** What is in front of the bot now. */
         Foreground front();
@@ -362,6 +366,9 @@ public final class ExploreLoop {
          * walks keep off a press nobody watching may make. Whether the game shows {@code screen} now.
          */
         boolean goTo(String screen, Predicate<Edge> refused);
+
+        /** Recovers as {@link #recover()} does, never by a way {@code refused} names. */
+        boolean recover(Predicate<Edge> refused);
 
         /**
          * Brings the page back as it loads, after a press left something open on it (a list, a menu) that would
@@ -439,6 +446,10 @@ public final class ExploreLoop {
     private final Set<String> merged = new HashSet<>();
     /** The places a guard refused this run, way or input, with the guard's kind: each said once, never restored. */
     private final Set<String> refused = new HashSet<>();
+    /** The refusals that say what a press may do, not what covers the game: a walk keeps off it as well. */
+    private static final Set<Guards.Kind> GUARDED = Set.of(Guards.Kind.TEXT, Guards.Kind.SENSITIVE_FIELD);
+    /** The presses, {@code "SHOP.buy"}, the guards refused so when last tried; restored on a restart. */
+    private final Map<String, Guards.Kind> guarded = new HashMap<>();
     private final Set<String> worked = new HashSet<>();
     /** The text places a missing-fact stop was raised on: once each. */
     private final Set<String> answered = new HashSet<>();
@@ -653,6 +664,7 @@ public final class ExploreLoop {
         chooser.triedBefore(file.tried());
         worked.addAll(file.worked());
         answered.addAll(file.answered());
+        guardedBefore();
         Stop fault = file.fault();
         chooser.retry(file.replays(), fault.place());
         answered.remove(fault.place());
@@ -861,11 +873,44 @@ public final class ExploreLoop {
     }
 
     /**
-     * Whether a walk of the run keeps off {@code edge}: a press nobody watching may make, waiting on the user or
-     * denied by its label, is never made on the way to another screen either.
+     * Whether a walk of the run keeps off {@code edge}: a press nobody watching may make, waiting on the user, denied
+     * by its label, or one the guards refuse, is never made on the way to another screen either.
      */
     private boolean refused(Edge edge) {
-        return frontier.held(edge.from(), edge.label()) || Frontier.denied(edge.label());
+        return frontier.held(edge.from(), edge.label()) || Frontier.denied(edge.label()) || guarded(edge);
+    }
+
+    /**
+     * Whether the guards refuse {@code edge}'s input wherever it is pressed from: it is never pressed, has no verdict,
+     * or was refused where it was last tried. What spends by its verdict is not held back by the text beside it.
+     */
+    private boolean guarded(Edge edge) {
+        if (edge.via() == null) return false;
+        Verdict verdict = edge.via().verdict();
+        if (verdict instanceof Verdict.Never || verdict instanceof Verdict.None) return true;
+        Guards.Kind kind = guarded.get(field(edge.from(), edge.label()));
+        return kind != null && !(kind == Guards.Kind.TEXT && verdict instanceof Verdict.Spends);
+    }
+
+    /**
+     * The field {@code label} pressed on {@code screen}, {@code "SHOP.buy"}, by the screen holding it: a tab's copied
+     * way is its parent's field, so refused on either, it is refused on both.
+     */
+    private String field(String screen, String label) {
+        return map.edges().stream()
+                .filter(e -> e.via() != null && e.from().equals(screen) && e.label().equals(label))
+                .findFirst().map(map::holder).orElse(screen) + "." + label;
+    }
+
+    /** Holds the presses the guards refused before a restart, but those pressed since: the run's journal says them. */
+    private void guardedBefore() {
+        for (ExploreEvent event : journal.events()) {
+            if (event instanceof ExploreEvent.Refused past && GUARDED.contains(past.guard())) {
+                guarded.put(field(past.screen(), past.by()), past.guard());
+            } else if (event instanceof ExploreEvent.Tried past) {
+                guarded.remove(field(past.screen(), past.by()));
+            }
+        }
     }
 
     /**
@@ -1039,7 +1084,7 @@ public final class ExploreLoop {
                     "no screen of the map matches the frame" + (lastEdge == null ? "" : ", after " + lastEdge)
                             + ": cut its markers and add it", false);
             if (paused == Paused.PARKED || paused == null) {
-                if (!play.recover()) play.restart();
+                if (!play.recover(this::refused)) play.restart();
             }
             return paused != Paused.END;
         }
@@ -1246,7 +1291,14 @@ public final class ExploreLoop {
      * the press is made once the game is back. Any other refusal sets the place aside, said once a run.
      */
     private Optional<Boolean> refused(String screen, String key, String label, Guards.Refusal refusal, Look look) {
-        if (!refusal.refused()) return Optional.empty();
+        String press = field(screen, label);
+        if (!refusal.refused()) {
+            Guards.Kind before = guarded.remove(press);
+            // Refused again after this press, it is said again: a restart reads what holds it off the journal.
+            if (before != null) refused.remove(key + "#" + before);
+            return Optional.empty();
+        }
+        if (GUARDED.contains(refusal.kind())) guarded.put(press, refusal.kind());
         if (refused.add(key + "#" + refusal.kind())) emit(new ExploreEvent.Refused(screen, label, refusal.kind(), refusal.why(), nowMs.getAsLong()));
         if (refusal.kind() == Guards.Kind.FOREIGN_WINDOW || refusal.kind() == Guards.Kind.SYSTEM_DIALOG) {
             return Optional.of(stop(StopKind.GUARD, screen, screen, look, refusal.why(), true) != Paused.END);
@@ -1258,7 +1310,7 @@ public final class ExploreLoop {
 
     private boolean press(String screen, Edge edge, Mode mode, Look look) {
         String key = key(edge);
-        Guards.Around around = play.around(edge.via());
+        Guards.Around around = play.around(edge.via(), edge.pick());
         Guards.Refusal refusal = edge.via() == null ? guards.front(around) : guards.check(edge.via(), around);
         Optional<Boolean> refused = refused(screen, key, edge.label(), refusal, look);
         if (refused.isPresent()) return refused.get();
@@ -1598,7 +1650,7 @@ public final class ExploreLoop {
     private boolean pressInput(String screen, String field, Look look) {
         String key = screen + "." + field;
         Input input = map.screen(screen).map(s -> s.inputs().get(field)).orElse(null);
-        Guards.Around around = play.around(input);
+        Guards.Around around = play.around(input, null);
         Guards.Refusal front = guards.front(around);
         // A tap only focuses a text field: pressed as a button, it would be judged as doing nothing (2026-11-25). Asked
         // before the field guards, so a password field is the Cartographer's to make a secret, not the user's stop.
@@ -1656,7 +1708,7 @@ public final class ExploreLoop {
         // An overlay over the same page, or a page no screen matches: a screen to add, reached by this input.
         if (effect instanceof Effect.Opens || effect instanceof Effect.Navigates && to == null
                 || appChanged && to == null && !after.tree().all().isEmpty()
-                && !guards.front(play.around(null)).refused()) {
+                && !guards.front(play.around(null, null)).refused()) {
             from = screen;
             by = field;
             return settleUnknown(after, new InputName(screen, field)) != Paused.END;
@@ -1699,7 +1751,7 @@ public final class ExploreLoop {
                         + (page.place().isEmpty() ? "" : " at " + page.place()) + " twice after " + place
                         + "; the run went back to a screen of the map each time", false);
         if (paused == Paused.END) return false;
-        if (!play.recover()) play.restart();
+        if (!play.recover(this::refused)) play.restart();
         return true;
     }
 
@@ -1728,7 +1780,7 @@ public final class ExploreLoop {
         Paused paused = settle(StopKind.UNKNOWN_SCREEN, null, place, answers, "no screen of the map matches the page: "
                 + screen + " is written from its tree");
         if (paused == Paused.PARKED || paused == null) {
-            if (!play.recover()) play.restart();
+            if (!play.recover(this::refused)) play.restart();
         }
         return paused;
     }
@@ -1754,7 +1806,7 @@ public final class ExploreLoop {
         Paused paused = settle(StopKind.UNKNOWN_SCREEN, null, "page " + screen + "." + field, answers, field
                 + " swaps part of " + map.shown(screen) + ": " + panel.name() + " is written from its tree");
         if (paused == Paused.PARKED || paused == null) {
-            if (!play.recover()) play.restart();
+            if (!play.recover(this::refused)) play.restart();
         }
         return paused;
     }

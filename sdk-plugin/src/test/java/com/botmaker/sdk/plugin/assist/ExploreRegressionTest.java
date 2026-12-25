@@ -6,6 +6,7 @@ package com.botmaker.sdk.plugin.assist;
 import com.botmaker.plugin.api.assist.AgentReply;
 import com.botmaker.sdk.api.geometry.Rect;
 import com.botmaker.sdk.api.screens.Input;
+import com.botmaker.sdk.api.screens.Pick;
 import com.botmaker.sdk.api.screens.Setup;
 import com.botmaker.sdk.api.screens.Way;
 import com.botmaker.sdk.internal.explore.ExploreEvent;
@@ -465,7 +466,7 @@ class ExploreRegressionTest {
         }
 
         @Override
-        public Guards.Around around(Input input) {
+        public Guards.Around around(Input input, Pick pick) {
             return new Guards.Around(List.of(), Foreground.UNKNOWN, List.of());
         }
 
@@ -535,6 +536,11 @@ class ExploreRegressionTest {
         public boolean recover() {
             at = run.start();
             return true;
+        }
+
+        @Override
+        public boolean recover(Predicate<Edge> refused) {
+            return recover();
         }
 
         @Override

@@ -132,8 +132,13 @@ public final class LiveMoves implements MapWalk.Moves {
      */
     @Override
     public boolean recover() {
+        return recover(edge -> false);
+    }
+
+    /** Recovers as {@link #recover()} does, never by a way {@code refused} names. */
+    public boolean recover(Predicate<ScreenGraph.Edge> refused) {
         return walk().where(ScreenMaps.lastSeen()).isPresent()
-                || graph.start().map(this::goTo).orElse(false);
+                || graph.start().map(start -> goTo(start, refused)).orElse(false);
     }
 
     @Override

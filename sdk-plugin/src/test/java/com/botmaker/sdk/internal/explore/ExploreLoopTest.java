@@ -10,6 +10,7 @@ import com.botmaker.sdk.api.screens.Button;
 import com.botmaker.sdk.api.screens.Condition;
 import com.botmaker.sdk.api.screens.Do;
 import com.botmaker.sdk.api.screens.Input;
+import com.botmaker.sdk.api.screens.Pick;
 import com.botmaker.sdk.api.screens.Pressed;
 import com.botmaker.sdk.internal.bot.BotConstants;
 import com.botmaker.sdk.api.screens.Role;
@@ -37,7 +38,9 @@ import org.junit.jupiter.api.io.TempDir;
 import javax.imageio.ImageIO;
 import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -182,9 +185,16 @@ class ExploreLoopTest {
         List<UiNode> under = List.of();
 
         @Override
-        public Guards.Around around(Input input) {
-            return new Guards.Around(near, front, under);
+        public Guards.Around around(Input input, Pick pick) {
+            boolean priced = input instanceof Button button && button.picture() != null
+                    && button.picture().id().equals(pricedPicture);
+            return new Guards.Around(priced ? List.of(PRICE) : near, front, under);
         }
+
+        /** The picture of the one button a price is read beside; none by default. */
+        String pricedPicture = "";
+        private static final TextResult PRICE =
+                new TextResult("€ 4.99", new Rect(0, 0, 9, 9), 90, TextResult.Level.LINE);
 
         @Override
         public Foreground front() {
@@ -267,6 +277,12 @@ class ExploreLoopTest {
         public boolean recover() {
             at = recoversTo;
             return true;
+        }
+
+        @Override
+        public boolean recover(Predicate<Edge> refused) {
+            this.refused = refused;
+            return recover();
         }
 
         @Override
@@ -1434,6 +1450,117 @@ class ExploreLoopTest {
         assertFalse(game.taken.contains("A.delete→X"), game.taken.toString());
         Edge delete = map.edges().stream().filter(e -> e.label().equals("delete")).findFirst().orElseThrow();
         assertTrue(game.walkedTo.isEmpty() || game.refused.test(delete), "a walk keeps off the denied way");
+    }
+
+    /** The map whose screen X, with a press left to make, is reached by {@code gate} alone. */
+    private static ScreenGraph behind(Button gate) {
+        Map<String, MapScreen> screens = new LinkedHashMap<>();
+        screens.put("A", screen(Setup.named("A").start(), click("b").free(), gate));
+        screens.put("B", screen(Setup.named("B").from(ref("A", "b"))));
+        screens.put("X", screen(Setup.named("X").from(ref("A", "gate")), click("y").free()));
+        screens.put("Y", screen(Setup.named("Y").from(ref("X", "y"))));
+        return ScreenGraph.of(screens);
+    }
+
+    /** Runs {@code map} toward a goal behind its gate, the run's walks never by the gate; what the run said. */
+    private String neverThrough(ScreenGraph map, Game game) {
+        PrintStream real = System.out;
+        ByteArrayOutputStream said = new ByteArrayOutputStream();
+        System.setOut(new PrintStream(said, true, StandardCharsets.UTF_8));
+        try {
+            toward(map, game, new ExploreGoal("the shop", null), s -> s).run();
+        } finally {
+            System.setOut(real);
+        }
+        assertFalse(game.walkedTo.contains("X"), game.walkedTo.toString());
+        assertFalse(game.taken.contains("A.gate→X"), game.taken.toString());
+        return said.toString(StandardCharsets.UTF_8);
+    }
+
+    /** The only way to a screen with work is one never pressed: not pressed, and the screen told as the user's. */
+    @Test
+    void aWalkNeverGoesThroughANeverWay() {
+        journal().append(new ExploreEvent.Ranked("X", "y", 9, PressTag.SAFE, 0));
+        String said = neverThrough(behind(click("gate").never("it buys")), new Game());
+
+        assertTrue(said.contains("only a press you make reaches X"), said);
+    }
+
+    @Test
+    void aWalkNeverGoesThroughAWayWithNoVerdict() {
+        journal().append(new ExploreEvent.Ranked("X", "y", 9, PressTag.SAFE, 0));
+        Game game = new Game();
+        game.onIdle = () -> {
+            if (game.nowMs >= Duration.ofMinutes(30).toMillis()) journal().command("stop");
+        };
+        neverThrough(behind(click("gate")), game);
+    }
+
+    /** The gate is free, and a price beside it refused it when the run tried it: no walk presses it after. */
+    @Test
+    void aWalkNeverGoesThroughAWayAGuardRefused() {
+        Game game = new Game();
+        game.pricedPicture = click("gate").picture().id();
+        String said = neverThrough(behind(click("gate").free()), game);
+
+        assertEquals(1, events(ExploreEvent.Refused.class).size(), events(ExploreEvent.Refused.class).toString());
+        assertTrue(said.contains("only a press you make reaches X"), said);
+    }
+
+    /** A tab shows its parent's buttons: one refused on the tab is kept off on the parent too. */
+    @Test
+    void aWayRefusedOnATabIsKeptOffOnItsParent() {
+        Map<String, MapScreen> screens = new LinkedHashMap<>();
+        screens.put("A", screen(Setup.named("A").start().from(ref("B", "home")), click("b").free(),
+                click("gate").free()));
+        screens.put("B", screen(Setup.named("B").from(ref("A", "b")).tab(), click("home").free()));
+        screens.put("X", screen(Setup.named("X").from(ref("A", "gate")), click("y").free()));
+        screens.put("Y", screen(Setup.named("Y").from(ref("X", "y"))));
+        ScreenGraph map = ScreenGraph.of(screens);
+        assertTrue(map.edges().stream().anyMatch(e -> e.from().equals("B") && e.label().equals("gate")),
+                "the tab has its parent's way");
+        Game game = new Game();
+        game.at = "B";
+        game.pricedPicture = click("gate").picture().id();
+
+        List<Boolean> kept = new ArrayList<>();
+        Edge parents = map.edges().stream().filter(e -> e.from().equals("A") && e.label().equals("gate"))
+                .findFirst().orElseThrow();
+        // A walk asks once the tab's was refused, and before the parent's own is tried.
+        journal().append(new ExploreEvent.Refused("B", "gate", Guards.Kind.TEXT, "a price", 1));
+        heldAndLeft(StopKind.WRONG_ARRIVAL, "B", "B.home→A", Set.of("B.home→A"));
+        game.dev = true;
+        game.arrival = edge -> {
+            kept.add(game.refused.test(parents));
+            return new Took(Arrival.AT_TARGET, edge.to());
+        };
+
+        new ExploreLoop(map, game, same(map), Guards.with(List.of()), journal(),
+                ExploreLoop.Settings.DEFAULT.within(Duration.ofMinutes(5)), () -> game.nowMs)
+                .resuming(ResumeFile.pending(journal(), why -> {})).run();
+
+        assertTrue(kept.getFirst(), "kept off on the parent");
+        assertFalse(game.taken.contains("B.gate→X"), game.taken.toString());
+    }
+
+    /** What was refused before a restart is refused after it: the journal says it, until the press was made. */
+    @Test
+    void aRestartKeepsOffWhatAGuardRefused() {
+        ScreenGraph map = map();
+        Edge d = map.edges().stream().filter(e -> e.label().equals("d")).findFirst().orElseThrow();
+        heldAndLeft(StopKind.WRONG_ARRIVAL, "A", "A.b→B", Set.of("A.b→B"));
+        journal().append(new ExploreEvent.Refused("A", "d", Guards.Kind.TEXT, "a price", 1));
+        Game game = new Game();
+        game.dev = true;
+        List<Boolean> kept = new ArrayList<>();
+        game.arrival = edge -> {
+            kept.add(game.refused.test(d));
+            return new Took(Arrival.AT_TARGET, edge.to());
+        };
+
+        resumed(game, Duration.ofMinutes(5)).run();
+
+        assertTrue(kept.getFirst(), "kept off as the replay begins");
     }
 
     /** A press the Reader ranked toward the goal that nobody watching may make leaves the run stuck on it. */
