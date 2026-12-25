@@ -196,8 +196,6 @@ final class ScreenCanvas {
     /** The map's size laid out each way, at the last layout: a resize asks again which fits the window. */
     private Map<Direction, Shape> shapes = Map.of();
     private Direction direction = Direction.RIGHT;
-    /** Where the last layout put each card, before any was moved by hand. */
-    private Placement laid = new Placement(Map.of(), Set.of(), 0);
     /** What the last layout was of, and what it gave each way. */
     private Laid lastLaid;
     private Map<Direction, Placement> lastEach = Map.of();
@@ -273,30 +271,14 @@ final class ScreenCanvas {
         this.onMoved = onMoved;
     }
 
-    private Map<String, Point> corners(Map<String, Pt> moved) {
-        Map<String, Pt> kept = new LinkedHashMap<>();
-        if (pins().isEmpty()) kept.putAll(spread(laid));
-        kept.putAll(moved);
-        Map<String, Point> corners = new LinkedHashMap<>();
-        kept.forEach((id, at) -> corners.put(id, new Point((int) Math.round(at.x()), (int) Math.round(at.y()))));
-        return corners;
-    }
-
     /**
-     * The corners of {@code laid}'s shown cards that no other card shares: a layout never puts two cards on one
-     * corner, so a shared one is a layout that collapsed, and pinned it would stack them there for good (SwordXStaff,
-     * 2026-11-12: 48 screens kept at one corner, the map showing a handful). Those stay to the layout.
+     * The corners the canvas told, on whole pixels. They are the drawn ones, which it keeps clear of each other: a
+     * layout that put many cards on one corner is not kept stacked there (SwordXStaff, 2026-11-12: 48 screens were).
      */
-    static Map<String, Pt> spread(Placement laid) {
-        Map<Pt, Integer> uses = new HashMap<>();
-        laid.at().forEach((id, at) -> {
-            if (!laid.hidden().contains(id)) uses.merge(at, 1, Integer::sum);
-        });
-        Map<String, Pt> kept = new LinkedHashMap<>();
-        laid.at().forEach((id, at) -> {
-            if (!laid.hidden().contains(id) && uses.get(at) == 1) kept.put(id, at);
-        });
-        return kept;
+    private static Map<String, Point> corners(Map<String, Pt> moved) {
+        Map<String, Point> corners = new LinkedHashMap<>();
+        moved.forEach((id, at) -> corners.put(id, new Point((int) Math.round(at.x()), (int) Math.round(at.y()))));
+        return corners;
     }
 
     /** The corners the cards were moved to, by constant. */
@@ -362,8 +344,7 @@ final class ScreenCanvas {
         double w = view == null ? 0 : view.getWidth(), h = view == null ? 0 : view.getHeight();
         if (first || pins().isEmpty() && turns(shapes, direction, w, h)) direction = better(shapes, w, h);
         graph.setDirection(direction);
-        laid = each.get(direction);
-        return laid;
+        return each.get(direction);
     }
 
     /** Each group as a frame behind its cards, titled by the shown name of the screen it is named after. */
