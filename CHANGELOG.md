@@ -19,6 +19,10 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **A number beside a word is read as that number.** A readout showing `10 min` gave 10,000,000 and `5 Keys` gave 5,000,
+  because the word's first letter was taken for a multiplier. `K`, `M` and `B` now multiply only right after the digits
+  and with no letter after them: `5K` is still 5,000 and `1.2M` 1,200,000, but `3 B`, with a space, is 3. This is
+  `Navigate.number`, and a number in a fact or a list's row.
 - **`Mouse` and `Keyboard` act on the source your bot captures.** With an emulator or a website as the source, they
   pressed your own desktop. Clicks, holds, scrolls, text and single keys now go to the emulator or the website's page;
   drags and double clicks go to the emulator. A long scroll on an emulator is made in several swipes, none past its edge.

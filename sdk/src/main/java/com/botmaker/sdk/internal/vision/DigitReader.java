@@ -60,6 +60,9 @@ public final class DigitReader {
     public static final String SYMBOLS = "0123456789.,/KMB";
     /** A number as {@link #number} reads it: digits, a decimal part, a multiplier. */
     private static final Pattern NUMBER = Pattern.compile("(\\d+)(\\.\\d+)?([KMB])?");
+    /** What {@link #shown} drops: all but digits and marks, and a K, M or B not right after a digit or within a word. */
+    private static final Pattern BESIDE = Pattern.compile(
+            "[^0-9.,/KMBkmb]|(?<![0-9])[KMBkmb]|[KMBkmb](?=\\p{L})");
 
     private DigitReader() {}
 
@@ -128,11 +131,13 @@ public final class DigitReader {
     /**
      * The number a readout's text shows, read leniently: {@link #number} over its digits and marks with any other
      * character dropped ({@code - 130} is 130, {@code 300/300} 300, {@code 37.1K} 37100), else every digit in it
-     * ({@code Lv.12} is 12); empty when it holds no digit or more than a {@code long} holds (2026-11-09).
+     * ({@code Lv.12} is 12); empty when it holds no digit or more than a {@code long} holds (2026-11-09). A multiplier
+     * counts only right after its digits and with no letter after it (2026-12-25): {@code 5K} is 5000, {@code 5 Keys}
+     * and {@code 5 K} are 5, {@code 10 min} is 10.
      */
     public static OptionalLong shown(String text) {
         if (text == null) return OptionalLong.empty();
-        OptionalLong marked = number(text.replaceAll("[^0-9.,/KMBkmb]", ""));
+        OptionalLong marked = number(BESIDE.matcher(text).replaceAll(""));
         if (marked.isPresent()) return marked;
         String digits = text.replaceAll("\\D", "");
         return digits.isEmpty() || digits.length() > LONGEST ? OptionalLong.empty()

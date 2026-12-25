@@ -36,6 +36,34 @@ class DigitReaderTest {
     }
 
     @Test
+    void aWordBesideANumberIsNoMultiplier() {
+        assertEquals(OptionalLong.of(10), DigitReader.shown("10 min"));
+        assertEquals(OptionalLong.of(10), DigitReader.shown("10min"), "a letter follows the m");
+        assertEquals(OptionalLong.of(5), DigitReader.shown("5 Keys"));
+        assertEquals(OptionalLong.of(3), DigitReader.shown("3 Bags"));
+        assertEquals(OptionalLong.of(3), DigitReader.shown("3 B"), "a multiplier stands right after its digits");
+        assertEquals(OptionalLong.of(1), DigitReader.shown("1.5 min"), "a decimal with no multiplier is cut");
+    }
+
+    @Test
+    void aMultiplierRightAfterTheDigitsCountsWhateverStandsAround() {
+        assertEquals(OptionalLong.of(5_000), DigitReader.shown("5K"));
+        assertEquals(OptionalLong.of(1_200_000), DigitReader.shown("1.2M"));
+        assertEquals(OptionalLong.of(5_000), DigitReader.shown("5k HP"));
+        assertEquals(OptionalLong.of(5_000), DigitReader.shown("Bank: 5K"), "the word's own B is dropped");
+        assertEquals(OptionalLong.of(3_000), DigitReader.shown("3K/5K"));
+    }
+
+    @Test
+    void anyOtherCharacterOfAReadoutIsDropped() {
+        assertEquals(OptionalLong.of(130), DigitReader.shown("- 130"));
+        assertEquals(OptionalLong.of(300), DigitReader.shown("300/300"));
+        assertEquals(OptionalLong.of(12), DigitReader.shown("Lv.12"));
+        assertEquals(OptionalLong.empty(), DigitReader.shown("Bank"));
+        assertEquals(OptionalLong.empty(), DigitReader.shown(null));
+    }
+
+    @Test
     void digitsAreReadLeftToRightWhateverOrderTheyWereFoundIn() {
         assertEquals(OptionalLong.of(4071), DigitReader.assemble(List.of(hit(7, 26, 0.95), hit(4, 2, 0.97),
                 hit(1, 38, 0.93), hit(0, 14, 0.96)), "gold"));
