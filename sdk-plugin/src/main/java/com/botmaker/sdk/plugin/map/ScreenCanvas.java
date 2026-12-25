@@ -266,7 +266,8 @@ final class ScreenCanvas {
 
     /**
      * Gives each card move to {@code onMoved}, as the corners to keep: the first move pins every card shown where it
-     * is, so the map comes back as it was left whatever shape the window has then; a later one only the moved cards.
+     * is, so the map comes back as it was left whatever shape the window has then; a later one the moved cards, those
+     * the drop pushed off and those shown that had no corner kept yet ({@code GraphCanvas.setOnMoved}).
      */
     void setOnMoved(Consumer<Map<String, Point>> onMoved) {
         this.onMoved = onMoved;
