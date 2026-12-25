@@ -1,19 +1,20 @@
 # botmaker-sdk
 
-The **BotMaker SDK** is one jar with two jobs:
+The **BotMaker SDK** is two Maven modules:
 
-- **the runtime** a bot compiles against — find a picture on the screen, read text, click, type, wait, and
+- **`sdk`**, the runtime a bot compiles against — find a picture on the screen, read text, click, type, wait, and
   run a plan: walk the game's screens and press what serves the goals that matter most;
-- **plugin #1** of [BotMaker Studio](https://github.com/BotMakerDev/botmaker-studio) — the 🗺 Screens window
-  with its rail of views (the map, 🎯 Goals, 🖼 Pictures), the picture tools, the capture source and launch target and the run overlay.
+- **`sdk-plugin`**, plugin #1 of [BotMaker Studio](https://github.com/BotMakerDev/botmaker-studio) — the 🗺 Screens
+  window with its rail of views (the map, 🎯 Goals, 🔭 Explore, 🧩 Elements), the picture tools, the capture source and
+  launch target and the run overlay.
 
-Studio bundles no plugin and never depends on this jar. A project that declares the SDK in its `pom.xml`
-gets both halves: its bot runs on the first, and Studio loads the second from that project's classpath.
+Studio bundles no plugin and never depends on these jars. A project declares `sdk-plugin` in its `pom.xml`, which
+brings `sdk`: its bot runs on the library, and Studio loads the plugin from that project's classpath.
 
 ## Using it
 
-Tick it in Studio's **New Project** (a blank project, or a published bot that already uses it), or add it to a
-project's pom:
+Tick it under *Plugins* in Studio's **＋ New bot**, add it to an open project in **Project ▸ Plugins & Libraries…**, or
+write it in the project's pom:
 
 ```xml
 <repositories>
@@ -24,16 +25,16 @@ project's pom:
 </repositories>
 
 <dependency>
-    <groupId>com.github.BotMakerDev</groupId>
-    <artifactId>botmaker-sdk</artifactId>
+    <groupId>com.github.BotMakerDev.botmaker-sdk</groupId>
+    <artifactId>sdk-plugin</artifactId>
     <version><!-- latest tag: https://github.com/BotMakerDev/botmaker-sdk/tags --></version>
 </dependency>
 ```
 
-The plugin half also needs `javafx-controls`, `javafx-graphics`, `javalin` and zxing `core` at `provided`
-scope; Studio writes them into a new project's `pom.xml` with the versions to use. A bot links none of them at
-run time. Do not declare `botmaker-plugin-toolkit` or `botmaker-plugin-basics` beside the SDK: it brings both,
-and a direct entry wins by Maven's nearest-wins rule at a version the SDK was not built against.
+The plugin's windows also use JavaFX and zxing `core`, both `optional` in its pom: a bot links neither at run time.
+Studio has JavaFX itself, and writes what the plugin's catalog entry names into the project's `pom.xml` at `provided`
+scope when you add the SDK there. Do not declare `botmaker-plugin-toolkit` or `basics-plugin` beside the SDK: it brings
+both, and a direct entry wins by Maven's nearest-wins rule at a version the SDK was not built against.
 
 ## The runtime: what a bot calls
 
@@ -87,7 +88,7 @@ method is a compile error, never a button that silently does nothing.
 
 | Toolbar | What it does |
 |---|---|
-| 🗺 **Screens** | the game's screens, their buttons and the ways between them, live over the game — `Screens.java`; its left rail shows 🎯 **Goals** (the plans' tiers, each goal and the actions that serve it — `Goals.java` and `Plans.java`) and 🖼 **Pictures** (rename, retag, replace, delete, import and export pictures; a rename moves every use) |
+| 🗺 **Screens** | the game's screens, their buttons and the ways between them, live over the game — `Screens.java`; its left rail shows 🎯 **Goals** (the plans' tiers, each goal and the actions that serve it — `Goals.java` and `Plans.java`), 🔭 **Explore** (a run that finds screens not mapped yet) and 🧩 **Elements** (rename, retag, replace, delete, import and export pictures, and the elements found in a page's or an app's tree; a rename moves every use) |
 | the game button | which game this bot plays on this computer — from Steam, Heroic, Faugus, Lutris, Waydroid or the app menu — and start it without running the bot |
 | 📱 **Emulators**, 👤 **Accounts** | this computer's Android emulators and their instances, and the accounts it knows for them; both open without a project |
 | ⌖ **Point bot at…**, ✂ **Cut picture** | pick the window, emulator or screen the bot reads, or cut a picture out of it |
@@ -103,15 +104,15 @@ The native work underneath — windows, input, emulators and adb, installed-game
 ## Building
 
 ```bash
-mvn test                          # here
-mvn -pl botmaker-sdk -am install  # from the umbrella root: the SDK and every module it needs, at main's -SNAPSHOT
+mvn -pl botmaker-sdk/sdk-plugin -am install  # from the umbrella root: the SDK and every module it needs, at main's -SNAPSHOT
+mvn test                                     # here, once the modules it needs are installed
 ```
 
-A change to `api.*` is done only when the sample bot (`src/test/resources/samplebot`) still compiles against
-it:
+A change to `api.*` is done only when the sample bot (`sdk-plugin/src/test/resources/samplebot`) still compiles
+against it. From the umbrella root:
 
 ```bash
-mvn test -Dtest=SampleBotCompileTest
+mvn -pl botmaker-sdk/sdk-plugin -am test -Dtest=SampleBotCompileTest -Dsurefire.failIfNoSpecifiedTests=false
 ```
 
 `api.*` may break between releases: Studio's plugin upgrade repairs a bot's calls. The package rules
@@ -120,5 +121,5 @@ mvn test -Dtest=SampleBotCompileTest
 ## Releasing
 
 From the umbrella only, with `--sdk <version>` plus the downstream it forces (studio); `/release-check` names
-it. `SampleBotCompileTest` compiles a bot (`src/test/resources/samplebot`) against the SDK, so an `api.*`
+it. `SampleBotCompileTest` compiles a bot (`sdk-plugin/src/test/resources/samplebot`) against the SDK, so an `api.*`
 change that breaks bots fails the SDK's own tests.
