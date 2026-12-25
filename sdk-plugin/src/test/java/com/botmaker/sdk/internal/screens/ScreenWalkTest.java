@@ -11,6 +11,7 @@ import com.botmaker.sdk.api.screens.Area;
 import com.botmaker.sdk.api.screens.Beside;
 import com.botmaker.sdk.api.screens.Button;
 import com.botmaker.sdk.api.screens.ButtonState;
+import com.botmaker.sdk.api.screens.Caption;
 import com.botmaker.sdk.api.screens.Custom;
 import com.botmaker.sdk.api.screens.Element;
 import com.botmaker.sdk.api.screens.Gesture;
@@ -32,6 +33,7 @@ import com.botmaker.sdk.api.screens.Tree;
 import com.botmaker.sdk.api.screens.Way;
 import com.botmaker.bot.params.ParamsMemory;
 import com.botmaker.bot.secrets.Secret;
+import com.botmaker.sdk.api.text.TextResult;
 import com.botmaker.sdk.api.text.Words;
 import com.botmaker.sdk.api.vision.ImageTemplate;
 import com.botmaker.sdk.internal.bot.BotConstants;
@@ -192,6 +194,7 @@ class ScreenWalkTest {
                 Set<String> on = new HashSet<>();
                 s.markers().forEach(m -> on.add(m.id()));
                 s.inputs().values().stream().filter(i -> Input.buttonOf(i) != null && !i.isOccasional())
+                        .filter(i -> !Input.buttonOf(i).isWords())
                         .forEach(i -> on.add(Input.buttonOf(i).picture().id()));
                 if (s.back() instanceof Button back && BotConstants.inputName(back) == null) {
                     on.add(back.picture().id());
@@ -995,6 +998,176 @@ class ScreenWalkTest {
         assertFalse(game.done.stream().anyMatch(d -> d.startsWith("key ")), "no key pressed: " + game.done);
         ScreenWalk walk = new ScreenWalk(game.map, game, STEP_MS, null);
         assertThrows(ScreenWalk.Stayed.class, () -> walk.closePopups(game.look()), "the guard's own call throws");
+    }
+
+    /** An explore run's gate: refuses the inputs it names, and keeps what it was asked and the popups left. */
+    private static class Refusing implements PressGate {
+        private final Set<String> refused;
+        final List<String> asked = new ArrayList<>();
+        final List<String> left = new ArrayList<>();
+
+        Refusing(String... labels) {
+            this.refused = Set.of(labels);
+        }
+
+        @Override
+        public boolean opens(Asked press) {
+            String label = press.input() == null ? "Back" : press.input().label();
+            asked.add(press.screen() + " " + label);
+            return !refused.contains(label);
+        }
+
+        @Override
+        public void left(String popup) {
+            left.add(popup);
+        }
+    }
+
+    private static ScreenWalk.Result go(Game game, ScreenGraph map, PressGate gate, String target) {
+        return new ScreenWalk(map, game, STEP_MS, null).through(gate).go(target, null);
+    }
+
+    @Test
+    void aPopupWhoseWayOutIsRefusedIsLeftAndNothingIsPressed() {
+        Game game = new Game("HOME");
+        game.popup = "OFFER";
+        Refusing gate = new Refusing(click("close_x").label());
+
+        ScreenWalk.Result walked = go(game, game.map, gate, "CAMPAIGN");
+
+        assertEquals(ScreenWalk.Outcome.STUCK, walked.outcome());
+        assertEquals(List.of(), game.done);
+        assertEquals(List.of("OFFER"), gate.left);
+        assertTrue(walked.why().contains("left to you"), walked.why());
+    }
+
+    /** The usual close button is the same picture as the refused way out: pressing it would be the same press. */
+    @Test
+    void aRefusedWayOutIsNotPressedAsTheUsualCloseButton() {
+        Game game = new Game("HOME");
+        game.popup = "OFFER";
+        Refusing gate = new Refusing() {
+            @Override
+            public boolean opens(Asked press) {
+                return press.edge() == null;
+            }
+        };
+
+        go(game, game.map.withClose(click("close_x")), gate, "CAMPAIGN");
+
+        assertEquals(List.of(), game.done);
+        assertEquals(List.of("OFFER"), gate.left);
+    }
+
+    @Test
+    void aPopupWhoseWayOutIsRefusedClosesByTheUsualCloseButton() {
+        Map<String, MapScreen> screens = screens();
+        screens.put("OFFER", screen(marks("offer"), Setup.named("Offer").back(click("claim")).popup()));
+        Game game = new Game("HOME", ScreenGraph.of(screens));
+        game.popup = "OFFER";
+        game.shows.get("OFFER").add("close_x");
+        Refusing gate = new Refusing(click("claim").label());
+
+        ScreenWalk.Result walked = go(game, game.map.withClose(click("close_x")), gate, "CAMPAIGN");
+
+        assertEquals(ScreenWalk.Outcome.ARRIVED, walked.outcome(), walked.why());
+        assertEquals(List.of("click close_x", "click campaign"), game.done);
+        assertEquals(List.of(), gate.left);
+    }
+
+    @Test
+    void aPopupWhoseWayOutIsRefusedClosesByAndroidsBack() {
+        Game game = new Game("HOME");
+        game.popup = "OFFER";
+        game.windowOverPage = true;
+
+        ScreenWalk.Result walked = go(game, game.map, new Refusing(click("close_x").label()), "CAMPAIGN");
+
+        assertEquals(ScreenWalk.Outcome.ARRIVED, walked.outcome(), walked.why());
+        assertEquals(List.of("back", "click campaign"), game.done);
+    }
+
+    @Test
+    void aPopupsKeyIsAskedToo() {
+        Map<String, MapScreen> screens = screens();
+        Input escape = MapFixtures.key(Key.ESCAPE);
+        screens.put("NEWS", screen(marks("news"), Setup.named("News").back(escape).popup()));
+        Game game = new Game("HOME", ScreenGraph.of(screens));
+        game.popup = "NEWS";
+        game.keyCloses = true;
+        Refusing gate = new Refusing(escape.label());
+
+        go(game, game.map, gate, "CAMPAIGN");
+
+        assertEquals(List.of(), game.done);
+        assertEquals(List.of("NEWS"), gate.left);
+    }
+
+    @Test
+    void aRefusedStepIsWalkedRound() {
+        Game game = new Game("HOME");
+
+        ScreenWalk.Result walked = go(game, game.map, new Refusing(click("campaign").label()), "CAMPAIGN");
+
+        assertEquals(ScreenWalk.Outcome.ARRIVED, walked.outcome(), walked.why());
+        assertEquals(List.of("click mail", "click mail_campaign"), game.done);
+    }
+
+    @Test
+    void aScreenOnlyARefusedStepReachesIsNotReached() {
+        Game game = new Game("HOME");
+
+        ScreenWalk.Result walked = go(game, game.map, new Refusing(click("engineer").label()), "ENGINEER");
+
+        assertFalse(walked.arrived());
+        assertEquals(List.of(), game.done);
+    }
+
+    /** Words not on the frame are pressed by nothing: asked with no place, any price on the screen would refuse them. */
+    @Test
+    void wordsNotOnTheScreenAreNotAskedOf() {
+        Button shop = Button.of(Caption.of(Words.of("Shop"), Area.ofFrame(0, 0, 1, 1))).free();
+        Map<String, MapScreen> screens = screens();
+        screens.put("HOME", MapFixtures.with(screens.get("HOME"), shop));
+        screens.put("SHOP", screen(named("Shop", "shop_title", "HOME", "text_shop")));
+        Game game = new Game("HOME", ScreenGraph.of(screens)) {
+            @Override
+            public List<TextResult> read(BufferedImage image) {
+                return List.of();
+            }
+        };
+        Refusing gate = new Refusing();
+
+        assertFalse(go(game, game.map, gate, "SHOP").arrived());
+
+        assertEquals(List.of(), gate.asked);
+    }
+
+    @Test
+    void anOverlayWhoseCloseButtonIsRefusedIsLeft() {
+        Game game = new Game("HOME");
+        game.overlay = true;
+        Refusing gate = new Refusing(click("close_x").label());
+
+        ScreenWalk.Result walked = new ScreenWalk(game.map, game, STEP_MS, null).through(gate).uncovering()
+                .go("CAMPAIGN", null);
+
+        assertEquals(ScreenWalk.Outcome.STUCK, walked.outcome());
+        assertEquals(List.of(), game.done);
+    }
+
+    /** A popup left is no crash of the look that met it, nor waited on: the game shows no screen, and why is said. */
+    @Test
+    void whereTheGameIsUnderAPopupLeftIsNoScreen() {
+        Game game = new Game("HOME");
+        game.popup = "OFFER";
+        LiveMoves moves = new LiveMoves(game.map, game, () -> {}, new Refusing(click("close_x").label()));
+
+        assertEquals(Optional.empty(), moves.where());
+
+        assertTrue(moves.lost().contains("left to you"), moves.lost());
+        assertEquals(List.of(), game.done);
+        assertTrue(game.now < STEP_MS, "not waited on: " + game.now);
     }
 
     @Test

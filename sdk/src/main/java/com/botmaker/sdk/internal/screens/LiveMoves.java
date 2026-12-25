@@ -25,16 +25,23 @@ public final class LiveMoves implements MapWalk.Moves {
     private final ScreenGraph graph;
     private final Reach reach;
     private final Runnable restart;
+    private final PressGate gate;
 
     /** Moves on {@code graph} through {@code reach}; {@code restart} restarts the game, waiting first as it sees fit. */
     public LiveMoves(ScreenGraph graph, Reach reach, Runnable restart) {
+        this(graph, reach, restart, PressGate.OPEN);
+    }
+
+    /** The same moves, each press a walk of theirs chose itself asked of {@code gate} first: an explore run's. */
+    public LiveMoves(ScreenGraph graph, Reach reach, Runnable restart, PressGate gate) {
         this.graph = graph;
         this.reach = reach;
         this.restart = restart;
+        this.gate = gate;
     }
 
     private ScreenWalk walk() {
-        return new ScreenWalk(graph, reach, ScreenWalk.STEP_MS, ScreenMaps::seen);
+        return new ScreenWalk(graph, reach, ScreenWalk.STEP_MS, ScreenMaps::seen).through(gate);
     }
 
     @Override
@@ -63,10 +70,16 @@ public final class LiveMoves implements MapWalk.Moves {
         if (edge.state() == null || !(Input.buttonOf(edge.via()) instanceof Button button)) return true;
         if (edge.pick() != null && edge.pick().mode() == Pick.Mode.UNTIL) return true;
         Optional<Strip> strip = graph.screen(edge.from()).flatMap(screen -> screen.stripOf(button));
-        return walk().closePopups(reach.look())
-                .flatMap(frame -> walk().copyOf(edge, frame)
-                        .flatMap(copy -> reach.seen(button, strip.orElse(null), copy, frame)))
-                .map(seen -> edge.state().equals(seen.state())).orElse(true);
+        try {
+            return walk().closePopups(reach.look())
+                    .flatMap(frame -> walk().copyOf(edge, frame)
+                            .flatMap(copy -> reach.seen(button, strip.orElse(null), copy, frame)))
+                    .map(seen -> edge.state().equals(seen.state())).orElse(true);
+        } catch (ScreenWalk.Stayed stayed) {
+            // Under a popup left to the user nothing says how the button looks: looked at again on a later visit.
+            if (stayed.left()) return false;
+            throw stayed;
+        }
     }
 
     @Override
@@ -113,7 +126,15 @@ public final class LiveMoves implements MapWalk.Moves {
     @Override
     public Optional<String> where() {
         long within = reach.path().isPresent() ? FIRST_PAGE_MS : FIRST_SCREEN_MS;
-        Optional<String> at = walk().whereWithin(within);
+        Optional<String> at;
+        try {
+            at = walk().whereWithin(within);
+        } catch (ScreenWalk.Stayed stayed) {
+            if (!stayed.left()) throw stayed;
+            ScreenMaps.lost();
+            lost = stayed.getMessage();
+            return Optional.empty();
+        }
         at.ifPresentOrElse(ScreenMaps::seen, ScreenMaps::lost);
         lost = at.isPresent() ? null : reach.frozen().orElseGet(() -> reach.look().isEmpty()
                 ? "nothing of the game can be seen"

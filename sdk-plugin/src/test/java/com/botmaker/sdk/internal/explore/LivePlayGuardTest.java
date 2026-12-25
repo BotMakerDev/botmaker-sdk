@@ -16,6 +16,7 @@ import com.botmaker.sdk.api.screens.Pick;
 import com.botmaker.sdk.api.text.TextResult;
 import com.botmaker.sdk.api.text.Words;
 import com.botmaker.sdk.api.vision.ImageTemplate;
+import com.botmaker.sdk.internal.screens.PressGate;
 import com.botmaker.sdk.internal.screens.Reach;
 import org.junit.jupiter.api.Test;
 
@@ -103,6 +104,22 @@ class LivePlayGuardTest {
 
         assertEquals(Guards.Kind.TEXT, judged(open, null, line("Open", 100, 100), line("€ 4.99", 170, 100)));
         assertEquals(Guards.Kind.NONE, judged(open, null, line("Open", 100, 100), line("€ 4.99", 100, 800)));
+    }
+
+    private static Guards.Kind asked(Reach reach, Button button, Rect place) {
+        PressGate.Asked asked = new PressGate.Asked("HOME", null, button, null, place, reach.look().orElseThrow(), false);
+        return Guards.with(List.of()).check(button, LivePlay.around(reach, asked, () -> Foreground.UNKNOWN)).kind();
+    }
+
+    /** A walk's press is judged at the place the walk found, else where its words are on the walk's own frame. */
+    @Test
+    void aWalksPressIsJudgedWhereItLands() {
+        Sheet sheet = new Sheet(List.of(line("Open", 100, 100), line("€ 4.99", 170, 100)));
+        Button open = Button.of(Caption.of(Words.of("Open"), Area.ofFrame(0, 0, 1, 1))).free();
+
+        assertEquals(Guards.Kind.TEXT, asked(sheet, open, null));
+        assertEquals(Guards.Kind.TEXT, asked(sheet, open, new Rect(100, 100, 60, 20)));
+        assertEquals(Guards.Kind.NONE, asked(sheet, open, new Rect(100, 800, 60, 20)));
     }
 
     @Test

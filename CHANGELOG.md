@@ -35,7 +35,10 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
   and the run says so. A price is looked for beside the place really pressed, whatever finds the button: its picture, its
   words, an area, a grid's cell or a place beside a picture. When the button is not found, a price anywhere on the screen
   refuses a *free* press, and so does text that could not be read. Expect a few more refusals: mark the button *spends* or
-  *never* to settle one.
+  *never* to settle one. The same goes for a button it only passes by for the first time, and for what closes a popup. When
+  a popup's own button is refused, the run tries the usual close button, then Android's Back. When nothing it may press
+  closes the popup, it stops and leaves the popup to you; with no answer it restarts the game once, then waits. Give the
+  popup's button a verdict to settle it. A bot's normal runs close popups as before.
 - **A fix that compiles but does not load no longer ends an explore run.** The resume is refused with the error and its
   line, and the run goes on with the bot as it was before the fix.
 - **A game is named by its Android package name everywhere.** The Emulators window's game dialog adds a game only once its

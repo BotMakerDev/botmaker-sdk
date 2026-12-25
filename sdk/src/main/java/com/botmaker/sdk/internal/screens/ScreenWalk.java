@@ -142,6 +142,8 @@ public final class ScreenWalk {
     private final long deadline;
     /** The ways {@link #go} may take: every way but those {@link #avoiding} refuses. */
     private final Predicate<ScreenGraph.Edge> allowed;
+    /** Asked before each press the walk chose itself: {@link PressGate#OPEN} but for an explore run ({@link #through}). */
+    private final PressGate gate;
 
     /** How long a screen of the map is given to show once an overlay's close was pressed: short, a wait timed out. */
     static final long UNCOVER_MS = 2_000;
@@ -152,11 +154,12 @@ public final class ScreenWalk {
      * input clicks the map's own close button ({@link ScreenGraph#close}), while it shows.
      */
     public ScreenWalk(ScreenGraph graph, Reach reach, long stepMs, Consumer<String> reached) {
-        this(graph, reach, stepMs, reached, graph.close(), false, null, Long.MAX_VALUE, edge -> true);
+        this(graph, reach, stepMs, reached, graph.close(), false, null, Long.MAX_VALUE, edge -> true, PressGate.OPEN);
     }
 
     private ScreenWalk(ScreenGraph graph, Reach reach, long stepMs, Consumer<String> reached, Button close,
-                       boolean uncovers, DoneRecords records, long deadline, Predicate<ScreenGraph.Edge> allowed) {
+                       boolean uncovers, DoneRecords records, long deadline, Predicate<ScreenGraph.Edge> allowed,
+                       PressGate gate) {
         this.graph = graph;
         this.reach = reach;
         this.stepMs = stepMs;
@@ -166,6 +169,12 @@ public final class ScreenWalk {
         this.records = records;
         this.deadline = deadline;
         this.allowed = allowed;
+        this.gate = gate;
+    }
+
+    /** This walk, asking {@code gate} before each press it chose itself, a popup's closing too: an explore run's. */
+    public ScreenWalk through(PressGate gate) {
+        return new ScreenWalk(graph, reach, stepMs, reached, close, uncovers, records, deadline, allowed, gate);
     }
 
     /**
@@ -173,7 +182,7 @@ public final class ScreenWalk {
      * {@code records}: a run's {@code Navigate}. The assistant's walks and ExploreMap do none.
      */
     public ScreenWalk doing(DoneRecords records) {
-        return new ScreenWalk(graph, reach, stepMs, reached, close, uncovers, records, deadline, allowed);
+        return new ScreenWalk(graph, reach, stepMs, reached, close, uncovers, records, deadline, allowed, gate);
     }
 
     /**
@@ -182,7 +191,7 @@ public final class ScreenWalk {
      */
     public ScreenWalk avoiding(Predicate<ScreenGraph.Edge> refused) {
         return new ScreenWalk(graph, reach, stepMs, reached, close, uncovers, records, deadline,
-                allowed.and(refused.negate()));
+                allowed.and(refused.negate()), gate);
     }
 
     /**
@@ -191,7 +200,7 @@ public final class ScreenWalk {
      * assistant's do while the screen it explores is not mapped yet.
      */
     public ScreenWalk uncovering() {
-        return new ScreenWalk(graph, reach, stepMs, reached, close, true, records, deadline, allowed);
+        return new ScreenWalk(graph, reach, stepMs, reached, close, true, records, deadline, allowed, gate);
     }
 
     /**
@@ -201,7 +210,7 @@ public final class ScreenWalk {
      */
     public ScreenWalk by(long deadlineMs) {
         return new ScreenWalk(graph, reach, stepMs, reached, close, uncovers, records, Math.min(deadline, deadlineMs),
-                allowed);
+                allowed, gate);
     }
 
     /** When a wait of {@code ms} from now ends: then, or at this walk's deadline when that is sooner. */
@@ -1404,19 +1413,23 @@ public final class ScreenWalk {
 
     /**
      * Does {@code edge}'s input; a way back with none is the usual close button while it shows. False when its
-     * picture is not on {@code frame}.
+     * picture is not on {@code frame}, or when {@link #gate} refuses it: either way the walk plans round it.
      */
     private boolean perform(ScreenGraph.Edge edge, BufferedImage frame) {
         if (edge.onItsOwn()) return true;    // nothing to press: arrives waits for it
-        if (edge.via() == null) return backWithNone(frame);
+        if (edge.via() == null) return gate.opens(PressGate.Asked.step(edge, null, null, frame)) && backWithNone(frame);
         Optional<Tree> tree = treeOf(edge);
         if (Input.buttonOf(edge.via()) instanceof Button button && tree.isPresent()) {
             Map<String, Button> buttons = graph.screen(graph.holder(edge)).map(from -> from.nodeButtons(tree.get()))
                     .orElse(Map.of());
-            Optional<Reach.Seen> seen = TreeWalk.reach(reach, button, tree.get(), buttons, frame).found();
+            TreeWalk.Walked walked = TreeWalk.reach(reach, button, tree.get(), buttons, frame);
+            Optional<Reach.Seen> seen = walked.found();
             if (seen.isEmpty() || seen.get().state().blocks()) return false;
             if (edge.state() != null && edge.state() != seen.get().state()) return false;
-            return reach.press(button, seen.get().place(), frame);
+            // Moved to the node, the game no longer shows the frame the walk planned from.
+            BufferedImage shown = gate == PressGate.OPEN || walked.moves() == 0 ? frame : reach.look().orElse(frame);
+            return gate.opens(PressGate.Asked.step(edge, null, seen.get().place(), shown))
+                    && reach.press(button, seen.get().place(), frame);
         }
         Optional<Strip> strip = stripOf(edge);
         // A screen told by its marker may draw its buttons after it: back on Hades II's title, its logo shows before
@@ -1426,8 +1439,21 @@ public final class ScreenWalk {
                         Optional.of(frame)).orElse(frame)
                 : frame;
         Scrolling area = graph.screen(graph.holder(edge)).map(from -> areaOf(from, edge.via())).orElse(null);
-        return copyOf(edge, now).map(copy -> reach.perform(edge.via(), strip.orElse(null), area, copy, now))
-                .orElse(false);
+        Optional<Pick> copy = copyOf(edge, now);
+        if (copy.isEmpty() || strip.isEmpty() && area == null && absent(edge.via(), copy.get(), now)
+                || !gate.opens(PressGate.Asked.step(edge, copy.get(), null, now))) return false;
+        return reach.perform(edge.via(), strip.orElse(null), area, copy.get(), now);
+    }
+
+    /**
+     * Whether a gated walk finds nothing {@code pick} (null: the first copy) of {@code input} would press on
+     * {@code frame}, as {@link Reach#perform} looks for it: the gate is not asked of what nothing would press, as a
+     * press with no place is judged by everything on the frame.
+     */
+    private boolean absent(Input input, Pick pick, BufferedImage frame) {
+        if (gate == PressGate.OPEN || !(Input.buttonOf(input) instanceof Button button)) return false;
+        return button.isWords() ? reach.textOrNone(button.caption(), frame).isEmpty()
+                : reach.seen(button, null, pick, frame).isEmpty();
     }
 
     /** The area of {@code screen} that places {@code input} in its content; null for one no area places. */
@@ -1619,8 +1645,20 @@ public final class ScreenWalk {
 
     /** A popup of the map that its way out left on the screen, or that shows no way out. */
     public static final class Stayed extends RuntimeException {
+        private final boolean left;
+
         Stayed(String why) {
+            this(why, false);
+        }
+
+        Stayed(String why, boolean left) {
             super(why);
+            this.left = left;
+        }
+
+        /** Whether it stays because the walk's {@link PressGate} refused what closes it. */
+        boolean left() {
+            return left;
         }
     }
 
@@ -1642,25 +1680,78 @@ public final class ScreenWalk {
         return frame;
     }
 
-    /** The look once {@code popup} is closed by its way out, else the usual close button. */
+    /**
+     * The look once {@code popup} is closed by its way out, else the usual close button. What {@link #gate} refuses is
+     * not pressed: the next way out is tried, Android's Back too, and with none left the popup stays as it is.
+     */
     private Optional<BufferedImage> close(String popup, BufferedImage frame) {
         Markers shows = graph.markers(popup);
         // Never the bot's own code either: closing a popup may happen inside any wait, in another input's press.
-        Input mapped = graph.backOf(popup).map(ScreenGraph.Edge::via).orElse(null);
+        ScreenGraph.Edge back = graph.backOf(popup).orElse(null);
+        Input mapped = back == null ? null : back.via();
         Input way = mapped instanceof Hotkey || mapped instanceof Custom ? null : mapped;
-        Input pressed = way != null && reach.perform(way, frame) ? way
-                : close != null && reach.perform(close, frame) ? close : null;
+        String pressed = null;
+        boolean refused = false;
+        if (way != null && !absent(way, null, frame)) {
+            refused = !gate.opens(PressGate.Asked.close(popup, back, way, null, frame));
+            if (!refused && reach.perform(way, frame)) pressed = way.label();
+        }
+        // Refused, the usual close button is another way out only when it is not the same press.
+        if (pressed == null && close != null && !(refused && samePress(way, close, frame))
+                && !absent(close, null, frame)) {
+            boolean opens = gate.opens(PressGate.Asked.close(popup, null, close, null, frame));
+            refused |= !opens;
+            if (opens && reach.perform(close, frame)) pressed = close.label();
+        }
         // Android's own Back closes a popup or a dialog that has the focus: pressed when the map has nothing for it.
-        if (pressed == null && close == null && reach.backClosesWindow() && reach.systemBack()) return reach.look();
+        if (pressed == null && (close == null || refused) && reach.backClosesWindow()) {
+            boolean opens = gate.opens(PressGate.Asked.close(popup, null, null, null, frame));
+            if (opens && reach.systemBack()) {
+                if (!refused) return reach.look();
+                pressed = "Back";
+            }
+            refused |= !opens;
+        }
         // Its key way back last, when nothing without a key closes it (2026-11-28).
-        if (pressed == null && mapped instanceof Hotkey key && reach.perform(key, frame)) pressed = key;
+        if (pressed == null && mapped instanceof Hotkey key) {
+            boolean opens = gate.opens(PressGate.Asked.close(popup, back, key, null, frame));
+            refused |= !opens;
+            if (opens && reach.perform(key, frame)) pressed = key.label();
+        }
+        if (pressed != null) {
+            Optional<BufferedImage> after = gone(shows);
+            if (after.isPresent()) return after;
+        }
+        if (refused) {
+            gate.left(popup);
+            throw new Stayed(graph.shown(popup) + " is left to you: what closes it is not the run's to press"
+                    + (pressed == null ? "." : ", and it stayed after " + pressed + "."), true);
+        }
         if (pressed == null) {
             throw new Stayed(graph.shown(popup) + " shows no way out of the map (" + (way == null ? "none mapped"
                     : way.label() + " not found") + "): map its close button.");
         }
-        Optional<BufferedImage> after = gone(shows);
-        if (after.isPresent()) return after;
-        throw new Stayed(graph.shown(popup) + " stayed after " + pressed.label() + ".");
+        throw new Stayed(graph.shown(popup) + " stayed after " + pressed + ".");
+    }
+
+    /** Whether {@code one} and {@code other} are pressed at one place of {@code frame}: a picture mapped twice. */
+    private boolean samePress(Input one, Button other, BufferedImage frame) {
+        if (!(Input.buttonOf(one) instanceof Button button)) return false;
+        if (button.picture() != null && other.picture() != null
+                && button.picture().id().equals(other.picture().id())) return true;
+        try {
+            Optional<Rect> at = placeOf(button, frame);
+            return at.isPresent() && placeOf(other, frame).filter(at.get()::overlaps).isPresent();
+        } catch (Reach.TextUnread unread) {
+            return true;    // where a refused button is cannot be told: nothing says the other is another press
+        }
+    }
+
+    /** Where {@code button} is on {@code frame}: its words, the area its lines are in, else its picture or element. */
+    private Optional<Rect> placeOf(Button button, BufferedImage frame) {
+        if (button.isWords()) return reach.findText(button.caption(), frame);
+        if (button.linesIn() != null) return reach.onFrame(button.linesIn(), frame);
+        return reach.seen(button, frame).map(Reach.Seen::place);
     }
 
     /** The first look within a step's time that no longer shows {@code shows}; empty when it stays. */
@@ -1693,7 +1784,8 @@ public final class ScreenWalk {
             found.add(b.isElement() ? reach.seen(b, frame).map(Reach.Seen::place) : pictured.get(next++));
         }
         for (int i = 0; i < closes.size(); i++) {
-            if (found.get(i).isEmpty()) continue;
+            if (found.get(i).isEmpty() || !gate.opens(
+                    PressGate.Asked.close(null, null, closes.get(i), found.get(i).get(), frame))) continue;
             reach.press(closes.get(i), found.get(i).get(), frame);
             Optional<String> at = screenWithin(near);
             if (at.isPresent()) return Optional.of(new Uncovered(at.get(), closes.get(i).picture().id()));

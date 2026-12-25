@@ -32,6 +32,7 @@ import com.botmaker.sdk.internal.screens.PartKey;
 import com.botmaker.sdk.internal.screens.MapWalk;
 import com.botmaker.sdk.internal.screens.MapWalk.Arrival;
 import com.botmaker.sdk.internal.screens.MapWalk.Took;
+import com.botmaker.sdk.internal.screens.PressGate;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
 import com.botmaker.sdk.internal.screens.ParamTyping;
 import com.botmaker.sdk.internal.screens.ScreenGraph.Edge;
@@ -294,6 +295,17 @@ public final class ExploreLoop {
          */
         Guards.Around around(Input input, Pick pick);
 
+        /**
+         * What is around the press a walk is about to make, for the guards: read on the frame it is made on, at the
+         * place it was found.
+         */
+        default Guards.Around around(PressGate.Asked asked) {
+            return around(asked.input(), asked.pick());
+        }
+
+        /** Asks {@code gate} from now on before each press a walk chose itself, a popup's closing too. */
+        default void gated(PressGate gate) {}
+
         /** What is in front of the bot now. */
         Foreground front();
 
@@ -450,6 +462,43 @@ public final class ExploreLoop {
     private static final Set<Guards.Kind> GUARDED = Set.of(Guards.Kind.TEXT, Guards.Kind.SENSITIVE_FIELD);
     /** The presses, {@code "SHOP.buy"}, the guards refused so when last tried; restored on a restart. */
     private final Map<String, Guards.Kind> guarded = new HashMap<>();
+    /** The presses the guards let through since the map was last loaded: a walk reads the text beside each other one. */
+    private final Set<String> cleared = new HashSet<>();
+
+    /**
+     * What closes a popup, or an overlay the map lacks, and was refused.
+     *
+     * @param popup null for an overlay the map lacks
+     * @param key   the press's place, as a stop names it
+     */
+    private record Kept(String popup, String key, String label, Guards.Refusal why) {}
+
+    /** The first refusal of what closes the popup met last, since {@link #forgetPopups}; null: none. */
+    private Kept kept;
+    /** The popup that stays on the game, nothing the run may press having closed it, with why; null: none. */
+    private Kept left;
+    /** What was pressed to close a popup, by place, until a screen shows: pressed once on a popup that stays. */
+    private final Set<String> closings = new HashSet<>();
+    /** The popups left since a screen last showed. */
+    private final Set<String> stayed = new HashSet<>();
+    /** The popups the game was restarted to clear: once each. */
+    private final Set<String> restartedFor = new HashSet<>();
+    /** The presses that met a popup left to the user: each is tried again once. */
+    private final Set<String> metPopup = new HashSet<>();
+
+    /** What the run's walks ask before each press they chose, a popup's closing too. */
+    private final PressGate gate = new PressGate() {
+        @Override
+        public boolean opens(Asked asked) {
+            return ExploreLoop.this.opens(asked);
+        }
+
+        @Override
+        public void left(String popup) {
+            left = kept;
+            stayed.add(popup);
+        }
+    };
     private final Set<String> worked = new HashSet<>();
     /** The text places a missing-fact stop was raised on: once each. */
     private final Set<String> answered = new HashSet<>();
@@ -634,6 +683,7 @@ public final class ExploreLoop {
         lastPress = began;
         // A command a run before left is not this run's.
         journal.dropCommands();
+        play.gated(gate);
         End end = End.BROKE;
         try {
             if (replay.on()) {
@@ -1067,7 +1117,9 @@ public final class ExploreLoop {
 
     private boolean play() {
         if (leftTheApp()) return true;
+        forgetPopups();
         Optional<String> where = play.where();
+        if (where.isEmpty() && left != null) return popupLeft(left);
         // A page the tree reads is added by the run itself; a frame alone is Claude's to cut.
         Optional<Effect.State> unknown = where.isEmpty() && readsTrees() ? play.state() : Optional.empty();
         if (where.isEmpty()) clock(null);
@@ -1084,11 +1136,23 @@ public final class ExploreLoop {
                     "no screen of the map matches the frame" + (lastEdge == null ? "" : ", after " + lastEdge)
                             + ": cut its markers and add it", false);
             if (paused == Paused.PARKED || paused == null) {
-                if (!play.recover(this::refused)) play.restart();
+                boolean recovered = play.recover(this::refused);
+                // What covers the game is the user's to close: one restart may clear it, a second would not. A popup
+                // refused one way out and closed by another covers nothing.
+                if (!recovered && left != null) restartOnce(left.popup());
+                else if (!recovered && kept != null && kept.popup() == null) restartOnce(null);
+                else if (!recovered) play.restart();
             }
             return paused != Paused.END;
         }
         String screen = where.get();
+        closings.clear();
+        stayed.clear();
+        // The popup a stop was raised on is gone, closed by its fix or by the user.
+        if (resumed != null && resumed.screen() != null
+                && map.screen(resumed.screen()).filter(MapScreen::isPopup).isPresent()) {
+            passed(resumed.kind(), resumed.place());
+        }
         if (resumed != null) passed(StopKind.UNKNOWN_SCREEN, resumed.place());
         // A screen of the map reached: the error page is not met again, and its count starts over.
         if (resumed != null) passed(StopKind.ERROR_PAGE, resumed.place());
@@ -1164,6 +1228,85 @@ public final class ExploreLoop {
         if (idleEnds(screen, look)) return !finished;
         play.idle(settings.poll());
         return true;
+    }
+
+    /** Before a look or a press: what it meets of a popup left is its own. */
+    private void forgetPopups() {
+        kept = null;
+        left = null;
+    }
+
+    /**
+     * The round spent on a popup nothing the run may press closes: a stop says what was refused, for the user to close
+     * it or give its way out a verdict. Parked, the game is restarted once to clear it; then the run waits on it.
+     */
+    private boolean popupLeft(Kept popup) {
+        clock(null);
+        boolean front = popup.why().kind() == Guards.Kind.FOREIGN_WINDOW
+                || popup.why().kind() == Guards.Kind.SYSTEM_DIALOG;
+        Paused paused = stop(popup.why().kind() == Guards.Kind.NO_VERDICT ? StopKind.NO_VERDICT : StopKind.GUARD,
+                popup.popup(), front ? popup.popup() : popup.key(), play.look(popup.popup()), map.shown(popup.popup())
+                        + " is left to you, " + popup.label() + " closes it: " + popup.why().why(), front);
+        if (paused == Paused.PARKED || paused == null) restartOnce(popup.popup());
+        return paused != Paused.END;
+    }
+
+    /** Restarts the game to clear {@code popup} (null: an overlay the map lacks), once a run; after that, waits. */
+    private void restartOnce(String popup) {
+        if (restartedFor.add(popup == null ? "" : popup)) {
+            closings.clear();
+            stayed.clear();
+            play.restart();
+            return;
+        }
+        clock.doing(Spent.IDLE);
+        play.idle(settings.poll());
+    }
+
+    /**
+     * Whether a walk may make the press {@code asked}, one it chose by itself. A way of the map is judged as the run's
+     * own press is, but the text beside it is read only until it was let through once. What closes a popup is judged
+     * each time, since a popup may show another offer.
+     */
+    private boolean opens(PressGate.Asked asked) {
+        Edge edge = asked.edge();
+        // Refused already, and said then.
+        if (!asked.closing() && refused(edge)) return false;
+        String screen = asked.screen() == null ? "unknown" : asked.screen();
+        String label = edge != null ? edge.label() : asked.input() == null ? "Back" : asked.input().label();
+        String press = field(screen, label);
+        String key = asked.closing() ? press : key(edge);
+        if (asked.closing() && stayed.contains(screen) && closings.contains(press)) {
+            keep(asked, key, label, new Guards.Refusal(Guards.Kind.NEVER, "It did not close it."));
+            return false;
+        }
+        Guards.Refusal refusal = judged(asked, press, label);
+        if (!told(screen, key, label, refusal)) {
+            if (asked.closing()) closings.add(press);
+            return true;
+        }
+        if (asked.closing()) keep(asked, key, label, refusal);
+        return false;
+    }
+
+    private void keep(PressGate.Asked asked, String key, String label, Guards.Refusal refusal) {
+        if (kept == null || !Objects.equals(kept.popup(), asked.screen())) {
+            kept = new Kept(asked.screen(), key, label, refusal);
+        }
+    }
+
+    /** What the guards say of {@code asked}, the press {@code press} ({@code "SHOP.buy"}). */
+    private Guards.Refusal judged(PressGate.Asked asked, String press, String label) {
+        if (asked.input() == null || !asked.closing() && cleared.contains(press)) {
+            return guards.front(play.around(null, null));
+        }
+        if (asked.closing() && asked.edge() != null
+                && (frontier.held(asked.screen(), label) || Frontier.denied(label))) {
+            return new Guards.Refusal(Guards.Kind.NEVER, "It is a press only you make.");
+        }
+        Guards.Around around = play.around(asked);
+        return asked.edge() == null && asked.input().equals(map.close()) ? guards.closes(asked.input(), around)
+                : guards.check(asked.input(), around);
     }
 
     /**
@@ -1291,21 +1434,33 @@ public final class ExploreLoop {
      * the press is made once the game is back. Any other refusal sets the place aside, said once a run.
      */
     private Optional<Boolean> refused(String screen, String key, String label, Guards.Refusal refusal, Look look) {
-        String press = field(screen, label);
-        if (!refusal.refused()) {
-            Guards.Kind before = guarded.remove(press);
-            // Refused again after this press, it is said again: a restart reads what holds it off the journal.
-            if (before != null) refused.remove(key + "#" + before);
-            return Optional.empty();
-        }
-        if (GUARDED.contains(refusal.kind())) guarded.put(press, refusal.kind());
-        if (refused.add(key + "#" + refusal.kind())) emit(new ExploreEvent.Refused(screen, label, refusal.kind(), refusal.why(), nowMs.getAsLong()));
+        if (!told(screen, key, label, refusal)) return Optional.empty();
         if (refusal.kind() == Guards.Kind.FOREIGN_WINDOW || refusal.kind() == Guards.Kind.SYSTEM_DIALOG) {
             return Optional.of(stop(StopKind.GUARD, screen, screen, look, refusal.why(), true) != Paused.END);
         }
         chooser.tryOnce(key);
         return Optional.of(refusal.kind() != Guards.Kind.NO_VERDICT
                 || stop(StopKind.NO_VERDICT, screen, key, look, label + ": " + refusal.why(), false) != Paused.END);
+    }
+
+    /**
+     * Whether {@code refusal} refuses the press of {@code label} on {@code screen}, its place {@code key}: said once a
+     * run, and kept for the walks to plan round.
+     */
+    private boolean told(String screen, String key, String label, Guards.Refusal refusal) {
+        String press = field(screen, label);
+        if (!refusal.refused()) {
+            cleared.add(press);
+            Guards.Kind before = guarded.remove(press);
+            // Refused again after this press, it is said again: a restart reads what holds it off the journal.
+            if (before != null) refused.remove(key + "#" + before);
+            return false;
+        }
+        if (GUARDED.contains(refusal.kind())) guarded.put(press, refusal.kind());
+        if (refused.add(key + "#" + refusal.kind())) {
+            emit(new ExploreEvent.Refused(screen, label, refusal.kind(), refusal.why(), nowMs.getAsLong()));
+        }
+        return true;
     }
 
     private boolean press(String screen, Edge edge, Mode mode, Look look) {
@@ -1321,6 +1476,7 @@ public final class ExploreLoop {
         pressed(screen, edge.label());
         long before = nowMs.getAsLong();
         pressing = screen + "." + edge.label();
+        forgetPopups();
         Took took = play.take(edge, settings.edge().toMillis());
         clock.took(nowMs.getAsLong() - before);
         pressing = null;
@@ -1330,6 +1486,7 @@ public final class ExploreLoop {
         if (arrival == Arrival.ELSEWHERE && edge.back() && took.at() != null && cameFrom(screen, took.at())) {
             arrival = Arrival.AT_TARGET;
         }
+        if (left != null) return underPopup(screen, edge.label(), key, mode, edge.via());
         emit(new ExploreEvent.Tried(screen, edge.label(), mode, arrival,nowMs.getAsLong()));
         passedCrash(screen + "." + edge.label());
         return switch (arrival) {
@@ -1358,6 +1515,19 @@ public final class ExploreLoop {
             case TIMED_OUT -> stop(StopKind.WRONG_ARRIVAL, screen, key, look, edge.label() + " showed no screen after "
                     + settings.edge().toSeconds() + " s", false) != Paused.END;
         };
+    }
+
+    /**
+     * A press that met a popup left to the user, before it or after: nothing says whether it was made, nor what it
+     * did. It is tried again once, unless it spends: that is never pressed twice for a popup. The next round stops on
+     * the popup.
+     */
+    private boolean underPopup(String screen, String label, String key, Mode mode, Input input) {
+        passedCrash(field(screen, label));
+        boolean spends = input != null && input.verdict() instanceof Verdict.Spends;
+        if (!spends && metPopup.add(key)) chooser.retry(StopKind.GUARD, key);
+        else emit(new ExploreEvent.Tried(screen, label, mode, Arrival.UNKNOWN, nowMs.getAsLong()));
+        return true;
     }
 
     /** Whether the game can have come to {@code screen} from {@code at}: the screen it was pressed from, or a way in. */
@@ -1677,9 +1847,11 @@ public final class ExploreLoop {
         lastEdge = null;
         pressing = key;
         long started = nowMs.getAsLong();
+        forgetPopups();
         ScreenWalk.Press press = play.press(screen, field, settings.edge().toMillis());
         clock.took(nowMs.getAsLong() - started);
         pressing = null;
+        if (left != null) return underPopup(screen, field, key, Mode.UNTRIED, input);
         // Absent, locked, disabled or holding nothing to type: nothing was pressed, so nothing says what it does.
         if (press.times() == 0) {
             emit(new ExploreEvent.Tried(screen, field, Mode.UNTRIED, Arrival.NOT_NOW, nowMs.getAsLong()));
@@ -1993,6 +2165,10 @@ public final class ExploreLoop {
             // The reloaded map can hold the way a parked press lacked, and the input a rank's words name.
             renameRanks();
             walkedBack.clear();
+            // A press may have another verdict or place now, and a popup another way out.
+            cleared.clear();
+            closings.clear();
+            restartedFor.clear();
             frontier.resume();
             if (done.guards() != null) guards = done.guards();
             verdictsDue = true;

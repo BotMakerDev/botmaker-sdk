@@ -124,12 +124,8 @@ public final class Guards {
     public Refusal check(Input input, Around around) {
         Refusal front = front(around);
         if (front.refused()) return front;
-        // A field typing a secret is BotMaker's to fill, the run never holding it: the one press a password field takes.
-        // A payment field refuses it still.
-        boolean typesSecret = Input.buttonOf(input) instanceof Button button && button.isSecret();
-        Optional<String> field = around.at().stream().filter(node -> !(typesSecret && node.has(Trait.PASSWORD)))
-                .map(Guards::sensitive).flatMap(Optional::stream).findFirst();
-        if (field.isPresent()) return new Refusal(Kind.SENSITIVE_FIELD, field.get());
+        Refusal field = field(input, around);
+        if (field.refused()) return field;
         Verdict verdict = input.verdict();
         switch (verdict) {
             case Verdict.None ignored -> {
@@ -143,6 +139,33 @@ public final class Guards {
             }
             case Verdict.Free ignored -> {}
         }
+        return text(around);
+    }
+
+    /**
+     * Whether the game's usual close button {@code close} may be pressed: it closes, whatever it is on, so it needs no
+     * verdict, but the text beside it is read as a free press's is. A verdict it has holds.
+     */
+    public Refusal closes(Input close, Around around) {
+        if (!(close.verdict() instanceof Verdict.None)) return check(close, around);
+        Refusal front = front(around);
+        if (front.refused()) return front;
+        Refusal field = field(close, around);
+        return field.refused() ? field : text(around);
+    }
+
+    /** Refuses a press of {@code input} on a field nothing presses ({@link #sensitive}). */
+    private static Refusal field(Input input, Around around) {
+        // A field typing a secret is BotMaker's to fill, the run never holding it: the one press a password field takes.
+        // A payment field refuses it still.
+        boolean typesSecret = Input.buttonOf(input) instanceof Button button && button.isSecret();
+        return around.at().stream().filter(node -> !(typesSecret && node.has(Trait.PASSWORD)))
+                .map(Guards::sensitive).flatMap(Optional::stream).findFirst()
+                .map(why -> new Refusal(Kind.SENSITIVE_FIELD, why)).orElse(PRESS);
+    }
+
+    /** Refuses a press beside a text that says it may spend, or beside one that could not be read. */
+    private Refusal text(Around around) {
         if (around.unread()) {
             return new Refusal(Kind.TEXT, "The text beside it could not be read; it may spend: say spends or never.");
         }

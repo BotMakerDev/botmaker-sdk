@@ -25,6 +25,7 @@ import com.botmaker.sdk.internal.explore.tree.TreeAnswer;
 import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.MapWalk.Arrival;
 import com.botmaker.sdk.internal.screens.MapWalk.Took;
+import com.botmaker.sdk.internal.screens.PressGate;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
 import com.botmaker.sdk.internal.screens.ScreenGraph.Edge;
 import com.botmaker.sdk.internal.screens.ScreenWalk;
@@ -52,6 +53,7 @@ import java.util.Arrays;
 import java.util.Deque;
 import java.util.EnumSet;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -230,9 +232,66 @@ class ExploreLoopTest {
             onIdle.run();
         }
 
+        /** What the run said a walk may press by itself. */
+        PressGate gate = PressGate.OPEN;
+        /** The way back of the popup over the game, which each look closes by it when the gate opens; null: none. */
+        Edge popup;
+        /** Whether a restart of the game clears the popup. */
+        boolean restartClears;
+        /** Whether Android's Back closes the popup, on a screen the map lacks. */
+        boolean backCloses;
+        /** Whether a recovery finds a screen of the map. */
+        boolean recovers = true;
+        Runnable onRestart = () -> {};
+        int popupsClosed;
+
+        @Override
+        public void gated(PressGate gate) {
+            this.gate = gate;
+        }
+
         @Override
         public Optional<String> where() {
+            if (popup != null && !popupCloses()) return Optional.empty();
             return Optional.ofNullable(at);
+        }
+
+        /** As a walk closes a popup: asked first, and told when it stays. */
+        private boolean popupCloses() {
+            if (gate.opens(new PressGate.Asked(popup.from(), popup, popup.via(), null, null, null, true))) {
+                popup = null;
+                popupsClosed++;
+                return true;
+            }
+            if (backCloses && gate.opens(new PressGate.Asked("OFFER", null, null, null, null, null, true))) {
+                popup = null;
+                popupsClosed++;
+                at = null;
+                return true;
+            }
+            gate.left("OFFER");
+            return false;
+        }
+
+        /** The map the run's walks step over, each step asked of the gate; null: a walk is there at once. */
+        ScreenGraph walks;
+        /** Each way a walk pressed, by key, in order. */
+        final List<String> stepped = new ArrayList<>();
+
+        private boolean walk(String screen, Predicate<Edge> refused) {
+            Set<Edge> missed = new HashSet<>();
+            while (!screen.equals(at)) {
+                Optional<List<Edge>> path = walks.pathTo(at, screen, e -> !missed.contains(e) && !refused.test(e));
+                if (path.isEmpty()) return false;
+                Edge step = path.get().getFirst();
+                if (!gate.opens(new PressGate.Asked(at, step, step.via(), step.pick(), null, null, false))) {
+                    missed.add(step);
+                    continue;
+                }
+                stepped.add(ExploreLoop.key(step));
+                at = step.to();
+            }
+            return true;
         }
 
         @Override
@@ -250,6 +309,7 @@ class ExploreLoopTest {
         public boolean goTo(String screen, Predicate<Edge> refused) {
             walkedTo.add(screen);
             this.refused = refused;
+            if (walks != null) return walk(screen, refused);
             return goTo(screen);
         }
 
@@ -282,13 +342,16 @@ class ExploreLoopTest {
         @Override
         public boolean recover(Predicate<Edge> refused) {
             this.refused = refused;
+            if (popup != null || !recovers) return false;
             return recover();
         }
 
         @Override
         public void restart() {
             restarts++;
+            if (restartClears) popup = null;
             at = recoversTo;
+            onRestart.run();
         }
     }
 
@@ -1505,6 +1568,232 @@ class ExploreLoopTest {
 
         assertEquals(1, events(ExploreEvent.Refused.class).size(), events(ExploreEvent.Refused.class).toString());
         assertTrue(said.contains("only a press you make reaches X"), said);
+    }
+
+    /** The way to the best press is free and never tried: its price is read before the walk presses it, not after. */
+    @Test
+    void aWalkReadsForAPriceBesideAWayNeverTried() {
+        journal().append(new ExploreEvent.Ranked("X", "y", 9, PressTag.SAFE, 0));
+        ScreenGraph map = behind(click("gate").free());
+        Game game = new Game();
+        game.walks = map;
+        game.pricedPicture = click("gate").picture().id();
+
+        toward(map, game, new ExploreGoal("the shop", null), s -> s).run();
+
+        assertTrue(game.walkedTo.contains("X"), "the walk was tried: " + game.walkedTo);
+        assertFalse(game.stepped.contains("A.gate→X"), game.stepped.toString());
+        assertFalse(game.taken.contains("A.gate→X"), game.taken.toString());
+        assertEquals(1, events(ExploreEvent.Refused.class).size(), events(ExploreEvent.Refused.class).toString());
+        assertTrue(game.taken.contains("A.b→B"), "the run went on: " + game.taken);
+        assertEquals(1, game.walkedTo.stream().filter("X"::equals).count(), "not walked to again");
+    }
+
+    /** With nothing against it the way is walked, and its text is read the first time only. */
+    @Test
+    void aWalkPressesAWayWithNoPriceBesideIt() {
+        journal().append(new ExploreEvent.Ranked("X", "y", 9, PressTag.SAFE, 0));
+        ScreenGraph map = behind(click("gate").free());
+        Game game = new Game();
+        game.walks = map;
+
+        toward(map, game, new ExploreGoal("the shop", null), s -> s).run();
+
+        assertTrue(game.stepped.contains("A.gate→X"), game.stepped.toString());
+        assertTrue(game.taken.contains("X.y→Y"), game.taken.toString());
+        assertTrue(events(ExploreEvent.Refused.class).isEmpty());
+    }
+
+    /** {@link #map()} with a popup, Offer, closed by {@code back}, over the game. */
+    private ScreenGraph under(Game game, Button back) {
+        Map<String, MapScreen> screens = new LinkedHashMap<>(map().screens());
+        screens.put("OFFER", screen(Setup.named("Offer").back(back).popup()));
+        ScreenGraph map = ScreenGraph.of(screens);
+        game.popup = map.backOf("OFFER").orElseThrow();
+        return map;
+    }
+
+    /** A run of an hour with {@code back} refused, the popup staying: left once to the user, and no restarts loop. */
+    private Stop leftToTheUser(Button back, String priced) {
+        Game game = new Game();
+        game.pricedPicture = priced;
+        ScreenGraph map = under(game, back);
+
+        loop(map, game, same(map), Duration.ofHours(1)).run();
+
+        assertEquals(0, game.popupsClosed);
+        assertEquals(List.of(), game.taken);
+        // Then the run waits, and says so once as it does whenever nothing is pressed for long.
+        assertEquals(List.of(StopKind.STUCK), stops().stream().skip(1).map(s -> s.stop().kind()).toList());
+        assertEquals(1, events(ExploreEvent.Refused.class).size(), events(ExploreEvent.Refused.class).toString());
+        assertEquals(1, game.restarts);
+        Stop stop = stops().getFirst().stop();
+        assertEquals("OFFER", stop.screen());
+        assertEquals("OFFER." + back.label(), stop.place());
+        return stop;
+    }
+
+    @Test
+    void aPopupClosedByANeverPressIsLeftToTheUser() {
+        assertEquals(StopKind.GUARD, leftToTheUser(click("close_x").never("it buys"), "").kind());
+    }
+
+    @Test
+    void aPopupClosedByAPressWithNoVerdictAsksForOne() {
+        assertEquals(StopKind.NO_VERDICT, leftToTheUser(click("close_x"), "").kind());
+    }
+
+    @Test
+    void aPopupWithAPriceBesideItsWayOutIsLeftToTheUser() {
+        Button claim = click("claim").free();
+        Stop stop = leftToTheUser(claim, claim.picture().id());
+
+        assertEquals(StopKind.GUARD, stop.kind());
+        assertTrue(stop.missing().contains("€ 4.99"), stop.missing());
+    }
+
+    /** The usual close button needs no verdict to close a popup; a price beside it refuses it all the same. */
+    @Test
+    void theUsualCloseButtonIsReadForAPriceOnly() {
+        for (String priced : List.of("", click("close_x").picture().id())) {
+            Game game = new Game();
+            game.pricedPicture = priced;
+            ScreenGraph map = map().withClose(click("close_x"));
+            loop(map, game, same(map), Duration.ofMillis(1)).run();
+
+            boolean opens = game.gate.opens(new PressGate.Asked("OFFER", null, map.close(), null, null, null, true));
+
+            assertEquals(priced.isEmpty(), opens);
+        }
+    }
+
+    /** Android's Back, let through once and the popup still there, is not pressed again each round. */
+    @Test
+    void whatDidNotCloseAPopupIsNotPressedAgain() {
+        Game game = new Game();
+        ScreenGraph map = under(game, click("close_x").never("it buys"));
+        Edge way = game.popup;
+        game.popup = null;
+        loop(map, game, same(map), Duration.ofMillis(1)).run();
+        PressGate.Asked back = new PressGate.Asked("OFFER", null, null, null, null, null, true);
+
+        assertFalse(game.gate.opens(new PressGate.Asked("OFFER", way, way.via(), null, null, null, true)));
+        assertTrue(game.gate.opens(back));
+        game.gate.left("OFFER");
+
+        assertFalse(game.gate.opens(back));
+    }
+
+    /** Parked with nobody answering, the popup is cleared by one restart of the game, and the run goes on. */
+    @Test
+    void aPopupLeftIsClearedByARestart() {
+        Game game = new Game();
+        game.restartClears = true;
+        ScreenGraph map = under(game, click("close_x").never("it buys"));
+
+        loop(map, game, same(map), Duration.ofHours(1)).run();
+
+        assertEquals(1, game.restarts);
+        assertTrue(game.taken.contains("A.b→B"), game.taken.toString());
+        assertEquals(0, game.popupsClosed);
+    }
+
+    @Test
+    void aPopupTheUserClosesLetsTheRunGoOn() {
+        Game game = new Game();
+        ScreenGraph map = under(game, click("close_x").never("it buys"));
+        game.onIdle = () -> {
+            if (game.nowMs >= Duration.ofMinutes(40).toMillis()) game.popup = null;
+        };
+
+        loop(map, game, same(map), Duration.ofHours(1)).run();
+
+        assertTrue(game.taken.contains("A.b→B"), game.taken.toString());
+    }
+
+    @Test
+    void aPopupWithAFreeWayOutIsClosed() {
+        Game game = new Game();
+        ScreenGraph map = under(game, click("close_x").free());
+
+        loop(map, game, same(map), Duration.ofHours(1)).run();
+
+        assertEquals(1, game.popupsClosed);
+        assertTrue(game.taken.contains("A.b→B"), game.taken.toString());
+        assertTrue(events(ExploreEvent.Refused.class).isEmpty());
+    }
+
+    /** The press did open something: the popup it met is the user's to close, the way is no wrong one. */
+    @Test
+    void aWayThatMeetsAPopupLeftIsNoWrongArrival() {
+        Game game = new Game();
+        ScreenGraph map = under(game, click("close_x").never("it buys"));
+        Edge popup = game.popup;
+        game.popup = null;
+        game.arrival = edge -> {
+            if (!edge.label().equals("b")) return new Took(Arrival.AT_TARGET, edge.to());
+            game.popup = popup;
+            game.popupCloses();
+            return new Took(Arrival.UNCHANGED, edge.from(), "Offer is left to you");
+        };
+
+        loop(map, game, same(map), Duration.ofHours(1)).run();
+
+        assertTrue(stops().stream().noneMatch(s -> s.stop().kind() == StopKind.WRONG_ARRIVAL), stops().toString());
+        assertEquals("OFFER", stops().getFirst().stop().screen());
+    }
+
+    /** How often A's way {@code b} is pressed when a popup is left the first time, which a restart then clears. */
+    private long pressedUnderAPopup(Button b) {
+        Game game = new Game();
+        Map<String, MapScreen> screens = new LinkedHashMap<>(under(game, click("close_x").never("it buys")).screens());
+        screens.put("A", screen(Setup.named("A").start(), b, click("d").free()));
+        ScreenGraph map = ScreenGraph.of(screens);
+        Edge popup = game.popup;
+        game.popup = null;
+        game.restartClears = true;
+        game.arrival = edge -> {
+            if (!edge.label().equals("b") || game.restarts > 0) return new Took(Arrival.AT_TARGET, edge.to());
+            game.popup = popup;
+            game.popupCloses();
+            return new Took(Arrival.UNCHANGED, edge.from(), "Offer is left to you");
+        };
+
+        loop(map, game, same(map), Duration.ofHours(1)).run();
+
+        return game.taken.stream().filter("A.b→B"::equals).count();
+    }
+
+    /** The popup may have come before the press, which was then not made: the way is not tried yet. */
+    @Test
+    void aWayThatMeetsAPopupLeftIsPressedAgainOnce() {
+        assertEquals(2, pressedUnderAPopup(click("b").free()));
+    }
+
+    /** It may have been pressed all the same: what spends is never pressed twice for that. */
+    @Test
+    void aWayThatSpendsIsNotPressedAgainForAPopup() {
+        assertEquals(1, pressedUnderAPopup(click("b").spends(Progress::gems)));
+    }
+
+    /** Refused one way out, the popup closed by another: the restart it may still need is not spent on what follows. */
+    @Test
+    void aPopupClosedAnotherWayKeepsItsRestart() {
+        Game game = new Game();
+        ScreenGraph map = under(game, click("close_x").never("it buys"));
+        Edge popup = game.popup;
+        game.backCloses = true;
+        game.recovers = false;
+        game.onRestart = () -> {
+            game.backCloses = false;
+            if (game.restarts == 1) game.popup = popup;
+            else game.popup = null;
+        };
+
+        loop(map, game, same(map), Duration.ofHours(1)).run();
+
+        assertEquals(2, game.restarts);
+        assertFalse(game.taken.isEmpty(), "the run went on");
     }
 
     /** A tab shows its parent's buttons: one refused on the tab is kept off on the parent too. */

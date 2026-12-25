@@ -34,6 +34,7 @@ import com.botmaker.sdk.internal.screens.ElementMatch;
 import com.botmaker.sdk.internal.screens.LiveMoves;
 import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.MapWalk.Took;
+import com.botmaker.sdk.internal.screens.PressGate;
 import com.botmaker.sdk.internal.screens.Reach;
 import com.botmaker.sdk.internal.screens.RunReach;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
@@ -200,6 +201,8 @@ public final class LivePlay implements ExploreLoop.Play {
     private volatile long pageAt;
     private volatile ScreenGraph map;
     private volatile LiveMoves moves;
+    /** Asked before each press a walk chose itself; a reload keeps it. */
+    private volatile PressGate gate = PressGate.OPEN;
     private volatile Plan plan = Plan.NONE;
     /** The last look's screen, pixels and answer: a screen that did not change is not read by OCR again. */
     private String lookedScreen;
@@ -219,8 +222,14 @@ public final class LivePlay implements ExploreLoop.Play {
     /** Plays {@code map} with {@code plan}'s goals from now on: a new generation's. Exploring plays no round of it. */
     public void use(ScreenGraph map, Plan plan) {
         this.map = map;
-        this.moves = new LiveMoves(map, reach, restart);
+        this.moves = new LiveMoves(map, reach, restart, gate);
         this.plan = plan == null ? Plan.NONE : plan;
+    }
+
+    @Override
+    public void gated(PressGate gate) {
+        this.gate = gate;
+        this.moves = new LiveMoves(map, reach, restart, gate);
     }
 
     @Override
@@ -379,12 +388,46 @@ public final class LivePlay implements ExploreLoop.Play {
                 places = places(reach, button, pick, frame, at);
             }
             if (frame == null) return Guards.Around.unread(front.get(), List.of());
-            List<TextResult> text = reach.read(frame);
-            List<TextResult> near = places.isEmpty() ? text : places.stream().flatMap(place -> Guards.near(place, text).stream()).distinct().toList();
-            return new Guards.Around(near, front.get(), at);
+            return beside(reach, frame, places, at, front);
         } catch (Reach.TextUnread unread) {
             return Guards.Around.unread(front.get(), at);
         }
+    }
+
+    @Override
+    public Guards.Around around(PressGate.Asked asked) {
+        return around(reach, asked, Foreground::now);
+    }
+
+    /**
+     * As {@link #around(Reach, Input, Pick, Supplier)}, of a press a walk is about to make: read on the frame it is
+     * made on and at the place the walk found, never on a later look.
+     */
+    static Guards.Around around(Reach reach, PressGate.Asked asked, Supplier<Foreground> front) {
+        if (asked.input() == null) return new Guards.Around(List.of(), front.get(), List.of());
+        if (asked.frame() == null) return Guards.Around.unread(front.get(), List.of());
+        Button button = Input.buttonOf(asked.input());
+        List<UiNode> at = button == null ? List.of() : nodes(reach, button, asked.frame());
+        try {
+            List<Rect> places = asked.place() != null ? List.of(asked.place())
+                    : button == null ? List.of() : places(reach, button, asked.pick(), asked.frame(), at);
+            return beside(reach, asked.frame(), places, at, front);
+        } catch (Reach.TextUnread unread) {
+            return Guards.Around.unread(front.get(), at);
+        }
+    }
+
+    /**
+     * The text of {@code frame} near {@code places}, all of it with none.
+     *
+     * @throws Reach.TextUnread when it could not be read
+     */
+    private static Guards.Around beside(Reach reach, BufferedImage frame, List<Rect> places, List<UiNode> at,
+                                        Supplier<Foreground> front) {
+        List<TextResult> text = reach.read(frame);
+        List<TextResult> near = places.isEmpty() ? text : places.stream()
+                .flatMap(place -> Guards.near(place, text).stream()).distinct().toList();
+        return new Guards.Around(near, front.get(), at);
     }
 
     /** The tree's nodes {@code button}, a tree element, is found at on {@code frame}; none for a picture's button. */
