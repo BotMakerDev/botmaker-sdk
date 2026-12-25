@@ -303,6 +303,14 @@ public final class ExploreLoop {
             return around(asked.input(), asked.pick());
         }
 
+        /**
+         * The picture {@link #around(PressGate.Asked)} would read the text in, found with no text read: it says whether
+         * that text may have changed since. Empty when it cannot be told: the text is read again.
+         */
+        default Optional<Beside> beside(PressGate.Asked asked) {
+            return Optional.empty();
+        }
+
         /** Asks {@code gate} from now on before each press a walk chose itself, a popup's closing too. */
         default void gated(PressGate gate) {}
 
@@ -462,8 +470,11 @@ public final class ExploreLoop {
     private static final Set<Guards.Kind> GUARDED = Set.of(Guards.Kind.TEXT, Guards.Kind.SENSITIVE_FIELD);
     /** The presses, {@code "SHOP.buy"}, the guards refused so when last tried; restored on a restart. */
     private final Map<String, Guards.Kind> guarded = new HashMap<>();
-    /** The presses the guards let through since the map was last loaded: a walk reads the text beside each other one. */
-    private final Set<String> cleared = new HashSet<>();
+    /**
+     * The presses the guards let through since the map was last loaded, each with the picture its text was read in: a
+     * walk reads the text beside each other one, and of one whose picture differs now.
+     */
+    private final Map<String, Optional<Beside>> cleared = new HashMap<>();
 
     /**
      * What closes a popup, or an overlay the map lacks, and was refused.
@@ -957,7 +968,8 @@ public final class ExploreLoop {
         for (ExploreEvent event : journal.events()) {
             if (event instanceof ExploreEvent.Refused past && GUARDED.contains(past.guard())) {
                 guarded.put(field(past.screen(), past.by()), past.guard());
-            } else if (event instanceof ExploreEvent.Tried past) {
+            } else if (event instanceof ExploreEvent.Tried past && past.arrival() != Arrival.NOT_NOW) {
+                // Not now, nothing was pressed: a press refused once its list scrolled to it ends so.
                 guarded.remove(field(past.screen(), past.by()));
             }
         }
@@ -1265,17 +1277,19 @@ public final class ExploreLoop {
 
     /**
      * Whether a walk may make the press {@code asked}, one it chose by itself. A way of the map is judged as the run's
-     * own press is, but the text beside it is read only until it was let through once. What closes a popup is judged
-     * each time, since a popup may show another offer.
+     * own press is, but once let through the text beside it is read again only when the picture there differs. What
+     * closes a popup is judged each time, since a popup may show another offer. The run's own press is asked too, once
+     * a list scrolled to it: it was judged before it showed.
      */
     private boolean opens(PressGate.Asked asked) {
         Edge edge = asked.edge();
         // Refused already, and said then.
-        if (!asked.closing() && refused(edge)) return false;
+        if (!asked.closing() && edge != null && refused(edge)) return false;
         String screen = asked.screen() == null ? "unknown" : asked.screen();
-        String label = edge != null ? edge.label() : asked.input() == null ? "Back" : asked.input().label();
+        String label = edge != null ? edge.label() : asked.input() == null ? "Back"
+                : asked.closing() ? asked.input().label() : inputName(screen, asked.input());
         String press = field(screen, label);
-        String key = asked.closing() ? press : key(edge);
+        String key = asked.closing() || edge == null ? press : key(edge);
         if (asked.closing() && stayed.contains(screen) && closings.contains(press)) {
             keep(asked, key, label, new Guards.Refusal(Guards.Kind.NEVER, "It did not close it."));
             return false;
@@ -1295,9 +1309,34 @@ public final class ExploreLoop {
         }
     }
 
+    /** The field {@code input} is on {@code screen}, as the run names its own press of it. */
+    private String inputName(String screen, Input input) {
+        return map.screen(screen).stream().flatMap(on -> on.inputs().entrySet().stream())
+                .filter(entry -> entry.getValue().equals(input)).map(Map.Entry::getKey)
+                .findFirst().orElseGet(input::label);
+    }
+
+    /**
+     * Whether {@code asked}, the press {@code press}, was let through and what is beside it is still what was read. A
+     * key has no place on the screen, so nothing beside it changes.
+     */
+    private boolean stillCleared(PressGate.Asked asked, String press) {
+        Optional<Beside> read = cleared.get(press);
+        if (read == null) return false;
+        if (Input.buttonOf(asked.input()) == null) return true;
+        return read.flatMap(then -> play.beside(asked).map(now -> !then.differs(now))).orElse(false);
+    }
+
+    /** {@code refusal}, what the guards say of {@code press} by {@code around}: let through, its picture is kept. */
+    private Guards.Refusal keeping(String press, Guards.Around around, Guards.Refusal refusal) {
+        if (refusal.refused()) cleared.remove(press);
+        else cleared.put(press, around.beside());
+        return refusal;
+    }
+
     /** What the guards say of {@code asked}, the press {@code press} ({@code "SHOP.buy"}). */
     private Guards.Refusal judged(PressGate.Asked asked, String press, String label) {
-        if (asked.input() == null || !asked.closing() && cleared.contains(press)) {
+        if (asked.input() == null || !asked.closing() && stillCleared(asked, press)) {
             return guards.front(play.around(null, null));
         }
         if (asked.closing() && (Frontier.denied(label) || heldBack(asked, label))) {
@@ -1308,9 +1347,9 @@ public final class ExploreLoop {
             return new Guards.Refusal(Guards.Kind.NEVER, "It spends, on a popup the map lacks.");
         }
         Guards.Around around = play.around(asked);
-        boolean usual = asked.edge() == null || asked.edge().via() == null;
-        return usual && asked.input().equals(map.close()) ? guards.closes(asked.input(), around)
-                : guards.check(asked.input(), around);
+        boolean usual = asked.edge() == null ? asked.closing() : asked.edge().via() == null;
+        return keeping(press, around, usual && asked.input().equals(map.close())
+                ? guards.closes(asked.input(), around) : guards.check(asked.input(), around));
     }
 
     /** Whether the closing press {@code asked} waits on the user: its own way's, else any way back by the same button. */
@@ -1466,7 +1505,6 @@ public final class ExploreLoop {
     private boolean told(String screen, String key, String label, Guards.Refusal refusal) {
         String press = field(screen, label);
         if (!refusal.refused()) {
-            cleared.add(press);
             Guards.Kind before = guarded.remove(press);
             // Refused again after this press, it is said again: a restart reads what holds it off the journal.
             if (before != null) refused.remove(key + "#" + before);
@@ -1484,8 +1522,8 @@ public final class ExploreLoop {
         // A way back with no input presses the usual close button, or the platform's Back when the game has none.
         Input input = edge.via() == null ? map.close() : edge.via();
         Guards.Around around = play.around(input, edge.pick());
-        Guards.Refusal refusal = input == null ? guards.front(around)
-                : edge.via() == null ? guards.closes(input, around) : guards.check(input, around);
+        Guards.Refusal refusal = keeping(field(screen, edge.label()), around, input == null ? guards.front(around)
+                : edge.via() == null ? guards.closes(input, around) : guards.check(input, around));
         Optional<Boolean> refused = refused(screen, key, edge.label(), refusal, look);
         if (refused.isPresent()) return refused.get();
         if (denied(screen, key, edge.label())) return true;
@@ -1506,6 +1544,9 @@ public final class ExploreLoop {
             arrival = Arrival.AT_TARGET;
         }
         if (left != null) return underPopup(screen, edge.label(), key, mode, edge.via());
+        Optional<Boolean> covered = arrival == Arrival.NOT_NOW ? covered(screen, key, edge.label(), look)
+                : Optional.empty();
+        if (covered.isPresent()) return covered.get();
         emit(new ExploreEvent.Tried(screen, edge.label(), mode, arrival,nowMs.getAsLong()));
         passedCrash(screen + "." + edge.label());
         return switch (arrival) {
@@ -1547,6 +1588,18 @@ public final class ExploreLoop {
         if (!spends && metPopup.add(key)) chooser.retry(StopKind.GUARD, key);
         else emit(new ExploreEvent.Tried(screen, label, mode, Arrival.UNKNOWN, nowMs.getAsLong()));
         return true;
+    }
+
+    /**
+     * What the round returns when a press was not made and a window came in front meanwhile, as its list scrolled to
+     * it: a stop, the press made once the game is back, as for one in front before it. Empty with none in front.
+     */
+    private Optional<Boolean> covered(String screen, String key, String label, Look look) {
+        Guards.Refusal front = guards.front(play.around(null, null));
+        if (!front.refused()) return Optional.empty();
+        passedCrash(field(screen, label));
+        chooser.retry(StopKind.GUARD, key);
+        return refused(screen, key, label, front, look);
     }
 
     /** Whether the game can have come to {@code screen} from {@code at}: the screen it was pressed from, or a way in. */
@@ -1853,7 +1906,8 @@ public final class ExploreLoop {
                     + "(Login::email) with secret for a password, or types a text; or resume with ignore to press it "
                     + "as a button for the rest of this run", false) != Paused.END;
         }
-        Guards.Refusal refusal = input == null ? front : guards.check(input, around);
+        Guards.Refusal refusal = keeping(field(screen, field), around,
+                input == null ? front : guards.check(input, around));
         Optional<Boolean> refused = refused(screen, key, field, refusal, look);
         if (refused.isPresent()) return refused.get();
         if (denied(screen, key, field)) return true;
@@ -1871,6 +1925,9 @@ public final class ExploreLoop {
         clock.took(nowMs.getAsLong() - started);
         pressing = null;
         if (left != null) return underPopup(screen, field, key, Mode.UNTRIED, input);
+        Optional<Boolean> covered = press.times() == 0 && press.result() == Pressed.Result.NOT_NOW
+                ? covered(screen, key, field, look) : Optional.empty();
+        if (covered.isPresent()) return covered.get();
         // Absent, locked, disabled or holding nothing to type: nothing was pressed, so nothing says what it does.
         if (press.times() == 0) {
             emit(new ExploreEvent.Tried(screen, field, Mode.UNTRIED, Arrival.NOT_NOW, nowMs.getAsLong()));

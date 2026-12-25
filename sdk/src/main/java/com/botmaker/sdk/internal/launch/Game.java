@@ -347,13 +347,15 @@ public class Game {
     // --- Process control (by executable name) ---
 
     /**
-     * Force-terminates every process whose executable matches {@code processName} — the "close the game"
-     * half of a restart routine. Best-effort and cross-platform: Windows {@code taskkill /F /IM <name>},
-     * Linux/macOS {@code pkill -f <name>}. Never throws when there is simply no such process (that is a
-     * success for a kill); a genuinely un-runnable killer command is logged, not raised, so a restart loop
-     * keeps going.
+     * Force-terminates every process that runs the program {@code processName} — the "close the game" half of a
+     * restart routine. Never throws when there is simply no such process (that is a success for a kill); one that
+     * would not end is logged, not raised, so a restart loop keeps going.
      *
-     * @param processName the executable name, e.g. {@code "Firestone.exe"} (Windows) or {@code "firestone"}
+     * <p>The name is the program's whole file name, in any case and without its folder: part of a name, or of a
+     * command line's word, ends nothing (2026-12-25). A program given a file of that very name is ended too, as Wine is
+     * given the game it runs.
+     *
+     * @param processName the program's file name, e.g. {@code "Firestone.exe"} or {@code "firestone.x86_64"}
      * @throws IllegalArgumentException if {@code processName} is null/blank
      */
     public static void kill(String processName) {

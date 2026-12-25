@@ -24,7 +24,8 @@ import java.util.concurrent.atomic.AtomicLong;
 /**
  * Answers Android's own dialogs over the game while a bot runs, so no bot maps them (the user's call, 2026-11-01):
  * Wait on "isn't responding", Close app on "keeps stopping", Allow on a permission (2026-11-02), each pressed by its id in the
- * whole tree ({@link SystemDialog#answerIn}), else Back. A crash, or a game
+ * whole tree ({@link SystemDialog#answerIn}), else Back. A permission asked on a phone is left up for its owner
+ * ({@link Emulator#leftAsIs}, 2026-12-25). A crash, or a game
  * that stops answering {@value #HUNG_TIMES} times or for {@value #HUNG_MS} ms, owes a restart, which
  * {@link com.botmaker.sdk.internal.bot.Watchdog#checkpoint()} turns into the run's recovery. With no dialog up, an
  * app of the emulator's own over the game is put behind it again ({@link GameInFront}).
@@ -249,7 +250,7 @@ public final class SystemDialogs {
     }
 
     /** Answers the dialog up, if any: whether there was one. */
-    private static boolean answer(Emulator emu, Supplier<Optional<UiTree>> wholeTree) {
+    static boolean answer(Emulator emu, Supplier<Optional<UiTree>> wholeTree) {
         Optional<Shown> shown = emu.device().systemDialog();
         boolean working = shown.filter(s -> s.theApps() && s.dialog() == SystemDialog.NOT_RESPONDING).isPresent()
                 && GameCpu.working(emu.device());
@@ -258,6 +259,11 @@ public final class SystemDialogs {
         SystemDialog dialog = shown.get().dialog();
         String said = "Android says " + (shown.get().theApps() ? "the game " : "another app ") + dialog.said()
                 + (working ? " while it works" : "");
+        // Neither Allow nor Back, which would answer it as well.
+        if (dialog == SystemDialog.PERMISSION && emu.leftAsIs()) {
+            Debug.log(said + ": left to the phone's owner");
+            return true;
+        }
         // Its button, read off the tree; Back only when the tree cannot be read (it leaves an ANR up). Pressed beside
         // the held shell, which an input to the hung game may still hold.
         // Read before the answer, which may bring another app in front.

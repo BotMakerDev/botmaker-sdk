@@ -37,6 +37,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import javax.imageio.ImageIO;
+import java.awt.Color;
+import java.awt.Graphics2D;
 import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
@@ -190,7 +192,18 @@ class ExploreLoopTest {
         public Guards.Around around(Input input, Pick pick) {
             boolean priced = input instanceof Button button && button.picture() != null
                     && button.picture().id().equals(pricedPicture);
-            return new Guards.Around(priced ? List.of(PRICE) : near, front, under);
+            if (input != null) reads++;
+            return new Guards.Around(priced ? List.of(PRICE) : near, front, under, Optional.ofNullable(beside));
+        }
+
+        /** The picture beside any press; null when it cannot be told. */
+        Beside beside;
+        /** How many times the text beside a press was read. */
+        int reads;
+
+        @Override
+        public Optional<Beside> beside(PressGate.Asked asked) {
+            return Optional.ofNullable(beside);
         }
 
         /** The picture of the one button a price is read beside; none by default. */
@@ -1604,6 +1617,103 @@ class ExploreLoopTest {
         assertTrue(events(ExploreEvent.Refused.class).isEmpty());
     }
 
+    /** What is beside a press, all of it {@code colour}. */
+    private static Beside beside(Color colour) {
+        BufferedImage picture = new BufferedImage(40, 40, BufferedImage.TYPE_INT_RGB);
+        Graphics2D g = picture.createGraphics();
+        g.setColor(colour);
+        g.fillRect(0, 0, 40, 40);
+        g.dispose();
+        return new Beside(picture);
+    }
+
+    /**
+     * A way let through once is read again only when the picture beside it differs: a price that shows later refuses
+     * it, and what looks the same costs no text read.
+     */
+    @Test
+    void aWayLetThroughIsReadAgainOnceThePictureBesideItDiffers() {
+        journal().append(new ExploreEvent.Ranked("X", "y", 9, PressTag.SAFE, 0));
+        ScreenGraph map = behind(click("gate").free());
+        Game game = new Game();
+        game.walks = map;
+        game.beside = beside(Color.BLACK);
+        toward(map, game, new ExploreGoal("the shop", null), s -> s).run();
+        assertTrue(game.stepped.contains("A.gate→X"), game.stepped.toString());
+        Edge gate = map.edges().stream().filter(e -> ExploreLoop.key(e).equals("A.gate→X")).findFirst().orElseThrow();
+        PressGate.Asked asked = new PressGate.Asked("A", gate, gate.via(), gate.pick(), null, null, false);
+
+        int read = game.reads;
+        assertTrue(game.gate.opens(asked));
+        assertEquals(read, game.reads, "the same picture is not read again");
+
+        game.beside = beside(Color.WHITE);
+        assertTrue(game.gate.opens(asked));
+        assertEquals(read + 1, game.reads, "another picture is read");
+        assertTrue(game.gate.opens(asked));
+        assertEquals(read + 1, game.reads, "once");
+
+        game.beside = beside(Color.RED);
+        game.pricedPicture = click("gate").picture().id();
+        assertFalse(game.gate.opens(asked));
+        assertEquals(1, events(ExploreEvent.Refused.class).size(), events(ExploreEvent.Refused.class).toString());
+    }
+
+    /** With no picture to compare the text is read each time: what cannot be told is not let through unread. */
+    @Test
+    void aWayWhosePictureIsNotKnownIsReadEachTime() {
+        journal().append(new ExploreEvent.Ranked("X", "y", 9, PressTag.SAFE, 0));
+        ScreenGraph map = behind(click("gate").free());
+        Game game = new Game();
+        game.walks = map;
+        toward(map, game, new ExploreGoal("the shop", null), s -> s).run();
+        Edge gate = map.edges().stream().filter(e -> ExploreLoop.key(e).equals("A.gate→X")).findFirst().orElseThrow();
+
+        game.pricedPicture = click("gate").picture().id();
+
+        assertFalse(game.gate.opens(new PressGate.Asked("A", gate, gate.via(), gate.pick(), null, null, false)));
+    }
+
+    /** The run's own press of an input that is no way, asked once scrolled to, is said by the name the run gives it. */
+    @Test
+    void thePressOfWhatIsNoWayIsJudgedByItsField() {
+        Button claim = click("claim_picture").free();
+        Map<String, MapScreen> screens = new LinkedHashMap<>();
+        Map<String, Input> inputs = new LinkedHashMap<>();
+        inputs.put("claim", claim);
+        screens.put("A", new MapScreen(Setup.named("A").start(), inputs));
+        ScreenGraph map = ScreenGraph.of(screens);
+        Game game = new Game();
+        loop(map, game, same(map), Duration.ofMinutes(1)).run();
+        game.pricedPicture = claim.picture().id();
+
+        assertFalse(game.gate.opens(new PressGate.Asked("A", null, claim, null, new Rect(0, 0, 9, 9), null, false)));
+
+        ExploreEvent.Refused refused = events(ExploreEvent.Refused.class).getLast();
+        assertEquals(Guards.Kind.TEXT, refused.guard());
+        assertEquals("claim", refused.by());
+    }
+
+    /** A window that came in front while the list scrolled to a press stops the run; the press is made once it left. */
+    @Test
+    void aPressCoveredWhileItsListScrolledIsMadeOnceTheGameIsBack() {
+        Game game = new Game();
+        game.arrival = edge -> {
+            if (game.taken.size() > 1) return new Took(Arrival.AT_TARGET, edge.to());
+            game.front = new Foreground("com.android.chrome", "com.game");
+            return new Took(Arrival.NOT_NOW, edge.from(), "refused once scrolled to");
+        };
+        game.onIdle = () -> {
+            if (game.nowMs >= Duration.ofMinutes(12).toMillis()) game.front = new Foreground("com.game", "com.game");
+        };
+
+        loop(map(), game, same(map()), Duration.ofMinutes(35)).run();
+
+        assertEquals(StopKind.GUARD, stops().getFirst().stop().kind());
+        String covered = game.taken.getFirst();
+        assertEquals(2, game.taken.stream().filter(covered::equals).count(), game.taken.toString());
+    }
+
     /** {@link #map()} with a popup, Offer, closed by {@code back}, over the game. */
     private ScreenGraph under(Game game, Button back) {
         Map<String, MapScreen> screens = new LinkedHashMap<>(map().screens());
@@ -1891,6 +2001,8 @@ class ExploreLoopTest {
         Edge d = map.edges().stream().filter(e -> e.label().equals("d")).findFirst().orElseThrow();
         heldAndLeft(StopKind.WRONG_ARRIVAL, "A", "A.b→B", Set.of("A.b→B"));
         journal().append(new ExploreEvent.Refused("A", "d", Guards.Kind.TEXT, "a price", 1));
+        // Refused once its list scrolled to it, the press ended as one not made.
+        journal().append(new ExploreEvent.Tried("A", "d", ExploreLoop.Mode.UNTRIED, Arrival.NOT_NOW, 1));
         Game game = new Game();
         game.dev = true;
         List<Boolean> kept = new ArrayList<>();

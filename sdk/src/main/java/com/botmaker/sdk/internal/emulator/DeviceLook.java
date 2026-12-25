@@ -115,11 +115,14 @@ public final class DeviceLook {
         return out;
     }
 
-    /** Sets {@code source}'s emulator to {@code look} for a run, until the bot's process ends; false when none. */
+    /**
+     * Sets {@code source}'s emulator to {@code look} for a run, until the bot's process ends; false when none, or a
+     * phone ({@link Emulator#leftAsIs}).
+     */
     public static boolean showAt(CaptureSource source, Look look) {
         Emulator emulator = source instanceof Emulator e ? e
                 : source instanceof EmulatorSource s ? s.connected() : null;
-        if (emulator == null) return false;
+        if (emulator == null || emulator.leftAsIs()) return false;
         EmulatorSize.Display display = EmulatorSize.Display.of(emulator.device());
         try {
             List<String> back = show(display, look);

@@ -11,7 +11,7 @@ import java.awt.image.BufferedImage;
 
 /**
  * Asked by a {@link ScreenWalk} right before each press it chose by itself: a step of its way, what closes a popup.
- * A bot's own walks are {@link #OPEN}; an unattended explore run's refuse what nobody watching may press. A refused
+ * A press it was told to make is asked once a list scrolled to it, on the frame that shows it. A bot's own walks are {@link #OPEN}; an unattended explore run's refuse what nobody watching may press. A refused
  * step is planned round, and a popup nothing may close is left as it is.
  */
 @FunctionalInterface
@@ -30,7 +30,8 @@ public interface PressGate {
      * A press a walk is about to make on {@code frame}.
      *
      * @param screen  the screen or the popup it is on; null for an overlay the map lacks
-     * @param edge    the way of the map it takes; null for the game's usual close button and for the platform's Back
+     * @param edge    the way of the map it takes; null for the game's usual close button, for the platform's Back and
+     *                for an input that is no way
      * @param input   what is pressed, the usual close button for a way back with no input; null for the platform's Back
      * @param pick    the copy pressed; null for the first
      * @param place   where it was found on {@code frame}; null when it is still to be found there
@@ -42,6 +43,12 @@ public interface PressGate {
         /** A step of a walk: {@code edge} pressed on its {@code pick} copy. */
         static Asked step(ScreenGraph.Edge edge, Pick pick, Rect place, BufferedImage frame) {
             return new Asked(edge.from(), edge, edge.via(), pick, place, frame, false);
+        }
+
+        /** A press the walk was told to make, of {@code input} on {@code screen}: by {@code edge}, null for no way. */
+        static Asked told(String screen, ScreenGraph.Edge edge, Input input, Pick pick, Rect place,
+                          BufferedImage frame) {
+            return new Asked(screen, edge, input, pick, place, frame, false);
         }
 
         /** What closes {@code popup}: its own way back {@code edge}, else {@code input} with no way of the map. */

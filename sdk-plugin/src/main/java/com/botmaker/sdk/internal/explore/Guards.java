@@ -51,22 +51,30 @@ public final class Guards {
      * @param foreground what is in front and what should be
      * @param at         the screen tree's nodes under the press point, smallest first; empty without a tree
      * @param unread     whether the text could not be read: {@code text} is then empty, and says nothing
+     * @param beside     the picture the text was read in; empty when the press has no place of its own
      */
-    public record Around(List<TextResult> text, Foreground foreground, List<UiNode> at, boolean unread) {
+    public record Around(List<TextResult> text, Foreground foreground, List<UiNode> at, boolean unread,
+                         Optional<Beside> beside) {
         public Around {
             text = text == null ? List.of() : List.copyOf(text);
             foreground = foreground == null ? Foreground.UNKNOWN : foreground;
             at = at == null ? List.of() : List.copyOf(at);
+            beside = beside == null ? Optional.empty() : beside;
         }
 
         /** What is around a press whose text was read. */
         public Around(List<TextResult> text, Foreground foreground, List<UiNode> at) {
-            this(text, foreground, at, false);
+            this(text, foreground, at, Optional.empty());
+        }
+
+        /** What is around a press whose text was read in {@code beside}. */
+        public Around(List<TextResult> text, Foreground foreground, List<UiNode> at, Optional<Beside> beside) {
+            this(text, foreground, at, false, beside);
         }
 
         /** What is around a press whose text could not be read: a free press is refused. */
         public static Around unread(Foreground foreground, List<UiNode> at) {
-            return new Around(List.of(), foreground, at, true);
+            return new Around(List.of(), foreground, at, true, Optional.empty());
         }
     }
 
@@ -214,7 +222,12 @@ public final class Guards {
      */
     public static List<TextResult> near(Rect box, List<TextResult> read) {
         if (box == null || box.width() <= 0 || box.height() <= 0) return List.of();
-        Rect grown = new Rect(box.x() - box.width() / 2, box.y() - box.height() / 2, box.width() * 2, box.height() * 2);
+        Rect grown = grown(box);
         return read.stream().filter(text -> text.bounds() != null && grown.overlaps(text.bounds())).toList();
+    }
+
+    /** {@code box} grown by half its width each side and half its height above and below: what is beside it. */
+    static Rect grown(Rect box) {
+        return new Rect(box.x() - box.width() / 2, box.y() - box.height() / 2, box.width() * 2, box.height() * 2);
     }
 }

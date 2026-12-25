@@ -409,12 +409,31 @@ public final class LivePlay implements ExploreLoop.Play {
         Button button = Input.buttonOf(asked.input());
         List<UiNode> at = button == null ? List.of() : nodes(reach, button, asked.frame());
         try {
-            List<Rect> places = asked.place() != null ? List.of(asked.place())
-                    : button == null ? List.of() : places(reach, button, asked.pick(), asked.frame(), at);
-            return beside(reach, asked.frame(), places, at, front);
+            return beside(reach, asked.frame(), places(reach, asked, button, at), at, front);
         } catch (Reach.TextUnread unread) {
             return Guards.Around.unread(front.get(), at);
         }
+    }
+
+    /** Where {@code asked} lands: the place the walk found, else where {@code button} is on the walk's own frame. */
+    private static List<Rect> places(Reach reach, PressGate.Asked asked, Button button, List<UiNode> nodes) {
+        if (asked.place() != null) return List.of(asked.place());
+        return button == null ? List.of() : places(reach, button, asked.pick(), asked.frame(), nodes);
+    }
+
+    @Override
+    public Optional<Beside> beside(PressGate.Asked asked) {
+        return beside(reach, asked);
+    }
+
+    /** The picture {@link #around(Reach, PressGate.Asked, Supplier)} would read the text of {@code asked} in. */
+    static Optional<Beside> beside(Reach reach, PressGate.Asked asked) {
+        Button button = Input.buttonOf(asked.input());
+        // Finding words is a read of the text by itself.
+        if (asked.frame() == null || button == null || asked.place() == null && button.isWords()) {
+            return Optional.empty();
+        }
+        return Beside.of(asked.frame(), places(reach, asked, button, nodes(reach, button, asked.frame())));
     }
 
     /**
@@ -427,7 +446,7 @@ public final class LivePlay implements ExploreLoop.Play {
         List<TextResult> text = reach.read(frame);
         List<TextResult> near = places.isEmpty() ? text : places.stream()
                 .flatMap(place -> Guards.near(place, text).stream()).distinct().toList();
-        return new Guards.Around(near, front.get(), at);
+        return new Guards.Around(near, front.get(), at, Beside.of(frame, places));
     }
 
     /** The tree's nodes {@code button}, a tree element, is found at on {@code frame}; none for a picture's button. */

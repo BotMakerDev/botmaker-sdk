@@ -11,6 +11,7 @@ import com.botmaker.sdk.internal.bot.Watchdog;
 import com.botmaker.sdk.internal.observe.Bots;
 import com.botmaker.sdk.internal.observe.Surface;
 import com.botmaker.sdk.internal.observe.SwipeEvent;
+import com.botmaker.sdk.internal.trace.SdkRun;
 import com.botmaker.shared.device.ScrcpyDevice;
 import com.botmaker.shared.emulator.AdbDevice;
 import com.botmaker.shared.emulator.EmulatorInstance;
@@ -19,6 +20,8 @@ import com.botmaker.shared.emulator.PlatformId;
 
 import java.awt.image.BufferedImage;
 import java.util.List;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
 
 /**
@@ -61,6 +64,22 @@ public final class Emulator implements CaptureSource {
     /** The instance it is connected to, which says whether it is a phone. */
     EmulatorInstance instance() {
         return instance;
+    }
+
+    /** The phones a run already said it leaves as they are. */
+    private static final Set<String> LEFT = ConcurrentHashMap.newKeySet();
+
+    /**
+     * Whether a run leaves its screen's size, density and look as they are, and a permission the game asks to whoever
+     * holds it (the user's call, 2026-12-25): a real phone, its owner's. Said once in the run's log.
+     */
+    boolean leftAsIs() {
+        if (!instance.phone()) return false;
+        if (LEFT.add(instance.endpoint())) {
+            SdkRun.info("Phone", instance.name() + " is a real phone: this run leaves its screen's size, density and"
+                    + " look as they are, and presses no Allow. Answer yourself what the game asks permission for.");
+        }
+        return true;
     }
 
     // --- CaptureSource: makes the emulator a first-class vision target ---

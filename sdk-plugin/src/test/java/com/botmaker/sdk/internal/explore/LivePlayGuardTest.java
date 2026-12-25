@@ -20,6 +20,8 @@ import com.botmaker.sdk.internal.screens.PressGate;
 import com.botmaker.sdk.internal.screens.Reach;
 import org.junit.jupiter.api.Test;
 
+import java.awt.Color;
+import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
 import java.time.Duration;
 import java.util.List;
@@ -29,6 +31,8 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static com.botmaker.sdk.internal.screens.MapFixtures.click;
 import static com.botmaker.sdk.internal.screens.MapFixtures.picture;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** What the guards are given around a press, whatever finds the button: the text beside the place pressed. */
 class LivePlayGuardTest {
@@ -120,6 +124,48 @@ class LivePlayGuardTest {
         assertEquals(Guards.Kind.TEXT, asked(sheet, open, null));
         assertEquals(Guards.Kind.TEXT, asked(sheet, open, new Rect(100, 100, 60, 20)));
         assertEquals(Guards.Kind.NONE, asked(sheet, open, new Rect(100, 800, 60, 20)));
+    }
+
+    /** A dark frame with a light block of {@code size} at ({@code x}, {@code y}), as a price drawn there. */
+    private static BufferedImage drawn(int x, int y, int size) {
+        BufferedImage frame = new BufferedImage(1000, 1000, BufferedImage.TYPE_INT_RGB);
+        Graphics2D g = frame.createGraphics();
+        g.setColor(Color.WHITE);
+        g.fillRect(x, y, size, size);
+        g.dispose();
+        return frame;
+    }
+
+    private static PressGate.Asked at(Button button, Rect place, BufferedImage frame) {
+        return new PressGate.Asked("HOME", null, button, null, place, frame, false);
+    }
+
+    /** What is beside a press is compared with what its text was read in, with no text read. */
+    @Test
+    void whatIsBesideAPressIsComparedWithoutReading() {
+        Button open = Button.of(ANCHOR).free();
+        Rect place = new Rect(300, 300, 400, 200);
+        BufferedImage empty = new BufferedImage(1000, 1000, BufferedImage.TYPE_INT_RGB);
+        Beside read = LivePlay.around(new Sheet(List.of()), at(open, place, empty), () -> Foreground.UNKNOWN)
+                .beside().orElseThrow();
+        Sheet unreadable = new Sheet(null);
+
+        assertFalse(read.differs(LivePlay.beside(unreadable, at(open, place, empty)).orElseThrow()));
+        assertTrue(read.differs(LivePlay.beside(unreadable, at(open, place, drawn(720, 380, 6))).orElseThrow()),
+                "a price as small as a digit, beside a large button");
+        assertFalse(read.differs(LivePlay.beside(unreadable, at(open, place, drawn(20, 900, 60))).orElseThrow()),
+                "far from it");
+        assertTrue(read.differs(LivePlay.beside(unreadable, at(open, new Rect(300, 300, 300, 200), empty))
+                .orElseThrow()), "another size");
+    }
+
+    /** Where words are is itself a text read: with no place given, nothing is compared. */
+    @Test
+    void wordsWithNoPlaceHaveNoPictureBesideThem() {
+        Button open = Button.of(Caption.of(Words.of("Open"), Area.ofFrame(0, 0, 1, 1))).free();
+
+        assertEquals(Optional.empty(), LivePlay.beside(new Sheet(null), at(open, null, FRAME)));
+        assertTrue(LivePlay.beside(new Sheet(null), at(open, new Rect(100, 100, 60, 20), FRAME)).isPresent());
     }
 
     @Test

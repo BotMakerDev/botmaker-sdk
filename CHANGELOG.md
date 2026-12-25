@@ -25,11 +25,15 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
   has been read while running, and *Undo* turns the popups and Google's apps back on. The assistant names the settings
   that were not read and that Apply would write. *Undo the last apply* goes past one whose old values were never read,
   which it could not take back and which hid the ones before it.
-- **A bot leaves your phone's apps and permissions as they are.** Starting a game or a run on a real phone turned off
-  Gmail, Maps, Photos and other Google apps, the assistant and autofill, and gave the game every permission it asks for,
-  for good. It no longer does. A permission is given only when the game asks for it: a run still presses *Allow* then. What
-  a run changes for its own length (Do Not Disturb, the screen's size) is put back as it ends, as before. A phone that an
-  earlier version changed is not put back: turn those apps on again in its settings.
+- **`Game.kill(name)` and a `bottles:` target need the program's whole file name.** A part of a name, or of a command
+  line, could stop another program. **Update a bot that passes a part of a name**: `Game.kill("Firestone")` stops
+  nothing now, `Game.kill("Firestone.exe")` does.
+- **A bot leaves your phone as it is.** Starting a game or a run on a real phone turned off Gmail, Maps, Photos and
+  other Google apps, the assistant and autofill, and gave the game every permission it asks for, for good. It no longer
+  does. Nor does a run press *Allow* there: when the game asks for a permission, answer it yourself. It no longer
+  changes the phone's screen size, density or look either, and its log says so once. Do Not Disturb is still on for the
+  run's length, and put back as it ends. Emulators work as before. A phone that an earlier version changed is not put
+  back: turn those apps on again in its settings.
 - **An explore run is stricter about what it presses.** On its way to a screen it no longer goes through a button marked
   *never*, one with no verdict yet, or one it refused earlier in the run. A screen reached only that way is left to you,
   and the run says so. A price is looked for beside the place really pressed, whatever finds the button: its picture, its
@@ -38,7 +42,9 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
   *never* to settle one. The same goes for a button it only passes by for the first time, and for what closes a popup. When
   a popup's own button is refused, the run tries the usual close button, then Android's Back. When nothing it may press
   closes the popup, it stops and leaves the popup to you; with no answer it restarts the game once, then waits. Give the
-  popup's button a verdict to settle it. A bot's normal runs close popups as before.
+  popup's button a verdict to settle it. A button in a list is judged once the list has scrolled to it, by what is beside
+  it there. A button already let through is judged again when the picture beside it has changed, so a price that shows
+  later refuses it too. A bot's normal runs press and close popups as before.
 - **A fix that compiles but does not load no longer ends an explore run.** The resume is refused with the error and its
   line, and the run goes on with the bot as it was before the fix.
 - **A game is named by its Android package name everywhere.** The Emulators window's game dialog adds a game only once its

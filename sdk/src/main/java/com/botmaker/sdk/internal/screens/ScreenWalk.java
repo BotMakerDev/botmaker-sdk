@@ -915,6 +915,12 @@ public final class ScreenWalk {
         return Optional.empty();
     }
 
+    /** The way of the map that {@code pick} of {@code field} on {@code constant} takes; null when it is no way. */
+    private ScreenGraph.Edge wayOf(String constant, PartKey field, Pick pick) {
+        return graph.edges().stream().filter(edge -> edge.from().equals(constant) && field.equals(edge.input())
+                && Objects.equals(edge.pick(), pick)).findFirst().orElse(null);
+    }
+
     private Press press(String constant, PartKey field, Pick pick, Words typed, boolean chosen) {
         MapScreen screen = graph.screens().get(constant);
         Optional<Input> found = screen == null ? Optional.empty() : screen.effective(field);
@@ -959,6 +965,7 @@ public final class ScreenWalk {
         };
         int times = 0;
         boolean retried = false;
+        boolean unjudged = false;
         boolean shows = false;
         Pressed.Result missed = Pressed.Result.ABSENT;
         ButtonState blocking = null;
@@ -996,16 +1003,20 @@ public final class ScreenWalk {
                 Pick q = copy.get();
                 ButtonState look = null;
                 if (Input.buttonOf(input) instanceof Button button && p.mode() != Pick.Mode.EACH) {
-                    Optional<Reach.Seen> seen;
+                    Optional<Shown> shown;
                     if (tree != null) {
                         // A node out of view is walked to along its tree's offsets.
                         TreeWalk.Walked walk = TreeWalk.reach(reach, button, tree, screen.nodeButtons(tree),
                                 frame.get());
-                        seen = walk.found();
+                        boolean moved = gate != PressGate.OPEN && walk.moves() > 0;
+                        // Moved to the node, the game no longer shows the frame it was looked for on.
+                        Optional<BufferedImage> after = moved ? reach.look() : frame;
+                        shown = walk.found().flatMap(at -> after.map(on -> new Shown(at, on, moved)));
                         walked = walk.why();
                     } else {
-                        seen = reach.inView(button, strip, q, frame.get());
+                        shown = shown(button, strip, null, q, frame.get());
                     }
+                    Optional<Reach.Seen> seen = shown.map(Shown::seen);
                     if (seen.isEmpty()) break;
                     if (p.mode() == Pick.Mode.UNTIL && p.look() != null && seen.get().picture() != null
                             && seen.get().picture().id().equals(p.look().id())) {
@@ -1017,13 +1028,21 @@ public final class ScreenWalk {
                         blocking = seen.get().state();
                         break;
                     }
+                    // Whoever asked for the press judged it before it showed: it is judged again where it shows, and so
+                    // is each press after it.
+                    unjudged |= shown.get().scrolled();
+                    if (unjudged && !gate.opens(PressGate.Asked.told(constant,
+                            wayOf(constant, field, pick), input, q, seen.get().place(), shown.get().frame()))) {
+                        return new Press(Pressed.Result.NOT_NOW, constant, times, name
+                                + " is not pressed: it was refused once scrolled to.");
+                    }
                     if (Input.buttonOf(acted) instanceof Button typesIn && ParamTyping.typesParameter(typesIn)) {
                         Typed typedIn = ParamTyping.press(reach, typesIn, seen.get().place(), ParamTyping.door());
                         if (!typedIn.isTyped()) {
                             return new Press(Pressed.Result.NOT_NOW, constant, times, name + " typed nothing: "
                                     + typedIn.why() + ".");
                         }
-                    } else if (!reach.press(Input.buttonOf(acted), seen.get().place(), frame.get())) {
+                    } else if (!reach.press(Input.buttonOf(acted), seen.get().place(), shown.get().frame())) {
                         walked = noDrop(button, constant);
                         break;
                     }
@@ -1432,8 +1451,9 @@ public final class ScreenWalk {
             if (seen.isEmpty() || seen.get().state().blocks()) return false;
             if (edge.state() != null && edge.state() != seen.get().state()) return false;
             // Moved to the node, the game no longer shows the frame the walk planned from.
-            BufferedImage shown = gate == PressGate.OPEN || walked.moves() == 0 ? frame : reach.look().orElse(frame);
-            return gate.opens(PressGate.Asked.step(edge, null, seen.get().place(), shown))
+            Optional<BufferedImage> shown = gate == PressGate.OPEN || walked.moves() == 0 ? Optional.of(frame)
+                    : reach.look();
+            return shown.isPresent() && gate.opens(PressGate.Asked.step(edge, null, seen.get().place(), shown.get()))
                     && reach.press(button, seen.get().place(), frame);
         }
         Optional<Strip> strip = stripOf(edge);
@@ -1445,9 +1465,52 @@ public final class ScreenWalk {
                 : frame;
         Scrolling area = graph.screen(graph.holder(edge)).map(from -> areaOf(from, edge.via())).orElse(null);
         Optional<Pick> copy = copyOf(edge, now);
-        if (copy.isEmpty() || strip.isEmpty() && area == null && absent(edge.via(), copy.get(), now)
+        if (copy.isEmpty()) return false;
+        // Every copy is pressed where it is found: the gate judges them all at once.
+        if (gate != PressGate.OPEN && copy.get().mode() != Pick.Mode.EACH
+                && Input.buttonOf(edge.via()) instanceof Button button) {
+            return pressAsked(edge, button, strip.orElse(null), area, copy.get(), now);
+        }
+        if (strip.isEmpty() && area == null && absent(edge.via(), copy.get(), now)
                 || !gate.opens(PressGate.Asked.step(edge, copy.get(), null, now))) return false;
         return reach.perform(edge.via(), strip.orElse(null), area, copy.get(), now);
+    }
+
+    /**
+     * {@link Reach#perform} of {@code edge}'s {@code button} by a gated walk: the gate is asked of the place pressed,
+     * on the frame that shows it, once a list or an area out of view was scrolled to it.
+     */
+    private boolean pressAsked(ScreenGraph.Edge edge, Button button, Strip strip, Scrolling area, Pick pick,
+                               BufferedImage frame) {
+        if (button.isWords()) {
+            Optional<Rect> at = reach.textOrNone(button.caption(), frame);
+            if (at.isEmpty() || !gate.opens(PressGate.Asked.step(edge, pick, at.get(), frame))) return false;
+            reach.press(reach.pointOn(at.get()), button.gesture(), button.holdTime());
+            return true;
+        }
+        Optional<Shown> shown = shown(button, strip, area, pick, frame);
+        if (shown.isEmpty() || shown.get().seen().state().blocks()) return false;
+        Rect place = shown.get().seen().place();
+        return gate.opens(PressGate.Asked.step(edge, pick, place, shown.get().frame()))
+                && reach.press(button, place, shown.get().frame());
+    }
+
+    /** A button in view: how it looks, on which frame, and whether a scroll brought it there. */
+    private record Shown(Reach.Seen seen, BufferedImage frame, boolean scrolled) {}
+
+    /**
+     * {@code button} on {@code frame}, or once {@code strip} or {@code area} (null: none) is scrolled to it. A gated
+     * walk finds it again on a frame taken after the scroll, the one it is judged and pressed on; empty when it is not
+     * there any more.
+     */
+    private Optional<Shown> shown(Button button, Strip strip, Scrolling area, Pick pick, BufferedImage frame) {
+        boolean scrolls = gate != PressGate.OPEN && (strip != null || area != null)
+                && reach.seen(button, strip, pick, frame).isEmpty();
+        BufferedImage on = reach.inArea(button, area, strip, pick, frame);
+        Optional<Reach.Seen> seen = reach.inView(button, strip, pick, on);
+        if (!scrolls || seen.isEmpty()) return seen.map(at -> new Shown(at, on, false));
+        return reach.look().flatMap(after -> reach.seen(button, strip, pick, after)
+                .map(at -> new Shown(at, after, true)));
     }
 
     /**

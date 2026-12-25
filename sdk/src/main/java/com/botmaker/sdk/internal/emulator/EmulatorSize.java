@@ -91,15 +91,15 @@ public final class EmulatorSize {
 
     /**
      * Shows {@code source}'s display at {@code size} (null: as it is) and {@code dpi} (0: scaled with the size) for a
-     * run, when it is an emulator, until the bot's process ends; false when it is not one, it names neither, or the
-     * guest did not say its size.
+     * run, when it is an emulator, until the bot's process ends; false when it is not one, it is a phone
+     * ({@link Emulator#leftAsIs}), it names neither, or the guest did not say its size.
      */
     public static boolean showAt(CaptureSource source, Size size, int dpi) {
         size = named(size);
         if (size == null && dpi < 1) return false;
         Emulator emulator = source instanceof Emulator e ? e
                 : source instanceof EmulatorSource s ? s.connected() : null;
-        if (emulator == null) return false;
+        if (emulator == null || emulator.leftAsIs()) return false;
         Display display = Display.of(emulator.device());
         try {
             Optional<Shown> shown = show(display, size, dpi);

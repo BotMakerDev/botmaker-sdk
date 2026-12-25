@@ -1159,6 +1159,143 @@ class ScreenWalkTest {
         assertEquals(List.of(), gate.asked);
     }
 
+    /** A gate that keeps each press it was asked of, and what the game had been done by then. */
+    private static final class Watching extends Refusing {
+        private final Game game;
+        final List<Asked> presses = new ArrayList<>();
+        final List<List<String>> before = new ArrayList<>();
+
+        Watching(Game game, String... labels) {
+            super(labels);
+            this.game = game;
+        }
+
+        @Override
+        public boolean opens(Asked press) {
+            presses.add(press);
+            before.add(List.copyOf(game.done));
+            return super.opens(press);
+        }
+    }
+
+    /** Home, its engineer in a list that shows it only once scrolled, and each frame looked at. */
+    private static final class Listed extends Game {
+        final List<BufferedImage> looks = new ArrayList<>();
+
+        Listed() {
+            super("HOME", ScreenGraph.of(listed()));
+            shows.get("HOME").remove("engineer");
+            reveals.put("HOME scroll campaign -1", "engineer");
+        }
+
+        private static Map<String, MapScreen> listed() {
+            Map<String, MapScreen> screens = screens();
+            screens.put("HOME", with(screens.get("HOME"), Strip.of(Scroll.wheel(-1), marks("campaign", "engineer"))));
+            return screens;
+        }
+
+        @Override
+        public Optional<BufferedImage> look() {
+            Optional<BufferedImage> look = super.look();
+            looks.add(look.orElseThrow());
+            return look;
+        }
+    }
+
+    /** The one press {@code gate} was asked of: where the member shows, on the frame looked at once scrolled. */
+    private static void askedOnceScrolledTo(Watching gate, Listed game, int looksBefore) {
+        assertEquals(1, gate.presses.size(), gate.asked.toString());
+        PressGate.Asked asked = gate.presses.getFirst();
+        assertEquals("HOME", asked.screen());
+        assertEquals(new Rect(game.places.indexOf("engineer") * 20, 0, 10, 10), asked.place());
+        assertEquals(List.of("scroll campaign -1"), gate.before.getFirst(), "asked once the list scrolled");
+        assertTrue(game.looks.indexOf(asked.frame()) > looksBefore, "judged on a frame taken after the scroll");
+    }
+
+    /** A list member out of view has nothing beside it to judge: it is asked of once scrolled to, where it shows. */
+    @Test
+    void aListMemberOutOfViewIsAskedOfOnceScrolledTo() {
+        Listed game = new Listed();
+        Watching gate = new Watching(game);
+
+        assertTrue(go(game, game.map, gate, "ENGINEER").arrived());
+
+        assertEquals(List.of("scroll campaign -1", "click engineer"), game.done);
+        askedOnceScrolledTo(gate, game, 0);
+    }
+
+    @Test
+    void aListMemberRefusedOnceScrolledToIsNotPressed() {
+        Listed game = new Listed();
+        Watching gate = new Watching(game, click("engineer").label());
+
+        assertFalse(go(game, game.map, gate, "ENGINEER").arrived());
+
+        assertFalse(game.done.contains("click engineer"), game.done.toString());
+        assertEquals(new Rect(game.places.indexOf("engineer") * 20, 0, 10, 10), gate.presses.getFirst().place());
+    }
+
+    /** The press a run was told to make was judged before the list showed it: it is asked of again there. */
+    @Test
+    void aPressToldOfAListMemberOutOfViewIsAskedOfOnceScrolledTo() {
+        Listed game = new Listed();
+        Watching gate = new Watching(game, click("engineer").label());
+
+        ScreenWalk.Press refused = new ScreenWalk(game.map, game, STEP_MS, null).through(gate)
+                .press("HOME", "engineer", null);
+
+        assertEquals(Pressed.Result.NOT_NOW, refused.result(), refused.why());
+        assertEquals(List.of("scroll campaign -1"), game.done);
+        askedOnceScrolledTo(gate, game, 0);
+
+        Listed open = new Listed();
+        ScreenWalk.Press pressed = new ScreenWalk(open.map, open, STEP_MS, null).through(new Watching(open))
+                .press("HOME", "engineer", null);
+        assertEquals(Pressed.Result.DONE, pressed.result(), pressed.why());
+        assertEquals(List.of("scroll campaign -1", "click engineer"), open.done);
+    }
+
+    /** Its click lost to lag, it is pressed once more: what shows beside it by then is judged too. */
+    @Test
+    void aPressToldOfScrolledToIsAskedOfAtEachPress() {
+        Listed game = new Listed();
+        game.deaf = 1;
+        Watching gate = new Watching(game);
+
+        ScreenWalk.Press pressed = new ScreenWalk(game.map, game, STEP_MS, null).through(gate)
+                .press("HOME", "engineer", null);
+
+        assertEquals(Pressed.Result.DONE, pressed.result(), pressed.why());
+        assertEquals(List.of("scroll campaign -1", "click engineer", "click engineer"), game.done);
+        assertEquals(2, gate.presses.size(), gate.asked.toString());
+    }
+
+    /** In view the press a run was told to make was judged already: it is not asked of again. */
+    @Test
+    void aPressToldOfWhatShowsIsNotAskedOf() {
+        Game game = new Game("HOME");
+        Watching gate = new Watching(game, click("engineer").label());
+
+        ScreenWalk.Press pressed = new ScreenWalk(game.map, game, STEP_MS, null).through(gate)
+                .press("HOME", "engineer", null);
+
+        assertEquals(Pressed.Result.DONE, pressed.result(), pressed.why());
+        assertEquals(List.of(), gate.asked);
+    }
+
+    /** A normal walk takes no look more for a list member than it did: only a gated one judges it. */
+    @Test
+    void anOpenWalkLooksNoMoreForAListMember() {
+        Listed open = new Listed();
+        Listed gated = new Listed();
+
+        assertTrue(go(open, open.map, PressGate.OPEN, "ENGINEER").arrived());
+        assertTrue(go(gated, gated.map, new Refusing(), "ENGINEER").arrived());
+
+        assertEquals(gated.done, open.done);
+        assertEquals(gated.looks.size() - 1, open.looks.size());
+    }
+
     @Test
     void anOverlayWhoseCloseButtonIsRefusedIsLeft() {
         Game game = new Game("HOME");
