@@ -11,6 +11,7 @@ import com.botmaker.shared.emulator.PlatformId;
 import com.botmaker.shared.emulator.Platforms;
 import com.botmaker.shared.emulator.config.AccountRecord;
 import com.botmaker.shared.emulator.config.AndroidState;
+import com.botmaker.shared.emulator.config.ConfigDiff;
 import com.botmaker.shared.emulator.config.ConfigField;
 import com.botmaker.shared.emulator.config.ConfigValue;
 import com.botmaker.shared.emulator.config.EmulatorConfig;
@@ -18,6 +19,7 @@ import com.botmaker.shared.emulator.config.GameRecord;
 import com.botmaker.shared.emulator.config.InstanceFacts;
 import com.botmaker.shared.emulator.config.InstanceKey;
 import com.botmaker.shared.emulator.config.Layer;
+import com.botmaker.shared.emulator.config.Wanted;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
@@ -107,6 +109,21 @@ class ConfigurationSaidTest {
         assertTrue(said.contains("• Sword x Staff (com.zjcs.android.us), its emulator's — not installed"), said);
         assertTrue(said.contains("Tags: farm."), said);
         assertTrue(said.contains("Used by the bots: SwordXStaff."), said);
+    }
+
+    @Test
+    void aSettingItsProductDidNotNameIsSaidAsApplysToWrite() {
+        InstanceKey key = InstanceKey.of(TEST);
+        Wanted wanted = EmulatorConfig.EMPTY.withEmulator(PlatformId.LDPLAYER,
+                Layer.EMPTY.with(ConfigField.SCREEN, TALL).with(ConfigField.FPS, new ConfigValue.Count(60))).wanted(key);
+        InstanceFacts facts = new InstanceFacts(key, Map.of(ConfigField.SCREEN, TALL), Instant.EPOCH,
+                Optional.empty(), false);
+
+        String said = ConfigurationSaid.said(new EmulatorsModel.InstanceRow(TEST, key, false, wanted, facts,
+                ConfigDiff.of(wanted, facts), List.of()));
+
+        assertTrue(said.contains("It is as configured, as far as it was read. Apply, in the Emulators window, would "
+                + "write what was not: FPS."), said);
     }
 
     @Test

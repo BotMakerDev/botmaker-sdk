@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * {@code setup}'s {@code configuration}: what one emulator instance should be against what it has, each wanted value
@@ -102,7 +103,12 @@ final class ConfigurationSaid {
         }
         if (row.facts() == null) return "What it has now could not be read.";
         if (nothing) return "Its configuration sets nothing.";
-        if (!row.differs()) return "It is as configured, as far as it was read.";
+        if (!row.differs()) {
+            String unread = row.diff().fields().stream().filter(ConfigDiff.FieldState::toApply)
+                    .map(state -> state.field().displayName()).collect(Collectors.joining(", "));
+            return "It is as configured, as far as it was read." + (unread.isEmpty() ? ""
+                    : " Apply, in the Emulators window, would write what was not: " + unread + ".");
+        }
         return row.applicable() ? "It differs: Apply, in the Emulators window, would change " + row.changes() + "."
                 : "It differs, in what the user sets by hand on this emulator.";
     }

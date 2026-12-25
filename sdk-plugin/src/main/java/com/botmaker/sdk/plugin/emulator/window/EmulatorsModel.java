@@ -199,7 +199,7 @@ public final class EmulatorsModel {
         /** How many things Apply would change. */
         public int changes() {
             if (diff == null) return 0;
-            return (int) diff.fields().stream().filter(f -> f.status() == ConfigDiff.Status.CHANGE).count()
+            return (int) diff.fields().stream().filter(ConfigDiff.FieldState::toApply).count()
                     + diff.accounts().size() + diff.missingGames().size();
         }
 

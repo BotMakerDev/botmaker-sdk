@@ -430,7 +430,7 @@ final class ConfigView {
             if (wasUndone) Styles.on(line, StyleClasses.MUTED_TEXT);
             panel.getChildren().add(line);
         }
-        if (row != null && entries.stream().anyMatch(entry -> !undone.contains(entry.id()))) {
+        if (row != null && entries.stream().anyMatch(entry -> entry.undoable() && !undone.contains(entry.id()))) {
             Button undo = small("Undo the last apply");
             undo.setOnAction(e -> window.undo(row));
             panel.getChildren().add(undo);

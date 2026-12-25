@@ -19,6 +19,12 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **Apply in the Emulators window writes every setting you configured.** FPS, CPU cores or root on a new LDPlayer
+  instance was skipped, and the window said there was nothing to apply, because LDPlayer names them only once they are
+  set. They now count as changes, shown as "not read → 60". *Popups and Gemini off* is applied too, once the instance
+  has been read while running, and *Undo* turns the popups and Google's apps back on. The assistant names the settings
+  that were not read and that Apply would write. *Undo the last apply* goes past one whose old values were never read,
+  which it could not take back and which hid the ones before it.
 - **A bot leaves your phone's apps and permissions as they are.** Starting a game or a run on a real phone turned off
   Gmail, Maps, Photos and other Google apps, the assistant and autofill, and gave the game every permission it asks for,
   for good. It no longer does. A permission is given only when the game asks for it: a run still presses *Allow* then. What
