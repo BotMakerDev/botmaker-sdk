@@ -17,6 +17,12 @@ bullets per version, and it is read by two things besides you:
 Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from this file predate it; see
 `ROADMAP.md` for those.
 
+## [Unreleased]
+
+- **A game is named by its Android package name everywhere.** The Emulators window's game dialog adds a game only once its
+  package name is one. In an imported configuration, a game whose name is not one is left out and counted as not
+  understood, and the others are read; on this PC, such a game is kept as stored but not used.
+
 ## [1.15.2] — 2026-12-23
 
 - **A run no longer trusts a video stream that stalled.** On an emulator a run reads its screen from a video stream. When

@@ -3,6 +3,7 @@
 
 package com.botmaker.sdk.plugin.emulator.host;
 
+import com.botmaker.shared.emulator.PackageName;
 import com.botmaker.shared.emulator.PlatformId;
 import com.botmaker.shared.emulator.config.AccountRecord;
 import com.botmaker.shared.emulator.config.ConfigField;
@@ -169,9 +170,9 @@ public final class ConfigFile {
         }
         List<GameRecord> games = new ArrayList<>();
         for (JsonNode one : json.path("games")) {
-            String packageName = one.path("package").asText("").strip();
-            if (packageName.isEmpty()) unread[0]++;
-            else games.add(new GameRecord(packageName, one.path("label").asText("")));
+            PackageName.of(one.path("package").asText("")).ifPresentOrElse(
+                    named -> games.add(new GameRecord(named.value(), one.path("label").asText(""))),
+                    () -> unread[0]++);
         }
         Set<String> removedGames = new LinkedHashSet<>();
         for (JsonNode one : json.path("removedGames")) removedGames.add(one.asText());

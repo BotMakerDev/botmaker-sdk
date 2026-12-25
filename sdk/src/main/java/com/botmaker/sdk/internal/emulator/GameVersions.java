@@ -10,6 +10,7 @@ import com.botmaker.sdk.internal.screens.ScreenValues;
 import com.botmaker.sdk.internal.trace.Say;
 import com.botmaker.shared.emulator.AdbDevice;
 import com.botmaker.shared.emulator.ApkSigner;
+import com.botmaker.shared.emulator.PackageName;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -215,7 +216,7 @@ public final class GameVersions {
     public static Optional<GameVersion> installed(AdbDevice device, String packageName) {
         long code = device.installedVersion(packageName);
         if (code < 0) return Optional.empty();
-        String name = versionName(device.shell("dumpsys package " + packageName.replaceAll("[^A-Za-z0-9._]", "")));
+        String name = versionName(device.shell("dumpsys package " + PackageName.checked(packageName)));
         return Optional.of(GameVersion.of(packageName, code, name));
     }
 

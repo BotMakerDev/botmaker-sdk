@@ -90,6 +90,17 @@ class ConfigFileTest {
     }
 
     @Test
+    void aGameWhoseNameIsNoPackageIsLeftOutAndTheOthersAreRead() throws IOException {
+        ObjectNode root = ConfigFile.json(CONFIG);
+        ((ObjectNode) root.path("emulators").path("ldplayer")).withArray("games").insertObject(0)
+                .put("package", "com.a;reboot").put("label", "Another");
+        ConfigFile.Read read = ConfigFile.read(root);
+
+        assertEquals(1, read.unread());
+        assertEquals(Map.of(PlatformId.LDPLAYER, CONFIG.emulator(PlatformId.LDPLAYER)), read.emulators());
+    }
+
+    @Test
     void aFileOfAnotherShapeIsRefused() {
         assertThrows(IOException.class, () -> ConfigFile.read(new ObjectMapper().createObjectNode().put("format", 9)));
     }

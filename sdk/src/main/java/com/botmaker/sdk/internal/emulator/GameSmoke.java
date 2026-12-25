@@ -5,6 +5,7 @@ package com.botmaker.sdk.internal.emulator;
 
 import com.botmaker.sdk.api.console.Debug;
 import com.botmaker.shared.emulator.AdbDevice;
+import com.botmaker.shared.emulator.PackageName;
 import com.botmaker.shared.emulator.SystemDialog;
 import com.botmaker.shared.emulator.SystemDialog.Shown;
 
@@ -108,7 +109,7 @@ public final class GameSmoke {
     static String report(AdbDevice device, String pkg) {
         Optional<String> updated;
         try {
-            updated = updatedOn(device.aside("dumpsys package " + pkg.replaceAll("[^A-Za-z0-9._]", "")));
+            updated = PackageName.of(pkg).flatMap(named -> updatedOn(device.aside("dumpsys package " + named)));
         } catch (RuntimeException unread) {
             updated = Optional.empty();
         }

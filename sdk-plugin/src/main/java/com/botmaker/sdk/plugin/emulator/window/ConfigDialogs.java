@@ -5,6 +5,7 @@ package com.botmaker.sdk.plugin.emulator.window;
 
 import com.botmaker.plugin.api.StyleClasses;
 import com.botmaker.plugin.toolkit.Styles;
+import com.botmaker.shared.emulator.PackageName;
 import com.botmaker.shared.emulator.config.AccountRecord;
 import com.botmaker.shared.emulator.config.ConfigField;
 import com.botmaker.shared.emulator.config.ConfigValue;
@@ -239,11 +240,11 @@ final class ConfigDialogs {
         dialog.getDialogPane().setContent(form(new Label("Package"), packageName, new Label("Name"), label));
         Node ok = dialog.getDialogPane().lookupButton(save);
         ok.setDisable(true);
-        packageName.textProperty().addListener((o, was, now) -> ok.setDisable(now.isBlank()));
+        packageName.textProperty().addListener((o, was, now) -> ok.setDisable(PackageName.of(now).isEmpty()));
         Platform.runLater(packageName::requestFocus);
         Optional<ButtonType> pressed = dialog.showAndWait();
-        if (pressed.isEmpty() || pressed.get() != save || packageName.getText().isBlank()) return Optional.empty();
-        return Optional.of(new GameRecord(packageName.getText(), label.getText()));
+        if (pressed.isEmpty() || pressed.get() != save) return Optional.empty();
+        return PackageName.of(packageName.getText()).map(named -> new GameRecord(named.value(), label.getText()));
     }
 
     static Dialog<ButtonType> dialog(EmulatorsWindow window, String title, String header) {

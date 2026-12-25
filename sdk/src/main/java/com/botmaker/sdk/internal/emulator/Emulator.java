@@ -293,7 +293,7 @@ public final class Emulator implements CaptureSource {
             return;
         }
         Debug.log("stopApp " + packageName);
-        device.shell("am force-stop " + packageName.trim());
+        device.stopApp(packageName);
     }
 
     // --- App / lifecycle queries ---

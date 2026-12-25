@@ -103,10 +103,11 @@ class HostConfigTest {
         HostAccounts.Account newerKind = new HostAccounts.Account("ldplayer", "apple", "me@example.com", "", false,
                 false);
         HostGames.Game newerGame = new HostGames.Game("nox/Nox-1", "com.example", "Example", false);
+        HostGames.Game noPackage = new HostGames.Game("ldplayer", "com.a;reboot", "Another", false);
         HostLabels.Label newerTag = new HostLabels.Label("nox/Nox-1", "farm");
         HostLabels.Label usedBy = new HostLabels.Label("ldplayer/LDPlayer-1", "SwordXStaff");
         HostConfig.Rows before = new HostConfig.Rows(HostSettings.of(newerField, newerProduct),
-                HostGames.none(), HostSettings.of(badValue), HostGames.of(newerGame), HostLabels.of(newerTag),
+                HostGames.of(noPackage), HostSettings.of(badValue), HostGames.of(newerGame), HostLabels.of(newerTag),
                 HostLabels.of(usedBy), HostAccounts.of(newerKind));
         assertEquals(EmulatorConfig.EMPTY, HostConfig.config(before));
 
@@ -116,6 +117,7 @@ class HostConfigTest {
         assertTrue(next.instanceSettings().list().contains(badValue));
         assertTrue(next.accounts().list().contains(newerKind));
         assertTrue(next.instanceGames().list().contains(newerGame));
+        assertTrue(next.emulatorGames().list().contains(noPackage));
         assertTrue(next.tags().list().contains(newerTag));
         assertEquals(before.usedBy(), next.usedBy(), "a configuration change leaves the bots seen alone");
     }

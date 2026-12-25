@@ -15,6 +15,7 @@ import com.botmaker.sdk.internal.emulator.HostReferencePc;
 import com.botmaker.sdk.plugin.run.ChannelHost;
 import com.botmaker.sdk.plugin.values.SdkRunValues;
 import com.botmaker.shared.emulator.GoogleAccount;
+import com.botmaker.shared.emulator.PackageName;
 import com.botmaker.shared.emulator.PlatformId;
 import com.botmaker.shared.emulator.config.AccountRecord;
 import com.botmaker.shared.emulator.config.ConfigField;
@@ -643,7 +644,7 @@ public final class HostConfig {
     }
 
     private static boolean understood(HostGames.Game row) {
-        return owner(row.of()) != null && !row.packageName().isBlank();
+        return owner(row.of()) != null && PackageName.of(row.packageName()).isPresent();
     }
 
     private static boolean understood(HostAccounts.Account row) {
