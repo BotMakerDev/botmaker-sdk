@@ -5,6 +5,7 @@ package com.botmaker.sdk.plugin.map;
 
 import com.botmaker.plugin.api.StudioServices;
 import com.botmaker.plugin.toolkit.Async;
+import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
 import com.botmaker.sdk.internal.trace.MissFrames;
 import com.botmaker.sdk.internal.vision.FrameChange;
@@ -89,8 +90,10 @@ final class LiveBoard {
     private UiTree frozenTree;
     /** The frame {@link #frozenTree} was read with: its elements' shots are cut off it, the frame shown or not. */
     private BufferedImage frozenTreeFrame;
-    /** The screen the frozen frame shows, by its markers. */
+    /** The screen the frozen frame shows, by its markers, or as the user said it is; null for none of the map. */
     private String frozenOn;
+    /** The screen picked in the window, whose tab the board is in; null for none. */
+    private String pickedScreen;
     /** Whether {@link #frozenOn} was read off the frozen frame itself yet: until then nothing is offered on it. */
     private boolean frozenRead;
     /** Whether the game still shows the frozen frame, frozen off it just now: a cut on it is then watched still. */
@@ -193,13 +196,42 @@ final class LiveBoard {
         return frozenStack;
     }
 
+    /**
+     * {@code constant} is the screen picked now (null: none), its tab in front. A frame of another screen is put away,
+     * so a screen's tab never shows another's picture; one holding cuts or ticked rows stays until they are saved.
+     */
+    void picked(String constant) {
+        if (Objects.equals(constant, pickedScreen)) return;
+        pickedScreen = constant;
+        if (frozen == null || constant == null) return;
+        if (!frozenRead || constant.equals(frozenOn) || frozenOn == null && owesMarker(constant) || holdsWork()) {
+            showLine();
+            return;
+        }
+        if (cutter.isOn()) endCut();
+        unfreeze();
+    }
+
+    /** Whether the frame holds what the user made on it and has not saved: cuts, a shape begun, a watch, ticked rows. */
+    private boolean holdsWork() {
+        return !cutter.cuts().isEmpty() || cutter.corners() > 0 || watching != null || elementList.hasUnsaved();
+    }
+
+    /** Whether {@code constant} is a screen of the map that nothing tells yet, so no frame can be read as it. */
+    private boolean owesMarker(String constant) {
+        MapScreen screen = constant == null ? null : graph.get().screens().get(constant);
+        return screen != null && !screen.hasMarker();
+    }
+
     /** What the line under the bar says: the frozen frame's screen and what may be done with it. */
     private void showLine() {
         ScreenGraph map = graph.get();
         List<Node> said = new ArrayList<>();
         if (frozen != null) {
-            String shows = !frozenRead ? "reading which screen it is…" : frozenOn == null ? "no screen of the map"
-                    : map.shown(frozenOn);
+            // The picked screen owing its marker is told by nothing yet: the frame is likely it, and no other screen.
+            boolean likely = frozenRead && frozenOn == null && owesMarker(pickedScreen);
+            String shows = !frozenRead ? "reading which screen it is…" : frozenOn != null ? map.shown(frozenOn)
+                    : likely ? "a screen with no marker yet" : "no screen of the map";
             said.add(new Label("❄ Frozen, " + frozen.getWidth() + "×" + frozen.getHeight() + ": " + shows));
             if (cutter.isOn()) {
                 said.addAll(cutTools());
@@ -208,10 +240,13 @@ final class LiveBoard {
             }
             // A frame of no screen is named first: its cuts then go to the screen just made.
             if (frozenRead && frozenOn == null) {
-                Button first = button("New screen…", MapGuide.NEW_FROM_FROZEN, this::newScreen);
+                String owing = pickedScreen;
+                Button first = likely ? button("This is " + map.shown(owing) + ": cut its marker", MapGuide.CUT_MARKER,
+                        () -> cut(owing, true)) : button("New screen…", MapGuide.NEW_FROM_FROZEN, this::newScreen);
                 first.getStyleClass().add("screen-panel-primary");
                 said.add(first);
-                said.add(hint("name it first, then cut its marker"));
+                if (likely) said.add(button("Another, new screen…", MapGuide.NEW_FROM_FROZEN, this::newScreen));
+                else said.add(hint("name it first, then cut its marker"));
             }
             said.add(button("✂ Cut", MapGuide.CUT_FROZEN, () -> beginCut(frozenOn, CutForm.Kind.BUTTON)));
             if (frozenRead && frozenOn != null) {
@@ -302,12 +337,15 @@ final class LiveBoard {
                 moved = true;
             }
         }
-        frozenOn = read.shows();
+        // A screen the user said it is meanwhile, one no marker tells yet, stands.
+        if (read.shows() != null) frozenOn = read.shows();
         frozenRead = true;
         frozenTree = settled.tree();
         frozenTreeFrame = settled.image();
         if (frozenTree == null) {
-            elementList.none(read.treeless() ? ElementRows.NO_TREE : ElementRows.UNREAD);
+            // A game window gives no tree, ever: no list beside the board, which has its whole width.
+            if (read.treeless()) board.side(null);
+            else elementList.none(ElementRows.UNREAD);
             elementLayer.clear();
         } else {
             elementList.show(read.rows(), read.shows(), moved);
@@ -316,6 +354,8 @@ final class LiveBoard {
         }
         lit.accept(read.shows());
         showLine();
+        // The tab in front is the screen the frame shows: what is cut on it goes there.
+        if (read.shows() != null && !cutter.isOn() && !read.shows().equals(pickedScreen)) select.accept(read.shows());
         if (read.failure() != null) done.accept(read.failure());
     }
 
@@ -535,10 +575,25 @@ final class LiveBoard {
     // --- cutting on the frozen frame ---
 
     /**
-     * ✂ from the panel, for {@code screen}: cuts on the frame frozen, else on the screen's shot; {@code marker} when the first cut is its marker.
+     * ✂ from the panel, for {@code screen}: cuts on the frame frozen of it, else on the screen's shot; {@code marker}
+     * when the first cut is its marker. Another screen's frame is put away, unless it holds cuts or ticked rows.
      */
     void cut(String screen, boolean marker) {
         CutForm.Kind first = marker ? CutForm.Kind.MARKER : CutForm.Kind.BUTTON;
+        if (frozen != null && frozenOn != null && !frozenOn.equals(screen)) {
+            if (holdsWork()) {
+                done.accept("What is drawn or ticked on this picture is " + graph.get().shown(frozenOn)
+                        + "'s: ✓ Save it or ✕ Stop cutting first, then cut " + graph.get().shown(screen) + ".");
+                return;
+            }
+            if (cutter.isOn()) endCut();
+            unfreeze();
+        }
+        // The user says which screen it is: nothing else can, its marker not cut yet.
+        if (frozen != null && frozenOn == null && owesMarker(screen)) {
+            frozenOn = screen;
+            lit.accept(screen);
+        }
         if (frozen == null) {
             Optional<BufferedImage> shot = shot(screen);
             if (shot.isEmpty()) {
@@ -643,6 +698,9 @@ final class LiveBoard {
         } else if (!cutter.cuts().isEmpty()) {
             tools.add(hint(cutter.shape() == CutShape.POLYGON ? "click a cut's number to pick it"
                     : "click a cut to pick it"));
+        } else if (cutter.shape() != CutShape.POLYGON) {
+            tools.add(hint(cutFirst == CutForm.Kind.MARKER ? "drag a box round something only this screen shows, its "
+                    + "title for one" : "drag a box round each button, then ✓ Save"));
         }
         int drawn = cutter.cuts().size();
         Button watch = button(watching != null ? watching : "◉ Watch", MapGuide.CUT_WATCH, this::watchCut);

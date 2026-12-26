@@ -118,10 +118,9 @@ class ElementRowsTest {
         assertEquals(1, rows.stream().filter(r -> r.said().equals("Toggle")).count(), "the loose switch");
     }
 
-    /** With no tree, or nothing in it, the list sends to ✂ Cut. */
+    /** With nothing in the tree, the list sends to ✂ Cut. */
     @Test
-    void noTreeSaysCutInstead() {
-        assertTrue(ElementRows.NO_TREE.contains("✂ Cut"));
+    void anEmptyTreeSaysCutInstead() {
         assertEquals(ElementRows.NOTHING, ElementRows.found("Settings", List.of()));
         assertTrue(ElementRows.NOTHING.contains("✂ Cut"));
     }

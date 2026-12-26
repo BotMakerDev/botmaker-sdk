@@ -26,9 +26,6 @@ import java.util.Optional;
  */
 public final class ElementRows {
 
-    /** What the list says when the target gives no tree. */
-    public static final String NO_TREE = "No tree here: this target shows no app's inputs (a game, a window). "
-            + "✂ Cut a picture instead.";
     /** What the list says when the target gives a tree and it could not be read. */
     public static final String UNREAD = "The app's tree could not be read: ❄ Freeze again, or ✂ Cut a picture.";
     /** What the list says when the tree holds nothing to pick. */

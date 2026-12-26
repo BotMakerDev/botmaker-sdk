@@ -8,6 +8,7 @@ import com.botmaker.plugin.api.History;
 import com.botmaker.plugin.api.StudioServices;
 import com.botmaker.plugin.api.Theme;
 import com.botmaker.plugin.api.source.PluginValues;
+import com.botmaker.sdk.api.screens.Setup;
 import com.botmaker.sdk.internal.screens.MapFixtures;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
 import com.botmaker.sdk.plugin.assist.BoardCuts;
@@ -82,17 +83,19 @@ class LiveBoardTest extends ApplicationTest {
 
     private final Game game = new Game();
     private final List<String> said = new ArrayList<>();
+    private final List<String> selected = new ArrayList<>();
     private ScreenBoard board;
     private LiveBoard live;
 
     @Override
     public void start(Stage stage) {
         StudioServices services = services();
-        ScreenGraph graph = ScreenGraph.of(Map.of("HOME", MapFixtures.screen("Home"),
+        ScreenGraph graph = ScreenGraph.of(Map.of(
+                "HOME", MapFixtures.screen(MapFixtures.marks("home_title"), Setup.named("Home")),
                 "SHOP", MapFixtures.screen("Shop")), Map.of());
         board = new ScreenBoard();
         live = new LiveBoard(services, board, new ScreenHands(services, () -> graph, said::add), () -> graph, game,
-                said::add, picked -> {}, lit -> {}, (doing, screen, work) -> true);
+                said::add, selected::add, lit -> {}, (doing, screen, work) -> true);
         stage.setScene(new Scene((Parent) board.node(), 1200, 700));
         stage.show();
     }
@@ -287,6 +290,85 @@ class LiveBoardTest extends ApplicationTest {
         assertFalse(shows("reading which screen"), texts().toString());
     }
 
+    // --- a frame is of one screen ---
+
+    @Test
+    void theFramesScreenIsPicked() {
+        freeze();
+        assertEquals(List.of("HOME"), selected);
+    }
+
+    @Test
+    void anotherScreenPickedPutsTheFrameAway() {
+        freeze();
+        interact(() -> live.picked("SHOP"));
+        assertFalse(shows("❄ Frozen"), texts().toString());
+    }
+
+    @Test
+    void cuttingWithNothingDrawnEndsWhenAnotherScreenIsPicked() {
+        freeze();
+        press("✂ Cut");
+        interact(() -> live.picked("SHOP"));
+        assertFalse(shows("✕ Stop cutting"), texts().toString());
+        assertFalse(shows("❄ Frozen"), texts().toString());
+    }
+
+    @Test
+    void theCutsDrawnStayWhenAnotherScreenIsPicked() {
+        freeze();
+        cutABox();
+        interact(() -> live.picked("SHOP"));
+        theCutIsKept();
+        interact(() -> live.cut("SHOP", true));
+        assertTrue(said.getLast().contains("Home"), said.toString());
+        theCutIsKept();
+    }
+
+    @Test
+    void aScreenIsNotCutOnAnotherOnesFrame() {
+        freeze();
+        interact(() -> live.cut("SHOP", true));
+        assertTrue(shows("60×20: Shop"), texts().toString());
+        assertTrue(shows("✕ Stop cutting"), texts().toString());
+    }
+
+    @Test
+    void theFrameOfAScreenOwingItsMarkerCutsThatMarker() {
+        game.screen = Optional::empty;
+        interact(() -> live.picked("SHOP"));
+        press("❄ Freeze");
+        until(() -> shows("This is Shop: cut its marker"));
+        assertFalse(shows("no screen of the map"), texts().toString());
+        press("This is Shop: cut its marker");
+        assertTrue(shows("40×30: Shop"), texts().toString());
+        assertTrue(shows("✕ Stop cutting"), texts().toString());
+    }
+
+    @Test
+    void aFrameOfNoScreenOffersANewOne() {
+        game.screen = Optional::empty;
+        interact(() -> live.picked("HOME"));
+        press("❄ Freeze");
+        until(() -> shows("New screen…"));
+        assertFalse(shows("cut its marker, a"), texts().toString());
+    }
+
+    @Test
+    void cuttingSaysWhatToDrag() {
+        freeze();
+        press("✂ Cut");
+        assertTrue(shows("drag a box"), texts().toString());
+        assertFalse(visible("Click a box: go where it leads"), "the shot's hint is not the frame's");
+    }
+
+    @Test
+    void aGameWithNoTreeKeepsTheBoardWhole() {
+        game.readsTree = false;
+        freeze();
+        assertFalse(shows("No tree here"), texts().toString());
+    }
+
     // --- the person ---
 
     private void freeze() {
@@ -338,6 +420,12 @@ class LiveBoardTest extends ApplicationTest {
                 .filter(text -> text != null && !text.isEmpty()).toList());
     }
 
+    /** Whether a label holding {@code part} is on the window and not hidden. */
+    private boolean visible(String part) {
+        return find(Labeled.class, label -> label.isVisible() && label.getText() != null
+                && label.getText().contains(part)).isPresent();
+    }
+
     private <T extends Node> Optional<T> find(Class<T> type, Predicate<T> which) {
         return onFx(() -> nodes().filter(type::isInstance).map(type::cast).filter(which).findFirst());
     }
@@ -374,6 +462,7 @@ class LiveBoardTest extends ApplicationTest {
         private volatile Supplier<Optional<UiTree>> tree = Optional::empty;
         private volatile Supplier<Optional<String>> screen = () -> Optional.of("HOME");
         private volatile Supplier<BoardCuts.Watch> watch = () -> new BoardCuts.Watch(null, "Not watched.");
+        private volatile boolean readsTree = true;
         private volatile Optional<BufferedImage> shot = Optional.of(image(60, 20));
 
         @Override
@@ -388,7 +477,7 @@ class LiveBoardTest extends ApplicationTest {
 
         @Override
         public boolean readsTree(PanelContext context) {
-            return true;
+            return readsTree;
         }
 
         @Override

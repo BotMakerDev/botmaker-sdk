@@ -866,6 +866,10 @@ map tool against the hand path that covers it, and fails on one with none.
   names the screen the frame shows (`which_screen`'s matcher); retake a screen's shot, or a new screen under the one
   it shows. A frame of no screen of the map offers New screen… first (its parent, or "none: the game
   opens on it", a start screen); once written, the frame is that screen's and cutting starts on its marker.
+  **A frame is of one screen**: the read picks the screen it shows (`frozenOn`), and another screen picked
+  (`LiveBoard.picked`) puts the frame away, unless it holds cuts, ticked rows or a watch; ✂ on another screen is then
+  refused, naming whose cuts they are. A frame of no screen, with a screen picked that owes its marker, offers that
+  marker's cut first. A target with no tree (`Frozen.treeless`) shows no list beside the board.
   Missed frames (`missed_frames`, from the bar's ⋯) open frozen, refused while cutting as ❄ Again is. A
   read of the game that fails is said and leaves the board free (`Async.load`); what the board reads goes through
   `BoardReads`, which a test replaces. ▶ Launch starts the game when it is not up.

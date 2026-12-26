@@ -50,6 +50,9 @@ final class ScreenBoard {
     private final StackPane holder = new StackPane();
     private final ScrollPane scroller = new ScrollPane(holder);
     private final Label title = new Label();
+    /** What the mouse does on the shot; a frame or the game in its place says its own on the line. */
+    private final Label hint = new Label("Click a box: go where it leads · right-click: pick it · the wheel scrolls, "
+            + "Ctrl+wheel zooms · a drag moves it");
     private final HBox bar;
     private final HBox line = new HBox(8);
     /** The shot's legend, on the bar so it never zooms nor scrolls away; empty for no screen. */
@@ -110,10 +113,9 @@ final class ScreenBoard {
             zoom = 1;
             draw(true);
         });
-        Label hint = new Label("Click a box: go where it leads · right-click: pick it · the wheel scrolls, "
-                + "Ctrl+wheel zooms · a drag moves it");
         hint.getStyleClass().add("screen-panel-path");
         hint.setMinWidth(0);
+        hint.managedProperty().bind(hint.visibleProperty());
         bar = new HBox(10, title, hint, fit);
         bar.setAlignment(Pos.CENTER_LEFT);
         line.setAlignment(Pos.CENTER_LEFT);
@@ -194,6 +196,7 @@ final class ScreenBoard {
     void cover(DoubleFunction<Node> drawn, boolean live) {
         if (drawn != cover || live != this.live) zoom = 1;
         cover = drawn;
+        hint.setVisible(drawn == null);
         this.live = live;
         scroller.setPannable(!live && !held);
         draw(false);

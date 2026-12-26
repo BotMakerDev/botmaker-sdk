@@ -271,7 +271,8 @@ final class MapGuide {
                     new Entry("❄ Freeze", null, FREEZE + ". The line under the bar names the screen it shows, by its "
                             + "markers, which the graph lights; ❄ Again grabs a new one. Retake its shot — " + RETAKE_FROZEN + " — or New "
                             + "screen: " + NEW_FROM_FROZEN + ". A frame of no screen of the map offers New screen "
-                            + "first: name it, then cut."),
+                            + "first: name it, then cut; with a screen picked that owes its marker, that marker's "
+                            + "cut. Another screen picked puts the frame away, unless it holds cuts."),
                     new Entry("✂ Cut", null, CUT_FROZEN + ". ▢ ⬭ ✎ pick the shape (✎: click its corners, then "
                             + "its first corner again or ✓ Close shape); ▨ Skip a part: " + CUT_IGNORE + "; a click "
                             + "on a cut (its number, for a free shape) picks it: a drag moves it, its corners resize "

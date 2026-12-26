@@ -275,6 +275,7 @@ final class ScreenPanel {
         }
         if (now != null && selected != null && !now.equals(selected)) before = selected;
         this.selected = now;
+        live.picked(now);
         written = now == null ? null : written(graph, now, canvas.shotTime(now));
         stated++;
         draw();
