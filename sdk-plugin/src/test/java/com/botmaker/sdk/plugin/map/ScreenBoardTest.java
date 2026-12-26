@@ -75,6 +75,21 @@ class ScreenBoardTest extends ApplicationTest {
         assertFalse(label("Click a box").isVisible());
     }
 
+    /** The next click would land beside its button. */
+    @Test
+    void theGamePlayedKeepsItsSizeWhateverIsSaid() {
+        interact(() -> board.cover(this::shot, true));
+        WaitForAsyncUtils.waitForFxEvents();
+        double alone = drawn.getPrefHeight();
+        interact(() -> {
+            board.say("Shop is noted: it opens Market.");
+            board.legend(new Label("Markers"));
+        });
+        WaitForAsyncUtils.waitForFxEvents();
+        assertEquals(alone, drawn.getPrefHeight(), 0.5);
+        assertTrue(label("Shop is noted").isVisible());
+    }
+
     /** A game's shot, wider than tall. */
     private Region shot(double width) {
         drawn = new Region();

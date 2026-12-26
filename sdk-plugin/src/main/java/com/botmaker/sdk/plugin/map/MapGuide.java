@@ -155,7 +155,20 @@ final class MapGuide {
 
     // --- the board, live ---
     static final String FREEZE = "Grab the game's frame now, lossless, to take a screen's shot or make a new screen "
-            + "of it; 🔭 Explore shows the game live";
+            + "of it; ▶ Play shows the game live";
+    static final String PLAY = "Play the game here: each click on its picture goes to the game, and the screens and "
+            + "buttons it opens are put on the map as you go";
+    static final String PLAY_STOP = "Stops playing; what was kept stays on the map";
+    static final String PLAY_UNDO = "Takes back the last thing kept, and asks it again";
+    static final String PLAY_MARK = "The next click only marks a button as never pressed, such as one that spends gems: "
+            + "nothing is sent to the game";
+    static final String PLAY_KEEP = "Puts this on the map; pressing the next button does too";
+    static final String PLAY_BOX = "Draw the button's box yourself, on the picture taken before the press";
+    static final String PLAY_NOT = "An animation, or a small change in place: nothing is put on the map";
+    static final String PLAY_LEAVE = "Puts nothing on the map";
+    static final String PLAY_NEW = "It gets its own name on the map";
+    static final String PLAY_SAME = "Something moved in it: nothing is put on the map";
+    static final String PLAY_MOUSE = "Presses use your own pointer until you stop playing";
     static final String MISSED = "A frame the latest run saved when a wait timed out, opened frozen";
     static final String RETAKE_FROZEN = "This frame as the screen's shot, while its markers show on it; a frame showing "
             + "one of its looks is that look's shot";
@@ -271,6 +284,9 @@ final class MapGuide {
                     new Entry("Leads to…", null, LEADS_TO + ", as try_input records an input that led to a screen "
                             + "mapped already."),
                     new Entry("Fit", null, "Draws the shot as wide as the tab; the wheel zooms, a drag moves it."),
+                    new Entry("▶ Play", null, PLAY + ". Beside the picture it asks what a new screen is called and "
+                            + "what was pressed, both filled in when the game says them; going on playing keeps them. "
+                            + "Undo: " + PLAY_UNDO + ". Mark without pressing: " + PLAY_MARK + "."),
                     new Entry("❄ Freeze", null, FREEZE + ". The line under the bar names the screen it shows, by its "
                             + "markers, which the graph lights; ❄ Again grabs a new one. Retake its shot — " + RETAKE_FROZEN + " — or New "
                             + "screen: " + NEW_FROM_FROZEN + ". A frame of no screen of the map offers New screen "

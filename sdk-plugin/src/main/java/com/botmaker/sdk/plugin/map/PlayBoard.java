@@ -1,0 +1,1072 @@
+// SPDX-FileCopyrightText: 2026 LiQiyeDev
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+
+package com.botmaker.sdk.plugin.map;
+
+import com.botmaker.sdk.api.geometry.Point;
+import com.botmaker.sdk.api.geometry.Rect;
+import com.botmaker.sdk.api.screens.Input;
+import com.botmaker.sdk.internal.vision.FrameChange;
+import com.botmaker.sdk.internal.vision.FrameChange.Clock;
+import com.botmaker.sdk.internal.vision.FrameChange.Motion;
+import com.botmaker.sdk.internal.screens.MapScreen;
+import com.botmaker.sdk.internal.screens.ScreenGraph;
+import com.botmaker.sdk.plugin.assist.PlayKeeps.Back;
+import com.botmaker.sdk.plugin.assist.PlayKeeps.Ending;
+import com.botmaker.sdk.plugin.assist.PlayKeeps.Keep;
+import com.botmaker.sdk.plugin.assist.PlayKeeps.Kept;
+import com.botmaker.sdk.plugin.assist.PlayKeeps.Led;
+import com.botmaker.sdk.plugin.assist.PlayKeeps.Mapped;
+import com.botmaker.sdk.plugin.assist.PlayKeeps.Nowhere;
+import com.botmaker.sdk.plugin.assist.PlayKeeps.Pressed;
+import com.botmaker.sdk.plugin.assist.PlayKeeps.ToCut;
+import com.botmaker.sdk.plugin.assist.PlayKeeps.ToKnown;
+import com.botmaker.sdk.plugin.assist.PlayKeeps.ToNew;
+import com.botmaker.sdk.plugin.assist.PlayKeeps.Unpressed;
+import com.botmaker.sdk.plugin.assist.ScreenDesk;
+import com.botmaker.sdk.plugin.pictures.TemplateLibrary;
+import com.botmaker.sdk.plugin.map.PlayGame.Place;
+import com.botmaker.sdk.plugin.screen.ScreenCapture;
+import com.botmaker.shared.Diag;
+import javafx.application.Platform;
+import javafx.geometry.Pos;
+import javafx.geometry.Rectangle2D;
+import javafx.scene.Node;
+import javafx.scene.control.Button;
+import javafx.scene.control.Label;
+import javafx.scene.control.ToggleButton;
+import javafx.scene.control.Tooltip;
+import javafx.scene.image.Image;
+import javafx.scene.image.ImageView;
+import javafx.scene.input.MouseButton;
+import javafx.scene.input.MouseEvent;
+import javafx.scene.layout.Pane;
+import javafx.scene.layout.Region;
+import javafx.scene.layout.StackPane;
+import javafx.scene.shape.Rectangle;
+
+import java.awt.image.BufferedImage;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
+
+/**
+ * The game played on the board (2026-12-26): its live picture, each click on it sent to the game, and what the click did
+ * written on the map. A new screen asks two questions, filled in with what was read; the next press is a yes to them.
+ *
+ * <p>One thread reads the game and presses it, a {@link Session}'s; everything else is on the FX thread, the writes too,
+ * so one press kept is one step of the history.
+ */
+final class PlayBoard {
+
+    /** Between two pictures while nothing is pressed. */
+    private static final long LOOK_MS = 50;
+    /** How long the game may show nothing before playing stops. */
+    private static final long GONE_MS = 1_500;
+    /** How long a press is waited for. */
+    private static final int LONGEST_MS = 10_000;
+    /** Between two looks for a screen that changed with no press. */
+    private static final long OWN_CHANGE_MS = 400;
+    /** After so many presses in a row that changed nothing, the user's own mouse is offered. */
+    static final int DEAD_PRESSES = 3;
+    static final String SPENDS = "spends gems or money";
+    static final String DRAW_MARKER = "Draw a box around something only this screen shows, such as its title.";
+    static final String LOST = "This screen is not on your map, and BotMaker did not see which button opened it. Play on "
+            + "to a screen of your map: noting goes on from there.";
+    static final String WAITING = "Waiting for the game…";
+    static final String COVERED = "The game's picture is black. Move this window off your game.";
+
+    /** What a card asks for. */
+    private enum Question {
+        /** A screen the map has not, and the button that opened it. */
+        SCREEN,
+        /** The button only: where it leads is known. */
+        BUTTON,
+        /** Whether a large change over a screen still recognised is a new screen. */
+        SAME_SCREEN,
+        /** The name of a button marked, never pressed. */
+        MARK
+    }
+
+    /** A question open, and its answers so far. */
+    private static final class Asked {
+        private final Question question;
+        private final PressRecord record;
+        private String screen = "";
+        private String button = "";
+        private Rect box;
+        private Rect marker;
+        private String note;
+
+        private Asked(Question question, PressRecord record) {
+            this.question = question;
+            this.record = record;
+        }
+    }
+
+    /** One press kept: its step's label, what it answered, and the screen it made, null for none. */
+    private record Done(String label, Asked asked, String made) {}
+
+    /** What is done with a click of the user on the picture. */
+    private enum Sort {
+        /** Sent to the game, and what it does is noted. */
+        PLAYED,
+        /** Sent to the game only: the press before it has not settled. */
+        CROWDED,
+        /** Not sent: the button there is marked. */
+        MARKED
+    }
+
+    /** A click of the user on the picture, {@code known} the boxes of {@code from}'s buttons then. */
+    private record Press(int x, int y, Sort sort, String from, List<Place> known, boolean mouse) {}
+
+    /** What a press came to, or a change with none; {@code shared} when playing writes nothing of its button. */
+    private record Came(PressRecord record, boolean byPress, boolean shared) {}
+
+    private final ScreenBoard board;
+    private final Supplier<PlayGame> games;
+    private final Consumer<String> done;
+    private final Consumer<String> lit;
+    /** Told when playing starts and stops. */
+    private final Consumer<Boolean> playing;
+
+    private final ImageView view = new ImageView();
+    private final Pane boxes = new Pane();
+    private final StackPane picture = new StackPane(view, boxes);
+    private final ImageView still = new ImageView();
+    private final CutLayer cutter = new CutLayer(still, this::boxDrawn);
+    private final PlayQuestions questions = new PlayQuestions(this::keep, this::allCut);
+    private final Label where = new Label();
+    private final ToggleButton marking = new ToggleButton("Mark without pressing");
+
+    // On the FX thread from here.
+    private Session session;
+    private PlayGame game;
+    private String here;
+    private List<Place> places = List.of();
+    private Asked asked;
+    /** A question put off while an earlier one, taken back, is answered again. */
+    private Asked later;
+    private final Deque<Done> kept = new ArrayDeque<>();
+    /** What takes the box being drawn; null while none is. */
+    private Consumer<Rect> drawing;
+    /** Whether a press is under way, and whether another came before it settled. */
+    private boolean pressing;
+    private boolean crowded;
+    private int dead;
+    /** Whether the game answered a press yet: until then, a press that changes nothing says nothing of its button. */
+    private boolean answers;
+    private boolean mouse;
+    private boolean leaving;
+
+    /**
+     * @param games   the game to play, asked for at each start
+     * @param done    what a write answered, the map read again
+     * @param lit     the screen the game shows, null for none
+     * @param playing told when playing starts and stops
+     */
+    PlayBoard(ScreenBoard board, Supplier<PlayGame> games, Consumer<String> done, Consumer<String> lit,
+              Consumer<Boolean> playing) {
+        this.board = board;
+        this.games = games;
+        this.done = done;
+        this.lit = lit;
+        this.playing = playing;
+        view.setPreserveRatio(true);
+        still.setPreserveRatio(true);
+        boxes.setMouseTransparent(true);
+        picture.setAlignment(Pos.TOP_LEFT);
+        picture.setMaxSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE);
+        picture.addEventHandler(MouseEvent.MOUSE_CLICKED, this::clicked);
+        marking.setTooltip(new Tooltip(MapGuide.PLAY_MARK));
+    }
+
+    boolean isPlaying() {
+        return session != null;
+    }
+
+    /** The screen of the map the game is at or was last; empty when not playing, or with none yet. */
+    Optional<String> on() {
+        if (!isPlaying()) return Optional.empty();
+        return Optional.ofNullable(here != null || asked == null ? here : asked.record.from());
+    }
+
+    // --- starting and stopping ---
+
+    void start() {
+        if (isPlaying()) return;
+        game = games.get();
+        here = null;
+        places = List.of();
+        asked = null;
+        later = null;
+        kept.clear();
+        drawing = null;
+        pressing = false;
+        crowded = false;
+        dead = 0;
+        answers = false;
+        mouse = false;
+        leaving = false;
+        marking.setSelected(false);
+        view.setImage(null);
+        Session started = new Session(game);
+        session = started;
+        playing.accept(true);
+        board.say("", null);
+        board.line(new Label("Looking for the game…"));
+        started.thread.start();
+    }
+
+    /** Stops playing, {@code why} said (null: nothing). A question left open is not kept, and that is said. */
+    void stop(String why) {
+        if (!isPlaying()) return;
+        session.stop();
+        session = null;
+        String left = asked == null && later == null ? null : "The last press was not kept.";
+        asked = null;
+        later = null;
+        drawing = null;
+        board.holdStill(false);
+        board.cover(null, false);
+        board.side(null);
+        board.line();
+        lit.accept(null);
+        playing.accept(false);
+        String said = why == null ? left : left == null ? why : why + " " + left;
+        if (said != null) board.say(said);
+    }
+
+    /** The user's *Stop playing*: an open question that could be kept is pointed at once first. */
+    private void leave() {
+        if (asked != null && !leaving) {
+            leaving = true;
+            asked.note = "This is not kept yet. Keep it, or press Stop playing again to leave it.";
+            remember();
+            ask();
+            return;
+        }
+        stop(null);
+    }
+
+    // --- the picture ---
+
+    private Node draw(double width) {
+        if (drawing != null) {
+            still.setFitWidth(width);
+            cutter.redraw();
+            return cutter.node();
+        }
+        view.setFitWidth(width);
+        drawBoxes();
+        return picture;
+    }
+
+    private double scale() {
+        Image image = view.getImage();
+        return image == null ? 0 : view.getFitWidth() / image.getWidth();
+    }
+
+    private void drawBoxes() {
+        double scale = scale();
+        boxes.getChildren().setAll(places.stream().map(place -> {
+            Rect at = place.box();
+            Rectangle box = new Rectangle(at.x() * scale, at.y() * scale, at.width() * scale, at.height() * scale);
+            box.getStyleClass().addAll("screen-shot-box", "screen-shot-box-tried");
+            return box;
+        }).toList());
+    }
+
+    private void show(BufferedImage frame) {
+        Image was = view.getImage();
+        view.setImage(ScreenCapture.toFxImage(frame));
+        if (was == null || was.getWidth() != frame.getWidth() || was.getHeight() != frame.getHeight()) cover();
+    }
+
+    private void cover() {
+        board.holdStill(drawing != null);
+        board.cover(this::draw, drawing == null);
+    }
+
+    private void line() {
+        if (drawing != null) return;
+        where.setText("● Live: " + (here == null ? asked != null && asked.question == Question.SCREEN
+                ? "a new screen" : "not on your map" : game.map().shown(here)));
+        Button undo = button("Undo", MapGuide.PLAY_UNDO, this::undo);
+        undo.setDisable(kept.isEmpty());
+        board.line(where, marking, undo, button("Stop playing", MapGuide.PLAY_STOP, this::leave));
+    }
+
+    /** The game shows {@code constant} now (null: no screen of the map). */
+    private void at(String constant) {
+        ScreenGraph map = game.map();
+        here = constant != null && map.screens().containsKey(constant) ? constant : null;
+        places = here == null ? List.of() : game.places(map, here);
+        lit.accept(here);
+        drawBoxes();
+        questions.found(map.screens().keySet().stream().map(map::shown).toList(),
+                here == null ? null : map.shown(here));
+        session.follow(here, asked == null, map.start().isEmpty());
+        line();
+    }
+
+    // --- pressing ---
+
+    private void clicked(MouseEvent e) {
+        double scale = scale();
+        if (e.getButton() != MouseButton.PRIMARY || !e.isStillSincePress() || scale <= 0) return;
+        press((int) (e.getX() / scale), (int) (e.getY() / scale));
+    }
+
+    /** The user clicked the game's picture at a point of it: a yes to an open question, then a press of the game. */
+    void press(int x, int y) {
+        if (!isPlaying() || drawing != null) return;
+        if (game.botRuns()) {
+            stop("The bot is running: two hands on one game would write a wrong map.");
+            return;
+        }
+        if (pressing) {
+            if (marking.isSelected()) {
+                board.say("Wait until the screen settles, then click the button to mark.");
+                return;
+            }
+            crowded = true;
+            session.presses.add(new Press(x, y, Sort.CROWDED, here, places, mouse));
+            return;
+        }
+        if (asked != null && !keepAsked(true)) return;
+        Sort sort = marking.isSelected() ? Sort.MARKED : Sort.PLAYED;
+        marking.setSelected(false);
+        if (sort == Sort.MARKED && here == null) {
+            board.say("Only a button of a screen on your map can be marked.");
+            return;
+        }
+        board.say(sort == Sort.PLAYED ? WAITING : null);
+        pressing = true;
+        session.presses.add(new Press(x, y, sort, here, places, mouse));
+    }
+
+    /** The press under way is over; whether another came before it was. */
+    private boolean pressed() {
+        boolean others = crowded;
+        pressing = false;
+        crowded = false;
+        board.say(null);
+        return others;
+    }
+
+    /** What a press came to. */
+    private void came(Came came) {
+        PressRecord record = came.record();
+        ScreenGraph map = game.map();
+        if (came.byPress() && record.changed() >= FrameChange.ANSWER_SHARE) {
+            answers = true;
+            dead = 0;
+        }
+        if (came.byPress() && pressed()) {
+            idleAt(record.shows(), "You pressed again before the screen settled. Both presses went to the game, and "
+                    + "neither is noted: BotMaker cannot tell which opened what.");
+            return;
+        }
+        if (came.shared()) {
+            idleAt(record.shows(), record.shows() == null ? LOST : null);
+            return;
+        }
+        // The map's first screen is asked; any other needs the screen it was reached from.
+        if (record.from() == null) {
+            if (record.shows() != null || map.start().isPresent()) {
+                idleAt(record.shows(), record.shows() == null ? LOST : null);
+            } else askScreen(record, map);
+            return;
+        }
+        switch (record.meaning(map)) {
+            case NEW_SCREEN -> askScreen(record, map);
+            case UNCLEAR -> {
+                asked = new Asked(Question.SAME_SCREEN, record);
+                fillButton(asked);
+                at(record.from());
+                ask();
+            }
+            case ON_THE_MAP -> idleAt(record.shows() == null ? record.from() : record.shows(), null);
+            case NOTHING -> nothing(record, map);
+            case KNOWN_SCREEN, WAY_BACK -> {
+                if (record.pressed() == null) {
+                    idleAt(record.shows(), "The game went to " + map.shown(record.shows())
+                            + " with no press here: nothing is noted.");
+                } else noteButton(record);
+            }
+        }
+    }
+
+    private void nothing(PressRecord record, ScreenGraph map) {
+        boolean still = record.changed() < FrameChange.ANSWER_SHARE;
+        if (still) dead++;
+        if (still && dead >= DEAD_PRESSES && !mouse && game.mouseMayHelp()) {
+            at(record.from());
+            questions.idle(dead + " presses in a row changed nothing. Some games only answer the real mouse. BotMaker "
+                    + "can use yours: your pointer then jumps to the game at each press.",
+                    button("Use my mouse", MapGuide.PLAY_MOUSE, this::useMouse));
+            return;
+        }
+        boolean tried = record.input() != null && map.input(record.from(), record.input()).filter(Input::isTried)
+                .isPresent();
+        if (tried) {
+            idleAt(record.from(), "Nothing opened, as your map says already.");
+        } else if (record.input() == null && record.pressed().by() == PressBox.By.SQUARE) {
+            idleAt(record.from(), "Nothing opened, and no button was seen there: nothing is noted.");
+        } else if (!answers) {
+            idleAt(record.from(), "Nothing changed. It is not noted, since the game answered no press yet.");
+        } else noteButton(record);
+    }
+
+    private void useMouse() {
+        mouse = true;
+        answers = false;
+        dead = 0;
+        questions.idle("Presses use your mouse now. " + PlayQuestions.IDLE);
+    }
+
+    /** Nothing to ask: the game is at {@code constant}, {@code said} told (null: nothing). */
+    private void idleAt(String constant, String said) {
+        at(constant);
+        questions.idle(PlayQuestions.IDLE);
+        if (said != null) board.say(said);
+    }
+
+    // --- asking ---
+
+    private void askScreen(PressRecord record, ScreenGraph map) {
+        asked = new Asked(Question.SCREEN, record);
+        fillScreen(asked, map);
+        fillButton(asked);
+        at(null);
+        ask();
+    }
+
+    private static void fillScreen(Asked asked, ScreenGraph map) {
+        PressRecord record = asked.record;
+        if (record.title() == null) return;
+        asked.marker = record.title().box();
+        if (record.nameTaken(map)) {
+            asked.note = "Your map has a screen called " + record.title().name() + " already. Give this one another name.";
+        } else asked.screen = record.title().name();
+    }
+
+    private void fillButton(Asked asked) {
+        PressBox pressed = asked.record.pressed();
+        if (pressed == null || asked.record.input() != null) return;
+        asked.box = pressed.box();
+        if (pressed.told()) {
+            asked.button = CutNames.unique(CutNames.fromWords(pressed.words()), game.taken());
+        }
+    }
+
+    /** The button of {@code record} led somewhere known: written at once when it has a name, else asked. */
+    private void noteButton(PressRecord record) {
+        asked = new Asked(Question.BUTTON, record);
+        fillButton(asked);
+        if (asked.button.isEmpty() && leadsBack(record)) {
+            String screen = CutNames.fromWords(game.map().shown(record.from()));
+            asked.button = CutNames.unique(screen.isEmpty() ? "back" : screen + "_back", game.taken());
+        }
+        at(record.shows() == null ? record.from() : record.shows());
+        if (needsButton(asked) && asked.button.isEmpty()) ask();
+        else keepAsked(false);
+    }
+
+    /**
+     * Whether {@code record} pressed a button seen whole that closed its screen: most are an ✕ or an arrow, which has
+     * no words to read, and what it does names it.
+     */
+    private boolean leadsBack(PressRecord record) {
+        return record.pressed() != null && record.pressed().by() == PressBox.By.EDGES && record.shows() != null
+                && record.from() != null && game.map().parent(record.from()).filter(record.shows()::equals).isPresent();
+    }
+
+    private static boolean needsButton(Asked asked) {
+        return asked.box != null;
+    }
+
+    private void ask() {
+        Asked now = asked;
+        PressRecord record = now.record;
+        List<Button> actions = new ArrayList<>();
+        String heading = switch (now.question) {
+            case SCREEN -> record.from() == null ? "This is the first screen"
+                    : record.pressed() == null ? "The screen changed with no press" : "A new screen opened";
+            case BUTTON -> record.shows() == null || record.shows().equals(record.from()) ? "Nothing opened"
+                    : "It opened " + game.map().shown(record.shows());
+            case SAME_SCREEN -> "Much of " + game.map().shown(record.from()) + " changed. Is this a new screen, such as "
+                    + "a popup?";
+            case MARK -> "Marked as never pressed";
+        };
+        if (now.question == Question.SAME_SCREEN) {
+            actions.add(button("Yes, a new screen", MapGuide.PLAY_NEW, () -> {
+                Asked screen = new Asked(Question.SCREEN, record.toNewScreen());
+                fillScreen(screen, game.map());
+                screen.box = now.box;
+                screen.button = now.button;
+                asked = screen;
+                at(null);
+                ask();
+            }));
+            actions.add(button("No, the same screen", MapGuide.PLAY_SAME, () -> drop(record.from(), null)));
+            questions.ask(new PlayQuestions.Card(heading, null, null, null, null, now.note, actions));
+            line();
+            return;
+        }
+        Button keep = button("Keep", MapGuide.PLAY_KEEP, this::keep);
+        keep.getStyleClass().add("screen-panel-primary");
+        actions.add(keep);
+        if (needsButton(now)) actions.add(button("Fix the box", MapGuide.PLAY_BOX, this::fixBox));
+        actions.add(now.question == Question.SCREEN
+                ? button("Not a screen", MapGuide.PLAY_NOT, () -> drop(null, "Nothing is noted. Play on to a screen of "
+                        + "your map."))
+                : button("Leave it", MapGuide.PLAY_LEAVE, () -> drop(here, "Nothing is noted.")));
+        questions.ask(new PlayQuestions.Card(heading, now.question == Question.SCREEN ? now.screen : null,
+                needsButton(now) ? now.button : null,
+                needsButton(now) ? ScreenCapture.toFxImage(record.before()) : null,
+                needsButton(now) ? viewport(now.box) : null, now.note, actions));
+        line();
+    }
+
+    private static Rectangle2D viewport(Rect box) {
+        return new Rectangle2D(box.x(), box.y(), box.width(), box.height());
+    }
+
+    /** The open question answered with nothing: the game is at {@code constant}. */
+    private void drop(String constant, String said) {
+        asked = null;
+        later = null;
+        // The screen may be known after all: the session looks at it again.
+        idleAt(constant, said);
+    }
+
+    /** What the fields hold, kept while the card is drawn again. */
+    private void remember() {
+        if (asked == null) return;
+        if (asked.question == Question.SCREEN) asked.screen = questions.screen();
+        if (asked.question != Question.SAME_SCREEN && needsButton(asked)) asked.button = questions.button();
+    }
+
+    // --- drawing a box ---
+
+    private void fixBox() {
+        remember();
+        Asked now = asked;
+        drawBox(now.record.before(), "Drag a box around the button you pressed.", box -> {
+            now.box = box;
+            ask();
+        });
+    }
+
+    private void drawMarker(String why) {
+        Asked now = asked;
+        drawBox(now.record.after(), why, box -> {
+            now.marker = box;
+            ask();
+            keepAsked(false);
+        });
+    }
+
+    private void drawBox(BufferedImage on, String said, Consumer<Rect> took) {
+        still.setImage(ScreenCapture.toFxImage(on));
+        cutter.reset(on.getWidth(), on.getHeight());
+        drawing = took;
+        cover();
+        cutter.setOn(true);
+        board.line(new Label("❄ " + said), button("✕", "Back to the game, no box drawn", () -> {
+            endDrawing();
+            ask();
+        }));
+    }
+
+    private void endDrawing() {
+        drawing = null;
+        cutter.reset(0, 0);
+        still.setImage(null);
+        cover();
+    }
+
+    private void boxDrawn() {
+        if (drawing == null || cutter.cuts().isEmpty()) return;
+        Rect box = cutter.cuts().getFirst().box();
+        Consumer<Rect> took = drawing;
+        // After the layer's own handler, which still holds the cut.
+        Platform.runLater(() -> {
+            if (drawing != took) return;
+            endDrawing();
+            took.accept(box);
+        });
+    }
+
+    // --- keeping ---
+
+    private void keep() {
+        if (asked != null && drawing == null) keepAsked(true);
+    }
+
+    /** Writes the open question's answers, {@code typed} those in the fields; false when it stays open, and why said. */
+    private boolean keepAsked(boolean typed) {
+        Asked now = asked;
+        if (typed) remember();
+        now.note = missing(now);
+        if (now.note != null) {
+            ask();
+            return false;
+        }
+        if (now.question == Question.SCREEN && now.marker == null) {
+            drawMarker(DRAW_MARKER);
+            return false;
+        }
+        PressRecord record = now.record;
+        Pressed pressed = record.input() != null ? new Mapped(record.input())
+                : needsButton(now) ? new ToCut(now.button, now.box) : null;
+        String button = record.input() != null ? record.input() : now.button;
+        ScreenGraph map = game.map();
+        String label = switch (now.question) {
+            case SCREEN -> "Add " + now.screen + " by playing";
+            case MARK -> "Mark " + button + " as never pressed";
+            default -> "Note what " + button + " opens";
+        };
+        long start = System.nanoTime();
+        Kept answer = game.keep(label, new Keep(record.from(), pressed, led(now, map), record.before(),
+                record.after()));
+        Diag.log("play board: " + label + ", " + (System.nanoTime() - start) / 1_000_000 + " ms");
+        if (answer.ending() == Ending.MARKER_ELSEWHERE) {
+            now.marker = null;
+            drawMarker("Another screen shows the same title. " + DRAW_MARKER);
+            return false;
+        }
+        if (answer.refused()) {
+            now.note = answer.said();
+            ask();
+            return false;
+        }
+        kept.push(new Done(label, now, answer.screen()));
+        leaving = false;
+        asked = null;
+        noted(switch (now.question) {
+            case SCREEN -> now.screen + " is on your map.";
+            case MARK -> button + " is on your map, never to be pressed.";
+            default -> record.shows() == null || record.shows().equals(record.from())
+                    ? button + " is noted: it opens nothing."
+                    : button + " is noted: it opens " + map.shown(record.shows()) + ".";
+        });
+        if (later != null) {
+            asked = later;
+            later = null;
+            asked = moved(asked, answer.screen());
+            at(asked.question == Question.SCREEN ? null : asked.record.shows());
+            ask();
+            return false;
+        }
+        at(answer.screen() != null ? answer.screen() : here);
+        questions.idle(PlayQuestions.IDLE);
+        return true;
+    }
+
+    /** {@code asked} as pressed on {@code from} (null: as it was), the screen's constant now. */
+    private static Asked moved(Asked asked, String from) {
+        if (from == null) return asked;
+        Asked moved = new Asked(asked.question, asked.record.on(from));
+        moved.screen = asked.screen;
+        moved.button = asked.button;
+        moved.box = asked.box;
+        moved.marker = asked.marker;
+        moved.note = asked.note;
+        return moved;
+    }
+
+    /** What the user must still give; null for nothing. */
+    private String missing(Asked now) {
+        if (now.question == Question.SAME_SCREEN) return "Answer this first: is it a new screen?";
+        if (now.question == Question.SCREEN) {
+            if (now.screen.isBlank()) return "Give the screen a name first, as the game shows it.";
+            if (ScreenDesk.find(game.map(), now.screen).isPresent()) {
+                return "Your map has a screen called " + now.screen + " already. Give this one another name.";
+            }
+        }
+        if (!needsButton(now)) return null;
+        if (now.button.isBlank()) return "Give the button a name first.";
+        return game.taken().contains(TemplateLibrary.sanitizeName(now.button))
+                ? "The bot has a picture called " + now.button + " already. Give this button another name." : null;
+    }
+
+    /** Has the map read again, then says {@code said} itself rather than what changed on it. */
+    private void noted(String said) {
+        done.accept(said);
+        board.say(said);
+    }
+
+    private static Led led(Asked now, ScreenGraph map) {
+        PressRecord record = now.record;
+        return switch (now.question) {
+            case SCREEN -> new ToNew(now.screen, now.marker);
+            case MARK -> new Unpressed(SPENDS);
+            case BUTTON, SAME_SCREEN -> switch (record.meaning(map)) {
+                // One way back a screen: a second button there is one more way, and takes nothing from the first.
+                case WAY_BACK -> map.screen(record.from()).map(MapScreen::back).isPresent()
+                        ? new ToKnown(record.shows()) : new Back();
+                case KNOWN_SCREEN -> new ToKnown(record.shows());
+                default -> new Nowhere();
+            };
+        };
+    }
+
+    /** Takes the last press kept back, and asks it again: it was kept wrong, or it would stand. */
+    private void undo() {
+        if (kept.isEmpty() || drawing != null) return;
+        Done last = kept.peek();
+        Optional<String> refused = game.undo(last.label());
+        if (refused.isPresent()) {
+            board.say(refused.get());
+            return;
+        }
+        kept.pop();
+        done.accept("Taken back: " + last.label() + ".");
+        remember();
+        // A question open now was asked of the screen just taken back: it waits for that screen's new name.
+        Asked waiting = asked != null && last.made() != null && last.made().equals(asked.record.from()) ? asked : null;
+        if (asked != null && waiting == null) {
+            at(asked.question == Question.SCREEN ? null : here);
+            ask();
+            return;
+        }
+        boolean stillThere = waiting != null || Objects.equals(here, last.made()) || last.made() == null
+                && Objects.equals(here, Optional.ofNullable(last.asked().record.shows())
+                .orElse(last.asked().record.from()));
+        if (!stillThere) {
+            idleAt(here, null);
+            return;
+        }
+        later = waiting;
+        asked = last.asked();
+        asked.note = null;
+        at(asked.question == Question.SCREEN ? null : here);
+        ask();
+    }
+
+    private void allCut() {
+        if (here == null) return;
+        done.accept(game.allCut(here));
+        at(here);
+    }
+
+    private static Button button(String text, String tip, Runnable act) {
+        Button button = new Button(text);
+        button.setTooltip(new Tooltip(tip));
+        button.setOnAction(e -> act.run());
+        return button;
+    }
+
+    // --- the game's own thread ---
+
+    /** One start to its stop: reads the game's picture, sends the presses, and says on the FX thread what they did. */
+    private final class Session {
+
+        private final PlayGame game;
+        /** The presses waiting for the thread. */
+        private final BlockingQueue<Press> presses = new LinkedBlockingQueue<>();
+        private final Thread thread = new Thread(this::run, "play-board");
+        private final AtomicReference<BufferedImage> shown = new AtomicReference<>();
+        private volatile boolean stopped;
+        private volatile Follow follow = new Follow(null, false, false);
+
+        // On the thread only from here.
+        private BufferedImage last;
+        /** The picture the screen was last recognised on. */
+        private BufferedImage seen;
+        private final Deque<BufferedImage> recent = new ArrayDeque<>();
+        private long recentAt;
+        private long lookedAt;
+        private long goneSince = -1;
+        private int looks;
+        private long lookedNs;
+        private boolean dark;
+
+        /**
+         * The screen the game is at (null: none of the map); {@code free} when a change on its own is looked for, not
+         * while a question is open; {@code empty} when the map has no first screen yet.
+         */
+        private record Follow(String here, boolean free, boolean empty) {}
+
+        private Session(PlayGame game) {
+            this.game = game;
+            thread.setDaemon(true);
+        }
+
+        void follow(String constant, boolean free, boolean empty) {
+            follow = new Follow(constant, free, empty);
+        }
+
+        void stop() {
+            stopped = true;
+            thread.interrupt();
+        }
+
+        private void run() {
+            try {
+                Optional<String> refusal = game.refusal();
+                if (refusal.isPresent()) {
+                    end(refusal.get());
+                    return;
+                }
+                if (read().isEmpty()) {
+                    end("The game shows no picture. Open it, then press ▶ Play again.");
+                    return;
+                }
+                first();
+                watch();
+            } catch (InterruptedException over) {
+                // Stopped: nothing of it is said.
+            } catch (RuntimeException | LinkageError failed) {
+                Diag.log("play board: " + failed);
+                end("Playing stopped: " + (failed.getMessage() == null ? failed : failed.getMessage()));
+            }
+        }
+
+        private void watch() throws InterruptedException {
+            long start = System.nanoTime();
+            looks = 0;
+            lookedNs = 0;
+            try {
+                while (!stopped) turn();
+            } finally {
+                if (looks > 0) {
+                    Diag.log("play board: " + looks + " pictures in " + (System.nanoTime() - start) / 1_000_000
+                            + " ms, each read in " + lookedNs / looks / 1_000 + " µs");
+                }
+            }
+        }
+
+        private void first() {
+            seen = last;
+            BufferedImage frame = last;
+            String shows = game.screen(frame).orElse(null);
+            FrameTitle.Title title = shows == null ? game.title(frame).orElse(null) : null;
+            tell(() -> {
+                board.side(questions.node());
+                came(new Came(new PressRecord(null, null, null, shows, title, 1, frame, frame), false, false));
+            });
+        }
+
+        private void turn() throws InterruptedException {
+            Press next = presses.poll(LOOK_MS, TimeUnit.MILLISECONDS);
+            if (next != null) {
+                switch (next.sort()) {
+                    case PLAYED -> press(next);
+                    case CROWDED -> click(next);
+                    case MARKED -> mark(next);
+                }
+                return;
+            }
+            Optional<BufferedImage> now = read();
+            long at = Clock.REAL.nowMs();
+            if (now.isEmpty()) {
+                if (goneSince < 0) goneSince = at;
+                else if (at - goneSince >= GONE_MS) end("The game's window is gone. Open it, then press ▶ Play again.");
+                return;
+            }
+            goneSince = -1;
+            if (at - recentAt >= FrameChange.POLL_MS) {
+                recentAt = at;
+                recent.addLast(now.get());
+                if (recent.size() > 1 + FrameChange.AMBIENT_READS) recent.removeFirst();
+            }
+            if (at - lookedAt >= OWN_CHANGE_MS) {
+                lookedAt = at;
+                if (game.botRuns()) end("The bot is running: two hands on one game would write a wrong map.");
+                else changedAlone(now.get());
+            }
+        }
+
+        /** The game's picture, shown on the board; empty when it has none. */
+        private Optional<BufferedImage> read() {
+            long start = System.nanoTime();
+            Optional<BufferedImage> now = LiveBoard.grabOne(game::look);
+            looks++;
+            lookedNs += System.nanoTime() - start;
+            now.ifPresent(frame -> {
+                last = frame;
+                if (shown.getAndSet(frame) == null) tell(() -> show(shown.getAndSet(null)));
+                boolean black = black(frame);
+                if (black && !dark) tell(() -> board.say(COVERED));
+                dark = black;
+            });
+            return now;
+        }
+
+        /** A screen that changed with no press, once it stands still. */
+        private void changedAlone(BufferedImage now) {
+            Follow at = follow;
+            if (!at.free() || recent.size() < 2) return;
+            Motion motion = motion();
+            boolean lost = at.here() == null && !at.empty();
+            double changed = FrameChange.share(seen, now, motion);
+            if (changed < FrameChange.ANSWER_SHARE) return;
+            // Moving all over: it is looked at once it stands still.
+            if (motion.moving().isEmpty() && FrameChange.box(recent.getFirst(), now, motion).isPresent()) return;
+            BufferedImage was = seen;
+            String shows = game.screen(now).orElse(null);
+            seen = now;
+            if (shows != null && shows.equals(at.here())) return;
+            // A small change may only cover what tells the screen: asking then would ask of every tooltip.
+            if (shows == null && (lost || !at.empty() && changed < PressRecord.LARGE)) return;
+            FrameTitle.Title title = shows == null ? game.title(now).orElse(null) : null;
+            tell(() -> {
+                // A press or an answer since moved on.
+                if (follow != at) return;
+                if (lost) idleAt(shows, null);
+                else came(new Came(new PressRecord(at.here(), null, null, shows, title, changed, was, now), false,
+                        false));
+            });
+        }
+
+        private Motion motion() {
+            return Motion.of(List.copyOf(recent));
+        }
+
+        private void press(Press press) throws InterruptedException {
+            BufferedImage before = last;
+            Motion motion = motion();
+            if (!click(press)) {
+                tell(PlayBoard.this::pressed);
+                return;
+            }
+            Waited waited = new Waited(before, motion);
+            BufferedImage after = FrameChange.answered(before, motion, waited::look, LONGEST_MS,
+                    FrameChange.ANSWER_SHARE, FrameChange.QUIET_MS, waited).orElse(before);
+            double changed = FrameChange.share(before, after, motion);
+            // The game may have moved on its own just before: then the button is of the screen it moved to.
+            String from = FrameChange.share(seen, before, motion) < FrameChange.ANSWER_SHARE
+                    ? press.from() : game.screen(before).orElse(null);
+            List<Place> known = Objects.equals(from, press.from()) ? press.known() : List.of();
+            PressBox box = from == null ? null : box(press, known, before);
+            Place place = box == null || box.by() != PressBox.By.MAP ? null
+                    : known.stream().filter(p -> p.box().equals(box.box())).findFirst().orElse(null);
+            String shows = game.screen(after).orElse(null);
+            FrameTitle.Title title = shows == null || changed >= PressRecord.LARGE
+                    ? game.title(after).orElse(null) : null;
+            seen = after;
+            recent.clear();
+            PressRecord record = new PressRecord(from, box, place == null ? null : place.field(), shows, title, changed,
+                    before, after);
+            Press next = waited.next;
+            tell(() -> {
+                if (next != null) crowded = false;
+                came(new Came(record, true, place != null && place.field() == null));
+                if (next != null) PlayBoard.this.press(next.x(), next.y());
+            });
+        }
+
+        /**
+         * The wait for what a press does. A press made meanwhile goes to the game at once; but after
+         * {@link FrameChange#QUIET_MS} with nothing opened, a button only lit, the user has moved on: the time is up,
+         * and theirs is a press of its own.
+         */
+        private final class Waited implements Clock {
+
+            private final BufferedImage before;
+            private final Motion motion;
+            private final long start = Clock.REAL.nowMs();
+            /** The press the user moved on with; null while there is none. */
+            private Press next;
+
+            private Waited(BufferedImage before, Motion motion) {
+                this.before = before;
+                this.motion = motion;
+            }
+
+            Optional<BufferedImage> look() {
+                Optional<BufferedImage> now = read();
+                Press more = presses.poll();
+                if (more != null && presses.isEmpty() && Clock.REAL.nowMs() - start >= FrameChange.QUIET_MS
+                        && now.isPresent()
+                        && FrameChange.share(before, now.get(), motion) < FrameChange.ANSWER_SHARE) {
+                    next = more;
+                    return now;
+                }
+                // Those made before this one settled go to the game too, at once.
+                for (; more != null; more = presses.poll()) click(more);
+                return now;
+            }
+
+            @Override
+            public long nowMs() {
+                return Clock.REAL.nowMs() + (next == null ? 0 : LONGEST_MS);
+            }
+
+            @Override
+            public void sleep(long millis) throws InterruptedException {
+                Clock.REAL.sleep(millis);
+            }
+        }
+
+        /** Sends {@code press} to the game; false when that failed, and why said. */
+        private boolean click(Press press) {
+            try {
+                game.click(press.x(), press.y(), press.mouse());
+                return true;
+            } catch (RuntimeException failed) {
+                tell(() -> board.say("The press failed: " + failed.getMessage()));
+                return false;
+            }
+        }
+
+        private PressBox box(Press press, List<Place> known, BufferedImage before) {
+            return PressBox.of(known.stream().map(Place::box).toList(), before, new Point(press.x(), press.y()),
+                    game::words);
+        }
+
+        /** The button at the point, to mark: nothing is sent to the game. */
+        private void mark(Press press) {
+            BufferedImage before = last;
+            PressBox box = box(press, press.known(), before);
+            tell(() -> {
+                pressed();
+                if (box.by() == PressBox.By.MAP) {
+                    board.say("That button is on your map already. Its ⋯ menu marks it as never clicked.");
+                    return;
+                }
+                asked = new Asked(Question.MARK, new PressRecord(press.from(), box, null, press.from(), null, 0, before,
+                        before));
+                fillButton(asked);
+                at(press.from());
+                ask();
+            });
+        }
+
+        private void end(String why) {
+            stopped = true;
+            tell(() -> PlayBoard.this.stop(why));
+        }
+
+        /** {@code act} on the FX thread, unless this session is over by then. */
+        private void tell(Runnable act) {
+            Platform.runLater(() -> {
+                if (session == this) act.run();
+            });
+        }
+    }
+
+    /** Whether {@code frame} is black all over, as a covered window's picture may be. */
+    static boolean black(BufferedImage frame) {
+        int step = Math.max(1, Math.min(frame.getWidth(), frame.getHeight()) / 40);
+        for (int y = 0; y < frame.getHeight(); y += step) {
+            for (int x = 0; x < frame.getWidth(); x += step) {
+                if ((frame.getRGB(x, y) & 0xF8F8F8) != 0) return false;
+            }
+        }
+        return true;
+    }
+}

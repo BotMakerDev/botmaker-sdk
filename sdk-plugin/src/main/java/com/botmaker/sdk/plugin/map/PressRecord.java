@@ -16,12 +16,12 @@ import java.awt.image.BufferedImage;
  * @param pressed the button; null when the screen changed with nothing pressed
  * @param input   that button's field on {@code from}, when the map has it; null otherwise
  * @param shows   the screen recognised once the game settled; null for none
- * @param title   the title read on it, offered as its name; null when none was read
+ * @param title   the title read on it, its words offered as its name and its box as its marker; null when none was read
  * @param changed the share of the picture that changed, 0 to 1
  * @param before  the picture before the press, the button's own is cut from
  * @param after   the picture once settled, the screen's shot
  */
-record PressRecord(String from, PressBox pressed, String input, String shows, String title, double changed,
+record PressRecord(String from, PressBox pressed, String input, String shows, FrameTitle.Title title, double changed,
                    BufferedImage before, BufferedImage after) {
 
     /** What a press did to the map. */
@@ -54,21 +54,17 @@ record PressRecord(String from, PressBox pressed, String input, String shows, St
 
     /** Whether {@link #title} is a screen of {@code map} already, so it cannot name another. */
     boolean nameTaken(ScreenGraph map) {
-        return title != null && ScreenDesk.find(map, title).isPresent();
+        return title != null && ScreenDesk.find(map, title.name()).isPresent();
     }
 
-    /**
-     * Whether the next press may count as a yes to what is written of this one: every name it needs was read from the
-     * game, and nothing is left to ask.
-     */
-    boolean keepsItself(ScreenGraph map) {
-        boolean button = pressed == null || input != null || pressed.told();
-        return switch (meaning(map)) {
-            case NEW_SCREEN -> button && title != null && !nameTaken(map);
-            case KNOWN_SCREEN, WAY_BACK, NOTHING -> button;
-            case ON_THE_MAP -> true;
-            case UNCLEAR -> false;
-        };
+    /** The same press made on {@code screen}, which was named again since. */
+    PressRecord on(String screen) {
+        return new PressRecord(screen, pressed, input, shows, title, changed, before, after);
+    }
+
+    /** The same press, the screen recognised under the change being none: the user says it is a new one. */
+    PressRecord toNewScreen() {
+        return new PressRecord(from, pressed, input, null, title, changed, before, after);
     }
 
     /** Whether the map says where {@link #input} leads. */

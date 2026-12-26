@@ -9,6 +9,7 @@ import com.botmaker.sdk.api.input.Combo;
 import com.botmaker.sdk.api.input.Key;
 import com.botmaker.sdk.api.input.MouseButton;
 import com.botmaker.sdk.api.screens.Gesture;
+import com.botmaker.sdk.internal.capture.Window;
 import com.botmaker.sdk.internal.emulator.AndroidKeys;
 import com.botmaker.sdk.internal.emulator.EmulatorSource;
 import com.botmaker.session.PointerPolicy;
@@ -26,7 +27,8 @@ import java.util.function.Consumer;
  * Each kind of place takes it as a run's {@code Mouse} and {@code Keyboard} would there: a private display through
  * its own controller and {@link PointerPolicy}, an emulator by touch, this desktop with the cursor put back.
  */
-public sealed interface Hands permits Hands.InSession, Hands.OnEmulator, Hands.OnDesktop {
+public sealed interface Hands permits Hands.InSession, Hands.OnEmulator, Hands.OnDesktop,
+        Hands.InWindow {
 
     /** How long a key is held between press and release: a game polling its keys misses a tap with none. */
     long KEY_HOLD_MS = 40;
@@ -267,6 +269,46 @@ public sealed interface Hands permits Hands.InSession, Hands.OnEmulator, Hands.O
             java.awt.Point back = controller.cursorPosition();
             glide(controller, origin.x() + fromX, origin.y() + fromY, origin.x() + toX, origin.y() + toY, ms);
             if (back != null) controller.mouseMove(back.x, back.y);
+        }
+    }
+
+    /**
+     * One window of this desktop, clicked without the user's own pointer: what playing a game on its picture sends.
+     * Clicks only: every other input would take the pointer or the keyboard from the user.
+     */
+    record InWindow(Window window) implements Hands {
+
+        private static final String CLICKS_ONLY = "Only a plain click is sent to a window from its picture.";
+
+        @Override
+        public void click(int x, int y) {
+            window.click(x, y);
+        }
+
+        @Override
+        public void press(int x, int y, Gesture gesture, long holdMs) {
+            if (gesture != Gesture.CLICK) throw new UnsupportedOperationException(CLICKS_ONLY);
+            click(x, y);
+        }
+
+        @Override
+        public void keys(Combo combo) {
+            throw new UnsupportedOperationException(CLICKS_ONLY);
+        }
+
+        @Override
+        public void text(String text) {
+            throw new UnsupportedOperationException(CLICKS_ONLY);
+        }
+
+        @Override
+        public void scroll(int x, int y, int amount) {
+            throw new UnsupportedOperationException(CLICKS_ONLY);
+        }
+
+        @Override
+        public void drag(int fromX, int fromY, int toX, int toY, long ms) {
+            throw new UnsupportedOperationException(CLICKS_ONLY);
         }
     }
 

@@ -43,7 +43,7 @@ class MapGuideTest {
     void theLegendNamesEveryPanelButtonAndRowMenu() {
         List<String> signs = MapGuide.sections().stream().flatMap(s -> s.entries().stream())
                 .map(MapGuide.Entry::sign).toList();
-        for (String sign : List.of("▶ Try", "▶ Try next", "✂ Cut inputs", "✂ Cut marker", "🧭 Go here", "⋯ Screen",
+        for (String sign : List.of("▶ Try", "▶ Try next", "✂ Cut inputs", "✂ Cut marker", "🧭 Go here", "⋯ Screen", "▶ Play",
                 "Result", "Information only", "Comes and goes", "Never…", "Locked by…", "Use as the way back", "solid", "dashed")) {
             assertTrue(signs.contains(sign), sign);
         }

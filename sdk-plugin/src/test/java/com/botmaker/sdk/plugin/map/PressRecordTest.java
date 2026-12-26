@@ -17,14 +17,12 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** What a press means for the map: Home, whose {@code shop} opens Shop and whose {@code bag} leads nowhere known; Mail. */
 class PressRecordTest {
 
     private static final PressBox NAMED = new PressBox(new Rect(0, 0, 60, 30), By.EDGES, "Quests");
-    private static final PressBox UNNAMED = new PressBox(new Rect(0, 0, 60, 30), By.EDGES, "");
 
     private final ScreenGraph map = map();
 
@@ -63,7 +61,6 @@ class PressRecordTest {
     void theSameScreenMuchChangedIsAsked() {
         PressRecord record = on("HOME").shows("HOME", 0.3);
         assertEquals(Meaning.UNCLEAR, record.meaning(map));
-        assertFalse(record.keepsItself(map));
     }
 
     /** Mail has no marker yet, so it is never recognised. */
@@ -82,22 +79,12 @@ class PressRecordTest {
     @Test
     void aButtonOfTheMapWithNoWayYetIsLearnedFrom() {
         assertEquals(Meaning.KNOWN_SCREEN, on("HOME").pressing("bag").shows("MAIL", 0.8).meaning(map));
-        assertTrue(on("HOME").pressing("bag").shows("MAIL", 0.8).keepsItself(map), "the map names it");
-    }
-
-    @Test
-    void goingOnKeepsANewScreenOnlyWhenBothNamesWereRead() {
-        assertTrue(on("HOME").titled("Quests").shows(null, 0.8).keepsItself(map));
-        assertFalse(on("HOME").shows(null, 0.8).keepsItself(map), "no title was read");
-        assertFalse(on("HOME").on(UNNAMED).titled("Quests").shows(null, 0.8).keepsItself(map), "no button name");
-        assertFalse(on("HOME").on(UNNAMED).shows("MAIL", 0.8).keepsItself(map), "a button is written there too");
     }
 
     @Test
     void aTitleThatNamesAnotherScreenIsNoName() {
         PressRecord record = on("HOME").titled("Shop").shows(null, 0.8);
         assertTrue(record.nameTaken(map));
-        assertFalse(record.keepsItself(map));
     }
 
     /** The screen changed by itself: there is no button to name. */
@@ -105,7 +92,6 @@ class PressRecordTest {
     void nothingPressedNeedsNoButtonName() {
         PressRecord record = on("HOME").on(null).titled("Daily gift").shows(null, 0.8);
         assertEquals(Meaning.NEW_SCREEN, record.meaning(map));
-        assertTrue(record.keepsItself(map));
     }
 
     private static ScreenGraph map() {
@@ -137,7 +123,8 @@ class PressRecordTest {
         }
 
         PressRecord shows(String screen, double changed) {
-            return new PressRecord(from, box, input, screen, title, changed, null, null);
+            return new PressRecord(from, box, input, screen,
+                    title == null ? null : new FrameTitle.Title(title, new Rect(0, 0, 40, 12)), changed, null, null);
         }
     }
 }

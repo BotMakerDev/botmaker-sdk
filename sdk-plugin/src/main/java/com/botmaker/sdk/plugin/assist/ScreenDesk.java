@@ -30,6 +30,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
 /**
@@ -208,6 +209,11 @@ public final class ScreenDesk {
      */
     public static Optional<BufferedImage> look(AgentContext context) {
         return Frames.look(context);
+    }
+
+    /** Where {@link #look} reads, found once: each call reads a frame there. Blocking. */
+    public static Supplier<Optional<BufferedImage>> feed(AgentContext context) {
+        return Frames.feed(context);
     }
 
     /** The private display the look tools read, or null when they read this desktop or an emulator. Blocking. */

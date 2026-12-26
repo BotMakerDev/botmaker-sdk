@@ -78,6 +78,33 @@ class PressBoxTest {
                 reads("ettings", new Rect(260, 315, 300, 30), 95)).by(), "cut by the side of what was read");
     }
 
+    /** As a row of buttons reads: the next one's word is near, and the one after is cut by the side of what is read. */
+    @Test
+    void theWordsOfAButtonAreItsOwnAndNotItsNeighbours() {
+        Function<BufferedImage, List<TextResult>> row = part -> List.of(
+                word("Free", 440, 316, 44, 24, part), word("gift", 492, 314, 36, 32, part),
+                word("Battle", 566, 315, 60, 26, part), word("Ba", 640, 315, 20, 26, part));
+        PressBox found = PressBox.of(List.of(), drawn(), new Point(450, 330), row);
+        assertEquals("Free gift", found.words());
+        assertTrue(near(BUTTON, found.box()), found.toString());
+        assertEquals(new PressBox(new Rect(436, 310, 96, 40), By.WORDS, "Free gift"),
+                PressBox.of(List.of(), plain(), new Point(450, 330), row), "with no edge, their box is their own too");
+    }
+
+    /** The reader misses a whole word when half of the next button is beside it. */
+    @Test
+    void aButtonNotReadAmongTheOthersIsReadAlone() {
+        PressBox found = PressBox.of(List.of(), drawn(), ON_IT, part -> part.getWidth() == 480 ? List.of()
+                : List.of(word("Shop", 470, 315, 60, 30, part)));
+        assertEquals(By.EDGES, found.by());
+        assertEquals("Shop", found.words());
+    }
+
+    private static TextResult word(String said, int x, int y, int width, int height, BufferedImage part) {
+        return new TextResult(said, new Rect(x - originX(part), y - originY(part), width, height), 95,
+                TextResult.Level.WORD);
+    }
+
     /** A reader that finds {@code words} at {@code at} of the whole frame, on the part around the point it is given. */
     private static Function<BufferedImage, List<TextResult>> reads(String words, Rect at, float sure) {
         return part -> {

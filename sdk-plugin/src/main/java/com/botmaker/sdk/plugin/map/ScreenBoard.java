@@ -6,6 +6,8 @@ package com.botmaker.sdk.plugin.map;
 import com.botmaker.sdk.plugin.assist.ScreenEdits;
 import com.botmaker.sdk.plugin.map.ShotLayers.Layer;
 import javafx.beans.binding.Bindings;
+import javafx.beans.property.BooleanProperty;
+import javafx.beans.property.SimpleBooleanProperty;
 import javafx.css.PseudoClass;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
@@ -74,7 +76,7 @@ final class ScreenBoard {
     /** What is drawn in the shot's place at a width; null for the shot. */
     private DoubleFunction<Node> cover;
     /** Whether {@link #cover} is the game live, which takes the wheel and the drag. */
-    private boolean live;
+    private final BooleanProperty live = new SimpleBooleanProperty();
     /** Whether a drag draws on the cover, a cut, rather than moving it. */
     private boolean held;
     /** Whether the screen shown is a website's page, its shot drawn at the board's width and scrolled. */
@@ -102,7 +104,7 @@ final class ScreenBoard {
         scroller.getStyleClass().add("screen-panel-scroller");
         scroller.addEventFilter(ScrollEvent.SCROLL, e -> {
             // The wheel scrolls a tall page down; Ctrl with it zooms (the user's call, 2026-11-21).
-            if (e.getDeltaY() == 0 || live || shotAt == null && cover == null || !e.isShortcutDown()) return;
+            if (e.getDeltaY() == 0 || live.get() || shotAt == null && cover == null || !e.isShortcutDown()) return;
             // The wheel over a strip drawn on the shot scrolls the strip.
             for (Node at = e.getTarget() instanceof Node n ? n : null; at != null && at != scroller;
                  at = at.getParent()) {
@@ -157,11 +159,12 @@ final class ScreenBoard {
         wholeRow.visibleProperty().bind(details.selectedProperty());
         newsRow = new HBox(8, news, details, dismiss);
         newsRow.setAlignment(Pos.CENTER_LEFT);
-        newsRow.managedProperty().bind(newsRow.visibleProperty());
+        // Its room is kept while the game is live: a picture that changes size takes the next click beside its button.
+        newsRow.managedProperty().bind(newsRow.visibleProperty().or(live));
         newsRow.setVisible(false);
         legend.setAlignment(Pos.CENTER_LEFT);
         legend.managedProperty().bind(legend.visibleProperty());
-        legend.visibleProperty().bind(Bindings.isNotEmpty(legend.getChildren()));
+        legend.visibleProperty().bind(Bindings.isNotEmpty(legend.getChildren()).and(live.not()));
         VBox top = new VBox(6, bar, line, legend, newsRow, wholeRow);
         top.setPadding(new Insets(6, 10, 6, 10));
         top.getStyleClass().add("screen-map-bar");
@@ -233,10 +236,10 @@ final class ScreenBoard {
      * takes the wheel and the drag; null draws the shot again. A live cover is drawn fitted.
      */
     void cover(DoubleFunction<Node> drawn, boolean live) {
-        if (drawn != cover || live != this.live) zoom = 1;
+        if (drawn != cover || live != this.live.get()) zoom = 1;
         cover = drawn;
         hint();
-        this.live = live;
+        this.live.set(live);
         scroller.setPannable(!live && !held);
         draw(false);
     }
@@ -244,7 +247,7 @@ final class ScreenBoard {
     /** {@code held}: a drag on the cover draws a cut there, and moves nothing; Ctrl+wheel still zooms. */
     void holdStill(boolean held) {
         this.held = held;
-        scroller.setPannable(!live && !held);
+        scroller.setPannable(!live.get() && !held);
     }
 
     /**
@@ -299,12 +302,12 @@ final class ScreenBoard {
             return;
         }
         if (shotAt == null) {
-            holder.getChildren().setAll(said(nothing));
+            holder.getChildren().setAll(said(nothing, width));
             return;
         }
         holder.getChildren().setAll(shotAt.apply(width).map(node -> fitted(node, width, w ->
                 shotAt.apply(w).orElse(node))).orElseGet(() -> said("It has no shot yet: ❄ Freeze "
-                + "while the game shows it, or ⋯ Screen ▸ Retake its shot.")));
+                + "while the game shows it, or ⋯ Screen ▸ Retake its shot.", width)));
     }
 
     /**
@@ -325,9 +328,11 @@ final class ScreenBoard {
         return Math.max(160, Math.floor(((seen > 0 ? seen : 800) - 2 * PADDING) * zoom));
     }
 
-    private static Label said(String text) {
+    /** {@code text} no wider than {@code width}: the scroller gives a line all the room it asks for. */
+    private static Label said(String text, double width) {
         Label label = new Label(text);
         label.setWrapText(true);
+        if (width > 0) label.setMaxWidth(width);
         label.setMinHeight(Region.USE_PREF_SIZE);
         return label;
     }

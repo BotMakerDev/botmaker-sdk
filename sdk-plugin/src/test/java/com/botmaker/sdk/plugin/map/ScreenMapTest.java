@@ -118,6 +118,16 @@ class ScreenMapTest extends ApplicationTest {
         assertTrue(listening.get() > 0);
     }
 
+    /** Play pressed beside the graph: the game is played on a screen's board, which the graph has none of. */
+    @Test
+    void playFromTheGraphOpensABoard() throws Exception {
+        assertEquals("Graph", front());
+
+        clickOn("▶ Play the game");
+
+        until(() -> front().equalsIgnoreCase("HOME"));
+    }
+
     /** A bot with no screen: a tab to make the first one in, which its own takes the place of, renamed too. */
     @Test
     void anEmptyMapOpensOnItsFirstScreensTab() throws Exception {
@@ -130,10 +140,18 @@ class ScreenMapTest extends ApplicationTest {
         window = open();
         until(() -> tabs().equals(List.of("Graph", "First screen")));
         assertEquals("First screen", front());
+        Labeled freeze = window.getScene().getRoot().lookupAll(".button").stream().filter(Labeled.class::isInstance)
+                .map(Labeled.class::cast).filter(b -> b.getText() != null && b.getText().startsWith("❄")
+                        && MapGuide.FREEZE.equals(b.getTooltip() == null ? null : b.getTooltip().getText()))
+                .findFirst().orElseThrow();
+        // As during a grab, which leaving the board drops, as it stops the game being played.
+        interact(() -> freeze.setDisable(true));
 
         java("HOME");
         until(() -> tabs().equals(List.of("Graph", "HOME")));
         assertEquals("HOME", front());
+        assertTrue(freeze.isDisable(), "the first screen's own tab took the place of the one it was made in, and the "
+                + "board was never left");
 
         values.screens.remove("HOME");
         java("TOWN");

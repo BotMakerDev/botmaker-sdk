@@ -19,6 +19,11 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **Map a game by playing it.** ▶ Play, beside ❄ Freeze in Screens, shows the game live: click its picture and the click
+  goes to the game. When a new screen opens, BotMaker asks its name and which button you pressed, both filled in when the
+  game shows them. Going on playing keeps the answers, and Undo takes the last one back. It finds the button's box around
+  your click and the screen's marker by itself, and asks you to draw either when it cannot. *Mark without pressing* notes one that
+  spends gems without pressing it. For a game in a window; a phone or an emulator still goes by ❄ Freeze and ✂ Cut.
 - **A frozen picture in Screens belongs to one screen.** Another screen picked puts it away, and ✂ on a screen never cuts
   on another one's picture; a picture holding cuts not saved stays, and says whose they are. ❄ Freeze picks the screen
   the game shows. A picture of a screen that owes its marker offers that marker's cut first, not a new screen.

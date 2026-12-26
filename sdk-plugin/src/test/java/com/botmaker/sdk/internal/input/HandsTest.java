@@ -6,6 +6,8 @@ package com.botmaker.sdk.internal.input;
 import com.botmaker.sdk.api.geometry.Point;
 import com.botmaker.sdk.api.input.Combo;
 import com.botmaker.sdk.api.input.Key;
+import com.botmaker.sdk.api.screens.Gesture;
+import com.botmaker.sdk.internal.capture.Window;
 import com.botmaker.sdk.internal.capture.core.RecordingNativeController;
 import com.botmaker.shared.capture.NativeController;
 import com.botmaker.shared.capture.NativeControllerFactory;
@@ -73,5 +75,31 @@ class HandsTest {
         assertThrows(IllegalStateException.class, () -> onDisplay(failing).keys(Combo.of(Key.CTRL, Key.S)));
 
         assertEquals(DOWN_AND_UP, failing.events);
+    }
+
+    @Test
+    void aWindowIsClickedWithoutTheUsersPointer() {
+        NativeControllerFactory.setForTesting(controller);
+        Hands window = new Hands.InWindow(Window.all().getFirst());
+        controller.events.clear();
+
+        window.click(30, 40);
+        window.press(50, 60, Gesture.CLICK, 0);
+
+        assertEquals(List.of("postLeftClick(30,40)", "postLeftClick(50,60)"), controller.events);
+    }
+
+    @Test
+    void aWindowTakesNothingButClicks() {
+        NativeControllerFactory.setForTesting(controller);
+        Hands window = new Hands.InWindow(Window.all().getFirst());
+        controller.events.clear();
+
+        assertThrows(UnsupportedOperationException.class, () -> window.keys(Combo.of(Key.S)));
+        assertThrows(UnsupportedOperationException.class, () -> window.text("gold"));
+        assertThrows(UnsupportedOperationException.class, () -> window.scroll(1, 1, 1));
+        assertThrows(UnsupportedOperationException.class, () -> window.drag(1, 1, 9, 9, 100));
+
+        assertEquals(List.of(), controller.events);
     }
 }

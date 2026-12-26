@@ -78,6 +78,7 @@ import javafx.util.StringConverter;
 
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
@@ -210,6 +211,7 @@ final class ScreenPanel {
                     run(doing, screen, work);
                     return true;
                 });
+        live.playWhen(() -> !busy);
         content.getStyleClass().add("screen-panel");
         content.setPadding(new Insets(PADDING));
         content.setFillWidth(true);
@@ -247,6 +249,16 @@ final class ScreenPanel {
     /** {@code file} opened frozen on the board, {@code shows} told first the screen it shows (null: none). */
     void openMissed(Path file, Consumer<String> shows) {
         live.openMissed(file, shows);
+    }
+
+    /** {@code playing} told when the game starts and stops being played on the board. */
+    void onPlaying(Consumer<Boolean> playing) {
+        live.onPlaying(playing);
+    }
+
+    /** The screen of the map the game played is at or was last; empty when it is not played. */
+    Optional<String> playedOn() {
+        return live.playedOn();
     }
 
     /** The Screen tab was left: the live board stops reading the game. */
@@ -426,7 +438,7 @@ final class ScreenPanel {
         if (selected == null) {
             if (read && ScreenCards.noScreenYet(graph)) {
                 board.none("The game's first screen", "Nothing is on the map yet. Open the game on its first screen, "
-                        + "then press ❄ Freeze.");
+                        + "then press ▶ Play and play it here: the map is made as you go.");
             } else {
                 board.none("No screen picked", "Pick a screen on the graph to see it big here, or ❄ Freeze to see "
                         + "the game now; 🔭 Explore shows it live.");
@@ -593,22 +605,31 @@ final class ScreenPanel {
     private List<Node> none() {
         // Read off the FX thread: a bot of 49 screens said "No map yet" with a name field for a second (2026-10-30).
         if (!read) return List.of(heading("Screens"), text("Reading the map…"));
+        Button play = action("▶ Play the game", MapGuide.PLAY, () -> {
+            // The graph has no board: the start screen's tab has one, which then follows the game.
+            graph.screens().entrySet().stream().sorted(Comparator.comparing(e -> !e.getValue().setup().isStart()))
+                    .findFirst().ifPresent(e -> canvas.select(e.getKey()));
+            showBoard.run();
+            live.play();
+        });
+        play.getStyleClass().add("screen-panel-primary");
         if (!ScreenCards.noScreenYet(graph)) {
             // No Shades section (2026-11-09, the user's call): what which_screen learns of them stays in the bot.
             return List.of(heading("Screens"), text("Pick a screen to see it big, its inputs, try them, cut more and "
                     + "go there. Solid arrows are how each screen was found; dashed ones are other ways in and ways "
                     + "back. A screen's right-click folds what is below it. ▶▶ Next untried picks the next input to "
-                    + "try."));
+                    + "try. ▶ Play goes on with the map from where the game is."), play);
         }
-        Button first = action("❄ Freeze the game's first screen", MapGuide.FREEZE, () -> {
+        Button first = action("❄ Freeze its first screen", MapGuide.FREEZE, () -> {
             showBoard.run();
             live.freeze();
         });
-        first.getStyleClass().add("screen-panel-primary");
         return List.of(heading("No map yet"), text("The map is every screen of the game and what leads to each. Open "
-                + "the game on its first screen and freeze it: you name it, then draw a box round a part only that "
-                + "screen shows, its marker. Then cut its buttons and ▶ Try each: a screen one opens is added, and "
-                + "named and marked the same way. The assistant's Discovery can fill in the rest."), first);
+                + "the game on its first screen and play it here: each screen you open is put on the map, and you "
+                + "are asked its name."), play, text("For a phone, an emulator or a screen that cannot be played, "
+                + "freeze its picture and cut it by hand: name it, draw a box round a part only that screen shows, "
+                + "its marker, then cut its buttons and ▶ Try each. The assistant's Discovery can fill in the "
+                + "rest."), first);
     }
 
     /**
@@ -1351,6 +1372,7 @@ final class ScreenPanel {
 
     private void setBusy(boolean busy, String said) {
         this.busy = busy;
+        if (busy) live.stopPlaying("Playing stopped: a try takes the game.");
         drawn = null;
         draw();
         say(said);
