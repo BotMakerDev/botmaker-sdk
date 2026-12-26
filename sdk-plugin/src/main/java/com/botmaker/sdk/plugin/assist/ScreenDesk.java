@@ -7,6 +7,7 @@ import com.botmaker.plugin.api.StudioServices;
 import com.botmaker.plugin.api.assist.AgentContext;
 import com.botmaker.plugin.api.assist.AgentReply;
 import com.botmaker.sdk.api.geometry.Rect;
+import com.botmaker.sdk.api.vision.ImageTemplate;
 import com.botmaker.sdk.api.screens.Button;
 import com.botmaker.sdk.api.screens.Custom;
 import com.botmaker.sdk.api.screens.Hotkey;
@@ -252,6 +253,11 @@ public final class ScreenDesk {
     /** The screen {@code typed} names, by its constant or its name; empty when the map has none. */
     public static Optional<String> find(ScreenGraph graph, String typed) {
         return ScreenBook.find(graph, typed);
+    }
+
+    /** Where {@code picture} is on {@code frame}, as a run finds it; empty for nowhere. Off the FX thread. */
+    public static Optional<Rect> find(AgentContext context, ImageTemplate picture, BufferedImage frame) {
+        return ToolReach.of(context).flatMap(reach -> reach.find(picture, frame));
     }
 
     /**

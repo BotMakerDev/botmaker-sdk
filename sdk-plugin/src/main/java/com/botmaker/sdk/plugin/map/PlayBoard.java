@@ -5,13 +5,17 @@ package com.botmaker.sdk.plugin.map;
 
 import com.botmaker.sdk.api.geometry.Point;
 import com.botmaker.sdk.api.geometry.Rect;
+import com.botmaker.sdk.api.input.Key;
+import com.botmaker.sdk.api.screens.Gesture;
 import com.botmaker.sdk.api.screens.Input;
+import com.botmaker.sdk.internal.input.Hands;
+import com.botmaker.sdk.internal.screens.MapScreen;
+import com.botmaker.sdk.internal.screens.ScreenGraph;
 import com.botmaker.sdk.internal.vision.FrameChange;
 import com.botmaker.sdk.internal.vision.FrameChange.Clock;
 import com.botmaker.sdk.internal.vision.FrameChange.Motion;
-import com.botmaker.sdk.internal.screens.MapScreen;
-import com.botmaker.sdk.internal.screens.ScreenGraph;
 import com.botmaker.sdk.plugin.assist.PlayKeeps.Back;
+import com.botmaker.sdk.plugin.assist.PlayKeeps.ByKeys;
 import com.botmaker.sdk.plugin.assist.PlayKeeps.Ending;
 import com.botmaker.sdk.plugin.assist.PlayKeeps.Keep;
 import com.botmaker.sdk.plugin.assist.PlayKeeps.Kept;
@@ -24,10 +28,21 @@ import com.botmaker.sdk.plugin.assist.PlayKeeps.ToKnown;
 import com.botmaker.sdk.plugin.assist.PlayKeeps.ToNew;
 import com.botmaker.sdk.plugin.assist.PlayKeeps.Unpressed;
 import com.botmaker.sdk.plugin.assist.ScreenDesk;
-import com.botmaker.sdk.plugin.pictures.TemplateLibrary;
+import com.botmaker.sdk.plugin.map.PlayAct.BackKey;
+import com.botmaker.sdk.plugin.map.PlayAct.Click;
+import com.botmaker.sdk.plugin.map.PlayAct.Drag;
+import com.botmaker.sdk.plugin.map.PlayAct.Hold;
+import com.botmaker.sdk.plugin.map.PlayAct.Pressing;
+import com.botmaker.sdk.plugin.map.PlayAct.Sliding;
+import com.botmaker.sdk.plugin.map.PlayAct.Stroke;
+import com.botmaker.sdk.plugin.map.PlayAct.Text;
+import com.botmaker.sdk.plugin.map.PlayAct.Typed;
+import com.botmaker.sdk.plugin.map.PlayAct.Wheel;
 import com.botmaker.sdk.plugin.map.PlayGame.Place;
+import com.botmaker.sdk.plugin.pictures.TemplateLibrary;
 import com.botmaker.sdk.plugin.screen.ScreenCapture;
 import com.botmaker.shared.Diag;
+import javafx.animation.PauseTransition;
 import javafx.application.Platform;
 import javafx.geometry.Pos;
 import javafx.geometry.Rectangle2D;
@@ -38,20 +53,25 @@ import javafx.scene.control.ToggleButton;
 import javafx.scene.control.Tooltip;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
+import javafx.scene.input.KeyEvent;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
+import javafx.scene.input.ScrollEvent;
 import javafx.scene.layout.Pane;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.shape.Rectangle;
+import javafx.util.Duration;
 
 import java.awt.image.BufferedImage;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
@@ -59,8 +79,10 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
+import static java.time.Duration.ofMillis;
+
 /**
- * The game played on the board (2026-12-26): its live picture, each click on it sent to the game, and what the click did
+ * The game played on the board (2026-12-26): its live picture, what is done on it sent to the game, and what that did
  * written on the map. A new screen asks two questions, filled in with what was read; the next press is a yes to them.
  *
  * <p>One thread reads the game and presses it, a {@link Session}'s; everything else is on the FX thread, the writes too,
@@ -74,6 +96,18 @@ final class PlayBoard {
     private static final long GONE_MS = 1_500;
     /** How long a press is waited for. */
     private static final int LONGEST_MS = 10_000;
+    /** From this long, a press of the mouse is a long press of the game, sent and noted as long as it was held. */
+    static final long HOLD_MS = 500;
+    /** A hold is noted to the nearest so many. */
+    private static final long HOLD_STEP_MS = 100;
+    private static final long LONGEST_HOLD_MS = 10_000;
+    /** From so many pixels of the board moved, a press is a drag. */
+    static final double DRAG_PX = 8;
+    /** A drag is sent as fast as it was made, within these. */
+    private static final long QUICKEST_DRAG_MS = 150;
+    private static final long LONGEST_DRAG_MS = 5_000;
+    /** Notches of the wheel this close together are one scroll. */
+    static final long WHEEL_MS = 150;
     /** Between two looks for a screen that changed with no press. */
     private static final long OWN_CHANGE_MS = 400;
     /** After so many presses in a row that changed nothing, the user's own mouse is offered. */
@@ -82,6 +116,11 @@ final class PlayBoard {
     static final String DRAW_MARKER = "Draw a box around something only this screen shows, such as its title.";
     static final String LOST = "This screen is not on your map, and BotMaker did not see which button opened it. Play on "
             + "to a screen of your map: noting goes on from there.";
+    static final String SCROLLED_AWAY = "None of your screens is recognised now: what tells this one may have moved out "
+            + "of sight. Move it back, or play on to a screen of your map.";
+    /** Java's windows and others drop a key sent to them behind another window; a bot's keys come the same way. */
+    private static final String KEYS_IN_FRONT = "Some games take no key while another window is in front, neither from "
+            + "here nor from your bot: click the way back in the picture instead.";
     static final String WAITING = "Waiting for the game…";
     static final String COVERED = "The game's picture is black. Move this window off your game.";
 
@@ -122,12 +161,20 @@ final class PlayBoard {
         PLAYED,
         /** Sent to the game only: the press before it has not settled. */
         CROWDED,
+        /** Sent to the game only, at any time: what is typed. */
+        TYPED,
         /** Not sent: the button there is marked. */
         MARKED
     }
 
-    /** A click of the user on the picture, {@code known} the boxes of {@code from}'s buttons then. */
-    private record Press(int x, int y, Sort sort, String from, List<Place> known, boolean mouse) {}
+    /**
+     * What the user did on the picture, {@code known} the boxes of {@code from}'s buttons as they were cut, and
+     * {@code moved} whether they may be elsewhere since, the screen having been scrolled.
+     */
+    private record Press(PlayAct act, Sort sort, String from, List<Place> known, boolean moved, boolean mouse) {}
+
+    /** A button of the mouse held down on the picture. */
+    private record Down(double x, double y, long atMs) {}
 
     /** What a press came to, or a change with none; {@code shared} when playing writes nothing of its button. */
     private record Came(PressRecord record, boolean byPress, boolean shared) {}
@@ -138,6 +185,8 @@ final class PlayBoard {
     private final Consumer<String> lit;
     /** Told when playing starts and stops. */
     private final Consumer<Boolean> playing;
+    /** Told the screen whose area the user says is a list that scrolls, once playing stopped. */
+    private final Consumer<String> scrolls;
 
     private final ImageView view = new ImageView();
     private final Pane boxes = new Pane();
@@ -147,12 +196,22 @@ final class PlayBoard {
     private final PlayQuestions questions = new PlayQuestions(this::keep, this::allCut);
     private final Label where = new Label();
     private final ToggleButton marking = new ToggleButton("Mark without pressing");
+    private final ToggleButton typing = new ToggleButton("Type into the game");
+    private final PauseTransition wheelRest = new PauseTransition(Duration.millis(WHEEL_MS));
 
     // On the FX thread from here.
     private Session session;
     private PlayGame game;
     private String here;
+    /** The buttons of {@link #here}: as they were cut, and those shown, where they are now. */
+    private List<Place> cut = List.of();
     private List<Place> places = List.of();
+    /** The screens scrolled or dragged since playing started: a button of theirs is looked for, not taken as cut. */
+    private final Set<String> scrolled = new HashSet<>();
+    private Down down;
+    /** The wheel's notches not sent yet, and where. */
+    private double wheeled;
+    private Point wheelAt;
     private Asked asked;
     /** A question put off while an earlier one, taken back, is answered again. */
     private Asked later;
@@ -173,21 +232,32 @@ final class PlayBoard {
      * @param done    what a write answered, the map read again
      * @param lit     the screen the game shows, null for none
      * @param playing told when playing starts and stops
+     * @param scrolls told the screen the user says holds a list that scrolls, playing stopped
      */
     PlayBoard(ScreenBoard board, Supplier<PlayGame> games, Consumer<String> done, Consumer<String> lit,
-              Consumer<Boolean> playing) {
+              Consumer<Boolean> playing, Consumer<String> scrolls) {
         this.board = board;
         this.games = games;
         this.done = done;
         this.lit = lit;
         this.playing = playing;
+        this.scrolls = scrolls;
         view.setPreserveRatio(true);
         still.setPreserveRatio(true);
         boxes.setMouseTransparent(true);
         picture.setAlignment(Pos.TOP_LEFT);
         picture.setMaxSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE);
-        picture.addEventHandler(MouseEvent.MOUSE_CLICKED, this::clicked);
+        picture.addEventHandler(MouseEvent.MOUSE_PRESSED, this::pressedDown);
+        picture.addEventHandler(MouseEvent.MOUSE_RELEASED, this::letGo);
+        picture.addEventHandler(ScrollEvent.SCROLL, this::wheeled);
+        picture.addEventHandler(KeyEvent.KEY_PRESSED, this::stroked);
+        picture.addEventHandler(KeyEvent.KEY_TYPED, this::typed);
+        wheelRest.setOnFinished(e -> wheelSent());
         marking.setTooltip(new Tooltip(MapGuide.PLAY_MARK));
+        typing.setTooltip(new Tooltip(MapGuide.PLAY_TYPE));
+        typing.setOnAction(e -> {
+            if (typing.isSelected()) picture.requestFocus();
+        });
     }
 
     boolean isPlaying() {
@@ -206,7 +276,10 @@ final class PlayBoard {
         if (isPlaying()) return;
         game = games.get();
         here = null;
+        cut = List.of();
         places = List.of();
+        scrolled.clear();
+        forgetHands();
         asked = null;
         later = null;
         kept.clear();
@@ -218,6 +291,7 @@ final class PlayBoard {
         mouse = false;
         leaving = false;
         marking.setSelected(false);
+        typing.setSelected(false);
         view.setImage(null);
         Session started = new Session(game);
         session = started;
@@ -236,6 +310,8 @@ final class PlayBoard {
         asked = null;
         later = null;
         drawing = null;
+        forgetHands();
+        typing.setSelected(false);
         board.holdStill(false);
         board.cover(null, false);
         board.side(null);
@@ -303,35 +379,133 @@ final class PlayBoard {
                 ? "a new screen" : "not on your map" : game.map().shown(here)));
         Button undo = button("Undo", MapGuide.PLAY_UNDO, this::undo);
         undo.setDisable(kept.isEmpty());
-        board.line(where, marking, undo, button("Stop playing", MapGuide.PLAY_STOP, this::leave));
+        board.line(where, marking, button("◁ Back key", MapGuide.PLAY_BACK, () -> act(new BackKey())), typing, undo,
+                button("Stop playing", MapGuide.PLAY_STOP, this::leave));
     }
 
     /** The game shows {@code constant} now (null: no screen of the map). */
     private void at(String constant) {
         ScreenGraph map = game.map();
         here = constant != null && map.screens().containsKey(constant) ? constant : null;
-        places = here == null ? List.of() : game.places(map, here);
+        cut = here == null ? List.of() : game.places(map, here);
+        boolean moved = here != null && scrolled.contains(here);
+        places = moved ? List.of() : cut;
         lit.accept(here);
         drawBoxes();
         questions.found(map.screens().keySet().stream().map(map::shown).toList(),
                 here == null ? null : map.shown(here));
         session.follow(here, asked == null, map.start().isEmpty());
+        session.placing = moved ? cut : null;
         line();
     }
 
     // --- pressing ---
 
-    private void clicked(MouseEvent e) {
-        double scale = scale();
-        if (e.getButton() != MouseButton.PRIMARY || !e.isStillSincePress() || scale <= 0) return;
-        press((int) (e.getX() / scale), (int) (e.getY() / scale));
+    private void pressedDown(MouseEvent e) {
+        down = null;
+        // A scroll still gathering goes first, as it was made.
+        if (wheelAt != null) wheelSent();
+        if (e.getButton() != MouseButton.PRIMARY || drawing != null) return;
+        down = new Down(e.getX(), e.getY(), Clock.REAL.nowMs());
+        if (typing.isSelected()) picture.requestFocus();
     }
 
-    /** The user clicked the game's picture at a point of it: a yes to an open question, then a press of the game. */
-    void press(int x, int y) {
+    /** What the button of the mouse did is known only here: a click, a hold or a drag. */
+    private void letGo(MouseEvent e) {
+        Down from = down;
+        if (from == null || e.getButton() != MouseButton.PRIMARY || scale() <= 0) return;
+        down = null;
+        long took = Clock.REAL.nowMs() - from.atMs();
+        Point at = inGame(from.x(), from.y());
+        if (Math.hypot(e.getX() - from.x(), e.getY() - from.y()) > DRAG_PX) {
+            act(new Drag(at, inGame(e.getX(), e.getY()),
+                    ofMillis(Math.clamp(took, QUICKEST_DRAG_MS, LONGEST_DRAG_MS))));
+        } else if (took >= HOLD_MS) {
+            long held = Math.round((double) took / HOLD_STEP_MS) * HOLD_STEP_MS;
+            act(new Hold(at, ofMillis(Math.min(held, LONGEST_HOLD_MS))));
+        } else act(new Click(at));
+    }
+
+    /** A point of the board's picture as one of the game's, the nearest when it lies outside. */
+    private Point inGame(double x, double y) {
+        double scale = scale();
+        Image image = view.getImage();
+        return new Point((int) Math.clamp(x / scale, 0, image.getWidth() - 1),
+                (int) Math.clamp(y / scale, 0, image.getHeight() - 1));
+    }
+
+    /** The wheel's notches are gathered until it rests, so one scroll is sent of them. */
+    private void wheeled(ScrollEvent e) {
+        if (!isPlaying() || drawing != null || scale() <= 0) return;
+        e.consume();
+        if (e.getDeltaY() == 0 || e.isInertia()) return;
+        if (wheelAt == null) wheelAt = inGame(e.getX(), e.getY());
+        wheeled += e.getDeltaY() / (e.getMultiplierY() == 0 ? 40 : e.getMultiplierY());
+        wheelRest.playFromStart();
+    }
+
+    private void wheelSent() {
+        wheelRest.stop();
+        Point at = wheelAt;
+        // A touchpad moves by parts of a notch: the least it asks for is one.
+        int notches = (int) (Math.signum(wheeled) * Math.max(1, Math.round(Math.abs(wheeled))));
+        wheelAt = null;
+        wheeled = 0;
+        if (at != null && notches != 0) act(new Wheel(at, notches));
+    }
+
+    private void forgetHands() {
+        down = null;
+        wheelRest.stop();
+        wheelAt = null;
+        wheeled = 0;
+    }
+
+    private void typed(KeyEvent e) {
+        if (!typing.isSelected() || !isPlaying()) return;
+        e.consume();
+        String text = e.getCharacter();
+        // Enter and its like come as strokes, and a shortcut types nothing.
+        if (text.isEmpty() || text.equals(KeyEvent.CHAR_UNDEFINED) || Character.isISOControl(text.codePointAt(0))
+                || e.isMetaDown() || e.isControlDown() != e.isAltDown()) return;
+        act(new Text(text));
+    }
+
+    private void stroked(KeyEvent e) {
+        if (!typing.isSelected() || !isPlaying()) return;
+        Key key = switch (e.getCode()) {
+            case ENTER -> Key.ENTER;
+            case BACK_SPACE -> Key.BACKSPACE;
+            case DELETE -> Key.DELETE;
+            case TAB -> Key.TAB;
+            case ESCAPE -> Key.ESCAPE;
+            case LEFT -> Key.LEFT;
+            case RIGHT -> Key.RIGHT;
+            case UP -> Key.UP;
+            case DOWN -> Key.DOWN;
+            default -> null;
+        };
+        if (key == null) return;
+        e.consume();
+        act(new Stroke(key));
+    }
+
+    /**
+     * The user did {@code act} on the game's picture: a yes to an open question, then it is sent to the game. What is
+     * typed answers nothing.
+     */
+    void act(PlayAct act) {
         if (!isPlaying() || drawing != null) return;
         if (game.botRuns()) {
             stop("The bot is running: two hands on one game would write a wrong map.");
+            return;
+        }
+        if (act instanceof Typed) {
+            send(act, Sort.TYPED);
+            return;
+        }
+        if (marking.isSelected() && !(act instanceof Pressing)) {
+            board.say("Click the button to mark, or switch Mark without pressing off.");
             return;
         }
         if (pressing) {
@@ -340,7 +514,7 @@ final class PlayBoard {
                 return;
             }
             crowded = true;
-            session.presses.add(new Press(x, y, Sort.CROWDED, here, places, mouse));
+            send(act, Sort.CROWDED);
             return;
         }
         if (asked != null && !keepAsked(true)) return;
@@ -352,7 +526,32 @@ final class PlayBoard {
         }
         board.say(sort == Sort.PLAYED ? WAITING : null);
         pressing = true;
-        session.presses.add(new Press(x, y, sort, here, places, mouse));
+        send(act, sort);
+    }
+
+    private void send(PlayAct act, Sort sort) {
+        session.presses.add(new Press(act, sort, here, cut, here != null && scrolled.contains(here), mouse));
+    }
+
+    /** The game's list was moved, or was asked to: nothing of it is noted, {@code shows} the screen seen after. */
+    private void slid(String from, String shows, boolean moved) {
+        boolean others = pressed();
+        if (moved && from != null) scrolled.add(from);
+        if (others) {
+            idleAt(shows, "You pressed again before the screen settled: that press is not noted.");
+            return;
+        }
+        if (!moved || from == null || shows != null && !shows.equals(from)) {
+            idleAt(shows, moved ? null : "Nothing moved there.");
+            return;
+        }
+        at(shows);
+        questions.idle(shows == null ? SCROLLED_AWAY : "It moved. Scrolling is not noted by itself: say so if this is a "
+                + "list, and your bot can look through it.",
+                button("This is a list that scrolls…", MapGuide.PLAY_LIST, () -> {
+                    stop(null);
+                    scrolls.accept(from);
+                }));
     }
 
     /** The press under way is over; whether another came before it was. */
@@ -388,6 +587,14 @@ final class PlayBoard {
             } else askScreen(record, map);
             return;
         }
+        if (pressedOtherwise(record, map)) {
+            // Noting it would change how the bot presses a button that works for it.
+            idleAt(record.shows() == null && record.changed() < FrameChange.ANSWER_SHARE ? record.from()
+                    : record.shows(), "Your map " + (record.held() == null ? "holds " : "clicks ") + record.input()
+                    + (record.held() == null ? ", and you clicked it" : ", and you held it")
+                    + ": nothing is noted. Its ⋯ menu changes how it is pressed.");
+            return;
+        }
         switch (record.meaning(map)) {
             case NEW_SCREEN -> askScreen(record, map);
             case UNCLEAR -> {
@@ -399,7 +606,8 @@ final class PlayBoard {
             case ON_THE_MAP -> idleAt(record.shows() == null ? record.from() : record.shows(), null);
             case NOTHING -> nothing(record, map);
             case KNOWN_SCREEN, WAY_BACK -> {
-                if (record.pressed() == null) {
+                if (record.byKey()) keyLed(record, map);
+                else if (record.pressed() == null) {
                     idleAt(record.shows(), "The game went to " + map.shown(record.shows())
                             + " with no press here: nothing is noted.");
                 } else noteButton(record);
@@ -407,7 +615,34 @@ final class PlayBoard {
         }
     }
 
+    /** Whether {@code record} holds a button the map clicks, or clicks one it holds or drags. */
+    private static boolean pressedOtherwise(PressRecord record, ScreenGraph map) {
+        if (record.input() == null) return false;
+        return map.input(record.from(), record.input()).map(Input::buttonOf)
+                .filter(button -> button.gesture() != (record.held() == null ? Gesture.CLICK : Gesture.HOLD))
+                .isPresent();
+    }
+
+    /** The Back key led to a screen of the map: written when that is the way back and the screen has none. */
+    private void keyLed(PressRecord record, ScreenGraph map) {
+        String to = map.shown(record.shows());
+        if (record.meaning(map) != PressRecord.Meaning.WAY_BACK) {
+            idleAt(record.shows(), "The Back key went to " + to + ", not to the screen this one was opened from: "
+                    + "nothing is noted.");
+        } else if (map.screen(record.from()).map(MapScreen::back).isPresent()) {
+            idleAt(record.shows(), "The Back key opens " + to + " too. Your map has a way back already.");
+        } else noteButton(record);
+    }
+
     private void nothing(PressRecord record, ScreenGraph map) {
+        if (record.byKey()) {
+            // A change too small to be asked about, or a list let go of, may have been what it closed.
+            idleAt(record.from(), record.changed() >= FrameChange.ANSWER_SHARE
+                    ? "The Back key changed something and opened no other screen: nothing is noted."
+                    : "The Back key opened nothing here: nothing is noted."
+                    + (game.mouseMayHelp() ? " " + KEYS_IN_FRONT : ""));
+            return;
+        }
         boolean still = record.changed() < FrameChange.ANSWER_SHARE;
         if (still) dead++;
         if (still && dead >= DEAD_PRESSES && !mouse && game.mouseMayHelp()) {
@@ -502,6 +737,7 @@ final class PlayBoard {
         List<Button> actions = new ArrayList<>();
         String heading = switch (now.question) {
             case SCREEN -> record.from() == null ? "This is the first screen"
+                    : record.byKey() ? "The Back key opened a new screen"
                     : record.pressed() == null ? "The screen changed with no press" : "A new screen opened";
             case BUTTON -> record.shows() == null || record.shows().equals(record.from()) ? "Nothing opened"
                     : "It opened " + game.map().shown(record.shows());
@@ -536,6 +772,8 @@ final class PlayBoard {
                 needsButton(now) ? now.button : null,
                 needsButton(now) ? ScreenCapture.toFxImage(record.before()) : null,
                 needsButton(now) ? viewport(now.box) : null, now.note, actions));
+        // What is being typed into the game, a password perhaps, must not go on into the card's field.
+        if (typing.isSelected()) picture.requestFocus();
         line();
     }
 
@@ -630,8 +868,9 @@ final class PlayBoard {
         }
         PressRecord record = now.record;
         Pressed pressed = record.input() != null ? new Mapped(record.input())
-                : needsButton(now) ? new ToCut(now.button, now.box) : null;
-        String button = record.input() != null ? record.input() : now.button;
+                : needsButton(now) ? new ToCut(now.button, now.box, record.held())
+                : record.byKey() ? new ByKeys(BackKey.KEY) : null;
+        String button = record.input() != null ? record.input() : record.byKey() ? "the Back key" : now.button;
         ScreenGraph map = game.map();
         String label = switch (now.question) {
             case SCREEN -> "Add " + now.screen + " by playing";
@@ -661,7 +900,8 @@ final class PlayBoard {
             default -> record.shows() == null || record.shows().equals(record.from())
                     ? button + " is noted: it opens nothing."
                     : button + " is noted: it opens " + map.shown(record.shows()) + ".";
-        });
+        } + (pressed instanceof ToCut && scrolled.contains(record.from())
+                ? " This screen was scrolled: your bot sees that button only where it stands now." : ""));
         if (later != null) {
             asked = later;
             later = null;
@@ -781,6 +1021,8 @@ final class PlayBoard {
         private final AtomicReference<BufferedImage> shown = new AtomicReference<>();
         private volatile boolean stopped;
         private volatile Follow follow = new Follow(null, false, false);
+        /** The buttons of a screen scrolled, to be found again on the next picture; null for none. */
+        private volatile List<Place> placing;
 
         // On the thread only from here.
         private BufferedImage last;
@@ -856,7 +1098,7 @@ final class PlayBoard {
             FrameTitle.Title title = shows == null ? game.title(frame).orElse(null) : null;
             tell(() -> {
                 board.side(questions.node());
-                came(new Came(new PressRecord(null, null, null, shows, title, 1, frame, frame), false, false));
+                came(new Came(new PressRecord(null, null, null, null, shows, title, 1, frame, frame), false, false));
             });
         }
 
@@ -864,8 +1106,11 @@ final class PlayBoard {
             Press next = presses.poll(LOOK_MS, TimeUnit.MILLISECONDS);
             if (next != null) {
                 switch (next.sort()) {
-                    case PLAYED -> press(next);
-                    case CROWDED -> click(next);
+                    case PLAYED -> {
+                        if (next.act() instanceof Sliding) slide(next);
+                        else press(next);
+                    }
+                    case CROWDED, TYPED -> sendOnly(next);
                     case MARKED -> mark(next);
                 }
                 return;
@@ -878,6 +1123,7 @@ final class PlayBoard {
                 return;
             }
             goneSince = -1;
+            place(now.get());
             if (at - recentAt >= FrameChange.POLL_MS) {
                 recentAt = at;
                 recent.addLast(now.get());
@@ -927,7 +1173,7 @@ final class PlayBoard {
                 // A press or an answer since moved on.
                 if (follow != at) return;
                 if (lost) idleAt(shows, null);
-                else came(new Came(new PressRecord(at.here(), null, null, shows, title, changed, was, now), false,
+                else came(new Came(new PressRecord(at.here(), null, null, null, shows, title, changed, was, now), false,
                         false));
             });
         }
@@ -936,22 +1182,52 @@ final class PlayBoard {
             return Motion.of(List.copyOf(recent));
         }
 
+        /** Shows where the buttons of a screen scrolled are on {@code now}. */
+        private void place(BufferedImage now) {
+            List<Place> sought = placing;
+            if (sought == null) return;
+            placing = null;
+            List<Place> found = game.placed(sought, now);
+            tell(() -> {
+                if (cut != sought) return;
+                places = found;
+                drawBoxes();
+            });
+        }
+
+        /** A drag or the wheel: sent, then waited for, and nothing asked of it. */
+        private void slide(Press press) throws InterruptedException {
+            BufferedImage before = last;
+            Motion motion = motion();
+            if (!sent(press)) return;
+            Waited waited = new Waited(before, motion, true);
+            BufferedImage after = FrameChange.answered(before, motion, waited::look, LONGEST_MS,
+                    FrameChange.ANSWER_SHARE, FrameChange.QUIET_MS, waited).orElse(before);
+            boolean moved = FrameChange.share(before, after, motion) >= FrameChange.ANSWER_SHARE;
+            String shows = moved ? game.screen(after).orElse(null) : press.from();
+            seen = after;
+            recent.clear();
+            Press next = waited.next;
+            tell(() -> {
+                if (next != null) crowded = false;
+                slid(press.from(), shows, moved);
+                if (next != null) act(next.act());
+            });
+        }
+
         private void press(Press press) throws InterruptedException {
             BufferedImage before = last;
             Motion motion = motion();
-            if (!click(press)) {
-                tell(PlayBoard.this::pressed);
-                return;
-            }
-            Waited waited = new Waited(before, motion);
+            if (!sent(press)) return;
+            Waited waited = new Waited(before, motion, false);
             BufferedImage after = FrameChange.answered(before, motion, waited::look, LONGEST_MS,
                     FrameChange.ANSWER_SHARE, FrameChange.QUIET_MS, waited).orElse(before);
             double changed = FrameChange.share(before, after, motion);
             // The game may have moved on its own just before: then the button is of the screen it moved to.
             String from = FrameChange.share(seen, before, motion) < FrameChange.ANSWER_SHARE
                     ? press.from() : game.screen(before).orElse(null);
-            List<Place> known = Objects.equals(from, press.from()) ? press.known() : List.of();
-            PressBox box = from == null ? null : box(press, known, before);
+            List<Place> known = Objects.equals(from, press.from()) ? known(press, before) : List.of();
+            PressBox box = from == null || !(press.act() instanceof Pressing at) ? null : box(at, known, before);
             Place place = box == null || box.by() != PressBox.By.MAP ? null
                     : known.stream().filter(p -> p.box().equals(box.box())).findFirst().orElse(null);
             String shows = game.screen(after).orElse(null);
@@ -959,37 +1235,51 @@ final class PlayBoard {
                     ? game.title(after).orElse(null) : null;
             seen = after;
             recent.clear();
-            PressRecord record = new PressRecord(from, box, place == null ? null : place.field(), shows, title, changed,
+            PressRecord record = new PressRecord(from, press.act(), box, place == null ? null : place.field(), shows, title, changed,
                     before, after);
             Press next = waited.next;
             tell(() -> {
                 if (next != null) crowded = false;
                 came(new Came(record, true, place != null && place.field() == null));
-                if (next != null) PlayBoard.this.press(next.x(), next.y());
+                if (next != null) act(next.act());
             });
         }
 
         /**
          * The wait for what a press does. A press made meanwhile goes to the game at once; but after
          * {@link FrameChange#QUIET_MS} with nothing opened, a button only lit, the user has moved on: the time is up,
-         * and theirs is a press of its own.
+         * and theirs is a press of its own. After a drag or the wheel, theirs is as soon as the picture stands still.
          */
         private final class Waited implements Clock {
 
             private final BufferedImage before;
             private final Motion motion;
+            private final boolean slide;
             private final long start = Clock.REAL.nowMs();
+            private BufferedImage previous;
             /** The press the user moved on with; null while there is none. */
             private Press next;
 
-            private Waited(BufferedImage before, Motion motion) {
+            private Waited(BufferedImage before, Motion motion, boolean slide) {
+                this.slide = slide;
                 this.before = before;
                 this.motion = motion;
             }
 
             Optional<BufferedImage> look() {
                 Optional<BufferedImage> now = read();
+                if (slide) {
+                    BufferedImage was = previous;
+                    previous = now.orElse(was);
+                    slid(was != null && now.isPresent()
+                            && FrameChange.share(was, now.get(), motion) < FrameChange.ANSWER_SHARE);
+                    return now;
+                }
                 Press more = presses.poll();
+                while (more != null && more.sort() == Sort.TYPED) {
+                    sendOnly(more);
+                    more = presses.poll();
+                }
                 if (more != null && presses.isEmpty() && Clock.REAL.nowMs() - start >= FrameChange.QUIET_MS
                         && now.isPresent()
                         && FrameChange.share(before, now.get(), motion) < FrameChange.ANSWER_SHARE) {
@@ -997,8 +1287,19 @@ final class PlayBoard {
                     return now;
                 }
                 // Those made before this one settled go to the game too, at once.
-                for (; more != null; more = presses.poll()) click(more);
+                for (; more != null; more = presses.poll()) sendOnly(more);
                 return now;
+            }
+
+            /** More of the same goes to the game at once; anything else waits until it is {@code still}. */
+            private void slid(boolean still) {
+                while (next == null && presses.peek() != null) {
+                    boolean same = presses.peek().sort() == Sort.TYPED || presses.peek().act() instanceof Sliding;
+                    if (!same && !still) return;
+                    Press more = presses.remove();
+                    if (same || !presses.isEmpty()) sendOnly(more);
+                    else next = more;
+                }
             }
 
             @Override
@@ -1012,33 +1313,53 @@ final class PlayBoard {
             }
         }
 
-        /** Sends {@code press} to the game; false when that failed, and why said. */
-        private boolean click(Press press) {
+        /** Sends {@code press}, one that is waited for; false when that failed: it is over then, and why is said. */
+        private boolean sent(Press press) {
+            Optional<String> failed = send(press);
+            failed.ifPresent(why -> tell(() -> {
+                pressed();
+                board.say(why);
+            }));
+            return failed.isEmpty();
+        }
+
+        private void sendOnly(Press press) {
+            send(press).ifPresent(why -> tell(() -> board.say(why)));
+        }
+
+        /** Sends {@code press} to the game; what kept it from going, empty for nothing. */
+        private Optional<String> send(Press press) {
             try {
-                game.click(press.x(), press.y(), press.mouse());
-                return true;
+                game.send(press.act(), press.mouse());
+                return Optional.empty();
+            } catch (Hands.Covered covered) {
+                return Optional.of(covered.getMessage());
             } catch (RuntimeException failed) {
-                tell(() -> board.say("The press failed: " + failed.getMessage()));
-                return false;
+                return Optional.of("The press failed: " + failed.getMessage());
             }
         }
 
-        private PressBox box(Press press, List<Place> known, BufferedImage before) {
-            return PressBox.of(known.stream().map(Place::box).toList(), before, new Point(press.x(), press.y()),
-                    game::words);
+        /** The buttons of the screen {@code press} was made on, where they are on {@code before}. */
+        private List<Place> known(Press press, BufferedImage before) {
+            return press.moved() ? game.placed(press.known(), before) : press.known();
+        }
+
+        private PressBox box(Pressing press, List<Place> known, BufferedImage before) {
+            return PressBox.of(known.stream().map(Place::box).toList(), before, press.at(), game::words);
         }
 
         /** The button at the point, to mark: nothing is sent to the game. */
         private void mark(Press press) {
+            if (!(press.act() instanceof Pressing at)) return;
             BufferedImage before = last;
-            PressBox box = box(press, press.known(), before);
+            PressBox box = box(at, known(press, before), before);
             tell(() -> {
                 pressed();
                 if (box.by() == PressBox.By.MAP) {
                     board.say("That button is on your map already. Its ⋯ menu marks it as never clicked.");
                     return;
                 }
-                asked = new Asked(Question.MARK, new PressRecord(press.from(), box, null, press.from(), null, 0, before,
+                asked = new Asked(Question.MARK, new PressRecord(press.from(), null, box, null, press.from(), null, 0, before,
                         before));
                 fillButton(asked);
                 at(press.from());

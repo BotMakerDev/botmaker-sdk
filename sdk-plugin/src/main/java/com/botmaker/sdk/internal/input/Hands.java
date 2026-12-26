@@ -273,12 +273,11 @@ public sealed interface Hands permits Hands.InSession, Hands.OnEmulator, Hands.O
     }
 
     /**
-     * One window of this desktop, clicked without the user's own pointer: what playing a game on its picture sends.
-     * Clicks only: every other input would take the pointer or the keyboard from the user.
+     * One window of this desktop, as a game is played on its picture: a click, a key and text go to the window itself,
+     * without the user's own pointer. A hold, a drag and the wheel go to the point of the screen it has there, so only
+     * where nothing lies over it.
      */
     record InWindow(Window window) implements Hands {
-
-        private static final String CLICKS_ONLY = "Only a plain click is sent to a window from its picture.";
 
         @Override
         public void click(int x, int y) {
@@ -287,28 +286,49 @@ public sealed interface Hands permits Hands.InSession, Hands.OnEmulator, Hands.O
 
         @Override
         public void press(int x, int y, Gesture gesture, long holdMs) {
-            if (gesture != Gesture.CLICK) throw new UnsupportedOperationException(CLICKS_ONLY);
-            click(x, y);
+            if (gesture == Gesture.CLICK || gesture == Gesture.UNKNOWN) click(x, y);
+            else screen(x, y).press(x, y, gesture, holdMs);
         }
 
         @Override
         public void keys(Combo combo) {
-            throw new UnsupportedOperationException(CLICKS_ONLY);
+            held(combo.keys(), key -> window.key(key, true), key -> window.key(key, false), () -> hold(combo));
         }
 
         @Override
         public void text(String text) {
-            throw new UnsupportedOperationException(CLICKS_ONLY);
+            window.text(text);
         }
 
         @Override
         public void scroll(int x, int y, int amount) {
-            throw new UnsupportedOperationException(CLICKS_ONLY);
+            screen(x, y).scroll(x, y, amount);
         }
 
         @Override
         public void drag(int fromX, int fromY, int toX, int toY, long ms) {
-            throw new UnsupportedOperationException(CLICKS_ONLY);
+            screen(toX, toY);
+            screen(fromX, fromY).drag(fromX, fromY, toX, toY, ms);
+        }
+
+        /** The desktop's own hands on the window, once a press at ({@code x}, {@code y}) is known to land on it. */
+        private Hands screen(int x, int y) {
+            switch (window.landing(x, y)) {
+                case WINDOW -> {
+                }
+                case ANOTHER -> throw new Covered("Another window lies over your game there. Move it off your game, "
+                        + "then do it again. Plain clicks still work.");
+                case UNKNOWN -> throw new Covered("BotMaker cannot tell on this computer whether another window lies "
+                        + "over your game, so only plain clicks are sent to it.");
+            }
+            return new OnDesktop(window.origin());
+        }
+    }
+
+    /** An input not sent, since it could land on another window than the game's; its message is for the user. */
+    final class Covered extends RuntimeException {
+        private Covered(String why) {
+            super(why);
         }
     }
 

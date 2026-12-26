@@ -213,7 +213,7 @@ final class ScreenPanel {
                     canvas.forgetPictures();
                     run(doing, screen, work);
                     return true;
-                });
+                }, this::askSurvey);
         live.playWhen(() -> !busy);
         which = new GamePick(services, live::play);
         content.getStyleClass().add("screen-panel");

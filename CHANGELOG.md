@@ -23,7 +23,10 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
   goes to the game. When a new screen opens, BotMaker asks its name and which button you pressed, both filled in when the
   game shows them. Going on playing keeps the answers, and Undo takes the last one back. It finds the button's box around
   your click and the screen's marker by itself, and asks you to draw either when it cannot. *Mark without pressing* notes one that
-  spends gems without pressing it. For a game in a window; a phone or an emulator still goes by ❄ Freeze and ✂ Cut.
+  spends gems without pressing it. A press held down is a long press of the game, noted as long as you held it; a drag and
+  the wheel scroll its lists. *◁ Back key* presses Escape, noted when it is the way back. *Type into the game* sends what
+  you type, which is never noted. For a game in a window (holds, drags and the wheel on Linux only so far); a phone or an
+  emulator still goes by ❄ Freeze and ✂ Cut.
 - **An empty map asks which game.** Screens shows a picture of each open window, emulator and phone: one click makes it
   what the bot watches and starts playing it. *My game is not here…* opens the whole chooser. A bot whose map has begun
   has *▶ Play the game* beside its graph.

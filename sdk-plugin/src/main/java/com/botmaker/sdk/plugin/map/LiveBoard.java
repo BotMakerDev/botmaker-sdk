@@ -150,15 +150,18 @@ final class LiveBoard {
      * @param select picks a screen on the map
      * @param lit    the screen the game shows, lit on the graph and in the outline; null for none
      * @param work   runs a save of the cuts
+     * @param scrolls told the screen the user, playing, says holds a list that scrolls
      */
     LiveBoard(StudioServices services, ScreenBoard board, ScreenHands hands, Supplier<ScreenGraph> graph,
-              Consumer<String> done, Consumer<String> select, Consumer<String> lit, Work work) {
-        this(services, board, hands, graph, BoardReads.of(services), done, select, lit, work);
+              Consumer<String> done, Consumer<String> select, Consumer<String> lit, Work work,
+              Consumer<String> scrolls) {
+        this(services, board, hands, graph, BoardReads.of(services), done, select, lit, work, scrolls);
     }
 
     /** As the other, {@code game} reading what the board shows. */
     LiveBoard(StudioServices services, ScreenBoard board, ScreenHands hands, Supplier<ScreenGraph> graph,
-              BoardReads game, Consumer<String> done, Consumer<String> select, Consumer<String> lit, Work work) {
+              BoardReads game, Consumer<String> done, Consumer<String> select, Consumer<String> lit, Work work,
+              Consumer<String> scrolls) {
         this.game = game;
         this.work = work;
         this.services = services;
@@ -178,7 +181,7 @@ final class LiveBoard {
         played = new PlayBoard(board, () -> PlayGame.of(services), done, lit, is -> {
             play.setDisable(is);
             playing.accept(is);
-        });
+        }, scrolls);
         play.setTooltip(new Tooltip(MapGuide.PLAY));
         play.setOnAction(e -> play());
         board.controls(play, freeze, launch);

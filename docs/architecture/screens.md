@@ -921,6 +921,17 @@ map tool against the hand path that covers it, and fails on one with none.
   - The next press accepts an open question when nothing is missing from it; a missing name holds the press. Each
     answer kept is one step of the history (`assist/PlayKeeps.keep`), so Undo takes it back and asks it again. An undo
     leaves the pictures' files, which a redo needs: `PlayKeeps` cuts the next keep's picture in place of one it left.
+  - What the user does on the picture is a `PlayAct`, told apart once the mouse button is let go: a click; a hold, from
+    500 ms on, sent and written as long as it was held; a drag, past 8 pixels; the wheel, its notches gathered into one
+    scroll; the Back key; what is typed. Nothing is written of a drag, the wheel or a key typed. A hold on a button the
+    map clicks, or the other way round, is sent and not written.
+  - A click and a key go to the game's window itself. A hold, a drag and the wheel go to a point of the screen, so
+    `Hands.InWindow` first asks whether they would land on the game (`NativeController.landing`, Linux only so far) and
+    refuses them otherwise. A native Wayland window over the game is not seen by that check.
+  - A key sent to a window without the focus is dropped by some toolkits (Java's, Tk), and the bot's keys go the same
+    way, so playing never takes the focus for one: a Back key that changed nothing says so.
+  - On a screen scrolled since playing began, the map's buttons are looked for by their pictures before they are drawn
+    or a press is taken as one of them (`PlayGame.placed`).
   - The board says "Waiting for the game…" until a press settles, 10 s at most. After 2 s in which a button only lit up, a
     second press ends the first, which then opens nothing, and is a press of its own.
     A new screen whose marker also shows on another screen is refused, and its marker is then drawn by hand.

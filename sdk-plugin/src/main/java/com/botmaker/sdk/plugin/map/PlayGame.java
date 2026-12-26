@@ -6,6 +6,7 @@ package com.botmaker.sdk.plugin.map;
 import com.botmaker.plugin.api.History;
 import com.botmaker.plugin.api.StudioServices;
 import com.botmaker.sdk.api.geometry.Rect;
+import com.botmaker.sdk.api.vision.ImageTemplate;
 import com.botmaker.sdk.api.screens.Button;
 import com.botmaker.sdk.api.screens.Input;
 import com.botmaker.sdk.api.text.Text;
@@ -45,9 +46,15 @@ interface PlayGame {
 
     /**
      * A button of a screen on its picture: its {@code box}, and its {@code field}, null for one a press writes nothing
-     * of: the screen's way back, and a group's button, which leads the same way on every screen of the group.
+     * of: the screen's way back, and a group's button, which leads the same way on every screen of the group. Its
+     * {@code picture} finds it again once the screen was scrolled.
      */
-    record Place(Rect box, String field) {}
+    record Place(Rect box, String field, ImageTemplate picture) {
+
+        Place at(Rect box) {
+            return new Place(box, field, picture);
+        }
+    }
 
     /** Why the game cannot be played now, for the user; empty when it can. Off the FX thread: it finds the game. */
     Optional<String> refusal();
@@ -58,8 +65,8 @@ interface PlayGame {
     /** The game now; empty when it shows nothing, its window closed. */
     Optional<BufferedImage> look();
 
-    /** Clicks the game at a point of its picture, with the user's own pointer when {@code mouse}. */
-    void click(int x, int y, boolean mouse);
+    /** Sends {@code act} to the game, a press with the user's own pointer when {@code mouse}. */
+    void send(PlayAct act, boolean mouse);
 
     /** Whether a click goes to the game's window, which it may ignore where the user's own pointer would work. */
     boolean mouseMayHelp();
@@ -77,6 +84,9 @@ interface PlayGame {
     /** The buttons of {@code constant} whose place on its picture is known. */
     List<Place> places(ScreenGraph map, String constant);
 
+    /** Where each of {@code places} is on {@code frame} of their screen scrolled; one out of sight is left out. */
+    List<Place> placed(List<Place> places, BufferedImage frame);
+
     /** The names the bot's pictures have already. */
     Set<String> taken();
 
@@ -93,15 +103,16 @@ interface PlayGame {
         MapScreen screen = map.screens().get(constant);
         if (screen == null) return List.of();
         List<Place> places = new ArrayList<>();
-        screen.allInputs().forEach((key, input) -> box(input, cuts).ifPresent(box ->
-                places.add(new Place(box, key instanceof PartKey.Own own ? own.field() : null))));
-        box(screen.back(), cuts).ifPresent(box -> places.add(new Place(box, null)));
+        screen.allInputs().forEach((key, input) -> place(input, key instanceof PartKey.Own own ? own.field() : null,
+                cuts).ifPresent(places::add));
+        place(screen.back(), null, cuts).ifPresent(places::add);
         return List.copyOf(places);
     }
 
-    private static Optional<Rect> box(Input input, Map<String, FrameCut> cuts) {
+    private static Optional<Place> place(Input input, String field, Map<String, FrameCut> cuts) {
         return input instanceof Button button && button.picture() != null
-                ? Optional.ofNullable(cuts.get(button.picture().id())).map(FrameCut::place) : Optional.empty();
+                ? Optional.ofNullable(cuts.get(button.picture().id()))
+                .map(cut -> new Place(cut.place(), field, button.picture())) : Optional.empty();
     }
 
     /** The game {@code services}' project looks at. On the FX thread, where the capture source is read. */
@@ -152,14 +163,15 @@ interface PlayGame {
         }
 
         @Override
-        public void click(int x, int y, boolean mouse) {
+        public void send(PlayAct act, boolean mouse) {
             Optional<Window> window = context.window();
             Hands hands = ScreenDesk.hands(context);
             if (hands instanceof Hands.OnDesktop && window.isPresent()) {
-                if (mouse) window.get().focus();
+                // A key and text always go to the window itself.
+                if (mouse && (act instanceof PlayAct.Pressing || act instanceof PlayAct.Sliding)) window.get().focus();
                 else hands = new Hands.InWindow(window.get());
             }
-            hands.click(x, y);
+            act.on(hands);
         }
 
         @Override
@@ -206,6 +218,12 @@ interface PlayGame {
         public List<Place> places(ScreenGraph map, String constant) {
             if (services.pluginValues() == null || !map.screens().containsKey(constant)) return List.of();
             return PlayGame.places(map, constant, TemplateUses.cuts(services.pluginValues(), map.shownPictures(constant)));
+        }
+
+        @Override
+        public List<Place> placed(List<Place> places, BufferedImage frame) {
+            return places.stream().flatMap(place -> ScreenDesk.find(context, place.picture(), frame).map(place::at)
+                    .stream()).toList();
         }
 
         @Override

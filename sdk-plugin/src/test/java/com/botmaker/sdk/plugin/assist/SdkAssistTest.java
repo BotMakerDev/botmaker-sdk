@@ -44,6 +44,7 @@ import com.botmaker.sdk.api.geometry.Rect;
 import com.botmaker.sdk.api.geometry.Size;
 import com.botmaker.sdk.api.screens.Axes;
 import com.botmaker.sdk.api.screens.Button;
+import com.botmaker.sdk.api.screens.Gesture;
 import com.botmaker.sdk.api.screens.Group;
 import com.botmaker.sdk.api.screens.GroupSetup;
 import com.botmaker.sdk.api.screens.Do;
@@ -52,6 +53,7 @@ import com.botmaker.sdk.api.screens.Custom;
 import com.botmaker.sdk.api.screens.Hotkey;
 import com.botmaker.sdk.api.screens.Input;
 import com.botmaker.sdk.api.screens.TextField;
+import com.botmaker.sdk.api.input.Combo;
 import com.botmaker.sdk.api.input.Key;
 import com.botmaker.sdk.api.screens.ScreenVariant;
 import com.botmaker.sdk.api.screens.Scroll;
@@ -1828,7 +1830,7 @@ class SdkAssistTest {
         assertTrue(ScreenShots.file(resources, ScreenMapRead.shape(host), "HOME").filter(Files::isRegularFile)
                 .isPresent(), "its shot is kept");
 
-        PlayKeeps.Kept shop = played("HOME", new PlayKeeps.ToCut("shop", new Rect(120, 80, SIZE, SIZE)),
+        PlayKeeps.Kept shop = played("HOME", new PlayKeeps.ToCut("shop", new Rect(120, 80, SIZE, SIZE), null),
                 new PlayKeeps.ToNew("Shop", new Rect(10, 10, 80, 30)), 22);
 
         assertEquals(new PlayKeeps.Kept("Keep it.", PlayKeeps.Ending.WRITTEN, "SHOP"), shop);
@@ -1841,37 +1843,69 @@ class SdkAssistTest {
     @Test
     void aPlayedPressNotesTheWayBackAKnownScreenAndNothing() {
         playedHome();
-        played("HOME", new PlayKeeps.ToCut("shop", new Rect(120, 80, SIZE, SIZE)),
+        played("HOME", new PlayKeeps.ToCut("shop", new Rect(120, 80, SIZE, SIZE), null),
                 new PlayKeeps.ToNew("Shop", new Rect(10, 10, 80, 30)), 22);
 
-        assertFalse(played("SHOP", new PlayKeeps.ToCut("shop_close", new Rect(200, 150, 40, 40)),
+        assertFalse(played("SHOP", new PlayKeeps.ToCut("shop_close", new Rect(200, 150, 40, 40), null),
                 new PlayKeeps.Back(), 21).refused());
         assertTrue(java("SHOP", null).contains("back"), java("SHOP", null));
 
-        assertFalse(played("HOME", new PlayKeeps.ToCut("bell", new Rect(300, 200, 40, 40)),
+        assertFalse(played("HOME", new PlayKeeps.ToCut("bell", new Rect(300, 200, 40, 40), null),
                 new PlayKeeps.Nowhere(), 21).refused());
         assertTrue(screen("HOME").inputs().values().stream().anyMatch(Input::isTried), "the bell opens nothing");
 
-        assertFalse(played("HOME", new PlayKeeps.ToCut("gems", new Rect(20, 220, 40, 40)),
+        assertFalse(played("HOME", new PlayKeeps.ToCut("gems", new Rect(20, 220, 40, 40), null),
                 new PlayKeeps.Unpressed("it spends"), 21).refused());
         assertTrue(screen("HOME").inputs().values().stream().anyMatch(i -> "it spends".equals(i.never())));
 
-        assertFalse(played("HOME", new PlayKeeps.ToCut("cart", new Rect(340, 20, 40, 40)),
+        assertFalse(played("HOME", new PlayKeeps.ToCut("cart", new Rect(340, 20, 40, 40), null),
                 new PlayKeeps.ToKnown("SHOP"), 22).refused());
         assertEquals(2, screen("SHOP").ways().size(), "one more way in");
+    }
+
+    @Test
+    void aPlayedHoldIsWrittenAsLongAsItWasHeld() {
+        playedHome();
+        Duration held = Duration.ofMillis(1_200);
+
+        PlayKeeps.Kept shop = played("HOME", new PlayKeeps.ToCut("shop", new Rect(120, 80, SIZE, SIZE), held),
+                new PlayKeeps.ToNew("Shop", new Rect(10, 10, 80, 30)), 22);
+
+        assertFalse(shop.refused(), shop.said());
+        Button button = Input.buttonOf(screen("HOME").inputs().values().iterator().next());
+        assertEquals(Gesture.HOLD, button.gesture());
+        assertEquals(held, button.hold());
+
+        assertFalse(played("SHOP", new PlayKeeps.ToCut("shop_close", new Rect(200, 150, 40, 40), held),
+                new PlayKeeps.Back(), 21).refused());
+        assertTrue(java("SHOP", null).contains(".back(Screens.SHOP.shopClose)"), java("SHOP", null));
+        assertEquals(held, Input.buttonOf(screen("SHOP").inputs().get("shopClose")).hold());
+    }
+
+    @Test
+    void aPlayedBackKeyIsWrittenAsTheWayBack() {
+        playedHome();
+        played("HOME", new PlayKeeps.ToCut("shop", new Rect(120, 80, SIZE, SIZE), null),
+                new PlayKeeps.ToNew("Shop", new Rect(10, 10, 80, 30)), 22);
+
+        PlayKeeps.Kept back = played("SHOP", new PlayKeeps.ByKeys(Combo.of(Key.ESCAPE)), new PlayKeeps.Back(), 21);
+
+        assertFalse(back.refused(), back.said());
+        assertTrue(java("SHOP", null).contains(".back(Screens.SHOP.keyEsc)"), java("SHOP", null));
+        assertInstanceOf(Hotkey.class, screen("SHOP").inputs().get("keyEsc"));
     }
 
     @Test
     void aPlayedScreenIsRefusedWhenItsMarkerShowsOnAnother() {
         playedHome();
 
-        PlayKeeps.Kept same = played("HOME", new PlayKeeps.ToCut("shop", new Rect(120, 80, SIZE, SIZE)),
+        PlayKeeps.Kept same = played("HOME", new PlayKeeps.ToCut("shop", new Rect(120, 80, SIZE, SIZE), null),
                 new PlayKeeps.ToNew("Shop", new Rect(10, 10, 80, 30)), 21);
 
         assertEquals(PlayKeeps.Ending.MARKER_ELSEWHERE, same.ending(), same.said());
         assertEquals(List.of("HOME"), List.copyOf(ScreenMapRead.of(host).screens().keySet()), "all of it taken back");
 
-        PlayKeeps.Kept again = played("HOME", new PlayKeeps.ToCut("shop", new Rect(120, 80, SIZE, SIZE)),
+        PlayKeeps.Kept again = played("HOME", new PlayKeeps.ToCut("shop", new Rect(120, 80, SIZE, SIZE), null),
                 new PlayKeeps.ToNew("Shop", new Rect(10, 10, 80, 30)), 22);
         assertFalse(again.refused(), "the pictures it left are cut anew: " + again.said());
     }
@@ -1879,7 +1913,7 @@ class SdkAssistTest {
     @Test
     void aPlayedPressTakenBackIsKeptAgainUnderItsName() {
         playedHome();
-        PlayKeeps.ToCut bell = new PlayKeeps.ToCut("bell", new Rect(300, 200, 40, 40));
+        PlayKeeps.ToCut bell = new PlayKeeps.ToCut("bell", new Rect(300, 200, 40, 40), null);
         played("HOME", bell, new PlayKeeps.Nowhere(), 21);
         assertTrue(keeps.taken().contains("bell"));
 

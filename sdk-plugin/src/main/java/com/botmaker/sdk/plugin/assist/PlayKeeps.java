@@ -6,7 +6,9 @@ package com.botmaker.sdk.plugin.assist;
 import com.botmaker.plugin.api.StudioServices;
 import com.botmaker.plugin.api.assist.AgentContext;
 import com.botmaker.sdk.api.geometry.Rect;
+import com.botmaker.sdk.api.input.Combo;
 import com.botmaker.sdk.api.screens.Button;
+import com.botmaker.sdk.api.screens.Gesture;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
 import com.botmaker.sdk.plugin.pictures.InputExprs;
 import com.botmaker.sdk.plugin.assist.BoardCuts.As;
@@ -15,6 +17,7 @@ import com.botmaker.sdk.plugin.screen.CutShape;
 
 import java.awt.image.BufferedImage;
 import java.io.IOException;
+import java.time.Duration;
 import java.util.ArrayDeque;
 import java.util.Deque;
 import java.util.HashSet;
@@ -61,7 +64,12 @@ public final class PlayKeeps {
     public record Mapped(String field) implements Pressed {
     }
 
-    public record ToCut(String name, Rect box) implements Pressed {
+    /** @param held how long the button is held when pressed; null for a click */
+    public record ToCut(String name, Rect box, Duration held) implements Pressed {
+    }
+
+    /** No button: keys, which only a way back is written with. */
+    public record ByKeys(Combo keys) implements Pressed {
     }
 
     /**
@@ -176,15 +184,21 @@ public final class PlayKeeps {
         String field = switch (keep.pressed()) {
             case null -> null;
             case Mapped mapped -> mapped.field();
+            case ByKeys ignored -> null;
             case ToCut cut -> {
                 As as = switch (keep.led()) {
-                    case Back ignored -> new BoardCuts.Back();
+                    // A way back cut at once is no field, which a hold is written on.
+                    case Back ignored when cut.held() == null -> new BoardCuts.Back();
                     case Unpressed unpressed -> new BoardCuts.Press(false, null, null, "never:" + unpressed.why());
                     default -> new BoardCuts.Press(false, null, null, null);
                 };
                 cut(keep.from(), cut.name(), cut.box(), as, keep.before());
                 wrote[0] = true;
-                yield fieldOf(services, keep.from(), cut.name());
+                String made = fieldOf(services, keep.from(), cut.name());
+                if (cut.held() != null) {
+                    check(ScreenEdits.setGesture(services, keep.from(), made, Gesture.HOLD, cut.held()));
+                }
+                yield made;
             }
         };
         switch (keep.led()) {
@@ -208,8 +222,11 @@ public final class PlayKeeps {
             case ToKnown to -> check(field == null ? ScreenEdits.addWayOnItsOwn(services, to.constant(), keep.from())
                     : ScreenEdits.addWay(services, to.constant(), keep.from(), field));
             case Back ignored -> {
-                // A button cut just now was cut as the way back.
-                if (keep.pressed() instanceof Mapped) check(ScreenEdits.useAsBack(services, keep.from(), field));
+                // A button clicked and cut just now was cut as the way back.
+                if (keep.pressed() instanceof ByKeys by) {
+                    check(ScreenEdits.useKeyAsBack(services, keep.from(), by.keys()));
+                } else if (keep.pressed() instanceof Mapped || keep.pressed() instanceof ToCut cut
+                        && cut.held() != null) check(ScreenEdits.useAsBack(services, keep.from(), field));
             }
             case Nowhere ignored -> check(ScreenEdits.editInput(services, keep.from(), field, InputExprs::tried));
             case Unpressed ignored -> {

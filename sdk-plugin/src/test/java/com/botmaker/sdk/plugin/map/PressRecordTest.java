@@ -123,7 +123,7 @@ class PressRecordTest {
         }
 
         PressRecord shows(String screen, double changed) {
-            return new PressRecord(from, box, input, screen,
+            return new PressRecord(from, null, box, input, screen,
                     title == null ? null : new FrameTitle.Title(title, new Rect(0, 0, 40, 12)), changed, null, null);
         }
     }

@@ -5,6 +5,7 @@ package com.botmaker.sdk.plugin.map;
 
 import com.botmaker.sdk.api.geometry.Point;
 import com.botmaker.sdk.api.geometry.Rect;
+import com.botmaker.sdk.api.input.Key;
 import com.botmaker.sdk.api.screens.Input;
 import com.botmaker.sdk.api.screens.Setup;
 import com.botmaker.sdk.api.text.TextResult;
@@ -15,6 +16,7 @@ import com.botmaker.sdk.internal.vision.FrameChange;
 import com.botmaker.sdk.plugin.assist.PlayKeeps;
 import com.botmaker.sdk.plugin.assist.PlayKeeps.Keep;
 import com.botmaker.sdk.plugin.assist.PlayKeeps.Kept;
+import javafx.event.EventType;
 import javafx.geometry.Point2D;
 import javafx.scene.Cursor;
 import javafx.scene.Node;
@@ -23,8 +25,11 @@ import javafx.scene.Scene;
 import javafx.scene.control.TextField;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.image.ImageView;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
+import javafx.scene.input.ScrollEvent;
 import javafx.stage.Stage;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -57,6 +62,7 @@ class PlayBoardTest extends BoardOnAGame {
 
     private final Pretend pretend = new Pretend();
     private final List<Boolean> plays = new CopyOnWriteArrayList<>();
+    private final List<String> lists = new CopyOnWriteArrayList<>();
     private PlayBoard play;
 
     @Override
@@ -65,7 +71,7 @@ class PlayBoardTest extends BoardOnAGame {
         play = new PlayBoard(board, () -> pretend, answer -> {
             said.add(answer);
             board.say(answer);
-        }, lit -> {}, plays::add);
+        }, lit -> {}, plays::add, lists::add);
         stage.setScene(new Scene((Parent) board.node(), 1200, 700));
         stage.show();
     }
@@ -421,6 +427,194 @@ class PlayBoardTest extends BoardOnAGame {
         assertTrue(pretend.looks - looks <= 1, "the game is read no more");
     }
 
+    @Test
+    void aLongPressIsSentAndNotedAsLongAsItWasHeld() {
+        begin();
+        press("Keep");
+        Point on = pretend.button("Home", "Shop").center();
+
+        hold(on, 620);
+
+        until(() -> asks("Shop"));
+        press("Keep");
+        PlayAct.Hold sent = assertInstanceOf(PlayAct.Hold.class, pretend.sent.getLast());
+        assertTrue(sent.held().toMillis() >= 600 && sent.held().toMillis() % 100 == 0, sent.toString());
+        assertEquals(sent.held(), assertInstanceOf(PlayKeeps.ToCut.class, pretend.kept.getLast().pressed()).held());
+    }
+
+    @Test
+    void aClickIsNotedWithNoHold() {
+        begin();
+        click("Shop");
+        until(() -> asks("Shop"));
+        press("Keep");
+        assertNull(assertInstanceOf(PlayKeeps.ToCut.class, pretend.kept.getLast().pressed()).held());
+    }
+
+    /** The map clicks it: a hold that does something else must not change how the bot presses it. */
+    @Test
+    void aHoldOfAButtonTheMapClicksIsSentAndNotNoted() {
+        begin();
+        click("Shop");
+        until(() -> asks("Shop"));
+        click("Back");
+        until(() -> shows("back is noted"));
+        int kept = pretend.kept.size();
+
+        hold(pretend.button("Home", "Shop").center(), 600);
+
+        until(() -> shows("Your map clicks "));
+        assertEquals(kept, pretend.kept.size());
+        assertTrue(shows("● Live: Shop"), texts().toString());
+    }
+
+    @Test
+    void aDragIsSentOnceAndOnlyOffersTheList() {
+        begin();
+        press("Keep");
+
+        dragGame(new Point(200, 250), new Point(200, 80));
+
+        until(() -> shows("This is a list that scrolls…"));
+        PlayAct.Drag sent = assertInstanceOf(PlayAct.Drag.class, pretend.sent.getFirst());
+        assertTrue(Math.abs(sent.from().y() - 250) <= 1 && Math.abs(sent.to().y() - 80) <= 1, sent.toString());
+        assertEquals(1, pretend.sent.size());
+        assertEquals(1, pretend.kept.size(), "nothing is noted of it");
+
+        press("This is a list that scrolls…");
+        assertEquals(List.of("HOME"), lists);
+        assertFalse(onFx(play::isPlaying));
+    }
+
+    @Test
+    void theWheelsNotchesAreOneScroll() {
+        begin();
+        press("Keep");
+
+        interact(() -> {
+            for (int n = 0; n < 3; n++) wheel(new Point(100, 200), -40);
+        });
+
+        until(() -> shows("This is a list that scrolls…"));
+        assertEquals(List.of(new PlayAct.Wheel(new Point(100, 200), -3)), pretend.sent);
+        assertEquals(1, pretend.kept.size());
+    }
+
+    @Test
+    void aButtonScrolledIsKnownWhereItMovedTo() {
+        begin();
+        click("Shop");
+        until(() -> asks("Shop"));
+        click("Back");
+        until(() -> shows("back is noted"));
+        interact(() -> wheel(new Point(100, 200), -40));
+        until(() -> shows("This is a list that scrolls…"));
+        int kept = pretend.kept.size();
+
+        click("Shop");
+
+        until(() -> shows("● Live: Shop"));
+        assertEquals(kept, pretend.kept.size(), "it is the map's button still");
+    }
+
+    @Test
+    void aPressRightAfterAScrollIsNoted() {
+        begin();
+        press("Keep");
+        interact(() -> wheel(new Point(100, 200), -40));
+        until(() -> pretend.sent.size() == 1);
+        WaitForAsyncUtils.sleep(500, TimeUnit.MILLISECONDS);
+
+        click("Shop");
+
+        until(() -> asks("Shop"));
+        assertEquals(2, pretend.sent.size(), "each is sent once: " + pretend.sent);
+    }
+
+    @Test
+    void theBackKeyIsNotedAsTheWayBack() {
+        begin();
+        click("Shop");
+        until(() -> asks("Shop"));
+
+        press("◁ Back key");
+
+        until(() -> shows("the Back key is noted: it opens Home."));
+        assertInstanceOf(PlayAct.BackKey.class, pretend.sent.getLast());
+        Keep back = pretend.kept.getLast();
+        assertInstanceOf(PlayKeeps.Back.class, back.led());
+        assertEquals(new PlayKeeps.ByKeys(PlayAct.BackKey.KEY), back.pressed());
+    }
+
+    @Test
+    void theBackKeyThatDoesNothingOrLeadsElsewhereIsNotNoted() {
+        begin();
+        press("Keep");
+        press("◁ Back key");
+        until(() -> shows("The Back key opened nothing here"));
+        assertTrue(shows("Some games take no key while another window is in front"));
+        click("Arena");
+        until(() -> asks("Arena"));
+        click("Fight");
+        until(() -> asks("Battle"));
+        press("Keep");
+        int kept = pretend.kept.size();
+
+        press("◁ Back key");
+
+        until(() -> shows("The Back key went to Home"));
+        assertEquals(kept, pretend.kept.size());
+    }
+
+    @Test
+    void whatIsTypedReachesTheGameOnlyWhenAskedAndIsNeverSaid() {
+        begin();
+        press("Keep");
+        interact(() -> type("x"));
+        interact(() -> find(ToggleButton.class, b -> b.getText().equals("Type into the game")).orElseThrow().fire());
+
+        interact(() -> {
+            type("p");
+            type("w");
+            gamePicture().fireEvent(new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.ENTER, false, false, false,
+                    false));
+        });
+
+        until(() -> pretend.sent.size() == 3);
+        assertEquals(List.of(new PlayAct.Text("p"), new PlayAct.Text("w"), new PlayAct.Stroke(Key.ENTER)),
+                pretend.sent);
+        assertEquals("Text[…]", pretend.sent.getFirst().toString());
+        assertEquals(1, pretend.kept.size());
+    }
+
+    /** A card opening while a password is typed must not take the rest of it. */
+    @Test
+    void aQuestionOpeningWhileTypingLeavesTheKeysToTheGame() {
+        begin();
+        press("Keep");
+        interact(() -> find(ToggleButton.class, b -> b.getText().equals("Type into the game")).orElseThrow().fire());
+        pretend.unread = Set.of("Shop");
+
+        pretend.now = "Shop";
+
+        until(() -> shows("The screen changed with no press"));
+        assertTrue(onFx(() -> gamePicture().isFocused()));
+    }
+
+    @Test
+    void aPressThatWouldLandOnAnotherWindowIsSaid() {
+        begin();
+        press("Keep");
+        pretend.covered = true;
+
+        hold(pretend.button("Home", "Shop").center(), 600);
+
+        until(() -> shows("The press failed: covered"));
+        pretend.covered = false;
+        click("Shop");
+        until(() -> asks("Shop"));
+    }
+
     // --- the person ---
 
     private void begin() {
@@ -443,15 +637,56 @@ class PlayBoardTest extends BoardOnAGame {
 
     /** A click in the middle of {@code button} as the game shows it, on the picture's node. */
     private void clickNow(String button) {
-        Rect box = pretend.button(pretend.now, button);
-        ImageView view = nodes().filter(ImageView.class::isInstance).map(ImageView.class::cast)
+        Point on = pretend.shownAt(button).center();
+        mouse(MouseEvent.MOUSE_PRESSED, on);
+        mouse(MouseEvent.MOUSE_RELEASED, on);
+    }
+
+    private void hold(Point on, long ms) {
+        interact(() -> mouse(MouseEvent.MOUSE_PRESSED, on));
+        WaitForAsyncUtils.sleep(ms, TimeUnit.MILLISECONDS);
+        interact(() -> mouse(MouseEvent.MOUSE_RELEASED, on));
+    }
+
+    private void dragGame(Point from, Point to) {
+        interact(() -> {
+            mouse(MouseEvent.MOUSE_PRESSED, from);
+            mouse(MouseEvent.MOUSE_RELEASED, to);
+        });
+    }
+
+    private void type(String letter) {
+        gamePicture().fireEvent(new KeyEvent(KeyEvent.KEY_TYPED, letter, "", KeyCode.UNDEFINED, false, false, false,
+                false));
+    }
+
+    private void wheel(Point on, double delta) {
+        Point2D at = inScene(on);
+        gamePicture().fireEvent(new ScrollEvent(ScrollEvent.SCROLL, at.getX(), at.getY(), 0, 0, false, false, false,
+                false, false, false, 0, delta, 0, delta, 40, 40, ScrollEvent.HorizontalTextScrollUnits.NONE, 0,
+                ScrollEvent.VerticalTextScrollUnits.NONE, 0, 0, null));
+    }
+
+    private void mouse(EventType<MouseEvent> what, Point on) {
+        Point2D at = inScene(on);
+        gamePicture().fireEvent(new MouseEvent(what, at.getX(), at.getY(), 0, 0, MouseButton.PRIMARY, 1, false,
+                false, false, false, true, false, false, false, false, true, null));
+    }
+
+    /** The node the game's picture is played on. */
+    private Node gamePicture() {
+        return gameView().getParent();
+    }
+
+    private ImageView gameView() {
+        return nodes().filter(ImageView.class::isInstance).map(ImageView.class::cast)
                 .filter(v -> v.getImage() != null && v.getImage().getWidth() == 400).findFirst().orElseThrow();
-        double scale = view.getFitWidth() / 400;
-        // An event with no source yet holds the scene's own coordinates.
-        Point2D on = view.getParent().localToScene(box.center().x() * scale, box.center().y() * scale);
-        MouseEvent at = new MouseEvent(MouseEvent.MOUSE_CLICKED, on.getX(), on.getY(), 0, 0, MouseButton.PRIMARY, 1, false, false, false, false, true, false, false, false,
-                false, true, null);
-        view.getParent().fireEvent(at);
+    }
+
+    /** An event with no source yet holds the scene's own coordinates. */
+    private Point2D inScene(Point on) {
+        double scale = gameView().getFitWidth() / 400;
+        return gamePicture().localToScene(on.x() * scale, on.y() * scale);
     }
 
     /** A box drawn on the picture held still. */
@@ -497,6 +732,11 @@ class PlayBoardTest extends BoardOnAGame {
         private volatile int looks;
         private final Map<String, String> titles = new LinkedHashMap<>();
         private final List<String> clicks = new CopyOnWriteArrayList<>();
+        /** Everything sent, clicks too. */
+        private final List<PlayAct> sent = new CopyOnWriteArrayList<>();
+        /** How far up Home's buttons were scrolled. */
+        private volatile int up;
+        private volatile boolean covered;
         private final List<Boolean> byMouse = new CopyOnWriteArrayList<>();
         private final List<Keep> kept = new CopyOnWriteArrayList<>();
         private final List<String> allCut = new ArrayList<>();
@@ -525,6 +765,11 @@ class PlayBoardTest extends BoardOnAGame {
             return new Rect(20 + 190 * (at % 2), 90 + 80 * (at / 2), 150, 50);
         }
 
+        /** Where {@code name} is on the screen shown now. */
+        Rect shownAt(String name) {
+            return button(now, name).translate(0, now.equals("Home") ? -up : 0);
+        }
+
         @Override
         public Optional<String> refusal() {
             return Optional.empty();
@@ -546,7 +791,7 @@ class PlayBoardTest extends BoardOnAGame {
             g.setColor(COLOURS.get(shown));
             g.fillRect(0, 0, 400, 300);
             for (String name : BUTTONS.get(shown).keySet()) {
-                Rect box = button(shown, name);
+                Rect box = button(shown, name).translate(0, shown.equals("Home") ? -up : 0);
                 g.setColor(Color.DARK_GRAY);
                 g.fillRect(box.x(), box.y(), box.width(), box.height());
             }
@@ -563,13 +808,25 @@ class PlayBoardTest extends BoardOnAGame {
         }
 
         @Override
-        public void click(int x, int y, boolean mouse) {
+        public void send(PlayAct act, boolean mouse) {
+            if (covered) throw new IllegalStateException("covered");
+            sent.add(act);
+            switch (act) {
+                case PlayAct.Pressing press -> press(press.at().x(), press.at().y(), mouse);
+                case PlayAct.Sliding ignored -> up = 30;
+                case PlayAct.BackKey ignored -> now = "Home";
+                case PlayAct.Typed ignored -> {
+                }
+            }
+        }
+
+        private void press(int x, int y, boolean mouse) {
             String on = now;
             clicks.add(on + " " + x + "," + y);
             byMouse.add(mouse);
             if (popup || deaf && !mouse) return;
             BUTTONS.get(on).forEach((name, opens) -> {
-                if (!opens.isEmpty() && button(on, name).contains(new Point(x, y))) {
+                if (!opens.isEmpty() && button(on, name).translate(0, on.equals("Home") ? -up : 0).contains(new Point(x, y))) {
                     now = opens;
                 }
             });
@@ -603,7 +860,7 @@ class PlayBoardTest extends BoardOnAGame {
                     .findFirst().orElseThrow();
             Rect taken = new Rect(left, top, part.getWidth(), part.getHeight());
             return BUTTONS.get(screen).keySet().stream().filter(name -> !unread.contains(name)).map(name -> {
-                Rect box = button(screen, name);
+                Rect box = button(screen, name).translate(0, screen.equals("Home") ? -up : 0);
                 return new TextResult(name, new Rect(box.x() + 50, box.y() + 17, 50, 16), 95, TextResult.Level.LINE);
             }).filter(line -> taken.contains(line.bounds().center())).map(line -> new TextResult(line.text(),
                     line.bounds().translate(-left, -top), 95, TextResult.Level.LINE)).toList();
@@ -617,6 +874,11 @@ class PlayBoardTest extends BoardOnAGame {
         @Override
         public List<Place> places(ScreenGraph map, String constant) {
             return steps.peek().places().getOrDefault(constant, List.of());
+        }
+
+        @Override
+        public List<Place> placed(List<Place> places, BufferedImage frame) {
+            return places.stream().map(place -> place.at(place.box().translate(0, -up))).toList();
         }
 
         @Override
@@ -638,7 +900,7 @@ class PlayBoardTest extends BoardOnAGame {
                 input = MapFixtures.click(cut.name());
                 field = MapFixtures.fieldOf(input);
                 List<Place> now = new ArrayList<>(places.getOrDefault(keep.from(), List.of()));
-                now.add(new Place(cut.box(), field));
+                now.add(new Place(cut.box(), field, null));
                 places.put(keep.from(), now);
                 screens.put(keep.from(), MapFixtures.with(screens.get(keep.from()), input));
             }
