@@ -11,7 +11,7 @@ import com.fasterxml.jackson.annotation.JsonValue;
  * § Unattended safety). The Reader tags each press; code enforces it: only {@link #SAFE} is pressed unattended.
  */
 public enum PressTag {
-    /** Moves about the app and changes nothing that matters. */
+    /** Moves about the app and changes nothing that matters; in a game, starts a fight or claims a gift at no cost. */
     SAFE("safe", "Safe"),
     /** Changes something that can be undone: a setting, a permission asked, a link out of the app. */
     RISKY("risky", "Risky"),

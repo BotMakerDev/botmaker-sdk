@@ -22,8 +22,10 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class SdkRunsTest {
 
@@ -44,7 +46,8 @@ class SdkRunsTest {
     void eachTakesItsBudgetAndNeedsNone() {
         List<RunEntry> entries = new SdkPlugin().runEntries();
 
-        assertEquals(List.of(List.of("minutes", "tryOn"), List.of("minutes", "maxScreens", "maxPresses", "maxCalls", "goal"),
+        assertEquals(List.of(List.of("minutes", "tryOn"),
+                List.of("minutes", "maxScreens", "maxPresses", "maxCalls", "goal", "testAccount"),
                 List.of("screen"), List.of("instance"),
                 List.of("url", "minutes", "maxPages", "show", "goal", "goalScreen", "maxPresses")), entries.stream()
                 .map(e -> e.schema().fields().stream().map(ToolSchema.Field::name).toList()).toList());
@@ -55,6 +58,9 @@ class SdkRunsTest {
         try {
             System.setProperty(RunArguments.PROPERTY, entries.get(1).arguments(Map.of("maxScreens", 4)));
             assertEquals(new ExploreBudget(null, 4), RunArguments.read(ExploreBudget.class));
+            assertFalse(RunArguments.read(ExploreBudget.class).onTestAccount(), "the user's own unless they say so");
+            System.setProperty(RunArguments.PROPERTY, entries.get(1).arguments(Map.of("testAccount", true)));
+            assertTrue(RunArguments.read(ExploreBudget.class).onTestAccount());
             System.setProperty(RunArguments.PROPERTY, entries.get(1).arguments(Map.of("goal", " sign in ")));
             ExploreBudget toward = RunArguments.read(ExploreBudget.class);
             assertEquals("sign in", toward.goal());

@@ -1972,6 +1972,33 @@ class SdkAssistTest {
                 "the way back is no input to try");
     }
 
+    /**
+     * A page's Home button beside its way back is one more way into the first screen, which stays the first; the page
+     * can still be deleted, its way gone with it, and a later way hangs the first screen under nothing.
+     */
+    @Test
+    void aHomeBesideTheWayBackIsAWayUpThatGoesWithItsPage() {
+        put("HOME", MapFixtures.screen(Setup.named("Home"), MapFixtures.click("ore"), MapFixtures.click("shop")));
+        put("MINE", MapFixtures.screen(Setup.named("Mine"), MapFixtures.click("back"), MapFixtures.click("home")));
+        setupJava("MINE", "Setup.named(\"Mine\").from(Screens.HOME.ore).back(Screens.MINE.back)");
+        put("SHOP", MapFixtures.screen(Setup.named("Shop"), MapFixtures.click("out"), MapFixtures.click("home")));
+        setupJava("SHOP", "Setup.named(\"Shop\").from(Screens.HOME.shop).back(Screens.SHOP.out)");
+
+        assertEquals("Mine's home leads to Home.",
+                ScreenEdits.addWay(host, "HOME", "MINE", PartKey.own("home")));
+        assertEquals("Shop's home leads to Home.",
+                ScreenEdits.addWay(host, "HOME", "SHOP", PartKey.own("home")));
+        assertNull(screen("HOME").from());
+        assertEquals(List.of(Way.of(BotConstants.input("MINE", "home")), Way.of(BotConstants.input("SHOP", "home"))),
+                screen("HOME").alsoFrom());
+        assertTrue(ScreenEdits.addWay(host, "HOME", "MINE", PartKey.own("back")).contains("way back"),
+                "its way back is no way in");
+
+        assertEquals("Deleted Mine.", ScreenEdits.delete(host, "MINE"));
+        assertEquals(List.of(Way.of(BotConstants.input("SHOP", "home"))), screen("HOME").alsoFrom());
+        assertNull(screen("HOME").from());
+    }
+
     /** A rename is both its writes or neither: a name does not change on a constant that kept its own. */
     @Test
     void aRenameWhoseConstantIsRefusedLeavesTheNameAsItWas() {

@@ -178,9 +178,9 @@ class MapGraphTest {
                 .alsoFrom(List.of(Way.of(ref("HOME", "shop"))))));
         MapGraph graph = MapGraph.of(ScreenGraph.of(screens));
 
-        assertEquals(List.of("CAMP", "HOME"), List.copyOf(graph.dependsOn("SHOP", 2)));
-        assertEquals(List.of("CAMP", "HOME", "VAULT", "ROOT"), List.copyOf(graph.dependsOn("SHOP", 64)));
-        assertEquals(Set.of(), graph.dependsOn("NOWHERE", 64));
+        assertEquals(List.of("CAMP", "HOME"), List.copyOf(graph.dependsOn("SHOP", 2, way -> true)));
+        assertEquals(List.of("CAMP", "HOME", "VAULT", "ROOT"), List.copyOf(graph.dependsOn("SHOP", 64, way -> true)));
+        assertEquals(Set.of(), graph.dependsOn("NOWHERE", 64, way -> true));
     }
 
     /** Home opens Shop, which has a way back, and Pit, which has none: Pit is a trap, and Ledge behind it too. */

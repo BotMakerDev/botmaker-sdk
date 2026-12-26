@@ -38,7 +38,6 @@ import com.botmaker.sdk.plugin.pictures.MapShape.WayIn;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -102,15 +101,36 @@ public final class MapRules {
      * way back of its own leaves by.
      */
     public static MapRules of(MapShape map, boolean close) {
-        return new MapRules(map, close, MapLaws.of(form(map, close, null)));
+        return new MapRules(map, close, MapLaws.of(form(map, close)));
     }
 
     /**
-     * These rules with the screen {@code constant} hung under its first way in when it has only {@code alsoFrom}'s,
-     * as a write that roots it ({@code ScreenEdits.rooted}) would: whether a link of it is its way back is asked so.
+     * These rules with the screen {@code constant}, when it has only {@code alsoFrom}'s ways in, hung under the one
+     * {@link #hungBy} says, as a write that roots it ({@code ScreenEdits.rooted}) would: whether a link of it is its
+     * way back is asked so.
      */
     public MapRules rooted(String constant) {
-        return new MapRules(map, close, MapLaws.of(form(map, close, constant)));
+        OptionalInt hung = hungBy(constant);
+        return hung.isEmpty() ? this
+                : new MapRules(map, close, MapLaws.of(form(map, close, constant, hung.getAsInt())));
+    }
+
+    /** The way in, by place, {@code constant} would hang under, the tree giving none ({@link MapLaws#hungBy}). */
+    public OptionalInt hungBy(String constant) {
+        return laws.hungBy(constant);
+    }
+
+    /**
+     * Whether a way into {@code to} from {@code from} may be the tree's: not into the map's root, nor up from a screen
+     * under it.
+     */
+    public boolean hangs(String to, String from) {
+        return laws.root().filter(to::equals).isEmpty() && !laws.above(from).contains(to);
+    }
+
+    /** Whether {@code way}, one into {@code constant}, comes from a screen under it ({@link MapLaws#leadsUp}). */
+    public boolean leadsUp(String constant, WayIn way) {
+        return laws.leadsUp(constant, way(way));
     }
 
     public MapShape map() {
@@ -126,29 +146,32 @@ public final class MapRules {
 
     /** {@code map} as {@link MapLaws} reads it. */
     static MapForm<Expr<?>, WayIn> form(MapShape map, boolean close) {
-        return form(map, close, null);
+        return form(map, close, null, 0);
     }
 
-    /** As {@link #form(MapShape, boolean)}, the screen {@code rooted} (null: none) given its first way as the tree's. */
-    private static MapForm<Expr<?>, WayIn> form(MapShape map, boolean close, String rooted) {
+    /** As {@link #form(MapShape, boolean)}, {@code rooted} (null: none) hung under its way in at {@code hung}. */
+    private static MapForm<Expr<?>, WayIn> form(MapShape map, boolean close, String rooted, int hung) {
         Map<String, ScreenForm<Expr<?>, WayIn>> screens = new LinkedHashMap<>();
-        map.screens().values().forEach(s -> screens.put(s.constant(), screen(s, s.constant().equals(rooted))));
+        map.screens().values().forEach(s -> screens.put(s.constant(),
+                screen(s, s.constant().equals(rooted) ? OptionalInt.of(hung) : OptionalInt.empty())));
         Map<String, GroupForm<Expr<?>>> groups = new LinkedHashMap<>();
         map.groups().values().forEach(g -> groups.put(g.constant(), group(g)));
         return new MapForm<>(screens, groups, close);
     }
 
-    private static ScreenForm<Expr<?>, WayIn> screen(ScreenShape s, boolean rooted) {
+    private static ScreenForm<Expr<?>, WayIn> screen(ScreenShape s, OptionalInt hung) {
         Map<PartKey, PartForm<Expr<?>>> parts = new LinkedHashMap<>();
         s.parts().forEach((key, part) -> parts.put(key, part(part)));
-        List<WayForm<WayIn>> ways = s.ways().stream().map(MapRules::way).toList();
+        List<WayForm<WayIn>> ways = new ArrayList<>(s.ways().stream().map(MapRules::way).toList());
+        hung.ifPresent(at -> ways.addFirst(ways.remove(at)));
         // A way back no part names, built in place: a popup's own close.
         Optional<Expr<?>> inPlace = s.back().isPresent() ? Optional.empty()
                 : s.setup().flatMap(setup -> setup.arg(SetupExprs.BACK)).map(back -> back);
         Duration loads = s.setup().flatMap(setup -> setup.arg(SetupExprs.LOADS)).flatMap(SdkExprs::value).orElse(null);
         Optional<Duration> takes = s.setup().flatMap(setup -> setup.arg(SetupExprs.TAKES)).flatMap(SdkExprs::value);
         return new ScreenForm<>(s.constant(), s.popup(), s.start(), s.tab(), s.allCut(), parts, s.groups(), ways,
-                s.from().isPresent() || rooted && !s.ways().isEmpty(), s.back(), inPlace, s.backTo(), s.panelOf(), s.selected(), loads, takes);
+                s.from().isPresent() || hung.isPresent(), s.back(), inPlace, s.backTo(), s.panelOf(), s.selected(),
+                loads, takes);
     }
 
     private static GroupForm<Expr<?>> group(GroupShape g) {
@@ -225,11 +248,9 @@ public final class MapRules {
         return way == null ? Optional.empty() : laws.onScreen(way(way));
     }
 
-    /** Every screen a way into {@code constant} is on ({@link ScreenGraph#opensFrom}), in declared order. */
+    /** Every screen {@code constant} is opened from ({@link ScreenGraph#opensFrom}), in declared order. */
     public Set<String> opensFrom(String constant) {
-        Set<String> from = new LinkedHashSet<>();
-        laws.waysIn(constant).forEach(way -> laws.onScreen(way).ifPresent(from::add));
-        return from;
+        return laws.opensFrom(constant);
     }
 
     /** Every screen {@code constant} is reached through ({@link MapLaws#dependsOn}). */

@@ -66,6 +66,7 @@ import com.botmaker.sdk.internal.values.SdkValues;
 import com.botmaker.sdk.internal.bot.BotConstants;
 import com.botmaker.sdk.internal.screens.ElementMatch;
 import com.botmaker.sdk.internal.screens.MapScreen;
+import com.botmaker.sdk.internal.screens.InputAt;
 import com.botmaker.sdk.internal.screens.PartKey;
 import com.botmaker.sdk.internal.screens.PartTraits;
 import com.botmaker.sdk.internal.screens.Markers;
@@ -88,6 +89,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.Set;
 import java.util.function.BooleanSupplier;
 import java.util.function.Function;
@@ -814,9 +816,28 @@ public final class ScreenEdits {
             return NOT_WRITTEN + String.join(", ", landing) + "'s way back lands on it: back_to elsewhere first.";
         }
         Optional<String> failed = ScreenBook.step(services, "Delete " + map.shown(constant),
-                () -> ScreenBook.remove(services, constant));
+                () -> dropWaysUp(services, rules, constant).or(() -> ScreenBook.remove(services, constant)));
         if (failed.isEmpty()) ScreenShots.remove(services.resourcesDir(), map.screen(constant).orElse(null));
         return said(failed, "Deleted " + map.shown(constant) + ".");
+    }
+
+    /**
+     * Takes the ways that lead up from {@code constant} (its Home button) off the screens they lead to, before it is
+     * deleted: none of those is reached by it alone. Empty, or why one could not be written.
+     */
+    static Optional<String> dropWaysUp(StudioServices services, MapRules rules, String constant) {
+        for (ScreenShape screen : rules.map().screens().values()) {
+            String to = screen.constant();
+            for (WayIn way : screen.ways()) {
+                Optional<InputAt> via = way.via().filter(at -> at.screen().filter(constant::equals).isPresent());
+                if (via.isEmpty() || !rules.leadsUp(to, way)) continue;
+                String field = via.get().part().field();
+                Optional<String> refused = editWays(services, to,
+                        s -> withoutWay(ScreenBook.read(services), to, s, constant, field));
+                if (refused.isPresent()) return refused;
+            }
+        }
+        return Optional.empty();
     }
 
     /**
@@ -1472,7 +1493,8 @@ public final class ScreenEdits {
                 () -> (part instanceof PartKey.Own own
                         ? ScreenBook.edit(services, from, inputOf(from, own.field(), Input.class, InputExprs::untried))
                         : Optional.<String>empty())
-                        .or(() -> editWays(services, to, s -> withWay(s, from, part))));
+                        .or(() -> editWays(services, to, s -> rules.hangs(to, from)
+                                ? withWay(s, from, part, rules.hungBy(to)) : withOtherWay(s, from, part))));
         return said(failed, map.shown(from) + "'s " + part + " leads to " + map.shown(to) + ".");
     }
 
@@ -1497,12 +1519,13 @@ public final class ScreenEdits {
             return Optional.of(shown + " is a popup, opened by the game itself: no way leads into it.");
         }
         if (target.get().start()) return Optional.of(shown + " is the screen the game opens on: no way leads into it.");
-        if (!on.get().popup() && MapTools.goesBack(rules, from, to)) {
+        boolean isBack = rules.laws().isBack(from, part);
+        // Beside a way back of its own, a button that leads up as well (a Home on every page) is a way as any.
+        if (!on.get().popup() && (isBack || !rules.laws().hasBack(from)) && MapTools.goesBack(rules, from, to)) {
             return Optional.of(shown + " is the screen above it: use " + viaField + " as its way back.");
         }
-        if (rules.above(from).contains(to)) {
-            return Optional.of(map.shown(from) + " is reached through " + shown + ": set " + viaField
-                    + " as leaving for a screen reached otherwise.");
+        if (isBack && rules.above(from).contains(to)) {
+            return Optional.of(viaField + " is " + map.shown(from) + "'s way back: no way leads through it.");
         }
         if (target.get().ways().stream().anyMatch(way -> leaves(rules, way, from, part))) {
             return Optional.of(viaField + " leads to " + shown + " already.");
@@ -1510,31 +1533,36 @@ public final class ScreenEdits {
         return Optional.empty();
     }
 
-    /** {@code screen} with one more way in, through {@code from}'s field {@code viaField}. */
-    static MapScreen withWay(MapScreen screen, String from, String viaField) {
-        return withWay(screen, from, PartKey.own(viaField));
+    /**
+     * {@code screen} with one more way in, through {@code from}'s part {@code part}, by the part's reference: its
+     * tree's when it has none and {@code hung} ({@link MapRules#hungBy}) says no other would be.
+     */
+    static MapScreen withWay(MapScreen screen, String from, PartKey part, OptionalInt hung) {
+        MapScreen now = rooted(screen, hung);
+        // A screen no way reached yet (a page Discover settled off the tree) hangs under the first one.
+        if (now.from() == null) return now.setup(s -> s.fromWay(Way.of(part.reference(from))));
+        return withOtherWay(now, from, part);
     }
 
-    /** {@code screen} with one more way in, through {@code from}'s part {@code part}, by the part's reference. */
-    static MapScreen withWay(MapScreen screen, String from, PartKey part) {
-        Way way = Way.of(part.reference(from));
-        // A screen no way reached yet (a page Discover settled off the tree) hangs under the first one.
-        if (screen.from() == null && screen.setup().alsoFrom().isEmpty()) return screen.setup(s -> s.fromWay(way));
-        return rooted(screen).setup(s -> {
+    /** {@code screen} with one more way in that is never its tree's: into the first screen, or up from one under it. */
+    static MapScreen withOtherWay(MapScreen screen, String from, PartKey part) {
+        return screen.setup(s -> {
             List<Way> ways = new ArrayList<>(s.alsoFrom());
-            ways.add(way);
+            ways.add(Way.of(part.reference(from)));
             return s.alsoFrom(ways);
         });
     }
 
     /**
-     * {@code screen} with its first other way in as its tree's when it has none there, as a map made before
-     * {@link #withWay} did so has it: the screen it opens from is then its parent, a link back to it its way back.
+     * {@code screen} with its other way in at {@code hung} ({@link MapRules#hungBy}) as its tree's when it has none
+     * there, as a map made before {@link #withWay} did so has it: the screen it opens from is then its parent, a link
+     * back to it its way back.
      */
-    static MapScreen rooted(MapScreen screen) {
-        List<Way> also = screen.setup().alsoFrom();
-        if (screen.from() != null || also.isEmpty()) return screen;
-        return screen.setup(s -> s.fromWay(also.getFirst()).alsoFrom(also.subList(1, also.size())));
+    static MapScreen rooted(MapScreen screen, OptionalInt hung) {
+        List<Way> also = new ArrayList<>(screen.setup().alsoFrom());
+        if (screen.from() != null || hung.isEmpty() || hung.getAsInt() >= also.size()) return screen;
+        Way way = also.remove(hung.getAsInt());
+        return screen.setup(s -> s.fromWay(way).alsoFrom(also));
     }
 
     /**
@@ -1548,11 +1576,12 @@ public final class ScreenEdits {
         if (!hasWay(rules, to, from, viaField)) return noWay(map, to, from, viaField);
         ScreenShape screen = map.screen(to).orElseThrow();
         if (viaField != null && screen.from().isPresent()
-                && screen.ways().stream().allMatch(way -> leaves(rules, way, from, viaField))) {
+                && screen.ways().stream().allMatch(way -> leaves(rules, way, from, viaField)
+                || rules.leadsUp(to, way))) {
             return NOT_WRITTEN + "that is " + map.shown(to) + "'s only way in: delete " + map.shown(to)
                     + " instead, or take it for a change of " + map.shown(from) + " in place (not a screen).";
         }
-        return said(editWays(services, to, s -> withoutWay(ScreenBook.read(services), s, from, viaField)),
+        return said(editWays(services, to, s -> withoutWay(ScreenBook.read(services), to, s, from, viaField)),
                 "Took " + map.shown(to) + "'s way in from " + map.shown(from)
                         + (viaField == null ? " on its own" : " by " + viaField) + " off the map.");
     }
@@ -1577,13 +1606,17 @@ public final class ScreenEdits {
         return way.via().flatMap(at -> rules.keyOn(from, at)).filter(part::equals).isPresent();
     }
 
-    /** {@code screen} without its ways in through {@code from}'s {@code viaField}; the tree's is its next one. */
-    private static MapScreen withoutWay(ScreenGraph graph, MapScreen screen, String from, String viaField) {
+    /**
+     * {@code screen}, {@code constant}, without its ways in through {@code from}'s {@code viaField}; the tree's is its
+     * next one that does not lead up to it.
+     */
+    private static MapScreen withoutWay(ScreenGraph graph, String constant, MapScreen screen, String from,
+                                        String viaField) {
         return screen.setup(s -> {
             List<Way> also = s.alsoFrom().stream().filter(way -> !wayFrom(graph, way, from, viaField)).toList();
             if (s.from() == null || !wayFrom(graph, s.from(), from, viaField)) return s.alsoFrom(also);
-            return also.isEmpty() ? s.fromWay(null).alsoFrom(also)
-                    : s.fromWay(also.getFirst()).alsoFrom(also.subList(1, also.size()));
+            Way next = also.stream().filter(way -> !graph.leadsUp(constant, way)).findFirst().orElse(null);
+            return s.fromWay(next).alsoFrom(also.stream().filter(way -> way != next).toList());
         });
     }
 

@@ -101,6 +101,41 @@ class ReaderPromptTest {
                 "every placeholder filled: " + prompt);
     }
 
+    /**
+     * The user's word (2026-12-26): the crew may start a fight and claim a free gift, so each prompt that judges or ranks
+     * a game's press says so; one that costs something stays never.
+     */
+    @ParameterizedTest
+    @EnumSource(value = StopKind.class, names = {"UNKNOWN_SCREEN", "STUCK", "NO_VERDICT"})
+    void aFightAndAFreeGiftAreTheRunsToPress(StopKind kind) {
+        String prompt = ReaderPrompt.of(new Stop("s-1", kind, "HOME", "HOME", "", List.of(), List.of(), Map.of(),
+                List.of(), "why", 2), "", SCREENS).replaceAll("\\s+", " ");
+
+        assertTrue(prompt.matches(".*starts a fight or claims a free gift.*"), prompt);
+        assertFalse(prompt.contains("starts a fight, claims"), prompt);
+        assertTrue(prompt.contains("costs something"), prompt);
+        assertTrue(kind == StopKind.STUCK || prompt.contains("`safe` for every `free` one"), prompt);
+    }
+
+    /**
+     * The user's word (2026-12-26): on a test account, and there alone, a button that shows an item and no price is
+     * pressed; one that shows a price, or says it buys, is not.
+     */
+    @ParameterizedTest
+    @EnumSource(value = StopKind.class, names = {"UNKNOWN_SCREEN", "STUCK", "NO_VERDICT"})
+    void anItemWithNoPriceIsTheRunsToPressOnATestAccountOnly(StopKind kind) {
+        Stop stop = new Stop("s-1", kind, "HOME", "HOME", "", List.of(), List.of(), Map.of(), List.of(), "why", 2);
+
+        String own = ReaderPrompt.of(stop, "", SCREENS);
+        String test = ReaderPrompt.of(stop, "", true, SCREENS).replaceAll("\\s+", " ");
+
+        assertFalse(own.contains("test account"), own);
+        assertFalse(own.contains("{items}") || test.contains("{items}"), test);
+        assertTrue(test.contains("The account in play is a test account"), test);
+        assertTrue(test.contains("shows an item and no price is `free`, ranked `safe`"), test);
+        assertTrue(test.contains("shows a price, or whose words say it buys, spends or pays, is still `never`"), test);
+    }
+
     /** A whole map's text was cut to a preview the Reader could not read on from (2026-11-25): it reads one screen. */
     @ParameterizedTest
     @EnumSource(value = StopKind.class, names = {"UNKNOWN_SCREEN", "STUCK", "NO_VERDICT", "BAD_MAP"})

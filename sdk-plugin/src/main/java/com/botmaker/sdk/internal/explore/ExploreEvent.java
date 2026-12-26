@@ -97,11 +97,16 @@ public sealed interface ExploreEvent {
     /**
      * A run started: what the journal held before it is an earlier run's. {@code dev}: it plays on a {@code -SNAPSHOT}
      * SDK, so it raises and holds Discover faults (false when an older SDK wrote the line). {@code goal}: what the run
-     * explores toward, in plain words or a screen's name; blank for none.
+     * explores toward, in plain words or a screen's name; blank for none. {@code testAccount}: the user said the
+     * account in play is a test one (false when an older SDK wrote the line).
      */
-    record Began(boolean dev, String goal, long at) implements ExploreEvent {
+    record Began(boolean dev, String goal, boolean testAccount, long at) implements ExploreEvent {
         public Began {
             goal = goal == null ? "" : goal;
+        }
+
+        public Began(boolean dev, String goal, long at) {
+            this(dev, goal, false, at);
         }
 
         public Began(boolean dev, long at) {
@@ -128,9 +133,14 @@ public sealed interface ExploreEvent {
     /**
      * The run, ended while it held the fault {@code faultId}, goes on in a new JVM on the rebuilt SDK with the memory it
      * wrote ({@link ResumeFile}), and replays the fault: the same run, so its history before stays its own (2026-11-19).
-     * {@code dev} as {@link Began}'s: the rebuilt SDK's, which says from now on.
+     * {@code dev} and {@code testAccount} as {@link Began}'s: the rebuilt SDK's and this start's, which say from now
+     * on.
      */
-    record Restarted(String faultId, boolean dev, long at) implements ExploreEvent {}
+    record Restarted(String faultId, boolean dev, boolean testAccount, long at) implements ExploreEvent {
+        public Restarted(String faultId, boolean dev, long at) {
+            this(faultId, dev, false, at);
+        }
+    }
 
     /** The run ended, {@code end} why (null: an end this SDK does not know). */
     record Ended(ExploreLoop.End end, long at) implements ExploreEvent {}

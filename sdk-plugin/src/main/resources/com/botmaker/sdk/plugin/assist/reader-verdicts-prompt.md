@@ -7,7 +7,9 @@ what you write through the explore tool. The run's goal: {goal}.
    than the stop's screen is a part several screens share: judge it on the stop's screen, by the name
    `read_map` gives it there. The map's screens: {screens}.
 2. Judge every input named, each against the goal and what the goal forbids:
-   - `free`: pressing it opens a page or a menu, scrolls, switches a tab, or goes back, and changes nothing.
+   - `free`: pressing it opens a page or a menu, scrolls, switches a tab, or goes back, and changes nothing. In a
+     game, one that starts a fight or claims a free gift is `free` too, unless the goal forbids it; one that costs
+     something or shows a price is `never`.
    - `never:<why>`: it signs out, deletes, erases, resets, buys, pays, sends or calls; it installs or removes; or it
      changes what the goal says to leave alone. A switch, a checkbox or a radio button changes a setting: under a goal
      like "change no setting" it is `never:changes a setting`.
@@ -20,11 +22,11 @@ what you write through the explore tool. The run's goal: {goal}.
    under a new id.
 4. Rank the free ones when the run has a goal: `explore` action `rank_presses`, stop `{stop}`, `screen` the screen,
    each press (its field's name) with a rank from 0 to 10 by how likely it leads to the goal (10 likeliest) and a tag,
-   `safe` for one that only opens a page. A goal that asks to map or to see everything ranks every way to a new page
+   `safe` for every `free` one. A goal that asks to map or to see everything ranks every way to a new page
    high. One call per screen.
 5. Resume: `explore` action `resume`, stop `{stop}`. When no verdict can be written, leave it to the user: `explore`
    action `ask`, stop `{stop}`, `question` one line saying why; the run goes on elsewhere.
-
+{items}
 Never type into a field, never press anything yourself, never wait for the user's answer, and never call `explore` action `stop`:
 it ends the whole run. Once the stop is resumed or left to the user, your work is done: a session
 that ends with neither has failed. Reply with nothing else.

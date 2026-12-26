@@ -174,11 +174,14 @@ public final class CoordinatorHost implements RunCompanion {
         this.before = Journal.latest(project).map(Journal::runId).orElse(null);
         MechanicLane lane = lane();
         AccountWatch accounts = client == null ? null : new AccountWatch(client::account);
-        Worker worker = client == null ? null : (journal, role, stop, limit) -> tracked(() -> accounts.during(() ->
-                role == StopRole.MECHANIC && lane != null
-                        ? lane.run(client, journal, stop, limit, System::currentTimeMillis)
-                        : new WorkerRunner(journal.folder(), served, screens()).run(client, role, stop,
-                        JournalView.of(journal).goal(), limit)));
+        Worker worker = client == null ? null : (journal, role, stop, limit) -> tracked(() -> accounts.during(() -> {
+            if (role == StopRole.MECHANIC && lane != null) {
+                return lane.run(client, journal, stop, limit, System::currentTimeMillis);
+            }
+            JournalView now = JournalView.of(journal);
+            return new WorkerRunner(journal.folder(), served, screens()).run(client, role, stop, now.goal(),
+                    now.testAccount(), limit);
+        }));
         Evaluator grader = evaluator();
         Evaluator evaluator = grader == null ? null : (journal, id, why, limit) ->
                 accounts.during(() -> grader.run(journal, id, why, limit));

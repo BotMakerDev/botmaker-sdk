@@ -325,6 +325,11 @@ game's, plays where it is placed with the device's own look.
   screen shows by itself once X is done — Home after Loading, Battle after Entering battle; transitions are screens
   chained so, not only the start screen. A walk presses nothing on it and waits for the next marker up to X's
   `loads(Duration)` (60 s by default), then ends STUCK, "stuck loading on X".
+- **A way that leads up** (`MapLaws.leadsUp`) is an input of a screen under the one it opens: a Home button on every
+  page, beside the page's way back. It is written in the upper screen's `alsoFrom`, never as its `from`, so the first
+  screen stays the root. A walk takes it as any way, the way back first when both are as quick. What says where a screen
+  hangs leaves it out: `parent`, `opensFrom` (so `whereOn`), `dependsOn`, and the screens always there. Deleting the
+  page takes it off. No way leads into a `start()` screen: the crew notes such a link on its input instead.
 - **A panel** is a screen shown inside another: `Setup.panelOf(HOME)` on a top-level class (`HomeUpgrade`,
   `Screens.HOME_UPGRADE`), its way in an input of that screen. It walks as any child screen and is found over Home
   while Home's markers show. Not a class nested in Home's: Studio's open set of classes reads only classes nested
@@ -722,11 +727,17 @@ only channel.
   stop's own frame (`crop_pictures` through `apply_edit`, 2026-11-24), never a fresh screenshot, and may not resume
   with `ignore` a frame it drew nothing of. **A stop with no elements is a game's** (2026-12-26, `ReaderPrompt`): its
   prompt, `reader-game-prompt.md`, asks for the screen's name, a marker, its buttons with their verdicts and its way
-  back, all as pictures. Three seconds after a stop the run keeps a second frame (`Stop.laterPath`, `Pauses`); a cut
-  that frame does not show once, where it was cut, is refused (`PictureTools.gone`). `look` shows a frame shrunk and
-  says by how much, since boxes are in the saved frame's pixels. A rank of a screen or an input the map does not hold
-  is refused with the names it holds (`ExploreTools.rank`). **Verdicts are asked for one screen at a time** (2026-12-26,
-  `ExploreLoop.judge`): the first time the run stands on a screen with inputs that lack one, those of the parts it
+  back, all as pictures. In a game, a button that starts a fight or claims a free gift is `free` and ranked `safe`, in
+  every Reader prompt that judges or ranks (the user's word, 2026-12-26); one that costs something or shows a price is
+  `never`. **An item's button with no price is pressed on a test account only** (the user's word, 2026-12-26): the run
+  is told so by its argument `testAccount` (`ExploreBudget`, off unless given), the journal keeps it (`Began`,
+  `Restarted`, `JournalView.testAccount`), and the game, verdicts and stuck prompts then say it (`ReaderPrompt.ITEMS`).
+  Nothing else marks an account as a test one, and the 🔭 Explore window does not offer it: `run_bot` with `args` gives
+  it. Three seconds after a stop the run keeps a second frame (`Stop.laterPath`, `Pauses`); a cut that frame does not
+  show once, where it was cut, is refused (`PictureTools.gone`). `look` shows a frame shrunk and says by how much, since
+  boxes are in the saved frame's pixels. A rank of a screen or an input the map does not hold is refused with the names
+  it holds (`ExploreTools.rank`). **Verdicts are asked for one screen at a time** (2026-12-26, `ExploreLoop.judge`): the
+  first time the run stands on a screen with inputs that lack one, those of the parts it
   shares included, one `NO_VERDICT` stop on that screen names them all. An input is named by one stop, and again only
   when that stop's resume left it without a verdict; one added while the screen's stop is parked gets a stop of its own. A
   way refused meanwhile is pressed once its input has a verdict, and a parked stop whose inputs all have one closes at

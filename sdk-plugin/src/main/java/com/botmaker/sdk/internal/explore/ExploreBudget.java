@@ -18,6 +18,8 @@ import java.time.Duration;
  * @param maxPresses the presses it makes at most
  * @param maxCalls   the agent sessions the crew starts for it at most
  * @param goal       what the run explores toward, in plain words, which gives it its crew; blank is none
+ * @param testAccount whether the account in play is a test one, which the user alone says: the crew then presses an
+ *                   item's button that shows no price
  */
 public record ExploreBudget(
         @Describe(value = "minutes it explores at most; until stopped when not given", optional = true)
@@ -30,7 +32,10 @@ public record ExploreBudget(
         Integer maxCalls,
         @Describe(value = "what to reach, in plain words (\"the Google sign-in page\"); the whole map when not given",
                 optional = true)
-        String goal) {
+        String goal,
+        @Describe(value = "true only when the user says the account in play is a test one: buttons that show an item "
+                + "and no price are then pressed; false when not given", optional = true)
+        Boolean testAccount) {
 
     public ExploreBudget {
         if (minutes != null && minutes < 1) throw new IllegalArgumentException("minutes is 1 or more");
@@ -40,9 +45,9 @@ public record ExploreBudget(
         goal = goal == null || goal.isBlank() ? null : goal.strip();
     }
 
-    /** A budget with no goal. */
+    /** A budget with no goal, on an account not said to be a test one. */
     public ExploreBudget(Integer minutes, Integer maxScreens, Integer maxPresses, Integer maxCalls) {
-        this(minutes, maxScreens, maxPresses, maxCalls, null);
+        this(minutes, maxScreens, maxPresses, maxCalls, null, null);
     }
 
     /** A budget of time and screens only. */
@@ -53,9 +58,10 @@ public record ExploreBudget(
     /** No end of any kind. */
     public static final ExploreBudget NONE = new ExploreBudget(null, null);
 
-    /** Whether it gives anything: an end of any kind, or a goal. */
+    /** Whether it gives anything: an end of any kind, a goal, or which account is in play. */
     public boolean given() {
-        return minutes != null || maxScreens != null || maxPresses != null || maxCalls != null || goal != null;
+        return minutes != null || maxScreens != null || maxPresses != null || maxCalls != null || goal != null
+                || testAccount != null;
     }
 
     /**
@@ -87,5 +93,10 @@ public record ExploreBudget(
     /** {@link #maxCalls}; 0 without it. */
     public int calls() {
         return maxCalls == null ? 0 : maxCalls;
+    }
+
+    /** {@link #testAccount}; false without it. */
+    public boolean onTestAccount() {
+        return Boolean.TRUE.equals(testAccount);
     }
 }
