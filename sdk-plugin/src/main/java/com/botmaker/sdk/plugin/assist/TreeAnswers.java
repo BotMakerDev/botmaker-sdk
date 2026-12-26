@@ -51,6 +51,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.Set;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
@@ -116,6 +117,12 @@ final class TreeAnswers {
          */
         boolean goesBack(String screen, String known);
 
+        /** The way in, by place, {@code constant} would hang under, the tree giving none ({@link MapRules#hungBy}). */
+        OptionalInt hungBy(String constant);
+
+        /** Whether a way into {@code to} from {@code from} may be the tree's ({@link MapRules#hangs}). */
+        boolean hangs(String to, String from);
+
         /** Why {@code from}'s {@code field} may not be a way into {@code to}; empty when it may. */
         Optional<String> wayRefused(String to, String from, String field);
 
@@ -159,6 +166,16 @@ final class TreeAnswers {
             @Override
             public boolean goesBack(String screen, String known) {
                 return MapTools.goesBack(rules.rooted(screen), screen, known);
+            }
+
+            @Override
+            public OptionalInt hungBy(String constant) {
+                return rules.hungBy(constant);
+            }
+
+            @Override
+            public boolean hangs(String to, String from) {
+                return rules.hangs(to, from);
             }
 
             @Override
@@ -360,14 +377,15 @@ final class TreeAnswers {
                         // first such link of a batch, the rest ways as any.
                         Input back = BotConstants.input(from.get(), way.field());
                         // Kept tried, so no run presses it as new; what an earlier press noted of it is gone.
-                        changes.add(new Change(from.get(), s -> ScreenEdits.rooted(withoutNote(s, way.field()))
+                        OptionalInt hung = map.hungBy(from.get());
+                        changes.add(new Change(from.get(), s -> ScreenEdits.rooted(withoutNote(s, way.field()), hung)
                                 .setup(x -> x.back(back))));
                         continue;
                     } else {
                         Optional<String> refused = map.wayRefused(to.get(), from.get(), way.field());
                         if (refused.isPresent()) {
-                            // A link to a screen no way may lead into (the start, a popup, one this screen is
-                            // reached through) is what the page is, not a mistake: noted and tried, so no run
+                            // A link to a screen no way may lead into (the start, a popup) is what the page
+                            // is, not a mistake: noted and tried, so no run
                             // presses it as new and nothing settled is left unwritten.
                             if (map.hasInput(from.get(), way.field())) {
                                 TreeAnswer.InputNote leads = new TreeAnswer.InputNote(way.screen(), way.field(),
@@ -378,7 +396,12 @@ final class TreeAnswers {
                             }
                             continue;
                         }
-                        changes.add(new Change(to.get(), s -> ScreenEdits.withWay(s, from.get(), way.field())));
+                        PartKey pressed = PartKey.own(way.field());
+                        boolean hangs = map.hangs(to.get(), from.get());
+                        OptionalInt hung = map.hungBy(to.get());
+                        changes.add(new Change(to.get(), s -> hangs
+                                ? ScreenEdits.withWay(s, from.get(), pressed, hung)
+                                : ScreenEdits.withOtherWay(s, from.get(), pressed)));
                     }
                     if (!screens.containsKey(from.get())) {
                         // A way now: what an earlier press noted of it is gone with its tried mark.

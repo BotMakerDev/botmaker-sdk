@@ -589,6 +589,8 @@ public final class ExploreLoop {
     private final Deque<Skip> skips = new ArrayDeque<>();
     /** What the run explores toward; {@link ExploreGoal#NONE}: the whole map. */
     private ExploreGoal goal = ExploreGoal.NONE;
+    /** Whether the user said the account in play is a test one ({@link ExploreBudget#testAccount}). */
+    private boolean testAccount;
     /** The presses the Reader ranked and the run has not made, best first. */
     private final Frontier frontier;
     /** Ranks whose words no input of the map says yet, named again after each reload. */
@@ -692,10 +694,12 @@ public final class ExploreLoop {
 
     /**
      * Keeps {@code budget} and {@code discover} (null for <em>Keep exploring</em>), what the run's entry was started
-     * with, in the memory a held fault writes. Called before {@link #run}.
+     * with, in the memory a held fault writes, and says in the journal whether the account in play is a test one.
+     * Called before {@link #run}.
      */
     public ExploreLoop startedWith(ExploreBudget budget, DiscoverArgs discover) {
         replay.startedWith(budget, discover);
+        testAccount = budget != null && budget.onTestAccount();
         return this;
     }
 
@@ -715,11 +719,11 @@ public final class ExploreLoop {
         End end = End.BROKE;
         try {
             if (replay.on()) {
-                emit(new ExploreEvent.Restarted(replay.fault().id(), dev, began));
+                emit(new ExploreEvent.Restarted(replay.fault().id(), dev, testAccount, began));
                 restore();
                 clock.restore(journal);
             } else {
-                emit(new ExploreEvent.Began(dev, goal.said(), began));
+                emit(new ExploreEvent.Began(dev, goal.said(), testAccount, began));
             }
             end = rounds();
             return end;
@@ -1009,7 +1013,7 @@ public final class ExploreLoop {
      */
     private boolean guarded(Edge edge) {
         if (edge.via() == null) return false;
-        Verdict verdict = edge.via().verdict();
+        Verdict verdict = map.verdict(edge.via());
         if (verdict instanceof Verdict.Never || verdict instanceof Verdict.None) return true;
         Guards.Kind kind = guarded.get(field(edge.from(), edge.label()));
         return kind != null && !(kind == Guards.Kind.TEXT && verdict instanceof Verdict.Spends);
@@ -1502,7 +1506,8 @@ public final class ExploreLoop {
         Guards.Around around = play.around(asked);
         boolean usual = asked.edge() == null ? asked.closing() : asked.edge().via() == null;
         return keeping(press, around, usual && asked.input().equals(map.close())
-                ? guards.closes(asked.input(), around) : guards.check(asked.input(), around));
+                ? guards.closes(asked.input(), around)
+                : guards.check(asked.input(), map.verdict(asked.input()), around));
     }
 
     /** Whether the closing press {@code asked} waits on the user: its own way's, else any way back by the same button. */
@@ -1689,7 +1694,8 @@ public final class ExploreLoop {
         Input input = edge.via() == null ? map.close() : edge.via();
         Guards.Around around = play.around(input, edge.pick());
         Guards.Refusal refusal = keeping(field(screen, edge.label()), around, input == null ? guards.front(around)
-                : edge.via() == null ? guards.closes(input, around) : guards.check(input, around));
+                : edge.via() == null ? guards.closes(input, around)
+                : guards.check(input, map.verdict(input), around));
         Optional<Boolean> refused = refused(screen, key, edge.label(), refusal, look);
         if (refused.isPresent()) return refused.get();
         if (denied(screen, key, edge.label())) return true;
@@ -2074,7 +2080,7 @@ public final class ExploreLoop {
         // A tap only focuses a text field: pressed as a button, it would be judged as doing nothing (2026-11-25). Asked
         // before the field guards, so a password field is the Cartographer's to make a secret, not the user's stop.
         if (!front.refused() && input instanceof Button button && !button.isField()
-                && !(button.verdict() instanceof Verdict.Never) && !plainFields.contains(key)
+                && !(map.verdict(button) instanceof Verdict.Never) && !plainFields.contains(key)
                 && !around.at().isEmpty() && Guards.textField(around.at().getFirst())) {
             // Set aside while the stop is open or parked; its resume tries the place again.
             chooser.tryOnce(key);
@@ -2085,7 +2091,7 @@ public final class ExploreLoop {
                     + "as a button for the rest of this run", false) != Paused.END;
         }
         Guards.Refusal refusal = keeping(field(screen, field), around,
-                input == null ? front : guards.check(input, around));
+                input == null ? front : guards.check(input, map.verdict(input), around));
         Optional<Boolean> refused = refused(screen, key, field, refusal, look);
         if (refused.isPresent()) return refused.get();
         if (denied(screen, key, field)) return true;

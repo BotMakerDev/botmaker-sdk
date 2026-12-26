@@ -15,6 +15,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -66,6 +67,49 @@ class MapLawsTest {
         assertEquals(Optional.of("MARKET"), LAWS.opens("HOME", PartKey.own("market")));
         assertEquals("via market", LAWS.leads("HOME", PartKey.own("market")).getFirst().way().held(),
                 "the way carried as its reader holds it");
+    }
+
+    /**
+     * A Home on every page, beside its Back (the benchmark's third game, 2026-12-26): a walk goes up by it, and
+     * the tree, what a screen is reached through and what is always there stay as they were without it.
+     */
+    @Test
+    void aWayThatLeadsUpIsWalkedAndHangsNothing() {
+        Map<String, ScreenForm<String, String>> screens = new LinkedHashMap<>();
+        screens.put("HOME", new ScreenForm<>("HOME", false, false, false, true, parts("hall"), List.of(),
+                List.of(way("HALL", "home"), way("MEMBERS", "home")), false, Optional.empty(), Optional.empty(),
+                Optional.empty(), Optional.empty(), Setup.LOADS, Optional.empty()));
+        screens.put("HALL", screen("HALL", false, parts("back", "home", "members"), List.of(way("HOME", "hall")),
+                Optional.of(InputAt.of("HALL", "back"))));
+        screens.put("MEMBERS", screen("MEMBERS", false, parts("back", "home"), List.of(way("HALL", "members")),
+                Optional.of(InputAt.of("MEMBERS", "back"))));
+        MapLaws<String, String> laws = MapLaws.of(new MapForm<>(screens, Map.of(), false));
+
+        assertEquals(List.of("home"), path(laws, "MEMBERS", "HOME"), "one press, not two ways back");
+        assertEquals(List.of("back"), path(laws, "HALL", "HOME"), "as quick, the way back is taken first");
+        assertEquals(InputStatus.LINKED, laws.status("HALL", "home"));
+        assertEquals(Optional.of("HOME"), laws.root());
+        assertEquals(Optional.empty(), laws.parent("HOME"));
+        assertTrue(laws.hungBy("HOME").isEmpty(), "no later write hangs the first screen");
+        assertEquals(Set.of(), laws.opensFrom("HOME"), "no page under it shows it as opened over itself");
+        assertEquals(Set.of("HOME"), laws.opensFrom("HALL"));
+        assertEquals(Set.of("HOME"), laws.dependsOn("HALL"));
+        for (String screen : screens.keySet()) assertEquals(Presence.ALWAYS, laws.presence(screen), screen);
+    }
+
+    private static Map<PartKey, PartForm<String>> parts(String... fields) {
+        Map<PartKey, PartForm<String>> parts = new LinkedHashMap<>();
+        for (String field : fields) parts.put(PartKey.own(field), button(field, false));
+        return parts;
+    }
+
+    private static WayForm<String> way(String from, String field) {
+        return new WayForm<>(Optional.of(InputAt.of(from, field)), Optional.empty(), false, from + "." + field);
+    }
+
+    private static List<String> path(MapLaws<String, String> laws, String from, String to) {
+        return laws.pathTo(from, to, null, edge -> true).orElseThrow().stream()
+                .map(i -> laws.edges().get(i).field().orElseThrow()).toList();
     }
 
     @Test

@@ -5,6 +5,7 @@ package com.botmaker.sdk.plugin.assist;
 
 import com.botmaker.sdk.internal.explore.Stop;
 import com.botmaker.sdk.internal.explore.StopKind;
+import com.botmaker.sdk.internal.screens.ScreenGraph;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -30,6 +31,16 @@ final class ReaderPrompt {
     static final String STUCK_RESOURCE = "reader-stuck-prompt.md";
     static final String VERDICTS_RESOURCE = "reader-verdicts-prompt.md";
 
+    /** The user's word (2026-12-26), said on a test account alone; elsewhere an item is left to the user, as before. */
+    private static final String ITEMS = """
+            \nThe account in play is a test account, so in a game, unless the goal forbids it, a button that shows an
+            item and no price is `never:%s`, word for word, ranked `safe`,
+            unsure or not what it does: this run presses it, and a run on any other account does not. Never write
+            `free` for it.
+            A button that shows a price, or whose words say it buys, spends or pays, is `never` with its own reason,
+            ranked `destructive`.
+            """.formatted(ScreenGraph.TEST_ACCOUNT_ONLY);
+
     private static final String TEXT = read(RESOURCE);
     private static final String GAME_TEXT = read(GAME_RESOURCE);
     private static final String BAD_MAP_TEXT = read(BAD_MAP_RESOURCE);
@@ -38,11 +49,17 @@ final class ReaderPrompt {
 
     private ReaderPrompt() {}
 
-    /**
-     * The prompt for {@code stop} of a run exploring toward {@code goal} (blank: none), whose map holds
-     * {@code screens}: their names alone, so that a Reader reads one of them at a time and never the whole map.
-     */
+    /** As {@link #of(Stop, String, boolean, Collection)}, on an account not said to be a test one. */
     static String of(Stop stop, String goal, Collection<String> screens) {
+        return of(stop, goal, false, screens);
+    }
+
+    /**
+     * The prompt for {@code stop} of a run exploring toward {@code goal} (blank: none), on a {@code testAccount} or
+     * not, whose map holds {@code screens}: their names alone, so that a Reader reads one of them at a time and never
+     * the whole map.
+     */
+    static String of(Stop stop, String goal, boolean testAccount, Collection<String> screens) {
         boolean badMap = stop.kind() == StopKind.BAD_MAP;
         String on = stop.screen() == null || stop.screen().isBlank() ? "" : stop.screen();
         String text = switch (stop.kind()) {
@@ -55,6 +72,7 @@ final class ReaderPrompt {
                 .replace("{kind}", stop.kind().displayName())
                 .replace("{on}", badMap ? on : on.isEmpty() ? " on a screen the map lacks" : " on " + on)
                 .replace("{screens}", names(screens))
+                .replace("{items}", testAccount ? ITEMS : "")
                 .replace("{why}", stop.missing())
                 .replace("{goal}", goal == null || goal.isBlank() ? "none given; map what the screen is" : goal);
     }

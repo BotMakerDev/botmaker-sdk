@@ -29,6 +29,9 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
   a way in: `Navigate.where()` answers the overlay, no longer the page under it, and after `Navigate.press` opened it, it
   stays until the next step leaves it. Only `Navigate` keeps it open: after a click by hand (`ImageClicker`), the next look
   still closes it.
+- **A Home button on every page is a way the bot can take.** A button leading up to a screen the page is reached
+  through, beside the page's own way back, was only written in the page's notes. It is now a way into that screen, by
+  the crew and by *Leads to…*, and a walk goes home by it in one press. The first screen stays the first.
 - **A frozen picture in Screens belongs to one screen.** Another screen picked puts it away, and ✂ on a screen never cuts
   on another one's picture; a picture holding cuts not saved stays, and says whose they are. ❄ Freeze picks the screen
   the game shows. A picture of a screen that owes its marker offers that marker's cut first, not a new screen.
@@ -62,6 +65,11 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 - **Keep exploring starts a game's fights and claims its free gifts.** The Reader left those buttons to you; it now says a
   run may press them alone, so a run can use up a daily fight or claim a reward early. One that costs something or shows a
   price is still never pressed.
+- **On a test account, Keep exploring presses an item's button that shows no price.** Say so when starting the run, with
+  its argument `testAccount`; it is off unless given, and such buttons are then left to you, as before. One that shows a
+  price, or says it buys, spends or pays, is still never pressed.
+  The bot's map keeps such a button as never pressed, with a reason that says so, and no run on another account presses
+  it.
 - **A popup over a screen is no longer taken for that screen.** A popup that darkens what is behind it leaves the
   screen's title in view, and *Keep exploring* noted that the press changed nothing. When the screen stays darker for a
   few seconds after a press, the run now stops for the Reader to draw what opened, and restarts the game when it was

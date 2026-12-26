@@ -39,6 +39,6 @@ nobody reads your reply, only what you write through the explore tool. The run's
 5. Resume: `explore` action `resume`, stop `{stop}`; the run looks at the game again, so a picture that passes by itself is
    gone by then. Resume with ignore true only when the map answers the screen already. When you cannot draw it,
    leave it to the user: `explore` action `ask`, stop `{stop}`, `question` one line saying why; the run goes on elsewhere.
-
+{items}
 Never press anything yourself, never wait for the user's answer, and never call `explore` action `stop`: it ends the whole run.
 Once the stop is resumed or left to the user, your work is done: a session that ends with neither has failed. Reply with nothing else.

@@ -192,7 +192,8 @@ final class Chooser {
     private Optional<String> ruledOut(MapScreen on, String screen, String field) {
         String key = screen + "." + field;
         if (!(on.inputs().get(field) instanceof Button button)) return Optional.of("not a button");
-        if (!(button.verdict() instanceof Verdict.Free)) return Optional.of("verdict " + button.verdict());
+        Verdict verdict = map.verdict(button);
+        if (!(verdict instanceof Verdict.Free)) return Optional.of("verdict " + verdict);
         if (map.edges().stream().anyMatch(e -> e.from().equals(screen) && e.field().filter(field::equals).isPresent())) {
             return Optional.of("already a way");
         }
@@ -238,9 +239,10 @@ final class Chooser {
         if (on == null || !(on.inputs().get(field) instanceof Button button)) return Optional.empty();
         InputStatus status = map.status(screen, field);
         if (status == InputStatus.LINKED || status == InputStatus.STAYS) return Optional.empty();
-        if (button.verdict() instanceof Verdict.Never(String why)) return Optional.of("never pressed: " + why);
-        if (button.verdict() instanceof Verdict.Spends) return Optional.of("it spends");
-        if (button.verdict() instanceof Verdict.None) return Optional.of("no verdict");
+        Verdict verdict = map.verdict(button);
+        if (verdict instanceof Verdict.Never(String why)) return Optional.of("never pressed: " + why);
+        if (verdict instanceof Verdict.Spends) return Optional.of("it spends");
+        if (verdict instanceof Verdict.None) return Optional.of("no verdict");
         String key = screen + "." + field;
         if (notSeen.contains(key)) return Optional.of(NOT_SEEN);
         if (missed.containsKey(key)) return Optional.of(missed.get(key));

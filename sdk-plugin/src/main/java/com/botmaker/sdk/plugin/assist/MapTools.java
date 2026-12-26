@@ -1550,7 +1550,8 @@ final class MapTools {
                             in.field(), Input.class, InputExprs::tried));
                     if (refused.isPresent()) return refused;
                 }
-                return ScreenBook.remove(services, constant);
+                return ScreenEdits.dropWaysUp(services, rules, constant)
+                        .or(() -> ScreenBook.remove(services, constant));
             }));
             if (failed.isPresent()) return unwritten(failed.get());
             ScreenShots.remove(services.resourcesDir(), screen);

@@ -15,6 +15,7 @@ import com.botmaker.sdk.api.screens.Pressed;
 import com.botmaker.sdk.api.screens.Role;
 import com.botmaker.sdk.api.screens.Typing;
 import com.botmaker.sdk.api.screens.Setup;
+import com.botmaker.sdk.api.screens.Verdict;
 import com.botmaker.sdk.api.screens.Way;
 import com.botmaker.sdk.api.text.TextResult;
 import com.botmaker.sdk.internal.explore.tree.Effect;
@@ -68,6 +69,7 @@ import static com.botmaker.sdk.internal.screens.MapFixtures.ref;
 import static com.botmaker.sdk.internal.screens.MapFixtures.screen;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Keep exploring's loop over a scripted game: what stops it, what parks, what a resume checks. */
@@ -3088,6 +3090,57 @@ class ExploreLoopTest {
         loop(map(), game, same(map()), Duration.ofMinutes(30)).startedWith(budget, null).run();
 
         assertEquals(budget, ResumeFile.read(journal(), why -> {}).orElseThrow().budget());
+    }
+
+    /**
+     * The journal says whether the account in play is a test one, as the process now playing was started: a restart
+     * given its own arguments, which do not say so, is not on one.
+     */
+    @Test
+    void theJournalSaysWhetherTheAccountIsATestOne() {
+        Game game = new Game();
+        game.dev = true;
+        game.lookThrows = new IllegalStateException("no look");
+        ExploreBudget onTest = new ExploreBudget(30, null, null, null, null, true);
+
+        loop(map(), game, same(map()), Duration.ofMinutes(30)).startedWith(onTest, null).run();
+
+        assertTrue(JournalView.of(journal()).testAccount());
+        assertEquals(onTest, ResumeFile.read(journal(), why -> {}).orElseThrow().budget(), "a restart keeps it");
+
+        resumed(new Game(), Duration.ofMinutes(1)).startedWith(new ExploreBudget(1, null), null).run();
+
+        assertTrue(journal().events().stream().anyMatch(ExploreEvent.Restarted.class::isInstance));
+        assertFalse(JournalView.of(journal()).testAccount());
+    }
+
+    /**
+     * An item's button with no price holds in the bot's map as never, and only a run on a test account presses it: a
+     * free kept there let the next run, on the user's own account, press it too.
+     */
+    @Test
+    void anItemWithNoPriceIsPressedOnATestAccountOnly() {
+        Map<String, MapScreen> screens = new LinkedHashMap<>();
+        screens.put("A", screen(Setup.named("A").start(), click("item").never(ScreenGraph.TEST_ACCOUNT_ONLY),
+                click("buy").never("shows a price"), click("way").never(ScreenGraph.TEST_ACCOUNT_ONLY)));
+        screens.put("B", screen(Setup.named("B").from(ref("A", "way"))));
+        ScreenGraph map = ScreenGraph.of(screens);
+
+        Game own = new Game();
+        loop(map, own, same(map), Duration.ofMinutes(12)).run();
+
+        assertEquals(List.of(), own.pressed, "never, on the user's own account");
+        assertEquals(List.of(), own.taken);
+
+        Game test = new Game();
+        ScreenGraph onTest = map.onTestAccount();
+        loop(onTest, test, same(onTest), Duration.ofMinutes(12)).run();
+
+        assertTrue(test.pressed.contains("A.item"), test.pressed.toString());
+        assertFalse(test.pressed.contains("A.buy"), test.pressed.toString());
+        assertTrue(test.taken.contains("A.way→B"), test.taken.toString());
+        assertInstanceOf(Verdict.Never.class, onTest.screen("A").orElseThrow().inputs().get("item").verdict(),
+                "the bot's own word stays");
     }
 
     private ExploreLoop resumed(Game game, Duration within) {

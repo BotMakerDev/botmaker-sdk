@@ -45,6 +45,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -270,8 +271,18 @@ class DiscoverSlowTest {
             @Override
             public boolean goesBack(String screen, String known) {
                 Map<String, MapScreen> screens = new LinkedHashMap<>(graph.screens());
-                screens.computeIfPresent(screen, (c, s) -> ScreenEdits.rooted(s));
+                screens.computeIfPresent(screen, (c, s) -> ScreenEdits.rooted(s, hungBy(screen)));
                 return MapTools.goesBack(ScreenGraph.of(screens), screen, known);
+            }
+
+            @Override
+            public OptionalInt hungBy(String constant) {
+                return graph.laws().hungBy(constant);
+            }
+
+            @Override
+            public boolean hangs(String to, String from) {
+                return graph.root().filter(to::equals).isEmpty() && !graph.above(from).contains(to);
             }
 
             @Override
@@ -279,7 +290,7 @@ class DiscoverSlowTest {
                 MapScreen target = graph.screens().get(to);
                 if (target == null || !hasInput(from, field)) return Optional.of("no such screen or input");
                 boolean refused = to.equals(from) || target.isOverlay() || target.isStart()
-                        || graph.above(from).contains(to);
+                        || graph.above(from).contains(to) && !hasBack(from);
                 return refused ? Optional.of("no way leads there") : Optional.empty();
             }
 

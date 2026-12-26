@@ -123,6 +123,8 @@ public final class ScreenGraph {
      * clicks. Null when the bot has none, so such a way is never taken.
      */
     private final Button close;
+    /** Whether the run walking this map plays a test account ({@link #onTestAccount}). */
+    private final boolean testAccount;
     /** {@link #laws}, once built: a cache of what the fields above decide, so a race only builds it twice. */
     private MapLaws<Input, Way> laws;
     /** {@link #edges}, once built, the same way: a walk reads them at every step. */
@@ -131,12 +133,19 @@ public final class ScreenGraph {
     /** The picture name of the game's usual close button, the one a way back with no input clicks: Firestone's. */
     public static final String CLOSE = "close_x";
 
+    /**
+     * Why an input is never pressed but on a test account, word for word: {@code .never(…)} with it holds every run
+     * back, one told its account is a test one excepted ({@link #verdict}).
+     */
+    public static final String TEST_ACCOUNT_ONLY = "an item with no price, test accounts only";
+
     private ScreenGraph(Map<String, MapScreen> screens, Map<String, MapGroup> groups, Map<Screen, String> instances,
-                        Button close) {
+                        Button close, boolean testAccount) {
         this.screens = Collections.unmodifiableMap(new LinkedHashMap<>(screens));
         this.groups = Collections.unmodifiableMap(new LinkedHashMap<>(groups));
         this.instances = instances;
         this.close = close;
+        this.testAccount = testAccount;
     }
 
     /** The graph of {@code screens}, constant name to screen, in the order the bot declares them. */
@@ -150,7 +159,7 @@ public final class ScreenGraph {
      */
     public static ScreenGraph of(Map<String, MapScreen> screens, Map<String, MapGroup> groups) {
         return new ScreenGraph(screens == null ? Map.of() : screens, groups == null ? Map.of() : groups, Map.of(),
-                null);
+                null, false);
     }
 
     /**
@@ -158,7 +167,20 @@ public final class ScreenGraph {
      * and the assistant's, takes its close button from here, so the two never disagree on one map.
      */
     public ScreenGraph withClose(Button close) {
-        return new ScreenGraph(screens, groups, instances, close);
+        return new ScreenGraph(screens, groups, instances, close, testAccount);
+    }
+
+    /**
+     * This map as a run on a test account walks it: an input never pressed for {@link #TEST_ACCOUNT_ONLY} is free. The
+     * run's alone: the bot's Java keeps the never, so a run on any other account is held back by it.
+     */
+    public ScreenGraph onTestAccount() {
+        return new ScreenGraph(screens, groups, instances, close, true);
+    }
+
+    /** {@code input}'s verdict for the run walking this map: its own, but as {@link #onTestAccount} says. */
+    public Verdict verdict(Input input) {
+        return testAccount && TEST_ACCOUNT_ONLY.equals(input.never()) ? Verdict.FREE : input.verdict();
     }
 
     /** The map's groups, constant name to group, in the order the bot declares them; empty for a map with none. */
@@ -234,7 +256,7 @@ public final class ScreenGraph {
             read.put(constant, MapScreen.of(screen, named, readGroups));
             instances.put(screen, constant);
         });
-        return new ScreenGraph(read, readGroups, Collections.unmodifiableMap(instances), null);
+        return new ScreenGraph(read, readGroups, Collections.unmodifiableMap(instances), null, false);
     }
 
     public Map<String, MapScreen> screens() {
@@ -328,6 +350,11 @@ public final class ScreenGraph {
      */
     public Optional<String> onScreen(Way way) {
         return way == null ? Optional.empty() : laws().onScreen(RunMapForm.way(this, way));
+    }
+
+    /** Whether {@code way}, one into {@code constant}, comes from a screen under it ({@link MapLaws#leadsUp}). */
+    public boolean leadsUp(String constant, Way way) {
+        return laws().leadsUp(constant, RunMapForm.way(this, way));
     }
 
     /** The name the game shows for {@code constant}, or the constant when it has none. */
@@ -497,11 +524,12 @@ public final class ScreenGraph {
         return nameOf(edge.via()).map(InputName::screen).filter(screens::containsKey).orElse(edge.from());
     }
 
-    /** Every screen a way into {@code constant} is on: its {@code from}'s, then each {@code alsoFrom}'s. */
+    /**
+     * Every screen {@code constant} is opened from: its {@code from}'s, then each {@code alsoFrom}'s that does not lead
+     * up to it ({@link MapLaws#opensFrom}).
+     */
     public Set<String> opensFrom(String constant) {
-        Set<String> from = new LinkedHashSet<>();
-        laws().waysIn(constant).forEach(way -> laws().onScreen(way).ifPresent(from::add));
-        return from;
+        return laws().opensFrom(constant);
     }
 
     /** Whether {@code constant} follows the screen it was made known from on its own: Home after the loading screen. */

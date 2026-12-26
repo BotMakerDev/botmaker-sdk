@@ -4,6 +4,11 @@
 package com.botmaker.sdk.internal.explore;
 
 import com.botmaker.bot.params.ParamsMemory;
+import com.botmaker.sdk.api.screens.Button;
+import com.botmaker.sdk.api.screens.Input;
+import com.botmaker.sdk.api.screens.Verdict;
+import com.botmaker.sdk.api.vision.ImageTemplate;
+import com.botmaker.sdk.internal.screens.ScreenGraph;
 import com.botmaker.sdk.internal.screens.ScreenMaps;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -63,7 +68,7 @@ class LivePlayReloadTest {
         Generation first = Generation.first(List.of("demo.Sdk"), app);
         first.install();
         current = new AtomicReference<>(first);
-        reload = LivePlay.reloading(LivePlay.over(ScreenMaps.installed(), () -> {}), current, project);
+        reload = LivePlay.reloading(LivePlay.over(ScreenMaps.installed(), () -> {}), current, project, false);
     }
 
     @AfterEach
@@ -106,6 +111,22 @@ class LivePlayReloadTest {
         assertEquals(List.of(), fixed.errors());
         assertEquals(Set.of("TITLE"), fixed.map().screens().keySet());
         assertEquals(1, current.get().number());
+    }
+
+    /** A run on a test account walks its map as one after each reload, one refused included. */
+    @Test
+    void aTestAccountsRunStaysOneThroughAReload() throws IOException {
+        reload = LivePlay.reloading(LivePlay.over(ScreenMaps.installed(), () -> {}), current, project, true);
+        Input item = Button.of(new ImageTemplate("images/item.png")).never(ScreenGraph.TEST_ACCOUNT_ONLY);
+        write("Screens", SCREENS.formatted("static { if (true) throw new IllegalStateException(\"broken\"); }"));
+
+        assertEquals(1, reload.reload().errors().size());
+        assertEquals(Verdict.FREE, ScreenMaps.installed().verdict(item));
+
+        write("Screens", SCREENS.formatted("").replace("HOME", "TITLE"));
+
+        assertEquals(Verdict.FREE, reload.reload().map().verdict(item));
+        assertEquals(Verdict.FREE, ScreenMaps.installed().verdict(item));
     }
 
     /** An error that is no exception is answered too: the run is not the bot's to end. */

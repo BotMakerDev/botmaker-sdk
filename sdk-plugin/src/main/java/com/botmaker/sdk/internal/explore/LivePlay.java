@@ -102,9 +102,10 @@ public final class LivePlay implements ExploreLoop.Play {
         Journal journal = pending.flatMap(file -> Journal.latest(project))
                 .orElseGet(() -> Journal.begin(project, System.currentTimeMillis()));
         journal.forgetPage();
-        LivePlay play = new LivePlay(ScreenMaps.installed(), plan, restart, journal);
+        LivePlay play = new LivePlay(walked(budget.onTestAccount()), plan, restart, journal);
         AtomicReference<Generation> current = new AtomicReference<>(first);
-        return new ExploreLoop(ScreenMaps.installed(), play, reloading(play, current, project), guards(first), journal,
+        return new ExploreLoop(ScreenMaps.installed(), play, reloading(play, current, project,
+                budget.onTestAccount()), guards(first), journal,
                 ExploreLoop.Settings.DEFAULT.within(budget.time() != null ? budget.time() : hours())
                         .upTo(budget.screens()).spending(budget.presses(), budget.calls()),
                 System::currentTimeMillis).handOn(settled)
@@ -115,11 +116,13 @@ public final class LivePlay implements ExploreLoop.Play {
     /**
      * The reload of a run {@code play} plays: the bot in {@code project} compiled as the generation after
      * {@code current}, which it becomes. A bot that does not compile, or whose classes throw as they load, is answered
-     * as errors, and the generation before serves on.
+     * as errors, and the generation before serves on. On a {@code testAccount} each map is walked as
+     * {@link ScreenGraph#onTestAccount} says.
      */
-    static ExploreLoop.Reload reloading(LivePlay play, AtomicReference<Generation> current, Path project) {
+    static ExploreLoop.Reload reloading(LivePlay play, AtomicReference<Generation> current, Path project,
+                                        boolean testAccount) {
         return () -> switch (current.get().next(project, current.get().number() + 1)) {
-            case Generation.Ok(Generation next) -> installed(play, current, next);
+            case Generation.Ok(Generation next) -> installed(play, current, next, testAccount);
             // No source changed: the generation serving goes on, nothing compiled.
             case Generation.Unchanged() -> new ExploreLoop.Reload.Reloaded(current.get().number(),
                     ScreenMaps.installed(), guards(current.get()), List.of());
@@ -127,9 +130,15 @@ public final class LivePlay implements ExploreLoop.Play {
         };
     }
 
+    /** The installed map; on a {@code testAccount}, installed again as {@link ScreenGraph#onTestAccount} says. */
+    private static ScreenGraph walked(boolean testAccount) {
+        if (testAccount) ScreenMaps.use(ScreenMaps.installed().onTestAccount());
+        return ScreenMaps.installed();
+    }
+
     /** {@code next} installed and serving, or why its classes do not load, the one before installed again. */
     private static ExploreLoop.Reload.Reloaded installed(LivePlay play, AtomicReference<Generation> current,
-                                                         Generation next) {
+                                                         Generation next, boolean testAccount) {
         Plan plan;
         Guards guards;
         try {
@@ -140,6 +149,7 @@ public final class LivePlay implements ExploreLoop.Play {
             // Any error of the bot's own initialisers, an AssertionError too: the bot's to fix, never the run's end.
             next.close();
             current.get().install();
+            walked(testAccount);
             if (e instanceof RuntimeException stop) ExploreLoop.rethrowStop(stop);
             return refused(current.get(), List.of("The bot compiled, but its classes do not load: " + said(e)));
         }
@@ -147,7 +157,7 @@ public final class LivePlay implements ExploreLoop.Play {
         // stays open: the run's entry still holds its holders until the run ends.
         Generation old = current.getAndSet(next);
         if (old.number() > 0) old.close();
-        play.use(ScreenMaps.installed(), plan);
+        play.use(walked(testAccount), plan);
         return new ExploreLoop.Reload.Reloaded(next.number(), ScreenMaps.installed(), guards, List.of());
     }
 
@@ -609,7 +619,7 @@ public final class LivePlay implements ExploreLoop.Play {
             case ExploreEvent.Fixed(String stopId, String why, long ignored) -> Say.info("Fixed " + stopId + ": " + why, Map.of());
             case ExploreEvent.ReplayLost(String faultId, String why, long ignored) ->
                     Say.warn("Not replayed " + faultId + ": " + why, Map.of());
-            case ExploreEvent.Restarted(String faultId, boolean dev, long ignored) ->
+            case ExploreEvent.Restarted(String faultId, boolean dev, boolean testAccount, long ignored) ->
                     Say.info("Restarted on the rebuilt SDK, replaying " + faultId, Map.of());
             default -> {}
         }

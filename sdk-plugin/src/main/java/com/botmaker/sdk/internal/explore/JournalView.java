@@ -335,6 +335,15 @@ public record JournalView(List<ExploreEvent> all, List<ExploreEvent> events, Lis
                 .filter(edit -> seen.add(edit.editId())).toList();
     }
 
+    /** Whether the latest run plays on an account the user said is a test one, as its last start was told. */
+    public boolean testAccount() {
+        for (int i = events.size() - 1; i >= 0; i--) {
+            if (events.get(i) instanceof ExploreEvent.Began began) return began.testAccount();
+            if (events.get(i) instanceof ExploreEvent.Restarted restarted) return restarted.testAccount();
+        }
+        return false;
+    }
+
     /** What the latest run explores toward, in plain words or a screen's name; blank for none. */
     public String goal() {
         return events.stream().filter(ExploreEvent.Began.class::isInstance).map(ExploreEvent.Began.class::cast)
