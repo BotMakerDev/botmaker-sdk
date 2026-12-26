@@ -6,6 +6,7 @@ package com.botmaker.sdk.plugin.map;
 import com.botmaker.sdk.api.geometry.Rect;
 import com.botmaker.sdk.api.text.TextResult;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
+import com.botmaker.sdk.internal.screens.Shown;
 import javafx.scene.control.TextField;
 import org.junit.jupiter.api.Test;
 
@@ -59,7 +60,7 @@ class NameScreenTest extends BoardOnAGame {
     @Test
     void theFirstScreenOfAMapIsNamedOnTheLine() {
         graph = ScreenGraph.of(Map.of(), Map.of());
-        game.screen = Optional::empty;
+        game.shown = () -> Shown.NONE;
         press("❄ Freeze");
         until(() -> shows("The map's first screen"));
         assertEquals("", name().getText());

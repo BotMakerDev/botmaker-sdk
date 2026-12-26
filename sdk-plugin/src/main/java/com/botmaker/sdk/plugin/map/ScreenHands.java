@@ -291,7 +291,7 @@ final class ScreenHands {
         String shown = graph.get().shown(constant);
         MenuItem rename = item("Rename…", () -> askText("Rename " + shown, "The name the game shows", shown,
                 name -> done.accept(ScreenEdits.rename(services, constant, name))));
-        CheckMenuItem overlay = new CheckMenuItem("Overlay (shows over another screen)");
+        CheckMenuItem overlay = new CheckMenuItem("A window over a screen");
         overlay.setSelected(screen != null && screen.isOverlay());
         overlay.setOnAction(e -> done.accept(ScreenEdits.setOverlay(services, constant, overlay.isSelected())));
         CheckMenuItem start = new CheckMenuItem("Start screen (the game opens on it)");
@@ -408,7 +408,7 @@ final class ScreenHands {
         });
     }
 
-    /** The map's screens {@code offered} takes, popups aside, each by its name. */
+    /** The map's screens {@code offered} takes, windows aside, each by its name. */
     private static ComboBox<String> screenPick(ScreenGraph map, Predicate<String> offered) {
         List<String> screens = map.screens().keySet().stream()
                 .filter(c -> offered.test(c) && !map.screens().get(c).isOverlay()).toList();

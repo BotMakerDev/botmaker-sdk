@@ -3,13 +3,18 @@
 
 package com.botmaker.sdk.plugin.map;
 
+import com.botmaker.sdk.internal.screens.MapScreen;
+import com.botmaker.sdk.api.screens.Setup;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
+import com.botmaker.sdk.internal.screens.Shown;
 import com.botmaker.sdk.plugin.assist.BoardCuts;
 import com.botmaker.sdk.plugin.assist.ElementRows;
 import com.botmaker.sdk.plugin.pictures.FrameWatch;
 import com.botmaker.shared.emulator.tree.UiTree;
 import javafx.scene.control.Button;
 import javafx.scene.control.CheckBox;
+import javafx.scene.control.CheckMenuItem;
+import javafx.scene.control.MenuItem;
 import org.junit.jupiter.api.Test;
 
 import java.awt.image.BufferedImage;
@@ -128,14 +133,39 @@ class LiveBoardTest extends BoardOnAGame {
         theCutIsKept();
     }
 
+    /** What is cut on the frame goes to the window in front; the line says the page behind it too. */
+    @Test
+    void aFrameWithAWindowOverThePageSaysBothAndCutsOnTheWindow() {
+        graph = ScreenGraph.of(Map.of("HOME", MapScreen.of(Setup.named("Home")),
+                "REWARD", MapScreen.of(Setup.named("Reward").overlay())));
+        game.shown = () -> new Shown("HOME", List.of("REWARD"));
+
+        freeze();
+
+        until(() -> shows("Home, with Reward over it"));
+        assertTrue(shows("Retake Reward's shot"), texts().toString());
+    }
+
+    /** One tick makes a screen a window, whatever opens it. */
+    @Test
+    void theScreenMenuHasOneTickForAWindow() {
+        ScreenHands hands = new ScreenHands(services(), () -> graph, said::add);
+
+        List<String> ticks = onFx(() -> hands.screenItems("HOME", c -> {}).stream()
+                .filter(CheckMenuItem.class::isInstance).map(MenuItem::getText).toList());
+
+        assertEquals("A window over a screen", ticks.getFirst());
+        assertEquals(3, ticks.size(), ticks.toString());
+    }
+
     @Test
     void aMissedFrameReadWhileACutBeganIsRefused() throws IOException {
         Path missed = missed();
         freeze();
         CountDownLatch cut = new CountDownLatch(1);
-        game.screen = () -> {
+        game.shown = () -> {
             await(cut);
-            return Optional.of("HOME");
+            return new Shown("HOME", List.of());
         };
         interact(() -> live.openMissed(missed, screen -> {}));
         cutABox();
@@ -147,7 +177,7 @@ class LiveBoardTest extends BoardOnAGame {
 
     @Test
     void aMissedFrameOpensWhenItsScreenCannotBeRead() throws IOException {
-        game.screen = () -> {
+        game.shown = () -> {
             throw new IllegalStateException("no device");
         };
         Path missed = missed();

@@ -17,6 +17,7 @@ import com.botmaker.sdk.internal.ocr.OcrEngine;
 import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.PartKey;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
+import com.botmaker.sdk.internal.screens.Shown;
 import com.botmaker.sdk.plugin.assist.PlayKeeps;
 import com.botmaker.sdk.plugin.assist.PlayKeeps.Keep;
 import com.botmaker.sdk.plugin.assist.PlayKeeps.Kept;
@@ -71,8 +72,8 @@ interface PlayGame {
     /** Whether a click goes to the game's window, which it may ignore where the user's own pointer would work. */
     boolean mouseMayHelp();
 
-    /** The screen of the map {@code frame} shows; empty for none. */
-    Optional<String> screen(BufferedImage frame);
+    /** The screen of the map {@code frame} shows and the windows over it. */
+    Shown shown(BufferedImage frame);
 
     Optional<FrameTitle.Title> title(BufferedImage frame);
 
@@ -181,8 +182,8 @@ interface PlayGame {
         }
 
         @Override
-        public Optional<String> screen(BufferedImage frame) {
-            return ScreenDesk.here(context, frame).map(ScreenDesk.Here::screen);
+        public Shown shown(BufferedImage frame) {
+            return ScreenDesk.shown(context, frame);
         }
 
         @Override

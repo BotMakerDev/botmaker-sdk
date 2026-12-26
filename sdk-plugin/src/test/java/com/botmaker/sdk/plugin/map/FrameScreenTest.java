@@ -3,6 +3,7 @@
 
 package com.botmaker.sdk.plugin.map;
 
+import com.botmaker.sdk.internal.screens.Shown;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.text.Text;
@@ -10,7 +11,6 @@ import org.junit.jupiter.api.Test;
 import org.testfx.util.WaitForAsyncUtils;
 
 import java.util.List;
-import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -62,7 +62,7 @@ class FrameScreenTest extends BoardOnAGame {
 
     @Test
     void theFrameOfAScreenOwingItsMarkerCutsThatMarker() {
-        game.screen = Optional::empty;
+        game.shown = () -> Shown.NONE;
         interact(() -> live.picked("SHOP"));
         press("❄ Freeze");
         until(() -> shows("This is Shop: cut its marker"));
@@ -74,7 +74,7 @@ class FrameScreenTest extends BoardOnAGame {
 
     @Test
     void aFrameOfNoScreenOffersANewOne() {
-        game.screen = Optional::empty;
+        game.shown = () -> Shown.NONE;
         interact(() -> live.picked("HOME"));
         press("❄ Freeze");
         until(() -> shows("New screen…"));

@@ -33,6 +33,7 @@ import com.botmaker.sdk.plugin.pictures.InputTraits;
 import com.botmaker.sdk.plugin.pictures.MapRules;
 import com.botmaker.sdk.plugin.pictures.MapShape;
 import com.botmaker.sdk.internal.screens.InputAt;
+import com.botmaker.sdk.internal.screens.Shown;
 import com.botmaker.sdk.plugin.pictures.MapShape.ScreenShape;
 import com.botmaker.sdk.plugin.pictures.MapShape.WayIn;
 import com.botmaker.sdk.plugin.pictures.SdkExprs;
@@ -79,9 +80,10 @@ final class ScreenCards {
      * @param state     how far Discovery got
      * @param said      the state in words: {@code 3 untried}, {@code owes its marker}
      * @param shape     {@code menu} or {@code activity} once finished, else empty
-     * @param popup     whether it opens on its own
+     * @param byItself  whether it is a window no input opens: the game shows it on its own
      * @param start     whether the game opens on it
-     * @param over      the name of the screen it opens over, null for a page and for a popup
+     * @param over      the name of the screen it opens over, null for a page and for a window that
+     *                  opens by itself
      * @param presence  whether it can be reached now
      * @param tried     its inputs tried
      * @param inputs    its inputs
@@ -89,7 +91,7 @@ final class ScreenCards {
      * @param at        where its card was moved to, null for where the layout puts it
      * @param shots     its shots by name
      */
-    record Card(String constant, String name, String marker, State state, String said, String shape, boolean popup,
+    record Card(String constant, String name, String marker, State state, String said, String shape, boolean byItself,
                 boolean start, String over, ScreenGraph.Presence presence, int tried, int inputs, String stage, Point at,
                 Map<String, String> shots) {
 
@@ -98,9 +100,9 @@ final class ScreenCards {
         }
 
         /** A card whose Java names no shot. */
-        Card(String constant, String name, String marker, State state, String said, String shape, boolean popup,
+        Card(String constant, String name, String marker, State state, String said, String shape, boolean byItself,
              boolean start, String over, ScreenGraph.Presence presence, int tried, int inputs, String stage, Point at) {
-            this(constant, name, marker, state, said, shape, popup, start, over, presence, tried, inputs, stage, at,
+            this(constant, name, marker, state, said, shape, byItself, start, over, presence, tried, inputs, stage, at,
                     Map.of());
         }
 
@@ -111,7 +113,7 @@ final class ScreenCards {
 
         /** This card moved to {@code at}, null for where the layout puts it. */
         Card withAt(Point at) {
-            return new Card(constant, name, marker, state, said, shape, popup, start, over, presence, tried, inputs,
+            return new Card(constant, name, marker, state, said, shape, byItself, start, over, presence, tried, inputs,
                     stage, at, shots);
         }
 
@@ -257,7 +259,7 @@ final class ScreenCards {
 
     static Card card(ScreenGraph graph, String constant, String stage) {
         MapScreen screen = graph.screens().get(constant);
-        boolean popup = graph.onlyByItself(constant);
+        boolean byItself = graph.onlyByItself(constant);
         List<String> fields = graph.fields(constant);
         int tried = (int) fields.stream().filter(f -> graph.tried(constant, f)).count();
         // What the run reads too: the inputs left (untried or failed), and done (all cut, none left).
@@ -267,15 +269,15 @@ final class ScreenCards {
         String shape = standing.state() == State.FINISHED
                 ? graph.shape(constant).map(s -> s.name().toLowerCase(Locale.ROOT)).orElse("") : "";
         return new Card(constant, graph.shown(constant), screen.firstMarkerId(), standing.state(),
-                standing.said(), shape, popup, screen.isStart(),
-                over(screen.isOverlay(), popup, () -> graph.parent(constant).map(graph::shown)),
+                standing.said(), shape, byItself, screen.isStart(),
+                over(screen.isOverlay(), byItself, () -> graph.parent(constant).map(graph::shown)),
                 graph.presence(constant), tried, fields.size(),
                 stage == null ? "" : stage, screen.at(), shots(screen));
     }
 
-    /** The {@code opener} an {@code overlay} shows over, by the name the game shows; null for a page and a {@code popup}. */
-    private static String over(boolean overlay, boolean popup, Supplier<Optional<String>> opener) {
-        return overlay && !popup ? opener.get().orElse(null) : null;
+    /** The name of the {@code opener} an {@code overlay} shows over; null for a page and {@code byItself}. */
+    private static String over(boolean overlay, boolean byItself, Supplier<Optional<String>> opener) {
+        return overlay && !byItself ? opener.get().orElse(null) : null;
     }
 
     /** Every screen's card off the bot's Java as written, in the order the bot declares them; {@code stages} by constant. */
@@ -290,7 +292,7 @@ final class ScreenCards {
     /** {@code constant}'s card off the bot's Java as written: nothing in it evaluated but plain values. */
     static Card card(MapRules rules, String constant, String stage) {
         ScreenShape screen = rules.map().screen(constant).orElseThrow();
-        boolean popup = rules.laws().onlyByItself(constant);
+        boolean byItself = rules.laws().onlyByItself(constant);
         List<String> fields = rules.fields(constant);
         int tried = (int) fields.stream().filter(f -> rules.tried(constant, PartKey.own(f))).count();
         Optional<String> marker = rules.map().markerId(constant);
@@ -302,7 +304,8 @@ final class ScreenCards {
         screen.shot().ifPresent(shot -> shots.put("", shot));
         for (MapShape.ScreenLook look : screen.looks()) look.shot().ifPresent(shot -> shots.put(look.name(), shot));
         return new Card(constant, screen.shown(), marker.orElse(null), standing.state(), standing.said(), shape,
-                popup, screen.start(), over(screen.overlay(), popup, () -> rules.parent(constant).map(c -> shown(rules, c))),
+                byItself, screen.start(),
+                over(screen.overlay(), byItself, () -> rules.parent(constant).map(c -> shown(rules, c))),
                 rules.presence(constant), tried, fields.size(), stage == null ? "" : stage, screen.at().orElse(null),
                 shots);
     }
@@ -324,7 +327,17 @@ final class ScreenCards {
         }
     }
 
-    /** Whether {@code graph} has no screen to start from yet: none, or popups alone, which start no tree. */
+    /**
+     * What {@code shown} is, by the names the game shows: {@code Mailbox}, or {@code Mailbox, with Reward over it},
+     * each window from the lowest up.
+     */
+    static String where(ScreenGraph graph, Shown shown) {
+        String over = String.join(", then ", shown.over().stream().map(graph::shown).toList());
+        if (shown.base() == null) return over.isEmpty() ? "" : over + ", over a screen not recognised";
+        return graph.shown(shown.base()) + (over.isEmpty() ? "" : ", with " + over + " over it");
+    }
+
+    /** Whether {@code graph} has no screen to start from yet: none, or overlays alone, which start no tree. */
     static boolean noScreenYet(ScreenGraph graph) {
         return graph.screens().values().stream().allMatch(MapScreen::isOverlay);
     }
@@ -339,16 +352,19 @@ final class ScreenCards {
 
     /**
      * {@code card}'s pills, as its card, the side panel, the constant view and read_map all say them: how far it got,
-     * its shape, popup or start screen, whether it is reached only at times or is locked, and the stage its notes say
-     * it reached.
+     * its shape, how a window opens, start screen, whether it is reached only at times or is locked, and the
+     * stage its notes say it reached.
      */
     static List<Pill> pills(Card card) {
         List<Pill> pills = new ArrayList<>();
         pills.add(new Pill(card.said(), "screen-pill-" + card.state().name().toLowerCase(Locale.ROOT)));
         if (!card.shape().isEmpty()) pills.add(new Pill(card.shape(), "screen-pill-plain"));
-        if (card.popup()) pills.add(new Pill("popup", "screen-pill-plain"));
+        if (card.byItself()) pills.add(new Pill("opens by itself", "screen-pill-plain"));
         if (card.start()) pills.add(new Pill("start screen", "screen-pill-plain"));
-        if (card.over() != null) pills.add(new Pill("over " + card.over(), "screen-pill-plain"));
+        if (card.over() != null) {
+            pills.add(new Pill("window", "screen-pill-plain"));
+            pills.add(new Pill("over " + card.over(), "screen-pill-plain"));
+        }
         if (card.conditional()) pills.add(new Pill(card.presence().name().toLowerCase(Locale.ROOT), "screen-pill-plain"));
         if (!card.stage().isEmpty()) pills.add(new Pill(card.stage(), "screen-pill-stage"));
         return pills;
@@ -396,7 +412,7 @@ final class ScreenCards {
         return links;
     }
 
-    /** The screen the map's tree starts at: the first that is no popup and is made known from none. */
+    /** The screen the map's tree starts at: the first that is no overlay and is made known from none. */
     static Optional<String> root(ScreenGraph graph) {
         return graph.root();
     }
@@ -432,7 +448,7 @@ final class ScreenCards {
         return terms;
     }
 
-    /** The names on the way from the first screen to {@code constant}, both included; just it for a popup. */
+    /** The names on the way from the first screen to {@code constant}, both included; just it if it opens by itself. */
     static List<String> path(ScreenGraph graph, String constant) {
         List<String> names = new ArrayList<>();
         Set<String> seen = new HashSet<>();

@@ -29,6 +29,7 @@ import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
 import com.botmaker.sdk.internal.screens.ShadeFit;
 import com.botmaker.sdk.internal.screens.Reach;
+import com.botmaker.sdk.internal.screens.Shown;
 import com.botmaker.sdk.internal.trace.MissFrames;
 import com.botmaker.sdk.plugin.assist.ColorText;
 import com.botmaker.sdk.internal.vision.Images;
@@ -50,6 +51,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -92,7 +94,7 @@ final class LookTools {
                        @Describe(value = SHOW, optional = true) Boolean show) {
     }
 
-    record Shown(@Describe(value = SHOW, optional = true) Boolean show,
+    record WhichScreen(@Describe(value = SHOW, optional = true) Boolean show,
                  @Describe(value = "true looks all over the frame, slow (a second per ten pictures), and numbers "
                          + "a repeated picture's copies as try_input's match does; left out, near where each was cut", optional = true)
                  Boolean everywhere) {
@@ -148,7 +150,7 @@ final class LookTools {
                     .describedAs("Which of the bot's Screens the game shows, by markers, then every picture scored "
                             + "near where it was cut, best first, ticked when a run would find it; everywhere true "
                             + "scores each all over the frame")
-                    .takes(Shown.class).handledBy(LookTools::whichScreen),
+                    .takes(WhichScreen.class).handledBy(LookTools::whichScreen),
             AssistantTool.named("wait_for_picture")
                     .describedAs("Waits until a picture is on the screen, as ImageFinder.waitFor would, and says "
                             + "where and after how long; or that it did not come")
@@ -257,7 +259,7 @@ final class LookTools {
                 frame.get(), List.of(r), found ? Frames.FOUND : Frames.NOTE, name.show());
     }
 
-    static AgentReply whichScreen(Shown shown, AgentContext context) {
+    static AgentReply whichScreen(WhichScreen shown, AgentContext context) {
         Optional<Path> resources = Frames.resources(context);
         if (resources.isEmpty()) return AgentReply.refused(Frames.noProject());
         Optional<BufferedImage> frame = Frames.look(context);
@@ -305,22 +307,22 @@ final class LookTools {
 
     /**
      * What which_screen flags a twin by: each button picture's screens, by name, and the screens {@code frame} shows
-     * (the one under and the window over), all as the map shows them, and the names of its groups, which own their
+     * (the one under and the windows over it), all as the map shows them, and the names of its groups, which own their
      * buttons' pictures. {@link #NONE} with no map or no screen shown.
      */
     record Twins(Map<String, Set<String>> owners, Set<String> shown, Set<String> groups) {
         static final Twins NONE = new Twins(Map.of(), Set.of(), Set.of());
 
         static Twins of(AgentContext context, BufferedImage frame) {
-            Optional<ScreenDesk.Here> here = MapTools.here(context, frame);
-            if (here.isEmpty() || here.get().screen() == null && here.get().popup() == null) return NONE;
+            Shown seen = MapTools.shown(context, frame);
+            if (seen.top().isEmpty()) return NONE;
             ScreenGraph graph;
             try {
                 graph = FxCall.call(() -> ScreenBook.read(context.services()));
             } catch (RuntimeException unanswered) {
                 return NONE;
             }
-            List<String> on = on(graph, here.get());
+            List<String> on = on(graph, seen);
             Set<String> shown = new HashSet<>();
             on.forEach(c -> shown.add(graph.shown(c)));
             Set<String> groups = new HashSet<>();
@@ -356,22 +358,22 @@ final class LookTools {
         }
 
         /**
-         * The screens {@code here} shows: its screen and popup, the popups that open the popup shown, which stay
-         * under it (Tutorial dialogue under its Dialogue choice), and with no screen told under it, the
-         * one it is made known from, which shows there (Cart under the You received its Claim All opens, 2026-12-07).
+         * The screens {@code shown} holds: its screen and the windows over it, the windows that open one of those,
+         * which stay under it (Tutorial dialogue under its Dialogue choice), and with no screen told under them, the
+         * one the lowest is made known from, which shows there (Cart under the You received its Claim All opens,
+         * 2026-12-07).
          */
-        static List<String> on(ScreenGraph graph, ScreenDesk.Here here) {
-            List<String> on = new ArrayList<>();
-            List<String> openers = here.popup() == null ? List.of() : graph.edges().stream()
-                    .filter(e -> !e.back() && here.popup().equals(e.to()) && e.from() != null
-                            && !e.from().equals(here.popup()))
+        static List<String> on(ScreenGraph graph, Shown shown) {
+            Set<String> on = new LinkedHashSet<>();
+            if (shown.base() != null) on.add(shown.base());
+            on.addAll(shown.over());
+            graph.edges().stream().filter(e -> !e.back() && shown.over().contains(e.to()) && e.from() != null)
                     .map(ScreenGraph.Edge::from).filter(c -> graph.screen(c).filter(MapScreen::isOverlay).isPresent())
-                    .distinct().toList();
-            Optional<String> under = here.screen() == null && here.popup() != null ? graph.parent(here.popup())
-                    : Optional.empty();
-            Stream.of(Stream.of(here.screen(), here.popup()).filter(Objects::nonNull), openers.stream(), under.stream())
-                    .flatMap(screens -> screens).filter(c -> !on.contains(c)).forEach(on::add);
-            return on;
+                    .forEach(on::add);
+            if (shown.base() == null && !shown.over().isEmpty()) {
+                graph.parent(shown.over().getFirst()).ifPresent(on::add);
+            }
+            return List.copyOf(on);
         }
 
         /** The pictures of the screens {@code on}: their markers and their buttons' pictures. */

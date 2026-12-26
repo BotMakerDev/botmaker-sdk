@@ -40,6 +40,10 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
   and `panel`, and `crop_pictures` and `place_pictures` take `overlay` in place of `popup`. An input that opens a window is
   now written as its way in, where it was only noted, and `which_screen` says the page and the windows over it. `read_map`
   points at pages that look like windows over the page that opens them, and at an overlay with a `backTo`.
+- **Screens shows a window under the button that opens it.** Such a screen says *window*, stands in the map under its
+  opener, and *Go here* walks to it; one the game opens says *opens by itself* and stays apart. The ⋯ menu has one tick for
+  both, *A window over a screen*, in place of *Popup* and *A panel of*. ❄ Freeze says "Mailbox, with Reward over it", and
+  what you cut goes to the window in front. A plan's input picker offers the inputs of a window a button opens.
 - **Keep exploring no longer walks in circles.** Over its time, a screen with one ranked press left called the run back
   from every other screen, and sent it away again with nothing pressed. That press now waits until the other screens
   are done, and the same walk with nothing pressed is made three times at most, whatever its cause.

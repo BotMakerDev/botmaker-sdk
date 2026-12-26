@@ -11,6 +11,7 @@ import com.botmaker.sdk.internal.screens.MapFixtures;
 import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
 import com.botmaker.sdk.internal.screens.ScreenMaps;
+import com.botmaker.sdk.internal.screens.Shown;
 import org.junit.jupiter.api.Test;
 
 import java.awt.image.BufferedImage;
@@ -40,9 +41,9 @@ class TwinPicturesTest {
         ScreenGraph graph = ScreenGraph.of(screens);
 
         assertEquals(Set.of("cart_card", "cart_open", "name_tag"), LookTools.Twins.pictures(graph,
-                LookTools.Twins.on(graph, new ScreenDesk.Here("CART", "DIALOGUE"))));
+                LookTools.Twins.on(graph, new Shown("CART", List.of("DIALOGUE")))));
         assertEquals(Set.of("cart_card", "cart_open"), LookTools.Twins.pictures(graph,
-                LookTools.Twins.on(graph, new ScreenDesk.Here("CART", null))));
+                LookTools.Twins.on(graph, new Shown("CART", List.of()))));
     }
 
     @Test
@@ -55,7 +56,7 @@ class TwinPicturesTest {
         ScreenGraph graph = ScreenGraph.of(screens);
 
         Set<String> owners = LookTools.Twins.owners(graph,
-                LookTools.Twins.on(graph, new ScreenDesk.Here("RESULT", null))).get("accept");
+                LookTools.Twins.on(graph, new Shown("RESULT", List.of()))).get("accept");
         assertEquals(true, owners.contains(graph.shown("RESULT")), "Accept on Result is Result's own: " + owners);
     }
 
@@ -68,7 +69,7 @@ class TwinPicturesTest {
                 .overlay().from(MapFixtures.ref("CART", "claim_all"))));
         ScreenGraph graph = ScreenGraph.of(screens);
 
-        assertEquals(List.of("RECEIVED", "CART"), LookTools.Twins.on(graph, new ScreenDesk.Here(null, "RECEIVED")),
+        assertEquals(List.of("RECEIVED", "CART"), LookTools.Twins.on(graph, new Shown(null, List.of("RECEIVED"))),
                 "Cart's Claim All under it is Cart's own, no twin");
     }
 
@@ -83,7 +84,7 @@ class TwinPicturesTest {
         ScreenGraph graph = ScreenGraph.of(screens);
 
         assertEquals(List.of("HOUSE", "CHOICE", "DIALOGUE"),
-                LookTools.Twins.on(graph, new ScreenDesk.Here("HOUSE", "CHOICE")),
+                LookTools.Twins.on(graph, new Shown("HOUSE", List.of("CHOICE"))),
                 "the dialogue stays dimmed under the choice it opened");
     }
 
@@ -93,12 +94,12 @@ class TwinPicturesTest {
         ScreenGraph graph = ScreenMaps.read(GroupFixtures.Bar.class);
 
         for (String c : List.of("HOME", "WORLD")) {
-            List<String> on = LookTools.Twins.on(graph, new ScreenDesk.Here(c, null));
+            List<String> on = LookTools.Twins.on(graph, new Shown(c, List.of()));
             Set<String> owners = LookTools.Twins.owners(graph, on).get("nav_home");
             assertEquals(Optional.empty(), ShotTwins.foreign("nav_home", owners, Set.of(graph.shown(c))),
                     c + ": " + owners);
         }
-        Set<String> away = LookTools.Twins.owners(graph, LookTools.Twins.on(graph, new ScreenDesk.Here("GIFT", null)))
+        Set<String> away = LookTools.Twins.owners(graph, LookTools.Twins.on(graph, new Shown("GIFT", List.of())))
                 .get("nav_home");
         assertEquals(Set.of("Nav bar"), away, "owned by the bar, not by each screen with it");
         assertEquals(Optional.of(" — Nav bar's, not Gift's: a twin. Tell Gift by a marker of its own, never by "

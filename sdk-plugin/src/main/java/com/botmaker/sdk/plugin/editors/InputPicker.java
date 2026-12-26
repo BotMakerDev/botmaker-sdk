@@ -26,6 +26,7 @@ import com.botmaker.sdk.plugin.assist.ScreenShots;
 import com.botmaker.sdk.plugin.pictures.FrameCut;
 import com.botmaker.sdk.plugin.pictures.FrameViews;
 import com.botmaker.sdk.plugin.pictures.InputWords;
+import com.botmaker.sdk.plugin.pictures.MapRules;
 import com.botmaker.sdk.plugin.pictures.MapShape;
 import com.botmaker.sdk.plugin.pictures.MapShape.ScreenShape;
 import com.botmaker.sdk.plugin.pictures.ScreenMapRead;
@@ -205,14 +206,22 @@ public final class InputPicker {
         return map.shown(member.group()) + " › " + member.name();
     }
 
+    /**
+     * The screens of {@code map} with an input to offer a slot taking {@code kind}. Nothing walks to a window that
+     * opens by itself: its inputs are offered only where any input is taken (a way out).
+     */
+    static List<ScreenShape> offered(MapShape map, Class<? extends Input> kind) {
+        MapRules rules = MapRules.of(map, true);
+        return map.screens().values().stream()
+                .filter(screen -> choices(screen, kind).stream().anyMatch(c -> pickable(c, kind)))
+                .filter(screen -> kind == Input.class || !rules.laws().onlyByItself(screen.constant())).toList();
+    }
+
     /** Step 1: the map's screens holding an input the slot takes. */
     private static void screenMenu(ValueContext ctx, Class<? extends Input> kind, MapShape map,
                                    javafx.scene.control.Button button) {
         ContextMenu menu = new ContextMenu();
-        for (ScreenShape screen : map.screens().values()) {
-            if (choices(screen, kind).stream().noneMatch(c -> pickable(c, kind))) continue;
-            // Nothing walks to a popup: its inputs are offered only where any input is taken (a way out).
-            if (screen.overlay() && kind != Input.class) continue;
+        for (ScreenShape screen : offered(map, kind)) {
             MenuItem item = new MenuItem(screen.shown(),
                     thumb(ctx.services(), map.markerId(screen.constant()).orElse(null)));
             item.setOnAction(a -> showScreen(ctx, kind, map, screen.constant(), button));

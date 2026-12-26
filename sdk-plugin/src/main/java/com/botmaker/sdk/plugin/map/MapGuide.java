@@ -320,8 +320,8 @@ final class MapGuide {
                             + "panel."),
                     new Entry("✓ done", "screen-pill-finished", "All cut, and no input left; \"not seen\" counts inputs "
                             + "that come and go and were not there."),
-                    new Entry("list", "screen-pill-plain", "Its shape once finished, a popup, or a screen reached "
-                            + "only at times or locked; such a card is drawn dashed."),
+                    new Entry("list", "screen-pill-plain", "Its shape once finished, a window over another "
+                            + "screen, or a screen reached only at times or locked; such a card is drawn dashed."),
                     new Entry("Build", "screen-pill-stage", "The stage its notes say it reached."),
                     new Entry("🔒", null, LOCKED + "."),
                     new Entry("⊕", null, FOLDED + "."),
@@ -356,13 +356,13 @@ final class MapGuide {
                             + "while."),
                     new Entry("Way back ✕", null, REMOVE_BACK + "; the input it was stays, untried."),
                     new Entry("🧭 Go here", null, GO_HERE + "."),
-                    new Entry("⋯ Screen", null, "Rename; Popup, for a screen the game opens on its own over any "
-                            + "other; Start screen, the one the game opens on (its loading screen); A panel of the "
-                            + "screen its way in is on, shown inside it; The next screen shows within…, how long a "
-                            + "walk waits on it for the screen after it; retake the "
-                            + "shot; add pictures the bot has; a new screen from here; not a screen, when its way in "
-                            + "only changes the screen above; delete; ＋ Hotkey, ＋ Strip, ＋ Tree. A card's "
-                            + "right-click opens the same menu, with Fold."),
+                    new Entry("⋯ Screen", null, "Rename; A window over a screen, for one that leaves the screen "
+                            + "behind it in view, opened by a button or by the game itself; Start screen, the one the "
+                            + "game opens on (its loading screen); A tab of the screen it opens from; "
+                            + "The next screen shows within…, how long a walk waits on it for the screen after it; "
+                            + "retake the shot; add pictures the bot has; a new screen from here; not a screen, "
+                            + "when its way in only changes the screen above; delete; ＋ Hotkey, ＋ Strip, ＋ Tree. "
+                            + "A card's right-click opens the same menu, with Fold."),
                     new Entry("the shot", null, "On the Screen tab, big: click a box to pick its "
                             + "input. A picture shows ← to go back to its screen. Each box is where its "
                             + "picture is on the shot; a dashed one is away from its picture's place (placed again "

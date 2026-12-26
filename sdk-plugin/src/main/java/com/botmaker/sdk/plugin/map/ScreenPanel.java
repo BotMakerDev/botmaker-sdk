@@ -652,9 +652,9 @@ final class ScreenPanel {
         Label name = new Label(card.name());
         name.getStyleClass().add("screen-panel-name");
         name.setWrapText(true);
-        Label path = new Label(card.popup() ? "an overlay, opened by the game itself"
+        Label path = new Label(card.byItself() ? "a window, opened by the game itself"
                 : card.start() ? "the start screen: the game opens on it"
-                : (card.over() == null ? "" : "an overlay, shown over " + card.over() + ": ")
+                : (card.over() == null ? "" : "a window over " + card.over() + ": ")
                         + String.join(" › ", ScreenCards.path(graph, selected)));
         path.getStyleClass().add("screen-panel-path");
         path.setWrapText(true);
@@ -678,7 +678,7 @@ final class ScreenPanel {
         Node cutMarker = cutButton(screen.hasMarker() ? "✂ Add marker" : "✂ Cut marker",
                 MapGuide.CUT_MARKER, () -> shown, true);
         Button go = action("🧭 Go here", MapGuide.GO_HERE, () -> goHere(shown));
-        go.setDisable(busy || card.popup());
+        go.setDisable(busy || card.byItself());
         cutInputs.setDisable(busy);
         cutMarker.setDisable(busy);
         // No hand edit while a try or a walk writes the map: the two would race for Screens.java. The inputs added
@@ -723,7 +723,7 @@ final class ScreenPanel {
         VBox all = new VBox(12, head, pills, actions, pickedPart);
         if (!screen.variants().isEmpty()) all.getChildren().add(2, lookPick(shown));
         all.getChildren().addAll(PanelParts.of(Part.MARKERS, null, markers), PanelParts.of(Part.INPUTS, null, inputs),
-                PanelParts.of(Part.WAYS_IN, null, waysIn(shown, screen, card.popup())));
+                PanelParts.of(Part.WAYS_IN, null, waysIn(shown, screen, card.byItself())));
         if (!screen.variants().isEmpty()) {
             VBox looks = new VBox(6);
             for (ScreenVariant look : screen.variants()) looks.getChildren().add(lookRow(shown, look));
@@ -1058,10 +1058,10 @@ final class ScreenPanel {
     }
 
     /** {@code constant}'s ways in, each with its ⋯: when it is open, and taking it off. */
-    private Node waysIn(String constant, MapScreen screen, boolean popup) {
+    private Node waysIn(String constant, MapScreen screen, boolean byItself) {
         VBox ways = new VBox(6);
         if (screen.ways().isEmpty()) {
-            ways.getChildren().add(text(popup ? "None: the game opens it on its own."
+            ways.getChildren().add(text(byItself ? "None: the game opens it on its own."
                     : screen.isStart() ? "None: the game opens on it." : "None: the first screen."));
         }
         for (Way way : screen.ways()) {
@@ -1083,7 +1083,7 @@ final class ScreenPanel {
             line.getStyleClass().add("screen-row");
             ways.getChildren().add(line);
         }
-        if (!popup && !screen.isStart()) {
+        if (!screen.isOverlay() && !screen.isStart()) {
             Button after = action("＋ After a screen, on its own…", MapGuide.ON_ITS_OWN,
                     () -> hands.addWayOnItsOwn(constant));
             after.setDisable(busy);

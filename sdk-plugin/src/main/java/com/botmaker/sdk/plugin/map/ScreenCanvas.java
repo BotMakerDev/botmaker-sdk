@@ -105,8 +105,8 @@ import java.util.function.ToIntFunction;
  * The map drawn: one card per screen on the toolkit's {@link GraphCanvas}, laid out in ranks from the first screen by
  * every way between them, left to right or downward. Each entrance is a solid arrow carrying its input's picture;
  * another way in and a way back are dashed, and can be hidden; a way back runs back through the ranks it crosses. A
- * double-click folds away the screens a screen's entrances open, and back. Popups and screens no way reaches sit in a
- * grid below.
+ * double-click folds away the screens a screen's entrances open, and back. Windows that open by themselves and
+ * screens no way reaches sit in a grid below.
  *
  * <p>What a run reaches is lit ({@link #setHere}) with a short trail of the screens before it; the screen being tried
  * pulses ({@link #setTrying}).
@@ -211,7 +211,7 @@ final class ScreenCanvas {
     record Shape(double width, double height) {}
 
     /** What a layout is of: the measured cards shown, every way, and what is set apart, first or folded away. */
-    private record Laid(LayoutMode mode, List<GraphLayout.Card> shown, List<ElkLayout.Way> ways, Set<String> popups,
+    private record Laid(LayoutMode mode, List<GraphLayout.Card> shown, List<ElkLayout.Way> ways, Set<String> apart,
                         String root, Set<String> hidden) {}
 
     /**
@@ -293,26 +293,26 @@ final class ScreenCanvas {
      * Every way laid out by ELK the way {@link #mode} says, rightward and downward, keeping whichever shows bigger
      * in the window (the user's call, 2026-10-15: Home's twenty screens made a column a wide window showed small). In
      * Layered, not the entrances' tree alone: that hid the work, and drew every other way around the whole map
-     * (2026-10-22). A folded screen hides what its entrances open; popups, and screens no way reaches, are packed
-     * beside the rest. Should ELK fail on a map, the toolkit's layered layout places it instead, with the ways back
-     * run through its ranks, and no group is boxed.
+     * (2026-10-22). A folded screen hides what its entrances open; windows that open by themselves, and
+     * screens no way reaches, are packed beside the rest. Should ELK fail on a map, the toolkit's layered layout
+     * places it instead, with the ways back run through its ranks, and no group is boxed.
      *
      * @param solid the entrances, which {@link #links} holds already
      */
     private Placement arrange(List<GraphLayout.Card> cards, List<GraphLayout.Link> solid) {
         Set<String> hidden = foldedAway(links, folded, root);
         List<GraphLayout.Card> shown = cards.stream().filter(c -> !hidden.contains(c.id())).toList();
-        Set<String> popups = new HashSet<>();
-        for (Card card : this.cards) if (card.popup()) popups.add(card.constant());
+        Set<String> apart = new HashSet<>();
+        for (Card card : this.cards) if (card.byItself()) apart.add(card.constant());
         List<ElkLayout.Way> ways = links.stream()
                 .map(l -> new ElkLayout.Way(l.from(), l.to(), l.entrance(), l.back())).toList();
         List<String> roots = root == null ? List.of() : List.of(root);
         // ELK takes tens of milliseconds a map: a redraw of the same cards and ways (a picture, a run's light) lays
         // nothing out again.
-        Laid key = new Laid(mode, shown, ways, popups, root, hidden);
+        Laid key = new Laid(mode, shown, ways, apart, root, hidden);
         boolean same = key.equals(lastLaid);
         List<ScreenClusters.Group> groups = same ? lastGroups
-                : mode == LayoutMode.GROUPS ? ElkLayout.groups(shown, ways, popups) : List.of();
+                : mode == LayoutMode.GROUPS ? ElkLayout.groups(shown, ways, apart) : List.of();
         Map<Direction, Placement> each = same ? lastEach : new EnumMap<>(Direction.class);
         Map<Direction, Shape> sized = new EnumMap<>(Direction.class);
         boolean fellBack = same && lastFellBack;
@@ -323,9 +323,9 @@ final class ScreenCanvas {
                     // Hub and Organic have no direction: laid out once, the same places both ways.
                     Placement unturned = mode.turns() ? null : each.get(Direction.values()[0]);
                     ranked = unturned != null ? unturned
-                            : ElkLayout.arrange(mode, shown, ways, popups, root, way, GAPS, groups);
+                            : ElkLayout.arrange(mode, shown, ways, apart, root, way, GAPS, groups);
                 } catch (RuntimeException | LinkageError e) {
-                    ranked = LayeredLayout.arrange(shown, ways(links, popups), roots, way, GAPS, LayeredLayout.SWEEPS,
+                    ranked = LayeredLayout.arrange(shown, ways(links, apart), roots, way, GAPS, LayeredLayout.SWEEPS,
                             Loops.THROUGH);
                     fellBack = true;
                 }
@@ -358,7 +358,8 @@ final class ScreenCanvas {
 
     /**
      * The ways that place the cards when ELK fails, in the order the toolkit's layout takes them: entrances, the other
-     * ways on, then the ways back. None to or from a screen in {@code apart} (the popups, which open over any screen).
+     * ways on, then the ways back. None to or from a screen in {@code apart} (the windows that open by
+     * themselves, over any screen).
      */
     static List<GraphLayout.Link> ways(List<Link> links, Set<String> apart) {
         List<GraphLayout.Link> ways = new ArrayList<>();
@@ -605,7 +606,7 @@ final class ScreenCanvas {
         face.getStyleClass().add("screen-card");
         face.pseudoClassStateChanged(PseudoClass.getPseudoClass(card.state().name().toLowerCase(Locale.ROOT)), true);
         face.pseudoClassStateChanged(PseudoClass.getPseudoClass("conditional"), card.conditional());
-        face.pseudoClassStateChanged(PseudoClass.getPseudoClass("popup"), card.popup());
+        face.pseudoClassStateChanged(PseudoClass.getPseudoClass("window"), card.byItself() || card.over() != null);
         face.setPrefWidth(250);
         face.setMaxWidth(250);
 

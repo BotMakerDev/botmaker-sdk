@@ -1806,12 +1806,11 @@ final class MapTools {
     }
 
     /**
-     * Which screen of the map {@code frame} shows and the uppermost window over it, as {@link #where} reads them; empty
-     * with no map.
+     * Which screen of the map {@code frame} shows and the windows over it, as {@link #where} reads them;
+     * {@link Shown#NONE} with no map.
      */
-    static Optional<ScreenDesk.Here> here(AgentContext context, BufferedImage frame) {
-        return read(context, frame).map(seen -> new ScreenDesk.Here(seen.shown().base(),
-                seen.shown().over().isEmpty() ? null : seen.shown().over().getLast()));
+    static Shown shown(AgentContext context, BufferedImage frame) {
+        return read(context, frame).map(Seen::shown).orElse(Shown.NONE);
     }
 
     /** {@link ScreenDesk#watched}: {@code frame} read against {@code graph}, nothing of the game or the bot touched. */

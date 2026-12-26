@@ -7,6 +7,7 @@ import com.botmaker.plugin.api.StudioServices;
 import com.botmaker.plugin.toolkit.Async;
 import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
+import com.botmaker.sdk.internal.screens.Shown;
 import com.botmaker.sdk.internal.trace.MissFrames;
 import com.botmaker.sdk.internal.vision.FrameChange;
 import com.botmaker.sdk.plugin.assist.BoardCuts;
@@ -101,6 +102,8 @@ final class LiveBoard {
     private BufferedImage frozenTreeFrame;
     /** The screen the frozen frame shows, by its markers, or as the user said it is; null for none of the map. */
     private String frozenOn;
+    /** The screen the frozen frame shows and the windows over it, as they were read off it. */
+    private Shown frozenShown = Shown.NONE;
     /** The screen picked in the window, whose tab the board is in; null for none. */
     private String pickedScreen;
     /** The name asked for the frame's screen; null when none is. */
@@ -292,6 +295,12 @@ final class LiveBoard {
         return screen != null && !screen.hasMarker();
     }
 
+    /** The frozen frame's screen by name, with the windows over it, unless the user said since that it is another. */
+    private String on(ScreenGraph map) {
+        return frozenShown.top().filter(frozenOn::equals).isPresent() ? ScreenCards.where(map, frozenShown)
+                : map.shown(frozenOn);
+    }
+
     /** What the line under the bar says: the frozen frame's screen and what may be done with it. */
     private void showLine() {
         ScreenGraph map = graph.get();
@@ -303,7 +312,7 @@ final class LiveBoard {
             }
             // The picked screen owing its marker is told by nothing yet: the frame is likely it, and no other screen.
             boolean likely = frozenRead && frozenOn == null && owesMarker(pickedScreen);
-            String shows = !frozenRead ? "reading which screen it is…" : frozenOn != null ? map.shown(frozenOn)
+            String shows = !frozenRead ? "reading which screen it is…" : frozenOn != null ? on(map)
                     : likely ? "a screen with no marker yet" : "no screen of the map";
             said.add(new Label("❄ Frozen, " + frozen.getWidth() + "×" + frozen.getHeight() + ": " + shows));
             if (cutter.isOn()) {
@@ -443,12 +452,18 @@ final class LiveBoard {
         elementList.reading();
         board.side(elementList.node());
         Async.load("board-frozen", () -> readFrame(reads, image), read -> frameRead(image, read),
-                why -> frameRead(image, new FrameRead(new Settled(image, null, true, null), List.of(), null, false,
-                        failed(why))));
+                why -> frameRead(image, new FrameRead(new Settled(image, null, true, null), List.of(), Shown.NONE,
+                        false, failed(why))));
     }
 
     /** What was read of a frozen frame; {@code failure} says what of it could not be, null when all was. */
-    private record FrameRead(Settled settled, List<Row> rows, String shows, boolean treeless, String failure) {}
+    private record FrameRead(Settled settled, List<Row> rows, Shown shown, boolean treeless, String failure) {
+
+        /** The screen in front, whose cuts the frame's are: the uppermost window, else the page; null for none. */
+        String shows() {
+            return shown.top().orElse(null);
+        }
+    }
 
     /** {@code image}'s tree and its screen. Off the FX thread. */
     private FrameRead readFrame(PanelContext reads, BufferedImage image) {
@@ -456,10 +471,10 @@ final class LiveBoard {
         List<Row> rows = settled.tree() == null ? List.of() : rowsOf(settled.tree());
         boolean treeless = settled.tree() == null && !game.readsTree(reads);
         try {
-            return new FrameRead(settled, rows, game.screen(reads, settled.image()).orElse(null), treeless,
+            return new FrameRead(settled, rows, game.shown(reads, settled.image()), treeless,
                     settled.failure());
         } catch (RuntimeException unread) {
-            return new FrameRead(settled, rows, null, treeless, unreadScreen(unread));
+            return new FrameRead(settled, rows, Shown.NONE, treeless, unreadScreen(unread));
         }
     }
 
@@ -480,6 +495,7 @@ final class LiveBoard {
         }
         // A screen the user said it is meanwhile, one no marker tells yet, stands.
         if (read.shows() != null) frozenOn = read.shows();
+        frozenShown = read.shown();
         frozenRead = true;
         frozenTree = settled.tree();
         frozenTreeFrame = settled.image();
@@ -602,6 +618,7 @@ final class LiveBoard {
         frozen = image;
         naming = null;
         frozenOn = shows;
+        frozenShown = Shown.NONE;
         frozenRead = read;
         frozenWatched = watched;
         frozenAtMs = System.currentTimeMillis();
@@ -718,7 +735,7 @@ final class LiveBoard {
         }
         if (image == null) return new Missed(null, null, file.getFileName() + " could not be read.");
         try {
-            return new Missed(image, game.screen(reads, image).orElse(null), null);
+            return new Missed(image, game.shown(reads, image).top().orElse(null), null);
         } catch (RuntimeException unread) {
             return new Missed(image, null, unreadScreen(unread));
         }

@@ -161,7 +161,7 @@ class ScreenEditorsTest {
     }
 
     @Test
-    void the_picker_lists_the_maps_screens_in_order_and_its_popups_only_when_asked() {
+    void the_picker_lists_the_maps_screens_in_order_and_a_window_that_opens_by_itself_only_when_asked() {
         Map<String, String> screens = new LinkedHashMap<>();
         screens.put("HOME", "Setup.named(\"Home\")");
         screens.put("HOME.homeMap", "Mark.of(Pictures.HOME_MAP)");
@@ -170,10 +170,31 @@ class ScreenEditorsTest {
         screens.put("REWARD.reward", "Mark.of(Pictures.REWARD)");
         screens.put("CAMPAIGN", "Setup.named(\"Campaign\").from(Screens.HOME.campaign)");
 
+        screens.put("DETAILS", "Setup.named(\"Details\").from(Screens.CAMPAIGN.chest).overlay()");
+        screens.put("CAMPAIGN.chest", "Button.of(Pictures.CHEST)");
+
         MapShape map = MapSeeds.shape(screens, Map.of());
-        assertEquals(List.of(new Choice("HOME", "Home", "home_map"), new Choice("CAMPAIGN", "Campaign", null)),
-                ScreenEditors.choices(map, false));
-        assertEquals(List.of("HOME", "REWARD", "CAMPAIGN"),
+        assertEquals(List.of(new Choice("HOME", "Home", "home_map"), new Choice("CAMPAIGN", "Campaign", null),
+                new Choice("DETAILS", "Details", null)), ScreenEditors.choices(map, false));
+        assertEquals(List.of("HOME", "REWARD", "CAMPAIGN", "DETAILS"),
                 ScreenEditors.choices(map, true).stream().map(Choice::constant).toList());
+    }
+
+    /** A plan presses what is on a window a button opened; a window the game opens has only its way out to offer. */
+    @Test
+    void the_inputs_of_a_window_a_button_opens_are_offered() {
+        Map<String, String> screens = new LinkedHashMap<>();
+        screens.put("HOME", "Setup.named(\"Home\")");
+        screens.put("HOME.chest", "Button.of(Pictures.CHEST)");
+        screens.put("DETAILS", "Setup.named(\"Details\").from(Screens.HOME.chest).overlay()");
+        screens.put("DETAILS.buy", "Button.of(Pictures.BUY)");
+        screens.put("REWARD", "Setup.named(\"Reward\").overlay()");
+        screens.put("REWARD.claim", "Button.of(Pictures.CLAIM)");
+        MapShape map = MapSeeds.shape(screens, Map.of());
+
+        assertEquals(List.of("HOME", "DETAILS"), InputPicker.offered(map, Button.class).stream()
+                .map(MapShape.ScreenShape::constant).toList());
+        assertEquals(List.of("HOME", "DETAILS", "REWARD"), InputPicker.offered(map, Input.class).stream()
+                .map(MapShape.ScreenShape::constant).toList());
     }
 }

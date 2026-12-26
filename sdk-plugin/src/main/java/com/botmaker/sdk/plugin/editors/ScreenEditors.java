@@ -20,6 +20,7 @@ import com.botmaker.sdk.api.text.Words;
 import com.botmaker.sdk.api.vision.ImageTemplate;
 import com.botmaker.sdk.internal.values.SdkValues;
 import com.botmaker.sdk.plugin.pictures.FrameViews;
+import com.botmaker.sdk.plugin.pictures.MapRules;
 import com.botmaker.sdk.plugin.pictures.MapShape;
 import com.botmaker.sdk.plugin.pictures.MapShape.ScreenShape;
 import com.botmaker.sdk.plugin.pictures.ScreenMapRead;
@@ -54,7 +55,8 @@ import java.util.function.Consumer;
 /**
  * A screen of the bot's map in a block, {@code Navigate.to(Screens.CAMPAIGN)} (2026-10-14): a button showing the
  * screen picked, its marker beside its name, which lists the map's screens to pick from. The pick is written as the
- * {@code Screens} constant, never spelled out. Popups are offered only to {@code Navigate.isOn}: nothing goes to one.
+ * {@code Screens} constant, never spelled out. A window that opens by itself is
+ * offered only to {@code Navigate.isOn}: nothing goes to one.
  *
  * <p>{@code Screen} has no fresh value, as {@code Flow} has none: a dropped block holds {@code null} until a screen
  * is picked, which {@code Navigate} reads as no screen.
@@ -82,18 +84,19 @@ public final class ScreenEditors {
         return ctx.type().is(Screen.class) && ctx.slot().flatMap(SlotContext::enclosingExecutable).isPresent();
     }
 
-    /** Whether {@code ctx} is the screen of {@code Navigate.isOn}, the one call a popup is a fair answer to. */
-    private static boolean takesPopups(ValueContext ctx) {
+    /** Whether {@code ctx} is the screen of {@code Navigate.isOn}, which also takes a window that opens by itself. */
+    private static boolean takesAny(ValueContext ctx) {
         return ctx.slot().flatMap(SlotContext::enclosingExecutable)
                 .filter(call -> call.getDeclaringClass() == Navigate.class && call.getName().equals("isOn"))
                 .isPresent();
     }
 
-    /** The screens of {@code map} a block can name, in the map's order: the popups only when {@code popups}. */
-    static List<Choice> choices(MapShape map, boolean popups) {
+    /** The screens of {@code map} a block can name, in its order; {@code all}: also those that open by themselves. */
+    static List<Choice> choices(MapShape map, boolean all) {
+        MapRules rules = MapRules.of(map, true);
         List<Choice> choices = new ArrayList<>();
         for (ScreenShape screen : map.screens().values()) {
-            if (popups || !screen.overlay()) {
+            if (all || !rules.laws().onlyByItself(screen.constant())) {
                 choices.add(new Choice(screen.constant(), screen.shown(),
                         map.markerId(screen.constant()).orElse(null)));
             }
@@ -116,7 +119,7 @@ public final class ScreenEditors {
             button.setText(picked.map(choice -> choice.name() + "  ▾").orElse(PROMPT));
             button.setGraphic(picked.map(choice -> thumb(services, choice.marker())).orElse(null));
         };
-        boolean popups = takesPopups(ctx);
+        boolean all = takesAny(ctx);
         // A constant the map does not list (it will not read, or the screen is gone) still shows by its name: the
         // Java names it, and a prompt would invite a pick over it.
         Optional<String> current = SCREENS.picked(ctx).map(Member::name);
@@ -125,7 +128,7 @@ public final class ScreenEditors {
                 .orElse(new Choice(constant, constant, null))));
         button.setOnAction(e -> {
             ContextMenu menu = new ContextMenu();
-            List<Choice> choices = choices(map(services), popups);
+            List<Choice> choices = choices(map(services), all);
             if (choices.isEmpty()) {
                 MenuItem none = new MenuItem(NO_MAP);
                 none.setDisable(true);

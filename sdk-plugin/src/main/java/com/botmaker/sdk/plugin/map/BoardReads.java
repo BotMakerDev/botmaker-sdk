@@ -4,6 +4,7 @@
 package com.botmaker.sdk.plugin.map;
 
 import com.botmaker.plugin.api.StudioServices;
+import com.botmaker.sdk.internal.screens.Shown;
 import com.botmaker.sdk.plugin.assist.BoardCuts;
 import com.botmaker.sdk.plugin.assist.ScreenDesk;
 import com.botmaker.sdk.plugin.assist.ScreenShots;
@@ -36,8 +37,8 @@ interface BoardReads {
     /** Whether the target gives a tree at all. */
     boolean readsTree(PanelContext context);
 
-    /** The screen {@code frame} shows; empty for none of the map. */
-    Optional<String> screen(PanelContext context, BufferedImage frame);
+    /** The screen of the map {@code frame} shows and the windows over it. */
+    Shown shown(PanelContext context, BufferedImage frame);
 
     /** {@code cut}, drawn on {@code frame}, watched from the frames {@code kept}. Blocking for seconds. */
     BoardCuts.Watch watch(PanelContext context, Drawn cut, BufferedImage frame, List<BufferedImage> kept,
@@ -68,8 +69,8 @@ interface BoardReads {
             }
 
             @Override
-            public Optional<String> screen(PanelContext context, BufferedImage frame) {
-                return ScreenDesk.here(context, frame).map(ScreenDesk.Here::screen);
+            public Shown shown(PanelContext context, BufferedImage frame) {
+                return ScreenDesk.shown(context, frame);
             }
 
             @Override

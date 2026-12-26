@@ -333,7 +333,7 @@ game's, plays where it is placed with the device's own look.
     always its parent (`MapGraph.over`, `Edge.landing`).
   - One with no way in, or only ways on its own, opens by itself (`ScreenGraph.onlyByItself`): the "popup" of this page.
     It is in no tree, nothing walks to it, and whoever meets it closes it.
-  - Made one (`ScreenEdits.setOverlay`: `set_kind`, a marker cut with `overlay`, *Overlay* in Screens), a screen keeps its ways
+  - Made one (`ScreenEdits.setOverlay`: `set_kind`, a marker cut with `overlay`, *A window over a screen* in Screens' ⋯), a screen keeps its ways
     in and loses its `backTo`, which says nothing on it. The start screen, and the first screen while others are reached from
     it, cannot be one. `read_map` names an overlay that still has a `backTo`, and each page whose own shot shows its opener's
     markers (`MapAudit.overOpeners`): a window mapped as a page, most likely. One that blurs or covers its page is missed.
@@ -855,7 +855,8 @@ Coordinator, a restart with edits queued, done without a witness, a destructive 
   the default way back), each input's row and each list's `Strip`. **`ScreenCanvas`** draws them, laid out by ELK's
   layered algorithm (`ElkLayout`, the user's call of 2026-10-22; a dependency of the SDK, not the toolkit, so other
   plugins stay lean): ranks follow the entrances from the start screen, a way back goes in as a reversed edge,
-  popups sit apart, and ELK's orthogonal routes are the links' paths. A card placed by hand keeps its `at` and only
+  a window that opens by itself sits apart (the pill *opens by itself*) while one an input opens stands under its
+  opener (*window*), and ELK's orthogonal routes are the links' paths. A card placed by hand keeps its `at` and only
   its own links are routed again (the toolkit's `Placement.pinned`); ELK failing to load falls back to the toolkit's
   `LayeredLayout`. **Layout ▾** (`LayoutMode`, 2026-11-09, kept in the preferences as `map.layout`) picks one of
   six: Layered (the above), Compact (gaps halved), Tree (`mrtree`, a breadth-first tree of the ways on from the

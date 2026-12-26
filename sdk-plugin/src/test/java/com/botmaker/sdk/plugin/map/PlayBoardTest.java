@@ -12,6 +12,7 @@ import com.botmaker.sdk.api.text.TextResult;
 import com.botmaker.sdk.internal.screens.MapFixtures;
 import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
+import com.botmaker.sdk.internal.screens.Shown;
 import com.botmaker.sdk.internal.vision.FrameChange;
 import com.botmaker.sdk.plugin.assist.PlayKeeps;
 import com.botmaker.sdk.plugin.assist.PlayKeeps.Keep;
@@ -1018,8 +1019,9 @@ class PlayBoardTest extends BoardOnAGame {
         }
 
         @Override
-        public Optional<String> screen(BufferedImage frame) {
-            return Optional.ofNullable(marked.get(frame.getRGB(1, 1)));
+        public Shown shown(BufferedImage frame) {
+            String marks = marked.get(frame.getRGB(1, 1));
+            return marks == null ? Shown.NONE : new Shown(marks, List.of());
         }
 
         @Override

@@ -1101,7 +1101,7 @@ final class PlayBoard {
         private void first() {
             seen = last;
             BufferedImage frame = last;
-            String shows = game.screen(frame).orElse(null);
+            String shows = game.shown(frame).top().orElse(null);
             FrameTitle.Title title = shows == null ? game.title(frame).orElse(null) : null;
             tell(() -> {
                 board.side(questions.node());
@@ -1170,7 +1170,7 @@ final class PlayBoard {
             // Moving all over: it is looked at once it stands still.
             if (motion.moving().isEmpty() && FrameChange.box(recent.getFirst(), now, motion).isPresent()) return;
             BufferedImage was = seen;
-            String shows = game.screen(now).orElse(null);
+            String shows = game.shown(now).top().orElse(null);
             seen = now;
             if (shows != null && shows.equals(at.here())) return;
             // A small change may only cover what tells the screen: asking then would ask of every tooltip.
@@ -1211,7 +1211,7 @@ final class PlayBoard {
             BufferedImage after = FrameChange.answered(before, motion, waited::look, LONGEST_MS,
                     FrameChange.ANSWER_SHARE, FrameChange.QUIET_MS, waited).orElse(before);
             boolean moved = FrameChange.share(before, after, motion) >= FrameChange.ANSWER_SHARE;
-            String shows = moved ? game.screen(after).orElse(null) : press.from();
+            String shows = moved ? game.shown(after).top().orElse(null) : press.from();
             seen = after;
             recent.clear();
             Press next = waited.next;
@@ -1232,12 +1232,12 @@ final class PlayBoard {
             double changed = FrameChange.share(before, after, motion);
             // The game may have moved on its own just before: then the button is of the screen it moved to.
             String from = FrameChange.share(seen, before, motion) < FrameChange.ANSWER_SHARE
-                    ? press.from() : game.screen(before).orElse(null);
+                    ? press.from() : game.shown(before).top().orElse(null);
             List<Place> known = Objects.equals(from, press.from()) ? known(press, before) : List.of();
             PressBox box = from == null || !(press.act() instanceof Pressing at) ? null : box(at, known, before);
             Place place = box == null || box.by() != PressBox.By.MAP ? null
                     : known.stream().filter(p -> p.box().equals(box.box())).findFirst().orElse(null);
-            String shows = game.screen(after).orElse(null);
+            String shows = game.shown(after).top().orElse(null);
             FrameTitle.Title title = shows == null || changed >= PressRecord.LARGE
                     ? game.title(after).orElse(null) : null;
             seen = after;

@@ -59,7 +59,7 @@ import java.util.function.Function;
  * clear of the cards and keep crossings few: the entrances weigh most, so they set the ranks, and a way back goes in
  * turned round, so it runs back against them rather than pulling its screen forward. Tree, Hub and Organic place the
  * cards only, and the canvas routes their links. Every mode but Groups lays out inside {@code disco}, which packs the
- * parts of the map no way joins (popups, screens no way reaches) beside each other.
+ * parts of the map no way joins (windows that open by themselves, screens no way reaches) beside each other.
  *
  * <p>The cards' places and the links' paths go to the canvas as one {@link Placement}; a link with no path here is
  * routed by the canvas.

@@ -15,6 +15,7 @@ import com.botmaker.sdk.internal.bot.BotConstants;
 import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
 import com.botmaker.sdk.internal.screens.ShadeFit;
+import com.botmaker.sdk.internal.screens.Shown;
 import com.botmaker.sdk.internal.vision.BotScreen;
 import com.botmaker.sdk.internal.vision.FeatureModel;
 import com.botmaker.sdk.internal.vision.Features;
@@ -143,10 +144,10 @@ public final class RelitProposals {
     static String seen(AgentContext context, Path resources, BufferedImage frame, List<Scored> scored, double needs,
                        Map<String, FrameCut> cuts, List<Shade> shades) {
         try {
-            Optional<ScreenDesk.Here> here = MapTools.here(context, frame);
-            String screen = here.map(ScreenDesk.Here::screen).orElse(null);
-            // A popup over the screen hides its pictures: they miss for that, not for a new light.
-            if (screen == null || here.get().popup() != null || named(shades, screen)) return "";
+            Shown shown = MapTools.shown(context, frame);
+            String screen = shown.base();
+            // A window over the screen hides its pictures: they miss for that, not for a new light.
+            if (screen == null || !shown.over().isEmpty() || named(shades, screen)) return "";
             ScreenGraph graph = FxCall.call(() -> ScreenBook.read(context.services()));
             MapScreen read = graph.screens().get(screen);
             if (read == null) return "";

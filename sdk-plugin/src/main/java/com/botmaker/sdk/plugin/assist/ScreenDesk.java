@@ -21,6 +21,7 @@ import com.botmaker.sdk.internal.input.Hands;
 import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.Markers;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
+import com.botmaker.sdk.internal.screens.Shown;
 import com.botmaker.sdk.plugin.pictures.MapShape;
 import com.botmaker.session.PrivateSession;
 import com.botmaker.shared.emulator.tree.UiTree;
@@ -181,9 +182,6 @@ public final class ScreenDesk {
         return (noted + before.map(b -> MapTools.unique(services, constant, b)).orElse("")).strip();
     }
 
-    /** Which screen of the map a frame shows, by its markers, and the popup over it; each null for none. */
-    public record Here(String screen, String popup) {}
-
     /** What a frame shows a view that only watches: the screen its markers name (null for none) and its readouts' boxes. */
     public record Watched(String screen, Map<String, Rect> areas) {}
 
@@ -240,9 +238,12 @@ public final class ScreenDesk {
         return Frames.readable(Frames.emulator(context));
     }
 
-    /** Which screen {@code frame} shows, as which_screen reads it first; empty with no map. Off the FX thread. */
-    public static Optional<Here> here(AgentContext context, BufferedImage frame) {
-        return MapTools.here(context, frame);
+    /**
+     * The screen {@code frame} shows and the windows over it, as which_screen reads them first; none of the map with no
+     * map. Off the FX thread.
+     */
+    public static Shown shown(AgentContext context, BufferedImage frame) {
+        return MapTools.shown(context, frame);
     }
 
     /** The hands for where {@link #look} reads: the click, key and scroll tools' own. */

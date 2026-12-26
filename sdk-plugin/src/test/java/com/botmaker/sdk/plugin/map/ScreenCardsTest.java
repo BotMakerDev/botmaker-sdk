@@ -20,6 +20,7 @@ import com.botmaker.sdk.internal.screens.MapFixtures;
 import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.PartKey;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
+import com.botmaker.sdk.internal.screens.Shown;
 import com.botmaker.sdk.plugin.map.ScreenCards.Card;
 import com.botmaker.sdk.plugin.map.ScreenCards.Link;
 import com.botmaker.sdk.plugin.map.ScreenCards.RowState;
@@ -94,8 +95,8 @@ class ScreenCardsTest {
 
         assertEquals(State.OWES, card("ENGINEER").state());
         assertEquals("owes its marker", card("ENGINEER").said());
-        assertEquals(State.FINISHED, card("REWARD").state(), "a popup needs no input");
-        assertTrue(card("REWARD").popup());
+        assertEquals(State.FINISHED, card("REWARD").state(), "a window that opens by itself needs no input");
+        assertTrue(card("REWARD").byItself());
     }
 
     @Test
@@ -130,7 +131,7 @@ class ScreenCardsTest {
                 && l.to().equals("MAP")), "the hotkey is another way in");
         assertTrue(links.stream().anyMatch(l -> l.back() && l.from().equals("MAP") && l.to().equals("CAMPAIGN")));
         assertTrue(links.stream().noneMatch(l -> l.from().equals("REWARD") || l.to().equals("REWARD")),
-                "a popup is in no tree");
+                "a window that opens by itself is in no tree");
     }
 
     @Test
@@ -205,8 +206,40 @@ class ScreenCardsTest {
                 ScreenCards.pills(card("CAMPAIGN")).stream().map(ScreenCards.Pill::style).toList());
         assertEquals(List.of("nothing cut", "locked"),
                 ScreenCards.pills(card("ARENA")).stream().map(ScreenCards.Pill::text).toList());
-        assertEquals(List.of("✓ done", "popup"),
+        assertEquals(List.of("✓ done", "opens by itself"),
                 ScreenCards.pills(card("REWARD")).stream().map(ScreenCards.Pill::text).toList());
+    }
+
+    /** Home's gold opens Mail claim over it: a window has its place in the tree, one the game opens has none. */
+    @Test
+    void aWindowAButtonOpensStandsUnderItsOpener() {
+        Map<String, MapScreen> screens = screens();
+        screens.put("CLAIM", screen(marks("claim_title"), Setup.named("Mail claim").from(ref("HOME", "gold")).overlay()
+                .back(click("claim_close"))));
+        ScreenGraph graph = ScreenGraph.of(screens);
+
+        Card claim = ScreenCards.card(graph, "CLAIM", "");
+
+        assertFalse(claim.byItself());
+        assertEquals("Home", claim.over());
+        assertEquals(List.of("not all cut", "window", "over Home"),
+                ScreenCards.pills(claim).stream().map(ScreenCards.Pill::text).filter(p -> !p.equals("activity")
+                        && !p.equals("menu")).toList());
+        assertTrue(ScreenCards.links(graph).stream().anyMatch(l -> l.entrance() && l.from().equals("HOME")
+                && l.to().equals("CLAIM")));
+        assertEquals(List.of("Home", "Mail claim"), ScreenCards.path(graph, "CLAIM"));
+    }
+
+    @Test
+    void whereTheGameIsNamesThePageThenTheWindowsOverIt() {
+        ScreenGraph graph = map();
+
+        assertEquals("Campaign", ScreenCards.where(graph, new Shown("CAMPAIGN", List.of())));
+        assertEquals("Campaign, with Reward over it",
+                ScreenCards.where(graph, new Shown("CAMPAIGN", List.of("REWARD"))));
+        assertEquals("Reward, over a screen not recognised", ScreenCards.where(graph, new Shown(null,
+                List.of("REWARD"))));
+        assertEquals("", ScreenCards.where(graph, Shown.NONE));
     }
 
     @Test

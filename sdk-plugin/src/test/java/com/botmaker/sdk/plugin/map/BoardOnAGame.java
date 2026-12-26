@@ -11,6 +11,7 @@ import com.botmaker.plugin.api.source.PluginValues;
 import com.botmaker.sdk.api.screens.Setup;
 import com.botmaker.sdk.internal.screens.MapFixtures;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
+import com.botmaker.sdk.internal.screens.Shown;
 import com.botmaker.sdk.plugin.assist.BoardCuts;
 import com.botmaker.sdk.plugin.map.CutLayer.Drawn;
 import com.botmaker.sdk.plugin.pictures.FrameWatch;
@@ -191,7 +192,7 @@ abstract class BoardOnAGame extends ApplicationTest {
 
         volatile Supplier<Optional<BufferedImage>> look = () -> Optional.of(image(40, 30));
         volatile Supplier<Optional<UiTree>> tree = Optional::empty;
-        volatile Supplier<Optional<String>> screen = () -> Optional.of("HOME");
+        volatile Supplier<Shown> shown = () -> new Shown("HOME", List.of());
         volatile Supplier<BoardCuts.Watch> watch = () -> new BoardCuts.Watch(null, "Not watched.");
         volatile boolean readsTree = true;
         volatile Optional<String> title = Optional.empty();
@@ -213,8 +214,8 @@ abstract class BoardOnAGame extends ApplicationTest {
         }
 
         @Override
-        public Optional<String> screen(PanelContext context, BufferedImage frame) {
-            return screen.get();
+        public Shown shown(PanelContext context, BufferedImage frame) {
+            return shown.get();
         }
 
         @Override
