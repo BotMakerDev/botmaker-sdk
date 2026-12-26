@@ -348,6 +348,38 @@ class TreeAnswersTest {
     }
 
     /**
+     * The benchmark's third game, run five-1 (2026-12-26): every page has a Back and a Home, and Home, pressed, was
+     * settled as a way to Main street, the map's first screen. It was written as a note, which no walk reads. It is a
+     * way into the first screen, which stays the map's root with no way of the tree's.
+     */
+    @Test
+    void aHomeBesideABackIsAWayIntoTheFirstScreen() {
+        Map<String, String> java = new LinkedHashMap<>();
+        java.put("MAIN_STREET", "Setup.named(\"Main street\")");
+        java.put("MAIN_STREET.guild", "Button.of(Pictures.GUILD).free()");
+        java.put("GUILD_HALL", "Setup.named(\"Guild hall\").from(Screens.MAIN_STREET.guild)"
+                + ".back(Screens.GUILD_HALL.guildHallBack)");
+        java.put("GUILD_HALL.guildHallBack", "Button.of(Pictures.GUILD_HALL_BACK).free()");
+        java.put("GUILD_HALL.members", "Button.of(Pictures.MEMBERS).free()");
+        java.put("GUILD_HALL.home", "Button.of(Pictures.HOME).free()");
+        java.put("ALL_MEMBERS", "Setup.named(\"All members\").from(Screens.GUILD_HALL.members)"
+                + ".back(Screens.ALL_MEMBERS.allMembersBack)");
+        java.put("ALL_MEMBERS.allMembersBack", "Button.of(Pictures.ALL_MEMBERS_BACK).free()");
+        java.put("ALL_MEMBERS.allMembersHome", "Button.of(Pictures.ALL_MEMBERS_HOME).free()");
+        Map<String, MapScreen> screens = new LinkedHashMap<>();
+        screens.put("MAIN_STREET", new MapScreen(Setup.named("Main street"), Map.of()));
+        Planned planned = TreeAnswers.plan(java(java), List.of(
+                new TreeAnswer.NewWay("GUILD_HALL", "home", "MAIN_STREET"),
+                new TreeAnswer.NewWay("ALL_MEMBERS", "allMembersHome", "MAIN_STREET")), Map.of());
+
+        assertTrue(planned.skipped().isEmpty(), planned.skipped().toString());
+        Setup main = changed(screens, planned, "MAIN_STREET").setup();
+        assertEquals(List.of(Way.of(BotConstants.input("GUILD_HALL", "home")),
+                Way.of(BotConstants.input("ALL_MEMBERS", "allMembersHome"))), main.alsoFrom());
+        assertNull(main.from(), "the first screen hangs under none");
+    }
+
+    /**
      * A link two screens down back to the start (a site's Home in every page's header) is no way and no fault: the
      * input is noted as leading there and tried, and nothing is skipped.
      */

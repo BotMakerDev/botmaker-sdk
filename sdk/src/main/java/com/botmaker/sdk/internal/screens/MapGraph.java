@@ -248,11 +248,12 @@ final class MapGraph {
         return reached(onItsOwn, List.of(screen)).stream().filter(s -> !s.equals(screen)).limit(most).toList();
     }
 
-    /** The screens {@code screen}'s ways in are on, and theirs in turn, at most {@code most}. */
-    Set<String> dependsOn(String screen, int most) {
+    /** The screens {@code screen}'s {@code counted} ways in are on, and theirs in turn, {@code most} at most. */
+    Set<String> dependsOn(String screen, int most, IntPredicate counted) {
         if (!plain.containsVertex(screen)) return Set.of();
         Set<String> found = new LinkedHashSet<>();
-        for (String s : reached(new EdgeReversedGraph<>(plain), Graphs.predecessorListOf(plain, screen))) {
+        Graph<String, Integer> open = new MaskSubgraph<>(plain, s -> false, way -> !counted.test(way));
+        for (String s : reached(new EdgeReversedGraph<>(open), Graphs.predecessorListOf(open, screen))) {
             if (found.size() >= most) break;
             found.add(s);
         }

@@ -26,6 +26,8 @@ import java.util.Set;
 import java.util.function.Function;
 import java.util.function.IntPredicate;
 import java.util.function.Predicate;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 /**
  * The map's rules, once, over a map however it was read ({@link MapForm}): where each screen was made known from, what
@@ -271,7 +273,7 @@ public final class MapLaws<P, W> {
     }
 
     /** Whether {@code constant} has a way back: one named, or one built in place. */
-    private boolean hasBack(String constant) {
+    public boolean hasBack(String constant) {
         return wayBack(constant).isPresent() || screen(constant).flatMap(ScreenForm::inPlace).isPresent();
     }
 
@@ -300,6 +302,39 @@ public final class MapLaws<P, W> {
     public List<WayForm<W>> waysIn(String constant) {
         return screen(constant).map(s -> s.ways().stream().filter(way -> !throughBack(way)).toList())
                 .orElse(List.of());
+    }
+
+    /**
+     * Whether {@code way}, one of {@code constant}'s, leads up to it: the own input of a screen under it in the tree (a
+     * Home button on every page). A walk takes it as any way; it hangs {@code constant} under nothing.
+     */
+    public boolean leadsUp(String constant, WayForm<W> way) {
+        if (way.onItsOwn() || screen(constant).flatMap(ScreenForm::from).filter(way::equals).isPresent()) return false;
+        return way.via().flatMap(InputAt::screen).filter(on -> above(on).contains(constant)).isPresent();
+    }
+
+    /**
+     * Every screen {@code constant} is opened from: the one each way in is on, the ways that {@link #leadsUp lead up}
+     * to it left out.
+     */
+    public Set<String> opensFrom(String constant) {
+        Set<String> from = new LinkedHashSet<>();
+        waysIn(constant).stream().filter(way -> !leadsUp(constant, way))
+                .forEach(way -> onScreen(way).ifPresent(from::add));
+        return from;
+    }
+
+    /**
+     * The way in, by its place, that a screen with none of the tree's would hang under: its first that does not
+     * {@link #leadsUp lead up} to it. Empty for the map's root and for a screen the tree has already.
+     */
+    public OptionalInt hungBy(String constant) {
+        Optional<ScreenForm<P, W>> screen = screen(constant);
+        if (screen.isEmpty() || screen.get().from().isPresent() || root().filter(constant::equals).isPresent()) {
+            return OptionalInt.empty();
+        }
+        List<WayForm<W>> ways = screen.get().ways();
+        return IntStream.range(0, ways.size()).filter(i -> !leadsUp(constant, ways.get(i))).findFirst();
     }
 
     /** Where the field {@code field} of {@code constant} stands for exploring. */
@@ -411,8 +446,11 @@ public final class MapLaws<P, W> {
         if (known == null) {
             Set<String> sources = new LinkedHashSet<>();
             map.screens().values().forEach(s -> {
-                if (s.popup() || s.ways().isEmpty()) sources.add(s.constant());
+                if (s.popup() || s.ways().stream().allMatch(way -> leadsUp(s.constant(), way))) {
+                    sources.add(s.constant());
+                }
             });
+            root().ifPresent(sources::add);
             List<Presence> each = ways().stream().map(e -> e.input().flatMap(key -> input(e.from(), key))
                     .map(MapLaws::presenceOf).orElse(Presence.ALWAYS)).toList();
             presences = known = Map.copyOf(graph().presences(sources, each));
@@ -470,8 +508,8 @@ public final class MapLaws<P, W> {
     }
 
     /**
-     * Every edge: each way in, then each way back to the screen a screen was made known from, then each tab's copy of
-     * its screen's ways out.
+     * Every edge: each way in, then each way back to the screen a screen was made known from, then each way that leads
+     * up, then each tab's copy of its screen's ways out.
      */
     public List<Edge<P, W>> edges() {
         List<Edge<P, W>> built = edges;
@@ -480,8 +518,10 @@ public final class MapLaws<P, W> {
     }
 
     private List<Edge<P, W>> allEdges() {
-        List<Edge<P, W>> edges = new ArrayList<>(ways());
-        Map<String, Set<String>> escapes = escapes(edges);
+        // Of paths as quick, a walk takes the first edge: a way back before another button that leads up as it does.
+        Map<Boolean, List<Edge<P, W>>> byUp = ways().stream().collect(Collectors.partitioningBy(this::leadsUp));
+        List<Edge<P, W>> edges = new ArrayList<>(byUp.get(false));
+        Map<String, Set<String>> escapes = escapes(ways());
         map.screens().values().forEach(s -> {
             // A tab is left as the screen it is in is: its way back is that screen's.
             if (s.popup() || s.tab()) return;
@@ -489,6 +529,7 @@ public final class MapLaws<P, W> {
             backTo(c).filter(p -> !backLeadsElsewhere(c, escapes.getOrDefault(c, Set.of()), p))
                     .ifPresent(p -> edges.add(back(c, p)));
         });
+        edges.addAll(byUp.get(true));
         // A tab shows the screen it is in, so that screen's ways out leave from each of its tabs too.
         List<Edge<P, W>> own = List.copyOf(edges);
         for (String c : map.screens().keySet()) {
@@ -503,6 +544,10 @@ public final class MapLaws<P, W> {
             }
         }
         return edges;
+    }
+
+    private boolean leadsUp(Edge<P, W> way) {
+        return way.way().filter(in -> leadsUp(way.to(), in)).isPresent();
     }
 
     /** The page each screen's Escape always opens, by its ways: on Android, Escape is the platform's own Back. */
@@ -613,9 +658,13 @@ public final class MapLaws<P, W> {
         return graph().followers(constant, most);
     }
 
-    /** The screens {@code constant}'s ways in are on, and theirs in turn: every screen it is reached through. */
+    /**
+     * The screens {@code constant}'s ways in are on, and theirs in turn: every screen it is reached through, the ways
+     * that {@link #leadsUp lead up} aside.
+     */
     public Set<String> dependsOn(String constant) {
-        return graph().dependsOn(constant, ScreenGraph.DEEPEST * ScreenGraph.DEEPEST);
+        List<Edge<P, W>> all = ways();
+        return graph().dependsOn(constant, ScreenGraph.DEEPEST * ScreenGraph.DEEPEST, i -> !leadsUp(all.get(i)));
     }
 
     /**

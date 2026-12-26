@@ -324,6 +324,11 @@ public final class ScreenGraph {
         return way == null ? Optional.empty() : laws().onScreen(RunMapForm.way(this, way));
     }
 
+    /** Whether {@code way}, one into {@code constant}, comes from a screen under it ({@link MapLaws#leadsUp}). */
+    public boolean leadsUp(String constant, Way way) {
+        return laws().leadsUp(constant, RunMapForm.way(this, way));
+    }
+
     /** The name the game shows for {@code constant}, or the constant when it has none. */
     public String shown(String constant) {
         MapScreen screen = screens.get(constant);
@@ -491,11 +496,12 @@ public final class ScreenGraph {
         return nameOf(edge.via()).map(InputName::screen).filter(screens::containsKey).orElse(edge.from());
     }
 
-    /** Every screen a way into {@code constant} is on: its {@code from}'s, then each {@code alsoFrom}'s. */
+    /**
+     * Every screen {@code constant} is opened from: its {@code from}'s, then each {@code alsoFrom}'s that does not lead
+     * up to it ({@link MapLaws#opensFrom}).
+     */
     public Set<String> opensFrom(String constant) {
-        Set<String> from = new LinkedHashSet<>();
-        laws().waysIn(constant).forEach(way -> laws().onScreen(way).ifPresent(from::add));
-        return from;
+        return laws().opensFrom(constant);
     }
 
     /** Whether {@code constant} follows the screen it was made known from on its own: Home after the loading screen. */

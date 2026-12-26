@@ -34,6 +34,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.function.BooleanSupplier;
 import java.util.function.Function;
 
@@ -147,7 +148,7 @@ class MapToolsTest {
 
     /**
      * An input that leads to a screen mapped already is one more way into it, by hand as try_input records it; not
-     * into itself, a popup, the screen above it (its way back) or one it is reached through, nor twice.
+     * into itself, a popup, the screen above it (its way back) nor twice.
      */
     @Test
     void aWayIntoAScreenMappedAlreadyIsAddedOnceAndOnlyWhereItCanBe() {
@@ -170,7 +171,8 @@ class MapToolsTest {
         java.put("REWARD", "Setup.named(\"Reward\").popup()");
 
         assertEquals(Optional.empty(), ScreenEdits.wayRefused(rules(java), "MAP", "HOME", PartKey.own("m_key")));
-        MapScreen map = ScreenEdits.withWay(screens.get("MAP"), "HOME", "m_key");
+        MapScreen map = ScreenEdits.withWay(screens.get("MAP"), "HOME", PartKey.own("m_key"),
+                OptionalInt.empty());
         assertEquals(screens.get("MAP").from(), map.from(), "the way it was found stays first");
         assertEquals(List.of(Way.of(BotConstants.input("HOME", "m_key"))), map.alsoFrom());
 
@@ -182,8 +184,9 @@ class MapToolsTest {
         assertTrue(ScreenEdits.wayRefused(added, "REWARD", "HOME", PartKey.own("m_key")).isPresent(), "a popup");
         assertEquals(Optional.of("Home is the screen above it: use home as its way back."),
                 ScreenEdits.wayRefused(added, "HOME", "CAMPAIGN", PartKey.own("home")), "its way back");
-        assertTrue(ScreenEdits.wayRefused(added, "HOME", "MAP", PartKey.own("up")).isPresent(),
-                "a screen it is reached through");
+        assertEquals(Optional.empty(), ScreenEdits.wayRefused(added, "HOME", "MAP", PartKey.own("up")),
+                "a screen further up: a way as any");
+        assertFalse(added.hangs("HOME", "MAP"), "which hangs the first screen under nothing");
     }
 
     private static MapRules rules(Map<String, String> java) {

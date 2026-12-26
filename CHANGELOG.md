@@ -19,6 +19,9 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **A Home button on every page is a way the bot can take.** A button leading up to a screen the page is reached
+  through, beside the page's own way back, was only written in the page's notes. It is now a way into that screen, by
+  the crew and by *Leads to…*, and a walk goes home by it in one press. The first screen stays the first.
 - **A frozen picture in Screens belongs to one screen.** Another screen picked puts it away, and ✂ on a screen never cuts
   on another one's picture; a picture holding cuts not saved stays, and says whose they are. ❄ Freeze picks the screen
   the game shows. A picture of a screen that owes its marker offers that marker's cut first, not a new screen.

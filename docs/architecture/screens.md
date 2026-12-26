@@ -325,6 +325,11 @@ game's, plays where it is placed with the device's own look.
   screen shows by itself once X is done — Home after Loading, Battle after Entering battle; transitions are screens
   chained so, not only the start screen. A walk presses nothing on it and waits for the next marker up to X's
   `loads(Duration)` (60 s by default), then ends STUCK, "stuck loading on X".
+- **A way that leads up** (`MapLaws.leadsUp`) is an input of a screen under the one it opens: a Home button on every
+  page, beside the page's way back. It is written in the upper screen's `alsoFrom`, never as its `from`, so the first
+  screen stays the root. A walk takes it as any way, the way back first when both are as quick. What says where a screen
+  hangs leaves it out: `parent`, `opensFrom` (so `whereOn`), `dependsOn`, and the screens always there. Deleting the
+  page takes it off. No way leads into a `start()` screen: the crew notes such a link on its input instead.
 - **A panel** is a screen shown inside another: `Setup.panelOf(HOME)` on a top-level class (`HomeUpgrade`,
   `Screens.HOME_UPGRADE`), its way in an input of that screen. It walks as any child screen and is found over Home
   while Home's markers show. Not a class nested in Home's: Studio's open set of classes reads only classes nested
