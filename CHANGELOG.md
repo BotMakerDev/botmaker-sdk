@@ -24,8 +24,12 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
   the game shows. A picture of a screen that owes its marker offers that marker's cut first, not a new screen.
 - **✓ Every input is cut**, a button in Screens' panel, ends a screen mapped by hand: until now only the assistant could
   say it, and such a screen stayed "not all cut".
-- **Cutting says what to drag**, and a game window, which has no app tree, leaves the board its whole width. On a narrow board the cut buttons wrap: their words
-  were cut to "...".
+- **A bot's first screen has its own tab.** Screens opens on *First screen* while the map is empty: ❄ Freeze there, name
+  the screen, cut its marker, all on one line. The panel's name field, whose cut button led nowhere, is gone.
+- **A screen a ▶ Try opens is named before its marker is cut.** The title read on it is offered; it kept the name of the
+  button that opened it. Renamed, a screen keeps its tab.
+- **Cutting says what to drag**, and a game window, which has no app tree, leaves the board its whole width. On a narrow
+  board the cut buttons wrap: their words were cut to "...".
 - **A run's trace no longer holds what a bot types.** Calls to `Keyboard.type` and `Navigate.type` are left out of it,
   since the text can be a password.
 - **`Pick.untilNone()` says when it was ended early.** Ended by its fifty presses, by the walk's time, by the run's stop

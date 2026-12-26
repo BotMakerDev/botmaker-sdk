@@ -160,7 +160,7 @@ final class CutForm {
      * The one thread the form reads cuts' words on: OCR keeps an engine per thread (tessdata loaded, never freed), so
      * a thread per read would leave one behind each time.
      */
-    private static final ExecutorService WORDS = Executors.newSingleThreadExecutor(
+    static final ExecutorService WORDS = Executors.newSingleThreadExecutor(
             Thread.ofPlatform().name("cut-words").daemon().factory());
 
     /** No method: always. */

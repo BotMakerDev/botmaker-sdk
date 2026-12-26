@@ -3,9 +3,13 @@
 
 package com.botmaker.sdk.plugin.map;
 
+import com.botmaker.sdk.internal.screens.MapScreen;
+import com.botmaker.sdk.internal.screens.ScreenGraph;
+
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 
@@ -65,6 +69,31 @@ final class ScreenTabs {
     void close(String constant) {
         int i = find(constant);
         if (i >= 0) open.remove(i);
+    }
+
+    /** A screen called {@code from} that is {@code to} now. */
+    record Renamed(String from, String to) {}
+
+    /**
+     * The screen renamed between the reads {@code was} and {@code now}: one gone and one come, holding the same fields
+     * and shot; empty for none. Nothing in the map says so, a screen being its constant.
+     */
+    static Optional<Renamed> renamed(ScreenGraph was, ScreenGraph now) {
+        List<String> gone = was.screens().keySet().stream().filter(c -> !now.screens().containsKey(c)).toList();
+        List<String> come = now.screens().keySet().stream().filter(c -> !was.screens().containsKey(c)).toList();
+        if (gone.size() != 1 || come.size() != 1) return Optional.empty();
+        MapScreen before = was.screens().get(gone.getFirst());
+        MapScreen after = now.screens().get(come.getFirst());
+        return before.inputs().keySet().equals(after.inputs().keySet())
+                && before.marks().keySet().equals(after.marks().keySet())
+                && Objects.equals(before.setup().shot(), after.setup().shot())
+                ? Optional.of(new Renamed(gone.getFirst(), come.getFirst())) : Optional.empty();
+    }
+
+    /** A screen renamed: its tab and its steps of ◀ ▶ are the same ones, by its new constant. */
+    void rename(Renamed renamed) {
+        open.replaceAll(tab -> tab.constant().equals(renamed.from()) ? new Open(renamed.to(), tab.kept()) : tab);
+        visited.replaceAll(step -> step.equals(renamed.from()) ? renamed.to() : step);
     }
 
     /** Only the screens still in the map: a tab, or a step of ◀ ▶, of one deleted goes. */

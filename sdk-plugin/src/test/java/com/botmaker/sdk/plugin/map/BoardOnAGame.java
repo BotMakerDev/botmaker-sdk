@@ -77,13 +77,15 @@ abstract class BoardOnAGame extends ApplicationTest {
     final Game game = new Game();
     final List<String> said = new ArrayList<>();
     final List<String> selected = new ArrayList<>();
+    /** The map: Home, told by its title, and Shop, which owes its marker. */
+    volatile ScreenGraph graph;
     ScreenBoard board;
     LiveBoard live;
 
     @Override
     public void start(Stage stage) {
         StudioServices services = services();
-        ScreenGraph graph = ScreenGraph.of(Map.of(
+        graph = ScreenGraph.of(Map.of(
                 "HOME", MapFixtures.screen(MapFixtures.marks("home_title"), Setup.named("Home")),
                 "SHOP", MapFixtures.screen("Shop")), Map.of());
         board = new ScreenBoard();
@@ -192,6 +194,7 @@ abstract class BoardOnAGame extends ApplicationTest {
         volatile Supplier<Optional<String>> screen = () -> Optional.of("HOME");
         volatile Supplier<BoardCuts.Watch> watch = () -> new BoardCuts.Watch(null, "Not watched.");
         volatile boolean readsTree = true;
+        volatile Optional<String> title = Optional.empty();
         volatile Optional<BufferedImage> shot = Optional.of(image(60, 20));
 
         @Override
@@ -218,6 +221,11 @@ abstract class BoardOnAGame extends ApplicationTest {
         public BoardCuts.Watch watch(PanelContext context, Drawn cut, BufferedImage frame, List<BufferedImage> kept,
                                      Consumer<FrameWatch.Progress> seen) {
             return watch.get();
+        }
+
+        @Override
+        public Optional<String> title(BufferedImage frame) {
+            return title;
         }
 
         @Override

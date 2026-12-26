@@ -175,8 +175,11 @@ final class ScreenPanel {
     /** The button that says a screen's inputs are all cut. */
     static final String ALL_CUT = "✓ Every input is cut";
 
-    /** A try under way: the map when it began ({@code map}) and the screens it had then. */
-    private record TryWatch(ScreenGraph map, Set<String> had) {}
+    /**
+     * A try under way: the map when it began ({@code map}), the screens it had then, and whether the user typed the
+     * name of the screen it opens.
+     */
+    private record TryWatch(ScreenGraph map, Set<String> had, boolean named) {}
 
     /** The try watched for a screen it opens; null when none is. */
     private TryWatch watching;
@@ -419,7 +422,13 @@ final class ScreenPanel {
     /** The board, drawn again only when {@code shown} changed; the input picked restyled on it. */
     private void drawBoard(Object shown, Map<String, FrameCut> cuts) {
         if (selected == null) {
-            board.show(null, null, null, null);
+            if (read && ScreenCards.noScreenYet(graph)) {
+                board.none("The game's first screen", "Nothing is on the map yet. Open the game on its first screen, "
+                        + "then press ❄ Freeze.");
+            } else {
+                board.none("No screen picked", "Pick a screen on the graph to see it big here, or ❄ Freeze to see "
+                        + "the game now; 🔭 Explore shows it live.");
+            }
             board.legend(null);
             legendOf = null;
             return;
@@ -582,22 +591,22 @@ final class ScreenPanel {
     private List<Node> none() {
         // Read off the FX thread: a bot of 49 screens said "No map yet" with a name field for a second (2026-10-30).
         if (!read) return List.of(heading("Screens"), text("Reading the map…"));
-        // Popups alone start no tree: the first screen is still to be cut.
-        if (!graph.screens().values().stream().allMatch(MapScreen::isPopup)) {
+        if (!ScreenCards.noScreenYet(graph)) {
             // No Shades section (2026-11-09, the user's call): what which_screen learns of them stays in the bot.
             return List.of(heading("Screens"), text("Pick a screen to see it big, its inputs, try them, cut more and "
                     + "go there. Solid arrows are how each screen was found; dashed ones are other ways in and ways "
                     + "back. A screen's right-click folds what is below it. ▶▶ Next untried picks the next input to "
                     + "try."));
         }
-        TextField first = new TextField();
-        first.setPromptText("the first screen's name, as the game shows it");
-        Node cut = cutButton("✂ Cut its marker", MapGuide.CUT_MARKER, () -> first.getText().strip(), true);
-        return List.of(heading("No map yet"), text("The map is the bot's Screens class, one constant per screen. "
-                + "Start it on the Screen tab: ❄ Freeze on the game's first screen, and name it there; "
-                + "or name it here and cut its marker, a part only that screen shows. Then ▶ Try each input: a "
-                + "screen it opens is added, its marker cut next. The assistant's Discovery can fill in the rest."),
-                first, cut);
+        Button first = action("❄ Freeze the game's first screen", MapGuide.FREEZE, () -> {
+            showBoard.run();
+            live.freeze();
+        });
+        first.getStyleClass().add("screen-panel-primary");
+        return List.of(heading("No map yet"), text("The map is every screen of the game and what leads to each. Open "
+                + "the game on its first screen and freeze it: you name it, then draw a box round a part only that "
+                + "screen shows, its marker. Then cut its buttons and ▶ Try each: a screen one opens is added, and "
+                + "named and marked the same way. The assistant's Discovery can fill in the rest."), first);
     }
 
     /**
@@ -966,7 +975,7 @@ final class ScreenPanel {
 
             @Override
             public void tryIt(String doing, String constant, Supplier<String> work) {
-                ScreenPanel.this.tryIt(doing, constant, work);
+                ScreenPanel.this.tryIt(doing, constant, work, false);
             }
 
             @Override
@@ -1200,19 +1209,20 @@ final class ScreenPanel {
 
     private void tryInput(String label, String constant, Input input, String opens) {
         PanelContext context = new PanelContext(services, CaptureValue.current(services));
-        tryIt("Trying " + label + "…", constant, () -> ScreenDesk.tryInput(context, constant, input, opens));
+        tryIt("Trying " + label + "…", constant, () -> ScreenDesk.tryInput(context, constant, input, opens),
+                opens != null);
     }
 
     /** A try run as {@link #run}, the map watched for a screen it opens: that one's marker cut starts at once. */
-    private void tryIt(String doing, String constant, Supplier<String> work) {
+    private void tryIt(String doing, String constant, Supplier<String> work, boolean named) {
         ScreenGraph before = graph;
         run(doing, constant, work);
-        if (busy) watching = new TryWatch(before, Set.copyOf(before.screens().keySet()));
+        if (busy) watching = new TryWatch(before, Set.copyOf(before.screens().keySet()), named);
     }
 
     /**
      * Once a try ended and the map was read again: the screen it added, which owes its marker, picked and shown big
-     * on the board with its marker cut started, on the shot the try took (2026-10-22: by hand, a new screen was
+     * on the board, its name asked and its marker cut started, on the shot the try took (2026-10-22: by hand, a new screen was
      * a freeze, New screen… and a cut away). A frame holding cuts or ticked rows stays, and the panel says so.
      */
     private void cutOpened() {
@@ -1225,7 +1235,7 @@ final class ScreenPanel {
                     canvas.select(opened);
                     showBoard.run();
                     // Beside the try's own answer, which the status holds.
-                    live.cutOpened(opened).ifPresent(kept -> say((status.getText() + "\n" + kept).strip()));
+                    live.cutOpened(opened, was.named()).ifPresent(kept -> say((status.getText() + "\n" + kept).strip()));
                 });
     }
 

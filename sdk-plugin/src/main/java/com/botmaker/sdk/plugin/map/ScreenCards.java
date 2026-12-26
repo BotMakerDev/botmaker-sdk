@@ -315,6 +315,11 @@ final class ScreenCards {
         }
     }
 
+    /** Whether {@code graph} has no screen to start from yet: none, or popups alone, which start no tree. */
+    static boolean noScreenYet(ScreenGraph graph) {
+        return graph.screens().values().stream().allMatch(MapScreen::isPopup);
+    }
+
     /** The shots {@code screen}'s Java names, by look, its own under {@code ""}. */
     private static Map<String, String> shots(MapScreen screen) {
         Map<String, String> shots = new HashMap<>();

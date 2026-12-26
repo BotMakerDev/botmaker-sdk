@@ -43,6 +43,9 @@ interface BoardReads {
     BoardCuts.Watch watch(PanelContext context, Drawn cut, BufferedImage frame, List<BufferedImage> kept,
                           Consumer<FrameWatch.Progress> seen);
 
+    /** The title {@code frame} shows, to offer as its screen's name; empty when none was read. Blocking: OCR. */
+    Optional<String> title(BufferedImage frame);
+
     /** {@code constant}'s shot, lossless; empty when it has none. */
     Optional<BufferedImage> shot(String constant);
 
@@ -73,6 +76,11 @@ interface BoardReads {
             public BoardCuts.Watch watch(PanelContext context, Drawn cut, BufferedImage frame,
                                          List<BufferedImage> kept, Consumer<FrameWatch.Progress> seen) {
                 return BoardCuts.watch(context, cut.box(), cut.shape(), cut.points(), cut.ignore(), frame, kept, seen);
+            }
+
+            @Override
+            public Optional<String> title(BufferedImage frame) {
+                return FrameTitle.read(frame);
             }
 
             @Override

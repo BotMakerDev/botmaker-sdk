@@ -27,6 +27,7 @@ import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
+import javafx.scene.control.TextField;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.control.ToggleGroup;
 import javafx.scene.control.Tooltip;
@@ -94,6 +95,8 @@ final class LiveBoard {
     private String frozenOn;
     /** The screen picked in the window, whose tab the board is in; null for none. */
     private String pickedScreen;
+    /** The name asked for the frame's screen; null when none is. */
+    private Naming naming;
     /** Whether {@link #frozenOn} was read off the frozen frame itself yet: until then nothing is offered on it. */
     private boolean frozenRead;
     /** Whether the game still shows the frozen frame, frozen off it just now: a cut on it is then watched still. */
@@ -110,6 +113,14 @@ final class LiveBoard {
     private String watching;
     /** Moved on by each start and end of cutting: a watch that ends in another cutting session asks nothing. */
     private int cutting;
+
+    /**
+     * The question on the line: what the game calls the screen {@code constant} a try opened, named so far for the
+     * button that opened it; null for the map's first screen, not on the map yet. {@code name} keeps what is typed
+     * while the line is drawn again.
+     */
+    private record Naming(String constant, TextField name) {}
+
     /**
      * Runs {@code work}, said as {@code doing}, off the FX thread, the map read again once it wrote it; false when it
      * did not start, a try or a walk running.
@@ -228,6 +239,10 @@ final class LiveBoard {
         ScreenGraph map = graph.get();
         List<Node> said = new ArrayList<>();
         if (frozen != null) {
+            if (naming != null && !cutter.isOn()) {
+                board.line(nameLine());
+                return;
+            }
             // The picked screen owing its marker is told by nothing yet: the frame is likely it, and no other screen.
             boolean likely = frozenRead && frozenOn == null && owesMarker(pickedScreen);
             String shows = !frozenRead ? "reading which screen it is…" : frozenOn != null ? map.shown(frozenOn)
@@ -259,6 +274,71 @@ final class LiveBoard {
         board.line(said.toArray(Node[]::new));
     }
 
+    // --- naming ---
+
+    /** Asks the name of the frame's screen, {@code constant} (null: the map's first), {@code offered} until its title is read. */
+    private void askName(String constant, String offered) {
+        TextField name = new TextField(offered);
+        name.setPromptText("its name, as the game shows it");
+        name.setPrefColumnCount(18);
+        name.setOnAction(e -> named());
+        Naming asked = new Naming(constant, name);
+        naming = asked;
+        BufferedImage image = frozen;
+        CutForm.WORDS.execute(() -> {
+            Optional<String> title;
+            try {
+                title = game.title(image);
+            } catch (RuntimeException | LinkageError unread) {
+                return;    // no title to offer: the name offered stays, the user's to change
+            }
+            title.ifPresent(read -> Platform.runLater(() -> {
+                if (naming != asked || !name.getText().equals(offered)) return;
+                name.setText(read);
+                name.selectAll();
+            }));
+        });
+        showLine();
+        name.requestFocus();
+        name.selectAll();
+    }
+
+    private Node[] nameLine() {
+        Button ok = button("✓ Name it, then cut its marker", MapGuide.NAME_SCREEN, this::named);
+        ok.getStyleClass().add("screen-panel-primary");
+        return new Node[] {new Label(naming.constant() == null ? "❄ The map's first screen: what does the game call it?"
+                : "A new screen opened: what does the game call it?"), naming.name(), ok,
+                button("❄ Again", "Grab the game's frame now in place of this one", this::freeze),
+                button("✕", "Close the frame: the picked screen's shot again", this::unfreeze)};
+    }
+
+    /** The name typed given to the frame's screen, put on the map when it is its first; then its marker's cut. */
+    private void named() {
+        Naming asked = naming;
+        BufferedImage image = frozen;
+        if (asked == null || image == null) return;
+        String typed = asked.name().getText().strip();
+        String was = asked.constant();
+        if (typed.isEmpty()) {
+            done.accept("Give it a name, as the game shows it.");
+            return;
+        }
+        if (was != null && typed.equals(graph.get().shown(was))) {
+            beginCut(was, CutForm.Kind.MARKER);
+            return;
+        }
+        String answer = was == null ? ScreenEdits.newStartScreen(services, typed)
+                : ScreenEdits.rename(services, was, typed);
+        String now = ScreenBoard.refused(answer) ? null
+                : ScreenDesk.find(ScreenDesk.read(services), typed).orElse(null);
+        // Before the map is read again: the frame is of the screen by its new name, so it stays.
+        if (now != null) frozenOn = now;
+        done.accept(answer);
+        if (now == null || frozen != image) return;
+        if (was == null) cutNew(now, image);
+        else beginCut(now, CutForm.Kind.MARKER);
+    }
+
     // --- frozen ---
 
     /** Whether a new frame would drop the cuts drawn on this one, the watch and the form with them. */
@@ -267,7 +347,7 @@ final class LiveBoard {
     }
 
     /** ❄ Freeze: one frame of the game grabbed off the FX thread, then frozen on the board. */
-    private void freeze() {
+    void freeze() {
         if (services.projectDir() == null) {
             done.accept("No project is open.");
             return;
@@ -354,6 +434,7 @@ final class LiveBoard {
         }
         lit.accept(read.shows());
         showLine();
+        if (read.shows() == null && !cutter.isOn() && ScreenCards.noScreenYet(graph.get())) askName(null, "");
         // The tab in front is the screen the frame shows: what is cut on it goes there.
         if (read.shows() != null && !cutter.isOn() && !read.shows().equals(pickedScreen)) select.accept(read.shows());
         if (read.failure() != null) done.accept(read.failure());
@@ -458,6 +539,7 @@ final class LiveBoard {
     private void frozen(BufferedImage image, String shows, boolean read, boolean watched) {
         dropGrab();
         frozen = image;
+        naming = null;
         frozenOn = shows;
         frozenRead = read;
         frozenWatched = watched;
@@ -475,6 +557,7 @@ final class LiveBoard {
     private void unfreeze() {
         dropGrab();
         frozen = null;
+        naming = null;
         frozenOn = null;
         frozenView.setImage(null);
         cutter.reset(0, 0);
@@ -502,22 +585,29 @@ final class LiveBoard {
         long at = frozenAtMs;
         hands.newScreen(frozenOn, null, false, name -> ScreenDesk.find(ScreenDesk.read(services), name)
                 .ifPresent(made -> {
-                    BufferedImage image = frozen;
-                    if (image != null && frozenAtMs == at) {
-                        frozenOn = made;
-                        frozenRead = true;
-                        elementList.named(made);
-                        lit.accept(made);
-                        beginCut(made, CutForm.Kind.MARKER);
-                    }
-                    Async.load("live-shot", () -> {
-                        ScreenDesk.keepShot(services, made, image);
-                        return made;
-                    }, select, why -> {
-                        select.accept(made);
-                        done.accept(failed("its shot was not kept, " + why));
-                    });
+                    if (frozen != null && frozenAtMs == at) cutNew(made, frozen);
+                    else keepShot(made, frozen);
                 }));
+    }
+
+    /** Starts the marker cut of {@code made}, just put on the map, on the frame that shows it, {@code image}: its shot. */
+    private void cutNew(String made, BufferedImage image) {
+        frozenOn = made;
+        frozenRead = true;
+        elementList.named(made);
+        lit.accept(made);
+        beginCut(made, CutForm.Kind.MARKER);
+        keepShot(made, image);
+    }
+
+    private void keepShot(String made, BufferedImage image) {
+        Async.load("live-shot", () -> {
+            ScreenDesk.keepShot(services, made, image);
+            return made;
+        }, select, why -> {
+            select.accept(made);
+            done.accept(failed("its shot was not kept, " + why));
+        });
     }
 
     /** The frames the latest run saved when a wait timed out; empty when none did. */
@@ -608,10 +698,11 @@ final class LiveBoard {
 
     /**
      * Starts the marker cut of {@code opened}, a screen a try opened, on the shot the try took: a frame frozen before
-     * shows the screen the try began on. Answers why it did not start, the frame left as it is: it holds cuts or ticked
+     * shows the screen the try began on. Its name is asked first unless {@code named}, the user having typed it for
+     * the try: it is called as the button that opened it. Answers why it did not start, the frame left as it is: it holds cuts or ticked
      * rows, or the try took no shot; empty when it did.
      */
-    Optional<String> cutOpened(String opened) {
+    Optional<String> cutOpened(String opened, boolean named) {
         String name = graph.get().shown(opened);
         String then = " first, then ✕ close the frame and ✂ Cut the marker of " + name + ".";
         if (isCutting()) {
@@ -625,7 +716,8 @@ final class LiveBoard {
             return Optional.of(name + " has no shot to cut its marker on: ❄ Freeze while the game shows it, then ✂ Cut.");
         }
         frozen(shot.get(), opened, true, false);
-        beginCut(opened, CutForm.Kind.MARKER);
+        if (named) beginCut(opened, CutForm.Kind.MARKER);
+        else askName(opened, name);
         return Optional.empty();
     }
 
@@ -637,6 +729,7 @@ final class LiveBoard {
 
     private void beginCut(String screen, CutForm.Kind first) {
         cutting++;
+        naming = null;
         cutScreen = screen;
         cutFirst = first;
         cutter.setOn(true);

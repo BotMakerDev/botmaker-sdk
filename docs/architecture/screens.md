@@ -829,7 +829,10 @@ map tool against the hand path that covers it, and fails on one with none.
   ↶ while it is in front) or double-clicking its header keeps it. Inputs never get a tab. One board moves into
   whichever tab is in front. Above it the jump bar: ◀ ▶ through the screens looked at, a ▾ of every screen, *ways
   out* (the screens its links lead to) and *recent* (the last 5). A chip opens a screen in the map, never on the
-  game; Live still only lights the screen it sees. Nothing is kept once the window closes.
+  game; Live still only lights the screen it sees. Nothing is kept once the window closes. A screen renamed keeps its
+  tab (`ScreenTabs.renamed`, told by two reads of the map: one screen gone and one come with the same fields). A map
+  with no screen but popups has a *First screen* tab instead, in front when the window opens, whose place the first
+  screen's own tab takes.
 - **The board** (`ScreenBoard`, the Screen tab): the picked screen's shot as big as the tab, each input's cut boxed,
   its markers in their own colour. **Every box acts the same** (2026-12-08, spec
   `../docs/superpowers/specs/2026-12-08-board-parts-design.md` in the umbrella): a click goes where a walk pressing it
@@ -855,8 +858,8 @@ map tool against the hand path that covers it, and fails on one with none.
   title, its caption (`MapGuide.Part`) always under it, open at first when the input's kind needs it
   (`Part.opensFor`) and then as this computer last left it. ＋ Hotkey, ＋ Strip and ＋ Tree are in ⋯ Screen.
   **▶▶ Next untried** picks `ScreenGraph.nextToExplore`'s first untried input and shows it big. A ▶ Try that adds a
-  screen owing its marker picks it, shows it big and starts its marker cut (`ScreenPanel.cutOpened`, once the map is
-  read again after the try) on the shot the try took, a frame frozen before dropped; a frame holding cuts or
+  screen owing its marker picks it, shows it big, asks its name and starts its marker cut (`ScreenPanel.cutOpened`, once
+  the map is read again after the try) on the shot the try took, a frame frozen before dropped; a frame holding cuts or
   unsaved ticked rows stays, and the panel says so (`LiveBoard.cutOpened`).
   **Leads to…** records a way into a screen already mapped (`ScreenEdits.addWay`, `MapEdits.AddWay` for the tools).
 - **❄ Freeze** (`LiveBoard`): one lossless frame of the game, grabbed off the FX thread through `ScreenDesk.look`
@@ -866,6 +869,10 @@ map tool against the hand path that covers it, and fails on one with none.
   names the screen the frame shows (`which_screen`'s matcher); retake a screen's shot, or a new screen under the one
   it shows. A frame of no screen of the map offers New screen… first (its parent, or "none: the game
   opens on it", a start screen); once written, the frame is that screen's and cutting starts on its marker.
+  **A new screen is named on the line** (`LiveBoard.Naming`): one a try opened, called as the button that opened it
+  unless its name was typed for the try, and the map's first. The title read off the frame is offered (`FrameTitle`:
+  the tallest line of its top that reads as a name), never put over what the user typed; the name given, by
+  `ScreenEdits.rename` or `newStartScreen`, the marker's cut starts.
   **A frame is of one screen**: the read picks the screen it shows (`frozenOn`), and another screen picked
   (`LiveBoard.picked`) puts the frame away, unless it holds cuts, ticked rows or a watch; ✂ on another screen is then
   refused, naming whose cuts they are. A frame of no screen, with a screen picked that owes its marker, offers that

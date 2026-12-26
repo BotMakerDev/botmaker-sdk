@@ -54,7 +54,7 @@ class LiveBoardTest extends BoardOnAGame {
     @Test
     void theMarkerOfAScreenATryOpenedIsCutOnTheTrysShot() {
         freeze();
-        interact(() -> assertEquals(Optional.empty(), live.cutOpened("SHOP")));
+        interact(() -> assertEquals(Optional.empty(), live.cutOpened("SHOP", true)));
         assertTrue(shows("60×20: Shop"), texts().toString());
         assertTrue(shows("✕ Stop cutting"), "the cut starts: " + texts());
     }
@@ -64,7 +64,7 @@ class LiveBoardTest extends BoardOnAGame {
         freeze();
         cutABox();
         interact(() -> {
-            String kept = live.cutOpened("SHOP").orElseThrow();
+            String kept = live.cutOpened("SHOP", true).orElseThrow();
             assertTrue(kept.startsWith("Shop") && kept.contains("Stop cutting"), kept);
         });
         theCutIsKept();
@@ -77,7 +77,7 @@ class LiveBoardTest extends BoardOnAGame {
         until(() -> find(CheckBox.class, box -> !box.getText().isEmpty()).isPresent());
         interact(() -> find(CheckBox.class, box -> !box.getText().isEmpty()).orElseThrow().fire());
         interact(() -> {
-            String kept = live.cutOpened("SHOP").orElseThrow();
+            String kept = live.cutOpened("SHOP", true).orElseThrow();
             assertTrue(kept.startsWith("Shop") && kept.contains("ticked"), kept);
         });
         assertTrue(shows("40×30"), texts().toString());
@@ -102,7 +102,7 @@ class LiveBoardTest extends BoardOnAGame {
     void theFrameStaysWhenTheTryTookNoShot() {
         game.shot = Optional.empty();
         freeze();
-        interact(() -> assertTrue(live.cutOpened("SHOP").orElseThrow().startsWith("Shop has no shot")));
+        interact(() -> assertTrue(live.cutOpened("SHOP", true).orElseThrow().startsWith("Shop has no shot")));
         assertTrue(shows("40×30"), texts().toString());
         assertFalse(shows("✕ Stop cutting"), texts().toString());
     }

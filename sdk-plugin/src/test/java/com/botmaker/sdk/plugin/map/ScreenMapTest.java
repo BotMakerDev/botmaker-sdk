@@ -14,6 +14,8 @@ import com.botmaker.sdk.internal.values.SdkValues;
 import com.botmaker.sdk.plugin.SpelledValues;
 import com.botmaker.sdk.plugin.pictures.ScreenMapRead;
 import javafx.scene.control.Labeled;
+import javafx.scene.control.Tab;
+import javafx.scene.control.TabPane;
 import javafx.stage.Stage;
 import javafx.stage.Window;
 import javafx.stage.WindowEvent;
@@ -116,6 +118,29 @@ class ScreenMapTest extends ApplicationTest {
         assertTrue(listening.get() > 0);
     }
 
+    /** A bot with no screen: a tab to make the first one in, which its own takes the place of, renamed too. */
+    @Test
+    void anEmptyMapOpensOnItsFirstScreensTab() throws Exception {
+        interact(() -> {
+            values.screens.clear();
+            window.fireEvent(new WindowEvent(window, WindowEvent.WINDOW_CLOSE_REQUEST));
+            window.hide();
+        });
+        java();
+        window = open();
+        until(() -> tabs().equals(List.of("Graph", "First screen")));
+        assertEquals("First screen", front());
+
+        java("HOME");
+        until(() -> tabs().equals(List.of("Graph", "HOME")));
+        assertEquals("HOME", front());
+
+        values.screens.remove("HOME");
+        java("TOWN");
+        until(() -> tabs().equals(List.of("Graph", "TOWN")));
+        assertEquals("TOWN", front());
+    }
+
     @Test
     void theWindowOfItsProjectStaysTheSameUntilItIsClosed() {
         interact(window::hide);
@@ -154,6 +179,21 @@ class ScreenMapTest extends ApplicationTest {
     private static List<Stage> windows() {
         return List.copyOf(Window.getWindows()).stream().filter(Stage.class::isInstance).map(Stage.class::cast)
                 .filter(s -> "Screens".equals(s.getTitle())).toList();
+    }
+
+    /** The names of the middle's tabs, in order. */
+    private List<String> tabs() {
+        return middle().getTabs().stream().map(Tab::getText).toList();
+    }
+
+    private String front() {
+        return middle().getSelectionModel().getSelectedItem().getText();
+    }
+
+    private TabPane middle() {
+        return window.getScene().getRoot().lookupAll(".tab-pane").stream().filter(TabPane.class::isInstance)
+                .map(TabPane.class::cast).filter(pane -> pane.getTabs().stream()
+                        .anyMatch(tab -> "Graph".equals(tab.getText()))).findFirst().orElseThrow();
     }
 
     /** Whether the map's summary starts with {@code words}. */

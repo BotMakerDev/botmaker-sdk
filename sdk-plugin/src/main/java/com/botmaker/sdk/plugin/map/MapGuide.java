@@ -141,6 +141,7 @@ final class MapGuide {
     static final String CUT_INPUTS = "Draw boxes around more of its buttons: each is noted untried";
     static final String CUT_MARKER = "Draw a box around a part only this screen shows; on a screen with markers, one "
             + "more of them: it shows where all of them are found";
+    static final String NAME_SCREEN = "Calls the screen as the game does, then its marker is cut: a part only it shows";
     static final String ALL_CUT = "Every button this screen shows is on the map: the screen is then done. One missing is "
             + "cut with ✂ Cut inputs first";
     static final String GO_HERE = "Walk the game here by the map, as Navigate.to does in a run";

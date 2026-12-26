@@ -75,6 +75,8 @@ final class ScreenBoard {
     /** Whether the screen shown is a website's page, its shot drawn at the board's width and scrolled. */
     private boolean wholePage;
     private String constant;
+    /** What is said in the shot's place while no screen is shown. */
+    private String nothing = "";
     /** What the board shows, so a poll that changed nothing draws nothing. */
     private Object drawn;
     /** How much wider than the tab the shot is drawn: 1 fits it. */
@@ -230,6 +232,13 @@ final class ScreenBoard {
         if (cover == null) draw(false);
     }
 
+    /** No screen to show: {@code named} on the bar and {@code said} in the shot's place. */
+    void none(String named, String said) {
+        nothing = said;
+        show(null, null, said, null);
+        title.setText(named);
+    }
+
     /** The shot shown with the input of field {@code picked} picked on it (null: none), not drawn again. */
     void repick(String picked) {
         if (cover == null) holder.getChildren().forEach(drawn -> ScreenCanvas.repick(drawn, picked));
@@ -253,8 +262,7 @@ final class ScreenBoard {
             return;
         }
         if (shotAt == null) {
-            holder.getChildren().setAll(said("Pick a screen in the outline or on the graph to see it big here, or "
-                    + "❄ Freeze to see the game now; 🔭 Explore shows it live."));
+            holder.getChildren().setAll(said(nothing));
             return;
         }
         holder.getChildren().setAll(shotAt.apply(width).map(node -> fitted(node, width, w ->

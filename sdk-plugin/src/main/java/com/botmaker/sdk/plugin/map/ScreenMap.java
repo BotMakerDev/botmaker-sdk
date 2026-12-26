@@ -125,6 +125,8 @@ public final class ScreenMap {
     /** The full window's centre: the graph, then a tab per screen open ({@link ScreenTabs}). */
     private final TabPane tabs = new TabPane();
     private final Tab graphTab = new Tab("Graph");
+    /** The board's tab while the map has no screen: the first one is frozen, named and cut there. */
+    private final Tab firstTab = new Tab("First screen");
     /** Which screens are open as tabs and where ◀ ▶ go; the tabs are drawn from it. */
     private final ScreenTabs opened = new ScreenTabs();
     /** Each screen tab drawn, by its constant. */
@@ -210,6 +212,7 @@ public final class ScreenMap {
         if (full) {
             graphTab.setContent(canvas.graph());
             graphTab.setClosable(false);
+            firstTab.setClosable(false);
             jumps.getStyleClass().add("screen-jumps");
             jumps.setAlignment(Pos.CENTER_LEFT);
             jumps.setRowValignment(VPos.CENTER);
@@ -295,7 +298,11 @@ public final class ScreenMap {
 
     /** The selected screen's tab brought to the front, its board in it; none selected, nothing changes. */
     private void showScreen() {
-        if (selected == null || !full) return;
+        if (!full) return;
+        if (selected == null) {
+            if (tabs.getTabs().contains(firstTab)) tabs.getSelectionModel().select(firstTab);
+            return;
+        }
         if (!screenTabs.containsKey(selected)) {
             // Its tab was closed while it stayed picked: picking it again changes no selection, so it opens here.
             opened.open(selected, false);
@@ -318,15 +325,21 @@ public final class ScreenMap {
         }
         // One node has one parent: the tab it was in lets it go, or coming back to that tab would show nothing.
         for (Tab other : screenTabs.values()) if (other != tab) other.setContent(null);
+        if (tab != firstTab) firstTab.setContent(null);
         tab.setContent(screenView);
         String constant = (String) tab.getUserData();
-        if (!constant.equals(selected)) canvas.select(constant);
+        if (constant == null) canvas.graph().selectedProperty().set(null);
+        else if (!constant.equals(selected)) canvas.select(constant);
     }
 
     /** The screen tabs drawn as {@link #opened} has them; the one in front stays there while it is still open. */
     private void drawTabs() {
         List<Tab> now = new ArrayList<>();
         now.add(graphTab);
+        // Nothing mapped yet: the board has a tab to freeze the first screen in. It opens in front the first time.
+        boolean first = cards != null && ScreenCards.noScreenYet(graph);
+        boolean opens = first && !tabs.getTabs().contains(firstTab);
+        if (first) now.add(firstTab);
         for (ScreenTabs.Open each : opened.tabs()) {
             Tab tab = screenTabs.computeIfAbsent(each.constant(), this::screenTab);
             tab.getStyleClass().remove("screen-tab-preview");
@@ -339,7 +352,7 @@ public final class ScreenMap {
             tab.setContent(null);
             return true;
         });
-        Tab front = tabs.getSelectionModel().getSelectedItem();
+        Tab front = opens ? firstTab : tabs.getSelectionModel().getSelectedItem();
         drawingTabs = true;
         try {
             if (!tabs.getTabs().equals(now)) tabs.getTabs().setAll(now);
@@ -352,6 +365,16 @@ public final class ScreenMap {
             tabs.getSelectionModel().select(instead == null ? graphTab : instead);
         }
         fronted(tabs.getSelectionModel().getSelectedItem());
+    }
+
+    /** {@code renamed}'s tab stays the one it is, by its new constant: its screen is the same. */
+    private void renamed(ScreenTabs.Renamed renamed) {
+        opened.rename(renamed);
+        Tab tab = screenTabs.remove(renamed.from());
+        if (tab == null) return;
+        tab.setText(renamed.to());
+        tab.setUserData(renamed.to());
+        screenTabs.put(renamed.to(), tab);
     }
 
     /** A double-click on a screen tab's header keeps it: the skin keeps each header's tab in its properties. */
@@ -371,7 +394,7 @@ public final class ScreenMap {
         tab.setUserData(constant);
         tab.setTooltip(new Tooltip(MapGuide.SCREEN_TAB));
         // Forgotten before the pane lets the tab go and fronts another, so drawing them again does not bring it back.
-        tab.setOnCloseRequest(e -> opened.close(constant));
+        tab.setOnCloseRequest(e -> opened.close((String) tab.getUserData()));
         tab.setOnClosed(e -> Platform.runLater(this::drawTabs));
         return tab;
     }
@@ -908,7 +931,10 @@ public final class ScreenMap {
             return;
         }
         emptyOnce = false;
+        String picked = selected;
+        Optional<ScreenTabs.Renamed> renamed = full ? ScreenTabs.renamed(graph, read) : Optional.empty();
         graph = read;
+        renamed.ifPresent(this::renamed);
         List<Card> nowCards = ScreenCards.cards(read, stages);
         List<Link> nowLinks = ScreenCards.links(read);
         if (!nowCards.equals(cards) || !nowLinks.equals(links)) {
@@ -920,12 +946,19 @@ public final class ScreenMap {
         }
         if (!saidOnce) said.setText(summary(nowCards));
         saidOnce = false;
+        renamed.filter(each -> each.from().equals(picked)).ifPresent(each -> canvas.select(each.to()));
         if (selected != null && !read.screens().containsKey(selected)) selected = null;
         if (panel != null) panel.show(read, selected);
         if (full) {
             // A screen deleted closes its tab and leaves ◀ ▶; a way added or gone changes the jump bar.
             opened.retain(read.screens().keySet());
+            boolean first = tabs.getSelectionModel().getSelectedItem() == firstTab;
             drawTabs();
+            // The first screen is on the map: its own tab takes the place of the one it was made in.
+            if (first && !tabs.getTabs().contains(firstTab)) {
+                read.start().or(() -> read.screens().keySet().stream().findFirst()).ifPresent(canvas::select);
+                showScreen();
+            }
             drawJumps();
         }
         if (firstDrawn != null && !cards.isEmpty()) {
@@ -1067,7 +1100,8 @@ public final class ScreenMap {
     private void nextUntried() {
         Optional<String> next = graph.nextWork(Journal.liveAt(project));
         if (next.isEmpty()) {
-            tell(graph.screens().isEmpty() ? "No screen yet: ❄ Freeze on the game's first screen."
+            if (ScreenCards.noScreenYet(graph)) showScreen();
+            tell(ScreenCards.noScreenYet(graph) ? "No screen yet: ❄ Freeze on the game's first screen."
                     : "Nothing is left to try: every screen reached is done.");
             return;
         }

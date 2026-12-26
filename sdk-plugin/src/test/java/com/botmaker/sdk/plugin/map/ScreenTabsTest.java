@@ -3,9 +3,13 @@
 
 package com.botmaker.sdk.plugin.map;
 
+import com.botmaker.sdk.internal.screens.MapFixtures;
+import com.botmaker.sdk.internal.screens.MapScreen;
+import com.botmaker.sdk.internal.screens.ScreenGraph;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
@@ -44,6 +48,31 @@ class ScreenTabsTest {
         tabs.open("MAP", true);
         assertFalse(tabs.canForward(), "a new screen drops the steps ahead");
         assertEquals(List.of("TOWN", "HOME"), tabs.recent("MAP"));
+    }
+
+    @Test
+    void aRenamedScreenKeepsItsTabAndItsSteps() {
+        ScreenTabs tabs = new ScreenTabs();
+        for (String screen : List.of("HOME", "SHOP")) {
+            tabs.open(screen, true);
+            tabs.keep(screen);
+        }
+        ScreenGraph was = map(Map.of("HOME", MapFixtures.screen("Home"), "SHOP",
+                MapFixtures.screen("Shop", MapFixtures.click("buy"))));
+        ScreenTabs.Renamed renamed = ScreenTabs.renamed(was, map(Map.of("HOME", MapFixtures.screen("Home"), "STORE",
+                MapFixtures.screen("Store", MapFixtures.click("buy"))))).orElseThrow();
+        assertEquals(new ScreenTabs.Renamed("SHOP", "STORE"), renamed);
+        tabs.rename(renamed);
+        assertEquals(List.of(new ScreenTabs.Open("HOME", true), new ScreenTabs.Open("STORE", true)), tabs.tabs());
+        assertEquals(List.of("STORE"), tabs.recent("HOME"));
+
+        assertEquals(Optional.empty(), ScreenTabs.renamed(was, map(Map.of("HOME", MapFixtures.screen("Home"), "MINE",
+                MapFixtures.screen("Mine")))), "one deleted, another added");
+        assertEquals(Optional.empty(), ScreenTabs.renamed(was, map(Map.of("HOME", MapFixtures.screen("Home")))));
+    }
+
+    private static ScreenGraph map(Map<String, MapScreen> screens) {
+        return ScreenGraph.of(screens, Map.of());
     }
 
     @Test
