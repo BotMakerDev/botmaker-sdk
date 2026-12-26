@@ -33,6 +33,7 @@ import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Label;
 import javafx.scene.control.MenuItem;
 import javafx.scene.control.Spinner;
+import javafx.scene.control.Toggle;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.control.ToggleGroup;
 import javafx.scene.control.Tooltip;
@@ -47,6 +48,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 
 /**
@@ -162,21 +164,33 @@ public final class ScreenEditors {
 
     /**
      * One of the SDK's meanings of a look — normal, selected, disabled — as a row of toggles. The bot's own states are
-     * constants of its {@code States}, picked where a constant is.
+     * constants of its {@code States}, picked where a constant is. A value that is none of these selects nothing, and is
+     * shown as written until a pick is written over it.
      */
     public static Node state(ValueContext ctx) {
-        State current = ctx.value(State.class).orElse(State.NORMAL);
+        String unread = InputEditors.unreadSource(ctx, State.class);
+        State current = ctx.value(State.class).orElse(unread == null ? State.NORMAL : null);
         HBox row = new HBox(2);
         ToggleGroup group = new ToggleGroup();
         for (State state : List.of(State.NORMAL, State.SELECTED, State.DISABLED)) {
             ToggleButton pick = new ToggleButton(state.displayName());
             pick.setToggleGroup(group);
             pick.setSelected(state == current);
-            pick.setOnAction(e -> {
-                pick.setSelected(true);
-                ctx.set(state);
-            });
+            pick.setUserData(state);
             row.getChildren().add(pick);
+        }
+        AtomicReference<Toggle> held = new AtomicReference<>(group.getSelectedToggle());
+        Label written = Styles.on(new Label(unread), Styles.CAPTION);
+        written.setTooltip(new Tooltip("Not a value this editor can read. A pick replaces it."));
+        if (unread != null) row.getChildren().add(written);
+        for (Toggle pick : group.getToggles()) {
+            ((ToggleButton) pick).setOnAction(e -> {
+                if (ctx.set(pick.getUserData()).isEmpty()) {
+                    held.set(pick);
+                    row.getChildren().remove(written);
+                }
+                group.selectToggle(held.get());    // a refused pick, or a second press, leaves what is held
+            });
         }
         return row;
     }

@@ -47,7 +47,7 @@ public final class KeptSecrets {
     public static Index index(StudioServices services) {
         return new Index() {
             @Override
-            public HostSecrets read() {
+            public HostSecrets read() throws IOException {
                 return HostConfig.secrets(services);
             }
 
@@ -67,6 +67,8 @@ public final class KeptSecrets {
         ADDED("added"),
         /** One had the name: its kind and value are the form's now. */
         UPDATED("updated"),
+        /** One has the name, and the add was not told to replace it. Nothing was kept. */
+        LISTED("listed"),
         /** A blank name, one too long, or one with a line break. Nothing was kept. */
         INVALID_NAME("invalid-name"),
         /** This PC has no credential store that answers. Nothing was kept. */
@@ -104,8 +106,8 @@ public final class KeptSecrets {
             kind = kind == null ? SecretKind.PASSWORD : kind;
         }
 
-        /** Clears the value. */
-        void clear() {
+        /** Clears the value: for a form that is not added after all. */
+        public void clear() {
             if (value != null) Arrays.fill(value, '\0');
         }
     }
@@ -129,11 +131,22 @@ public final class KeptSecrets {
                 .toList();
     }
 
+    /** Whether a secret is listed under {@code name}, whatever its case. Reads the index. */
+    public static boolean listed(Index index, String name) throws IOException {
+        return name != null && !name.isBlank() && listed(index.read(), Secret.of(name.strip()));
+    }
+
+    /** {@link #add(Index, PasswordStore, Form, boolean)}, in place of a secret that has the name. */
+    public static Result add(Index index, PasswordStore store, Form form) throws IOException {
+        return add(index, store, form, true);
+    }
+
     /**
      * Checks the form, keeps the value (an authenticator's key in its canonical form), then writes the index. An index
-     * that fails puts the value back as it was; a secret the index lacked is forgotten again.
+     * that fails puts the value back as it was; a secret the index lacked is forgotten again. Without {@code replace},
+     * a secret listed under the name is left as it is ({@link Result#LISTED}).
      */
-    public static Result add(Index index, PasswordStore store, Form form) throws IOException {
+    public static Result add(Index index, PasswordStore store, Form form, boolean replace) throws IOException {
         Optional<char[]> before = Optional.empty();
         char[] kept = null;
         try {
@@ -150,6 +163,7 @@ public final class KeptSecrets {
             Secret secret = Secret.of(form.name());
             HostSecrets.Kept row = new HostSecrets.Kept(form.name(), form.kind().id());
             boolean listed = listed(index.read(), secret);
+            if (listed && !replace) return Result.LISTED;
 
             before = store.read(secret.key());
             if (!store.remember(secret.key(), kept)) return Result.REFUSED;
@@ -197,10 +211,12 @@ public final class KeptSecrets {
      * store still holds the value after, and the index keeps its row, so the secret stays one a list offers to forget.
      */
     public static void forget(Index index, PasswordStore store, Secret secret) throws IOException {
+        // read first: a list that does not read leaves the value, as the refusal says
+        boolean listed = listed(index.read(), secret);
         store.forget(secret.key());
         if (store.remembered(secret.key())) throw new IOException("this PC's credential store kept "
                 + SignInClient.shown(secret));
-        if (!listed(index.read(), secret)) return;
+        if (!listed) return;
         index.change("Forget the secret " + secret.name(), was -> new HostSecrets(was.list().stream()
                 .filter(row -> !Secret.of(row.name()).equals(secret)).toList()));
     }

@@ -29,7 +29,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -38,7 +37,7 @@ class SdkPoolsTest {
 
     private static final List<String> ANDROID = List.of("emu-app:com.game");
     private static final List<String> STEAM = List.of("steam:1145350");
-    private static final SdkPools.Pc LINUX = new SdkPools.Pc(Os.LINUX, Optional.empty(), 2, List.of(), Optional.empty(), Map.of());
+    private static final SdkPools.Pc LINUX = new SdkPools.Pc(Os.LINUX, Optional.empty(), 2, List.of(), Optional.empty());
 
     /** Two copies at once: each reference is two places, the copy right after its AVD, each dealt to one run. */
     @Test
@@ -63,9 +62,9 @@ class SdkPoolsTest {
 
     @Test
     void theBotsOwnReferenceIsDealtFirstAndOnceAnyOtherAfterTheInstances() {
-        SdkPools.Pc built = new SdkPools.Pc(Os.LINUX, Optional.empty(), 2, List.of(), Optional.empty(), Map.of(),
+        SdkPools.Pc built = new SdkPools.Pc(Os.LINUX, Optional.empty(), 2, List.of(), Optional.empty(),
                 BotSettings.Where.PRIVATE_DISPLAY, List.of("BotMaker_android-34_v1"), true);
-        SdkPools.Pc unnamed = new SdkPools.Pc(Os.LINUX, Optional.empty(), 2, List.of(), Optional.empty(), Map.of(),
+        SdkPools.Pc unnamed = new SdkPools.Pc(Os.LINUX, Optional.empty(), 2, List.of(), Optional.empty(),
                 BotSettings.Where.PRIVATE_DISPLAY, List.of("BotMaker_android-34_v1"), false);
         Map<InstanceKey, List<String>> usedBy = new LinkedHashMap<>();
         usedBy.put(new InstanceKey(PlatformId.AVD, "BotMaker_android-34_v1"), List.of("farm"));
@@ -103,21 +102,10 @@ class SdkPoolsTest {
     }
 
     @Test
-    void anAndroidBotGetsOnlyTheInstancesWithItsGameInstalledOrNeverRead() {
-        SdkPools.Pc read = new SdkPools.Pc(Os.LINUX, Optional.empty(), 2, List.of(), Optional.empty(),
-                Map.of("Pixel 9", Set.of("com.other"), "Pixel 10", Set.of("com.game")));
-
-        SdkPools.Candidates got = SdkPools.candidates(threeInstances(), ANDROID, read);
-
-        assertEquals(List.of(Place.android("Pixel 10"), Place.android("Pixel 8")), got.places());
-        assertEquals(List.of("Pixel 9: com.game is not installed"), got.leftOut());
-    }
-
-    @Test
     void aBotWithBothKindsGetsBoth() {
         List<String> both = List.of("emu-app:com.game", "steam:1145350");
         SdkPools.Pc vms = new SdkPools.Pc(Os.WINDOWS, Optional.of("A private display is Linux's"), 4,
-                List.of("Win11"), Optional.empty(), Map.of());
+                List.of("Win11"), Optional.empty());
 
         assertEquals(List.of(Place.android("Pixel 10"), Place.android("Pixel 9"), Place.vm("Win11"), Place.desktop()),
                 SdkPools.candidates(twoInstances(), both, vms).places());
@@ -126,7 +114,7 @@ class SdkPoolsTest {
     @Test
     void aGameAVmCannotPlayGetsNoVmAndSaysWhy() {
         SdkPools.Pc refused = new SdkPools.Pc(Os.WINDOWS, Optional.of("A private display is Linux's"), 4,
-                List.of("Win11"), Optional.of("This game cannot run in a game VM."), Map.of());
+                List.of("Win11"), Optional.of("This game cannot run in a game VM."));
 
         SdkPools.Candidates got = SdkPools.candidates(HostConfig.State.EMPTY, STEAM, refused);
 
@@ -137,7 +125,7 @@ class SdkPoolsTest {
     @Test
     void aRefusedPrivateDisplayIsNoCandidateAndSaysWhy() {
         SdkPools.Pc refused = new SdkPools.Pc(Os.LINUX, Optional.of("Steam would open on your desktop."), 4,
-                List.of(), Optional.empty(), Map.of());
+                List.of(), Optional.empty());
 
         SdkPools.Candidates got = SdkPools.candidates(twoInstances(), STEAM, refused);
 
@@ -147,8 +135,8 @@ class SdkPoolsTest {
 
     @Test
     void theDisplaysStopAtWhatMemoryHoldsAndAtTheMost() {
-        SdkPools.Pc none = new SdkPools.Pc(Os.LINUX, Optional.empty(), 0, List.of(), Optional.empty(), Map.of());
-        SdkPools.Pc plenty = new SdkPools.Pc(Os.LINUX, Optional.empty(), 40, List.of(), Optional.empty(), Map.of());
+        SdkPools.Pc none = new SdkPools.Pc(Os.LINUX, Optional.empty(), 0, List.of(), Optional.empty());
+        SdkPools.Pc plenty = new SdkPools.Pc(Os.LINUX, Optional.empty(), 40, List.of(), Optional.empty());
 
         assertEquals(List.of(Place.desktop()), SdkPools.candidates(HostConfig.State.EMPTY, STEAM, none).places());
         assertEquals(1 + SdkPools.MOST_DISPLAYS,
@@ -163,7 +151,7 @@ class SdkPoolsTest {
 
     @Test
     void aGameThisSystemCannotRunGetsNoPcPlaceAndIsDealtTheAndroidPlacesAsBefore() {
-        SdkPools.Pc windows = new SdkPools.Pc(Os.WINDOWS, Optional.empty(), 2, List.of(), Optional.empty(), Map.of());
+        SdkPools.Pc windows = new SdkPools.Pc(Os.WINDOWS, Optional.empty(), 2, List.of(), Optional.empty());
 
         assertEquals(List.of(Place.android("Pixel 10"), Place.android("Pixel 9")),
                 SdkPools.candidates(twoInstances(), List.of("lutris:game"), windows).places());
@@ -191,13 +179,13 @@ class SdkPoolsTest {
     @Test
     void theOfferCreatesWhatIsMissingAsFarAsMemoryHoldsAndSaysWhatWasLeftOut() {
         SdkPools.Candidates android = new SdkPools.Candidates(List.of(), List.of(), true);
-        SdkPools.Candidates without = new SdkPools.Candidates(List.of(), List.of("Pixel 9: com.game is not installed"),
+        SdkPools.Candidates without = new SdkPools.Candidates(List.of(), List.of("Private displays: no gamescope"),
                 true);
 
         assertEquals(List.of("Create 2 instances"), titles(SdkPools.offers(2, 5, android)));
         assertEquals(List.of("Create 1 instance (this PC's memory holds no more)"),
                 titles(SdkPools.offers(3, 1, android)));
-        assertEquals(List.of("Create 2 instances; left out: Pixel 9: com.game is not installed"),
+        assertEquals(List.of("Create 2 instances; left out: Private displays: no gamescope"),
                 titles(SdkPools.offers(2, 5, without)));
         assertTrue(SdkPools.offers(2, 0, android).isEmpty(), "no room: no offer, and the host says how many are missing");
         assertTrue(SdkPools.offers(2, 5, new SdkPools.Candidates(List.of(), List.of(), false)).isEmpty(),
@@ -220,7 +208,7 @@ class SdkPoolsTest {
 
     /** A PC whose bot names {@code REF} and keeps its state, or not, with {@code kept} made. */
     private static SdkPools.Pc keeping(boolean keeps, List<String> kept) {
-        return new SdkPools.Pc(Os.LINUX, Optional.empty(), 2, List.of(), Optional.empty(), Map.of(),
+        return new SdkPools.Pc(Os.LINUX, Optional.empty(), 2, List.of(), Optional.empty(),
                 BotSettings.Where.PRIVATE_DISPLAY, List.of(REF, REF + " (2)"), true, keeps, kept);
     }
 
@@ -272,7 +260,7 @@ class SdkPoolsTest {
 
     /** A PC with one private display and {@code vms} set up, preferring {@code where}. */
     private static SdkPools.Pc pc(BotSettings.Where where, List<String> vms) {
-        return new SdkPools.Pc(Os.LINUX, Optional.empty(), 1, vms, Optional.empty(), Map.of(), where);
+        return new SdkPools.Pc(Os.LINUX, Optional.empty(), 1, vms, Optional.empty(), where);
     }
 
     private static HostConfig.State twoInstances() {

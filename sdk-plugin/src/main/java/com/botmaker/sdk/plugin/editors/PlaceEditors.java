@@ -4,6 +4,7 @@
 package com.botmaker.sdk.plugin.editors;
 
 import com.botmaker.plugin.api.slot.ValueContext;
+import com.botmaker.plugin.toolkit.Async;
 import com.botmaker.plugin.toolkit.Pills;
 import com.botmaker.sdk.api.capture.Instance;
 import com.botmaker.sdk.api.capture.Place;
@@ -15,9 +16,9 @@ import javafx.scene.control.Label;
 import javafx.scene.control.MenuButton;
 import javafx.scene.control.MenuItem;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.Supplier;
 
 /**
  * The editor of the bot's {@code Place place()} (2026-11-26, was the instance pill of 2026-11-15): a pill offering the
@@ -32,14 +33,24 @@ public final class PlaceEditors {
     private PlaceEditors() {}
 
     public static Node place(ValueContext ctx) {
+        return place(ctx, () -> SdkPools.places(ctx.services()));
+    }
+
+    /** {@link #place(ValueContext)}, its menu filled when {@code places}, which reads this PC, has answered. */
+    static MenuButton place(ValueContext ctx, Supplier<List<Place>> places) {
         MenuButton pill = Pills.bare(label(ctx.value(Place.class).orElse(null)));
         Pills.onOpen(pill, () -> {
-            List<MenuItem> items = new ArrayList<>();
-            items.add(Pills.item(OWN, () -> choose(ctx, pill, Place.android(""))));
-            for (Place each : SdkPools.places(ctx.services())) {
-                items.add(Pills.item(label(each), () -> choose(ctx, pill, each)));
-            }
-            return items;
+            MenuItem looking = new MenuItem("Looking for places…");
+            looking.setDisable(true);
+            Async.load("places", places, found -> {
+                // closed and opened again: the opening that asked has another menu now
+                int at = pill.getItems().indexOf(looking);
+                if (at < 0) return;
+                pill.getItems().remove(at);
+                pill.getItems().addAll(at, found.stream()
+                        .map(each -> Pills.item(label(each), () -> choose(ctx, pill, each))).toList());
+            }, why -> looking.setText("This PC's places could not be read: " + why));
+            return List.of(Pills.item(OWN, () -> choose(ctx, pill, Place.android(""))), looking);
         });
         return pill;
     }

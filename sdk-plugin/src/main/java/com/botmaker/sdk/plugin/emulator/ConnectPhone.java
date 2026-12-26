@@ -406,7 +406,7 @@ public final class ConnectPhone {
     }
 
     /** One saved phone: a liveness dot filled in off-thread, its name, its address, and Forget. */
-    private static HBox savedRow(VBox section, SavedDevices.SavedDevice device) {
+    static HBox savedRow(VBox section, SavedDevices.SavedDevice device) {
         Circle dot = new Circle(5, OFFLINE);
         Label name = new Label(device.displayName());
         Styles.on(name, Styles.STRONG_TEXT);
@@ -419,9 +419,11 @@ public final class ConnectPhone {
 
         Button forget = new Button("Forget");
         forget.getStyleClass().add("emulator-picker-state");
+        Label problem = new Label();
+        problem.getStyleClass().add("emulator-picker-state");
         forget.setOnAction(e -> {
-            SavedDevices.remove(device.endpoint());
-            refreshSaved(section);
+            if (SavedDevices.remove(device.endpoint())) refreshSaved(section);
+            else problem.setText("Not forgotten: the list of saved phones did not change.");
         });
 
         Async.load("connect-phone-probe", () -> device.endpoint().reachable(), reachable -> {
@@ -431,7 +433,7 @@ public final class ConnectPhone {
             state.setText(reachable ? "answering" : "not answering");
         });
 
-        HBox row = new HBox(8, dot, name, address, spacer, state, forget);
+        HBox row = new HBox(8, dot, name, address, spacer, problem, state, forget);
         row.setAlignment(Pos.CENTER_LEFT);
         row.setPadding(new Insets(4, 6, 4, 6));
         row.getStyleClass().add("emulator-picker-row");
@@ -439,7 +441,7 @@ public final class ConnectPhone {
     }
 
     /** The add form: an address, an optional name, and the one button that writes the file. */
-    private static HBox addRow(VBox section) {
+    static HBox addRow(VBox section) {
         TextField address = new TextField();
         address.setPromptText("192.168.1.5:5555");
         address.setPrefColumnCount(16);
@@ -461,8 +463,8 @@ public final class ConnectPhone {
                 problem.setText("Not a host:port address.");
                 return;
             }
-            SavedDevices.add(device);
-            refreshSaved(section);
+            if (SavedDevices.add(device)) refreshSaved(section);
+            else problem.setText("Not saved: the list of saved phones could not be read or written.");
         };
         add.setOnAction(e -> submit.run());
         address.setOnAction(e -> submit.run());

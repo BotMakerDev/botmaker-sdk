@@ -49,9 +49,8 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.Executors;
-import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Collectors;
 
 /**
  * The Running tab: every running instance as a card with a small live screen, how long it has been up, ADB's answer,
@@ -73,10 +72,9 @@ final class RunningTab {
     /** The last reading of each instance, for its CPU share; read on the reader's thread too. */
     private final Map<InstanceKey, RunningModel.Live> lives = new ConcurrentHashMap<>();
     private EmulatorsModel.Snapshot snapshot = EmulatorsModel.Snapshot.EMPTY;
-    private ScheduledExecutorService reader;
+    /** The reader of this showing of the tab; null while it is hidden. */
+    private RunningReader<AdbDevice> reader;
     private volatile List<RunningModel.Card> watched = List.of();
-    /** Each running instance's connection, kept across passes; the reader's thread alone touches it. */
-    private final Map<InstanceKey, AdbDevice> connections = new HashMap<>();
     /** The scrcpy windows Show opened, by instance; touched on Show's loader thread only. */
     private final Map<InstanceKey, Process> mirrors = new ConcurrentHashMap<>();
     /** The longest side of a mirror window, in pixels: a portrait 1080×1920 screen fits a 1080p desktop. */
@@ -128,16 +126,9 @@ final class RunningTab {
     /** Starts or stops the readings: they run only while the tab is shown in a shown window. */
     void visible(boolean shown) {
         if (shown && reader == null) {
-            reader = Executors.newSingleThreadScheduledExecutor(task -> {
-                Thread thread = new Thread(task, "emulators-running");
-                thread.setDaemon(true);
-                return thread;
-            });
-            reader.scheduleWithFixedDelay(this::readAll, 0, EVERY_MS, TimeUnit.MILLISECONDS);
+            reader = new RunningReader<>(EVERY_MS, this::readAll);
         } else if (!shown && reader != null) {
-            // the connections are the reader's: it closes them, then ends
-            reader.execute(() -> closeAll(connections.keySet()));
-            reader.shutdown();
+            reader.end();
             reader = null;
         }
     }
@@ -186,44 +177,38 @@ final class RunningTab {
     // ---- the readings ----
 
     /**
-     * One pass over the running instances, on the reader's thread. Each instance keeps its connection from pass to
-     * pass; one that fails is closed and opened again next time. Nothing thrown leaves the pass, which would end the
-     * schedule.
+     * One pass over the running instances, on {@code reader}'s thread. Each instance keeps its connection from pass to
+     * pass; one that fails is closed and opened again next time.
      */
-    private void readAll() {
-        try {
-            long available = WindowsEmulatorChecks.availableMb();
-            Platform.runLater(() -> drawHeadroom(available));
-            List<RunningModel.Card> cards = watched;
-            Set<InstanceKey> gone = new HashSet<>(connections.keySet());
-            cards.forEach(card -> gone.remove(card.key()));
-            closeAll(gone);
-            closeMirrorsOfStopped(cards);
-            for (RunningModel.Card card : cards) readOne(card);
-        } catch (Throwable unexpected) {
-            // the next pass tries again
+    private void readAll(RunningReader<AdbDevice> reader) {
+        long available = WindowsEmulatorChecks.availableMb();
+        Platform.runLater(() -> drawHeadroom(available));
+        List<RunningModel.Card> cards = watched;
+        reader.keepOnly(cards.stream().map(RunningModel.Card::key).collect(Collectors.toSet()));
+        closeMirrorsOfStopped(cards);
+        for (RunningModel.Card card : cards) {
+            if (reader.ended()) return;
+            readOne(reader, card);
         }
     }
 
-    private void readOne(RunningModel.Card card) {
+    private void readOne(RunningReader<AdbDevice> reader, RunningModel.Card card) {
         InstanceKey key = card.key();
         RunningModel.Live live;
         BufferedImage thumb = null;
         try {
-            AdbDevice device = connections.get(key);
-            if (device == null || !device.isConnected()) {
-                closeAll(Set.of(key));
-                device = AdbDevice.connect(card.row().instance().adb());
-                connections.put(key, device);
-            }
+            AdbDevice device = reader.connection(key, AdbDevice::isConnected,
+                    () -> AdbDevice.connect(card.row().instance().adb()));
             live = RunningModel.read(device, lives.get(key));
             if (live.adbMs() >= 0) thumb = thumbnail(device.screencap());
-            else closeAll(Set.of(key));
+            else reader.close(key);
         } catch (RuntimeException | Error noAnswer) {
             // dadb surfaces some failures as Errors
-            closeAll(Set.of(key));
+            reader.close(key);
             live = RunningModel.Live.NO_ANSWER;
         }
+        // the tab was hidden meanwhile: what the next reader read is newer
+        if (reader.ended()) return;
         lives.put(key, live);
         RunningModel.Live read = live;
         BufferedImage shot = thumb;
@@ -231,19 +216,6 @@ final class RunningTab {
             CardView view = drawn.get(key);
             if (view != null) view.update(read, shot);
         });
-    }
-
-    /** Closes the connections of {@code keys}; on the reader's thread only. */
-    private void closeAll(Set<InstanceKey> keys) {
-        for (InstanceKey key : List.copyOf(keys)) {
-            AdbDevice device = connections.remove(key);
-            if (device == null) continue;
-            try {
-                device.close();
-            } catch (Exception | Error ignored) {
-                // already gone
-            }
-        }
     }
 
     private static BufferedImage thumbnail(BufferedImage frame) {

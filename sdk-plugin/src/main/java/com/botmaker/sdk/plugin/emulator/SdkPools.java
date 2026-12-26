@@ -41,12 +41,9 @@ import com.botmaker.shared.vm.VmInventory;
 import com.botmaker.shared.vm.VmRecord;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.Set;
 import java.util.TreeSet;
 
 /**
@@ -142,7 +139,7 @@ public final class SdkPools implements PoolHolder {
      *
      * @param places  in the order to deal: Android places by name, then this PC's places, {@code RunIn.where}'s kind
      *                first ({@link #candidates(HostConfig.State, List, Pc)})
-     * @param leftOut a sentence a person reads for each place that cannot play ("Pixel 9: com.game is not installed")
+     * @param leftOut a sentence a person reads for each place that cannot play ("Private displays: " and why)
      * @param android    whether the bot plays on Android, so more instances would be more places
      * @param keepsState whether its game keeps its progress on the device, so more kept devices would be more places
      */
@@ -168,7 +165,6 @@ public final class SdkPools implements PoolHolder {
      *                       display stays a candidate while runs fill the memory
      * @param vms            the game VMs that are set up, by name
      * @param vmRefusal      why the game cannot play in a game VM here, empty when it can
-     * @param packages       by instance name, the packages Android last said it has; an instance never read is absent
      * @param where          the runner's {@code RunIn.where}: which kind of this PC's places is dealt first
      * @param references     the reference devices built on this PC that the bot may be dealt, by AVD name: the one it
      *                       names, else every version not retired, each renderer
@@ -179,13 +175,10 @@ public final class SdkPools implements PoolHolder {
      * @param kept           the kept devices of the bot's reference, by AVD name ({@link #keptOf})
      */
     record Pc(Os os, Optional<String> displayRefusal, int displayRoom, List<String> vms, Optional<String> vmRefusal,
-              Map<String, Set<String>> packages, BotSettings.Where where, List<String> references, boolean named,
-              boolean keepsState, List<String> kept) {
+              BotSettings.Where where, List<String> references, boolean named, boolean keepsState,
+              List<String> kept) {
         Pc {
             vms = List.copyOf(vms);
-            Map<String, Set<String>> copy = new HashMap<>();
-            packages.forEach((name, read) -> copy.put(name, Set.copyOf(read)));
-            packages = Map.copyOf(copy);
             Objects.requireNonNull(where, "where");
             references = List.copyOf(references);
             kept = List.copyOf(kept);
@@ -193,20 +186,19 @@ public final class SdkPools implements PoolHolder {
 
         /** A PC of a bot that keeps no state on the device. */
         Pc(Os os, Optional<String> displayRefusal, int displayRoom, List<String> vms, Optional<String> vmRefusal,
-           Map<String, Set<String>> packages, BotSettings.Where where, List<String> references, boolean named) {
-            this(os, displayRefusal, displayRoom, vms, vmRefusal, packages, where, references, named, false, List.of());
+           BotSettings.Where where, List<String> references, boolean named) {
+            this(os, displayRefusal, displayRoom, vms, vmRefusal, where, references, named, false, List.of());
         }
 
         /** A PC with no reference device built. */
         Pc(Os os, Optional<String> displayRefusal, int displayRoom, List<String> vms, Optional<String> vmRefusal,
-           Map<String, Set<String>> packages, BotSettings.Where where) {
-            this(os, displayRefusal, displayRoom, vms, vmRefusal, packages, where, List.of(), false);
+           BotSettings.Where where) {
+            this(os, displayRefusal, displayRoom, vms, vmRefusal, where, List.of(), false);
         }
 
         /** A PC that prefers private displays, the settings' default. */
-        Pc(Os os, Optional<String> displayRefusal, int displayRoom, List<String> vms, Optional<String> vmRefusal,
-           Map<String, Set<String>> packages) {
-            this(os, displayRefusal, displayRoom, vms, vmRefusal, packages, BotSettings.Where.PRIVATE_DISPLAY);
+        Pc(Os os, Optional<String> displayRefusal, int displayRoom, List<String> vms, Optional<String> vmRefusal) {
+            this(os, displayRefusal, displayRoom, vms, vmRefusal, BotSettings.Where.PRIVATE_DISPLAY);
         }
     }
 
@@ -230,10 +222,8 @@ public final class SdkPools implements PoolHolder {
         Optional<String> vmRefusal = vmsHere ? SessionBootstrap.placeRefusal(pcGame, BotSettings.Where.VM)
                 : Optional.empty();
         Optional<ReferenceDevice> playsOn = ScreenSize.playsOn(services);
-        // Android's packages are read only while the Emulators window shows an instance, and kept nowhere: every
-        // instance counts as never read, a candidate whose launch installs the game or fails as it does today.
         boolean keeps = keepsState(services);
-        return candidates(state, targets, new Pc(os, refusal, room, vms, vmRefusal, Map.of(),
+        return candidates(state, targets, new Pc(os, refusal, room, vms, vmRefusal,
                 SettingsValue.current(services).where(), references(playsOn), playsOn.isPresent(), keeps,
                 keeps ? keptOf(KeptDevices.list(), playsOn) : List.of()));
     }
@@ -284,10 +274,10 @@ public final class SdkPools implements PoolHolder {
      * The places that can play one of {@code targets} (spec §2), pure:
      *
      * <ul>
-     *   <li>the Android place of every instance {@code state} knows, when a target is an {@code emu-app}, its package
-     *       installed as last read or never read; by name in alphabetical order, an instance named alike under two
-     *       emulators being one, as a bot names it (by its name alone, {@code CaptureSource.emulator}), and names that
-     *       differ only in case two, as an emulator tells them;</li>
+     *   <li>the Android place of every instance {@code state} knows, when a target is an {@code emu-app}: what is
+     *       installed on one is not read here, so a launch installs the game or fails; by name in alphabetical order,
+     *       an instance named alike under two emulators being one, as a bot names it (by its name alone,
+     *       {@code CaptureSource.emulator}), and names that differ only in case two, as an emulator tells them;</li>
      *   <li>private displays 1…N for a target that runs on this system and is not an {@code emu-app}, N as many as
      *       {@link Pc#displayRoom} and {@link #MOST_DISPLAYS} allow, when {@link Pc#displayRefusal} is empty;</li>
      *   <li>each VM that is set up, for that target, when {@link Pc#vmRefusal} is empty;</li>
@@ -304,10 +294,8 @@ public final class SdkPools implements PoolHolder {
      */
     static Candidates candidates(HostConfig.State state, List<String> targets, Pc pc) {
         List<LaunchSpec> specs = specs(targets);
-        List<String> packages = specs.stream()
-                .filter(spec -> spec.kind() == LaunchKind.EMULATOR_APP && spec.runsOn(pc.os()))
-                .map(SdkPools::androidPackage).filter(pkg -> !pkg.isEmpty()).distinct().toList();
-        boolean android = !packages.isEmpty() || pcGame(specs, pc.os()) == null;
+        boolean android = specs.stream().anyMatch(spec -> spec.kind() == LaunchKind.EMULATOR_APP
+                && spec.runsOn(pc.os()) && !androidPackage(spec).isEmpty()) || pcGame(specs, pc.os()) == null;
         List<Place> places = new ArrayList<>();
         List<String> leftOut = new ArrayList<>();
         if (android && pc.keepsState()) {
@@ -316,18 +304,10 @@ public final class SdkPools implements PoolHolder {
             pc.kept().stream().map(Place::android).forEach(places::add);
             if (pc.kept().isEmpty()) leftOut.add(NO_KEPT);
         } else if (android) {
-            // The bot's reference device first: its map holds there alone. A reference's package is read nowhere, so
-            // it is never left out for one.
+            // The bot's reference device first: its map holds there alone.
             if (pc.named()) pc.references().stream().map(Place::android).forEach(places::add);
-            for (String name : instances(state)) {
-                if (pc.references().contains(name)) continue;
-                Set<String> read = pc.packages().get(name);
-                if (read == null || packages.isEmpty() || packages.stream().anyMatch(read::contains)) {
-                    places.add(Place.android(name));
-                } else {
-                    leftOut.add(name + ": " + String.join(" or ", packages) + " is not installed");
-                }
-            }
+            instances(state).stream().filter(name -> !pc.references().contains(name)).map(Place::android)
+                    .forEach(places::add);
             if (!pc.named()) pc.references().stream().map(Place::android).forEach(places::add);
         }
         if (pcGame(specs, pc.os()) != null) {

@@ -45,7 +45,7 @@ Spec `../docs/superpowers/specs/2026-11-12-emulators-window-design.md`, plan `â€
   ones a bot expects, parses Android's `/proc/stat`, `/proc/uptime` and `/proc/meminfo`, weighs starts against
   `WindowsEmulatorChecks.availableMb()`, and maps a click on a drawn screen to the frame's pixels. `RunningTab` reads
   each running instance on one thread of its own every two seconds, only while the tab is shown, and updates its card
-  in place. `LiveScreenDialog` opens by itself the first time an operation needs the user; its frames, taps and
+  in place; each showing has its own `RunningReader`, whose connections no other touches. `LiveScreenDialog` opens by itself the first time an operation needs the user; its frames, taps and
   typing share one thread and one ADB connection, and typing goes through `AdbDevice.text`, which logs the length
   only. The open bot's run is the contract's `Runs` (stop only: the contract has no *open run*).
 - **Clone, Rename, Delete and the rename hand-off**: `ManageActions` puts shared's `InstanceManager` behind the
@@ -80,6 +80,8 @@ Spec `../docs/superpowers/specs/2026-11-12-emulators-window-design.md`, plan `â€
   window's Launch target segment (`LaunchTargetPanel`) keeps the entries; a password is a secret of the entry's key,
   never a value. An entry that signs in with one of the book's accounts may leave its name blank: it is saved under
   that account's name (`AccountsListModel.name`), and offers no password of its own.
+  What changes the book and a credential store together (a rename, a removal, a merge) is `AccountChanges`, beside
+  `HostBook`.
 - **The bot's size and density** (`internal.emulator.EmulatorSize`, 2026-11-27; the reference's since 2026-12-06): a
   bot naming a reference device (`Sdk.referenceDevice()`, `internal.emulator.BotReference`) has its emulator brought to
   the recipe's screen and dpi with `wm size` and `wm density`, and its look (`DeviceLook`) to the recipe's language,

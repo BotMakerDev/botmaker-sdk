@@ -45,6 +45,34 @@ final class LaunchTargetPanel {
     record Actions(Consumer<Edit> save, Runnable setPassword, Runnable forgetPassword, Runnable remove,
                    Consumer<String> link, Runnable unlink) {}
 
+    /** The panel, and what its fields hold when asked. */
+    record Form(VBox node, Supplier<Draft> draft) {}
+
+    /** What the fields hold: a blank name is typed as such, {@code signsInWith}'s name only its prompt. */
+    record Values(String name, Optional<AccountRecord.Key> signsInWith, String playsAt, String note) {
+
+        /** The account's, or a new one's for null. */
+        static Values of(AccountRecord account) {
+            return account == null ? new Values("", Optional.empty(), "", "")
+                    : new Values(account.name(), account.signsInWith(), account.playsAt(), account.note());
+        }
+    }
+
+    /** The fields as filled from the book, and as they are now: what a panel drawn again starts from. */
+    record Draft(Values read, Values typed) {
+
+        /** {@code fresh}, with every field the user changed as they left it. */
+        Values over(Values fresh) {
+            return new Values(kept(Values::name, fresh), kept(Values::signsInWith, fresh), kept(Values::playsAt, fresh),
+                    kept(Values::note, fresh));
+        }
+
+        private <T> T kept(Function<Values, T> field, Values fresh) {
+            T now = field.apply(typed);
+            return now.equals(field.apply(read)) ? field.apply(fresh) : now;
+        }
+    }
+
     /** The target's world and the other launch targets it may be linked to. */
     record World(Worlds.World world, List<String> others) {}
 
@@ -64,11 +92,14 @@ final class LaunchTargetPanel {
      *
      * @param warning what the list's ⚠ says of the row, shown above the links
      * @param world   the target's world, shown below the account
+     * @param typed   what the fields of the panel this one replaces held, when it was of the same account
      */
-    static VBox of(String target, AccountsListModel.Row row, List<AccountRecord> book, AccountPool.Pc pc,
-                   Optional<String> warning, World world, Actions actions) {
+    static Form of(String target, AccountsListModel.Row row, List<AccountRecord> book, AccountPool.Pc pc,
+                   Optional<String> warning, World world, Optional<Draft> typed, Actions actions) {
         AccountRecord account = row == null ? null : row.account();
         AccountRecord.Key was = account == null ? null : account.key();
+        Values read = Values.of(account);
+        Values shown = typed.map(draft -> draft.over(read)).orElse(read);
         VBox panel = new VBox(6);
 
         panel.getChildren().add(account == null ? Look.heading("New account", null)
@@ -81,29 +112,29 @@ final class LaunchTargetPanel {
             panel.getChildren().add(warned);
         });
 
-        TextField name = new TextField(account == null ? "" : account.name());
+        TextField name = new TextField(shown.name());
         name.setId("lt-name");
         Label refused = Styles.on(new Label(), StyleClasses.MUTED_TEXT);
         refused.setWrapText(true);
 
         ComboBox<Optional<AccountRecord.Key>> signsInWith = new ComboBox<>();
         signsInWith.setId("lt-signs-in-with");
-        Optional<AccountRecord.Key> with = account == null ? Optional.empty() : account.signsInWith();
-        signsInWith.getItems().setAll(AccountsListModel.signInChoices(book, with));
-        signsInWith.setValue(with);
+        signsInWith.getItems().setAll(AccountsListModel.signInChoices(book, read.signsInWith()));
+        // an account picked that has left the book since is no choice any more
+        signsInWith.setValue(signsInWith.getItems().contains(shown.signsInWith()) ? shown.signsInWith()
+                : read.signsInWith());
         cells(signsInWith, key -> key.map(one -> one.name() + " (" + one.kind().displayName() + ")")
                 .orElse("No account"));
         signsInWith.setMaxWidth(Double.MAX_VALUE);
 
         ComboBox<String> playsAt = new ComboBox<>();
         playsAt.setId("lt-plays-at");
-        String at = account == null ? "" : account.playsAt();
-        playsAt.getItems().setAll(AccountsListModel.placeChoices(pc, at));
-        playsAt.setValue(at);
+        playsAt.getItems().setAll(AccountsListModel.placeChoices(pc, shown.playsAt()));
+        playsAt.setValue(shown.playsAt());
         cells(playsAt, AccountsListModel::playsAtText);
         playsAt.setMaxWidth(Double.MAX_VALUE);
 
-        TextField note = new TextField(account == null ? "" : account.note());
+        TextField note = new TextField(shown.note());
         note.setId("lt-note");
         note.setPromptText("Optional");
 
@@ -112,6 +143,7 @@ final class LaunchTargetPanel {
         save.setDefaultButton(true);
         Supplier<Optional<AccountRecord.Key>> picked = () ->
                 signsInWith.getValue() == null ? Optional.empty() : signsInWith.getValue();
+        Supplier<String> at = () -> playsAt.getValue() == null ? "" : playsAt.getValue();
         Supplier<String> saidName = () -> AccountsListModel.name(name.getText(), picked.get());
         VBox passwordPart = new VBox(6);
         passwordPart.setId("lt-password-part");
@@ -133,7 +165,7 @@ final class LaunchTargetPanel {
             if (AccountsListModel.nameRefused(target, saidName.get(), was, book).isPresent()) return;
             actions.save().accept(new Edit(was, AccountRecord.ofLaunchTarget(target, saidName.get(), note.getText())
                     .withSignsInWith(picked.get())
-                    .withPlaysAt(playsAt.getValue() == null ? "" : playsAt.getValue())));
+                    .withPlaysAt(at.get())));
         });
 
         panel.getChildren().addAll(Look.cap("Name"), name, refused,
@@ -168,7 +200,8 @@ final class LaunchTargetPanel {
         }
         panel.getChildren().add(buttons);
         panel.getChildren().addAll(worldPart(target, world, actions));
-        return panel;
+        return new Form(panel, () -> new Draft(read, new Values(name.getText(), picked.get(), at.get(),
+                note.getText())));
     }
 
     /**

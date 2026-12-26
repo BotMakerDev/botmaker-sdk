@@ -60,11 +60,20 @@ class LaunchTargetPanelTest extends ApplicationTest {
 
     private final List<String> linked = new ArrayList<>();
 
+    private LaunchTargetPanel.Form form;
+
     private void show(AccountsListModel.Row row) {
+        show(row, BOOK, Optional.empty());
+    }
+
+    private void show(AccountsListModel.Row row, List<AccountRecord> book, Optional<LaunchTargetPanel.Draft> before) {
         LaunchTargetPanel.World world = new LaunchTargetPanel.World(Worlds.of(HostWorlds.none(), GAME),
                 LaunchTargetPanel.otherTargets(GAME, BOOK, List.of(GAME, "pc-app:game.exe")));
-        interact(() -> root.getChildren().setAll(LaunchTargetPanel.of(GAME, row, BOOK, PC, Optional.empty(), world,
-                new LaunchTargetPanel.Actions(saved::add, () -> {}, () -> {}, () -> {}, linked::add, () -> {}))));
+        interact(() -> {
+            form = LaunchTargetPanel.of(GAME, row, book, PC, Optional.empty(), world, before,
+                    new LaunchTargetPanel.Actions(saved::add, () -> {}, () -> {}, () -> {}, linked::add, () -> {}));
+            root.getChildren().setAll(form.node());
+        });
         WaitForAsyncUtils.waitForFxEvents();
     }
 
@@ -142,5 +151,46 @@ class LaunchTargetPanelTest extends ApplicationTest {
             name.setText("");
         });
         assertTrue(lookup("#lt-save").queryButton().isDisabled(), "blank, with nothing to sign in with");
+    }
+
+    private static AccountsListModel.Row row(AccountRecord account, List<AccountRecord> book, Set<String> kept) {
+        return AccountsListModel.rows(book, Map.of(), Set.of(), kept).stream()
+                .filter(row -> row.account().equals(account)).findFirst().orElseThrow();
+    }
+
+    @Test
+    void thePanelDrawnAgainForAPasswordKeepsWhatWasTyped() {
+        show(row(MAIN, BOOK, Set.of()));
+        interact(() -> {
+            lookup("#lt-name").<TextField>query().setText("typed");
+            lookup("#lt-signs-in-with").<ComboBox<Optional<AccountRecord.Key>>>query()
+                    .setValue(Optional.of(GOOGLE.key()));
+            lookup("#lt-plays-at").<ComboBox<String>>query().setValue("this-pc/android/MEmu_1");
+        });
+
+        // the password is kept, and the book has another note now
+        AccountRecord noted = AccountRecord.ofLaunchTarget(GAME, "main", "from the book");
+        List<AccountRecord> book = List.of(GOOGLE, noted);
+        show(row(noted, book, Set.of(AccountsListModel.secret(noted).key())), book, Optional.of(form.draft().get()));
+
+        assertEquals("Replace…", lookup("#lt-password").queryButton().getText());
+        assertEquals("typed", lookup("#lt-name").<TextField>query().getText());
+        assertEquals("from the book", lookup("#lt-note").<TextField>query().getText(), "not typed: the book's");
+        clickOn("#lt-save");
+        assertEquals(MAIN.key(), saved.getFirst().was());
+        assertEquals("typed", saved.getFirst().next().name());
+        assertEquals(Optional.of(GOOGLE.key()), saved.getFirst().next().signsInWith());
+        assertEquals("this-pc/android/MEmu_1", saved.getFirst().next().playsAt());
+    }
+
+    @Test
+    void anAccountPickedThatLeftTheBookIsNotKept() {
+        show(row(MAIN, BOOK, Set.of()));
+        interact(() -> lookup("#lt-signs-in-with").<ComboBox<Optional<AccountRecord.Key>>>query()
+                .setValue(Optional.of(GOOGLE.key())));
+        List<AccountRecord> book = List.of(MAIN);
+        show(row(MAIN, book, Set.of()), book, Optional.of(form.draft().get()));
+        assertEquals(Optional.empty(),
+                lookup("#lt-signs-in-with").<ComboBox<Optional<AccountRecord.Key>>>query().getValue());
     }
 }

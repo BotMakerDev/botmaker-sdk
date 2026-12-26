@@ -11,6 +11,7 @@ import com.botmaker.plugin.toolkit.Modals;
 import com.botmaker.plugin.toolkit.Styles;
 import com.botmaker.bot.secrets.Secret;
 import com.botmaker.sdk.plugin.emulator.AccountPool;
+import com.botmaker.sdk.plugin.emulator.host.AccountChanges;
 import com.botmaker.sdk.plugin.emulator.host.HostBook;
 import com.botmaker.sdk.plugin.emulator.host.HostConfig;
 import com.botmaker.sdk.plugin.emulator.host.HostWorlds;
@@ -127,6 +128,9 @@ public final class AccountsWindow {
     private String adding;
     /** What the launch target's panel shows, so a read that changes nothing leaves what the user types. */
     private List<Object> shownLaunch;
+    /** The launch target's panel, and the target and account it is of: drawn again for them, it keeps what was typed. */
+    private LaunchTargetPanel.Form launchForm;
+    private List<Object> launchOf;
     private AccountRecord.Kind kind;
     private List<AccountsListModel.Row> all = List.of();
     private List<AccountRecord> book = List.of();
@@ -154,11 +158,8 @@ public final class AccountsWindow {
     private final VBox top = new VBox(6);
     private final VBox notes = new VBox(6);
     private final VBox rest = new VBox(6);
-    /** The note's field and its account, kept across reads so one never undoes what is being typed. */
-    private TextField noteField;
-    private AccountRecord.Key noteKey;
-    /** The note as last written or read for {@link #noteKey}: a commit writes only what differs from it. */
-    private String[] noteWritten;
+    /** The note of the account shown, kept across reads so one never undoes what is being typed; null for none. */
+    private NoteEdit note;
     /** The notes waiting to be written, one per account, written one at a time so the last typed is the one kept. */
     private final Map<AccountRecord.Key, AccountRecord> notesPending = new LinkedHashMap<>();
     private boolean noteWriting;
@@ -559,17 +560,21 @@ public final class AccountsWindow {
         shownLaunch = state;
         shown = null;
         notes.getChildren().clear();
-        noteField = null;
-        noteKey = null;
+        note = null;
         rest.getChildren().clear();
         String target = of == null ? adding : of.account().target();
         Optional<String> warned = of == null ? Optional.empty() : Optional.ofNullable(warnings.get(of.account().key()));
         LaunchTargetPanel.World world = new LaunchTargetPanel.World(Worlds.of(worlds, target),
                 LaunchTargetPanel.otherTargets(target, book, botTargets));
-        top.getChildren().setAll(LaunchTargetPanel.of(target, of, book, pc, warned, world, new LaunchTargetPanel.Actions(
+        List<Object> subject = Arrays.asList(target, of == null ? null : of.account().key());
+        Optional<LaunchTargetPanel.Draft> typed = launchForm != null && subject.equals(launchOf)
+                ? Optional.of(launchForm.draft().get()) : Optional.empty();
+        launchOf = subject;
+        launchForm = LaunchTargetPanel.of(target, of, book, pc, warned, world, typed, new LaunchTargetPanel.Actions(
                 this::keepLaunchTarget, () -> setSecret(of), () -> forgetSecret(of), () -> remove(of),
                 other -> changeWorlds("Link " + other + " to " + target, all -> Worlds.link(all, target, other)),
-                () -> changeWorlds("Unlink " + target, all -> Worlds.unlink(all, target)))));
+                () -> changeWorlds("Unlink " + target, all -> Worlds.unlink(all, target))));
+        top.getChildren().setAll(launchForm.node());
     }
 
     /** Link or Unlink: the worlds changed by {@code edit}, as one step of this PC's undo named {@code label}. */
@@ -583,6 +588,12 @@ public final class AccountsWindow {
         });
     }
 
+    /** What a rename, a removal and a merge change, on this PC's book and stores. */
+    private AccountChanges changes() {
+        return new AccountChanges(HostConfig.accounts(services), KeptSecrets.index(services), KeptSecrets.store(),
+                EmulatorsWindow.passwords(services), EmulatorsWindow.authenticatorKeys());
+    }
+
     /**
      * Add or Save: the account as the panel has it, as one step, and its password moved with it when its name
      * changed, so {@code Account.password()} still names it.
@@ -590,23 +601,15 @@ public final class AccountsWindow {
     private void keepLaunchTarget(LaunchTargetPanel.Edit edit) {
         AccountRecord next = edit.next();
         AccountRecord.Key was = edit.was();
-        Async.load("accounts-keep", () -> {
-            io(() -> HostConfig.accounts(services).keep(was, next));
-            if (was == null || was.equals(next.key())) return true;
-            Secret from = AccountsListModel.secret(AccountRecord.ofLaunchTarget(was.target(), was.name(), ""));
-            PasswordStore store = KeptSecrets.store();
-            if (!store.available() || !store.remembered(from.key())) return true;
-            // the account is saved already: a move that fails says so, never "not saved"
-            try {
-                return KeptSecrets.move(KeptSecrets.index(services), store, from, AccountsListModel.secret(next)).kept();
-            } catch (IOException | RuntimeException moveFailed) {
-                return false;
-            }
-        }, moved -> {
+        AccountChanges changes = changes();
+        Async.load("accounts-keep", () -> io(() -> changes.keep(was, next)), moved -> {
             say(!moved ? next.name() + " is saved, but its password stayed under its old name: set it again."
                     : was == null ? next.name() + " is added to " + next.target() + "." : next.name() + " is saved.");
             adding = null;
             picked = next.key();
+            // saved: the panel is drawn again from the book, not from what was typed
+            launchForm = null;
+            shownLaunch = null;
             load();
         }, failed -> {
             say("The account was not saved: " + failed);
@@ -661,6 +664,7 @@ public final class AccountsWindow {
             return;
         }
         shownLaunch = null;
+        launchForm = null;
         if (row != null && row.equals(shown) && storeAvailable == shownStore && found == shownFound
                 && byDefault == shownDefault) {
             return;
@@ -673,8 +677,7 @@ public final class AccountsWindow {
         rest.getChildren().clear();
         if (row == null) {
             notes.getChildren().clear();
-            noteField = null;
-            noteKey = null;
+            note = null;
             top.getChildren().add(Look.muted("Pick an account to see its note, its password and the instances that"
                     + " want it."));
             return;
@@ -683,11 +686,11 @@ public final class AccountsWindow {
         top.getChildren().addAll(Look.heading(account.name(), Look.avatar(account.name(), account.key().name())),
                 Look.muted(account.kind().displayName() + " account"));
 
-        if (account.key().equals(noteKey)) {
-            noteWritten[0] = account.note();
-            if (!noteField.isFocused()) noteField.setText(account.note());
+        if (note != null && account.key().equals(note.key())) {
+            note.reread(account.note());
         } else {
-            notes.getChildren().setAll(Look.cap("Note"), note(account));
+            note = new NoteEdit(account, this::writeNote);
+            notes.getChildren().setAll(Look.cap("Note"), note.field());
         }
 
         if (account.kind() == AccountRecord.Kind.GOOGLE) {
@@ -754,31 +757,6 @@ public final class AccountsWindow {
             actions.getChildren().add(remove);
         }
         rest.getChildren().add(actions);
-    }
-
-    /**
-     * The note, edited in place: written when Enter is pressed or the focus moves to another control, if it changed;
-     * the window alone losing the focus (another window, a dialog) writes nothing.
-     */
-    private TextField note(AccountRecord account) {
-        TextField field = new TextField(account.note());
-        field.setPromptText("No note");
-        String[] written = {account.note()};
-        Runnable commit = () -> {
-            String typed = field.getText().strip();
-            if (typed.equals(written[0])) return;
-            written[0] = typed;
-            writeNote(new AccountRecord(account.kind(), account.name(), typed));
-        };
-        field.setOnAction(e -> commit.run());
-        field.focusedProperty().addListener((o, was, now) -> {
-            // still the scene's focus owner: only the window lost the focus
-            if (!now && (field.getScene() == null || field.getScene().getFocusOwner() != field)) commit.run();
-        });
-        noteField = field;
-        noteKey = account.key();
-        noteWritten = written;
-        return field;
     }
 
     /** The account's aliases as chips, each with × to take it off, then a dashed <i>+ Alias</i> chip. */
@@ -938,17 +916,29 @@ public final class AccountsWindow {
             if (listed.isEmpty()) io(() -> HostConfig.accounts(services).put(changed));
             return listed;
         }, listed -> {
-            say(!listed.isEmpty() ? "The note of " + name + " stays: an emulator's configuration lists it with the"
+            sayOfNote(!listed.isEmpty() ? "The note of " + name + " stays: an emulator's configuration lists it with the"
                     + " note \"" + listed + "\". Change it there to clear it."
                     : changed.note().isEmpty() ? "The note of " + name + " is cleared."
                     : "The note of " + name + " is saved.");
             nextNote();
-            load();
         }, failed -> {
-            say("The note was not saved: " + failed);
+            sayOfNote("The note of " + name + " was not saved: " + failed);
             nextNote();
-            load();
         });
+    }
+
+    /**
+     * What became of a note, and a new read of the book: in this window, or, for a note written as it closed, in
+     * Studio's status line and in the window opened since.
+     */
+    private void sayOfNote(String words) {
+        if (stage.isShowing()) {
+            say(words);
+            load();
+            return;
+        }
+        services.status(words);
+        if (current != null) current.load();
     }
 
     /** Forgets the password under every address of the account, so no alias keeps one the row no longer shows. */
@@ -1086,35 +1076,9 @@ public final class AccountsWindow {
                 + (signsIn.isEmpty() ? "" : " " + signsIn)
                 + (forget ? " Its remembered password is forgotten too." : "")
                 + (keyHeld ? " Its authenticator key is forgotten too." : ""), "Remove")) return;
-        PasswordStore store = EmulatorsWindow.passwords(services);
-        AuthenticatorKeys keys = EmulatorsWindow.authenticatorKeys();
-        Async.load("accounts-remove", () -> {
-            Set<AccountRecord.Key> held = HostBook.held(HostConfig.load(services).config());
-            if (account.keys().stream().anyMatch(held::contains)) {
-                return false;
-            }
-            if (forget && launch) {
-                io(() -> {
-                    KeptSecrets.forget(KeptSecrets.index(services), KeptSecrets.store(),
-                            AccountsListModel.secret(account));
-                    return true;
-                });
-            } else if (forget) {
-                account.addresses().forEach(store::forget);
-                if (account.addresses().stream().anyMatch(store::remembered)) {
-                    throw new IllegalStateException("this PC's credential store kept its password");
-                }
-            }
-            // a Google account's key forgotten first too, so a store that fails leaves no key no row offers to forget
-            if (google) {
-                keys.forget(account.name());
-                if (keys.has(account.name())) {
-                    throw new IllegalStateException("this PC's credential store kept its authenticator key");
-                }
-            }
-            io(() -> HostConfig.accounts(services).remove(account.key()));
-            return true;
-        }, removed -> {
+        AccountChanges changes = changes();
+        Async.load("accounts-remove", () -> io(() -> changes.remove(account, HostConfig.load(services).config(), forget)),
+                removed -> {
             if (removed && launch) picked = null;
             say(removed ? account.name() + " is removed."
                     : "A configuration lists " + account.name() + " now: it stays.");
@@ -1122,60 +1086,17 @@ public final class AccountsWindow {
         }, failed -> say("The account was not removed: " + failed));
     }
 
-    /** What a merge found in the store: whether each side has a password, and whether the two differ. No password. */
-    private record Passwords(boolean kept, boolean absorbed, boolean differ) {}
-
     /**
      * <i>Merge into A…</i>: the store is read off the FX thread and the two passwords compared there, in BotMaker's
      * process; the dialog says what moves and, only when both are remembered and differ, asks which to keep.
      */
     private void merge(AccountsListModel.Row row, AccountRecord into) {
         AccountRecord from = row.account();
-        PasswordStore store = EmulatorsWindow.passwords(services);
-        AuthenticatorKeys keys = EmulatorsWindow.authenticatorKeys();
-        Async.load("accounts-merge-read", () -> {
-            char[] kept = password(store, into.addresses());
-            char[] absorbed = password(store, from.addresses());
-            try {
-                return new Passwords(kept != null, absorbed != null,
-                        AccountsListModel.asksWhichPassword(kept, absorbed));
-            } finally {
-                if (kept != null) Arrays.fill(kept, '\0');
-                if (absorbed != null) Arrays.fill(absorbed, '\0');
-            }
-        }, found -> askMerge(into, from, found).ifPresent(keepAbsorbed -> Async.load("accounts-merge", () -> {
-            io(() -> HostConfig.accounts(services).merge(into.key(), from.key()));
-            String password = "";
-            // a key is kept under the account's main address: the absorbed one's moves to it, unless it holds one
-            if (from.kind() == AccountRecord.Kind.GOOGLE && !keys.move(from.name(), into.name())) {
-                password = " This PC's credential store refused to move the authenticator key of " + from.name()
-                        + ": forget it there, or set " + into.name() + "'s again.";
-            }
-            if (found.differ()) {
-                // the picked password, kept under every address that remembered one, so the account has one password
-                List<String> source = keepAbsorbed ? from.addresses() : into.addresses();
-                List<String> target = keepAbsorbed ? into.addresses() : from.addresses();
-                // the book is merged already: a password left behind is said, never reported as no merge
-                char[] chosen = password(store, source);
-                if (chosen == null) {
-                    password = " The password picked was no longer in this PC's credential store: the two addresses"
-                            + " keep their own.";
-                } else {
-                    try {
-                        for (String address : target) {
-                            if (store.remembered(address) && !store.remember(address, chosen)) {
-                                password = " This PC's credential store refused the password picked: the two"
-                                        + " addresses keep their own.";
-                            }
-                        }
-                    } finally {
-                        Arrays.fill(chosen, '\0');
-                    }
-                }
-            }
-            return password;
-        }, password -> {
-            say(from.name() + " is merged into " + into.name() + "." + password);
+        AccountChanges changes = changes();
+        Async.load("accounts-merge-read", () -> changes.compare(into, from),
+                found -> askMerge(into, from, found).ifPresent(keepAbsorbed -> Async.load("accounts-merge",
+                        () -> io(() -> changes.merge(into, from, found, keepAbsorbed)), left -> {
+            say(from.name() + " is merged into " + into.name() + "." + left);
             picked = into.key();
             load();
         }, failed -> {
@@ -1184,20 +1105,11 @@ public final class AccountsWindow {
         })), failed -> say("The passwords were not read: " + failed));
     }
 
-    /** The first password the store keeps under one of {@code addresses}, a fresh array the caller clears; or null. */
-    private static char[] password(PasswordStore store, List<String> addresses) {
-        for (String address : addresses) {
-            Optional<char[]> one = store.read(address);
-            if (one.isPresent()) return one.get();
-        }
-        return null;
-    }
-
     /**
      * The merge's dialog: what moves, and the password question when {@code found} differ. Empty when the user
      * cancelled, else whether the absorbed account's password is the one kept.
      */
-    private Optional<Boolean> askMerge(AccountRecord into, AccountRecord from, Passwords found) {
+    private Optional<Boolean> askMerge(AccountRecord into, AccountRecord from, AccountChanges.Passwords found) {
         Label moves = Look.line(from.name() + " becomes an alias of " + into.name()
                 + (from.aliases().isEmpty() ? "" : ", with its own aliases")
                 + (from.note().isEmpty() ? "" : "; its note is added to " + into.name() + "'s")
@@ -1491,7 +1403,7 @@ public final class AccountsWindow {
         try {
             return work.get();
         } catch (IOException e) {
-            throw new UncheckedIOException(e);
+            throw new UncheckedIOException(e.getMessage(), e);
         }
     }
 }

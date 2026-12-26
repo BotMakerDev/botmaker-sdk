@@ -19,6 +19,16 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **Add secret… asks before it replaces one this PC keeps.** The same name replaced the old value without a word. When
+  the list of secrets cannot be read, the menu says so, and nothing is written over it.
+- **The Accounts window keeps what you type.** A note is written when the window closes, and a password set, replaced or
+  forgotten leaves the name, the links and the note you were typing for a launch target's account.
+- **A setting BotMaker cannot read is shown as written.** The backend and renderer pills and the row of button states
+  showed the first or the usual choice instead.
+- **The place menu opens at once** and lists this PC's places when they are read, or says why they were not.
+- **The Running tab hidden and shown again during a slow reading goes on reading.** The two readings shared their
+  connections, and one could close the other's.
+- **Connect a phone says when an address could not be saved or forgotten.** The press did nothing and said nothing.
 - **Keep exploring, restarted on a rebuilt SDK, has what was left of its time and presses when it held the fault.** It
   started again with all of them at each restart. One you start with a budget of its own has all its time and presses.
 - **A goal's mark is read in whole words, and has three characters or more.** `set` was seen in "Settings", and the run

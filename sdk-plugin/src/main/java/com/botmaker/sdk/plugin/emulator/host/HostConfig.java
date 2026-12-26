@@ -97,9 +97,21 @@ public final class HostConfig {
         return new HostBook(services, stateDir(), GoogleAccount::signedIn);
     }
 
-    /** The secrets this PC keeps ({@link SdkHostValues#SECRETS}): names and kinds, no value; none when unread. */
-    public static HostSecrets secrets(StudioServices services) {
-        return read(services, SdkHostValues.SECRETS, HostSecrets.class, HostSecrets.none());
+    /**
+     * The secrets this PC keeps ({@link SdkHostValues#SECRETS}): names and kinds, no value; none when none was written
+     * yet. Throws when the list is there and does not read, so nothing is written over it.
+     */
+    public static HostSecrets secrets(StudioServices services) throws IOException {
+        if (services == null) return HostSecrets.none();
+        Optional<ValueContext> list;
+        try {
+            list = services.hostValues().open(SdkHostValues.SECRETS);
+        } catch (RuntimeException failed) {
+            throw new IOException("This PC's list of secrets could not be opened: " + failed.getMessage(), failed);
+        }
+        if (list.isEmpty()) return HostSecrets.none();
+        return list.get().value(HostSecrets.class)
+                .orElseThrow(() -> new IOException("This PC's list of secrets could not be read."));
     }
 
     /**
@@ -109,7 +121,12 @@ public final class HostConfig {
     public static void changeSecrets(StudioServices services, String label, UnaryOperator<HostSecrets> edit)
             throws IOException {
         Optional<String> refused = step(services, label, () -> {
-            HostSecrets before = secrets(services);
+            HostSecrets before;
+            try {
+                before = secrets(services);
+            } catch (IOException unread) {
+                return Optional.of(unread.getMessage());
+            }
             return write(services, SdkHostValues.SECRETS, HostSecrets.class, before, edit.apply(before));
         });
         if (refused.isPresent()) throw new IOException(refused.get());

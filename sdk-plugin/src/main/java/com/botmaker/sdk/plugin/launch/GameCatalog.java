@@ -143,20 +143,19 @@ public final class GameCatalog {
         }
     }
 
-    /** What a section holds, which decides where it goes and what the dialog adds to it. */
+    /** What a section holds, which decides where it goes. */
     public enum Kind {
         /** One launcher's library; titled after the launcher. */
         LAUNCHER(""),
         /** One emulator instance's apps, as last seen on it; titled after the instance. */
         EMULATOR(""),
         /**
-         * The Android apps Waydroid put in the menu; the dialog adds its emulator picker here. Off Linux there is
-         * no Waydroid, and the section is only the picker's way to another emulator or a phone.
+         * The Android apps Waydroid put in the menu. Off Linux there is no Waydroid, and the section is empty.
          */
         ANDROID(Os.current() == Os.LINUX ? "Android apps (Waydroid)" : "Other emulator or phone"),
         /** The menu's games that no launcher lists. */
         MENU_GAMES("Games in the app menu"),
-        /** Every other app in the menu; folded, so not in the dialog's All. */
+        /** Every other app in the menu; folded, so not under the Games tab's All chip. */
         OTHER_APPS("Other apps");
 
         private final String title;
@@ -175,7 +174,7 @@ public final class GameCatalog {
     public record Item(String spec, String name, Path artwork) {}
 
     /**
-     * One section; a {@code folded} one has its own radio in the dialog but is left out of All. A {@code stopped}
+     * One section; a {@code folded} one's apps have a chip of their own and are left out of All. A {@code stopped}
      * one is an emulator instance that isn't running: picking one of its apps starts it first. A {@code note} is
      * shown in place of tiles: a phone whose apps can't be read yet, and why; {@code null} for every other.
      */
@@ -296,7 +295,7 @@ public final class GameCatalog {
 
     /**
      * Every section with something in it, in display order — the launchers, the emulator instances, the app
-     * menu — and the Android section always: its emulator picker reaches emulators and phones no library lists.
+     * menu — and the Android section always, even with nothing in it.
      * Blocking; never throws.
      */
     public static List<Section> scan() {
@@ -428,22 +427,6 @@ public final class GameCatalog {
         } catch (IOException | RuntimeException unreadable) {
             return Optional.empty();
         }
-    }
-
-    /**
-     * The targets among {@code shown} whose tile a new scan drops or changes (gone, or another name or picture):
-     * the dialog keeps every other tile as it is, so a rescan that found nothing new moves nothing. Pure.
-     */
-    static Set<String> outdated(Map<String, Item> shown, List<Section> scanned) {
-        Map<String, Item> now = new HashMap<>();
-        for (Section section : scanned) {
-            for (Item item : section.items()) now.putIfAbsent(item.spec(), item);
-        }
-        Set<String> out = new HashSet<>();
-        shown.forEach((spec, item) -> {
-            if (!item.equals(now.get(spec))) out.add(spec);
-        });
-        return out;
     }
 
     /**
@@ -579,18 +562,13 @@ public final class GameCatalog {
         return List.copyOf(sections);
     }
 
-    /** The instances discovery found in the last few seconds — a picker or a refresh may have just asked. */
+    /** The instances discovery found in the last few seconds: a refresh may have just asked. */
     private static List<EmulatorInstance> emulators() {
         try {
             return Platforms.recent(Duration.ofSeconds(10));
         } catch (RuntimeException e) {
             return List.of();
         }
-    }
-
-    /** Whether no section lists anything — the dialog then says so, above the emulator picker. */
-    public static boolean nothingListed(List<Section> sections) {
-        return sections.stream().allMatch(s -> s.items().isEmpty());
     }
 
     /**

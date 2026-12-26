@@ -165,14 +165,6 @@ final class AccountsListModel {
                 .filter(other -> other.aliases().contains(account.key().name())).findFirst();
     }
 
-    /**
-     * Whether a merge asks which password to keep: both accounts have one remembered and they differ. Compared here,
-     * in BotMaker's process; the dialog says only that they differ.
-     */
-    static boolean asksWhichPassword(char[] kept, char[] absorbed) {
-        return kept != null && absorbed != null && !Arrays.equals(kept, absorbed);
-    }
-
     /** Why {@code typed} cannot be one more alias of {@code account}, or empty when it can. */
     static Optional<String> aliasRefused(AccountRecord account, String typed) {
         String address = typed == null ? "" : typed.strip();

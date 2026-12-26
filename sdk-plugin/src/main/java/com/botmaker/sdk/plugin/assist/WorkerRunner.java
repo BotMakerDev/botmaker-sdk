@@ -30,8 +30,8 @@ import java.util.function.Consumer;
  * Starts one worker of the explore crew for one stop (spec 2026-11-24-explore-agents-design § Workers): one process per
  * lease, killed when the lease runs out. What it found is the journal records it wrote through the explore tools; its
  * output is its session streamed line by line into its log, which the Explore page reads live ({@link WorkerLog}). The
- * process gets none of the environment's credentials, so the client runs on the user's
- * own sign-in or not at all; its standard input is closed, its folder the run's.
+ * process gets the environment without the variables that would bill apart ({@link #SCRUBBED}), so the client runs on
+ * the user's own sign-in; its standard input is closed, its folder the run's.
  */
 public final class WorkerRunner {
 

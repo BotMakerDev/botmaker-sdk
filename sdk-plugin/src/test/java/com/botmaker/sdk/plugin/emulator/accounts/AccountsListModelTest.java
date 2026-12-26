@@ -293,11 +293,6 @@ class AccountsListModelTest {
         assertEquals(Optional.of(main), AccountsListModel.mergeInto(FARM, List.of(main, FARM, FB)));
         assertTrue(AccountsListModel.mergeInto(main, List.of(main, FARM)).isEmpty());
         assertTrue(AccountsListModel.mergeInto(FARM, List.of(MAIN, FARM)).isEmpty());
-
-        assertTrue(AccountsListModel.asksWhichPassword("one".toCharArray(), "two".toCharArray()));
-        assertFalse(AccountsListModel.asksWhichPassword("same".toCharArray(), "same".toCharArray()));
-        assertFalse(AccountsListModel.asksWhichPassword("one".toCharArray(), null), "only one remembered");
-        assertFalse(AccountsListModel.asksWhichPassword(null, null));
     }
 
     @Test

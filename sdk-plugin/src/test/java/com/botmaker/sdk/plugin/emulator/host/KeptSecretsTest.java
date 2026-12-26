@@ -247,4 +247,40 @@ class KeptSecretsTest {
         assertEquals(SecretKind.AUTHENTICATOR, SecretKind.fromId("authenticator"));
         assertEquals(SecretKind.UNKNOWN, SecretKind.fromId("nope"));
     }
+
+    @Test
+    void aNameKeptAlreadyIsReplacedOnlyWhenTold() throws Exception {
+        KeptSecrets.add(index, store, new Form("farm password", SecretKind.PASSWORD, "first".toCharArray()));
+        assertTrue(KeptSecrets.listed(index, " Farm Password "));
+        assertFalse(KeptSecrets.listed(index, "other"));
+
+        char[] typed = "second".toCharArray();
+        assertEquals(Result.LISTED, KeptSecrets.add(index, store,
+                new Form("Farm Password", SecretKind.PASSWORD, typed), false));
+        assertArrayEquals("first".toCharArray(), store.read("farm password").orElseThrow());
+        assertArrayEquals(new char[typed.length], typed, "the value typed is cleared");
+
+        assertEquals(Result.UPDATED, KeptSecrets.add(index, store,
+                new Form("Farm Password", SecretKind.PASSWORD, "third".toCharArray()), true));
+        assertEquals(Result.ADDED, KeptSecrets.add(index, store,
+                new Form("other", SecretKind.PASSWORD, "one".toCharArray()), false));
+    }
+
+    @Test
+    void aListThatDoesNotReadIsSaidAndNeverWrittenOver() {
+        MemoryHost host = new MemoryHost();
+        host.values.put(SdkHostValues.SECRETS.id(), "not a list");
+        KeptSecrets.Index unread = KeptSecrets.index(host.services());
+
+        assertThrows(IOException.class, () -> KeptSecrets.list(unread, store));
+        assertThrows(IOException.class, () -> KeptSecrets.add(unread, store,
+                new Form("farm password", SecretKind.PASSWORD, "first".toCharArray())));
+        assertThrows(IOException.class, () -> unread.change("Add", was -> was));
+        assertEquals("not a list", host.values.get(SdkHostValues.SECRETS.id()));
+        assertTrue(store.kept.isEmpty());
+
+        store.remember(Secret.of("farm password").key(), "first".toCharArray());
+        assertThrows(IOException.class, () -> KeptSecrets.forget(unread, store, Secret.of("farm password")));
+        assertEquals(1, store.kept.size(), "said not forgotten: still kept");
+    }
 }

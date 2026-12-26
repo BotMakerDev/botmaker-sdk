@@ -5,6 +5,7 @@ package com.botmaker.sdk.plugin.editors;
 
 import com.botmaker.plugin.api.slot.ValueContext;
 import com.botmaker.plugin.toolkit.Pills;
+import com.botmaker.plugin.toolkit.Slots;
 import com.botmaker.sdk.api.bot.BotSettings;
 import com.botmaker.sdk.api.bot.GameUpdates;
 import com.botmaker.sdk.api.bot.GameVersion;
@@ -45,7 +46,8 @@ public final class BackendEditors {
 
     /** A game version the map was made on, said as it is: BotMaker writes it, the author does not (2026-12-06). */
     public static Node gameVersion(ValueContext ctx) {
-        return new Label(ctx.value(GameVersion.class).map(GameVersion::toString).orElse("no version"));
+        return new Label(ctx.value(GameVersion.class).map(GameVersion::toString)
+                .orElseGet(() -> Slots.sourceOr(ctx, "no version")));
     }
 
     /** The renderer pill, and below it, while {@code FAST} is held, what that costs ({@link Renderer#FAST_WARNING}). */
@@ -57,7 +59,8 @@ public final class BackendEditors {
             warning.setVisible(held == Renderer.FAST);
             warning.setManaged(held == Renderer.FAST);
         };
-        shown.accept(ctx.value(Renderer.class).orElse(SdkValues.RENDERER.initial()));
+        shown.accept(ctx.value(Renderer.class).orElseGet(() ->
+                Slots.isEmpty(ctx) ? SdkValues.RENDERER.initial() : null));
         Node pill = pick(ctx, Renderer.class, Renderer::displayName, shown);
         return new VBox(4, pill, warning);
     }
@@ -70,7 +73,10 @@ public final class BackendEditors {
         return pick(ctx, BotSettings.InputBackend.class, BotSettings.InputBackend::displayName);
     }
 
-    /** A pill naming the held constant, its menu every constant of {@code type}; a pick writes it. */
+    /**
+     * A pill naming the held constant, or the value as written when it is none, its menu every constant of
+     * {@code type}; a pick writes it.
+     */
     private static <E extends Enum<E>> Node pick(ValueContext ctx, Class<E> type, Function<E, String> said) {
         return pick(ctx, type, said, written -> {});
     }
@@ -78,8 +84,8 @@ public final class BackendEditors {
     /** {@link #pick(ValueContext, Class, Function)}, telling {@code picked} each constant written. */
     private static <E extends Enum<E>> Node pick(ValueContext ctx, Class<E> type, Function<E, String> said,
                                                  Consumer<E> picked) {
-        E held = ctx.value(type).orElse(type.getEnumConstants()[0]);
-        MenuButton pill = Pills.bare(said.apply(held));
+        MenuButton pill = Pills.bare(ctx.value(type).map(said)
+                .orElseGet(() -> Slots.sourceOr(ctx, "Choose…")));
         Pills.onOpen(pill, () -> {
             List<MenuItem> items = new ArrayList<>();
             for (E constant : type.getEnumConstants()) {
