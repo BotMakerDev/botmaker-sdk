@@ -146,9 +146,13 @@ public final class ScreenGraph {
     /** Why {@link #TEST_ACCOUNT_ONLY} frees no button that takes the item it stands by, on a test account either. */
     private static final String TAKES = "its words confirm, accept or take something";
 
-    /** The words of a button that takes an item instead of opening or showing it: whole words, any case. */
+    /**
+     * The words of a button that takes an item instead of opening or showing it: whole words, any case, a picture's
+     * {@code btn} or {@code button} run into them or not.
+     */
     private static final Pattern TAKING = Pattern.compile(
-            "(?i)\\b(confirm|ok|okay|yes|get|accept|agree|buy|purchase|complete)\\b");
+            "(?i)\\b(btn|button)?(confirm|ok|okay|yes|get|accept|agree|buy|purchase|complete|take|claim|collect|receive|"
+                    + "redeem|tick|checkmark)(btn|button)?\\b");
 
     private ScreenGraph(Map<String, MapScreen> screens, Map<String, MapGroup> groups, Map<Screen, String> instances,
                         Button close, boolean testAccount) {
@@ -201,15 +205,18 @@ public final class ScreenGraph {
         Stream<String> element = Input.buttonOf(input) instanceof Button button && button.element() instanceof Element e
                 ? Stream.of(e.label(), e.text(), e.holding()).filter(Objects::nonNull).map(Words::text)
                 : Stream.empty();
-        Stream<String> fields = screens.values().stream().flatMap(screen -> screen.allInputs().entrySet().stream())
-                .filter(held -> held.getValue().equals(input)).map(held -> held.getKey().field());
+        // A walk's input may be the field's as its strip or tree changes it (MapScreen.effective), not the one held.
+        Stream<String> fields = screens.values().stream().flatMap(screen -> screen.allInputs().entrySet().stream()
+                .filter(held -> held.getValue().equals(input) || screen.effective(held.getValue()).equals(input))
+                .map(held -> held.getKey().field()));
         return Stream.of(Stream.of(input.label()), element, fields).flatMap(names -> names)
                 .anyMatch(name -> TAKING.matcher(spaced(name)).find());
     }
 
-    /** {@code confirmBtn_2} as {@code confirm Btn}: a field's or a picture's words, spaced. */
+    /** {@code confirmBtn_2} as {@code confirm Btn}, {@code OKButton} as {@code OK Button}: a name's words, spaced. */
     private static String spaced(String name) {
-        return name.replaceAll("(\\p{Ll})(\\p{Lu})", "$1 $2").replaceAll("\\P{L}+", " ");
+        return name.replaceAll("(\\p{Ll})(\\p{Lu})", "$1 $2").replaceAll("(\\p{Lu})(\\p{Lu}\\p{Ll})", "$1 $2")
+                .replaceAll("\\P{L}+", " ");
     }
 
     /** The map's groups, constant name to group, in the order the bot declares them; empty for a map with none. */

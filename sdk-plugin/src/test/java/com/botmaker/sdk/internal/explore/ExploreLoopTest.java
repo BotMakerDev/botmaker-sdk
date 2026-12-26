@@ -3293,14 +3293,16 @@ class ExploreLoopTest {
     void aButtonThatConfirmsIsNotPressedOnATestAccountThoughItHasTheItemsMark() {
         Map<String, MapScreen> screens = new LinkedHashMap<>();
         screens.put("A", screen(Setup.named("A").start(), click("short_sword").never(ScreenGraph.TEST_ACCOUNT_ONLY),
-                click("confirm").never(ScreenGraph.TEST_ACCOUNT_ONLY), click("gift").free()));
+                click("confirm").never(ScreenGraph.TEST_ACCOUNT_ONLY),
+                click("claimAll").never(ScreenGraph.TEST_ACCOUNT_ONLY), click("claim").free()));
         ScreenGraph onTest = ScreenGraph.of(screens).onTestAccount();
 
         Game game = new Game();
         loop(onTest, game, same(onTest), Duration.ofMinutes(12)).run();
 
         assertTrue(game.pressed.contains("A.short_sword"), game.pressed.toString());
-        assertTrue(game.pressed.contains("A.gift"), game.pressed.toString());
+        assertTrue(game.pressed.contains("A.claim"), "the map says it is free: " + game.pressed);
+        assertFalse(game.pressed.contains("A.claimAll"), game.pressed.toString());
         assertFalse(game.pressed.contains("A.confirm"), game.pressed.toString());
     }
 

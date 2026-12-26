@@ -109,8 +109,8 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
   its argument `testAccount`; it is off unless given, and such buttons are then left to you, as before. One that shows a
   price, or says it buys, spends or pays, is still never pressed.
   The bot's map keeps such a button as never pressed, with a reason that says so, and no run on another account presses
-  it. A button that confirms, accepts or takes something (Confirm, OK, Get) is left alone on a test account too, whatever
-  the Reader said of it, unless the screen says it is free: a run took an item by its window's Confirm.
+  it. A button that confirms, accepts or takes something (Confirm, OK, Get, Claim) is left alone on a test account too,
+  whatever the Reader said of it, unless the screen says it is free: a run took an item by its window's Confirm.
 - **Keep exploring maps a window as an overlay.** The Reader marks one that leaves the screen behind it in view, whatever
   opened it, and gives one that opened by itself no way in. A website's dialog or menu opened by a press is an overlay
   too, where it was a page. A page with one of its tabs selected is a page, where it was a popup when no press led to it.

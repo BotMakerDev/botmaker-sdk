@@ -7,7 +7,10 @@ import com.botmaker.sdk.api.screens.Area;
 import com.botmaker.sdk.api.screens.Button;
 import com.botmaker.sdk.api.screens.Caption;
 import com.botmaker.sdk.api.screens.Element;
+import com.botmaker.sdk.api.screens.Input;
+import com.botmaker.sdk.api.screens.Scroll;
 import com.botmaker.sdk.api.screens.Setup;
+import com.botmaker.sdk.api.screens.Strip;
 import com.botmaker.sdk.api.screens.Verdict;
 import com.botmaker.sdk.api.screens.Way;
 import com.botmaker.sdk.api.text.Words;
@@ -30,6 +33,7 @@ import static com.botmaker.sdk.internal.screens.ScreenGraph.Presence.LOCKED;
 import static com.botmaker.sdk.internal.screens.ScreenGraph.Presence.SOMETIMES;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** The map's graph algorithms on JGraphT: what {@link ScreenGraph} answers through {@link MapGraph}. */
@@ -277,10 +281,13 @@ class MapGraphTest {
         ScreenGraph graph = ScreenGraph.of(Map.of("SWORD", screen("Sword").withInput("confirmIt", opaque)))
                 .onTestAccount();
 
-        for (String item : List.of("short_sword", "book", "target_dummy", "eyes_of_ice", "broken_shield")) {
+        for (String item : List.of("short_sword", "book", "target_dummy", "eyes_of_ice", "broken_shield", "taken",
+                "ticket", "payload")) {
             assertEquals(Verdict.FREE, graph.verdict(marked(click(item))), item);
         }
-        for (String taking : List.of("confirm", "btn_ok", "yesButton", "get-it", "Accept", "buyNow", "complete")) {
+        for (String taking : List.of("confirm", "btn_ok", "yesButton", "get-it", "Accept", "buyNow", "complete",
+                "OKButton", "confirmbtn", "btnConfirm", "buttonok", "claim", "claimAll", "take_it", "collect", "redeem",
+                "tick")) {
             assertInstanceOf(Verdict.Never.class, graph.verdict(marked(click(taking))), taking);
         }
         assertInstanceOf(Verdict.Never.class, graph.verdict(opaque), "its field says it");
@@ -288,7 +295,28 @@ class MapGraphTest {
                 graph.verdict(marked(Button.of(Element.byLabel(Words.of("CONFIRM"))))), "its element says it");
         assertInstanceOf(Verdict.Never.class,
                 graph.verdict(marked(Button.of(Caption.of(Words.of("Ok"), Area.ofFrame(0, 0, 1, 1))))), "it is words");
-        assertEquals(Verdict.FREE, graph.verdict(click("confirm").free()), "free is the map's own word");
+        for (String free : List.of("confirm", "claim")) {
+            assertEquals(Verdict.FREE, graph.verdict(click(free).free()), "free is the map's own word");
+        }
+    }
+
+    /** A strip's member reaches the run with what its strip says put on it: the field holding it still says it. */
+    @Test
+    void aTestAccountReadsTheFieldOfAStripsMember() {
+        Strip row = Strip.of(Scroll.wheel(-1), List.of(picture("btn_3"), picture("btn_4")));
+        MapScreen comesAndGoes = screen("Sword").withInput("confirmIt", marked(click("btn_3")))
+                .withInput("shield", marked(click("btn_4"))).withInput("row", row.occasional());
+        MapScreen markedWhole = screen("Bow").withInput("confirmIt", click("btn_3")).withInput("shield", click("btn_4"))
+                .withInput("row", row.never(ScreenGraph.TEST_ACCOUNT_ONLY));
+
+        for (MapScreen screen : List.of(comesAndGoes, markedWhole)) {
+            ScreenGraph graph = ScreenGraph.of(Map.of("ITEM", screen)).onTestAccount();
+            Input confirm = screen.effective("confirmIt").orElseThrow();
+
+            assertNotEquals(screen.input("confirmIt").orElseThrow(), confirm, "its strip changed it");
+            assertInstanceOf(Verdict.Never.class, graph.verdict(confirm));
+            assertEquals(Verdict.FREE, graph.verdict(screen.effective("shield").orElseThrow()));
+        }
     }
 
     private static Button marked(Button button) {
