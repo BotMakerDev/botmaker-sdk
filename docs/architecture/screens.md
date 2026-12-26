@@ -695,6 +695,9 @@ only channel.
   spot is first looked for (`Play.shows`); absent, it is looked for again on the next visit, then given up. When no tree
   tells the screen, the markers the frame shows judge the press: another screen of the map is a way, the same one a note
   whatever moved behind it, and none an `UNKNOWN_SCREEN` stop holding the frame before the press too (`Stop.beforePath`).
+  The same screen whose markers all show clearly darker than before the press, for five looks a second apart
+  (`Play.markerLight`, `ExploreLoop.darkened`), is an `UNKNOWN_SCREEN` stop too: a popup the map lacks opened over it.
+  One that darkens nothing is missed.
   A press during which a popup was closed gets no note: the popup may be what it opened.
   A run ending `UNREACHABLE` writes a finding naming each input left and why.
 - **Coordinator** (`plugin/assist/Coordinator`, stepped by `CoordinatorHost` in the core's run companion): a pure step
