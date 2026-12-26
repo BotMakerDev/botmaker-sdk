@@ -11,6 +11,8 @@ import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 
 import java.nio.file.Path;
+import java.util.Map;
+import java.util.TreeMap;
 
 /**
  * A picture's file in a JavaFX view, frame 1 of a moving one ({@link FrameStrip}): a thumbnail, a preview, a card's
@@ -30,6 +32,24 @@ public final class FrameViews {
         } catch (RuntimeException unread) {
             return 1;
         }
+    }
+
+    /**
+     * How many frames each moving picture holds, by its name whatever its case, a still one left out: every constant
+     * read once, for a view of them all. Empty when unknown, throwing nothing as {@link #frames(StudioServices, String)}
+     * does. On the FX thread.
+     */
+    static Map<String, Integer> frames(StudioServices services) {
+        Map<String, Integer> frames = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+        try {
+            if (services == null || services.pluginValues() == null) return frames;
+            TemplateUses.cuts(services.pluginValues()).forEach((name, cut) -> {
+                if (cut.frames() > 1) frames.put(name, cut.frames());
+            });
+        } catch (RuntimeException unread) {
+            // every picture is shown still
+        }
+        return frames;
     }
 
     /**

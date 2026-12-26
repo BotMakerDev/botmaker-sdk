@@ -49,6 +49,7 @@ import com.botmaker.sdk.api.screens.Condition;
 import com.botmaker.sdk.plugin.pictures.TagCatalog;
 import com.botmaker.sdk.plugin.pictures.TemplateLibrary;
 import com.botmaker.sdk.plugin.pictures.TemplateManifest;
+import com.botmaker.sdk.plugin.pictures.TemplateNaming;
 import com.botmaker.sdk.plugin.pictures.TemplateUses;
 import com.botmaker.sdk.plugin.assist.MapTools.Mark;
 import com.botmaker.sdk.plugin.assist.BoardCuts.Watch;
@@ -395,6 +396,9 @@ final class PictureTools {
             boolean boxed = box.x() != null || box.y() != null || box.width() != null || box.height() != null;
             Optional<String> shapeless = shapeProblem(box.name(), box.shape(), box.points(), boxed);
             if (shapeless.isPresent()) return AgentReply.refused(shapeless.get() + " Nothing was saved.");
+            String unnameable = boxed || box.points() != null
+                    ? TemplateNaming.constantProblem(TemplateLibrary.sanitizeName(box.name())) : null;
+            if (unnameable != null) return AgentReply.refused(unnameable + " Nothing was saved.");
             if (!boxed && box.points() == null && Boolean.TRUE.equals(box.moving())) {
                 return AgentReply.refused(box.name() + ": moving is a new cut's, with its box; edit_pictures' "
                         + "add_frame adds a pose to a picture the bot has. Nothing was saved.");

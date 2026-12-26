@@ -21,8 +21,9 @@ import java.util.Optional;
 
 /**
  * 🖼 Manage Pictures' rename, delete and replace, for a caller with no window: the assistant's picture tools.
- * Each takes the same steps in the same order as the window — the bot's Java first, so a change the host
- * refuses leaves the file where it was — and answers the sentence to show. On the FX thread, since the Java is
+ * A rename and a delete take the same steps in the same order as the window — the bot's Java first, so a change the
+ * host refuses leaves the file where it was. A replace, the window's too, writes the file first: the constant keeps its
+ * name, and only says where the new image was cut. Each answers the sentence to show. On the FX thread, since the Java is
  * written there.
  */
 public final class PictureEdits {

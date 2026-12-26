@@ -77,9 +77,17 @@ public final class OverlayStage {
             if (enabled.getAsBoolean()) promote.run();
         }));
         keepOnTop.setCycleCount(Animation.INDEFINITE);
-        keepOnTop.play();
-        // Stop when the overlay is no longer showing (an additive listener — won't clobber a caller's onHidden).
-        stage.showingProperty().addListener((o, was, showing) -> { if (!showing) keepOnTop.stop(); });
+        if (stage.isShowing()) keepOnTop.play();
+        // Only while it is showing, each time it is shown (an additive listener — won't clobber a caller's onHidden).
+        stage.showingProperty().addListener((o, was, showing) -> {
+            if (!showing) {
+                keepOnTop.stop();
+                return;
+            }
+            // Deferred as the first: the native window is there once it has been shown.
+            Platform.runLater(() -> { if (enabled.getAsBoolean()) promote.run(); });
+            keepOnTop.play();
+        });
     }
 
     /** The translucent pill every overlay panel and mini-toolbar is drawn on. */

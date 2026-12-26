@@ -136,6 +136,8 @@ public final class TemplateGallery extends HBox {
     private TemplateManifest manifest = TemplateManifest.empty();
     private TagCatalog catalog = TagCatalog.empty();
     private Map<Path, TemplateGalleryModel.Facts> facts = Map.of();
+    /** How many frames each moving picture holds, by name ({@link FrameViews#frames(StudioServices)}). */
+    private Map<String, Integer> frames = Map.of();
     /** Asked of the bot's Java and decoded from every picture, so made only when shown, and dropped on reload. */
     private Set<Path> unused;
     private List<List<String>> twins;
@@ -227,7 +229,8 @@ public final class TemplateGallery extends HBox {
         HBox.setHgrow(right, Priority.ALWAYS);
         getChildren().addAll(rail, right);
         reload();
-        // A picture the assistant cuts or tags while the window is open shows at once; watched only while shown.
+        // A picture the assistant cuts while the window is open shows at once; watched only while shown. A tag it sets
+        // is the bot's Java, not the folder's: it shows at the next reload.
         shown = sceneProperty().flatMap(Scene::windowProperty).flatMap(Window::showingProperty).orElse(false);
         shown.addListener((o, was, is) -> watch(is));
     }
@@ -285,6 +288,7 @@ public final class TemplateGallery extends HBox {
         read.putAll(screens);
         byTag = read;
         facts = factsOf(byTag.getOrDefault(TemplateManifest.ALL, List.of()));
+        frames = FrameViews.frames(services);
         unused = null;
         twins = null;
         List<TemplateGalleryModel.Row> rows = TemplateGalleryModel.rows(byTag, catalog, List.copyOf(screens.keySet()));
@@ -371,7 +375,7 @@ public final class TemplateGallery extends HBox {
                     // A moving picture is its first frame here: two strips of one sprite are twins.
                     BufferedImage strip = ImageIO.read(file.toFile());
                     pictures.put(name, strip == null ? null
-                            : FrameStrip.first(strip, TemplateUses.frames(services.pluginValues(), name)));
+                            : FrameStrip.first(strip, frames.getOrDefault(name, 1)));
                 } catch (IOException | IllegalArgumentException ignored) {
                     // a picture that won't decode, or a strip its count does not split, has no twin
                 }
@@ -584,7 +588,7 @@ public final class TemplateGallery extends HBox {
      * are shown, the names of its twins.
      */
     private Node tile(Path file, List<String> tags, List<String> twinNames) {
-        VBox box = plainTile(file, 96, FrameViews.frames(services, TemplateLibrary.baseName(file)));
+        VBox box = plainTile(file, 96, frames.getOrDefault(TemplateLibrary.baseName(file), 1));
         if (!twinNames.isEmpty()) {
             Label like = new Label("like " + String.join(", ", twinNames));
             like.getStyleClass().add("template-gallery-empty");

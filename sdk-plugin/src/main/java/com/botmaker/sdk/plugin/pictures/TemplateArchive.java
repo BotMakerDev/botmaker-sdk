@@ -3,8 +3,12 @@
 
 package com.botmaker.sdk.plugin.pictures;
 
+import com.botmaker.sdk.internal.vision.TemplateNames;
+
 import javax.imageio.ImageIO;
-import java.awt.image.BufferedImage;
+import javax.imageio.ImageReader;
+import javax.imageio.stream.ImageInputStream;
+import java.io.BufferedInputStream;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -13,9 +17,13 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.Properties;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
@@ -55,17 +63,27 @@ public final class TemplateArchive {
 
     private static final String IMAGES_PREFIX = "images/";
 
+    /** The bytes one picture of an archive may hold, unpacked: 20 MB. */
+    private static final long MOST_ENTRY = 20L << 20;
+    /** The bytes a whole archive may hold, unpacked: 200 MB. */
+    private static final long MOST_ARCHIVE = 200L << 20;
+    /** The pixels one picture may have, whatever its file weighs: decoded, each takes 4 bytes. */
+    private static final long MOST_PIXELS = 64_000_000;
+
     /**
      * What an import did.
      *
-     * <p>Four outcomes, because they need four different reactions from the user: {@code imported} arrived
+     * <p>Five outcomes, because they need five different reactions from the user: {@code imported} arrived
      * under its own name, {@code renamed} arrived beside a different template of the same name (and is the
      * one thing here worth looking at afterwards), {@code unchanged} was already in the project pixel for
-     * pixel, and {@code skipped} could not be given a usable name at all. {@code frames} says, by the name each
-     * arrived under, how many frames each moving one holds, for its constant's {@code .frames(n)}.
+     * pixel, {@code skipped} could not be given a usable name at all, and {@code unreadable} is no picture, or too
+     * large a one. {@code frames} says, by the name each arrived under, how many frames each moving one holds, for its
+     * constant's {@code .frames(n)}; {@code framesUnread} that the archive says so in a file that does not read, so
+     * every picture arrived still.
      */
     public record ImportResult(List<String> imported, Map<String, String> renamed,
-                               List<String> unchanged, List<String> skipped, Map<String, Integer> frames) {
+                               List<String> unchanged, List<String> skipped, Map<String, Integer> frames,
+                               List<String> unreadable, boolean framesUnread) {
 
         /** How many frames {@code name}, as it arrived, holds; 1 for a still picture. */
         public int framesOf(String name) {
@@ -81,7 +99,8 @@ public final class TemplateArchive {
             StringBuilder sb = new StringBuilder("Imported " + imported.size() + " template(s)");
             if (!renamed.isEmpty()) sb.append("; ").append(renamed.size()).append(" renamed");
             if (!unchanged.isEmpty()) sb.append("; ").append(unchanged.size()).append(" already here");
-            if (!skipped.isEmpty()) sb.append("; skipped ").append(skipped.size()).append(" unreadable entry(ies)");
+            int left = skipped.size() + unreadable.size();
+            if (left > 0) sb.append("; left out ").append(left);
             return sb.toString();
         }
 
@@ -102,6 +121,16 @@ public final class TemplateArchive {
                 if (!sb.isEmpty()) sb.append('\n');
                 sb.append("Could not be named, and were left out:\n    ")
                         .append(String.join(", ", skipped)).append('\n');
+            }
+            if (!unreadable.isEmpty()) {
+                if (!sb.isEmpty()) sb.append('\n');
+                sb.append("No picture that can be read, or too large a one, and left out:\n    ")
+                        .append(String.join(", ", unreadable)).append('\n');
+            }
+            if (framesUnread) {
+                if (!sb.isEmpty()) sb.append('\n');
+                sb.append("How many frames each moving picture holds could not be read, so a moving one came in as one "
+                        + "wide still picture.\n");
             }
             return sb.toString().stripTrailing();
         }
@@ -133,24 +162,40 @@ public final class TemplateArchive {
     static final String FRAMES_FILE = "frames.properties";
 
     /**
-     * Whether the PNG {@code png} splits into {@code count} frames: a count that does not fit its file (a picture
-     * recut after the count was written) imports it still, never as a strip a run cannot cut.
+     * The width of the picture {@code file} holds, once all of it is read; empty when it is no picture, or one of more
+     * than {@link #MOST_PIXELS}, which its header says before it is decoded.
      */
-    private static boolean splits(byte[] png, int count) {
-        try {
-            BufferedImage image = ImageIO.read(new ByteArrayInputStream(png));
-            return image != null && image.getWidth() % count == 0;
-        } catch (IOException unreadable) {
-            return false;
+    private static OptionalInt width(byte[] file) {
+        try (ImageInputStream in = ImageIO.createImageInputStream(new ByteArrayInputStream(file))) {
+            Iterator<ImageReader> readers = ImageIO.getImageReaders(in);
+            if (!readers.hasNext()) return OptionalInt.empty();
+            ImageReader reader = readers.next();
+            try {
+                reader.setInput(in);
+                if ((long) reader.getWidth(0) * reader.getHeight(0) > MOST_PIXELS) return OptionalInt.empty();
+                return OptionalInt.of(reader.read(0).getWidth());
+            } finally {
+                reader.dispose();
+            }
+        } catch (IOException | RuntimeException unreadable) {
+            return OptionalInt.empty();   // the caller names it among those left out
         }
     }
 
-    /** {@code entries}' frame counts, by picture name; empty for an archive without them, or a count unreadable. */
-    private static Map<String, Integer> frameCounts(Map<String, byte[]> entries) throws IOException {
+    /**
+     * {@code entries}' frame counts, by picture name, a count that is no number left out; none for an archive without
+     * them, and empty when their file does not read.
+     */
+    private static Optional<Map<String, Integer>> frameCounts(Map<String, byte[]> entries) {
+        if (!entries.containsKey(FRAMES_FILE)) return Optional.of(Map.of());
         byte[] file = entries.get(FRAMES_FILE);
-        if (file == null) return Map.of();
+        if (file == null) return Optional.empty();
         Properties counts = new Properties();
-        counts.load(new ByteArrayInputStream(file));
+        try {
+            counts.load(new ByteArrayInputStream(file));
+        } catch (IOException | IllegalArgumentException unreadable) {
+            return Optional.empty();
+        }
         Map<String, Integer> frames = new HashMap<>();
         for (String name : counts.stringPropertyNames()) {
             try {
@@ -160,13 +205,19 @@ public final class TemplateArchive {
                 // imported still: the user sees a wide picture and can recut it
             }
         }
-        return frames;
+        return Optional.of(frames);
     }
 
     /** Unpacks {@code archive}'s pictures into the project's images root, renaming around existing names. */
     public static ImportResult importInto(Path resourcesDir, Path archive) throws IOException {
-        Map<String, byte[]> entries = readEntries(archive);
-        Map<String, Integer> counts = frameCounts(entries);
+        return importInto(resourcesDir, archive, MOST_ENTRY, MOST_ARCHIVE);
+    }
+
+    /** As {@link #importInto(Path, Path)}, an entry holding {@code mostEntry} bytes at most and the whole {@code most}. */
+    static ImportResult importInto(Path resourcesDir, Path archive, long mostEntry, long most) throws IOException {
+        Map<String, byte[]> entries = readEntries(archive, mostEntry, most);
+        Optional<Map<String, Integer>> read = frameCounts(entries);
+        Map<String, Integer> counts = read.orElse(Map.of());
         Map<String, Integer> frames = new LinkedHashMap<>();
 
         Path imagesRoot = resourcesDir.resolve("images");
@@ -175,14 +226,20 @@ public final class TemplateArchive {
         Map<String, String> renamed = new LinkedHashMap<>();
         List<String> unchanged = new ArrayList<>();
         List<String> skipped = new ArrayList<>();
+        List<String> unreadable = new ArrayList<>();
 
         for (Map.Entry<String, byte[]> entry : entries.entrySet()) {
             String fileName = entry.getKey();
-            if (!fileName.toLowerCase().endsWith(".png")) continue;
+            if (!isPicture(fileName)) continue;
             String source = fileName.substring(0, fileName.length() - ".png".length());
             String sanitized = TemplateLibrary.sanitizeName(source);
-            if (sanitized.isBlank()) {
+            if (TemplateNames.constantFor(sanitized) == null) {
                 skipped.add(source);
+                continue;
+            }
+            OptionalInt width = entry.getValue() == null ? OptionalInt.empty() : width(entry.getValue());
+            if (width.isEmpty()) {
+                unreadable.add(source);
                 continue;
             }
             // Same name, same picture: the project already has this template.
@@ -200,9 +257,11 @@ public final class TemplateArchive {
             imported.add(target);
             if (!target.equals(sanitized)) renamed.put(sanitized, target);
             Integer count = counts.get(source);
-            if (count != null && splits(entry.getValue(), count)) frames.put(target, count);
+            // A count that does not fit its file (a picture recut after the count was written) imports it still, never
+            // as a strip a run cannot cut.
+            if (count != null && width.getAsInt() % count == 0) frames.put(target, count);
         }
-        return new ImportResult(imported, renamed, unchanged, skipped, frames);
+        return new ImportResult(imported, renamed, unchanged, skipped, frames, unreadable, read.isEmpty());
     }
 
     /**
@@ -219,19 +278,40 @@ public final class TemplateArchive {
         return null;
     }
 
-    /** Every entry of {@code archive}, keyed by its file name with the {@code images/} prefix stripped. */
-    private static Map<String, byte[]> readEntries(Path archive) throws IOException {
+    private static boolean isPicture(String fileName) {
+        return fileName.toLowerCase(Locale.ROOT).endsWith(".png");
+    }
+
+    /**
+     * The pictures of {@code archive} and its frame counts, keyed by file name with the {@code images/} prefix
+     * stripped; one of more than {@code mostEntry} bytes has none, {@code null}.
+     *
+     * @throws IOException when it does not read, or when all it holds, entries passed over included, is more than
+     *                     {@code most} bytes
+     */
+    private static Map<String, byte[]> readEntries(Path archive, long mostEntry, long most) throws IOException {
         Map<String, byte[]> entries = new LinkedHashMap<>();
-        try (ZipInputStream zis = new ZipInputStream(new ByteArrayInputStream(Files.readAllBytes(archive)))) {
+        byte[] buffer = new byte[8192];
+        long whole = 0;
+        try (ZipInputStream zis = new ZipInputStream(new BufferedInputStream(Files.newInputStream(archive)))) {
             ZipEntry entry;
             while ((entry = zis.getNextEntry()) != null) {
+                ByteArrayOutputStream kept = new ByteArrayOutputStream();
+                long size = 0;
+                for (int read; (read = zis.read(buffer)) != -1; ) {
+                    size += read;
+                    whole += read;
+                    if (whole > most) throw new IOException("the archive holds more than " + (most >> 20) + " MB.");
+                    if (size <= mostEntry) kept.write(buffer, 0, read);
+                }
                 if (entry.isDirectory()) continue;
                 String name = entry.getName().replace('\\', '/');
                 if (name.startsWith(IMAGES_PREFIX)) name = name.substring(IMAGES_PREFIX.length());
                 // Only a bare file name is ever honoured — an entry naming a directory (or "..") is how a
                 // zip writes outside the root it is unpacked into, and nothing this archive contains needs one.
                 if (name.isEmpty() || name.contains("/")) continue;
-                entries.put(name, zis.readAllBytes());
+                if (!isPicture(name) && !name.equals(FRAMES_FILE)) continue;
+                entries.put(name, size <= mostEntry ? kept.toByteArray() : null);
             }
         }
         return entries;

@@ -22,14 +22,17 @@ import java.lang.reflect.Proxy;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Random;
+import java.util.Set;
 import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** A moving picture's frames through the edits the assistant and the windows make: save, replace, add one. */
@@ -77,6 +80,28 @@ class PictureEditsTest {
         assertTrue(done.ok(), done.said());
         assertEquals(16, png(resources, "plant").getWidth(), "one frame's PNG");
         assertEquals(new ImageTemplate("images/plant.png").at(PLACE), host.held("PLANT"), "no .frames");
+    }
+
+    @Test
+    void replaceSaysAConstantItLeftAsItWas(@TempDir Path resources) throws IOException {
+        Host host = new Host();
+        StudioServices services = host.services(resources);
+        PictureCuts.saveFrames(services, frames(1), PLACE, "plant", null);
+        host.byHand.add("PLANT");
+        PictureEdits.Done done = PictureEdits.replace(services, "plant", noise(9, 16, 12), FrameCut.of(0, 0, PLACE));
+        assertTrue(done.ok(), done.said());
+        assertTrue(done.said().contains("Pictures.PLANT is written by hand"), done.said());
+    }
+
+    @Test
+    void aNameTheBotsJavaCannotSayIsNotSaved(@TempDir Path resources) {
+        StudioServices services = new Host().services(resources);
+        for (String name : List.of("1up", "_")) {
+            IllegalArgumentException refused = assertThrows(IllegalArgumentException.class,
+                    () -> PictureCuts.saveFrames(services, frames(1), PLACE, name, null), name);
+            assertTrue(refused.getMessage().contains("\"" + name + "\""), refused.getMessage());
+            assertFalse(TemplateLibrary.exists(resources, name));
+        }
     }
 
     @Test
@@ -135,6 +160,8 @@ class PictureEditsTest {
     private static final class Host extends SpelledValues {
         private final Map<String, ImageTemplate> start = new HashMap<>();
         private final Map<String, ObjectRow> opened = new HashMap<>();
+        /** The constants written by hand: declared, and none the host opens. */
+        final Set<String> byHand = new HashSet<>();
 
         ImageTemplate held(String member) {
             ObjectRow written = opened.get(member);
@@ -156,7 +183,7 @@ class PictureEditsTest {
 
         @Override
         public Optional<ValueContext> open(String id, String member) {
-            if (!start.containsKey(member)) return Optional.empty();
+            if (!start.containsKey(member) || byHand.contains(member)) return Optional.empty();
             // Read as the bot's file holds it: its calls, so an edit can drop one.
             ObjectRow had = opened.get(member);
             ObjectRow row = ObjectRow.row(ImageTemplate.class, "");

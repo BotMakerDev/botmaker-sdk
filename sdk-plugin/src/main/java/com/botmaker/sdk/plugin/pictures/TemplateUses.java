@@ -410,7 +410,7 @@ public final class TemplateUses {
         return constant == null ? null : Member.of(constant);
     }
 
-    /** {@code picture} filed under what {@code held} is: its tags. */
+    /** {@code baseName}'s picture by its path alone: no cut and no tag, which are calls of its constant. */
     private static ImageTemplate picture(String baseName) {
         return new ImageTemplate(TemplateLibrary.pathForName(baseName));
     }

@@ -13,6 +13,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.zip.ZipEntry;
@@ -22,6 +23,8 @@ import javax.imageio.ImageIO;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** A {@code .bmtemplates} archive: what arrives, and under which name. Tags stay on the constants they are on. */
 class TemplateArchiveTest {
@@ -86,6 +89,68 @@ class TemplateArchiveTest {
         TemplateArchive.export(TemplateLibrary.list(from), Map.of("plant", 3), archive);
 
         assertEquals(1, TemplateArchive.importInto(to, archive).framesOf("plant"), "4 px do not split into 3");
+    }
+
+    @Test
+    void anEntryThatIsNoPictureOrTooLargeIsNamedAndLeftOut(@TempDir Path to, @TempDir Path out) throws IOException {
+        byte[] ore = png(Color.RED);
+        Path archive = zip(out, entries("images/ore.png", ore, "images/note.png", "text".getBytes(StandardCharsets.UTF_8),
+                "images/big.png", new byte[ore.length + 1], "images/1up.png", ore));
+
+        TemplateArchive.ImportResult result = TemplateArchive.importInto(to, archive, ore.length, 1 << 20);
+
+        assertEquals(List.of("ore"), result.imported());
+        assertEquals(List.of("note", "big"), result.unreadable());
+        assertEquals(List.of("1up"), result.skipped(), "no constant can name it");
+        assertEquals(List.of("ore"), TemplateLibrary.list(to).stream().map(TemplateLibrary::baseName).toList());
+        assertTrue(result.details().contains("note, big"), result.details());
+        assertTrue(result.summary().contains("left out 3"), result.summary());
+    }
+
+    @Test
+    void anArchiveHoldingTooMuchImportsNothing(@TempDir Path to, @TempDir Path out) throws IOException {
+        byte[] ore = png(Color.RED);
+        // What is no picture counts too: it is unpacked to be passed over.
+        Path archive = zip(out, entries("images/ore.png", ore, "notes.txt", new byte[5000]));
+
+        IOException refused = assertThrows(IOException.class,
+                () -> TemplateArchive.importInto(to, archive, 10_000, 5000));
+
+        assertTrue(refused.getMessage().contains("holds more than"), refused.getMessage());
+        assertEquals(List.of(), TemplateLibrary.list(to));
+    }
+
+    @Test
+    void aFramesFileThatDoesNotReadIsSaidAndThePicturesComeInStill(@TempDir Path to, @TempDir Path out)
+            throws IOException {
+        Path archive = zip(out, entries("images/plant.png", png(Color.RED), TemplateArchive.FRAMES_FILE,
+                "plant=\\u00zz".getBytes(StandardCharsets.US_ASCII)));
+
+        TemplateArchive.ImportResult result = TemplateArchive.importInto(to, archive);
+
+        assertEquals(List.of("plant"), result.imported());
+        assertEquals(1, result.framesOf("plant"));
+        assertTrue(result.framesUnread());
+        assertTrue(result.details().contains("frames"), result.details());
+    }
+
+    /** {@code named}: an entry's name, then its bytes, and so on, in that order. */
+    private static Map<String, byte[]> entries(Object... named) {
+        Map<String, byte[]> entries = new LinkedHashMap<>();
+        for (int i = 0; i < named.length; i += 2) entries.put((String) named[i], (byte[]) named[i + 1]);
+        return entries;
+    }
+
+    private static Path zip(Path folder, Map<String, byte[]> entries) throws IOException {
+        Path archive = folder.resolve("made" + TemplateArchive.EXTENSION);
+        try (ZipOutputStream zip = new ZipOutputStream(Files.newOutputStream(archive))) {
+            for (Map.Entry<String, byte[]> entry : entries.entrySet()) {
+                zip.putNextEntry(new ZipEntry(entry.getKey()));
+                zip.write(entry.getValue());
+                zip.closeEntry();
+            }
+        }
+        return archive;
     }
 
     private static BufferedImage image(Color colour) {

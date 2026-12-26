@@ -1225,6 +1225,11 @@ class SdkAssistTest {
                 Map.of("name", "drop", "x", 1, "y", 2, "width", 3)));
         assertTrue(partial.isRefused() && text(partial).contains("drop: give x, y, width and height"), text(partial));
         assertFalse(TemplateLibrary.exists(resources, "pick"), "nothing saved when one box is short");
+        AgentReply unnameable = run("crop_pictures", "boxes", List.of(box("pick", 120, 80, SIZE, SIZE),
+                box("1up", 120, 80, SIZE, SIZE)));
+        assertTrue(unnameable.isRefused() && text(unnameable).contains("Start the name with a letter"),
+                text(unnameable));
+        assertFalse(TemplateLibrary.exists(resources, "pick"), "nothing saved when one box has no name for the Java");
         assertTrue(run("crop_pictures", "screen", "Engineer", "boxes", List.of(box("pick", 120, 80, 4, 4,
                 "marker", "set", "back", true))).isRefused(), "the marker is no way back");
         AgentReply both = run("crop_pictures", "screen", "Engineer", "boxes", List.of(
@@ -2934,6 +2939,37 @@ class SdkAssistTest {
         }
     }
 
+    /** A keep on a goal it cannot write leaves the bot without the fact it would keep into. */
+    @Test
+    void aKeepOnAGoalWrittenByHandAddsNoFact() {
+        host.parameters.add(ParameterWrite.of("Progress", "gold", 0));
+        host.set("goals").put("LINKED", null);
+
+        AgentReply kept = plan("edit_goals", "action", "keep", "goal", "LINKED", "group", "Progress",
+                "name", "firstGold", "from", "Progress::gold");
+
+        assertTrue(text(kept).contains("Goals.LINKED is written by hand"), text(kept));
+        assertEquals(1, host.parameters.size(), "no fact is added");
+    }
+
+    /** A keep the host refuses once its fact is added says the fact is there. */
+    @Test
+    void aKeepRefusedAfterItsFactWasAddedSaysTheFactIsThere() {
+        host.parameters.add(ParameterWrite.of("Progress", "gold", 0));
+        assertFalse(plan("edit_goals", "action", "fact", "goal", "RICH", "fact", "Progress::gold", "test", "at_least",
+                "limit", "1").isRefused());
+        // Rewritten by hand between the two.
+        host.onParameter = () -> host.set("goals").put("RICH", null);
+
+        AgentReply kept = plan("edit_goals", "action", "keep", "goal", "RICH", "group", "Progress",
+                "name", "firstGold", "from", "Progress::gold");
+
+        assertTrue(kept.isRefused(), text(kept));
+        assertEquals(2, host.parameters.size());
+        assertTrue(text(kept).contains("written by hand") && text(kept).contains("Progress.firstGold is added"),
+                text(kept));
+    }
+
     /** A goal tests a list of rows against a parameter: has a row, or lacks it, read back as it was written. */
     @Test
     void aRowGoalIsWrittenAsHasOrLacksAndListed() {
@@ -3431,8 +3467,12 @@ class SdkAssistTest {
         @Override
         public Optional<String> addRunParameter(ParameterWrite write) {
             parameters.add(write);
+            onParameter.run();
             return Optional.empty();
         }
+
+        /** What happens to the bot as a parameter is added to it. */
+        Runnable onParameter = () -> {};
 
         @Override
         public Optional<String> forgetRunParameter(String group, String name) {

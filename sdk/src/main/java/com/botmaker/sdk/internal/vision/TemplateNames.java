@@ -97,7 +97,8 @@ public final class TemplateNames {
      * — anything that is not a lowercase ASCII Java identifier.
      */
     public static String constantFor(String baseName) {
-        if (baseName == null || baseName.isBlank()) return null;
+        // A lone _ is a word of Java's own, no name.
+        if (baseName == null || baseName.isBlank() || baseName.equals("_")) return null;
         if (!baseName.equals(baseName.toLowerCase(Locale.ROOT))) return null;
         if (!Character.isJavaIdentifierStart(baseName.charAt(0)) || baseName.charAt(0) == '$') return null;
         for (int i = 1; i < baseName.length(); i++) {

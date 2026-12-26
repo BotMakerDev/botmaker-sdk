@@ -4,6 +4,7 @@
 package com.botmaker.sdk.plugin.pictures;
 
 import com.botmaker.plugin.api.StudioServices;
+import com.botmaker.sdk.internal.vision.TemplateNames;
 import com.botmaker.sdk.plugin.screen.OverlayStage;
 import com.botmaker.sdk.plugin.screen.ScreenCapture;
 import javafx.application.Platform;
@@ -255,7 +256,7 @@ public final class TemplateNaming {
 
     /**
      * Validates the kept rows and returns the resulting pictures, or {@code null} (after warning) if any kept
-     * name is blank, collides with an existing picture, is reserved, or duplicates another kept name.
+     * name is blank, collides with an existing picture, can be no constant, or duplicates another kept name.
      */
     private static List<NamedTemplate> validate(StudioServices services, Window owner, List<Row> rows) {
         Path resources = services.resourcesDir();
@@ -293,7 +294,16 @@ public final class TemplateNaming {
         if (resources != null && TemplateLibrary.exists(resources, name)) {
             return "A picture named \"" + name + "\" already exists. Choose a different name.";
         }
-        return null;
+        return constantProblem(name);
+    }
+
+    /**
+     * Why {@code name} (sanitized) can be no {@code Pictures} constant, or {@code null} when it can: a picture without
+     * one is a file no block can name.
+     */
+    public static String constantProblem(String name) {
+        return TemplateNames.constantFor(name) != null ? null
+                : "\"" + name + "\" cannot name a picture in the bot's Java. Start the name with a letter.";
     }
 
     /**

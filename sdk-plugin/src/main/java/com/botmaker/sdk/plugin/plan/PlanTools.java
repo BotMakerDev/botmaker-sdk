@@ -369,6 +369,12 @@ public final class PlanTools {
             return NOT_WRITTEN + into + " is a " + target.get().type() + " and " + from + " a " + type
                     + ": a goal keeps a fact into one of its type.";
         }
+        // The goal before the fact: one this cannot write must not leave the bot a fact nothing keeps into.
+        Member member = Member.of(keep.goal().strip());
+        if (services.pluginValues().open(SdkValues.GOALS, member).map(ctx -> ctx.expression(Goal.class))
+                .filter(SdkExprs::built).isEmpty()) {
+            return NOT_WRITTEN + "Goals." + member.name() + " is written by hand.";
+        }
         String added = "";
         if (there.isEmpty()) {
             if (write == null) return NOT_WRITTEN + from + " is a " + type + ": add " + into + " by hand first.";
@@ -381,7 +387,6 @@ public final class PlanTools {
         Optional<Expr<Object>> fromFact = Optional.of(source.get().expr());
         if (intoFact.isEmpty()) return NOT_WRITTEN + "The host names no fact " + into + "." + added;
         // The goal as the bot wrote it, its keep the one call rewritten.
-        Member member = Member.of(keep.goal().strip());
         String said = said(ScreenEdits.historyStep(services, "Edit Goals." + member.name(),
                         () -> services.pluginValues().open(SdkValues.GOALS, member)
                                 .map(ctx -> ctx.set(PlanEdits.keeping(ctx.expression(Goal.class), intoFact.get(),
@@ -389,7 +394,7 @@ public final class PlanTools {
                                 .orElse(Optional.of("Goals." + member.name() + " is written by hand."))),
                 "Goals." + member.name() + " holds its check, and keeps " + from + " into " + into
                         + " the first time it holds.");
-        return said.startsWith(NOT_WRITTEN) ? said : said + added;
+        return said + added;
     }
 
     private static boolean has(String text) {

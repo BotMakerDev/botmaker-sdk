@@ -15,8 +15,8 @@ import java.util.concurrent.TimeUnit;
 
 /**
  * Tells a window showing the project's pictures that their folder changed under it — a picture the assistant cut, a
- * tag it set, a file copied in — so it redraws without being reopened. The folder holds the pictures and their tags'
- * file alike. One daemon thread per open window, ended by {@link #close()}; a burst of changes is gathered until the
+ * file copied in — so it redraws without being reopened. The folder holds the pictures alone: their tags are the bot's
+ * Java, and one set there is no change of the folder. One daemon thread per open window, ended by {@link #close()}; a burst of changes is gathered until the
  * folder has been quiet for {@link #QUIET_MS}, then {@code onChange} runs once on the FX thread.
  */
 final class LibraryWatch implements AutoCloseable {

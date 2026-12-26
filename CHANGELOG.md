@@ -19,6 +19,21 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **Replacing a picture in Manage Pictures says what was left as it was.** When its constant is written by hand, the
+  window says so under the list, as the assistant's tool does. Forgetting templates whose file is gone counts only those
+  forgotten.
+- **A picture's name starts with a letter.** `1up` or a lone `_` was saved as a file no block could name; the window, the
+  capture and the assistant now ask for another name. `crop_pictures` says it before it cuts any of its boxes.
+- **Importing templates says what it left out, and why.** An entry that is no picture, or is larger than 20 MB, is named
+  and left out; an archive of more than 200 MB imports nothing. When its count of frames does not read, the pictures come
+  in still, and the report says so.
+- **Manage Pictures and its tags are lighter to draw.** Searching, sorting and scrolling no longer read the bot's Java
+  again for each picture, and a picture's tags are found whatever the case of its name.
+- **An overlay hidden and shown again stays above a fullscreen game,** as it did the first time.
+- **Capturing an object waits for your last stroke.** ✓ Capture is off while a stroke is being worked out; it used to take
+  the object as it was before it.
+- **A goal's keep leaves no unused fact.** The assistant's `edit_goals` checks that it can write the goal before it adds
+  the kept fact, and says the fact is there when the goal is refused after that.
 - **The Screens window keeps the notes you type for each screen** while you look at another one, until you save them. When
   the notes changed meanwhile, the box says so, shows them, and *Take the map's* puts them in place of yours. A save that
   was refused no longer loses what you typed.

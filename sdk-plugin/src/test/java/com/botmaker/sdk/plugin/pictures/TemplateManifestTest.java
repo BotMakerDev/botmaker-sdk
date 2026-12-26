@@ -69,6 +69,16 @@ class TemplateManifestTest {
     }
 
     @Test
+    void aPicturesTagsAreFoundWhateverTheCaseOfItsName() {
+        TemplateManifest manifest = manifest(Map.of("ore", List.of("Mining")), "Mining");
+
+        assertEquals(Set.of("Mining"), Set.copyOf(manifest.tagsOf("Ore")));
+        TemplateManifest retagged = manifest.withTags("Ore", List.of("Shared"));
+        assertEquals(Set.of("Shared"), Set.copyOf(retagged.tagsOf("ore")), "one picture, tagged anew");
+        assertEquals(1, retagged.tagsByTemplate().size());
+    }
+
+    @Test
     void tagsAreMatchedCaseInsensitivelySoATreeCannotShowBoth() {
         SortedSet<String> tags = manifest(Map.of("a", List.of("Mining", "mining"))).tagsOf("a");
         assertEquals(1, tags.size(), tags.toString());

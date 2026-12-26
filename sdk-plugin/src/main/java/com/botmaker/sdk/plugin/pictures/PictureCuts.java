@@ -207,6 +207,8 @@ public final class PictureCuts {
         if (TemplateLibrary.exists(resources, name)) {
             throw new IllegalArgumentException("A picture called \"" + name + "\" already exists.");
         }
+        String problem = TemplateNaming.constantProblem(name);
+        if (problem != null) throw new IllegalArgumentException(problem);
         try {
             String path = TemplateLibrary.saveTemplate(resources, image, name);
             return new Cut(name, path, TemplateUses.cut(services, name, cut));

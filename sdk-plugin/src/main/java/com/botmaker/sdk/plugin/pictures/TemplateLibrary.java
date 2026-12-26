@@ -38,8 +38,8 @@ import java.util.stream.Stream;
  * puts the folder in front when it loads one ({@code TemplateSource}, 2026-10-30; from the project root until
  * then) — always forward-slashed for cross-platform use.
  *
- * <p><b>Adding a picture writes no Java.</b> Nothing is generated per file, so there is no constant to keep
- * in step with the folder.
+ * <p><b>Saving a picture here writes its file alone.</b> The {@code Pictures} constant naming it is
+ * {@link TemplateUses}', which whoever saves, renames or deletes a file calls as well.
  *
  * <p>A <em>named picture</em> is {@code ImageTemplate}'s own concept, not an editor's, so the plugin that
  * offers the type is the one that owns the folder.

@@ -549,17 +549,13 @@ public final class ResourceManagerDialog {
 
     private void applyReplacement(Path file, BufferedImage img, FrameCut cut) {
         if (img == null) return;
-        try {
-            TemplateLibrary.replaceImage(file, img);
-            TemplateUses.cut(services, TemplateLibrary.baseName(file), cut).ifPresent(services::status);
+        PictureEdits.Done done = PictureEdits.replace(services, TemplateLibrary.baseName(file), img, cut);
+        if (done.ok()) {
             published();
             reload();
             gallery.reveal(List.of(file));
-            statusLabel.setText("Replaced the picture of " + TemplateLibrary.baseName(file)
-                    + " — every block that uses it now sees the new one.");
-        } catch (IOException e) {
-            statusLabel.setText("Failed to replace the image: " + e.getMessage());
         }
+        statusLabel.setText(done.said());
     }
 
     // -------------------------------------------------------------------------
@@ -874,10 +870,16 @@ public final class ResourceManagerDialog {
         }
         published();
         reload();
-        statusLabel.setText("Forgot " + missing.size() + (missing.size() == 1 ? " template" : " templates")
-                + " whose file was gone."
+        statusLabel.setText(forgotten(missing, stillUsed));
+    }
+
+    /** What forgetting {@code missing} did, {@code stillUsed} those of them the host kept. */
+    static String forgotten(List<String> missing, List<String> stillUsed) {
+        int gone = missing.size() - stillUsed.size();
+        return (gone == 0 ? "Nothing was forgotten."
+                : "Forgot " + gone + (gone == 1 ? " template" : " templates") + " whose file was gone.")
                 + (stillUsed.isEmpty() ? "" : " Still used, so still declared in Pictures: "
-                        + String.join(", ", stillUsed) + "."));
+                        + String.join(", ", stillUsed) + ".");
     }
 
     // -------------------------------------------------------------------------

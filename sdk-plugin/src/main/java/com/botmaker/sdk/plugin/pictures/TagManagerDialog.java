@@ -19,7 +19,7 @@ import javafx.scene.layout.VBox;
 import javafx.stage.Stage;
 import javafx.stage.Window;
 
-import java.util.List;
+import java.util.HashMap;
 import java.util.Map;
 
 /**
@@ -39,6 +39,8 @@ public final class TagManagerDialog {
 
     private final ListView<TagCatalog.Tag> list = new ListView<>();
     private final Label status = new Label();
+    /** How many templates carry each tag, as of the last {@link #reload()}: a cell is drawn at every scroll. */
+    private Map<String, Integer> counts = Map.of();
     private Stage stage;
 
     public TagManagerDialog(Window owner, StudioServices services, Runnable onChanged) {
@@ -89,6 +91,9 @@ public final class TagManagerDialog {
 
     private void reload() {
         TagCatalog.Tag selected = list.getSelectionModel().getSelectedItem();
+        Map<String, Integer> read = new HashMap<>();
+        TemplateLibrary.listByTag(services).forEach((tag, files) -> read.put(tag, files.size()));
+        counts = read;
         list.getItems().setAll(TemplateLibrary.tagCatalog(services).tags());
         if (selected != null) {
             list.getItems().stream().filter(t -> t.name().equalsIgnoreCase(selected.name())).findFirst()
@@ -98,9 +103,7 @@ public final class TagManagerDialog {
 
     /** How many templates carry {@code tag} — the number that makes a delete's consequence visible. */
     private int countFor(String tag) {
-        Map<String, List<java.nio.file.Path>> byTag = TemplateLibrary.listByTag(services);
-        List<java.nio.file.Path> files = byTag.get(tag);
-        return files == null ? 0 : files.size();
+        return counts.getOrDefault(tag, 0);
     }
 
     private void createTag() {

@@ -23,7 +23,7 @@ import java.util.Set;
  * {@code 2026-12-13-plugin-expressions.md} phase 4): each field read as an {@link Expr}, changed by method reference,
  * and written back so only what changed is rewritten, its other calls, the constants it names and its comments kept.
  *
- * <p>The edits are queued and {@link #write} makes them in the order {@link ScreenMapRead#write} keeps: changed fields,
+ * <p>The edits are queued and {@link #write} makes them in this order: changed fields,
  * then new ones, then the setup, then the fields gone, so a setup names only fields that are there. A field set to
  * another kind (a Button's field now a Strip) is removed and declared again, as its field type changes.
  */

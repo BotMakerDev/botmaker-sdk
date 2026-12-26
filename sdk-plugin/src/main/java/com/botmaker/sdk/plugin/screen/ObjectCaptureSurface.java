@@ -254,6 +254,8 @@ public final class ObjectCaptureSurface {
     /** Runs a GrabCut solve off the FX thread, then republishes the preview. */
     private void solve(java.util.function.Supplier<MagicWand.Result> work) {
         busy = true;
+        // What is taken is the last object solved: not while a stroke is being added to it.
+        captureBtn.setDisable(true);
         busySpinner.setVisible(true);
         updateHud();
         Async.load("grabcut-solve", work, this::solved, why -> {
@@ -372,7 +374,7 @@ public final class ObjectCaptureSurface {
     }
 
     private void finalizeSelection() {
-        if (lastResult == null || lastResult.isEmpty()) return;
+        if (busy || lastResult == null || lastResult.isEmpty()) return;
         BufferedImage cut = MagicWand.extract(frame, lastResult);
         onExtract.accept(cut);
     }

@@ -61,7 +61,8 @@ public record TemplateManifest(Map<String, SortedSet<String>> tagsByTemplate, So
                 if (!clean.isEmpty()) copy.put(name, clean);
             });
         }
-        tagsByTemplate = Map.copyOf(copy);
+        // Not Map.copyOf, which would match a name by its exact case.
+        tagsByTemplate = Collections.unmodifiableMap(copy);
         customTags = Collections.unmodifiableSortedSet(cleanTags(customTags == null ? Set.of() : customTags));
     }
 
@@ -99,7 +100,8 @@ public record TemplateManifest(Map<String, SortedSet<String>> tagsByTemplate, So
 
     /** This manifest with {@code templateName}'s tags replaced by {@code tags} (empty ⇒ untagged). */
     public TemplateManifest withTags(String templateName, Collection<String> tags) {
-        Map<String, SortedSet<String>> next = new LinkedHashMap<>(tagsByTemplate);
+        Map<String, SortedSet<String>> next = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+        next.putAll(tagsByTemplate);
         next.remove(templateName);
         next.put(templateName, new TreeSet<>(tags));
         return new TemplateManifest(next, customTags);
