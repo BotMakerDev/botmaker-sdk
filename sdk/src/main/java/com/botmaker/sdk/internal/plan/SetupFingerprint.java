@@ -75,11 +75,15 @@ public final class SetupFingerprint {
     }
 
     /** A screen's kind in words; a panel or tab names the screen it is inside by its class. */
+    @SuppressWarnings("removal")
     private static String kind(Kind kind) {
         return switch (kind) {
             case Kind.Page p -> "page";
             case Kind.Start s -> "start";
+            // An overlay keeps the word it was first written by: a changed text makes every bot redo its setup.
+            case Kind.Overlay o -> "popup";
             case Kind.Popup p -> "popup";
+            case Kind.Tab t -> "tab";
             case Kind.Inside in -> (in.tab() ? "tab" : "panel")
                     + (in.panelOf() == null ? "" : " of " + in.panelOf().getClass().getSimpleName());
         };

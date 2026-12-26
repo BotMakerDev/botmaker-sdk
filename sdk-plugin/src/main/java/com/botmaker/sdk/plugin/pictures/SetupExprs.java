@@ -59,7 +59,12 @@ public final class SetupExprs {
     // Each name is both a reader and a step of Button.
     static final Ref.Of2<Button, BooleanSupplier, Button> BUTTON_WHEN = Button::when;
     static final Ref.Of2<Button, List<Look>, Button> BUTTON_LOOKS = Button::looks;
+    static final Ref.Of1<Setup, Setup> OVERLAY = Setup::overlay;
+    static final Ref.Of1<Setup, Setup> NOT_OVERLAY = Setup::notOverlay;
+    // An overlay's old words: read in a bot not upgraded yet, taken off by an edit, never written.
+    @SuppressWarnings("removal")
     static final Ref.Of1<Setup, Setup> POPUP = Setup::popup;
+    @SuppressWarnings("removal")
     static final Ref.Of1<Setup, Setup> NOT_POPUP = Setup::notPopup;
     static final Ref.Of1<Setup, Setup> START = Setup::start;
     static final Ref.Of1<Setup, Setup> NOT_START = Setup::notStart;
@@ -118,16 +123,16 @@ public final class SetupExprs {
             ALSO_FROM);
 
     /**
-     * A setup's calls as a person knows them: each flag beside the one undoing it; a popup or the start screen is no
-     * panel or tab, and a panel or a tab no popup or start screen, though a tab keeps its panel and a panel its tab.
+     * A setup's calls as a person knows them: each flag beside the one undoing it; an overlay or the start screen is
+     * no panel or tab, and a panel or a tab no overlay or start screen, though a tab keeps its panel and a panel its tab.
      */
     public static final CallSchema<Setup> SETUPS =CallSchema.of(Setup.class)
-            .exclusive(POPUP, NOT_POPUP).exclusive(START, NOT_START).exclusive(TAB, NOT_TAB)
+            .exclusive(OVERLAY, NOT_OVERLAY, POPUP, NOT_POPUP).exclusive(START, NOT_START).exclusive(TAB, NOT_TAB)
             .exclusive(READY, NOT_READY).exclusive(SETUP_ONLY, NOT_SETUP_ONLY)
-            .clearedOn(POPUP, START, NOT_START, TAB, NOT_TAB, PANEL_OF)
-            .clearedOn(START, POPUP, NOT_POPUP, TAB, NOT_TAB, PANEL_OF)
-            .clearedOn(TAB, POPUP, NOT_POPUP, START, NOT_START)
-            .clearedOn(PANEL_OF, POPUP, NOT_POPUP, START, NOT_START);
+            .clearedOn(OVERLAY, START, NOT_START, TAB, NOT_TAB, PANEL_OF)
+            .clearedOn(START, OVERLAY, NOT_OVERLAY, POPUP, NOT_POPUP, TAB, NOT_TAB, PANEL_OF)
+            .clearedOn(TAB, OVERLAY, NOT_OVERLAY, POPUP, NOT_POPUP, START, NOT_START)
+            .clearedOn(PANEL_OF, OVERLAY, NOT_OVERLAY, POPUP, NOT_POPUP, START, NOT_START);
 
     private SetupExprs() {}
 
@@ -151,33 +156,36 @@ public final class SetupExprs {
         return SETUPS.set(was, NAME, called);
     }
 
-    /** A popup, or a screen of the tree again. */
-    public static Expr<Setup> popup(Expr<Setup> was, boolean popup) {
-        return popup ? SETUPS.set(was, POPUP) : undone(was, POPUP, NOT_POPUP);
+    /** An overlay, or a screen of its own again. */
+    public static Expr<Setup> overlay(Expr<Setup> was, boolean overlay) {
+        return overlay ? SETUPS.set(was, OVERLAY) : undone(was, NOT_OVERLAY, OVERLAY, POPUP, NOT_POPUP);
     }
 
-    /** No popup, start screen, panel or tab. */
+    /** No overlay, start screen, panel or tab. */
     public static Expr<Setup> ofTheTree(Expr<Setup> was) {
-        Expr<Setup> now = undone(SETUPS.unset(was, PANEL_OF), POPUP, NOT_POPUP);
-        return undone(undone(now, START, NOT_START), TAB, NOT_TAB);
+        Expr<Setup> now = undone(SETUPS.unset(was, PANEL_OF), NOT_OVERLAY, OVERLAY, POPUP, NOT_POPUP);
+        return undone(undone(now, NOT_START, START), NOT_TAB, TAB);
     }
 
     /** A tab of the screen its way in is on, or told by its own markers again. */
     public static Expr<Setup> tab(Expr<Setup> was, boolean tab) {
-        return tab ? SETUPS.set(was, TAB) : undone(was, TAB, NOT_TAB);
+        return tab ? SETUPS.set(was, TAB) : undone(was, NOT_TAB, TAB);
     }
 
     /** The screen the game opens on, no way in; or no start screen any more. */
     public static Expr<Setup> start(Expr<Setup> was, boolean start) {
-        return start ? SETUPS.set(was.removeAll(WAYS_IN), START) : undone(was, START, NOT_START);
+        return start ? SETUPS.set(was.removeAll(WAYS_IN), START) : undone(was, NOT_START, START);
     }
 
     /**
-     * {@code off}, the flag undoing {@code on}, set. On a setup that cannot be read here both are only taken off, as
+     * {@code off}, the flag undoing {@code others}, set. On a setup that cannot be read here all are only taken off, as
      * the bot's own calls did before: nothing proves {@code off} is needed, and {@link CallSchema#set} would write it.
      */
-    private static Expr<Setup> undone(Expr<Setup> was, Ref.Of1<Setup, Setup> on, Ref.Of1<Setup, Setup> off) {
-        return current(was).isPresent() ? SETUPS.set(was, off) : SETUPS.unset(SETUPS.unset(was, on), off);
+    private static Expr<Setup> undone(Expr<Setup> was, Ref.Of1<Setup, Setup> off, Ref... others) {
+        if (current(was).isPresent()) return SETUPS.set(was, off);
+        Expr<Setup> now = SETUPS.unset(was, off);
+        for (Ref other : others) now = SETUPS.unset(now, other);
+        return now;
     }
 
     /** A panel of {@code parent}, or a screen of its own again ({@code named} null). */
@@ -187,13 +195,13 @@ public final class SetupExprs {
 
     /** Ready to play on it, only a fresh install shows it, or neither. */
     public static Expr<Setup> setupRole(Expr<Setup> was, boolean ready, boolean setupOnly) {
-        Expr<Setup> now = ready ? SETUPS.set(was, READY) : undone(was, READY, NOT_READY);
-        return setupOnly ? SETUPS.set(now, SETUP_ONLY) : undone(now, SETUP_ONLY, NOT_SETUP_ONLY);
+        Expr<Setup> now = ready ? SETUPS.set(was, READY) : undone(was, NOT_READY, READY);
+        return setupOnly ? SETUPS.set(now, SETUP_ONLY) : undone(now, NOT_SETUP_ONLY, SETUP_ONLY);
     }
 
     /** No longer the ready screen. */
     public static Expr<Setup> notReady(Expr<Setup> was) {
-        return undone(was, READY, NOT_READY);
+        return undone(was, NOT_READY, READY);
     }
 
     /** Waited on by its user {@code where}, saying {@code says} (null: as it said) and showing {@code shows} (null: as it showed). */

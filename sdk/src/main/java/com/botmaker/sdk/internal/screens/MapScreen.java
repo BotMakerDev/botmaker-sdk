@@ -280,8 +280,8 @@ public record MapScreen(Setup setup, Map<String, Input> inputs, Map<String, Read
         return setup.variants();
     }
 
-    public boolean isPopup() {
-        return setup.isPopup();
+    public boolean isOverlay() {
+        return setup.isOverlay();
     }
 
     public boolean isStart() {

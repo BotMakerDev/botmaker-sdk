@@ -292,7 +292,7 @@ final class ScreenHands {
         MenuItem rename = item("Rename…", () -> askText("Rename " + shown, "The name the game shows", shown,
                 name -> done.accept(ScreenEdits.rename(services, constant, name))));
         CheckMenuItem popup = new CheckMenuItem("Popup (opens on its own)");
-        popup.setSelected(screen != null && screen.isPopup());
+        popup.setSelected(screen != null && screen.isOverlay());
         popup.setOnAction(e -> done.accept(ScreenEdits.setPopup(services, constant, popup.isSelected())));
         CheckMenuItem start = new CheckMenuItem("Start screen (the game opens on it)");
         start.setSelected(screen != null && screen.isStart());
@@ -303,13 +303,13 @@ final class ScreenHands {
         CheckMenuItem panel = new CheckMenuItem("A panel of " + in.map(graph.get()::shown).orElse("the screen it "
                 + "opens from") + " (shown inside it)");
         panel.setSelected(screen != null && screen.isPanel());
-        panel.setDisable(in.isEmpty() || screen == null || screen.isPopup() || screen.isStart());
+        panel.setDisable(in.isEmpty() || screen == null || screen.isOverlay() || screen.isStart());
         panel.setOnAction(e -> done.accept(ScreenEdits.setPanel(services, constant, panel.isSelected())));
         // A tab of the screen its tab button is on, told by that button picked: no marker of its own.
         CheckMenuItem tab = new CheckMenuItem("A tab of " + in.map(graph.get()::shown).orElse("the screen it opens "
                 + "from") + " (told by its tab button picked)");
         tab.setSelected(screen != null && screen.isTab());
-        tab.setDisable(in.isEmpty() || screen == null || screen.isPopup() || screen.isStart());
+        tab.setDisable(in.isEmpty() || screen == null || screen.isOverlay() || screen.isStart());
         tab.setOnAction(e -> done.accept(ScreenEdits.setTab(services, constant, tab.isSelected())));
         MenuItem loads = item("The next screen shows within…", () -> askText("The next screen shows within",
                 "Seconds the screen following " + shown + " on its own may take (0: 60)",
@@ -418,7 +418,7 @@ final class ScreenHands {
     /** The map's screens {@code offered} takes, popups aside, each by its name. */
     private static ComboBox<String> screenPick(ScreenGraph map, Predicate<String> offered) {
         List<String> screens = map.screens().keySet().stream()
-                .filter(c -> offered.test(c) && !map.screens().get(c).isPopup()).toList();
+                .filter(c -> offered.test(c) && !map.screens().get(c).isOverlay()).toList();
         ComboBox<String> pick = new ComboBox<>(FXCollections.observableArrayList(screens));
         pick.setConverter(new StringConverter<>() {
             @Override

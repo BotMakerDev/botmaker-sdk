@@ -454,7 +454,7 @@ public final class MapAudit {
         absent.forEach(p -> sought.add(new Sought(p, false)));
         for (Map.Entry<String, MapScreen> other : graph.screens().entrySet()) {
             String c = other.getKey();
-            if (c.equals(constant) || skip.contains(c) || other.getValue().isPopup()
+            if (c.equals(constant) || skip.contains(c) || other.getValue().isOverlay()
                     || graph.dependsOn(c).contains(constant)) continue;
             Optional<List<Fit>> fitted = fitted(resources, confidence, cuts, sought, other.getValue(), shots);
             if (fitted.isEmpty()) continue;
@@ -546,19 +546,19 @@ public final class MapAudit {
             // left the cores idle.
             Set<Sought> every = new LinkedHashSet<>();
             for (MapScreen screen : graph.screens().values()) {
-                if (screen.isPopup()) continue;
+                if (screen.isOverlay()) continue;
                 Markers set = Markers.of(screen);
                 files(resources, set.shown()).forEach(p -> every.add(new Sought(p, true)));
                 files(resources, set.absent()).forEach(p -> every.add(new Sought(p, false)));
             }
             List<Sought> sought = List.copyOf(every);
             for (MapScreen screen : graph.screens().values()) {
-                if (!screen.isPopup()) fitted(resources, confidence, cuts, sought, screen, shots);
+                if (!screen.isOverlay()) fitted(resources, confidence, cuts, sought, screen, shots);
             }
         }
         for (Map.Entry<String, MapScreen> each : graph.screens().entrySet()) {
             String c = each.getKey();
-            if (only != null && !only.equals(c) || each.getValue().isPopup()) continue;
+            if (only != null && !only.equals(c) || each.getValue().isOverlay()) continue;
             Markers set = Markers.of(each.getValue());
             clash(resources, confidence, cuts, graph, c, set, shots)
                     .ifPresent(clash -> lines.add(graph.shown(c) + ": " + MapTools.clashSaid(graph, c, set, clash)));

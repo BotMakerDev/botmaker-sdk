@@ -46,7 +46,7 @@ public final class MarkerSets {
         Map<String, Markers> told = new LinkedHashMap<>();
         laws.map().screens().forEach((c, screen) -> {
             Markers set = sets.get(c);
-            if (!screen.popup() && set != null && !set.keys().isEmpty()) told.put(c, set);
+            if (!screen.overlay() && set != null && !set.keys().isEmpty()) told.put(c, set);
         });
         Sets map = new Sets(laws, shown, pictures);
         List<String> constants = List.copyOf(told.keySet());

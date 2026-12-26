@@ -1832,7 +1832,7 @@ class SdkAssistTest {
         assertEquals("Renamed deep mine.", ScreenEdits.rename(host, "DEEP_MINE", "deep mine"),
                 "a name that makes the same constant keeps it");
         ScreenEdits.setPopup(host, "DEEP_MINE", true);
-        assertTrue(screen("DEEP_MINE").isPopup());
+        assertTrue(screen("DEEP_MINE").isOverlay());
         assertEquals("Deleted deep mine.", ScreenEdits.delete(host, "DEEP_MINE"));
         assertFalse(host.set("screen_map").containsKey("DEEP_MINE"));
 
@@ -2203,7 +2203,7 @@ class SdkAssistTest {
         assertEquals("Renamed Big forge, Screens.BIG_FORGE.",
                 text(run("edit_map", "screen", "Forge", "action", "rename", "name", "Big forge")));
         run("edit_map", "screen", "Big forge", "action", "set_kind", "as", "popup");
-        assertTrue(screen("BIG_FORGE").isPopup(), "the constant follows the name");
+        assertTrue(screen("BIG_FORGE").isOverlay(), "the constant follows the name");
         assertEquals("Deleted Big forge.", text(run("edit_map", "screen", "BIG_FORGE", "action", "delete")));
         assertFalse(host.set("screen_map").containsKey("BIG_FORGE"));
         run("edit_map", "screen", "Home", "action", "remove_input", "picture", "tab");
@@ -2272,7 +2272,7 @@ class SdkAssistTest {
         assertTrue(first.isRefused() && text(first).contains("no input opens Home"), text(first));
 
         run("edit_map", "screen", "Upgrade", "action", "set_kind", "as", "popup");
-        assertTrue(screen("UPGRADE").isPopup());
+        assertTrue(screen("UPGRADE").isOverlay());
         assertFalse(screen("UPGRADE").isPanel(), "a popup is in no screen");
         assertTrue(run("edit_map", "screen", "Upgrade", "action", "set_kind", "as", "panel").isRefused());
         run("edit_map", "screen", "Upgrade", "action", "set_kind", "as", "screen");

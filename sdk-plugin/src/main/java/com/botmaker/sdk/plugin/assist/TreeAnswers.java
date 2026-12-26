@@ -287,7 +287,7 @@ final class TreeAnswers {
             if (screen.allCut()) setup = setup.allCut();
             // A map's first screen is the one the game opens on; an overlay no press opened is the game's own popup.
             if (empty && screens.isEmpty()) setup = setup.start();
-            else if (!screen.overlay().none() && !wayTargets.contains(screen.name())) setup = setup.popup();
+            else if (!screen.overlay().none() && !wayTargets.contains(screen.name())) setup = setup.overlay();
             MapScreen drawn = MapScreen.of(setup);
             for (Element marker : markers) drawn = drawn.withMark(drawn.fieldFor(marker.shown()), Mark.of(marker));
             screens.put(constant, drawn);

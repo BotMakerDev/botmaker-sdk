@@ -99,11 +99,26 @@ class SetupExprsTest {
     }
 
     @Test
-    void aPopupTakesOutTheKindItOverrides() {
+    void anOverlayTakesOutTheKindItOverrides() {
         String now = edited(SCREENS + "Setup.named(\"Home\").tab().notes(\"kept\")",
-                x -> SetupExprs.popup(x, true), Setup::popup);
-        assertTrue(now.contains(".popup()") && now.contains(".notes(\"kept\")"), now);
+                x -> SetupExprs.overlay(x, true), Setup::overlay);
+        assertTrue(now.contains(".overlay()") && now.contains(".notes(\"kept\")"), now);
         assertFalse(now.contains(".tab()"), now);
+        for (String other : List.of(".start()", ".tab()")) {
+            String left = edited(SCREENS + "Setup.named(\"Home\").overlay()",
+                    x -> other.equals(".tab()") ? SetupExprs.tab(x, true) : SetupExprs.start(x, true),
+                    s -> other.equals(".tab()") ? s.tab() : s.start());
+            assertTrue(left.endsWith("Setup.named(\"Home\")" + other), left);
+        }
+    }
+
+    @Test
+    void aPopupMadeAnOverlayIsWrittenInTheNewWord() {
+        String popup = SCREENS + "Setup.named(\"Home\").popup()";
+        String now = edited(popup, x -> SetupExprs.overlay(x, true), Setup::overlay);
+        assertTrue(now.endsWith("Setup.named(\"Home\").overlay()"), now);
+        String tree = edited(popup, x -> SetupExprs.overlay(x, false), Setup::notOverlay);
+        assertTrue(tree.endsWith("Setup.named(\"Home\")"), tree);
     }
 
     @Test

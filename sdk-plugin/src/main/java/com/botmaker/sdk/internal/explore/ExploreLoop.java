@@ -1202,7 +1202,7 @@ public final class ExploreLoop {
         stayed.clear();
         // The popup a stop was raised on is gone, closed by its fix or by the user.
         if (resumed != null && resumed.screen() != null
-                && map.screen(resumed.screen()).filter(MapScreen::isPopup).isPresent()) {
+                && map.screen(resumed.screen()).filter(MapScreen::isOverlay).isPresent()) {
             passed(resumed.kind(), resumed.place());
         }
         if (resumed != null) passed(StopKind.UNKNOWN_SCREEN, resumed.place());

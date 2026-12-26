@@ -100,7 +100,7 @@ class ScreenCardsRulesTest {
     private static String said(MapForm<?, ?> map) {
         StringBuilder out = new StringBuilder("close " + map.close() + "\n");
         map.screens().values().forEach(s -> {
-            out.append(s.constant()).append(' ').append(List.of(s.popup(), s.start(), s.tab(), s.allCut(), s.said()))
+            out.append(s.constant()).append(' ').append(List.of(s.overlay(), s.start(), s.tab(), s.allCut(), s.said()))
                     .append(" groups ").append(s.groups()).append(" back ").append(s.back())
                     .append(" in place ").append(s.inPlace().isPresent()).append(" backTo ").append(s.backTo())
                     .append(" panelOf ").append(s.panelOf()).append(" selected ").append(s.selected()).append('\n');

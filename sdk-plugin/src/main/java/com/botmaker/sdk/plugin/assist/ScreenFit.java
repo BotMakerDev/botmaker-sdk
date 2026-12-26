@@ -191,7 +191,7 @@ final class ScreenFit {
         MapScreen own = graph.screens().get(target);
         if (own == null || own.markers().stream().anyMatch(m -> m.id().equals(picture))) return Optional.empty();
         return graph.screens().entrySet().stream()
-                .filter(e -> !e.getKey().equals(target) && !e.getValue().isPopup())
+                .filter(e -> !e.getKey().equals(target) && !e.getValue().isOverlay())
                 .filter(e -> e.getValue().markers().stream().anyMatch(m -> m.id().equals(picture)))
                 .map(Map.Entry::getKey).filter(shown).findFirst();
     }

@@ -19,6 +19,8 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **`Setup.overlay()` replaces `popup()`**, with `notOverlay()` and `isOverlay()`: a screen shown over another one. It does
+  what `popup()` did. The old words still work, deprecated, and *Upgrade SDK* rewrites them. No bot redoes its setup for it.
 - **A frozen picture in Screens belongs to one screen.** Another screen picked puts it away, and ✂ on a screen never cuts
   on another one's picture; a picture holding cuts not saved stays, and says whose they are. ❄ Freeze picks the screen
   the game shows. A picture of a screen that owes its marker offers that marker's cut first, not a new screen.

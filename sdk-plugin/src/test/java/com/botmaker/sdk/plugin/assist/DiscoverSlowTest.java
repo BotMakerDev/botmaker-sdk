@@ -278,7 +278,7 @@ class DiscoverSlowTest {
             public Optional<String> wayRefused(String to, String from, String field) {
                 MapScreen target = graph.screens().get(to);
                 if (target == null || !hasInput(from, field)) return Optional.of("no such screen or input");
-                boolean refused = to.equals(from) || target.isPopup() || target.isStart()
+                boolean refused = to.equals(from) || target.isOverlay() || target.isStart()
                         || graph.above(from).contains(to);
                 return refused ? Optional.of("no way leads there") : Optional.empty();
             }

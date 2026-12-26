@@ -391,7 +391,7 @@ final class ScreenPanel {
         // Everything the panel shows: that, its card, its way from the first screen, its ways in, how wide it is
         // drawn, and whether a try runs.
         Object now = selected == null
-                ? List.of(read, graph.screens().values().stream().allMatch(MapScreen::isPopup), busy)
+                ? List.of(read, graph.screens().values().stream().allMatch(MapScreen::isOverlay), busy)
                 : List.of(shown, card(selected), ScreenCards.path(graph, selected), ways(selected), width, busy);
         if (now.equals(drawn)) {
             if (Objects.equals(picked, pickedDrawn)) return;

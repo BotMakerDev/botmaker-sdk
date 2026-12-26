@@ -120,10 +120,19 @@ class MapRulesTest {
         Map<String, String> screens = new LinkedHashMap<>();
         screens.put("HOME", "Setup.named(\"Home\").start()");
         screens.put("BAG", "Setup.named(\"Bag\").panelOf(Screens.HOME).popup().notPopup()");
+        screens.put("SACK", "Setup.named(\"Sack\").panelOf(Screens.HOME).overlay().notOverlay()");
+        screens.put("GIFT", "Setup.named(\"Gift\").tab().overlay().notStart()");
+        screens.put("OLD_GIFT", "Setup.named(\"Old gift\").tab().popup().notStart()");
         screens.put("PACK", "Setup.named(\"Pack\").panelOf(Screens.HOME).notPopup()");
         screens.put("SHOP", "Setup.named(\"Shop\").ready().notReady()");
         MapShape map = MapSeeds.shape(screens, Map.of());
         assertFalse(map.screen("BAG").orElseThrow().panel(), "a popup made a screen of the tree again");
+        assertFalse(map.screen("SACK").orElseThrow().panel(), "an overlay made a screen of its own again");
+        assertFalse(map.screen("SACK").orElseThrow().overlay());
+        for (String gift : List.of("GIFT", "OLD_GIFT")) {
+            assertTrue(map.screen(gift).orElseThrow().overlay(), gift);
+            assertFalse(map.screen(gift).orElseThrow().tab(), gift);
+        }
         assertTrue(map.screen("PACK").orElseThrow().panel(), "notPopup on no popup changes nothing");
         assertFalse(map.screen("SHOP").orElseThrow().ready());
     }

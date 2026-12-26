@@ -320,7 +320,7 @@ public final class ScreenWalk {
             }
         }
         order.addAll(graph.screens().keySet());
-        List<String> told = order.stream().filter(c -> !graph.screens().get(c).isPopup()
+        List<String> told = order.stream().filter(c -> !graph.screens().get(c).isOverlay()
                 && graph.screens().get(c).hasMarker()).toList();
         // The screens one step from where the game was looked for first: every marker of the map is looked for only
         // when none of them shows (the user's call, 2026-10-16: a walk knows where its last input led).
@@ -454,7 +454,7 @@ public final class ScreenWalk {
         if (goal.isEmpty()) {
             return new Result(Outcome.MISSING, near, List.of(), target + " is not in the bot's screen map.");
         }
-        if (goal.get().isPopup()) {
+        if (goal.get().isOverlay()) {
             return new Result(Outcome.NOT_NOW, near, List.of(), graph.shown(target) + " is a popup: it shows on its "
                     + "own, and no walk leads to it.");
         }
@@ -1119,7 +1119,7 @@ public final class ScreenWalk {
                 Optional<String> landed = landing(constant, leads, frame.get());
                 // A popup the press brings up is closed by the next look: each Claim's rewards (Firestone's Map,
                 // 2026-10-17).
-                if (most > 1 && landed.flatMap(graph::screen).filter(MapScreen::isPopup).isPresent()) continue;
+                if (most > 1 && landed.flatMap(graph::screen).filter(MapScreen::isOverlay).isPresent()) continue;
                 if (landed.isEmpty() || !landed.get().equals(constant)) {
                     // A leaving input goes to a screen mapped already that it is no way into: any of them is what
                     // the map says (Remove account's confirm lands on Accounts, the screen the game opens on).
@@ -1942,7 +1942,7 @@ public final class ScreenWalk {
      * already, when the map tells no screen yet, or when nothing brought one back.
      */
     public Optional<Uncovered> uncover(BufferedImage frame, String near) {
-        boolean tells = graph.screens().values().stream().anyMatch(s -> !s.isPopup() && s.hasMarker());
+        boolean tells = graph.screens().values().stream().anyMatch(s -> !s.isOverlay() && s.hasMarker());
         if (!tells || Thread.currentThread().isInterrupted() || whereOn(frame, near).isPresent()
                 || popupOn(frame).isPresent()) {
             return Optional.empty();
@@ -2009,7 +2009,7 @@ public final class ScreenWalk {
 
     private List<String> popups() {
         return graph.screens().entrySet().stream()
-                .filter(e -> e.getValue().isPopup() && e.getValue().hasMarker()).map(e -> e.getKey()).toList();
+                .filter(e -> e.getValue().isOverlay() && e.getValue().hasMarker()).map(e -> e.getKey()).toList();
     }
 
     /** Those of {@code constants} whose markers are on {@code frame}, in their order, all looked for on that frame. */

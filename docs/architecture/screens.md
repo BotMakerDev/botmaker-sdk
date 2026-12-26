@@ -15,11 +15,11 @@ of such a bot dealt any other device (Waydroid, a phone, the desktop) is refused
 reference it needs (`internal.emulator.BotReference.refusal`, from `InstalledGame.install`). A bot naming `NONE`, a PC
 game's, plays where it is placed with the device's own look.
 
-- **`Setup` states its kind once** (2026-11-30): `Setup.kind()` is a sealed `Kind` (`Page`, `Start`, `Popup`, `Inside(panelOf, tab)`), and its other components are three groups (`Ways`, `RunBehaviour`, `ExploreNotes`); the flat accessors (`isPopup()`, `from()`, `notes()`…) read through them.
+- **`Setup` states its kind once** (2026-11-30): `Setup.kind()` is a sealed `Kind` (`Page`, `Start`, `Overlay`, `Tab`, `Inside(panelOf, tab)` for a panel), and its other components are three groups (`Ways`, `RunBehaviour`, `ExploreNotes`); the flat accessors (`isOverlay()`, `from()`, `notes()`…) read through them.
 - **`Screen`**: its inputs are its fields, the rest is its `Setup`: a name, `markers` (pictures that all show while the game shows it) and `absent` (pictures none of
   which shows: what tells it from a screen showing the same markers; `internal/screens/Markers` is the one rule every
   reader tells a screen by, 2026-10-16), a `from` way (the tree), `alsoFrom`
-  ways, a `back` input (null: the usual close button), `inputs`, looks (`ScreenVariant`), `popup`, `notes`,
+  ways, a `back` input (null: the usual close button), `inputs`, looks (`ScreenVariant`), `overlay`, `notes`,
 - **A screen is told by its parts that mark** (2026-11-02): a field `Mark.of(picture | Caption | Element)`, or an
   input or element readout made `.marking()`; a part `.absent()` never shows while it does. A marking button is
   found by any of its looks, so one shown dimmed or Disabled still tells its screen. A part two screens share is no
@@ -114,8 +114,9 @@ game's, plays where it is placed with the device's own look.
   released off the button: the try stops there and keeps what came before.
   `reached` (SURVEYED → BUILT → TRIED → TUNED, or LOCKED), `owes`, and `at(Point)`, the corner its card was
   moved to on 🗺 Screens (none: the layout places it). A screen names the one it is reached from,
-  never the ones it leads to, so no constant names one declared after it. A popup is in no tree: a marker and a
-  way out only.
+  never the ones it leads to, so no constant names one declared after it. An overlay (`Setup.overlay()`,
+  the popup of this page, 2026-12-26) is in no tree: a marker and a way out only. `popup()` is its deprecated word,
+  read as it; a setup hashes the same by either (`SetupFingerprint`).
 - **`Input`**: a picture click, a key or a scroll, with `tried()` (opened nothing), `leaving()` (to a screen
   reached otherwise), `info()` (only tells: tried last), its verdict, `occasional`, `locked`, `when` and button looks
   (`variants`). The verdict (`Verdict`, 2026-11-09) says whether a run exploring alone presses it: `free()`,

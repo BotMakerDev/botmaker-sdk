@@ -110,7 +110,7 @@ public final class ScreenTypes implements TypeHolder {
      * {@code Setup.named(String)} and its links, each written only when the screen has it: {@code .panelOf(…)},
      * {@code .from(…)} (then {@code .fromPick(…)},
      * {@code .fromLooks(…)}, {@code .fromWhen(…)} when its way needs them) or {@code .after(…)} on its own,
-     * {@code .alsoFrom(List.of(…))}, {@code .back(…)}, {@code .variants(List.of(…))}, {@code .popup()},
+     * {@code .alsoFrom(List.of(…))}, {@code .back(…)}, {@code .variants(List.of(…))}, {@code .overlay()},
      * {@code .start()}, {@code .loads(…)}, {@code .has(List.of(Groups.NAV_BAR))} and {@code .selected(…)} for the
      * groups it shows, … and {@code .at(new Point(…))} once its card was moved on 🗺 Screens' map.
      */

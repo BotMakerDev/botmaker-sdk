@@ -227,7 +227,7 @@ public final class MapReport {
                     + " popup" + (popups > 1 ? "s" : "") : "").append(".\n");
             if (!next.isEmpty()) out.append(next).append('\n');
             rules.root().ifPresent(r -> tree(out, rules, stages, shot, r, "", written));
-            List<String> popupList = map.screens().values().stream().filter(ScreenShape::popup)
+            List<String> popupList = map.screens().values().stream().filter(ScreenShape::overlay)
                     .map(ScreenShape::constant).toList();
             if (!popupList.isEmpty()) {
                 out.append("\nPopups (opened by the game itself):\n");
@@ -553,7 +553,7 @@ public final class MapReport {
             String c = screen.constant();
             if (only != null && !only.equals(c)) continue;
             String name = screen.shown();
-            if (!screen.popup() && root.isPresent() && !reached.contains(c)) {
+            if (!screen.overlay() && root.isPresent() && !reached.contains(c)) {
                 problems.add(name + ": no way from " + map.shown(root.get()) + " reaches it, so a run cannot go "
                         + "there.");
             }
@@ -567,7 +567,7 @@ public final class MapReport {
             }
             // A walk closes a popup by its way out, else the usual close button, and stops where neither shows
             // (Logging in, a loading popup, 2026-11-09). A key or the bot's own code is never pressed to close one.
-            if (screen.popup() && rules.laws().back(c, null).via()
+            if (screen.overlay() && rules.laws().back(c, null).via()
                     .filter(via -> !(via.is(Hotkey.class) || via.is(Custom.class))).isEmpty()) {
                 problems.add(name + ": a popup with no way out mapped, so a walk that meets it stops unless the usual "
                         + "close button shows: map its close button, or set_kind screen when it goes by itself.");

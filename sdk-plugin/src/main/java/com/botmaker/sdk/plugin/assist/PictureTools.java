@@ -1042,7 +1042,7 @@ final class PictureTools {
         try {
             // One shot read at a time: a map of fifty screens holds hundreds of MB of shots.
             graph.screens().forEach((constant, screen) -> {
-                if (constant.equals(at.constant()) || screen.isPopup()) return;
+                if (constant.equals(at.constant()) || screen.isOverlay()) return;
                 MapAudit.shot(resources, screen).ifPresent(shot -> {
                     Map<String, Rect> places = new LinkedHashMap<>();
                     buttons(screen).filter(b -> b.picture().place() != null).forEach(b -> places.putIfAbsent(

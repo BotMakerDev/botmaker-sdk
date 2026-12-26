@@ -62,7 +62,7 @@ final class RunMapForm {
         Optional<InputAt> named = at(graph, constant, back);
         // A back no input of the map names is held as written, as the editor holds it: it is a way back all the same.
         Optional<Input> inPlace = back != null && named.isEmpty() ? Optional.of(back) : Optional.empty();
-        return new ScreenForm<>(constant, s.isPopup(), s.isStart(), s.isTab(), s.setup().isAllCut(), parts,
+        return new ScreenForm<>(constant, s.isOverlay(), s.isStart(), s.isTab(), s.setup().isAllCut(), parts,
                 s.groupConstants(), ways, s.from() != null, named, inPlace,
                 graph.constantOf(s.setup().backTo()), graph.constantOf(s.setup().panelOf()),
                 at(graph, constant, s.setup().selected()), s.setup().loadTime(),

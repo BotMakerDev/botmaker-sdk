@@ -93,7 +93,7 @@ public final class ScreenEditors {
     static List<Choice> choices(MapShape map, boolean popups) {
         List<Choice> choices = new ArrayList<>();
         for (ScreenShape screen : map.screens().values()) {
-            if (popups || !screen.popup()) {
+            if (popups || !screen.overlay()) {
                 choices.add(new Choice(screen.constant(), screen.shown(),
                         map.markerId(screen.constant()).orElse(null)));
             }

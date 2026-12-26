@@ -128,6 +128,16 @@ public final class Screens {
         }
     }
 
+    /** A reward the game shows over any screen: no input opens it. */
+    public static final class Reward extends Screen {
+        public final Button take = Button.of(Pictures.COLLECT).tried().free().marking();
+
+        @Override
+        public Setup setup() {
+            return Setup.named("Reward").overlay().back(REWARD.take);
+        }
+    }
+
     public static final class NavBar extends Group {
         public final Button home = Button.of(Pictures.GOLD_ICON)
                 .looks(List.of(Look.of(Pictures.COLLECT_BADGE, State.SELECTED)));
@@ -158,6 +168,7 @@ public final class Screens {
     public static final Shop SHOP = new Shop();
     public static final Items ITEMS = new Items();
     public static final Settings SETTINGS = new Settings();
+    public static final Reward REWARD = new Reward();
     public static final NavBar NAV_BAR = new NavBar();
     public static final CheckPhone CHECK_PHONE = new CheckPhone();
     public static final WrongPassword WRONG_PASSWORD = new WrongPassword();

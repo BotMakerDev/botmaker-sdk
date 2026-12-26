@@ -190,7 +190,7 @@ public final class ScreenWrites {
             made = SetupExprs.value(made, SetupExprs.BACK_TO,
                     to.backTo() == null ? null : SdkExprs.screen(services, to.backTo()));
         }
-        if (was.isPopup() != to.isPopup()) made = SetupExprs.popup(made, to.isPopup());
+        if (was.isOverlay() != to.isOverlay()) made = SetupExprs.overlay(made, to.isOverlay());
         if (!Objects.equals(was.takes(), to.takes())) {
             made = SetupExprs.value(made, Setup::takes,SetupExprs.plain(to.takes()));
         }

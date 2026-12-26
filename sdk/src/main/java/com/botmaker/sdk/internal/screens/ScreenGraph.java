@@ -296,7 +296,7 @@ public final class ScreenGraph {
      * popups aside (one opens over any screen); empty for none. edit_map keeps one; a hand-written second is ignored.
      */
     public Optional<String> ready() {
-        return screens.entrySet().stream().filter(e -> e.getValue().setup().isReady() && !e.getValue().isPopup())
+        return screens.entrySet().stream().filter(e -> e.getValue().setup().isReady() && !e.getValue().isOverlay())
                 .map(Map.Entry::getKey).findFirst();
     }
 

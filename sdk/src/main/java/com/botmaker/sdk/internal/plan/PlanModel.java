@@ -74,7 +74,7 @@ public final class PlanModel {
         this.records = Objects.requireNonNull(records, "records");
         this.heldOff = new IdentityHashMap<>(heldOff);
         this.assumedMet = Set.copyOf(assumedMet);
-        boolean aPlace = at != null && map.screen(at).filter(screen -> !screen.isPopup()).isPresent();
+        boolean aPlace = at != null && map.screen(at).filter(screen -> !screen.isOverlay()).isPresent();
         this.at = aPlace ? at : map.home().orElse(at);
         List<Step> all = new ArrayList<>();
         map.screens().forEach((screen, held) -> held.actions().forEach((field, action) -> {

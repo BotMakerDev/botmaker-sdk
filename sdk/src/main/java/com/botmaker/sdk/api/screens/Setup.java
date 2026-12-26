@@ -26,14 +26,14 @@ import java.util.function.BooleanSupplier;
  * <p>It states what kind of screen it is once, as a {@link Kind} ({@link #kind()}), and holds the rest in three groups:
  * {@link Ways} (how it is reached and left), {@link RunBehaviour} (what a run does on it) and {@link ExploreNotes}
  * (what automating it taught). The accessors a flat record had ({@link #from()}, {@link #loads()}, {@link #notes()},
- * {@link #isPopup()}…) read through them (2026-11-30, the user's call).
+ * {@link #isOverlay()}…) read through them (2026-11-30, the user's call).
  *
  * <p>What tells the game is on a screen is its parts that mark ({@link Mark}, or an input that is {@code .marking()}),
  * not its setup: every one of them shows and none of its absent ones does (2026-10-16, 2026-11-02).
  *
  * <p>The screens are a graph, and its tree is the {@code from} of each: a screen names the input it is reached
- * through, never the screens it leads to. A {@link #popup} opens on its own (a reward, a level up) and is in no tree:
- * it has marks and a way out only. The {@link #start start screen} is the one the game opens on, its loading
+ * through, never the screens it leads to. An {@link #overlay} shows over another screen (a reward, a level up) and is in
+ * no tree: it has marks and a way out only. The {@link #start start screen} is the one the game opens on, its loading
  * screen: it has no way in, and the screen after it follows {@link #after on its own} (the user's call, 2026-10-18).
  * So does the screen after a transition, Battle {@code .after(ENTERING_BATTLE)}: a splash, a loading screen between
  * two others, each a screen of its own that the next follows, given its {@link #loads} to show.
@@ -53,7 +53,7 @@ import java.util.function.BooleanSupplier;
  * reads.
  *
  * @param name     the name the game shows for it, in plain words
- * @param kind     what kind of screen it is: a page, the start, a popup, or one inside another ({@link Kind})
+ * @param kind     what kind of screen it is: a page, the start, an overlay, or one inside another ({@link Kind})
  * @param access   how it is reached and left ({@link Ways}): the way in that made it known, other ways in, the way out
  * @param variants its looks, each with its own markers: the event screen dressed for an event
  * @param run      what a run does on it ({@link RunBehaviour}): how long the screen after it may take, how long it
@@ -79,7 +79,7 @@ public record Setup(String name, Kind kind, Ways access, List<ScreenVariant> var
     public static final Duration LOADS = Duration.ofSeconds(60);
 
     public Setup {
-        kind = kind == null ? Kind.PAGE : kind;
+        kind = current(kind);
         access = access == null ? Ways.NONE : access;
         variants = variants == null ? List.of() : List.copyOf(variants);
         run = run == null ? RunBehaviour.NONE : run;
@@ -87,6 +87,17 @@ public record Setup(String name, Kind kind, Ways access, List<ScreenVariant> var
         route = route == null || route.isBlank() ? null : route.strip();
         examples = examples == null ? List.of() : List.copyOf(examples.subList(0, Math.min(EXAMPLES, examples.size())));
         groups = groups == null ? List.of() : groups.stream().filter(Objects::nonNull).distinct().toList();
+    }
+
+    /** {@code kind} as it is said now: a popup is an overlay, a tab of no panel a tab. */
+    @SuppressWarnings("removal")
+    private static Kind current(Kind kind) {
+        return switch (kind) {
+            case null -> Kind.PAGE;
+            case Kind.Popup popup -> Kind.OVERLAY;
+            case Kind.Inside in when in.panelOf() == null -> Kind.TAB;
+            default -> kind;
+        };
     }
 
     /** A screen called {@code name}, nothing known of it yet. */
@@ -117,9 +128,19 @@ public record Setup(String name, Kind kind, Ways access, List<ScreenVariant> var
         return access.backTo();
     }
 
-    /** Whether it opens on its own rather than from an input. */
+    /** Whether it shows over another screen ({@link #overlay}). */
+    public boolean isOverlay() {
+        return kind instanceof Kind.Overlay;
+    }
+
+    /**
+     * Whether it is an overlay, by its old name.
+     *
+     * @deprecated since 2026-12-26: {@link #isOverlay}; the next release deletes it.
+     */
+    @Deprecated(forRemoval = true)
     public boolean isPopup() {
-        return kind instanceof Kind.Popup;
+        return isOverlay();
     }
 
     /** Whether the game opens on it: its loading screen, with no way in. */
@@ -134,7 +155,7 @@ public record Setup(String name, Kind kind, Ways access, List<ScreenVariant> var
 
     /** Whether it is a tab of the screen its way in is on, told by that button picked. */
     public boolean isTab() {
-        return kind instanceof Kind.Inside in && in.tab();
+        return kind instanceof Kind.Tab || kind instanceof Kind.Inside in && in.tab();
     }
 
     /** How long the screen after it may take to show; null for {@link #LOADS}. */
@@ -324,17 +345,40 @@ public record Setup(String name, Kind kind, Ways access, List<ScreenVariant> var
         return new Setup(name, kind, access, variants, run, explore, route, examples, groups, selected);
     }
 
-    /** This screen, opening on its own: a reward, a level up, an offer. It is no start screen, panel or tab then. */
+    /**
+     * This screen, shown over another, which stays below it: a reward, a level up, an offer. It is no start screen,
+     * panel or tab then.
+     */
+    public Setup overlay() {
+        return with(Kind.OVERLAY);
+    }
+
+    /** This screen, one of its own again, over no other. */
+    public Setup notOverlay() {
+        return isOverlay() ? with(Kind.PAGE) : this;
+    }
+
+    /**
+     * This screen, an overlay, by its old name.
+     *
+     * @deprecated since 2026-12-26: {@link #overlay}; the next release deletes it.
+     */
+    @Deprecated(forRemoval = true)
     public Setup popup() {
-        return with(Kind.POPUP);
+        return overlay();
     }
 
-    /** This screen, a screen of the tree again: opened by an input, not on its own. */
+    /**
+     * This screen, no overlay, by its old name.
+     *
+     * @deprecated since 2026-12-26: {@link #notOverlay}; the next release deletes it.
+     */
+    @Deprecated(forRemoval = true)
     public Setup notPopup() {
-        return isPopup() ? with(Kind.PAGE) : this;
+        return notOverlay();
     }
 
-    /** This screen, the one the game opens on: its loading screen, with no way in. It is no popup, panel or tab then. */
+    /** This screen, the one the game opens on: its loading screen, with no way in. It is no overlay, panel or tab then. */
     public Setup start() {
         return with(Kind.START);
     }
@@ -356,11 +400,11 @@ public record Setup(String name, Kind kind, Ways access, List<ScreenVariant> var
 
     /**
      * This screen, a panel shown inside {@code screen}: {@code .panelOf(HOME)}; null for a screen of its own. It is no
-     * popup or start screen then; a tab it was stays one.
+     * overlay or start screen then; a tab it was stays one.
      */
     public Setup panelOf(Screen screen) {
         if (screen != null) return with(new Kind.Inside(screen, isTab()));
-        return isTab() ? with(new Kind.Inside(null, true)) : kind instanceof Kind.Inside ? with(Kind.PAGE) : this;
+        return isTab() ? with(Kind.TAB) : kind instanceof Kind.Inside ? with(Kind.PAGE) : this;
     }
 
     /** Whether it is a panel of another screen ({@link #panelOf}). */
@@ -398,10 +442,10 @@ public record Setup(String name, Kind kind, Ways access, List<ScreenVariant> var
 
     /**
      * This screen, a tab of the screen its way in is on: told by the tab button its way in presses, in that button's
-     * {@link State#SELECTED} look. It is no popup or start screen then; a panel it was stays one.
+     * {@link State#SELECTED} look. It is no overlay or start screen then; a panel it was stays one.
      */
     public Setup tab() {
-        return with(new Kind.Inside(panelOf(), true));
+        return with(panelOf() == null ? Kind.TAB : new Kind.Inside(panelOf(), true));
     }
 
     /** This screen, no tab any more: told by its own markers only. */

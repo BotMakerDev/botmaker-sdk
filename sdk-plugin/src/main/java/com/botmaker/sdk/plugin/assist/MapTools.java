@@ -409,7 +409,7 @@ final class MapTools {
      * back: Sword x Staff's Replace, whose screen's Escape returns to Gear details, looped a walk (2026-11-02).
      */
     static boolean goesBack(MapRules rules, String screen, String known) {
-        if (rules.map().screen(screen).filter(ScreenShape::popup).isPresent()) return true;
+        if (rules.map().screen(screen).filter(ScreenShape::overlay).isPresent()) return true;
         if (rules.backLandsOn(screen).filter(known::equals).isPresent()) return true;
         return rules.parent(screen).filter(known::equals).isPresent() && rules.opensFrom(screen).size() <= 1;
     }
@@ -419,7 +419,7 @@ final class MapTools {
      * {@link #reached} (2b-vi).
      */
     static boolean goesBack(ScreenGraph graph, String screen, String known) {
-        if (graph.screens().get(screen).isPopup()) return true;
+        if (graph.screens().get(screen).isOverlay()) return true;
         if (graph.backLandsOn(screen).filter(known::equals).isPresent()) return true;
         return graph.parent(screen).filter(known::equals).isPresent() && graph.opensFrom(screen).size() <= 1;
     }
@@ -699,9 +699,9 @@ final class MapTools {
                 // A popup reached shows over the screen, whose markers still show under it, so the next input's look
                 // finds the game on it and clicks under the popup: it ends the call. A popup tried is no screen the
                 // map walks to: what it led to ends the call too.
-                if (graph.screens().get(known.get()).isPopup()) return Tried.left(said);
+                if (graph.screens().get(known.get()).isOverlay()) return Tried.left(said);
                 AgentReply reply = up(context, said, screen, input);
-                return on.isPopup() ? Tried.left(reply) : Tried.reached(reply);
+                return on.isOverlay() ? Tried.left(reply) : Tried.reached(reply);
             }
             // No screen the map has: one whose markers and buttons stayed put under a change over the rest changed in
             // place (Photo's zoom), and is no new screen.
@@ -860,7 +860,7 @@ final class MapTools {
                     .map(ImageTemplate::id).toList())) + ", is not on the screen. Go back to " + name + " first."));
         }
         // A popup shows over the tree's screens, which whereOn answers with: its own marker is the proof.
-        if (on.isPopup()) return Optional.empty();
+        if (on.isOverlay()) return Optional.empty();
         Optional<String> here = new ScreenWalk(graph, reach.get(), STEP_MS, null).whereOn(frame.get(), screen);
         if (here.isEmpty() || here.get().equals(screen)) return Optional.empty();
         return Optional.of(AgentReply.refused("The game is not on " + name + ": " + graph.shown(here.get())
@@ -928,7 +928,7 @@ final class MapTools {
         } catch (IllegalStateException busy) {
             return said;
         }
-        boolean stays = !rules.done(screen) || rules.map().screen(screen).filter(ScreenShape::popup).isPresent();
+        boolean stays = !rules.done(screen) || rules.map().screen(screen).filter(ScreenShape::overlay).isPresent();
         Optional<String> to = stays ? Optional.empty()
                 : rules.nextToExplore(Optional.of(screen)).filter(c -> !c.equals(screen));
         Optional<ToolReach> reach = ToolReach.of(context);
@@ -1101,7 +1101,7 @@ final class MapTools {
                                       Input base, ButtonState look, Pick pick, String known, Duration took) {
         String to = graph.shown(known);
         MapScreen target = graph.screens().get(known);
-        if (target.isPopup()) {
+        if (target.isOverlay()) {
             return noted(services, screen, field, base.tried(), "shows the popup " + to, false)
                     .and(AgentReply.text(to + " is a popup: close it before the next input."));
         }
@@ -1201,7 +1201,7 @@ final class MapTools {
         MapShape map = rules.map();
         Optional<String> found = map.named(typed);
         if (found.isPresent()) {
-            boolean becomes = marker && popup && !map.screens().get(found.get()).popup();
+            boolean becomes = marker && popup && !map.screens().get(found.get()).overlay();
             List<String> after = map.screens().keySet().stream()
                     .filter(c -> !c.equals(found.get()) && rules.opensFrom(c).contains(found.get())).toList();
             if (becomes && !after.isEmpty()) {
@@ -1211,7 +1211,7 @@ final class MapTools {
             }
             return new Placing(found.get(), map.shown(found.get()), false, becomes, null);
         }
-        boolean first = map.screens().values().stream().allMatch(ScreenShape::popup);
+        boolean first = map.screens().values().stream().allMatch(ScreenShape::overlay);
         if (marker && (popup || first)) {
             return new Placing(ScreenBook.constantFor(map, typed), typed, true, popup, null);
         }
@@ -1339,7 +1339,7 @@ final class MapTools {
                 ImageTemplate cut = ScreenBook.picture(services, picture);
                 if (at.starts()) {
                     Setup setup = Setup.named(at.name());
-                    MapScreen added = MapScreen.of(at.popup() ? setup.popup() : setup);
+                    MapScreen added = MapScreen.of(at.popup() ? setup.overlay() : setup);
                     Optional<String> failed = ScreenBook.add(services, at.constant(),
                             added.withMark(added.fieldFor(cut.id()),
                             com.botmaker.sdk.api.screens.Mark.of(cut)));
@@ -1380,7 +1380,7 @@ final class MapTools {
                 }
                 // An input seen to come and go is marked so in place.
                 Optional<String> failed = ScreenEdits.editParts(services, at.constant(), s -> marker
-                        ? at.popup() ? graph.toldBy(at.constant(), s, now).setup(Setup::popup)
+                        ? at.popup() ? graph.toldBy(at.constant(), s, now).setup(Setup::overlay)
                         : graph.toldBy(at.constant(), s, now)
                         : back ? asBack(s, at.constant(), had.orElse(null), cut)
                         : had.isPresent() ? s.withInput(had.get(), brought(s.inputs().get(had.get()).occasional(), look))
@@ -1532,7 +1532,7 @@ final class MapTools {
                     // A group's input is the group's: nothing of a screen's is set tried for it.
                     .flatMap(at -> at.screen().map(s -> new BotConstants.InputName(s, at.part().field())).stream())
                     .filter(n -> !n.screen().equals(constant) && map.screens().containsKey(n.screen())).toList();
-            if (screen.popup() || entrances.isEmpty()) {
+            if (screen.overlay() || entrances.isEmpty()) {
                 return AgentReply.refused(map.shown(constant) + " was not opened by an input: nothing to take back.");
             }
             List<String> after = map.screens().keySet().stream()
@@ -1756,7 +1756,7 @@ final class MapTools {
                     + "mapped screen, go_to_screen walks through it in a run. Nothing was done."));
         }
         String to = way.get().to();
-        if (to.equals(screen.get()) || graph.screen(to).filter(MapScreen::isPopup).isPresent()) {
+        if (to.equals(screen.get()) || graph.screen(to).filter(MapScreen::isOverlay).isPresent()) {
             return Optional.of(AgentReply.refused(why + " Its way leads to " + graph.shown(to) + ", which opens over "
                     + graph.shown(screen.get()) + ": a run walks to a screen, not through a field to the screen it "
                     + "stands on. Give types or secret to try it now. Nothing was done."));
@@ -1959,7 +1959,7 @@ final class MapTools {
     private static final Set<Path> RETAKEN = ConcurrentHashMap.newKeySet();
 
     private static void seen(ScreenGraph graph, String constant) {
-        if (constant != null && graph.screen(constant).filter(s -> !s.isPopup()).isPresent()) lastSeen = constant;
+        if (constant != null && graph.screen(constant).filter(s -> !s.isOverlay()).isPresent()) lastSeen = constant;
     }
 
     /**

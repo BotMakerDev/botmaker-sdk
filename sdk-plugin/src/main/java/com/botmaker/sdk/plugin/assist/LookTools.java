@@ -365,7 +365,7 @@ final class LookTools {
             List<String> openers = here.popup() == null ? List.of() : graph.edges().stream()
                     .filter(e -> !e.back() && here.popup().equals(e.to()) && e.from() != null
                             && !e.from().equals(here.popup()))
-                    .map(ScreenGraph.Edge::from).filter(c -> graph.screen(c).filter(MapScreen::isPopup).isPresent())
+                    .map(ScreenGraph.Edge::from).filter(c -> graph.screen(c).filter(MapScreen::isOverlay).isPresent())
                     .distinct().toList();
             Stream.concat(Stream.of(here.screen(), here.popup()), openers.stream()).filter(Objects::nonNull).forEach(c -> {
                 for (Optional<String> at = Optional.of(c); at.isPresent() && !on.contains(at.get());

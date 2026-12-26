@@ -265,7 +265,7 @@ final class ScreenCards {
         String shape = standing.state() == State.FINISHED
                 ? graph.shape(constant).map(s -> s.name().toLowerCase(Locale.ROOT)).orElse("") : "";
         return new Card(constant, graph.shown(constant), screen.firstMarkerId(), standing.state(),
-                standing.said(), shape, screen.isPopup(), screen.isStart(),
+                standing.said(), shape, screen.isOverlay(), screen.isStart(),
                 graph.panelOf(constant).map(graph::shown).orElse(null), graph.presence(constant), tried, fields.size(),
                 stage == null ? "" : stage, screen.at(), shots(screen));
     }
@@ -293,7 +293,7 @@ final class ScreenCards {
         screen.shot().ifPresent(shot -> shots.put("", shot));
         for (MapShape.ScreenLook look : screen.looks()) look.shot().ifPresent(shot -> shots.put(look.name(), shot));
         return new Card(constant, screen.shown(), marker.orElse(null), standing.state(), standing.said(), shape,
-                screen.popup(), screen.start(), rules.panelOf(constant).map(c -> shown(rules, c)).orElse(null),
+                screen.overlay(), screen.start(), rules.panelOf(constant).map(c -> shown(rules, c)).orElse(null),
                 rules.presence(constant), tried, fields.size(), stage == null ? "" : stage, screen.at().orElse(null),
                 shots);
     }
@@ -317,7 +317,7 @@ final class ScreenCards {
 
     /** Whether {@code graph} has no screen to start from yet: none, or popups alone, which start no tree. */
     static boolean noScreenYet(ScreenGraph graph) {
-        return graph.screens().values().stream().allMatch(MapScreen::isPopup);
+        return graph.screens().values().stream().allMatch(MapScreen::isOverlay);
     }
 
     /** The shots {@code screen}'s Java names, by look, its own under {@code ""}. */

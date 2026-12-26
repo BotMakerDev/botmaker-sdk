@@ -32,7 +32,7 @@ public final class KeptLooks {
     public static List<Kept> of(ScreenGraph map) {
         List<Kept> kept = new ArrayList<>();
         for (Map.Entry<String, MapScreen> screen : map.screens().entrySet()) {
-            if (screen.getValue().isPopup()) continue;
+            if (screen.getValue().isOverlay()) continue;
             for (Map.Entry<String, Input> input : screen.getValue().inputs().entrySet()) {
                 if (input.getValue() instanceof Button button && button.keeps() != null) {
                     kept.add(new Kept(screen.getKey(), input.getKey(), button));

@@ -17,15 +17,32 @@ public sealed interface Kind {
     record Start() implements Kind {
     }
 
-    /** One that opens on its own (a reward, a level up): in no tree. */
+    /**
+     * One shown over another screen, which stays below it: a window an input opens, or one that opens on its own
+     * (a reward, a level up).
+     */
+    record Overlay() implements Kind {
+    }
+
+    /** A tab of the screen its way in is on: told by its way in's button picked, in its selected look. */
+    record Tab() implements Kind {
+    }
+
+    /**
+     * An overlay, by its old name.
+     *
+     * @deprecated since 2026-12-26: {@link Overlay}, which a {@link Setup} holds in its place; the next release
+     *     deletes it.
+     */
+    @Deprecated(forRemoval = true)
     record Popup() implements Kind {
     }
 
     /**
      * One shown inside another screen, over part of it.
      *
-     * @param panelOf the screen it is a panel of; null for a tab of the screen its way in is on
-     * @param tab     whether it is a tab: told by its way in's button picked, in its selected look
+     * @param panelOf the screen it is a panel of; null for a tab alone, which a {@link Setup} holds as {@link Tab}
+     * @param tab     whether it is a tab too
      */
     record Inside(Screen panelOf, boolean tab) implements Kind {
 
@@ -38,6 +55,15 @@ public sealed interface Kind {
     Kind PAGE = new Page();
     /** The start screen. */
     Kind START = new Start();
-    /** A popup. */
-    Kind POPUP = new Popup();
+    /** A screen over another. */
+    Kind OVERLAY = new Overlay();
+    /** A tab. */
+    Kind TAB = new Tab();
+    /**
+     * An overlay, by its old name.
+     *
+     * @deprecated since 2026-12-26: {@link #OVERLAY}; the next release deletes it.
+     */
+    @Deprecated(forRemoval = true)
+    Kind POPUP = OVERLAY;
 }

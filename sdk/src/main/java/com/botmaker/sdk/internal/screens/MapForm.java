@@ -99,7 +99,7 @@ public record MapForm<P, W>(Map<String, ScreenForm<P, W>> screens, Map<String, G
      * @param loads    how long the screen after it may take to show ({@code Setup.loadTime})
      * @param takes    how long it takes to show once its way in is done; empty while not measured
      */
-    public record ScreenForm<P, W>(String constant, boolean popup, boolean start, boolean tab, boolean allCut,
+    public record ScreenForm<P, W>(String constant, boolean overlay, boolean start, boolean tab, boolean allCut,
                                    Map<PartKey, PartForm<P>> parts, List<String> groups, List<WayForm<W>> ways,
                                    boolean said, Optional<InputAt> back, Optional<P> inPlace, Optional<String> backTo,
                                    Optional<String> panelOf, Optional<InputAt> selected, Duration loads,

@@ -113,7 +113,7 @@ public final class ScreenMaps {
         if (constant == null) return;
         // A screen only a fresh install shows, a popup's too: the game's setup layer no longer holds it set up.
         map.screen(constant).ifPresent(screen -> LayerWatch.setupOnlyReached(screen.setup()));
-        if (map.screen(constant).filter(s -> !s.isPopup()).isEmpty()) return;
+        if (map.screen(constant).filter(s -> !s.isOverlay()).isEmpty()) return;
         last = constant;
         String shown = map.shown(constant);
         SdkRun.screen(shown);

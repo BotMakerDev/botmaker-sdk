@@ -89,7 +89,7 @@ public final class MapLaws<P, W> {
     }
 
     private boolean popup(String constant) {
-        return screen(constant).filter(ScreenForm::popup).isPresent();
+        return screen(constant).filter(ScreenForm::overlay).isPresent();
     }
 
     /** {@code constant}'s own inputs, in order: its fields that are inputs, its groups' parts aside. */
@@ -217,13 +217,13 @@ public final class MapLaws<P, W> {
 
     /** The screen the game opens on, its loading screen: the first declared so, popups aside. */
     public Optional<String> start() {
-        return map.screens().values().stream().filter(s -> s.start() && !s.popup()).map(ScreenForm::constant)
+        return map.screens().values().stream().filter(s -> s.start() && !s.overlay()).map(ScreenForm::constant)
                 .findFirst();
     }
 
     /** The map's root: its {@link #start} screen, else the first screen made known from none that is no popup. */
     public Optional<String> root() {
-        return start().or(() -> map.screens().values().stream().filter(s -> s.from().isEmpty() && !s.popup())
+        return start().or(() -> map.screens().values().stream().filter(s -> s.from().isEmpty() && !s.overlay())
                 .map(ScreenForm::constant).findFirst());
     }
 
@@ -359,7 +359,7 @@ public final class MapLaws<P, W> {
         Optional<ScreenForm<P, W>> screen = screen(constant);
         if (screen.isEmpty() || noneCut(constant)) return false;
         ScreenForm<P, W> s = screen.get();
-        return (s.allCut() || s.popup() || s.start()) && left(constant).isEmpty();
+        return (s.allCut() || s.overlay() || s.start()) && left(constant).isEmpty();
     }
 
     /**
@@ -371,7 +371,7 @@ public final class MapLaws<P, W> {
         Optional<ScreenForm<P, W>> screen = screen(constant);
         if (screen.isEmpty()) return true;
         ScreenForm<P, W> s = screen.get();
-        return !hasBack(constant) && !s.popup() && !s.start() && s.groups().isEmpty()
+        return !hasBack(constant) && !s.overlay() && !s.start() && s.groups().isEmpty()
                 && !(s.allCut() && followed(constant));
     }
 
@@ -411,7 +411,7 @@ public final class MapLaws<P, W> {
         if (known == null) {
             Set<String> sources = new LinkedHashSet<>();
             map.screens().values().forEach(s -> {
-                if (s.popup() || s.ways().isEmpty()) sources.add(s.constant());
+                if (s.overlay() || s.ways().isEmpty()) sources.add(s.constant());
             });
             List<Presence> each = ways().stream().map(e -> e.input().flatMap(key -> input(e.from(), key))
                     .map(MapLaws::presenceOf).orElse(Presence.ALWAYS)).toList();
@@ -484,7 +484,7 @@ public final class MapLaws<P, W> {
         Map<String, Set<String>> escapes = escapes(edges);
         map.screens().values().forEach(s -> {
             // A tab is left as the screen it is in is: its way back is that screen's.
-            if (s.popup() || s.tab()) return;
+            if (s.overlay() || s.tab()) return;
             String c = s.constant();
             backTo(c).filter(p -> !backLeadsElsewhere(c, escapes.getOrDefault(c, Set.of()), p))
                     .ifPresent(p -> edges.add(back(c, p)));
@@ -511,7 +511,7 @@ public final class MapLaws<P, W> {
         for (Edge<P, W> way : ways) {
             boolean escape = way.input().flatMap(key -> part(way.from(), key)).filter(PartForm::escape).isPresent();
             if (!escape || way.way().orElseThrow().conditioned()) continue;
-            if (screen(way.to()).map(ScreenForm::popup).orElse(true)) continue;
+            if (screen(way.to()).map(ScreenForm::overlay).orElse(true)) continue;
             escapes.computeIfAbsent(way.from(), from -> new LinkedHashSet<>()).add(way.to());
         }
         return escapes;
@@ -524,7 +524,7 @@ public final class MapLaws<P, W> {
 
     /** The screen {@code constant}'s {@code backTo} names; empty when its way back lands on its opener, a popup's or a tab's. */
     public Optional<String> backLandsOn(String constant) {
-        return screen(constant).filter(s -> !s.popup() && tabParent(constant).isEmpty())
+        return screen(constant).filter(s -> !s.overlay() && tabParent(constant).isEmpty())
                 .flatMap(ScreenForm::backTo).filter(map.screens()::containsKey).filter(c -> !c.equals(constant));
     }
 
@@ -569,7 +569,7 @@ public final class MapLaws<P, W> {
         if (built == null) {
             Set<String> popups = new HashSet<>();
             map.screens().values().forEach(s -> {
-                if (s.popup()) popups.add(s.constant());
+                if (s.overlay()) popups.add(s.constant());
             });
             graph = built = MapGraph.of(List.copyOf(map.screens().keySet()), popups, map.close(),
                     ways().stream().map(this::hop).toList(), edges().stream().map(this::hop).toList());
@@ -670,7 +670,7 @@ public final class MapLaws<P, W> {
         String at = constant;
         for (int depth = 0; at != null && depth < ScreenGraph.DEEPEST && seen.add(at); depth++) {
             Optional<ScreenForm<P, W>> screen = screen(at);
-            if (screen.isEmpty() || screen.get().popup()) return OptionalInt.empty();
+            if (screen.isEmpty() || screen.get().overlay()) return OptionalInt.empty();
             if (screen.get().from().isEmpty()) return OptionalInt.of(depth);
             at = parent(at).orElse(null);
         }

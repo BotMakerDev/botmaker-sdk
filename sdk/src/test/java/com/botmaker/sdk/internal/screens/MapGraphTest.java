@@ -140,7 +140,7 @@ class MapGraphTest {
         screens.put("CAMP", screen(Setup.named("Camp").from(ref("VAULT", "camp"))
                 .alsoFrom(List.of(Way.of(ref("EVENT", "camp"))))));
         screens.put("TOWER", screen(Setup.named("Tower").from(ref("HOME", "tower"))));
-        screens.put("OFFER", screen(Setup.named("Offer").back(click("close_x")).popup()));
+        screens.put("OFFER", screen(Setup.named("Offer").back(click("close_x")).overlay()));
         ScreenGraph graph = ScreenGraph.of(screens);
 
         assertEquals(ALWAYS, graph.presence("HOME"));
@@ -148,7 +148,7 @@ class MapGraphTest {
         assertEquals(ALWAYS, graph.presence("TOWER"));
         assertEquals(SOMETIMES, graph.presence("EVENT"));
         assertEquals(SOMETIMES, graph.presence("CAMP"), "the occasional way beats the locked one");
-        assertEquals(ALWAYS, graph.presence("OFFER"), "a popup is always there");
+        assertEquals(ALWAYS, graph.presence("OFFER"), "an overlay is always there");
         assertEquals(LOCKED, graph.presence("NOWHERE"));
     }
 
@@ -210,10 +210,10 @@ class MapGraphTest {
     }
 
     @Test
-    void popupIsNeverATrap() {
+    void overlayIsNeverATrap() {
         Map<String, MapScreen> screens = new LinkedHashMap<>();
         screens.put("HOME", screen("Home", click("offer")));
-        screens.put("OFFER", screen(Setup.named("Offer").from(ref("HOME", "offer")).popup()));
+        screens.put("OFFER", screen(Setup.named("Offer").from(ref("HOME", "offer")).overlay()));
         assertEquals(List.of(), ScreenGraph.of(screens).traps());
     }
 

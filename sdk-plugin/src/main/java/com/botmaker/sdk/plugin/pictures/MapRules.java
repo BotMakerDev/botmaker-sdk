@@ -147,7 +147,7 @@ public final class MapRules {
                 : s.setup().flatMap(setup -> setup.arg(SetupExprs.BACK)).map(back -> back);
         Duration loads = s.setup().flatMap(setup -> setup.arg(SetupExprs.LOADS)).flatMap(SdkExprs::value).orElse(null);
         Optional<Duration> takes = s.setup().flatMap(setup -> setup.arg(SetupExprs.TAKES)).flatMap(SdkExprs::value);
-        return new ScreenForm<>(s.constant(), s.popup(), s.start(), s.tab(), s.allCut(), parts, s.groups(), ways,
+        return new ScreenForm<>(s.constant(), s.overlay(), s.start(), s.tab(), s.allCut(), parts, s.groups(), ways,
                 s.from().isPresent() || rooted && !s.ways().isEmpty(), s.back(), inPlace, s.backTo(), s.panelOf(), s.selected(), loads, takes);
     }
 

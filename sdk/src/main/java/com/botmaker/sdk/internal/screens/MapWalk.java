@@ -259,7 +259,7 @@ public final class MapWalk {
                     if (nowMs.getAsLong() - began > whole) break walk;
                     if (reached.contains(screen) || unknown.containsKey(screen) || !jumped.add(screen)
                             || in.getOrDefault(screen, List.of()).stream().noneMatch(MapWalk::leadsNow)
-                            || graph.screen(screen).map(MapScreen::isPopup).orElse(false)) continue;
+                            || graph.screen(screen).map(MapScreen::isOverlay).orElse(false)) continue;
                     if (goTo(moves, screen)) {
                         next = screen;
                         break;
@@ -317,7 +317,7 @@ public final class MapWalk {
                     ? Arrival.TIMED_OUT : took.arrival();
             // A popup is left by its own rules, back to where it opened, as the walk counts it.
             here = switch (arrival) {
-                case AT_TARGET -> graph.screen(edge.to()).map(MapScreen::isPopup).orElse(false) ? screen : edge.to();
+                case AT_TARGET -> graph.screen(edge.to()).map(MapScreen::isOverlay).orElse(false) ? screen : edge.to();
                 case NOT_NOW, UNCHANGED -> screen;
                 case ELSEWHERE -> took.at();
                 case TIMED_OUT, UNKNOWN -> null;
@@ -326,7 +326,7 @@ public final class MapWalk {
                 case AT_TARGET -> {
                     ok++;
                     // A popup is left by its own rules, never walked to: its edges are not taken.
-                    boolean popup = graph.screen(edge.to()).map(MapScreen::isPopup).orElse(false);
+                    boolean popup = graph.screen(edge.to()).map(MapScreen::isOverlay).orElse(false);
                     if (reached.add(edge.to()) && !popup) open.add(edge.to());
                 }
                 // Nothing pressed, its way closed now (locked, its method, a disabled look): as one not tried.
@@ -346,7 +346,7 @@ public final class MapWalk {
         });
         for (Map.Entry<String, MapScreen> entry : graph.screens().entrySet()) {
             String screen = entry.getKey();
-            if (reached.contains(screen) || unknown.containsKey(screen) || entry.getValue().isPopup()) continue;
+            if (reached.contains(screen) || unknown.containsKey(screen) || entry.getValue().isOverlay()) continue;
             // A start the game skips (a consent once accepted) is no finding: the walk began where the game was.
             if (screen.equals(start.get()) && !first.equals(start.get())) continue;
             List<ScreenGraph.Edge> into = in.getOrDefault(screen, List.of());

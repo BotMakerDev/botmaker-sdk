@@ -59,7 +59,7 @@ public record MapShape(Map<String, ScreenShape> screens, Map<String, GroupShape>
 
     /** The first screen marked {@code ready()}, a popup never: what the game's setup ends on; empty when none is. */
     public Optional<String> ready() {
-        return screens.values().stream().filter(screen -> screen.ready() && !screen.popup())
+        return screens.values().stream().filter(screen -> screen.ready() && !screen.overlay())
                 .map(ScreenShape::constant).findFirst();
     }
 
@@ -149,27 +149,28 @@ public record MapShape(Map<String, ScreenShape> screens, Map<String, GroupShape>
         }
 
         /**
-         * Whether it is a popup: {@code popup()} the last of the calls that change a screen's kind, as {@code Setup}
-         * applies them ({@code notStart()} leaves a popup one).
+         * Whether it is an overlay: {@code overlay()}, or its old word {@code popup()}, the last of the calls that
+         * change a screen's kind, as {@code Setup} applies them ({@code notStart()} leaves an overlay one).
          */
-        public boolean popup() {
-            return kindIs(SetupExprs.POPUP, List.of(SetupExprs.POPUP, SetupExprs.NOT_POPUP, SetupExprs.START,
-                    SetupExprs.TAB, SetupExprs.NOT_TAB, SetupExprs.PANEL_OF));
+        public boolean overlay() {
+            List<Ref> changes = List.of(SetupExprs.OVERLAY, SetupExprs.POPUP, SetupExprs.NOT_OVERLAY,
+                    SetupExprs.NOT_POPUP, SetupExprs.START, SetupExprs.TAB, SetupExprs.NOT_TAB, SetupExprs.PANEL_OF);
+            return kindIs(SetupExprs.OVERLAY, changes) || kindIs(SetupExprs.POPUP, changes);
         }
 
         /** Whether it is the screen the game opens on: {@code start()} the last of the calls that change its kind. */
         public boolean start() {
-            return kindIs(SetupExprs.START, List.of(SetupExprs.START, SetupExprs.NOT_START, SetupExprs.POPUP,
-                    SetupExprs.TAB, SetupExprs.NOT_TAB, SetupExprs.PANEL_OF));
+            return kindIs(SetupExprs.START, List.of(SetupExprs.START, SetupExprs.NOT_START, SetupExprs.OVERLAY,
+                    SetupExprs.POPUP, SetupExprs.TAB, SetupExprs.NOT_TAB, SetupExprs.PANEL_OF));
         }
 
         /**
-         * Whether it is a panel of another screen: {@code panelOf(…)} with no {@code popup()} or {@code start()} after
-         * it, which a later {@code notPopup()} or {@code notStart()} makes a screen of the tree, never a panel again.
+         * Whether it is a panel of another screen: {@code panelOf(…)} with no {@code overlay()} or {@code start()} after
+         * it, which a later {@code notOverlay()} or {@code notStart()} makes a screen of the tree, never a panel again.
          */
         public boolean panel() {
-            return panelOf.isPresent() && kindIs(SetupExprs.PANEL_OF, List.of(SetupExprs.PANEL_OF, SetupExprs.POPUP,
-                    SetupExprs.START));
+            return panelOf.isPresent() && kindIs(SetupExprs.PANEL_OF, List.of(SetupExprs.PANEL_OF, SetupExprs.OVERLAY,
+                    SetupExprs.POPUP, SetupExprs.START));
         }
 
         private boolean kindIs(Ref kind, List<Ref> changes) {
@@ -191,10 +192,10 @@ public record MapShape(Map<String, ScreenShape> screens, Map<String, GroupShape>
             return setup.map(s -> s.has(Setup::allCut)).orElse(false);
         }
 
-        /** Whether it is a tab: {@code tab()} written after any {@code notTab()}, {@code popup()} or {@code start()}. */
+        /** Whether it is a tab: {@code tab()} written after any {@code notTab()}, {@code overlay()} or {@code start()}. */
         public boolean tab() {
-            return kindIs(SetupExprs.TAB, List.of(SetupExprs.TAB, SetupExprs.NOT_TAB, SetupExprs.POPUP,
-                    SetupExprs.START));
+            return kindIs(SetupExprs.TAB, List.of(SetupExprs.TAB, SetupExprs.NOT_TAB, SetupExprs.OVERLAY,
+                    SetupExprs.POPUP, SetupExprs.START));
         }
 
         /**

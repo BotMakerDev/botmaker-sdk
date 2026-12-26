@@ -143,7 +143,7 @@ public final class ThenCall {
                     if (screen == null) return false;
                     ScreenGraph map = ScreenMaps.installed();
                     // A popup is never told by whereOn: the page under it would read as the next one at once.
-                    if (map.screens().containsKey(screen) && map.screens().get(screen).isPopup()) return false;
+                    if (map.screens().containsKey(screen) && map.screens().get(screen).isOverlay()) return false;
                     return new ScreenWalk(map, new RunReach(), ScreenWalk.STEP_MS, null).whereOn(frame, screen)
                             .filter(at -> !at.equals(screen)).isPresent();
                 }

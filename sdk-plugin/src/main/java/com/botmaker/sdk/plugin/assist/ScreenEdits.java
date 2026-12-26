@@ -462,7 +462,7 @@ public final class ScreenEdits {
     /** Makes {@code constant} a popup, or a screen of the tree again ({@code popup} false). */
     public static String setPopup(StudioServices services, String constant, boolean popup) {
         boolean panel = ScreenMapRead.written(services).screen(constant).filter(ScreenShape::panel).isPresent();
-        return said(editSetup(services, constant, x -> SetupExprs.popup(x, popup)),
+        return said(editSetup(services, constant, x -> SetupExprs.overlay(x, popup)),
                 popup ? "A popup now" + (panel ? ", no longer a panel." : ".") : "No longer a popup.");
     }
 
@@ -470,7 +470,7 @@ public final class ScreenEdits {
     public static String ofTheTree(StudioServices services, String constant) {
         ScreenShape screen = ScreenMapRead.written(services).screen(constant).orElse(null);
         if (screen == null) return NOT_WRITTEN + "no screen " + constant + " in the map.";
-        if (!screen.popup() && !screen.start() && !screen.panel() && !screen.tab()) {
+        if (!screen.overlay() && !screen.start() && !screen.panel() && !screen.tab()) {
             return "A screen of the tree already: nothing to change.";
         }
         return said(editSetup(services, constant, SetupExprs::ofTheTree), "A screen of the tree now.");
@@ -598,7 +598,7 @@ public final class ScreenEdits {
             case SETUP_ONLY -> said(editSetup(services, constant, x -> SetupExprs.setupRole(x, false, true)),
                     "A run that reaches " + shown + " says the game's setup must be done again.");
             case READY -> {
-                if (screen.popup()) {
+                if (screen.overlay()) {
                     yield NOT_WRITTEN + shown + " is a popup, opened over any screen: the game is ready on a screen "
                             + "of the tree.";
                 }
@@ -631,8 +631,8 @@ public final class ScreenEdits {
         if (screen == null) return NOT_WRITTEN + "no screen " + constant + " in the map.";
         if (!tab) return said(editSetup(services, constant, x -> SetupExprs.tab(x, false)),
                 "Told by its own markers now.");
-        if (screen.popup() || screen.start()) {
-            return NOT_WRITTEN + map.shown(constant) + " is " + (screen.popup() ? "a popup" : "the start screen")
+        if (screen.overlay() || screen.start()) {
+            return NOT_WRITTEN + map.shown(constant) + " is " + (screen.overlay() ? "a popup" : "the start screen")
                     + ": a tab is opened by its tab button, on the screen it is in.";
         }
         Optional<String> in = rules.parent(constant).filter(c -> !rules.followsOnItsOwn(constant));
@@ -664,7 +664,7 @@ public final class ScreenEdits {
         if (screen == null) return NOT_WRITTEN + "no screen " + constant + " in the map.";
         if (!start) return said(editSetup(services, constant, x -> SetupExprs.start(x, false)),
                 "No longer the start screen.");
-        if (screen.popup()) {
+        if (screen.overlay()) {
             return NOT_WRITTEN + map.shown(constant) + " is a popup, opened over any screen: make it a screen of "
                     + "the tree first.";
         }
@@ -702,8 +702,8 @@ public final class ScreenEdits {
         if (screen == null) return NOT_WRITTEN + "no screen " + constant + " in the map.";
         if (!panel) return said(editSetup(services, constant, x -> SetupExprs.panelOf(x, null)),
                 "A screen of its own now.");
-        if (screen.popup() || screen.start()) {
-            return NOT_WRITTEN + map.shown(constant) + " is " + (screen.popup() ? "a popup, opened over any screen"
+        if (screen.overlay() || screen.start()) {
+            return NOT_WRITTEN + map.shown(constant) + " is " + (screen.overlay() ? "a popup, opened over any screen"
                     : "the start screen, in no other") + ": a panel is opened by an input of the screen it is in.";
         }
         Optional<String> parent = rules.parent(constant).filter(c -> !rules.followsOnItsOwn(constant));
@@ -756,8 +756,8 @@ public final class ScreenEdits {
             return NOT_WRITTEN + "no screen " + (target == null ? to : after) + " in the map.";
         }
         if (to.equals(after)) return NOT_WRITTEN + "a screen does not follow itself.";
-        if (target.popup() || before.popup()) {
-            return NOT_WRITTEN + map.shown(target.popup() ? to : after) + " is a popup, opened by the game "
+        if (target.overlay() || before.overlay()) {
+            return NOT_WRITTEN + map.shown(target.overlay() ? to : after) + " is a popup, opened by the game "
                     + "itself: it is followed by no screen of the tree.";
         }
         if (target.start()) return NOT_WRITTEN + map.shown(to) + " is the start screen: nothing leads into it.";
@@ -925,7 +925,7 @@ public final class ScreenEdits {
         }
         ScreenShape before = map.screen(after).orElse(null);
         if (before == null) return NOT_WRITTEN + "no screen " + after + " in the map.";
-        if (before.popup()) {
+        if (before.overlay()) {
             return NOT_WRITTEN + map.shown(after) + " is a popup, opened by the game itself: it is followed by no "
                     + "screen of the tree.";
         }
@@ -1493,11 +1493,11 @@ public final class ScreenEdits {
                     + "nothing.");
         }
         String shown = map.shown(to);
-        if (target.get().popup()) {
+        if (target.get().overlay()) {
             return Optional.of(shown + " is a popup, opened by the game itself: no way leads into it.");
         }
         if (target.get().start()) return Optional.of(shown + " is the screen the game opens on: no way leads into it.");
-        if (!on.get().popup() && MapTools.goesBack(rules, from, to)) {
+        if (!on.get().overlay() && MapTools.goesBack(rules, from, to)) {
             return Optional.of(shown + " is the screen above it: use " + viaField + " as its way back.");
         }
         if (rules.above(from).contains(to)) {

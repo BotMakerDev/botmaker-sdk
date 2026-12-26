@@ -102,7 +102,10 @@ class SetupFingerprintTest {
         Map<String, MapScreen> popup = screens();
         popup.put("DOWNLOAD", screen("download", Setup.named("Download").popup().setupOnly()));
         assertNotEquals(of(PLAN, screens()), of(PLAN, popup));
-        assertEquals(of(PLAN, popup), of(PLAN, popup), "a kind reads the same each time");
+        assertEquals("ec9534a493e6e1e6", of(PLAN, popup), "a changed hash makes every bot redo its game setup");
+        Map<String, MapScreen> overlay = screens();
+        overlay.put("DOWNLOAD", screen("download", Setup.named("Download").overlay().setupOnly()));
+        assertEquals(of(PLAN, popup), of(PLAN, overlay));
     }
 
     @Test

@@ -212,7 +212,7 @@ public final class InputPicker {
         for (ScreenShape screen : map.screens().values()) {
             if (choices(screen, kind).stream().noneMatch(c -> pickable(c, kind))) continue;
             // Nothing walks to a popup: its inputs are offered only where any input is taken (a way out).
-            if (screen.popup() && kind != Input.class) continue;
+            if (screen.overlay() && kind != Input.class) continue;
             MenuItem item = new MenuItem(screen.shown(),
                     thumb(ctx.services(), map.markerId(screen.constant()).orElse(null)));
             item.setOnAction(a -> showScreen(ctx, kind, map, screen.constant(), button));

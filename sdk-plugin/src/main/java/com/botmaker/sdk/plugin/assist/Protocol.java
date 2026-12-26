@@ -311,7 +311,7 @@ final class Protocol {
         }
         Stage earliest = null;
         for (ScreenShape at : map.screens().values()) {
-            if (at.popup()) continue;
+            if (at.overlay()) continue;
             Optional<Reached> reached = at.reached();
             screens.putIfAbsent(at.shown(), reached.map(r -> r.name().toLowerCase(Locale.ROOT))
                     .orElse("not surveyed"));

@@ -13,6 +13,7 @@ import com.botmaker.sdk.api.screens.Area;
 import com.botmaker.sdk.api.screens.Axes;
 import com.botmaker.sdk.api.screens.Beside;
 import com.botmaker.sdk.api.screens.Button;
+import com.botmaker.sdk.api.screens.Kind;
 import com.botmaker.sdk.api.screens.Node;
 import com.botmaker.sdk.api.screens.Order;
 import com.botmaker.sdk.api.screens.Scroll;
@@ -56,6 +57,13 @@ final class Migrations {
     @Migrate(value = Instance.class, kind = Migrate.Kind.TYPE)
     static Place instance(String name) {
         return Place.android(name);
+    }
+
+    /** 2026-12-26: a popup is an overlay; {@code Setup}'s own words, {@code popup()} and the like, say so themselves. */
+    @SuppressWarnings("removal")
+    @Migrate(value = Kind.Popup.class, kind = Migrate.Kind.TYPE)
+    static Kind.Overlay popup() {
+        return new Kind.Overlay();
     }
 
     // 2026-11-30: typing left Button: a button that types is a text field, which reads the same chain.
