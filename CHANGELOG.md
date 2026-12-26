@@ -19,6 +19,9 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **An exploration that could not be told to park, stop or go on is not written as if it was.** A park and a stop are
+  asked for again until they are written, and the log says so. A stop the run settled itself, whose answers are in
+  the bot, is parked rather than left open with nobody on it.
 - **An exploration's tools say when the run was not told.** When a resume, a stop, a fault, a question's park or a *done*
   could not be written in the run's folder, the assistant's tool refuses and says the run goes on as it was; it used to
   answer as if the run would take it.

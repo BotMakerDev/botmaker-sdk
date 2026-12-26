@@ -19,6 +19,7 @@ import com.botmaker.sdk.plugin.run.SdkRuns;
 
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Optional;
@@ -295,12 +296,16 @@ public final class CoordinatorHost implements RunCompanion {
                         JournalView view = reader.view();
                         // Its crew is known once the run said its goal: a journal before its start has none yet.
                         if (coordinator == null && view.began()) coordinator = coordinators.apply(view);
-                        if (coordinator != null) {
-                            round(now, view, coordinator, System::currentTimeMillis, writer, settlers, worker,
-                                    evaluator);
+                        try {
+                            if (coordinator != null) {
+                                round(now, view, coordinator, System::currentTimeMillis, writer, settlers, worker,
+                                        evaluator);
+                            }
+                        } finally {
+                            // A run that could not be told still has its edits written and its pictures shown.
+                            writeEdits(now, view, edits, settlers, writing, System::currentTimeMillis);
+                            TreeAnswerWatch.pictures(reader.view(), pictured, picture);
                         }
-                        writeEdits(now, view, edits, settlers, writing, System::currentTimeMillis);
-                        TreeAnswerWatch.pictures(reader.view(), pictured, picture);
                     }
                     failedLast = null;
                 } catch (RuntimeException failed) {
@@ -349,10 +354,14 @@ public final class CoordinatorHost implements RunCompanion {
      * Does each of {@code actions} on {@code journal}, at the clock's time, and writes it down; the Settler's work,
      * each {@code worker}'s try and each {@code evaluator}'s (null: none is started) run on {@code settlers}, and say
      * they finished when they did.
+     *
+     * @throws IllegalStateException once every action was done, when the run could not be told to park a stop or to
+     *                               end: the next step asks for it again
      */
     static void carryOut(Journal journal, JournalView view, List<Coordinator.Action> actions, LongSupplier clock,
                          TreeAnswerWatch.Writer writer, Executor settlers, Worker worker, Evaluator evaluator) {
         long nowMs = clock.getAsLong();
+        List<String> untold = new ArrayList<>();
         for (Coordinator.Action action : actions) {
             switch (action) {
                 case Coordinator.Action.Beat beat -> journal.append(new ExploreEvent.Heartbeat(nowMs));
@@ -377,10 +386,15 @@ public final class CoordinatorHost implements RunCompanion {
                 case Coordinator.Action.Requeue requeue -> journal.append(new ExploreEvent.Released(requeue.stopId(),
                         requeue.attempt(), false, WorkerRunner.End.TIMEOUT.id(), nowMs));
                 case Coordinator.Action.Park park -> {
-                    SdkLog.info("Explore: " + park.stopId() + " parked, " + park.why());
-                    journal.command("park " + park.stopId());
+                    if (journal.command("park " + park.stopId())) {
+                        SdkLog.info("Explore: " + park.stopId() + " parked, " + park.why());
+                    } else {
+                        untold.add("park " + park.stopId());
+                    }
                 }
-                case Coordinator.Action.End end -> end(journal, end.end(), end.why(), nowMs);
+                case Coordinator.Action.End end -> {
+                    if (!end(journal, end.end(), end.why(), nowMs)) untold.add("stop");
+                }
                 case Coordinator.Action.Evaluate evaluate -> {
                     journal.append(new ExploreEvent.Leased(evaluate.id(), StopRole.EVALUATOR, 1, evaluate.expiresAt(),
                             nowMs));
@@ -391,6 +405,10 @@ public final class CoordinatorHost implements RunCompanion {
                     }
                 }
             }
+        }
+        if (!untold.isEmpty()) {
+            throw new IllegalStateException("the run was not told to " + String.join(", ", untold)
+                    + ": its command could not be written in " + journal.folder());
         }
     }
 
@@ -455,7 +473,8 @@ public final class CoordinatorHost implements RunCompanion {
 
     /**
      * The Settler's try at {@code lease}: writes what the run settled and resumes the stop, then releases the lease. A
-     * write that throws releases it not done; the Settler tries once, so nothing is written twice.
+     * write that throws, or a run that could not be told, releases it not done; the Settler tries once, so nothing is
+     * written twice.
      */
     private static void settle(Journal journal, JournalView view, Coordinator.Action.Lease lease, LongSupplier clock,
                                TreeAnswerWatch.Writer writer) {
@@ -469,10 +488,12 @@ public final class CoordinatorHost implements RunCompanion {
             return;
         }
         try {
-            Optional<String> failed = TreeAnswerWatch.settle(journal, view, lease.stopId(),
+            TreeAnswerWatch.Outcome outcome = TreeAnswerWatch.settle(journal, view, lease.stopId(),
                     (id, answers) -> writer.write(journal, id, answers));
-            journal.append(new ExploreEvent.Released(lease.stopId(), lease.attempt(), true,
-                    failed.map(why -> "nothing was written: " + why).orElse(""), clock.getAsLong()));
+            // Not told is not done: the stop would wait for good. Its one try is spent, so the Coordinator parks it.
+            journal.append(new ExploreEvent.Released(lease.stopId(), lease.attempt(), outcome.told(), outcome.told()
+                    ? outcome.failed().map(why -> "nothing was written: " + why).orElse("")
+                    : "its answers were handled, but the run was not told to go on", clock.getAsLong()));
         } catch (RuntimeException failed) {
             SdkLog.warn("What the explore run settled at " + lease.stopId() + " was not written: " + failed.getMessage());
             journal.append(new ExploreEvent.Released(lease.stopId(), lease.attempt(), false,
@@ -486,29 +507,35 @@ public final class CoordinatorHost implements RunCompanion {
      * The watchdog's look at {@code journal} at {@code nowMs}: a running journal whose Coordinator went silent is ended
      * {@code STUCK: coordinator silent}.
      *
-     * @return whether it ended the run
+     * @return whether it ended the run: not when the run could not be told to stop, which is said
      */
     static boolean watch(Journal journal, Coordinator.Settings settings, long nowMs) {
         if (!Coordinator.silent(JournalView.of(journal), settings, nowMs)) return false;
-        end(journal, ExploreLoop.End.STUCK, "coordinator silent", nowMs);
-        return true;
+        if (end(journal, ExploreLoop.End.STUCK, "coordinator silent", nowMs)) return true;
+        SdkLog.warn("The explore run's Coordinator is silent, and the run was not told to stop: its command could not"
+                + " be written in " + journal.folder());
+        return false;
     }
 
     /**
-     * Ends the run as {@code end}: says why as a finding, writes the end (a run whose process hangs never would), and
-     * asks the run to stop, in case it still reads its commands.
+     * Ends the run as {@code end}: asks it to stop, in case it still reads its commands, then says why as a finding and
+     * writes the end (a run whose process hangs never would). A run that could not be asked is not written as ended: it
+     * may still press.
+     *
+     * @return whether the run is ended, by this call or before it
      */
-    private static void end(Journal journal, ExploreLoop.End end, String why, long nowMs) {
+    private static boolean end(Journal journal, ExploreLoop.End end, String why, long nowMs) {
         // The watchdog and the Coordinator may both end a run: the first does, the other finds it ended.
         synchronized (ENDING) {
             JournalView view = JournalView.of(journal);
-            if (!view.running()) return;
+            if (!view.running()) return true;
+            if (!journal.command("stop")) return false;
             // An end the Evaluator said is said once: its finding is the run's. Only the latest finding can be it.
             boolean said = !view.findings().isEmpty() && view.stuckSaid().filter(view.findings().getLast()::equals)
                     .map(f -> f.why().equals(why)).orElse(false);
             if (!said) journal.append(new ExploreEvent.Finding(FindingKind.STUCK, "", why, nowMs));
             journal.append(new ExploreEvent.Ended(end, nowMs));
-            journal.command("stop");
+            return true;
         }
     }
 

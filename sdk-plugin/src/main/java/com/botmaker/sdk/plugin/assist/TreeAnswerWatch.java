@@ -123,20 +123,32 @@ final class TreeAnswerWatch {
     }
 
     /**
+     * What came of a settled stop.
+     *
+     * @param failed why nothing was written into the bot, empty when it was
+     * @param told   whether the run was told to go on
+     */
+    record Outcome(Optional<String> failed, boolean told) {}
+
+    /**
      * Writes what the run settled at {@code id} by {@code write}, and resumes it. One that does not write is resumed
      * too, saying why: the run raises what was left out as a stop of its own ({@code UNWRITTEN}), Claude's to write.
      *
-     * @return why nothing was written, empty when it was
+     * @return what came of it
      */
-    static Optional<String> settle(Journal journal, JournalView view, String id,
-                                   BiFunction<String, List<TreeAnswer>, TreeAnswers.Written> write) {
+    static Outcome settle(Journal journal, JournalView view, String id,
+                          BiFunction<String, List<TreeAnswer>, TreeAnswers.Written> write) {
         TreeAnswers.Written written = write.apply(id, view.answers(id));
         written.failed().ifPresent(why -> SdkLog.warn("What the explore run settled at " + id
                 + " was not written: " + why));
         // Nothing written at all is said too: the run raises it, rather than meet the place again unexplained.
         List<String> leftOut = written.failed().map(why -> List.of("nothing was written: " + why))
                 .orElse(written.skipped());
-        journal.command(Journal.Command.resume(id, leftOut));
-        return written.failed();
+        boolean told = journal.command(Journal.Command.resume(id, leftOut));
+        if (!told) {
+            SdkLog.warn("The explore run was not told to go on from " + id + ": its command could not be written in "
+                    + journal.folder());
+        }
+        return new Outcome(written.failed(), told);
     }
 }

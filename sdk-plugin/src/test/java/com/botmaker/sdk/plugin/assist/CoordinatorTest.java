@@ -17,6 +17,8 @@ import com.botmaker.sdk.plugin.run.SdkRuns;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -27,6 +29,7 @@ import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** The explore crew's Coordinator (spec 2026-11-24-explore-agents-design): a fake clock, journals written by hand. */
@@ -249,6 +252,61 @@ class CoordinatorTest {
         assertTrue(journal.events().contains(new ExploreEvent.Released("settled-1", 1, false, "the core went away", 20)));
         assertEquals(List.of(new Coordinator.Action.Park("settled-1", "tried 1 time")),
                 leasesAndMore(coordinator.step(JournalView.of(journal), 30, false)));
+    }
+
+    /** The bot has the answers but the run was not told to go on: the stop is parked, and nothing is written twice. */
+    @Test
+    void aSettledStopWhoseRunWasNotToldIsNotDone(@TempDir Path folder) throws IOException {
+        Journal journal = settledAndOpen(folder);
+        Coordinator coordinator = coordinator(Coordinator.Crew.SETTLER_ONLY);
+        List<String> written = new ArrayList<>();
+        TreeAnswerWatch.Writer writer = (j, id, answers) -> {
+            written.add(id);
+            return new TreeAnswers.Written(Optional.empty(), List.of());
+        };
+        Path commands = Files.createDirectory(folder.resolve("commands.jsonl"));
+
+        CoordinatorHost.round(journal, JournalView.of(journal), coordinator, () -> 20, writer, Runnable::run);
+
+        assertTrue(journal.events().contains(new ExploreEvent.Released("settled-1", 1, false,
+                "its answers were handled, but the run was not told to go on", 20)));
+        assertThrows(IllegalStateException.class, () -> CoordinatorHost.round(journal, JournalView.of(journal),
+                coordinator, () -> 30, writer, Runnable::run), "the park is not written either");
+        Files.delete(commands);
+        CoordinatorHost.round(journal, JournalView.of(journal), coordinator, () -> 40, writer, Runnable::run);
+
+        assertEquals(Optional.of(new Journal.Command.Park("settled-1")), journal.takeCommand());
+        assertEquals(List.of("settled-1"), written);
+    }
+
+    /** What else the round had to do is done before the park that was not written is said. */
+    @Test
+    void aParkThatCouldNotBeWrittenIsSaidAfterTheRoundsOtherWork(@TempDir Path folder) throws IOException {
+        Journal journal = running(folder, stop("unknown-1", StopKind.UNKNOWN_SCREEN));
+        Files.createDirectory(folder.resolve("commands.jsonl"));
+
+        IllegalStateException said = assertThrows(IllegalStateException.class, () -> CoordinatorHost.carryOut(journal,
+                JournalView.of(journal), List.of(new Coordinator.Action.Park("unknown-1", "tried 3 times"),
+                        new Coordinator.Action.Beat()), () -> 60, refusingWriter(), Runnable::run));
+
+        assertTrue(said.getMessage().contains("unknown-1") && said.getMessage().contains(folder.toString()),
+                said.getMessage());
+        assertEquals(new ExploreEvent.Heartbeat(60), journal.events().getLast());
+    }
+
+    /** A run that was not told to stop still runs: it is not written as ended, and the next look ends it. */
+    @Test
+    void aRunThatWasNotToldToStopIsNotEnded(@TempDir Path folder) throws IOException {
+        Journal journal = running(folder, stop("unknown-1", StopKind.UNKNOWN_SCREEN));
+        journal.append(new ExploreEvent.Heartbeat(10));
+        Path commands = Files.createDirectory(folder.resolve("commands.jsonl"));
+
+        assertFalse(CoordinatorHost.watch(journal, SETTINGS, 51));
+        assertEquals(new ExploreEvent.Heartbeat(10), journal.events().getLast());
+        Files.delete(commands);
+
+        assertTrue(CoordinatorHost.watch(journal, SETTINGS, 60));
+        assertEquals(new ExploreEvent.Ended(ExploreLoop.End.STUCK, 60), journal.events().getLast());
     }
 
     @Test
