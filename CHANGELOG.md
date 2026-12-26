@@ -19,6 +19,15 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **Cancelling the delete of a picture leaves your bot as it was, to the byte.** The question took the picture off its
+  screens and put it back; it only reads now. The delete itself is one step of the
+  undo, and one that Studio refuses says why and leaves the screens as they were.
+- **A picture whose constant you wrote by hand is not renamed**, and 🖼 Pictures names it. When the constant was renamed and
+  its file could not follow, it says that, rather than "Not renamed".
+- **Moving the uses of several pictures to another one is all or nothing**, and so is a change of the screen size: the
+  pictures and digits cut at the old size are marked with it in the same step of the undo, and one that is refused leaves
+  the size too.
+- **A run's log names a launched program and how many arguments it was given**, not the whole command line.
 - **🗺 Screens goes on following your bot after you look at another one.** Come back to the bot and its window has what
   changed meanwhile, then follows the map and the runs again; it stayed as it was until you closed it. While another bot
   is in front it reads nothing, and neither do its Goals, Explore and Elements views.

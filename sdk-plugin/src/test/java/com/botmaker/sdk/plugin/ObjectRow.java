@@ -94,10 +94,14 @@ public final class ObjectRow implements ValueContext {
 
     /**
      * This row holding {@code written}, as a bot wrote it: what a test seeds when the SDK edits a call of it, which a
-     * value a run built cannot give (its Java is gone).
+     * value a run built cannot give (its Java is gone). One that cannot be read here ({@code helper()}) has no value.
      */
     public ObjectRow withExpr(Expr<?> written) {
-        this.value = written.value();
+        try {
+            this.value = written.value();
+        } catch (Expr.Unreadable byHand) {
+            this.value = null;
+        }
         this.expr = written;
         return this;
     }

@@ -89,7 +89,7 @@ public sealed interface LaunchTarget {
      */
     default boolean isRunning() {
         LaunchSpec spec = launchSpec();
-        if (targetWindowOpen(spec.spec())) {
+        if (targetWindowOpen(spec)) {
             return true;
         }
         return Launcher.isRunning(spec);
@@ -109,7 +109,7 @@ public sealed interface LaunchTarget {
      * True when the ambient capture source is a window source that is open right now — i.e. the target is
      * already up. False when it is absent <em>or</em> when the source can't answer the question at all.
      */
-    private static boolean targetWindowOpen(String spec) {
+    private static boolean targetWindowOpen(LaunchSpec spec) {
         CaptureSource source = Source.current();
         if (source == null || !source.hasWindowIdentity()) {
             return false;
@@ -117,7 +117,7 @@ public sealed interface LaunchTarget {
         if (!source.isPresent()) {
             return false;
         }
-        Debug.log("" + spec + ": target window already open — skipping cold launch");
+        Debug.log(spec.logged() + ": target window already open — skipping cold launch");
         return true;
     }
 

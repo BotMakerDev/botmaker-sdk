@@ -27,7 +27,10 @@
   `Pictures` constants changed by binding**: `TemplateUses` maps a file to its constant and calls the
   contract's `PluginValues` open-set operations on `SdkValues.PICTURES` (`uses`, `add`, `rename`, `repoint`,
   `remove`); Studio resolves the constant, compiles each change as the whole bot and refuses one that breaks
-  it. A path literal a user wrote is not rewritten. Naming a capture (`TemplateNaming`, one class for one crop
+  it. A path literal a user wrote is not rewritten, and a constant written by hand is not renamed. A change of several
+  writes goes through `plugin/pictures/Together`, one step of the undo or nothing: a delete takes the picture off its
+  screens and removes its constant (`remove`), and a repoint of several pictures declares the replacement once. What a
+  delete would leave is read only (`usesLeft`), so asking writes nothing. Naming a capture (`TemplateNaming`, one class for one crop
   and a batch) refuses blank, taken and reserved names with one wording.
 - **The pictures are managed in 🗺 Screens ▸ 🖼 Pictures** (2026-11-09; the 🖼 Manage Pictures window before):
   `ResourceManagerDialog.view` is a view of the Screens window's rail, built once and re-read each time it is shown

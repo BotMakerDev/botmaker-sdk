@@ -113,9 +113,10 @@ public final class ScreenSize {
     /**
      * Sets the bot's screen size to {@code size} (the user's call, 2026-11-02: a size is set, not only taken from the
      * first cut). Every picture and digit set cut at the old size is written {@code .in(old)} first, so it still
-     * scales from the frame it was cut from. On the FX thread.
+     * scales from the frame it was cut from. One step: a write refused leaves them all and the size as they were. On
+     * the FX thread.
      *
-     * @return what changed, or the host's sentence when {@code screen()} was not written
+     * @throws IllegalStateException with the host's sentence when nothing was changed
      */
     public static Changed change(StudioServices services, Size size) {
         if (size == null || size.empty()) throw new IllegalArgumentException("a size is a width and a height above 0");
@@ -124,28 +125,41 @@ public final class ScreenSize {
         }
         Optional<Size> before = read(services);
         List<String> unmarked = new ArrayList<>();
-        if (before.isPresent() && !before.get().equals(size)) {
-            PluginValues values = services.pluginValues();
-            for (Member member : PICTURES.members(values)) {
-                Optional<ValueContext> ctx = PICTURES.open(values, member);
-                Optional<ImageTemplate> held = ctx.flatMap(PICTURES::read);
-                if (held.isEmpty()) unmarked.add("Pictures." + member.name());
-                else if (held.get().frame() == null) {
-                    ctx.get().set(ctx.get().expression(ImageTemplate.class).add(ImageTemplate::in, Expr.of(before.get())));
-                }
-            }
-            for (Member member : DIGITS.members(values)) {
-                Optional<ValueContext> ctx = DIGITS.open(values, member);
-                Optional<DigitSet> held = ctx.flatMap(DIGITS::read);
-                if (held.isEmpty()) unmarked.add("Digits." + member.name());
-                else if (held.get().frame() == null) {
-                    ctx.get().set(ctx.get().expression(DigitSet.class).add(DigitSet::in, Expr.of(before.get())));
-                }
-            }
-        }
-        Optional<String> refused = SCREEN.set(services, Expr.of(size));
+        Optional<String> refused = before.isEmpty() || before.get().equals(size) ? SCREEN.set(services, Expr.of(size))
+                : Together.write(services, "Change the screen size", () -> marked(services.pluginValues(), before.get(),
+                        unmarked).or(() -> SCREEN.set(services, Expr.of(size))));
         if (refused.isPresent()) throw new IllegalStateException(refused.get());
         return new Changed(before, unmarked);
+    }
+
+    /**
+     * Every picture and digit set that names no frame written {@code .in(old)}, one written by hand added to
+     * {@code unmarked}. The first refusal; empty when none was.
+     */
+    private static Optional<String> marked(PluginValues values, Size old, List<String> unmarked) {
+        for (Member member : PICTURES.members(values)) {
+            Optional<ValueContext> ctx = PICTURES.open(values, member);
+            Optional<ImageTemplate> held = ctx.flatMap(PICTURES::read)
+                    .filter(cut -> cut.frame() != null || SdkExprs.built(ctx.get().expression(ImageTemplate.class)));
+            if (held.isEmpty()) unmarked.add("Pictures." + member.name());
+            else if (held.get().frame() == null) {
+                Optional<String> refused = ctx.get().set(ctx.get().expression(ImageTemplate.class)
+                        .add(ImageTemplate::in, Expr.of(old)));
+                if (refused.isPresent()) return refused;
+            }
+        }
+        for (Member member : DIGITS.members(values)) {
+            Optional<ValueContext> ctx = DIGITS.open(values, member);
+            Optional<DigitSet> held = ctx.flatMap(DIGITS::read)
+                    .filter(cut -> cut.frame() != null || SdkExprs.built(ctx.get().expression(DigitSet.class)));
+            if (held.isEmpty()) unmarked.add("Digits." + member.name());
+            else if (held.get().frame() == null) {
+                Optional<String> refused = ctx.get().set(ctx.get().expression(DigitSet.class)
+                        .add(DigitSet::in, Expr.of(old)));
+                if (refused.isPresent()) return refused;
+            }
+        }
+        return Optional.empty();
     }
 
     /** Whether {@code screen()} is written by hand, so its size cannot be read and it is never written. */

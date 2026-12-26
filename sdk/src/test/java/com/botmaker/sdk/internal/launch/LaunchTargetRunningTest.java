@@ -54,6 +54,17 @@ class LaunchTargetRunningTest {
     }
 
     @Test
+    void aCommandIsLoggedByItsProgram() {
+        NativeControllerFactory.setForTesting(new FakeController(List.of(window("Firestone", "steam_app_0"))));
+        Source.set(CaptureSource.window("steam_app_0", "Firestone"));
+
+        String trace = trace(() -> LaunchTarget.parse("cli:" + BOGUS + " --profile second").startIfNotRunning());
+
+        assertTrue(trace.contains(SKIP) && trace.contains(BOGUS + " (2 arguments)"), trace);
+        assertFalse(trace.contains("second"), trace);
+    }
+
+    @Test
     void launchesWhenTheTargetWindowIsAbsent() {
         NativeControllerFactory.setForTesting(new FakeController(List.of(window("Some Other App", "other"))));
         Source.set(CaptureSource.window("steam_app_0", "Firestone"));

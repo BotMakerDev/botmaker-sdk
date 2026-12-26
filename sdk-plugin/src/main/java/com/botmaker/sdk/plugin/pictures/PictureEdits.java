@@ -50,15 +50,15 @@ public final class PictureEdits {
         String problem = TemplateNaming.renameProblem(resources, current, wanted);
         if (problem != null) return Done.refused(problem);
         TemplateUses.Scan scan = TemplateUses.find(services.pluginValues(), current);
-        Optional<String> refused = TemplateUses.rename(services.pluginValues(), current, wanted);
-        if (refused.isPresent()) return Done.refused("Not renamed: " + refused.get());
+        TemplateUses.Renamed renamed = TemplateUses.rename(services.pluginValues(), current, wanted);
+        if (!renamed.done()) return Done.refused(renamed.said());
         try {
             TemplateLibrary.renameTemplate(resources, file, wanted);
         } catch (IOException e) {
             // The constant already names the new file, which is not there: put the Java back.
-            Optional<String> back = TemplateUses.rename(services.pluginValues(), wanted, current);
+            TemplateUses.Renamed back = TemplateUses.rename(services.pluginValues(), wanted, current);
             return Done.refused("Failed to rename: " + e.getMessage()
-                    + back.map(why -> " — and the bot still names " + wanted + ": " + why).orElse(""));
+                    + (back.done() ? "" : ". The old name could not be put back either. " + back.said()));
         }
         return Done.ok(scan.isEmpty() ? "Renamed " + current + " to " + wanted + "."
                 : "Renamed " + current + " to " + wanted + " and updated " + scan.describe() + ".");
@@ -68,7 +68,7 @@ public final class PictureEdits {
      * Deletes the picture {@code name}: its constant, then its file. One still in use is refused with where,
      * unless {@code pointUsesAt} names another picture, which its uses then look for instead — a guess, marked
      * for review as Manage Pictures marks it. With none, a picture only the bot's {@code Screens} use leaves them with
-     * its file; a delete that stops puts them back.
+     * its file, in one step; one refused leaves them as they are.
      */
     public static Done delete(StudioServices services, String name, String pointUsesAt) {
         Path resources = services.resourcesDir();
@@ -76,39 +76,42 @@ public final class PictureEdits {
         if (TemplateLibrary.isDefaultTemplate(file)) return Done.refused("The default picture cannot be deleted.");
         boolean repointing = pointUsesAt != null && !pointUsesAt.isBlank();
         // Uses pointed at another picture keep their place, the map's too: a marker replaced stays a marker.
-        TemplateUses.MapCut cut = repointing ? TemplateUses.MapCut.none(TemplateUses.find(services.pluginValues(), name))
-                : TemplateUses.offTheMap(services, name);
-        TemplateUses.Scan scan = cut.scan();
+        TemplateUses.Scan scan = repointing ? TemplateUses.find(services.pluginValues(), name)
+                : TemplateUses.usesLeft(services, name);
         if (!scan.isEmpty()) {
-            if (!repointing) {
-                StringBuilder where = new StringBuilder(name + " is still used: " + scan.describe() + ".");
-                scan.uses().stream().limit(10).forEach(use -> where.append("\n  ").append(use.file().getFileName())
-                        .append(':').append(use.line()).append("  ").append(use.text()));
-                return Done.refused(where.append("\nName pointUsesAt to move them to another picture first.")
-                        .toString());
-            }
+            if (!repointing) return Done.refused(stillUsed(scan));
             String replacement = TemplateLibrary.sanitizeName(pointUsesAt);
             if (replacement.equals(name) || !TemplateLibrary.exists(resources, replacement)) {
                 return Done.refused("No other picture called \"" + pointUsesAt + "\" to point the uses at.");
             }
-            Optional<String> refused = TemplateUses.repoint(services.pluginValues(), name, replacement);
+            Optional<String> refused = TemplateUses.repoint(services, List.of(name), replacement);
             if (refused.isPresent()) return Done.refused("Nothing was deleted: " + refused.get());
         }
-        Optional<String> kept = TemplateUses.forget(services.pluginValues(), name);
-        if (kept.isPresent()) {
-            cut.undo(services);
-            return Done.refused("Not deleted: " + kept.get());
+        TemplateUses.Removed removed = TemplateUses.remove(services, name);
+        if (removed.refused().isPresent()) {
+            TemplateUses.Scan left = TemplateUses.find(services.pluginValues(), name);
+            return Done.refused("Not deleted: " + removed.refused().get()
+                    + (left.isEmpty() || repointing ? "" : "\n" + stillUsed(left)));
         }
         try {
             TemplateLibrary.deleteTemplate(file);
         } catch (IOException e) {
             return Done.refused("Failed to delete " + name + ": " + e.getMessage());
         }
-        List<String> left = cut.screens();
+        List<String> left = removed.screens();
         return Done.ok(scan.isEmpty() ? "Deleted " + name + (left.isEmpty() ? "." : "; it left the map's "
                 + String.join(", ", left) + ".")
                 : "Deleted " + name + " after pointing " + scan.describe() + " at " + pointUsesAt.trim()
                         + "; each is marked for review.");
+    }
+
+    /** Where {@code scan}'s picture is used, and what to do about it. */
+    private static String stillUsed(TemplateUses.Scan scan) {
+        StringBuilder where = new StringBuilder(scan.baseName() + " is still used: " + scan.describe() + ".");
+        scan.uses().stream().limit(10).forEach(use -> where.append("\n  ").append(use.file().getFileName())
+                .append(':').append(use.line()).append("  ").append(use.text()));
+        scan.kept().ifPresent(why -> where.append("\n").append(why));
+        return where.append("\nName pointUsesAt to move them to another picture first.").toString();
     }
 
     /**

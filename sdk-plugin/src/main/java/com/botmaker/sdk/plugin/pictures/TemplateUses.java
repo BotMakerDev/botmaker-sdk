@@ -19,6 +19,7 @@ import com.botmaker.sdk.internal.vision.TemplateNames;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -58,8 +59,14 @@ public final class TemplateUses {
      *
      * <p>The {@link PluginValues.Use}s inside are the host's own record, passed through rather than re-wrapped:
      * a file and a line are not this plugin's vocabulary.
+     *
+     * @param kept why a screen cannot let the picture go, for the user to change by hand; empty when none said
      */
-    public record Scan(String baseName, List<PluginValues.Use> uses) {
+    public record Scan(String baseName, List<PluginValues.Use> uses, Optional<String> kept) {
+
+        public Scan(String baseName, List<PluginValues.Use> uses) {
+            this(baseName, uses, Optional.empty());
+        }
 
         public boolean isEmpty() {
             return uses.isEmpty();
@@ -84,76 +91,90 @@ public final class TemplateUses {
     }
 
     /**
-     * {@link #find}, after taking {@code baseName} out of the bot's {@code Screens} when only they use it: a screen's
-     * marker, an input, a look of a button or of a screen, a lock or a way back goes with its picture rather than
-     * keeping it (the user's call, 2026-10-15). A way into a screen stays, so a picture one opens by keeps it used;
-     * then nothing is written, and the scan is as {@link #find} gives it. A use the map's own cannot take with them
-     * (one written by hand in {@code Screens.java}) puts the screens back. The delete that stops after this calls
-     * {@link MapCut#undo} before anything else writes the map: the undo writes each screen back whole. On the FX
-     * thread.
+     * The uses that would stay if {@code baseName} were deleted, read only: none when its {@code Screens} alone use it
+     * and would let it go ({@link #remove}), else every one {@link #find} gives. A way into a screen keeps a picture
+     * used, as does a screen the map cannot rewrite, whose reason the scan carries. A use written by hand inside
+     * {@code Screens.java} beside the map's own is not told from them here: the host refuses the delete for it. On the
+     * FX thread.
      */
-    public static MapCut offTheMap(StudioServices services, String baseName) {
-        PluginValues values = services.pluginValues();
-        Scan scan = find(values, baseName);
-        MapCut none = MapCut.none(scan);
-        boolean mapOnly = scan.uses().stream().allMatch(use -> use.file().getFileName().toString()
-                .equals(SCREENS_FILE));
-        if (scan.isEmpty() || !mapOnly) return none;
-        ScreenGraph graph = ScreenMapRead.of(values);
-        for (String constant : graph.screens().keySet()) {
-            // A screen written by hand may name it: leave the map alone.
-            if (ScreenMapRead.setup(values, constant).isEmpty()) return none;
-            if (graph.enteredBy(constant, baseName)) return none;
+    public static Scan usesLeft(StudioServices services, String baseName) {
+        Scan scan = find(services.pluginValues(), baseName);
+        try {
+            return leaving(services, scan).isEmpty() ? scan : new Scan(baseName, List.of());
+        } catch (Kept kept) {
+            return new Scan(baseName, scan.uses(), Optional.of(kept.getMessage()));
         }
-        // Every use goes with the map's own: only then is the map written.
-        List<MapCut.Kept> kept = new ArrayList<>();
-        for (Map.Entry<String, MapScreen> held : graph.screens().entrySet()) {
-            MapScreen without = ScreenGraph.without(held.getValue(), baseName);
-            if (without.equals(held.getValue())) continue;
-            Optional<String> refused = ScreenWrites.write(services, held.getKey(), held.getValue(), without);
-            // Kept before it is known written: a write refused part-way goes back too.
-            kept.add(new MapCut.Kept(held.getKey(), held.getValue(), without));
-            if (refused.isPresent()) {
-                // A screen the host would not write: the ones written already go back as they were.
-                new MapCut(scan, List.copyOf(kept)).undo(services);
-                throw new IllegalStateException(refused.get());
-            }
-        }
-        MapCut cut = new MapCut(find(values, baseName), List.copyOf(kept));
-        if (cut.scan().isEmpty()) return cut;
-        cut.undo(services);
-        return none;
     }
 
     /**
-     * What {@link #offTheMap} did: the uses left once the map let go of the picture, and each screen it was taken off,
-     * as it was before, to put back when the delete goes no further.
+     * What {@link #remove} did: why nothing was removed, empty when it was, and the names the game shows of the screens
+     * the picture was taken off, in the map's order.
      */
-    public record MapCut(Scan scan, List<Kept> kept) {
+    public record Removed(Optional<String> refused, List<String> screens) {}
 
-        /** A screen the picture was taken off, as it was and as it is now. */
-        public record Kept(String constant, MapScreen was, MapScreen now) {}
-
-        static MapCut none(Scan scan) {
-            return new MapCut(scan, List.of());
+    /**
+     * Removes {@code baseName}'s constant, as its file goes, after taking it out of the bot's {@code Screens} when only
+     * they use it: a screen's marker, an input, a look of a button or of a screen, a lock or a way back goes with its
+     * picture rather than keeping it (the user's call, 2026-10-15). One step of Studio's undo; refused, by the host
+     * while anything else uses it, the bot is as it was. Nothing to do when it has no constant. On the FX thread.
+     */
+    public static Removed remove(StudioServices services, String baseName) {
+        PluginValues values = services.pluginValues();
+        List<Leaving> screens;
+        try {
+            screens = leaving(services, find(values, baseName)).orElse(List.of());
+        } catch (Kept kept) {
+            return new Removed(Optional.of(kept.getMessage()), List.of());
         }
-
-        /**
-         * Writes each screen back as it was, from what the host holds now (a write refused part-way left some of it):
-         * the picture stays, so its uses do. On the FX thread.
-         */
-        public void undo(StudioServices services) {
-            Map<String, MapScreen> now = ScreenMapRead.of(services.pluginValues()).screens();
-            for (Kept screen : kept) {
-                ScreenWrites.write(services, screen.constant(), now.getOrDefault(screen.constant(), screen.now()),
-                        screen.was());
+        Optional<String> refused = Together.write(services, "Delete " + baseName, () -> {
+            for (Leaving screen : screens) {
+                Optional<String> kept = screen.fields().write();
+                if (kept.isPresent()) return kept;
             }
-        }
+            return forget(values, baseName);
+        });
+        return new Removed(refused, refused.isPresent() ? List.of() : screens.stream().map(Leaving::name).toList());
+    }
 
-        /** The names the game shows of the screens the picture was taken off, in the map's order. */
-        public List<String> screens() {
-            return kept.stream().map(k -> k.was().name()).toList();
+    /** A screen as it lets go of a picture: the name the game shows, and its fields, queued and not written. */
+    private record Leaving(String name, ScreenFields fields) {}
+
+    /** A screen that cannot let go of a picture: the message is why. */
+    private static final class Kept extends RuntimeException {
+        Kept(String why) {
+            super(why, null, false, false);
         }
+    }
+
+    /**
+     * Each screen {@code scan}'s picture would be taken off, none written: empty when a use is not the map's to take,
+     * no screen when nothing uses it.
+     *
+     * @throws Kept when a screen cannot be rewritten without it
+     */
+    private static Optional<List<Leaving>> leaving(StudioServices services, Scan scan) {
+        if (scan.isEmpty()) return Optional.of(List.of());
+        boolean mapOnly = scan.uses().stream().allMatch(use -> use.file().getFileName().toString()
+                .equals(SCREENS_FILE));
+        if (!mapOnly) return Optional.empty();
+        PluginValues values = services.pluginValues();
+        ScreenGraph graph = ScreenMapRead.of(values);
+        List<Leaving> leaving = new ArrayList<>();
+        for (Map.Entry<String, MapScreen> held : graph.screens().entrySet()) {
+            String constant = held.getKey();
+            // A screen written by hand may name it: leave the map alone.
+            if (ScreenMapRead.setup(values, constant).isEmpty()) return Optional.empty();
+            if (graph.enteredBy(constant, scan.baseName())) return Optional.empty();
+            MapScreen without = ScreenGraph.without(held.getValue(), scan.baseName());
+            if (without.equals(held.getValue())) continue;
+            ScreenFields fields = new ScreenFields(values, constant);
+            ScreenWrites.screen(services, fields, held.getValue(), without).ifPresent(why -> {
+                throw new Kept(why);
+            });
+            leaving.add(new Leaving(held.getValue().name(), fields));
+        }
+        // Used in Screens.java and on no screen of the map: a use written by hand.
+        return leaving.isEmpty() ? Optional.empty() : Optional.of(leaving);
     }
 
     /**
@@ -199,50 +220,99 @@ public final class TemplateUses {
         }
     }
 
-    /**
-     * Renames {@code oldName}'s constant and every use to {@code newName}'s, then points it at the new file.
-     * Lossless — the same picture under a new name — so nothing is marked. A picture with no constant yet is
-     * declared under the new name instead.
-     *
-     * @return empty when done; else why nothing was renamed
-     */
-    public static Optional<String> rename(PluginValues values, String oldName, String newName) {
-        Member from = declared(values, oldName);
-        if (from == null) return declare(values, newName);
-        Member to = constantFor(newName);
-        if (to == null) return Optional.of("\"" + newName + "\" cannot be a constant's name, so "
-                + TemplateNames.CLASS_NAME + "." + from + " cannot follow it.");
-        Optional<String> refused = SET.rename(values, from, to.name());
-        if (refused.isPresent()) return refused;
-        return SET.open(values, to).map(value -> {
-            // Where it was cut and its tags stay: the same picture under a new name, only its path rewritten.
-            Expr<ImageTemplate> written = value.expression(ImageTemplate.class);
-            Expr<String> path = Expr.of(TemplateLibrary.pathForName(newName));
-            try {
-                return value.set(SdkExprs.built(written) ? written.made(NAMED, path)
-                        : Expr.of(picture(newName)));
-            } catch (IllegalArgumentException byHand) {
-                return Optional.of(TemplateNames.CLASS_NAME + "." + to + " was renamed, but it is written by hand, so "
-                        + "its path was left as it is.");
-            }
-        }).orElse(Optional.of(TemplateNames.CLASS_NAME + "." + to + " was renamed, but its path could not be "
-                + "rewritten."));
+    /** What {@link #rename} did, and the sentence that says why when it is not {@link State#DONE}. */
+    public record Renamed(State state, String said) {
+
+        /** How far a rename went. */
+        public enum State {
+            /** The constant has the new name and names the new file, which is the caller's to move. */
+            DONE,
+            /** The bot is as it was. */
+            NOT_RENAMED,
+            /** The constant and its uses have the new name, and it still names the old file: that one stays. */
+            FILE_STAYED
+        }
+
+        static final Renamed DONE = new Renamed(State.DONE, "");
+
+        static Renamed refused(String why) {
+            return new Renamed(State.NOT_RENAMED, "Not renamed: " + why);
+        }
+
+        public boolean done() {
+            return state == State.DONE;
+        }
     }
 
     /**
-     * Points every use of {@code oldName}'s constant at {@code replacement}'s, declaring that one first when
-     * it has none. A guess — the bot now watches for a different picture — so each function it touched is
-     * marked with {@link #repointNote}. Empty when there was nothing to point.
+     * Renames {@code oldName}'s constant and every use to {@code newName}'s, then points it at the new file.
+     * Lossless — the same picture under a new name — so nothing is marked. A picture with no constant yet is
+     * declared under the new name instead. A constant written by hand is left alone, name and all: its path cannot
+     * follow.
      */
-    public static Optional<String> repoint(PluginValues values, String oldName, String replacement) {
+    public static Renamed rename(PluginValues values, String oldName, String newName) {
         Member from = declared(values, oldName);
-        if (from == null || SET.uses(values, from).isEmpty()) return Optional.empty();
-        Optional<String> undeclared = declare(values, replacement);
-        if (undeclared.isPresent()) return undeclared;
+        if (from == null) return declare(values, newName).map(Renamed::refused).orElse(Renamed.DONE);
+        Member to = constantFor(newName);
+        if (to == null) return Renamed.refused("\"" + newName + "\" cannot be a constant's name, so "
+                + TemplateNames.CLASS_NAME + "." + from + " cannot follow it.");
+        if (SET.open(values, from).flatMap(value -> at(value, newName)).isEmpty()) {
+            return Renamed.refused(TemplateNames.CLASS_NAME + "." + from + " is written by hand, so it was left as it "
+                    + "is: rename it in the Java.");
+        }
+        Optional<String> refused = SET.rename(values, from, to.name());
+        if (refused.isPresent()) return Renamed.refused(refused.get());
+        Optional<ValueContext> renamed = SET.open(values, to);
+        Optional<Expr<ImageTemplate>> moved = renamed.flatMap(value -> at(value, newName));
+        Optional<String> stayed = moved.isEmpty() ? Optional.of("its path could not be read again.")
+                : renamed.get().set(moved.get());
+        return stayed.map(why -> new Renamed(Renamed.State.FILE_STAYED, TemplateNames.CLASS_NAME + "." + from
+                + " is " + TemplateNames.CLASS_NAME + "." + to + " now, but its file stayed " + oldName + ".png: " + why))
+                .orElse(Renamed.DONE);
+    }
+
+    /**
+     * {@code value}'s picture as written, only its path now {@code name}'s: where it was cut and its tags stay. Empty
+     * when it is written by hand.
+     */
+    private static Optional<Expr<ImageTemplate>> at(ValueContext value, String name) {
+        try {
+            Expr<ImageTemplate> written = value.expression(ImageTemplate.class);
+            return SdkExprs.built(written) ? Optional.of(written.made(NAMED, Expr.of(TemplateLibrary.pathForName(name))))
+                    : Optional.empty();
+        } catch (IllegalArgumentException | ClassCastException | Expr.Refused | Expr.Unreadable byHand) {
+            return Optional.empty();
+        }
+    }
+
+    /**
+     * Points every use of each of {@code oldNames}' constants at {@code replacement}'s, declaring that one first when
+     * it has none, in one step of Studio's undo: one refused leaves them all as they were. A guess — the bot now watches
+     * for a different picture — so each function it touched is marked with {@link #repointNote}. Empty when done or when
+     * there was nothing to point. On the FX thread.
+     */
+    public static Optional<String> repoint(StudioServices services, Collection<String> oldNames, String replacement) {
+        PluginValues values = services.pluginValues();
+        Map<String, Member> used = new LinkedHashMap<>();
+        for (String name : oldNames) {
+            Member from = declared(values, name);
+            if (from != null && !SET.uses(values, from).isEmpty()) used.put(name, from);
+        }
+        if (used.isEmpty()) return Optional.empty();
         Member to = constantFor(replacement);
         if (to == null) return Optional.of("\"" + replacement + "\" has no constant to point "
-                + TemplateNames.CLASS_NAME + "." + from + "'s uses at.");
-        return SET.repoint(values, from, to, repointNote(oldName, replacement));
+                + TemplateNames.CLASS_NAME + "." + used.values().iterator().next() + "'s uses at.");
+        return Together.write(services, "Point uses at " + replacement, () -> {
+            // Once, before the uses: a write inside a together does not see the one before it.
+            Optional<String> undeclared = declare(values, replacement);
+            if (undeclared.isPresent()) return undeclared;
+            for (Map.Entry<String, Member> from : used.entrySet()) {
+                Optional<String> refused = SET.repoint(values, from.getValue(), to,
+                        repointNote(from.getKey(), replacement));
+                if (refused.isPresent()) return refused;
+            }
+            return Optional.empty();
+        });
     }
 
     /**

@@ -86,6 +86,7 @@ import com.botmaker.sdk.plugin.pictures.ScreenMapRead;
 import com.botmaker.sdk.plugin.pictures.ScreenFields;
 import com.botmaker.sdk.plugin.pictures.ScreenWrites;
 import com.botmaker.sdk.plugin.pictures.TemplateLibrary;
+import com.botmaker.sdk.plugin.pictures.TemplateUses;
 import com.botmaker.sdk.plugin.pictures.TemplateManifest;
 import com.botmaker.sdk.plugin.screen.CutShape;
 import com.botmaker.sdk.plugin.pictures.InputExprs;
@@ -670,6 +671,52 @@ class SdkAssistTest {
         assertFalse(screen("HOME").hasMarker());
         assertTrue(screen("HOME").inputs().isEmpty());
         assertFalse(TemplateLibrary.exists(resources, "ore"));
+    }
+
+    /** What a delete's question asks writes nothing: a map-only picture, then one a block uses too. */
+    @Test
+    void askingWhichUsesADeleteWouldLeaveWritesNothing() {
+        ImageTemplate ore = new ImageTemplate(TemplateLibrary.pathForName("ore"));
+        put("HOME", MapFixtures.screen(List.of(ore), Setup.named("Home"), Button.of(ore)));
+        Map<String, String> before = host.javaOf("screen_map");
+        host.calls.clear();
+
+        assertTrue(TemplateUses.usesLeft(host, "ore").isEmpty(), "the map lets go of it");
+        host.uses.put("ORE", List.of(new PluginValues.Use(Path.of("/bot/Collect.java"), 4, "click(Pictures.ORE);")));
+        assertEquals(2, TemplateUses.usesLeft(host, "ore").uses().size());
+
+        assertEquals(List.of(), host.calls);
+        assertEquals(List.of(), host.togethers);
+        assertEquals(before, host.javaOf("screen_map"), "in the same order too");
+        assertEquals(List.copyOf(before.keySet()), List.copyOf(host.javaOf("screen_map").keySet()));
+    }
+
+    /** A use in Screens.java that is on no screen of the map is one a delete would leave. */
+    @Test
+    void aUseByHandInTheScreensFileIsSaidBeforeADelete() {
+        put("HOME", MapFixtures.screen(List.of(), Setup.named("Home")));
+        host.uses.put("ORE", List.of(new PluginValues.Use(Path.of("Screens.java"), 40, "helper(Pictures.ORE);")));
+
+        assertEquals(1, TemplateUses.usesLeft(host, "ore").uses().size());
+    }
+
+    /** A picture leaves the map and Pictures in one step; one refused puts back every field where it was. */
+    @Test
+    void aPictureLeavesTheMapAndItsConstantInOneStep() {
+        ImageTemplate ore = new ImageTemplate(TemplateLibrary.pathForName("ore"));
+        put("HOME", MapFixtures.screen(List.of(ore), Setup.named("Home"), Button.of(ore)));
+        host.uses.put("ORE", List.of(new PluginValues.Use(Path.of("Screens.java"), 40, "helper(Pictures.ORE);")));
+        Map<String, String> before = host.javaOf("screen_map");
+
+        TemplateUses.Removed refused = TemplateUses.remove(host, "ore");
+        assertTrue(refused.refused().orElse("").contains("still used"), refused.toString());
+        assertEquals(List.copyOf(before.entrySet()), List.copyOf(host.javaOf("screen_map").entrySet()));
+
+        host.uses.clear();
+        host.togethers.clear();
+        assertEquals(new TemplateUses.Removed(Optional.empty(), List.of("Home")), TemplateUses.remove(host, "ore"));
+        assertEquals(List.of("Delete ore"), host.togethers);
+        assertFalse(host.set("pictures").containsKey("ORE"));
     }
 
     @Test
@@ -3534,6 +3581,13 @@ class SdkAssistTest {
             if (!sending) return Optional.of("Refused: " + call);
             if (sendingRefused == null) sendingRefused = "Refused: " + call;
             return Optional.empty();
+        }
+
+        /** The Java of each member of {@code set}, in the bot's order. */
+        Map<String, String> javaOf(String set) {
+            Map<String, String> java = new LinkedHashMap<>();
+            set(set).forEach((member, row) -> java.put(member, row.copy().namedBy(names).java()));
+            return java;
         }
 
         /** Every row as it stands, for a together refused to put back. */

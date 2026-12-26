@@ -363,7 +363,7 @@ public final class SessionBootstrap {
         if (adopted != null) {
             BotSession.set(adopted);
             Debug.log("adopted the live display " + adopted.displayName() + " — not launching "
-                + spec.spec() + " again");
+                + spec.logged() + " again");
             return true;
         }
         // Before the verdict, not after: the probes behind it read a dead session's leftovers as a launcher that is
@@ -397,7 +397,7 @@ public final class SessionBootstrap {
             BotSession.set(session);
             session.launch(spec);
             if (session.attached() != null) {
-                Debug.log("isolated: running " + spec.spec() + " on nested " + chosen + " display at "
+                Debug.log("isolated: running " + spec.logged() + " on nested " + chosen + " display at "
                     + size().describe());
                 return true;
             }
@@ -462,7 +462,7 @@ public final class SessionBootstrap {
             session.close();
             throw new IllegalStateException(e.getMessage(), e);
         }
-        Debug.log("running " + spec.spec() + " in the game VM " + name);
+        Debug.log("running " + spec.logged() + " in the game VM " + name);
         return true;
     }
 
@@ -525,7 +525,7 @@ public final class SessionBootstrap {
             launchIsolated(spec);
             return;
         }
-        if (session.stop(spec)) Debug.log("stopped " + spec.spec() + " in the game VM");
+        if (session.stop(spec)) Debug.log("stopped " + spec.logged() + " in the game VM");
         session.launch(spec);
     }
 

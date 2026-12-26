@@ -21,6 +21,7 @@ import com.botmaker.sdk.plugin.pictures.PartExprs;
 import com.botmaker.sdk.plugin.pictures.ScreenWrites;
 import com.botmaker.sdk.plugin.pictures.ScreenFields;
 import com.botmaker.sdk.plugin.pictures.ScreenMapRead;
+import com.botmaker.sdk.plugin.pictures.Together;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -204,23 +205,7 @@ final class ScreenBook {
      * none. The refusal of one when one was refused, Studio's or one {@code writes} answered; empty when all were made.
      */
     static Optional<String> together(StudioServices services, String label, Supplier<Optional<String>> writes) {
-        try {
-            return services.history().together(label, () -> writes.get().ifPresent(why -> {
-                // Studio makes none of the writes only when it is told: an ordinary return sends those before this one.
-                throw new Refused(why);
-            }));
-        } catch (Refused refused) {
-            return Optional.of(refused.getMessage());
-        } finally {
-            ScreenMapRead.forget();
-        }
-    }
-
-    /** Thrown out of a {@link #together} to take its writes back: the message is why. */
-    private static final class Refused extends RuntimeException {
-        Refused(String why) {
-            super(why, null, false, false);
-        }
+        return Together.write(services, label, writes);
     }
 
     /** One of the writes of {@link #inOrder}: {@code done} names what it leaves in the bot. */

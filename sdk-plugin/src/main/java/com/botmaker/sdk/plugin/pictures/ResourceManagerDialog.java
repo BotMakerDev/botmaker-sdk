@@ -355,9 +355,11 @@ public final class ResourceManagerDialog {
         // The Java first: the host refuses a rename that would stop the bot compiling, and then the file has
         // not moved either. Unmarked: every block still points at the same picture, under a new name.
         TemplateUses.Scan scan = TemplateUses.find(values(), current);
-        Optional<String> refused = TemplateUses.rename(values(), current, wanted);
-        if (refused.isPresent()) {
-            statusLabel.setText("Not renamed: " + refused.get());
+        TemplateUses.Renamed renamed = TemplateUses.rename(values(), current, wanted);
+        if (!renamed.done()) {
+            // The bot changed when only the file stayed: what is shown is read again.
+            if (renamed.state() == TemplateUses.Renamed.State.FILE_STAYED) reload();
+            statusLabel.setText(renamed.said());
             return;
         }
         try {
@@ -365,9 +367,9 @@ public final class ResourceManagerDialog {
         } catch (IOException e) {
             // The constant already names the new file, which is not there: put the Java back, so the bot
             // goes on finding the picture that did not move.
-            Optional<String> back = TemplateUses.rename(values(), wanted, current);
+            TemplateUses.Renamed back = TemplateUses.rename(values(), wanted, current);
             statusLabel.setText("Failed to rename: " + e.getMessage()
-                    + back.map(why -> " — and the bot still names " + wanted + ": " + why).orElse(""));
+                    + (back.done() ? "" : ". The old name could not be put back either. " + back.said()));
             return;
         }
         published();
@@ -589,11 +591,9 @@ public final class ResourceManagerDialog {
         Map<String, TemplateUses.Scan> used = new LinkedHashMap<>();
         for (Path file : files) {
             String name = TemplateLibrary.baseName(file);
-            // Only the screen map using it: it leaves the map with its file. Taken off here only to see what else
-            // uses it, and put back at once; deleteAll takes it off again just before its file goes.
-            TemplateUses.MapCut cut = TemplateUses.offTheMap(services, name);
-            cut.undo(services);
-            if (!cut.scan().isEmpty()) used.put(name, cut.scan());
+            // Only the screen map using it: it leaves the map with its file, in deleteAll.
+            TemplateUses.Scan left = TemplateUses.usesLeft(services, name);
+            if (!left.isEmpty()) used.put(name, left);
         }
         if (used.isEmpty()) {
             deleteAll(files, skippedDefault, 0);
@@ -611,6 +611,7 @@ public final class ResourceManagerDialog {
                 detail.append("    ").append(use.file().getFileName()).append(':').append(use.line())
                         .append("  ").append(use.text()).append('\n');
             }
+            scan.kept().ifPresent(why -> detail.append("    ").append(why).append('\n'));
         }
         ButtonType transfer = new ButtonType("Point them at another template…", ButtonType.OK.getButtonData());
         Alert alert = new Alert(Alert.AlertType.WARNING,
@@ -641,12 +642,10 @@ public final class ResourceManagerDialog {
         TemplateGalleryDialog.open(services, window(), options, picked -> {
             if (picked.isEmpty()) return;
             String replacement = TemplateLibrary.baseName(picked.getFirst());
-            for (String name : used.keySet()) {
-                Optional<String> refused = TemplateUses.repoint(values(), name, replacement);
-                if (refused.isPresent()) {
-                    statusLabel.setText("Nothing was deleted: " + refused.get());
-                    return;
-                }
+            Optional<String> refused = TemplateUses.repoint(services, used.keySet(), replacement);
+            if (refused.isPresent()) {
+                statusLabel.setText("Nothing was deleted: " + refused.get());
+                return;
             }
             deleteAll(files, skippedDefault, used.size());
         });
@@ -655,17 +654,15 @@ public final class ResourceManagerDialog {
     /**
      * Deletes each file after its constant. A constant the host will not remove — something still uses it —
      * keeps its file too, so no {@code Pictures} constant is ever left naming a file that is gone, and the screens
-     * it was taken off just before get it back.
+     * keep it.
      */
     private void deleteAll(List<Path> files, boolean skippedDefault, int rewritten) {
         int deleted = 0;
         String stopped = null;
         for (Path file : files) {
             String name = TemplateLibrary.baseName(file);
-            TemplateUses.MapCut cut = TemplateUses.offTheMap(services, name);
-            Optional<String> kept = TemplateUses.forget(values(), name);
+            Optional<String> kept = TemplateUses.remove(services, name).refused();
             if (kept.isPresent()) {
-                cut.undo(services);
                 stopped = "Stopped before " + name + ": " + kept.get();
                 break;
             }
@@ -857,12 +854,10 @@ public final class ResourceManagerDialog {
                     picked -> {
                         if (picked.isEmpty()) return;
                         String replacement = TemplateLibrary.baseName(picked.getFirst());
-                        for (String name : used.keySet()) {
-                            Optional<String> refused = TemplateUses.repoint(values(), name, replacement);
-                            if (refused.isPresent()) {
-                                statusLabel.setText("Nothing was forgotten: " + refused.get());
-                                return;
-                            }
+                        Optional<String> refused = TemplateUses.repoint(services, used.keySet(), replacement);
+                        if (refused.isPresent()) {
+                            statusLabel.setText("Nothing was forgotten: " + refused.get());
+                            return;
                         }
                         forgetMissing(missing);
                     });

@@ -3,6 +3,7 @@
 
 package com.botmaker.sdk.plugin.pictures;
 
+import com.botmaker.plugin.api.StudioServices;
 import com.botmaker.plugin.api.slot.ValueContext;
 import com.botmaker.plugin.api.source.PluginValues;
 import com.botmaker.sdk.plugin.ObjectRow;
@@ -58,7 +59,7 @@ class TemplateUsesTest {
     void aRenameRenamesTheConstantThenPointsItAtTheNewFile() {
         Host host = new Host("ORE");
 
-        assertEquals(Optional.empty(), TemplateUses.rename(host, "ore", "iron"));
+        assertEquals(TemplateUses.Renamed.DONE, TemplateUses.rename(host, "ore", "iron"));
         assertEquals(List.of("rename ORE IRON"), host.calls);
         assertEquals("images/iron.png",((ImageTemplate) host.opened.value()).filePath());
     }
@@ -68,8 +69,38 @@ class TemplateUsesTest {
         Host host = new Host("ORE");
         host.refuseRename = "would not compile";
 
-        assertEquals(Optional.of("would not compile"), TemplateUses.rename(host, "ore", "iron"));
-        assertEquals(null, host.opened, "the path is not rewritten");
+        TemplateUses.Renamed renamed = TemplateUses.rename(host, "ore", "iron");
+
+        assertEquals(TemplateUses.Renamed.State.NOT_RENAMED, renamed.state());
+        assertEquals("Not renamed: would not compile", renamed.said());
+        assertEquals("old.png", ((ImageTemplate) host.opened.value()).filePath(), "the path is not rewritten");
+    }
+
+    @Test
+    void aConstantWrittenByHandIsLeftAloneAndNamed() {
+        for (String java : List.of("Pictures.GOLD", "helper()")) {
+            Host host = new Host("ORE", "GOLD");
+            host.written.put("ORE", java);
+
+            TemplateUses.Renamed renamed = TemplateUses.rename(host, "ore", "iron");
+
+            assertEquals(TemplateUses.Renamed.State.NOT_RENAMED, renamed.state(), java);
+            assertTrue(renamed.said().contains("Pictures.ORE is written by hand"), renamed.said());
+            assertEquals(List.of(), host.calls, java);
+            assertEquals(0, host.opened.writes(), java);
+        }
+    }
+
+    @Test
+    void aConstantRenamedWhosePathIsRefusedSaysTheFileStayed() {
+        Host host = new Host("ORE");
+        host.gone = "IRON";
+
+        TemplateUses.Renamed renamed = TemplateUses.rename(host, "ore", "iron");
+
+        assertEquals(TemplateUses.Renamed.State.FILE_STAYED, renamed.state());
+        assertTrue(renamed.said().contains("Pictures.IRON") && renamed.said().contains("ore.png"), renamed.said());
+        assertEquals(List.of("rename ORE IRON"), host.calls);
     }
 
     @Test
@@ -77,16 +108,42 @@ class TemplateUsesTest {
         Host host = new Host("ORE");
         host.uses.put("ORE", List.of(use("Main.java", 4)));
 
-        assertEquals(Optional.empty(), TemplateUses.repoint(host, "ore", "gold"));
+        assertEquals(Optional.empty(), TemplateUses.repoint(host.services(), List.of("ore"), "gold"));
         assertEquals(List.of("add GOLD images/gold.png",
                 "repoint ORE GOLD " + TemplateUses.repointNote("ore", "gold")), host.calls);
+    }
+
+    @Test
+    void severalPicturesAreRepointedInOneStepDeclaringTheReplacementOnce() {
+        Host host = new Host("ORE", "COAL");
+        host.uses.put("ORE", List.of(use("Main.java", 4)));
+        host.uses.put("COAL", List.of(use("Main.java", 9)));
+
+        assertEquals(Optional.empty(), TemplateUses.repoint(host.services(), List.of("ore", "coal"), "gold"));
+        assertEquals(List.of("add GOLD images/gold.png",
+                "repoint ORE GOLD " + TemplateUses.repointNote("ore", "gold"),
+                "repoint COAL GOLD " + TemplateUses.repointNote("coal", "gold")), host.calls);
+        assertEquals(1, host.history.steps.size());
+    }
+
+    @Test
+    void aSecondRepointRefusedTakesTheFirstBack() {
+        Host host = new Host("ORE", "COAL");
+        host.uses.put("ORE", List.of(use("Main.java", 4)));
+        host.uses.put("COAL", List.of(use("Main.java", 9)));
+        host.refuseRepoint = "COAL";
+
+        assertEquals(Optional.of("COAL would not compile"),
+                TemplateUses.repoint(host.services(), List.of("ore", "coal"), "gold"));
+        assertEquals(List.of(), host.calls, "neither the first nor the replacement's constant is there");
+        assertEquals(List.of("ORE", "COAL"), host.members);
     }
 
     @Test
     void anUnusedPictureHasNothingToRepointAndItsConstantIsForgotten() {
         Host host = new Host("ORE");
 
-        assertEquals(Optional.empty(), TemplateUses.repoint(host, "ore", "gold"));
+        assertEquals(Optional.empty(), TemplateUses.repoint(host.services(), List.of("ore"), "gold"));
         assertEquals(Optional.empty(), TemplateUses.forget(host, "ore"));
         assertEquals(List.of("remove ORE"), host.calls);
     }
@@ -118,7 +175,7 @@ class TemplateUsesTest {
         host.written.put("IRON", "new ImageTemplate(\"" + TemplateLibrary.pathForName("ore") + "\").tags(List.of("
                 + "PictureTag.named(\"" + BotConstants.tag("UI").name() + "\")))");
 
-        assertEquals(Optional.empty(), TemplateUses.rename(host, "ore", "iron"));
+        assertEquals(TemplateUses.Renamed.DONE, TemplateUses.rename(host, "ore", "iron"));
         ImageTemplate renamed = (ImageTemplate) host.opened.value();
         assertEquals(List.of(BotConstants.tag("UI")), renamed.tags());
     }
@@ -159,11 +216,31 @@ class TemplateUsesTest {
         final List<String> members = new ArrayList<>();
         final Map<String, List<Use>> uses = new LinkedHashMap<>();
         final List<String> calls = new ArrayList<>();
+        final QueuedHistory history = new QueuedHistory(this::held);
         String refuseRename;
+        /** The constant whose repoint is refused. */
+        String refuseRepoint;
+        /** The constant that cannot be opened, as one the host reads no value of. */
+        String gone;
         ObjectRow opened;
 
         Host(String... members) {
             this.members.addAll(List.of(members));
+        }
+
+        StudioServices services() {
+            return history.services(this);
+        }
+
+        private Runnable held() {
+            List<String> had = List.copyOf(members);
+            List<String> called = List.copyOf(calls);
+            return () -> {
+                members.clear();
+                members.addAll(had);
+                calls.clear();
+                calls.addAll(called);
+            };
         }
 
         @Override public List<String> ids() { return List.of("pictures"); }
@@ -173,7 +250,7 @@ class TemplateUsesTest {
 
         @Override
         public Optional<ValueContext> open(String id, String member) {
-            if (!members.contains(member)) return Optional.empty();
+            if (!members.contains(member) || member.equals(gone)) return Optional.empty();
             String path = paths.getOrDefault(member, "old.png");
             String java = written.getOrDefault(member, "new ImageTemplate(\"" + path + "\")");
             opened = ObjectRow.row(ImageTemplate.class, "").withExpr(ObjectRow.read(ImageTemplate.class, java));
@@ -192,9 +269,12 @@ class TemplateUsesTest {
 
         @Override
         public Optional<String> add(String id, String member, Object value) {
-            calls.add("add " + member + " " + ((ImageTemplate) value).filePath());
-            members.add(member);
-            return Optional.empty();
+            return history.made(() -> {
+                if (members.contains(member)) return Optional.of(member + " is taken.");
+                calls.add("add " + member + " " + ((ImageTemplate) value).filePath());
+                members.add(member);
+                return Optional.empty();
+            });
         }
 
         @Override
@@ -207,8 +287,11 @@ class TemplateUsesTest {
 
         @Override
         public Optional<String> repoint(String id, String member, String replacement, String note) {
-            calls.add("repoint " + member + " " + replacement + " " + note);
-            return Optional.empty();
+            return history.made(() -> {
+                if (member.equals(refuseRepoint)) return Optional.of(member + " would not compile");
+                calls.add("repoint " + member + " " + replacement + " " + note);
+                return Optional.empty();
+            });
         }
 
         @Override
