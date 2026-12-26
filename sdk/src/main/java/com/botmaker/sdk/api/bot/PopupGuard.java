@@ -27,7 +27,8 @@ import java.util.Optional;
  * <p><b>Popups are screens of the map</b> (2026-10-16): each screen of the bot's {@code Screens} whose setup is {@code .popup()}
  * says what tells it (its markers) and how it closes (its {@code back}: a close button, or the choice that closes it,
  * Offline progress' Claim). The check looks for every popup's markers on one frame and closes the one it finds by its
- * {@code back} (else the game's usual close button; never a key), then waits for its markers to go; one that stays,
+ * {@code back} (else the game's usual close button, else Android's Back; a key only when it is its {@code back} and nothing
+ * else closes it), then waits for its markers to go; one that stays,
  * or shows no way out, throws {@link BotStuckException}, so the run's recovery takes over. A map with no popup costs nothing: no frame is
  * taken. {@code Navigate} closes popups the same way on its walks.
  *

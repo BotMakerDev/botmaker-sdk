@@ -61,10 +61,10 @@ import java.util.stream.Collectors;
  * and an overlay the map lacks cleared once ({@link #uncover}); a step that lands elsewhere is read again and the way
  * planned anew from there.
  * A way back with no input is the game's usual close button when the walk is given one, else, on Android while a popup
- * or a dialog has the focus, the system's own Back, which closes it (2026-11-25). Otherwise a walk presses no key: a
- * way that is a key, and a way back with no input and no close button, are never taken (Escape asked to quit the
- * game or closed the wrong screen too often, 2026-11-03; Back on an app's first page sent it behind the launcher,
- * 2026-11-25).
+ * or a dialog has the focus, the system's own Back, which closes it (2026-11-25). A key comes last (2026-11-28): a way
+ * that is a key, and Android's Back on a page, are taken only when no way without one leads on, since Escape asked to
+ * quit the game or closed the wrong screen too often (2026-11-03), and Back on an app's first page sent it behind the
+ * launcher (2026-11-25). A key that lands off the map ends the walk {@link Outcome#MISSING}.
  *
  * <p>A way on its own presses nothing: the walk waits for the screen after a loading screen or a transition, up to the
  * time that one {@link ScreenGraph#loadMs loads in}, and ends {@link Outcome#STUCK} "stuck loading" when it is still
@@ -403,11 +403,7 @@ public final class ScreenWalk {
      * this walk's own ({@link #by}), it ends {@link Outcome#STUCK}, and no wait of it outlasts it.
      */
     public Result go(String target, String near) {
-        try {
-            return by(reach.nowMs() + walkMs(target, near)).walk(target, near);
-        } catch (Stayed stayed) {
-            return new Result(Outcome.STUCK, near, List.of(), stayed.getMessage());
-        }
+        return by(reach.nowMs() + walkMs(target, near)).walk(target, near);
     }
 
     /**
@@ -454,14 +450,32 @@ public final class ScreenWalk {
             return new Result(Outcome.NOT_NOW, near, List.of(), graph.shown(target) + " is a popup: it shows on its "
                     + "own, and no walk leads to it.");
         }
-        List<String> walked = new ArrayList<>();
+        Trail trail = new Trail(near);
+        try {
+            return walk(target, trail);
+        } catch (Stayed stayed) {
+            return new Result(Outcome.STUCK, trail.at, trail.walked, stayed.getMessage());
+        }
+    }
+
+    /** Where a walk is: the screen it was last known on (null: none), and the screens it reached. */
+    private static final class Trail {
+        private String at;
+        private final List<String> walked = new ArrayList<>();
+
+        Trail(String at) {
+            this.at = at;
+        }
+    }
+
+    private Result walk(String target, Trail trail) {
+        List<String> walked = trail.walked;
         Set<ScreenGraph.Edge> missed = new HashSet<>();     // its picture was not on the screen
         Set<ScreenGraph.Edge> strayed = new HashSet<>();    // done, and the game showed another screen
         Set<ScreenGraph.Edge> retried = new HashSet<>();    // done once already, its screen not shown
         Set<ScreenGraph.Edge> spent = new HashSet<>();      // through an input done once, that may not be done twice
         Map<String, Integer> visits = new HashMap<>();      // times the walk came onto each screen
         Set<String> opened = new HashSet<>();               // website screens whose example was opened
-        String at = near;
         String told = null;        // the screen the walk last said it is on
         String unmarked = null;    // a screen reached that has no marker to tell it by
         String left = null;        // the screen the step to it was done on
@@ -473,12 +487,12 @@ public final class ScreenWalk {
         // Each step that misses may be tried once more before it counts as landing elsewhere.
         int most = graph.screens().size() * 2 + MOST_REPLANS * 2 + 1;
         for (int step = 0; step < most; step++) {
-            if (Thread.currentThread().isInterrupted()) return new Result(Outcome.STOPPED, at, walked, "Stopped.");
+            if (Thread.currentThread().isInterrupted()) return new Result(Outcome.STOPPED, trail.at, walked, "Stopped.");
             Optional<BufferedImage> frame = closePopups(reach.look());
-            if (frame.isEmpty()) return new Result(Outcome.STUCK, at, walked, "The screen could not be captured.");
+            if (frame.isEmpty()) return new Result(Outcome.STUCK, trail.at, walked, "The screen could not be captured.");
             Optional<String> frozen = reach.frozen();
-            if (frozen.isPresent()) return new Result(Outcome.STUCK, at, walked, frozen.get());
-            Optional<String> here = whereOn(frame.get(), at);
+            if (frozen.isPresent()) return new Result(Outcome.STUCK, trail.at, walked, frozen.get());
+            Optional<String> here = whereOn(frame.get(), trail.at);
             // A screen with no marker, just reached, is where the game is while the one it was opened from shows
             // under it, or none shows.
             if (unmarked != null && (here.isEmpty() || here.get().equals(left))) here = Optional.of(unmarked);
@@ -490,7 +504,7 @@ public final class ScreenWalk {
                 Optional<BufferedImage> loaded = shows(graph.loadMs(drawing));
                 if (loaded.isPresent()) {
                     frame = loaded;
-                    here = whereOn(loaded.get(), at);
+                    here = whereOn(loaded.get(), trail.at);
                 }
             }
             drawing = null;     // said of the look right after the press only
@@ -501,13 +515,13 @@ public final class ScreenWalk {
                     reach.pause(Wait.POLL_MS);    // the loop's top ends it on a stop or a frozen game
                     continue;
                 }
-                Optional<Uncovered> cleared = uncover(frame.get(), at);
+                Optional<Uncovered> cleared = uncover(frame.get(), trail.at);
                 if (cleared.isPresent()) {
-                    uncovered = covered(at, cleared.get());
+                    uncovered = covered(trail.at, cleared.get());
                     continue;    // planned from a fresh look: this one is the covered frame
                 }
             }
-            if (here.isEmpty() && at == null && !waited && graph.start().isPresent()) {
+            if (here.isEmpty() && trail.at == null && !waited && graph.start().isPresent()) {
                 // A game just opened shows nothing of the map until it draws, nothing to clear: waited for, up to its
                 // start screen's load, once nothing else brought a screen of the map back.
                 waited = true;
@@ -520,47 +534,47 @@ public final class ScreenWalk {
             if (here.isEmpty() && keyedFrom != null) {
                 // A key is the walk's last resort: one that lands off the map is the map's gap, said where it landed.
                 String front = reach.inFront();
-                return new Result(Outcome.MISSING, at, walked, keyedFrom + " left the bot's map"
+                return new Result(Outcome.MISSING, trail.at, walked, keyedFrom + " left the bot's map"
                         + (front.isEmpty() ? "" : ": " + front + " is in front") + ". Map where it lands, or map "
                         + "a button for that way.");
             }
             if (here.isEmpty()) {
-                return new Result(Outcome.STUCK, at, walked, reach.frozen().orElse("The game shows no screen of the "
-                        + "bot's map" + (at == null ? "." : "; it was last on " + graph.shown(at) + ".")));
+                return new Result(Outcome.STUCK, trail.at, walked, reach.frozen().orElse("The game shows no screen of the "
+                        + "bot's map" + (trail.at == null ? "." : "; it was last on " + graph.shown(trail.at) + ".")));
             }
-            at = here.get();
-            if (!at.equals(told)) {
-                if (visits.merge(at, 1, Integer::sum) > MOST_VISITS) {
-                    return new Result(Outcome.STUCK, at, walked, "Going round: " + walked.stream()
+            trail.at = here.get();
+            if (!trail.at.equals(told)) {
+                if (visits.merge(trail.at, 1, Integer::sum) > MOST_VISITS) {
+                    return new Result(Outcome.STUCK, trail.at, walked, "Going round: " + walked.stream()
                             .map(graph::shown).collect(Collectors.joining(", ")) + "; a way here leads elsewhere "
                             + "than the map says.");
                 }
                 // The screen it starts on is told too, so whoever shows where the run is knows from the first step.
-                if (told != null) walked.add(at);
-                reached.accept(at);
-                told = at;
-                if (onSight(at)) {
+                if (told != null) walked.add(trail.at);
+                reached.accept(trail.at);
+                told = trail.at;
+                if (onSight(trail.at)) {
                     // Read again from a fresh look, as it may have left the screen; one with no marker stays known.
-                    if (!graph.markers(at).any()) unmarked = at;
+                    if (!graph.markers(trail.at).any()) unmarked = trail.at;
                     continue;
                 }
             }
             // A tab of the target is the target too: the game shows it, one of its tabs picked.
-            if (at.equals(target) || graph.tabOf(at, target)) {
-                return new Result(Outcome.ARRIVED, at, walked, "On " + graph.shown(at) + "."
+            if (trail.at.equals(target) || graph.tabOf(trail.at, target)) {
+                return new Result(Outcome.ARRIVED, trail.at, walked, "On " + graph.shown(trail.at) + "."
                         + (uncovered == null ? "" : " " + uncovered));
             }
             // Only the user answers it (2026-11-30: waited past as a loading screen, they were never asked).
-            if (graph.screen(at).map(screen -> screen.setup().needsYou()).isPresent()) {
-                return new Result(Outcome.NEEDS_YOU, at, walked, graph.shown(at) + " needs you before "
+            if (graph.screen(trail.at).map(screen -> screen.setup().needsYou()).isPresent()) {
+                return new Result(Outcome.NEEDS_YOU, trail.at, walked, graph.shown(trail.at) + " needs you before "
                         + graph.shown(target) + " can show.");
             }
             // Read after the arrival: a last step that got there just past the deadline still arrived.
             if (reach.nowMs() >= deadline) {
-                return new Result(Outcome.STUCK, at, walked, "Not on " + graph.shown(target) + " in the walk's time; "
-                        + "last on " + graph.shown(at) + ". Its ways took longer than the map says they take.");
+                return new Result(Outcome.STUCK, trail.at, walked, "Not on " + graph.shown(target) + " in the walk's time; "
+                        + "last on " + graph.shown(trail.at) + ". Its ways took longer than the map says they take.");
             }
-            String from = at;
+            String from = trail.at;
             BufferedImage seen = frame.get();
             Predicate<ScreenGraph.Edge> tried = edge -> !missed.contains(edge) && !strayed.contains(edge)
                     && !spent.contains(edge) && allowed.test(edge);
@@ -571,7 +585,7 @@ public final class ScreenWalk {
             // Round an input marked never first, as the planner does: it is walked only when no way goes round it
             // (2026-12-09, never holds back only a run exploring alone).
             Predicate<ScreenGraph.Edge> round = edge -> edge.via() == null || edge.via().never() == null;
-            Optional<List<ScreenGraph.Edge>> path = graph.pathTo(at, target,
+            Optional<List<ScreenGraph.Edge>> path = graph.pathTo(trail.at, target,
                             known.and(round).and(edge -> open(edge, from, seen, false)))
                     .or(() -> graph.pathTo(from, target, known.and(edge -> open(edge, from, seen, false))))
                     .or(() -> graph.pathTo(from, target, known.and(edge -> open(edge, from, seen, true))))
@@ -602,7 +616,7 @@ public final class ScreenWalk {
                             Map.of("screen", target, "path", page.get()));
                     continue;
                 }
-                return blocked(at, target, missed, strayed, spent, walked);
+                return blocked(trail.at, target, missed, strayed, spent, walked);
             }
             ScreenGraph.Edge next = path.get().getFirst();
             Optional<Result> runTypes = runTypes(next, from, walked);
@@ -618,10 +632,10 @@ public final class ScreenWalk {
                 // The key landed on the map: a blank look after it is the screen drawing, not the key leaving.
                 keyedFrom = null;
                 // Read again from the next look: a way back may land on another screen than the map's parent.
-                at = next.to();
+                trail.at = next.to();
                 // A tab whose button has no Selected look yet is as unmarked: nothing tells it either.
-                if (!graph.markers(at).any()) {
-                    unmarked = at;
+                if (!graph.markers(trail.at).any()) {
+                    unmarked = trail.at;
                     left = from;
                 }
                 continue;
@@ -661,11 +675,11 @@ public final class ScreenWalk {
             }
             strayed.add(next);
             if (strayed.size() > MOST_REPLANS) {
-                return new Result(Outcome.STUCK, at, walked, graph.shown(next.to()) + " did not show after "
+                return new Result(Outcome.STUCK, trail.at, walked, graph.shown(next.to()) + " did not show after "
                         + next.label() + " on " + graph.shown(from) + "; " + strayed.size() + " steps landed elsewhere.");
             }
         }
-        return new Result(Outcome.STUCK, at, walked, "No way to " + graph.shown(target) + " in " + most + " steps.");
+        return new Result(Outcome.STUCK, trail.at, walked, "No way to " + graph.shown(target) + " in " + most + " steps.");
     }
 
     /**
@@ -782,8 +796,9 @@ public final class ScreenWalk {
      * leaves the game on its screen though the map says it leads away is pressed once more: a click lost to lag.
      *
      * <p>{@link Pick#untilNone} presses again while the game stays on {@code constant}, until the button is gone or
-     * looks disabled, at most {@link #MOST_PRESSES} times; {@link Pick#until} presses until the button shows the look
-     * asked, at most once round its looks. A button not in view yet is waited for a step's time before its first
+     * looks disabled, at most {@link #MOST_PRESSES} times, and is {@link Pressed.Result#NOT_NOW} when that, the walk's
+     * time or a stop ended it first; {@link Pick#until} presses until the button shows the look asked, at most once
+     * round its looks. A button not in view yet is waited for a step's time before its first
      * press, one the last press brings up late. Nothing is pressed of an input that is locked, never done,
      * or whose method says it is not there now.
      */
@@ -984,6 +999,7 @@ public final class ScreenWalk {
         boolean retried = false;
         boolean unjudged = false;
         boolean shows = false;
+        boolean another = false;    // the last look ended in a press, so another one was due
         Pressed.Result missed = Pressed.Result.ABSENT;
         ButtonState blocking = null;
         ButtonState pressedIn = null;
@@ -992,6 +1008,7 @@ public final class ScreenWalk {
             // A press again only while the walk's time lasts: a bounded take presses nothing past it.
             for (int i = 0; i < most && !Thread.currentThread().isInterrupted() && (i == 0 || reach.nowMs() < deadline);
                  i++) {
+                another = false;
                 Optional<BufferedImage> frame = closePopups(reach.look());
                 if (times == 0 && Input.buttonOf(input) instanceof Button button && strip == null) {
                     // A node out of view is walked to: what is waited for is a tree that has drawn a node.
@@ -1000,7 +1017,9 @@ public final class ScreenWalk {
                             : awaited(f -> tree.members().stream().anyMatch(m -> reach.find(m, f).isPresent()), frame);
                 }
                 if (frame.isEmpty()) {
-                    return new Press(times > 0 ? Pressed.Result.DONE : Pressed.Result.ABSENT, constant, times,
+                    // Nothing says the button is gone: a run stopped as it looked is answered so too.
+                    Pressed.Result unseen = p.mode() == Pick.Mode.UNTIL_NONE ? Pressed.Result.NOT_NOW : Pressed.Result.DONE;
+                    return new Press(times > 0 ? unseen : Pressed.Result.ABSENT, constant, times,
                             "The screen could not be captured.");
                 }
                 // Nothing of a screen the game has left is pressed: a page the map lacks may show a look-alike of its
@@ -1087,6 +1106,7 @@ public final class ScreenWalk {
                     break;
                 }
                 times++;
+                another = true;
                 List<String> leads = leads(constant, field, input, p, look);
                 Optional<String> landed = landing(constant, leads, frame.get());
                 // A popup the press brings up is closed by the next look: each Claim's rewards (Firestone's Map,
@@ -1132,6 +1152,13 @@ public final class ScreenWalk {
             return new Press(missed, constant, times, name + " never showed "
                     + (p.look() == null ? "the look asked" : p.look().id()) + " after " + times + " presses.",
                     blocking);
+        }
+        boolean stopped = Thread.currentThread().isInterrupted();
+        if (p.mode() == Pick.Mode.UNTIL_NONE && most > 1 && times > 0 && (another || stopped)) {
+            // It never came to a look without the button, or with it greyed out: more may be left to press.
+            return new Press(Pressed.Result.NOT_NOW, constant, times, name + " pressed " + times + "×, and may be there "
+                    + "still: " + (stopped ? "the run was stopped." : times >= most ? "that is the most of one press."
+                    : "its time ran out."), pressedIn);
         }
         if (times > 0) {
             return new Press(Pressed.Result.DONE, constant, times, name + " pressed " + times + "×.", pressedIn);
@@ -1321,15 +1348,18 @@ public final class ScreenWalk {
     }
 
     /**
-     * Whether a walk could ever go through {@code via}, whatever the game shows: never a lock, a key, a text field whose
-     * text only a body gives. A reach that runs none of the bot takes no {@link Custom} either ({@link #open}).
+     * Whether a walk could ever go through {@code via}, whatever the game shows: never a lock, nor a text field whose text
+     * only a body gives. A reach that runs none of the bot takes no {@link Custom} either ({@link #open}).
      */
     public static boolean walkable(Input via) {
         if (via.locked() != null) return false;
         return !(Input.buttonOf(via) instanceof Button button && button.isTyped());
     }
 
-    /** Whether {@code edge} is taken without a key: no key way, and a way back with no input only by the close button. */
+    /**
+     * Whether {@code edge} is taken without a key: no key way, and a way back with no input only by the close
+     * button, or by Android's Back while a popup or a dialog has the focus.
+     */
     private boolean keyless(ScreenGraph.Edge edge) {
         if (edge.onItsOwn()) return true;
         return edge.via() == null ? close != null || reach.backClosesWindow() : !(edge.via() instanceof Hotkey);
@@ -1763,8 +1793,8 @@ public final class ScreenWalk {
     /**
      * {@code frame}, or the look after closing each popup of the map it shows, up to {@link #MOST_POPUPS}. A popup
      * closes by its {@code back} (Offline progress: its Claim, the choice that closes it), else the game's usual close
-     * button, and is closed once its markers are gone. No key is pressed: Escape closed the wrong thing too often
-     * (2026-11-03).
+     * button; with no such button in the map, or one refused, Android's Back while the popup has the focus; last, the
+     * key its {@code back} is (2026-11-28). It is closed once its markers are gone.
      *
      * @throws Stayed when a popup has no way out on the screen, or is still shown a step after it
      */

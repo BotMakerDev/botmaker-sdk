@@ -67,7 +67,7 @@ public final class SdkAssist {
             - Popups the game opens on its own are screens of the map (crop_pictures its marker with popup
               true, its way out with back true), closed by the run before every look.
               An overlay the map lacks is cleared by its close buttons; the trace says to map it. A walk
-              presses no key: map ways out as buttons. A Custom input working through a popup-shaped screen
+              presses a key last: map ways out as buttons. A Custom input working through a popup-shaped screen
               wraps that step in PopupGuard.enabled(false).
             - Pictures are the bot's constants, one per idea and place, named <idea>_<where> (CLAIM_RESEARCH).
               Tag each with a tag of its own (edit_tags, list_tags, edit_pictures).

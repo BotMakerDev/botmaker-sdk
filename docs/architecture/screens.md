@@ -317,7 +317,8 @@ game's, plays where it is placed with the device's own look.
   it leads (`ScreenWalk.press`); its `Pressed.result()` is DONE, DISABLED, BLOCKED, ABSENT, NOT_NOW or LEFT, its `landed()` the
   screen after, its `state()` the look the button showed. A press that leaves the game on its screen though the map says it leads away is pressed once more
   (lag); a second stay is LEFT. What may not be done twice (`ScreenWalk.mayRepeat`: the bot's own code, a drag, a secret's
-  field, a field that types without clearing) is LEFT at the first stay. `Pick.untilNone()` presses until the button is gone or disabled (at most 50). `state(button)` is how
+  field, a field that types without clearing) is LEFT at the first stay. `Pick.untilNone()` presses until the button is gone or disabled; stopped
+  before that, by its 50 presses, the walk's time or the run's stop, it is NOT_NOW with its `times()`. `state(button)` is how
   it looks now, nothing walked or scrolled.
 - **The start screen and ways on their own** (the user's calls of 2026-10-18): `Setup.start()` marks the screen the
   game opens on, its loading screen, with no way in. `Setup.after(X)` (`Way.onItsOwn`) is a way with no input: the
@@ -518,9 +519,11 @@ drawn as pictures (the user's rule of 2026-11-28: a screen's structure is BotMak
   is pressed once more when the popup is still shown, focus included, after the whole wait: with a keyboard open, the
   first closes only the keyboard. `PopupGuard.check` calls it before every vision step; with no popup in the map it takes no frame.
   `uncover` clears an overlay the map lacks when a frame shows no screen of it: the map's close buttons (each
-  way back that clicks a picture). **A walk presses no key** (2026-11-03: Escape asked to quit the game or closed
-  the wrong screen): a way that is a key, or a way back with no input and no close button, is left out of every
-  path, and a walk needing one ends MISSING, "map the button that does it". A `Navigate` walk (`uncovering()`) does that once,
+  way back that clicks a picture). **A walk presses a key last** (2026-11-28; Escape asked to quit the
+  game or closed the wrong screen, 2026-11-03): a way that is a key, or Android's Back on a page, is taken only when no
+  way without one leads there, and that Back never where the page's Escape is mapped to open another screen. A key that
+  lands off the map ends the walk MISSING; so does a way back with no input, no close button and no Back, "map the button
+  that does it". A `Navigate` walk (`uncovering()`) uncovers once,
   after a second look, and says so; the assistant's walks never do. A timed-out wait clicks only, through
   `PopupGuard.uncover`, which warns "an unmapped popup covered …: map it in Upkeep".
 - **A run recovers through its home**: a `BotStuckException` from a press or a `Custom` method ends the round, the

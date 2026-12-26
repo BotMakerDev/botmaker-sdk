@@ -198,19 +198,31 @@ public final class DoneRecords {
         if (kept == null) return read;
         for (HostDone.Row row : kept.list()) {
             if (!row.of(instance, game) || row.action().isEmpty()) continue;
-            try {
-                read.put(row.action(), new Done(Instant.parse(row.at()), row.held(), row.fails()));
-            } catch (DateTimeException unreadable) {
-                // Not a record: as if never done.
-            }
+            // One whose time does not read is no record: as if never done.
+            at(row).ifPresent(at -> read.put(row.action(), new Done(at, row.held(), row.fails())));
         }
         return read;
     }
 
-    /** {@code kept} with {@code instance}'s rows of {@code game} replaced by {@code all}; every other row as it was. */
+    /** When {@code row} was written; empty for a time this version does not read. */
+    private static Optional<Instant> at(HostDone.Row row) {
+        try {
+            return Optional.of(Instant.parse(row.at()));
+        } catch (DateTimeException unreadable) {
+            return Optional.empty();
+        }
+    }
+
+    /**
+     * {@code kept} with {@code instance}'s rows of {@code game} replaced by {@code all}; every other row as it was, and
+     * one of theirs whose time does not read (a newer BotMaker's) until {@code all} has its action.
+     */
     static HostDone replaced(HostDone kept, String instance, String game, Map<String, Done> all) {
         List<HostDone.Row> rows = new ArrayList<>();
-        if (kept != null) kept.list().stream().filter(row -> !row.of(instance, game)).forEach(rows::add);
+        if (kept != null) {
+            kept.list().stream().filter(row -> !row.of(instance, game)
+                    || at(row).isEmpty() && !all.containsKey(row.action())).forEach(rows::add);
+        }
         all.forEach((action, d) -> rows.add(new HostDone.Row(instance, game, action, d.at().toString(), d.held(),
                 d.fails())));
         return new HostDone(rows);

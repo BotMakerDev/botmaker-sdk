@@ -19,6 +19,17 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **`Pick.untilNone()` says when it was ended early.** Ended by its fifty presses, by the walk's time, by the run's stop
+  or by a screen that could not be captured, the press answers `NOT_NOW` with how many times it pressed. It answered
+  `DONE`, as if nothing was left to press.
+- **A walk that a popup ended says where it got to.** It answers the screen the game was on and those it walked, not the
+  one it started from.
+- **A screen is never named after a type its file uses.** Every type of the map and of the plan is kept from a new
+  screen's class (`GroupScreen`, not `Group`), as are the files beside it (`Pictures`, `Goals`). Only eight names were.
+- **Smaller faults.** A run's card has no picture when what is on the screen could not be read. An action's record written
+  by a newer BotMaker is kept until the action is done again. Moving on to another website while the first closes no
+  longer hangs.
+
 - **Clicking a group of pictures reads the screen once, and stops when the bot does.** `ImageClicker.clickAny` and
   `clickAll` on a group, `ImageFinder.findBest` and `findAll` look for every picture of the group on one capture. The
   click-all forms stop at the next click when the run is stopped, and answer how many they really clicked.

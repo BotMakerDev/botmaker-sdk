@@ -10,8 +10,8 @@ import java.util.Set;
 
 /**
  * Which class names a screen may not have (2026-11-24, the user's call): a screen is {@code static final class X extends
- * Screen}, so {@code X} may never be {@code Screen}, the class it extends, nor a type the {@code Screens} file imports or
- * {@code java.lang} holds, which the name would hide. One rule for every way a screen gets its name: Discover's
+ * Screen}, so {@code X} may never be {@code Screen}, the class it extends, nor a type the {@code Screens} file imports, has
+ * beside it or {@code java.lang} holds, which the name would hide. One rule for every way a screen gets its name: Discover's
  * ({@code TreeAnswer.className}) and the constant an edit gives it ({@code ScreenBook.constantFor}).
  */
 public final class ScreenClassNames {
@@ -20,14 +20,30 @@ public final class ScreenClassNames {
     private static final String BASE = "Screen";
     /** What an untitled page is called instead of {@code Screen}. */
     private static final String UNTITLED = "Page";
-    /** The SDK types a bot's {@code Screens} file imports: a screen class named so would hide them. */
-    private static final Set<String> IMPORTED = Set.of("Mark", "Do", "Setup", "Button", "Point", "Params", "Need", "SdkValue");
+    /**
+     * What a bot's {@code Screens} file imports, whatever the bot: the types of {@code api.screens} and {@code api.plan},
+     * then what their calls take and the marker of the bot's values. A screen class named so would hide them.
+     */
+    private static final Set<String> IMPORTED = Set.of(
+            "Answer", "Area", "Axes", "Beside", "Button", "ButtonState", "Caption", "Condition", "Custom", "Do",
+            "Drag", "Element", "ExploreNotes", "Field", "Finder", "Gesture", "Goal", "Grid", "Group", "GroupSetup",
+            "Hotkey", "Input", "Inside", "Keep", "Kind", "Look", "Mark", "Navigate", "Need", "NeedsYou", "Node",
+            "Order", "Pick", "Place", "Plan", "Pressed", "Reached", "Readout", "Resend", "Reset", "Retry", "Role",
+            "RunBehaviour", "ScreenCheck", "ScreenField", "ScreenPart", "ScreenVariant", "Scroll", "Scrolling",
+            "Setup", "SetupGoal", "Shade", "Shades", "ShapeField", "State", "Strip", "TextButton", "TextField",
+            "Traits", "Tree", "Typing", "Verdict", "Way", "Ways",
+            "CalledBot", "Params", "Secret", "SdkValue", "Point", "Rect", "Combo", "Key", "Refusal", "DigitSet",
+            "Words", "ImageTemplate", "Duration", "LocalTime", "ZoneId", "List", "Set", "BooleanSupplier", "Supplier");
+    /** The files the SDK writes beside {@code Screens}, whose constants a screen names, and that file itself. */
+    private static final Set<String> BESIDE = Set.of("Elements", "Goals", "Groups", "Pictures", "Plans", "Screens", "Sdk",
+            "Shapes", "States", "Texts");
 
     private ScreenClassNames() {}
 
-    /** Whether a screen class called {@code upperCamel} would extend itself, hide an import or hide a java.lang type. */
+    /** Whether a screen class called {@code upperCamel} would extend itself, or hide an import, a file beside or java.lang. */
     public static boolean clashes(String upperCamel) {
-        return BASE.equals(upperCamel) || IMPORTED.contains(upperCamel) || javaLang(upperCamel);
+        return BASE.equals(upperCamel) || IMPORTED.contains(upperCamel) || BESIDE.contains(upperCamel)
+                || javaLang(upperCamel);
     }
 
     /** The class name {@code upperCamel} may have: {@code Page} for the base class's, {@code ...Screen} after a clash. */

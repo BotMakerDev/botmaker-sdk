@@ -176,12 +176,14 @@ public final class LiveMoves implements MapWalk.Moves {
     /**
      * A press's end as an arrival. Nothing pressed because its way is closed now (locked, its method, a look that
      * blocks) is {@link Arrival#NOT_NOW}, no finding; nothing pressed because its button is not there is nothing
-     * happening, said by the press's own why.
+     * happening, said by the press's own why. A press repeated and ended early is where it left the game.
      */
     static Took pressed(ScreenGraph.Edge edge, ScreenWalk.Press press) {
         return switch (press.result()) {
             case DONE, LEFT -> arrived(edge, press.at(), null);
             case ABSENT -> new Took(Arrival.UNCHANGED, press.at(), press.why());
+            case NOT_NOW -> press.times() > 0 ? arrived(edge, press.at(), press.why())
+                    : new Took(Arrival.NOT_NOW, press.at(), press.why());
             default -> new Took(Arrival.NOT_NOW, press.at(), press.why());
         };
     }

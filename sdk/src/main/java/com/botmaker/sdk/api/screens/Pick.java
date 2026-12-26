@@ -99,7 +99,8 @@ public record Pick(Mode mode, int nth, Order order, ImageTemplate look, int colu
 
     /**
      * The topmost copy until none is left or it looks disabled: Buy until the money runs out. Of a repeated button,
-     * a topmost copy greyed out stops it, though one further down is lit.
+     * a topmost copy greyed out stops it, though one further down is lit. Fifty presses, the walk's time or the run's
+     * stop end it too, and it is then {@link Pressed.Result#NOT_NOW}: more may be left.
      */
     public static Pick untilNone() {
         return new Pick(Mode.UNTIL_NONE, 0, Order.NORTH);

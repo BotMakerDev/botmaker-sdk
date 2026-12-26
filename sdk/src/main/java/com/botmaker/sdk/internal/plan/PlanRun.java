@@ -730,10 +730,6 @@ public final class PlanRun {
         return said.isEmpty() ? "no action serves it" : String.join("; ", said);
     }
 
-    /**
-     * Goes to read an unknown fact first, when a screen whose readout feeds it is on the route or one step off it: one
-     * the next action, a goal of its tier or one of its needs reads. False when there is none to go to.
-     */
     /** What an unknown {@code goal} reads: its check's facts, and its {@code .when}'s while that is unknown too. */
     private static Set<Method> unknownOf(Goal goal) {
         Set<Method> read = new LinkedHashSet<>(FactsRead.of(goal));
@@ -741,6 +737,10 @@ public final class PlanRun {
         return read;
     }
 
+    /**
+     * Goes to read an unknown fact first, when a screen whose readout feeds it is on the route or one step off it: one
+     * the next action, a goal of its tier or one of its needs reads. False when there is none to go to.
+     */
     private boolean goneToRead(PlanModel model, Round round, Step next) {
         Set<Method> unread = new LinkedHashSet<>(FactsRead.of(next.action()));
         if (round.tier().isPresent()) {

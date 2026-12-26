@@ -1345,7 +1345,7 @@ final class MapTools {
                             com.botmaker.sdk.api.screens.Mark.of(cut)));
                     return failed.map(why -> " It could not be added to the map: " + why).orElse(" Added "
                             + at.name() + " to the map as Screens." + at.constant() + ", this its marker" + (at.popup()
-                            ? "; a popup: cut its close button with back true, as a walk presses no key."
+                            ? "; a popup: cut its close button with back true, as a walk presses a key last."
                             : ": the map's first screen. Cut every input on it with screen " + at.name() + "."));
                 }
                 ScreenGraph graph = ScreenBook.read(services);

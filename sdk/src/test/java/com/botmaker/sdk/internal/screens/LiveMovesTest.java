@@ -42,4 +42,12 @@ class LiveMovesTest {
         assertEquals(Arrival.NOT_NOW, LiveMoves.pressed(EDGE, locked).arrival());
         assertEquals(Arrival.NOT_NOW, LiveMoves.pressed(EDGE, greyed).arrival());
     }
+
+    /** Pressed until none is left, and ended before that: the game is where the press left it. */
+    @Test
+    void aPressEndedEarlyIsWhereItLeftTheGame() {
+        ScreenWalk.Press ended = new ScreenWalk.Press(Pressed.Result.NOT_NOW, "A", 50, "may be there still");
+
+        assertEquals(new Took(Arrival.UNCHANGED, "A", "may be there still"), LiveMoves.pressed(EDGE, ended));
+    }
 }

@@ -30,6 +30,7 @@ import com.botmaker.sdk.internal.observe.Bots;
 import com.botmaker.sdk.internal.params.RunFacts;
 import com.botmaker.sdk.internal.plan.Round.Step;
 import com.botmaker.sdk.internal.screens.ElementMatch;
+import com.botmaker.sdk.internal.screens.Reach;
 import com.botmaker.sdk.internal.screens.RestTime;
 import com.botmaker.sdk.internal.screens.RunReach;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
@@ -300,10 +301,13 @@ public final class RunGame implements PlanRun.Game {
         return SignInClient.instance();
     }
 
-    /** Whether a field of the frame's tree that hides what is typed (a password) has focus: no picture is sent then. */
-    private static boolean secretFocused(RunReach reach, BufferedImage frame) {
+    /**
+     * Whether a field of the frame's tree that hides what is typed (a password) has focus: no picture is sent then, nor
+     * when the game is read by its tree and this frame's did not read.
+     */
+    static boolean secretFocused(Reach reach, BufferedImage frame) {
         return reach.readsTrees() && reach.treeOn(frame).map(tree -> tree.nodes().stream()
-                .anyMatch(node -> node.has(Trait.FOCUSED) && node.has(Trait.PASSWORD))).orElse(false);
+                .anyMatch(node -> node.has(Trait.FOCUSED) && node.has(Trait.PASSWORD))).orElse(true);
     }
 
     /** Read off a fresh frame as a readout of the element; a reading that fails reads nothing. */

@@ -103,6 +103,26 @@ class DoneRecordsTest {
         assertTrue(again.last("ARENA.fight").orElseThrow().held(), "the next run on the instance reads it");
     }
 
+    /** A row this version cannot time stays as it is, until its action is done again. */
+    @Test
+    void aRowWhoseTimeDoesNotReadIsKeptUntilItsActionIsDone() {
+        HostDone.Row unread = new HostDone.Row("ld/1", GAME, "HOME.fight", "yesterday", true, 0);
+        Kept service = new Kept();
+        service.value = HostDone.of(unread);
+        RunHostValues.serve(service);
+        DoneRecords records = new DoneRecords(new DoneRecords.HostStore("ld/1", GAME), CLOCK);
+
+        records.done("HOME.claim", true);
+
+        assertEquals(2, service.value.list().size(), service.value.toString());
+        assertTrue(service.value.list().contains(unread), service.value.toString());
+
+        records.done("HOME.fight", true);
+
+        assertEquals(2, service.value.list().size(), "one row an action: " + service.value);
+        assertFalse(service.value.list().contains(unread), service.value.toString());
+    }
+
     /** The fails an earlier run counted give nothing up in the next one; Studio still shows them. */
     @Test
     void aRunStartsEveryActionsTriesAfresh() {

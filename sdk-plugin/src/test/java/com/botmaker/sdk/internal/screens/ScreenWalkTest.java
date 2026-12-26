@@ -442,6 +442,61 @@ class ScreenWalkTest {
         assertEquals(3, game.done.size(), "a disabled button is never clicked");
     }
 
+    /** A button that never runs out: pressed no more than the most of one press, and there may be more to claim. */
+    @Test
+    void untilNoneIsNotDoneWhenItPressedItsMost() {
+        Game game = claiming(1_000);
+
+        ScreenWalk.Press press = new ScreenWalk(withClaim(), game, STEP_MS, null)
+                .press("HOME", "claim", Pick.untilNone());
+
+        assertEquals(new ScreenWalk.Press(Pressed.Result.NOT_NOW, "HOME", ScreenWalk.MOST_PRESSES, press.why()), press);
+    }
+
+    @Test
+    void untilNoneIsNotDoneWhenItsTimeRanOut() {
+        Game game = claiming(1_000);
+        game.lookMs = 100;
+
+        ScreenWalk.Press press = new ScreenWalk(withClaim(), game, STEP_MS, null).by(STEP_MS)
+                .press("HOME", "claim", Pick.untilNone());
+
+        assertEquals(Pressed.Result.NOT_NOW, press.result(), press.toString());
+        assertTrue(press.times() > 0 && press.times() < ScreenWalk.MOST_PRESSES, press.toString());
+    }
+
+    @Test
+    void untilNoneIsNotDoneWhenTheRunIsStopped() {
+        Game game = new Game("HOME") {
+            @Override
+            public void press(Point at, Gesture gesture, Duration hold) {
+                super.press(at, gesture, hold);
+                if (done.size() == 2) Thread.currentThread().interrupt();
+            }
+        };
+        game.shows.get("HOME").add("claim");
+
+        ScreenWalk.Press press = new ScreenWalk(withClaim(), game, STEP_MS, null)
+                .press("HOME", "claim", Pick.untilNone());
+
+        assertTrue(Thread.interrupted(), "the stop is left for the run to see");
+        assertEquals(new ScreenWalk.Press(Pressed.Result.NOT_NOW, "HOME", 2, press.why()), press);
+    }
+
+    /** The bot's own code has no look to tell it is over: run once, whatever is asked of it, and done. */
+    @Test
+    void untilNoneOfWhatIsNoButtonIsDoneOnce() {
+        AtomicInteger runs = new AtomicInteger();
+        ScreenGraph map = ScreenGraph.of(Map.of("HOME",
+                screen(named("Home", "home_title", null, null), Custom.of(runs::incrementAndGet))));
+
+        ScreenWalk.Press press = new ScreenWalk(map, new Game("HOME", map), STEP_MS, null)
+                .press("HOME", "custom", Pick.untilNone());
+
+        assertEquals(Pressed.Result.DONE, press.result(), press.toString());
+        assertEquals(1, runs.get());
+    }
+
     /** The bot's own states, as its {@code States} class names them. */
     enum Blocks implements ButtonState { LOCKED, MAXED, BUSY }
 
@@ -998,6 +1053,20 @@ class ScreenWalkTest {
         assertFalse(game.done.stream().anyMatch(d -> d.startsWith("key ")), "no key pressed: " + game.done);
         ScreenWalk walk = new ScreenWalk(game.map, game, STEP_MS, null);
         assertThrows(ScreenWalk.Stayed.class, () -> walk.closePopups(game.look()), "the guard's own call throws");
+    }
+
+    /** A popup that stays two screens on: the walk ended where it was then, with the screens it reached. */
+    @Test
+    void aWalkAPopupEndsSaysWhereItGotTo() {
+        Game game = new Game("HOME");
+        game.leads.put("CAMPAIGN click map", "popup:OFFER");
+        game.closes = false;
+
+        ScreenWalk.Result walked = go(game, "MAP", new ArrayList<>());
+
+        assertEquals(new ScreenWalk.Result(ScreenWalk.Outcome.STUCK, "CAMPAIGN", List.of("CAMPAIGN"), walked.why()),
+                walked);
+        assertTrue(walked.why().startsWith("Offer stayed after"), walked.why());
     }
 
     /** An explore run's gate: refuses the inputs it names, and keeps what it was asked and the popups left. */

@@ -76,7 +76,7 @@ public final class BotScreen {
         }
         if (wanted == null) return reference.isPresent() ? measure(whole) : Optional.empty();
         Optional<Size> live = measure(whole);
-        if (wanted == null || live.isEmpty() || live.get().equals(wanted)) return live;
+        if (live.isEmpty() || live.get().equals(wanted)) return live;
         GenericWindow window = WindowBacked.of(whole);
         if (window != null && window.getRect() != null) {
             Rectangle outer = window.getRect();

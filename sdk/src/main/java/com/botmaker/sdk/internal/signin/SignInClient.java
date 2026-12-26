@@ -210,10 +210,6 @@ public final class SignInClient {
                 .map(answer -> answer.path("signedIn").asBoolean());
     }
 
-    /**
-     * Tells the door the run on {@code instance} waits on its user, who acts {@code where}, shown {@code says}, the
-     * screen showing them {@code shows} (Google's number to tap); null or blank for nothing.
-     */
     /** What a door's {@code needsYou} message tells its user: its sentence, then what the screen shows, if any. */
     public static String waitWords(JsonNode message) {
         String says = message.path("says").asText("").strip();
@@ -222,6 +218,10 @@ public final class SignInClient {
         return shows.isEmpty() ? words : words + ": " + shows;
     }
 
+    /**
+     * Tells the door the run on {@code instance} waits on its user, who acts {@code where}, shown {@code says}, the
+     * screen showing them {@code shows} (Google's number to tap); null or blank for nothing.
+     */
     public void needsYou(NeedsYou where, String says, String shows, String instance) {
         ObjectNode message = message(Op.NEEDS_YOU).put("where", where.id()).put("says", says)
                 .put("instance", instance);

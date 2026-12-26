@@ -135,12 +135,17 @@ public final class WebSource implements CaptureSource, ReadableSource, OwnInput,
      * bot keeps its browser; another closes the one before.
      */
     public static WebSource over(String url) {
+        WebSource before;
+        WebSource made;
         synchronized (CURRENT_LOCK) {
             if (current != null && current.url.equals(url)) return current;
-            if (current != null) current.close();
-            current = new WebSource(url, Options.defaults());
-            return current;
+            before = current;
+            made = new WebSource(url, Options.defaults());
+            current = made;
         }
+        // Outside the lock, which a close takes while it holds its own source.
+        if (before != null) before.close();
+        return made;
     }
 
     /** The run's web source when its capture is one: {@code source}'s base, else empty. */
@@ -531,10 +536,6 @@ public final class WebSource implements CaptureSource, ReadableSource, OwnInput,
         }
     }
 
-    /**
-     * {@code action} in its turn, then the page settled, what the guard stopped said, and a page it moved to counted as a
-     * load. The turn after a load waits the load's gap.
-     */
     /** Closes the guard, the page and the browser, each that is up. */
     private void closeBrowser() {
         if (guard != null) guard.close();
@@ -568,6 +569,10 @@ public final class WebSource implements CaptureSource, ReadableSource, OwnInput,
         });
     }
 
+    /**
+     * {@code action} in its turn, then the page settled, what the guard stopped said, and a page it moved to counted as a
+     * load. The turn after a load waits the load's gap.
+     */
     private void act(Runnable action) {
         page();
         looked = null;
@@ -595,8 +600,10 @@ public final class WebSource implements CaptureSource, ReadableSource, OwnInput,
         }
     }
 
-    /** A cookie banner answered: rejected through the guard when it can be, else the run stops naming it. */
-    /** Whether the page changed by it: a reject pressed. */
+    /**
+     * A cookie banner answered: rejected through the guard when it can be, else the run stops naming it. True when the
+     * page changed by it: a reject pressed.
+     */
     private boolean answerConsent(WebPage on, WebTree tree) {
         Consent.Answer answer = Consent.of(tree);
         switch (answer.kind()) {

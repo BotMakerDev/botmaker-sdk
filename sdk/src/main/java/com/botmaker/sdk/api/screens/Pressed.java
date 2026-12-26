@@ -39,7 +39,11 @@ public record Pressed(Result result, Screen landed, int times, ButtonState state
         BLOCKED,
         /** It was not on its screen, its strip scrolled both ways: nothing was pressed. */
         ABSENT,
-        /** Its screen could not be reached now, or it is locked or its method says no: nothing was pressed. */
+        /**
+         * Its screen could not be reached now, or it is locked or its method says no: nothing was pressed. Of {@link
+         * Pick#untilNone}, also pressed {@link #times()} times and ended before the button was gone or disabled: by the
+         * most presses of one go, by its time, by the run's stop or by a screen that could not be captured.
+         */
         NOT_NOW,
         /**
          * Pressed, and the game showed another screen than its own or where the map says it leads, or none; or it

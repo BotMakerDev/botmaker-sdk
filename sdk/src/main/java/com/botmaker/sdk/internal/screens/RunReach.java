@@ -492,14 +492,14 @@ public final class RunReach implements Reach {
         return found;
     }
 
+    /** By how much a scaled copy must outscore the cut's match to replace it: a flat button scores alike at any size. */
+    static final double SCALED_BETTER = 0.02;
+
     /**
      * Each picture drawn at each size the bot's scale shades learned, matched near where it was found, else near its
      * place (anywhere for a picture with none), all on the frame prepared once: a scaled match that scores better
      * replaces the cut's, so its place tells the scale. A small area each, so a map's poll stays nearly as fast.
      */
-    /** By how much a scaled copy must outscore the cut's match to replace it: a flat button scores alike at any size. */
-    static final double SCALED_BETTER = 0.02;
-
     private static void rescaled(List<ImageTemplate> pictures, BufferedImage frame, List<Optional<Found>> found,
                                  double needs) {
         List<Double> sizes = ShadeFit.sizes(ShadeFit.learned());

@@ -184,10 +184,6 @@ public final class GpuRuntime {
     }
 
     /**
-     * Says that the WebGPU library cannot run in this process, which loaded another ONNX Runtime first (a core whose
-     * plugin was reloaded), and remembers nothing: the next process runs it.
-     */
-    /**
      * Whether {@code failed}, or a cause of it, comes of another ONNX Runtime this JVM loaded first: the library held by
      * another classloader, or ORT's JNI bound to another version's {@code libonnxruntime} ({@code version
      * `VERS_1.27.0' not found}, a plugin's earlier copy, 2026-12-09). Not the machine's: any other failure is,
@@ -204,6 +200,10 @@ public final class GpuRuntime {
         return false;
     }
 
+    /**
+     * Says that the WebGPU library cannot run in this process, which loaded another ONNX Runtime first (a core whose
+     * plugin was reloaded), and remembers nothing: the next process runs it.
+     */
     static void notInThisProcess(String why) {
         Say.warn("the picture model cannot run on the GPU in this process, which loaded another ONNX Runtime first;"
                 + " restart it: " + why);
