@@ -19,6 +19,8 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **Launching a game whose launcher isn't installed says so on Linux and macOS**, where a Steam or Epic launch, or
+  Steam's *Install it*, could report success with nothing opened. Heroic's games are also found on Windows and macOS.
 - **Applying a Google account keeps the time zone and language you configured.** Signing in sets the emulator to this
   PC's, and they stayed until the next Apply. The Emulators window now puts yours back after the last sign-in, and the
   operation's line says so. The language shows from the emulator's next start.

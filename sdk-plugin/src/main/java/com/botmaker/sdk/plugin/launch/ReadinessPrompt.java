@@ -16,6 +16,7 @@ import javafx.stage.Window;
 
 import java.util.Optional;
 import java.util.function.BiConsumer;
+import java.util.function.Supplier;
 
 /**
  * Whether the game can start, asked before Studio launches it ({@link GameReadiness}): a download its launcher runs
@@ -50,35 +51,40 @@ public final class ReadinessPrompt {
                         return true;
                     }, done -> proceed.run(), why -> refused.accept(false, why));
                 }
-                case SIGNED_OUT -> refused.accept(false, signIn(services, owner, spec, readiness));
-                case NOT_INSTALLED -> refused.accept(false, install(services, owner, spec, readiness));
+                case SIGNED_OUT -> {
+                    boolean open = GameReadiness.signInLink(spec.kind()).isPresent() && ask(services, owner,
+                            "Signed out", readiness.reason() + "\n\nOpen Steam to sign in?", SIGN_IN);
+                    openSteam(open, () -> signIn(spec), readiness, refused);
+                }
+                case NOT_INSTALLED -> {
+                    boolean open = GameReadiness.installLink(spec).isPresent() && ask(services, owner,
+                            "Not installed", readiness.reason() + "\n\nInstall it in Steam?", INSTALL);
+                    openSteam(open, () -> install(spec), readiness, refused);
+                }
                 case PAGE_GONE -> refused.accept(false, readiness.reason());
             }
         }, why -> proceed.run());
     }
 
-    private static String signIn(StudioServices services, Window owner, LaunchSpec spec, GameReadiness readiness) {
-        Optional<String> link = GameReadiness.signInLink(spec.kind());
-        if (link.isEmpty() || !ask(services, owner, "Signed out", readiness.reason() + "\n\nOpen Steam to sign in?",
-                SIGN_IN)) {
-            return "Not launched: " + readiness.reason();
+    /** Says what {@code opening} answers, run off the FX thread; when the user didn't want it, why nothing launched. */
+    private static void openSteam(boolean wanted, Supplier<String> opening, GameReadiness readiness,
+                                  BiConsumer<Boolean, String> refused) {
+        if (!wanted) {
+            refused.accept(false, "Not launched: " + readiness.reason());
+            return;
         }
-        return UriLauncher.open(link.get()) ? "Sign in to Steam, ticking Remember me, then launch again."
-                : "Couldn't open Steam: start it yourself and sign in, then launch again.";
+        Async.load("open-steam", opening, said -> refused.accept(false, said), why -> refused.accept(false, why));
     }
 
-    private static String install(StudioServices services, Window owner, LaunchSpec spec, GameReadiness readiness) {
-        Optional<String> link = GameReadiness.installLink(spec);
-        if (link.isEmpty() || !ask(services, owner, "Not installed", readiness.reason() + "\n\nInstall it in Steam?",
-                INSTALL)) {
-            return "Not launched: " + readiness.reason();
-        }
-        return install(spec);
+    private static String signIn(LaunchSpec spec) {
+        return GameReadiness.signInLink(spec.kind()).filter(UriLauncher::open).isPresent()
+                ? "Sign in to Steam, ticking Remember me, then launch again."
+                : "Couldn't open Steam: start it yourself and sign in, then launch again.";
     }
 
     /**
      * Has Steam install {@code spec}'s game, and says what follows: Steam shows its own install dialog and
-     * downloads it. Any thread: opening a link spawns the system's opener and returns.
+     * downloads it. Off the FX thread: a link nothing opens takes seconds to say so.
      */
     public static String install(LaunchSpec spec) {
         Optional<String> link = GameReadiness.installLink(spec);
