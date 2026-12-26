@@ -24,8 +24,14 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 - **On a slow game, a walk types a text and drags once.** When the next screen took longer than its step's time, a field
   that keeps what it holds got its text twice, and a password's field ended the run. The walk now waits once more
   instead, and goes on from the screen that shows. A press of a password's field is not done again either.
-- **A popup closed by Android's Back is waited for.** One still fading out was said to have no way out. One that stays
-  after Back now ends the walk with that reason, Back pressed once.
+- **A picture cut again at the same place is matched as it is now on a re-lit screen** (`Shade.relit`). BotMaker went on
+  looking for the old cut until it was restarted. It also keeps what it learned of the 256 pictures last used, no longer
+  of every one it ever read.
+- **A PNG of 16 bits a channel is matched like any other picture.** Some design tools write one, and it could not be
+  compared with the screen.
+- **A popup closed by Android's Back is waited for.** One still fading out was said to have no way out. One still shown
+  after the wait gets Back once more, since the first may close only the keyboard; one that stays after that ends the
+  walk with that reason.
 - **When the game says a way can't be used now (`spentIf`), the next way is pressed at once.** The press was kept as a
   failed one, so the next way waited for the retry, 30 minutes unless you set another.
 - **A check that compares what a screen shows with a value your bot keeps** (`Need.when(…).sameAs(…)`) **is settled by

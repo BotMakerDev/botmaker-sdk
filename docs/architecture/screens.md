@@ -54,8 +54,9 @@ game's, plays where it is placed with the device's own look.
   over `Features`, run by ONNX Runtime; the seam is `Patches`): the frame's patch vectors once per frame at 518 px
   wide, the picture's patch grid slid over them, the best places confirmed by the image vector at 112×112, a place
   clearing `OBJECT_SCORE` 0.61, the nearest to where the picture sits winning among those within 0.02 of the best; a
-  picture with a place is looked for only in a window around it (`Relit.findAround`). A run's looks at a relit
-  screen ask the model first (`RunReach.modelFirst`), colour's find kept where it agrees.
+  picture with a place is looked for only in a window around it (`Relit.findAround`). A picture's own
+  vectors are kept by its file's path and stamp and its frames, the 256 last used. A run's looks at a relit screen ask
+  the model first (`RunReach.modelFirst`), colour's find kept where it agrees.
   An area's view is picked the same way when colour picks none (`Relit.view`, a lead of `VIEW_LEAD` 0.07). Both
   values were calibrated on 45 frames of a whole day and night (`Relit`'s javadoc gives the margins). The trace says
   `relit <picture> <score> <ms> ms` once per find. On a machine with a GPU the model runs in fp32 on ONNX Runtime's
@@ -513,7 +514,9 @@ drawn as pictures (the user's rule of 2026-11-28: a screen's structure is BotMak
   Upkeep), STUCK, STOPPED.
 - **Popups are screens of the map** (2026-10-16; no run method). `closePopups` closes each one a frame shows by its
   `back` (else the usual close button), waits for its markers to go, and throws `Stayed` if they stay or nothing
-  can close it. `PopupGuard.check` calls it before every vision step; with no popup in the map it takes no frame.
+  can close it. With no close button in the map, or a refused one, Android's Back closes a popup that has the focus. It
+  is pressed once more when the popup is still shown, focus included, after the whole wait: with a keyboard open, the
+  first closes only the keyboard. `PopupGuard.check` calls it before every vision step; with no popup in the map it takes no frame.
   `uncover` clears an overlay the map lacks when a frame shows no screen of it: the map's close buttons (each
   way back that clicks a picture). **A walk presses no key** (2026-11-03: Escape asked to quit the game or closed
   the wrong screen): a way that is a key, or a way back with no input and no close button, is left out of every

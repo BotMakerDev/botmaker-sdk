@@ -5,6 +5,7 @@ package com.botmaker.sdk.internal.vision;
 
 import com.botmaker.shared.opencv.OpenCvNative;
 import org.opencv.core.Core;
+import org.opencv.core.CvType;
 import org.opencv.core.Mat;
 import org.opencv.core.MatOfByte;
 import org.opencv.imgcodecs.Imgcodecs;
@@ -41,6 +42,20 @@ public final class TemplateCache {
         static final Stamp CLASSPATH = new Stamp(-1, -1, null);
     }
 
+    /**
+     * Where a picture is read from and what is there now: two are equal only while the file is unchanged. Its stamp is
+     * null when the file could not be asked, and then nothing read from it is kept.
+     */
+    record Source(String at, Stamp stamp) {
+        boolean onDisk() {
+            return stamp != Stamp.CLASSPATH;
+        }
+
+        boolean stamped() {
+            return stamp != null;
+        }
+    }
+
     private record Kept(Mat mat, Stamp stamp) {
         long bytes() {
             return mat.total() * mat.elemSize();
@@ -68,29 +83,32 @@ public final class TemplateCache {
     }
 
     static Mat load(String path, Path workingDirectory, ClassLoader loader) {
-        Path file = TemplateSource.file(path, workingDirectory).orElse(null);
-        String key;
-        Stamp stamp;
-        if (file != null) {
-            key = file.toString();
-            try {
-                BasicFileAttributes seen = Files.readAttributes(file, BasicFileAttributes.class);
-                stamp = new Stamp(seen.lastModifiedTime().toMillis(), seen.size(), seen.fileKey());
-            } catch (IOException e) {
-                stamp = null;
-            }
-        } else {
-            // Per class loader: Studio's warm JVM loads a rebuilt bot through a new one.
-            key = "classpath:" + System.identityHashCode(loader) + ":" + path;
-            stamp = Stamp.CLASSPATH;
-        }
+        Source source = source(path, workingDirectory, loader);
         synchronized (KEPT) {
-            Kept kept = KEPT.get(key);
-            if (kept != null && kept.stamp().equals(stamp)) return kept.mat().clone();
+            Kept kept = KEPT.get(source.at());
+            if (kept != null && kept.stamp().equals(source.stamp())) return kept.mat().clone();
         }
         Mat decoded = decode(path, workingDirectory, loader);
-        if (stamp != null) keep(key, decoded, stamp);
+        if (source.stamped()) keep(source.at(), decoded, source.stamp());
         return decoded;
+    }
+
+    /** What {@link #load(String)} would read for {@code path} now. */
+    static Source source(String path) {
+        return source(path, Path.of("").toAbsolutePath(), contextLoader());
+    }
+
+    private static Source source(String path, Path workingDirectory, ClassLoader loader) {
+        Path file = TemplateSource.file(path, workingDirectory).orElse(null);
+        // Per class loader: Studio's warm JVM loads a rebuilt bot through a new one.
+        if (file == null) return new Source("classpath:" + System.identityHashCode(loader) + ":" + path, Stamp.CLASSPATH);
+        try {
+            BasicFileAttributes seen = Files.readAttributes(file, BasicFileAttributes.class);
+            return new Source(file.toString(),
+                    new Stamp(seen.lastModifiedTime().toMillis(), seen.size(), seen.fileKey()));
+        } catch (IOException e) {
+            return new Source(file.toString(), null);
+        }
     }
 
     /**
@@ -137,6 +155,8 @@ public final class TemplateCache {
             throw new RuntimeException("Failed to load image template \"" + path + "\": "
                     + found.where() + " is not an image OpenCV can decode");
         }
+        // A PNG of 16 bits a channel keeps them, and a frame has 8: the matcher compares only two of one depth.
+        if (mat.depth() == CvType.CV_16U) mat.convertTo(mat, CvType.CV_8U, 255.0 / 65535);
         return masked(path, mat, workingDirectory, loader);
     }
 

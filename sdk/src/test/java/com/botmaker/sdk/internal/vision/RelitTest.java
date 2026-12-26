@@ -12,6 +12,7 @@ import com.botmaker.sdk.internal.vision.Features.Tokens;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import javax.imageio.ImageIO;
 import java.awt.BasicStroke;
@@ -21,6 +22,9 @@ import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.FileTime;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -111,6 +115,65 @@ class RelitTest {
         Reach.Found found = relit.find(picture, relit.frame(frame), frame, new Point(400, 750)).orElseThrow();
 
         assertNear(new Point(340, 700), found.place(), 14);
+    }
+
+    /** The same picture object, its file cut again: found by what the file holds now. */
+    @Test
+    void aPictureRecutInPlaceIsLookedForAsItIsNow(@TempDir Path dir) throws Exception {
+        Relit relit = new Relit(RelitTest::middleColour);
+        Path file = dir.resolve("gem.png");
+        ImageIO.write(plain(28, Color.RED), "png", file.toFile());
+        ImageTemplate picture = new ImageTemplate(file.toString());
+        BufferedImage red = plain(Relit.FRAME_WIDTH, Color.RED);
+        BufferedImage blue = plain(Relit.FRAME_WIDTH, Color.BLUE);
+        assertTrue(relit.find(picture, relit.frame(red), red, null).isPresent());
+
+        ImageIO.write(plain(28, Color.BLUE), "png", file.toFile());
+        Files.setLastModifiedTime(file, FileTime.fromMillis(Files.getLastModifiedTime(file).toMillis() + 2000));
+
+        assertTrue(relit.find(picture, relit.frame(red), red, null).isEmpty(), "the old cut");
+        assertTrue(relit.find(picture, relit.frame(blue), blue, null).isPresent(), "the new cut");
+    }
+
+    /** Two objects naming one file share its vectors; the same file read as frames has its own. */
+    @Test
+    void aFilesVectorsAreTakenOncePerFrames(@TempDir Path dir) throws Exception {
+        Relit relit = new Relit(RelitTest::middleColour);
+        Path file = dir.resolve("gem.png");
+        ImageIO.write(plain(28, Color.RED), "png", file.toFile());
+        BufferedImage red = plain(Relit.FRAME_WIDTH, Color.RED);
+
+        relit.find(new ImageTemplate(file.toString()), relit.frame(red), red, null);
+        relit.find(new ImageTemplate(file.toString()), relit.frame(red), red, null);
+        assertEquals(1, relit.size());
+
+        relit.find(new ImageTemplate(file.toString()).frames(2), relit.frame(red), red, null);
+        assertEquals(2, relit.size());
+    }
+
+    @Test
+    void aThousandPicturesLeaveTheOnesLastUsed() {
+        List<ImageTemplate> read = new ArrayList<>();
+        BufferedImage red = plain(28, Color.RED);
+        Relit relit = new Relit(RelitTest::middleColour, picture -> {
+            read.add(picture);
+            return Optional.of(red);
+        });
+        BufferedImage frame = plain(Relit.FRAME_WIDTH, Color.RED);
+        Rect window = new Rect(0, 0, 28, 28);
+        ImageTemplate used = ImageTemplate.of("used", red);
+        ImageTemplate first = ImageTemplate.of("first", red);
+
+        relit.findAround(first, frame, window, null);
+        for (int i = 0; i < 1_000; i++) {
+            relit.findAround(used, frame, window, null);
+            relit.findAround(ImageTemplate.of("picture" + i, red), frame, window, null);
+        }
+        relit.findAround(first, frame, window, null);
+
+        assertEquals(256, relit.size());
+        assertEquals(1, read.stream().filter(used::equals).count(), "used all along: kept");
+        assertEquals(2, read.stream().filter(first::equals).count(), "used longest ago: dropped");
     }
 
     @Test
@@ -240,6 +303,24 @@ class RelitTest {
         try (Stream<Path> files = Files.list(folder)) {
             return files.filter(file -> file.toString().endsWith(".png")).sorted().toList();
         }
+    }
+
+    /** A stand-in for the model: every vector is the colour of the image's middle pixel. */
+    private static Tokens middleColour(BufferedImage image, int width, int height) {
+        Color colour = new Color(image.getRGB(image.getWidth() / 2, image.getHeight() / 2));
+        float[] vector = colour.getRGBColorComponents(null);
+        float[][] patches = new float[width / Features.PATCH * (height / Features.PATCH)][];
+        Arrays.fill(patches, vector);
+        return new Tokens(width / Features.PATCH, height / Features.PATCH, vector, patches);
+    }
+
+    private static BufferedImage plain(int size, Color colour) {
+        BufferedImage image = new BufferedImage(size, size, BufferedImage.TYPE_INT_RGB);
+        Graphics2D g = image.createGraphics();
+        g.setColor(colour);
+        g.fillRect(0, 0, size, size);
+        g.dispose();
+        return image;
     }
 
     /** A thing of a few shapes and a word, unlike noise. */

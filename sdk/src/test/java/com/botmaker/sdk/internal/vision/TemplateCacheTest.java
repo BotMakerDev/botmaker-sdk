@@ -4,10 +4,16 @@
 package com.botmaker.sdk.internal.vision;
 
 import com.botmaker.shared.opencv.OpenCvNative;
+import com.botmaker.shared.opencv.OpencvManager;
+import com.botmaker.shared.opencv.RawMatch;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.opencv.core.Core;
+import org.opencv.core.CvType;
 import org.opencv.core.Mat;
+import org.opencv.core.Scalar;
+import org.opencv.imgcodecs.Imgcodecs;
 
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
@@ -15,7 +21,9 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.FileTime;
+import java.util.List;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -66,6 +74,40 @@ class TemplateCacheTest {
 
         assertEquals(9, changed.cols());
         changed.release();
+    }
+
+    /** A PNG of 16 bits a channel, as some design tools write, is matched on an 8-bit frame like any other. */
+    @Test
+    void aPictureOf16BitsIsFound(@TempDir Path dir) {
+        Mat cut = new Mat(24, 32, CvType.CV_8UC3);
+        Core.randu(cut, 0, 256);
+        Mat deep = new Mat();
+        cut.convertTo(deep, CvType.CV_16U, 257);
+        assertTrue(Imgcodecs.imwrite(dir.resolve("deep.png").toString(), deep));
+        Mat frame = new Mat(120, 160, CvType.CV_8UC3, new Scalar(40, 80, 120));
+        cut.copyTo(frame.submat(50, 74, 70, 102));
+
+        Mat loaded = load(dir, "deep.png");
+
+        assertEquals(CvType.CV_8UC3, loaded.type());
+        assertEquals(0, Core.norm(cut, loaded, Core.NORM_INF), "each channel as it was in 8 bits");
+        RawMatch found = OpencvManager.findBestMatch(loaded, frame, false, 0.9);
+        assertEquals(70, found.x());
+        assertEquals(50, found.y());
+        for (Mat mat : List.of(cut, deep, frame, loaded)) mat.release();
+    }
+
+    /** Its see-through pixels stay see-through. */
+    @Test
+    void aPictureOf16BitsKeepsItsAlpha(@TempDir Path dir) {
+        Mat deep = new Mat(4, 6, CvType.CV_16UC4, new Scalar(65535, 32896, 0, 0));
+        assertTrue(Imgcodecs.imwrite(dir.resolve("clear.png").toString(), deep));
+
+        Mat loaded = load(dir, "clear.png");
+
+        assertArrayEquals(new double[]{255, 128, 0, 0}, loaded.get(1, 1));
+        deep.release();
+        loaded.release();
     }
 
     @Test

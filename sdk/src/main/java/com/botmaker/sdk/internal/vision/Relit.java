@@ -17,7 +17,7 @@ import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
-import java.util.IdentityHashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -69,10 +69,29 @@ public final class Relit {
      * window holds few like places, and each confirmation is a run of the model.
      */
     static final int AROUND_CANDIDATES = 1;
+    /** How many pictures' vectors are kept at most, the least recently used dropped first. */
+    static final int MOST_KEPT = 256;
 
     private final Patches features;
     private final Function<ImageTemplate, Optional<BufferedImage>> pixels;
-    private final Map<ImageTemplate, Kept> kept = new IdentityHashMap<>();
+    /** The vectors of the {@link #MOST_KEPT} pictures last used. */
+    private final Map<Key, Kept> kept = new LinkedHashMap<>(16, 0.75f, true) {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<Key, Kept> eldest) {
+            return size() > MOST_KEPT;
+        }
+    };
+
+    /**
+     * What a picture's vectors were taken from: its file as it was, so one cut again is read anew, and its frames,
+     * since only the first is read. {@code picture} for one with no file on disk, else null.
+     */
+    private record Key(TemplateCache.Source source, int frames, ImageTemplate picture) {
+        static Key of(ImageTemplate picture) {
+            TemplateCache.Source source = TemplateCache.source(picture.filePath());
+            return new Key(source, picture.frames(), source.onDisk() ? null : picture);
+        }
+    }
 
     /** A picture's vectors: its image vector at {@link #OBJECT_SIZE}, and its patch grid per working scale. */
     private record Kept(BufferedImage image, float[] whole, Map<Long, Tokens> grids) {
@@ -261,12 +280,18 @@ public final class Relit {
         return bend >= 0 ? 0 : Math.clamp(0.5 * (before - after) / bend, -0.5, 0.5);
     }
 
+    /** How many pictures' vectors are kept. */
+    synchronized int size() {
+        return kept.size();
+    }
+
     private synchronized Optional<Kept> kept(ImageTemplate picture) {
-        Kept known = kept.get(picture);
+        Key key = Key.of(picture);
+        Kept known = kept.get(key);
         if (known != null) return Optional.of(known);
         Optional<Kept> read = pixels.apply(picture).map(image -> new Kept(image,
                 features.tokens(image, OBJECT_SIZE, OBJECT_SIZE).image(), new HashMap<>()));
-        read.ifPresent(each -> kept.put(picture, each));
+        if (key.source().stamped()) read.ifPresent(each -> kept.put(key, each));
         return read;
     }
 

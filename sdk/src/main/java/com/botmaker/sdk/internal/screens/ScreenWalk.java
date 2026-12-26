@@ -1802,9 +1802,11 @@ public final class ScreenWalk {
             if (opens && reach.perform(close, frame)) pressed = close.label();
         }
         // Android's own Back closes a popup or a dialog that has the focus: pressed when the map has nothing for it.
+        boolean backed = false;
         if (pressed == null && (close == null || refused) && reach.backClosesWindow()) {
             boolean opens = gate.opens(PressGate.Asked.close(popup, null, null, null, frame));
-            if (opens && reach.systemBack()) pressed = "Back";
+            backed = opens && reach.systemBack();
+            if (backed) pressed = "Back";
             refused |= !opens;
         }
         // Its key way back last, when nothing without a key closes it (2026-11-28).
@@ -1815,18 +1817,36 @@ public final class ScreenWalk {
         }
         if (pressed != null) {
             Optional<BufferedImage> after = gone(shows);
+            if (after.isEmpty() && backed) after = backAgain(popup, shows);
             if (after.isPresent()) return after;
         }
-        if (refused) {
-            gate.left(popup);
-            throw new Stayed(graph.shown(popup) + " is left to you: what closes it is not the run's to press"
-                    + (pressed == null ? "." : ", and it stayed after " + pressed + "."), true);
-        }
+        if (refused) throw leftToYou(popup, pressed);
         if (pressed == null) {
             throw new Stayed(graph.shown(popup) + " shows no way out of the map (" + (way == null ? "none mapped"
                     : way.label() + " not found") + "): map its close button.");
         }
         throw new Stayed(graph.shown(popup) + " stayed after " + pressed + ".");
+    }
+
+    /**
+     * The look once a second Back closed {@code popup}, still shown a whole step after the first: with a keyboard open,
+     * Android's first Back closes only the keyboard. Pressed only on a look that still shows the popup while it has
+     * the focus: on the page under it, Back would leave the screen. Empty when the popup stays.
+     */
+    private Optional<BufferedImage> backAgain(String popup, Markers shows) {
+        if (reach.nowMs() >= deadline || Wait.stopped(reach)) return Optional.empty();
+        Optional<BufferedImage> now = reach.look();
+        if (now.isEmpty() || !shows.on(reach, now.get())) return now;
+        if (!reach.backClosesWindow()) return Optional.empty();
+        if (!gate.opens(PressGate.Asked.close(popup, null, null, null, now.get()))) throw leftToYou(popup, "Back");
+        return reach.systemBack() ? gone(shows) : Optional.empty();
+    }
+
+    /** {@code popup} left as it is, {@link #gate} told: it refused what closes it, {@code pressed} (or null) aside. */
+    private Stayed leftToYou(String popup, String pressed) {
+        gate.left(popup);
+        return new Stayed(graph.shown(popup) + " is left to you: what closes it is not the run's to press"
+                + (pressed == null ? "." : ", and it stayed after " + pressed + "."), true);
     }
 
     /** Whether {@code one} and {@code other} are pressed at one place of {@code frame}: a picture mapped twice. */

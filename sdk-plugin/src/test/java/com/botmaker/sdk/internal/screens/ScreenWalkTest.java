@@ -1132,7 +1132,100 @@ class ScreenWalkTest {
 
         assertEquals(ScreenWalk.Outcome.STUCK, walked.outcome(), walked.why());
         assertEquals("News stayed after Back.", walked.why());
-        assertEquals(List.of("back"), game.done, "pressed once");
+        assertEquals(List.of("back", "back"), game.done, "pressed twice, never more");
+    }
+
+    /** A popup with a keyboard open: Android's first Back closes only the keyboard, the second the popup. */
+    @Test
+    void aPopupWithAKeyboardOpenTakesASecondBack() {
+        Game game = new Game("HOME") {
+            private boolean keyboard = true;
+
+            @Override
+            public boolean systemBack() {
+                if (!keyboard) return super.systemBack();
+                done.add("back");
+                keyboard = false;
+                return true;
+            }
+        };
+        game.popup = "NEWS";
+        game.windowOverPage = true;
+
+        ScreenWalk.Result walked = go(game, "CAMPAIGN", new ArrayList<>());
+
+        assertEquals(ScreenWalk.Outcome.ARRIVED, walked.outcome(), walked.why());
+        assertEquals(List.of("back", "back", "click campaign"), game.done);
+        assertTrue(game.now >= STEP_MS, "the second only after the whole wait: " + game.now);
+    }
+
+    /** A popup gone on the look after the whole wait takes no second Back, which would leave the screen. */
+    @Test
+    void aPopupGoneAsTheWaitEndsTakesNoSecondBack() {
+        Game game = new Game("HOME") {
+            private long backAt = -1;
+
+            @Override
+            public boolean systemBack() {
+                done.add("back");
+                backAt = now;
+                return true;
+            }
+
+            @Override
+            public Optional<BufferedImage> look() {
+                // Polls stop at STEP_MS after Back; the look after them is the one that no longer shows it.
+                if (backAt >= 0 && now - backAt >= STEP_MS && seenAtTheEnd++ > 0) popup = null;
+                return super.look();
+            }
+
+            private int seenAtTheEnd;
+        };
+        game.popup = "NEWS";
+        game.windowOverPage = true;
+
+        ScreenWalk.Result walked = go(game, "CAMPAIGN", new ArrayList<>());
+
+        assertEquals(ScreenWalk.Outcome.ARRIVED, walked.outcome(), walked.why());
+        assertEquals(List.of("back", "click campaign"), game.done);
+    }
+
+    /** A second Back that is refused leaves the popup to the user, as a first one refused does. */
+    @Test
+    void aSecondBackRefusedLeavesThePopup() {
+        Game game = new Closing(false);
+        Refusing gate = new Refusing() {
+            @Override
+            public boolean opens(Asked press) {
+                return super.opens(press) && asked.size() < 2;
+            }
+        };
+
+        ScreenWalk.Result walked = go(game, game.map, gate, "CAMPAIGN");
+
+        assertTrue(walked.why().contains("left to you"), walked.why());
+        assertEquals(List.of("back"), game.done);
+        assertEquals(List.of("NEWS"), gate.left);
+    }
+
+    /** One still drawn whose window gave up the focus takes no second Back either: it would go to the page. */
+    @Test
+    void aPopupThatNoLongerHasTheFocusTakesNoSecondBack() {
+        Game game = new Game("HOME") {
+            @Override
+            public boolean systemBack() {
+                done.add("back");
+                windowOverPage = false;
+                return true;
+            }
+        };
+        game.popup = "NEWS";
+        game.windowOverPage = true;
+
+        ScreenWalk.Result walked = go(game, "CAMPAIGN", new ArrayList<>());
+
+        assertEquals("News stayed after Back.", walked.why());
+        assertEquals(List.of("back"), game.done);
     }
 
     @Test
