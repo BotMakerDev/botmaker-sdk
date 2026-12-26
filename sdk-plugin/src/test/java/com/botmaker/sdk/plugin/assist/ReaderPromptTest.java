@@ -70,7 +70,8 @@ class ReaderPromptTest {
         assertTrue(prompt.indexOf("new_screen") < prompt.indexOf("\"marker\":\"set\""), prompt);
         assertTrue(prompt.indexOf("\"marker\":\"set\"") < prompt.indexOf("\"verdict\":\"free\""), prompt);
         assertTrue(prompt.indexOf("\"verdict\":\"free\"") < prompt.indexOf("rank_presses"), prompt);
-        assertTrue(prompt.contains("\"back\":true"), prompt);
+        assertTrue(prompt.contains("\"back\":true,\"verdict\":\"free\""),
+                "no second worker asked to judge it: " + prompt);
         assertFalse(prompt.matches("(?s).*\\{(stop|kind|on|why|goal|screens)}.*"),
                 "every placeholder filled: " + prompt);
     }

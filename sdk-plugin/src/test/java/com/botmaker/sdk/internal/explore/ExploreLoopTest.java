@@ -134,8 +134,20 @@ class ExploreLoopTest {
             Effect.State left = afterPress.get(field);
             if (left != null) state = left;
             if (leadsTo.containsKey(field)) at = leadsTo.get(field);
+            if (frontAfterPress != null) front = frontAfterPress;
             guardStopped = stopsOnPress.getOrDefault(field, List.of());
             return new ScreenWalk.Press(Pressed.Result.DONE, at, 1, "");
+        }
+
+        /** What a press brings in front; null: nothing. */
+        Foreground frontAfterPress;
+        /** The light of A's marker at each look at it, the last for every look after; none by default. */
+        final Deque<Double> lights = new ArrayDeque<>();
+
+        @Override
+        public Map<String, Double> markerLight(String screen, Input pressed) {
+            if (lights.isEmpty()) return Map.of();
+            return Map.of("title", lights.size() > 1 ? lights.poll() : lights.peek());
         }
 
         /** The field whose press meets a popup, closed before the screen is read; none by default. */
@@ -1650,6 +1662,57 @@ class ExploreLoopTest {
         assertTrue(stops().stream().noneMatch(s -> s.stop().kind() == StopKind.UNKNOWN_SCREEN), stops().toString());
         assertTrue(events(ExploreEvent.Settled.class).stream().anyMatch(settled -> settled.answers()
                 .contains(new TreeAnswer.InputNote("A", "shop", "Stays on A"))), journal().events().toString());
+    }
+
+    /**
+     * A popup the map lacks leaves the screen's title in view behind it, darkened: 0.401 of its light, as the map
+     * benchmark's gift popup shows its market's (2026-12-26). It is a screen to add, not the one it covers.
+     */
+    @Test
+    void aPopupThatDarkensTheScreenItCoversIsAScreenToAdd() {
+        Game game = new Game();
+        game.keptIn = "/run";
+        game.lights.addAll(List.of(1.0, 0.401));
+
+        playUnity(game, click("shop").free());
+
+        Stop stop = stops().stream().map(ExploreEvent.Stopped::stop)
+                .filter(s -> s.kind() == StopKind.UNKNOWN_SCREEN).findFirst().orElseThrow();
+        assertEquals("A.shop", stop.place());
+        assertTrue(stop.missing().startsWith("A still shows, darkened, behind what A.shop opened over it"),
+                stop.missing());
+        assertTrue(game.restarts > 0, "left parked, the popup is cleared: a walk would take it for A");
+        assertTrue(events(ExploreEvent.Settled.class).stream().noneMatch(settled -> settled.answers()
+                .contains(new TreeAnswer.InputNote("A", "shop", "Stays on A"))), journal().events().toString());
+    }
+
+    /** Another app's window over the game darkens it too: the guards stop on it, no Reader draws it. */
+    @Test
+    void anotherAppsWindowThatDarkensTheGameIsNoScreenToAdd() {
+        Game game = new Game();
+        game.lights.addAll(List.of(1.0, 0.401));
+        game.frontAfterPress = new Foreground("com.android.chrome", "com.game");
+
+        playUnity(game, click("shop").free());
+
+        assertEquals(List.of("A.shop"), game.pressed);
+        assertTrue(stops().stream().noneMatch(s -> s.stop().kind() == StopKind.UNKNOWN_SCREEN), stops().toString());
+    }
+
+    /** A loading that darkens the screen for a moment opens nothing, and neither does a slight change of light. */
+    @Test
+    void aScreenDarkenedForAMomentIsTheSameScreen() {
+        for (List<Double> lights : List.of(List.of(1.0, 0.401, 0.401, 1.0), List.of(1.0, 0.9), List.of(0.4, 0.4))) {
+            Game game = new Game();
+            game.keptIn = "/run";
+            game.lights.addAll(lights);
+
+            playUnity(game, click("shop").free());
+
+            assertEquals(List.of("A.shop"), game.pressed);
+            assertTrue(stops().stream().noneMatch(s -> s.stop().kind() == StopKind.UNKNOWN_SCREEN),
+                    lights + ": " + stops());
+        }
     }
 
     /** The popup closed during a press may be what it opened: "Stays on" would keep every later run off it. */

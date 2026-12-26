@@ -49,6 +49,12 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
   given again, up to three tries, then left for you, and the run goes on. A Reader that cannot settle one says why.
 - **The crew goes on when you switch Claude accounts.** Stopped by a usage limit, it looks every 15 seconds at which
   account is active, and starts again at once under another, without waiting for the limit to end.
+- **A popup over a screen is no longer taken for that screen.** A popup that darkens what is behind it leaves the
+  screen's title in view, and *Keep exploring* noted that the press changed nothing. When the screen stays darker for a
+  few seconds after a press, the run now stops for the Reader to draw what opened. A popup that darkens nothing is still
+  missed.
+- **A back button the Reader cuts is free at once.** It was cut with no verdict, so *Keep exploring* started a second
+  worker on each new screen only to say so.
 - **A stuck run says what it waits on.** *Keep exploring* and *Discover* blamed "another window" for every run that
   ended stuck, even when it waited on presses left to you; the last line of the log now names them.
 - **A map with no verdicts no longer holds a run at its start.** *Keep exploring* asks which buttons it may press one

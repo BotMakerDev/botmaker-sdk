@@ -15,6 +15,7 @@ import com.botmaker.sdk.api.screens.Readout;
 import com.botmaker.sdk.api.screens.Strip;
 import com.botmaker.sdk.api.text.TextResult;
 import com.botmaker.sdk.api.time.Wait;
+import com.botmaker.sdk.api.vision.ImageTemplate;
 import com.botmaker.sdk.internal.emulator.EmulatorSource;
 import com.botmaker.sdk.internal.emulator.ReadableSource;
 import com.botmaker.sdk.internal.explore.tree.Effect;
@@ -36,6 +37,7 @@ import com.botmaker.sdk.internal.screens.ElementMatch;
 import com.botmaker.sdk.internal.screens.LiveMoves;
 import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.MapWalk.Took;
+import com.botmaker.sdk.internal.screens.Markers;
 import com.botmaker.sdk.internal.screens.PressGate;
 import com.botmaker.sdk.internal.screens.Reach;
 import com.botmaker.sdk.internal.screens.RunReach;
@@ -43,6 +45,7 @@ import com.botmaker.sdk.internal.screens.ScreenGraph;
 import com.botmaker.sdk.internal.screens.ScreenGraph.Edge;
 import com.botmaker.sdk.internal.screens.ScreenMaps;
 import com.botmaker.sdk.internal.screens.ScreenWalk;
+import com.botmaker.sdk.internal.screens.ShadeFit;
 import com.botmaker.sdk.internal.trace.MissFrames;
 import com.botmaker.sdk.internal.trace.Say;
 
@@ -64,6 +67,7 @@ import java.util.Optional;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
+import java.util.stream.Stream;
 
 /**
  * {@link ExploreLoop}'s play on the running bot's game: the map's walk and presses by {@link LiveMoves}, the frame read
@@ -267,6 +271,42 @@ public final class LivePlay implements ExploreLoop.Play {
     public ExploreLoop.Shown shown(String screen) {
         Optional<BufferedImage> frame = reach.look();
         return frame.isEmpty() ? ExploreLoop.Shown.NOTHING : shown(reach, mapped(screen), frame.get());
+    }
+
+    @Override
+    public Map<String, Double> markerLight(String screen, Input pressed) {
+        return reach.look().map(frame -> markerLight(reach, map.markers(screen), pressed, frame)).orElse(Map.of());
+    }
+
+    /**
+     * How light {@code frame} shows what was white in the cut, for each picture of {@code markers} near its place: a
+     * dark layer over the screen lowers it, a fade to white does not. {@code pressed}'s own pictures are left out.
+     */
+    static Map<String, Double> markerLight(Reach reach, Markers markers, Input pressed, BufferedImage frame) {
+        Map<String, ImageTemplate> pictures = new LinkedHashMap<>();
+        Stream.concat(Stream.of(markers), markers.looks().stream())
+                .flatMap(set -> Stream.concat(set.shown().stream(), set.either().stream().flatMap(List::stream)))
+                .forEach(picture -> pictures.putIfAbsent(picture.id(), picture));
+        if (Input.buttonOf(pressed) instanceof Button button) {
+            if (button.picture() != null) pictures.remove(button.picture().id());
+            button.looks().forEach(look -> pictures.remove(look.picture().id()));
+        }
+        List<ImageTemplate> looked = List.copyOf(pictures.values());
+        if (looked.isEmpty()) return Map.of();
+        List<Optional<Rect>> places = reach.findEachNear(looked, frame);
+        Map<String, Double> light = new LinkedHashMap<>();
+        for (int i = 0; i < looked.size(); i++) {
+            ImageTemplate picture = looked.get(i);
+            places.get(i).flatMap(place -> ShadeFit.fit(picture, place, frame))
+                    .ifPresent(fit -> light.put(picture.id(), white(fit)));
+        }
+        return light;
+    }
+
+    /** What {@code fit} makes of white, over the channels: 1 for a picture shown as cut. */
+    private static double white(ShadeFit.Fit fit) {
+        return (fit.gain().red() + fit.gain().green() + fit.gain().blue()
+                + fit.offset().red() + fit.offset().green() + fit.offset().blue()) / 3;
     }
 
     private Optional<MapScreen> mapped(String screen) {

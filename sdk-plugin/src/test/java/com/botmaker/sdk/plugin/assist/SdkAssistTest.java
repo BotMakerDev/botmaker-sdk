@@ -2369,12 +2369,14 @@ class SdkAssistTest {
         AgentReply cut = run("crop_pictures", "screen", "Home", "boxes", List.of(
                 box("tab", 200, 120, 48, 48, "verdict", "free"),
                 box("chest", 80, 20, 48, 48, "verdict", "spends:Progress::gems"),
+                box("close", 150, 20, 40, 40, "back", true, "verdict", "free"),
                 box("shop", 90, 75, 40, 40, "sometimes", true, "verdict", "never:real money"),
                 box("help", 300, 40, 48, 48)));
         assertFalse(cut.isRefused(), text(cut));
         assertTrue(input("HOME", "tab").isFree());
         assertEquals("Progress::gems", ScreenTypes.spentOf(input("HOME", "chest")));
         assertEquals("real money", input("HOME", "shop").never());
+        assertTrue(input("HOME", "close").verdict() instanceof Verdict.Free, "a way back is judged as it is cut");
         assertTrue(input("HOME", "help").verdict() instanceof Verdict.None, "no verdict given: none");
     }
 

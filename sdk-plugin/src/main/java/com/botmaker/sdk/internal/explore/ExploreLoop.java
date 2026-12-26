@@ -316,6 +316,15 @@ public final class ExploreLoop {
             return true;
         }
 
+        /**
+         * How light the game shows each marker of {@code screen} now against its cut, by its picture's id: 1 as cut,
+         * 0.4 under a dark layer. Not those of {@code pressed}, whose own look a press changes; empty when none
+         * is told.
+         */
+        default Map<String, Double> markerLight(String screen, Input pressed) {
+            return Map.of();
+        }
+
         /** What is in front of the bot now. */
         Foreground front();
 
@@ -524,6 +533,11 @@ public final class ExploreLoop {
     private boolean finished;
     /** Idle rounds that must agree before the run ends or stops on them: one read can miss a page still loading. */
     private static final int IDLE_ROUNDS = 3;
+    /** A marker at most this share as light as before a press is darkened: a popup's dark layer leaves about half. */
+    private static final double DARKER = 0.75;
+    /** How many looks, {@link #DARK_POLL} apart, a screen stays darkened to be one something opened over. */
+    private static final int DARK_LOOKS = 5;
+    private static final Duration DARK_POLL = Duration.ofSeconds(1);
     private int stops;
     /** The edge last pressed, by its key: where an unknown screen came from. */
     private String lastEdge;
@@ -1335,6 +1349,38 @@ public final class ExploreLoop {
         return paused != Paused.END;
     }
 
+    /**
+     * Whether every marker of {@code screen} shows clearly darker than {@code before} the press of {@code pressed}, and
+     * stays so for {@link #DARK_LOOKS} looks: a popup the map lacks darkens the screen it opens over, whose markers a
+     * match still finds, as it compares shapes. A press or a loading that darkens it for a moment is none.
+     */
+    private boolean darkened(String screen, Input pressed, Map<String, Double> before) {
+        if (before.isEmpty()) return false;
+        for (int look = 0; look < DARK_LOOKS; look++) {
+            if (look > 0) play.idle(DARK_POLL);
+            Map<String, Double> now = new HashMap<>(play.markerLight(screen, pressed));
+            now.keySet().retainAll(before.keySet());
+            if (now.isEmpty() || now.entrySet().stream()
+                    .anyMatch(one -> one.getValue() > before.get(one.getKey()) * DARKER)) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * The round spent on what {@code place} opened over {@code screen}, which still shows behind it darkened: the
+     * Reader's, as a screen the map lacks. Parked, the game is restarted: the screen's own markers show under it, so a
+     * walk would take it for that screen.
+     */
+    private boolean openedOver(String screen, String place, String before) {
+        Paused paused = stop(StopKind.UNKNOWN_SCREEN, null, place, play.look(null), map.shown(screen)
+                + " still shows, darkened, behind what " + place + " opened over it: cut the markers of what opened, "
+                + "none of " + map.shown(screen) + "'s, and add it", false, null, before);
+        if (paused == Paused.PARKED || paused == null) play.restart();
+        return paused != Paused.END;
+    }
+
     /** Before a look or a press: what it meets of a popup left is its own. */
     private void forgetPopups() {
         kept = null;
@@ -2039,6 +2085,7 @@ public final class ExploreLoop {
         Effect.State before = play.state().orElse(Effect.State.of(null, ""));
         // The next stop's own number, so a press that raises none leaves its frame for the next to write over.
         String shot = website() || tells(before) ? "" : play.keep("before-" + (stops + 1));
+        Map<String, Double> lit = website() || tells(before) ? Map.of() : play.markerLight(screen, input);
         clock.doing(Spent.PRESSING);
         pressed(screen, field);
         lastEdge = null;
@@ -2086,6 +2133,10 @@ public final class ExploreLoop {
             if (to == null) {
                 // Another window in front is the guards' to say, on the next round.
                 return guards.front(play.around(null, null)).refused() || unknownScreen(key, shot);
+            }
+            if (darkened(screen, input, lit)) {
+                // Another app's window or Android's own dialog darkens the game too: the guards' to say, as above.
+                return guards.front(play.around(null, null)).refused() || openedOver(screen, key, shot);
             }
             // A popup closed meanwhile may be what it opened, or one that came by itself: neither is said.
             if (!closedPopup) notes.add(new TreeAnswer.InputNote(screen, field, "Stays on " + map.shown(screen)));
