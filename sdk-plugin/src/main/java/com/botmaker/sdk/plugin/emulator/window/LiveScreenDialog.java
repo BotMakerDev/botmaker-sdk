@@ -182,8 +182,12 @@ final class LiveScreenDialog {
         type.setDefaultButton(true);
         type.setOnAction(e -> {
             String text = typed.getText();
-            typed.clear();
             if (text.isEmpty()) return;
+            if (!InstanceSignIn.typeable(text.toCharArray())) {
+                said.setText(UNTYPEABLE);
+                return;
+            }
+            typed.clear();
             send(d -> {
                 d.text(text);
                 return "Typed " + text.length() + " characters.";
@@ -317,9 +321,9 @@ final class LiveScreenDialog {
         });
     }
 
-    /** What the panel says of text {@code input text} would change: Google would get something else. */
-    private static final String UNTYPEABLE = "BotMaker can't type that: input text types plain ASCII only, and turns %s"
-            + " into a space. Type it on the instance yourself.";
+    /** What the panel says of a text {@code input text} cannot type. */
+    private static final String UNTYPEABLE = "BotMaker can't type that: it types plain letters, digits and signs (ASCII)"
+            + " only. Type it on the instance yourself.";
 
     /** Types the password this PC remembers for {@code email}, read on the device's thread and cleared once typed. */
     private void fillRemembered(String email) {

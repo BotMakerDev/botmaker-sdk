@@ -19,6 +19,9 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **A text an emulator cannot type stops the step and names the characters.** Android's text input takes plain letters,
+  digits and signs only: `été` typed `t` and your bot went on. It now fails with the characters it could not type. A `%`
+  followed by an `s`, as in `100%sure`, is typed as written, where it became a space.
 - **A check on a part of a fact waits for the fact.** `Need.when(Shop::price).atLeast(5)` answered from the method's
   body before your bot had read the `Shop` fact, or once its reading was too old. It now answers unknown then, and a
   plan goes to read the fact first.
