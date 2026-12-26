@@ -5,6 +5,7 @@ package com.botmaker.sdk.plugin.map;
 
 import com.botmaker.plugin.api.StudioServices;
 import com.botmaker.plugin.api.source.PluginValues.MethodShape;
+import com.botmaker.plugin.toolkit.Async;
 import com.botmaker.plugin.toolkit.Modals;
 import com.botmaker.sdk.api.geometry.Size;
 import com.botmaker.sdk.api.screens.Button;
@@ -569,21 +570,20 @@ final class CutForm {
                 // The ticks held while it watches: what they say when it ends is kept.
                 ticks.forEach(t -> t.setDisable(true));
                 saying.setText("Watching… the game, as it plays now");
-                Thread.ofPlatform().daemon().name("cut-watch").start(() -> {
-                    BoardCuts.Watch again = watching.longer().apply(kept);
-                    Platform.runLater(() -> {
-                        longer.setDisable(false);
-                        ticks.forEach(t -> t.setDisable(false));
-                        if (again.refusal() != null) {
-                            saying.setText(again.refusal());
-                            return;
-                        }
-                        saying.setText("");
-                        showFrames(again.watched(), ticks.stream().map(CheckBox::isSelected).toList());
-                        frames.getChildren().add(new HBox(8, longer, saying));
-                        watching.grew().accept(again.watched());
-                    });
-                });
+                Consumer<BoardCuts.Watch> ended = again -> {
+                    longer.setDisable(false);
+                    ticks.forEach(t -> t.setDisable(false));
+                    if (again.refusal() != null) {
+                        saying.setText(again.refusal());
+                        return;
+                    }
+                    saying.setText("");
+                    showFrames(again.watched(), ticks.stream().map(CheckBox::isSelected).toList());
+                    frames.getChildren().add(new HBox(8, longer, saying));
+                    watching.grew().accept(again.watched());
+                };
+                Async.load("cut-watch", () -> watching.longer().apply(kept), ended,
+                        why -> ended.accept(new BoardCuts.Watch(null, "It failed: " + why)));
             });
             frames.getChildren().add(new HBox(8, longer, saying));
         }

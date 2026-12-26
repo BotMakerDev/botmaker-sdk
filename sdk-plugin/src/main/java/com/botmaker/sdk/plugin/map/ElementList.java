@@ -56,6 +56,8 @@ final class ElementList {
     private final VBox root;
     /** The rows ticked, by identity: two rows of copies have the same words. */
     private final Set<Row> ticked = Collections.newSetFromMap(new IdentityHashMap<>());
+    /** The rows a save wrote: ticked still, they hold nothing to lose. */
+    private final Set<Row> saved = Collections.newSetFromMap(new IdentityHashMap<>());
     /** The screen the frame shows, the save's first choice; null for none of the map. */
     private String screen;
     /** Whether the screen moved while the tree was read. */
@@ -113,6 +115,7 @@ final class ElementList {
     void show(List<Row> rows, String screen, boolean moved) {
         this.screen = screen;
         ticked.clear();
+        saved.clear();
         list.getItems().setAll(rows);
         list.setVisible(!rows.isEmpty());
         list.setManaged(!rows.isEmpty());
@@ -144,10 +147,20 @@ final class ElementList {
         list.scrollTo(row);
     }
 
-    private void tick(Row row, boolean on) {
+    void tick(Row row, boolean on) {
         if (on) ticked.add(row);
         else ticked.remove(row);
         changed();
+    }
+
+    /** The save of {@code rows} wrote them. */
+    void saved(Collection<Row> rows) {
+        saved.addAll(rows);
+    }
+
+    /** Whether a row is ticked and not saved yet. */
+    boolean hasUnsaved() {
+        return !saved.containsAll(ticked);
     }
 
     private void changed() {

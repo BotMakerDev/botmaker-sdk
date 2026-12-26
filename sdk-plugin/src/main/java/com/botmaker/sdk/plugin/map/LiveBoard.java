@@ -4,6 +4,7 @@
 package com.botmaker.sdk.plugin.map;
 
 import com.botmaker.plugin.api.StudioServices;
+import com.botmaker.plugin.toolkit.Async;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
 import com.botmaker.sdk.internal.trace.MissFrames;
 import com.botmaker.sdk.internal.vision.FrameChange;
@@ -14,10 +15,8 @@ import com.botmaker.sdk.plugin.assist.ElementSaves;
 import com.botmaker.sdk.plugin.assist.ElementSaves.Pick;
 import com.botmaker.sdk.plugin.assist.ScreenDesk;
 import com.botmaker.sdk.plugin.assist.ScreenEdits;
-import com.botmaker.sdk.plugin.assist.ScreenShots;
 import com.botmaker.sdk.plugin.launch.QuickLaunch;
 import com.botmaker.sdk.plugin.pictures.FrameWatch;
-import com.botmaker.sdk.plugin.pictures.ScreenMapRead;
 import com.botmaker.sdk.plugin.screen.CaptureValue;
 import com.botmaker.sdk.plugin.screen.CutShape;
 import com.botmaker.sdk.plugin.screen.ScreenCapture;
@@ -37,11 +36,11 @@ import javafx.scene.layout.StackPane;
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
@@ -65,6 +64,7 @@ final class LiveBoard {
     private final ScreenBoard board;
     private final ScreenHands hands;
     private final Supplier<ScreenGraph> graph;
+    private final BoardReads game;
     private final Consumer<String> done;
     private final Consumer<String> select;
     private final Consumer<String> lit;
@@ -120,6 +120,8 @@ final class LiveBoard {
     private static final long WATCHED_MS = 60_000;
     /** How many times ❄ Freeze reads the tree and a frame again while the screen moves between them. */
     private static final int TREE_READS = 3;
+    /** Why a new frame is refused while {@link #isCutting}; what to do next follows. */
+    private static final String CUTTING = "Cutting on this frame: ✓ Save or ✕ Stop cutting first, ";
 
     /**
      * @param done   what an action answered, said on the panel
@@ -129,6 +131,13 @@ final class LiveBoard {
      */
     LiveBoard(StudioServices services, ScreenBoard board, ScreenHands hands, Supplier<ScreenGraph> graph,
               Consumer<String> done, Consumer<String> select, Consumer<String> lit, Work work) {
+        this(services, board, hands, graph, BoardReads.of(services), done, select, lit, work);
+    }
+
+    /** As the other, {@code game} reading what the board shows. */
+    LiveBoard(StudioServices services, ScreenBoard board, ScreenHands hands, Supplier<ScreenGraph> graph,
+              BoardReads game, Consumer<String> done, Consumer<String> select, Consumer<String> lit, Work work) {
+        this.game = game;
         this.work = work;
         this.services = services;
         this.board = board;
@@ -217,15 +226,19 @@ final class LiveBoard {
 
     // --- frozen ---
 
+    /** Whether a new frame would drop the cuts drawn on this one, the watch and the form with them. */
+    private boolean isCutting() {
+        return cutter.isOn() || watching != null;
+    }
+
     /** ❄ Freeze: one frame of the game grabbed off the FX thread, then frozen on the board. */
     private void freeze() {
         if (services.projectDir() == null) {
             done.accept("No project is open.");
             return;
         }
-        // A new frame would drop the cuts drawn on this one, the watch and the form with them.
-        if (cutter.isOn() || watching != null) {
-            done.accept("Cutting on this frame: ✓ Save or ✕ Stop cutting first, then ❄ Freeze again.");
+        if (isCutting()) {
+            done.accept(CUTTING + "then ❄ Freeze again.");
             return;
         }
         // Read where the project's capture is now: the device may have changed since the last grab.
@@ -233,23 +246,18 @@ final class LiveBoard {
         PanelContext reads = context;
         long mine = ++grabs;
         freeze.setDisable(true);
-        Thread.ofVirtual().name("board-freeze").start(() -> {
-            BufferedImage image = null;
-            try {
-                image = grabOne(() -> ScreenDesk.look(reads)).orElse(null);
-            } finally {
-                // Even when the read died of an Error: the button comes back.
-                BufferedImage got = image;
-                Platform.runLater(() -> {
-                    if (mine != grabs) return;
-                    freeze.setDisable(false);
-                    if (got == null) {
-                        done.accept("Nothing to freeze: no frame came from the game. ▶ Launch starts it.");
-                        return;
-                    }
-                    frozeNow(got, reads);
-                });
+        Async.load("board-freeze", () -> grabOne(() -> game.look(reads)), got -> {
+            if (mine != grabs) return;
+            freeze.setDisable(false);
+            if (got.isEmpty()) {
+                done.accept("Nothing to freeze: no frame came from the game. ▶ Launch starts it.");
+                return;
             }
+            frozeNow(got.get(), reads);
+        }, why -> {
+            if (mine != grabs) return;
+            freeze.setDisable(false);
+            done.accept(failed(why));
         });
     }
 
@@ -258,71 +266,104 @@ final class LiveBoard {
         frozen(image, null, false, true);
         elementList.reading();
         board.side(elementList.node());
-        Thread.ofVirtual().name("board-frozen").start(() -> {
-            Settled settled = settle(reads, image);
-            List<Row> rows = settled.tree() == null ? List.of() : rowsOf(settled.tree());
-            String shows;
-            try {
-                shows = ScreenDesk.here(reads, settled.image()).map(ScreenDesk.Here::screen).orElse(null);
-            } catch (RuntimeException unread) {
-                shows = null;
-            }
-            String read = shows;
-            boolean treeless = settled.tree() == null && !ScreenDesk.readsTree(reads);
-            Platform.runLater(() -> {
-                if (frozen != image) return;
-                // The frame the tree was read with, unless a cut is drawn on the one shown: the list then says so.
-                boolean moved = !settled.sure();
-                if (settled.image() != image) {
-                    if (cutter.cuts().isEmpty() && !cutter.isOn()) {
-                        frozen = settled.image();
-                        frozenView.setImage(ScreenCapture.toFxImage(frozen));
-                        cutter.reset(frozen.getWidth(), frozen.getHeight());
-                    } else {
-                        moved = true;
-                    }
-                }
-                frozenOn = read;
-                frozenRead = true;
-                frozenTree = settled.tree();
-                frozenTreeFrame = settled.image();
-                if (frozenTree == null) {
-                    elementList.none(treeless ? ElementRows.NO_TREE : ElementRows.UNREAD);
-                    elementLayer.clear();
-                } else {
-                    elementList.show(rows, read, moved);
-                    elementLayer.show(frozenTree, rows, frozen.getWidth());
-                    elementLayer.setOn(!cutter.isOn());
-                }
-                lit.accept(read);
-                showLine();
-            });
-        });
+        Async.load("board-frozen", () -> readFrame(reads, image), read -> frameRead(image, read),
+                why -> frameRead(image, new FrameRead(new Settled(image, null, true, null), List.of(), null, false,
+                        failed(why))));
     }
 
-    /** A frame and the tree read with it; {@code sure} when the screen did not move while it was read. */
-    private record Settled(BufferedImage image, UiTree tree, boolean sure) {}
+    /** What was read of a frozen frame; {@code failure} says what of it could not be, null when all was. */
+    private record FrameRead(Settled settled, List<Row> rows, String shows, boolean treeless, String failure) {}
+
+    /** {@code image}'s tree and its screen. Off the FX thread. */
+    private FrameRead readFrame(PanelContext reads, BufferedImage image) {
+        Settled settled = settle(reads, image);
+        List<Row> rows = settled.tree() == null ? List.of() : rowsOf(settled.tree());
+        boolean treeless = settled.tree() == null && !game.readsTree(reads);
+        try {
+            return new FrameRead(settled, rows, game.screen(reads, settled.image()).orElse(null), treeless,
+                    settled.failure());
+        } catch (RuntimeException unread) {
+            return new FrameRead(settled, rows, null, treeless, unreadScreen(unread));
+        }
+    }
+
+    /** {@code read} of {@code image} shown, unless the board moved on from it. */
+    private void frameRead(BufferedImage image, FrameRead read) {
+        if (frozen != image) return;
+        Settled settled = read.settled();
+        // The frame the tree was read with, unless a cut is drawn on the one shown: the list then says so.
+        boolean moved = !settled.sure();
+        if (settled.image() != image) {
+            if (cutter.cuts().isEmpty() && !cutter.isOn()) {
+                frozen = settled.image();
+                frozenView.setImage(ScreenCapture.toFxImage(frozen));
+                cutter.reset(frozen.getWidth(), frozen.getHeight());
+            } else {
+                moved = true;
+            }
+        }
+        frozenOn = read.shows();
+        frozenRead = true;
+        frozenTree = settled.tree();
+        frozenTreeFrame = settled.image();
+        if (frozenTree == null) {
+            elementList.none(read.treeless() ? ElementRows.NO_TREE : ElementRows.UNREAD);
+            elementLayer.clear();
+        } else {
+            elementList.show(read.rows(), read.shows(), moved);
+            elementLayer.show(frozenTree, read.rows(), frozen.getWidth());
+            elementLayer.setOn(!cutter.isOn());
+        }
+        lit.accept(read.shows());
+        showLine();
+        if (read.failure() != null) done.accept(read.failure());
+    }
+
+    private static String failed(String why) {
+        return "It failed: " + why;
+    }
+
+    private static String unreadScreen(RuntimeException unread) {
+        return failed("which screen the frame shows could not be read, " + why(unread));
+    }
+
+    private static String why(RuntimeException failure) {
+        return Objects.requireNonNullElse(failure.getMessage(), failure.toString());
+    }
+
+    /**
+     * A frame and the tree read with it; {@code sure} when the screen did not move while it was read. {@code failure}
+     * says why the game could not be looked at again after the tree; null when it was.
+     */
+    private record Settled(BufferedImage image, UiTree tree, boolean sure, String failure) {}
 
     /**
      * The tree read after {@code shown}, and a frame read after it: the same frame again, the tree is {@code shown}'s;
      * else read again off the later frame, {@link #TREE_READS} times at most, then not sure. A null tree when the
      * target gives none. Off the FX thread.
      */
-    private static Settled settle(PanelContext reads, BufferedImage shown) {
+    private Settled settle(PanelContext reads, BufferedImage shown) {
         BufferedImage frame = shown;
         // The last tree read and the frame before it: a later read that fails keeps them, not sure.
         Settled last = null;
         for (int i = 0; i < TREE_READS; i++) {
             UiTree tree;
             try {
-                tree = ScreenDesk.tree(reads).orElse(null);
+                tree = game.tree(reads).orElse(null);
             } catch (RuntimeException unread) {
                 tree = null;
             }
-            if (tree == null) return last != null ? last : new Settled(frame, null, true);
-            Optional<BufferedImage> after = ScreenDesk.look(reads);
-            if (after.isEmpty() || !FrameChange.changed(frame, after.get())) return new Settled(frame, tree, true);
-            last = new Settled(frame, tree, false);
+            if (tree == null) return last != null ? last : new Settled(frame, null, true, null);
+            Optional<BufferedImage> after;
+            try {
+                after = game.look(reads);
+            } catch (RuntimeException unread) {
+                return new Settled(frame, tree, false, failed("the game could not be read again, " + why(unread)));
+            }
+            if (after.isEmpty() || !FrameChange.changed(frame, after.get())) {
+                return new Settled(frame, tree, true, null);
+            }
+            last = new Settled(frame, tree, false, null);
             frame = after.get();
         }
         return last;
@@ -360,7 +401,13 @@ final class LiveBoard {
         ScreenGraph map = graph.get();
         String where = screen == null ? "" : " on " + (map.screens().containsKey(screen) ? map.shown(screen) : screen);
         boolean started = work.run("Saving " + (picks.size() == 1 ? "an element" : picks.size() + " elements") + where
-                + "…", screen, () -> ElementSaves.save(reads, screen, tree, image, picks));
+                + "…", screen, () -> {
+            String said = ElementSaves.save(reads, screen, tree, image, picks);
+            if (!ScreenBoard.refused(said)) {
+                Platform.runLater(() -> elementList.saved(picks.stream().map(Pick::row).toList()));
+            }
+            return said;
+        });
         if (!started) done.accept("A try or a walk is running: the ticks are kept; ✓ Save again once it ends.");
     }
 
@@ -402,10 +449,8 @@ final class LiveBoard {
         String constant = frozenOn;
         BufferedImage image = frozen;
         PanelContext reads = context();
-        Thread.ofVirtual().name("live-retake").start(() -> {
-            String said = ScreenEdits.retakeShot(reads, constant, image);
-            Platform.runLater(() -> done.accept(said));
-        });
+        Async.load("live-retake", () -> ScreenEdits.retakeShot(reads, constant, image), done,
+                why -> done.accept(failed(why)));
     }
 
     /**
@@ -425,9 +470,12 @@ final class LiveBoard {
                         lit.accept(made);
                         beginCut(made, CutForm.Kind.MARKER);
                     }
-                    Thread.ofVirtual().name("live-shot").start(() -> {
+                    Async.load("live-shot", () -> {
                         ScreenDesk.keepShot(services, made, image);
-                        Platform.runLater(() -> select.accept(made));
+                        return made;
+                    }, select, why -> {
+                        select.accept(made);
+                        done.accept(failed("its shot was not kept, " + why));
                     });
                 }));
     }
@@ -443,28 +491,45 @@ final class LiveBoard {
      * none of the map's), so the window brings a board to the front for it.
      */
     void openMissed(Path file, Consumer<String> shows) {
+        if (refusesMissed(shows)) return;
         PanelContext reads = context();
-        Thread.ofVirtual().name("live-missed").start(() -> {
-            BufferedImage image;
-            try {
-                image = ImageIO.read(file.toFile());
-            } catch (IOException unreadable) {
-                image = null;
-            }
-            if (image == null) {
-                Platform.runLater(() -> {
-                    shows.accept(null);
-                    done.accept(file.getFileName() + " could not be read.");
-                });
-                return;
-            }
-            BufferedImage read = image;
-            String on = ScreenDesk.here(reads, read).map(ScreenDesk.Here::screen).orElse(null);
-            Platform.runLater(() -> {
-                shows.accept(on);
-                frozen(read, on, true, false);
-            });
+        Async.load("live-missed", () -> readMissed(reads, file), missed -> {
+            // Cutting may have begun while it was read.
+            if (refusesMissed(shows)) return;
+            shows.accept(missed.shows());
+            if (missed.image() != null) frozen(missed.image(), missed.shows(), true, false);
+            if (missed.failure() != null) done.accept(missed.failure());
+        }, why -> {
+            shows.accept(null);
+            done.accept(failed(why));
         });
+    }
+
+    /** Whether a cut under way keeps the frame shown: the board is brought to the front and says so. */
+    private boolean refusesMissed(Consumer<String> shows) {
+        if (!isCutting()) return false;
+        shows.accept(null);
+        done.accept(CUTTING + "then open the missed frame again.");
+        return true;
+    }
+
+    /** A missed frame ({@code image}, null: not readable), its screen, and what could not be read (null: all was). */
+    private record Missed(BufferedImage image, String shows, String failure) {}
+
+    /** {@code file} and the screen it shows. Off the FX thread. */
+    private Missed readMissed(PanelContext reads, Path file) {
+        BufferedImage image;
+        try {
+            image = ImageIO.read(file.toFile());
+        } catch (IOException unreadable) {
+            image = null;
+        }
+        if (image == null) return new Missed(null, null, file.getFileName() + " could not be read.");
+        try {
+            return new Missed(image, game.screen(reads, image).orElse(null), null);
+        } catch (RuntimeException unread) {
+            return new Missed(image, null, unreadScreen(unread));
+        }
     }
 
     // --- cutting on the frozen frame ---
@@ -486,19 +551,33 @@ final class LiveBoard {
         beginCut(screen, first);
     }
 
+    /**
+     * Starts the marker cut of {@code opened}, a screen a try opened, on the shot the try took: a frame frozen before
+     * shows the screen the try began on. Answers why it did not start, the frame left as it is: it holds cuts or ticked
+     * rows, or the try took no shot; empty when it did.
+     */
+    Optional<String> cutOpened(String opened) {
+        String name = graph.get().shown(opened);
+        String then = " first, then ✕ close the frame and ✂ Cut the marker of " + name + ".";
+        if (isCutting()) {
+            return Optional.of(name + " is open, and the cuts on this frame are kept: ✓ Save or ✕ Stop cutting" + then);
+        }
+        if (elementList.hasUnsaved()) {
+            return Optional.of(name + " is open, and the rows ticked on this frame are kept: ✓ Save them" + then);
+        }
+        Optional<BufferedImage> shot = shot(opened);
+        if (shot.isEmpty()) {
+            return Optional.of(name + " has no shot to cut its marker on: ❄ Freeze while the game shows it, then ✂ Cut.");
+        }
+        frozen(shot.get(), opened, true, false);
+        beginCut(opened, CutForm.Kind.MARKER);
+        return Optional.empty();
+    }
+
     /** {@code constant}'s shot, lossless; empty when it has none. */
     private Optional<BufferedImage> shot(String constant) {
-        Path resources = services.resourcesDir();
-        if (resources == null || constant == null || !graph.get().screens().containsKey(constant)) {
-            return Optional.empty();
-        }
-        Path file = ScreenShots.file(resources, ScreenMapRead.shape(services), constant).orElse(null);
-        try {
-            return file != null && Files.isRegularFile(file) ? Optional.ofNullable(ImageIO.read(file.toFile()))
-                    : Optional.empty();
-        } catch (IOException unreadable) {
-            return Optional.empty();
-        }
+        return constant == null || !graph.get().screens().containsKey(constant) ? Optional.empty()
+                : game.shot(constant);
     }
 
     private void beginCut(String screen, CutForm.Kind first) {
@@ -600,35 +679,35 @@ final class LiveBoard {
         watching = "Watching…";
         showLine();
         long[] saidAt = {0};
-        Thread.ofPlatform().daemon().name("cut-watch").start(() -> {
-            BoardCuts.Watch watch = BoardCuts.watch(reads, target.box(), target.shape(), target.points(),
-                    target.ignore(), image, List.of(), progress -> {
-                        // The line said five times a second, not at each grab.
-                        long now = System.nanoTime();
-                        if (now - saidAt[0] < 200_000_000L) return;
-                        saidAt[0] = now;
-                        String line = String.format(Locale.ROOT, "Watching… %.1f s, %d grabs, %d frames",
-                                progress.watched().toMillis() / 1000.0, progress.grabs(), progress.frames());
-                        Platform.runLater(() -> {
-                            if (watching == null) return;
-                            watching = line;
-                            showLine();
-                        });
-                    });
+        Async.load("cut-watch", () -> game.watch(reads, target, image, List.of(), progress -> {
+            // The line said five times a second, not at each grab.
+            long now = System.nanoTime();
+            if (now - saidAt[0] < 200_000_000L) return;
+            saidAt[0] = now;
+            String line = String.format(Locale.ROOT, "Watching… %.1f s, %d grabs, %d frames",
+                    progress.watched().toMillis() / 1000.0, progress.grabs(), progress.frames());
             Platform.runLater(() -> {
-                watching = null;
+                if (watching == null) return;
+                watching = line;
                 showLine();
-                // Stopped cutting, or the frame closed, while it watched: nothing to ask.
-                if (session != cutting || !cutter.isOn() || frozen != image) return;
-                if (watch.refusal() != null) {
-                    done.accept(watch.refusal());
-                    return;
-                }
-                watchedCut = target;
-                watchedFrames = watch.watched();
-                askCuts();
             });
-        });
+        }), watch -> watched(session, target, image, watch),
+                why -> watched(session, target, image, new BoardCuts.Watch(null, failed(why))));
+    }
+
+    /** ◉ Watch of {@code target} on {@code image} ended in {@code watch}: the form, unless {@code session} ended too. */
+    private void watched(int session, CutLayer.Drawn target, BufferedImage image, BoardCuts.Watch watch) {
+        watching = null;
+        showLine();
+        // Stopped cutting, or the frame closed, while it watched: nothing to ask.
+        if (session != cutting || !cutter.isOn() || frozen != image) return;
+        if (watch.refusal() != null) {
+            done.accept(watch.refusal());
+            return;
+        }
+        watchedCut = target;
+        watchedFrames = watch.watched();
+        askCuts();
     }
 
     /** Asks what the cuts are, then saves them as the tools do, off the FX thread. */
@@ -647,8 +726,7 @@ final class LiveBoard {
         CutLayer.Drawn target = watchedCut;
         PanelContext watches = context();
         CutForm.Watching form = at < 0 ? null : new CutForm.Watching(at, watchedFrames,
-                kept -> BoardCuts.watch(watches, target.box(), target.shape(), target.points(), target.ignore(), image,
-                        kept, progress -> {}),
+                kept -> game.watch(watches, target, image, kept, progress -> {}),
                 grown -> {
                     if (target.equals(watchedCut)) watchedFrames = grown;
                 });

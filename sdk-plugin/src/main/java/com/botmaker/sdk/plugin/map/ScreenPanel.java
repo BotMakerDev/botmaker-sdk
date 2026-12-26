@@ -1211,8 +1211,8 @@ final class ScreenPanel {
 
     /**
      * Once a try ended and the map was read again: the screen it added, which owes its marker, picked and shown big
-     * on the board with its marker cut started, on the game frozen now or the shot the try took (2026-10-22: by hand,
-     * a new screen was a freeze, New screen… and a cut away).
+     * on the board with its marker cut started, on the shot the try took (2026-10-22: by hand, a new screen was
+     * a freeze, New screen… and a cut away). A frame holding cuts or ticked rows stays, and the panel says so.
      */
     private void cutOpened() {
         if (watching == null || busy || graph == watching.map()) return;
@@ -1223,7 +1223,8 @@ final class ScreenPanel {
                 .map(Map.Entry::getKey).findFirst().ifPresent(opened -> {
                     canvas.select(opened);
                     showBoard.run();
-                    live.cut(opened, true);
+                    // Beside the try's own answer, which the status holds.
+                    live.cutOpened(opened).ifPresent(kept -> say((status.getText() + "\n" + kept).strip()));
                 });
     }
 

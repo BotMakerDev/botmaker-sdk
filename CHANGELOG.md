@@ -19,6 +19,13 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **The marker of a screen that ▶ Try opened is cut on that screen's own shot.** It started on the frame frozen before the
+  try, when there was one. If you have cuts or unsaved ticked rows on that frame, they stay, and the panel tells you what
+  to do.
+- **Opening a missed frame no longer drops the cuts you are drawing.** It is refused until you save them or stop cutting,
+  as ❄ Freeze is.
+- **◉ Watch and ❄ Freeze no longer stay stuck when the game can't be read.** The board says what failed, and your cuts are
+  kept. ◉ Watch longer in the cut form does the same.
 - **A game, capture source, picture, key or mouse button that could not be written is no longer shown as picked.** The
   block keeps showing what your bot holds.
 - **Deleting the downloaded apps installed nowhere asks first, and names the files.** A game kept on a reference device

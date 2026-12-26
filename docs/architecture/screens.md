@@ -844,7 +844,8 @@ map tool against the hand path that covers it, and fails on one with none.
   (`Part.opensFor`) and then as this computer last left it. ＋ Hotkey, ＋ Strip and ＋ Tree are in ⋯ Screen.
   **▶▶ Next untried** picks `ScreenGraph.nextToExplore`'s first untried input and shows it big. A ▶ Try that adds a
   screen owing its marker picks it, shows it big and starts its marker cut (`ScreenPanel.cutOpened`, once the map is
-  read again after the try).
+  read again after the try) on the shot the try took, a frame frozen before dropped; a frame holding cuts or
+  unsaved ticked rows stays, and the panel says so (`LiveBoard.cutOpened`).
   **Leads to…** records a way into a screen already mapped (`ScreenEdits.addWay`, `MapEdits.AddWay` for the tools).
 - **❄ Freeze** (`LiveBoard`): one lossless frame of the game, grabbed off the FX thread through `ScreenDesk.look`
   when pressed (`LiveBoard.grabOne`), where the project's capture reads now; ❄ Again grabs another. The old ● Live
@@ -853,7 +854,9 @@ map tool against the hand path that covers it, and fails on one with none.
   names the screen the frame shows (`which_screen`'s matcher); retake a screen's shot, or a new screen under the one
   it shows. A frame of no screen of the map offers New screen… first (its parent, or "none: the game
   opens on it", a start screen); once written, the frame is that screen's and cutting starts on its marker.
-  Missed frames (`missed_frames`, from the bar's ⋯) open frozen. ▶ Launch starts the game when it is not up.
+  Missed frames (`missed_frames`, from the bar's ⋯) open frozen, refused while cutting as ❄ Again is. A
+  read of the game that fails is said and leaves the board free (`Async.load`); what the board reads goes through
+  `BoardReads`, which a test replaces. ▶ Launch starts the game when it is not up.
 - **Cuts on the frozen frame** (`CutLayer`, `CutForm`, `assist/BoardCuts`): a box, an oval or a polygon drawn on the
   board, ▨ the part a run skips, then each cut said what it is — a marker (set, add or absent), a button, the way
   back, a look of a button or of the screen, a strip's button, a picture to measure an area from, words or digits read
