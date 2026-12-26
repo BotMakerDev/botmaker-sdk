@@ -84,7 +84,8 @@ class WorkerServerTest {
     void aServerThatDoesNotAnswerStartsNoWorker() {
         for (List<String> command : List.of(List.of("no-such-command-here"), List.of("sh", "-c", "exit 0"),
                 List.of("sh", "-c", "sleep 30"))) {
-            assertTrue(new WorkerServer(command, Duration.ofMillis(500)).ask().isEmpty(), command.toString());
+            assertTrue(new WorkerServer(command, List.of(), Duration.ofMillis(500)).ask().isEmpty(),
+                    command.toString());
         }
         assertTrue(WorkerServer.refusal(Optional.empty()).orElseThrow().contains("did not answer"));
     }
@@ -129,7 +130,8 @@ class WorkerServerTest {
     private WorkerServer server(String without, boolean versioned) throws IOException {
         ObjectNode list = JSON.createObjectNode();
         ArrayNode tools = list.putArray("tools");
-        for (AssistantTool<?> tool : List.of(ExploreTools.TOOLS.getFirst(), MapReport.TOOLS.getFirst())) {
+        List<AssistantTool<?>> own = List.of(ExploreTools.TOOLS.getFirst(), MapReport.TOOLS.getFirst());
+        for (AssistantTool<?> tool : own) {
             ObjectNode one = tools.addObject().put("name", WorkerServer.PREFIX + tool.name());
             ObjectNode properties = one.putObject("inputSchema").putObject("properties");
             tool.schema().fields().forEach(field -> properties.putObject(field.name()));
@@ -146,7 +148,7 @@ class WorkerServerTest {
                 + "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/tools/list_changed\"}\n" + answer(2, list)
                 + (versioned ? answer(3, operations) : ""));
         return new WorkerServer(List.of("sh", "-c", "cat \"$0\"; " + (versioned ? "cat" : "head -n 4")
-                + " >/dev/null", said.toString()), Duration.ofSeconds(10));
+                + " >/dev/null", said.toString()), own, Duration.ofSeconds(10));
     }
 
     private static String answer(int id, ObjectNode result) throws IOException {

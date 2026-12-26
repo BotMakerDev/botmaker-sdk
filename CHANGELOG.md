@@ -34,6 +34,9 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
   given again, up to three tries, then left for you, and the run goes on. A Reader that cannot settle one says why.
 - **The crew goes on when you switch Claude accounts.** Stopped by a usage limit, it looks every 15 seconds at which
   account is active, and starts again at once under another, without waiting for the limit to end.
+- **A map with no verdicts no longer holds a run at its start.** *Keep exploring* asks which buttons it may press one
+  screen at a time, when it gets there, and starts moving after the first. The crew's workers read one screen of the map
+  at a time too, from a list of its names, so nothing they read is cut short.
 - **The crew does not start on another version's tools.** Before its first worker, a run asks BotMaker which tools it
   serves. When one the crew needs is missing, no worker starts, the run says which version is served and which it needs,
   and goes on without the crew. Each worker is offered the tools of its role only.

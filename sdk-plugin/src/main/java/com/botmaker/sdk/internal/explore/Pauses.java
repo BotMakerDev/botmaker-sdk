@@ -177,6 +177,11 @@ final class Pauses {
         return parked.containsKey(key(kind, place));
     }
 
+    /** The parked stops of {@code kind}. */
+    List<Stop> of(StopKind kind) {
+        return parked.values().stream().filter(stop -> stop.kind() == kind).toList();
+    }
+
     /** Whether a stop of any kind is parked on {@code place}: it is not pressed until one is fixed. */
     boolean avoided(String place) {
         return parked.values().stream().anyMatch(stop -> stop.place().equals(place));

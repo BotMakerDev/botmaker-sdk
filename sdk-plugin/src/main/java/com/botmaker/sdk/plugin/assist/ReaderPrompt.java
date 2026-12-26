@@ -10,6 +10,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
+import java.util.Collection;
 
 /**
  * The one prompt a Reader session is started with (spec 2026-11-24-explore-agents-design § The crew): the stop and the
@@ -37,8 +38,11 @@ final class ReaderPrompt {
 
     private ReaderPrompt() {}
 
-    /** The prompt for {@code stop} of a run exploring toward {@code goal} (blank: none). */
-    static String of(Stop stop, String goal) {
+    /**
+     * The prompt for {@code stop} of a run exploring toward {@code goal} (blank: none), whose map holds
+     * {@code screens}: their names alone, so that a Reader reads one of them at a time and never the whole map.
+     */
+    static String of(Stop stop, String goal, Collection<String> screens) {
         boolean badMap = stop.kind() == StopKind.BAD_MAP;
         String on = stop.screen() == null || stop.screen().isBlank() ? "" : stop.screen();
         String text = switch (stop.kind()) {
@@ -50,8 +54,14 @@ final class ReaderPrompt {
         return text.replace("{stop}", stop.id())
                 .replace("{kind}", stop.kind().displayName())
                 .replace("{on}", badMap ? on : on.isEmpty() ? " on a screen the map lacks" : " on " + on)
+                .replace("{screens}", names(screens))
                 .replace("{why}", stop.missing())
                 .replace("{goal}", goal == null || goal.isBlank() ? "none given; map what the screen is" : goal);
+    }
+
+    /** {@code screens} as a prompt lists them. */
+    static String names(Collection<String> screens) {
+        return screens.isEmpty() ? "none yet" : String.join(", ", screens);
     }
 
     private static String read(String resource) {

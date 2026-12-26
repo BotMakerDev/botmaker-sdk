@@ -20,6 +20,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.time.Duration;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -118,14 +119,17 @@ public final class WorkerRunner {
     private final Path folder;
     /** What the workers' server serves, of which each is offered its role's tools; null: not asked. */
     private final WorkerServer.Served served;
+    /** The names of the screens the run's map holds, which a prompt lists. */
+    private final Collection<String> screens;
 
     public WorkerRunner(Path folder) {
-        this(folder, null);
+        this(folder, null, List.of());
     }
 
-    WorkerRunner(Path folder, WorkerServer.Served served) {
+    WorkerRunner(Path folder, WorkerServer.Served served, Collection<String> screens) {
         this.folder = folder;
         this.served = served;
+        this.screens = List.copyOf(screens);
     }
 
     private List<String> others(WorkerRole role) {
@@ -149,7 +153,7 @@ public final class WorkerRunner {
     public Result run(AgentClient client, StopRole role, Stop stop, String goal, Duration limit) {
         Optional<WorkerRole> worker = WorkerRole.of(role);
         if (worker.isEmpty()) return Result.failed("no worker takes this stop");
-        return run(client.command(prompt(worker.get(), stop, goal), worker.get(), mcpConfig(),
+        return run(client.command(prompt(worker.get(), stop, goal, screens), worker.get(), mcpConfig(),
                 others(worker.get())), stop.id(), limit);
     }
 
@@ -158,7 +162,7 @@ public final class WorkerRunner {
      * {@code why}: its result by {@code limit}. What it judged is what it wrote through the explore tools meanwhile.
      */
     Result evaluate(AgentClient client, String id, String run, String goal, EvaluatorTrigger.Why why, Duration limit) {
-        return run(client.command(EvaluatorPrompt.of(id, run, goal, why), WorkerRole.EVALUATOR, mcpConfig(),
+        return run(client.command(EvaluatorPrompt.of(id, run, goal, why, screens), WorkerRole.EVALUATOR, mcpConfig(),
                 others(WorkerRole.EVALUATOR)), id, limit);
     }
 
@@ -262,11 +266,11 @@ public final class WorkerRunner {
     }
 
     /**
-     * What {@code role} is asked about {@code stop} of a run toward {@code goal}: the Reader's own prompt, else which
-     * stop, and that its answer goes through the tools.
+     * What {@code role} is asked about {@code stop} of a run toward {@code goal}, its map holding {@code screens}: the
+     * Reader's own prompt, else which stop, and that its answer goes through the tools.
      */
-    static String prompt(WorkerRole role, Stop stop, String goal) {
-        if (role == WorkerRole.READER) return ReaderPrompt.of(stop, goal);
+    static String prompt(WorkerRole role, Stop stop, String goal, Collection<String> screens) {
+        if (role == WorkerRole.READER) return ReaderPrompt.of(stop, goal, screens);
         return prompt(role, stop);
     }
 

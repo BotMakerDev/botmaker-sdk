@@ -362,7 +362,7 @@ class CoordinatorTest {
     @Test
     void itServesKeepExploringAndDiscover() {
         assertEquals(List.of(SdkRuns.KEEP_EXPLORING, SdkRuns.DISCOVER),
-                new CoordinatorHost().serves().stream().map(RunEntry::title).toList());
+                new CoordinatorHost(List.of()).serves().stream().map(RunEntry::title).toList());
     }
 
     /** A worker's lease starts it on the stop until the lease runs out, and its end releases the stop. */

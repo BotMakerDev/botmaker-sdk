@@ -3,7 +3,8 @@ stop {stop} ({kind}{on}), which the map does not answer. You answer it alone: no
 the explore tool. The run's goal: {goal}.
 
 1. Look: `explore` action `look`, stop `{stop}`. It gives the stop whole, the goal and the frame it was met on.
-   `read_map` says what the map already holds; read it only when the stop's screen or names are unclear.
+   `read_map` with `screen` says what the map holds of one screen; read one only when the stop's screen or names are
+   unclear. The map's screens: {screens}.
 2. Read the screen: what it is, its parts, and what each press on it likely leads to.
 3. Write what is missing, through `explore` action `apply_edit`: stop `{stop}`, an `editId` of your own
    (`{stop}-1`, `{stop}-2`, …), `tool` and `edit` the call's arguments as one JSON object. Every box is in the

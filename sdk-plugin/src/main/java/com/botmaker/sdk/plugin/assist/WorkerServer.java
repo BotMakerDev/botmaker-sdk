@@ -5,7 +5,6 @@ package com.botmaker.sdk.plugin.assist;
 
 import com.botmaker.plugin.api.assist.AssistantTool;
 import com.botmaker.plugin.api.assist.ToolSchema;
-import com.botmaker.sdk.plugin.map.MapReport;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ObjectNode;
@@ -46,34 +45,16 @@ final class WorkerServer {
     /** Its whole answer's time, under the Coordinator's heartbeat: a run is not ended as silent while it is asked. */
     static final Duration LIMIT = Duration.ofSeconds(40);
 
-    /** This plugin's tools a worker of any role may call, by their names on the server. */
-    private static final Map<String, ToolSchema> NEEDED = needed();
-
     /**
-     * What the server serves: each tool's name with the fields and the actions it takes, and the {@code version} of
-     * this plugin it serves (blank when it does not say).
+     * What the server serves: each tool's name with the fields and the actions it takes, the {@code version} of this
+     * plugin it serves (blank when it does not say), and what a worker's prompt may name that it lacks,
+     * {@code missing}: {@code "explore apply_edit"}.
      */
-    record Served(Map<String, Set<String>> tools, String version) {
+    record Served(Map<String, Set<String>> tools, String version, List<String> missing) {
         Served {
             tools = Map.copyOf(tools);
             version = version == null ? "" : version;
-        }
-
-        /** What a worker's prompt may name that the server lacks: {@code "explore apply_edit"}; empty when nothing. */
-        List<String> missing() {
-            List<String> missing = new ArrayList<>();
-            NEEDED.forEach((name, schema) -> {
-                String said = name.substring(PREFIX.length());
-                Set<String> takes = tools.get(name);
-                if (takes == null) {
-                    missing.add(said);
-                    return;
-                }
-                Stream.concat(schema.actions().stream().map(ToolSchema.Action::id),
-                                schema.fields().stream().map(ToolSchema.Field::name))
-                        .distinct().filter(one -> !takes.contains(one)).forEach(one -> missing.add(said + " " + one));
-            });
-            return missing;
+            missing = List.copyOf(missing);
         }
 
         /** The server's tools a worker of {@code role} is not to be offered. */
@@ -83,35 +64,55 @@ final class WorkerServer {
     }
 
     private final List<String> command;
+    /** This plugin's tools a worker of any role may call, by their names on the server. */
+    private final Map<String, ToolSchema> needed;
     private final Duration limit;
 
-    /** The server {@code command} starts, given {@code limit} to answer everything. */
-    WorkerServer(List<String> command, Duration limit) {
+    /** The server {@code command} starts, asked for {@code own}, this plugin's tools, within {@code limit}. */
+    WorkerServer(List<String> command, List<AssistantTool<?>> own, Duration limit) {
         this.command = List.copyOf(command);
+        this.needed = needed(own);
         this.limit = limit;
     }
 
-    /** The server {@value WorkerRunner#MCP_CONFIG} names, as a worker's client starts it. */
-    static WorkerServer ofWorkers() {
+    /** The server {@value WorkerRunner#MCP_CONFIG} names, as a worker's client starts it, asked for {@code own}. */
+    static WorkerServer ofWorkers(List<AssistantTool<?>> own) {
         try (InputStream in = WorkerServer.class.getResourceAsStream(WorkerRunner.MCP_CONFIG)) {
             if (in == null) throw new IOException(WorkerRunner.MCP_CONFIG + " is not in the SDK's jar");
             JsonNode server = JSON.readTree(in).path("mcpServers").path(ClaudeCli.SERVER);
             List<String> command = new ArrayList<>(List.of(server.path("command").asText()));
             server.path("args").forEach(arg -> command.add(arg.asText()));
-            return new WorkerServer(command, LIMIT);
+            return new WorkerServer(command, own, LIMIT);
         } catch (IOException failed) {
             throw new IllegalStateException(failed);
         }
     }
 
-    private static Map<String, ToolSchema> needed() {
+    private static Map<String, ToolSchema> needed(List<AssistantTool<?>> own) {
         Set<String> called = new HashSet<>();
         for (WorkerRole role : WorkerRole.values()) called.addAll(role.tools());
         Map<String, ToolSchema> needed = new LinkedHashMap<>();
-        for (AssistantTool<?> tool : Stream.concat(ExploreTools.TOOLS.stream(), MapReport.TOOLS.stream()).toList()) {
+        for (AssistantTool<?> tool : own) {
             if (called.contains(PREFIX + tool.name())) needed.put(PREFIX + tool.name(), tool.schema());
         }
         return needed;
+    }
+
+    /** What a worker's prompt may name that {@code tools}, those the server serves, lack; empty when nothing. */
+    private List<String> missing(Map<String, Set<String>> tools) {
+        List<String> missing = new ArrayList<>();
+        needed.forEach((name, schema) -> {
+            String said = name.substring(PREFIX.length());
+            Set<String> takes = tools.get(name);
+            if (takes == null) {
+                missing.add(said);
+                return;
+            }
+            Stream.concat(schema.actions().stream().map(ToolSchema.Action::id),
+                            schema.fields().stream().map(ToolSchema.Field::name))
+                    .distinct().filter(one -> !takes.contains(one)).forEach(one -> missing.add(said + " " + one));
+        });
+        return missing;
     }
 
     /** This plugin's own version, which its prompts are written for; blank when no jar says it. */
@@ -181,7 +182,7 @@ final class WorkerServer {
         process.destroyForcibly();
     }
 
-    private static Served asked(Process process) throws IOException {
+    private Served asked(Process process) throws IOException {
         try (BufferedReader in = new BufferedReader(new InputStreamReader(process.getInputStream(),
                 StandardCharsets.UTF_8))) {
             OutputStream out = process.getOutputStream();
@@ -198,10 +199,10 @@ final class WorkerServer {
                 fields.path(AssistantTool.ACTION).path("enum").forEach(action -> takes.add(action.asText()));
                 tools.put(tool.path("name").asText(), takes);
             }
-            Served served = new Served(tools, "");
+            List<String> missing = missing(tools);
             // Its version is for the refusal alone: a server with all that is needed is not asked more.
-            return served.missing().isEmpty() || !tools.containsKey(OPERATIONS) ? served
-                    : new Served(tools, version(out, in));
+            boolean asks = !missing.isEmpty() && tools.containsKey(OPERATIONS);
+            return new Served(tools, asks ? version(out, in) : "", missing);
         }
     }
 

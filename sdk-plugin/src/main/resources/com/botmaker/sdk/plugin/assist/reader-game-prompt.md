@@ -3,8 +3,8 @@ which the map does not answer. The run finds everything on this game by the pict
 nobody reads your reply, only what you write through the explore tool. The run's goal: {goal}.
 
 1. Look: `explore` action `look`, stop `{stop}`. It gives the stop whole and the frame it was met on; when a press led
-   here, the frame before that press too: compare the two. `read_map` says what the map holds; read it when the stop's
-   screen or names are unclear.
+   here, the frame before that press too: compare the two. `read_map` with `screen` says what the map holds of one
+   screen; read one when the stop's screen or names are unclear. The map's screens: {screens}.
 2. Is it a screen? A loading picture, a fade or a cutscene passes by itself: write nothing and go to step 5. A screen the
    map has, met with something new on it (a badge, another tab picked), is that screen: add only what it lacks.
 3. Draw it, through `explore` action `apply_edit`: stop `{stop}`, an `editId` of your own (`{stop}-1`, `{stop}-2`, …),

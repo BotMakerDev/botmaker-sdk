@@ -4,6 +4,7 @@
 package com.botmaker.sdk.plugin.assist;
 
 import com.botmaker.plugin.api.StudioServices;
+import com.botmaker.plugin.api.assist.AssistantTool;
 import com.botmaker.plugin.api.run.RunCompanion;
 import com.botmaker.plugin.api.run.RunContext;
 import com.botmaker.plugin.api.run.RunEntry;
@@ -69,6 +70,8 @@ public final class CoordinatorHost implements RunCompanion {
     private volatile WorkerServer.Served served;
     /** Whether it was asked to the end and cannot equip a worker: none is started, at the run's end neither. */
     private volatile boolean unequipped;
+    /** The services of the bot whose run this is; null before it starts. */
+    private volatile StudioServices services;
     /** The threads of the workers running now, each waiting on its process. */
     private final Set<Thread> workers = ConcurrentHashMap.newKeySet();
     private Thread thread;
@@ -80,10 +83,11 @@ public final class CoordinatorHost implements RunCompanion {
 
     /**
      * A host not started yet, at the plan's start values: the core builds one for each run. Its workers run on the
-     * user's own {@code claude}, signed in by claude.ai, for a run given a goal (see {@link #crewFor}).
+     * user's own {@code claude}, signed in by claude.ai, for a run given a goal (see {@link #crewFor}), through
+     * {@code own}, this plugin's tools.
      */
-    public CoordinatorHost() {
-        this(Coordinator.Settings.DEFAULT, new ClaudeCli(), WorkerServer.ofWorkers());
+    public CoordinatorHost(List<AssistantTool<?>> own) {
+        this(Coordinator.Settings.DEFAULT, new ClaudeCli(), WorkerServer.ofWorkers(own));
     }
 
     CoordinatorHost(Coordinator.Settings settings, AgentClient client, WorkerServer server) {
@@ -166,13 +170,14 @@ public final class CoordinatorHost implements RunCompanion {
         Path project = services == null ? null : services.projectDir();
         if (project == null || thread != null) return;
         this.project = project;
+        this.services = services;
         this.before = Journal.latest(project).map(Journal::runId).orElse(null);
         MechanicLane lane = lane();
         AccountWatch accounts = client == null ? null : new AccountWatch(client::account);
         Worker worker = client == null ? null : (journal, role, stop, limit) -> tracked(() -> accounts.during(() ->
                 role == StopRole.MECHANIC && lane != null
                         ? lane.run(client, journal, stop, limit, System::currentTimeMillis)
-                        : new WorkerRunner(journal.folder(), served).run(client, role, stop,
+                        : new WorkerRunner(journal.folder(), served, screens()).run(client, role, stop,
                         JournalView.of(journal).goal(), limit)));
         Evaluator grader = evaluator();
         Evaluator evaluator = grader == null ? null : (journal, id, why, limit) ->
@@ -207,10 +212,21 @@ public final class CoordinatorHost implements RunCompanion {
         return MechanicLane.ofThisMachine().orElse(null);
     }
 
+    /** The names of the screens the bot's map holds now; none when the bot was closed meanwhile. */
+    private List<String> screens() {
+        StudioServices of = services;
+        try {
+            return of == null ? List.of() : List.copyOf(FxCall.call(() -> ScreenBook.read(of).screens().keySet()));
+        } catch (RuntimeException unread) {
+            SdkLog.warn("The crew's worker starts without the map's screen names: " + unread.getMessage());
+            return List.of();
+        }
+    }
+
     /** The Evaluator on the user's own client; null while no worker is started. */
     private Evaluator evaluator() {
         return client == null ? null : (journal, id, why, limit) -> tracked(() ->
-                new WorkerRunner(journal.folder(), served).evaluate(client, id, journal.runId(),
+                new WorkerRunner(journal.folder(), served, screens()).evaluate(client, id, journal.runId(),
                         JournalView.of(journal).goal(), why, limit));
     }
 

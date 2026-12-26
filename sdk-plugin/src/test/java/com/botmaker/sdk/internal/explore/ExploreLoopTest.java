@@ -2323,12 +2323,101 @@ class ExploreLoopTest {
 
         Stop batch = stops().getFirst().stop();
         assertEquals(StopKind.NO_VERDICT, batch.kind());
+        assertEquals("A", batch.screen());
         assertTrue(batch.missing().contains("A.b") && batch.missing().contains("A.d"), batch.missing());
         // A way back has no input to judge: only what is in front guards it.
         assertTrue(game.taken.stream().noneMatch(t -> t.startsWith("A.")),
                 "no input pressed without a verdict: " + game.taken);
-        assertEquals(1, stops().stream().filter(s -> s.stop().place().equals(batch.place())).count(),
-                "the batch is raised once");
+        assertEquals(1, stops().stream().filter(s -> s.stop().kind() == StopKind.NO_VERDICT).count(),
+                "asked once, and not again for each input");
+    }
+
+    /** SwordXStaff's first goal run asked for 205 verdicts before it moved: only the screen it stands on is asked. */
+    @Test
+    void aMapWithNoVerdictsIsAskedForOneScreenAtATimeAsTheRunGetsThere() {
+        Map<String, MapScreen> screens = new LinkedHashMap<>();
+        screens.put("A", screen(Setup.named("A").start(), click("b"), click("d")));
+        screens.put("B", screen(Setup.named("B").from(ref("A", "b")), click("deep")));
+        for (int i = 0; i < 40; i++) {
+            screens.put("S" + i, screen(Setup.named("S" + i).from(ref("B", "deep")), click("v"), click("w"), click("x"),
+                    click("y"), click("z")));
+        }
+        Map<String, MapScreen> judged = new LinkedHashMap<>(screens);
+        judged.put("A", screen(Setup.named("A").start(), click("b").free(), click("d").never("it buys")));
+        Game game = new Game();
+        game.onIdle = () -> {
+            if (stops().size() == 1 && events(ExploreEvent.Reloaded.class).isEmpty()) {
+                journal().command("resume " + openStop());
+            }
+        };
+
+        loop(ScreenGraph.of(screens), game, () -> new ExploreLoop.Reload.Reloaded(1, ScreenGraph.of(judged), null,
+                List.of()), Duration.ofMinutes(5)).run();
+
+        List<Stop> asked = stops().stream().map(ExploreEvent.Stopped::stop)
+                .filter(s -> s.kind() == StopKind.NO_VERDICT).toList();
+        assertEquals(List.of("A", "B"), asked.stream().map(Stop::screen).toList());
+        assertEquals("2 inputs have no verdict; say free, spends or never for each: A.b, A.d", asked.get(0).missing());
+        assertEquals("1 input has no verdict; say free, spends or never for each: B.deep", asked.get(1).missing());
+        assertEquals(1, events(ExploreEvent.Fixed.class).size(), "A's verdicts took");
+    }
+
+    /** A's verdicts are left parked, and C, reached by a free way, asks its own; its resume loads {@code a}, {@code c}. */
+    private Game verdictsParkedOnA(MapScreen a, MapScreen c) {
+        Map<String, MapScreen> screens = new LinkedHashMap<>();
+        screens.put("A", screen(Setup.named("A").start(), click("b"), click("c").free()));
+        screens.put("B", screen(Setup.named("B").from(ref("A", "b"))));
+        screens.put("C", screen(Setup.named("C").from(ref("A", "c")), click("x")));
+        Map<String, MapScreen> resumed = new LinkedHashMap<>(screens);
+        resumed.put("A", a);
+        resumed.put("C", c);
+        Game game = new Game();
+        boolean[] sent = {false};
+        game.onIdle = () -> {
+            if (!sent[0] && "C".equals(stops().getLast().stop().screen())) {
+                sent[0] = true;
+                journal().command("resume " + openStop());
+            }
+        };
+        loop(ScreenGraph.of(screens), game, same(ScreenGraph.of(resumed)), Duration.ofMinutes(14)).run();
+        return game;
+    }
+
+    private List<Stop> verdictStops() {
+        return stops().stream().map(ExploreEvent.Stopped::stop).filter(s -> s.kind() == StopKind.NO_VERDICT).toList();
+    }
+
+    @Test
+    void aWayRefusedForItsVerdictIsPressedOnceItHasOneAndItsParkedStopCloses() {
+        Game game = verdictsParkedOnA(screen(Setup.named("A").start(), click("b").free(), click("c").free()),
+                screen(Setup.named("C").from(ref("A", "c")), click("x").never("it buys")));
+
+        assertEquals(List.of("A", "C"), verdictStops().stream().map(Stop::place).toList());
+        assertTrue(game.taken.contains("A.b→B"), game.taken.toString());
+        assertTrue(journal().queue().isEmpty(), "A's stop closed with its inputs judged");
+    }
+
+    @Test
+    void anInputAddedWhileItsScreensStopIsParkedIsAskedForAlone() {
+        Game game = verdictsParkedOnA(screen(Setup.named("A").start(), click("b"), click("c").free(), click("e")),
+                screen(Setup.named("C").from(ref("A", "c")), click("x").never("it buys")));
+
+        assertEquals(List.of("A", "C", "A#2"), verdictStops().stream().map(Stop::place).toList());
+        assertTrue(verdictStops().getLast().missing().endsWith("each: A.e"), verdictStops().getLast().missing());
+        assertFalse(game.taken.contains("A.b→B"), "still without a verdict");
+    }
+
+    @Test
+    void whatARunBeforeLeftParkedIsNotAskedForAgain() {
+        Map<String, MapScreen> screens = new LinkedHashMap<>();
+        screens.put("A", screen(Setup.named("A").start(), click("b")));
+        screens.put("B", screen(Setup.named("B").from(ref("A", "b"))));
+        loop(ScreenGraph.of(screens), new Game(), same(ScreenGraph.of(screens)), Duration.ofMinutes(14)).run();
+        assertEquals(1, journal().queue().size());
+
+        loop(ScreenGraph.of(screens), new Game(), same(ScreenGraph.of(screens)), Duration.ofMinutes(14)).run();
+
+        assertEquals(1, verdictStops().size(), verdictStops().toString());
     }
 
     /** A dialog opened from B and from A: its close goes back where the game came from, not to its first parent. */

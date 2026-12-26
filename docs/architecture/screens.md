@@ -657,7 +657,7 @@ A run exploring on its own hands each stop to one role, so no agent sees a stop 
 its `StopRole`, which every stop line of the journal carries as `role`.
 
 - **Settler**: the run's own side. What a page's tree answers (`TreeAnswer`) is written into the bot by the run's
-  companion, `plugin/assist/SdkCompanions` → `TreeAnswerWatch`, declared by the SDK's `companions(…)` step: the core
+  companion, `plugin/SdkCompanions` → `TreeAnswerWatch`, declared by the SDK's `companions(…)` step: the core
   starts it with a Keep exploring or Discover run and stops it at the run's end, once however many clients are
   connected (contract `run.RunCompanion`). Its code stays in the SDK.
 - **Cartographer**: a Claude session with the map tools only. It takes stops about the map, its pictures,
@@ -721,7 +721,14 @@ only channel.
   back, all as pictures. Three seconds after a stop the run keeps a second frame (`Stop.laterPath`, `Pauses`); a cut
   that frame does not show once, where it was cut, is refused (`PictureTools.gone`). `look` shows a frame shrunk and
   says by how much, since boxes are in the saved frame's pixels. A rank of a screen or an input the map does not hold
-  is refused with the names it holds (`ExploreTools.rank`). A screen the Evaluator flags as wrongly mapped (`MapFlagged`) comes back
+  is refused with the names it holds (`ExploreTools.rank`). **Verdicts are asked for one screen at a time** (2026-12-26,
+  `ExploreLoop.judge`): the first time the run stands on a screen with inputs that lack one, those of the parts it
+  shares included, one `NO_VERDICT` stop on that screen names them all. An input is named by one stop, and again only
+  when that stop's resume left it without a verdict; one added while the screen's stop is parked gets a stop of its own. A
+  way refused meanwhile is pressed once its input has a verdict, and a parked stop whose inputs all have one closes at
+  the reload. Every
+  worker's prompt lists the map's screen names and asks for `read_map` with `screen`, since a whole map's text is cut
+  before the worker sees it. A screen the Evaluator flags as wrongly mapped (`MapFlagged`) comes back
   to it as a stop `bad_map-N` holding that screen's frame only. **A STUCK stop on a goal run is the Reader's first**
   (2026-11-24, `JournalView.roleOf`, not `StopRole.of`: a kind alone cannot know the run's goal, so the journal's
   `role` still says user): its prompt gives the goal, the frame's texts and the presses the map holds; it adds a

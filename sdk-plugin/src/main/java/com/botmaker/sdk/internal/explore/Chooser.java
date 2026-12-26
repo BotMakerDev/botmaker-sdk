@@ -6,6 +6,7 @@ package com.botmaker.sdk.internal.explore;
 import com.botmaker.sdk.api.screens.Answer;
 import com.botmaker.sdk.api.screens.Button;
 import com.botmaker.sdk.api.screens.Verdict;
+import com.botmaker.sdk.internal.bot.BotConstants.InputName;
 import com.botmaker.sdk.internal.screens.Conditions;
 import com.botmaker.sdk.internal.screens.InputStatus;
 import com.botmaker.sdk.internal.screens.MapScreen;
@@ -36,6 +37,8 @@ final class Chooser {
     private ScreenGraph map;
 
     private final Set<String> tried = new HashSet<>();
+    /** The ways refused for want of a verdict, each with the input it presses: pressed once it has one. */
+    private final Map<String, InputName> awaiting = new HashMap<>();
     /**
      * The ways and inputs whose button was not on their screen when the run looked, this run: absent is not tried, so
      * each is looked for again once the run reaches its screen again, and is tried only when absent that second time
@@ -58,6 +61,7 @@ final class Chooser {
     /** Chooses over {@code map} from now on: the bot was loaded again. */
     void use(ScreenGraph map) {
         this.map = map;
+        awaiting.values().removeIf(name -> !map.untagged().contains(name));
     }
 
     /** The ways and inputs tried this run, by key, as a run's memory keeps them. */
@@ -82,7 +86,12 @@ final class Chooser {
 
     /** Whether {@code key}, a way or an input, was tried this run. */
     boolean tried(String key) {
-        return tried.contains(key);
+        return tried.contains(key) || awaiting.containsKey(key);
+    }
+
+    /** Sets the way {@code key} aside until a reloaded map gives {@code name}, the input it presses, a verdict. */
+    void awaitVerdict(String key, InputName name) {
+        awaiting.put(key, name);
     }
 
     /** Counts {@code key}, a way or an input, as tried: it is not pressed again this run. */
@@ -148,13 +157,13 @@ final class Chooser {
     boolean untriedEdge(Edge edge) {
         String key = ExploreLoop.key(edge);
         // An unknown never closes a way: one behind a fact not read yet is pressed, as the screen map asks it.
-        return !edge.onItsOwn() && !tried.contains(key) && !avoided.test(key) && Conditions.holds(edge.when());
+        return !edge.onItsOwn() && !tried(key) && !avoided.test(key) && Conditions.holds(edge.when());
     }
 
     /** How many ways out of {@code screen} wait for their condition to hold: it says no now. */
     long waiting(String screen) {
         return map.edges().stream().filter(e -> e.from().equals(screen) && !e.onItsOwn()
-                && !tried.contains(ExploreLoop.key(e)) && !avoided.test(ExploreLoop.key(e))
+                && !tried(ExploreLoop.key(e)) && !avoided.test(ExploreLoop.key(e))
                 && Conditions.answer(e.when()) == Answer.NO).count();
     }
 

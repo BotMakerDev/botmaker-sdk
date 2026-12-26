@@ -3,8 +3,8 @@ stop {stop} ({kind}{on}): {why}. It pressed everything the map holds there, so t
 You add it alone: nobody reads your reply, only what you write through the explore tool. The run's goal: {goal}.
 
 1. Look: `explore` action `look`, stop `{stop}`. It gives the stop whole: the goal, every text read on the frame
-   with its box, and the frame itself. `read_map` says what the map holds of the screen: its inputs (the presses the
-   run knows, each tried or not) and its markers.
+   with its box, and the frame itself. `read_map` with that `screen` says what the map holds of it: its inputs (the
+   presses the run knows, each tried or not) and its markers. The map's screens: {screens}.
 2. Read the frame against the goal: which of its rows, buttons or links the map has no input for, and which of those
    likely lead toward the goal (a row named as a step of the goal first).
 3. Add them, through `explore` action `apply_edit`: stop `{stop}`, an `editId` of your own (`{stop}-1`, `{stop}-2`,

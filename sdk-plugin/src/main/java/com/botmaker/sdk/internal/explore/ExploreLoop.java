@@ -67,6 +67,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.function.LongSupplier;
 import java.util.function.Predicate;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
@@ -431,9 +432,6 @@ public final class ExploreLoop {
         }
     }
 
-    /** The place of the stop listing every input with no verdict. */
-    static final String MAP = "map";
-
     /** How a stop the loop paused on ended. */
     enum Paused { RESUMED, BACK, PARKED, END }
 
@@ -543,8 +541,12 @@ public final class ExploreLoop {
     /** The stop resumed last, until the next round says whether the fix took. */
     private Stop resumed;
     private int generation;
-    /** Whether the map's verdicts are looked at at the next round's start: at the start and after a reload. */
-    private boolean verdictsDue = true;
+    /** What a stop of {@link #judge} says before the inputs it names, which {@link #asked} reads back. */
+    private static final String SAY_EACH = " no verdict; say free, spends or never for each: ";
+    /** Between a screen and a number, the place of a stop of {@link #judge} raised while the screen's own is parked. */
+    private static final String MORE = "#";
+    /** The inputs whose verdict was asked for, each with the place of the stop that names it. */
+    private final Map<InputName, String> askedToJudge = new HashMap<>();
     /** Whether the game reads a tree, so the run settles what it shows itself; true once a read did. */
     private boolean readsTrees;
     /** Whether the game is a website, so page text raises no missing fact; null until a tree says. */
@@ -630,6 +632,10 @@ public final class ExploreLoop {
         this.nowMs = nowMs;
         this.dev = play.dev();
         this.pauses = new Pauses(journal, play, settings, nowMs, this::emit, dev);
+        // What a run before asked for and left parked is not asked for again.
+        for (Stop stop : pauses.of(StopKind.NO_VERDICT)) {
+            asked(stop).forEach(name -> askedToJudge.put(name, stop.place()));
+        }
         this.chooser = new Chooser(map, play, pauses::avoided);
         this.clock = new ScreenClock(settings.screenBudget(), nowMs, this::emit, this::open, chooser::left,
                 pauses::built);
@@ -1059,19 +1065,6 @@ public final class ExploreLoop {
     /** One round; false when a command, or the budget, ended the run while it was paused. */
     boolean round() {
         if (!skips.isEmpty()) return skipped(skips.poll()) != Paused.END;
-        if (verdictsDue) {
-            verdictsDue = false;
-            List<InputName> untagged = map.untagged();
-            if (!untagged.isEmpty()) {
-                String names = String.join(", ", untagged.stream().map(n -> n.screen() + "." + n.field()).toList());
-                // Parked like any stop nobody answers: the run goes on, and the guard still presses no input
-                // without a verdict.
-                Paused paused = stop(StopKind.NO_VERDICT, null, MAP, Look.NOTHING, untagged.size()
-                        + " inputs have no verdict; say free, spends or never for each: " + names, false);
-                return paused != Paused.END;
-            }
-            passed(StopKind.NO_VERDICT, MAP);
-        }
         if (nowMs.getAsLong() - lastPress >= settings.stuckAfter().toMillis()) {
             lastPress = nowMs.getAsLong();
             String at = map.screens().isEmpty() ? null : whereAfterCrash();
@@ -1227,6 +1220,8 @@ public final class ExploreLoop {
         Look look = play.look(screen);
         if (resumed != null && screen.equals(resumed.screen())) passed(StopKind.MISSING_FACT, resumed.place());
         if (replay.onScreen(screen)) passed(StopKind.MISSING_FACT, replay.fault().place());
+        Optional<Paused> judged = judge(screen, look);
+        if (judged.isPresent()) return judged.get() != Paused.END;
         if (clock.overBudget(screen)) {
             // Its own work waits while another screen has some: that one is walked to first.
             // A walk that came back here does its own work instead of walking again.
@@ -1273,6 +1268,52 @@ public final class ExploreLoop {
         if (idleEnds(screen, look)) return !finished;
         play.idle(settings.poll());
         return true;
+    }
+
+    /**
+     * Asks for the verdicts {@code screen}'s inputs lack, once the run stands on it: one screen's at a time, never the
+     * whole map's before it moves. Parked like any stop nobody answers, the run goes on, and the guard still presses no
+     * input without a verdict. Empty when there is nothing to ask.
+     */
+    private Optional<Paused> judge(String screen, Look look) {
+        List<InputName> unasked = unjudged(screen).stream().filter(name -> !askedToJudge.containsKey(name)).toList();
+        if (unasked.isEmpty()) {
+            boolean more = resumed != null && resumed.place().startsWith(screen + MORE);
+            passed(StopKind.NO_VERDICT, more ? resumed.place() : screen);
+            return Optional.empty();
+        }
+        // Inputs added while the screen's stop is parked are asked for by a stop of their own.
+        String place = screen;
+        for (int more = 2; pauses.parked(StopKind.NO_VERDICT, place); more++) place = screen + MORE + more;
+        for (InputName name : unasked) askedToJudge.put(name, place);
+        return Optional.ofNullable(stop(StopKind.NO_VERDICT, screen, place, look, unasked.size()
+                + (unasked.size() == 1 ? " input has" : " inputs have") + SAY_EACH
+                + unasked.stream().map(InputName::toString).collect(Collectors.joining(", ")), false));
+    }
+
+    /** The inputs {@code stop}, one of {@link #judge}, asks the verdicts of; empty for any other stop. */
+    private static List<InputName> asked(Stop stop) {
+        int from = stop.missing().indexOf(SAY_EACH);
+        if (from < 0) return List.of();
+        return Stream.of(stop.missing().substring(from + SAY_EACH.length()).split(", ")).filter(n -> n.contains("."))
+                .map(n -> new InputName(n.substring(0, n.lastIndexOf('.')), n.substring(n.lastIndexOf('.') + 1)))
+                .toList();
+    }
+
+    /** Closes each parked stop of {@link #judge} whose inputs all have a verdict now, whoever gave it. */
+    private void closeJudged() {
+        for (Stop stop : pauses.of(StopKind.NO_VERDICT)) {
+            List<InputName> names = asked(stop);
+            if (names.isEmpty() || names.stream().anyMatch(map.untagged()::contains)) continue;
+            pauses.unpark(stop);
+            emit(new ExploreEvent.Fixed(stop.id(), "its inputs have verdicts", nowMs.getAsLong()));
+        }
+    }
+
+    /** The inputs {@code screen} shows that have no verdict: its own, and those of the parts it shares. */
+    private List<InputName> unjudged(String screen) {
+        return map.untagged().stream().filter(name -> name.screen().equals(screen)
+                || map.shows(screen, PartKey.of(name.screen(), name.field()))).toList();
     }
 
     /**
@@ -1551,6 +1592,17 @@ public final class ExploreLoop {
         if (refusal.kind() == Guards.Kind.FOREIGN_WINDOW || refusal.kind() == Guards.Kind.SYSTEM_DIALOG) {
             return Optional.of(stop(StopKind.GUARD, screen, screen, look, refusal.why(), true) != Paused.END);
         }
+        if (refusal.kind() == Guards.Kind.NO_VERDICT) {
+            String press = field(screen, label);
+            Optional<InputName> asked = unjudged(screen).stream().filter(askedToJudge::containsKey)
+                    .filter(name -> name.toString().equals(press) || name.toString().equals(label)
+                            || name.field().equals(label)).findFirst();
+            // Its screen's stop asks for it already: no stop of its own, and it is pressed once judged.
+            if (asked.isPresent()) {
+                chooser.awaitVerdict(key, asked.get());
+                return Optional.of(true);
+            }
+        }
         chooser.tryOnce(key);
         return Optional.of(refusal.kind() != Guards.Kind.NO_VERDICT
                 || stop(StopKind.NO_VERDICT, screen, key, look, label + ": " + refusal.why(), false) != Paused.END);
@@ -1783,8 +1835,7 @@ public final class ExploreLoop {
         }
         long untried = map.edges().stream().filter(e -> e.from().equals(screen) && chooser.untriedEdge(e)).count()
                 + chooser.inputsLeft(screen).size();
-        long unjudged = map.untagged().stream().filter(name -> name.screen().equals(screen)
-                || map.shows(screen, PartKey.of(name.screen(), name.field()))).count();
+        int unjudged = unjudged(screen).size();
         // A way whose condition says no is not tried yet: the screen waits for it to hold. An unknown one is untried.
         long waiting = chooser.waiting(screen);
         long facts = pauses.on(screen, StopKind.MISSING_FACT);
@@ -2335,7 +2386,6 @@ public final class ExploreLoop {
             restartedFor.clear();
             frontier.resume();
             if (done.guards() != null) guards = done.guards();
-            verdictsDue = true;
         }
         emit(new ExploreEvent.Reloaded(stopId, generation, List.of(), nowMs.getAsLong()));
         Stop fixed = parkedStop != null ? parkedStop : open;
@@ -2346,6 +2396,11 @@ public final class ExploreLoop {
         if (lines != null && !ignore) skips.add(new Skip(fixed, lines));
         if (ignore && fixed.kind() == StopKind.UNTYPED_FIELD) plainFields.add(fixed.place());
         if (parkedStop != null) pauses.unpark(parkedStop);
+        if (!ignore) {
+            // What this stop asked for and did not get is asked for again; what a parked one asks for is not.
+            if (fixed.kind() == StopKind.NO_VERDICT) askedToJudge.values().removeIf(fixed.place()::equals);
+            closeJudged();
+        }
         // Its place is tried again, so a fix that did not take shows; an ignored value is never raised again.
         chooser.retry(fixed.kind(), fixed.place());
         if (!(ignore && fixed.kind() == StopKind.MISSING_FACT)) answered.remove(fixed.place());

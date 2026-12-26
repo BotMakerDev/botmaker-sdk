@@ -329,14 +329,15 @@ class EvaluatorTriggerTest {
     @Test
     void theEvaluatorIsAskedWhyItWasStarted() {
         String prompt = EvaluatorPrompt.of(EvaluatorTrigger.idOf(2), "20261124-101010", "sign in to Google",
-                EvaluatorTrigger.Why.STALLED);
+                EvaluatorTrigger.Why.STALLED, List.of("HOME"));
 
         assertTrue(prompt.contains("The run's goal: sign in to Google."), prompt);
         assertTrue(prompt.contains("`20261124-101010`"), "pinned to its run: " + prompt);
         assertTrue(prompt.contains(EvaluatorTrigger.Why.STALLED.displayName()), prompt);
         assertTrue(prompt.contains("progress") && prompt.contains("record_finding") && prompt.contains("propose_done"));
         assertTrue(!prompt.contains("{"), "every slot is filled: " + prompt);
-        assertTrue(EvaluatorPrompt.of(EvaluatorTrigger.idOf(3), "r", "g", EvaluatorTrigger.Why.END).contains("bad_map"));
+        assertTrue(EvaluatorPrompt.of(EvaluatorTrigger.idOf(3), "r", "g", EvaluatorTrigger.Why.END,
+                List.of("HOME")).contains("bad_map"));
         assertEquals(WorkerRole.EVALUATOR, WorkerRole.of(StopRole.EVALUATOR).orElseThrow());
     }
 }

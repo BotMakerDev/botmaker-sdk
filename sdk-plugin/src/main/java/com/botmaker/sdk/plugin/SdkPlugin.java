@@ -13,7 +13,6 @@ import com.botmaker.sdk.internal.values.SdkValues;
 import com.botmaker.sdk.internal.emulator.DeviceLook;
 import com.botmaker.sdk.internal.emulator.EmulatorSize;
 import com.botmaker.sdk.plugin.assist.SdkAssist;
-import com.botmaker.sdk.plugin.assist.SdkCompanions;
 import com.botmaker.sdk.plugin.view.SdkStatusViews;
 import com.botmaker.sdk.plugin.view.SdkViews;
 import com.botmaker.sdk.plugin.emulator.SdkPools;
