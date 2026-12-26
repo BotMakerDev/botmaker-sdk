@@ -19,6 +19,10 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **The Screens window keeps the notes you type for each screen** while you look at another one, until you save them. When
+  the notes changed meanwhile, the box says so, shows them, and *Take the map's* puts them in place of yours. A save that
+  was refused no longer loses what you typed.
+- **Resume and Ignore under *For you* say when your answer could not be written,** instead of coming back without a word.
 - **Add secret… asks before it replaces one this PC keeps.** The same name replaced the old value without a word. When
   the list of secrets cannot be read, the menu says so, and nothing is written over it.
 - **The Accounts window keeps what you type.** A note is written when the window closes, and a password set, replaced or

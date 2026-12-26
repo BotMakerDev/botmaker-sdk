@@ -64,7 +64,6 @@ import javafx.scene.control.MenuItem;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.SeparatorMenuItem;
 import javafx.scene.control.SplitMenuButton;
-import javafx.scene.control.TextArea;
 import javafx.scene.control.TextField;
 import javafx.scene.control.Tooltip;
 import javafx.scene.input.MouseButton;
@@ -87,6 +86,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Consumer;
+import java.util.function.LongSupplier;
 import java.util.function.Supplier;
 import java.util.stream.Stream;
 
@@ -131,11 +131,8 @@ final class ScreenPanel {
     /** What the panel last drew, so a poll that changed nothing redraws nothing. */
     private Object drawn;
     private boolean busy;
-    /** The notes box, kept over redraws while it shows the same screen: what is being typed is not lost to a poll. */
-    private TextArea notesEdit;
-    private String notesOf;
-    /** The notes as the map held them when the box was filled: a box still holding them takes newer ones. */
-    private String notesRead;
+    /** The notes boxes, kept over redraws and other screens: what is being typed is not lost to a poll or a pick. */
+    private final NotesEdit notesEdits = new NotesEdit();
     /** Each screen's shot as last checked ({@link MapAudit}), by constant: made off the FX thread, kept on it. */
     private final Map<String, Audit> audits = new HashMap<>();
     /** The selected screen big, in the window's Screen tab; the panel draws it as it draws itself. */
@@ -267,6 +264,9 @@ final class ScreenPanel {
     void show(ScreenGraph graph, String constant) {
         this.graph = graph;
         read = true;
+        Map<String, String> notes = new HashMap<>();
+        graph.screens().forEach((c, screen) -> notes.put(c, Objects.requireNonNullElse(screen.notes(), "")));
+        notesEdits.screens(notes);
         String now = constant != null && graph.screens().containsKey(constant) ? constant : null;
         // A part another screen shows too, a group's, stays picked there; any other input gone is picked no more.
         if (now == null || picked != null && (graph.input(now, picked).isEmpty()
@@ -275,7 +275,7 @@ final class ScreenPanel {
         }
         if (now != null && selected != null && !now.equals(selected)) before = selected;
         this.selected = now;
-        written = now == null ? null : written(graph, now);
+        written = now == null ? null : written(graph, now, canvas.shotTime(now));
         stated++;
         draw();
         cutOpened();
@@ -309,7 +309,9 @@ final class ScreenPanel {
         ScreenGraph of = graph;
         String constant = selected;
         checkedAt = stated;
-        return () -> constant == null ? null : written(of, constant);
+        if (constant == null) return () -> null;
+        LongSupplier shot = canvas.shotCheck(constant);
+        return () -> written(of, constant, shot.getAsLong());
     }
 
     /**
@@ -325,9 +327,9 @@ final class ScreenPanel {
         draw();
     }
 
-    /** {@code constant}'s files' times, on any thread: a handful of stats. */
-    private Written written(ScreenGraph of, String constant) {
-        return new Written(constant, canvas.shotTime(constant), of.shownPictures(constant).stream()
+    /** {@code constant}'s files' times, its shot written at {@code shot}, on any thread: a handful of stats. */
+    private Written written(ScreenGraph of, String constant, long shot) {
+        return new Written(constant, shot, of.shownPictures(constant).stream()
                 .map(canvas::pictureTime).toList());
     }
 
@@ -678,14 +680,13 @@ final class ScreenPanel {
             all.getChildren().add(PanelParts.of(Part.OWES, null, text("• " + String.join("\n• ", screen.owes()))));
         }
         // The notes live on the screen's constant: edited here, written as the assistant's write_notes writes them.
-        TextArea edit = notesBox(shown, notes);
+        NotesEdit.Box edit = notesEdits.of(shown, notes);
         Button save = action("Save notes", "Keep these notes on " + graph.shown(shown) + ", in the bot's Screens",
                 () -> {
-                    notesRead = edit.getText();
-                    say(ScreenEdits.setNotes(services, shown, edit.getText()));
+                    say(ScreenEdits.setNotes(services, shown, edit.area().getText()));
                     changed.run();
                 });
-        all.getChildren().add(PanelParts.of(Part.NOTES, null, edit, save));
+        all.getChildren().add(PanelParts.of(Part.NOTES, null, edit.area(), edit.changed(), save));
         all.getChildren().add(PanelParts.of(Part.ANSWERS, null, answers(shown).toArray(Node[]::new)));
         return List.of(all);
     }
@@ -754,25 +755,6 @@ final class ScreenPanel {
             all.add(line(new Label("☾"), what, forget));
         }
         return all;
-    }
-
-    /**
-     * The notes box for {@code constant}: the one shown already while it is the same screen's, so a poll that draws
-     * the panel again keeps what is being typed; it takes {@code notes} only while it still holds what was read.
-     */
-    private TextArea notesBox(String constant, String notes) {
-        if (notesEdit == null || !constant.equals(notesOf)) {
-            notesEdit = new TextArea(notes);
-            notesEdit.setWrapText(true);
-            notesEdit.setPrefRowCount(6);
-            notesEdit.setPromptText("What this screen spends and earns, its timers, badges and quirks");
-            notesEdit.getStyleClass().add("screen-panel-notes");
-            notesOf = constant;
-        } else if (notesEdit.getText().equals(notesRead)) {
-            notesEdit.setText(notes);
-        }
-        notesRead = notes;
-        return notesEdit;
     }
 
     private Node row(String constant, Row row) {

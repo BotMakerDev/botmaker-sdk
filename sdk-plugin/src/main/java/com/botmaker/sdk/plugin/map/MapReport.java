@@ -501,10 +501,6 @@ public final class MapReport {
     }
 
     /**
-     * How a way in reads: by its input's field, and the copy, the look and the method it needs: {@code by shop (badge,
-     * while F::on)}; {@code on its own} for one with no input.
-     */
-    /**
      * A way into {@code constant}, after {@code from} that it leaves: a group's part leaves every screen showing the
      * group, which the group's own line lists, so it is named by its group rather than by one of them.
      */

@@ -97,6 +97,7 @@ import java.util.function.BiConsumer;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.function.LongSupplier;
 import java.util.function.Predicate;
 import java.util.function.ToIntFunction;
 
@@ -773,7 +774,14 @@ final class ScreenCanvas {
 
     /** When {@code constant}'s shot was written, 0 for none: a retake changes it, and so does another look picked. */
     long shotTime(String constant) {
-        return resources == null ? 0 : modified(shotFile(constant));
+        return shotCheck(constant).getAsLong();
+    }
+
+    /** {@link #shotTime}, asked of the card and the look shown now and answered on any thread. */
+    LongSupplier shotCheck(String constant) {
+        Card card = card(constant).orElse(null);
+        String look = looks.get(constant);
+        return () -> resources == null || card == null ? 0 : modified(shotFile(card, look));
     }
 
     /** Shows {@code constant} in its look {@code look} on its card and the panel's shot; blank for its plain look. */
@@ -787,12 +795,18 @@ final class ScreenCanvas {
      * it names none.
      */
     private Path shotFile(String constant) {
-        String look = looks.get(constant);
-        return cards.stream().filter(c -> c.constant().equals(constant)).findFirst()
-                .flatMap(card -> Optional.ofNullable(card.shots().get(look == null ? "" : look))
-                        .flatMap(shot -> ScreenShots.inResources(resources, shot)).filter(Files::isRegularFile)
-                        .or(() -> ScreenShots.inResources(resources, card.shot(null))))
-                .orElse(null);
+        return card(constant).map(card -> shotFile(card, looks.get(constant))).orElse(null);
+    }
+
+    /** {@code card}'s shot in its look {@code look} (null: its plain one), on any thread. */
+    private Path shotFile(Card card, String look) {
+        return Optional.ofNullable(card.shots().get(look == null ? "" : look))
+                .flatMap(shot -> ScreenShots.inResources(resources, shot)).filter(Files::isRegularFile)
+                .or(() -> ScreenShots.inResources(resources, card.shot(null))).orElse(null);
+    }
+
+    private Optional<Card> card(String constant) {
+        return cards.stream().filter(c -> c.constant().equals(constant)).findFirst();
     }
 
     /**
@@ -1379,7 +1393,7 @@ final class ScreenCanvas {
 
     /** Selects {@code constant}'s card and brings it into view; false when the map has no such screen. */
     boolean select(String constant) {
-        Optional<Card> card = cards.stream().filter(c -> c.constant().equals(constant)).findFirst();
+        Optional<Card> card = card(constant);
         card.ifPresent(found -> {
             graph.selectedProperty().set(found);
             graph.centreOn(constant);
@@ -1401,9 +1415,11 @@ final class ScreenCanvas {
      */
     BooleanSupplier filesCheck() {
         if (resources == null) return () -> false;
-        List<String> constants = cards.stream().map(Card::constant).toList();
+        List<Card> asked = cards;
+        Map<String, String> picked = Map.copyOf(looks);
         Map<String, Long> times = Map.copyOf(drawnTimes);
-        return () -> constants.stream().anyMatch(c -> shotTime(c) != times.getOrDefault(SHOT_KEY + c, 0L))
+        return () -> asked.stream().anyMatch(c -> modified(shotFile(c, picked.get(c.constant())))
+                != times.getOrDefault(SHOT_KEY + c.constant(), 0L))
                 || times.entrySet().stream().filter(e -> e.getKey().startsWith(PICTURE_KEY)).anyMatch(e ->
                 modified(pictureFile(e.getKey().substring(PICTURE_KEY.length())))
                         != e.getValue());

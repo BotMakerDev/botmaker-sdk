@@ -750,7 +750,8 @@ Coordinator, a restart with edits queued, done without a witness, a destructive 
   - **Crew** (`ExploreCrewTab`): an agent picked, its sessions read off its workers' logs (`CrewSessions`, the stops
     `JournalView.leased(role)` names), only while the tab shows, the newest followed and the others in a picker, each
     keeping its newest 2,000 lines. The Explorer and the Coordinator are the run's own code and have no log.
-  - **For you (n)** (`ExploreYoursTab`): the stops waiting on the user, with Resume and Ignore.
+  - **For you (n)** (`ExploreYoursTab`): the stops waiting on the user, with Resume and Ignore. An
+    answer that could not be written is said in its row.
   - **Summary**: how the run ended or that it goes on, the findings left open with their evidence, the goal's
     witness and the Mechanic's branches (`ExploreLines.summaryLines`).
 - **Reads on the FX thread** go through `ScreenMapRead.orEmpty` (`plugin/pictures`): one read per FX event, shared
@@ -787,6 +788,7 @@ Coordinator, a restart with edits queued, done without a witness, a destructive 
   picture on the shot, made on a virtual thread and kept by file times and places; `read_map` lists the same audit:
   a shot without its marker, a picture off its place or not on the shot. **`ScreenDesk`** runs Try and Go here by the
   assistant's own code, so the window and the assistant cannot record an input two ways.
+  Notes typed and not saved are kept for each screen (`NotesEdit`), and the box says when the map's changed under them.
 - **Gestures** are `GraphCanvas`'s (the toolkit): the wheel zooms about the pointer, a right drag pans, a left
   drag moves a card or the selected ones (Ctrl/Shift+click, a box drag). A move is written as each moved card's
   `at(new Point(x, y))` in `Screens.java` (`ScreenEdits.move`), so the map looks the same on the next open and on

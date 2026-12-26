@@ -33,8 +33,9 @@ import java.util.Optional;
  *   <li><b>Screens:</b> the bot's screen map, lit where a run is; opens 🗺 Screens ({@link ScreenMap}).</li>
  * </ul>
  *
- * <p>Each tab is built on the FX thread each time the panel opens. It writes nothing but the picture file and
- * what the host's insert writes.
+ * <p>Each tab is built on the FX thread each time the panel opens. Picture and Point write nothing but the picture's
+ * file and constant, and what the host's insert writes. Screens writes the bot's {@code Screens.java}: where a card is
+ * dragged to, and, once for each project, the shots its Java does not name yet.
  */
 public final class SdkTools {
 

@@ -35,6 +35,14 @@ class JournalTest {
         assertEquals(Optional.empty(), journal.takeCommand(), "each taken once");
     }
 
+    @Test
+    void aCommandSaysWhetherItWasWritten(@TempDir Path folder) throws IOException {
+        assertTrue(new Journal(folder.resolve("run")).command("stop"));
+        Journal nowhere = new Journal(Files.writeString(folder.resolve("file"), ""));
+        assertFalse(nowhere.command("stop"), "its folder is a file");
+        assertFalse(nowhere.commandWaiting());
+    }
+
     /** A park names one stop; a stop's line carries who takes it, for the watcher, and reads back without it. */
     @Test
     void aParkIsACommandAndAStopSaysItsRole(@TempDir Path folder) throws IOException {

@@ -371,16 +371,19 @@ public final class Journal {
 
     /**
      * Appends {@code command} for the run to take: the plugin side's half. Two written before the run takes either are
-     * both taken, in the order written (2026-11-20; a single file let the second replace the first).
+     * both taken, in the order written (2026-11-20; a single file let the second replace the first). Answers whether it
+     * was written.
      */
-    public synchronized void command(String command) {
+    public synchronized boolean command(String command) {
         try {
             Files.createDirectories(folder);
             String line = JSON.writeValueAsString(new Written(UUID.randomUUID().toString(), command)) + "\n";
             Files.writeString(folder.resolve(COMMANDS), line, StandardCharsets.UTF_8, StandardOpenOption.CREATE,
                     StandardOpenOption.APPEND);
+            return true;
         } catch (IOException | RuntimeException unwritten) {
-            // the plugin side's tool says it could not reach the run when the run never answers
+            // the caller says so, or waits for the run's answer, which does not come
+            return false;
         }
     }
 
