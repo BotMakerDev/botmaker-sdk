@@ -48,13 +48,13 @@ final class RunMapForm {
     private static ScreenForm<Input, Way> screen(ScreenGraph graph, String constant, MapScreen s) {
         Map<PartKey, PartForm<Input>> parts = new LinkedHashMap<>();
         s.parts().forEach((field, part) -> parts.put(PartKey.own(field),
-                part(part instanceof Input ? s.effective(field).orElseThrow() : part)));
+                part(graph, part instanceof Input ? s.effective(field).orElseThrow() : part)));
         for (String g : s.groupConstants()) {
             MapGroup group = graph.groups().get(g);
             if (group == null) continue;
             group.parts().keySet().forEach(field -> {
                 PartKey key = PartKey.of(g, field);
-                s.part(key).ifPresent(part -> parts.put(key, part(part)));
+                s.part(key).ifPresent(part -> parts.put(key, part(graph, part)));
             });
         }
         List<WayForm<Way>> ways = s.ways().stream().map(way -> way(graph, way)).toList();
@@ -71,7 +71,7 @@ final class RunMapForm {
 
     private static GroupForm<Input> group(ScreenGraph graph, String constant, MapGroup g) {
         Map<String, PartForm<Input>> parts = new LinkedHashMap<>();
-        g.parts().forEach((field, part) -> parts.put(field, part(part)));
+        g.parts().forEach((field, part) -> parts.put(field, part(graph, part)));
         Optional<String> back = graph.groupKey(g.setup().back()).filter(k -> k.constant().equals(constant))
                 .map(PartKey.OfGroup::field);
         return new GroupForm<>(constant, parts, back);
@@ -102,9 +102,9 @@ final class RunMapForm {
                 : InputAt.of(on, key.field());
     }
 
-    private static PartForm<Input> part(ScreenPart part) {
+    private static PartForm<Input> part(ScreenGraph graph, ScreenPart part) {
         if (!(part instanceof Input input)) return new PartForm<>(null, Kind.OTHER, PartTraits.NONE, List.of(), false);
-        return new PartForm<>(input, kind(input), traits(input), List.of(),
+        return new PartForm<>(input, kind(input), traits(graph, input), List.of(),
                 input instanceof Hotkey key && key.key() == Key.ESCAPE);
     }
 
@@ -121,10 +121,12 @@ final class RunMapForm {
         };
     }
 
-    private static PartTraits traits(Input input) {
-        return new PartTraits(Optional.ofNullable(input.never()), input.locked() != null, input.isTried(),
+    private static PartTraits traits(ScreenGraph graph, Input input) {
+        Verdict verdict = graph.verdict(input);
+        Optional<String> never = verdict instanceof Verdict.Never(String why) ? Optional.of(why) : Optional.empty();
+        return new PartTraits(never, input.locked() != null, input.isTried(),
                 input.isLeaving(), Optional.ofNullable(input.failed()), input.spends() != null,
-                !(input.verdict() instanceof Verdict.None), input.isInfo(), input.isOccasional(),
+                !(verdict instanceof Verdict.None), input.isInfo(), input.isOccasional(),
                 MapScreen.pictureId(input));
     }
 }

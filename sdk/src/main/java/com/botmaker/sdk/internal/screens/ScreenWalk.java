@@ -23,6 +23,7 @@ import com.botmaker.sdk.api.screens.ButtonState;
 import com.botmaker.sdk.api.screens.State;
 import com.botmaker.sdk.api.screens.Strip;
 import com.botmaker.sdk.api.screens.Tree;
+import com.botmaker.sdk.api.screens.Verdict;
 import com.botmaker.sdk.api.signin.Typed;
 import com.botmaker.sdk.api.text.Words;
 import com.botmaker.sdk.api.vision.ImageTemplate;
@@ -584,7 +585,8 @@ public final class ScreenWalk {
             Predicate<ScreenGraph.Edge> keyed = tried.and(this::pressable);
             // Round an input marked never first, as the planner does: it is walked only when no way goes round it
             // (2026-12-09, never holds back only a run exploring alone).
-            Predicate<ScreenGraph.Edge> round = edge -> edge.via() == null || edge.via().never() == null;
+            Predicate<ScreenGraph.Edge> round = edge -> edge.via() == null
+                    || !(graph.verdict(edge.via()) instanceof Verdict.Never);
             Optional<List<ScreenGraph.Edge>> path = graph.pathTo(trail.at, target,
                             known.and(round).and(edge -> open(edge, from, seen, false)))
                     .or(() -> graph.pathTo(from, target, known.and(edge -> open(edge, from, seen, false))))
@@ -975,8 +977,8 @@ public final class ScreenWalk {
         }
         Input acted = typed == null ? input : Input.buttonOf(input).types(typed);
         if (input.locked() != null) return new Press(Pressed.Result.NOT_NOW, constant, 0, name + " is locked.");
-        if (input.never() != null && !chosen) {
-            return new Press(Pressed.Result.NOT_NOW, constant, 0, name + " is never pressed: " + input.never());
+        if (graph.verdict(input) instanceof Verdict.Never(String why) && !chosen) {
+            return new Press(Pressed.Result.NOT_NOW, constant, 0, name + " is never pressed: " + why);
         }
         if (!Conditions.holds(input.when())) {
             return new Press(Pressed.Result.NOT_NOW, constant, 0, name + " is not there now: its method says no.");

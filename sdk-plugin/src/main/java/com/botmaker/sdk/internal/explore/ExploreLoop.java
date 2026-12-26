@@ -1013,7 +1013,7 @@ public final class ExploreLoop {
      */
     private boolean guarded(Edge edge) {
         if (edge.via() == null) return false;
-        Verdict verdict = edge.via().verdict();
+        Verdict verdict = map.verdict(edge.via());
         if (verdict instanceof Verdict.Never || verdict instanceof Verdict.None) return true;
         Guards.Kind kind = guarded.get(field(edge.from(), edge.label()));
         return kind != null && !(kind == Guards.Kind.TEXT && verdict instanceof Verdict.Spends);
@@ -1506,7 +1506,8 @@ public final class ExploreLoop {
         Guards.Around around = play.around(asked);
         boolean usual = asked.edge() == null ? asked.closing() : asked.edge().via() == null;
         return keeping(press, around, usual && asked.input().equals(map.close())
-                ? guards.closes(asked.input(), around) : guards.check(asked.input(), around));
+                ? guards.closes(asked.input(), around)
+                : guards.check(asked.input(), map.verdict(asked.input()), around));
     }
 
     /** Whether the closing press {@code asked} waits on the user: its own way's, else any way back by the same button. */
@@ -1693,7 +1694,8 @@ public final class ExploreLoop {
         Input input = edge.via() == null ? map.close() : edge.via();
         Guards.Around around = play.around(input, edge.pick());
         Guards.Refusal refusal = keeping(field(screen, edge.label()), around, input == null ? guards.front(around)
-                : edge.via() == null ? guards.closes(input, around) : guards.check(input, around));
+                : edge.via() == null ? guards.closes(input, around)
+                : guards.check(input, map.verdict(input), around));
         Optional<Boolean> refused = refused(screen, key, edge.label(), refusal, look);
         if (refused.isPresent()) return refused.get();
         if (denied(screen, key, edge.label())) return true;
@@ -2078,7 +2080,7 @@ public final class ExploreLoop {
         // A tap only focuses a text field: pressed as a button, it would be judged as doing nothing (2026-11-25). Asked
         // before the field guards, so a password field is the Cartographer's to make a secret, not the user's stop.
         if (!front.refused() && input instanceof Button button && !button.isField()
-                && !(button.verdict() instanceof Verdict.Never) && !plainFields.contains(key)
+                && !(map.verdict(button) instanceof Verdict.Never) && !plainFields.contains(key)
                 && !around.at().isEmpty() && Guards.textField(around.at().getFirst())) {
             // Set aside while the stop is open or parked; its resume tries the place again.
             chooser.tryOnce(key);
@@ -2089,7 +2091,7 @@ public final class ExploreLoop {
                     + "as a button for the rest of this run", false) != Paused.END;
         }
         Guards.Refusal refusal = keeping(field(screen, field), around,
-                input == null ? front : guards.check(input, around));
+                input == null ? front : guards.check(input, map.verdict(input), around));
         Optional<Boolean> refused = refused(screen, key, field, refusal, look);
         if (refused.isPresent()) return refused.get();
         if (denied(screen, key, field)) return true;

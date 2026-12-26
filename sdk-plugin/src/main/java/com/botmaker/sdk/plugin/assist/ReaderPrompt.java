@@ -5,6 +5,7 @@ package com.botmaker.sdk.plugin.assist;
 
 import com.botmaker.sdk.internal.explore.Stop;
 import com.botmaker.sdk.internal.explore.StopKind;
+import com.botmaker.sdk.internal.screens.ScreenGraph;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -33,9 +34,12 @@ final class ReaderPrompt {
     /** The user's word (2026-12-26), said on a test account alone; elsewhere an item is left to the user, as before. */
     private static final String ITEMS = """
             \nThe account in play is a test account, so in a game, unless the goal forbids it, a button that shows an
-            item and no price is `free`, ranked `safe`, unsure or not what it does. A button that shows a price, or
-            whose words say it buys, spends or pays, is still `never`, ranked `destructive`.
-            """;
+            item and no price is `never:%s`, word for word, ranked `safe`,
+            unsure or not what it does: this run presses it, and a run on any other account does not. Never write
+            `free` for it.
+            A button that shows a price, or whose words say it buys, spends or pays, is `never` with its own reason,
+            ranked `destructive`.
+            """.formatted(ScreenGraph.TEST_ACCOUNT_ONLY);
 
     private static final String TEXT = read(RESOURCE);
     private static final String GAME_TEXT = read(GAME_RESOURCE);

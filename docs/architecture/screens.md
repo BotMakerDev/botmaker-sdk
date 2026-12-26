@@ -732,6 +732,10 @@ only channel.
   `never`. **An item's button with no price is pressed on a test account only** (the user's word, 2026-12-26): the run
   is told so by its argument `testAccount` (`ExploreBudget`, off unless given), the journal keeps it (`Began`,
   `Restarted`, `JournalView.testAccount`), and the game, verdicts and stuck prompts then say it (`ReaderPrompt.ITEMS`).
+  The bot's map never holds such a button as `free`, which the next run, on the user's own account, would press: it is
+  `never` with one fixed reason (`ScreenGraph.TEST_ACCOUNT_ONLY`), and only the run told its account is a test one reads
+  that as free (`ScreenGraph.onTestAccount`, `verdict`). What a run may press is asked of `ScreenGraph.verdict`, not of
+  the input.
   Nothing else marks an account as a test one, and the 🔭 Explore window does not offer it: `run_bot` with `args` gives
   it. Three seconds after a stop the run keeps a second frame (`Stop.laterPath`, `Pauses`); a cut that frame does not
   show once, where it was cut, is refused (`PictureTools.gone`). `look` shows a frame shrunk and says by how much, since
