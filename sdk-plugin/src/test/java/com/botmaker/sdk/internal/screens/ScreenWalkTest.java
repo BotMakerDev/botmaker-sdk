@@ -2149,6 +2149,42 @@ class ScreenWalkTest {
                 "near the screen it is in");
     }
 
+    /** A map as Sword x Staff's and Firestone's: overlays over a page, over each other, and over one opened page. */
+    private static ScreenGraph overlays() {
+        Map<String, MapScreen> screens = new LinkedHashMap<>();
+        screens.put("HOME", screen(named("Home", "home", null, null), click("mailbox")));
+        screens.put("MAILBOX", screen(named("Mailbox", "mailbox_title", "HOME", "mailbox"), click("claim")));
+        screens.put("MAIL_CLAIM", screen(marks("reward"), Setup.named("Mail claim")
+                .from(ref("MAILBOX", "claim")).popup()));
+        screens.put("DIALOGUE_CHOICE", screen(marks("choice"), Setup.named("Dialogue choice")
+                .from(ref("TUTORIAL_DIALOGUE", "line")).popup()));
+        screens.put("TUTORIAL_DIALOGUE", screen(marks("line_bar"), Setup.named("Tutorial dialogue").popup(),
+                click("line")));
+        screens.put("OFFER", screen(marks("offer"), Setup.named("Offer").popup()));
+        return ScreenGraph.of(screens);
+    }
+
+    private static Shown shown(String near, String... pictures) {
+        return new ScreenWalk(overlays(), new Shows(pictures), STEP_MS, null)
+                .shown(new BufferedImage(1, 1, BufferedImage.TYPE_INT_RGB), near);
+    }
+
+    @Test
+    void aLookSaysTheScreenAndTheOverlaysOverIt() {
+        assertEquals(new Shown("HOME", List.of()), shown(null, "home"));
+        assertEquals(new Shown("HOME", List.of("OFFER")), shown("HOME", "home", "offer"));
+        assertEquals(new Shown("HOME", List.of("TUTORIAL_DIALOGUE", "DIALOGUE_CHOICE")),
+                shown("HOME", "home", "line_bar", "choice"), "the choice is opened from the line it answers");
+        assertEquals(new Shown("MAILBOX", List.of("MAIL_CLAIM")), shown("HOME", "home", "mailbox_title", "reward"),
+                "Home still in view under the mailbox");
+        assertEquals(Shown.NONE, shown("HOME"));
+    }
+
+    @Test
+    void anOverlayOverAScreenNotRecognisedHasNoScreen() {
+        assertEquals(new Shown(null, List.of("OFFER")), shown("HOME", "offer"));
+    }
+
     /**
      * Screens whose parents lead back to each other (two tabs of a bar, each opened by its own) end the climb that
      * asks whether one stands above another: the setup walk spun on it for minutes (2026-12-08).

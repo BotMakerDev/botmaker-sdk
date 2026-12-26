@@ -287,6 +287,14 @@ public final class ScreenWalk {
     }
 
     /**
+     * What {@code frame} shows: the screen {@link #whereOn} answers, {@code near} the one last seen or null, and every
+     * overlay of the map over it.
+     */
+    public Shown shown(BufferedImage frame, String near) {
+        return new Shown(whereOn(frame, near).orElse(null), over(frame));
+    }
+
+    /**
      * The same, on {@code frame}: a look taken already. A screen opened over another (a panel, a dialog) leaves the
      * one under it in view, so of the screens whose markers show, one another shown screen was opened from is not
      * the answer: Info luck over Tavern is Info luck (2026-10-15). That is every screen a way into it is on, and the
@@ -1039,7 +1047,7 @@ public final class ScreenWalk {
                 Pick q = copy.get();
                 ButtonState look = null;
                 if (Input.buttonOf(input) instanceof Button button && p.mode() != Pick.Mode.EACH) {
-                    Optional<Shown> shown;
+                    Optional<InView> shown;
                     if (tree != null) {
                         // A node out of view is walked to along its tree's offsets.
                         TreeWalk.Walked walk = TreeWalk.reach(reach, button, tree, screen.nodeButtons(tree),
@@ -1047,12 +1055,12 @@ public final class ScreenWalk {
                         boolean moved = gate != PressGate.OPEN && walk.moves() > 0;
                         // Moved to the node, the game no longer shows the frame it was looked for on.
                         Optional<BufferedImage> after = moved ? reach.look() : frame;
-                        shown = walk.found().flatMap(at -> after.map(on -> new Shown(at, on, moved)));
+                        shown = walk.found().flatMap(at -> after.map(on -> new InView(at, on, moved)));
                         walked = walk.why();
                     } else {
                         shown = shown(button, strip, null, q, frame.get());
                     }
-                    Optional<Reach.Seen> seen = shown.map(Shown::seen);
+                    Optional<Reach.Seen> seen = shown.map(InView::seen);
                     if (seen.isEmpty()) break;
                     if (p.mode() == Pick.Mode.UNTIL && p.look() != null && seen.get().picture() != null
                             && seen.get().picture().id().equals(p.look().id())) {
@@ -1529,7 +1537,7 @@ public final class ScreenWalk {
             reach.press(reach.pointOn(at.get()), button.gesture(), button.holdTime());
             return true;
         }
-        Optional<Shown> shown = shown(button, strip, area, pick, frame);
+        Optional<InView> shown = shown(button, strip, area, pick, frame);
         if (shown.isEmpty() || shown.get().seen().state().blocks()) return false;
         Rect place = shown.get().seen().place();
         return gate.opens(PressGate.Asked.step(edge, pick, place, shown.get().frame()))
@@ -1537,21 +1545,21 @@ public final class ScreenWalk {
     }
 
     /** A button in view: how it looks, on which frame, and whether a scroll brought it there. */
-    private record Shown(Reach.Seen seen, BufferedImage frame, boolean scrolled) {}
+    private record InView(Reach.Seen seen, BufferedImage frame, boolean scrolled) {}
 
     /**
      * {@code button} on {@code frame}, or once {@code strip} or {@code area} (null: none) is scrolled to it. A gated
      * walk finds it again on a frame taken after the scroll, the one it is judged and pressed on; empty when it is not
      * there any more.
      */
-    private Optional<Shown> shown(Button button, Strip strip, Scrolling area, Pick pick, BufferedImage frame) {
+    private Optional<InView> shown(Button button, Strip strip, Scrolling area, Pick pick, BufferedImage frame) {
         boolean scrolls = gate != PressGate.OPEN && (strip != null || area != null)
                 && reach.seen(button, strip, pick, frame).isEmpty();
         BufferedImage on = reach.inArea(button, area, strip, pick, frame);
         Optional<Reach.Seen> seen = reach.inView(button, strip, pick, on);
-        if (!scrolls || seen.isEmpty()) return seen.map(at -> new Shown(at, on, false));
+        if (!scrolls || seen.isEmpty()) return seen.map(at -> new InView(at, on, false));
         return reach.look().flatMap(after -> reach.seen(button, strip, pick, after)
-                .map(at -> new Shown(at, after, true)));
+                .map(at -> new InView(at, after, true)));
     }
 
     /**
@@ -1762,8 +1770,29 @@ public final class ScreenWalk {
 
     /** The popup whose marker {@code frame} shows, if any: what {@link #whereOn} leaves out. */
     public Optional<String> popupOn(BufferedImage frame) {
+        List<String> over = over(frame);
+        return over.isEmpty() ? Optional.empty() : Optional.of(over.getLast());
+    }
+
+    /**
+     * The overlays {@code frame} shows, the lowest first. One opened from another that shows too lies over it: a reply
+     * bar over the dialogue it answers (2026-12-07). Where nothing orders two, the map's first is the upper one.
+     */
+    private List<String> over(BufferedImage frame) {
         List<String> popups = popups();
-        return popups.isEmpty() ? Optional.empty() : first(popups, frame);
+        if (popups.isEmpty()) return List.of();
+        List<String> left = new ArrayList<>(shown(popups, frame));
+        if (left.size() < 2) return left;
+        Set<List<String>> ways = graph.edges().stream().filter(e -> !e.back())
+                .map(e -> List.of(e.from(), e.to())).collect(Collectors.toSet());
+        List<String> over = new ArrayList<>();
+        while (!left.isEmpty()) {
+            String top = left.stream().filter(under -> left.stream().noneMatch(upper -> !upper.equals(under)
+                    && ways.contains(List.of(under, upper)))).findFirst().orElse(left.getFirst());
+            left.remove(top);
+            over.addFirst(top);
+        }
+        return over;
     }
 
     /** Whether the map has a popup it can tell: one with markers. Without one, closing popups looks at nothing. */
@@ -1799,9 +1828,8 @@ public final class ScreenWalk {
      * @throws Stayed when a popup has no way out on the screen, or is still shown a step after it
      */
     public Optional<BufferedImage> closePopups(Optional<BufferedImage> frame) {
-        List<String> popups = popups();
-        for (int i = 0; i < MOST_POPUPS && frame.isPresent() && !popups.isEmpty(); i++) {
-            Optional<String> popup = first(popups, frame.get());
+        for (int i = 0; i < MOST_POPUPS && frame.isPresent(); i++) {
+            Optional<String> popup = popupOn(frame.get());
             if (popup.isEmpty()) return frame;
             frame = close(popup.get(), frame.get());
         }
@@ -1982,18 +2010,6 @@ public final class ScreenWalk {
     private List<String> popups() {
         return graph.screens().entrySet().stream()
                 .filter(e -> e.getValue().isPopup() && e.getValue().hasMarker()).map(e -> e.getKey()).toList();
-    }
-
-    /** The first of {@code constants} whose markers are on {@code frame}, all looked for on that one frame. */
-    private Optional<String> first(List<String> constants, BufferedImage frame) {
-        List<String> shown = shown(constants, frame);
-        if (shown.size() < 2) return shown.stream().findFirst();
-        // One opened over another that shows too is on top: a reply bar over the dialogue it answers (2026-12-07).
-        Set<List<String>> ways = graph.edges().stream().filter(e -> !e.back())
-                .map(e -> List.of(e.from(), e.to())).collect(Collectors.toSet());
-        return shown.stream().filter(under -> shown.stream().noneMatch(over -> !over.equals(under)
-                        && ways.contains(List.of(under, over))))
-                .findFirst().or(() -> shown.stream().findFirst());
     }
 
     /** Those of {@code constants} whose markers are on {@code frame}, in their order, all looked for on that frame. */
