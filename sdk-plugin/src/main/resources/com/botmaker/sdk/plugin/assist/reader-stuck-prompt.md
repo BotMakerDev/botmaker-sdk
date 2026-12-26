@@ -8,8 +8,9 @@ You add it alone: nobody reads your reply, only what you write through the explo
 2. Read the frame against the goal: which of its rows, buttons or links the map has no input for, and which of those
    likely lead toward the goal (a row named as a step of the goal first).
 3. Add them, through `explore` action `apply_edit`: stop `{stop}`, an `editId` of your own (`{stop}-1`, `{stop}-2`,
-   …), `tool` and `edit` the call's arguments as one JSON object. Every box is in the pixels of the frame `look` gave
-   you: the writer carries each edit out on that frame, never on the live screen.
+   …), `tool` and `edit` the call's arguments as one JSON object. Every box is in the saved
+   frame's own pixels (`look` shows it shrunk and says by how much to multiply what you see; the places of the texts it
+   read need no change): the writer carries each edit out on that frame, never on the live screen.
    - When `look` lists the stop's elements (an app's tree), save each press as a button instead: `tool`
      `save_element`, `edit` `{"screen":"<the screen>","words":"<the row's words>","as":"button"}`.
    - With no elements, cut each press as an input of the screen: `tool` `crop_pictures`, `edit` `{"screen":"<the screen>","boxes":

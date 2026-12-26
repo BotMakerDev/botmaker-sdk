@@ -4,6 +4,7 @@
 package com.botmaker.sdk.plugin.assist;
 
 import com.botmaker.plugin.api.assist.AgentReply;
+import com.botmaker.sdk.api.screens.Setup;
 import com.botmaker.sdk.internal.explore.ExploreEvent;
 import com.botmaker.sdk.internal.explore.Journal;
 import com.botmaker.sdk.internal.explore.JournalView;
@@ -11,6 +12,8 @@ import com.botmaker.sdk.internal.explore.PressTag;
 import com.botmaker.sdk.internal.explore.Stop;
 import com.botmaker.sdk.internal.explore.StopKind;
 import com.botmaker.sdk.internal.explore.StopRole;
+import com.botmaker.sdk.internal.screens.MapFixtures;
+import com.botmaker.sdk.internal.screens.ScreenGraph;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -24,6 +27,7 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** The Reader's half of the explore tool (plan 2026-11-24-explore-agents, phase 5): look, rank_presses, its prompt. */
@@ -123,6 +127,20 @@ class ReaderToolsTest {
         assertTrue(ExploreTools.handle(new ExploreTools.Look("nope-9"), journal).isRefused());
     }
 
+    /** The writer cuts in the saved frame's pixels: a frame shown shrunk says by how much. */
+    @Test
+    void aFrameShownShrunkSaysHowToTurnItsPixelsBack() throws Exception {
+        Path frame = folder.resolve("tall.png");
+        ImageIO.write(new BufferedImage(1080, 1920, BufferedImage.TYPE_INT_RGB), "png", frame.toFile());
+        Journal journal = journal("");
+        journal.append(new ExploreEvent.Stopped(stop("unknown_screen-1", "SETTINGS", frame.toString()), false, 2));
+
+        String said = text(ExploreTools.handle(new ExploreTools.Look("unknown_screen-1"), journal));
+
+        assertTrue(said.contains("The frame is 1080×1920, shown shrunk to 432×768: multiply what you see by 2.5000"),
+                said);
+    }
+
     @Test
     void theRunSaysItsGoalInTheJournal() {
         assertEquals("sign in to Google", JournalView.of(journal("sign in to Google")).goal());
@@ -184,5 +202,49 @@ class ReaderToolsTest {
         aimed.append(new ExploreEvent.Began(false, "sign in to Google", 1));
         Coordinator.Crew crew = CoordinatorHost.crewFor(JournalView.of(aimed), signedIn, null);
         assertTrue(crew.present().containsAll(Set.of(StopRole.SETTLER, StopRole.CARTOGRAPHER)), crew.toString());
+    }
+
+    /** A press that arrived elsewhere stops on the screen it left: the Reader ranks the one it drew off the frame. */
+    @Test
+    void aRankNamesAnotherScreenOfTheMapThanTheStops() {
+        Journal journal = journal("");
+        journal.append(new ExploreEvent.Stopped(stop("wrong_arrival-1", "HOME", ""), false, 2));
+        ScreenGraph map = ScreenGraph.of(Map.of("HOME", MapFixtures.screen(Setup.named("Home"),
+                MapFixtures.click("play").free()), "SHOP", MapFixtures.screen(Setup.named("Shop"),
+                MapFixtures.click("deals").free())));
+
+        AgentReply elsewhere = ExploreTools.rank(journal, "wrong_arrival-1", "Shop",
+                List.of(new ExploreTools.Rank("deals", 9, "safe")), map);
+        AgentReply own = ExploreTools.rank(journal, "wrong_arrival-1", null,
+                List.of(new ExploreTools.Rank("play", 9, "safe")), map);
+
+        assertFalse(elsewhere.isRefused(), elsewhere.parts().getFirst().text());
+        assertFalse(own.isRefused(), own.parts().getFirst().text());
+        assertEquals(List.of("SHOP", "HOME"), journal.events().stream().filter(ExploreEvent.Ranked.class::isInstance)
+                .map(e -> ((ExploreEvent.Ranked) e).screen()).toList());
+    }
+
+    /** A name the map's screen does not hold would rank nothing: refused, with the names it has. */
+    @Test
+    void aRankOfAnUnknownNameIsRefusedWithTheRealOnes() {
+        Journal journal = journal("");
+        journal.append(new ExploreEvent.Stopped(stop("unknown_screen-1", null, ""), false, 2));
+        ScreenGraph map = ScreenGraph.of(Map.of("SETTINGS", MapFixtures.screen(Setup.named("Settings"),
+                MapFixtures.click("about_row").free(), MapFixtures.click("sound").free())));
+
+        AgentReply refused = ExploreTools.rank(journal, "unknown_screen-1", "Settings",
+                List.of(new ExploreTools.Rank("about_row", 9, "safe"), new ExploreTools.Rank("music", 3, "safe")), map);
+        AgentReply noScreen = ExploreTools.rank(journal, "unknown_screen-1", "Shop",
+                List.of(new ExploreTools.Rank("sound", 9, "safe")), map);
+
+        assertTrue(refused.isRefused());
+        String said = refused.parts().getFirst().text();
+        assertTrue(said.contains("no input music") && said.contains("about_row, sound"), said);
+        assertTrue(noScreen.isRefused());
+        assertTrue(journal.events().stream().noneMatch(ExploreEvent.Ranked.class::isInstance));
+        assertFalse(ExploreTools.rank(journal, "unknown_screen-1", "Settings",
+                List.of(new ExploreTools.Rank("aboutRow", 9, "safe")), map).isRefused(), "spelling set aside");
+        assertEquals("SETTINGS", journal.events().stream().filter(ExploreEvent.Ranked.class::isInstance)
+                .map(e -> ((ExploreEvent.Ranked) e).screen()).findFirst().orElseThrow());
     }
 }

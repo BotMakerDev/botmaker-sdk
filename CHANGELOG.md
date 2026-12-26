@@ -26,6 +26,10 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 - **Keep exploring presses a game's free buttons itself, however they are found.** Before, it pressed only the buttons a
   tree finds. One found by its picture, its words or its spot is pressed when the game shows it, under the same guards. The
   screen's markers say what the press did: a way, the same screen, or a new one, a stop with the frames before and after.
+- **The crew's Reader draws a game's screen in pictures.** It names the screen, cuts its marker, its buttons and its way
+  back, and says which buttons a run may press alone. A cut that a frame taken three seconds later does not show once, where
+  it was cut, is refused; so is a rank of a button the map does not hold, with the names it does. The Reader is told by how
+  much its frame is shrunk, so its cuts fall where it means them.
 - **A run that ends *Unreachable within the caps* says why.** It names each button it did not press, with the reason.
 - **A run's trace no longer holds what a bot types.** Calls to `Keyboard.type` and `Navigate.type` are left out of it,
   since the text can be a password.

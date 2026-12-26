@@ -1232,6 +1232,10 @@ class SdkAssistTest {
         assertFalse(TemplateLibrary.exists(resources, "pick"), "nothing saved when one box has no name for the Java");
         assertTrue(run("crop_pictures", "screen", "Engineer", "boxes", List.of(box("pick", 120, 80, 4, 4,
                 "marker", "set", "back", true))).isRefused(), "the marker is no way back");
+        AgentReply unsaved = run("crop_pictures", "boxes", List.of(box("far", 5000, 5000, 4, 4),
+                box("farther", 6000, 6000, 4, 4)));
+        assertTrue(unsaved.isRefused() && text(unsaved).contains("Not saved, far: ")
+                && text(unsaved).contains("Not saved, farther: "), "nothing was saved: " + text(unsaved));
         AgentReply both = run("crop_pictures", "screen", "Engineer", "boxes", List.of(
                 box("pick", 120, 80, SIZE, SIZE, "marker", "set"),
                 box("spade", 120, 80, SIZE, SIZE, "ignore", Map.of("x", 120, "y", 80, "width", 2, "height", 2)),

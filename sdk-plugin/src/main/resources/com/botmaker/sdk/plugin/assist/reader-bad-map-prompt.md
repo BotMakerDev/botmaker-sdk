@@ -7,7 +7,8 @@ nobody reads your reply, only what you write through the explore tool. The run's
 2. Say what is wrong: a marker that shows on other screens too (a text of a sub-page, a part every page shares), or one
    this screen does not show on the frame.
 3. Redraw, through `explore` action `apply_edit`: stop `{stop}`, an `editId` of your own (`{stop}-1`, `{stop}-2`, …),
-   `tool` and `edit` the call's arguments as one JSON object. Every box is in the pixels of the frame `look` gave you.
+   `tool` and `edit` the call's arguments as one JSON object. Every box is in the saved frame's own pixels:
+   `look` shows it shrunk and says by how much to multiply what you see; the places of the texts it read need no change.
    - When `look` lists the stop's elements (an app's tree), mark by one instead of a picture: `tool` `save_element`,
      `edit` `{"screen":"<the screen>","words":"<a row only this screen shows>","as":"marker"}`; it survives a density
      change, a picture does not. Then take the wrong marker off as below.

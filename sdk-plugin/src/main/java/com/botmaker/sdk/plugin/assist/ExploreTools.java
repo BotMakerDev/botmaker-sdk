@@ -19,7 +19,9 @@ import com.botmaker.sdk.internal.explore.JournalView;
 import com.botmaker.sdk.internal.explore.PressTag;
 import com.botmaker.sdk.internal.explore.StopKind;
 import com.botmaker.sdk.internal.explore.StopRole;
+import com.botmaker.sdk.internal.screens.ScreenGraph;
 import com.botmaker.sdk.internal.vision.Images;
+import com.botmaker.sdk.plugin.pictures.ScreenMapRead;
 import com.botmaker.sdk.plugin.run.SdkRuns;
 
 import javax.imageio.ImageIO;
@@ -37,6 +39,7 @@ import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -201,6 +204,15 @@ final class ExploreTools {
             return AgentReply.refused(runs.isEmpty() ? noRun() : "No explore run " + run.strip() + ". The runs, "
                     + "oldest first: " + String.join(", ", runs.subList(Math.max(0, runs.size() - 10), runs.size()))
                     + ".");
+        }
+        if (action instanceof RankPresses rank) {
+            ScreenGraph map;
+            try {
+                map = FxCall.call(() -> ScreenMapRead.read(context.services()));
+            } catch (RuntimeException unreadable) {
+                return AgentReply.refused("Nothing was written: the bot's map does not read, " + unreadable.getMessage());
+            }
+            return rank(journal.get(), rank.stop(), rank.screen(), rank.presses(), map);
         }
         if (action instanceof ReloadSdk reload) return reloadSdk(journal.get(), reload.stop(), context.services());
         return handle(action, journal.get());
@@ -649,10 +661,19 @@ final class ExploreTools {
                 : pictured(shown.and(AgentReply.text("And before the press:")), stop.get().beforePath());
     }
 
-    /** {@code reply} with the frame saved at {@code path} after it, at the size a look shows; alone when unread. */
+    /**
+     * {@code reply} with the frame saved at {@code path} after it, at the size a look shows, and how to turn a pixel of
+     * it back into the saved frame's, which an edit's boxes are in; alone when unread.
+     */
     private static AgentReply pictured(AgentReply reply, String path) {
-        return frame(path).map(image -> reply.and(AgentReply.image(Images.scaled(image,
-                Frames.fit(image.getWidth(), image.getHeight(), Frames.LOOK_EDGE))))).orElse(reply);
+        return frame(path).map(image -> {
+            double scale = Frames.fit(image.getWidth(), image.getHeight(), Frames.LOOK_EDGE);
+            BufferedImage shown = Images.scaled(image, scale);
+            String size = "The frame is " + image.getWidth() + "×" + image.getHeight() + (scale < 1
+                    ? ", shown shrunk to " + shown.getWidth() + "×" + shown.getHeight() + ": multiply what you see by "
+                    + Frames.undo(scale) + " (an edit's boxes and the places read are in the frame's pixels)." : ".");
+            return reply.and(AgentReply.text(size)).and(AgentReply.image(shown));
+        }).orElse(reply);
     }
 
     /**
@@ -801,9 +822,15 @@ final class ExploreTools {
     /**
      * Writes one {@link ExploreEvent.Ranked} per press of {@code presses}, on the screen of the stop {@code stopId}:
      * the Explorer takes them into its frontier. A stop met on a screen the map lacked takes {@code named}, the name
-     * the Reader gave it; a mapped one keeps its own. Nothing is written when one press is not said whole.
+     * the Reader gave it; a mapped one keeps its own, unless {@code named} is another screen of the map: a press that
+     * arrived elsewhere stops on the screen it left. Nothing is written when one press is not said whole.
      */
     static AgentReply rank(Journal journal, String stopId, String named, List<Rank> presses) {
+        return rank(journal, stopId, named, presses, null);
+    }
+
+    /** As above, each press one that {@code map} holds on the screen (null: not checked): a wrong name ranks nothing. */
+    static AgentReply rank(Journal journal, String stopId, String named, List<Rank> presses, ScreenGraph map) {
         if (stopId == null || stopId.isBlank()) return AgentReply.refused("Name the stop whose presses these are.");
         if (presses == null || presses.isEmpty()) return AgentReply.refused("Give at least one press.");
         String id = stopId.strip();
@@ -819,6 +846,15 @@ final class ExploreTools {
             }
             screen = named.strip();
         }
+        if (map != null) {
+            Optional<String> known = Optional.ofNullable(named).filter(n -> !n.isBlank())
+                    .flatMap(n -> map.named(n.strip())).or(() -> map.named(stop.get().screen()));
+            if (known.isEmpty()) {
+                return AgentReply.refused("Nothing was written: the map has no screen " + screen + ". Add it with "
+                        + "apply_edit first; it has " + String.join(", ", map.screens().keySet()) + ".");
+            }
+            screen = known.get();
+        }
         List<String> wrong = new ArrayList<>();
         for (Rank rank : presses) {
             if (rank == null || rank.press() == null || rank.press().isBlank()) wrong.add("a press with no name");
@@ -826,6 +862,18 @@ final class ExploreTools {
             else if (PressTag.fromId(rank.tag()) == PressTag.UNKNOWN) wrong.add(rank.press() + ": tag safe, risky or destructive");
         }
         if (!wrong.isEmpty()) return AgentReply.refused("Nothing was written: " + String.join("; ", wrong) + ".");
+        if (map != null) {
+            String on = screen;
+            Set<String> held = new LinkedHashSet<>(map.screen(on).map(s -> s.inputs().keySet()).orElse(Set.of()));
+            map.edges().stream().filter(e -> e.from().equals(on)).forEach(e -> held.add(e.label()));
+            List<String> unknown = presses.stream().map(rank -> rank.press().strip())
+                    .filter(p -> !held.contains(p) && ExploreLoop.fieldOf(map, on, p).isEmpty()).toList();
+            if (!unknown.isEmpty()) {
+                return AgentReply.refused("Nothing was written: " + on + " has no input " + String.join(", ", unknown)
+                        + (held.isEmpty() ? ", nor any other: add its inputs first." : ". It has "
+                        + String.join(", ", held) + "."));
+            }
+        }
         claude(journal, "rank_presses " + id);
         long at = System.currentTimeMillis();
         for (Rank rank : presses) {

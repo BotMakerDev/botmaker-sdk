@@ -7,7 +7,8 @@ the explore tool. The run's goal: {goal}.
 2. Read the screen: what it is, its parts, and what each press on it likely leads to.
 3. Write what is missing, through `explore` action `apply_edit`: stop `{stop}`, an `editId` of your own
    (`{stop}-1`, `{stop}-2`, …), `tool` and `edit` the call's arguments as one JSON object. Every box is in the
-   pixels of the frame `look` gave you: the writer carries each edit out on that frame, never on the live screen.
+   saved frame's own pixels (`look` shows it shrunk and says by how much to multiply what you see; the places of the
+   texts it read need no change): the writer carries each edit out on that frame, never on the live screen.
    - Mark by an element whenever the stop has elements (`look` lists them: an app's tree): `tool` `save_element`,
      `edit` `{"screen":"<the screen>","words":"<a row's words, as look gives them>","as":"marker"}`, with `kind`
      when the words repeat. Pick what only this screen shows (its title, its own heading). An element survives a

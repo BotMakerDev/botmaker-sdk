@@ -73,4 +73,13 @@ public record Stop(String id, StopKind kind, String screen, String place, String
     public boolean same(Stop other) {
         return other != null && kind == other.kind && place.equals(other.place);
     }
+
+    /** What the name of the frame taken a few seconds after the stop's own ends with. */
+    static final String LATER = "-later";
+    private static final String PNG = ".png";
+
+    /** Where the frame taken a few seconds after {@link #framePath} is, once the run saved it; blank for none. */
+    public String laterPath() {
+        return framePath.endsWith(PNG) ? framePath.substring(0, framePath.length() - PNG.length()) + LATER + PNG : "";
+    }
 }

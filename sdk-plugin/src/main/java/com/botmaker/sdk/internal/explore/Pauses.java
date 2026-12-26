@@ -5,6 +5,7 @@ package com.botmaker.sdk.internal.explore;
 
 import com.botmaker.sdk.internal.explore.ExploreLoop.Paused;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -73,6 +74,9 @@ final class Pauses {
         for (Stop stop : journal.queue()) parked.put(key(stop.kind(), stop.place()), stop);
     }
 
+    /** How long after a stop its later frame is kept: what a worker cuts off the first is to be there still. */
+    private static final Duration LATER = Duration.ofSeconds(3);
+
     /** A parked stop's key: its kind and place, so two kinds parked on one place are both kept. */
     static String key(StopKind kind, String place) {
         return kind.id() + " " + place;
@@ -88,6 +92,8 @@ final class Pauses {
         long deadline = nowMs.getAsLong() + settings.parkAfter().toMillis();
         // A stop that cannot park (a window in front) ends the run once nothing could be pressed for the stuck time.
         long stuckAt = nowMs.getAsLong() + settings.stuckAfter().toMillis();
+        long laterAt = nowMs.getAsLong() + LATER.toMillis();
+        boolean kept = stop.framePath().isEmpty();
         while (true) {
             Optional<Journal.Command> command = journal.takeCommand();
             if (command.orElse(null) instanceof Journal.Command.End || answers.spent()) return Paused.END;
@@ -118,6 +124,10 @@ final class Pauses {
                 } else {
                     answers.stale(stopId);
                 }
+            }
+            if (!kept && nowMs.getAsLong() >= laterAt) {
+                play.keep(id + Stop.LATER);
+                kept = true;
             }
             // A fault waits for its fix: never parked, never let go by the game coming back.
             if (held) {

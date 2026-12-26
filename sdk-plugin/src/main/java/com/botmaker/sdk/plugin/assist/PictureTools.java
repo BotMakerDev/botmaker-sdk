@@ -624,11 +624,20 @@ final class PictureTools {
         return more.isBlank() ? reply : reply.and(AgentReply.text(more.strip()));
     }
 
-    /** {@code one}, the reply to {@code crop}, after {@code all}; a refusal is said, and the rest goes on. */
+    /**
+     * {@code one}, the reply to {@code crop}, after {@code all}; a refusal is said, and the rest goes on. Refused while
+     * every box so far was: a call that saved nothing is no edit.
+     */
     private static AgentReply joined(AgentReply all, Crop crop, AgentReply one) {
-        AgentReply said = one.isRefused()
-                ? AgentReply.text("Not saved, " + crop.name() + ": " + one.parts().getFirst().text()) : one;
-        return all == null ? said : all.and(said);
+        if (!one.isRefused()) return all == null ? one : (all.isRefused() ? plain(all) : all).and(one);
+        String why = "Not saved, " + crop.name() + ": " + one.parts().getFirst().text();
+        if (all == null) return AgentReply.refused(why);
+        return all.and(all.isRefused() ? AgentReply.refused(why) : AgentReply.text(why));
+    }
+
+    /** What {@code refused} says, as no refusal: another box of its call was saved. */
+    private static AgentReply plain(AgentReply refused) {
+        return refused.parts().stream().map(part -> AgentReply.text(part.text())).reduce(AgentReply::and).orElseThrow();
     }
 
     /** Why several boxes cannot be cut together, checked before any is cut; empty when they can. */
@@ -766,13 +775,17 @@ final class PictureTools {
         FrameWatch.Watched watched = null;
         if (given != null && !given.frames().isEmpty()) {
             watched = given;
-        } else if (crop.watched()) {
+        } else if (crop.watched() && Frames.later().isEmpty()) {
+            // On a stop's saved frames there is no game to watch: such a cut is held to the later frame as any other.
             Watch watch = watch(context, crop.box(), crop.shape(), crop.points(),
                     crop.ignore() == null ? null : crop.ignore().rect(), frame.get(), picture.get().image(), List.of(),
                     seen -> {});
             if (watch.refusal() != null) return AgentReply.refused(watch.refusal());
             watched = watch.watched();
         } else {
+            Optional<String> gone = Frames.later().flatMap(later -> gone(frame.get(), later, picture.get(),
+                    Frames.confidence(context.services())));
+            if (gone.isPresent()) return AgentReply.refused(crop.name() + ": " + gone.get() + " Nothing was saved.");
             Optional<String> moving = moving(context, frame.get(), picture.get(), live);
             if (moving.isPresent()) {
                 return AgentReply.refused(moving.get() + " If it is animated, cut it again with moving: true, which "
@@ -972,6 +985,8 @@ final class PictureTools {
 
     /** How far from its own box a match still counts as the cut itself, in pixels. */
     private static final int SELF_SLACK = 8;
+    /** How many places a refused cut names: a blank one matches hundreds. */
+    private static final int PLACES_SAID = 5;
 
     /**
      * Where else on {@code shown} a run would find {@code cut}, saved from {@code asked}, said as a warning; empty
@@ -1276,6 +1291,29 @@ final class PictureTools {
         }
         return " Boxes are in the game's " + shown.getWidth() + "×" + shown.getHeight() + " pixels: one read off the "
                 + "shrunk screenshot is multiplied by " + Frames.undo(scale) + " first.";
+    }
+
+    /**
+     * Why {@code piece}, cut off {@code saved}, a stop's frame, is no picture to keep: the frame taken {@code later}
+     * does not show it once, where it was cut, at the score a run {@code needs}. Empty when it does, or when the
+     * frames are of two sizes.
+     */
+    static Optional<String> gone(BufferedImage saved, BufferedImage later, PictureCuts.Piece piece, double needs) {
+        if (later.getWidth() != saved.getWidth() || later.getHeight() != saved.getHeight()) return Optional.empty();
+        try (ImageTemplate cut = ImageTemplate.of("later", piece.image())) {
+            List<Rect> found = ImageFinder.allMatches(cut, new StillSource(later), needs).stream()
+                    .map(MatchResult::rect).toList();
+            boolean still = found.stream().anyMatch(at -> Math.abs(at.x() - piece.place().x()) <= SELF_SLACK
+                    && Math.abs(at.y() - piece.place().y()) <= SELF_SLACK);
+            if (!still) {
+                return Optional.of("a frame taken a few seconds later does not show it where it was cut: it moves or "
+                        + "changes. Cut a part that stays still (a title, a frame, an icon without its glow).");
+            }
+            return found.size() == 1 ? Optional.empty() : Optional.of("the screen shows it " + found.size()
+                    + " times, at " + found.stream().limit(PLACES_SAID).map(Frames::box)
+                    .collect(Collectors.joining(", ")) + (found.size() > PLACES_SAID ? ", …" : "")
+                    + ": cut it with more of what is around it, so it is found once.");
+        }
     }
 
     /**

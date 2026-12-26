@@ -64,13 +64,14 @@ final class EditWriter {
      */
     static int drain(Journal journal, JournalView view, Apply apply, LongSupplier clock) {
         // Each stop's frame read once a drain, however many of its edits are queued.
-        Map<String, Optional<BufferedImage>> frames = new HashMap<>();
+        Map<String, Frames.Saved> frames = new HashMap<>();
         int carriedOut = 0;
         for (ExploreEvent.EditQueued edit : view.unapplied()) {
             // Read again before each: an edit takes seconds, and the run may end meanwhile.
             if (!JournalView.of(journal).running()) break;
-            Optional<BufferedImage> frame = frames.computeIfAbsent(edit.stopId(),
-                    id -> view.stopOf(id).flatMap(stop -> frame(journal, stop.framePath())));
+            Frames.Saved frame = frames.computeIfAbsent(edit.stopId(), id -> new Frames.Saved(
+                    view.stopOf(id).flatMap(stop -> frame(journal, stop.framePath())),
+                    view.stopOf(id).flatMap(stop -> frame(journal, stop.laterPath()))));
             List<String> elements = view.stopOf(edit.stopId()).map(Stop::elements).orElse(List.of());
             journal.append(write(edit, apply, frame, elements, clock.getAsLong()));
             carriedOut++;
@@ -79,18 +80,19 @@ final class EditWriter {
     }
 
     /**
-     * Carries {@code edit} out with {@code frame}, its stop's saved frame, as the shown screenshot: a box of a cut or of
-     * an added text is in that frame's pixels, never the live screen's, which may have moved on since. An element is
+     * Carries {@code edit} out with {@code saved}, its stop's frame, as the shown screenshot: a box of a cut or of an
+     * added text is in that frame's pixels, never the live screen's, which may have moved on since. A cut is taken only
+     * when the frame saved a little later shows it once, where it was cut. An element is
      * saved only when {@code elements}, the stop's tree as it read, holds its words: the tree is read live, and a game
      * that moved on gives another screen's rows.
      */
-    static ExploreEvent.EditApplied write(ExploreEvent.EditQueued edit, Apply apply, Optional<BufferedImage> frame,
+    static ExploreEvent.EditApplied write(ExploreEvent.EditQueued edit, Apply apply, Frames.Saved saved,
                                           List<String> elements, long at) {
         EditTool tool = EditTool.fromId(edit.tool());
         if (tool == EditTool.UNKNOWN) {
             return new ExploreEvent.EditApplied(edit.editId(), false, "no worker writes by " + edit.tool(), at);
         }
-        if (tool == EditTool.CROP_PICTURES && frame.isEmpty()) {
+        if (tool == EditTool.CROP_PICTURES && saved.frame().isEmpty()) {
             return new ExploreEvent.EditApplied(edit.editId(), false, "no frame to cut from: the stop saved none", at);
         }
         Optional<Map<String, Object>> arguments = arguments(edit.edit());
@@ -128,7 +130,7 @@ final class EditWriter {
         try {
             // Bound even when empty: a box of a stop with no frame is refused, never measured on another screenshot.
             Map<String, Object> given = arguments.get();
-            reply = Frames.showing(frame, () -> apply.apply(tool.id(), given));
+            reply = Frames.showing(saved, () -> apply.apply(tool.id(), given));
         } catch (RuntimeException failed) {
             return new ExploreEvent.EditApplied(edit.editId(), false, String.valueOf(failed.getMessage()), at);
         }

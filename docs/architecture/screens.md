@@ -707,7 +707,12 @@ only channel.
   (`EditWriter`): each id once, so a host restarted with edits queued writes none twice, none once the
   run ended, and never one that acts on the game (`MapEdits.OnGame`). The Reader cuts its pictures on the
   stop's own frame (`crop_pictures` through `apply_edit`, 2026-11-24), never a fresh screenshot, and may not resume
-  with `ignore` a frame it drew nothing of. A screen the Evaluator flags as wrongly mapped (`MapFlagged`) comes back
+  with `ignore` a frame it drew nothing of. **A stop with no elements is a game's** (2026-12-26, `ReaderPrompt`): its
+  prompt, `reader-game-prompt.md`, asks for the screen's name, a marker, its buttons with their verdicts and its way
+  back, all as pictures. Three seconds after a stop the run keeps a second frame (`Stop.laterPath`, `Pauses`); a cut
+  that frame does not show once, where it was cut, is refused (`PictureTools.gone`). `look` shows a frame shrunk and
+  says by how much, since boxes are in the saved frame's pixels. A rank of a screen or an input the map does not hold
+  is refused with the names it holds (`ExploreTools.rank`). A screen the Evaluator flags as wrongly mapped (`MapFlagged`) comes back
   to it as a stop `bad_map-N` holding that screen's frame only. **A STUCK stop on a goal run is the Reader's first**
   (2026-11-24, `JournalView.roleOf`, not `StopRole.of`: a kind alone cannot know the run's goal, so the journal's
   `role` still says user): its prompt gives the goal, the frame's texts and the presses the map holds; it adds a

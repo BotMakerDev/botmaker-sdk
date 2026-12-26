@@ -53,6 +53,21 @@ class ReaderPromptTest {
         }
     }
 
+    /** A game's screen reads no tree: it is cut in pictures, in the order the map takes them, and no tree is named. */
+    @Test
+    void aStopWithNoElementsIsDrawnInPictures() {
+        String prompt = ReaderPrompt.of(new Stop("unknown_screen-1", StopKind.UNKNOWN_SCREEN, null, "ISLAND.bag", "",
+                List.of(), List.of(), Map.of(), List.of(), "a screen the map lacks", 2), "");
+
+        assertFalse(prompt.contains("save_element"), prompt);
+        assertFalse(prompt.toLowerCase().matches("(?s).*\\b(tree|elements?)\\b.*"), prompt);
+        assertTrue(prompt.indexOf("new_screen") < prompt.indexOf("\"marker\":\"set\""), prompt);
+        assertTrue(prompt.indexOf("\"marker\":\"set\"") < prompt.indexOf("\"verdict\":\"free\""), prompt);
+        assertTrue(prompt.indexOf("\"verdict\":\"free\"") < prompt.indexOf("rank_presses"), prompt);
+        assertTrue(prompt.contains("\"back\":true"), prompt);
+        assertFalse(prompt.matches("(?s).*\\{(stop|kind|on|why|goal)}.*"), "every placeholder filled: " + prompt);
+    }
+
     /** Inputs with no verdict are judged against the goal, all of them, in one kind of edit. */
     @Test
     void aNoVerdictStopsPromptAsksToJudgeAgainstTheGoal() {

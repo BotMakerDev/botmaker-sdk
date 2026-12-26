@@ -921,6 +921,11 @@ public final class ExploreLoop {
      * does, or when several do: a hold or a rank never lands on a look-alike.
      */
     private Optional<String> fieldOf(String screen, String press) {
+        return fieldOf(map, screen, press);
+    }
+
+    /** As above, on {@code map}. */
+    public static Optional<String> fieldOf(ScreenGraph map, String screen, String press) {
         MapScreen on = map.screen(screen).orElse(null);
         if (on == null) return Optional.empty();
         if (on.inputs().containsKey(press)) return Optional.of(press);

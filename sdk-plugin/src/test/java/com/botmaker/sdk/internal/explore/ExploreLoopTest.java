@@ -233,9 +233,11 @@ class ExploreLoopTest {
 
         /** Where {@link #keep} saves a frame, blank for nowhere. */
         String keptIn = "";
+        final List<String> keptNames = new ArrayList<>();
 
         @Override
         public String keep(String name) {
+            keptNames.add(name);
             return keptIn.isEmpty() ? "" : keptIn + "/" + name + ".png";
         }
 
@@ -1672,6 +1674,19 @@ class ExploreLoopTest {
         assertEquals(ExploreLoop.End.UNREACHABLE, playUnity(game, click("shop").free()));
 
         assertTrue(whyUnreachable().contains("A.shop: not pressed"), whyUnreachable());
+    }
+
+    /** A stop's second frame, a few seconds after its own, is what a worker's cut is checked on. */
+    @Test
+    void aStopKeepsALaterFrameOnce() {
+        Game game = new Game();
+        game.keptIn = "/run";
+        game.leadsTo.put("shop", null);
+
+        playUnity(game, click("shop").free());
+
+        assertEquals(1, game.keptNames.stream().filter("unknown_screen-1-later"::equals).count(), game.keptNames + "");
+        assertEquals("/run/unknown_screen-1-later.png", stops().getFirst().stop().laterPath());
     }
 
     /** A press that leads to no screen of the map is the Reader's, with the frame before it and the one after. */
