@@ -959,10 +959,16 @@ map tool against the hand path that covers it, and fails on one with none.
   - One daemon thread, `play-board`, reads the game, sends the presses and waits for each to settle
     (`internal/vision/FrameChange`); the board and the map are the FX thread's. The game is behind `PlayGame`, which a
     test fakes.
-  - A press is a `PressRecord`: the frames before and after, the button's box (`PressBox`: a button's edges around the
+  - A press is a `PressRecord`: the frames before and after, what of the map each showed (`Shown`: the page and the
+    windows over it), the button's box (`PressBox`: a button's edges around the
     click, by `ButtonBox` of botmaker-shared, else the word under it) and the title read (`FrameTitle`), which is both the
     name offered and the marker. What is unsure is asked beside the picture (`PlayQuestions`): the screen's name, the
     button's, a box or a marker to draw, or whether a changed picture is a new screen at all.
+  - A new screen asks "Did it open over Market?", ticked when Market is still recognised after the press. Kept ticked, it
+    is an overlay: opened by the button, or with no way in when no button was pressed. A change of at least 30% with no
+    press is asked about while the page is still recognised, once: not again as it goes away.
+  - A window's way back is the button that shows what it lay on, wherever the map opens it from. A second button that
+    closes it is noted as leaving it, never as a way into one page.
   - The next press accepts an open question when nothing is missing from it; a missing name holds the press. Each
     answer kept is one step of the history (`assist/PlayKeeps.keep`), so Undo takes it back and asks it again. An undo
     leaves the pictures' files, which a redo needs: `PlayKeeps` cuts the next keep's picture in place of one it left.
@@ -990,11 +996,13 @@ map tool against the hand path that covers it, and fails on one with none.
     offers the user's own pointer. A phone, an emulator or a whole desktop is refused with the reason.
   - *Save a picture before and after each press* (`PlayShots`, off each time the window opens) writes, for each press
     noted alone, `<time>-before.png`, `<time>-after.png`, then `<time>-press.json`: the bot, when the press settled,
-    what it was, its point in the picture's pixels, and the map's screen of each picture at that moment, null for none.
+    what it was, its point in the picture's pixels, and what of the map each picture showed at that moment: what was on
+    top (`before`, `after`, null for none), the page (`pageBefore`, `pageAfter`) and the windows over it, the lowest
+    first (`windowsBefore`, `windowsAfter`).
     They go to `plugins/<group>/<artifact>/play-pictures` of BotMaker's data folder, one folder for every bot, never
     in a project. Not saved: a drag, the wheel, two presses before the game settled, a press on a screen the map
-    lacks, anything while *Type into the game* is on, a screen typed on since the window opened, one with a text
-    field, and one whose name or title reads like a sign-in page in English. No other sign-in page is told apart, which
+    lacks, anything while *Type into the game* is on, a screen typed on since the window opened, or a window over it, one
+    with a text field, and one whose name or title reads like a sign-in page in English. No other sign-in page is told apart, which
     the option says. A picture that cannot be written is said and switches the option off. No run reads them.
   - A run of the bot, ❄ Freeze, a busy panel, a closed window or a covered one ends or pauses playing, and says so.
 - **❄ Freeze** (`LiveBoard`): one lossless frame of the game, grabbed off the FX thread through `ScreenDesk.look`

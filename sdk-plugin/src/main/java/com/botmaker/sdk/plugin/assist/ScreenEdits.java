@@ -967,6 +967,18 @@ public final class ScreenEdits {
                 + ", shown by itself after " + map.shown(after) + ": it owes its marker.");
     }
 
+    /** Adds an overlay the game calls {@code name} with no way in: a window that opens by itself, over any screen. */
+    public static String newWindow(StudioServices services, String name) {
+        if (name == null || !MapTools.isName(name.strip())) return NOT_WRITTEN + "name it in plain words, on one line.";
+        MapShape map = ScreenMapRead.written(services);
+        if (map.named(name.strip()).isPresent()) {
+            return NOT_WRITTEN + "the map has " + name.strip() + " already.";
+        }
+        String constant = ScreenBook.constantFor(map, name.strip());
+        return said(ScreenBook.add(services, constant, MapScreen.of(Setup.named(name.strip()).overlay())), "Added "
+                + name.strip() + " as Screens." + constant + ", a window that opens by itself: it owes its marker.");
+    }
+
     /**
      * Makes {@code to}'s way in through {@code from}'s field {@code viaField} open only while {@code when} answers
      * true — a method reference, {@code Firestone::eventOn}, or a test of a fact ({@link #condition}) — or always,

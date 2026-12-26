@@ -9,14 +9,17 @@ import com.botmaker.sdk.api.screens.Setup;
 import com.botmaker.sdk.internal.screens.MapFixtures;
 import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
+import com.botmaker.sdk.internal.screens.Shown;
 import com.botmaker.sdk.plugin.map.PressBox.By;
 import com.botmaker.sdk.plugin.map.PressRecord.Meaning;
 import org.junit.jupiter.api.Test;
 
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** What a press means for the map: Home, whose {@code shop} opens Shop and whose {@code bag} leads nowhere known; Mail. */
@@ -94,21 +97,70 @@ class PressRecordTest {
         assertEquals(Meaning.NEW_SCREEN, record.meaning(map));
     }
 
+    /** Told by what was under the window, not by the screen it was opened from. */
+    @Test
+    void aWindowClosedShowsWhatItLayOn() {
+        assertEquals(Meaning.WAY_BACK, over("MAIL", "ITEM").shows("MAIL", 0.5).meaning(map));
+        assertEquals(Meaning.KNOWN_SCREEN, over("MAIL", "ITEM").shows("HOME", 0.8).meaning(map));
+        assertEquals(Meaning.WAY_BACK, new Press(new Shown("HOME", List.of("REWARD", "ITEM")), NAMED, null, null)
+                .showing(new Shown("HOME", List.of("REWARD")), 0.5).meaning(map), "a window over a window");
+    }
+
+    /** Blurred, the page under it is not recognised: the one it was opened from is all there is to go by. */
+    @Test
+    void aWindowOverAPageNotRecognisedGoesBackToItsOpener() {
+        assertEquals(Meaning.WAY_BACK, over(null, "ITEM").shows("HOME", 0.8).meaning(map));
+        assertEquals(Meaning.KNOWN_SCREEN, over(null, "ITEM").shows("MAIL", 0.8).meaning(map));
+    }
+
+    @Test
+    void aWindowThatOpensByItselfMayUncoverAnyPage() {
+        assertEquals(Meaning.WAY_BACK, over("HOME", "REWARD").shows("MAIL", 0.8).meaning(map));
+        assertEquals(Meaning.KNOWN_SCREEN, over("HOME", "REWARD").showing(new Shown("HOME", List.of("ITEM")), 0.5)
+                .meaning(map));
+    }
+
+    @Test
+    void aWindowOfTheMapThatOpensIsAScreenOfIt() {
+        PressRecord record = on("MAIL").showing(new Shown("MAIL", List.of("ITEM")), 0.5);
+        assertEquals("ITEM", record.shows());
+        assertEquals(Meaning.KNOWN_SCREEN, record.meaning(map));
+    }
+
+    @Test
+    void theScreenStillRecognisedIsBehindWhatCame() {
+        assertTrue(on("HOME").shows("HOME", 0.5).stillBehind());
+        assertTrue(over("HOME", "ITEM").showing(new Shown("HOME", List.of("ITEM")), 0.5).stillBehind());
+        assertFalse(over("HOME", "ITEM").shows("HOME", 0.5).stillBehind());
+        assertFalse(on("HOME").shows(null, 0.8).stillBehind());
+        assertFalse(on(null).shows(null, 0).stillBehind(), "the first screen is over none");
+    }
+
     private static ScreenGraph map() {
         Input shop = MapFixtures.click("shop");
         Input bag = MapFixtures.click("bag");
         Map<String, MapScreen> screens = new LinkedHashMap<>();
-        screens.put("HOME", MapFixtures.screen(Setup.named("Home"), shop, bag));
+        screens.put("HOME", MapFixtures.screen(Setup.named("Home"), shop, bag, MapFixtures.click("item")));
         screens.put("SHOP", MapFixtures.screen(Setup.named("Shop").from(MapFixtures.ref("HOME", "shop"))));
         screens.put("MAIL", MapFixtures.screen("Mail"));
+        screens.put("ITEM", MapFixtures.screen(Setup.named("Item").overlay().from(MapFixtures.ref("HOME", "item"))));
+        screens.put("REWARD", MapFixtures.screen(Setup.named("Reward").overlay()));
         return ScreenGraph.of(screens);
     }
 
     private static Press on(String from) {
-        return new Press(from, NAMED, null, null);
+        return new Press(shown(from), NAMED, null, null);
     }
 
-    private record Press(String from, PressBox box, String input, String title) {
+    private static Press over(String page, String window) {
+        return new Press(new Shown(page, List.of(window)), NAMED, null, null);
+    }
+
+    private static Shown shown(String page) {
+        return page == null ? Shown.NONE : new Shown(page, List.of());
+    }
+
+    private record Press(Shown from, PressBox box, String input, String title) {
 
         Press on(PressBox other) {
             return new Press(from, other, input, title);
@@ -123,6 +175,10 @@ class PressRecordTest {
         }
 
         PressRecord shows(String screen, double changed) {
+            return showing(shown(screen), changed);
+        }
+
+        PressRecord showing(Shown screen, double changed) {
             return new PressRecord(from, null, box, input, screen,
                     title == null ? null : new FrameTitle.Title(title, new Rect(0, 0, 40, 12)), changed, null, null);
         }

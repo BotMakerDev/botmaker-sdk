@@ -7,6 +7,7 @@ import com.botmaker.plugin.api.PluginState;
 import com.botmaker.sdk.api.screens.TextField;
 import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
+import com.botmaker.sdk.internal.screens.Shown;
 import com.botmaker.sdk.plugin.run.ChannelHost;
 import com.botmaker.shared.launch.UriLauncher;
 import com.botmaker.shared.tools.UserDirs;
@@ -158,7 +159,7 @@ final class PlayShots {
         if (press.shows() == null && knownThen != null) {
             return Optional.of("you typed on a screen with no name yet, and this may be it");
         }
-        for (String screen : press.shows() == null ? List.of(press.from()) : List.of(press.from(), press.shows())) {
+        for (String screen : Stream.of(press.was(), press.now()).flatMap(PlayShots::all).distinct().toList()) {
             if (typedOn.contains(screen)) return Optional.of("you typed on " + map.shown(screen));
             MapScreen known = map.screens().get(screen);
             if (known != null && known.allInputs().values().stream().anyMatch(TextField.class::isInstance)) {
@@ -168,6 +169,11 @@ final class PlayShots {
         }
         return press.title() != null && SIGN_IN.matcher(press.title().name()).find()
                 ? Optional.of("it opened what may be a sign-in page") : Optional.empty();
+    }
+
+    /** The page and each window of {@code shown}. */
+    private static Stream<String> all(Shown shown) {
+        return Stream.concat(Stream.ofNullable(shown.base()), shown.over().stream());
     }
 
     // --- the files, on their thread ---
@@ -195,7 +201,10 @@ final class PlayShots {
         if (!ImageIO.write(picture, "png", folder.resolve(name).toFile())) throw new IOException("no PNG writer");
     }
 
-    /** What is known of the press; {@code before} and {@code after} are the map's screens then, null for none of it. */
+    /**
+     * What is known of the press; {@code before} and {@code after} are what was on top then, null for nothing of the
+     * map, and the page and the windows over it, the lowest first, are each named beside.
+     */
     private String facts(PressRecord press, LocalDateTime at) throws IOException {
         ObjectNode facts = JSON.createObjectNode();
         facts.put("bot", bot);
@@ -208,6 +217,10 @@ final class PlayShots {
         if (press.held() != null) facts.put("heldMs", press.held().toMillis());
         facts.put("before", press.from());
         facts.put("after", press.shows());
+        facts.put("pageBefore", press.was().base());
+        press.was().over().forEach(facts.putArray("windowsBefore")::add);
+        facts.put("pageAfter", press.now().base());
+        press.now().over().forEach(facts.putArray("windowsAfter")::add);
         facts.put("changed", press.changed());
         return JSON.writerWithDefaultPrettyPrinter().writeValueAsString(facts);
     }

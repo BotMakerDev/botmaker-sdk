@@ -172,6 +172,8 @@ final class MapGuide {
     static final String PLAY_NOT = "An animation, or a small change in place: nothing is put on the map";
     static final String PLAY_LEAVE = "Puts nothing on the map";
     static final String PLAY_NEW = "It gets its own name on the map";
+    static final String PLAY_OVER = "Ticked: a window that leaves the screen behind it in view. Closed, it shows that "
+            + "screen again; with no button pressed, it is noted as opening by itself";
     static final String PLAY_SAME = "Something moved in it: nothing is put on the map";
     static final String PLAY_SHOTS = "For checking how well BotMaker reads your game. Kept on this PC only, outside your "
             + "bot, until you delete them";

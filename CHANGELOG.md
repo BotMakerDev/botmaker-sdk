@@ -55,6 +55,9 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
   the wheel scroll its lists. *◁ Back key* presses Escape, noted when it is the way back. *Type into the game* sends what
   you type, which is never noted. For a game in a window (holds, drags and the wheel on Linux only so far); a phone or an
   emulator still goes by ❄ Freeze and ✂ Cut.
+- **Playing notes windows too.** A window that leaves the screen behind it in view is asked about as one, "Did it open
+  over Market?", ticked when Market is still seen behind. It is kept with the button that opens it, or as a window that
+  opens by itself when you pressed nothing. Its close button is its way back, whatever screen it was opened over.
 - **Playing can save a picture before and after each press**, to check how well BotMaker reads a real game. It is off
   each time Screens opens. The pictures stay on this PC, outside the bot; the window says where, and deletes them.
   Nothing is saved while you type, nor of a screen you typed on. Untick it before you sign in: a sign-in page is not

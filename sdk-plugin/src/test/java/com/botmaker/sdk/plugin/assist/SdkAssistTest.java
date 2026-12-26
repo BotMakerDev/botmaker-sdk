@@ -1823,7 +1823,7 @@ class SdkAssistTest {
     /** The map of a game played: Home, its title told at 10,10. */
     private void playedHome() {
         assertEquals(new PlayKeeps.Kept("Keep it.", PlayKeeps.Ending.WRITTEN, "HOME"), played(null, null,
-                new PlayKeeps.ToNew("Home", new Rect(10, 10, 80, 30)), 21));
+                new PlayKeeps.ToNew("Home", new Rect(10, 10, 80, 30), false), 21));
     }
 
     @Test
@@ -1834,7 +1834,7 @@ class SdkAssistTest {
                 .isPresent(), "its shot is kept");
 
         PlayKeeps.Kept shop = played("HOME", new PlayKeeps.ToCut("shop", new Rect(120, 80, SIZE, SIZE), null),
-                new PlayKeeps.ToNew("Shop", new Rect(10, 10, 80, 30)), 22);
+                new PlayKeeps.ToNew("Shop", new Rect(10, 10, 80, 30), false), 22);
 
         assertEquals(new PlayKeeps.Kept("Keep it.", PlayKeeps.Ending.WRITTEN, "SHOP"), shop);
         assertEquals(1, screen("HOME").inputs().size(), "the button pressed: " + screen("HOME").inputs());
@@ -1843,11 +1843,36 @@ class SdkAssistTest {
         assertTrue(screen("SHOP").hasMarker());
     }
 
+    /** The marker, the way in and the overlay are one step, and so is each undo. */
+    @Test
+    void aGamePlayedWritesItsWindows() {
+        playedHome();
+        PlayKeeps.Kept chest = played("HOME", new PlayKeeps.ToCut("chest", new Rect(120, 80, SIZE, SIZE), null),
+                new PlayKeeps.ToNew("Chest", new Rect(10, 10, 80, 30), true), 22);
+        assertFalse(chest.refused(), chest.said());
+        assertTrue(screen("CHEST").isOverlay() && screen("CHEST").hasMarker());
+        assertEquals(BotConstants.input("HOME", "chest"), screen("CHEST").fromInput());
+
+        assertFalse(played("CHEST", new PlayKeeps.ToCut("chest_close", new Rect(200, 150, 40, 40), null),
+                new PlayKeeps.Back(), 21).refused());
+        assertFalse(played("CHEST", new PlayKeeps.ToCut("sell", new Rect(300, 200, 40, 40), null),
+                new PlayKeeps.Leaves(), 21).refused());
+        assertTrue(input("CHEST", "sell").isLeaving());
+        assertEquals(List.of(), screen("HOME").ways(), "no way of the window leads to Home for good");
+
+        PlayKeeps.Kept gift = played("HOME", null, new PlayKeeps.ToNew("Gift", new Rect(10, 10, 80, 30), true), 23);
+        assertFalse(gift.refused(), gift.said());
+        assertTrue(ScreenMapRead.of(host).onlyByItself("GIFT"), java("GIFT", null));
+        assertEquals(List.of(), screen("GIFT").ways(), "it follows no screen");
+        host.history().undo();
+        assertEquals(Set.of("HOME", "CHEST"), ScreenMapRead.of(host).screens().keySet());
+    }
+
     @Test
     void aPlayedPressNotesTheWayBackAKnownScreenAndNothing() {
         playedHome();
         played("HOME", new PlayKeeps.ToCut("shop", new Rect(120, 80, SIZE, SIZE), null),
-                new PlayKeeps.ToNew("Shop", new Rect(10, 10, 80, 30)), 22);
+                new PlayKeeps.ToNew("Shop", new Rect(10, 10, 80, 30), false), 22);
 
         assertFalse(played("SHOP", new PlayKeeps.ToCut("shop_close", new Rect(200, 150, 40, 40), null),
                 new PlayKeeps.Back(), 21).refused());
@@ -1872,7 +1897,7 @@ class SdkAssistTest {
         playedHome();
         assertTrue(screen("HOME").setup().isStart());
         played("HOME", new PlayKeeps.ToCut("shop", new Rect(120, 80, SIZE, SIZE), null),
-                new PlayKeeps.ToNew("Shop", new Rect(10, 10, 80, 30)), 22);
+                new PlayKeeps.ToNew("Shop", new Rect(10, 10, 80, 30), false), 22);
         played("SHOP", new PlayKeeps.ToCut("shop_close", new Rect(200, 150, 40, 40), null),
                 new PlayKeeps.Back(), 21);
 
@@ -1891,7 +1916,7 @@ class SdkAssistTest {
         Duration held = Duration.ofMillis(1_200);
 
         PlayKeeps.Kept shop = played("HOME", new PlayKeeps.ToCut("shop", new Rect(120, 80, SIZE, SIZE), held),
-                new PlayKeeps.ToNew("Shop", new Rect(10, 10, 80, 30)), 22);
+                new PlayKeeps.ToNew("Shop", new Rect(10, 10, 80, 30), false), 22);
 
         assertFalse(shop.refused(), shop.said());
         Button button = Input.buttonOf(screen("HOME").inputs().values().iterator().next());
@@ -1908,7 +1933,7 @@ class SdkAssistTest {
     void aPlayedBackKeyIsWrittenAsTheWayBack() {
         playedHome();
         played("HOME", new PlayKeeps.ToCut("shop", new Rect(120, 80, SIZE, SIZE), null),
-                new PlayKeeps.ToNew("Shop", new Rect(10, 10, 80, 30)), 22);
+                new PlayKeeps.ToNew("Shop", new Rect(10, 10, 80, 30), false), 22);
 
         PlayKeeps.Kept back = played("SHOP", new PlayKeeps.ByKeys(Combo.of(Key.ESCAPE)), new PlayKeeps.Back(), 21);
 
@@ -1922,13 +1947,13 @@ class SdkAssistTest {
         playedHome();
 
         PlayKeeps.Kept same = played("HOME", new PlayKeeps.ToCut("shop", new Rect(120, 80, SIZE, SIZE), null),
-                new PlayKeeps.ToNew("Shop", new Rect(10, 10, 80, 30)), 21);
+                new PlayKeeps.ToNew("Shop", new Rect(10, 10, 80, 30), false), 21);
 
         assertEquals(PlayKeeps.Ending.MARKER_ELSEWHERE, same.ending(), same.said());
         assertEquals(List.of("HOME"), List.copyOf(ScreenMapRead.of(host).screens().keySet()), "all of it taken back");
 
         PlayKeeps.Kept again = played("HOME", new PlayKeeps.ToCut("shop", new Rect(120, 80, SIZE, SIZE), null),
-                new PlayKeeps.ToNew("Shop", new Rect(10, 10, 80, 30)), 22);
+                new PlayKeeps.ToNew("Shop", new Rect(10, 10, 80, 30), false), 22);
         assertFalse(again.refused(), "the pictures it left are cut anew: " + again.said());
     }
 
@@ -1952,7 +1977,7 @@ class SdkAssistTest {
     void aPlayedPressTheMapRefusesSaysWhy() {
         playedHome();
 
-        PlayKeeps.Kept twice = played(null, null, new PlayKeeps.ToNew("Home", new Rect(10, 10, 80, 30)), 23);
+        PlayKeeps.Kept twice = played(null, null, new PlayKeeps.ToNew("Home", new Rect(10, 10, 80, 30), false), 23);
 
         assertTrue(twice.refused() && twice.said().startsWith(ScreenEdits.NOT_WRITTEN), twice.said());
         assertNull(twice.screen());

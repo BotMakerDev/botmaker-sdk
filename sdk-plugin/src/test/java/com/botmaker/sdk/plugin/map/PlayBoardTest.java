@@ -319,11 +319,138 @@ class PlayBoardTest extends BoardOnAGame {
         pretend.popup = true;
         click("Shop");
 
-        until(() -> shows("Is this a new screen, such as a popup?"));
+        until(() -> shows("Is this a new screen, such as a window over it?"));
         press("No, the same screen");
 
         assertEquals(1, pretend.kept.size());
         assertTrue(shows("● Live: Home"), texts().toString());
+    }
+
+    /** Kept as a window, closed by its button, opened again; each keep is one step back. */
+    @Test
+    void aWindowAButtonOpensIsPlayed() {
+        begin();
+        press("Keep");
+        openChest();
+        assertTrue(over().isSelected(), "Home is still recognised behind it");
+        assertEquals("Did it open over Home?", over().getText());
+        press("Keep");
+
+        Keep chest = pretend.kept.getLast();
+        assertEquals("HOME", chest.from());
+        assertTrue(assertInstanceOf(PlayKeeps.ToNew.class, chest.led()).overlay());
+        assertInstanceOf(PlayKeeps.ToCut.class, chest.pressed());
+        assertTrue(said.contains("Chest is on your map, a window over Home."), said.toString());
+        assertTrue(shows("● Live: Home, with Chest over it"), texts().toString());
+
+        click("Close");
+        until(() -> shows("close is noted: it opens Home."));
+        assertInstanceOf(PlayKeeps.Back.class, pretend.kept.getLast().led());
+        assertTrue(shows("● Live: Home"), texts().toString());
+
+        press("Undo");
+        press("Leave it");
+        press("Undo");
+        assertEquals(List.of("Home"), pretend.shownNames(), "the button and its window went in one step");
+    }
+
+    /** Its way back is told by what it lay on: Shop, though Home opens it on the map. */
+    @Test
+    void aWindowOpenedOverAnotherScreenGoesBackToThatOne() {
+        begin();
+        openChest();
+        press("Keep");
+        pretend.window = null;
+        until(() -> shows("The game went to Home with no press here"));
+        click("Shop");
+        until(() -> asks("Shop"));
+        press("Keep");
+        pretend.window = "Chest";
+        until(() -> shows("● Live: Shop, with Chest over it"));
+
+        click("Close");
+
+        until(() -> shows("close is noted: it opens Shop."));
+        assertInstanceOf(PlayKeeps.Back.class, pretend.kept.getLast().led());
+        // A second button that closes it leads to no one screen.
+        pretend.window = "Chest";
+        until(() -> shows("● Live: Shop, with Chest over it"));
+        click("Sell");
+        until(() -> shows("sell is noted: it opens Shop."));
+        assertInstanceOf(PlayKeeps.Leaves.class, pretend.kept.getLast().led());
+    }
+
+    @Test
+    void aWindowThatComesByItselfIsAskedAsOne() {
+        begin();
+        press("Keep");
+
+        pretend.window = "Gift";
+
+        until(() -> shows("Is this a new screen, such as a window over it?"));
+        press("Yes, a new screen");
+        assertTrue(asks("Gift"), texts().toString());
+        assertTrue(shows("The screen changed with no press"), texts().toString());
+        assertTrue(over().isSelected());
+        press("Keep");
+        Keep gift = pretend.kept.getLast();
+        assertNull(gift.pressed());
+        assertTrue(assertInstanceOf(PlayKeeps.ToNew.class, gift.led()).overlay());
+        assertTrue(said.contains("Gift is on your map, a window that opens by itself."), said.toString());
+        assertTrue(pretend.map().onlyByItself("GIFT"));
+
+        press("Undo");
+        assertEquals(List.of("Home"), pretend.shownNames());
+        assertTrue(over().isSelected(), "asked again as it was answered");
+    }
+
+    /** The user's word goes over what is recognised, both ways. */
+    @Test
+    void theTickIsTheUsersToChange() {
+        begin();
+        press("Keep");
+        openChest();
+        interact(() -> over().fire());
+        press("Keep");
+        assertFalse(assertInstanceOf(PlayKeeps.ToNew.class, pretend.kept.getLast().led()).overlay());
+        assertFalse(shows("over it"), texts().toString());
+
+        click("Close");
+        until(() -> shows("is noted: it opens Home."));
+        click("Shop");
+        until(() -> asks("Shop"));
+        assertFalse(over().isSelected(), "Home is not recognised behind a page");
+        interact(() -> over().fire());
+        press("Keep");
+        assertTrue(assertInstanceOf(PlayKeeps.ToNew.class, pretend.kept.getLast().led()).overlay());
+    }
+
+    /** Asked once, not once more as it goes. */
+    @Test
+    void aChangeSaidToBeNoScreenIsNotAskedAsItGoes() {
+        begin();
+        press("Keep");
+        pretend.window = "Gift";
+        until(() -> shows("Is this a new screen, such as a window over it?"));
+        press("No, the same screen");
+
+        pretend.window = null;
+
+        int seen = pretend.looks;
+        until(() -> pretend.looks > seen + 40);
+        assertFalse(shows("Is this a new screen"), texts().toString());
+        assertEquals(1, pretend.kept.size());
+    }
+
+    private void openChest() {
+        click("Chest");
+        until(() -> shows("Is this a new screen, such as a window over it?"));
+        press("Yes, a new screen");
+        assertTrue(asks("Chest"), texts().toString());
+    }
+
+    private CheckBox over() {
+        return find(CheckBox.class, box -> box.getText().startsWith("Did it open over")).orElseThrow();
     }
 
     @Test
@@ -670,6 +797,47 @@ class PlayBoardTest extends BoardOnAGame {
     }
 
     @Test
+    void theWindowsOfASavedPressAreNamed() throws IOException {
+        begin();
+        openChest();
+        press("Keep");
+        savePictures();
+        click("Close");
+        until(() -> visible("Delete the pictures of 1 press"));
+
+        JsonNode close = facts(saved().get(2));
+        assertEquals("CHEST", close.get("before").asText());
+        assertEquals("HOME", close.get("pageBefore").asText());
+        assertEquals("CHEST", close.get("windowsBefore").get(0).asText());
+        assertEquals("HOME", close.get("after").asText());
+        assertEquals("HOME", close.get("pageAfter").asText());
+        assertTrue(close.get("windowsAfter").isEmpty());
+    }
+
+    /** What is behind a window is in its picture too. */
+    @Test
+    void aWindowOverAScreenTypedOnIsNotSaved() throws IOException {
+        begin();
+        press("Keep");
+        openChest();
+        press("Keep");
+        PlayShots shots = onFx(() -> new PlayShots(pictures, "Pretend"));
+        interact(() -> {
+            under(shots.node()).filter(CheckBox.class::isInstance).map(CheckBox.class::cast).findFirst().orElseThrow()
+                    .fire();
+            BufferedImage frame = pretend.look().orElseThrow();
+            Shown chest = new Shown("HOME", List.of("CHEST"));
+            shots.typed("HOME", pretend.map(), false);
+            shots.settled(new PressRecord(chest, new PlayAct.Click(new Point(1, 1)), null, null, chest, null, 0,
+                    frame, frame), pretend.map(), false);
+        });
+
+        assertTrue(onFx(() -> under(shots.node()).anyMatch(node -> node instanceof Labeled label
+                && label.getText().contains("you typed on Home"))));
+        assertEquals(List.of(), saved());
+    }
+
+    @Test
     void aScreenTypedOnIsNeverSaved() throws IOException {
         begin();
         savePictures();
@@ -710,7 +878,8 @@ class PlayBoardTest extends BoardOnAGame {
             under(shots.node()).filter(CheckBox.class::isInstance).map(CheckBox.class::cast).findFirst().orElseThrow()
                     .fire();
             BufferedImage frame = pretend.look().orElseThrow();
-            shots.settled(new PressRecord("NAMES", new PlayAct.Click(new Point(1, 1)), null, null, "NAMES", null, 0,
+            shots.settled(new PressRecord(new Shown("NAMES", List.of()), new PlayAct.Click(new Point(1, 1)), null, null,
+                    new Shown("NAMES", List.of()), null, 0,
                     frame, frame), map, false);
         });
 
@@ -746,7 +915,8 @@ class PlayBoardTest extends BoardOnAGame {
                     .fire();
             BufferedImage frame = pretend.look().orElseThrow();
             shots.typed(null, pretend.map(), false);
-            shots.settled(new PressRecord("HOME", new PlayAct.Click(new Point(1, 1)), null, null, null, null, 0,
+            shots.settled(new PressRecord(new Shown("HOME", List.of()), new PlayAct.Click(new Point(1, 1)), null, null,
+                    Shown.NONE, null, 0,
                     frame, frame), pretend.map(), false);
         });
 
@@ -885,20 +1055,28 @@ class PlayBoardTest extends BoardOnAGame {
 
     // --- the game ---
 
-    /** Five screens, 400×300, each a colour, its title and its buttons; and the map made of them. */
+    /** Five screens, 400×300, each a colour, its title and its buttons, two windows; and the map made of them. */
     private static final class Pretend implements PlayGame {
 
         private static final Map<String, Color> COLOURS = Map.of("Home", Color.CYAN, "Shop", Color.ORANGE, "Arena",
                 Color.PINK, "Battle", Color.GREEN, "Bag", Color.YELLOW);
         /** Each screen's buttons, and the screen each opens: none for itself. */
         private static final Map<String, Map<String, String>> BUTTONS = Map.of(
-                "Home", linked("Shop", "Shop", "Arena", "Arena", "Dead", "", "Gems", "Bag"),
+                "Home", linked("Shop", "Shop", "Arena", "Arena", "Dead", "", "Gems", "Bag", "Chest", "+Chest"),
                 "Shop", linked("Back", "Home"),
                 "Arena", linked("Fight", "Battle"),
                 "Battle", linked("Bag", "Bag"),
                 "Bag", linked("Back", "Home"));
 
+        /** The windows, over any screen, and their buttons: each closes its window. */
+        private static final Map<String, Color> WINDOWS = Map.of("Chest", Color.MAGENTA, "Gift", Color.RED);
+        private static final Rect WINDOW = new Rect(10, 60, 380, 230);
+        private static final Map<String, Rect> CLOSES = Map.of("Close", new Rect(30, 200, 120, 50), "Sell",
+                new Rect(220, 200, 120, 50));
+
         private volatile String now = "Home";
+        /** The window open over it; null for none. */
+        private volatile String window;
         private volatile Set<String> unread = Set.of();
         private volatile boolean elsewhere;
         private volatile boolean popup;
@@ -947,6 +1125,7 @@ class PlayBoardTest extends BoardOnAGame {
 
         /** Where {@code name} is on the screen shown now. */
         Rect shownAt(String name) {
+            if (window != null) return CLOSES.get(name);
             return button(now, name).translate(0, now.equals("Home") ? -up : 0);
         }
 
@@ -979,6 +1158,13 @@ class PlayBoardTest extends BoardOnAGame {
                 g.setColor(Color.WHITE);
                 g.fillRect(200, 170, 20, 20);
             }
+            String open = window;
+            if (open != null) {
+                g.setColor(WINDOWS.get(open));
+                g.fillRect(WINDOW.x(), WINDOW.y(), WINDOW.width(), WINDOW.height());
+                g.setColor(Color.DARK_GRAY);
+                CLOSES.values().forEach(box -> g.fillRect(box.x(), box.y(), box.width(), box.height()));
+            }
             if (popup && !clicks.isEmpty()) {
                 g.setColor(Color.WHITE);
                 g.fillRect(10, 60, 380, 230);
@@ -1006,9 +1192,14 @@ class PlayBoardTest extends BoardOnAGame {
             byMouse.add(mouse);
             if (lights) lit = true;
             if (popup || deaf && !mouse) return;
+            if (window != null) {
+                if (CLOSES.values().stream().anyMatch(box -> box.contains(new Point(x, y)))) window = null;
+                return;
+            }
             BUTTONS.get(on).forEach((name, opens) -> {
                 if (!opens.isEmpty() && button(on, name).translate(0, on.equals("Home") ? -up : 0).contains(new Point(x, y))) {
-                    now = opens;
+                    if (opens.startsWith("+")) window = opens.substring(1);
+                    else now = opens;
                 }
             });
         }
@@ -1021,11 +1212,28 @@ class PlayBoardTest extends BoardOnAGame {
         @Override
         public Shown shown(BufferedImage frame) {
             String marks = marked.get(frame.getRGB(1, 1));
-            return marks == null ? Shown.NONE : new Shown(marks, List.of());
+            String window = marked.get(inWindow(frame));
+            // A window said to be a page is told as one.
+            if (window == null || window.equals(marks)) {
+                return marks == null ? Shown.NONE : new Shown(marks, List.of());
+            }
+            return map().screens().get(window).isOverlay() ? new Shown(marks, List.of(window))
+                    : new Shown(window, List.of());
+        }
+
+        /** The colour of the window open, else of the screen. */
+        private static int inWindow(BufferedImage frame) {
+            return frame.getRGB(WINDOW.x() + 2, WINDOW.y() + 2);
+        }
+
+        private static Optional<String> windowOn(int colour) {
+            return WINDOWS.keySet().stream().filter(name -> WINDOWS.get(name).getRGB() == colour).findFirst();
         }
 
         @Override
         public Optional<FrameTitle.Title> title(BufferedImage frame) {
+            Optional<String> window = windowOn(inWindow(frame));
+            if (window.isPresent()) return window.map(name -> new FrameTitle.Title(name, new Rect(150, 70, 100, 24)));
             return COLOURS.keySet().stream().filter(name -> COLOURS.get(name).getRGB() == frame.getRGB(1, 1))
                     .filter(name -> !unread.contains(name)).findFirst()
                     .map(name -> new FrameTitle.Title(titles.getOrDefault(name, name), new Rect(150, 10, 100, 24)));
@@ -1041,6 +1249,14 @@ class PlayBoardTest extends BoardOnAGame {
             String screen = COLOURS.keySet().stream().filter(name -> COLOURS.get(name).getRGB() == ground)
                     .findFirst().orElseThrow();
             Rect taken = new Rect(left, top, part.getWidth(), part.getHeight());
+            int inside = part.getColorModel().getRGB(part.getRaster().getParent().getDataElements(WINDOW.x() + 2,
+                    WINDOW.y() + 2, null));
+            if (windowOn(inside).isPresent()) {
+                return CLOSES.entrySet().stream().map(close -> new TextResult(close.getKey(), new Rect(
+                        close.getValue().x() + 35, close.getValue().y() + 17, 50, 16), 95, TextResult.Level.LINE))
+                        .filter(line -> taken.contains(line.bounds().center())).map(line -> new TextResult(line.text(),
+                                line.bounds().translate(-left, -top), 95, TextResult.Level.LINE)).toList();
+            }
             return BUTTONS.get(screen).keySet().stream().filter(name -> !unread.contains(name)).map(name -> {
                 Rect box = button(screen, name).translate(0, screen.equals("Home") ? -up : 0);
                 return new TextResult(name, new Rect(box.x() + 50, box.y() + 17, 50, 16), 95, TextResult.Level.LINE);
@@ -1086,14 +1302,19 @@ class PlayBoardTest extends BoardOnAGame {
                 places.put(keep.from(), now);
                 screens.put(keep.from(), MapFixtures.with(screens.get(keep.from()), input));
             }
+            if (keep.led() instanceof PlayKeeps.Back && field != null) {
+                Input back = MapFixtures.ref(keep.from(), field);
+                screens.put(keep.from(), screens.get(keep.from()).setup(s -> s.back(back)));
+            }
             String made = null;
             if (keep.led() instanceof PlayKeeps.ToNew to) {
                 made = to.name().toUpperCase(Locale.ROOT);
-                Setup setup = Setup.named(to.name());
+                Setup setup = to.overlay() ? Setup.named(to.name()).overlay() : Setup.named(to.name());
                 screens.put(made, MapFixtures.screen(MapFixtures.marks(made.toLowerCase(Locale.ROOT)),
                         keep.from() == null ? setup.start() : field == null ? setup
                                 : setup.from(MapFixtures.ref(keep.from(), field))));
-                colours.put(keep.after().getRGB(1, 1), made);
+                colours.put(windowOn(inWindow(keep.after())).isPresent() ? inWindow(keep.after())
+                        : keep.after().getRGB(1, 1), made);
             }
             steps.push(new Step(label, ScreenGraph.of(screens), colours, places));
             marked = colours;

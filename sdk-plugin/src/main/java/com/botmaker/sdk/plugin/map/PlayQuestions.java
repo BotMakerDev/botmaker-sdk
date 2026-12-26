@@ -7,9 +7,11 @@ import javafx.geometry.Insets;
 import javafx.geometry.Rectangle2D;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
+import javafx.scene.control.CheckBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
 import javafx.scene.control.TextField;
+import javafx.scene.control.Tooltip;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import javafx.scene.layout.FlowPane;
@@ -37,14 +39,20 @@ final class PlayQuestions {
      *
      * @param heading what happened
      * @param screen  the screen's name as read, empty when it was not; null to ask no screen
+     * @param over    whether that screen is a window over the one before; null to ask nothing of it
      * @param button  the button's name as read, empty when it was not; null to ask no button
      * @param note    what else is needed or was refused; null for nothing
      * @param actions the buttons under it, the one that keeps first
      */
-    record Card(String heading, String screen, String button, Image picture, Rectangle2D box, String note,
+    record Card(String heading, String screen, Over over, String button, Image picture, Rectangle2D box, String note,
                 List<Button> actions) {
     }
 
+    /** Whether a new screen opened over {@code screen}, by its name, {@code ticked} the answer so far. */
+    record Over(String screen, boolean ticked) {
+    }
+
+    private final CheckBox over = new CheckBox();
     private final TextField screen = field("its name, as the game shows it");
     private final TextField button = field("a short name");
     private final VBox card = new VBox(8);
@@ -58,6 +66,9 @@ final class PlayQuestions {
         screen.setOnAction(e -> keep.run());
         button.setOnAction(e -> keep.run());
         allCut.setOnAction(e -> done.run());
+        over.setTooltip(new Tooltip(MapGuide.PLAY_OVER));
+        over.setWrapText(true);
+        over.setMinHeight(Region.USE_PREF_SIZE);
         doneRow.managedProperty().bind(doneRow.visibleProperty());
         VBox content = new VBox(14, card, doneRow, below, found);
         content.setPadding(new Insets(10));
@@ -87,6 +98,11 @@ final class PlayQuestions {
         heading.getStyleClass().add("screen-panel-name");
         shown.add(heading);
         if (asked.screen() != null) question(shown, "What is this screen called?", screen, asked.screen());
+        if (asked.over() != null) {
+            over.setText("Did it open over " + asked.over().screen() + "?");
+            over.setSelected(asked.over().ticked());
+            shown.add(over);
+        }
         if (asked.button() != null) question(shown, "What is this button called?", button, asked.button());
         if (asked.picture() != null) {
             ImageView view = new ImageView(asked.picture());
@@ -119,6 +135,11 @@ final class PlayQuestions {
     /** What the screen's field holds, on one line. */
     String screen() {
         return screen.getText().strip();
+    }
+
+    /** Whether the screen is said to be a window over the one before. */
+    boolean over() {
+        return over.isSelected();
     }
 
     String button() {

@@ -38,8 +38,11 @@ public final class PlayKeeps {
     public sealed interface Led {
     }
 
-    /** To a screen the map has not, {@code marker} the part of the picture after the press that tells it. */
-    public record ToNew(String name, Rect marker) implements Led {
+    /**
+     * To a screen the map has not, {@code marker} the part of the picture after the press that tells it;
+     * {@code overlay} when it is a window over the screen before, which opens by itself when no button was pressed.
+     */
+    public record ToNew(String name, Rect marker, boolean overlay) implements Led {
     }
 
     /** To the screen {@code constant} of the map. */
@@ -48,6 +51,10 @@ public final class PlayKeeps {
 
     /** Back to the screen before. */
     public record Back() implements Led {
+    }
+
+    /** Back too, on a window that has its way back already: the button only leaves it. */
+    public record Leaves() implements Led {
     }
 
     /** Nowhere: the button was tried and opens nothing. */
@@ -205,13 +212,14 @@ public final class PlayKeeps {
         switch (keep.led()) {
             case ToNew to -> {
                 check(keep.from() == null ? ScreenEdits.newStartScreen(services, to.name())
+                        : field == null && to.overlay() ? ScreenEdits.newWindow(services, to.name())
                         : field == null ? ScreenEdits.newScreenAfter(services, keep.from(), to.name())
                         : ScreenEdits.newScreen(services, keep.from(), to.name(), field, null));
                 wrote[0] = true;
                 String constant = ScreenBook.find(ScreenBook.read(services), to.name())
                         .orElseThrow(() -> new Refused(to.name() + " could not be read back from the map."));
                 // Named after its screen, so two screens titled alike never want one picture.
-                cut(constant, to.name() + " title", to.marker(), new BoardCuts.Marker(false), keep.after());
+                cut(constant, to.name() + " title", to.marker(), new BoardCuts.Marker(to.overlay()), keep.after());
                 // A marker another screen shows too is put back as it was, here to none.
                 if (!ScreenBook.read(services).screens().get(constant).hasMarker()) {
                     throw new Refused("the part that tells " + to.name() + " shows on another screen too.",
@@ -236,6 +244,12 @@ public final class PlayKeeps {
                     check(ScreenEdits.useKeyAsBack(services, keep.from(), by.keys()));
                 } else if (keep.pressed() instanceof Mapped || keep.pressed() instanceof ToCut cut
                         && cut.held() != null) check(ScreenEdits.useAsBack(services, keep.from(), field));
+            }
+            case Leaves ignored -> {
+                // Keys are no button of it: there is nothing to write them on.
+                if (field != null) {
+                    check(ScreenEdits.editInput(services, keep.from(), field, InputExprs::leaving));
+                }
             }
             case Nowhere ignored -> check(ScreenEdits.editInput(services, keep.from(), field, InputExprs::tried));
             case Unpressed ignored -> {
