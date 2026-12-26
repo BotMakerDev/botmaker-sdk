@@ -1300,8 +1300,8 @@ class SdkAssistTest {
     /**
      * try_input reads where each input left the game on the frame the game shows after it (2026-10-15): a panel
      * closed to the screen under it, whose marker showed under the panel too, is that screen's way back and no new
-     * screen; a popup stops try_input's list; a scroll keeps what was said of its input; a hotkey needs a name only once it
-     * opened a screen; a button's usual look names no look on the way it opens.
+     * screen; a window it opens has the input as its way in; a scroll keeps what was said of its input; a hotkey needs
+     * a name only once it opened a screen; a button's usual look names no look on the way it opens.
      */
     @Test
     void eachInputIsReadOnTheFrameTheGameShowsAfterIt() {
@@ -1342,18 +1342,21 @@ class SdkAssistTest {
         agent.frame = gift;
         run("screenshot");
         cropOne("name", "gift", "x", 30, "y", 200, "width", SIZE, "height", SIZE, "screen", "Gift",
-                "marker", "set", "popup", true);
+                "marker", "set", "overlay", true);
         agent.frame = home;
         game.then(gift);
         String covered = text(run("try_input", "screen", "Home", "inputs", List.of(Map.of("picture", "bag"),
                 Map.of("picture", "feed")), "desktop", true, "settleMs", 0));
-        assertTrue(covered.contains("tried bag, shows the popup Gift") && covered.contains("Not tried: feed."),
-                covered);
+        assertTrue(covered.contains("tried bag, opens Gift, mapped already: a way into it")
+                && covered.contains("Not tried: feed."), "no way out of Gift yet, so no way back to feed: " + covered);
+        assertEquals(BotConstants.input("HOME", "bag"), screen("GIFT").from().via(), "a window opened by a button");
+        String both = text(run("which_screen"));
+        assertTrue(both.startsWith("On Home (Screens.HOME); over it Gift (Screens.GIFT)."), both);
         run("screenshot");
         cropOne("name", "gift_ok", "x", 60, "y", 240, "width", SIZE, "height", SIZE, "screen", "Gift");
         game.then(home);
         String shut = text(tryOne("screen", "Gift", "picture", "gift_ok", "desktop", true, "settleMs", 0));
-        assertTrue(shut.contains("tried giftOk, its way back to Home"), "a popup's input is tried over the "
+        assertTrue(shut.contains("tried giftOk, its way back to Home"), "an overlay's input is tried over the "
                 + "screen it covers: " + shut);
 
         agent.frame = home;
@@ -1831,7 +1834,7 @@ class SdkAssistTest {
         assertTrue(host.calls.contains("renameGroup screen_map MINE DEEP_MINE"), host.calls.toString());
         assertEquals("Renamed deep mine.", ScreenEdits.rename(host, "DEEP_MINE", "deep mine"),
                 "a name that makes the same constant keeps it");
-        ScreenEdits.setPopup(host, "DEEP_MINE", true);
+        ScreenEdits.setOverlay(host, "DEEP_MINE", true);
         assertTrue(screen("DEEP_MINE").isOverlay());
         assertEquals("Deleted deep mine.", ScreenEdits.delete(host, "DEEP_MINE"));
         assertFalse(host.set("screen_map").containsKey("DEEP_MINE"));
@@ -2094,7 +2097,7 @@ class SdkAssistTest {
                 "each sent in one go, never a write at a time (2026-11-21)");
         ScreenEdits.rename(host, "SHOP", "Store");
         assertEquals("Rename Shop to Store", host.steps.getLast(), "a rename is one step, its name and constant");
-        ScreenEdits.setPopup(host, "STORE", true);
+        ScreenEdits.setOverlay(host, "STORE", true);
         assertEquals("Edit Store", host.steps.getLast(), "a lone edit is named for its screen");
     }
 
@@ -2217,7 +2220,7 @@ class SdkAssistTest {
                 "a name another screen has");
         assertTrue(run("edit_map", "screen", "Home", "action", "delete").isRefused(), "screens are reached from it");
 
-        // A new screen, by an input the parent has or one put on it; renamed, made a popup, deleted.
+        // A new screen, by an input the parent has or one put on it; renamed, made an overlay, deleted.
         assertTrue(text(run("edit_map", "screen", "Home", "action", "new_screen", "name", "Forge", "picture", "tab"))
                 .startsWith("Added Forge as Screens.FORGE"));
         assertEquals(BotConstants.input("HOME", "tab"), screen("FORGE").fromInput());
@@ -2229,7 +2232,7 @@ class SdkAssistTest {
                 .isRefused());
         assertEquals("Renamed Big forge, Screens.BIG_FORGE.",
                 text(run("edit_map", "screen", "Forge", "action", "rename", "name", "Big forge")));
-        run("edit_map", "screen", "Big forge", "action", "set_kind", "as", "popup");
+        run("edit_map", "screen", "Big forge", "action", "set_kind", "as", "overlay");
         assertTrue(screen("BIG_FORGE").isOverlay(), "the constant follows the name");
         assertEquals("Deleted Big forge.", text(run("edit_map", "screen", "BIG_FORGE", "action", "delete")));
         assertFalse(host.set("screen_map").containsKey("BIG_FORGE"));
@@ -2286,23 +2289,24 @@ class SdkAssistTest {
         assertTrue(screen("MINE").ways().isEmpty());
     }
 
-    /** edit_map set_kind panel: an overlay, opened by an input of the screen it shows over. */
+    /**
+     * edit_map set_kind overlay: a window over a screen, its way in kept, opening by itself with none. Closed it shows
+     * what it covered, so a backTo it had is off, in the same step of undo.
+     */
     @Test
-    void editMapMakesAPanelAnOverlayOfTheScreenItOpensFrom() {
+    void editMapMakesAScreenAnOverlay() {
         put("HOME", MapFixtures.screen(marks("ore"), Setup.named("Home"), Button.of(picture("gem"))));
         setupJava("UPGRADE", "Setup.named(\"Upgrade\").from(Screens.HOME.gem)");
 
         assertEquals("An overlay now, opened over Home.", text(run("edit_map", "screen", "Upgrade", "action", "set_kind",
-                "as", "panel")));
+                "as", "overlay")));
         assertTrue(screen("UPGRADE").isOverlay());
         assertEquals(BotConstants.input("HOME", "gem"), screen("UPGRADE").from().via(), "its way in stays");
-        AgentReply first = run("edit_map", "screen", "Home", "action", "set_kind", "as", "panel");
-        assertTrue(first.isRefused() && text(first).contains("no input opens Home"), text(first));
-
-        run("edit_map", "screen", "Upgrade", "action", "set_kind", "as", "popup");
-        assertTrue(screen("UPGRADE").isOverlay());
-        run("edit_map", "screen", "Upgrade", "action", "set_kind", "as", "panel");
-        assertTrue(screen("UPGRADE").isOverlay(), "one kind under two words");
+        AgentReply first = run("edit_map", "screen", "Home", "action", "set_kind", "as", "overlay");
+        assertTrue(first.isRefused() && text(first).contains("Home is the map's first screen"), text(first));
+        for (String gone : List.of("popup", "panel")) {
+            assertTrue(run("edit_map", "screen", "Upgrade", "action", "set_kind", "as", gone).isRefused(), gone);
+        }
         run("edit_map", "screen", "Upgrade", "action", "set_kind", "as", "screen");
         assertFalse(screen("UPGRADE").isOverlay(), "a screen of its own again");
 
@@ -2310,6 +2314,21 @@ class SdkAssistTest {
         assertEquals("A screen of the tree now.", text(run("edit_map", "screen", "Badge", "action", "set_kind",
                 "as", "screen")));
         assertFalse(screen("BADGE").isOverlay(), "its old word is taken off");
+
+        setupJava("REWARD", "Setup.named(\"Reward\").backTo(Screens.HOME)");
+        int steps = host.steps.size();
+        assertEquals("An overlay now, opening by itself: no input opens it. Its backTo is off: closed, it shows "
+                + "what it covered.", text(run("edit_map", "screen", "Reward", "action", "set_kind", "as", "overlay")));
+        assertTrue(screen("REWARD").isOverlay());
+        assertNull(screen("REWARD").setup().backTo());
+        assertEquals(steps + 1, host.steps.size(), "one edit, one undo");
+        assertTrue(ScreenEdits.backTo(host, "REWARD", "Home").contains("an overlay"), "nor is one given back");
+
+        setupJava("OFFER", "Setup.named(\"Offer\").popup()");
+        assertEquals("Nothing to change: the map already says so.", text(run("edit_map", "screen", "Offer",
+                "action", "set_kind", "as", "overlay")), "an old word reads as the new one");
+        assertTrue(text(run("edit_map", "screen", "Offer", "action", "rename", "name", "Deal")).startsWith("Renamed"));
+        assertTrue(screen("DEAL").isOverlay());
     }
 
     /** edit_map group: a strip named by the screen's buttons in it, scrolled over a member that shows. */

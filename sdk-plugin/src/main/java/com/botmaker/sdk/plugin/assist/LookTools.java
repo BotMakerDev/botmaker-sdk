@@ -305,7 +305,7 @@ final class LookTools {
 
     /**
      * What which_screen flags a twin by: each button picture's screens, by name, and the screens {@code frame} shows
-     * (the one under and the popup over), all as the map shows them, and the names of its groups, which own their
+     * (the one under and the window over), all as the map shows them, and the names of its groups, which own their
      * buttons' pictures. {@link #NONE} with no map or no screen shown.
      */
     record Twins(Map<String, Set<String>> owners, Set<String> shown, Set<String> groups) {

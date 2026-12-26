@@ -47,10 +47,10 @@ class BoardCutsTest {
     }
 
     @Test
-    void aMarkerIsTheSetAPopupItsFlag() {
+    void aMarkerIsTheSetAnOverlayItsFlag() {
         Box box = BoardCuts.box(cut(new BoardCuts.Marker(true)));
         assertEquals(Mark.SET, box.marker());
-        assertEquals(Boolean.TRUE, box.popup());
+        assertEquals(Boolean.TRUE, box.overlay());
         assertEquals(10, box.x());
         assertEquals(40, box.height());
         assertEquals(Mark.ADD, BoardCuts.box(cut(new BoardCuts.MoreMarker(false))).marker());

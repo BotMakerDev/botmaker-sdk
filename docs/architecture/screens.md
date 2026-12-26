@@ -69,7 +69,7 @@ game's, plays where it is placed with the device's own look.
   `FeatureModel` only) is fetched into `UserDirs.cache()/models/dinov2-small/<revision>/`, never into a bot, by
   `learn_shade` and by `GameReady` before a run whose bot holds a relit shade; without it a run goes on by colour and
   says so once. `which_screen` proposes `relit-<screen>` when two or more pictures colour missed near their cut are
-  found by the model (`plugin/assist/RelitProposals`, at most eight tried, none under a popup); `edit_map learn_shade
+  found by the model (`plugin/assist/RelitProposals`, at most eight tried, none under a window over the screen); `edit_map learn_shade
   fit relit-home` writes the shade, or adds the screen to the one the bot has. 🗺's *How buttons answer* lists it,
   `relit on Home, Character`, with ✕ to forget it.
 - **A version computed by geometry** (2026-11-02): `Shade.Kind` `GLOW`, `SCALE`, `SHIFT` (`Shade.moves()`) are told
@@ -333,6 +333,11 @@ game's, plays where it is placed with the device's own look.
     always its parent (`MapGraph.over`, `Edge.landing`).
   - One with no way in, or only ways on its own, opens by itself (`ScreenGraph.onlyByItself`): the "popup" of this page.
     It is in no tree, nothing walks to it, and whoever meets it closes it.
+  - Made one (`ScreenEdits.setOverlay`: `set_kind`, a marker cut with `overlay`, *Overlay* in Screens), a screen keeps its ways
+    in and loses its `backTo`, which says nothing on it. The start screen, and the first screen while others are reached from
+    it, cannot be one. `read_map` names an overlay that still has a `backTo`, and each page whose own shot shows its opener's
+    markers (`MapAudit.overOpeners`): a window mapped as a page, most likely. One that blurs or covers its page is missed.
+  - `which_screen` says both: "On Mailbox (Screens.MAILBOX); over it Reward (Screens.MAIL_CLAIM)."
   - `ScreenWalk.shown` answers `Shown(base, over)`, the page and the overlays over it, lowest first; `place` is where the
     run is: the top overlay an input opens, else the page. `Navigate.where()` and every plan read the place.
   - Its class is a top-level one of `Screens`, never nested in its opener's: Studio's open set of classes reads only
@@ -503,16 +508,16 @@ drawn as pictures (the user's rule of 2026-11-28: a screen's structure is BotMak
   screen's own work first and information inputs (`isInfo`: kind INFO, or help, rules, a leaderboard by name) last.
   `done(screen)` is all cut and nothing left. All cut is the screen's `Setup.isAllCut()`: a screen read off a tree
   gets it from its `TreeAnswer` (`allCut`, written by `TreeAnswers`), a picture-only screen from the Cartographer
-  (`write_notes allCut`, at the screen's `UNKNOWN_SCREEN` stop), so a screen nobody marked is never done. Popups and start screens keep the
+  (`write_notes allCut`, at the screen's `UNKNOWN_SCREEN` stop), so a screen nobody marked is never done. Overlays that open by themselves and start screens keep the
   exceptions `noneCut` had.
 - **The next screen** is `nextToExplore(at)` (2026-11-20, in place of 2026-10-16's breadth first): `at` itself while
   it is not done (finish here), else the not-done screen nearest `at` by the map's ways; ties, and a call with no
-  `at` (no run live), go by presence, information last, depth, then declared order; a locked screen or a popup is
+  `at` (no run live), go by presence, information last, depth, then declared order; a locked screen or an overlay that opens by itself is
   never next. A
   walk on the web costs about 12.6 s a press, so a run never crosses the map back to a shallow screen. The run
   passes a predicate that leaves out its set-aside screens and the ways it found missing this visit
   (`notSeenHere`); the MCP (`Protocol`, `NotesTools`, `read_map`'s `MapReport`) and 🗺 Screens ask `ScreenGraph.nextWork(live)`, with the live
-  run's screen when the journal has one (`Journal.liveAt`). Popups are never gone to.
+  run's screen when the journal has one (`Journal.liveAt`). Nothing goes to an overlay that opens by itself.
 - **`ScreenWalk`** finds where the game is (`where`: the place, an overlay first; its page by `whereOn`: a screen opened from another, by any way in, hides it; of two
   shown that neither hides, the one told by more markers wins; the screens one step from where the game was first,
   every screen only when none of them shows; markers looked for near their cut place, `Reach.findEachNear`, the
@@ -552,7 +557,7 @@ drawn as pictures (the user's rule of 2026-11-28: a screen's structure is BotMak
   through `RunGame`. A mapping walk (`LiveMoves`) is told of a window that stays, and goes on by its own recovery.
 - **A run recovers through its home**: a `BotStuckException` from a press or a `Custom` method ends the round, the
   run goes home and the plan picks again. `InstalledRun.home()` is a walk to `ScreenGraph.home()` (the run's
-  own home method went on 2026-12-07): the `root()` (the start screen, else the first screen reached from none, popups aside), or
+  own home method went on 2026-12-07): the `root()` (the start screen, else the first screen reached from none, overlays aside), or
   past a start screen the one its loading ends on. Nothing leads back to a start screen. (Activities, their screen
   pills on 🗺 and Live's *Record into* went with flows on 2026-11-09.) *Record: A · input → B* stays the map's: it
   writes a way in.
@@ -583,9 +588,12 @@ drawn as pictures (the user's rule of 2026-11-28: a screen's structure is BotMak
   say what changed, keeping the rest, its constants and comments. What only a run can say (a field typing a
   parameter) the tool does not guess: it answers that a run is needed, naming the parameter.
 - **Discovery** (`MapTools`): `crop_pictures` cuts a screen's inputs, marker, back, looks (`variantOf`,
-  `screenLook`, `when`), `sometimes` and `popup`; `place_pictures` puts pictures the bot already has on a screen;
+  `screenLook`, `when`), `sometimes` and `overlay`; `place_pictures` puts pictures the bot already has on a screen;
   `try_input` clicks each input of its list and records what it did — opened a new screen (owing its marker), led to a mapped one
-  (a way in or its way back, found with `whereOn`), changed it in place, or nothing — and stops at a popup. Whether
+  (a way in or its way back, found with `whereOn`), changed it in place, or nothing. An input
+  that opens an overlay is its way in, as any page's; the way back is told by what the overlay lay on, so closing one opened
+  over several pages is no way into any (`MapTools.goesBack`). It ends at a window that opens by itself, tried only while it
+  shows. Whether
   it left the screen is its own markers going while the screen holds still a second, never the share changed
   (`Departure`, 2026-11-03: an animated background changes much, a tab little); back again is a redraw in place; a
   screen with no marker of its own is told by its buttons' pictures, else the try is refused. Its
@@ -598,7 +606,7 @@ drawn as pictures (the user's rule of 2026-11-28: a screen's structure is BotMak
   the shape is transparent and the matcher masks by alpha, so a small round icon over a moving background is cut
   whole without it. `crop_pictures` and its replace take `shape`/`points`; the Capture window's ✎ toggles the shape.
 - **`edit_map`** (`MapEdits`) fixes a wrong record by hand, nothing clicked: rename, delete, `set_kind` (screen,
-  popup, start, panel), notes, an input's result, kind or copies (`repeated`), reset or remove an input, use one as
+  overlay, start, tab), notes, an input's result, kind or copies (`repeated`), reset or remove an input, use one as
   the way back, remove a way, a way's, input's or look's `when`, a new screen under another. Each action is the
   `ScreenEdits` method the window's menus call.
 - **An input is named by its field** in `edit_map` and `try_input` (`picture: beerBuy`), as `read_map` lists it, or
@@ -720,7 +728,7 @@ only channel.
   tells the screen, the markers the frame shows judge the press: another screen of the map is a way, the same one a note
   whatever moved behind it, and none an `UNKNOWN_SCREEN` stop holding the frame before the press too (`Stop.beforePath`).
   The same screen whose markers all show clearly darker than before the press, for five looks a second apart
-  (`Play.markerLight`, `ExploreLoop.darkened`), is an `UNKNOWN_SCREEN` stop too: a popup the map lacks opened over it.
+  (`Play.markerLight`, `ExploreLoop.darkened`), is an `UNKNOWN_SCREEN` stop too: a window the map lacks opened over it.
   Resumed with it still open over the same screen, the game is restarted. Missed: one that darkens nothing, one that
   fades in after the first look, and any over a screen with no picture marker but the pressed button's.
   A press during which a popup was closed gets no note: the popup may be what it opened.
@@ -957,7 +965,7 @@ map tool against the hand path that covers it, and fails on one with none.
 - **Cuts on the frozen frame** (`CutLayer`, `CutForm`, `assist/BoardCuts`): a box, an oval or a polygon drawn on the
   board, ▨ the part a run skips, then each cut said what it is — a marker (set, add or absent), a button, the way
   back, a look of a button or of the screen, a strip's button, a picture to measure an area from, words or digits read
-  beside a picture (`save_digits` for the glyphs) or a new image for a picture — with crop_pictures' tags, sometimes, popup and "only while". The kinds are offered by
+  beside a picture (`save_digits` for the glyphs) or a new image for a picture — with crop_pictures' tags, sometimes, overlay and "only while". The kinds are offered by
   what a cut is for (`CutForm.Intent`: tells the screen, acts, reads or fixes), and each cut's name is suggested
   (`CutNames`): the words OCR reads on it, else `<screen>_<kind>_<n>`, taken by no picture or other cut, and
   replaced while the field still holds it. The pixels are the frame's,
@@ -987,5 +995,5 @@ map tool against the hand path that covers it, and fails on one with none.
     (`askNewStrip`, `askNewTree`) make one from a checklist of the screen's buttons in no strip or tree, with its
     scroll (`ScrollPick`, shared with Set scroll).
 - **A screen's ⋯** also has Overlay (shows over another screen), Start screen, and The next screen shows within…; Ways in has
-  ＋ After a screen, on its own…. edit_map does the same by `set_kind` (`as` screen, start, or popup and panel, both an overlay) and an
+  ＋ After a screen, on its own…. edit_map does the same by `set_kind` (`as` screen, start, overlay) and an
   `add_way` with no input, given `seconds`.

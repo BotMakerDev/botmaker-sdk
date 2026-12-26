@@ -66,8 +66,8 @@ import java.util.stream.Stream;
 
 /**
  * What each cut drawn on the board is, asked once for all of them: its name and kind, and what that kind takes (a
- * popup, when it shows, the button it is a look of, the strip it joins, the number it shows…), with the screen they are
- * on and the tags they are filed under. Saved through {@link BoardCuts}, as the tools save them.
+ * window, when it shows, the button it is a look of, the strip it joins, the number it shows…), with the screen they
+ * are on and the tags they are filed under. Saved through {@link BoardCuts}, as the tools save them.
  */
 final class CutForm {
 
@@ -416,7 +416,7 @@ final class CutForm {
         private final ComboBox<Intent> intent = new ComboBox<>(FXCollections.observableArrayList(Intent.values()));
         private final ComboBox<Kind> kind = new ComboBox<>();
         private final HBox details = new HBox(6);
-        private final CheckBox popup = new CheckBox("a popup the game opens itself");
+        private final CheckBox overlay = new CheckBox("a window over a screen");
         private final CheckBox sometimes = new CheckBox("shows only at times");
         private final ComboBox<String> when = new ComboBox<>();
         private final ComboBox<Gesture> gesture = new ComboBox<>(FXCollections.observableArrayList(
@@ -660,7 +660,7 @@ final class CutForm {
             group.setValue(had != null && group.getItems().contains(had) ? had : group.getItems().getFirst());
             name.setDisable(!kind().named());
             details.getChildren().setAll(switch (kind()) {
-                case MARKER, MORE_MARKER -> List.of(popup);
+                case MARKER, MORE_MARKER -> List.of(overlay);
                 case BUTTON -> List.of(gesture, sometimes, new Label("there while"), when, new Label("exploring alone"),
                         verdict);
                 case LOOK -> List.of(new Label("of"), input, new Label("meaning"), state);
@@ -735,8 +735,8 @@ final class CutForm {
             String method = ALWAYS.equals(when.getValue()) ? null : when.getValue();
             String field = NEW.equals(group.getValue()) ? null : group.getValue();
             return switch (kind()) {
-                case MARKER -> new BoardCuts.Marker(popup.isSelected());
-                case MORE_MARKER -> new BoardCuts.MoreMarker(popup.isSelected());
+                case MARKER -> new BoardCuts.Marker(overlay.isSelected());
+                case MORE_MARKER -> new BoardCuts.MoreMarker(overlay.isSelected());
                 case ABSENT -> new BoardCuts.Absent();
                 case BUTTON -> new BoardCuts.Press(sometimes.isSelected(), method, gesture.getValue(),
                         Verdicts.given(verdict.getEditor().getText()));

@@ -105,8 +105,8 @@ class MapRulesTest {
                 "CHARACTER", "HOME", new PartKey.OfGroup("NAV_BAR", "character")), "a group's part, as written");
         assertEquals(Optional.of("Home has no input nothing."),
                 ScreenEdits.wayRefused(rules, "MARKET", "HOME", PartKey.own("nothing")));
-        assertEquals(Optional.of("Offer is a popup, opened by the game itself: no way leads into it."),
-                ScreenEdits.wayRefused(rules, "OFFER", "HOME", PartKey.own("help")));
+        assertEquals(Optional.empty(), ScreenEdits.wayRefused(rules, "OFFER", "HOME", PartKey.own("help")),
+                "a button opens an overlay as it opens any screen");
         assertEquals(Optional.of("Home is the screen the game opens on: no way leads into it."),
                 ScreenEdits.wayRefused(rules, "HOME", "MARKET", PartKey.own("claim")));
         assertEquals(Optional.of("no screen NOWHERE in the map."),

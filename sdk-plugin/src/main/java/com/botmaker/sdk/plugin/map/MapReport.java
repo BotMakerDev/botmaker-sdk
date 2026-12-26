@@ -154,6 +154,7 @@ public final class MapReport {
         }
         List<String> problems = new ArrayList<>(read.checks());
         problems.addAll(misfits(read.graph(), audits, only));
+        problems.addAll(windows(read.graph(), MapAudit.overOpeners(resources, confidence, cuts, read.graph(), only)));
         problems.addAll(read.grouped());
         problems.addAll(MapAudit.clashes(resources, confidence, cuts, read.graph(), only));
         // A shot taken while the game showed another size than the bot's is no frame a run sees.
@@ -197,8 +198,9 @@ public final class MapReport {
     }
 
     /**
-     * The map in text: the tree from its first screen, then popups and screens off the tree, then what it cannot do,
-     * none here. {@code only} narrows it to one screen; {@code shot} says whether a screen has its shot.
+     * The map in text: the tree from its first screen, then the overlays that open by themselves and screens off the
+     * tree, then what it cannot do, none here. {@code only} narrows it to one screen; {@code shot} says whether a
+     * screen has its shot.
      */
     static String text(MapRules rules, Map<String, String> stages, Predicate<String> shot, String only) {
         return text(rules, stages, shot, List.of(), only, rules.nextWorkSaid(Optional.empty()));
@@ -222,16 +224,15 @@ public final class MapReport {
             }
         } else {
             List<Card> cards = ScreenCards.cards(rules, stages);
-            long popups = cards.stream().filter(Card::popup).count();
-            out.append("The map: ").append(cards.size()).append(" screens").append(popups > 0 ? ", " + popups
-                    + " popup" + (popups > 1 ? "s" : "") : "").append(".\n");
+            long overlays = map.screens().values().stream().filter(ScreenShape::overlay).count();
+            out.append("The map: ").append(cards.size()).append(" screens").append(overlays > 0 ? ", " + overlays
+                    + " overlay" + (overlays > 1 ? "s" : "") : "").append(".\n");
             if (!next.isEmpty()) out.append(next).append('\n');
             rules.root().ifPresent(r -> tree(out, rules, stages, shot, r, "", written));
-            List<String> popupList = map.screens().values().stream().filter(ScreenShape::overlay)
-                    .map(ScreenShape::constant).toList();
-            if (!popupList.isEmpty()) {
-                out.append("\nPopups (opened by the game itself):\n");
-                for (String c : popupList) {
+            List<String> alone = map.screens().keySet().stream().filter(rules.laws()::onlyByItself).toList();
+            if (!alone.isEmpty()) {
+                out.append("\nOverlays that open by themselves:\n");
+                for (String c : alone) {
                     screen(out, rules, stages, shot, c, "");
                     written.add(c);
                 }
@@ -534,10 +535,10 @@ public final class MapReport {
 
     /**
      * What the map cannot do, one line each, read off the bot's Java as written ({@code rules}): a screen no way
-     * reaches, a way in through a way back, a trap, a popup with no way out, an input with no verdict, one that comes
-     * and goes unseen with no method saying when, a tree's node no offset places, a picture inline or with no file
-     * ({@code named} says whether a picture is one of the bot's constants, {@code file} whether it has a file), two
-     * screens their markers cannot tell apart.
+     * reaches, a way in through a way back, a trap, an overlay with no way out or with a backTo, an input with no
+     * verdict, one that comes and goes unseen with no method saying when, a tree's node no offset places, a picture
+     * inline or with no file ({@code named} says whether a picture is one of the bot's constants, {@code file} whether
+     * it has a file), two screens their markers cannot tell apart.
      */
     static List<String> problems(MapRules rules, Predicate<String> named, Predicate<String> file, String only) {
         List<String> problems = new ArrayList<>();
@@ -563,12 +564,16 @@ public final class MapReport {
                 problems.add(name + ": no way leads back to " + map.shown(home.get()) + " from it, so a run that "
                         + "goes there is stuck: map its way back.");
             }
-            // A walk closes a popup by its way out, else the usual close button, and stops where neither shows
+            // A walk closes an overlay by its way out, else the usual close button, and stops where neither shows
             // (Logging in, a loading popup, 2026-11-09). A key or the bot's own code is never pressed to close one.
             if (screen.overlay() && rules.laws().back(c, null).via()
                     .filter(via -> !(via.is(Hotkey.class) || via.is(Custom.class))).isEmpty()) {
-                problems.add(name + ": a popup with no way out mapped, so a walk that meets it stops unless the usual "
-                        + "close button shows: map its close button, or set_kind screen when it goes by itself.");
+                problems.add(name + ": an overlay with no way out mapped, so a walk that meets it stops unless the "
+                        + "usual close button shows: map its close button, or set_kind screen when it goes by itself.");
+            }
+            if (screen.overlay() && screen.backTo().isPresent()) {
+                problems.add(name + ": an overlay with a backTo: closed, it shows what it covered, so the backTo says "
+                        + "nothing. Clear it: edit_map back_to with no to.");
             }
             // A group's unjudged input is said on each screen showing it, by its group's name.
             List<String> untagged = unjudged.stream()
@@ -611,6 +616,22 @@ public final class MapReport {
         }
         problems.addAll(rules.markerProblems(only));
         return problems;
+    }
+
+    /**
+     * The pages that may be windows, {@code over} naming each one's opener ({@link MapAudit#overOpeners}), one line
+     * each, then that the list is not the whole of them.
+     */
+    static List<String> windows(ScreenGraph graph, Map<String, String> over) {
+        List<String> lines = new ArrayList<>();
+        over.forEach((c, opener) -> lines.add(graph.shown(c) + ": its shot still shows " + graph.shown(opener)
+                + "'s markers, so it looks like a window over " + graph.shown(opener) + ": make it one? edit_map "
+                + "set_kind overlay."));
+        if (!lines.isEmpty()) {
+            lines.add("Only windows with their page in view behind them are found so: one that blurs or covers it is "
+                    + "not listed.");
+        }
+        return lines;
     }
 
     /** {@code at} as the bot names it, {@code BACK.close}: its screen's or its group's constant, then its field. */

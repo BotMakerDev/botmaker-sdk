@@ -302,7 +302,8 @@ final class TreeAnswers {
             }
             // Its tree showed every element: the run writes each as an input, so the screen is all cut.
             if (screen.allCut()) setup = setup.allCut();
-            // A map's first screen is the one the game opens on; an overlay no press opened is the game's own popup.
+            // A map's first screen is the one the game opens on; an overlay no press opened is one that opens by
+            // itself.
             if (empty && screens.isEmpty()) setup = setup.start();
             else if (!screen.overlay().none() && !wayTargets.contains(screen.name())) setup = setup.overlay();
             MapScreen drawn = MapScreen.of(setup);
@@ -384,7 +385,7 @@ final class TreeAnswers {
                     } else {
                         Optional<String> refused = map.wayRefused(to.get(), from.get(), way.field());
                         if (refused.isPresent()) {
-                            // A link to a screen no way may lead into (the start, a popup) is what the page
+                            // A link to a screen no way may lead into (the start) is what the page
                             // is, not a mistake: noted and tried, so no run
                             // presses it as new and nothing settled is left unwritten.
                             if (map.hasInput(from.get(), way.field())) {

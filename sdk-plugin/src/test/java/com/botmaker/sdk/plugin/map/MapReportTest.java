@@ -154,7 +154,7 @@ class MapReportTest {
     @Test
     void theTreeIsIndentedUnderTheScreenThatOpensEach() {
         String text = MapReport.text(rules(seeds()), Map.of(), "TAVERN"::equals, null);
-        assertTrue(text.startsWith("The map: 4 screens, 1 popup.\nNext to explore: Home, the shallowest screen not "
+        assertTrue(text.startsWith("The map: 4 screens, 1 overlay.\nNext to explore: Home, the shallowest screen not "
                 + "done.\nHome [HOME] "), text);
         assertTrue(text.contains("\n    Tavern [TAVERN] not all cut\n"
                 + "      marker tavern_title · back close · shot yes\n"
@@ -163,7 +163,7 @@ class MapReportTest {
                 + "      - play [stays]: tried\n"
                 + "      - close [linked]: way back\n"), text);
         assertTrue(text.contains("\n        Market [MARKET] "), text);
-        assertTrue(text.contains("\nPopups (opened by the game itself):\nReward [REWARD] "), text);
+        assertTrue(text.contains("\nOverlays that open by themselves:\nReward [REWARD] "), text);
     }
 
     @Test
@@ -200,7 +200,7 @@ class MapReportTest {
         String market = MapReport.next(rules, Optional.of("MARKET"));
         assertEquals("Next to explore: Market, where the run is: it finishes a screen before it leaves it.", market);
         String text = MapReport.text(rules, Map.of(), id -> true, List.of(), null, market);
-        assertTrue(text.startsWith("The map: 4 screens, 1 popup.\nNext to explore: Market, where the run is"), text);
+        assertTrue(text.startsWith("The map: 4 screens, 1 overlay.\nNext to explore: Market, where the run is"), text);
         assertEquals("Next to explore: Market, the nearest screen not done from Tavern, where the run is.",
                 MapReport.next(rules, Optional.of("TAVERN")),
                 "Tavern, only not all cut, holds nothing a run presses: it is not the run's next");
@@ -225,15 +225,46 @@ class MapReportTest {
     }
 
     @Test
-    void aPopupWithNoWayOutIsSaid() {
+    void anOverlayWithNoWayOutIsSaid() {
         // Logging in: a loading popup with no input, where a walk stopped and read_map said nothing (2026-11-09).
         Map<String, String> seeds = seeds();
         seeds.put("LOADING", "Setup.named(\"Logging in\").popup()");
         seeds.put("LOADING.spinner", "Mark.of(Pictures.REWARD)");
         List<String> problems = MapReport.problems(rules(seeds), id -> true, id -> true, "LOADING");
-        assertEquals(List.of("Logging in: a popup with no way out mapped, so a walk that meets it stops unless the "
+        assertEquals(List.of("Logging in: an overlay with no way out mapped, so a walk that meets it stops unless the "
                 + "usual close button shows: map its close button, or set_kind screen when it goes by itself."),
                 problems);
+    }
+
+    @Test
+    void anOverlayAButtonOpensIsWrittenOnceUnderItsOpener() {
+        Map<String, String> seeds = seeds();
+        seeds.put("INFO", "Setup.named(\"Item info\").overlay().from(Screens.MARKET.gems)");
+        String text = MapReport.text(rules(seeds), Map.of(), id -> true, null);
+        assertTrue(text.startsWith("The map: 5 screens, 2 overlays."), text);
+        assertEquals(text.indexOf("Item info [INFO]"), text.lastIndexOf("Item info [INFO]"), text);
+        assertTrue(text.indexOf("Item info [INFO]") < text.indexOf("Overlays that open by themselves:"), text);
+    }
+
+    @Test
+    void anOverlayWithABackToIsSaid() {
+        Map<String, String> seeds = seeds();
+        seeds.put("INFO", "Setup.named(\"Item info\").overlay().from(Screens.MARKET.gems).back(Screens.INFO.close)"
+                + ".backTo(Screens.HOME)");
+        seeds.put("INFO.close", "Button.of(Pictures.CLOSE).free()");
+        assertEquals(List.of("Item info: an overlay with a backTo: closed, it shows what it covered, so the backTo "
+                + "says nothing. Clear it: edit_map back_to with no to."),
+                MapReport.problems(rules(seeds), id -> true, id -> true, "INFO"));
+    }
+
+    @Test
+    void aPageWhoseShotShowsItsOpenerMayBeAWindow() {
+        ScreenGraph graph = map();
+        assertEquals(List.of(), MapReport.windows(graph, Map.of()));
+        assertEquals(List.of("Tavern: its shot still shows Home's markers, so it looks like a window over Home: make "
+                        + "it one? edit_map set_kind overlay.",
+                "Only windows with their page in view behind them are found so: one that blurs or covers it is not "
+                        + "listed."), MapReport.windows(graph, Map.of("TAVERN", "HOME")));
     }
 
     @Test

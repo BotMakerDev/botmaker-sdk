@@ -293,7 +293,7 @@ final class ScreenHands {
                 name -> done.accept(ScreenEdits.rename(services, constant, name))));
         CheckMenuItem overlay = new CheckMenuItem("Overlay (shows over another screen)");
         overlay.setSelected(screen != null && screen.isOverlay());
-        overlay.setOnAction(e -> done.accept(ScreenEdits.setPopup(services, constant, overlay.isSelected())));
+        overlay.setOnAction(e -> done.accept(ScreenEdits.setOverlay(services, constant, overlay.isSelected())));
         CheckMenuItem start = new CheckMenuItem("Start screen (the game opens on it)");
         start.setSelected(screen != null && screen.isStart());
         start.setOnAction(e -> done.accept(ScreenEdits.setStart(services, constant, start.isSelected())));

@@ -103,8 +103,8 @@ import java.util.stream.Stream;
 /**
  * The map edited by hand from 🗺 Screens' side panel: what the assistant's tools record by trying, set by the user
  * instead (the user's call, 2026-10-15): an input's result, purpose, never, lock or coming and going, an input removed
- * or made the way back, a screen renamed, made a popup, taken back, deleted or given a new shot, pictures the bot has
- * put on a screen, a marker or a picture it never shows added or taken off, a screen added under another without
+ * or made the way back, a screen renamed, made an overlay, taken back, deleted or given a new shot, pictures the bot
+ * has put on a screen, a marker or a picture it never shows added or taken off, a screen added under another without
  * trying its way in, a way in or a way back taken off, and when a way, an input or a look is there, and where a card
  * sits on the map. An input is named by its field ({@code beerBuy}). The assistant's edit_map does each by the same
  * method ({@link MapEdits}). Each answers in a sentence what it wrote, or why it did not. On the FX thread, except
@@ -461,13 +461,52 @@ public final class ScreenEdits {
         return said(failed, "Renamed " + typed + (renamed.equals(constant) ? "." : ", Screens." + renamed + "."));
     }
 
-    /** Makes {@code constant} a popup, or a screen of the tree again ({@code popup} false). */
-    public static String setPopup(StudioServices services, String constant, boolean popup) {
-        return said(editSetup(services, constant, x -> SetupExprs.overlay(x, popup)),
-                popup ? "A popup now." : "No longer a popup.");
+    /**
+     * Makes {@code constant} an overlay, a window shown over another screen, or a screen of its own again
+     * ({@code overlay} false). Its ways in stay: with none it opens by itself. A {@code backTo} it had goes in the same
+     * edit: closed, an overlay shows what it covered. Refused for the screen the rest of the map hangs from.
+     */
+    public static String setOverlay(StudioServices services, String constant, boolean overlay) {
+        MapRules rules = ScreenMapRead.writtenRules(services);
+        MapShape map = rules.map();
+        ScreenShape screen = map.screen(constant).orElse(null);
+        if (screen == null) return NOT_WRITTEN + "no screen " + constant + " in the map.";
+        if (!overlay) return said(editSetup(services, constant, x -> SetupExprs.overlay(x, false)),
+                "No longer an overlay.");
+        boolean landed = screen.backTo().isPresent();
+        if (screen.overlay() && !landed) return map.shown(constant) + " is an overlay already: nothing to change.";
+        Optional<String> refused = overlayRefused(rules, constant);
+        if (refused.isPresent()) return NOT_WRITTEN + refused.get();
+        Optional<String> parent = rules.parent(constant).filter(c -> !rules.followsOnItsOwn(constant));
+        return said(editSetup(services, constant, x -> SetupExprs.value(SetupExprs.overlay(x, true),
+                        SetupExprs.BACK_TO, null)),
+                "An overlay now, " + parent.map(p -> "opened over " + map.shown(p) + ".")
+                        .orElse("opening by itself: no input opens it.") + (landed ? BACK_TO_OFF : ""));
     }
 
-    /** Makes {@code constant} a screen of the tree: no popup, start screen or tab, whichever marks it had. */
+    /** What an edit that made a screen an overlay says of the {@code backTo} it took off. */
+    static final String BACK_TO_OFF = " Its backTo is off: closed, it shows what it covered.";
+
+    /**
+     * Why {@code constant} may not be made an overlay: the map's first screen, which no other is under while the rest
+     * hangs from it; empty when it may.
+     */
+    static Optional<String> overlayRefused(MapRules rules, String constant) {
+        MapShape map = rules.map();
+        ScreenShape screen = map.screen(constant).orElse(null);
+        if (screen == null || screen.overlay()) return Optional.empty();
+        if (screen.start()) {
+            return Optional.of(map.shown(constant) + " is the start screen, over no other: it is no overlay.");
+        }
+        boolean first = rules.root().filter(constant::equals).isPresent();
+        List<String> after = !first ? List.of() : map.screens().keySet().stream()
+                .filter(c -> !c.equals(constant) && rules.opensFrom(c).contains(constant)).map(map::shown).toList();
+        return after.isEmpty() ? Optional.empty() : Optional.of(map.shown(constant) + " is the map's first screen, "
+                + "over no other, and " + String.join(", ", after) + (after.size() == 1 ? " is" : " are")
+                + " reached from it: it is no overlay.");
+    }
+
+    /** Makes {@code constant} a screen of the tree: no overlay, start screen or tab, whichever marks it had. */
     public static String ofTheTree(StudioServices services, String constant) {
         ScreenShape screen = ScreenMapRead.written(services).screen(constant).orElse(null);
         if (screen == null) return NOT_WRITTEN + "no screen " + constant + " in the map.";
@@ -585,8 +624,8 @@ public final class ScreenEdits {
     /**
      * Marks {@code constant} for the game's setup (2026-12-07): {@link MapEdits.SetupRole#READY} the screen where the
      * game is ready to play, taking the mark off the one that had it in the same undo step (a map has one);
-     * {@code SETUP_ONLY} a screen only a fresh install shows; {@code NEITHER} (or null) clears both. A popup is never
-     * the ready screen: it opens over any screen.
+     * {@code SETUP_ONLY} a screen only a fresh install shows; {@code NEITHER} (or null) clears both. An overlay is
+     * never the ready screen: it opens over any screen.
      */
     public static String setSetup(StudioServices services, String constant, MapEdits.SetupRole as) {
         MapShape map = ScreenMapRead.written(services);
@@ -600,10 +639,10 @@ public final class ScreenEdits {
                     "A run that reaches " + shown + " says the game's setup must be done again.");
             case READY -> {
                 if (screen.overlay()) {
-                    yield NOT_WRITTEN + shown + " is a popup, opened over any screen: the game is ready on a screen "
+                    yield NOT_WRITTEN + shown + " is an overlay, a window over a screen: the game is ready on a screen "
                             + "of the tree.";
                 }
-                // Every other ready mark goes, popups' and hand-written seconds' too: one ready screen per map.
+                // Every other ready mark goes, overlays' and hand-written seconds' too: one ready screen per map.
                 List<String> was = map.screens().values().stream()
                         .filter(s -> s.ready() && !s.constant().equals(constant)).map(ScreenShape::constant).toList();
                 Optional<String> failed = ScreenBook.together(services, "Make " + shown + " the ready screen", () -> {
@@ -622,8 +661,8 @@ public final class ScreenEdits {
 
     /**
      * Makes {@code constant} a tab of the screen its way in is on ({@code tab} true), told by the button its way in
-     * presses in that button's Selected look, or a screen told by its own markers again. Refused for a popup, a start
-     * screen, and a screen no button of another opens.
+     * presses in that button's Selected look, or a screen told by its own markers again. Refused for an overlay, a
+     * start screen, and a screen no button of another opens.
      */
     public static String setTab(StudioServices services, String constant, boolean tab) {
         MapRules rules = ScreenMapRead.writtenRules(services);
@@ -633,7 +672,7 @@ public final class ScreenEdits {
         if (!tab) return said(editSetup(services, constant, x -> SetupExprs.tab(x, false)),
                 "Told by its own markers now.");
         if (screen.overlay() || screen.start()) {
-            return NOT_WRITTEN + map.shown(constant) + " is " + (screen.overlay() ? "a popup" : "the start screen")
+            return NOT_WRITTEN + map.shown(constant) + " is " + (screen.overlay() ? "an overlay" : "the start screen")
                     + ": a tab is opened by its tab button, on the screen it is in.";
         }
         Optional<String> in = rules.parent(constant).filter(c -> !rules.followsOnItsOwn(constant));
@@ -666,7 +705,7 @@ public final class ScreenEdits {
         if (!start) return said(editSetup(services, constant, x -> SetupExprs.start(x, false)),
                 "No longer the start screen.");
         if (screen.overlay()) {
-            return NOT_WRITTEN + map.shown(constant) + " is a popup, opened over any screen: make it a screen of "
+            return NOT_WRITTEN + map.shown(constant) + " is an overlay, a window over a screen: make it a screen of "
                     + "the tree first.";
         }
         List<String> waysOff = screen.ways().stream().map(way -> wayText(rules, way)).toList();
@@ -686,28 +725,6 @@ public final class ScreenEdits {
         String from = rules.onScreen(way).map(rules.map()::shown).orElse("another screen");
         return "from " + from + (way.onItsOwn() ? " on its own"
                 : way.via().map(at -> " by " + at.part().field()).orElse(""));
-    }
-
-    /**
-     * Makes {@code constant} an overlay of the screen its way in is on, Upgrade shown over Home. Refused for a start
-     * screen, and for a screen no input of another opens.
-     */
-    public static String setPanel(StudioServices services, String constant) {
-        MapRules rules = ScreenMapRead.writtenRules(services);
-        MapShape map = rules.map();
-        ScreenShape screen = map.screen(constant).orElse(null);
-        if (screen == null) return NOT_WRITTEN + "no screen " + constant + " in the map.";
-        if (screen.start()) {
-            return NOT_WRITTEN + map.shown(constant) + " is the start screen, over no other: a panel is opened by an "
-                    + "input of the screen it shows over.";
-        }
-        Optional<String> parent = rules.parent(constant).filter(c -> !rules.followsOnItsOwn(constant));
-        if (parent.isEmpty()) {
-            return NOT_WRITTEN + "a panel is opened by an input of the screen it shows over, and no input opens "
-                    + map.shown(constant) + ": give it a way in first.";
-        }
-        return said(editSetup(services, constant, x -> SetupExprs.overlay(x, true)),
-                "An overlay now, opened over " + map.shown(parent.get()) + ".");
     }
 
     /**
@@ -737,6 +754,10 @@ public final class ScreenEdits {
                         + "marker.");
     }
 
+    /** Why no screen follows an overlay on its own, after its name. */
+    private static final String UNFOLLOWED = " is an overlay: closed, it shows the screen under it, so none follows it "
+            + "on its own.";
+
     /**
      * Records that {@code to} follows {@code after} on its own, nothing pressed: Home once the loading screen is done.
      * Its way in, when it has none, else one more.
@@ -750,10 +771,11 @@ public final class ScreenEdits {
             return NOT_WRITTEN + "no screen " + (target == null ? to : after) + " in the map.";
         }
         if (to.equals(after)) return NOT_WRITTEN + "a screen does not follow itself.";
-        if (target.overlay() || before.overlay()) {
-            return NOT_WRITTEN + map.shown(target.overlay() ? to : after) + " is a popup, opened by the game "
-                    + "itself: it is followed by no screen of the tree.";
+        if (target.overlay()) {
+            return NOT_WRITTEN + map.shown(to) + " is an overlay: with no way in it opens by itself already, so leave "
+                    + "it with none.";
         }
+        if (before.overlay()) return NOT_WRITTEN + map.shown(after) + UNFOLLOWED;
         if (target.start()) return NOT_WRITTEN + map.shown(to) + " is the start screen: nothing leads into it.";
         if (rules.dependsOn(after).contains(to)) {
             return NOT_WRITTEN + map.shown(after) + " is reached through " + map.shown(to) + ".";
@@ -937,8 +959,7 @@ public final class ScreenEdits {
         ScreenShape before = map.screen(after).orElse(null);
         if (before == null) return NOT_WRITTEN + "no screen " + after + " in the map.";
         if (before.overlay()) {
-            return NOT_WRITTEN + map.shown(after) + " is a popup, opened by the game itself: it is followed by no "
-                    + "screen of the tree.";
+            return NOT_WRITTEN + map.shown(after) + UNFOLLOWED;
         }
         String constant = ScreenBook.constantFor(map, name.strip());
         MapScreen made = MapScreen.of(Setup.named(name.strip()).after(BotConstants.screen(after)));
@@ -1505,13 +1526,11 @@ public final class ScreenEdits {
                     + "nothing.");
         }
         String shown = map.shown(to);
-        if (target.get().overlay()) {
-            return Optional.of(shown + " is a popup, opened by the game itself: no way leads into it.");
-        }
         if (target.get().start()) return Optional.of(shown + " is the screen the game opens on: no way leads into it.");
         boolean isBack = rules.laws().isBack(from, part);
         // Beside a way back of its own, a button that leads up as well (a Home on every page) is a way as any.
-        if (!on.get().overlay() && (isBack || !rules.laws().hasBack(from)) && MapTools.goesBack(rules, from, to)) {
+        if (!rules.laws().onlyByItself(from) && (isBack || !rules.laws().hasBack(from))
+                && MapTools.goesBack(rules, from, to)) {
             return Optional.of(shown + " is the screen above it: use " + viaField + " as its way back.");
         }
         if (isBack && rules.above(from).contains(to)) {
@@ -1660,6 +1679,9 @@ public final class ScreenEdits {
         Optional<String> to = map.named(typed);
         if (to.isEmpty()) return NOT_WRITTEN + "no screen " + typed.strip() + " in the map.";
         if (to.get().equals(constant)) return NOT_WRITTEN + "a way back lands on another screen than its own.";
+        if (map.screen(constant).filter(ScreenShape::overlay).isPresent()) {
+            return NOT_WRITTEN + map.shown(constant) + " is an overlay: closed, it shows what it covered.";
+        }
         Screen landing = BotConstants.screen(to.get());
         return said(editSetup(services, constant, x -> SetupExprs.value(x, SetupExprs.BACK_TO,
                         SdkExprs.screen(services, landing))),

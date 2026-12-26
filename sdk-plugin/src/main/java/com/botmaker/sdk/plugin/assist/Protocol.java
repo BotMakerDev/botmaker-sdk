@@ -54,11 +54,13 @@ final class Protocol {
                   edit_map set_setup, role ready, and each screen only a fresh install shows (a content
                   download, "restart to update") with the setup-only role. Sdk.setupPlan() holds what else the
                   setup must do (graphics, sound, a tutorial skipped), as goals met by the map's actions.
-                - Popups the game opens on its own are screens of the map, not a method: Discovery cuts each one's
-                  marker with popup true and its way out with back true (its close button, or the choice that
-                  closes it: Offline progress' Claim). The run closes them before every look.
+                - A window over a screen (a dialog, a panel, a reward) is a screen of the map too, an overlay. One a
+                  button opens, try_input adds: make it one with edit_map set_kind. One that opens by itself is no
+                  method: Discovery cuts its marker with overlay true and its way out with back true (its close
+                  button, or the choice that closes it: Offline progress' Claim), and gives it no way in. The run
+                  closes every overlay it is not using before each look.
                 - A run's way home is the map: it walks to the root screen (Navigate.to(Screens.HOME)) by its
-                  back inputs, closing the popups it knows on the way. A screen off the map throws, and the run
+                  back inputs, closing the overlays it knows on the way. A screen off the map throws, and the run
                   recovers by restarting the game.
                 """),
         DISCOVERY("Stage 1, Discovery: know the game before writing any body", """
@@ -71,8 +73,9 @@ final class Protocol {
                      item, and every list or panel that scrolls (cut a still part of it). An icon with no
                      picture is one the bot cannot take. The first screen starts the map: its marker cut with
                      screen Home and marker set. Its close button: back true. An input that shows only at
-                     times (a Claim when loot is ready, an event's icon): sometimes true. A popup the game opens
-                     on its own: its marker with popup true, then its close button with back true.
+                     times (a Claim when loot is ready, an event's icon): sometimes true. A window that
+                     opens by itself: its marker with overlay true, then its close button with back true. One an
+                     input opened that leaves the screen behind it in view: edit_map set_kind, as overlay.
                      A screen shows where all its markers are found and none of its absent pictures is. One
                      marker (marker set) when one picture only it shows; several boxes with marker set when it
                      shares its title or frame with others (a tab, a dialog style), or marker add for one more;
@@ -123,7 +126,7 @@ final class Protocol {
                   screen and owes); Discovery is not done while anything is owed or untried; a debt paid by
                   hand is taken out of owes with write_notes.
                 - A record try_input got wrong is fixed with edit_map; trying the input again does not undo it: a
-                  panel taken for a screen's way back (remove_back, then try_input it as an input), a result
+                  window taken for a screen's way back (remove_back, then try_input it as an input), a result
                   (set_input, reset_input), a way in that is no way (remove_way), a screen opened by an input that
                   cannot be tried here (new_screen), a name (rename).
                 - On each screen, as it is explored: read its help (an i or ? button) first, then give every
@@ -194,7 +197,7 @@ final class Protocol {
                   built.
                 """),
         TRIAL("Stage 3, Trial: prove each action, then the whole plan", """
-                - run_bot from three states of each action: work to do, nothing to do, and interrupted (a popup
+                - run_bot from three states of each action: work to do, nothing to do, and interrupted (a window
                   over it, or started from another screen). read_trace each run: every step ended on a picture,
                   and no BotStuckException.
                 - Then run the whole plan for three rounds. Then look at the whole screen once more: a badge
@@ -285,8 +288,8 @@ final class Protocol {
     /**
      * The stage the bot is at: Setup while it has no screen map, then Discovery while anything is owed (an input
      * untried, a marker, what a screen {@link Setup#owes}), or a screen of the map has not reached anything yet; then
-     * the earliest stage any screen goes through next. Popups go through no stage. A run's way home is the walk to the
-     * map's root (the bot's home method went on 2026-12-07).
+     * the earliest stage any screen goes through next. Overlays that open by themselves go through no stage. A run's
+     * way home is the walk to the map's root (the bot's home method went on 2026-12-07).
      */
     static Where where(MapRules rules) {
         return where(rules, Optional.empty());
@@ -306,7 +309,7 @@ final class Protocol {
         }
         // The map is the run's only way home: one with no screen reached from none leaves a run nowhere to go back to.
         if (rules.root().isEmpty()) {
-            return new Where(Stage.SETUP, "the bot's map has no screen to walk home to: every screen is a popup or "
+            return new Where(Stage.SETUP, "the bot's map has no screen to walk home to: every screen is an overlay or "
                     + "opened from another. Make the first screen the game shows a start or home screen.", screens);
         }
         Stage earliest = null;

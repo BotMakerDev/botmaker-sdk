@@ -101,7 +101,8 @@ final class PictureTools {
     /** One picture cut: a box of crop_pictures with the call's tags and screen. */
     private record Crop(String name, Integer x, Integer y, Integer width, Integer height, List<String> tags, Skip ignore,
                         CutShape shape, List<Point> points, String screen, Mark marker, Boolean back, Boolean sometimes,
-                        Boolean popup, String variantOf, String state, String when, String screenLook, Boolean moving) {
+                        Boolean overlay, String variantOf, String state, String when, String screenLook,
+                        Boolean moving) {
 
         /** {@code box} with the call's tags and screen; a polygon's box is the one around its points. */
         static Crop of(Box box, List<String> tags, String screen) {
@@ -110,7 +111,7 @@ final class PictureTools {
             return new Crop(box.name(), around.map(Rect::x).orElse(box.x()), around.map(Rect::y).orElse(box.y()),
                     around.map(Rect::width).orElse(box.width()), around.map(Rect::height).orElse(box.height()), tags,
                     box.ignore(), shapeOf(box.shape(), points), points, screen, box.marker(), box.back(),
-                    box.sometimes(), box.popup(), box.variantOf(), box.state(), box.when(), box.screenLook(),
+                    box.sometimes(), box.overlay(), box.variantOf(), box.state(), box.when(), box.screenLook(),
                     box.moving());
         }
 
@@ -124,9 +125,11 @@ final class PictureTools {
             return new Rect(x, y, width, height);
         }
 
-        /** Whether it is noted on its screen by itself, as its own call would: a marker, a popup, a look or a when. */
+        /**
+         * Whether it is noted on its screen by itself, as its own call would: a marker, an overlay, a look or a when.
+         */
         boolean alone() {
-            return marker != null || Boolean.TRUE.equals(popup) || variantOf != null || when != null
+            return marker != null || Boolean.TRUE.equals(overlay) || variantOf != null || when != null
                     || screenLook != null;
         }
 
@@ -137,8 +140,8 @@ final class PictureTools {
 
         /** This cut as {@code mark} says instead. */
         Crop marked(Mark mark) {
-            return new Crop(name, x, y, width, height, tags, ignore, shape, points, screen, mark, back, sometimes, popup,
-                    variantOf, state, when, screenLook, moving);
+            return new Crop(name, x, y, width, height, tags, ignore, shape, points, screen, mark, back, sometimes,
+                    overlay, variantOf, state, when, screenLook, moving);
         }
 
         /** Whether it names a picture the bot has, to note as it is: no part of a box given. */
@@ -154,7 +157,7 @@ final class PictureTools {
         /** This cut under another name: a picture the bot has, put on the screen as its copy for that screen. */
         Crop named(String other) {
             return new Crop(other, x, y, width, height, tags, ignore, shape, points, screen, marker, back, sometimes,
-                    popup, variantOf, state, when, screenLook, moving);
+                    overlay, variantOf, state, when, screenLook, moving);
         }
 
         /** This cut, noted on no screen: crop_pictures notes such boxes together. */
@@ -229,9 +232,9 @@ final class PictureTools {
                Boolean back,
                @Describe(value = "true when the input shows only at times (a Claim when loot is ready)",
                        optional = true) Boolean sometimes,
-               @Describe(value = "true, with marker, for a popup the game opens on its own (a reward, an offer)",
+               @Describe(value = "true, with marker, for a window over a screen (a reward, a dialog)",
                        optional = true)
-               Boolean popup,
+               Boolean overlay,
                @Describe(value = "the input this is another look of (badged, greyed, picked), by its picture; with "
                        + "state", optional = true)
                String variantOf,
@@ -545,7 +548,8 @@ final class PictureTools {
      * Once {@code screen}'s markers are all written: put back as {@code before} when another screen's shot shows them
      * too, else the frame they were cut from (the live game, for pictures the bot has) is its shot when it shows them.
      * Said as sentences; blank when there is nothing to say. A marker the screen has already, set again by name,
-     * retakes its shot from the live game: a popup is never walked to, so this is how its shot is taken anew.
+     * retakes its shot from the live game: an overlay that opens by itself is never walked to, so this
+     * is how its shot is taken anew.
      */
     private static String told(AgentContext context, String screen, Markers before, List<Crop> cuts,
                                Optional<BufferedImage> shown) {
@@ -652,16 +656,16 @@ final class PictureTools {
             boolean back = Boolean.TRUE.equals(c.back());
             boolean sometimes = Boolean.TRUE.equals(c.sometimes()) || c.when() != null && !(marker
                     && c.screenLook() != null);
-            boolean popup = Boolean.TRUE.equals(c.popup());
-            if (screen == null && (marker || back || sometimes || popup || c.variantOf() != null
+            boolean overlay = Boolean.TRUE.equals(c.overlay());
+            if (screen == null && (marker || back || sometimes || overlay || c.variantOf() != null
                     || c.screenLook() != null)) {
                 return Optional.of(c.name() + ": a marker, a way back, an input that comes and goes, another look of "
-                        + "an input and a popup are a screen's: give screen too.");
+                        + "an input and an overlay are a screen's: give screen too.");
             }
             if (Stream.of(marker, back, sometimes, c.variantOf() != null).filter(b -> b).count() > 1
-                    || popup && !(marker && c.marker().shown())) {
+                    || overlay && !(marker && c.marker().shown())) {
                 return Optional.of(c.name() + ": a cut is one of a marker, a way back, an input or another look of "
-                        + "one; popup goes with marker set or add.");
+                        + "one; overlay goes with marker set or add.");
             }
             if (c.variantOf() != null && BotStates.parse(c.state()).filter(s -> s != State.NORMAL).isEmpty()) {
                 return Optional.of(c.name() + ": " + SAY_STATE);
@@ -714,26 +718,26 @@ final class PictureTools {
         String screen = crop.screen() == null || crop.screen().isBlank() ? null : crop.screen().strip();
         boolean back = Boolean.TRUE.equals(crop.back());
         boolean sometimes = Boolean.TRUE.equals(crop.sometimes());
-        boolean popup = Boolean.TRUE.equals(crop.popup());
+        boolean overlay = Boolean.TRUE.equals(crop.overlay());
         String variantOf = blankless(crop.variantOf());
         String when = blankless(crop.when());
         String screenLook = blankless(crop.screenLook());
         Optional<String> notWhen = ScreenEdits.notMethod(when);
         if (notWhen.isPresent()) return AgentReply.refused("when: " + notWhen.get() + " Nothing was saved.");
-        if (screenLook != null && (back || popup || variantOf != null || !MapTools.isName(screenLook))) {
+        if (screenLook != null && (back || overlay || variantOf != null || !MapTools.isName(screenLook))) {
             return AgentReply.refused("A screen's look is named in plain words, on one line, and holds a marker or "
                     + "inputs only. Nothing was saved.");
         }
         // What says when an input is there says it comes and goes; with a screen look's marker, when the look shows.
         sometimes = sometimes || when != null && !(screenLook != null && marker);
         Optional<ButtonState> state = BotStates.parse(crop.state());
-        if ((marker || back || sometimes || popup || variantOf != null || screenLook != null) && screen == null) {
+        if ((marker || back || sometimes || overlay || variantOf != null || screenLook != null) && screen == null) {
             return AgentReply.refused("A marker, a way back, an input that comes and goes, another look of an input "
-                    + "and a popup are a screen's: give screen too.");
+                    + "and an overlay are a screen's: give screen too.");
         }
         if (Stream.of(marker, back, sometimes, variantOf != null).filter(b -> b).count() > 1
-                || popup && !(marker && mark.shown())) {
-            return AgentReply.refused("A cut is one of a marker, a way back, an input or another look of one; popup "
+                || overlay && !(marker && mark.shown())) {
+            return AgentReply.refused("A cut is one of a marker, a way back, an input or another look of one; overlay "
                     + "goes with marker set or add.");
         }
         if (variantOf != null && (state.isEmpty() || state.get() == State.NORMAL)) {
@@ -753,7 +757,7 @@ final class PictureTools {
         if (screen != null) {
             if (context.services().projectDir() == null) return AgentReply.refused(Frames.noProject());
             try {
-                section = Optional.of(MapTools.placing(context.services(), screen, marker && mark.shown(), popup));
+                section = Optional.of(MapTools.placing(context.services(), screen, marker && mark.shown(), overlay));
             } catch (IllegalStateException busy) {
                 return AgentReply.refused("Studio did not hand over the bot's Screens: " + busy.getMessage());
             }
@@ -1018,7 +1022,7 @@ final class PictureTools {
 
     /**
      * {@link ShotTwins#said} of {@code name}, just cut on the screen {@code at} names, over every other screen's shot
-     * but a popup's; none when the map or the FX thread does not answer. A twin its button already is unlike is not
+     * but an overlay's; none when the map or the FX thread does not answer. A twin its button already is unlike is not
      * said again.
      */
     private static List<String> shotTwins(AgentContext context, MapTools.Placing at, String name, BufferedImage cut,

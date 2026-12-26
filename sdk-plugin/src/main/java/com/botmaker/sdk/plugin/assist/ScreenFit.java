@@ -184,7 +184,7 @@ final class ScreenFit {
 
     /**
      * The first screen of {@code graph} but {@code target} that {@code picture} (an id) is a marker of and that
-     * {@code shown} holds for; empty when none. A popup is no twin (it opens over {@code target}, which still shows
+     * {@code shown} holds for; empty when none. An overlay is no twin (it opens over {@code target}, which still shows
      * under it), and nothing is when the picture marks {@code target} itself.
      */
     static Optional<String> twinShown(ScreenGraph graph, String target, String picture, Predicate<String> shown) {

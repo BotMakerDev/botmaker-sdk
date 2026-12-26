@@ -223,6 +223,37 @@ class MapAuditTest {
     }
 
     /**
+     * A page whose shot still shows its opener's markers may be a window over it; an overlay and a plain page are not.
+     */
+    @Test
+    void aPageShotOverItsOpenerIsFound() throws IOException {
+        BufferedImage home = noise(SIZE, SIZE, 40);
+        BufferedImage bag = noise(SIZE, SIZE, 41);
+        for (Map.Entry<String, BufferedImage> picture : Map.of("home", home, "bag", bag).entrySet()) {
+            Path file = TemplateLibrary.fileForName(resources, picture.getKey());
+            Files.createDirectories(file.getParent());
+            ImageIO.write(picture.getValue(), "png", file.toFile());
+        }
+        Rect at = new Rect(300, 10, SIZE, SIZE);
+        Rect mid = new Rect(200, 100, SIZE, SIZE);
+        writeShot("screens/HOME.png", Map.of(home, at));
+        writeShot("screens/BAG.png", Map.of(home, at, bag, mid));
+        writeShot("screens/SHOP.png", Map.of(bag, mid));
+        Map<String, MapScreen> screens = new LinkedHashMap<>();
+        screens.put("HOME", MapFixtures.screen(marks("home"), Setup.named("Home").shot("screens/HOME.png"),
+                MapFixtures.click("go")));
+        Setup opened = Setup.named("Bag").from(BotConstants.input("HOME", "go")).shot("screens/BAG.png");
+        screens.put("BAG", MapFixtures.screen(marks("bag"), opened));
+        screens.put("INFO", MapFixtures.screen(marks("bag"), opened.overlay()));
+        screens.put("SHOP", MapFixtures.screen(marks("bag"), Setup.named("Shop").from(BotConstants.input("HOME", "go"))
+                .shot("screens/SHOP.png")));
+
+        assertEquals(Map.of("BAG", "HOME"), MapAudit.overOpeners(resources, 0.9, Map.of(), ScreenGraph.of(screens),
+                null));
+        assertEquals(Map.of(), MapAudit.overOpeners(resources, 0.9, Map.of(), ScreenGraph.of(screens), "SHOP"));
+    }
+
+    /**
      * New markers that show on a shot the old ones showed on too add no clash: that shot holds the screen itself (a
      * dialogue's shot kept under it, Sword x Staff, 2026-12-07), and refusing them would keep the old ones it clashes
      * with as much.

@@ -22,6 +22,7 @@ import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.Markers;
 import com.botmaker.sdk.internal.screens.PartKey;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
+import com.botmaker.sdk.internal.screens.Shown;
 import com.botmaker.sdk.plugin.MapSeeds;
 import com.botmaker.sdk.plugin.pictures.MapRules;
 import com.botmaker.sdk.internal.vision.FrameChange.Motion;
@@ -138,6 +139,51 @@ class MapToolsTest {
                 Pick.each(Order.NORTH)).from().pick());
     }
 
+    /**
+     * What an overlay's input led to is its way back when it is what the overlay lay on, or when the overlay opens by
+     * itself; a page it leads on to is a way, and so is another window it opens.
+     */
+    @Test
+    void anOverlaysInputGoesBackOnlyToWhatItCovered() {
+        Map<String, MapScreen> screens = new LinkedHashMap<>();
+        screens.put("HOME", MapFixtures.screen("Home", MapFixtures.click("item")));
+        screens.put("MARKET", MapFixtures.screen("Market", MapFixtures.click("item")));
+        screens.put("INFO", MapFixtures.screen(Setup.named("Info").overlay().from(BotConstants.input("HOME", "item"))
+                .alsoFrom(List.of(Way.of(BotConstants.input("MARKET", "item"))))));
+        screens.put("REWARD", MapFixtures.screen(Setup.named("Reward").overlay()));
+        ScreenGraph graph = ScreenGraph.of(screens);
+
+        Shown onMarket = new Shown("MARKET", List.of("INFO"));
+        assertTrue(MapTools.goesBack(graph, "INFO", "MARKET", onMarket), "closed to the page it covered");
+        assertFalse(MapTools.goesBack(graph, "INFO", "HOME", onMarket), "a page it leads on to");
+        assertFalse(MapTools.goesBack(graph, "INFO", "REWARD", onMarket), "a window it opens");
+        Shown reward = new Shown("HOME", List.of("REWARD"));
+        assertTrue(MapTools.goesBack(graph, "REWARD", "HOME", reward));
+        assertFalse(MapTools.goesBack(graph, "REWARD", "INFO", reward), "a window that opens by itself opens another");
+        assertTrue(MapTools.goesBack(graph, "REWARD", "INFO", new Shown("HOME", List.of("INFO", "REWARD"))));
+    }
+
+    /** which_screen's first words: the page, then each window over it, and a page nothing recognises. */
+    @Test
+    void whereTheGameIsNamesThePageAndWhatIsOverIt() {
+        Map<String, MapScreen> screens = new LinkedHashMap<>();
+        screens.put("MAILBOX", MapFixtures.screen("Mailbox", MapFixtures.click("mail")));
+        screens.put("MAIL_CLAIM", MapFixtures.screen(Setup.named("Reward").overlay()));
+        screens.put("OFFER", MapFixtures.screen(Setup.named("Offer").overlay()));
+        ScreenGraph graph = ScreenGraph.of(screens);
+
+        assertEquals("On Mailbox (Screens.MAILBOX); over it Reward (Screens.MAIL_CLAIM).",
+                MapTools.said(graph, new Shown("MAILBOX", List.of("MAIL_CLAIM"))));
+        assertEquals("On Mailbox (Screens.MAILBOX); over it Reward (Screens.MAIL_CLAIM), then Offer (Screens.OFFER).",
+                MapTools.said(graph, new Shown("MAILBOX", List.of("MAIL_CLAIM", "OFFER"))));
+        assertEquals("Reward (Screens.MAIL_CLAIM) shows over a screen that is not recognised.",
+                MapTools.said(graph, new Shown(null, List.of("MAIL_CLAIM"))));
+        assertEquals("On Mailbox (Screens.MAILBOX): its marker shows.",
+                MapTools.said(graph, new Shown("MAILBOX", List.of())));
+        assertEquals("No screen of the bot's Screens shows: none of their markers is found.",
+                MapTools.said(graph, Shown.NONE));
+    }
+
     /** A hotkey given another key keeps all else it was; a button's cycling is {@code InputExprsTest}'s. */
     @Test
     void aHotkeyTakesAnotherKeyKeepingTheRest() {
@@ -148,7 +194,7 @@ class MapToolsTest {
 
     /**
      * An input that leads to a screen mapped already is one more way into it, by hand as try_input records it; not
-     * into itself, a popup, the screen above it (its way back) nor twice.
+     * into itself, the screen above it (its way back) nor twice.
      */
     @Test
     void aWayIntoAScreenMappedAlreadyIsAddedOnceAndOnlyWhereItCanBe() {
@@ -181,7 +227,8 @@ class MapToolsTest {
         assertTrue(ScreenEdits.wayRefused(added, "MAP", "HOME", PartKey.own("m_key")).isPresent(), "once");
         assertTrue(ScreenEdits.wayRefused(added, "MAP", "HOME", PartKey.own("nothing")).isPresent(), "no such input");
         assertTrue(ScreenEdits.wayRefused(added, "HOME", "HOME", PartKey.own("m_key")).isPresent(), "into itself");
-        assertTrue(ScreenEdits.wayRefused(added, "REWARD", "HOME", PartKey.own("m_key")).isPresent(), "a popup");
+        assertEquals(Optional.empty(), ScreenEdits.wayRefused(added, "REWARD", "HOME", PartKey.own("m_key")),
+                "an overlay a button opens");
         assertEquals(Optional.of("Home is the screen above it: use home as its way back."),
                 ScreenEdits.wayRefused(added, "HOME", "CAMPAIGN", PartKey.own("home")), "its way back");
         assertEquals(Optional.empty(), ScreenEdits.wayRefused(added, "HOME", "MAP", PartKey.own("up")),

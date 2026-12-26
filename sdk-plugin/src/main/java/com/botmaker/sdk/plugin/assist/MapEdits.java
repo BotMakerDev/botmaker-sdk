@@ -143,13 +143,13 @@ final class MapEdits {
     record Delete(String screen) implements Edit {
     }
 
-    /** What kind of screen set_kind makes it: one of the tree, a popup, the start screen, a panel, or a tab. */
+    /** What kind of screen set_kind makes it: one of the tree, an overlay, the start screen, or a tab. */
     enum Kind {
-        SCREEN, POPUP, START, PANEL, TAB
+        SCREEN, OVERLAY, START, TAB
     }
 
-    @Describe("screen; popup, opens by itself; start, game opens on it (new if none); panel, in its opener; "
-            + "tab, its button looks selected")
+    @Describe("screen; overlay, a window over a screen, opened by a button or by itself; start, game opens on "
+            + "it (new if none); tab, its button looks selected")
     record SetKind(String screen, Kind as) implements Edit {
     }
 
@@ -1511,9 +1511,8 @@ final class MapEdits {
     /** {@code screen} made a screen of {@code kind}: a screen of the tree takes off whichever marks it had. */
     private static String kind(StudioServices services, String screen, Kind kind) {
         return switch (kind) {
-            case POPUP -> ScreenEdits.setPopup(services, screen, true);
+            case OVERLAY -> ScreenEdits.setOverlay(services, screen, true);
             case START -> ScreenEdits.setStart(services, screen, true);
-            case PANEL -> ScreenEdits.setPanel(services, screen);
             case TAB -> ScreenEdits.setTab(services, screen, true);
             case SCREEN -> ScreenEdits.ofTheTree(services, screen);
         };

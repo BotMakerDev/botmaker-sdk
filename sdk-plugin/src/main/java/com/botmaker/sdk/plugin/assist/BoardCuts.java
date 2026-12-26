@@ -51,11 +51,11 @@ public final class BoardCuts {
     }
 
     /** The screen's marker: the first replaces the ones it has, the next ones join it. */
-    public record Marker(boolean popup) implements As {
+    public record Marker(boolean overlay) implements As {
     }
 
     /** One more marker, keeping the ones the screen has. */
-    public record MoreMarker(boolean popup) implements As {
+    public record MoreMarker(boolean overlay) implements As {
     }
 
     /** A picture the screen never shows, where a screen like it does. */
@@ -404,7 +404,8 @@ public final class BoardCuts {
             case ScreenLook look when look.marker() -> Mark.SET;
             default -> null;
         };
-        boolean popup = cut.as() instanceof Marker m && m.popup() || cut.as() instanceof MoreMarker m2 && m2.popup();
+        boolean overlay = cut.as() instanceof Marker m && m.overlay()
+                || cut.as() instanceof MoreMarker m2 && m2.overlay();
         LookOf lookOf = cut.as() instanceof LookOf l ? l : null;
         ScreenLook screenLook = cut.as() instanceof ScreenLook s ? s : null;
         Press press = cut.as() instanceof Press p ? p : null;
@@ -412,7 +413,7 @@ public final class BoardCuts {
         return new Box(cut.name(), polygon ? null : b.x(), polygon ? null : b.y(), polygon ? null : b.width(),
                 polygon ? null : b.height(), cut.shape(), polygon ? corners(cut.points()) : null, skip(cut.ignore()),
                 mark, cut.as() instanceof Back ? Boolean.TRUE : null,
-                press != null && press.sometimes() ? Boolean.TRUE : null, popup ? Boolean.TRUE : null,
+                press != null && press.sometimes() ? Boolean.TRUE : null, overlay ? Boolean.TRUE : null,
                 lookOf == null ? null : lookOf.input(),
                 lookOf == null || lookOf.state() == null ? null : lookOf.state().id(), when,
                 screenLook == null ? null : blankless(screenLook.look()), null,

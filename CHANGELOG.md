@@ -36,6 +36,10 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
   pressed, and keeps a picture of the window to map it from. Before, it restarted the game and met the window again.
   This holds for a wait that times out (`ImageWaiter`, `Text`) on a window the map lacks too: a bot that works on such a
   window by hand maps it, or turns `PopupGuard.enabled(false)` around that step.
+- **The assistant maps a window as an overlay, whatever opens it.** `edit_map set_kind` takes `overlay` in place of `popup`
+  and `panel`, and `crop_pictures` and `place_pictures` take `overlay` in place of `popup`. An input that opens a window is
+  now written as its way in, where it was only noted, and `which_screen` says the page and the windows over it. `read_map`
+  points at pages that look like windows over the page that opens them, and at an overlay with a `backTo`.
 - **A Home button on every page is a way the bot can take.** A button leading up to a screen the page is reached
   through, beside the page's own way back, was only written in the page's notes. It is now a way into that screen, by
   the crew and by *Leads to…*, and a walk goes home by it in one press. The first screen stays the first.

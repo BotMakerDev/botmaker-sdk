@@ -64,10 +64,11 @@ public final class SdkAssist {
               it; the order of chores is the plan's, never an action calling another.
             - Work a press cannot say is a Custom input, a method of its own that presses with
               Navigate.press(Screens.X.field), never picture chains.
-            - Popups the game opens on its own are screens of the map (crop_pictures its marker with popup
-              true, its way out with back true), closed by the run before every look.
+            - A window over a screen is a screen of the map, an overlay (edit_map set_kind). One that opens by
+              itself has no way in (crop_pictures its marker with overlay true, its way out with back true).
+              The run closes each it is not using before every look.
               An overlay the map lacks is cleared by its close buttons; the trace says to map it. A walk
-              presses a key last: map ways out as buttons. A Custom input working through a popup-shaped screen
+              presses a key last: map ways out as buttons. A Custom input working through an overlay
               wraps that step in PopupGuard.enabled(false).
             - Pictures are the bot's constants, one per idea and place, named <idea>_<where> (CLAIM_RESEARCH).
               Tag each with a tag of its own (edit_tags, list_tags, edit_pictures).

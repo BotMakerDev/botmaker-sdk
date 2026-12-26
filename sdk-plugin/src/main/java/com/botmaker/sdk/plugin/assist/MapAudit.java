@@ -13,6 +13,7 @@ import com.botmaker.sdk.api.geometry.Size;
 import com.botmaker.sdk.api.plan.Goal;
 import com.botmaker.sdk.api.plan.Plan;
 import com.botmaker.sdk.api.screens.Button;
+import com.botmaker.sdk.api.screens.Caption;
 import com.botmaker.sdk.api.screens.Do;
 import com.botmaker.sdk.api.screens.Element;
 import com.botmaker.sdk.api.screens.Finder;
@@ -367,9 +368,9 @@ public final class MapAudit {
      * The first screen of {@code graph} other than {@code constant} whose shot shows {@code set} (every marker found
      * near its place, as {@code cuts} gives it, no absent picture found anywhere, every one of its words read): on that
      * screen a run would take the game for {@code constant}. Rarity's title scored 0.80 on Upgrade (2026-10-16).
-     * Skipped: a popup, whose shot shows the screen under it, and a screen reached from {@code constant}, which a run
-     * finds over it first. Empty with no clash, or while a picture of {@code set} has no file. Off the FX thread: it
-     * reads and matches every other shot.
+     * Skipped: an overlay, whose shot shows the screen under it, and a screen reached from {@code constant}, which a
+     * run finds over it first. Empty with no clash, or while a picture of {@code set} has no file. Off the FX thread:
+     * it reads and matches every other shot.
      *
      * <p>A marker is looked for where a run looks first ({@link Markers#onEach}): one far from its place on another
      * shot tells that run nothing. A run looks over the whole frame only when no screen shows near (a window whose
@@ -456,21 +457,55 @@ public final class MapAudit {
             String c = other.getKey();
             if (c.equals(constant) || skip.contains(c) || other.getValue().isOverlay()
                     || graph.dependsOn(c).contains(constant)) continue;
-            Optional<List<Fit>> fitted = fitted(resources, confidence, cuts, sought, other.getValue(), shots);
-            if (fitted.isEmpty()) continue;
-            List<Fit> fits = fitted.get();
-            boolean all = fits.subList(0, shown.size()).stream().allMatch(f -> f.where() != Where.MISSING);
-            boolean none = fits.subList(shown.size(), fits.size()).stream().allMatch(f -> f.where() == Where.MISSING);
-            // Its words are read only where its pictures clash: the shot's title may still tell the two apart.
-            if (all && none && set.texts().stream().allMatch(words -> shots.apply(other.getValue())
-                    .flatMap(shot -> Reach.findText(words, shot, Reach::ocr,
-                            (anchor, on) -> Frames.found(resources, confidence, anchor, on))).isPresent())) {
+            if (showsOn(resources, confidence, cuts, sought, set.texts(), other.getValue(), shots)) {
                 clashes.add(new Clash(c, apart(resources, confidence, cuts, graph.screens().get(constant),
                         other.getValue(), shots)));
                 if (clashes.size() >= most) return clashes;
             }
         }
         return clashes;
+    }
+
+    /** Whether {@code screen}'s shot shows all of {@code sought} looked near, none of the others, and {@code texts}. */
+    private static boolean showsOn(Path resources, double confidence, Map<String, FrameCut> cuts, List<Sought> sought,
+                                   List<Caption> texts, MapScreen screen,
+                                   Function<MapScreen, Optional<BufferedImage>> shots) {
+        Optional<List<Fit>> fitted = fitted(resources, confidence, cuts, sought, screen, shots);
+        if (fitted.isEmpty()) return false;
+        for (int i = 0; i < sought.size(); i++) {
+            // A marker is looked for near its place, a picture never shown over the whole shot.
+            if (sought.get(i).near() == (fitted.get().get(i).where() == Where.MISSING)) return false;
+        }
+        // Its words are read only where its pictures show: the shot's title may still tell the two apart.
+        return texts.stream().allMatch(words -> shots.apply(screen).flatMap(shot -> Reach.findText(words, shot,
+                Reach::ocr, (anchor, on) -> Frames.found(resources, confidence, anchor, on))).isPresent());
+    }
+
+    /**
+     * Each page an input opens ({@code only}, or every one) whose shot still shows its opener's markers, to that
+     * opener: a window mapped as a page, most likely. Found only while what is behind a window stays recognised. A tab
+     * and an overlay show theirs by design, and an opener with no picture marker says nothing.
+     */
+    public static Map<String, String> overOpeners(Path resources, double confidence, Map<String, FrameCut> cuts,
+                                           ScreenGraph graph, String only) {
+        Map<String, String> over = new LinkedHashMap<>();
+        if (resources == null) return over;
+        Map<MapScreen, Optional<BufferedImage>> read = new IdentityHashMap<>();
+        Function<MapScreen, Optional<BufferedImage>> shots = screen -> read.computeIfAbsent(screen,
+                s -> shot(resources, s));
+        graph.screens().forEach((c, screen) -> {
+            if (only != null && !only.equals(c) || screen.isOverlay() || graph.tabParent(c).isPresent()) return;
+            Optional<String> opener = graph.parent(c).filter(p -> !graph.followsOnItsOwn(c));
+            if (opener.isEmpty()) return;
+            Markers set = Markers.of(graph.screens().get(opener.get()));
+            List<String> shown = files(resources, set.shown());
+            if (shown.isEmpty() || shown.size() < set.shown().size()) return;
+            List<Sought> sought = new ArrayList<>();
+            shown.forEach(p -> sought.add(new Sought(p, true)));
+            files(resources, set.absent()).forEach(p -> sought.add(new Sought(p, false)));
+            if (showsOn(resources, confidence, cuts, sought, set.texts(), screen, shots)) over.put(c, opener.get());
+        });
+        return over;
     }
 
     /** A picture as {@link #clash} looks for it: within {@link Reach#MARKER_MARGIN} of its place, or anywhere. */
