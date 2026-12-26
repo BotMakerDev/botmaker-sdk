@@ -146,14 +146,17 @@ public final class WorkerRunner {
      * A role no worker takes is not started.
      */
     public Result run(AgentClient client, StopRole role, Stop stop, Duration limit) {
-        return run(client, role, stop, "", limit);
+        return run(client, role, stop, "", false, limit);
     }
 
-    /** As {@link #run(AgentClient, StopRole, Stop, Duration)}, for a run exploring toward {@code goal} (blank: none). */
-    public Result run(AgentClient client, StopRole role, Stop stop, String goal, Duration limit) {
+    /**
+     * As {@link #run(AgentClient, StopRole, Stop, Duration)}, for a run exploring toward {@code goal} (blank: none),
+     * on a {@code testAccount} or not.
+     */
+    public Result run(AgentClient client, StopRole role, Stop stop, String goal, boolean testAccount, Duration limit) {
         Optional<WorkerRole> worker = WorkerRole.of(role);
         if (worker.isEmpty()) return Result.failed("no worker takes this stop");
-        return run(client.command(prompt(worker.get(), stop, goal, screens), worker.get(), mcpConfig(),
+        return run(client.command(prompt(worker.get(), stop, goal, testAccount, screens), worker.get(), mcpConfig(),
                 others(worker.get())), stop.id(), limit);
     }
 
@@ -266,11 +269,12 @@ public final class WorkerRunner {
     }
 
     /**
-     * What {@code role} is asked about {@code stop} of a run toward {@code goal}, its map holding {@code screens}: the
-     * Reader's own prompt, else which stop, and that its answer goes through the tools.
+     * What {@code role} is asked about {@code stop} of a run toward {@code goal}, on a {@code testAccount} or not, its
+     * map holding {@code screens}: the Reader's own prompt, else which stop, and that its answer goes through the
+     * tools.
      */
-    static String prompt(WorkerRole role, Stop stop, String goal, Collection<String> screens) {
-        if (role == WorkerRole.READER) return ReaderPrompt.of(stop, goal, screens);
+    static String prompt(WorkerRole role, Stop stop, String goal, boolean testAccount, Collection<String> screens) {
+        if (role == WorkerRole.READER) return ReaderPrompt.of(stop, goal, testAccount, screens);
         return prompt(role, stop);
     }
 

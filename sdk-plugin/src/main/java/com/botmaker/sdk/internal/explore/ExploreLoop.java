@@ -589,6 +589,8 @@ public final class ExploreLoop {
     private final Deque<Skip> skips = new ArrayDeque<>();
     /** What the run explores toward; {@link ExploreGoal#NONE}: the whole map. */
     private ExploreGoal goal = ExploreGoal.NONE;
+    /** Whether the user said the account in play is a test one ({@link ExploreBudget#testAccount}). */
+    private boolean testAccount;
     /** The presses the Reader ranked and the run has not made, best first. */
     private final Frontier frontier;
     /** Ranks whose words no input of the map says yet, named again after each reload. */
@@ -692,10 +694,12 @@ public final class ExploreLoop {
 
     /**
      * Keeps {@code budget} and {@code discover} (null for <em>Keep exploring</em>), what the run's entry was started
-     * with, in the memory a held fault writes. Called before {@link #run}.
+     * with, in the memory a held fault writes, and says in the journal whether the account in play is a test one.
+     * Called before {@link #run}.
      */
     public ExploreLoop startedWith(ExploreBudget budget, DiscoverArgs discover) {
         replay.startedWith(budget, discover);
+        testAccount = budget != null && budget.onTestAccount();
         return this;
     }
 
@@ -715,11 +719,11 @@ public final class ExploreLoop {
         End end = End.BROKE;
         try {
             if (replay.on()) {
-                emit(new ExploreEvent.Restarted(replay.fault().id(), dev, began));
+                emit(new ExploreEvent.Restarted(replay.fault().id(), dev, testAccount, began));
                 restore();
                 clock.restore(journal);
             } else {
-                emit(new ExploreEvent.Began(dev, goal.said(), began));
+                emit(new ExploreEvent.Began(dev, goal.said(), testAccount, began));
             }
             end = rounds();
             return end;

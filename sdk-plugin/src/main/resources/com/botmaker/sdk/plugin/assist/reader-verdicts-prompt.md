@@ -26,7 +26,7 @@ what you write through the explore tool. The run's goal: {goal}.
    high. One call per screen.
 5. Resume: `explore` action `resume`, stop `{stop}`. When no verdict can be written, leave it to the user: `explore`
    action `ask`, stop `{stop}`, `question` one line saying why; the run goes on elsewhere.
-
+{items}
 Never type into a field, never press anything yourself, never wait for the user's answer, and never call `explore` action `stop`:
 it ends the whole run. Once the stop is resumed or left to the user, your work is done: a session
 that ends with neither has failed. Reply with nothing else.

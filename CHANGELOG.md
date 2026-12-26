@@ -55,6 +55,9 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 - **Keep exploring starts a game's fights and claims its free gifts.** The Reader left those buttons to you; it now says a
   run may press them alone, so a run can use up a daily fight or claim a reward early. One that costs something or shows a
   price is still never pressed.
+- **On a test account, Keep exploring presses an item's button that shows no price.** Say so when starting the run, with
+  its argument `testAccount`; it is off unless given, and such buttons are then left to you, as before. One that shows a
+  price, or says it buys, spends or pays, is still never pressed.
 - **A popup over a screen is no longer taken for that screen.** A popup that darkens what is behind it leaves the
   screen's title in view, and *Keep exploring* noted that the press changed nothing. When the screen stays darker for a
   few seconds after a press, the run now stops for the Reader to draw what opened, and restarts the game when it was

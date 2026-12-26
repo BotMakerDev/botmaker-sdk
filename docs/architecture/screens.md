@@ -729,11 +729,15 @@ only channel.
   prompt, `reader-game-prompt.md`, asks for the screen's name, a marker, its buttons with their verdicts and its way
   back, all as pictures. In a game, a button that starts a fight or claims a free gift is `free` and ranked `safe`, in
   every Reader prompt that judges or ranks (the user's word, 2026-12-26); one that costs something or shows a price is
-  `never`. Three seconds after a stop the run keeps a second frame (`Stop.laterPath`, `Pauses`); a cut
-  that frame does not show once, where it was cut, is refused (`PictureTools.gone`). `look` shows a frame shrunk and
-  says by how much, since boxes are in the saved frame's pixels. A rank of a screen or an input the map does not hold
-  is refused with the names it holds (`ExploreTools.rank`). **Verdicts are asked for one screen at a time** (2026-12-26,
-  `ExploreLoop.judge`): the first time the run stands on a screen with inputs that lack one, those of the parts it
+  `never`. **An item's button with no price is pressed on a test account only** (the user's word, 2026-12-26): the run
+  is told so by its argument `testAccount` (`ExploreBudget`, off unless given), the journal keeps it (`Began`,
+  `Restarted`, `JournalView.testAccount`), and the game, verdicts and stuck prompts then say it (`ReaderPrompt.ITEMS`).
+  Nothing else marks an account as a test one, and the 🔭 Explore window does not offer it: `run_bot` with `args` gives
+  it. Three seconds after a stop the run keeps a second frame (`Stop.laterPath`, `Pauses`); a cut that frame does not
+  show once, where it was cut, is refused (`PictureTools.gone`). `look` shows a frame shrunk and says by how much, since
+  boxes are in the saved frame's pixels. A rank of a screen or an input the map does not hold is refused with the names
+  it holds (`ExploreTools.rank`). **Verdicts are asked for one screen at a time** (2026-12-26, `ExploreLoop.judge`): the
+  first time the run stands on a screen with inputs that lack one, those of the parts it
   shares included, one `NO_VERDICT` stop on that screen names them all. An input is named by one stop, and again only
   when that stop's resume left it without a verdict; one added while the screen's stop is parked gets a stop of its own. A
   way refused meanwhile is pressed once its input has a verdict, and a parked stop whose inputs all have one closes at

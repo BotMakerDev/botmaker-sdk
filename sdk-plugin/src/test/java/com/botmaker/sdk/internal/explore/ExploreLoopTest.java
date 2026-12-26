@@ -3091,6 +3091,28 @@ class ExploreLoopTest {
         assertEquals(budget, ResumeFile.read(journal(), why -> {}).orElseThrow().budget());
     }
 
+    /**
+     * The journal says whether the account in play is a test one, as the process now playing was started: a restart
+     * given its own arguments, which do not say so, is not on one.
+     */
+    @Test
+    void theJournalSaysWhetherTheAccountIsATestOne() {
+        Game game = new Game();
+        game.dev = true;
+        game.lookThrows = new IllegalStateException("no look");
+        ExploreBudget onTest = new ExploreBudget(30, null, null, null, null, true);
+
+        loop(map(), game, same(map()), Duration.ofMinutes(30)).startedWith(onTest, null).run();
+
+        assertTrue(JournalView.of(journal()).testAccount());
+        assertEquals(onTest, ResumeFile.read(journal(), why -> {}).orElseThrow().budget(), "a restart keeps it");
+
+        resumed(new Game(), Duration.ofMinutes(1)).startedWith(new ExploreBudget(1, null), null).run();
+
+        assertTrue(journal().events().stream().anyMatch(ExploreEvent.Restarted.class::isInstance));
+        assertFalse(JournalView.of(journal()).testAccount());
+    }
+
     private ExploreLoop resumed(Game game, Duration within) {
         return loop(map(), game, same(map()), within).resuming(ResumeFile.pending(journal(), why -> {}));
     }
