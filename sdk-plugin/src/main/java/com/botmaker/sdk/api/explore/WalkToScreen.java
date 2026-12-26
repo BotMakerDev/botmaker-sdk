@@ -68,7 +68,8 @@ public final class WalkToScreen {
         ScreenWalk.Result walked;
         try {
             walked = new ScreenWalk(map, new RunReach(), ScreenWalk.STEP_MS, ScreenMaps::seen)
-                    .uncovering().doing(DoneRecords.run()).go(target.get(), ScreenMaps.lastSeen());
+                    .holding(ScreenMaps.held()).uncovering().doing(DoneRecords.run())
+                    .go(target.get(), ScreenMaps.lastSeen());
         } catch (Ending.Failed ended) {
             // A secret typed twice ends the run: the walk's words say why, then the run ends as it would.
             Say.info(WalkWords.ENDED + WalkWords.NOT_THERE + ": " + ended.getMessage());

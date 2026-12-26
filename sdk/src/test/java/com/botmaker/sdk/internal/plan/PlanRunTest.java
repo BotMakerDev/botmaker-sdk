@@ -294,7 +294,8 @@ class PlanRunTest {
     private ScreenGraph map() {
         Map<String, MapScreen> screens = new LinkedHashMap<>();
         screens.put("HOME", screen(Setup.named("HOME").start(), "HOME", Map.of("shop", click("shop"), "arena", click("arena"))));
-        screens.put("SHOP", screen(Setup.named("SHOP").from(ref("HOME", "shop")), "SHOP", Map.of()));
+        screens.put("SHOP", screen(Setup.named("SHOP").from(ref("HOME", "shop")), "SHOP",
+                Map.of("item", click("item"))));
         screens.put("ARENA", screen(Setup.named("ARENA").from(ref("HOME", "arena")), "ARENA", Map.of()));
         marked.forEach((constant, setup) -> screens.put(constant, screen(setup, constant, Map.of())));
         return ScreenGraph.of(screens);
@@ -331,6 +332,27 @@ class PlanRunTest {
         assertEquals(List.of("walk SHOP", "press SHOP.sell"), game.did, "walked there, pressed once, nothing else");
         assertTrue(records.last("SHOP.sell").orElseThrow().held(), "its record kept, as worked");
         assertTrue(game.said.getFirst().startsWith("GOAL → SHOP.sell (plain, 1 screen"), game.said.getFirst());
+    }
+
+    /** An action on a window a button opens is reached and done, then the next on the page the window was over. */
+    @Test
+    void anActionOnAWindowIsDoneThenOneOnThePageBelow() {
+        AtomicBoolean used = new AtomicBoolean();
+        AtomicBoolean rich = new AtomicBoolean();
+        Goal item = metWhen(used);
+        Goal gold = metWhen(rich);
+        marked.put("ITEM_INFO", Setup.named("Item info").overlay().from(ref("SHOP", "item")).back(click("close")));
+        on("SHOP", "sell", Do.press(click("sell")).serves(gold).needs(item));
+        on("ITEM_INFO", "use", Do.press(click("use")).serves(item));
+        FakeGame game = new FakeGame();
+        game.effects.put("ITEM_INFO.use", () -> used.set(true));
+        game.effects.put("SHOP.sell", () -> rich.set(true));
+
+        End end = run(Plan.of(Plan.tier(item), Plan.tier(gold)), game, records()).run();
+
+        assertEquals(End.MET, end);
+        assertEquals(List.of("walk ITEM_INFO", "press ITEM_INFO.use", "walk SHOP", "press SHOP.sell"),
+                game.did.stream().filter(did -> !did.startsWith("read")).toList());
     }
 
     @Test

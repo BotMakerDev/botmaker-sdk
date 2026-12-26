@@ -7,8 +7,13 @@ import com.botmaker.sdk.api.screens.Pressed;
 import com.botmaker.sdk.internal.screens.MapWalk.Arrival;
 import com.botmaker.sdk.internal.screens.MapWalk.Took;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.nio.file.Path;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** How a press's or a walk's end reads as an arrival; the moves themselves need a game. */
 class LiveMovesTest {
@@ -49,5 +54,25 @@ class LiveMovesTest {
         ScreenWalk.Press ended = new ScreenWalk.Press(Pressed.Result.NOT_NOW, "A", 50, "may be there still");
 
         assertEquals(new Took(Arrival.UNCHANGED, "A", "may be there still"), LiveMoves.pressed(EDGE, ended));
+    }
+
+    /** An explore run goes to a window, stands on it, and leaves it by its way back to the page under it. */
+    @Test
+    void aWindowIsAPlaceTheMovesGoToAndLeave(@TempDir Path pictures) {
+        WindowGame game = new WindowGame(pictures);
+        try {
+            LiveMoves moves = new LiveMoves(game.map, new RunReach(), () -> { });
+            ScreenGraph.Edge out = game.map.edges().stream().filter(edge -> edge.back()
+                    && edge.from().equals("ITEM_INFO")).findFirst().orElseThrow();
+
+            assertTrue(moves.goTo("ITEM_INFO"));
+            assertEquals("ITEM_INFO", ScreenMaps.at());
+            assertTrue(moves.open(out));
+            assertEquals(List.of("item"), game.clicked, "asking about its way out leaves it open");
+            assertEquals(new Took(Arrival.AT_TARGET, "HOME"), moves.take(out, 10_000));
+            assertEquals(List.of("item", "info_close"), game.clicked);
+        } finally {
+            WindowGame.leave();
+        }
     }
 }

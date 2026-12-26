@@ -302,7 +302,7 @@ public final class ScreenWalk {
     }
 
     /** {@link #place} on {@code frame}, its screen looked for only when no overlay is the answer. */
-    private Optional<String> placeOn(BufferedImage frame, String near) {
+    public Optional<String> placeOn(BufferedImage frame, String near) {
         return place(new Shown(null, over(frame))).or(() -> whereOn(frame, near));
     }
 

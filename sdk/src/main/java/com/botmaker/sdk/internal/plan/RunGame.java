@@ -168,7 +168,8 @@ public final class RunGame implements PlanRun.Game {
     private Pressed.Result press(String screen, String field, Do action) {
         RunReach reach = new RunReach();
         // Its own record is the run's to write, once the facts it changed are read again.
-        ScreenWalk walk = new ScreenWalk(map, reach, ScreenWalk.STEP_MS, null).uncovering();
+        ScreenWalk walk = new ScreenWalk(map, reach, ScreenWalk.STEP_MS, null).uncovering()
+                .holding(ScreenMaps.held());
         // The plan chose this action for a goal it serves: an input never for exploring is pressed too.
         ScreenWalk.Press press = action != null && action.ranked() != null ? walk.pressFirst(screen, action)
                 : action != null && action.saying() != null ? walk.pressFirstSaying(screen, action)
@@ -231,8 +232,8 @@ public final class RunGame implements PlanRun.Game {
         Optional<String> at = where();
         if (at.isEmpty()) return false;
         RunFacts.readEvery(at.get(), since);
-        return new ScreenWalk(map, new RunReach(), ScreenWalk.STEP_MS, null).doing(DoneRecords.run())
-                .doOnSightSettled(at.get());
+        return new ScreenWalk(map, new RunReach(), ScreenWalk.STEP_MS, null).holding(ScreenMaps.held())
+                .doing(DoneRecords.run()).doOnSightSettled(at.get());
     }
 
     @Override

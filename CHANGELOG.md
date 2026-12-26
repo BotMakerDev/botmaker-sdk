@@ -24,6 +24,7 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
   `popup()`; one that uses `panelOf(…)` does it once.
 - **A window a button opens is a place your bot can be on.** Give an overlay its way in, `.overlay().from(HOME.item)`,
   and `Navigate.to` goes to it, leaves it open, uses its buttons, and closes it back to whatever page it was opened over.
+  A plan does an action on it the same way, then goes on with the page under it.
   An overlay with no way in is closed wherever it shows, as before. Two things change for a map that already has one with
   a way in: `Navigate.where()` answers the overlay, no longer the page under it, and after `Navigate.press` opened it, it
   stays until the next step leaves it. Only `Navigate` keeps it open: after a click by hand (`ImageClicker`), the next look

@@ -194,7 +194,8 @@ game's, plays where it is placed with the device's own look.
   one step off and back. Only `.within` makes a done-goal lapse, whatever the action's cadence. A ready `.last()` action
   is no choice while a better one only has to wait. It reads an action's input as a press takes it, and a way by
   `ScreenWalk.walkable`, what a walk could ever take; a way back with no button counts, though a run with no close
-  button cannot take it, so a walk may still refuse what it chose. A popup or a screen off the map counts from home.
+  button cannot take it, so a walk may still refuse what it chose. An overlay that opens
+  by itself, or a screen off the map, counts from home; one an input opens counts from itself.
   `Round.doing` is the route with its on-the-way actions placed at the screen they are done from.
 - **`PlanRun`** runs a plan (2026-11-06) through a `PlanRun.Game`, `RunGame` on the real game and a fake in tests. Each
   round: a goal too deep stops the run; nothing to do idles until `Round.due`, or ends (every goal met, or a tier stuck,

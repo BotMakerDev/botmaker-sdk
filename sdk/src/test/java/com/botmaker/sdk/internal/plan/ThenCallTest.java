@@ -7,9 +7,12 @@ import com.botmaker.bot.calls.CallResult;
 import com.botmaker.bot.calls.CalledBot;
 import com.botmaker.sdk.api.screens.Do;
 import com.botmaker.sdk.api.text.Words;
+import com.botmaker.sdk.internal.screens.WindowGame;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import java.awt.image.BufferedImage;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -401,5 +404,30 @@ class ThenCallTest {
         assertEquals(List.of("picker"), called);
         assertEquals(0, game.presses);
         assertTrue(game.looks <= 3, "a frame that does not read is waited after, not spun on: " + game.looks);
+    }
+
+    /** The page a press led to has loaded: read of where the run is, a window over the page being that place. */
+    @Test
+    void movedOnIsReadOfTheWindowThePressWasMadeOn(@TempDir Path pictures) {
+        WindowGame game = new WindowGame(pictures);
+        try {
+            ThenCall.Answering onWindow = ThenCall.Answering.of(Optional::empty, () -> true, "ITEM_INFO");
+            ThenCall.Answering onHome = ThenCall.Answering.of(Optional::empty, () -> true, "HOME");
+            ThenCall.Answering onOffer = ThenCall.Answering.of(Optional::empty, () -> true, "OFFER");
+
+            assertTrue(onWindow.movedOn(game.capture()), "the window closed on the page under it");
+            assertFalse(onHome.movedOn(game.capture()));
+
+            game.open.add("info");
+            assertFalse(onWindow.movedOn(game.capture()), "still on it, Home in view under it");
+            assertTrue(onHome.movedOn(game.capture()), "the press opened a window");
+
+            game.open.remove("info");
+            game.open.add("offer");
+            assertFalse(onHome.movedOn(game.capture()), "a window that opens by itself is never the next screen");
+            assertFalse(onOffer.movedOn(game.capture()), "nor is the page under one a press was made on");
+        } finally {
+            WindowGame.leave();
+        }
     }
 }

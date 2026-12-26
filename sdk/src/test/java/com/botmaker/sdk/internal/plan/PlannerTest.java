@@ -666,6 +666,23 @@ class PlannerTest {
         assertEquals(List.of("HOME.work"), keys(Planner.round(model).route()));
     }
 
+    /** A window a button opens is where the run is: what is on it costs nothing, what is under it one way back. */
+    @Test
+    void aWindowAButtonOpensIsWhereTheRunIs() {
+        Goal goal = unmet();
+        on("HOME", "work", press("work").serves(goal));
+        on("INFO", "use", press("use").serves(goal));
+        Map<String, MapScreen> screens = new LinkedHashMap<>();
+        screens.put("HOME", screen(Setup.named("HOME").start(), "HOME", Map.of("item", click("item"))));
+        screens.put("INFO", screen(Setup.named("INFO").overlay().from(ref("HOME", "item")).back(click("close")),
+                "INFO", Map.of("close", click("close"))));
+        PlanModel model = new PlanModel(Plan.of(Plan.tier(goal)), ScreenGraph.of(screens), records(), "INFO");
+
+        assertEquals("INFO", model.at());
+        assertEquals("INFO.use", keys(Planner.round(model).route()).getFirst());
+        assertEquals(new Why.Ready(), why(Planner.round(model), "HOME.work"));
+    }
+
     @Test
     void consideredKeepsThePlansOrder() {
         Goal top = unmet();

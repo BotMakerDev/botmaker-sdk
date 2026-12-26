@@ -8,17 +8,22 @@ import com.botmaker.shared.emulator.tree.UiNode;
 import com.botmaker.shared.emulator.tree.UiTree;
 import com.botmaker.sdk.api.screens.Custom;
 import com.botmaker.sdk.api.screens.Do;
+import com.botmaker.sdk.api.screens.Pressed;
 import com.botmaker.sdk.api.screens.Screen;
 import com.botmaker.sdk.api.screens.Setup;
 import com.botmaker.sdk.internal.plan.Round.Step;
 import com.botmaker.sdk.internal.screens.ElementMatch;
 import com.botmaker.sdk.internal.screens.Reach;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
+import com.botmaker.sdk.internal.screens.ScreenMaps;
+import com.botmaker.sdk.internal.screens.WindowGame;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
 import java.lang.reflect.Proxy;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -76,5 +81,22 @@ class RunGameTest {
                     case "treeOn" -> Optional.ofNullable(tree).map(ElementMatch::in);
                     default -> throw new AssertionError(asked);
                 });
+    }
+
+    /** A step on a window is pressed there, the window left open: where the run is, before and after. */
+    @Test
+    void aStepOnAWindowIsPressedOnIt(@TempDir Path pictures) {
+        WindowGame game = new WindowGame(pictures);
+        try {
+            PlanRun.Game run = RunGame.on(game.map);
+            assertTrue(run.walk("ITEM_INFO"));
+            assertEquals(Pressed.Result.DONE, run.press(new Step(game.info.useIt, "ITEM_INFO", "useIt")));
+
+            assertEquals(List.of("item", "use"), game.clicked);
+            assertEquals(Optional.of("ITEM_INFO"), run.where());
+            assertEquals("ITEM_INFO", ScreenMaps.at());
+        } finally {
+            WindowGame.leave();
+        }
     }
 }

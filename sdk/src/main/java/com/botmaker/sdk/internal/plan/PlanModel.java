@@ -51,8 +51,9 @@ public final class PlanModel {
     private final Set<Goal> assumedMet;
 
     /**
-     * {@code at} is the screen the game shows; one the map does not hold is taken as the map's home, and so is a popup,
-     * which has no way on the map out of it: a walk closes it first, whatever lies under it.
+     * {@code at} is the screen the game shows; one the map does not hold is taken as the map's home, and so is an
+     * overlay that opens {@link ScreenGraph#onlyByItself by itself}: a walk closes it first, whatever lies under it. One
+     * an input opens is a place as any other.
      */
     public PlanModel(Plan plan, ScreenGraph map, DoneRecords records, String at) {
         this(plan, map, records, at, Map.of());
@@ -74,7 +75,7 @@ public final class PlanModel {
         this.records = Objects.requireNonNull(records, "records");
         this.heldOff = new IdentityHashMap<>(heldOff);
         this.assumedMet = Set.copyOf(assumedMet);
-        boolean aPlace = at != null && map.screen(at).filter(screen -> !screen.isOverlay()).isPresent();
+        boolean aPlace = at != null && map.screen(at).isPresent() && !map.onlyByItself(at);
         this.at = aPlace ? at : map.home().orElse(at);
         List<Step> all = new ArrayList<>();
         map.screens().forEach((screen, held) -> held.actions().forEach((field, action) -> {
