@@ -29,7 +29,7 @@ class AutoCaptureTest {
     private static final LaunchSpec STEAM = LaunchSpec.parse("steam:440");
     private static final LaunchSpec ON_MAIN = LaunchSpec.parse("emu-app:com.foo@Main");
     private static final LaunchSpec NO_INSTANCE = LaunchSpec.parse("emu-app:com.foo");
-    private static final Supplier<List<String>> NONE_ASKED = () -> {
+    private static final Supplier<Optional<List<String>>> NONE_ASKED = () -> {
         throw new AssertionError("the running instances were asked");
     };
 
@@ -125,17 +125,28 @@ class AutoCaptureTest {
     @Test
     void noInstanceOneRunning() {
         Decision decision = AutoCapture.decide(new AutoCapture.Inputs(null, NO_INSTANCE, CaptureSource.automatic(),
-                null, Optional.empty(), () -> List.of("Only")));
+                null, Optional.empty(), () -> Optional.of(List.of("Only"))));
         assertEquals("Only", instanceOf(decision));
         assertEquals("Only", fixed(decision).playsOn());
     }
 
     @Test
-    void noInstanceNoneRunningReadsTheDesktop() {
-        // The launch may still start an emulator: the run is not refused before it.
-        Decision decision = AutoCapture.decide(new AutoCapture.Inputs(null, NO_INSTANCE, CaptureSource.desktop(),
-                null, Optional.empty(), List::of));
+    void noInstanceNoneRunningStopsTheRun() {
+        for (CaptureSource capture : List.of(CaptureSource.desktop(), CaptureSource.automatic(),
+                CaptureSource.automatic().region(new Rect(0, 0, 9, 9)))) {
+            Decision decision = AutoCapture.decide(new AutoCapture.Inputs(null, NO_INSTANCE, capture,
+                    null, Optional.empty(), () -> Optional.of(List.of())));
+            assertEquals(new Decision.Fail("No emulator runs. Start one.", true), decision);
+        }
+    }
+
+    @Test
+    void noInstanceNotLookedForReadsTheDesktop() {
+        // Studio's views never ask which emulators run: they keep the desktop.
+        Decision decision = AutoCapture.decide(new AutoCapture.Inputs(null, NO_INSTANCE, CaptureSource.automatic(),
+                null, Optional.empty(), Optional::empty));
         assertNull(fixed(decision).source());
+        assertNull(fixed(decision).why(), "no run chose it");
     }
 
     @Test
@@ -168,7 +179,7 @@ class AutoCaptureTest {
     @Test
     void noInstanceSeveralRunningFails() {
         Decision decision = AutoCapture.decide(new AutoCapture.Inputs(null, NO_INSTANCE, CaptureSource.automatic(),
-                null, Optional.empty(), () -> List.of("A", "B")));
+                null, Optional.empty(), () -> Optional.of(List.of("A", "B"))));
         assertEquals("which instance? the target names none and 2 run",
                 assertInstanceOf(Decision.Fail.class, decision).message());
     }

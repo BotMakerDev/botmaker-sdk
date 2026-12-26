@@ -7,6 +7,7 @@ import com.botmaker.sdk.api.capture.CaptureSource;
 import com.botmaker.sdk.api.console.Debug;
 import com.botmaker.sdk.api.geometry.Point;
 import com.botmaker.shared.capture.GenericWindow;
+import com.botmaker.shared.capture.NativeController;
 import com.botmaker.shared.launch.GameWindows;
 import com.botmaker.shared.launch.WindowIdentity;
 
@@ -101,6 +102,19 @@ public final class NamedWindow implements CaptureSource, WindowBacked {
     @Override
     public boolean isPresent() {
         return resolve().isPresent();
+    }
+
+    /**
+     * Whether the window is open with nothing to read of it: minimized, say. {@link #isPresent()} is false of it, since
+     * a hidden window is not listed.
+     */
+    public boolean isHidden() {
+        return !isPresent() && isListed(Window.controller());
+    }
+
+    /** Whether {@code controller} lists the window, the hidden ones included. */
+    boolean isListed(NativeController controller) {
+        return find(controller.getAllWindows(true)).isPresent();
     }
 
     /** A window known by its class is the one source whose {@link #isPresent()} is a real "is it up?" answer. */

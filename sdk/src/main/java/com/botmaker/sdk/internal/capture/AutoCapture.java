@@ -25,7 +25,7 @@ import java.util.stream.Stream;
  *   <li>A website target: the run's own browser.</li>
  *   <li>A capture set by hand, moved onto a dealt instance when it is an emulator's.</li>
  *   <li>Automatic with an emulator or phone app target: the instance dealt, else the one the target names, else
- *       the one running.</li>
+ *       the one running; a run that finds none running does not start.</li>
  *   <li>Automatic with a desktop game target: the window picked on an earlier run, else the one its launch opens.</li>
  *   <li>Nothing launched: the whole desktop.</li>
  * </ol>
@@ -34,9 +34,12 @@ import java.util.stream.Stream;
  */
 public final class AutoCapture {
 
-    /** What the run is given; {@code capture} {@code null} when the bot marks none. */
+    /**
+     * What the run is given; {@code capture} {@code null} when the bot marks none. {@code runningInstances} answers empty
+     * when nobody looked, as in Studio's views, which is not the empty list of a look that found none running.
+     */
     public record Inputs(String emulatorProperty, LaunchSpec target, CaptureSource capture, Object dealt,
-                         Optional<CaptureSource> savedWindow, Supplier<List<String>> runningInstances) {}
+                         Optional<CaptureSource> savedWindow, Supplier<Optional<List<String>>> runningInstances) {}
 
     /** The answer: a source to read, a launch to watch for its window, or why the run cannot start. */
     public sealed interface Decision permits Decision.Fixed, Decision.WatchLaunch, Decision.Fail {
@@ -65,7 +68,8 @@ public final class AutoCapture {
             }
         }
 
-        record Fail(String message) implements Decision {}
+        /** Why the run cannot start; {@code noneRuns} when it is that no instance runs. */
+        record Fail(String message, boolean noneRuns) implements Decision {}
     }
 
     private AutoCapture() {}
@@ -177,16 +181,16 @@ public final class AutoCapture {
         if (!android(in.dealt()).isEmpty()) instance = android(in.dealt());
         else if (named != null && !named.isBlank()) instance = named;
         else {
-            List<String> running = in.runningInstances().get();
-            // None up yet (or none asked, as in Studio's views): the whole desktop, and the launch starts what it can.
-            if (running.isEmpty()) {
-                return new Decision.Fixed(null, "capture: the whole desktop, no instance runs and the target names none",
-                        "");
+            Optional<List<String>> running = in.runningInstances().get();
+            // Nobody looked, as in Studio's views: the whole desktop stands in.
+            if (running.isEmpty()) return new Decision.Fixed(null, null, "");
+            List<String> found = running.get();
+            // The launch needs an instance too, so nothing would start: the bot would play on the user's desktop.
+            if (found.isEmpty()) return new Decision.Fail("No emulator runs. Start one.", true);
+            if (found.size() > 1) {
+                return new Decision.Fail("which instance? the target names none and " + found.size() + " run", false);
             }
-            if (running.size() > 1) {
-                return new Decision.Fail("which instance? the target names none and " + running.size() + " run");
-            }
-            instance = running.getFirst();
+            instance = found.getFirst();
         }
         return new Decision.Fixed(CaptureSource.emulator(instance), "capture: " + instance + ", from the game's target",
                 instance.equals(named) ? "" : instance);

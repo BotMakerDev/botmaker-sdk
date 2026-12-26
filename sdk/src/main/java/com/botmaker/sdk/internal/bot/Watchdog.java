@@ -86,17 +86,20 @@ public final class Watchdog {
         // A game that hangs again right after the restart Android's dialog ordered: the run stops, saying why.
         SystemDialogs.takeStop().ifPresent(Bot::stop);
         Optional<String> owed = SystemDialogs.takeRestart();
-        if (owed.isPresent()) {
-            restartNext = true;
-            // The run's recovery restarts the game: a fallback rescuing the run, a warning.
-            Say.warn(owed.get());
-            throw Say.told(new BotStuckException(owed.get()));
-        }
+        owed.ifPresent(Watchdog::restartFor);
+    }
+
+    /** Throws the {@link BotStuckException} whose recovery restarts the game for {@code why}, with no walk home first. */
+    public static void restartFor(String why) {
+        restartNext = true;
+        // The run's recovery restarts the game: a fallback rescuing the run, a warning.
+        Say.warn(why);
+        throw Say.told(new BotStuckException(why));
     }
 
     /**
      * Whether the recovery must restart the game rather than walk home, once: Android said it crashed or stopped
-     * answering, or it no longer runs ({@link SystemDialogs}), and no screen of it is there to walk.
+     * answering, or it no longer runs ({@link #restartFor}), and no screen of it is there to walk.
      */
     private static volatile boolean restartNext;
 

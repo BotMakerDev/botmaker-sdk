@@ -85,10 +85,11 @@ public final class InstalledGame {
         Optional<CaptureSource> saved = AutoCapture.wantsSavedWindow(capture, target)
                 ? AutoPicks.run().saved(target) : Optional.empty();
         AutoCapture.Inputs inputs = new AutoCapture.Inputs(System.getProperty(CAPTURE_EMULATOR), target, capture,
-                marks.place(), saved, InstalledGame::runningInstances);
+                marks.place(), saved, () -> Optional.of(runningInstances()));
         AutoCapture.Decision decision = AutoCapture.decide(inputs);
         // A bot mapped on a reference device plays on a copy of it or not at all (2026-12-06): its map holds there only.
-        if (!(decision instanceof AutoCapture.Decision.Fail)) {
+        // Asked with no instance running as well: it names the device to start.
+        if (!(decision instanceof AutoCapture.Decision.Fail fail) || fail.noneRuns()) {
             // Where it reads, not where an app is launched: playsOn is "" when the target names its instance itself.
             String on = decision instanceof AutoCapture.Decision.Fixed fixed && fixed.source() != null
                     && fixed.source().base() instanceof EmulatorSource device ? device.instanceName() : "";

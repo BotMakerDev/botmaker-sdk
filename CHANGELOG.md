@@ -19,6 +19,11 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **A run with no plan starts a desktop game again when its window is gone and it no longer runs.** It said it did, but
+  went on looking for the window. A minimized game is left alone.
+- **A run or a try of an Android game stops with "No emulator runs. Start one."** when its launch target names no emulator
+  and none is running. It launched nothing and played on your desktop. A computer's only emulator is still started for
+  you.
 - **Cancelling the delete of a picture leaves your bot as it was, to the byte.** The question took the picture off its
   screens and put it back; it only reads now. The delete itself is one step of the
   undo, and one that Studio refuses says why and leaves the screens as they were.

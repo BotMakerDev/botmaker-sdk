@@ -99,7 +99,7 @@ public final class CaptureValue {
     static CaptureSource resolved(StudioServices services, LaunchSpec target, CaptureSource written,
                                   Place dealt, CaptureSource unpicked) {
         AutoCapture.Decision decision = AutoCapture.decide(new AutoCapture.Inputs(null, target, written, dealt,
-                savedWindow(services, target, written), List::of));
+                savedWindow(services, target, written), Optional::empty));
         return switch (decision) {
             case AutoCapture.Decision.Fixed fixed -> {
                 CaptureSource source = fixed.source() == null ? CaptureSource.desktop() : fixed.source();

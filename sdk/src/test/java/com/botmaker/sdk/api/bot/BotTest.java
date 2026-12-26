@@ -5,16 +5,23 @@ package com.botmaker.sdk.api.bot;
 
 import com.botmaker.bot.calls.Ending;
 import com.botmaker.sdk.api.bot.Bot.StartMode;
+import com.botmaker.sdk.api.capture.CaptureSource;
+import com.botmaker.sdk.api.geometry.Point;
 import com.botmaker.sdk.internal.bot.BotStuckException;
 import com.botmaker.sdk.internal.bot.Watchdog;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
+import java.awt.image.BufferedImage;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Tests the {@link Bot#supervise} recovery loop. Since {@code supervise} never returns under normal
@@ -143,7 +150,7 @@ class BotTest {
         Runnable look = () -> {
             if (looks.incrementAndGet() == 3) throw new StopLoop();
         };
-        assertThrows(StopLoop.class, () -> Bot.lifecycle(Bot.watch(look), look, null));
+        assertThrows(StopLoop.class, () -> Bot.lifecycle(Bot.watch(look, () -> false), look, null));
         assertEquals(3, looks.get(), "the cold start's look, then one per pass");
     }
 
@@ -159,9 +166,74 @@ class BotTest {
             if (at == 2 || at == 3) throw new IllegalStateException("no frame");
             if (at == 5) throw new StopLoop();
         };
-        assertThrows(StopLoop.class, () -> Bot.lifecycle(Bot.watch(look), look, null));
+        assertThrows(StopLoop.class, () -> Bot.lifecycle(Bot.watch(look, () -> false), look, null));
         // 1 cold start; 2 the pass fails; 3 the recovery's look fails too, so a restart, then 4 its home look; 5 a pass.
         assertEquals("12345", order.toString());
+    }
+
+    /** A window source with no window answers null and throws nothing: looked at a few times, then one restart. */
+    @Test
+    void aRunWithNoPlanRestartsTheGameWhoseWindowIsGone() {
+        GameWindow window = new GameWindow();
+        List<StartMode> starts = new ArrayList<>();
+        AtomicInteger looks = new AtomicInteger();
+        Runnable look = () -> {
+            looks.incrementAndGet();
+            window.capture();
+            if (starts.size() == 2 || looks.get() > 8) throw new StopLoop();
+        };
+        assertThrows(StopLoop.class, () -> Bot.supervise(
+                Bot.watch(look, () -> Bot.gameGone(window, true, () -> false)), look, mode -> {
+                    starts.add(mode);
+                    window.open = mode == StartMode.RESTART;
+                }));
+        assertEquals(List.of(StartMode.COLD, StartMode.RESTART), starts, "one restart");
+        assertEquals(1 + Bot.GONE_LOOKS + 1, looks.get(), "the cold start's, those that found it gone, one after");
+    }
+
+    /** One look without the window is no dead game: a game changes its window as it loads. */
+    @Test
+    void aWindowBackBeforeTheLastLookIsNoRestart() {
+        AtomicInteger passes = new AtomicInteger();
+        Runnable watch = Bot.watch(() -> { }, () -> passes.incrementAndGet() % Bot.GONE_LOOKS != 0);
+        for (int i = 0; i < Bot.GONE_LOOKS + 1; i++) watch.run();
+        assertFalse(Watchdog.takeRestartNext());
+    }
+
+    @Test
+    void onlyALaunchedGameWithNoWindowAndNoProcessIsGone() {
+        GameWindow window = new GameWindow();
+        assertTrue(Bot.gameGone(window, true, () -> false));
+        assertFalse(Bot.gameGone(window, true, () -> true), "minimized, or still opening its window");
+        assertFalse(Bot.gameGone(window, false, () -> false), "nothing to launch again");
+        assertFalse(Bot.gameGone(CaptureSource.desktop(), true, () -> false), "the desktop is no game's window");
+        window.open = true;
+        assertFalse(Bot.gameGone(window, true, () -> false));
+    }
+
+    /** A window source whose window is open or not, and whose picture is null either way. */
+    private static final class GameWindow implements CaptureSource {
+        private boolean open;
+
+        @Override
+        public BufferedImage capture() {
+            return null;
+        }
+
+        @Override
+        public Point origin() {
+            return new Point(0, 0);
+        }
+
+        @Override
+        public boolean isPresent() {
+            return open;
+        }
+
+        @Override
+        public boolean hasWindowIdentity() {
+            return true;
+        }
     }
 
     @Test

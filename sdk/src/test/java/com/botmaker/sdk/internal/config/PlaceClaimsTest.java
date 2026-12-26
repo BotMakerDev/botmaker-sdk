@@ -24,7 +24,7 @@ class PlaceClaimsTest {
 
     private static AutoCapture.Inputs inputs(String property, Object dealt) {
         return new AutoCapture.Inputs(property, ON_PIXEL, CaptureSource.automatic(), dealt, Optional.empty(),
-                List::of);
+                Optional::empty);
     }
 
     private static Optional<String> claimed(AutoCapture.Inputs in) {
@@ -51,7 +51,7 @@ class PlaceClaimsTest {
         assertEquals(Optional.empty(), claimed(inputs(null, Place.android("LDPlayer-3"))));
         assertEquals(Optional.empty(), claimed(inputs("Pixel 10", null)));
         AutoCapture.Inputs desktop = new AutoCapture.Inputs(null, LaunchSpec.parse("steam:1"),
-                CaptureSource.window("c", "t"), null, Optional.empty(), List::of);
+                CaptureSource.window("c", "t"), null, Optional.empty(), Optional::empty);
         assertEquals(Optional.empty(), claimed(desktop), "it reads no emulator");
     }
 

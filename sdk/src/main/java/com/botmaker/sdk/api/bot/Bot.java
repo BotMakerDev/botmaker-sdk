@@ -3,6 +3,7 @@
 
 package com.botmaker.sdk.api.bot;
 import com.botmaker.bot.calls.Ending;
+import com.botmaker.sdk.api.capture.CaptureSource;
 import com.botmaker.sdk.api.capture.Source;
 import com.botmaker.sdk.api.console.Debug;
 import com.botmaker.sdk.internal.bot.BotStuckException;
@@ -28,6 +29,7 @@ import com.botmaker.sdk.internal.config.InstalledGame;
 import com.botmaker.sdk.internal.capture.AutoCapture.Decision.WatchLaunch;
 import com.botmaker.sdk.internal.capture.AutoPicks;
 import com.botmaker.sdk.internal.capture.LaunchWatch;
+import com.botmaker.sdk.internal.capture.NamedWindow;
 import com.botmaker.sdk.internal.bot.InstalledRun;
 import com.botmaker.sdk.internal.emulator.EmulatorSource;
 import com.botmaker.sdk.internal.params.RunFacts;
@@ -48,7 +50,9 @@ import java.time.Instant;
 import java.util.Optional;
 import java.util.concurrent.CancellationException;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 
 /**
@@ -133,7 +137,7 @@ public class Bot {
             PopupGuard.enabled(false);
             // Home is wherever the game is: a recovery looks once more, and restarts the game when even that fails.
             Runnable look = () -> Source.current().capture();
-            lifecycle(watch(look), look, null);
+            lifecycle(watch(look, Bot::gameGone), look, null);
             return;
         }
         Runnable goHome = () -> {
@@ -147,18 +151,47 @@ public class Bot {
     /** How often a run with no plan looks at the game. */
     static final Duration WATCH_EVERY = Duration.ofSeconds(2);
 
+    /** The looks in a row that find the game gone before a run with no plan restarts it. */
+    static final int GONE_LOOKS = 3;
+
     /**
      * The body of a run with no plan: one {@code look} at the game, then a wait. An emulator's look asks Android
      * whether the game crashed, hangs or is gone, and puts it in front again; a restart that owes throws here, so the
-     * supervisor restarts the game. A still picture is no stuck game here: nothing is pressed that should move it.
+     * supervisor restarts the game. A desktop game's look says nothing of the kind, so {@code gone} is asked after it:
+     * {@value #GONE_LOOKS} looks in a row that find it gone owe the restart. A still picture is no stuck game here:
+     * nothing is pressed that should move it.
      */
-    static Runnable watch(Runnable look) {
+    static Runnable watch(Runnable look, BooleanSupplier gone) {
+        AtomicInteger goneLooks = new AtomicInteger();
         return () -> {
             look.run();
             Watchdog.owedRestart();
+            if (!gone.getAsBoolean()) {
+                goneLooks.set(0);
+            } else if (goneLooks.incrementAndGet() >= GONE_LOOKS) {
+                goneLooks.set(0);
+                Watchdog.restartFor("The game's window is gone and the game no longer runs");
+            }
             Wait.time(WATCH_EVERY);
             Watchdog.owedRestart();
         };
+    }
+
+    /** {@link #gameGone(CaptureSource, boolean, BooleanSupplier)} of what this run reads and launches. */
+    private static boolean gameGone() {
+        CaptureSource source = Source.current();
+        // The window first: a game started by a link has no process that names it.
+        return gameGone(source, Target.current() != null,
+                () -> source.base() instanceof NamedWindow window && window.isHidden() || Target.isRunning());
+    }
+
+    /**
+     * Whether the {@code launched} game is gone: {@code source} is a window that is not open, and the game is not
+     * {@code running} either. The window alone proves nothing: a minimized game's is not open to read, nor is that
+     * of one still loading. False when the run launches nothing, since there is no game to start again.
+     */
+    static boolean gameGone(CaptureSource source, boolean launched, BooleanSupplier running) {
+        return launched && source.hasWindowIdentity() && !source.isPresent() && !running.getAsBoolean();
     }
 
     /**
@@ -554,7 +587,7 @@ public class Bot {
             // Each step is announced because a recovery is where a bot spends its most confusing time: without
             // these, "goHome" navigating a game that is gone and "restart" waiting on a launch are one silence.
             if (Watchdog.takeRestartNext()) {
-                // Android said the game crashed or stopped answering: no screen of it to walk home through.
+                // The game crashed, stopped answering or no longer runs: no screen of it to walk home through.
                 restart.run();
                 return;
             }
