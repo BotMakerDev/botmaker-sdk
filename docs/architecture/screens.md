@@ -733,7 +733,8 @@ only channel.
   (`Play.markerLight`, `ExploreLoop.darkened`), is an `UNKNOWN_SCREEN` stop too: a window the map lacks opened over it.
   Resumed with it still open over the same screen, the game is restarted. Missed: one that darkens nothing, one that
   fades in after the first look, and any over a screen with no picture marker but the pressed button's.
-  A press during which an overlay was closed gets no note: the overlay may be what it opened.
+  A press during which an overlay was closed gets no note: the overlay may be what it opened. It is its way in when the
+  overlay has none and was added since this same press first met a screen the map lacked (`ExploreLoop.openedAgain`).
   **An overlay a button opens is explored as a page is**: its inputs are pressed, and it is left by its way back to what
   it covers. With none the run can press, the game is started again once (`leftWindow`). One that opens by itself is
   closed where it is met, and no walk is for it. A dialog or a menu a tree tells is written as an overlay, whatever

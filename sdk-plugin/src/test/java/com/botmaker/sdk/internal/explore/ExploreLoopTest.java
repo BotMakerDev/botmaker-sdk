@@ -1834,6 +1834,52 @@ class ExploreLoopTest {
         assertEquals(0, game.restarts, "the popup is on the map: a restart would leave it");
     }
 
+    /**
+     * Drawn as an overlay with no way in, the popup is closed by the walk that lands on the page under it: pressed
+     * again, the button that met it both times is its way in (map benchmark, the Warm cloak, 2026-12-27).
+     */
+    @Test
+    void aPopupDrawnWithNoWayInIsLinkedToThePressThatMeetsItAgain() {
+        List<TreeAnswer> answers = popupDrawnThenMetBy("shop");
+
+        assertTrue(answers.contains(new TreeAnswer.NewWay("A", "shop", "OFFER")), journal().events().toString());
+        assertTrue(events(ExploreEvent.Tried.class).stream().anyMatch(tried -> tried.by().equals("shop")
+                && tried.arrival() == Arrival.AT_TARGET), journal().events().toString());
+    }
+
+    /** Met next by another press, the popup may come by itself: nothing says what opens it. */
+    @Test
+    void aPopupMetByAnotherPressIsGivenNoWayIn() {
+        assertTrue(popupDrawnThenMetBy("bag").stream().noneMatch(TreeAnswer.NewWay.class::isInstance),
+                journal().events().toString());
+    }
+
+    /**
+     * What a run settles when A's shop opens a popup the map lacks, the Reader draws it as OFFER, an overlay with no
+     * way in, and from then on a press of {@code field} meets it and the walk closes it.
+     */
+    private List<TreeAnswer> popupDrawnThenMetBy(String field) {
+        journal().append(new ExploreEvent.Ranked("A", "shop", 9, PressTag.SAFE, 0));
+        ScreenGraph before = inputsOnA(click("shop").free(), click("bag").free());
+        Map<String, MapScreen> drawn = new LinkedHashMap<>(before.screens());
+        drawn.put("OFFER", screen(Setup.named("Offer").overlay().back(ref("OFFER", "close")), click("close").free()));
+        Game game = new Game();
+        game.state = Effect.State.of(unity(), "");
+        game.lights.addAll(List.of(1.0, 0.401));
+        resumesOnce(game, () -> {
+            game.lights.clear();
+            game.lights.add(1.0);
+            game.closesPopupAfter = field;
+        });
+
+        new ExploreLoop(before, game, same(ScreenGraph.of(drawn)), Guards.with(List.of()), journal(),
+                ExploreLoop.Settings.DEFAULT.within(Duration.ofMinutes(1)), () -> game.nowMs)
+                .toward(new ExploreGoal("the shop", null)).run();
+
+        assertTrue(game.pressed.contains("A." + field), game.pressed.toString());
+        return events(ExploreEvent.Settled.class).stream().flatMap(settled -> settled.answers().stream()).toList();
+    }
+
     /** A window a button opens is a screen to explore: its inputs are pressed, then its close button shows the page. */
     @Test
     void aWindowAButtonOpensIsExploredAndLeftByItsCloseButton() {

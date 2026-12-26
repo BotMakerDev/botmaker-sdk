@@ -119,6 +119,9 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
   few seconds after a press, the run now stops for the Reader to draw what opened, and restarts the game when it was
   left open undrawn. Still missed: a popup that darkens nothing, one that fades in after the press has settled, and any
   over a screen with no picture marker or none but the pressed button's.
+- **A popup the Reader draws without saying what opens it still gets its way in.** *Keep exploring* closed it as one that
+  opens by itself, each time its button was pressed, and noted nothing: the bot could never go there. The button that met
+  it when it was drawn and meets it again is now its way in.
 - **A back button the Reader cuts is free at once.** It was cut with no verdict, so *Keep exploring* started a second
   worker on each new screen only to say so.
 - **A stuck run says what it waits on.** *Keep exploring* and *Discover* blamed "another window" for every run that

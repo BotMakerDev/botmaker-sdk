@@ -488,8 +488,10 @@ public final class ExploreLoop {
     private Kept kept;
     /** The popup that stays on the game, nothing the run may press having closed it, with why; null: none. */
     private Kept left;
-    /** Whether a popup was closed since {@link #forgetPopups}: the press under way may be what opened it. */
-    private boolean closedPopup;
+    /** The popups closed since {@link #forgetPopups}: the press under way may be what opened them. */
+    private final Set<String> closedPopups = new HashSet<>();
+    /** The screens the map held when a press first met one it lacked, by the press's place. */
+    private final Map<String, Set<String>> knownAt = new HashMap<>();
     /** What was pressed to close a popup, by place, until a screen shows: pressed once on a popup that stays. */
     private final Set<String> closings = new HashSet<>();
     /** The popups left since a screen last showed. */
@@ -1408,7 +1410,7 @@ public final class ExploreLoop {
     private void forgetPopups() {
         kept = null;
         left = null;
-        closedPopup = false;
+        closedPopups.clear();
     }
 
     /**
@@ -1461,7 +1463,7 @@ public final class ExploreLoop {
         if (!told(screen, key, label, refusal)) {
             if (asked.closing()) {
                 closings.add(press);
-                closedPopup = true;
+                closedPopups.add(screen);
             }
             return true;
         }
@@ -2143,14 +2145,16 @@ public final class ExploreLoop {
         }
         Effect.State after = play.state().orElse(Effect.State.of(null, ""));
         Effect effect = Effect.judge(before, after, play.stopped());
-        String to = press.at();
+        // The walk closed an overlay with no way in as one that opens by itself: the page under it is not where it led.
+        Optional<String> opened = openedAgain(key);
+        String to = opened.orElse(press.at());
         Arrival arrival = to == null ? Arrival.UNKNOWN : to.equals(screen) ? Arrival.UNCHANGED : Arrival.AT_TARGET;
         emit(new ExploreEvent.Tried(screen, field, Mode.UNTRIED, arrival, nowMs.getAsLong()));
         passedCrash(key);
         // An app says no path: the screen it shows, or that none matches, is all that tells a page that came.
         boolean appChanged = effect instanceof Effect.Changes && !website();
         boolean byFrame = !website() && !tells(before) && !tells(after);
-        if ((effect.way() || appChanged || byFrame) && to != null && !to.equals(screen)) {
+        if ((opened.isPresent() || effect.way() || appChanged || byFrame) && to != null && !to.equals(screen)) {
             from = screen;
             by = field;
             return settle(StopKind.SETTLED, screen, key, List.of(new TreeAnswer.NewWay(screen, field, to)),
@@ -2169,7 +2173,9 @@ public final class ExploreLoop {
                         || openedOver(screen, key, shot, input, lit);
             }
             // A popup closed meanwhile may be what it opened, or one that came by itself: neither is said.
-            if (!closedPopup) notes.add(new TreeAnswer.InputNote(screen, field, "Stays on " + map.shown(screen)));
+            if (closedPopups.isEmpty()) {
+                notes.add(new TreeAnswer.InputNote(screen, field, "Stays on " + map.shown(screen)));
+            }
             return true;
         }
         // An overlay over the same page, or a page no screen matches: a screen to add, reached by this input.
@@ -2205,6 +2211,19 @@ public final class ExploreLoop {
         // loaded again so the next input is pressed on the page as it was.
         if (effect instanceof Effect.Changes) play.reopen();
         return true;
+    }
+
+    /**
+     * The overlay the press at {@code place} opened, though the walk closed it: one with no way in, added to the map
+     * since this same press first met a screen the map lacked. Met by one press alone, a popup may have come by itself:
+     * empty then.
+     */
+    private Optional<String> openedAgain(String place) {
+        Set<String> known = knownAt.get(place);
+        if (known == null) return Optional.empty();
+        return closedPopups.stream().filter(popup -> !known.contains(popup)
+                && map.screen(popup).filter(MapScreen::isOverlay).isPresent()
+                && map.laws().waysIn(popup).isEmpty()).findFirst();
     }
 
     /**
@@ -2404,6 +2423,7 @@ public final class ExploreLoop {
             return stop(StopKind.FAULT, screen, place, look, missing, true, new Fault(kind, replay.source(),
                     "the stop came back as " + kind.id() + " after the SDK's reload"), before);
         }
+        if (kind == StopKind.UNKNOWN_SCREEN) knownAt.putIfAbsent(place, Set.copyOf(map.screens().keySet()));
         String id = kind.id() + "-" + ++stops;
         Shown shown = play.shown(screen);
         Stop stop = new Stop(id, kind, screen, place, play.keep(id), look.texts(), shown.elements(), shown.facts(),
