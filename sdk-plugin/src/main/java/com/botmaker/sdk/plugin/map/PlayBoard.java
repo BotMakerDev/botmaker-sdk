@@ -394,7 +394,7 @@ final class PlayBoard {
         drawBoxes();
         questions.found(map.screens().keySet().stream().map(map::shown).toList(),
                 here == null ? null : map.shown(here));
-        session.follow(here, asked == null, map.start().isEmpty());
+        session.follow(here, asked == null, map.root().isEmpty());
         session.placing = moved ? cut : null;
         line();
     }
@@ -582,7 +582,7 @@ final class PlayBoard {
         }
         // The map's first screen is asked; any other needs the screen it was reached from.
         if (record.from() == null) {
-            if (record.shows() != null || map.start().isPresent()) {
+            if (record.shows() != null || map.root().isPresent()) {
                 idleAt(record.shows(), record.shows() == null ? LOST : null);
             } else askScreen(record, map);
             return;

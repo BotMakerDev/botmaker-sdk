@@ -12,6 +12,7 @@ import com.botmaker.sdk.api.screens.Gesture;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
 import com.botmaker.sdk.plugin.pictures.InputExprs;
 import com.botmaker.sdk.plugin.assist.BoardCuts.As;
+import com.botmaker.sdk.plugin.pictures.ScreenMapRead;
 import com.botmaker.sdk.plugin.pictures.TemplateLibrary;
 import com.botmaker.sdk.plugin.screen.CutShape;
 
@@ -219,8 +220,16 @@ public final class PlayKeeps {
                 ScreenDesk.keepShot(services, constant, keep.after());
                 return constant;
             }
-            case ToKnown to -> check(field == null ? ScreenEdits.addWayOnItsOwn(services, to.constant(), keep.from())
-                    : ScreenEdits.addWay(services, to.constant(), keep.from(), field));
+            case ToKnown to -> {
+                // The screen first seen was taken for the game's loading screen: a button that leads there says it is none.
+                if (field != null && ScreenMapRead.writtenRules(services).start().filter(to.constant()::equals)
+                        .isPresent()) {
+                    check(ScreenEdits.setStart(services, to.constant(), false));
+                    wrote[0] = true;
+                }
+                check(field == null ? ScreenEdits.addWayOnItsOwn(services, to.constant(), keep.from())
+                        : ScreenEdits.addWay(services, to.constant(), keep.from(), field));
+            }
             case Back ignored -> {
                 // A button clicked and cut just now was cut as the way back.
                 if (keep.pressed() instanceof ByKeys by) {

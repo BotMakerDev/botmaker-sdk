@@ -946,6 +946,8 @@ map tool against the hand path that covers it, and fails on one with none.
   - The board says "Waiting for the game…" until a press settles, 10 s at most. After 2 s in which a button only lit up, a
     second press ends the first, which then opens nothing, and is a press of its own.
     A new screen whose marker also shows on another screen is refused, and its marker is then drawn by hand.
+  - The first screen seen is written as the start screen. A button that leads to it later takes that mark off, for
+    nothing leads back to a loading screen; it stays the map's first.
   - Written: a new screen, its marker, the button that opened it, a second way into a known screen, a way back, and
     "opens nothing" once the game has answered some press. A close button with no words is named `<screen>_back`. Not
     written: a change no press made, a press on a screen the map lacks, two presses before the game settled, and a

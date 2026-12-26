@@ -1863,6 +1863,25 @@ class SdkAssistTest {
         assertEquals(2, screen("SHOP").ways().size(), "one more way in");
     }
 
+    /** A Home button on a page that has its own way back: the first screen is no loading screen, and stays the first. */
+    @Test
+    void aPlayedHomeButtonLeadsToTheFirstScreen() {
+        playedHome();
+        assertTrue(screen("HOME").setup().isStart());
+        played("HOME", new PlayKeeps.ToCut("shop", new Rect(120, 80, SIZE, SIZE), null),
+                new PlayKeeps.ToNew("Shop", new Rect(10, 10, 80, 30)), 22);
+        played("SHOP", new PlayKeeps.ToCut("shop_close", new Rect(200, 150, 40, 40), null),
+                new PlayKeeps.Back(), 21);
+
+        PlayKeeps.Kept home = played("SHOP", new PlayKeeps.ToCut("house", new Rect(300, 200, 40, 40), null),
+                new PlayKeeps.ToKnown("HOME"), 21);
+
+        assertFalse(home.refused(), home.said());
+        assertFalse(screen("HOME").setup().isStart());
+        assertEquals(1, screen("HOME").setup().alsoFrom().size());
+        assertEquals(Optional.of("HOME"), ScreenMapRead.writtenRules(host).root());
+    }
+
     @Test
     void aPlayedHoldIsWrittenAsLongAsItWasHeld() {
         playedHome();

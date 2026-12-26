@@ -112,7 +112,8 @@ interface PlayGame {
     private static Optional<Place> place(Input input, String field, Map<String, FrameCut> cuts) {
         return input instanceof Button button && button.picture() != null
                 ? Optional.ofNullable(cuts.get(button.picture().id()))
-                .map(cut -> new Place(cut.place(), field, button.picture())) : Optional.empty();
+                .map(FrameCut::place)
+                .map(box -> new Place(box, field, button.picture())) : Optional.empty();
     }
 
     /** The game {@code services}' project looks at. On the FX thread, where the capture source is read. */

@@ -32,7 +32,8 @@ class PlayGameTest {
         Map<String, FrameCut> cuts = Map.of("shop", new FrameCut(null, SHOP), "back", new FrameCut(null, BACK),
                 "imported", new FrameCut(null, null));
 
-        assertEquals(List.of(new Place(SHOP, "shop"), new Place(BACK, null)), PlayGame.places(map, "HOME", cuts));
+        assertEquals(List.of(new Place(SHOP, "shop", MapFixtures.click("shop").picture()),
+                new Place(BACK, null, MapFixtures.click("back").picture())), PlayGame.places(map, "HOME", cuts));
     }
 
     @Test
