@@ -9,6 +9,7 @@ import com.botmaker.sdk.api.plan.Need;
 import com.botmaker.sdk.api.screens.Answer;
 import com.botmaker.sdk.internal.config.ParamGroups;
 import com.botmaker.sdk.internal.params.fixture.Screens;
+import com.botmaker.sdk.internal.params.fixture.Shapes;
 import com.botmaker.sdk.internal.params.fixture.params.bot.Hero;
 import com.botmaker.sdk.internal.params.fixture.params.bot.Progress;
 import com.botmaker.sdk.internal.params.fixture.params.bot.Veteran;
@@ -58,6 +59,7 @@ class RunFactsTest {
     void noMapLeft() {
         RunFacts.use(List.of(), (constant, fields) -> Optional.empty());
         ScreenMaps.use(null);
+        ParamsMemory.groups(List.of(), List.of());
         ParamsMemory.startOver();
     }
 
@@ -261,5 +263,14 @@ class RunFactsTest {
         assertEquals(Optional.of(12), RunFacts.parse(int.class, Optional.of("Lv.12")));
         assertEquals(Optional.empty(), RunFacts.parse(int.class, Optional.of("99999999999")), "past an int");
         assertEquals(Optional.empty(), RunFacts.parse(int.class, Optional.of("none")));
+    }
+
+    @Test
+    void aRunThatFindsNoGroupKeepsTheHosts() {
+        ParamsMemory.groups(List.of(Wallet.class), List.of());
+
+        RunFacts.install(String.class);
+
+        assertEquals("", Params.get(Shapes.Visit::app));
     }
 }

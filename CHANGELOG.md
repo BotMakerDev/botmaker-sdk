@@ -19,6 +19,8 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **A run keeps the parameter groups BotMaker gave it when the SDK finds none in your bot**, so a part
+  (`Params.get(Login::email)`) still reads.
 - **On a slow game, a walk types a text and drags once.** When the next screen took longer than its step's time, a field
   that keeps what it holds got its text twice, and a password's field ended the run. The walk now waits once more
   instead, and goes on from the screen that shows. A press of a password's field is not done again either.

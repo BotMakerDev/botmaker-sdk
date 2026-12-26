@@ -68,7 +68,9 @@ public final class RunFacts {
      */
     public static void install(Class<?>... holders) {
         List<Class<?>> groups = ParamGroups.allBeside(holders);
-        ParamsMemory.groups(groups);
+        // The host gave them before main, a library's too: given here for a run with no host, and for classes loaded
+        // again. None found beside the holders says nothing of the ones the host gave.
+        if (!groups.isEmpty()) ParamsMemory.groups(groups);
         LearnedChoices.use(groups);
         use(groups, RunFacts::readNow);
     }
