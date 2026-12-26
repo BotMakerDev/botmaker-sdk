@@ -44,6 +44,15 @@ class PlainAnswerTest {
     }
 
     @Test
+    void severalInputsCutAreSaidInThePlural() {
+        ScreenGraph two = map(Map.of("HOME", MapFixtures.screen(MapFixtures.marks("home"), Setup.named("Home"),
+                MapFixtures.click("ore"), MapFixtures.click("wood"))));
+        ScreenGraph none = map(Map.of("HOME", MapFixtures.screen(MapFixtures.marks("home"), Setup.named("Home"))));
+        assertTrue(PlainAnswer.of(none, two, "HOME", TOOL).endsWith(" are on Home."),
+                PlainAnswer.of(none, two, "HOME", TOOL));
+    }
+
+    @Test
     void withNothingChangedAShortAnswerIsWholeAndALongOneItsFirstSentences() {
         assertEquals("Give it a name, as the game shows it.", PlainAnswer.of(HOME, HOME, "HOME",
                 "Give it a name, as the game shows it."));

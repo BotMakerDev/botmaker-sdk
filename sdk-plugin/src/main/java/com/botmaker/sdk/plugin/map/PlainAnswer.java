@@ -72,7 +72,8 @@ final class PlainAnswer {
                 changed.add(found(row));
             }
         }
-        if (!added.isEmpty()) changed.addFirst(String.join(", ", added) + " is on " + name + ".");
+        if (!added.isEmpty()) changed.addFirst(String.join(", ", added)
+                + (added.size() == 1 ? " is on " : " are on ") + name + ".");
         return changed;
     }
 

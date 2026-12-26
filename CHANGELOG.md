@@ -26,6 +26,8 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
   say it, and such a screen stayed "not all cut".
 - **A bot's first screen has its own tab.** Screens opens on *First screen* while the map is empty: ❄ Freeze there, name
   the screen, cut its marker, all on one line. The panel's name field, whose cut button led nowhere, is gone.
+- **The board draws the whole shot.** The lines over it took room and left a wide game's bottom buttons under the window's
+  edge, *Fit* included.
 - **A screen a ▶ Try opens is named before its marker is cut.** The title read on it is offered; it kept the name of the
   button that opened it. Renamed, a screen keeps its tab.
 - **Screens says what an action did, in a line or two**: "Shop is on the map, opened from Home. Cut its marker next." It

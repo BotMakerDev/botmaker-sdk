@@ -1384,6 +1384,11 @@ final class ScreenPanel {
         return swatch;
     }
 
+    /** The last action's answer put away: the screen shown next is not the one it is about. */
+    void quiet() {
+        say(null);
+    }
+
     private void say(String said) {
         status.setText(said == null ? "" : said);
         // Also on the board: the panel's status sits under all of the screen, often scrolled out of view.

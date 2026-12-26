@@ -87,6 +87,8 @@ final class ScreenBoard {
     /** How much wider than the tab the shot is drawn: 1 fits it. */
     private double zoom = 1;
     private double drawnWidth;
+    /** The view's height the shot was last drawn for, 0 once zoomed: only a fitted shot depends on it. */
+    private double drawnRoom;
 
     ScreenBoard() {
         holder.setPadding(new Insets(PADDING));
@@ -110,15 +112,17 @@ final class ScreenBoard {
             zoom = Math.clamp(zoom * Math.pow(STEP, e.getDeltaY() / NOTCH), LEAST, MOST);
             draw(true);
         });
-        // The tab made wider or narrower: the shot is drawn again to fit it.
+        // The tab resized, or the lines over the shot taking or leaving room: the shot is drawn again to fit it.
         scroller.viewportBoundsProperty().addListener((o, was, is) -> {
-            if (was == null || Math.abs(was.getWidth() - is.getWidth()) >= 8) draw(true);
+            if (was == null || Math.abs(was.getWidth() - is.getWidth()) >= 8
+                    || Math.abs(was.getHeight() - is.getHeight()) >= 8) draw(true);
         });
         title.getStyleClass().add("screen-panel-name");
-        title.setMinWidth(0);
+        // The name is read before the hint, which is the one cut short.
+        title.setMinWidth(Region.USE_PREF_SIZE);
         HBox.setHgrow(title, Priority.ALWAYS);
         Button fit = new Button("Fit");
-        fit.setTooltip(new Tooltip("Draw the shot as wide as the tab"));
+        fit.setTooltip(new Tooltip("Draw the whole shot in the tab"));
         fit.setOnAction(e -> {
             zoom = 1;
             draw(true);
@@ -231,7 +235,7 @@ final class ScreenBoard {
     void cover(DoubleFunction<Node> drawn, boolean live) {
         if (drawn != cover || live != this.live) zoom = 1;
         cover = drawn;
-        hint.setVisible(drawn == null);
+        hint();
         this.live = live;
         scroller.setPannable(!live && !held);
         draw(false);
@@ -251,6 +255,7 @@ final class ScreenBoard {
         if (!Objects.equals(constant, this.constant) && cover == null) zoom = 1;
         this.constant = constant;
         this.shotAt = shotAt;
+        hint();
         title.setText(constant == null ? "No screen picked" : name);
         if (Objects.equals(key, drawn) && (constant != null || !holder.getChildren().isEmpty())) return;
         drawn = key;
@@ -277,11 +282,18 @@ final class ScreenBoard {
         wholePage = whole;
     }
 
-    /** Draws the shot again; {@code resized} only when its width changed. */
+    /** What a click does on the shot's boxes, said while there is a shot with boxes. */
+    private void hint() {
+        hint.setVisible(cover == null && shotAt != null);
+    }
+
+    /** Draws the shot again; {@code resized} only when the room it is drawn in changed. */
     private void draw(boolean resized) {
         double width = width();
-        if (resized && Math.abs(width - drawnWidth) < 1) return;
+        double room = zoom != 1 || scroller.getViewportBounds() == null ? 0 : scroller.getViewportBounds().getHeight();
+        if (resized && Math.abs(width - drawnWidth) < 1 && Math.abs(room - drawnRoom) < 1) return;
         drawnWidth = width;
+        drawnRoom = room;
         if (cover != null) {
             holder.getChildren().setAll(fitted(cover.apply(width), width, cover));
             return;
