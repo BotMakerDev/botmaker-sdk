@@ -8,6 +8,7 @@ import com.botmaker.plugin.api.History;
 import com.botmaker.plugin.api.StudioServices;
 import com.botmaker.plugin.api.Theme;
 import com.botmaker.plugin.api.source.PluginValues;
+import com.botmaker.sdk.plugin.source.GamePick;
 import javafx.geometry.Bounds;
 import javafx.scene.Node;
 import javafx.scene.Parent;
@@ -51,6 +52,7 @@ class ScreenMapBarTest extends ApplicationTest {
 
     @Override
     public void start(Stage stage) {
+        GamePick.listedBy(ScreenMapTest.NO_GAME);
         map = new ScreenMap(services(project), true);
         // The window as ScreenMap.open frames it: the rail beside the map, at its least width.
         stage.setScene(new Scene((BorderPane) map.windowNode(), ScreenMap.LEAST_WIDTH, 460));
@@ -61,6 +63,7 @@ class ScreenMapBarTest extends ApplicationTest {
     void stopTheMap() {
         // Its poll and the live board would outlive the test on the shared toolkit.
         interact(map::stop);
+        GamePick.listedBy(null);
     }
 
     @Test

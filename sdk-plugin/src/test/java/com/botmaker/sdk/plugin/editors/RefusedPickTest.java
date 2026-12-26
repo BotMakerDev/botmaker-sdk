@@ -88,13 +88,13 @@ class RefusedPickTest extends ApplicationTest {
     void aCaptureSource() {
         interact(() -> {
             TestContexts.Recording ctx = TestContexts.typedSlot(CaptureSource.class, "CaptureSource.monitor(0)");
-            MenuButton pill = new MenuButton("Screen 1");
+            MenuButton pill = new MenuButton("Monitor 1");
 
             CaptureSourceEditors.pick(ctx.withRefusal(WHY), pill, CaptureSource.monitor(1));
-            assertEquals("Screen 1", pill.getText());
+            assertEquals("Monitor 1", pill.getText());
 
             CaptureSourceEditors.pick(ctx.withRefusal(null), pill, CaptureSource.monitor(1));
-            assertEquals("Screen 2", pill.getText());
+            assertEquals("Monitor 2", pill.getText());
         });
     }
 

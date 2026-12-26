@@ -246,6 +246,11 @@ public final class ScreenMap {
         }
         if (panel != null) {
             remembered(panelShown.selectedProperty(), PANEL_KEY, true, is -> root.setRight(is ? panel.node() : null));
+            // Playing asks its questions beside the game: the panel's room goes to the picture.
+            panel.onPlaying(playing -> {
+                panelShown.setDisable(playing);
+                root.setRight(panelShown.isSelected() && !playing ? panel.node() : null);
+            });
         }
         // The window's views beside the map; the overlay's pane has none (2026-11-09, spec screens-rail goal 1).
         rail = full ? new ScreensRail(this::view) : null;
@@ -497,6 +502,14 @@ public final class ScreenMap {
     /** The screen the live board sees the game on, lit on the graph; null lights none. */
     private void liveOn(String constant) {
         canvas.setHere(constant);
+        followPlay();
+    }
+
+    /** The screen the game played is at is the one picked, once the map read has it. */
+    private void followPlay() {
+        if (panel == null) return;
+        panel.playedOn().filter(at -> graph.screens().containsKey(at) && !at.equals(selected))
+                .ifPresent(canvas::select);
     }
 
     /**
@@ -952,13 +965,13 @@ public final class ScreenMap {
         if (full) {
             // A screen deleted closes its tab and leaves ◀ ▶; a way added or gone changes the jump bar.
             opened.retain(read.screens().keySet());
-            boolean first = tabs.getSelectionModel().getSelectedItem() == firstTab;
-            drawTabs();
-            // The first screen is on the map: its own tab takes the place of the one it was made in.
-            if (first && !tabs.getTabs().contains(firstTab)) {
+            // The first screen is on the map: its own tab takes the place of the one it was made in. Picked before the
+            // tabs are drawn, or the graph would come to the front between the two and stop the game being played.
+            if (tabs.getSelectionModel().getSelectedItem() == firstTab && !ScreenCards.noScreenYet(read)) {
                 read.start().or(() -> read.screens().keySet().stream().findFirst()).ifPresent(canvas::select);
-                showScreen();
             }
+            followPlay();
+            drawTabs();
             drawJumps();
         }
         if (firstDrawn != null && !cards.isEmpty()) {

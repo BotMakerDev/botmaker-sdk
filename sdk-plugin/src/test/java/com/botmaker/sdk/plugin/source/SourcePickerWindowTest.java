@@ -149,7 +149,7 @@ class SourcePickerWindowTest extends ApplicationTest {
     }
 
     private static VBox add(SourcePicker picker, FlowPane into, CaptureSource target) {
-        VBox tile = picker.tile(CaptureLabels.shortLabel(target), "");
+        VBox tile = SourcePicker.tile(CaptureLabels.shortLabel(target), "");
         picker.clickable(tile, target);
         picker.offer(tile, target);
         into.getChildren().add(tile);

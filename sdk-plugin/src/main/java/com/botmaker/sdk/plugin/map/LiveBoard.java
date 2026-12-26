@@ -44,6 +44,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
 
@@ -72,6 +73,9 @@ final class LiveBoard {
     private final Consumer<String> lit;
 
     private final Button freeze = new Button("❄ Freeze");
+    private final Button play = new Button("▶ Play");
+    /** The game played on the board; ❄ Freeze's frame and it are never there together. */
+    private final PlayBoard played;
     private final ImageView frozenView = new ImageView();
     /** Cuts drawn on the frozen frame. */
     private final CutLayer cutter = new CutLayer(frozenView, this::showLine);
@@ -83,6 +87,10 @@ final class LiveBoard {
     private final Work work;
 
     // On the FX thread from here.
+    /** Whether nothing else has the game: no try, no walk. */
+    private BooleanSupplier free = () -> true;
+    /** Told when playing starts and stops. */
+    private Consumer<Boolean> playing = is -> {};
     private PanelContext context;
     /** Counts each ❄ Freeze: a grab that ends after a later one, or after a frame opened otherwise, is dropped. */
     private long grabs;
@@ -142,15 +150,18 @@ final class LiveBoard {
      * @param select picks a screen on the map
      * @param lit    the screen the game shows, lit on the graph and in the outline; null for none
      * @param work   runs a save of the cuts
+     * @param scrolls told the screen the user, playing, says holds a list that scrolls
      */
     LiveBoard(StudioServices services, ScreenBoard board, ScreenHands hands, Supplier<ScreenGraph> graph,
-              Consumer<String> done, Consumer<String> select, Consumer<String> lit, Work work) {
-        this(services, board, hands, graph, BoardReads.of(services), done, select, lit, work);
+              Consumer<String> done, Consumer<String> select, Consumer<String> lit, Work work,
+              Consumer<String> scrolls) {
+        this(services, board, hands, graph, BoardReads.of(services), done, select, lit, work, scrolls);
     }
 
     /** As the other, {@code game} reading what the board shows. */
     LiveBoard(StudioServices services, ScreenBoard board, ScreenHands hands, Supplier<ScreenGraph> graph,
-              BoardReads game, Consumer<String> done, Consumer<String> select, Consumer<String> lit, Work work) {
+              BoardReads game, Consumer<String> done, Consumer<String> select, Consumer<String> lit, Work work,
+              Consumer<String> scrolls) {
         this.game = game;
         this.work = work;
         this.services = services;
@@ -167,12 +178,58 @@ final class LiveBoard {
         freeze.setOnAction(e -> freeze());
         Button launch = QuickLaunch.button(services, (ok, message) -> done.accept(message));
         // Missed frames moved to the map's ⋯ menu (2026-11-09): the board's bar keeps what the game is seen by.
-        board.controls(freeze, launch);
+        played = new PlayBoard(board, () -> PlayGame.of(services), done, lit, is -> {
+            play.setDisable(is);
+            playing.accept(is);
+        }, scrolls);
+        play.setTooltip(new Tooltip(MapGuide.PLAY));
+        play.setOnAction(e -> play());
+        board.controls(play, freeze, launch);
         frozenView.setPreserveRatio(true);
     }
 
-    /** The Screen tab was left: nothing is lit. A frozen frame stays. */
+    /** Plays the game on the board, unless a frame being cut would be lost. */
+    void play() {
+        if (services.projectDir() == null) {
+            done.accept("No project is open.");
+            return;
+        }
+        if (isCutting()) {
+            done.accept(CUTTING + "then ▶ Play.");
+            return;
+        }
+        if (!free.getAsBoolean()) {
+            done.accept("A try or a walk is running: ▶ Play once it ends.");
+            return;
+        }
+        if (frozen != null) unfreeze();
+        dropGrab();
+        played.start();
+    }
+
+    /** {@code free} says whether nothing else has the game, asked at each ▶ Play. */
+    void playWhen(BooleanSupplier free) {
+        this.free = free;
+    }
+
+    /** {@code playing} told when playing starts and stops. */
+    void onPlaying(Consumer<Boolean> playing) {
+        this.playing = playing;
+    }
+
+    /** The screen of the map the game played is at or was last; empty when it is not played. */
+    Optional<String> playedOn() {
+        return played.on();
+    }
+
+    /** Stops playing, {@code why} said: something else takes the game. */
+    void stopPlaying(String why) {
+        played.stop(why);
+    }
+
+    /** The Screen tab was left: nothing is lit, and the game is played no more. A frozen frame stays. */
     void pause() {
+        played.stop(null);
         dropGrab();
         lit.accept(null);
     }
@@ -356,6 +413,7 @@ final class LiveBoard {
             done.accept(CUTTING + "then ❄ Freeze again.");
             return;
         }
+        played.stop(null);
         // Read where the project's capture is now: the device may have changed since the last grab.
         context = new PanelContext(services, CaptureValue.current(services));
         PanelContext reads = context;
@@ -629,6 +687,7 @@ final class LiveBoard {
             // Cutting may have begun while it was read.
             if (refusesMissed(shows)) return;
             shows.accept(missed.shows());
+            if (missed.image() != null) played.stop(null);
             if (missed.image() != null) frozen(missed.image(), missed.shows(), true, false);
             if (missed.failure() != null) done.accept(missed.failure());
         }, why -> {

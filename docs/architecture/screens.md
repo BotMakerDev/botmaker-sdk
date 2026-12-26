@@ -919,10 +919,50 @@ map tool against the hand path that covers it, and fails on one with none.
 - **What an action answered** is said on the board and the panel in the user's words (`PlainAnswer`): what changed on the
   map between the read before and the one after, else the answer's first sentences. A refusal says why first. The
   answer itself is the assistant's and stays as it is, under *Details*.
+- **An empty map asks *Which game?*** (`GamePick`, in `plugin/source`) on the *First screen* tab: a tile for each open
+  window, emulator and phone (`OpenGame`, which `SourcePicker`'s tiles are made from too), listed each time it comes on
+  screen. A click writes the capture source, then plays. It starts no adb server and no emulator, so a phone on a cable
+  may be missing until *My game is not here…* opens the whole chooser.
+- **▶ Play** (`PlayBoard`) maps a game by playing it on the board: a click on the live picture is sent to the game, and
+  what it opens is put on the map.
+  - The right panel folds while playing, and the picture keeps its size whatever is said, so a button never moves under
+    the pointer. The picture's source is found once, at the start (`ScreenDesk.feed`): finding it on each look asked the
+    FX thread, 46 ms a picture against 5.
+  - One daemon thread, `play-board`, reads the game, sends the presses and waits for each to settle
+    (`internal/vision/FrameChange`); the board and the map are the FX thread's. The game is behind `PlayGame`, which a
+    test fakes.
+  - A press is a `PressRecord`: the frames before and after, the button's box (`PressBox`: a button's edges around the
+    click, by `ButtonBox` of botmaker-shared, else the word under it) and the title read (`FrameTitle`), which is both the
+    name offered and the marker. What is unsure is asked beside the picture (`PlayQuestions`): the screen's name, the
+    button's, a box or a marker to draw, or whether a changed picture is a new screen at all.
+  - The next press accepts an open question when nothing is missing from it; a missing name holds the press. Each
+    answer kept is one step of the history (`assist/PlayKeeps.keep`), so Undo takes it back and asks it again. An undo
+    leaves the pictures' files, which a redo needs: `PlayKeeps` cuts the next keep's picture in place of one it left.
+  - What the user does on the picture is a `PlayAct`, told apart once the mouse button is let go: a click; a hold, from
+    500 ms on, sent and written as long as it was held; a drag, past 8 pixels; the wheel, its notches gathered into one
+    scroll; the Back key; what is typed. Nothing is written of a drag, the wheel or a key typed. A hold on a button the
+    map clicks, or the other way round, is sent and not written.
+  - A click and a key go to the game's window itself. A hold, a drag and the wheel go to a point of the screen, so
+    `Hands.InWindow` first asks whether they would land on the game (`NativeController.landing`, Linux only so far) and
+    refuses them otherwise. A native Wayland window over the game is not seen by that check.
+  - A key sent to a window without the focus is dropped by some toolkits (Java's, Tk), and the bot's keys go the same
+    way, so playing never takes the focus for one: a Back key that changed nothing says so.
+  - On a screen scrolled since playing began, the map's buttons are looked for by their pictures before they are drawn
+    or a press is taken as one of them (`PlayGame.placed`).
+  - The board says "Waiting for the game…" until a press settles, 10 s at most. After 2 s in which a button only lit up, a
+    second press ends the first, which then opens nothing, and is a press of its own.
+    A new screen whose marker also shows on another screen is refused, and its marker is then drawn by hand.
+  - The first screen seen is written as the start screen. A button that leads to it later takes that mark off, for
+    nothing leads back to a loading screen; it stays the map's first.
+  - Written: a new screen, its marker, the button that opened it, a second way into a known screen, a way back, and
+    "opens nothing" once the game has answered some press. A close button with no words is named `<screen>_back`. Not
+    written: a change no press made, a press on a screen the map lacks, two presses before the game settled, and a
+    group's button, which is every screen's of the group.
+  - A window is clicked without the user's pointer (`Hands.InWindow`). After three presses that change nothing, playing
+    offers the user's own pointer. A phone, an emulator or a whole desktop is refused with the reason.
+  - A run of the bot, ❄ Freeze, a busy panel, a closed window or a covered one ends or pauses playing, and says so.
 - **❄ Freeze** (`LiveBoard`): one lossless frame of the game, grabbed off the FX thread through `ScreenDesk.look`
-  when pressed (`LiveBoard.grabOne`), where the project's capture reads now; ❄ Again grabs another. The old ● Live
-  (a 60 fps loop on the board, input on the game, its own screen recognition and **Record** of a way a click proved)
-  went on 2026-12-15, the user's call: the game live is 🔭 Explore's, a run's target captured by the host. The line
+  when pressed (`LiveBoard.grabOne`), where the project's capture reads now; ❄ Again grabs another. The line
   names the screen the frame shows (`which_screen`'s matcher); retake a screen's shot, or a new screen under the one
   it shows. A frame of no screen of the map offers New screen… first (its parent, or "none: the game
   opens on it", a start screen); once written, the frame is that screen's and cutting starts on its marker.
