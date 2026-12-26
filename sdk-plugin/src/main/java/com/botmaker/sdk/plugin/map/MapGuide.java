@@ -173,6 +173,8 @@ final class MapGuide {
     static final String PLAY_LEAVE = "Puts nothing on the map";
     static final String PLAY_NEW = "It gets its own name on the map";
     static final String PLAY_SAME = "Something moved in it: nothing is put on the map";
+    static final String PLAY_SHOTS = "For checking how well BotMaker reads your game. Kept on this PC only, outside your "
+            + "bot, until you delete them";
     static final String PLAY_MOUSE = "Presses use your own pointer until you stop playing";
     static final String MISSED = "A frame the latest run saved when a wait timed out, opened frozen";
     static final String RETAKE_FROZEN = "This frame as the screen's shot, while its markers show on it; a frame showing "
@@ -293,7 +295,8 @@ final class MapGuide {
                             + "what was pressed, both filled in when the game says them; going on playing keeps them. "
                             + "Undo: " + PLAY_UNDO + ". Mark without pressing: " + PLAY_MARK + ". A press held down is "
                             + "noted as a hold as long; a drag and the wheel only move the game. ◁ Back key: "
-                            + PLAY_BACK + ". Type into the game: " + PLAY_TYPE + "."),
+                            + PLAY_BACK + ". Type into the game: " + PLAY_TYPE + ". " + PlayShots.KEEP + ": "
+                            + PLAY_SHOTS + "."),
                     new Entry("❄ Freeze", null, FREEZE + ". The line under the bar names the screen it shows, by its "
                             + "markers, which the graph lights; ❄ Again grabs a new one. Retake its shot — " + RETAKE_FROZEN + " — or New "
                             + "screen: " + NEW_FROM_FROZEN + ". A frame of no screen of the map offers New screen "

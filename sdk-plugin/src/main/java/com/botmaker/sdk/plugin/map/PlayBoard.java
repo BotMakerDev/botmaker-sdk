@@ -193,7 +193,8 @@ final class PlayBoard {
     private final StackPane picture = new StackPane(view, boxes);
     private final ImageView still = new ImageView();
     private final CutLayer cutter = new CutLayer(still, this::boxDrawn);
-    private final PlayQuestions questions = new PlayQuestions(this::keep, this::allCut);
+    private final PlayShots shots;
+    private final PlayQuestions questions;
     private final Label where = new Label();
     private final ToggleButton marking = new ToggleButton("Mark without pressing");
     private final ToggleButton typing = new ToggleButton("Type into the game");
@@ -233,15 +234,18 @@ final class PlayBoard {
      * @param lit     the screen the game shows, null for none
      * @param playing told when playing starts and stops
      * @param scrolls told the screen the user says holds a list that scrolls, playing stopped
+     * @param shots   the pictures kept around each press, when asked for
      */
     PlayBoard(ScreenBoard board, Supplier<PlayGame> games, Consumer<String> done, Consumer<String> lit,
-              Consumer<Boolean> playing, Consumer<String> scrolls) {
+              Consumer<Boolean> playing, Consumer<String> scrolls, PlayShots shots) {
         this.board = board;
         this.games = games;
         this.done = done;
         this.lit = lit;
         this.playing = playing;
         this.scrolls = scrolls;
+        this.shots = shots;
+        questions = new PlayQuestions(this::keep, this::allCut, shots.node());
         view.setPreserveRatio(true);
         still.setPreserveRatio(true);
         boxes.setMouseTransparent(true);
@@ -501,6 +505,7 @@ final class PlayBoard {
             return;
         }
         if (act instanceof Typed) {
+            shots.typed(here, game.map(), pressing);
             send(act, Sort.TYPED);
             return;
         }
@@ -571,6 +576,7 @@ final class PlayBoard {
             answers = true;
             dead = 0;
         }
+        if (came.byPress()) shots.settled(record, map, crowded || typing.isSelected());
         if (came.byPress() && pressed()) {
             idleAt(record.shows(), "You pressed again before the screen settled. Both presses went to the game, and "
                     + "neither is noted: BotMaker cannot tell which opened what.");
@@ -973,6 +979,7 @@ final class PlayBoard {
             return;
         }
         kept.pop();
+        shots.undone(game.map());
         done.accept("Taken back: " + last.label() + ".");
         remember();
         // A question open now was asked of the screen just taken back: it waits for that screen's new name.

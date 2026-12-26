@@ -960,6 +960,14 @@ map tool against the hand path that covers it, and fails on one with none.
     group's button, which is every screen's of the group.
   - A window is clicked without the user's pointer (`Hands.InWindow`). After three presses that change nothing, playing
     offers the user's own pointer. A phone, an emulator or a whole desktop is refused with the reason.
+  - *Save a picture before and after each press* (`PlayShots`, off each time the window opens) writes, for each press
+    noted alone, `<time>-before.png`, `<time>-after.png`, then `<time>-press.json`: the bot, when the press settled,
+    what it was, its point in the picture's pixels, and the map's screen of each picture at that moment, null for none.
+    They go to `plugins/<group>/<artifact>/play-pictures` of BotMaker's data folder, one folder for every bot, never
+    in a project. Not saved: a drag, the wheel, two presses before the game settled, a press on a screen the map
+    lacks, anything while *Type into the game* is on, a screen typed on since the window opened, one with a text
+    field, and one whose name or title reads like a sign-in page in English. No other sign-in page is told apart, which
+    the option says. A picture that cannot be written is said and switches the option off. No run reads them.
   - A run of the bot, ❄ Freeze, a busy panel, a closed window or a covered one ends or pauses playing, and says so.
 - **❄ Freeze** (`LiveBoard`): one lossless frame of the game, grabbed off the FX thread through `ScreenDesk.look`
   when pressed (`LiveBoard.grabOne`), where the project's capture reads now; ❄ Again grabs another. The line

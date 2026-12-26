@@ -53,12 +53,13 @@ final class PlayQuestions {
     private final VBox found = new VBox(4);
     private final ScrollPane root;
 
-    PlayQuestions(Runnable keep, Runnable done) {
+    /** @param below what stands between the question and the screens found */
+    PlayQuestions(Runnable keep, Runnable done, Node below) {
         screen.setOnAction(e -> keep.run());
         button.setOnAction(e -> keep.run());
         allCut.setOnAction(e -> done.run());
         doneRow.managedProperty().bind(doneRow.visibleProperty());
-        VBox content = new VBox(14, card, doneRow, found);
+        VBox content = new VBox(14, card, doneRow, below, found);
         content.setPadding(new Insets(10));
         content.getStyleClass().add("screen-panel");
         root = new ScrollPane(content);

@@ -181,7 +181,8 @@ final class LiveBoard {
         played = new PlayBoard(board, () -> PlayGame.of(services), done, lit, is -> {
             play.setDisable(is);
             playing.accept(is);
-        }, scrolls);
+        }, scrolls, new PlayShots(PlayShots.defaultFolder(), services.projectDir() == null ? ""
+                : services.projectDir().getFileName().toString()));
         play.setTooltip(new Tooltip(MapGuide.PLAY));
         play.setOnAction(e -> play());
         board.controls(play, freeze, launch);

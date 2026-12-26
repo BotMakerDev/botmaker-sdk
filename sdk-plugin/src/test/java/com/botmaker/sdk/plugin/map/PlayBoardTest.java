@@ -22,6 +22,8 @@ import javafx.scene.Cursor;
 import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
+import javafx.scene.control.CheckBox;
+import javafx.scene.control.Labeled;
 import javafx.scene.control.TextField;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.image.ImageView;
@@ -33,11 +35,19 @@ import javafx.scene.input.ScrollEvent;
 import javafx.stage.Stage;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.testfx.util.WaitForAsyncUtils;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+
+import javax.imageio.ImageIO;
 import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
@@ -50,6 +60,7 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -64,6 +75,8 @@ class PlayBoardTest extends BoardOnAGame {
     private final List<Boolean> plays = new CopyOnWriteArrayList<>();
     private final List<String> lists = new CopyOnWriteArrayList<>();
     private PlayBoard play;
+    @TempDir
+    Path pictures;
 
     @Override
     public void start(Stage stage) {
@@ -71,7 +84,7 @@ class PlayBoardTest extends BoardOnAGame {
         play = new PlayBoard(board, () -> pretend, answer -> {
             said.add(answer);
             board.say(answer);
-        }, lit -> {}, plays::add, lists::add);
+        }, lit -> {}, plays::add, lists::add, new PlayShots(pictures, "Pretend"));
         stage.setScene(new Scene((Parent) board.node(), 1200, 700));
         stage.show();
     }
@@ -334,7 +347,7 @@ class PlayBoardTest extends BoardOnAGame {
         until(() -> asks("Shop"));
         click("Back");
         until(() -> shows("back is noted"));
-        pretend.lit = true;
+        pretend.lights = true;
         click("Dead");
         until(() -> shows(PlayBoard.WAITING));
         WaitForAsyncUtils.sleep(FrameChange.QUIET_MS + 300, TimeUnit.MILLISECONDS);
@@ -615,6 +628,171 @@ class PlayBoardTest extends BoardOnAGame {
         until(() -> asks("Shop"));
     }
 
+    @Test
+    void noPictureIsSavedUnlessAsked() throws IOException {
+        begin();
+        click("Shop");
+        until(() -> asks("Shop"));
+        click("Back");
+        until(() -> shows("back is noted"));
+
+        assertEquals(List.of(), saved());
+        assertFalse(visible("Delete the pictures"));
+        assertFalse(visible(PlayShots.UNSURE));
+        savePictures();
+        assertTrue(visible(PlayShots.UNSURE));
+        assertTrue(visible(pictures.toString()));
+    }
+
+    @Test
+    void thePicturesAroundEachPressAreSavedWithWhatTheMapSays() throws IOException {
+        begin();
+        savePictures();
+        click("Shop");
+        until(() -> asks("Shop"));
+        click("Back");
+        until(() -> visible("Delete the pictures of 2 presses"));
+
+        List<Path> files = saved();
+        assertEquals(6, files.size(), files.toString());
+        assertEquals(Color.ORANGE.getRGB(), ImageIO.read(files.get(0).toFile()).getRGB(1, 299), "the first press, after");
+        assertEquals(Color.CYAN.getRGB(), ImageIO.read(files.get(1).toFile()).getRGB(1, 299), "and before");
+        JsonNode shop = facts(files.get(2));
+        assertEquals("Pretend", shop.get("bot").asText());
+        assertEquals("click", shop.get("press").asText());
+        assertTrue(pretend.button("Home", "Shop").contains(new Point(shop.get("x").asInt(), shop.get("y").asInt())));
+        assertEquals("HOME", shop.get("before").asText());
+        assertTrue(shop.get("after").isNull(), "Shop was not on the map yet");
+        JsonNode back = facts(files.get(5));
+        assertEquals("SHOP", back.get("before").asText());
+        assertEquals("HOME", back.get("after").asText());
+    }
+
+    @Test
+    void aScreenTypedOnIsNeverSaved() throws IOException {
+        begin();
+        savePictures();
+        // Home has no name yet: it is the next screen pressed on.
+        typeOnce();
+        click("Shop");
+        until(() -> shows("not saved: you typed on Home"));
+        until(() -> asks("Shop"));
+
+        click("Back");
+
+        until(() -> shows("back is noted"));
+        assertTrue(shows("not saved: you typed on Home"), "it shows Home after");
+        assertEquals(List.of(), saved());
+    }
+
+    @Test
+    void whatLooksLikeASignInPageIsNotSaved() throws IOException {
+        begin();
+        savePictures();
+        pretend.titles.put("Shop", "Sign in");
+        click("Shop");
+        until(() -> shows("not saved: it opened what may be a sign-in page"));
+        until(() -> asks("Sign in"));
+
+        click("Back");
+
+        until(() -> shows("not saved: Sign in may be a sign-in page"));
+        assertEquals(List.of(), saved());
+    }
+
+    @Test
+    void aScreenWithAFieldIsNotSaved() throws IOException {
+        ScreenGraph map = ScreenGraph.of(Map.of("NAMES", MapFixtures.screen(Setup.named("Names"),
+                com.botmaker.sdk.api.screens.TextField.of(MapFixtures.picture("name")))));
+        PlayShots shots = onFx(() -> new PlayShots(pictures, "Pretend"));
+        interact(() -> {
+            under(shots.node()).filter(CheckBox.class::isInstance).map(CheckBox.class::cast).findFirst().orElseThrow()
+                    .fire();
+            BufferedImage frame = pretend.look().orElseThrow();
+            shots.settled(new PressRecord("NAMES", new PlayAct.Click(new Point(1, 1)), null, null, "NAMES", null, 0,
+                    frame, frame), map, false);
+        });
+
+        assertTrue(onFx(() -> under(shots.node()).anyMatch(node -> node instanceof Labeled label
+                && label.getText().contains("Names has a field to type in"))));
+        assertEquals(List.of(), saved());
+    }
+
+    @Test
+    void theSavedPicturesAreDeletedOnASecondClickAndNothingElseIs() throws IOException {
+        Path other = Files.writeString(pictures.resolve("notes.txt"), "mine");
+        begin();
+        savePictures();
+        click("Shop");
+        until(() -> visible("Delete the pictures of 1 press"));
+
+        press("Delete the pictures of 1 press");
+        assertEquals(4, saved().size(), "asked once more first");
+        press("Delete for good? Click again");
+
+        until(() -> shows("Deleted."));
+        assertEquals(List.of(other), saved());
+    }
+
+    /** Typed on Shop before it had a name, and the game left it by itself. */
+    @Test
+    void aScreenTypedOnBeforeItHasANameIsNotSavedWhenItOpensAgain() throws IOException {
+        begin();
+        press("Keep");
+        PlayShots shots = onFx(() -> new PlayShots(pictures, "Pretend"));
+        interact(() -> {
+            under(shots.node()).filter(CheckBox.class::isInstance).map(CheckBox.class::cast).findFirst().orElseThrow()
+                    .fire();
+            BufferedImage frame = pretend.look().orElseThrow();
+            shots.typed(null, pretend.map(), false);
+            shots.settled(new PressRecord("HOME", new PlayAct.Click(new Point(1, 1)), null, null, null, null, 0,
+                    frame, frame), pretend.map(), false);
+        });
+
+        assertTrue(onFx(() -> under(shots.node()).anyMatch(node -> node instanceof Labeled label
+                && label.getText().contains("this may be it"))));
+        assertEquals(List.of(), saved());
+    }
+
+    @Test
+    void aPictureThatCannotBeWrittenIsSaidAndSwitchesSavingOff() throws IOException {
+        Files.delete(pictures);
+        Files.writeString(pictures, "not a folder");
+        begin();
+        savePictures();
+
+        click("Shop");
+
+        until(() -> shows("so saving is off again"));
+        assertFalse(find(CheckBox.class, box -> box.getText().equals(PlayShots.KEEP)).orElseThrow().isSelected());
+        until(() -> asks("Shop"));
+    }
+
+    private void savePictures() {
+        interact(() -> find(CheckBox.class, box -> box.getText().equals(PlayShots.KEEP)).orElseThrow().fire());
+    }
+
+    private void typeOnce() {
+        interact(() -> {
+            ToggleButton typing = find(ToggleButton.class, b -> b.getText().equals("Type into the game")).orElseThrow();
+            typing.fire();
+            type("p");
+            typing.fire();
+        });
+        until(() -> !pretend.sent.isEmpty());
+    }
+
+    /** What is in the pictures' folder, by name: a press's after, before, then its facts. */
+    private List<Path> saved() throws IOException {
+        try (Stream<Path> files = Files.list(pictures)) {
+            return files.sorted().toList();
+        }
+    }
+
+    private static JsonNode facts(Path file) throws IOException {
+        return new ObjectMapper().readTree(file.toFile());
+    }
+
     // --- the person ---
 
     private void begin() {
@@ -724,7 +902,8 @@ class PlayBoardTest extends BoardOnAGame {
         private volatile boolean elsewhere;
         private volatile boolean popup;
         private volatile boolean deaf;
-        /** A button of its is lit, a change too small to be a screen. */
+        /** A press lights a button, a change too small to be a screen. */
+        private volatile boolean lights;
         private volatile boolean lit;
         private volatile boolean black;
         private volatile boolean gone;
@@ -824,6 +1003,7 @@ class PlayBoardTest extends BoardOnAGame {
             String on = now;
             clicks.add(on + " " + x + "," + y);
             byMouse.add(mouse);
+            if (lights) lit = true;
             if (popup || deaf && !mouse) return;
             BUTTONS.get(on).forEach((name, opens) -> {
                 if (!opens.isEmpty() && button(on, name).translate(0, on.equals("Home") ? -up : 0).contains(new Point(x, y))) {
