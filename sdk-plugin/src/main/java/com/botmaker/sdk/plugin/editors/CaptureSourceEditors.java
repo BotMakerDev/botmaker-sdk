@@ -40,12 +40,14 @@ public final class CaptureSourceEditors {
                 new SourcePicker(ctx.services(), Modals.owner(ctx.services()))
                         .preselect(ctx.value(CaptureSource.class).orElse(null))
                         .showAndWait()
-                        .ifPresent(selection -> {
-                            CaptureSource picked = valueOf(selection);
-                            ctx.set(ValueExprs.captureSource(picked)).ifPresent(ctx.services()::status);
-                            pill.setText(SourcePicker.label(ctx.services(), picked));
-                        }))));
+                        .ifPresent(selection -> pick(ctx, pill, valueOf(selection))))));
         return pill;
+    }
+
+    /** Writes the source picked; the pill keeps the one the bot holds when the host refuses it. */
+    static void pick(ValueContext ctx, MenuButton pill, CaptureSource picked) {
+        if (ctx.set(ValueExprs.captureSource(picked)).isPresent()) return;
+        pill.setText(SourcePicker.label(ctx.services(), picked));
     }
 
     /** The source's name beside a declared choice, or {@code null} for the plain label. */

@@ -13,6 +13,8 @@ import com.botmaker.sdk.api.input.Combo;
 import com.botmaker.sdk.api.input.Key;
 import com.botmaker.sdk.api.input.KeySequence;
 import com.botmaker.sdk.api.input.MouseButton;
+import javafx.beans.property.ObjectProperty;
+import javafx.beans.property.SimpleObjectProperty;
 import javafx.event.Event;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
@@ -81,6 +83,8 @@ public final class InputEditors {
     public static Node mouseButton(ValueContext ctx) {
         MouseButton current = ctx.value(MouseButton.class).orElse(null);
         ToggleGroup group = new ToggleGroup();
+        // The toggle of the value the bot holds: what the group goes back to when the host refuses a pick.
+        ObjectProperty<Toggle> held = new SimpleObjectProperty<>();
         Map<MouseButton, ToggleButton> buttons = new EnumMap<>(MouseButton.class);
 
         Pane drawing = new Pane();
@@ -95,7 +99,7 @@ public final class InputEditors {
         body.relocate(10, 6);
         drawing.getChildren().add(body);
         for (MouseButtons.Part part : MouseButtons.parts()) {
-            ToggleButton button = toggle(ctx, group, part.button(), "", part.label(), current, "mouse-diagram-key");
+            ToggleButton button = toggle(ctx, group, held, part.button(), "", part.label(), "mouse-diagram-key");
             button.setStyle("-fx-shape: \"" + part.shape() + "\"; -fx-padding: 0;");
             button.setMinSize(part.w(), part.h());
             button.setPrefSize(part.w(), part.h());
@@ -110,15 +114,13 @@ public final class InputEditors {
         capture.setStyle("-fx-border-color: -bm-divider; -fx-border-style: dashed; -fx-padding: 6;");
         capture.setOnMousePressed(e -> MouseButtons.of(e.getButton()).ifPresent(chosen -> {
             e.consume();
-            ctx.set(chosen);
-            ToggleButton button = buttons.get(chosen);
-            if (button != null) button.setSelected(true);
+            pick(ctx, group, held, buttons.get(chosen), chosen);
         }));
         capture.setOnContextMenuRequested(Event::consume);   // a right click is an answer here
 
         VBox box = new VBox(6, drawing, capture);
         box.getStyleClass().add("mouse-diagram");
-        showUnread(ctx, MouseButton.class, box, group);
+        showUnread(ctx, MouseButton.class, box, held);
 
         // A button this drawing has no part for is still reachable, for the reason the direction pad's
         // spare row exists: an editor that cannot express a value the type has is worse than an ugly one.
@@ -127,9 +129,13 @@ public final class InputEditors {
         for (MouseButton constant : MouseButton.values()) {
             if (buttons.containsKey(constant)) continue;
             ToggleButton button =
-                    toggle(ctx, group, constant, constant.name(), constant.name(), current, "mouse-diagram-key");
+                    toggle(ctx, group, held, constant, constant.name(), constant.name(), "mouse-diagram-key");
             spare.getChildren().add(button);
             buttons.put(constant, button);
+        }
+        if (current != null) {
+            held.set(buttons.get(current));
+            group.selectToggle(held.get());
         }
         if (!spare.getChildren().isEmpty()) box.getChildren().add(spare);
         return box;
@@ -137,17 +143,15 @@ public final class InputEditors {
 
     /**
      * An enum drawn as a shape selects nothing for a value it cannot read — a variable, a call — so the value
-     * is shown as written under it until something is picked: an empty pad would read as "not set".
+     * is shown as written under it until a pick is written over it: an empty pad would read as "not set".
      */
-    private static void showUnread(ValueContext ctx, Class<?> type, VBox box, ToggleGroup group) {
+    private static void showUnread(ValueContext ctx, Class<?> type, VBox box, ObjectProperty<Toggle> held) {
         String unread = unreadSource(ctx, type);
         if (unread == null) return;
         Label written = Styles.on(new Label(unread), Styles.CAPTION);
         written.setTooltip(new Tooltip("Not a value this editor can read. A pick replaces it."));
         box.getChildren().add(written);
-        group.selectedToggleProperty().addListener((o, was, is) -> {
-            if (is != null) box.getChildren().remove(written);
-        });
+        held.addListener((o, was, is) -> box.getChildren().remove(written));
     }
 
     /** The source to show beside a shape that selects nothing, or {@code null} when it selects the value. */
@@ -227,8 +231,7 @@ public final class InputEditors {
             KeyboardView view = new KeyboardView(false, initial, chord -> {
                 Key key = chord.last();
                 if (key == null) return;
-                ctx.set(key);
-                pill[0].setText(key.label());
+                if (ctx.set(key).isEmpty()) pill[0].setText(key.label());
                 if (stage[0] != null) stage[0].close();
             });
             stage[0] = Modals.form(ctx, "Choose a key", view.node(), null);
@@ -244,8 +247,7 @@ public final class InputEditors {
     public static Node combo(ValueContext ctx) {
         Button[] pill = new Button[1];
         pill[0] = Pills.button(comboPill(ctx), () -> chooseCombo(ctx, ctx.value(Combo.class).orElse(null), combo -> {
-            ctx.set(written(combo));
-            pill[0].setText(combo.toString());
+            if (ctx.set(written(combo)).isEmpty()) pill[0].setText(combo.toString());
         }));
         return pill[0];
     }
@@ -340,8 +342,7 @@ public final class InputEditors {
             Modals.form(ctx, "Choose a key sequence", body, () -> {
                 if (steps[0].isEmpty()) return;
                 KeySequence sequence = new KeySequence(steps[0]);
-                ctx.set(written(sequence));
-                pill[0].setText(sequence.toString());
+                if (ctx.set(written(sequence)).isEmpty()) pill[0].setText(sequence.toString());
             });
         });
         return pill[0];
@@ -414,19 +415,25 @@ public final class InputEditors {
 
     // --- shared ----------------------------------------------------------------------------------------
 
-    private static <E extends Enum<E>> ToggleButton toggle(ValueContext ctx, ToggleGroup group, E constant,
-                                                           String glyph, String tooltip, E current,
-                                                           String styleClass) {
+    /** Writes {@code constant} and selects {@code picked}, or what {@code held} says when the host refuses it. */
+    private static <E extends Enum<E>> void pick(ValueContext ctx, ToggleGroup group, ObjectProperty<Toggle> held,
+                                                 Toggle picked, E constant) {
+        if (ctx.set(constant).isEmpty()) held.set(picked);
+        group.selectToggle(held.get());
+    }
+
+    private static <E extends Enum<E>> ToggleButton toggle(ValueContext ctx, ToggleGroup group,
+                                                           ObjectProperty<Toggle> held, E constant, String glyph,
+                                                           String tooltip, String styleClass) {
         ToggleButton button = new ToggleButton(glyph);
         button.setToggleGroup(group);
-        button.setSelected(constant == current);
         button.setTooltip(new Tooltip(tooltip));
         button.getStyleClass().add(styleClass);
         // On the button rather than on the group: a group listener also fires for the de-selection half of
         // a switch, which would write the outgoing value a moment before the incoming one.
         button.setOnAction(e -> {
             Toggle chosen = group.getSelectedToggle();
-            if (chosen == button) ctx.set(constant);
+            if (chosen == button) pick(ctx, group, held, button, constant);
             else button.setSelected(true);       // a toggle group must not be emptied by clicking the pick
         });
         return button;

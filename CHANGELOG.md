@@ -19,6 +19,10 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **A game, capture source, picture, key or mouse button that could not be written is no longer shown as picked.** The
+  block keeps showing what your bot holds.
+- **Deleting the downloaded apps installed nowhere asks first, and names the files.** A game kept on a reference device
+  counts as installed there, so the file its game layer is rebuilt from stays.
 - **Accounts merged into one keep the game accounts that sign in with them.** A game's account that signed in with the
   merged address now signs in with the account kept, in the Accounts window, in a deal and in an export. Links left
   behind by an earlier merge are read the same way.

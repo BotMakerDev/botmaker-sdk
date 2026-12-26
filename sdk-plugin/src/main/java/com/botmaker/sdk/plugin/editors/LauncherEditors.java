@@ -62,15 +62,17 @@ public final class LauncherEditors {
                 : Slots.sourceOr(ctx, "Choose a game…"));
         HBox row = new HBox(4, pill, launchButton(ctx.services(), current == null ? null : current.spec()));
         Pills.onOpen(pill, () -> List.of(Pills.item("Choose a game…", () ->
-                GameDialog.pick(ctx.services(), Modals.owner(ctx.services()), spec -> {
-                    Launcher picked = Launcher.of(spec);
-                    ctx.set(ValueExprs.launcher(spec)).ifPresent(ctx.services()::status);
-                    pill.setText(label(ctx.services(), picked.spec()));
-                    // A new button rather than the old one re-pointed: launchButton says for each game why it
-                    // cannot start here.
-                    row.getChildren().set(1, launchButton(ctx.services(), picked.spec()));
-                }))));
+                GameDialog.pick(ctx.services(), Modals.owner(ctx.services()), spec -> pick(ctx, pill, row, spec)))));
         return row;
+    }
+
+    /** Writes the game picked; the pill and ▶ Launch keep the one the bot holds when the host refuses it. */
+    static void pick(ValueContext ctx, MenuButton pill, HBox row, String spec) {
+        if (ctx.set(ValueExprs.launcher(spec)).isPresent()) return;
+        Launcher picked = Launcher.of(spec);
+        pill.setText(label(ctx.services(), picked.spec()));
+        // A new button rather than the old one re-pointed: launchButton says for each game why it cannot start here.
+        row.getChildren().set(1, launchButton(ctx.services(), picked.spec()));
     }
 
     /** The game's name beside a declared choice, or {@code null} for the plain label. */

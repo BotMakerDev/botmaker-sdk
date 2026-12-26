@@ -37,6 +37,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.function.Consumer;
 
 /**
@@ -89,18 +90,19 @@ public final class TemplateEditors {
         showPicture(pill, thumb, ctx.services(), current, CHIP);
 
         Pills.onOpen(pill, () -> List.of(
-                Pills.item("Choose a picture…", () -> choose(ctx, List.of(nameOf(ctx)), picked -> {
-                    commit(ctx, picked);
-                    pill.setText(label(picked));
-                    showPicture(pill, thumb, ctx.services(), picked, CHIP);
-                })),
+                Pills.item("Choose a picture…", () -> choose(ctx, List.of(nameOf(ctx)),
+                        picked -> pick(ctx, pill, thumb, picked))),
                 Pills.separator(),
-                Pills.item("Use the placeholder picture", () -> {
-                    commit(ctx, TemplateLibrary.DEFAULT_TEMPLATE_NAME);
-                    pill.setText(label(TemplateLibrary.DEFAULT_TEMPLATE_NAME));
-                    showPicture(pill, thumb, ctx.services(), TemplateLibrary.DEFAULT_TEMPLATE_NAME, CHIP);
-                })));
+                Pills.item("Use the placeholder picture", () -> pick(ctx, pill, thumb,
+                        TemplateLibrary.DEFAULT_TEMPLATE_NAME))));
         return pill;
+    }
+
+    /** Writes the picture picked; the pill keeps the one the bot holds when the host refuses it. */
+    private static void pick(ValueContext ctx, MenuButton pill, ImageView thumb, String picked) {
+        if (!commit(ctx, picked)) return;
+        pill.setText(label(picked));
+        showPicture(pill, thumb, ctx.services(), picked, CHIP);
     }
 
     /**
@@ -364,10 +366,13 @@ public final class TemplateEditors {
      * Writes the picture called {@code baseName}; the host writes it as the bot's constant. A picture with no
      * constant yet — one named before pictures had constants, or dropped into the folder by hand — is declared
      * first, so the block reads {@code Pictures.ORE} and follows a later rename, rather than holding the path.
+     * Answers whether the host wrote it.
      */
-    static void commit(ValueContext ctx, String baseName) {
+    static boolean commit(ValueContext ctx, String baseName) {
         declare(ctx.services(), baseName);
-        ctx.set(SdkExprs.picture(ctx.services(), baseName)).ifPresent(why -> status(ctx, why));
+        Optional<String> refused = ctx.set(SdkExprs.picture(ctx.services(), baseName));
+        refused.ifPresent(why -> status(ctx, why));
+        return refused.isEmpty();
     }
 
     private static void status(ValueContext ctx, String why) {

@@ -7,7 +7,9 @@ import com.botmaker.plugin.api.StudioServices;
 import com.botmaker.plugin.toolkit.Async;
 import com.botmaker.plugin.toolkit.Modals;
 import com.botmaker.plugin.toolkit.Styles;
+import com.botmaker.sdk.plugin.emulator.SetupLayers;
 import com.botmaker.shared.emulator.ApkLibrary;
+import com.botmaker.shared.emulator.reference.Layers;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.control.Alert;
@@ -26,9 +28,7 @@ import javafx.stage.Window;
 
 import java.io.IOException;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 
 /**
  * The Downloaded apps window (spec {@code 2026-11-25-game-window-design.md}, Downloaded apps): every file the
@@ -56,7 +56,7 @@ final class DownloadedAppsWindow {
         this.onChanged = onChanged;
         grid.setHgap(14);
         grid.setVgap(6);
-        nowhere.setOnAction(e -> delete(DownloadedApps.installedNowhere(rows), null));
+        nowhere.setOnAction(e -> delete(DownloadedApps.nowhereToDelete(rows, this::confirmed), null));
         older.setOnAction(e -> delete(DownloadedApps.allButNewest(rows), null));
         all.setOnAction(e -> delete(rows.stream().map(DownloadedApps.Row::entry).toList(),
                 "Delete every downloaded app? The apps stay installed; a later install downloads them again."));
@@ -92,16 +92,13 @@ final class DownloadedAppsWindow {
         stage.show();
     }
 
-    /** Reads the library off the JavaFX thread and shows it. */
+    /** Reads the library and the reference devices' game layers off the JavaFX thread and shows them. */
     private void reload() {
-        Map<String, List<String>> on = new HashMap<>();
-        for (AndroidDevices.Device device : devices) {
-            for (AndroidDevices.App app : device.apps()) {
-                on.computeIfAbsent(app.packageName(), k -> new ArrayList<>()).add(device.instance().caption());
-            }
-        }
-        Async.load("apk-library", () -> DownloadedApps.rows(ApkLibrary.shared(), on), this::showRows,
-                why -> say(false, why));
+        Async.load("apk-library", () -> {
+            ApkLibrary library = ApkLibrary.shared();
+            return DownloadedApps.rows(library, DownloadedApps.where(library.packages(), devices,
+                    SetupLayers.recipes(), (recipe, pkg) -> Layers.newestGame(recipe, pkg).isPresent()));
+        }, this::showRows, why -> say(false, why));
     }
 
     private void showRows(List<DownloadedApps.Row> read) {

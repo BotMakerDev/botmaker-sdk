@@ -8,14 +8,13 @@ import com.botmaker.plugin.api.assist.AgentContext;
 import com.botmaker.plugin.api.assist.AgentReply;
 import com.botmaker.sdk.plugin.emulator.KeptAccounts;
 import com.botmaker.sdk.plugin.emulator.KeptRow;
+import com.botmaker.sdk.plugin.emulator.SetupLayers;
 import com.botmaker.sdk.plugin.emulator.host.HostConfig;
 import com.botmaker.shared.emulator.reference.KeptDevices.Made;
 import com.botmaker.shared.emulator.reference.PcSettings;
 import com.botmaker.shared.emulator.reference.ReferenceBoot;
 import com.botmaker.shared.emulator.reference.ReferenceBuild;
 import com.botmaker.shared.emulator.reference.ReferenceDevice;
-import com.botmaker.shared.emulator.reference.ReferenceDevice.Gpu;
-import com.botmaker.shared.emulator.reference.ReferenceDevices;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -94,7 +93,7 @@ final class KeptTools {
         Optional<ReferenceDevice> named = named(reference);
         if (named.isEmpty()) {
             return AgentReply.refused("No reference device \"" + reference + "\": one of " + String.join(", ",
-                    all().stream().map(ReferenceDevice::displayName).toList()) + ".");
+                    SetupLayers.recipes().stream().map(ReferenceDevice::displayName).toList()) + ".");
         }
         ReferenceDevice recipe = named.get();
         if (!built.test(recipe)) {
@@ -164,16 +163,8 @@ final class KeptTools {
     static Optional<ReferenceDevice> named(String typed) {
         if (typed == null || typed.isBlank()) return Optional.empty();
         String plain = typed.strip().toLowerCase(Locale.ROOT);
-        return all().stream().filter(recipe -> recipe.displayName().toLowerCase(Locale.ROOT).equals(plain)
-                || recipe.avdName().toLowerCase(Locale.ROOT).equals(plain)).findFirst();
-    }
-
-    private static List<ReferenceDevice> all() {
-        List<ReferenceDevice> out = new ArrayList<>();
-        for (ReferenceDevices version : ReferenceDevices.values()) {
-            if (version == ReferenceDevices.UNKNOWN) continue;
-            for (Gpu gpu : List.of(Gpu.SOFTWARE, Gpu.HOST)) out.add(version.recipe().drawnBy(gpu));
-        }
-        return out;
+        return SetupLayers.recipes().stream()
+                .filter(recipe -> recipe.displayName().toLowerCase(Locale.ROOT).equals(plain)
+                        || recipe.avdName().toLowerCase(Locale.ROOT).equals(plain)).findFirst();
     }
 }

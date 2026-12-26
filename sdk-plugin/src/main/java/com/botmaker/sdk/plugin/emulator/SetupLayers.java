@@ -20,6 +20,8 @@ import com.botmaker.shared.emulator.reference.LayerRecord;
 import com.botmaker.shared.emulator.reference.Layers;
 import com.botmaker.shared.emulator.reference.ReferenceBuild;
 import com.botmaker.shared.emulator.reference.ReferenceDevice;
+import com.botmaker.shared.emulator.reference.ReferenceDevice.Gpu;
+import com.botmaker.shared.emulator.reference.ReferenceDevices;
 import com.botmaker.shared.emulator.reference.WritableSession;
 import com.botmaker.shared.launch.LaunchKind;
 import com.botmaker.shared.launch.LaunchSpec;
@@ -28,6 +30,7 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -52,6 +55,16 @@ public final class SetupLayers {
     public static final Duration WALK_WAIT = SetupRun.LIMIT.plus(Duration.ofMinutes(5));
 
     private SetupLayers() {}
+
+    /** Every reference device a game layer may be on, built or not: each version, by each renderer. */
+    public static List<ReferenceDevice> recipes() {
+        List<ReferenceDevice> out = new ArrayList<>();
+        for (ReferenceDevices version : ReferenceDevices.values()) {
+            if (version == ReferenceDevices.UNKNOWN) continue;
+            for (Gpu gpu : List.of(Gpu.SOFTWARE, Gpu.HOST)) out.add(version.recipe().drawnBy(gpu));
+        }
+        return List.copyOf(out);
+    }
 
     /** How a rebuild ended. */
     public sealed interface Verdict permits Saved, Unmet, Failed {
