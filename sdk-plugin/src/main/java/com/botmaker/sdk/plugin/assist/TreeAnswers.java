@@ -279,8 +279,8 @@ final class TreeAnswers {
             Setup setup = Setup.named(screen.name());
             if (screen.route() != null) setup = setup.route(screen.route()).examples(screen.examples());
             if (screen.panelOf() != null) {
-                Optional<String> holder = constantOf(map, newConstants,screen.panelOf());
-                if (holder.isPresent()) setup = setup.panelOf(BotConstants.screen(holder.get()));
+                Optional<String> holder = constantOf(map, newConstants, screen.panelOf());
+                if (holder.isPresent()) setup = setup.overlay();
                 else skipped.add(screen.name() + ": no screen " + screen.panelOf() + " in the map to be a panel of.");
             }
             // Its tree showed every element: the run writes each as an input, so the screen is all cut.

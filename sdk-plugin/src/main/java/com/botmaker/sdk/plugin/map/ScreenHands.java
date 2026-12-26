@@ -291,20 +291,13 @@ final class ScreenHands {
         String shown = graph.get().shown(constant);
         MenuItem rename = item("Rename…", () -> askText("Rename " + shown, "The name the game shows", shown,
                 name -> done.accept(ScreenEdits.rename(services, constant, name))));
-        CheckMenuItem popup = new CheckMenuItem("Popup (opens on its own)");
-        popup.setSelected(screen != null && screen.isOverlay());
-        popup.setOnAction(e -> done.accept(ScreenEdits.setPopup(services, constant, popup.isSelected())));
+        CheckMenuItem overlay = new CheckMenuItem("Overlay (shows over another screen)");
+        overlay.setSelected(screen != null && screen.isOverlay());
+        overlay.setOnAction(e -> done.accept(ScreenEdits.setPopup(services, constant, overlay.isSelected())));
         CheckMenuItem start = new CheckMenuItem("Start screen (the game opens on it)");
         start.setSelected(screen != null && screen.isStart());
         start.setOnAction(e -> done.accept(ScreenEdits.setStart(services, constant, start.isSelected())));
-        // A panel of the screen its way in is on: only a screen an input of another opens can be one.
-        Optional<String> in = graph.get().panelOf(constant)
-                .or(() -> graph.get().parent(constant).filter(p -> !graph.get().followsOnItsOwn(constant)));
-        CheckMenuItem panel = new CheckMenuItem("A panel of " + in.map(graph.get()::shown).orElse("the screen it "
-                + "opens from") + " (shown inside it)");
-        panel.setSelected(screen != null && screen.isPanel());
-        panel.setDisable(in.isEmpty() || screen == null || screen.isOverlay() || screen.isStart());
-        panel.setOnAction(e -> done.accept(ScreenEdits.setPanel(services, constant, panel.isSelected())));
+        Optional<String> in = graph.get().parent(constant).filter(p -> !graph.get().followsOnItsOwn(constant));
         // A tab of the screen its tab button is on, told by that button picked: no marker of its own.
         CheckMenuItem tab = new CheckMenuItem("A tab of " + in.map(graph.get()::shown).orElse("the screen it opens "
                 + "from") + " (told by its tab button picked)");
@@ -325,7 +318,7 @@ final class ScreenHands {
                 ScreenEdits.notAScreen(new PanelContext(services, CaptureValue.current(services)), constant)));
         MenuItem delete = item("Delete…", () -> confirm("Delete " + shown, "Delete " + shown + " from the map? Its "
                 + "pictures stay.", () -> done.accept(ScreenEdits.delete(services, constant))));
-        return List.of(rename, popup, start, panel, tab, loads, shot, new SeparatorMenuItem(), place, child, new SeparatorMenuItem(),
+        return List.of(rename, overlay, start, tab, loads, shot, new SeparatorMenuItem(), place, child, new SeparatorMenuItem(),
                 notScreen, delete);
     }
 

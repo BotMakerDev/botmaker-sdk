@@ -13,11 +13,13 @@ import com.botmaker.sdk.internal.screens.MapWalk.Arrival;
 import com.botmaker.sdk.internal.screens.MapWalk.Took;
 
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Predicate;
 
 /**
  * {@link MapWalk}'s moves on the game, by a run's {@link ScreenWalk}: walks as {@code Navigate.to} does (an overlay the
- * map lacks cleared once, popups closed by the walk), presses as {@code Navigate.press} does, and takes an edge with no
+ * map lacks cleared once, one in the way closed by the walk), presses as {@code Navigate.press} does, and takes an
+ * edge with no
  * field by {@link ScreenWalk#take} — that edge, not the shortest way. A walk the run stopped stops the bot.
  */
 public final class LiveMoves implements MapWalk.Moves {
@@ -41,7 +43,8 @@ public final class LiveMoves implements MapWalk.Moves {
     }
 
     private ScreenWalk walk() {
-        return new ScreenWalk(graph, reach, ScreenWalk.STEP_MS, ScreenMaps::seen).through(gate);
+        return new ScreenWalk(graph, reach, ScreenWalk.STEP_MS, ScreenMaps::seen).through(gate)
+                .holding(ScreenMaps.held());
     }
 
     @Override
@@ -71,12 +74,12 @@ public final class LiveMoves implements MapWalk.Moves {
         if (edge.pick() != null && edge.pick().mode() == Pick.Mode.UNTIL) return true;
         Optional<Strip> strip = graph.screen(edge.from()).flatMap(screen -> screen.stripOf(button));
         try {
-            return walk().closePopups(reach.look())
+            return walk().closeOverlays(reach.look(), Set.of(edge.from(), edge.to()))
                     .flatMap(frame -> walk().copyOf(edge, frame)
                             .flatMap(copy -> reach.seen(button, strip.orElse(null), copy, frame)))
                     .map(seen -> edge.state().equals(seen.state())).orElse(true);
         } catch (ScreenWalk.Stayed stayed) {
-            // Under a popup left to the user nothing says how the button looks: looked at again on a later visit.
+            // Under an overlay left to the user nothing says how the button looks: looked at again on a later visit.
             if (stayed.left()) return false;
             throw stayed;
         }

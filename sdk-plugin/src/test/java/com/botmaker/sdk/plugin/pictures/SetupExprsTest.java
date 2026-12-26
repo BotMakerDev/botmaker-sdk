@@ -122,6 +122,15 @@ class SetupExprsTest {
     }
 
     @Test
+    void aPanelMadeAnOverlayIsWrittenInTheNewWord() {
+        String panel = SCREENS + "Setup.named(\"Home\").panelOf(Screens.SHOP)";
+        String now = edited(panel, x -> SetupExprs.overlay(x, true), Setup::overlay);
+        assertTrue(now.endsWith("Setup.named(\"Home\").overlay()"), now);
+        String tree = edited(panel, x -> SetupExprs.overlay(x, false), Setup::notOverlay);
+        assertTrue(tree.endsWith("Setup.named(\"Home\")"), tree);
+    }
+
+    @Test
     void aSetupThatCannotBeReadOnlyLosesItsKindCalls() {
         String java = SCREENS + "Setup.named(\"Home\").panelOf(Screens.OTHER).popup()";
         Expr<Setup> was = read(java);

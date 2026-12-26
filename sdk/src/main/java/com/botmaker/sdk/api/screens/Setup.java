@@ -32,15 +32,15 @@ import java.util.function.BooleanSupplier;
  * not its setup: every one of them shows and none of its absent ones does (2026-10-16, 2026-11-02).
  *
  * <p>The screens are a graph, and its tree is the {@code from} of each: a screen names the input it is reached
- * through, never the screens it leads to. An {@link #overlay} shows over another screen (a reward, a level up) and is in
- * no tree: it has marks and a way out only. The {@link #start start screen} is the one the game opens on, its loading
+ * through, never the screens it leads to. The {@link #start start screen} is the one the game opens on, its loading
  * screen: it has no way in, and the screen after it follows {@link #after on its own} (the user's call, 2026-10-18).
  * So does the screen after a transition, Battle {@code .after(ENTERING_BATTLE)}: a splash, a loading screen between
  * two others, each a screen of its own that the next follows, given its {@link #loads} to show.
  *
- * <p>A {@link #panelOf panel} is a screen shown inside another, over part of it, opened by one of its inputs:
- * {@code Setup.named("Upgrade").panelOf(HOME).from(HOME.upgrade)}. It walks as any screen opened from Home does; the
- * mark says, in the code and on 🗺 Screens, which screen it is in (the user's call, 2026-10-18).
+ * <p>An {@link #overlay} shows over another screen, which stays below it. One an input opens, {@code
+ * Setup.named("Upgrade").overlay().from(HOME.upgrade)}, is walked to and through as any screen is, stays open while the
+ * run is on it, and closes back to whatever it covers. One with no way in opens by itself (a reward, a level up): it is
+ * in no tree, has marks and a way out only, and the run closes it wherever it shows (the user's call, 2026-12-26).
  *
  * <p>A {@link #tab tab} is a screen shown inside the screen its tab button is on, told by that button in its
  * {@link State#SELECTED} look: {@code Setup.named("Gear").from(HERO.gearTab).tab()}, with {@code Look.of(GEAR_TAB_ON,
@@ -53,7 +53,7 @@ import java.util.function.BooleanSupplier;
  * reads.
  *
  * @param name     the name the game shows for it, in plain words
- * @param kind     what kind of screen it is: a page, the start, an overlay, or one inside another ({@link Kind})
+ * @param kind     what kind of screen it is: a page, the start, an overlay or a tab ({@link Kind})
  * @param access   how it is reached and left ({@link Ways}): the way in that made it known, other ways in, the way out
  * @param variants its looks, each with its own markers: the event screen dressed for an event
  * @param run      what a run does on it ({@link RunBehaviour}): how long the screen after it may take, how long it
@@ -89,13 +89,13 @@ public record Setup(String name, Kind kind, Ways access, List<ScreenVariant> var
         groups = groups == null ? List.of() : groups.stream().filter(Objects::nonNull).distinct().toList();
     }
 
-    /** {@code kind} as it is said now: a popup is an overlay, a tab of no panel a tab. */
+    /** {@code kind} as it is said now: a popup and a panel are overlays, a tab inside a panel a tab. */
     @SuppressWarnings("removal")
     private static Kind current(Kind kind) {
         return switch (kind) {
             case null -> Kind.PAGE;
             case Kind.Popup popup -> Kind.OVERLAY;
-            case Kind.Inside in when in.panelOf() == null -> Kind.TAB;
+            case Kind.Inside in -> in.tab() ? Kind.TAB : Kind.OVERLAY;
             default -> kind;
         };
     }
@@ -148,14 +148,19 @@ public record Setup(String name, Kind kind, Ways access, List<ScreenVariant> var
         return kind instanceof Kind.Start;
     }
 
-    /** The screen it is a panel of, shown inside it; null for a screen of its own and for a tab alone. */
+    /**
+     * Null: no setup keeps the screen it is a panel of, since an overlay shows over whatever it was opened from.
+     *
+     * @deprecated since 2026-12-26: {@link #isOverlay}; the next release deletes it.
+     */
+    @Deprecated(forRemoval = true)
     public Screen panelOf() {
-        return kind instanceof Kind.Inside in ? in.panelOf() : null;
+        return null;
     }
 
     /** Whether it is a tab of the screen its way in is on, told by that button picked. */
     public boolean isTab() {
-        return kind instanceof Kind.Tab || kind instanceof Kind.Inside in && in.tab();
+        return kind instanceof Kind.Tab;
     }
 
     /** How long the screen after it may take to show; null for {@link #LOADS}. */
@@ -399,17 +404,24 @@ public record Setup(String name, Kind kind, Ways access, List<ScreenVariant> var
     }
 
     /**
-     * This screen, a panel shown inside {@code screen}: {@code .panelOf(HOME)}; null for a screen of its own. It is no
-     * overlay or start screen then; a tab it was stays one.
+     * This screen, an {@link #overlay}: a panel shown inside {@code screen} is one, opened by its way in. Null changes
+     * nothing.
+     *
+     * @deprecated since 2026-12-26: {@link #overlay()}; the next release deletes it.
      */
+    @Deprecated(forRemoval = true)
     public Setup panelOf(Screen screen) {
-        if (screen != null) return with(new Kind.Inside(screen, isTab()));
-        return isTab() ? with(Kind.TAB) : kind instanceof Kind.Inside ? with(Kind.PAGE) : this;
+        return screen == null ? this : overlay();
     }
 
-    /** Whether it is a panel of another screen ({@link #panelOf}). */
+    /**
+     * False: a panel is an {@link #overlay}.
+     *
+     * @deprecated since 2026-12-26: {@link #isOverlay}; the next release deletes it.
+     */
+    @Deprecated(forRemoval = true)
     public boolean isPanel() {
-        return panelOf() != null;
+        return false;
     }
 
     /** This screen, with {@code notes} on it; blank for none. */
@@ -442,16 +454,15 @@ public record Setup(String name, Kind kind, Ways access, List<ScreenVariant> var
 
     /**
      * This screen, a tab of the screen its way in is on: told by the tab button its way in presses, in that button's
-     * {@link State#SELECTED} look. It is no overlay or start screen then; a panel it was stays one.
+     * {@link State#SELECTED} look. It is no overlay or start screen then.
      */
     public Setup tab() {
-        return with(panelOf() == null ? Kind.TAB : new Kind.Inside(panelOf(), true));
+        return with(Kind.TAB);
     }
 
     /** This screen, no tab any more: told by its own markers only. */
     public Setup notTab() {
-        if (!isTab()) return this;
-        return with(panelOf() == null ? Kind.PAGE : new Kind.Inside(panelOf(), false));
+        return isTab() ? with(Kind.PAGE) : this;
     }
 
     /**

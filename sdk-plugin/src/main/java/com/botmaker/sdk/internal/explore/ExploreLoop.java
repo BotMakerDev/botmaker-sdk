@@ -2270,12 +2270,15 @@ public final class ExploreLoop {
     }
 
     /**
-     * Starts the app again from a panel with nothing left to press while another screen has work: an app's panel has no
-     * way back the run presses. Once per panel until something is pressed, so one that restores it is not restarted for
+     * Starts the app again from a panel, an overlay an input opens, with nothing left to press while another screen has
+     * work: an app's panel has no way back the run presses. Once per panel until something is pressed, so one that
+     * restores it is not restarted for
      * ever.
      */
     private boolean leftPanel(String screen) {
-        if (website() || map.panelOf(screen).isEmpty() || !panelsLeft.add(screen + "@" + pressCount)) return false;
+        boolean panel = map.close() == null && !map.onlyByItself(screen) && map.screen(screen)
+                .filter(s -> s.isOverlay() && s.back() == null).isPresent();
+        if (website() || !panel || !panelsLeft.add(screen + "@" + pressCount)) return false;
         boolean work = map.screens().keySet().stream().filter(other -> !other.equals(screen))
                 .anyMatch(other -> !chooser.inputsLeft(other).isEmpty() || chooser.untried(other).isPresent());
         if (work) play.restart();

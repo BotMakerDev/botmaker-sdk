@@ -183,7 +183,7 @@ public final class RunGame implements PlanRun.Game {
             }
         }
         if (at != null) {
-            if (!at.equals(ScreenMaps.lastSeen())) Bots.fireScreen(at, map.shown(at));
+            if (!at.equals(ScreenMaps.at())) Bots.fireScreen(at, map.shown(at));
             ScreenMaps.seen(at);
         }
         return press.result();

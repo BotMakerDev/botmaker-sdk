@@ -628,9 +628,9 @@ final class ScreenPanel {
         Label name = new Label(card.name());
         name.getStyleClass().add("screen-panel-name");
         name.setWrapText(true);
-        Label path = new Label(card.popup() ? "a popup, opened by the game itself"
+        Label path = new Label(card.popup() ? "an overlay, opened by the game itself"
                 : card.start() ? "the start screen: the game opens on it"
-                : (card.panelOf() == null ? "" : "a panel, shown inside " + card.panelOf() + ": ")
+                : (card.over() == null ? "" : "an overlay, shown over " + card.over() + ": ")
                         + String.join(" › ", ScreenCards.path(graph, selected)));
         path.getStyleClass().add("screen-panel-path");
         path.setWrapText(true);

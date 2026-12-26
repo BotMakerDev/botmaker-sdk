@@ -12,7 +12,6 @@ import com.botmaker.sdk.api.screens.Do;
 import com.botmaker.sdk.api.screens.Input;
 import com.botmaker.sdk.api.screens.Pick;
 import com.botmaker.sdk.api.screens.Pressed;
-import com.botmaker.sdk.internal.bot.BotConstants;
 import com.botmaker.sdk.api.screens.Role;
 import com.botmaker.sdk.api.screens.Typing;
 import com.botmaker.sdk.api.screens.Setup;
@@ -922,7 +921,7 @@ class ExploreLoopTest {
         game.at = "P";
         game.shown = edge -> edge.via() != null;
         Map<String, MapScreen> screens = new LinkedHashMap<>(appMap().screens());
-        screens.put("P", screen(Setup.named("P").panelOf(BotConstants.screen("A")).from(ref("A", "wifi"))));
+        screens.put("P", screen(Setup.named("P").overlay().from(ref("A", "wifi"))));
         ScreenGraph map = ScreenGraph.of(screens);
 
         loop(map, game, same(map), Duration.ofMinutes(3)).run();

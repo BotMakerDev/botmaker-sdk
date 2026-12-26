@@ -19,7 +19,7 @@ import java.util.function.BiFunction;
 /**
  * The game settings a bot needs, held at a run's start: each button of the map that {@link Button#keeps} a look is
  * pressed until it shows it, its screen walked to first (2026-11-02, the user's call: the map declares, the run fixes).
- * A popup's button is none of them: nothing walks to a popup.
+ * A button of an overlay that opens by itself is none of them: nothing walks to one.
  */
 public final class KeptLooks {
 
@@ -32,7 +32,7 @@ public final class KeptLooks {
     public static List<Kept> of(ScreenGraph map) {
         List<Kept> kept = new ArrayList<>();
         for (Map.Entry<String, MapScreen> screen : map.screens().entrySet()) {
-            if (screen.getValue().isOverlay()) continue;
+            if (map.onlyByItself(screen.getKey())) continue;
             for (Map.Entry<String, Input> input : screen.getValue().inputs().entrySet()) {
                 if (input.getValue() instanceof Button button && button.keeps() != null) {
                     kept.add(new Kept(screen.getKey(), input.getKey(), button));

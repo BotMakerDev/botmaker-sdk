@@ -14,6 +14,7 @@ import com.botmaker.sdk.internal.trace.Trace;
 
 import java.awt.image.BufferedImage;
 import java.util.Optional;
+import java.util.Set;
 
 /**
  * The "dismiss whatever the game just interrupted us with" hook: a check the SDK runs <em>before every vision
@@ -24,13 +25,21 @@ import java.util.Optional;
  * code — and get it right. This runs one project-wide check instead, at the only place that can't be
  * forgotten: inside the finder/clicker/waiter themselves.
  *
- * <p><b>Popups are screens of the map</b> (2026-10-16): each screen of the bot's {@code Screens} whose setup is {@code .popup()}
+ * <p><b>Popups are screens of the map</b> (2026-10-16): each screen of the bot's {@code Screens} whose setup is
+ * {@code .overlay()}
  * says what tells it (its markers) and how it closes (its {@code back}: a close button, or the choice that closes it,
- * Offline progress' Claim). The check looks for every popup's markers on one frame and closes the one it finds by its
+ * Offline progress' Claim). The check looks for every overlay's markers on one frame and closes the ones it finds,
+ * from the top, each by its
  * {@code back} (else the game's usual close button, else Android's Back; a key only when it is its {@code back} and nothing
  * else closes it), then waits for its markers to go; one that stays,
- * or shows no way out, throws {@link BotStuckException}, so the run's recovery takes over. A map with no popup costs nothing: no frame is
- * taken. {@code Navigate} closes popups the same way on its walks.
+ * or shows no way out, throws {@link BotStuckException}, so the run's recovery takes over. A map with no overlay
+ * costs nothing: no frame is
+ * taken. {@code Navigate} closes them the same way on its walks.
+ *
+ * <p><b>The overlay the run is on stays open.</b> A window the bot walked to
+ * ({@code Navigate.to(Screens.ITEM_INFO)}) is a
+ * place, so only what shows over it is closed. One opened by a click of the bot's own, which the map did not walk, is
+ * closed as any other: go to it with {@code Navigate}.
  *
  * <p><b>An overlay the map lacks.</b> When a wait times out on a frame that shows no screen of the map, {@link
  * #uncover()} tries the map's close buttons and warns that an unmapped popup covered the screen, so
@@ -68,17 +77,18 @@ public final class PopupGuard {
         enabled = on;
     }
 
-    /** Whether the guard is switched on and the bot's map has a popup it can tell. */
+    /** Whether the guard is switched on and the bot's map has an overlay it can tell. */
     public static boolean isEnabled() {
         return enabled && walk(ScreenMaps.installed()).hasPopups();
     }
 
     /**
-     * Closes the popups of the bot's map the game shows now, unless the check is already running on this thread (see
+     * Closes the overlays of the bot's map the game shows now but the one the run is on, unless the check is already
+     * running on this thread (see
      * <b>Reentrancy</b> above), the map has none, or the guard is switched off. The vision facades call this
      * themselves before every step that takes its own capture; a bot only calls it directly to force an extra check.
      *
-     * @throws BotStuckException when a popup shows no way out, or is still shown after it
+     * @throws BotStuckException when an overlay shows no way out, or is still shown after it
      */
     public static void check() {
         if (!enabled || Boolean.TRUE.equals(running.get()) || Thread.currentThread().isInterrupted()) return;
@@ -87,7 +97,7 @@ public final class PopupGuard {
         running.set(Boolean.TRUE);
         long startedAt = System.currentTimeMillis();
         try {
-            walk.closePopups(new RunReach().look());
+            walk.closeOverlays(new RunReach().look(), ScreenMaps.held().map(Set::of).orElse(Set.of()));
         } catch (ScreenWalk.Stayed stayed) {
             throw new BotStuckException(stayed.getMessage());
         } finally {

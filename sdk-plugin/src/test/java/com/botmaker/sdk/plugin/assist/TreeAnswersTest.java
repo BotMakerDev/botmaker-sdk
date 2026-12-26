@@ -98,9 +98,9 @@ class TreeAnswersTest {
         assertEquals(Verdict.never("a buy"), home.input("buyNow").orElseThrow().verdict());
     }
 
-    /** A pane swapped inside a screen is written as its panel, reached by the press that swapped it. */
+    /** A pane swapped inside a screen is written as an overlay, reached by the press that swapped it. */
     @Test
-    void aPanelIsWrittenInsideItsScreen() {
+    void aPanelIsWrittenAsAnOverlay() {
         Map<String, String> java = new LinkedHashMap<>();
         java.put("HOME", "Setup.named(\"Home\").start()");
         java.put("HOME.docs", "Button.of(Pictures.DOCS).free()");
@@ -109,7 +109,7 @@ class TreeAnswersTest {
                 new TreeAnswer.NewWay("HOME", "docs", "Wifi")), Map.of());
 
         Setup wifi = planned.added().getFirst().screen().setup();
-        assertTrue(wifi.isPanel(), wifi.toString());
+        assertTrue(wifi.isOverlay(), wifi.toString());
         assertNotNull(wifi.from());
         assertTrue(planned.skipped().isEmpty(), planned.skipped().toString());
     }

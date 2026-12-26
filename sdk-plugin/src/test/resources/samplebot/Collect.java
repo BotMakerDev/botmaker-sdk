@@ -38,6 +38,7 @@ public final class Collect {
                 }
             }
         }
+        Navigate.to(Screens.ITEM_INFO);
         Navigate.read(Screens.HOME.title).ifPresent(title -> Wait.milliseconds(title.length()));
         Navigate.reads(Screens.SETTINGS.recent, Shapes.RecentApp.class)
                 .forEach(app -> Wait.milliseconds(app.name().length()));

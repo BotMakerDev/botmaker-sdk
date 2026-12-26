@@ -99,9 +99,9 @@ class MapShapesTest {
     }
 
     @Test
-    void aPanelNamesItsScreen() {
+    void aPanelIsAnOverlay() {
         ScreenShape bag = map.screen("BAG").orElseThrow();
-        assertEquals(Optional.of("HOME"), bag.panelOf());
+        assertTrue(bag.overlay(), "its old word, in a bot not upgraded yet");
         assertEquals(Optional.of("HOME"), bag.backTo());
         assertTrue(map.screen("HOME").orElseThrow().start());
         assertFalse(bag.start());

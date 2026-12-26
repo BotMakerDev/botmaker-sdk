@@ -130,7 +130,6 @@ public record MapShape(Map<String, ScreenShape> screens, Map<String, GroupShape>
      * @param ways     its ways in, {@code from} or {@code after} first, then {@code alsoFrom}'s
      * @param back     the input that leaves it, its own or a group's; empty when none is written
      * @param backTo   the screen its way out lands on; empty for the screen that opened it
-     * @param panelOf  the screen it is a panel of; empty for a screen of its own
      * @param selected the tab of one of its groups that is selected on it, {@code .selected(NAV_BAR.home)}; empty for
      *                 none
      * @param resends  the input {@code .resends(Resend.of(input, …))} presses again, its own or a group's; empty for none
@@ -138,7 +137,7 @@ public record MapShape(Map<String, ScreenShape> screens, Map<String, GroupShape>
      */
     public record ScreenShape(String constant, Optional<Expr<Setup>> setup, Map<PartKey, Expr<?>> parts,
                               List<String> groups, List<WayIn> ways, Optional<InputAt> back, Optional<String> backTo,
-                              Optional<String> panelOf, Optional<InputAt> selected, Optional<InputAt> resends,
+                              Optional<InputAt> selected, Optional<InputAt> resends,
                               List<ScreenLook> looks) {
 
         public ScreenShape {
@@ -149,28 +148,21 @@ public record MapShape(Map<String, ScreenShape> screens, Map<String, GroupShape>
         }
 
         /**
-         * Whether it is an overlay: {@code overlay()}, or its old word {@code popup()}, the last of the calls that
-         * change a screen's kind, as {@code Setup} applies them ({@code notStart()} leaves an overlay one).
+         * Whether it is an overlay: {@code overlay()}, or one of its old words {@code popup()} and
+         * {@code panelOf(…)}, is the last of the calls that change a screen's kind, as {@code Setup} applies them
+         * ({@code notStart()} leaves an overlay one).
          */
         public boolean overlay() {
             List<Ref> changes = List.of(SetupExprs.OVERLAY, SetupExprs.POPUP, SetupExprs.NOT_OVERLAY,
                     SetupExprs.NOT_POPUP, SetupExprs.START, SetupExprs.TAB, SetupExprs.NOT_TAB, SetupExprs.PANEL_OF);
-            return kindIs(SetupExprs.OVERLAY, changes) || kindIs(SetupExprs.POPUP, changes);
+            return kindIs(SetupExprs.OVERLAY, changes) || kindIs(SetupExprs.POPUP, changes)
+                    || kindIs(SetupExprs.PANEL_OF, changes);
         }
 
         /** Whether it is the screen the game opens on: {@code start()} the last of the calls that change its kind. */
         public boolean start() {
             return kindIs(SetupExprs.START, List.of(SetupExprs.START, SetupExprs.NOT_START, SetupExprs.OVERLAY,
                     SetupExprs.POPUP, SetupExprs.TAB, SetupExprs.NOT_TAB, SetupExprs.PANEL_OF));
-        }
-
-        /**
-         * Whether it is a panel of another screen: {@code panelOf(…)} with no {@code overlay()} or {@code start()} after
-         * it, which a later {@code notOverlay()} or {@code notStart()} makes a screen of the tree, never a panel again.
-         */
-        public boolean panel() {
-            return panelOf.isPresent() && kindIs(SetupExprs.PANEL_OF, List.of(SetupExprs.PANEL_OF, SetupExprs.OVERLAY,
-                    SetupExprs.POPUP, SetupExprs.START));
         }
 
         private boolean kindIs(Ref kind, List<Ref> changes) {
@@ -195,7 +187,7 @@ public record MapShape(Map<String, ScreenShape> screens, Map<String, GroupShape>
         /** Whether it is a tab: {@code tab()} written after any {@code notTab()}, {@code overlay()} or {@code start()}. */
         public boolean tab() {
             return kindIs(SetupExprs.TAB, List.of(SetupExprs.TAB, SetupExprs.NOT_TAB, SetupExprs.OVERLAY,
-                    SetupExprs.POPUP, SetupExprs.START));
+                    SetupExprs.POPUP, SetupExprs.PANEL_OF, SetupExprs.START));
         }
 
         /**

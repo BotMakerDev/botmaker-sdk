@@ -88,8 +88,18 @@ public final class MapLaws<P, W> {
         return map.screen(constant);
     }
 
-    private boolean popup(String constant) {
+    private boolean overlay(String constant) {
         return screen(constant).filter(ScreenForm::overlay).isPresent();
+    }
+
+    /**
+     * Whether {@code constant} is an overlay that no input opens: it has no way in, or only ways in on its own. The
+     * game
+     * opens it by itself, so nothing walks to it and whoever meets it closes it. An overlay an input opens is a place
+     * of the map as a page is, with a parent, a depth and paths to it.
+     */
+    public boolean onlyByItself(String constant) {
+        return overlay(constant) && waysIn(constant).stream().allMatch(WayForm::onItsOwn);
     }
 
     /** {@code constant}'s own inputs, in order: its fields that are inputs, its groups' parts aside. */
@@ -198,12 +208,6 @@ public final class MapLaws<P, W> {
         return up;
     }
 
-    /** The screen {@code constant} is a panel of; empty for a screen of its own. */
-    public Optional<String> panelOf(String constant) {
-        return screen(constant).flatMap(ScreenForm::panelOf).filter(map.screens()::containsKey)
-                .filter(c -> !c.equals(constant));
-    }
-
     /** The screen {@code constant} is a tab of: the one its way in is on; empty for none. */
     public Optional<String> tabParent(String constant) {
         return screen(constant).filter(ScreenForm::tab).flatMap(ScreenForm::from).flatMap(this::onScreen)
@@ -215,13 +219,13 @@ public final class MapLaws<P, W> {
         return screen(constant).flatMap(ScreenForm::from).filter(WayForm::onItsOwn).isPresent();
     }
 
-    /** The screen the game opens on, its loading screen: the first declared so, popups aside. */
+    /** The screen the game opens on, its loading screen: the first declared so, overlays aside. */
     public Optional<String> start() {
         return map.screens().values().stream().filter(s -> s.start() && !s.overlay()).map(ScreenForm::constant)
                 .findFirst();
     }
 
-    /** The map's root: its {@link #start} screen, else the first screen made known from none that is no popup. */
+    /** The map's root: its {@link #start} screen, else the first screen made known from none that is no overlay. */
     public Optional<String> root() {
         return start().or(() -> map.screens().values().stream().filter(s -> s.from().isEmpty() && !s.overlay())
                 .map(ScreenForm::constant).findFirst());
@@ -281,7 +285,7 @@ public final class MapLaws<P, W> {
     }
 
     /**
-     * Whether {@code way} goes through a way back, its screen's own or its group's. A popup's or a tab's is not: its
+     * Whether {@code way} goes through a way back, its screen's own or its group's. An overlay's or a tab's is not: its
      * close may open another page.
      */
     public boolean throughBack(WayForm<W> way) {
@@ -293,7 +297,7 @@ public final class MapLaws<P, W> {
                     .filter(group.get().field()::equals).isPresent();
         }
         String on = via.screen().orElseThrow();
-        return isBack(on, via.part()) && !popup(on) && tabParent(on).isEmpty();
+        return isBack(on, via.part()) && !overlay(on) && tabParent(on).isEmpty();
     }
 
     /** {@code constant}'s ways in, those through a way back left out. */
@@ -352,18 +356,20 @@ public final class MapLaws<P, W> {
     }
 
     /**
-     * Whether {@code constant} is done: every input it shows is in the map (said, or a popup or a start screen), and
-     * none is {@link #left}. A screen nothing is cut on is never done, nor one the map does not hold.
+     * Whether {@code constant} is done: every input it shows is in the map (said, or a start screen or an overlay that
+     * opens {@link #onlyByItself by itself}), and none is {@link #left}. A screen nothing is cut on is never done, nor
+     * one the map does not hold.
      */
     public boolean done(String constant) {
         Optional<ScreenForm<P, W>> screen = screen(constant);
         if (screen.isEmpty() || noneCut(constant)) return false;
         ScreenForm<P, W> s = screen.get();
-        return (s.allCut() || s.overlay() || s.start()) && left(constant).isEmpty();
+        return (s.allCut() || onlyByItself(constant) || s.start()) && left(constant).isEmpty();
     }
 
     /**
-     * Whether {@code constant} has nothing cut on it: no input and no way back; never a popup, a start screen, a screen
+     * Whether {@code constant} has nothing cut on it: no input and no way back; never an overlay, a start screen, a
+     * screen
      * showing a group's parts, nor a band said all cut that the next screen follows on its own.
      */
     public boolean noneCut(String constant) {
@@ -404,14 +410,14 @@ public final class MapLaws<P, W> {
 
     /**
      * Whether {@code constant} can be reached now: the best of its ways in, each as bad as its input. The first screen
-     * and a popup are always there.
+     * and an overlay that opens {@link #onlyByItself by itself} are always there.
      */
     public Presence presence(String constant) {
         Map<String, Presence> known = presences;
         if (known == null) {
             Set<String> sources = new LinkedHashSet<>();
             map.screens().values().forEach(s -> {
-                if (s.overlay() || s.ways().isEmpty()) sources.add(s.constant());
+                if (onlyByItself(s.constant()) || s.ways().isEmpty()) sources.add(s.constant());
             });
             List<Presence> each = ways().stream().map(e -> e.input().flatMap(key -> input(e.from(), key))
                     .map(MapLaws::presenceOf).orElse(Presence.ALWAYS)).toList();
@@ -483,9 +489,10 @@ public final class MapLaws<P, W> {
         List<Edge<P, W>> edges = new ArrayList<>(ways());
         Map<String, Set<String>> escapes = escapes(edges);
         map.screens().values().forEach(s -> {
-            // A tab is left as the screen it is in is: its way back is that screen's.
-            if (s.overlay() || s.tab()) return;
             String c = s.constant();
+            // A tab is left as the screen it is in is: its way back is that screen's. An overlay whose way out opens
+            // another page (Quit?'s yes) has that way in its place.
+            if (s.tab() || onlyByItself(c) || s.overlay() && closeOpens(c)) return;
             backTo(c).filter(p -> !backLeadsElsewhere(c, escapes.getOrDefault(c, Set.of()), p))
                     .ifPresent(p -> edges.add(back(c, p)));
         });
@@ -505,6 +512,12 @@ public final class MapLaws<P, W> {
         return edges;
     }
 
+    /** Whether the input that closes {@code constant} is a way in of another screen. */
+    private boolean closeOpens(String constant) {
+        return wayBack(constant).flatMap(back -> keyOn(constant, back)).flatMap(key -> opens(constant, key))
+                .isPresent();
+    }
+
     /** The page each screen's Escape always opens, by its ways: on Android, Escape is the platform's own Back. */
     private Map<String, Set<String>> escapes(List<Edge<P, W>> ways) {
         Map<String, Set<String>> escapes = new HashMap<>();
@@ -522,9 +535,12 @@ public final class MapLaws<P, W> {
         return !hasBack(constant) && !map.close() && !escapeLeadsTo.isEmpty() && !escapeLeadsTo.contains(to);
     }
 
-    /** The screen {@code constant}'s {@code backTo} names; empty when its way back lands on its opener, a popup's or a tab's. */
+    /**
+     * The screen {@code constant}'s {@code backTo} names; empty when its way back lands on its opener, and for a tab or
+     * an overlay that opens by itself.
+     */
     public Optional<String> backLandsOn(String constant) {
-        return screen(constant).filter(s -> !s.overlay() && tabParent(constant).isEmpty())
+        return screen(constant).filter(s -> !onlyByItself(constant) && tabParent(constant).isEmpty())
                 .flatMap(ScreenForm::backTo).filter(map.screens()::containsKey).filter(c -> !c.equals(constant));
     }
 
@@ -556,7 +572,7 @@ public final class MapLaws<P, W> {
         return new Edge<>(constant, to, Optional.empty(), via, true, Optional.empty());
     }
 
-    /** The input {@code constant}'s way out presses, as held: a popup's close; empty for the default one. */
+    /** The input {@code constant}'s way out presses, as held: an overlay's close; empty for the default one. */
     public Optional<P> wayOut(String constant) {
         return screen(constant).flatMap(s -> back(constant, constant).via());
     }
@@ -603,9 +619,13 @@ public final class MapLaws<P, W> {
         return graph().costsFrom(from, i -> true);
     }
 
-    /** The quickest path {@code usable} allows from {@code from} to {@code to}, each edge by its number in {@link #edges}. */
-    Optional<List<Integer>> pathTo(String from, String to, IntPredicate usable) {
-        return graph().pathTo(from, to, usable);
+    /**
+     * The quickest path {@code usable} allows from {@code from} to {@code to}, each edge by its number in
+     * {@link #edges};
+     * {@code below} is what the game shows under {@code from}, an overlay left to it, or null.
+     */
+    Optional<List<Integer>> pathTo(String from, String to, String below, IntPredicate usable) {
+        return graph().over(from, below).pathTo(from, to, usable);
     }
 
     /** The screens that follow {@code constant} on its own, and those that follow them, nearest first; at most {@code most}. */
@@ -663,14 +683,14 @@ public final class MapLaws<P, W> {
 
     /**
      * How many {@code from} steps lead from the first screen to {@code constant}: 0 for a screen made known from none
-     * that is no popup; empty for a popup, or a chain that loops.
+     * that is no overlay; empty for an overlay that opens by itself, or a chain that loops.
      */
     public OptionalInt depth(String constant) {
         Set<String> seen = new HashSet<>();
         String at = constant;
         for (int depth = 0; at != null && depth < ScreenGraph.DEEPEST && seen.add(at); depth++) {
             Optional<ScreenForm<P, W>> screen = screen(at);
-            if (screen.isEmpty() || screen.get().overlay()) return OptionalInt.empty();
+            if (screen.isEmpty() || onlyByItself(at)) return OptionalInt.empty();
             if (screen.get().from().isEmpty()) return OptionalInt.of(depth);
             at = parent(at).orElse(null);
         }

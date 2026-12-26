@@ -80,6 +80,7 @@ public final class ScreenMaps {
      * runs. The screen last seen is kept, as where a walk looks first.
      */
     public static void lost() {
+        held = null;
         SdkRun.screen(null);
         TIME.off();
     }
@@ -97,24 +98,52 @@ public final class ScreenMaps {
         return Optional.ofNullable(lastWalk);
     }
 
-    /** The screen of the installed map the game was last seen on: a walk looks for its neighbours first. */
+    /**
+     * The page of the installed map the game was last seen on, under the overlay {@link #held} when there is one: a
+     * walk
+     * looks for its neighbours first.
+     */
     private static volatile String last;
 
     public static String lastSeen() {
         return last;
     }
 
+    /** The overlay the run is on; null while it is on a page. */
+    private static volatile String held;
+
     /**
-     * Remembers {@code constant} as the screen the game was last seen on; a popup is never one. The run's later lines
+     * The overlay the run is on, one an input opens that it walked to or read there: left open by the popup guard and
+     * by the next look. Empty on a page, or once the game is on no screen of the map.
+     */
+    public static Optional<String> held() {
+        return Optional.ofNullable(held);
+    }
+
+    /** Where the run was last seen: the overlay it is on, else the page; null before any. */
+    public static String at() {
+        String over = held;
+        return over == null ? last : over;
+    }
+
+    /**
+     * Remembers {@code constant} as where the game was last seen: a page, or the overlay an input opens
+     * ({@link #held}); one that opens {@link ScreenGraph#onlyByItself by itself} is never it. The run's later lines
      * carry it ({@link ScreenValues#SCREEN}), and its time is counted from now.
      */
     public static void seen(String constant) {
         ScreenGraph map = installed;
         if (constant == null) return;
-        // A screen only a fresh install shows, a popup's too: the game's setup layer no longer holds it set up.
-        map.screen(constant).ifPresent(screen -> LayerWatch.setupOnlyReached(screen.setup()));
-        if (map.screen(constant).filter(s -> !s.isOverlay()).isEmpty()) return;
-        last = constant;
+        // A screen only a fresh install shows, an overlay's too: the game's setup layer no longer holds it set up.
+        map.screen(constant).ifPresent(s -> LayerWatch.setupOnlyReached(s.setup()));
+        Optional<MapScreen> screen = map.screen(constant);
+        if (screen.isEmpty() || map.onlyByItself(constant)) return;
+        if (screen.get().isOverlay()) {
+            held = constant;
+        } else {
+            last = constant;
+            held = null;
+        }
         String shown = map.shown(constant);
         SdkRun.screen(shown);
         TIME.on(shown);

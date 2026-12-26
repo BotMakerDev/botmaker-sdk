@@ -74,7 +74,7 @@ public final class SetupFingerprint {
                 + String.join(",", screen.markers().stream().map(ImageTemplate::id).toList());
     }
 
-    /** A screen's kind in words; a panel or tab names the screen it is inside by its class. */
+    /** A screen's kind in words. */
     @SuppressWarnings("removal")
     private static String kind(Kind kind) {
         return switch (kind) {
@@ -84,8 +84,8 @@ public final class SetupFingerprint {
             case Kind.Overlay o -> "popup";
             case Kind.Popup p -> "popup";
             case Kind.Tab t -> "tab";
-            case Kind.Inside in -> (in.tab() ? "tab" : "panel")
-                    + (in.panelOf() == null ? "" : " of " + in.panelOf().getClass().getSimpleName());
+            // No setup holds one: it is an overlay or a tab there.
+            case Kind.Inside in -> in.tab() ? "tab" : "popup";
         };
     }
 

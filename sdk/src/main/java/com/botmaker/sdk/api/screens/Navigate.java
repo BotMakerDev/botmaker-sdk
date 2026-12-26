@@ -34,8 +34,9 @@ import java.util.stream.Collectors;
 
 /**
  * Goes from screen to screen by the bot's map, its {@code Screens} class: {@code Navigate.to(Screens.CAMPAIGN)}
- * finds where the game is, then does each input on the way and waits for each screen's marker. A popup that shows is
- * closed on the way.
+ * finds where the game is, then does each input on the way and waits for each screen's marker. An overlay that opens
+ * by itself is closed on the way; one a button opens is a place like any other: {@code Navigate.to(Screens.ITEM_INFO)}
+ * opens it, and the run stays on it until a later step leaves it.
  *
  * <p>A bot method run on a screen (a {@code Custom} input) does its chores by pressing the screen's own inputs,
  * {@code Navigate.press(Screens.MARKET.beerBuy, Pick.untilNone())}, never by picture chains (2026-10-17). A press walks
@@ -52,7 +53,8 @@ public final class Navigate {
     /**
      * Goes to {@code screen}. False when the way there is not open now (through an input that comes and goes, one
      * that is locked, or a way or input whose method says no), when a screen on the way needs the user
-     * ({@link Setup#needsYou}), when {@code screen} is a popup or not in the map, or when the run was stopped.
+     * ({@link Setup#needsYou}), when {@code screen} is an overlay no input opens or not in the map, or when the run
+     * was stopped.
      *
      * @throws BotStuckException when the game is on no screen of the map, steps keep landing elsewhere, or the map's
      *                           way is no longer on the game: the run's recovery takes over
@@ -66,7 +68,8 @@ public final class Navigate {
             return false;
         }
         String from = ScreenMaps.lastSeen();
-        ScreenWalk walk = new ScreenWalk(map, new RunReach(), ScreenWalk.STEP_MS, constant -> tell(map, constant));
+        ScreenWalk walk = new ScreenWalk(map, new RunReach(), ScreenWalk.STEP_MS, constant -> tell(map, constant))
+                .holding(ScreenMaps.held());
         ScreenWalk.Result walked = walk.uncovering().doing(DoneRecords.run()).go(target.get(), from);
         ScreenMaps.walked(walked.outcome());
         if (walked.at() == null) ScreenMaps.lost();
@@ -127,7 +130,9 @@ public final class Navigate {
      * game stays there, until it is gone or looks disabled: Buy until the money runs out (2026-10-17), {@link
      * Pressed.Result#NOT_NOW} when something else ended it first; {@link Pick#until} presses a {@link Button#cycling
      * cycling} button until it shows a look. A button not in view yet is waited for a step's time first, so a press
-     * follows the one that brings it up. An input of a popup is {@link Pressed.Result#NOT_NOW}: nothing walks to a popup, and the run closes the ones it shows.
+     * follows the one that brings it up. An
+     * input of an overlay no input opens is {@link Pressed.Result#NOT_NOW}: nothing walks to one, and the run closes
+     * it.
      *
      * @throws BotStuckException as {@link #to} does, when the walk to its screen gets stuck
      */
@@ -233,7 +238,7 @@ public final class Navigate {
         if (action.ranked() == null && action.saying() == null) return pressed(action.input(), null);
         ScreenGraph map = ScreenMaps.installed();
         if (!to(map.instance(constant).orElse(null))) return new Pressed(Pressed.Result.NOT_NOW, null, 0);
-        ScreenWalk walk = new ScreenWalk(map, new RunReach(), ScreenWalk.STEP_MS, null);
+        ScreenWalk walk = walk(map, new RunReach());
         ScreenWalk.Press press = action.ranked() != null ? walk.pressFirst(constant, action)
                 : walk.pressFirstSaying(constant, action);
         if (press.at() != null) tell(map, press.at());
@@ -263,8 +268,7 @@ public final class Navigate {
         }
         String constant = on.get();
         if (!to(map.instance(constant).orElse(null))) return new Pressed(Pressed.Result.NOT_NOW, null, 0);
-        ScreenWalk.Press press = new ScreenWalk(map, new RunReach(), ScreenWalk.STEP_MS, null)
-                .press(constant, key.orElseThrow(), pick, typed);
+        ScreenWalk.Press press = walk(map, new RunReach()).press(constant, key.orElseThrow(), pick, typed);
         if (press.at() != null) tell(map, press.at());
         if (press.result() != Pressed.Result.DONE) Debug.log(press.why());
         return new Pressed(press.result(), press.at() == null ? null : map.instance(press.at()).orElse(null),
@@ -273,8 +277,8 @@ public final class Navigate {
 
     /**
      * Whether the game shows {@code screen} now: its markers are on the screen, none of its absent pictures, and no
-     * panel of it over it ({@link Setup#panelOf}). Under a panel its markers stay in view, but the game is on the
-     * panel: false, and the panel is where the run was last seen.
+     * {@link Setup#overlay overlay} a button opens over it. Under one its markers may stay in view, but the game is on
+     * the overlay: false, and the overlay is where the run is. One that opens by itself changes nothing here.
      */
     public static boolean isOn(Screen screen) {
         ScreenGraph map = ScreenMaps.installed();
@@ -284,16 +288,15 @@ public final class Navigate {
         RunReach reach = new RunReach();
         Optional<BufferedImage> frame = reach.look().filter(f -> markers.get().on(reach, f));
         if (frame.isEmpty()) return false;
-        Optional<String> panel = new ScreenWalk(map, reach, ScreenWalk.STEP_MS, null)
-                .panelOver(constant.get(), frame.get());
-        ScreenMaps.seen(panel.orElse(constant.get()));
-        return panel.isEmpty();
+        Optional<String> over = walk(map, reach).overlayOver(constant.get(), frame.get());
+        ScreenMaps.seen(over.orElse(constant.get()));
+        return over.isEmpty();
     }
 
     /**
      * What {@code readout} shows now, a readout of a screen of the map ({@code Screens.HOME.gold}): the words read in
-     * its area, or the number its digits spell. Nothing is walked to: empty when the game does not show its screen, a
-     * panel of it covers it ({@link Setup#panelOf}), or nothing is read there.
+     * its area, or the number its digits spell. Nothing is walked to: empty when the game does not show its screen, an
+     * {@link Setup#overlay overlay} a button opens is over it, or nothing is read there.
      */
     public static Optional<String> read(Readout readout) {
         ScreenGraph map = ScreenMaps.installed();
@@ -302,8 +305,7 @@ public final class Navigate {
             Debug.log("That readout is not in the bot's screen map.");
             return Optional.empty();
         }
-        return new ScreenWalk(map, new RunReach(), ScreenWalk.STEP_MS, null)
-                .read(name.get().screen(), name.get().field());
+        return walk(map, new RunReach()).read(name.get().screen(), name.get().field());
     }
 
     /**
@@ -319,8 +321,7 @@ public final class Navigate {
             Debug.log("That readout is not in the bot's screen map.");
             return List.of();
         }
-        return new ScreenWalk(map, new RunReach(), ScreenWalk.STEP_MS, null)
-                .reads(name.get().screen(), name.get().field()).stream()
+        return walk(map, new RunReach()).reads(name.get().screen(), name.get().field()).stream()
                 .filter(shape::isInstance).map(shape::cast).toList();
     }
 
@@ -335,19 +336,20 @@ public final class Navigate {
 
     /**
      * Which one {@code screen} shows, read off its {@link Readout#subject() subject} readout: the hero's name on a
-     * hero's page. Empty when it has none, the game does not show it, a panel of it covers it, or nothing is read.
+     * hero's page. Empty when it has none, the game does not show it, an overlay a button opens is over it, or nothing
+     * is read.
      */
     public static Optional<String> subject(Screen screen) {
         ScreenGraph map = ScreenMaps.installed();
         Optional<String> constant = map.constantOf(screen);
         Optional<String> field = constant.flatMap(map::screen).flatMap(MapScreen::subjectField);
         if (field.isEmpty()) return Optional.empty();
-        return new ScreenWalk(map, new RunReach(), ScreenWalk.STEP_MS, null).read(constant.get(), field.get());
+        return walk(map, new RunReach()).read(constant.get(), field.get());
     }
 
     /**
      * The screen that follows {@code from} on its own, once one shows: how a fight ends, its Victory and Defeat each a
-     * screen {@code .after(FIGHT)} (2026-10-22). Waits up to {@code from}'s {@link Setup#loads}; popups that show are
+     * screen {@code .after(FIGHT)} (2026-10-22). Waits up to {@code from}'s {@link Setup#loads}; overlays that show are
      * closed. Empty when none showed by then, or the map has no screen after it: {@code switch} on what it returns.
      */
     public static Optional<Screen> next(Screen from) {
@@ -358,24 +360,33 @@ public final class Navigate {
                     + " is not in the bot's screen map.");
             return Optional.empty();
         }
-        Optional<String> next = new ScreenWalk(map, new RunReach(), ScreenWalk.STEP_MS, null).next(constant.get());
+        Optional<String> next = walk(map, new RunReach()).next(constant.get());
         if (next.isEmpty()) Debug.log("No screen after " + map.shown(constant.get()) + " showed.");
         next.ifPresent(c -> tell(map, c));
         return next.flatMap(map::instance);
     }
 
-    /** The screen of the bot's map the game shows now, popups aside; empty when it shows none. */
+    /**
+     * Where the game is on the bot's map: the overlay a button opens that it shows, else the screen; empty when it
+     * shows
+     * none. An overlay that opens by itself is no answer: what is under it is.
+     */
     public static Optional<Screen> where() {
         ScreenGraph map = ScreenMaps.installed();
-        Optional<String> here = new ScreenWalk(map, new RunReach(), ScreenWalk.STEP_MS, null).where(ScreenMaps.lastSeen());
+        Optional<String> here = walk(map, new RunReach()).where(ScreenMaps.lastSeen());
         here.ifPresent(constant -> tell(map, constant));
         UnknownPages.seen(here.isPresent());
         return here.flatMap(map::instance);
     }
 
+    /** A walk of {@code map} from where the run is: the overlay it is on stays open. */
+    private static ScreenWalk walk(ScreenGraph map, Reach reach) {
+        return new ScreenWalk(map, reach, ScreenWalk.STEP_MS, null).holding(ScreenMaps.held());
+    }
+
     /** Remembers the game is on {@code constant}, and tells whoever watches the run (the run bar, 🗺 Screens). */
     private static void tell(ScreenGraph map, String constant) {
-        if (!constant.equals(ScreenMaps.lastSeen())) Bots.fireScreen(constant, map.shown(constant));
+        if (!constant.equals(ScreenMaps.at())) Bots.fireScreen(constant, map.shown(constant));
         ScreenMaps.seen(constant);
     }
 }

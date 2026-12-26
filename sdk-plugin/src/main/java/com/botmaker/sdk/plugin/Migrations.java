@@ -16,8 +16,10 @@ import com.botmaker.sdk.api.screens.Button;
 import com.botmaker.sdk.api.screens.Kind;
 import com.botmaker.sdk.api.screens.Node;
 import com.botmaker.sdk.api.screens.Order;
+import com.botmaker.sdk.api.screens.Screen;
 import com.botmaker.sdk.api.screens.Scroll;
 import com.botmaker.sdk.api.screens.Scrolling;
+import com.botmaker.sdk.api.screens.Setup;
 import com.botmaker.sdk.api.screens.Strip;
 import com.botmaker.sdk.api.screens.TextField;
 import com.botmaker.sdk.api.text.Words;
@@ -64,6 +66,13 @@ final class Migrations {
     @Migrate(value = Kind.Popup.class, kind = Migrate.Kind.TYPE)
     static Kind.Overlay popup() {
         return new Kind.Overlay();
+    }
+
+    /** 2026-12-26: a panel is an overlay, opened by its way in. */
+    @SuppressWarnings("removal")
+    @Migrate(value = Setup.class)
+    static Setup panelOf(@Migrate.Self Setup self, Screen screen) {
+        return self.overlay();
     }
 
     // 2026-11-30: typing left Button: a button that types is a text field, which reads the same chain.

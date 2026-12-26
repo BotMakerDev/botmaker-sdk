@@ -29,14 +29,26 @@ class SetupKindTest {
     }
 
     @Test
-    void overlayClearsStartAndPanel() {
-        Setup overlay = base().panelOf(HOME).tab().overlay();
+    void overlayClearsStartAndTab() {
+        Setup overlay = base().start().tab().overlay();
 
         assertEquals(Kind.OVERLAY, overlay.kind());
         assertTrue(overlay.isOverlay());
         assertFalse(overlay.isStart());
         assertFalse(overlay.isTab());
-        assertNull(overlay.panelOf());
+    }
+
+    @SuppressWarnings("removal")
+    @Test
+    void aPanelIsAnOverlay() {
+        assertEquals(base().overlay(), base().panelOf(HOME));
+        assertEquals(base().start(), base().start().panelOf(null));
+        assertEquals(Kind.OVERLAY, new Setup("Gear", new Kind.Inside(HOME, false), null, null, null, null, null, null,
+                null, null).kind());
+        assertEquals(Kind.TAB, new Setup("Gear", new Kind.Inside(HOME, true), null, null, null, null, null, null,
+                null, null).kind());
+        assertNull(base().panelOf(HOME).panelOf());
+        assertFalse(base().panelOf(HOME).isPanel());
     }
 
     @SuppressWarnings("removal")
@@ -51,41 +63,23 @@ class SetupKindTest {
     }
 
     @Test
-    void startClearsOverlayPanelAndTab() {
+    void startClearsOverlayAndTab() {
         Setup start = base().overlay().start();
 
         assertEquals(Kind.START, start.kind());
         assertFalse(start.isOverlay());
-        assertTrue(base().panelOf(HOME).tab().start().isStart());
-        assertFalse(base().panelOf(HOME).tab().start().isTab());
-        assertNull(base().panelOf(HOME).start().panelOf());
+        assertTrue(base().tab().start().isStart());
+        assertFalse(base().tab().start().isTab());
     }
 
     @Test
-    void panelOfThenTabEqualsTabThenPanelOf() {
-        Kind both = new Kind.Inside(HOME, true);
-
-        assertEquals(both, base().panelOf(HOME).tab().kind());
-        assertEquals(both, base().tab().panelOf(HOME).kind());
-    }
-
-    @Test
-    void aTabAloneIsInsideWithNoPanel() {
+    void aTabIsATabUntilItIsNone() {
         Setup tab = base().tab();
 
         assertEquals(Kind.TAB, tab.kind());
         assertTrue(tab.isTab());
-        assertFalse(tab.isPanel());
         assertEquals(Kind.PAGE, tab.notTab().kind());
-        assertEquals(new Kind.Inside(HOME, false), base().panelOf(HOME).tab().notTab().kind());
-    }
-
-    @Test
-    void aNullPanelKeepsATabAndPageOtherwise() {
-        assertEquals(Kind.TAB, base().panelOf(HOME).tab().panelOf(null).kind());
-        assertEquals(Kind.PAGE, base().panelOf(HOME).panelOf(null).kind());
-        assertEquals(Kind.OVERLAY, base().overlay().panelOf(null).kind());
-        assertEquals(Kind.START, base().start().panelOf(null).kind());
+        assertEquals(Kind.OVERLAY, base().overlay().notTab().kind());
     }
 
     @Test
@@ -99,7 +93,7 @@ class SetupKindTest {
     @Test
     void eachChainMethodKeepsTheGroups() {
         Setup full = base().notes("n").reached(Reached.SURVEYED).owes(List.of("x")).loads(Duration.ofSeconds(5))
-                .says("wait").needsYou(NeedsYou.ELSEWHERE).alsoFrom(List.of()).panelOf(HOME);
+                .says("wait").needsYou(NeedsYou.ELSEWHERE).alsoFrom(List.of());
 
         Setup named = full.name("Other").overlay().notOverlay().tab().notTab().route("/a").examples(List.of("/a"));
 

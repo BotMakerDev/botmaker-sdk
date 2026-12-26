@@ -1513,7 +1513,7 @@ final class MapEdits {
         return switch (kind) {
             case POPUP -> ScreenEdits.setPopup(services, screen, true);
             case START -> ScreenEdits.setStart(services, screen, true);
-            case PANEL -> ScreenEdits.setPanel(services, screen, true);
+            case PANEL -> ScreenEdits.setPanel(services, screen);
             case TAB -> ScreenEdits.setTab(services, screen, true);
             case SCREEN -> ScreenEdits.ofTheTree(services, screen);
         };

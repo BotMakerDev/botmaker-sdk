@@ -626,6 +626,38 @@ class ScreenGraphTest {
     }
 
     /** A popup shows over any screen: its inputs are tried while it shows, and Discovery never walks to it. */
+    /** An overlay an input opens is a place of the map: a parent, a depth, paths to it, and it closes to what it covers. */
+    @Test
+    void anOverlayAnInputOpensIsAPlaceOfTheMap() {
+        Map<String, MapScreen> screens = new LinkedHashMap<>();
+        screens.put("HOME", screen(Setup.named("Home"), click("item"), click("cart"), click("event").occasional()));
+        screens.put("CART", screen(Setup.named("Cart").from(ref("HOME", "cart"))));
+        screens.put("ITEM_INFO", screen(Setup.named("Item info").overlay().from(ref("HOME", "item"))
+                .back(click("close_x")), click("smith")));
+        screens.put("SMITH", screen(Setup.named("Smith").from(ref("ITEM_INFO", "smith"))));
+        screens.put("OFFER", screen(Setup.named("Offer").overlay().back(click("close_x"))));
+        screens.put("STORY", screen(Setup.named("Story").overlay()
+                .fromWay(Way.onItsOwn(BotConstants.screen("OFFER"))).back(click("skip"))));
+        ScreenGraph graph = ScreenGraph.of(screens);
+
+        assertEquals(List.of("OFFER", "STORY"), screens.keySet().stream().filter(graph::onlyByItself).toList());
+        assertEquals(Optional.of("HOME"), graph.parent("ITEM_INFO"));
+        assertEquals(OptionalInt.of(1), graph.depth("ITEM_INFO"));
+        assertEquals(OptionalInt.of(2), graph.depth("SMITH"));
+        assertEquals(OptionalInt.empty(), graph.depth("OFFER"));
+        assertEquals(List.of("ITEM_INFO", "SMITH"), names(graph.pathTo("HOME", "SMITH", null, edge -> true)));
+        assertEquals(List.of("HOME"), names(graph.pathTo("ITEM_INFO", "HOME", null, edge -> true)));
+        assertEquals(1, graph.pathTo("ITEM_INFO", "CART", "CART", edge -> true).orElseThrow().size(),
+                "opened over Cart, it closes to Cart");
+        assertEquals(2, graph.pathTo("ITEM_INFO", "CART", null, edge -> true).orElseThrow().size(), "by Home else");
+        assertEquals(2, graph.pathTo("ITEM_INFO", "HOME", "CART", edge -> true).orElseThrow().size());
+        assertEquals(Optional.empty(), graph.pathTo("HOME", "OFFER", null, edge -> true));
+    }
+
+    private static List<String> names(Optional<List<ScreenGraph.Edge>> path) {
+        return path.orElseThrow().stream().map(ScreenGraph.Edge::to).toList();
+    }
+
     @Test
     void aPopupIsNoScreenToExploreNext() {
         Map<String, MapScreen> screens = new LinkedHashMap<>(upMap(click("mail").tried()).screens());

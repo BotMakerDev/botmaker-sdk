@@ -284,8 +284,6 @@ public final class MapReport {
         // The tree's way in, then every other: a first screen has no tree's way in and may have others.
         List<String> ins = new ArrayList<>();
         if (screen.start()) ins.add("the game opens on it");
-        rules.panelOf(constant).filter(p -> !rules.parent(constant).equals(Optional.of(p))).ifPresent(p -> ins.add(
-                "a panel of " + map.shown(p) + ", though its way in is not an input of it"));
         rules.tabParent(constant).ifPresent(p -> ins.add("a tab of " + map.shown(p) + ", told by its tab picked"
                 + (ShapeChecks.tabTold(map, constant) ? ""
                 : ": its button has no Selected look yet, so nothing tells it")));

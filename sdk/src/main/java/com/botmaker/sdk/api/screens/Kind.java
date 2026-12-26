@@ -41,9 +41,12 @@ public sealed interface Kind {
     /**
      * One shown inside another screen, over part of it.
      *
-     * @param panelOf the screen it is a panel of; null for a tab alone, which a {@link Setup} holds as {@link Tab}
-     * @param tab     whether it is a tab too
+     * @param panelOf the screen it is a panel of; null for a tab alone
+     * @param tab     whether it is a tab too, which a {@link Setup} holds as {@link Tab}
+     * @deprecated since 2026-12-26: {@link Overlay}, which a {@link Setup} holds in its place, or {@link Tab}; the next
+     *     release deletes it.
      */
+    @Deprecated(forRemoval = true)
     record Inside(Screen panelOf, boolean tab) implements Kind {
 
         public Inside {

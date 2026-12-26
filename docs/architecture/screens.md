@@ -15,7 +15,7 @@ of such a bot dealt any other device (Waydroid, a phone, the desktop) is refused
 reference it needs (`internal.emulator.BotReference.refusal`, from `InstalledGame.install`). A bot naming `NONE`, a PC
 game's, plays where it is placed with the device's own look.
 
-- **`Setup` states its kind once** (2026-11-30): `Setup.kind()` is a sealed `Kind` (`Page`, `Start`, `Overlay`, `Tab`, `Inside(panelOf, tab)` for a panel), and its other components are three groups (`Ways`, `RunBehaviour`, `ExploreNotes`); the flat accessors (`isOverlay()`, `from()`, `notes()`…) read through them.
+- **`Setup` states its kind once** (2026-11-30): `Setup.kind()` is a sealed `Kind` (`Page`, `Start`, `Overlay`, `Tab`), and its other components are three groups (`Ways`, `RunBehaviour`, `ExploreNotes`); the flat accessors (`isOverlay()`, `from()`, `notes()`…) read through them.
 - **`Screen`**: its inputs are its fields, the rest is its `Setup`: a name, `markers` (pictures that all show while the game shows it) and `absent` (pictures none of
   which shows: what tells it from a screen showing the same markers; `internal/screens/Markers` is the one rule every
   reader tells a screen by, 2026-10-16), a `from` way (the tree), `alsoFrom`
@@ -114,9 +114,8 @@ game's, plays where it is placed with the device's own look.
   released off the button: the try stops there and keeps what came before.
   `reached` (SURVEYED → BUILT → TRIED → TUNED, or LOCKED), `owes`, and `at(Point)`, the corner its card was
   moved to on 🗺 Screens (none: the layout places it). A screen names the one it is reached from,
-  never the ones it leads to, so no constant names one declared after it. An overlay (`Setup.overlay()`,
-  the popup of this page, 2026-12-26) is in no tree: a marker and a way out only. `popup()` is its deprecated word,
-  read as it; a setup hashes the same by either (`SetupFingerprint`).
+  never the ones it leads to, so no constant names one declared after it. `popup()` and `panelOf(…)` are
+  the deprecated words of an overlay (`Setup.overlay()`), read as it; `popup()` hashes the same (`SetupFingerprint`).
 - **`Input`**: a picture click, a key or a scroll, with `tried()` (opened nothing), `leaving()` (to a screen
   reached otherwise), `info()` (only tells: tried last), its verdict, `occasional`, `locked`, `when` and button looks
   (`variants`). The verdict (`Verdict`, 2026-11-09) says whether a run exploring alone presses it: `free()`,
@@ -326,10 +325,17 @@ game's, plays where it is placed with the device's own look.
   screen shows by itself once X is done — Home after Loading, Battle after Entering battle; transitions are screens
   chained so, not only the start screen. A walk presses nothing on it and waits for the next marker up to X's
   `loads(Duration)` (60 s by default), then ends STUCK, "stuck loading on X".
-- **A panel** is a screen shown inside another: `Setup.panelOf(HOME)` on a top-level class (`HomeUpgrade`,
-  `Screens.HOME_UPGRADE`), its way in an input of that screen. It walks as any child screen and is found over Home
-  while Home's markers show. Not a class nested in Home's: Studio's open set of classes reads only classes nested
-  directly in `Screens` (the user's pick, 2026-10-18).
+- **An overlay** (2026-12-26) is a screen shown over another, which stays below it: a popup, a dialog, a panel.
+  - One an input opens, `Setup.named("Item info").overlay().from(HOME.item)`, is a place of the map as a page is: it has
+    a parent, a depth and paths, a walk goes to it and through it, and it stays open while the run is on it
+    (`ScreenMaps.held`). Closed, it shows what it covered: the page a look finds under it, else the page last seen, not
+    always its parent (`MapGraph.over`, `Edge.landing`).
+  - One with no way in, or only ways on its own, opens by itself (`ScreenGraph.onlyByItself`): the "popup" of this page.
+    It is in no tree, nothing walks to it, and whoever meets it closes it.
+  - `ScreenWalk.shown` answers `Shown(base, over)`, the page and the overlays over it, lowest first; `place` is where the
+    run is: the top overlay an input opens, else the page. `Navigate.where()` and every plan read the place.
+  - Its class is a top-level one of `Screens`, never nested in its opener's: Studio's open set of classes reads only
+    classes nested directly in `Screens` (the user's pick, 2026-10-18).
 - **A tab** (2026-10-22) is a screen shown inside the one its tab button is on, told by that button in its
   `State.SELECTED` look: `Setup.named("Gear").from(HERO.gearTab).tab()`, the button carrying `Look.of(GEAR_TAB_ON,
   State.SELECTED)`. It needs no marker of its own (`ScreenGraph.markers` adds the look, through the reference Studio
@@ -501,7 +507,7 @@ drawn as pictures (the user's rule of 2026-11-28: a screen's structure is BotMak
   passes a predicate that leaves out its set-aside screens and the ways it found missing this visit
   (`notSeenHere`); the MCP (`Protocol`, `NotesTools`, `read_map`'s `MapReport`) and 🗺 Screens ask `ScreenGraph.nextWork(live)`, with the live
   run's screen when the journal has one (`Journal.liveAt`). Popups are never gone to.
-- **`ScreenWalk`** finds where the game is (`whereOn`: a screen opened from another, by any way in, hides it; of two
+- **`ScreenWalk`** finds where the game is (`where`: the place, an overlay first; its page by `whereOn`: a screen opened from another, by any way in, hides it; of two
   shown that neither hides, the one told by more markers wins; the screens one step from where the game was first,
   every screen only when none of them shows; markers looked for near their cut place, `Reach.findEachNear`, the
   place and `MARKER_MARGIN` both scaled from the cut frame; when no screen shows near, the screens one step away
@@ -514,11 +520,14 @@ drawn as pictures (the user's rule of 2026-11-28: a screen's structure is BotMak
   screen in that walk. A way back is done once the left screen's marker is gone,
   wherever it lands. Ends: ARRIVED, NOT_NOW, LOCKED, MISSING (the map names a picture the game no longer shows:
   Upkeep), STUCK, STOPPED.
-- **Popups are screens of the map** (2026-10-16; no run method). `closePopups` closes each one a frame shows by its
+- **Overlays are closed** (2026-10-16; no run method) but the one the run is on, or walks from or to.
+  `closeOverlays(frame, keep)` closes each other one a frame shows, the upper first, by its
   `back` (else the usual close button), waits for its markers to go, and throws `Stayed` if they stay or nothing
   can close it. With no close button in the map, or a refused one, Android's Back closes a popup that has the focus. It
   is pressed once more when the popup is still shown, focus included, after the whole wait: with a keyboard open, the
-  first closes only the keyboard. `PopupGuard.check` calls it before every vision step; with no popup in the map it takes no frame.
+  first closes only the keyboard. `PopupGuard.check` calls it before every vision step, keeping the overlay held; with no overlay in the map it takes
+  no frame. A raw click that opens an overlay does not hold it, so the next vision step closes it: `Navigate.press` and
+  `Navigate.to` hold it.
   `uncover` clears an overlay the map lacks when a frame shows no screen of it: the map's close buttons (each
   way back that clicks a picture). **A walk presses a key last** (2026-11-28; Escape asked to quit the
   game or closed the wrong screen, 2026-11-03): a way that is a key, or Android's Back on a page, is taken only when no
@@ -955,6 +964,6 @@ map tool against the hand path that covers it, and fails on one with none.
   - A button's Strip… or Tree… puts it in one of the screen's, or in a new one. The panel's ＋ Strip… and ＋ Tree…
     (`askNewStrip`, `askNewTree`) make one from a checklist of the screen's buttons in no strip or tree, with its
     scroll (`ScrollPick`, shared with Set scroll).
-- **A screen's ⋯** also has Start screen, A panel of <parent>, and The next screen shows within…; Ways in has
-  ＋ After a screen, on its own…. edit_map does the same by `set_kind` (`as` screen, popup, start, panel) and an
+- **A screen's ⋯** also has Overlay (shows over another screen), Start screen, and The next screen shows within…; Ways in has
+  ＋ After a screen, on its own…. edit_map does the same by `set_kind` (`as` screen, start, or popup and panel, both an overlay) and an
   `add_way` with no input, given `seconds`.

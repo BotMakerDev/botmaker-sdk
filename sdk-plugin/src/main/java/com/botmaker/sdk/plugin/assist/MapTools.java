@@ -419,7 +419,7 @@ final class MapTools {
      * {@link #reached} (2b-vi).
      */
     static boolean goesBack(ScreenGraph graph, String screen, String known) {
-        if (graph.screens().get(screen).isOverlay()) return true;
+        if (graph.onlyByItself(screen)) return true;
         if (graph.backLandsOn(screen).filter(known::equals).isPresent()) return true;
         return graph.parent(screen).filter(known::equals).isPresent() && graph.opensFrom(screen).size() <= 1;
     }
@@ -699,9 +699,9 @@ final class MapTools {
                 // A popup reached shows over the screen, whose markers still show under it, so the next input's look
                 // finds the game on it and clicks under the popup: it ends the call. A popup tried is no screen the
                 // map walks to: what it led to ends the call too.
-                if (graph.screens().get(known.get()).isOverlay()) return Tried.left(said);
+                if (graph.onlyByItself(known.get())) return Tried.left(said);
                 AgentReply reply = up(context, said, screen, input);
-                return on.isOverlay() ? Tried.left(reply) : Tried.reached(reply);
+                return graph.onlyByItself(screen) ? Tried.left(reply) : Tried.reached(reply);
             }
             // No screen the map has: one whose markers and buttons stayed put under a change over the rest changed in
             // place (Photo's zoom), and is no new screen.
@@ -859,9 +859,10 @@ final class MapTools {
                     + (on.absent().isEmpty() ? "" : ", without " + String.join(", ", on.absent().stream()
                     .map(ImageTemplate::id).toList())) + ", is not on the screen. Go back to " + name + " first."));
         }
-        // A popup shows over the tree's screens, which whereOn answers with: its own marker is the proof.
-        if (on.isOverlay()) return Optional.empty();
-        Optional<String> here = new ScreenWalk(graph, reach.get(), STEP_MS, null).whereOn(frame.get(), screen);
+        // A popup is no place the game is on: its own marker is the proof.
+        if (graph.onlyByItself(screen)) return Optional.empty();
+        ScreenWalk walk = new ScreenWalk(graph, reach.get(), STEP_MS, null);
+        Optional<String> here = walk.place(walk.shown(frame.get(), screen));
         if (here.isEmpty() || here.get().equals(screen)) return Optional.empty();
         return Optional.of(AgentReply.refused("The game is not on " + name + ": " + graph.shown(here.get())
                 + " shows over it. Go back to " + name + " first."));
@@ -886,7 +887,7 @@ final class MapTools {
 
     /**
      * The screen of the map other than {@code screen} that {@code entered} left the game on: a popup that came into
-     * view, else the one the markers say ({@link ScreenWalk#whereOn}), so a panel closed to the screen under it, whose
+     * view, else the one the markers say ({@link ScreenWalk#place}), so a panel closed to the screen under it, whose
      * marker showed under the panel too, is that screen and no new one. Empty while the markers still say
      * {@code screen}, or none shows.
      */
@@ -898,7 +899,7 @@ final class MapTools {
         Optional<String> popup = walk.popupOn(entered.after()).filter(c -> !c.equals(screen)
                 && !ActTools.shows(context, graph.markers(c), entered.before()));
         if (popup.isPresent()) return popup;
-        return walk.whereOn(entered.after(), screen).filter(c -> !c.equals(screen));
+        return walk.place(walk.shown(entered.after(), screen)).filter(c -> !c.equals(screen));
     }
 
     /**
@@ -1101,7 +1102,7 @@ final class MapTools {
                                       Input base, ButtonState look, Pick pick, String known, Duration took) {
         String to = graph.shown(known);
         MapScreen target = graph.screens().get(known);
-        if (target.isOverlay()) {
+        if (graph.onlyByItself(known)) {
             return noted(services, screen, field, base.tried(), "shows the popup " + to, false)
                     .and(AgentReply.text(to + " is a popup: close it before the next input."));
         }

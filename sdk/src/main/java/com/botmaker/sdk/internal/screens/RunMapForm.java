@@ -64,7 +64,7 @@ final class RunMapForm {
         Optional<Input> inPlace = back != null && named.isEmpty() ? Optional.of(back) : Optional.empty();
         return new ScreenForm<>(constant, s.isOverlay(), s.isStart(), s.isTab(), s.setup().isAllCut(), parts,
                 s.groupConstants(), ways, s.from() != null, named, inPlace,
-                graph.constantOf(s.setup().backTo()), graph.constantOf(s.setup().panelOf()),
+                graph.constantOf(s.setup().backTo()),
                 at(graph, constant, s.setup().selected()), s.setup().loadTime(),
                 Optional.ofNullable(s.setup().takes()));
     }

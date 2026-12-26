@@ -62,12 +62,10 @@ class MapRulesTest {
         assertEquals(Optional.of("HOME"), rules.parent("EVENT"), "a way written whole");
         assertEquals(Optional.of("HOME"), rules.parent("CHARACTER"), "a group's input, from the first screen with it");
         assertEquals(Optional.empty(), rules.parent("BAG"));
-        assertEquals(Optional.of("HOME"), rules.panelOf("BAG"));
         assertEquals(Set.of("HOME"), rules.opensFrom("CHARACTER"), "a group's input, on the screen showing it");
         assertEquals(Set.of(), rules.opensFrom("OFFER"), "a popup opens on its own");
         assertEquals(Set.of("HOME"), rules.dependsOn("MARKET"));
-        assertTrue(rules.map().screen("BAG").orElseThrow().panel());
-        assertFalse(rules.map().screen("OFFER").orElseThrow().panel());
+        assertTrue(rules.map().screen("BAG").orElseThrow().overlay(), "a panel in its old word");
         List<MapRules.Lead> leads = rules.leads("HOME", PartKey.own("event"));
         assertEquals(1, leads.size());
         assertEquals("EVENT", leads.getFirst().to());
@@ -126,14 +124,13 @@ class MapRulesTest {
         screens.put("PACK", "Setup.named(\"Pack\").panelOf(Screens.HOME).notPopup()");
         screens.put("SHOP", "Setup.named(\"Shop\").ready().notReady()");
         MapShape map = MapSeeds.shape(screens, Map.of());
-        assertFalse(map.screen("BAG").orElseThrow().panel(), "a popup made a screen of the tree again");
-        assertFalse(map.screen("SACK").orElseThrow().panel(), "an overlay made a screen of its own again");
-        assertFalse(map.screen("SACK").orElseThrow().overlay());
+        assertFalse(map.screen("BAG").orElseThrow().overlay(), "a popup made a screen of the tree again");
+        assertFalse(map.screen("SACK").orElseThrow().overlay(), "an overlay made a screen of its own again");
         for (String gift : List.of("GIFT", "OLD_GIFT")) {
             assertTrue(map.screen(gift).orElseThrow().overlay(), gift);
             assertFalse(map.screen(gift).orElseThrow().tab(), gift);
         }
-        assertTrue(map.screen("PACK").orElseThrow().panel(), "notPopup on no popup changes nothing");
+        assertFalse(map.screen("PACK").orElseThrow().overlay(), "a panel made a screen of its own");
         assertFalse(map.screen("SHOP").orElseThrow().ready());
     }
 
@@ -152,7 +149,7 @@ class MapRulesTest {
         assertTrue(rules.done("MARKET"), "all cut, its close the way back and its claim tried");
         assertEquals(Optional.of(Shape.ACTIVITY), rules.shape("MARKET"));
         assertEquals(Optional.of(Shape.ACTIVITY), rules.shape("HOME"), "gold stayed");
-        assertTrue(rules.noneCut("BAG"));
+        assertTrue(rules.noneCut("EVENT"));
         assertFalse(rules.noneCut("OFFER"), "a popup closes by the usual close");
         assertTrue(rules.done("OFFER"));
     }

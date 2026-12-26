@@ -47,6 +47,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Supplier;
 import java.util.function.BooleanSupplier;
 
 /**
@@ -80,7 +81,7 @@ final class ScreenCards {
      * @param shape     {@code menu} or {@code activity} once finished, else empty
      * @param popup     whether it opens on its own
      * @param start     whether the game opens on it
-     * @param panelOf   the name of the screen it is a panel of, null for a screen of its own
+     * @param over      the name of the screen it opens over, null for a page and for a popup
      * @param presence  whether it can be reached now
      * @param tried     its inputs tried
      * @param inputs    its inputs
@@ -89,7 +90,7 @@ final class ScreenCards {
      * @param shots     its shots by name
      */
     record Card(String constant, String name, String marker, State state, String said, String shape, boolean popup,
-                boolean start, String panelOf, ScreenGraph.Presence presence, int tried, int inputs, String stage, Point at,
+                boolean start, String over, ScreenGraph.Presence presence, int tried, int inputs, String stage, Point at,
                 Map<String, String> shots) {
 
         Card {
@@ -98,8 +99,8 @@ final class ScreenCards {
 
         /** A card whose Java names no shot. */
         Card(String constant, String name, String marker, State state, String said, String shape, boolean popup,
-             boolean start, String panelOf, ScreenGraph.Presence presence, int tried, int inputs, String stage, Point at) {
-            this(constant, name, marker, state, said, shape, popup, start, panelOf, presence, tried, inputs, stage, at,
+             boolean start, String over, ScreenGraph.Presence presence, int tried, int inputs, String stage, Point at) {
+            this(constant, name, marker, state, said, shape, popup, start, over, presence, tried, inputs, stage, at,
                     Map.of());
         }
 
@@ -110,7 +111,7 @@ final class ScreenCards {
 
         /** This card moved to {@code at}, null for where the layout puts it. */
         Card withAt(Point at) {
-            return new Card(constant, name, marker, state, said, shape, popup, start, panelOf, presence, tried, inputs,
+            return new Card(constant, name, marker, state, said, shape, popup, start, over, presence, tried, inputs,
                     stage, at, shots);
         }
 
@@ -256,6 +257,7 @@ final class ScreenCards {
 
     static Card card(ScreenGraph graph, String constant, String stage) {
         MapScreen screen = graph.screens().get(constant);
+        boolean popup = graph.onlyByItself(constant);
         List<String> fields = graph.fields(constant);
         int tried = (int) fields.stream().filter(f -> graph.tried(constant, f)).count();
         // What the run reads too: the inputs left (untried or failed), and done (all cut, none left).
@@ -265,9 +267,15 @@ final class ScreenCards {
         String shape = standing.state() == State.FINISHED
                 ? graph.shape(constant).map(s -> s.name().toLowerCase(Locale.ROOT)).orElse("") : "";
         return new Card(constant, graph.shown(constant), screen.firstMarkerId(), standing.state(),
-                standing.said(), shape, screen.isOverlay(), screen.isStart(),
-                graph.panelOf(constant).map(graph::shown).orElse(null), graph.presence(constant), tried, fields.size(),
+                standing.said(), shape, popup, screen.isStart(),
+                over(screen.isOverlay(), popup, () -> graph.parent(constant).map(graph::shown)),
+                graph.presence(constant), tried, fields.size(),
                 stage == null ? "" : stage, screen.at(), shots(screen));
+    }
+
+    /** The {@code opener} an {@code overlay} shows over, by the name the game shows; null for a page and a {@code popup}. */
+    private static String over(boolean overlay, boolean popup, Supplier<Optional<String>> opener) {
+        return overlay && !popup ? opener.get().orElse(null) : null;
     }
 
     /** Every screen's card off the bot's Java as written, in the order the bot declares them; {@code stages} by constant. */
@@ -282,6 +290,7 @@ final class ScreenCards {
     /** {@code constant}'s card off the bot's Java as written: nothing in it evaluated but plain values. */
     static Card card(MapRules rules, String constant, String stage) {
         ScreenShape screen = rules.map().screen(constant).orElseThrow();
+        boolean popup = rules.laws().onlyByItself(constant);
         List<String> fields = rules.fields(constant);
         int tried = (int) fields.stream().filter(f -> rules.tried(constant, PartKey.own(f))).count();
         Optional<String> marker = rules.map().markerId(constant);
@@ -293,7 +302,7 @@ final class ScreenCards {
         screen.shot().ifPresent(shot -> shots.put("", shot));
         for (MapShape.ScreenLook look : screen.looks()) look.shot().ifPresent(shot -> shots.put(look.name(), shot));
         return new Card(constant, screen.shown(), marker.orElse(null), standing.state(), standing.said(), shape,
-                screen.overlay(), screen.start(), rules.panelOf(constant).map(c -> shown(rules, c)).orElse(null),
+                popup, screen.start(), over(screen.overlay(), popup, () -> rules.parent(constant).map(c -> shown(rules, c))),
                 rules.presence(constant), tried, fields.size(), stage == null ? "" : stage, screen.at().orElse(null),
                 shots);
     }
@@ -339,7 +348,7 @@ final class ScreenCards {
         if (!card.shape().isEmpty()) pills.add(new Pill(card.shape(), "screen-pill-plain"));
         if (card.popup()) pills.add(new Pill("popup", "screen-pill-plain"));
         if (card.start()) pills.add(new Pill("start screen", "screen-pill-plain"));
-        if (card.panelOf() != null) pills.add(new Pill("panel of " + card.panelOf(), "screen-pill-plain"));
+        if (card.over() != null) pills.add(new Pill("over " + card.over(), "screen-pill-plain"));
         if (card.conditional()) pills.add(new Pill(card.presence().name().toLowerCase(Locale.ROOT), "screen-pill-plain"));
         if (!card.stage().isEmpty()) pills.add(new Pill(card.stage(), "screen-pill-stage"));
         return pills;

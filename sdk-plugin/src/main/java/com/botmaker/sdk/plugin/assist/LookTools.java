@@ -357,8 +357,8 @@ final class LookTools {
 
         /**
          * The screens {@code here} shows: its screen and popup, the popups that open the popup shown, which stay
-         * under it (Tutorial dialogue under its Dialogue choice), and the screens each is a panel of, which show
-         * under it (Cart under the You received its Claim All opens, 2026-12-07).
+         * under it (Tutorial dialogue under its Dialogue choice), and with no screen told under it, the
+         * one it is made known from, which shows there (Cart under the You received its Claim All opens, 2026-12-07).
          */
         static List<String> on(ScreenGraph graph, ScreenDesk.Here here) {
             List<String> on = new ArrayList<>();
@@ -367,12 +367,10 @@ final class LookTools {
                             && !e.from().equals(here.popup()))
                     .map(ScreenGraph.Edge::from).filter(c -> graph.screen(c).filter(MapScreen::isOverlay).isPresent())
                     .distinct().toList();
-            Stream.concat(Stream.of(here.screen(), here.popup()), openers.stream()).filter(Objects::nonNull).forEach(c -> {
-                for (Optional<String> at = Optional.of(c); at.isPresent() && !on.contains(at.get());
-                     at = graph.panelOf(at.get())) {
-                    on.add(at.get());
-                }
-            });
+            Optional<String> under = here.screen() == null && here.popup() != null ? graph.parent(here.popup())
+                    : Optional.empty();
+            Stream.of(Stream.of(here.screen(), here.popup()).filter(Objects::nonNull), openers.stream(), under.stream())
+                    .flatMap(screens -> screens).filter(c -> !on.contains(c)).forEach(on::add);
             return on;
         }
 

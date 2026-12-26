@@ -24,6 +24,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.IntPredicate;
 
 /**
@@ -86,6 +87,8 @@ final class MapGraph {
     private final Graph<String, Integer> plain;
     /** {@link #search}, once built: only a path or a cost needs it, so a race only builds it twice. */
     private Search search;
+    /** {@link #over}'s graphs, by the overlay and what is below it: a walk asks one several times a step. */
+    private final Map<List<String>, MapGraph> over = new ConcurrentHashMap<>();
 
     private MapGraph(List<String> screens, Set<String> popups, boolean close, List<Hop> ways, List<Hop> edges) {
         this.screens = List.copyOf(screens);
@@ -109,6 +112,25 @@ final class MapGraph {
      */
     static MapGraph of(List<String> screens, Set<String> popups, boolean close, List<Hop> ways, List<Hop> edges) {
         return new MapGraph(screens, popups, close, ways, edges);
+    }
+
+    /**
+     * This graph with {@code overlay} left to {@code below}, what the game shows under it now, not to the screen it was
+     * made known from: Item info opened from Home shows over the Cart too. An overlay that says where its way back
+     * lands
+     * lands there. This graph itself for no {@code below}, or an {@code overlay} with no such way back.
+     */
+    MapGraph over(String overlay, String below) {
+        if (below == null || edges.stream().noneMatch(edge -> leaves(edge, overlay) && !edge.to().equals(below))) {
+            return this;
+        }
+        return over.computeIfAbsent(List.of(overlay, below), key -> new MapGraph(screens, popups, close, ways,
+                edges.stream().map(edge -> !leaves(edge, overlay) ? edge : new Hop(edge.from(), below, true,
+                        edge.onItsOwn(), edge.pressed(), false, edge.cost())).toList()));
+    }
+
+    private static boolean leaves(Hop edge, String overlay) {
+        return edge.back() && !edge.landsSaid() && edge.from().equals(overlay);
     }
 
     /** {@code map}'s graphs, as its rules build them. */
@@ -261,10 +283,11 @@ final class MapGraph {
 
     /**
      * The screens a run reaches from {@code home} by the map's edges and cannot come back from, in declared order: no
-     * way out of them, nor out of where they lead, leads to {@code home} again. A popup is never one, the game closes
-     * it, nor a screen a way on its own leaves, which the game leaves by itself. A way back of no input of its own
-     * presses the game's usual close button, so it leads nowhere when the map has none. Empty when {@code home} is not
-     * on the map.
+     * way out of them, nor out of where they lead, leads to {@code home} again. An overlay is never one,
+     * it is closed as any popup is, nor a screen a way on its own leaves, which the game leaves by itself. A way
+     * back of
+     * no input of its own presses the game's usual close button, so it leads nowhere when the map has none. Empty when
+     * {@code home} is not on the map.
      */
     List<String> traps(String home) {
         if (!screens.contains(home)) return List.of();

@@ -103,7 +103,7 @@ class ScreenCardsRulesTest {
             out.append(s.constant()).append(' ').append(List.of(s.overlay(), s.start(), s.tab(), s.allCut(), s.said()))
                     .append(" groups ").append(s.groups()).append(" back ").append(s.back())
                     .append(" in place ").append(s.inPlace().isPresent()).append(" backTo ").append(s.backTo())
-                    .append(" panelOf ").append(s.panelOf()).append(" selected ").append(s.selected()).append('\n');
+                    .append(" selected ").append(s.selected()).append('\n');
             s.parts().forEach((key, part) -> out.append("  ").append(key).append(' ').append(part.kind()).append(' ')
                     .append(part.traits()).append(' ').append(part.members()).append(part.escape() ? " escape\n" : "\n"));
             s.ways().forEach(way -> out.append("  way ").append(way.via()).append(' ').append(way.after())

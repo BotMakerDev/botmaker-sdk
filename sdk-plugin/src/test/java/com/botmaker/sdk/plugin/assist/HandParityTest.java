@@ -43,7 +43,7 @@ class HandParityTest {
             entry("AddReadout", Hand.now("a cut on the board as an area or digits, read on this screen")),
             entry("Rename", Hand.now("⋯ Screen ▸ Rename…")),
             entry("Delete", Hand.now("⋯ Screen ▸ Delete…")),
-            entry("SetKind", Hand.now("⋯ Screen ▸ Popup, Start screen, A panel of <screen>; a new start screen: New "
+            entry("SetKind", Hand.now("⋯ Screen ▸ Overlay, Start screen, A tab; a new start screen: New "
                     + "screen… ▸ None: the game opens on it")),
             entry("NewScreen", Hand.now("⋯ input ▸ Result ▸ Opens a new screen…, ⋯ Screen ▸ New screen from here…")),
             entry("SetInput", Hand.now("the picked input's editors: result, information only, comes and goes, "

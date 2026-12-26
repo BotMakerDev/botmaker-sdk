@@ -148,15 +148,12 @@ class ScreenTypesTest {
         assertTrue(ScreenTypes.WAY_ON_ITS_OWN_SHAPE.rebuilds(Way.onItsOwn(BotConstants.screen("LOADING"))));
     }
 
-    /** A panel names the screen it is in, before its way in through that screen's input. */
+    /** An overlay an input opens is written with its kind before its way in. */
     @Test
-    void aPanelNamesTheScreenItIsIn() {
-        Setup upgrade = Setup.named("Upgrade").panelOf(BotConstants.screen("HOME"))
+    void anOverlayKeepsTheInputThatOpensIt() {
+        Setup upgrade = Setup.named("Upgrade").overlay()
                 .from(BotConstants.input("HOME", "upgrade"));
         assertEquals(upgrade, roundTrip(ScreenTypes.SETUP_SHAPE, upgrade));
-        assertFalse(upgrade.popup().isPanel(), "a popup is in no screen");
-        assertFalse(upgrade.panelOf(BotConstants.screen("HOME")).start().isPanel());
-        assertTrue(Setup.named("Offer").popup().panelOf(null).isPopup(), "taking no panel off keeps the popup");
     }
 
     @Test

@@ -100,6 +100,11 @@ public final class ScreenGraph {
             if (onItsOwn()) return "on its own";
             return via == null ? "the way back" : via.label();
         }
+
+        /** This edge, landing on {@code screen}: a way back lands on what is under the overlay it closes. */
+        Edge landing(String screen) {
+            return screen.equals(to) ? this : new Edge(from, screen, input, via, back, pick, state, when);
+        }
     }
 
     /**
@@ -263,8 +268,9 @@ public final class ScreenGraph {
     }
 
     /**
-     * The map's root: its {@link #start} screen, else the first screen declared that is reached from none and is no
-     * popup — the game's home, which a run with no home method of its own walks to (2026-10-16). Empty for a map with
+     * The map's root: its {@link #start} screen, else the first screen declared that is reached from none and does not
+     * {@link #onlyByItself open by itself} — the game's home, which a run with no home method of its own walks to
+     * (2026-10-16). Empty for a map with
      * none.
      */
     public Optional<String> root() {
@@ -293,7 +299,7 @@ public final class ScreenGraph {
 
     /**
      * The screen where the game is ready to play ({@code Setup.ready()}), the setup walk's end: the first declared so,
-     * popups aside (one opens over any screen); empty for none. edit_map keeps one; a hand-written second is ignored.
+     * overlays aside; empty for none. edit_map keeps one; a hand-written second is ignored.
      */
     public Optional<String> ready() {
         return screens.entrySet().stream().filter(e -> e.getValue().setup().isReady() && !e.getValue().isOverlay())
@@ -429,9 +435,9 @@ public final class ScreenGraph {
         return laws().selects(constant, key);
     }
 
-    /** The screen {@code constant} is a panel of ({@link Setup#panelOf}); empty for a screen of its own. */
-    public Optional<String> panelOf(String constant) {
-        return laws().panelOf(constant);
+    /** Whether {@code constant} is an overlay that no input opens ({@link MapLaws#onlyByItself}): no walk leads to it. */
+    public boolean onlyByItself(String constant) {
+        return laws().onlyByItself(constant);
     }
 
     /** The screen {@code constant} is a tab of ({@link Setup#tab}): the one its way in is on; empty for none. */
@@ -739,7 +745,8 @@ public final class ScreenGraph {
      * tried before any screen they opened, and main screens before the panels under them (the user's call,
      * 2026-10-16, breadth first). One that shows only at times ({@link #presence}: Engineer, whose Home button shows
      * only while tools wait) comes after every other, then one opened by an information input ({@link #isInfo}:
-     * help, rules, a leaderboard); a locked one is none to go to, nor is a popup. Of two otherwise alike, the one
+     * help, rules, a leaderboard); a locked one is none to go to, nor is an overlay that
+     * {@link #onlyByItself opens by itself}. Of two otherwise alike, the one
      * declared first, as the map was found. Empty when nothing is left.
      */
     public Optional<String> nextToExplore() {
@@ -780,7 +787,7 @@ public final class ScreenGraph {
 
     /**
      * How many {@code from} steps lead from the first screen to {@code constant}: 0 for a screen made known from
-     * none that is no popup; empty for a popup, or a chain that loops.
+     * none; empty for an overlay that {@link #onlyByItself opens by itself}, or a chain that loops.
      */
     public OptionalInt depth(String constant) {
         return laws().depth(constant);
@@ -796,7 +803,8 @@ public final class ScreenGraph {
 
     /**
      * Whether {@code constant} can be reached now: the best of its ways in, each as bad as its input (one that
-     * comes and goes, one locked) and the screen it is on. The first screen and a popup are always there.
+     * comes and goes, one locked) and the screen it is on. The first screen and an overlay that
+     * {@link #onlyByItself opens by itself} are always there.
      */
     public Presence presence(String constant) {
         return laws().presence(constant);
@@ -842,7 +850,7 @@ public final class ScreenGraph {
     }
 
     /**
-     * Whether {@code way} goes through a way back: its screen's own back, or its group's. A popup's or a tab's is
+     * Whether {@code way} goes through a way back: its screen's own back, or its group's. An overlay's or a tab's is
      * not: its close may open another page (Quit?'s yes, Title), and {@link Setup#backTo} says nothing for them.
      */
     public boolean throughBack(Way way) {
@@ -865,7 +873,7 @@ public final class ScreenGraph {
         return laws().backTo(constant);
     }
 
-    /** {@code constant}'s way out as a walk does it, leading nowhere in particular: a popup's close. */
+    /** {@code constant}'s way out as a walk does it, leading nowhere in particular: an overlay's close. */
     public Optional<Edge> backOf(String constant) {
         return screen(constant).map(s -> edge(laws().back(constant, null)));
     }
@@ -897,8 +905,18 @@ public final class ScreenGraph {
      * to.
      */
     public Optional<List<Edge>> pathTo(String from, String to, Predicate<Edge> usable) {
+        return pathTo(from, to, null, usable);
+    }
+
+    /**
+     * {@link #pathTo(String, String, Predicate)} with the game on {@code from}, an overlay, over {@code below}:
+     * closing it
+     * leads there, whatever its edge says. {@code below} null: to the screen it was made known from.
+     */
+    Optional<List<Edge>> pathTo(String from, String to, String below, Predicate<Edge> usable) {
         List<Edge> all = edges();
-        return laws().pathTo(from, to, i -> usable.test(all.get(i))).map(path -> path.stream().map(all::get).toList());
+        return laws().pathTo(from, to, below, i -> usable.test(all.get(i)))
+                .map(path -> path.stream().map(all::get).toList());
     }
 
     /** What the quickest path from {@code from} costs to each screen it reaches, by {@link #cost}; itself at 0. */
@@ -907,8 +925,8 @@ public final class ScreenGraph {
     }
 
     /**
-     * The screens a run reaches from the {@link #home} and cannot come back from: no way leads home from them. Never a
-     * popup, nor a screen the game leaves on its own; empty for a map with no home.
+     * The screens a run reaches from the {@link #home} and cannot come back from: no way leads home from them. Never an
+     * overlay, nor a screen the game leaves on its own; empty for a map with no home.
      */
     public List<String> traps() {
         return laws().traps();

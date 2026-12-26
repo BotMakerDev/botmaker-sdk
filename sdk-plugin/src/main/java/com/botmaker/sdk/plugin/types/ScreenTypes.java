@@ -107,7 +107,7 @@ public final class ScreenTypes implements TypeHolder {
     }
 
     /**
-     * {@code Setup.named(String)} and its links, each written only when the screen has it: {@code .panelOf(…)},
+     * {@code Setup.named(String)} and its links, each written only when the screen has it:
      * {@code .from(…)} (then {@code .fromPick(…)},
      * {@code .fromLooks(…)}, {@code .fromWhen(…)} when its way needs them) or {@code .after(…)} on its own,
      * {@code .alsoFrom(List.of(…))}, {@code .back(…)}, {@code .variants(List.of(…))}, {@code .overlay()},

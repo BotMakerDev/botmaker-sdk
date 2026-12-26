@@ -6,7 +6,6 @@ package com.botmaker.sdk.plugin.assist;
 import com.botmaker.sdk.api.screens.Button;
 import com.botmaker.sdk.api.screens.Setup;
 import com.botmaker.sdk.api.vision.ImageTemplate;
-import com.botmaker.sdk.internal.bot.BotConstants;
 import com.botmaker.sdk.internal.screens.GroupFixtures;
 import com.botmaker.sdk.internal.screens.MapFixtures;
 import com.botmaker.sdk.internal.screens.MapScreen;
@@ -61,15 +60,15 @@ class TwinPicturesTest {
     }
 
     @Test
-    void aPanelShowsTheScreenItIsAPanelOf() {
+    void anOverlayAnInputOpensShowsTheScreenItOpensFrom() {
         Map<String, MapScreen> screens = new LinkedHashMap<>();
         screens.put("CART", MapFixtures.screen(List.of(picture("cart_card")), Setup.named("Cart"),
                 Button.of(picture("claim_all"))));
         screens.put("RECEIVED", MapFixtures.screen(List.of(picture("received")), Setup.named("You received")
-                .panelOf(BotConstants.screen("CART"))));
+                .overlay().from(MapFixtures.ref("CART", "claim_all"))));
         ScreenGraph graph = ScreenGraph.of(screens);
 
-        assertEquals(List.of("RECEIVED", "CART"), LookTools.Twins.on(graph, new ScreenDesk.Here("RECEIVED", null)),
+        assertEquals(List.of("RECEIVED", "CART"), LookTools.Twins.on(graph, new ScreenDesk.Here(null, "RECEIVED")),
                 "Cart's Claim All under it is Cart's own, no twin");
     }
 

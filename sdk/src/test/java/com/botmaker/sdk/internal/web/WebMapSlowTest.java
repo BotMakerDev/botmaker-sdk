@@ -194,7 +194,7 @@ class WebMapSlowTest {
                         .examples(List.of("/case-studies/alpha")).from(BotConstants.input("CASES", "alpha"))
                         .back(BotConstants.input("CASE", "up")),
                 Map.of("up", link("All case studies"))));
-        screens.put("DETAILS", screen(Setup.named("Details").route("/").panelOf(BotConstants.screen("HOME"))
+        screens.put("DETAILS", screen(Setup.named("Details").route("/").overlay()
                         .from(BotConstants.input("HOME", "details")).back(BotConstants.input("DETAILS", "close")),
                 Map.of("close", button("Close")))
                 .withMark("dialog", Mark.of(Element.byRole(Role.DIALOG, Words.of("Details")))));

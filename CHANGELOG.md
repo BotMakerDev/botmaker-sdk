@@ -19,8 +19,15 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
-- **`Setup.overlay()` replaces `popup()`**, with `notOverlay()` and `isOverlay()`: a screen shown over another one. It does
-  what `popup()` did. The old words still work, deprecated, and *Upgrade SDK* rewrites them. No bot redoes its setup for it.
+- **`Setup.overlay()` replaces `popup()` and `panelOf(…)`**, with `notOverlay()` and `isOverlay()`: a screen shown over
+  another one. The old words still work, deprecated, and *Upgrade SDK* rewrites them. No bot redoes its setup for
+  `popup()`; one that uses `panelOf(…)` does it once.
+- **A window a button opens is a place your bot can be on.** Give an overlay its way in, `.overlay().from(HOME.item)`,
+  and `Navigate.to` goes to it, leaves it open, uses its buttons, and closes it back to whatever page it was opened over.
+  An overlay with no way in is closed wherever it shows, as before. Two things change for a map that already has one with
+  a way in: `Navigate.where()` answers the overlay, no longer the page under it, and after `Navigate.press` opened it, it
+  stays until the next step leaves it. Only `Navigate` keeps it open: after a click by hand (`ImageClicker`), the next look
+  still closes it.
 - **A frozen picture in Screens belongs to one screen.** Another screen picked puts it away, and ✂ on a screen never cuts
   on another one's picture; a picture holding cuts not saved stays, and says whose they are. ❄ Freeze picks the screen
   the game shows. A picture of a screen that owes its marker offers that marker's cut first, not a new screen.

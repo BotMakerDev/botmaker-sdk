@@ -45,6 +45,7 @@ import org.junit.jupiter.api.Test;
 import java.awt.image.BufferedImage;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -86,8 +87,8 @@ class ScreenWalkTest {
             return new Told(setup.alsoFrom(ways), shown, absent);
         }
 
-        Told panelOf(com.botmaker.sdk.api.screens.Screen screen) {
-            return new Told(setup.panelOf(screen), shown, absent);
+        Told overlay() {
+            return new Told(setup.overlay(), shown, absent);
         }
 
         Told examples(List<String> paths) {
@@ -158,6 +159,11 @@ class ScreenWalkTest {
         final List<String> places = new ArrayList<>();
         String screen;
         String popup;
+        /** The popup under {@link #popup}, shown again once that one closes; null for none. */
+        String under;
+        /** How many looks a popup closed still shows for: a window fading out. */
+        int lingers;
+        private int fading;
         /** Whether the popup closes by a click on its close_x; false: it stays whatever is pressed. */
         boolean closes = true;
         /** An overlay the map lacks, over the screen: it shows {@link #OVERLAY}'s pictures and closes by them. */
@@ -233,7 +239,13 @@ class ScreenWalkTest {
             }
             if (popup != null) {
                 if (what.equals("click close_x") && closes || what.equals("back")
-                        || keyCloses && what.startsWith("key ")) popup = null;
+                        || keyCloses && what.startsWith("key ")) {
+                    if (lingers > 0) fading = lingers;
+                    else closed();
+                } else if (leads.containsKey(key)) {
+                    popup = null;
+                    screen = leads.get(key);
+                }
                 return;
             }
             String shown = reveals.get(key);
@@ -247,9 +259,15 @@ class ScreenWalkTest {
             else if (next != null) screen = next;
         }
 
+        private void closed() {
+            popup = under;
+            under = null;
+        }
+
         @Override
         public Optional<BufferedImage> look() {
             now += lookMs;
+            if (fading > 0 && --fading == 0) closed();
             return Optional.of(new BufferedImage(1, 1, BufferedImage.TYPE_INT_RGB));
         }
 
@@ -1052,7 +1070,7 @@ class ScreenWalkTest {
         assertTrue(walked.why().startsWith("Offer stayed after"), walked.why());
         assertFalse(game.done.stream().anyMatch(d -> d.startsWith("key ")), "no key pressed: " + game.done);
         ScreenWalk walk = new ScreenWalk(game.map, game, STEP_MS, null);
-        assertThrows(ScreenWalk.Stayed.class, () -> walk.closePopups(game.look()), "the guard's own call throws");
+        assertThrows(ScreenWalk.Stayed.class, () -> walk.closeOverlays(game.look(), Set.of()), "the guard's own call throws");
     }
 
     /** A popup that stays two screens on: the walk ended where it was then, with the screens it reached. */
@@ -2008,8 +2026,144 @@ class ScreenWalkTest {
     }
 
     @Test
-    void noWalkLeadsToAPopup() {
-        assertEquals(ScreenWalk.Outcome.NOT_NOW, go(new Game("HOME"), "OFFER", new ArrayList<>()).outcome());
+    void aPopupNoButtonOpensIsNoDestination() {
+        Game game = new Game("HOME");
+
+        assertEquals(ScreenWalk.Outcome.NOT_NOW, go(game, "OFFER", new ArrayList<>()).outcome());
+        assertEquals(List.of(), game.done);
+    }
+
+    /** Home, whose item opens Item info and whose cart opens Cart; Item info, an overlay, shows over Cart too. */
+    private static Game shop(String screen, String popup, String... underIt) {
+        Map<String, MapScreen> screens = new LinkedHashMap<>(screens());
+        screens.put("HOME", screen(named("Home", "home", null, null), click("item"), click("cart"), click("engineer")));
+        screens.put("CART", screen(named("Cart", "cart_title", "HOME", "cart")));
+        screens.put("ITEM_INFO", screen(marks("item_info"), Setup.named("Item info").from(ref("HOME", "item"))
+                .back(click("close_x")).overlay(), click("smith")));
+        screens.put("SMITH", screen(named("Smith", "smith_title", "ITEM_INFO", "smith")));
+        Game game = new Game(screen, ScreenGraph.of(screens));
+        game.popup = popup;
+        game.shows.get("ITEM_INFO").addAll(List.of(underIt));
+        game.leads.put("HOME click item", "popup:ITEM_INFO");
+        game.leads.put("HOME click cart", "CART");
+        game.leads.put("CART click back", "HOME");
+        game.leads.put("ITEM_INFO click smith", "SMITH");
+        return game;
+    }
+
+    private static ScreenWalk.Result go(Game game, String target, String near) {
+        return new ScreenWalk(game.map, game, STEP_MS, null).go(target, near);
+    }
+
+    @Test
+    void aWalkToAnOverlayAButtonOpensArrivesAndLeavesItOpen() {
+        Game game = shop("HOME", null);
+
+        ScreenWalk.Result walked = go(game, "ITEM_INFO", (String) null);
+
+        assertEquals(ScreenWalk.Outcome.ARRIVED, walked.outcome(), walked.why());
+        assertEquals("ITEM_INFO", walked.at());
+        assertEquals(List.of("click item"), game.done);
+        assertEquals("ITEM_INFO", game.popup);
+    }
+
+    /** What an overlay's own input opens is a place on the way: Item info's smith. */
+    @Test
+    void aWalkGoesThroughAnOverlay() {
+        Game game = shop("HOME", null, "home");
+
+        ScreenWalk.Result walked = go(game, "SMITH", (String) null);
+
+        assertEquals(ScreenWalk.Outcome.ARRIVED, walked.outcome(), walked.why());
+        assertEquals(List.of("click item", "click smith"), game.done);
+    }
+
+    /** Item info opens from Home only and shows over Cart: closed, it shows Cart, not Home. */
+    @Test
+    void anOverlayIsLeftToWhatIsUnderIt() {
+        Game toCart = shop("CART", "ITEM_INFO", "cart_title");
+        ScreenWalk.Result cart = go(toCart, "CART", "ITEM_INFO");
+        assertEquals(ScreenWalk.Outcome.ARRIVED, cart.outcome(), cart.why());
+        assertEquals(List.of("click close_x"), toCart.done);
+
+        Game toHome = shop("CART", "ITEM_INFO", "cart_title");
+        ScreenWalk.Result home = go(toHome, "HOME", "ITEM_INFO");
+        assertEquals(ScreenWalk.Outcome.ARRIVED, home.outcome(), home.why());
+        assertEquals(List.of("click close_x", "click back"), toHome.done);
+        assertEquals(List.of("CART", "HOME"), home.walked(), "through Cart, never straight to Home");
+    }
+
+    /** A window that blurs what is behind it: the way is planned from the page last seen, and what shows is believed. */
+    @Test
+    void anOverlayOverNothingRecognisedIsLeftToThePageLastSeen() {
+        Game cart = shop("CART", "ITEM_INFO");
+        ScreenWalk.Result walked = go(cart, "HOME", "CART");
+        assertEquals(ScreenWalk.Outcome.ARRIVED, walked.outcome(), walked.why());
+        assertEquals(List.of("click close_x", "click back"), cart.done);
+
+        Game home = shop("HOME", "ITEM_INFO");
+        ScreenWalk.Result other = go(home, "ENGINEER", "CART");
+        assertEquals(ScreenWalk.Outcome.ARRIVED, other.outcome(), other.why());
+        assertEquals(List.of("click close_x", "click engineer"), home.done, "from Home, which showed instead of Cart");
+    }
+
+    @Test
+    void anOverlayFadingOutIsClosedOnce() {
+        Game game = shop("CART", "ITEM_INFO", "cart_title");
+        game.lingers = 3;
+
+        ScreenWalk.Result walked = go(game, "CART", "ITEM_INFO");
+
+        assertEquals(ScreenWalk.Outcome.ARRIVED, walked.outcome(), walked.why());
+        assertEquals(List.of("click close_x"), game.done);
+    }
+
+    /** An offer the game opens by itself is closed, the overlay the walk goes to under it stays. */
+    @Test
+    void anOfferOverTheOverlayWalkedToIsClosedAlone() {
+        Game game = shop("HOME", "OFFER", "home");
+        game.under = "ITEM_INFO";
+        game.shows.get("OFFER").addAll(List.of("item_info", "home"));
+
+        ScreenWalk.Result walked = go(game, "ITEM_INFO", "ITEM_INFO");
+
+        assertEquals(ScreenWalk.Outcome.ARRIVED, walked.outcome(), walked.why());
+        assertEquals(List.of("click close_x"), game.done);
+        assertEquals("ITEM_INFO", game.popup);
+    }
+
+    /** Neither is where the run is, and nothing orders them: the one the game opened by itself lies on top. */
+    @Test
+    void ofTwoOverlaysTheOneThatOpensByItselfIsClosedFirst() {
+        Map<String, MapScreen> screens = new LinkedHashMap<>(shop("HOME", null).map.screens());
+        screens.put("ITEM_INFO", screen(marks("item_info"), Setup.named("Item info").from(ref("HOME", "item"))
+                .back(click("info_x")).overlay()));
+        Game game = new Game("HOME", ScreenGraph.of(screens));
+        game.popup = "OFFER";
+        game.under = "ITEM_INFO";
+        game.shows.get("OFFER").addAll(List.of("item_info", "info_x"));
+        game.leads.put("ITEM_INFO click info_x", "HOME");
+
+        ScreenWalk.Result walked = go(game, "ENGINEER", "HOME");
+
+        assertEquals(ScreenWalk.Outcome.ARRIVED, walked.outcome(), walked.why());
+        assertEquals(List.of("click close_x", "click info_x", "click engineer"), game.done);
+    }
+
+    /** An overlay with no way out on the screen is gone round by its own inputs, and said when none leads on. */
+    @Test
+    void anOverlayWithNoWayOutIsLeftByItsInputs() {
+        Game game = shop("HOME", "ITEM_INFO");
+        game.shows.get("ITEM_INFO").remove("close_x");
+        assertEquals(ScreenWalk.Outcome.ARRIVED, go(game, "SMITH", "ITEM_INFO").outcome());
+        assertEquals(List.of("click smith"), game.done);
+
+        Game stuck = shop("HOME", "ITEM_INFO");
+        stuck.shows.get("ITEM_INFO").remove("close_x");
+        ScreenWalk.Result walked = go(stuck, "ENGINEER", "ITEM_INFO");
+        assertEquals(ScreenWalk.Outcome.MISSING, walked.outcome(), walked.why());
+        assertEquals("ITEM_INFO", walked.at());
+        assertEquals(List.of(), stuck.done);
     }
 
     /**
@@ -2131,22 +2285,23 @@ class ScreenWalkTest {
                         + "shows too");
     }
 
-    /** A panel hides the screen it is in, its markers still in view, though its way in is on another screen. */
+    /** An overlay hides the screen under it, its markers still in view, though its way in is on another screen. */
     @Test
-    void aPanelHidesTheScreenItIsIn() {
+    void anOverlayHidesTheScreenUnderIt() {
         Map<String, MapScreen> screens = new LinkedHashMap<>();
         screens.put("HOME", screen(named("Home", "home", null, null), click("upgrade")));
         screens.put("MARKET", screen(named("Market", "market", null, null), click("deal")));
         screens.put("UPGRADE", screen(named("Upgrade", "upgrade_title", "MARKET", "deal")
-                .panelOf(BotConstants.screen("HOME"))));
+                .overlay()));
         ScreenGraph map = ScreenGraph.of(screens);
         BufferedImage frame = new BufferedImage(1, 1, BufferedImage.TYPE_INT_RGB);
 
-        assertEquals(Optional.of("UPGRADE"),
-                new ScreenWalk(map, new Shows("home", "upgrade_title"), STEP_MS, null).whereOn(frame, null));
-        assertEquals(Optional.of("UPGRADE"),
-                new ScreenWalk(map, new Shows("home", "upgrade_title"), STEP_MS, null).whereOn(frame, "HOME"),
-                "near the screen it is in");
+        ScreenWalk walk = new ScreenWalk(map, new Shows("home", "upgrade_title"), STEP_MS, null);
+        for (String near : Arrays.asList(null, "HOME", "MARKET")) {
+            Shown shown = walk.shown(frame, near);
+            assertEquals(new Shown("HOME", List.of("UPGRADE")), shown);
+            assertEquals(Optional.of("UPGRADE"), walk.place(shown), "last seen: " + near);
+        }
     }
 
     /** A map as Sword x Staff's and Firestone's: overlays over a page, over each other, and over one opened page. */
@@ -2234,31 +2389,31 @@ class ScreenWalkTest {
 
     /** Under a panel, the screen it is in is not read, its markers in view: its facts wait until the panel is gone. */
     @Test
-    void aScreenUnderAPanelIsNotRead() {
+    void aScreenUnderAnOverlayIsNotRead() {
         Map<String, MapScreen> screens = new LinkedHashMap<>();
         screens.put("HOME", screen(named("Home", "home", null, null), click("mail")));
         screens.put("MAIL", screen(named("Mail", "mail_title", "HOME", "mail")
-                .panelOf(BotConstants.screen("HOME"))));
+                .overlay()));
         ScreenGraph map = ScreenGraph.of(screens);
         BufferedImage frame = new BufferedImage(1, 1, BufferedImage.TYPE_INT_RGB);
 
         ScreenWalk covered = new ScreenWalk(map, new Shows("home", "mail_title"), STEP_MS, null);
-        assertEquals(Optional.of("MAIL"), covered.panelOver("HOME", frame));
+        assertEquals(Optional.of("MAIL"), covered.overlayOver("HOME", frame));
         assertEquals(Optional.empty(), covered.readAll("HOME", List.of()), "nothing read under the panel");
-        assertEquals(Optional.empty(), covered.panelOver("MAIL", frame), "nothing is over the panel");
+        assertEquals(Optional.empty(), covered.overlayOver("MAIL", frame), "nothing is over the panel");
 
         ScreenWalk gone = new ScreenWalk(map, new Shows("home"), STEP_MS, null);
-        assertEquals(Optional.empty(), gone.panelOver("HOME", frame));
+        assertEquals(Optional.empty(), gone.overlayOver("HOME", frame));
         assertEquals(Optional.of(Map.of()), gone.readAll("HOME", List.of()), "read once the panel is gone");
 
         // A panel of the panel, open over both: the one nothing hides, though the first panel comes first in the map.
         screens.put("MAIL", screen(named("Mail", "mail_title", "HOME", "mail")
-                .panelOf(BotConstants.screen("HOME")), click("letter")));
+                .overlay(), click("letter")));
         screens.put("LETTER", screen(named("Letter", "letter_title", "MAIL", "letter")
-                .panelOf(BotConstants.screen("MAIL"))));
+                .overlay()));
         ScreenWalk both = new ScreenWalk(ScreenGraph.of(screens), new Shows("home", "mail_title", "letter_title"),
                 STEP_MS, null);
-        assertEquals(Optional.of("LETTER"), both.panelOver("HOME", frame));
+        assertEquals(Optional.of("LETTER"), both.overlayOver("HOME", frame));
     }
 
     @Test

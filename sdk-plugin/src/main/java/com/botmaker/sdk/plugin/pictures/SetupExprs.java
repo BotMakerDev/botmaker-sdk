@@ -124,15 +124,14 @@ public final class SetupExprs {
 
     /**
      * A setup's calls as a person knows them: each flag beside the one undoing it; an overlay or the start screen is
-     * no panel or tab, and a panel or a tab no overlay or start screen, though a tab keeps its panel and a panel its tab.
+     * no tab, and a tab no overlay or start screen. {@code panelOf(…)} is an overlay's old word.
      */
     public static final CallSchema<Setup> SETUPS =CallSchema.of(Setup.class)
-            .exclusive(OVERLAY, NOT_OVERLAY, POPUP, NOT_POPUP).exclusive(START, NOT_START).exclusive(TAB, NOT_TAB)
+            .exclusive(OVERLAY, NOT_OVERLAY, POPUP, NOT_POPUP, PANEL_OF).exclusive(START, NOT_START).exclusive(TAB, NOT_TAB)
             .exclusive(READY, NOT_READY).exclusive(SETUP_ONLY, NOT_SETUP_ONLY)
-            .clearedOn(OVERLAY, START, NOT_START, TAB, NOT_TAB, PANEL_OF)
+            .clearedOn(OVERLAY, START, NOT_START, TAB, NOT_TAB)
             .clearedOn(START, OVERLAY, NOT_OVERLAY, POPUP, NOT_POPUP, TAB, NOT_TAB, PANEL_OF)
-            .clearedOn(TAB, OVERLAY, NOT_OVERLAY, POPUP, NOT_POPUP, START, NOT_START)
-            .clearedOn(PANEL_OF, OVERLAY, NOT_OVERLAY, POPUP, NOT_POPUP, START, NOT_START);
+            .clearedOn(TAB, OVERLAY, NOT_OVERLAY, POPUP, NOT_POPUP, PANEL_OF, START, NOT_START);
 
     private SetupExprs() {}
 
@@ -158,12 +157,12 @@ public final class SetupExprs {
 
     /** An overlay, or a screen of its own again. */
     public static Expr<Setup> overlay(Expr<Setup> was, boolean overlay) {
-        return overlay ? SETUPS.set(was, OVERLAY) : undone(was, NOT_OVERLAY, OVERLAY, POPUP, NOT_POPUP);
+        return overlay ? SETUPS.set(was, OVERLAY) : undone(was, NOT_OVERLAY, OVERLAY, POPUP, NOT_POPUP, PANEL_OF);
     }
 
-    /** No overlay, start screen, panel or tab. */
+    /** No overlay, start screen or tab. */
     public static Expr<Setup> ofTheTree(Expr<Setup> was) {
-        Expr<Setup> now = undone(SETUPS.unset(was, PANEL_OF), NOT_OVERLAY, OVERLAY, POPUP, NOT_POPUP);
+        Expr<Setup> now = overlay(was, false);
         return undone(undone(now, NOT_START, START), NOT_TAB, TAB);
     }
 
@@ -186,11 +185,6 @@ public final class SetupExprs {
         Expr<Setup> now = SETUPS.unset(was, off);
         for (Ref other : others) now = SETUPS.unset(now, other);
         return now;
-    }
-
-    /** A panel of {@code parent}, or a screen of its own again ({@code named} null). */
-    public static Expr<Setup> panelOf(Expr<Setup> was, Expr<Screen> named) {
-        return named == null ? SETUPS.unset(was, PANEL_OF) : SETUPS.set(was, PANEL_OF, named);
     }
 
     /** Ready to play on it, only a fresh install shows it, or neither. */

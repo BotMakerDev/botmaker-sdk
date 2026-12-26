@@ -17,6 +17,7 @@ import com.botmaker.sdk.api.vision.ImageWaiter;
 import com.botmaker.sdk.api.vision.MatchResult;
 import com.botmaker.sdk.api.vision.Matches;
 import com.botmaker.sdk.api.screens.Mark;
+import com.botmaker.sdk.internal.bot.BotConstants;
 import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
 import com.botmaker.sdk.internal.screens.ScreenMaps;
@@ -182,6 +183,43 @@ class PopupGuardTest {
         assertEquals(1, game.clicks.size(), "the offer's close button, once: " + game.clicks);
         assertTrue(CLOSE_AT.contains(game.clicks.getFirst()));
         assertFalse(game.cover);
+    }
+
+    /** An overlay an input opens stays while the run is on it; the offer over it is closed alone. */
+    @Test
+    void theOverlayTheRunIsOnIsKept() throws Exception {
+        ImageTemplate info = picture("info", 13);
+        ImageTemplate infoClose = picture("info_close", 17);
+        Rect infoAt = new Rect(10, 40, 24, 24);
+        Rect infoCloseAt = new Rect(160, 100, 24, 24);
+        Map<String, MapScreen> screens = new LinkedHashMap<>(withOffer().screens());
+        Button item = Button.of(absent);
+        screens.put("HOME", new MapScreen(Setup.named("Home"), new LinkedHashMap<>(Map.of("item", item)))
+                .withMark("home", Mark.of(home)));
+        screens.put("ITEM_INFO", MapScreen.of(Setup.named("Item info").overlay()
+                .from(BotConstants.input("HOME", "item")).back(Button.of(infoClose))).withMark("info", Mark.of(info)));
+        BufferedImage both = offerShown();
+        draw(both, "info", infoAt);
+        draw(both, "info_close", infoCloseAt);
+
+        Game offered = play(ScreenGraph.of(screens), both, CLOSE_AT);
+        ScreenMaps.seen("ITEM_INFO");
+        ImageFinder.find(info, offered);
+        assertEquals(1, offered.clicks.size(), "the offer alone: " + offered.clicks);
+        assertTrue(CLOSE_AT.contains(offered.clicks.getFirst()));
+
+        BufferedImage alone = frame(false);
+        draw(alone, "info", infoAt);
+        draw(alone, "info_close", infoCloseAt);
+        Game on = play(ScreenGraph.of(screens), alone, infoCloseAt);
+        ScreenMaps.seen("ITEM_INFO");
+        assertTrue(ImageFinder.find(info, on));
+        assertEquals(List.of(), on.clicks);
+
+        Game off = play(ScreenGraph.of(screens), alone, infoCloseAt);
+        assertTrue(ImageFinder.find(home, off), "on Home, an item's window in the way is closed");
+        assertEquals(1, off.clicks.size());
+        assertTrue(infoCloseAt.contains(off.clicks.getFirst()));
     }
 
     @Test

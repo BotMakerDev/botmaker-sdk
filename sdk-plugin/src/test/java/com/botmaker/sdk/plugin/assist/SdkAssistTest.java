@@ -2259,34 +2259,30 @@ class SdkAssistTest {
         assertTrue(screen("MINE").ways().isEmpty());
     }
 
-    /** edit_map set_kind panel: a screen opened by an input of another, shown inside it (2026-10-18). */
+    /** edit_map set_kind panel: an overlay, opened by an input of the screen it shows over. */
     @Test
-    void editMapMakesAPanelOfTheScreenItOpensFrom() {
+    void editMapMakesAPanelAnOverlayOfTheScreenItOpensFrom() {
         put("HOME", MapFixtures.screen(marks("ore"), Setup.named("Home"), Button.of(picture("gem"))));
         setupJava("UPGRADE", "Setup.named(\"Upgrade\").from(Screens.HOME.gem)");
 
-        assertEquals("A panel of Home now.", text(run("edit_map", "screen", "Upgrade", "action", "set_kind",
+        assertEquals("An overlay now, opened over Home.", text(run("edit_map", "screen", "Upgrade", "action", "set_kind",
                 "as", "panel")));
-        assertEquals(BotConstants.screen("HOME"), screen("UPGRADE").setup().panelOf());
+        assertTrue(screen("UPGRADE").isOverlay());
+        assertEquals(BotConstants.input("HOME", "gem"), screen("UPGRADE").from().via(), "its way in stays");
         AgentReply first = run("edit_map", "screen", "Home", "action", "set_kind", "as", "panel");
         assertTrue(first.isRefused() && text(first).contains("no input opens Home"), text(first));
 
         run("edit_map", "screen", "Upgrade", "action", "set_kind", "as", "popup");
         assertTrue(screen("UPGRADE").isOverlay());
-        assertFalse(screen("UPGRADE").isPanel(), "a popup is in no screen");
-        assertTrue(run("edit_map", "screen", "Upgrade", "action", "set_kind", "as", "panel").isRefused());
-        run("edit_map", "screen", "Upgrade", "action", "set_kind", "as", "screen");
         run("edit_map", "screen", "Upgrade", "action", "set_kind", "as", "panel");
+        assertTrue(screen("UPGRADE").isOverlay(), "one kind under two words");
         run("edit_map", "screen", "Upgrade", "action", "set_kind", "as", "screen");
-        assertNull(screen("UPGRADE").setup().panelOf(), "a screen of its own again");
+        assertFalse(screen("UPGRADE").isOverlay(), "a screen of its own again");
 
         setupJava("BADGE", "Setup.named(\"Badge\").panelOf(Screens.UPGRADE)");
-        AgentReply deleted = run("edit_map", "screen", "Upgrade", "action", "delete");
-        assertTrue(deleted.isRefused() && text(deleted).contains("Badge"), "a panel of it would name nothing");
-        assertTrue(run("edit_map", "screen", "Badge", "action", "set_kind", "as", "start").isRefused());
         assertEquals("A screen of the tree now.", text(run("edit_map", "screen", "Badge", "action", "set_kind",
                 "as", "screen")));
-        assertFalse(screen("BADGE").isPanel());
+        assertFalse(screen("BADGE").isOverlay(), "its old word is taken off");
     }
 
     /** edit_map group: a strip named by the screen's buttons in it, scrolled over a member that shows. */

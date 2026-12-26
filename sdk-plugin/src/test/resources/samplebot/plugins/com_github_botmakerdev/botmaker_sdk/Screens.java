@@ -87,6 +87,7 @@ public final class Screens {
                 .spends(Progress::gold).when(Need.when(Progress::gold).atLeast(5))
                 .looks(List.of(Look.of(Pictures.BUY_MAXED, States.Blocks.MAXED)));
         public final Button itemsTab = Button.of(Pictures.ITEMS_TAB).tried().free().unlike(List.of(Pictures.BUY));
+        public final Button info = Button.of(Pictures.GOLD_ICON).tried().free();
         public final Mark bag = Mark.of(Pictures.BAG);
         public final Mark title = Mark.of(Caption.of(Texts.SHOP, Area.of(Pictures.ITEMS_TAB, -3, 0, 2.5, 1)));
         public final Mark noBattle = Mark.of(Pictures.BATTLE).absent();
@@ -96,6 +97,17 @@ public final class Screens {
             return Setup.named("Shop")
                     .from(HOME.shop)
                     .takes(Duration.ofSeconds(2));
+        }
+    }
+
+    /** An item's window, over the shop: {@link Shop#info} opens it, and it closes back to what it covers. */
+    public static final class ItemInfo extends Screen {
+        public final Button close = Button.of(Pictures.COLLECT).tried().free();
+        public final Mark buy = Mark.of(Pictures.BUY_MAXED);
+
+        @Override
+        public Setup setup() {
+            return Setup.named("Item info").overlay().from(SHOP.info).back(ITEM_INFO.close);
         }
     }
 
@@ -166,6 +178,7 @@ public final class Screens {
 
     public static final Home HOME = new Home();
     public static final Shop SHOP = new Shop();
+    public static final ItemInfo ITEM_INFO = new ItemInfo();
     public static final Items ITEMS = new Items();
     public static final Settings SETTINGS = new Settings();
     public static final Reward REWARD = new Reward();

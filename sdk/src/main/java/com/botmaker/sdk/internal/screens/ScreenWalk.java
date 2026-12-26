@@ -36,6 +36,7 @@ import com.botmaker.runlog.api.Level;
 
 import java.awt.image.BufferedImage;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -53,12 +54,15 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * Walks the bot's screen map on the game: which screen it is on ({@link #where}), and the way to another
- * ({@link #go}), one edge at a time. Each step does the edge's input, then waits for the next screen's marker. A
- * popup of the map that shows is closed first ({@link #closePopups}, which the run's {@code PopupGuard} calls too),
- * and an overlay the map lacks cleared once ({@link #uncover}); a step that lands elsewhere is read again and the way
+ * ({@link #go}), one edge at a time. Each step does the edge's input, then waits for the next screen's marker. An
+ * overlay an input opens is a place as a page is: walked to, walked through, and left to what the game shows under it,
+ * whatever screen it was made known from. Any other overlay that shows is closed first ({@link #closeOverlays}, which
+ * the run's {@code PopupGuard} calls too): one the game opens by itself, and one the walk is neither on nor going to.
+ * An overlay the map lacks is cleared once ({@link #uncover}); a step that lands elsewhere is read again and the way
  * planned anew from there.
  * A way back with no input is the game's usual close button when the walk is given one, else, on Android while a popup
  * or a dialog has the focus, the system's own Back, which closes it (2026-11-25). A key comes last (2026-11-28): a way
@@ -145,6 +149,11 @@ public final class ScreenWalk {
     /** Asked before each press the walk chose itself: {@link PressGate#OPEN} but for an explore run ({@link #through}). */
     private final PressGate gate;
 
+    /** The overlay the run was on before this walk, left open until the walk leaves it; null for none ({@link #holding}). */
+    private final String held;
+    /** The overlays that stay open as the walk looks: the one it is on and those it goes to ({@link #stay}). */
+    private Set<String> keep;
+
     /** How long a screen of the map is given to show once an overlay's close was pressed: short, a wait timed out. */
     static final long UNCOVER_MS = 2_000;
 
@@ -154,12 +163,13 @@ public final class ScreenWalk {
      * input clicks the map's own close button ({@link ScreenGraph#close}), while it shows.
      */
     public ScreenWalk(ScreenGraph graph, Reach reach, long stepMs, Consumer<String> reached) {
-        this(graph, reach, stepMs, reached, graph.close(), false, null, Long.MAX_VALUE, edge -> true, PressGate.OPEN);
+        this(graph, reach, stepMs, reached, graph.close(), false, null, Long.MAX_VALUE, edge -> true, PressGate.OPEN,
+                null);
     }
 
     private ScreenWalk(ScreenGraph graph, Reach reach, long stepMs, Consumer<String> reached, Button close,
                        boolean uncovers, DoneRecords records, long deadline, Predicate<ScreenGraph.Edge> allowed,
-                       PressGate gate) {
+                       PressGate gate, String held) {
         this.graph = graph;
         this.reach = reach;
         this.stepMs = stepMs;
@@ -170,11 +180,29 @@ public final class ScreenWalk {
         this.deadline = deadline;
         this.allowed = allowed;
         this.gate = gate;
+        this.held = held != null && opened(held) ? held : null;
+        this.keep = this.held == null ? Set.of() : Set.of(this.held);
+    }
+
+    /** This walk, {@code overlay} the one the run is on ({@link ScreenMaps#held}), not closed for being in the way. */
+    public ScreenWalk holding(Optional<String> overlay) {
+        return new ScreenWalk(graph, reach, stepMs, reached, close, uncovers, records, deadline, allowed, gate,
+                overlay.orElse(null));
+    }
+
+    /** Whether {@code constant} is an overlay an input opens: a place of the map, never closed for only showing. */
+    private boolean opened(String constant) {
+        return graph.screen(constant).filter(MapScreen::isOverlay).isPresent() && !graph.onlyByItself(constant);
+    }
+
+    /** From now on {@code places} stay open while the walk looks (null: none), and every other overlay is closed. */
+    private void stay(String... places) {
+        keep = Arrays.stream(places).filter(Objects::nonNull).filter(this::opened).collect(Collectors.toSet());
     }
 
     /** This walk, asking {@code gate} before each press it chose itself, a popup's closing too: an explore run's. */
     public ScreenWalk through(PressGate gate) {
-        return new ScreenWalk(graph, reach, stepMs, reached, close, uncovers, records, deadline, allowed, gate);
+        return new ScreenWalk(graph, reach, stepMs, reached, close, uncovers, records, deadline, allowed, gate, held);
     }
 
     /**
@@ -182,7 +210,7 @@ public final class ScreenWalk {
      * {@code records}: a run's {@code Navigate}. The assistant's walks and ExploreMap do none.
      */
     public ScreenWalk doing(DoneRecords records) {
-        return new ScreenWalk(graph, reach, stepMs, reached, close, uncovers, records, deadline, allowed, gate);
+        return new ScreenWalk(graph, reach, stepMs, reached, close, uncovers, records, deadline, allowed, gate, held);
     }
 
     /**
@@ -191,7 +219,7 @@ public final class ScreenWalk {
      */
     public ScreenWalk avoiding(Predicate<ScreenGraph.Edge> refused) {
         return new ScreenWalk(graph, reach, stepMs, reached, close, uncovers, records, deadline,
-                allowed.and(refused.negate()), gate);
+                allowed.and(refused.negate()), gate, held);
     }
 
     /**
@@ -200,7 +228,7 @@ public final class ScreenWalk {
      * assistant's do while the screen it explores is not mapped yet.
      */
     public ScreenWalk uncovering() {
-        return new ScreenWalk(graph, reach, stepMs, reached, close, true, records, deadline, allowed, gate);
+        return new ScreenWalk(graph, reach, stepMs, reached, close, true, records, deadline, allowed, gate, held);
     }
 
     /**
@@ -210,7 +238,7 @@ public final class ScreenWalk {
      */
     public ScreenWalk by(long deadlineMs) {
         return new ScreenWalk(graph, reach, stepMs, reached, close, uncovers, records, Math.min(deadline, deadlineMs),
-                allowed, gate);
+                allowed, gate, held);
     }
 
     /** When a wait of {@code ms} from now ends: then, or at this walk's deadline when that is sooner. */
@@ -251,14 +279,31 @@ public final class ScreenWalk {
                 : screen.actions().values().stream().filter(Do::isOnSight).count();
     }
 
-    /** The screen the game shows now, {@code near}'s neighbours looked for first; popups aside. */
+    /** The {@link #place} the game shows now, {@code near}'s neighbours looked for first. */
     public Optional<String> where(String near) {
-        return reach.look().flatMap(frame -> whereOn(frame, near));
+        return reach.look().flatMap(frame -> placeOn(frame, near));
     }
 
-    /** The first screen of the map the game shows within {@code ms}, popups closed: a loader the map lacks waited out. */
+    /**
+     * The first {@link #place} the game shows within {@code ms}, a loader the map lacks waited out: every overlay but
+     * the one held is closed.
+     */
     public Optional<String> whereWithin(long ms) {
-        return shows(ms).flatMap(frame -> whereOn(frame, null));
+        return shows(ms).flatMap(frame -> placeOn(frame, null));
+    }
+
+    /**
+     * Where the game is in {@code shown}: on the top overlay an input opens, else on its screen. An overlay that opens
+     * {@link ScreenGraph#onlyByItself by itself} is no place: whoever meets it closes it.
+     */
+    public Optional<String> place(Shown shown) {
+        return shown.over().reversed().stream().filter(this::opened).findFirst()
+                .or(() -> Optional.ofNullable(shown.base()));
+    }
+
+    /** {@link #place} on {@code frame}, its screen looked for only when no overlay is the answer. */
+    private Optional<String> placeOn(BufferedImage frame, String near) {
+        return place(new Shown(null, over(frame))).or(() -> whereOn(frame, near));
     }
 
     /**
@@ -355,7 +400,6 @@ public final class ScreenWalk {
         Set<String> its = graph.markers(over).keys();
         if (its.size() > marks.size() && its.containsAll(marks)) return true;
         if (overPage(over, under)) return true;
-        if (graph.panelOf(over).filter(under::equals).isPresent()) return true;
         for (String from : graph.opensFrom(over)) {
             if (from.equals(over)) continue;
             // Parents may lead back to each other (two tabs of a bar, each opened by its own): each climbed once.
@@ -389,8 +433,6 @@ public final class ScreenWalk {
         Set<String> under = new HashSet<>();
         for (String c : shown) {
             for (String page : shown) if (overPage(c, page)) under.add(page);
-            // A panel hides the screen it is in, however it was opened.
-            graph.panelOf(c).ifPresent(under::add);
             for (String from : graph.opensFrom(c)) {
                 if (from.equals(c)) continue;
                 for (Optional<String> up = Optional.of(from); up.isPresent() && under.add(up.get()); ) {
@@ -405,8 +447,8 @@ public final class ScreenWalk {
     }
 
     /**
-     * Walks to {@code target} from where the game is, {@code near} the screen it was last seen on, or null. A popup of
-     * the map that will not close ends it {@link Outcome#STUCK}; an overlay the map lacks is cleared once
+     * Walks to {@code target} from where the game is, {@code near} the screen it was last seen on, or null. An overlay
+     * in the way that will not close ends it {@link Outcome#STUCK}; an overlay the map lacks is cleared once
      * ({@link #uncover}), and the walk's answer says so. The walk has one deadline, {@link #walkMs}: past it, or past
      * this walk's own ({@link #by}), it ends {@link Outcome#STUCK}, and no wait of it outlasts it.
      */
@@ -415,12 +457,14 @@ public final class ScreenWalk {
     }
 
     /**
-     * Takes {@code edge} itself, the game on its {@code from}, and no other way: closes the popups shown, does its
+     * Takes {@code edge} itself, the game on its {@code from}, and no other way: closes the other overlays shown,
+     * does its
      * input (a way back with none, the usual close button; one on its own, nothing) and waits a step for it to arrive.
      * {@link Outcome#ARRIVED} when it did, at {@code to}; else {@link Outcome#MISSING} for an input not on the screen
      * and {@link Outcome#STUCK} for one that led nowhere in time, each at the screen the game shows after (null: none).
      */
     public Result take(ScreenGraph.Edge edge) {
+        stay(edge.from(), edge.to());
         try {
             Optional<Result> runTypes = runTypes(edge, edge.from(), List.of());
             if (runTypes.isPresent()) return runTypes.get();
@@ -431,7 +475,7 @@ public final class ScreenWalk {
                 return new Result(Outcome.NOT_NOW, edge.from(), List.of(), edge.label() + " types nothing now: "
                         + ParamTyping.unready(field).orElse("no door types its secret") + ".");
             }
-            Optional<BufferedImage> frame = closePopups(reach.look());
+            Optional<BufferedImage> frame = closeOthers(reach.look());
             if (frame.isEmpty()) return new Result(Outcome.STUCK, null, List.of(), "The game shows no frame.");
             if (!perform(edge, frame.get())) {
                 return new Result(Outcome.MISSING, edge.from(), List.of(), edge.label() + " is not on "
@@ -454,11 +498,12 @@ public final class ScreenWalk {
         if (goal.isEmpty()) {
             return new Result(Outcome.MISSING, near, List.of(), target + " is not in the bot's screen map.");
         }
-        if (goal.get().isOverlay()) {
-            return new Result(Outcome.NOT_NOW, near, List.of(), graph.shown(target) + " is a popup: it shows on its "
-                    + "own, and no walk leads to it.");
+        if (graph.onlyByItself(target)) {
+            return new Result(Outcome.NOT_NOW, near, List.of(), graph.shown(target) + " opens by itself: no input "
+                    + "of the map opens it, so no walk leads to it.");
         }
         Trail trail = new Trail(near);
+        if (held != null) trail.at = held;
         try {
             return walk(target, trail);
         } catch (Stayed stayed) {
@@ -466,13 +511,27 @@ public final class ScreenWalk {
         }
     }
 
-    /** Where a walk is: the screen it was last known on (null: none), and the screens it reached. */
-    private static final class Trail {
+    /**
+     * Where a walk is: the place it was last known on (null: none), the page last seen, under the overlay it may be on,
+     * and the places it reached.
+     */
+    private final class Trail {
         private String at;
+        private String page;
         private final List<String> walked = new ArrayList<>();
 
         Trail(String at) {
-            this.at = at;
+            on(at);
+        }
+
+        void on(String place) {
+            at = place;
+            if (place != null && !opened(place)) page = place;
+        }
+
+        /** The screen a look starts from. */
+        String near() {
+            return page == null ? at : page;
         }
     }
 
@@ -491,16 +550,18 @@ public final class ScreenWalk {
         String keyedFrom = null;   // the key the last step pressed, and on what screen; null for a press
         boolean lookedAgain = false;
         boolean waited = false;    // for a game still opening, once
+        String lead = null;        // where the last step's input leads
         String drawing = null;     // the screen a press left whose way did not arrive in its time, its load not waited
         // Each step that misses may be tried once more before it counts as landing elsewhere.
         int most = graph.screens().size() * 2 + MOST_REPLANS * 2 + 1;
         for (int step = 0; step < most; step++) {
             if (Thread.currentThread().isInterrupted()) return new Result(Outcome.STOPPED, trail.at, walked, "Stopped.");
-            Optional<BufferedImage> frame = closePopups(reach.look());
+            stay(target, trail.at, lead);
+            Optional<BufferedImage> frame = closeOthers(reach.look());
             if (frame.isEmpty()) return new Result(Outcome.STUCK, trail.at, walked, "The screen could not be captured.");
             Optional<String> frozen = reach.frozen();
             if (frozen.isPresent()) return new Result(Outcome.STUCK, trail.at, walked, frozen.get());
-            Optional<String> here = whereOn(frame.get(), trail.at);
+            Optional<String> here = placeOn(frame.get(), trail.near());
             // A screen with no marker, just reached, is where the game is while the one it was opened from shows
             // under it, or none shows.
             if (unmarked != null && (here.isEmpty() || here.get().equals(left))) here = Optional.of(unmarked);
@@ -512,7 +573,7 @@ public final class ScreenWalk {
                 Optional<BufferedImage> loaded = shows(graph.loadMs(drawing));
                 if (loaded.isPresent()) {
                     frame = loaded;
-                    here = whereOn(loaded.get(), trail.at);
+                    here = placeOn(loaded.get(), trail.near());
                 }
             }
             drawing = null;     // said of the look right after the press only
@@ -536,7 +597,7 @@ public final class ScreenWalk {
                 Optional<BufferedImage> loaded = shows(graph.loadMs(graph.start().get()));
                 if (loaded.isPresent()) {
                     frame = loaded;
-                    here = whereOn(loaded.get(), null);
+                    here = placeOn(loaded.get(), null);
                 }
             }
             if (here.isEmpty() && keyedFrom != null) {
@@ -550,7 +611,7 @@ public final class ScreenWalk {
                 return new Result(Outcome.STUCK, trail.at, walked, reach.frozen().orElse("The game shows no screen of the "
                         + "bot's map" + (trail.at == null ? "." : "; it was last on " + graph.shown(trail.at) + ".")));
             }
-            trail.at = here.get();
+            trail.on(here.get());
             if (!trail.at.equals(told)) {
                 if (visits.merge(trail.at, 1, Integer::sum) > MOST_VISITS) {
                     return new Result(Outcome.STUCK, trail.at, walked, "Going round: " + walked.stream()
@@ -584,6 +645,7 @@ public final class ScreenWalk {
             }
             String from = trail.at;
             BufferedImage seen = frame.get();
+            String below = opened(from) ? below(from, seen, trail.page) : null;
             Predicate<ScreenGraph.Edge> tried = edge -> !missed.contains(edge) && !strayed.contains(edge)
                     && !spent.contains(edge) && allowed.test(edge);
             Predicate<ScreenGraph.Edge> known = tried.and(this::keyless);
@@ -593,11 +655,11 @@ public final class ScreenWalk {
             // Round an input marked never first, as the planner does: it is walked only when no way goes round it
             // (2026-12-09, never holds back only a run exploring alone).
             Predicate<ScreenGraph.Edge> round = edge -> edge.via() == null || edge.via().never() == null;
-            Optional<List<ScreenGraph.Edge>> path = graph.pathTo(trail.at, target,
+            Optional<List<ScreenGraph.Edge>> path = graph.pathTo(from, target, below,
                             known.and(round).and(edge -> open(edge, from, seen, false)))
-                    .or(() -> graph.pathTo(from, target, known.and(edge -> open(edge, from, seen, false))))
-                    .or(() -> graph.pathTo(from, target, known.and(edge -> open(edge, from, seen, true))))
-                    .or(() -> graph.pathTo(from, target, keyed.and(edge -> open(edge, from, seen, true))));
+                    .or(() -> graph.pathTo(from, target, below, known.and(edge -> open(edge, from, seen, false))))
+                    .or(() -> graph.pathTo(from, target, below, known.and(edge -> open(edge, from, seen, true))))
+                    .or(() -> graph.pathTo(from, target, below, keyed.and(edge -> open(edge, from, seen, true))));
             // A website's page two presses away or more is opened by its address: one load, no slower than one press.
             // A dialog has no route, so it is pressed to; once only, so a page that shows another screen is pressed to.
             // Presses only: what the site does on its own between them (a page loading) costs no press.
@@ -624,23 +686,29 @@ public final class ScreenWalk {
                             Map.of("screen", target, "path", page.get()));
                     continue;
                 }
-                return blocked(trail.at, target, missed, strayed, spent, walked);
+                return blocked(from, target, below, missed, strayed, spent, walked);
             }
             ScreenGraph.Edge next = path.get().getFirst();
+            // Closed, an overlay shows what it covers, not always the screen it was made known from.
+            boolean closing = next.back() && opened(from);
+            ScreenGraph.Edge taken = closing && below != null && graph.backLandsOn(from).isEmpty()
+                    ? next.landing(below) : next;
+            lead = taken.to();
+            stay(target, from, lead);
             Optional<Result> runTypes = runTypes(next, from, walked);
             if (runTypes.isPresent()) return runTypes.get();
             keyedFrom = byKey(next) ? (next.via() == null ? "Back" : next.label()) + " on " + graph.shown(from) : null;
-            if (!perform(next, seen)) {
+            if (!(closing ? leave(next, seen) : perform(next, seen))) {
                 keyedFrom = null;
                 missed.add(next);    // another way, or why none
                 continue;
             }
-            long waitEnds = within(waitMs(next));
-            if (arrives(next, seen)) {
+            long waitEnds = within(waitMs(taken));
+            if (arrives(taken, seen)) {
                 // The key landed on the map: a blank look after it is the screen drawing, not the key leaving.
                 keyedFrom = null;
                 // Read again from the next look: a way back may land on another screen than the map's parent.
-                trail.at = next.to();
+                trail.on(taken.to());
                 // A tab whose button has no Selected look yet is as unmarked: nothing tells it either.
                 if (!graph.markers(trail.at).any()) {
                     unmarked = trail.at;
@@ -651,19 +719,19 @@ public final class ScreenWalk {
             // Nothing followed a loading screen or a transition in its time: the server or the connection, not the map.
             // A loading screen with no marker is where the game still is while no screen of the map shows.
             boolean marked = graph.markers(from).any();
-            boolean stillLoading = next.onItsOwn() && reach.look().map(f -> whereOn(f, from))
+            boolean stillLoading = next.onItsOwn() && reach.look().map(f -> placeOn(f, from))
                     .filter(on -> on.isEmpty() && !marked || on.filter(from::equals).isPresent()).isPresent();
             // Back on the loading screen before its time ran out: a screen that showed meanwhile ended the wait (Sword
             // x Staff's Consent after its download, then its restart onto the loading screen, 2026-12-07). Waited for
             // again from there; stuck only once a whole wait went by.
             if (stillLoading && reach.nowMs() < waitEnds) {
-                Say.info("Back on " + graph.shown(from) + " before " + graph.shown(next.to())
+                Say.info("Back on " + graph.shown(from) + " before " + graph.shown(taken.to())
                         + " showed: waiting again.", Map.of("screen", from));
                 continue;
             }
             if (stillLoading) {
                 return new Result(Outcome.STUCK, from, walked, "Stuck loading on " + graph.shown(from) + ": "
-                        + graph.shown(next.to()) + " did not show in " + graph.loadMs(from) / 1000 + " s.");
+                        + graph.shown(taken.to()) + " did not show in " + graph.loadMs(from) / 1000 + " s.");
             }
             // Planned once more from a fresh look before it counts as landing elsewhere: a click lost to lag, or one
             // the game took to pan its view (Firestone's Town, its first Tavern click after a start, 2026-10-17).
@@ -678,12 +746,12 @@ public final class ScreenWalk {
                         && Objects.equals(edge.via(), next.via()) && Objects.equals(edge.pick(), next.pick()))
                         .forEach(spent::add);
                 // From a screen with no marker, the one under it shows all along: only the step's own screen tells.
-                if (marked ? leaves(from, waitMs(next)) : arrives(next, seen)) continue;
+                if (marked ? leaves(from, waitMs(taken)) : arrives(taken, seen)) continue;
                 drawing = from;
             }
             strayed.add(next);
             if (strayed.size() > MOST_REPLANS) {
-                return new Result(Outcome.STUCK, trail.at, walked, graph.shown(next.to()) + " did not show after "
+                return new Result(Outcome.STUCK, trail.at, walked, graph.shown(taken.to()) + " did not show after "
                         + next.label() + " on " + graph.shown(from) + "; " + strayed.size() + " steps landed elsewhere.");
             }
         }
@@ -695,6 +763,7 @@ public final class ScreenWalk {
      * comes to: a plan's idle looking at the game. Nothing without {@link #doing} records. True when any was done.
      */
     public boolean doOnSight(String at) {
+        stay(at);
         return onSight(at);
     }
 
@@ -704,12 +773,14 @@ public final class ScreenWalk {
      * with the page unanswered, 2026-12-16).
      */
     public boolean doOnSightSettled(String at) {
+        stay(at);
         Wait.settled(reach, null, 0, reach.nowMs() + Wait.SETTLE_MS);
         return onSight(at);
     }
 
     /**
-     * Does what {@code at} does on sight and is ready, in the order declared, each on a fresh look with popups closed:
+     * Does what {@code at} does on sight and is ready, in the order declared, each on a fresh look with other
+     * overlays closed:
      * only what shows now is pressed, its strip not scrolled and nothing waited for, and once one has left the screen
      * the rest are not looked for. An input another screen holds, or one only a body can type in, is not done. True
      * when any was done, so the walk looks again.
@@ -732,9 +803,9 @@ public final class ScreenWalk {
             String key = DoneRecords.key(at, field.getKey());
             if (!Readiness.ready(action, input, records.last(key), records.clock())) continue;
             if (Thread.currentThread().isInterrupted()) break;
-            Optional<BufferedImage> frame = closePopups(reach.look());
+            Optional<BufferedImage> frame = closeOthers(reach.look());
             // A screen with no marker cannot be told again: what was done is taken to have left it there.
-            if (frame.isEmpty() || any && marked && whereOn(frame.get(), at).filter(at::equals).isEmpty()) break;
+            if (frame.isEmpty() || any && marked && placeOn(frame.get(), at).filter(at::equals).isEmpty()) break;
             Strip strip = screen.stripOf(input).orElse(null);
             if (Input.buttonOf(input) instanceof Button button
                     && reach.seen(button, strip, null, frame.get()).isEmpty()) continue;
@@ -757,7 +828,7 @@ public final class ScreenWalk {
                 // Its words answered, the input is pressed once more where it was, on a fresh look: only when the
                 // game shows this screen and the button still, since the answering bot used the game meanwhile.
                 ThenCall.Answering answering = ThenCall.Answering.of(reach::look, () -> reach.look()
-                        .filter(again -> !marked || whereOn(again, at).filter(at::equals).isPresent())
+                        .filter(again -> !marked || placeOn(again, at).filter(at::equals).isPresent())
                         .filter(again -> !(Input.buttonOf(input) instanceof Button button)
                                 || reach.seen(button, strip, null, again).isPresent())
                         .map(again -> reach.perform(input, strip, areaOf(screen, input), null, again))
@@ -798,8 +869,9 @@ public final class ScreenWalk {
     /**
      * Presses the field {@code field} of {@code constant}, the screen the game is on ({@code Navigate.press} walks
      * there first): a key pressed, a strip scrolled once, a button scrolled to along its strip and clicked on the copy
-     * {@code pick} names (null: the first), popups closed before each look. Then it waits for where the map says the
-     * input leads, its copy and its look matching (a lead that is a popup looked for before popups are closed); with
+     * {@code pick} names (null: the first), every overlay but {@code constant} closed before each look. Then it
+     * waits for where the map says the
+     * input leads, its copy and its look matching (an overlay it leads to stays open); with
      * nowhere to go, it waits for the game to settle ({@link Wait#settled}), and reads where the game is. A press that
      * leaves the game on its screen though the map says it leads away is pressed once more: a click lost to lag.
      *
@@ -850,7 +922,8 @@ public final class ScreenWalk {
         MapScreen screen = graph.screens().get(constant);
         String name = graph.shown(constant);
         if (screen == null) return new Press(Pressed.Result.ABSENT, constant, 0, name + " is not in the map.");
-        Optional<BufferedImage> frame = closePopups(reach.look());
+        stay(constant);
+        Optional<BufferedImage> frame = closeOthers(reach.look());
         if (frame.isEmpty()) return new Press(Pressed.Result.ABSENT, constant, 0, "The screen could not be captured.");
         Optional<Do.Way> way = rankedShown(screen, action, frame.get());
         if (way.isEmpty()) {
@@ -889,7 +962,8 @@ public final class ScreenWalk {
             return new Press(Pressed.Result.NOT_NOW, constant, 0, named + " is no repeated button off a strip: its rows"
                     + " cannot be read.");
         }
-        Optional<BufferedImage> frame = closePopups(reach.look());
+        stay(constant);
+        Optional<BufferedImage> frame = closeOthers(reach.look());
         if (frame.isEmpty()) return new Press(Pressed.Result.ABSENT, constant, 0, "The screen could not be captured.");
         List<String> words;
         try {
@@ -1017,7 +1091,8 @@ public final class ScreenWalk {
             for (int i = 0; i < most && !Thread.currentThread().isInterrupted() && (i == 0 || reach.nowMs() < deadline);
                  i++) {
                 another = false;
-                Optional<BufferedImage> frame = closePopups(reach.look());
+                stay(constant);
+                Optional<BufferedImage> frame = closeOthers(reach.look());
                 if (times == 0 && Input.buttonOf(input) instanceof Button button && strip == null) {
                     // A node out of view is walked to: what is waited for is a tree that has drawn a node.
                     frame = tree == null ? awaited(f -> copyOn(p, rows, f)
@@ -1116,8 +1191,10 @@ public final class ScreenWalk {
                 times++;
                 another = true;
                 List<String> leads = leads(constant, field, input, p, look);
-                Optional<String> landed = landing(constant, leads, frame.get());
-                // A popup the press brings up is closed by the next look: each Claim's rewards (Firestone's Map,
+                stay(Stream.concat(Stream.of(constant), leads.stream()).toArray(String[]::new));
+                boolean closes = opened(constant) && graph.isBack(constant, field);
+                Optional<String> landed = landing(constant, leads, closes, frame.get());
+                // An overlay the press brings up is closed by the next look: each Claim's rewards (Firestone's Map,
                 // 2026-10-17).
                 if (most > 1 && landed.flatMap(graph::screen).filter(MapScreen::isOverlay).isPresent()) continue;
                 if (landed.isEmpty() || !landed.get().equals(constant)) {
@@ -1234,7 +1311,8 @@ public final class ScreenWalk {
     }
 
     /**
-     * {@code frame}, or a later look once it {@code shows} what is pressed, popups closed, within a step's time: a
+     * {@code frame}, or a later look once it {@code shows} what is pressed, other overlays closed, within a step's
+     * time: a
      * button the last press brings up late is waited for, Play's cards (Firestone's Tavern, 2026-10-17). A member of a
      * strip is not: the press scrolls to it instead.
      */
@@ -1245,7 +1323,7 @@ public final class ScreenWalk {
         AtomicReference<Optional<BufferedImage>> last = new AtomicReference<>(frame);
         // A look that could not be taken ends the wait, as one that shows it does: the caller says no frame.
         return Wait.until(reach, until, () -> {
-            Optional<BufferedImage> now = closePopups(reach.look());
+            Optional<BufferedImage> now = closeOthers(reach.look());
             last.set(now);
             return now.isEmpty() || shows.test(now.get()) ? Optional.of(now) : Optional.empty();
         }).orElseGet(last::get);
@@ -1294,33 +1372,52 @@ public final class ScreenWalk {
     /**
      * Where the game is once a press made on {@code before} settled: the first of {@code leads} whose markers show
      * within a step into the slowest of them (one with no markers is taken as reached once the game holds still),
-     * else the screen the game shows once it settled ({@link Wait#settled}), popups closed; empty when it shows none.
+     * else the place the game shows once it settled ({@link Wait#settled}), other overlays closed; empty when it shows
+     * none. A press that {@code closes} {@code from}, an overlay, lands on whatever shows once it is gone: the page
+     * under
+     * it shows all along, and need not be one the map says it opens from.
      */
-    private Optional<String> landing(String from, List<String> leads, BufferedImage before) {
+    private Optional<String> landing(String from, List<String> leads, boolean closes, BufferedImage before) {
         Optional<String> unmarked = leads.stream().filter(to -> !graph.markers(to).any()).findFirst();
         if (unmarked.isPresent()) {
             // Nothing tells it: the game is taken to be there once the press's answer holds still.
             Wait.settled(reach, before, Reach.CLICK_SETTLE_MS, within(Wait.SETTLE_MS));
             return unmarked;
         }
+        Markers left = graph.markers(from);
+        if (closes && left.any()) {
+            Optional<String> uncovered = Wait.until(reach, within(stepMs), () -> closeOthers(reach.look())
+                    .filter(frame -> !left.on(reach, frame)).flatMap(frame -> placeOn(frame, from)));
+            return uncovered.isPresent() ? uncovered
+                    : closeOthers(reach.look()).flatMap(frame -> placeOn(frame, from));
+        }
         if (leads.isEmpty()) {
             Optional<BufferedImage> settled = Wait.settled(reach, before, Reach.CLICK_SETTLE_MS,
                     within(Wait.SETTLE_MS));
-            return closePopups(settled.isPresent() ? settled : reach.look()).flatMap(frame -> whereOn(frame, from));
+            return closeOthers(settled.isPresent() ? settled : reach.look()).flatMap(frame -> placeOn(frame, from));
         }
         long until = within(leads.stream().mapToLong(this::stepInto).max().orElse(stepMs));
         Optional<String> shown = Wait.until(reach, until, () -> {
-            // Looked for before popups are closed, since a lead may be one (a confirm), then once they are.
+            // Looked for before overlays are closed, since a lead may open by itself too (a confirm), then once they
+            // are.
             Optional<BufferedImage> raw = reach.look();
-            return raw.flatMap(frame -> shownLead(leads, frame))
-                    .or(() -> closePopups(raw).flatMap(frame -> shownLead(leads, frame)));
+            return raw.flatMap(frame -> shownLead(from, leads, frame))
+                    .or(() -> closeOthers(raw).flatMap(frame -> shownLead(from, leads, frame)));
         });
-        return shown.isPresent() ? shown : closePopups(reach.look()).flatMap(frame -> whereOn(frame, from));
+        return shown.isPresent() ? shown : closeOthers(reach.look()).flatMap(frame -> placeOn(frame, from));
     }
 
-    /** The first of {@code leads} whose markers {@code frame} shows. */
-    private Optional<String> shownLead(List<String> leads, BufferedImage frame) {
-        return leads.stream().filter(to -> graph.markers(to).on(reach, frame)).findFirst();
+    /** The first of {@code leads} whose markers {@code frame} shows, and that is not only under {@code from}. */
+    private Optional<String> shownLead(String from, List<String> leads, BufferedImage frame) {
+        return leads.stream().filter(to -> graph.markers(to).on(reach, frame) && !stillUnder(from, to, frame))
+                .findFirst();
+    }
+
+    /** Whether {@code from} is an overlay {@code frame} still shows, so a page {@code to} shows only under it. */
+    private boolean stillUnder(String from, String to, BufferedImage frame) {
+        if (!opened(from) || graph.screen(to).filter(MapScreen::isOverlay).isPresent()) return false;
+        Markers over = graph.markers(from);
+        return over.any() && over.on(reach, frame);
     }
 
     /**
@@ -1366,11 +1463,14 @@ public final class ScreenWalk {
 
     /**
      * Whether {@code edge} is taken without a key: no key way, and a way back with no input only by the close
-     * button, or by Android's Back while a popup or a dialog has the focus.
+     * button, or by Android's Back while a popup or a dialog has the focus. An overlay whose way back is a key closes
+     * by those first too ({@link #leave}).
      */
     private boolean keyless(ScreenGraph.Edge edge) {
         if (edge.onItsOwn()) return true;
-        return edge.via() == null ? close != null || reach.backClosesWindow() : !(edge.via() instanceof Hotkey);
+        boolean key = edge.via() instanceof Hotkey;
+        return edge.via() == null || key && edge.back() && opened(edge.from())
+                ? close != null || reach.backClosesWindow() : !key;
     }
 
     /**
@@ -1444,31 +1544,32 @@ public final class ScreenWalk {
     }
 
     /** Why no way is open from {@code at} to {@code target}: what the ways there would take. */
-    private Result blocked(String at, String target, Set<ScreenGraph.Edge> missed, Set<ScreenGraph.Edge> strayed,
+    private Result blocked(String at, String target, String below, Set<ScreenGraph.Edge> missed,
+                           Set<ScreenGraph.Edge> strayed,
                            Set<ScreenGraph.Edge> spent, List<String> walked) {
         Predicate<ScreenGraph.Edge> tried = edge -> !missed.contains(edge) && !strayed.contains(edge)
                 && !spent.contains(edge) && allowed.test(edge);
         Predicate<ScreenGraph.Edge> known = tried.and(this::pressable);
         String to = graph.shown(target);
-        if (graph.pathTo(at, target, known).isEmpty() && graph.pathTo(at, target, tried).isPresent()) {
+        if (graph.pathTo(at, target, below, known).isEmpty() && graph.pathTo(at, target, below, tried).isPresent()) {
             return new Result(Outcome.MISSING, at, walked, "The way to " + to + " takes a way back with no button, "
                     + "and the game has no Back key: map the button that does it, or use_as_back a key.");
         }
         Predicate<ScreenGraph.Edge> unlocked = edge -> edge.via() == null || edge.via().locked() == null;
-        Optional<List<ScreenGraph.Edge>> typing = graph.pathTo(at, target, known.and(unlocked))
+        Optional<List<ScreenGraph.Edge>> typing = graph.pathTo(at, target, below, known.and(unlocked))
                 .filter(path -> path.stream().anyMatch(ScreenWalk::typedByBody))
-                .filter(path -> graph.pathTo(at, target, known.and(unlocked)
+                .filter(path -> graph.pathTo(at, target, below, known.and(unlocked)
                         .and(edge -> !typedByBody(edge))).isEmpty());
         if (typing.isPresent()) {
             ScreenGraph.Edge field = typing.get().stream().filter(ScreenWalk::typedByBody).findFirst().orElseThrow();
             return new Result(Outcome.NOT_NOW, at, walked, to + " opens only by typing in " + graph.shown(field.from())
                     + "'s " + field.input() + ", whose text the body gives: Navigate.type it first.");
         }
-        if (graph.pathTo(at, target, known.and(unlocked)).isPresent()) {
+        if (graph.pathTo(at, target, below, known.and(unlocked)).isPresent()) {
             return new Result(Outcome.NOT_NOW, at, walked, "The way to " + to + " is not on the screen now: it comes "
                     + "and goes.");
         }
-        if (graph.pathTo(at, target, known).isPresent()) {
+        if (graph.pathTo(at, target, below, known).isPresent()) {
             return new Result(Outcome.LOCKED, at, walked, "The way to " + to + " is locked.");
         }
         if (!strayed.isEmpty()) {
@@ -1477,6 +1578,26 @@ public final class ScreenWalk {
         }
         return new Result(Outcome.MISSING, at, walked, "No way from " + graph.shown(at) + " to " + to + " is on the "
                 + "game as the map has it" + (missed.isEmpty() ? "." : ": " + labels(missed) + " not found."));
+    }
+
+    /** What {@code overlay} is left to: what {@code frame} shows under it, else {@code page}, the last seen, or null. */
+    private String below(String overlay, BufferedImage frame, String page) {
+        return new Shown(null, over(frame)).below(overlay).or(() -> whereOn(frame, page)).orElse(page);
+    }
+
+    /**
+     * Leaves the overlay {@code edge} is the way back of: by its own input, else as any overlay is
+     * {@link #close closed},
+     * where a key comes last. False when nothing of it is on {@code frame}, or it stayed: the walk plans round it.
+     */
+    private boolean leave(ScreenGraph.Edge edge, BufferedImage frame) {
+        if (!(edge.via() instanceof Hotkey) && perform(edge, frame)) return true;
+        try {
+            return close(edge.from(), frame).isPresent();
+        } catch (Stayed stayed) {
+            if (stayed.left()) throw stayed;
+            return false;
+        }
     }
 
     /**
@@ -1589,9 +1710,11 @@ public final class ScreenWalk {
     }
 
     /**
-     * Whether {@code edge} got somewhere within a step's time, a popup that shows meanwhile closed. A way in arrives
-     * once its screen's markers show. A way back arrives once the screen left is gone and another of the map shows:
-     * a panel's parent stays in view under it, and a screen opened from another than its parent in the tree (an
+     * Whether {@code edge} got somewhere within a step's time, an overlay it does not lead to closed meanwhile. A
+     * way in
+     * arrives once its screen's markers show, and an overlay left for a page is gone: the page may show under it
+     * all along. A way back arrives once the screen left is gone and another of the map shows: a screen opened from
+     * another than its parent in the tree (an
      * {@code alsoFrom}) closes back to that one, which the walk reads from the next look (2026-10-15). A way on its
      * own is given the time the screen it leaves {@link ScreenGraph#loadMs loads in}, any other {@link #waitMs}. A way into a
      * transition arrives too once a screen after it shows: the game may have shown the transition too briefly to see.
@@ -1608,15 +1731,16 @@ public final class ScreenWalk {
         List<Markers> after = edge.back() ? List.of() : graph.followers(edge.to()).stream()
                 .map(graph::markers).filter(Markers::any).toList();
         Predicate<BufferedImage> arrived = frame -> edge.back() ? !left.on(reach, frame) && (!screen.hasMarker()
-                || whereOn(frame, edge.to()).filter(c -> !c.equals(edge.from())).isPresent())
-                : shows.on(reach, frame) || after.stream().anyMatch(m -> m.on(reach, frame));
+                || placeOn(frame, edge.to()).filter(c -> !c.equals(edge.from())).isPresent())
+                : !stillUnder(edge.from(), edge.to(), frame) && (shows.on(reach, frame)
+                        || after.stream().anyMatch(m -> m.on(reach, frame)));
         // A way on its own is waited for long (a download): another screen of the map showing meanwhile ends the
         // wait, the game moved on elsewhere (Sword x Staff's restart onto Consent, 2026-12-07), and the walk plans
         // from there. Only a screen with a marker can be seen gone: one without may show over the screen before it.
         Predicate<BufferedImage> elsewhere = frame -> edge.onItsOwn() && left.any() && !left.on(reach, frame)
-                && whereOn(frame, edge.from()).filter(c -> !c.equals(edge.from()) && !c.equals(edge.to()))
+                && placeOn(frame, edge.from()).filter(c -> !c.equals(edge.from()) && !c.equals(edge.to()))
                 .isPresent();
-        return Wait.until(reach, within(waitMs(edge)), () -> closePopups(reach.look())
+        return Wait.until(reach, within(waitMs(edge)), () -> closeOthers(reach.look())
                 .filter(frame -> arrived.test(frame) || elsewhere.test(frame))).filter(arrived).isPresent();
     }
 
@@ -1647,22 +1771,23 @@ public final class ScreenWalk {
         return !button.isDrag() && !button.isSecret() && (!types || button.isClearing());
     }
 
-    /** Whether the game shows another screen of the map than {@code from} within {@code ms}, popups closed. */
+    /** Whether the game shows another screen of the map than {@code from} within {@code ms}, other overlays closed. */
     private boolean leaves(String from, long ms) {
-        return Wait.until(reach, within(ms), () -> closePopups(reach.look())
-                .filter(frame -> whereOn(frame, from).filter(on -> !on.equals(from)).isPresent())).isPresent();
+        return Wait.until(reach, within(ms), () -> closeOthers(reach.look())
+                .filter(frame -> placeOn(frame, from).filter(on -> !on.equals(from)).isPresent())).isPresent();
     }
 
-    /** The first look within {@code ms} that shows a screen of the map, popups closed; empty when none did. */
+    /** The first look within {@code ms} that shows a place of the map, other overlays closed; empty when none did. */
     private Optional<BufferedImage> shows(long ms) {
         return Wait.until(reach, within(ms),
-                () -> closePopups(reach.look()).filter(frame -> whereOn(frame, null).isPresent()));
+                () -> closeOthers(reach.look()).filter(frame -> placeOn(frame, null).isPresent()));
     }
 
     /**
      * What {@code constant}'s readouts {@code fields} show, all read off one look, by field: a readout's one reading,
-     * or one per copy of its row ({@link #reads}); a field read as nothing is left out. Empty when that look does not show the screen, a screen with no marker included, or shows a panel of it
-     * over it ({@link #panelOver}): what the panel covers is read once it is gone. Nothing is walked to.
+     * or one per copy of its row ({@link #reads}); a field read as nothing is left out. Empty when that look does
+     * not show the screen, a screen with no marker included, or shows an overlay
+     * an input opens over it ({@link #overlayOver}): what it covers is read once it is gone. Nothing is walked to.
      *
      * @throws Reach.TextUnread when a readout's words could not be read: what the look shows is not known, so none of
      *                          it is kept, never a flag read as "not shown"
@@ -1671,7 +1796,7 @@ public final class ScreenWalk {
         Markers markers = graph.markers(constant);
         if (!markers.any()) return Optional.empty();
         Optional<BufferedImage> frame = reach.look()
-                .filter(f -> markers.on(reach, f) && panelOver(constant, f).isEmpty());
+                .filter(f -> markers.on(reach, f) && overlayOver(constant, f).isEmpty());
         if (frame.isEmpty()) return Optional.empty();
         Map<String, List<Object>> read = new LinkedHashMap<>();
         for (String field : fields) {
@@ -1701,7 +1826,7 @@ public final class ScreenWalk {
         Markers markers = graph.markers(constant);
         if (readout.isEmpty() || !markers.any()) return List.of();
         try {
-            return reach.look().filter(frame -> markers.on(reach, frame) && panelOver(constant, frame).isEmpty())
+            return reach.look().filter(frame -> markers.on(reach, frame) && overlayOver(constant, frame).isEmpty())
                     .map(frame -> reach.readings(readout.get(), frame)).orElse(List.of());
         } catch (Reach.TextUnread unread) {
             return List.of();
@@ -1710,7 +1835,8 @@ public final class ScreenWalk {
 
     /**
      * What {@code constant}'s readout {@code field} shows, read off one look; empty when that look does not show the
-     * screen, a screen with no marker included, the look shows a panel over it, nothing is read there, or its words
+     * screen, a screen with no marker included, the look shows an overlay an input opens over it, nothing is read
+     * there, or its words
      * could not be read. Nothing is walked to or closed.
      */
     public Optional<String> read(String constant, String field) {
@@ -1718,39 +1844,27 @@ public final class ScreenWalk {
         if (readout.isEmpty()) return Optional.empty();
         Markers markers = graph.markers(constant);
         if (!markers.any()) return Optional.empty();
-        return reach.look().filter(frame -> markers.on(reach, frame) && panelOver(constant, frame).isEmpty())
+        return reach.look().filter(frame -> markers.on(reach, frame) && overlayOver(constant, frame).isEmpty())
                 .flatMap(frame -> reach.readoutOrNone(readout.get(), frame));
     }
 
     /**
-     * The panel {@code frame} shows over {@code constant} ({@code Setup.panelOf}, or a panel of one of its panels): its
-     * markers in view, and {@code constant}'s with them, though the game is on the panel; of several shown, the one
-     * nothing else shown hides. Empty when none shows, or none of its panels has a marker.
+     * The top overlay an input opens that {@code frame} shows over {@code constant}: {@code constant}'s markers may
+     * be in
+     * view, though the game is on that overlay. Empty when none shows, or only ones that open
+     * {@link ScreenGraph#onlyByItself by themselves}.
      */
-    public Optional<String> panelOver(String constant, BufferedImage frame) {
-        List<String> panels = new ArrayList<>();
-        for (String c : graph.screens().keySet()) {
-            Set<String> seen = new HashSet<>();
-            for (Optional<String> up = graph.panelOf(c); up.isPresent() && seen.add(up.get());
-                 up = graph.panelOf(up.get())) {
-                if (!up.get().equals(constant)) continue;
-                if (graph.markers(c).any()) panels.add(c);
-                break;
-            }
-        }
-        if (panels.isEmpty()) return Optional.empty();
-        List<Boolean> on = Markers.onEach(reach, panels.stream().map(graph::markers).toList(), frame);
-        List<String> shown = new ArrayList<>();
-        for (int i = 0; i < panels.size(); i++) {
-            if (Boolean.TRUE.equals(on.get(i))) shown.add(panels.get(i));
-        }
-        return shown.isEmpty() ? Optional.empty() : shownTop(shown);
+    public Optional<String> overlayOver(String constant, BufferedImage frame) {
+        List<String> over = over(frame);
+        return over.subList(over.indexOf(constant) + 1, over.size()).reversed().stream().filter(this::opened)
+                .findFirst();
     }
 
     /**
-     * The screen that follows {@code from} on its own ({@link ScreenGraph#results}) once one shows, popups closed on
+     * The screen that follows {@code from} on its own ({@link ScreenGraph#results}) once one shows, other overlays
+     * closed on
      * the way: Victory or Defeat once a fight is done. Looked for up to {@code from}'s {@link ScreenGraph#loadMs};
-     * empty when none showed by then, a popup stayed, or {@code from} has no result with a marker.
+     * empty when none showed by then, an overlay stayed, or {@code from} has no result with a marker.
      */
     public Optional<String> next(String from) {
         Map<String, Markers> results = new LinkedHashMap<>();
@@ -1759,8 +1873,9 @@ public final class ScreenWalk {
             if (markers.any()) results.put(result, markers);
         }
         if (results.isEmpty()) return Optional.empty();
+        stay(from);
         try {
-            return Wait.until(reach, within(graph.loadMs(from)), () -> closePopups(reach.look())
+            return Wait.until(reach, within(graph.loadMs(from)), () -> closeOthers(reach.look())
                     .flatMap(frame -> results.entrySet().stream().filter(result -> result.getValue().on(reach, frame))
                             .map(Map.Entry::getKey).findFirst()));
         } catch (Stayed stayed) {
@@ -1768,7 +1883,7 @@ public final class ScreenWalk {
         }
     }
 
-    /** The popup whose marker {@code frame} shows, if any: what {@link #whereOn} leaves out. */
+    /** The top overlay {@code frame} shows, if any: what {@link #whereOn} leaves out. */
     public Optional<String> popupOn(BufferedImage frame) {
         List<String> over = over(frame);
         return over.isEmpty() ? Optional.empty() : Optional.of(over.getLast());
@@ -1776,7 +1891,8 @@ public final class ScreenWalk {
 
     /**
      * The overlays {@code frame} shows, the lowest first. One opened from another that shows too lies over it: a reply
-     * bar over the dialogue it answers (2026-12-07). Where nothing orders two, the map's first is the upper one.
+     * bar over the dialogue it answers (2026-12-07). Where nothing orders two, one that opens
+     * {@link ScreenGraph#onlyByItself by itself} is the upper one, then the map's first.
      */
     private List<String> over(BufferedImage frame) {
         List<String> popups = popups();
@@ -1788,19 +1904,20 @@ public final class ScreenWalk {
         List<String> over = new ArrayList<>();
         while (!left.isEmpty()) {
             String top = left.stream().filter(under -> left.stream().noneMatch(upper -> !upper.equals(under)
-                    && ways.contains(List.of(under, upper)))).findFirst().orElse(left.getFirst());
+                    && ways.contains(List.of(under, upper))))
+                    .min(Comparator.comparing(this::opened)).orElse(left.getFirst());
             left.remove(top);
             over.addFirst(top);
         }
         return over;
     }
 
-    /** Whether the map has a popup it can tell: one with markers. Without one, closing popups looks at nothing. */
+    /** Whether the map has an overlay it can tell: one with markers. Without one, closing overlays looks at nothing. */
     public boolean hasPopups() {
         return !popups().isEmpty();
     }
 
-    /** A popup of the map that its way out left on the screen, or that shows no way out. */
+    /** An overlay of the map that its way out left on the screen, or that shows no way out. */
     public static final class Stayed extends RuntimeException {
         private final boolean left;
 
@@ -1820,20 +1937,26 @@ public final class ScreenWalk {
     }
 
     /**
-     * {@code frame}, or the look after closing each popup of the map it shows, up to {@link #MOST_POPUPS}. A popup
-     * closes by its {@code back} (Offline progress: its Claim, the choice that closes it), else the game's usual close
-     * button; with no such button in the map, or one refused, Android's Back while the popup has the focus; last, the
+     * {@code frame}, or the look after closing each overlay of the map it shows from the top, up to
+     * {@link #MOST_POPUPS}, down to the first of {@code keep}, where whoever looks is or is going. An overlay closes
+     * by its {@code back} (Offline progress: its Claim, the choice that closes it), else the game's usual close
+     * button; with no such button in the map, or one refused, Android's Back while the overlay has the focus; last, the
      * key its {@code back} is (2026-11-28). It is closed once its markers are gone.
      *
-     * @throws Stayed when a popup has no way out on the screen, or is still shown a step after it
+     * @throws Stayed when an overlay has no way out on the screen, or is still shown a step after it
      */
-    public Optional<BufferedImage> closePopups(Optional<BufferedImage> frame) {
+    public Optional<BufferedImage> closeOverlays(Optional<BufferedImage> frame, Set<String> keep) {
         for (int i = 0; i < MOST_POPUPS && frame.isPresent(); i++) {
             Optional<String> popup = popupOn(frame.get());
-            if (popup.isEmpty()) return frame;
+            if (popup.isEmpty() || keep.contains(popup.get())) return frame;
             frame = close(popup.get(), frame.get());
         }
         return frame;
+    }
+
+    /** {@link #closeOverlays}, those the walk is on or going to left open ({@link #stay}). */
+    private Optional<BufferedImage> closeOthers(Optional<BufferedImage> frame) {
+        return closeOverlays(frame, keep);
     }
 
     /**
@@ -1991,10 +2114,10 @@ public final class ScreenWalk {
         return closes;
     }
 
-    /** The screen of the map the game shows within {@link #UNCOVER_MS}, its popups closed; empty when none shows. */
+    /** The screen of the map the game shows within {@link #UNCOVER_MS}, other overlays closed; empty when none shows. */
     private Optional<String> screenWithin(String near) {
         return Wait.until(reach, within(Math.min(stepMs, UNCOVER_MS)),
-                () -> closePopups(reach.look()).flatMap(f -> whereOn(f, near)));
+                () -> closeOthers(reach.look()).flatMap(f -> placeOn(f, near)));
     }
 
     /** Which look of {@code constant} {@code frame} shows: the first whose markers show; empty for none. */

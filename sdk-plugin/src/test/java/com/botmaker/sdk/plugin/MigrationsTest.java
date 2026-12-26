@@ -8,8 +8,10 @@ import com.botmaker.plugin.api.value.PluginType;
 import com.botmaker.sdk.api.capture.Place;
 import com.botmaker.sdk.api.screens.Area;
 import com.botmaker.sdk.api.screens.Axes;
+import com.botmaker.sdk.api.screens.Screen;
 import com.botmaker.sdk.api.screens.Scroll;
 import com.botmaker.sdk.api.screens.Scrolling;
+import com.botmaker.sdk.api.screens.Setup;
 import com.botmaker.sdk.api.vision.ImageTemplate;
 import com.botmaker.sdk.plugin.types.SdkTypes;
 import org.junit.jupiter.api.Test;
@@ -21,6 +23,7 @@ import java.lang.reflect.Constructor;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.stream.Collectors;
 
@@ -54,9 +57,27 @@ class MigrationsTest {
                 Map.of("com/botmaker/sdk/api/screens/Setup.java", Files.readString(setup)),
                 List.of(System.getProperty("java.class.path").split(File.pathSeparator)),
                 (jar, named) -> !named.contains(".internal.")).stream()
+                // panelOf's rule is written, below.
+                .filter(body -> !body.name().toLowerCase(Locale.ROOT).contains("panel"))
                 .collect(Collectors.toMap(OwnBody::name, body -> body.problem() == null ? body.body() : body.problem()));
         assertEquals(Map.of("popup", "self.overlay()", "notPopup", "self.notOverlay()", "isPopup",
                 "self.isOverlay()"), bodies);
+    }
+
+    /** A panel of a screen, or of none, is an overlay: the rule names no screen, its way in says where it opens from. */
+    @SuppressWarnings("removal")
+    @Test
+    void aPanelBecomesAnOverlay() throws IOException {
+        Setup panel = Setup.named("Upgrade");
+        assertEquals(panel.overlay(), Migrations.panelOf(panel, null));
+        assertEquals(panel.overlay(), panel.panelOf(new Screen() {
+            @Override
+            public Setup setup() {
+                return Setup.named("Home");
+            }
+        }), "the element's own body until then");
+        String source = Files.readString(Path.of("src/main/java/com/botmaker/sdk/plugin/Migrations.java"));
+        assertTrue(source.contains("static Setup panelOf(@Migrate.Self Setup self, Screen screen)"), source);
     }
 
     @Test

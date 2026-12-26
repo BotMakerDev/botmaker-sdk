@@ -288,10 +288,6 @@ public record MapScreen(Setup setup, Map<String, Input> inputs, Map<String, Read
         return setup.isStart();
     }
 
-    public boolean isPanel() {
-        return setup.isPanel();
-    }
-
     /** Whether it is a tab of the screen its way in is on ({@link Setup#tab}). */
     public boolean isTab() {
         return setup.isTab();

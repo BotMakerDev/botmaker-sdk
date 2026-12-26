@@ -148,7 +148,8 @@ public final class MapRules {
         Duration loads = s.setup().flatMap(setup -> setup.arg(SetupExprs.LOADS)).flatMap(SdkExprs::value).orElse(null);
         Optional<Duration> takes = s.setup().flatMap(setup -> setup.arg(SetupExprs.TAKES)).flatMap(SdkExprs::value);
         return new ScreenForm<>(s.constant(), s.overlay(), s.start(), s.tab(), s.allCut(), parts, s.groups(), ways,
-                s.from().isPresent() || rooted && !s.ways().isEmpty(), s.back(), inPlace, s.backTo(), s.panelOf(), s.selected(), loads, takes);
+                s.from().isPresent() || rooted && !s.ways().isEmpty(), s.back(), inPlace, s.backTo(), s.selected(),
+                loads, takes);
     }
 
     private static GroupForm<Expr<?>> group(GroupShape g) {
@@ -245,11 +246,6 @@ public final class MapRules {
     /** The screens above {@code constant} in the tree ({@link MapLaws#above}). */
     public Set<String> above(String constant) {
         return laws.above(constant);
-    }
-
-    /** The screen {@code constant} is a panel of; empty for a screen of its own. */
-    public Optional<String> panelOf(String constant) {
-        return laws.panelOf(constant);
     }
 
     /** The screen {@code constant} is a tab of: the one its way in is on; empty for none. */

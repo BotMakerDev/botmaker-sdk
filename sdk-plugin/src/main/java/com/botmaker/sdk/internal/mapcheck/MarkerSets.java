@@ -67,7 +67,7 @@ public final class MarkerSets {
 
         /**
          * Why {@code a} is not told apart from {@code b}: the same set (said once, for {@code first}), or {@code a}'s
-         * set inside {@code b}'s with nothing between them. A panel or tab of {@code a} shows over it by design and is
+         * set inside {@code b}'s with nothing between them. A tab of {@code a} shows over it by design and is
          * skipped. Two equal sets one of whose absent parts tells them apart are left to it.
          */
         Optional<String> problem(String a, Markers setA, String b, Markers setB, boolean first) {
@@ -96,10 +96,9 @@ public final class MarkerSets {
             return Optional.empty();
         }
 
-        /** Whether {@code over} is a panel or a tab of {@code under}, shown over it. */
+        /** Whether {@code over} is a tab of {@code under}, shown over it. */
         private boolean shownOver(String over, String under) {
-            return laws.panelOf(over).filter(under::equals).isPresent()
-                    || laws.tabParent(over).filter(under::equals).isPresent();
+            return laws.tabParent(over).filter(under::equals).isPresent();
         }
 
         /** A picture {@code a} names that {@code b} does not: one of its own a part could mark it by. */
