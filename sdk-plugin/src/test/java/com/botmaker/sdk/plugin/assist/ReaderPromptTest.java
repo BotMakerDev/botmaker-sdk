@@ -5,6 +5,7 @@ package com.botmaker.sdk.plugin.assist;
 
 import com.botmaker.sdk.internal.explore.Stop;
 import com.botmaker.sdk.internal.explore.StopKind;
+import com.botmaker.sdk.internal.screens.ScreenGraph;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
@@ -132,8 +133,10 @@ class ReaderPromptTest {
         assertFalse(own.contains("test account"), own);
         assertFalse(own.contains("{items}") || test.contains("{items}"), test);
         assertTrue(test.contains("The account in play is a test account"), test);
-        assertTrue(test.contains("shows an item and no price is `free`, ranked `safe`"), test);
-        assertTrue(test.contains("shows a price, or whose words say it buys, spends or pays, is still `never`"), test);
+        assertTrue(test.contains("shows an item and no price is `never:" + ScreenGraph.TEST_ACCOUNT_ONLY
+                + "`, word for word, ranked `safe`"), test);
+        assertTrue(test.contains("shows a price, or whose words say it buys, spends or pays, is `never` with its own"),
+                test);
     }
 
     /** A whole map's text was cut to a preview the Reader could not read on from (2026-11-25): it reads one screen. */

@@ -8,6 +8,7 @@ import com.botmaker.sdk.api.screens.Button;
 import com.botmaker.sdk.api.screens.Input;
 import com.botmaker.sdk.api.screens.Verdict;
 import com.botmaker.sdk.api.text.TextResult;
+import com.botmaker.sdk.internal.screens.ScreenGraph;
 import com.botmaker.shared.emulator.tree.Trait;
 import com.botmaker.shared.emulator.tree.UiNode;
 
@@ -128,13 +129,20 @@ public final class Guards {
         return PRESS;
     }
 
-    /** Whether {@code input} may be pressed with {@code around} as it is, else the first guard in the way. */
+    /** As {@link #check(Input, Verdict, Around)}, by {@code input}'s own verdict. */
     public Refusal check(Input input, Around around) {
+        return check(input, input.verdict(), around);
+    }
+
+    /**
+     * Whether {@code input}, of {@code verdict} on the map the run walks ({@link ScreenGraph#verdict}), may be pressed
+     * with {@code around} as it is, else the first guard in the way.
+     */
+    public Refusal check(Input input, Verdict verdict, Around around) {
         Refusal front = front(around);
         if (front.refused()) return front;
         Refusal field = field(input, around);
         if (field.refused()) return field;
-        Verdict verdict = input.verdict();
         switch (verdict) {
             case Verdict.None ignored -> {
                 return new Refusal(Kind.NO_VERDICT, "It has no verdict: say free, spends or never.");
