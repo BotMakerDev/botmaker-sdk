@@ -6,6 +6,7 @@ package com.botmaker.sdk.plugin.assist;
 import com.botmaker.plugin.api.assist.AgentReply;
 import com.botmaker.sdk.api.screens.Setup;
 import com.botmaker.sdk.internal.explore.ExploreEvent;
+import com.botmaker.sdk.internal.explore.ExploreLoop;
 import com.botmaker.sdk.internal.explore.Journal;
 import com.botmaker.sdk.internal.explore.JournalView;
 import com.botmaker.sdk.internal.explore.PressTag;
@@ -246,5 +247,45 @@ class ReaderToolsTest {
                 List.of(new ExploreTools.Rank("aboutRow", 9, "safe")), map).isRefused(), "spelling set aside");
         assertEquals("SETTINGS", journal.events().stream().filter(ExploreEvent.Ranked.class::isInstance)
                 .map(e -> ((ExploreEvent.Ranked) e).screen()).findFirst().orElseThrow());
+    }
+
+    /** Benchmark last-3-lookalikes-4: ranked by its picture's name, pressed by its field, about_me stayed listed. */
+    @Test
+    void aPressRankedByAnotherSpellingLeavesTheListOnceMade() {
+        Journal journal = journal("map every screen");
+        journal.append(new ExploreEvent.Stopped(stop("unknown_screen-1", null, ""), false, 2));
+        ScreenGraph map = ScreenGraph.of(Map.of("TOWN", MapFixtures.screen(Setup.named("Town"),
+                MapFixtures.click("aboutMe").free(), MapFixtures.click("signOut").free())));
+
+        assertFalse(ExploreTools.rank(journal, "unknown_screen-1", "Town", List.of(
+                new ExploreTools.Rank("about_me", 7, "safe"), new ExploreTools.Rank("sign_out", 6, "safe")), map)
+                .isRefused());
+        assertEquals(List.of("aboutMe", "signOut"), ranks(journal).stream().map(ExploreEvent.Ranked::press).toList());
+        assertEquals(PressTag.DESTRUCTIVE, ranks(journal).getLast().tag(), "a denied label stays denied by its field");
+        journal.append(new ExploreEvent.Tried("TOWN", "aboutMe", ExploreLoop.Mode.BEST, null, 3));
+
+        assertEquals(List.of("signOut"), JournalView.of(journal).openRanks().stream()
+                .map(ExploreEvent.Ranked::press).toList());
+    }
+
+    /** As above: what the run leaves to the user was listed as its next presses, which read as a fault. */
+    @Test
+    void progressTellsWhatTheRunMayPressFromWhatWaitsOnTheUser() {
+        Journal journal = new Journal(folder.resolve("run"));
+        journal.append(new ExploreEvent.Began(false, "map every screen", true, 1));
+        journal.append(new ExploreEvent.Ranked("TOWN", "smith", 8, PressTag.SAFE, 2));
+        journal.append(new ExploreEvent.Ranked("TOWN", "tower", 2, PressTag.RISKY, 2));
+        journal.append(new ExploreEvent.Ranked("SHOP", "buyNow", 9, PressTag.SAFE, 2));
+
+        String said = text(ExploreTools.progress(journal));
+
+        String next = said.substring(said.indexOf("May press next"), said.indexOf("Left to the user"));
+        String left = said.substring(said.indexOf("Left to the user"), said.indexOf("Findings:"));
+        assertTrue(next.contains("TOWN › smith") && !next.contains("tower") && !next.contains("buyNow"), said);
+        assertTrue(left.contains("TOWN › tower") && left.contains("SHOP › buyNow"), said);
+        assertTrue(next.contains("never: " + ScreenGraph.TEST_ACCOUNT_ONLY), "why the map's never is pressed: " + said);
+        Journal own = new Journal(folder.resolve("own"));
+        own.append(new ExploreEvent.Began(false, "map every screen", 1));
+        assertFalse(text(ExploreTools.progress(own)).contains(ScreenGraph.TEST_ACCOUNT_ONLY));
     }
 }
