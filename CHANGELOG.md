@@ -34,6 +34,8 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
   given again, up to three tries, then left for you, and the run goes on. A Reader that cannot settle one says why.
 - **The crew goes on when you switch Claude accounts.** Stopped by a usage limit, it looks every 15 seconds at which
   account is active, and starts again at once under another, without waiting for the limit to end.
+- **A stuck run says what it waits on.** *Keep exploring* and *Discover* blamed "another window" for every run that
+  ended stuck, even when it waited on presses left to you; the last line of the log now names them.
 - **A map with no verdicts no longer holds a run at its start.** *Keep exploring* asks which buttons it may press one
   screen at a time, when it gets there, and starts moving after the first. The crew's workers read one screen of the map
   at a time too, from a list of its names, so nothing they read is cut short.
