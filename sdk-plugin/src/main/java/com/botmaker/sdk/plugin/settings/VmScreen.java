@@ -20,6 +20,7 @@ import com.botmaker.shared.vm.VmInventory;
 import com.botmaker.shared.vm.VmRecord;
 import com.botmaker.shared.vm.VmSetup;
 import com.botmaker.shared.input.Keysyms;
+import com.botmaker.shared.launch.RunState;
 import com.botmaker.shared.vnc.VncController;
 import javafx.animation.AnimationTimer;
 import javafx.application.Platform;
@@ -145,7 +146,7 @@ final class VmScreen {
                         String failure = s.failure();
                         VmRecord was = vm;
                         Async.load("vm-screen-why-" + was.name(), () -> VmInventory.running(was), running ->
-                                status.setText(running
+                                status.setText(running != RunState.STOPPED
                                         ? "The VM's screen closed" + (failure != null ? ": " + failure : ".")
                                         : "The VM " + was.name() + " stopped (shut down, or "
                                                 + was.guestOs().displayName() + " restarting). "

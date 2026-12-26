@@ -5,6 +5,7 @@ package com.botmaker.sdk.plugin.settings;
 
 import com.botmaker.plugin.api.StudioServices;
 import com.botmaker.shared.Diag;
+import com.botmaker.shared.launch.RunState;
 import com.botmaker.shared.vm.VmAutoStop;
 import com.botmaker.shared.vm.VmInventory;
 import com.botmaker.shared.vm.VmRecord;
@@ -13,6 +14,7 @@ import javafx.application.Platform;
 
 import java.io.IOException;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
@@ -21,7 +23,8 @@ import java.util.concurrent.TimeUnit;
 /**
  * Applies each game VM's {@link VmAutoStop} while Studio has a project open, on Windows: once a minute it makes
  * sure a VM that shuts down with Studio has its watcher, and shuts down a VM nothing has used for as long as its
- * settings allow. A VM set up but not running is left alone, and so is one still installing Windows.
+ * settings allow. A VM set up but not running is left alone, and so is one still installing Windows. When it can't be
+ * told whether a VM runs, its watcher stays as it is and its unused time starts over.
  *
  * <p>Bound to the open project ({@code SdkPlugin}'s {@code onProjectOpened}/{@code onProjectClosing} steps), as the plugin's classes
  * are: the watcher it starts is a process of its own, which outlives this class's loader and Studio.
@@ -34,6 +37,8 @@ public final class VmKeeper {
     private static volatile StudioServices services;
     /** When each VM was first seen unused, by name. */
     private static final Map<String, Long> unusedSince = new ConcurrentHashMap<>();
+    /** The VMs last found neither running nor stopped, by name: said once, not each minute. */
+    private static final Set<String> untold = ConcurrentHashMap.newKeySet();
 
     private VmKeeper() {}
 
@@ -71,9 +76,18 @@ public final class VmKeeper {
         }
     }
 
-    private static void keep(VmRecord vm) {
+    static void keep(VmRecord vm) {
         VmAutoStop settings = VmAutoStop.load(vm);
-        if (!VmInventory.running(vm)) {
+        RunState state = VmInventory.running(vm);
+        if (state == RunState.UNKNOWN) {
+            unusedSince.remove(vm.name());
+            if (untold.add(vm.name())) {
+                Diag.log("[VM] couldn't tell whether the game VM " + vm.name() + " is running: left as it is.");
+            }
+            return;
+        }
+        untold.remove(vm.name());
+        if (state == RunState.STOPPED) {
             unusedSince.remove(vm.name());
             VmAutoStop.stopWatching(vm);
             return;

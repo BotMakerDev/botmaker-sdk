@@ -6,6 +6,7 @@ package com.botmaker.sdk.plugin.settings;
 import com.botmaker.plugin.api.StudioServices;
 import com.botmaker.plugin.toolkit.Async;
 import com.botmaker.plugin.toolkit.Styles;
+import com.botmaker.shared.launch.RunState;
 import com.botmaker.shared.vm.Hypervisor;
 import com.botmaker.shared.vm.VmAutoStop;
 import com.botmaker.shared.vm.VmInventory;
@@ -143,8 +144,12 @@ final class VmPower {
         shutDown.setDisable(true);
         Async.load("vm-power-" + target.name(), () -> VmInventory.running(target), running -> {
             if (target != vm) return;
-            state.setText(running ? "Running." : "Shut down.");
-            shutDown.setDisable(!running);
+            state.setText(switch (running) {
+                case RUNNING -> "Running.";
+                case STOPPED -> "Shut down.";
+                case UNKNOWN -> "Couldn't tell whether it is running.";
+            });
+            shutDown.setDisable(running == RunState.STOPPED);
         });
     }
 

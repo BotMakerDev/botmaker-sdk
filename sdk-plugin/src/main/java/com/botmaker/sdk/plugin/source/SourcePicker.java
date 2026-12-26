@@ -47,6 +47,7 @@ import com.botmaker.shared.vnc.GuestWindow;
 import com.botmaker.shared.input.Keysyms;
 import com.botmaker.shared.vnc.VncController;
 import com.botmaker.sdk.plugin.settings.VmChoice;
+import com.botmaker.shared.launch.RunState;
 import javafx.application.Platform;
 import javafx.css.PseudoClass;
 import javafx.geometry.Insets;
@@ -660,10 +661,13 @@ public final class SourcePicker {
         into.getChildren().add(screenTile);
         thumbs().submit(() -> {
             Optional<VmRecord> found = VmInventory.find(name);
-            if (found.isEmpty() || !VmInventory.running(found.get())) {
+            RunState state = found.map(VmInventory::running).orElse(RunState.STOPPED);
+            if (state != RunState.RUNNING) {
                 show(screenTile, null);
                 Platform.runLater(() -> into.getChildren().add(hint(found.isEmpty()
                         ? "There's no game VM named \"" + name + "\" on this computer."
+                        : state == RunState.UNKNOWN
+                        ? "Couldn't tell whether the VM is running: press ↻ to look again."
                         : "The VM isn't running: open its screen from Sdk.java's vm(), then press ↻ to list "
                                 + "its windows.")));
                 return;

@@ -19,6 +19,8 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **A game VM that doesn't answer is no longer shown as shut down.** Its window and the source picker say that they
+  couldn't tell whether it runs, *Shut down* stays available, and its automatic shutdown leaves it as it is meanwhile.
 - **A refused map edit no longer leaves half of itself in your bot.** Renaming a screen and moving the start or the
   ready mark now write all of their changes or none. A readout or a list's shape needs several steps, each using the one
   before: when a later one is refused, the answer begins with "Written in part" and says what is in the bot.
