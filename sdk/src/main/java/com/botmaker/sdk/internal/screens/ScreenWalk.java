@@ -458,6 +458,7 @@ public final class ScreenWalk {
         Set<ScreenGraph.Edge> missed = new HashSet<>();     // its picture was not on the screen
         Set<ScreenGraph.Edge> strayed = new HashSet<>();    // done, and the game showed another screen
         Set<ScreenGraph.Edge> retried = new HashSet<>();    // done once already, its screen not shown
+        Set<ScreenGraph.Edge> spent = new HashSet<>();      // through an input done once, that may not be done twice
         Map<String, Integer> visits = new HashMap<>();      // times the walk came onto each screen
         Set<String> opened = new HashSet<>();               // website screens whose example was opened
         String at = near;
@@ -562,7 +563,7 @@ public final class ScreenWalk {
             String from = at;
             BufferedImage seen = frame.get();
             Predicate<ScreenGraph.Edge> tried = edge -> !missed.contains(edge) && !strayed.contains(edge)
-                    && allowed.test(edge);
+                    && !spent.contains(edge) && allowed.test(edge);
             Predicate<ScreenGraph.Edge> known = tried.and(this::keyless);
             // A key, or the platform's Back on a page, only when no way without one leads there (2026-11-28, the
             // user's call: the old no-key rule came from a game whose Escape quit it).
@@ -601,7 +602,7 @@ public final class ScreenWalk {
                             Map.of("screen", target, "path", page.get()));
                     continue;
                 }
-                return blocked(at, target, missed, strayed, walked);
+                return blocked(at, target, missed, strayed, spent, walked);
             }
             ScreenGraph.Edge next = path.get().getFirst();
             Optional<Result> runTypes = runTypes(next, from, walked);
@@ -644,10 +645,19 @@ public final class ScreenWalk {
             }
             // Planned once more from a fresh look before it counts as landing elsewhere: a click lost to lag, or one
             // the game took to pan its view (Firestone's Town, its first Tavern click after a start, 2026-10-17).
-            // Never the bot's own code: no one knows what a second run of it spends.
-            if (!(next.via() instanceof Custom) && retried.add(next)) {
-                if (keyedFrom == null) drawing = from;    // a key that lands off the map is said at once
-                continue;
+            if (mayRepeat(next.via())) {
+                if (retried.add(next)) {
+                    if (keyedFrom == null) drawing = from;    // a key that lands off the map is said at once
+                    continue;
+                }
+            } else {
+                // Waited for once more instead, and no other way through the same input does it again.
+                graph.edges().stream().filter(edge -> edge.from().equals(next.from())
+                        && Objects.equals(edge.via(), next.via()) && Objects.equals(edge.pick(), next.pick()))
+                        .forEach(spent::add);
+                // From a screen with no marker, the one under it shows all along: only the step's own screen tells.
+                if (marked ? leaves(from, waitMs(next)) : arrives(next, seen)) continue;
+                drawing = from;
             }
             strayed.add(next);
             if (strayed.size() > MOST_REPLANS) {
@@ -1096,13 +1106,7 @@ public final class ScreenWalk {
                 Optional<String> frozen = reach.frozen();
                 if (frozen.isPresent()) return new Press(Pressed.Result.LEFT, constant, times, frozen.get(), pressedIn);
                 if (most == 1 && !leads.isEmpty() && !leads.contains(constant)) {
-                    // A field that keeps what it holds is never typed twice: its text would be there twice. Nor is a
-                    // drag done twice: what it moved is gone from where it was, and another may sit there now. Nor the
-                    // bot's own code: no one knows what a second run of it spends.
-                    boolean retypes = Input.buttonOf(acted) instanceof Button typing && !typing.isClearing()
-                            && (typing.types() != null || typing.typedParameter() != null);
-                    boolean redrags = Input.buttonOf(acted) instanceof Button dragging && dragging.isDrag();
-                    if (retried || retypes || redrags || acted instanceof Custom) {
+                    if (retried || !mayRepeat(acted)) {
                         return new Press(Pressed.Result.LEFT, constant, times, name + " left the game on "
                                 + graph.shown(constant) + (retried ? " twice" : "")
                                 + ", though the map says it leads to "
@@ -1403,9 +1407,9 @@ public final class ScreenWalk {
 
     /** Why no way is open from {@code at} to {@code target}: what the ways there would take. */
     private Result blocked(String at, String target, Set<ScreenGraph.Edge> missed, Set<ScreenGraph.Edge> strayed,
-                           List<String> walked) {
+                           Set<ScreenGraph.Edge> spent, List<String> walked) {
         Predicate<ScreenGraph.Edge> tried = edge -> !missed.contains(edge) && !strayed.contains(edge)
-                && allowed.test(edge);
+                && !spent.contains(edge) && allowed.test(edge);
         Predicate<ScreenGraph.Edge> known = tried.and(this::pressable);
         String to = graph.shown(target);
         if (graph.pathTo(at, target, known).isEmpty() && graph.pathTo(at, target, tried).isPresent()) {
@@ -1590,6 +1594,25 @@ public final class ScreenWalk {
     /** How long a step into {@code constant} is given: twice what it takes, at least {@link #LEAST_STEP_MS}. */
     private long stepInto(String constant) {
         return graph.takes(constant).map(t -> Math.max(2 * t.toMillis(), LEAST_STEP_MS)).orElse(stepMs);
+    }
+
+    /**
+     * Whether {@code input}, done once with nothing seen to follow, may be done again: a click or a key lost to lag. A
+     * field that keeps what it holds would hold its text twice, and a secret is typed once in a run. What a drag moved
+     * is gone from where it was, and another may sit there now. No one knows what a second run of the bot's own code
+     * spends. Null, the way back by default, may.
+     */
+    static boolean mayRepeat(Input input) {
+        if (input instanceof Custom) return false;
+        if (!(Input.buttonOf(input) instanceof Button button)) return true;
+        boolean types = button.types() != null || button.typedParameter() != null;
+        return !button.isDrag() && !button.isSecret() && (!types || button.isClearing());
+    }
+
+    /** Whether the game shows another screen of the map than {@code from} within {@code ms}, popups closed. */
+    private boolean leaves(String from, long ms) {
+        return Wait.until(reach, within(ms), () -> closePopups(reach.look())
+                .filter(frame -> whereOn(frame, from).filter(on -> !on.equals(from)).isPresent())).isPresent();
     }
 
     /** The first look within {@code ms} that shows a screen of the map, popups closed; empty when none did. */
@@ -1781,10 +1804,7 @@ public final class ScreenWalk {
         // Android's own Back closes a popup or a dialog that has the focus: pressed when the map has nothing for it.
         if (pressed == null && (close == null || refused) && reach.backClosesWindow()) {
             boolean opens = gate.opens(PressGate.Asked.close(popup, null, null, null, frame));
-            if (opens && reach.systemBack()) {
-                if (!refused) return reach.look();
-                pressed = "Back";
-            }
+            if (opens && reach.systemBack()) pressed = "Back";
             refused |= !opens;
         }
         // Its key way back last, when nothing without a key closes it (2026-11-28).

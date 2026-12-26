@@ -1087,6 +1087,54 @@ class ScreenWalkTest {
         assertEquals(List.of("back", "click campaign"), game.done);
     }
 
+    /** A popup under Android's Back, gone at the third look after it, or never. */
+    private static final class Closing extends Game {
+        private final boolean goes;
+        private int looksSinceBack = -1;
+
+        Closing(boolean goes) {
+            super("HOME");
+            this.goes = goes;
+            popup = "NEWS";
+            windowOverPage = true;
+        }
+
+        @Override
+        public boolean systemBack() {
+            done.add("back");
+            looksSinceBack = 0;
+            windowOverPage = !goes;    // one that closes gives up the focus at once, still drawn
+            return true;
+        }
+
+        @Override
+        public Optional<BufferedImage> look() {
+            if (looksSinceBack >= 0 && ++looksSinceBack == 3 && goes) popup = null;
+            return super.look();
+        }
+    }
+
+    @Test
+    void aPopupThatAndroidsBackClosesIsWaitedFor() {
+        Game game = new Closing(true);
+
+        ScreenWalk.Result walked = go(game, "CAMPAIGN", new ArrayList<>());
+
+        assertEquals(ScreenWalk.Outcome.ARRIVED, walked.outcome(), walked.why());
+        assertEquals(List.of("back", "click campaign"), game.done);
+    }
+
+    @Test
+    void aPopupThatStaysAfterAndroidsBackIsStuck() {
+        Game game = new Closing(false);
+
+        ScreenWalk.Result walked = go(game, "CAMPAIGN", new ArrayList<>());
+
+        assertEquals(ScreenWalk.Outcome.STUCK, walked.outcome(), walked.why());
+        assertEquals("News stayed after Back.", walked.why());
+        assertEquals(List.of("back"), game.done, "pressed once");
+    }
+
     @Test
     void aPopupsKeyIsAskedToo() {
         Map<String, MapScreen> screens = screens();
@@ -1608,6 +1656,123 @@ class ScreenWalkTest {
         ScreenWalk.Press press = new ScreenWalk(stays.map, stays, STEP_MS, null).press("HOME", "search", null);
         assertEquals(Pressed.Result.LEFT, press.result(), press.toString());
         assertEquals(List.of("click search", "type Dragons"), stays.done);
+    }
+
+    /** The map with a field on Home that keeps what it holds, and the screen it leads to. */
+    private static Map<String, MapScreen> searching() {
+        Map<String, MapScreen> screens = screens();
+        screens.put("HOME", with(screens.get("HOME"), click("search").types(Words.of("Dragons")).submitting()));
+        screens.put("RESULTS", screen(named("Results", "results_title", "HOME", "search")));
+        return screens;
+    }
+
+    /** A screen that shows after its step's time is waited for once more, its field not typed again. */
+    @Test
+    void aSlowStepAfterATypedFieldTypesOnce() {
+        Game game = new Game("HOME", ScreenGraph.of(searching()));
+        game.timeline.put(STEP_MS + STEP_MS / 2, "RESULTS");
+
+        ScreenWalk.Result walked = go(game, "RESULTS", new ArrayList<>());
+
+        assertEquals(ScreenWalk.Outcome.ARRIVED, walked.outcome(), walked.why());
+        assertEquals(List.of("click search", "type Dragons"), game.done);
+    }
+
+    /** One that never shows ends the walk, the field typed once though a second way goes through it too. */
+    @Test
+    void aStepThatNeverShowsAfterATypedFieldTypesOnce() {
+        Map<String, MapScreen> screens = searching();
+        screens.put("NOTHING", screen(named("Nothing", "nothing_title", "HOME", "search"), click("retry")));
+        screens.put("RESULTS", screen(named("Results", "results_title", "HOME", "search")
+                .alsoFrom(List.of(Way.of(ref("NOTHING", "retry"))))));
+        Game game = new Game("HOME", ScreenGraph.of(screens));
+
+        ScreenWalk.Result walked = go(game, "RESULTS", new ArrayList<>());
+
+        assertEquals(ScreenWalk.Outcome.STUCK, walked.outcome(), walked.why());
+        assertTrue(walked.why().contains("landed elsewhere"), walked.why());
+        assertEquals(List.of("click search", "type Dragons"), game.done);
+    }
+
+    /** Another screen that shows in the second wait ends it, and the walk goes on from there. */
+    @Test
+    void aSlowStepAfterATypedFieldThatLandsElsewhereGoesOnFromThere() {
+        Map<String, MapScreen> screens = searching();
+        screens.put("RESULTS", screen(named("Results", "results_title", "HOME", "search")
+                .alsoFrom(List.of(Way.of(ref("MAIL", "mail_campaign"))))));
+        Game game = new Game("HOME", ScreenGraph.of(screens));
+        game.timeline.put(STEP_MS + STEP_MS / 2, "MAIL");
+        game.leads.put("MAIL click mail_campaign", "RESULTS");
+
+        ScreenWalk.Result walked = go(game, "RESULTS", new ArrayList<>());
+
+        assertEquals(ScreenWalk.Outcome.ARRIVED, walked.outcome(), walked.why());
+        assertEquals(List.of("click search", "type Dragons", "click mail_campaign"), game.done);
+        assertTrue(game.now < 2 * STEP_MS, "the second wait ended with the screen shown: " + game.now);
+    }
+
+    /** A step that was only slow landed where the map says: a picture missing later is what ends the walk. */
+    @Test
+    void aSlowStepThatArrivedIsNotSaidToLandElsewhere() {
+        Map<String, MapScreen> screens = searching();
+        screens.put("RESULTS", with(screens.get("RESULTS"), click("first")));
+        screens.put("DRAGON", screen(named("Dragon", "dragon_title", "RESULTS", "first")));
+        Game game = new Game("HOME", ScreenGraph.of(screens));
+        game.shows.get("RESULTS").remove("first");
+        game.timeline.put(STEP_MS + STEP_MS / 2, "RESULTS");
+
+        ScreenWalk.Result walked = go(game, "DRAGON", new ArrayList<>());
+
+        assertEquals(ScreenWalk.Outcome.MISSING, walked.outcome(), walked.why());
+        assertFalse(walked.why().contains("landed elsewhere"), walked.why());
+    }
+
+    /** On a screen with no marker, the one drawn under it is no sign that the game left. */
+    @Test
+    void aSlowStepFromAScreenWithNoMarkerIsWaitedForToo() {
+        Map<String, MapScreen> screens = screens();
+        screens.put("LOBBY", with(screens.get("LOBBY"), click("search").types(Words.of("Dragons")).submitting()));
+        screens.put("RESULTS", screen(named("Results", "results_title", "LOBBY", "search")));
+        Game game = new Game("HOME", ScreenGraph.of(screens));
+        game.shows.get("LOBBY").add("home");
+        game.leads.put("LOBBY type Dragons", "SLOW");
+        game.shows.put("SLOW", Set.of("home"));
+        game.timeline.put(2 * STEP_MS, "RESULTS");
+
+        ScreenWalk.Result walked = go(game, "RESULTS", new ArrayList<>());
+
+        assertEquals(ScreenWalk.Outcome.ARRIVED, walked.outcome(), walked.why());
+        assertEquals(List.of("click lobby", "click search", "type Dragons"), game.done);
+    }
+
+    @Test
+    void aSlowStepAfterADragDragsOnce() {
+        Map<String, MapScreen> screens = screens();
+        screens.put("HOME", with(screens.get("HOME"), click("card").dragsOnto(picture("slot"))));
+        screens.put("DECK", screen(named("Deck", "deck_title", "HOME", "card")));
+        Game game = new Game("HOME", ScreenGraph.of(screens));
+        game.shows.get("HOME").addAll(List.of("card", "slot"));
+        game.timeline.put(STEP_MS + STEP_MS / 2, "DECK");
+
+        ScreenWalk.Result walked = go(game, "DECK", new ArrayList<>());
+
+        assertEquals(ScreenWalk.Outcome.ARRIVED, walked.outcome(), walked.why());
+        assertEquals(List.of("drag card"), game.done);
+    }
+
+    @Test
+    void whatMayBeDoneTwice() {
+        assertTrue(ScreenWalk.mayRepeat(null), "the way back by default");
+        assertTrue(ScreenWalk.mayRepeat(click("campaign")));
+        assertTrue(ScreenWalk.mayRepeat(click("search").types(Words.of("Dragons")).clearing()));
+        assertTrue(ScreenWalk.mayRepeat(click("email").typesParameter(RecordPartTest.Login::email).clearing()));
+
+        assertFalse(ScreenWalk.mayRepeat(Custom.of(() -> {})));
+        assertFalse(ScreenWalk.mayRepeat(click("card").dragsOnto(picture("slot"))));
+        assertFalse(ScreenWalk.mayRepeat(click("search").types(Words.of("Dragons"))));
+        assertFalse(ScreenWalk.mayRepeat(click("email").typesParameter(RecordPartTest.Login::email)));
+        assertFalse(ScreenWalk.mayRepeat(click("password").typesSecret(RecordPartTest.Login::password).clearing()),
+                "a secret is typed once in a run");
     }
 
     /** A drag is pressed only once its drop shows too: absent, saying so, while the slot it goes onto is not there. */

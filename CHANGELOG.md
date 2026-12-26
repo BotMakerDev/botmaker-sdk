@@ -19,6 +19,11 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **On a slow game, a walk types a text and drags once.** When the next screen took longer than its step's time, a field
+  that keeps what it holds got its text twice, and a password's field ended the run. The walk now waits once more
+  instead, and goes on from the screen that shows. A press of a password's field is not done again either.
+- **A popup closed by Android's Back is waited for.** One still fading out was said to have no way out. One that stays
+  after Back now ends the walk with that reason, Back pressed once.
 - **When the game says a way can't be used now (`spentIf`), the next way is pressed at once.** The press was kept as a
   failed one, so the next way waited for the retry, 30 minutes unless you set another.
 - **A check that compares what a screen shows with a value your bot keeps** (`Need.when(…).sameAs(…)`) **is settled by

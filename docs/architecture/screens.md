@@ -315,7 +315,8 @@ game's, plays where it is placed with the device's own look.
   Pick])` walks to the input's screen, scrolls its strip, clicks the copy, closes popups and waits where the map says
   it leads (`ScreenWalk.press`); its `Pressed.result()` is DONE, DISABLED, BLOCKED, ABSENT, NOT_NOW or LEFT, its `landed()` the
   screen after, its `state()` the look the button showed. A press that leaves the game on its screen though the map says it leads away is pressed once more
-  (lag); a second stay is LEFT. `Pick.untilNone()` presses until the button is gone or disabled (at most 50). `state(button)` is how
+  (lag); a second stay is LEFT. What may not be done twice (`ScreenWalk.mayRepeat`: the bot's own code, a drag, a secret's
+  field, a field that types without clearing) is LEFT at the first stay. `Pick.untilNone()` presses until the button is gone or disabled (at most 50). `state(button)` is how
   it looks now, nothing walked or scrolled.
 - **The start screen and ways on their own** (the user's calls of 2026-10-18): `Setup.start()` marks the screen the
   game opens on, its loading screen, with no way in. `Setup.after(X)` (`Way.onItsOwn`) is a way with no input: the
@@ -505,7 +506,9 @@ drawn as pictures (the user's rule of 2026-11-28: a screen's structure is BotMak
   which took 11 s a poll) and
   walks one edge at a time: do the input, wait for the next marker up to twice the time the screen
   `Setup.takes` (at least `LEAST_STEP_MS`, 2 s; `STEP_MS`, 10 s, for a screen not measured), close a popup that
-  shows, plan again from where a stray step landed. A way back is done once the left screen's marker is gone,
+  shows, plan again from where a stray step landed. A step still on its screen after its time is done once more; one
+  that may not be done twice (`mayRepeat`) is waited for once more instead, and its input is not taken again from that
+  screen in that walk. A way back is done once the left screen's marker is gone,
   wherever it lands. Ends: ARRIVED, NOT_NOW, LOCKED, MISSING (the map names a picture the game no longer shows:
   Upkeep), STUCK, STOPPED.
 - **Popups are screens of the map** (2026-10-16; no run method). `closePopups` closes each one a frame shows by its
