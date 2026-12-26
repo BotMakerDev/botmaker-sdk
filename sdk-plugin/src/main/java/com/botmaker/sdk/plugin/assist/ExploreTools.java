@@ -841,7 +841,7 @@ final class ExploreTools {
                 return AgentReply.refused("The id " + id + " is another edit's already: give this one an id of its own.");
             }
             if (!view.applied(id) && !view.running()) {
-                return AgentReply.refused("The run has ended; " + id + " was never written.");
+                return neverWritten(id);
             }
         } else {
             if (!view.running()) return AgentReply.refused(view.began() ? "The run has ended." : noRun());
@@ -862,6 +862,12 @@ final class ExploreTools {
                     || EditWriter.arguments(edit).filter(a -> a.containsKey(AssistantTool.ACTION)).isEmpty())) {
                 return AgentReply.refused("The edit is edit_map's arguments as a JSON object, its action among them.");
             }
+            if (by == EditTool.EDIT_MAP) {
+                Optional<String> notAWorkers = EditWriter.arguments(edit).flatMap(MapEdits::notAWorkers);
+                if (notAWorkers.isPresent()) {
+                    return AgentReply.refused("No worker writes by this edit: " + notAWorkers.get() + ".");
+                }
+            }
             if (by == EditTool.CROP_PICTURES && (edit == null
                     || EditWriter.arguments(edit).filter(a -> a.get("boxes") instanceof List<?>).isEmpty())) {
                 return AgentReply.refused("The edit is crop_pictures' arguments as a JSON object, its boxes among "
@@ -880,11 +886,18 @@ final class ExploreTools {
                 return done.get().ok() ? AgentReply.text("Written " + id + said)
                         : AgentReply.refused("Not written " + id + said);
             }
+            if (!now.running()) return neverWritten(id);
             if (!changed(journal, now.all().size(), deadline)) {
                 return AgentReply.text("Queued " + id + "; the run's writer has not written it in " + within.toSeconds()
                         + " s. Send it again by its id to hear how it went.");
             }
         }
+    }
+
+    /** The edit {@code id} of a run that ended first: the writer begins none after that, and finishes one it began. */
+    private static AgentReply neverWritten(String id) {
+        return AgentReply.refused("The run has ended; " + id + " was never written, unless its write was under way "
+                + "then: read_map says.");
     }
 
     /** The latest run's counts and where it is. */

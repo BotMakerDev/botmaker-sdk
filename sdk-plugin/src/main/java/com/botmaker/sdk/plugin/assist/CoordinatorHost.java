@@ -396,10 +396,11 @@ public final class CoordinatorHost implements RunCompanion {
     /**
      * Carries out the edits {@code view} holds queued, by {@code edits}, off this thread on {@code settlers}: one drain
      * at a time ({@code writing}), and never while the Settler writes, so the run has one writer of the bot.
+     * Nothing for a run that ended: until a new run begins its journal, the latest one is the ended run's.
      */
     static void writeEdits(Journal journal, JournalView view, EditWriter.Apply edits, Executor settlers,
                            AtomicBoolean writing, LongSupplier clock) {
-        if (view.unapplied().isEmpty() || !writing.compareAndSet(false, true)) return;
+        if (!view.running() || view.unapplied().isEmpty() || !writing.compareAndSet(false, true)) return;
         settlers.execute(() -> {
             ReentrantLock lock = writing(journal);
             lock.lock();

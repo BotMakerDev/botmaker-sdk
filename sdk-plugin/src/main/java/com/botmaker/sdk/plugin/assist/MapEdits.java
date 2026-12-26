@@ -63,12 +63,16 @@ import com.botmaker.sdk.plugin.types.ScreenTypes;
 import java.awt.image.BufferedImage;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.function.UnaryOperator;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
@@ -109,6 +113,10 @@ final class MapEdits {
         Integer scroll();
 
         String key();
+    }
+
+    /** An edit that acts on the game to learn what it writes: the assistant's alone, never a run's worker's. */
+    interface OnGame {
     }
 
     /** What a fact is and how a run learns it: read off a readout, or set by a step of the bot. */
@@ -340,7 +348,7 @@ final class MapEdits {
     }
 
     @Describe("hover, hold, Tab 2 shown buttons; proposes")
-    record LearnInteractions(String screen) implements Edit {
+    record LearnInteractions(String screen) implements Edit, OnGame {
     }
 
     /** A box of the last screenshot, the second cut of an area measured from its anchor picture (2026-11-09). */
@@ -453,7 +461,22 @@ final class MapEdits {
             ToolTiming.actions("edit_map", "Fixes the bot's Screens", Edit.class,
                     MapEdits::edit));
 
+    /** The ids of the edits that act on the game ({@link OnGame}). */
+    private static final Set<String> ON_GAME = Arrays.stream(Edit.class.getPermittedSubclasses())
+            .filter(OnGame.class::isAssignableFrom).map(ToolTiming::actionId).collect(Collectors.toUnmodifiableSet());
+
     private MapEdits() {}
+
+    /**
+     * Why a run's worker may not write the edit {@code arguments}, edit_map's, ask for: it acts on the game, which the
+     * run plays meanwhile. Empty for every other edit, and for an action the tool itself refuses.
+     */
+    static Optional<String> notAWorkers(Map<String, Object> arguments) {
+        // Read as the tool reads it: any case, blanks around it left out.
+        String action = String.valueOf(arguments.get(AssistantTool.ACTION)).trim().toLowerCase(Locale.ROOT);
+        return ON_GAME.contains(action) ? Optional.of(action + " acts on the game, which the run is playing")
+                : Optional.empty();
+    }
 
     static AgentReply edit(Edit edit, AgentContext context) {
         if (context.services().projectDir() == null) return AgentReply.refused(Frames.noProject());

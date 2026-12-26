@@ -377,4 +377,83 @@ class EditWriterTest {
         assertTrue(reply.parts().getFirst().text().contains("never written"));
         assertTrue(System.nanoTime() - started < Duration.ofSeconds(5).toNanos());
     }
+
+    /** A call waiting for its write hears that the run ended, when it ends. */
+    @Test
+    void aWaitingEditHearsThatTheRunEnded() throws Exception {
+        Journal journal = journal();
+        Thread run = Thread.ofVirtual().start(() -> {
+            while (!JournalView.of(journal).queued("e-1")) Thread.onSpinWait();
+            journal.append(new ExploreEvent.Ended(ExploreLoop.End.STOPPED, 5));
+        });
+
+        AgentReply reply = ExploreTools.applyEdit(journal, "unknown_screen-1", "e-1",
+                "{\"action\":\"name_screen\",\"screen\":\"SETTINGS\"}", Duration.ofSeconds(10));
+        run.join();
+
+        assertTrue(reply.isRefused());
+        assertTrue(reply.parts().getFirst().text().contains("never written"));
+    }
+
+    /** An edit of the map that acts on the game is the assistant's alone: a worker's is refused, never queued. */
+    @Test
+    void applyEditRefusesAnEditThatActsOnTheGame() {
+        Journal journal = journal();
+
+        for (String action : List.of("learn_interactions", " Learn_Interactions ")) {
+            AgentReply reply = ExploreTools.applyEdit(journal, "unknown_screen-1", "e-1",
+                    "{\"action\":\"" + action + "\",\"screen\":\"SETTINGS\"}", Duration.ofMillis(50));
+
+            assertTrue(reply.isRefused(), action);
+            assertTrue(reply.parts().getFirst().text().contains("acts on the game"), reply.parts().toString());
+        }
+        assertTrue(journal.events().stream().noneMatch(ExploreEvent.EditQueued.class::isInstance));
+    }
+
+    /** One queued all the same (by an earlier version) never reaches the tool. */
+    @Test
+    void aQueuedEditThatActsOnTheGameIsNotCarriedOut() {
+        Journal journal = journal();
+        journal.append(queued("e-1", "{\"action\":\"learn_interactions\",\"screen\":\"SETTINGS\"}"));
+
+        EditWriter.drain(journal, JournalView.of(journal), apply, () -> 9);
+
+        assertTrue(written.isEmpty());
+        assertFalse(applied(journal).getFirst().ok());
+        assertTrue(applied(journal).getFirst().said().contains("acts on the game"));
+    }
+
+    /** A second run's companion looks at the ended run first, until the new one begins its journal. */
+    @Test
+    void anEndedRunsQueuedEditIsNotWritten() {
+        Journal journal = journal();
+        journal.append(queued("e-1", "{\"action\":\"name_screen\",\"screen\":\"SETTINGS\"}"));
+        JournalView whileRunning = JournalView.of(journal);
+        journal.append(new ExploreEvent.Ended(ExploreLoop.End.STOPPED, 5));
+
+        AtomicBoolean writing = new AtomicBoolean();
+        CoordinatorHost.writeEdits(journal, JournalView.of(journal), apply, Runnable::run, writing, () -> 9);
+        // Ended between the round's look and the write.
+        CoordinatorHost.writeEdits(journal, whileRunning, apply, Runnable::run, writing, () -> 9);
+
+        assertTrue(written.isEmpty());
+        assertTrue(applied(journal).isEmpty());
+        assertFalse(writing.get(), "the next run's edits can be written");
+    }
+
+    /** A run that ends while its edits are written has the one under way finished, and no other begun. */
+    @Test
+    void aRunEndingAmongItsEditsLeavesTheRestUnwritten() {
+        Journal journal = journal();
+        journal.append(queued("e-1", "{\"action\":\"name_screen\",\"screen\":\"SETTINGS\"}"));
+        journal.append(queued("e-2", "{\"action\":\"name_screen\",\"screen\":\"ACCOUNTS\"}"));
+
+        int carriedOut = EditWriter.drain(journal, JournalView.of(journal), (tool, arguments) -> {
+            journal.append(new ExploreEvent.Ended(ExploreLoop.End.STOPPED, 5));
+            return apply.apply(tool, arguments);
+        }, () -> 9);
+
+        assertEquals(1, carriedOut);
+        assertEquals(List.of("e-1"), applied(journal).stream().map(ExploreEvent.EditApplied::editId).toList());
+    }
 }

@@ -57,21 +57,25 @@ final class EditWriter {
 
     /**
      * Carries out every edit {@code view} holds queued and not yet carried out, by {@code apply}, each recorded in
-     * {@code journal} at the clock's time, taken or refused: a refused edit is not tried again.
+     * {@code journal} at the clock's time, taken or refused: a refused edit is not tried again. None is begun once the
+     * run ended, the one under way is finished: {@code apply_edit} says so of an edit it finds unwritten by then.
      *
      * @return how many were carried out
      */
     static int drain(Journal journal, JournalView view, Apply apply, LongSupplier clock) {
-        List<ExploreEvent.EditQueued> queued = view.unapplied();
         // Each stop's frame read once a drain, however many of its edits are queued.
         Map<String, Optional<BufferedImage>> frames = new HashMap<>();
-        for (ExploreEvent.EditQueued edit : queued) {
+        int carriedOut = 0;
+        for (ExploreEvent.EditQueued edit : view.unapplied()) {
+            // Read again before each: an edit takes seconds, and the run may end meanwhile.
+            if (!JournalView.of(journal).running()) break;
             Optional<BufferedImage> frame = frames.computeIfAbsent(edit.stopId(),
                     id -> view.stopOf(id).flatMap(stop -> frame(journal, stop.framePath())));
             List<String> elements = view.stopOf(edit.stopId()).map(Stop::elements).orElse(List.of());
             journal.append(write(edit, apply, frame, elements, clock.getAsLong()));
+            carriedOut++;
         }
-        return queued.size();
+        return carriedOut;
     }
 
     /**
@@ -91,6 +95,11 @@ final class EditWriter {
         }
         Optional<Map<String, Object>> arguments = arguments(edit.edit());
         if (arguments.isEmpty()) return new ExploreEvent.EditApplied(edit.editId(), false, "the edit is not JSON", at);
+        Optional<String> notAWorkers = tool == EditTool.EDIT_MAP ? MapEdits.notAWorkers(arguments.get())
+                : Optional.empty();
+        if (notAWorkers.isPresent()) {
+            return new ExploreEvent.EditApplied(edit.editId(), false, notAWorkers.get(), at);
+        }
         if (tool == EditTool.SAVE_ELEMENT) {
             Object words = arguments.get().get("words");
             if (elements.isEmpty()) {

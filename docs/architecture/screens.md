@@ -680,7 +680,8 @@ only channel.
   than the heartbeat.
 - **Reader** (the Cartographer's role): a Claude session per stop that looks, queues map edits (`EditQueued`, ids
   `<stop>-N`), ranks the screen's presses (`Ranked`, 0 to 10, tagged) and resumes. One writer carries the edits out
-  (`EditWriter`): each id once, so a host restarted with edits queued writes none twice. It cuts its pictures on the
+  (`EditWriter`): each id once, so a host restarted with edits queued writes none twice, none once the
+  run ended, and never one that acts on the game (`MapEdits.OnGame`). The Reader cuts its pictures on the
   stop's own frame (`crop_pictures` through `apply_edit`, 2026-11-24), never a fresh screenshot, and may not resume
   with `ignore` a frame it drew nothing of. A screen the Evaluator flags as wrongly mapped (`MapFlagged`) comes back
   to it as a stop `bad_map-N` holding that screen's frame only. **A STUCK stop on a goal run is the Reader's first**

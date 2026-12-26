@@ -107,7 +107,12 @@ final class ToolTiming {
 
     /** The action's id as the wire names it: its record's simple name in snake_case, SetSetup set_setup. */
     static String actionId(Object action) {
-        return action.getClass().getSimpleName().replaceAll("([a-z0-9])([A-Z])", "$1_$2").toLowerCase(Locale.ROOT);
+        return actionId(action.getClass());
+    }
+
+    /** The id of the action whose record is {@code type}, as {@link #actionId(Object)} gives it. */
+    static String actionId(Class<?> type) {
+        return type.getSimpleName().replaceAll("([a-z0-9])([A-Z])", "$1_$2").toLowerCase(Locale.ROOT);
     }
 
     /** The bot's folder, or null: none given, or none open (a core's home plugins refuse it, 2026-11-10). */

@@ -24,6 +24,9 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 - **Applying a Google account keeps the time zone and language you configured.** Signing in sets the emulator to this
   PC's, and they stayed until the next Apply. The Emulators window now puts yours back after the last sign-in, and the
   operation's line says so. The language shows from the emulator's next start.
+- **An explore run's helpers no longer act on the game it plays.** `edit_map learn_interactions` holds and presses
+  buttons: sent through `apply_edit` it is now refused, with why. An edit still waiting when its run ends is left
+  unwritten, as `apply_edit` says, where the next run could write it.
 - **The run's log says how much was typed, not what.** On the desktop and on an emulator, `Keyboard.type` and a
   text field a run fills write a line like `type 12 characters`.
 - **A text an emulator cannot type stops the step and says so.** Android's text input takes plain letters, digits and
