@@ -22,6 +22,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.EnumMap;
@@ -444,6 +446,28 @@ class ExploreToolsTest {
         assertTrue(said.startsWith("Held wrong_arrival-1 as a Discover fault: judged a toggle as navigation."), said);
         assertEquals(List.of(new Journal.Command.Fault("wrong_arrival-1", "judged a toggle as navigation")), taken);
         assertTrue(JournalView.of(journal).held(stop("wrong_arrival-1")));
+    }
+
+    /** Each action the run is told of by a command says at once when that command could not be written. */
+    @Test
+    void aCommandThatCouldNotBeWrittenIsSaid() throws IOException {
+        Journal journal = journal();
+        journal.append(new ExploreEvent.Began(true, 1));
+        // A folder where the commands' file goes: nothing can be appended to it.
+        Files.createDirectory(folder.resolve("commands.jsonl"));
+
+        assertUnwritten(ExploreTools.proposeDone(journal, "", Duration.ofMillis(300)));
+        journal.append(new ExploreEvent.Stopped(stop("wrong_arrival-1"), false, 2));
+        assertUnwritten(ExploreTools.fault(journal, "wrong_arrival-1", "misread", Duration.ofMillis(300)));
+        assertUnwritten(ExploreTools.resume(journal, "wrong_arrival-1", false, Duration.ofMillis(300)));
+        assertUnwritten(ExploreTools.ask(journal, "wrong_arrival-1", "free, spends or never?"));
+        assertTrue(JournalView.of(journal).forUser().isEmpty(), "the stop is not handed over");
+        assertUnwritten(ExploreTools.stop(journal, Duration.ofMillis(300)));
+    }
+
+    private void assertUnwritten(AgentReply reply) {
+        assertTrue(reply.isRefused(), text(reply));
+        assertTrue(text(reply).contains("could not be written in " + folder), text(reply));
     }
 
     /** A stop the run went on from before it read the fault (a settled one, written and resumed) answers at once. */

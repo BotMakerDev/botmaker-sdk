@@ -293,7 +293,8 @@ final class ExploreTools {
             if (view.roleOf(open.get()) == StopRole.USER) return AgentReply.refused(id + " is the user's: " + USERS_STOP);
             int seen = view.all().size();
             claude(journal, "fault " + id);
-            journal.command("fault " + id + " " + line);
+            Optional<AgentReply> untold = untold(journal, "fault " + id + " " + line);
+            if (untold.isPresent()) return untold.get();
             long deadline = System.nanoTime() + within.toNanos();
             while (true) {
                 List<ExploreEvent> all = journal.events();
@@ -443,9 +444,11 @@ final class ExploreTools {
             }
             if (view.settled(stop.get())) return AgentReply.refused(id + " is settled off the page's tree: leave it.");
             claude(journal, "ask " + id);
+            // The run first: a stop it was not told to park is not the user's yet.
+            Optional<AgentReply> untold = open ? untold(journal, "park " + id) : Optional.empty();
+            if (untold.isPresent()) return untold.get();
             journal.append(new ExploreEvent.Asked(id, question.replaceAll("\\s+", " ").strip(),
                     System.currentTimeMillis()));
-            if (open) journal.command("park " + id);
             return AgentReply.text("Handed " + id + " to the user; " + (open ? "the run parks it and goes on."
                     : "it stays parked.") + " Leave it: they resume or ignore it from the Explore tab.");
         }
@@ -485,7 +488,8 @@ final class ExploreTools {
             }
             int seen = view.all().size();
             claude(journal, "resume " + id + (ignore ? " ignore" : ""));
-            journal.command("resume " + id + (ignore ? " ignore" : ""));
+            Optional<AgentReply> untold = untold(journal, "resume " + id + (ignore ? " ignore" : ""));
+            if (untold.isPresent()) return untold.get();
             long deadline = System.nanoTime() + within.toNanos();
             while (true) {
                 List<ExploreEvent> all = journal.events();
@@ -505,13 +509,20 @@ final class ExploreTools {
         }
     }
 
+    /** Writes {@code command} for the run to take: empty once written, else the refusal saying the run was not told. */
+    private static Optional<AgentReply> untold(Journal journal, String command) {
+        return journal.command(command) ? Optional.empty() : Optional.of(AgentReply.refused("This could not be written in "
+                + journal.folder() + ", so the run was not told and goes on as it was. Try again."));
+    }
+
     /** Asks the run to end, after any resume under way: the run takes its commands in the order they were given. */
     static AgentReply stop(Journal journal, Duration within) {
         synchronized (RESUMING) {
             JournalView view = JournalView.of(journal);
             if (!view.running()) return AgentReply.refused(view.began() ? "The run has already ended." : noRun());
             claude(journal, "stop");
-            journal.command("stop");
+            Optional<AgentReply> untold = untold(journal, "stop");
+            if (untold.isPresent()) return untold.get();
             long deadline = System.nanoTime() + within.toNanos();
             int seen = view.all().size();
             while (JournalView.of(journal).running()) {
@@ -746,7 +757,8 @@ final class ExploreTools {
         long witnessed = view.count(ExploreEvent.Witnessed.class);
         long refused = view.findings().stream().filter(f -> f.kind() == FindingKind.NO_WITNESS).count();
         claude(journal, "propose_done");
-        journal.command(shown.isEmpty() ? "done" : "done " + shown);
+        Optional<AgentReply> untold = untold(journal, shown.isEmpty() ? "done" : "done " + shown);
+        if (untold.isPresent()) return untold.get();
         long deadline = System.nanoTime() + within.toNanos();
         while (System.nanoTime() < deadline) {
             JournalView now = JournalView.of(journal);

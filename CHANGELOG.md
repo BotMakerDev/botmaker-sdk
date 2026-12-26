@@ -19,6 +19,9 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **An exploration's tools say when the run was not told.** When a resume, a stop, a fault, a question's park or a *done*
+  could not be written in the run's folder, the assistant's tool refuses and says the run goes on as it was; it used to
+  answer as if the run would take it.
 - **Replacing a picture in Manage Pictures says what was left as it was.** When its constant is written by hand, the
   window says so under the list, as the assistant's tool does. Forgetting templates whose file is gone counts only those
   forgotten.
