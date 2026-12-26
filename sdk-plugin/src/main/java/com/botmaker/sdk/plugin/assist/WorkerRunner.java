@@ -55,6 +55,8 @@ public final class WorkerRunner {
         STOPPED("stopped"),
         /** The user's usage limit refused it. */
         LIMITED("usage limit"),
+        /** It ended by itself with its stop as open as before: no resume, and nothing handed to the user. */
+        NOTHING("settled nothing"),
         /** It was not started, or exited with an error. */
         FAILED("failed");
 
@@ -89,6 +91,10 @@ public final class WorkerRunner {
 
         static Result limited(long until) {
             return new Result(End.LIMITED, End.LIMITED.id(), until);
+        }
+
+        static Result nothing() {
+            return new Result(End.NOTHING, End.NOTHING.id(), 0);
         }
 
         static Result failed(String why) {

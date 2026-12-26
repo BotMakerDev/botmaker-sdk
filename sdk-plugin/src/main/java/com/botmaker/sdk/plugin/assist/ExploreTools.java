@@ -337,12 +337,12 @@ final class ExploreTools {
     /** Why Claude leaves a stop whose role is the user's. */
     private static final String USERS_STOP = "the user decides it from the Explore tab. Leave it.";
     static final String NOTHING_DRAWN = "Nothing was drawn: the run would stop on this screen again. Draw the screen "
-            + "(crop_pictures a marker, then new_screen with it), or end your session without resuming: the stop is "
-            + "tried again, then handed to the user.";
+            + "(crop_pictures a marker, then new_screen with it), or hand the stop to the user: action ask, with why "
+            + "you cannot draw it.";
 
     static final String NOTHING_ADDED = "Nothing was added to press: the run would stop here again. Add the press "
-            + "toward the goal (crop_pictures it with the screen it is on), or end your session without "
-            + "resuming: the stop goes to the user.";
+            + "toward the goal (crop_pictures it with the screen it is on), or hand the stop to the "
+            + "user: action ask, with what you looked for.";
 
     /** What Claude does with a held fault. */
     private static final String FIX_THE_SDK = "Fix the SDK with its test and install it; explore reload_sdk then "

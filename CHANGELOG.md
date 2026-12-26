@@ -30,6 +30,10 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
   back, and says which buttons a run may press alone. A cut that a frame taken three seconds later does not show once, where
   it was cut, is refused; so is a rank of a button the map does not hold, with the names it does. The Reader is told by how
   much its frame is shrunk, so its cuts fall where it means them.
+- **A Reader that ends without settling its stop no longer leaves the run waiting.** The try counts as failed: the stop is
+  given again, up to three tries, then left for you, and the run goes on. A Reader that cannot settle one says why.
+- **The crew goes on when you switch Claude accounts.** Stopped by a usage limit, it looks every 15 seconds at which
+  account is active, and starts again at once under another, without waiting for the limit to end.
 - **A run that ends *Unreachable within the caps* says why.** It names each button it did not press, with the reason.
 - **A run's trace no longer holds what a bot types.** Calls to `Keyboard.type` and `Navigate.type` are left out of it,
   since the text can be a password.

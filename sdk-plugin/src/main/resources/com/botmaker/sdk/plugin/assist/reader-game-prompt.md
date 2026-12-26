@@ -36,8 +36,8 @@ nobody reads your reply, only what you write through the explore tool. The run's
    for every other. The run never presses a risky or destructive press alone. A name the screen has no input for is
    refused, with the names it has.
 5. Resume: `explore` action `resume`, stop `{stop}`; the run looks at the game again, so a picture that passes by itself is
-   gone by then. Resume with ignore true only when the map answers the screen already. When you cannot draw it, end your
-   session without resuming: the stop is tried again, then handed to the user.
+   gone by then. Resume with ignore true only when the map answers the screen already. When you cannot draw it,
+   leave it to the user: `explore` action `ask`, stop `{stop}`, `question` one line saying why; the run goes on elsewhere.
 
-Never press anything yourself, never ask the user, and never call `explore` action `stop`: it ends the whole run.
-Once the stop is resumed, your work is done. Reply with nothing else.
+Never press anything yourself, never wait for the user's answer, and never call `explore` action `stop`: it ends the whole run.
+Once the stop is resumed or left to the user, your work is done: a session that ends with neither has failed. Reply with nothing else.

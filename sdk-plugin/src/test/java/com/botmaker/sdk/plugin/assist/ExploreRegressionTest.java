@@ -107,7 +107,7 @@ class ExploreRegressionTest {
         assertEquals(List.of("Home.accounts→Accounts"), replay.game.taken);
     }
 
-    /** A Reader that adds nothing ends its try without resuming: the stuck is the user's, and no Reader tries again. */
+    /** A Reader that adds nothing and says nothing failed: three tries, then the stuck is parked and the user's. */
     @Test
     void aReaderThatAddsNothingHandsTheStuckToTheUser() throws IOException {
         Run run = load("stuck-home");
@@ -117,7 +117,8 @@ class ExploreRegressionTest {
 
         List<ExploreEvent.Leased> leases = replay.events(ExploreEvent.Leased.class).stream()
                 .filter(l -> l.role() == StopRole.CARTOGRAPHER).toList();
-        assertEquals(1, leases.size(), leases.toString());
+        assertEquals(List.of(1, 2, 3), leases.stream().map(ExploreEvent.Leased::attempt).toList(), leases.toString());
+        assertEquals(1, leases.stream().map(ExploreEvent.Leased::stopId).distinct().count(), leases.toString());
         JournalView view = JournalView.of(replay.journal);
         Stop stuck = view.stopOf(leases.getFirst().stopId()).orElseThrow();
         assertEquals(StopRole.USER, view.roleOf(stuck));
@@ -292,7 +293,7 @@ class ExploreRegressionTest {
 
     /**
      * What the Reader answers on a screen: the screens it draws, the presses the map lacks it adds there, the presses
-     * it ranks. One that draws and adds nothing ends its session without resuming.
+     * it ranks. One that draws and adds nothing ends its session with the stop open.
      */
     record ReaderAnswer(List<String> draws, List<String> adds, List<Rank> ranks) {
         ReaderAnswer {
@@ -386,7 +387,7 @@ class ExploreRegressionTest {
             String screen = arrow < 0 ? game.at : stop.place().substring(arrow + 1);
             ReaderAnswer answer = run.reader().get(screen);
             if (answer == null) return WorkerRunner.Result.failed("nothing recorded for " + screen);
-            // Nothing to draw or add: the session ends without resuming, as the prompt says.
+            // Nothing to draw or add: the session ends with the stop open, whatever the prompt says.
             if (answer.draws().isEmpty() && answer.adds().isEmpty()) return WorkerRunner.Result.done();
             int n = 0;
             for (String draw : answer.draws()) {
@@ -403,6 +404,8 @@ class ExploreRegressionTest {
                 journal.append(new ExploreEvent.Ranked(screen, rank.press(), rank.rank(), PressTag.fromId(rank.tag()),
                         game.nowMs));
             }
+            // As the resume action writes both.
+            journal.append(new ExploreEvent.Claude("resume " + stop.id(), game.nowMs));
             journal.command("resume " + stop.id());
             return WorkerRunner.Result.done();
         }

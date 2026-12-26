@@ -239,10 +239,42 @@ public record JournalView(List<ExploreEvent> all, List<ExploreEvent> events, Lis
                 .filter(e -> e instanceof ExploreEvent.Limited limited && limited.stopId().equals(stopId)).count();
     }
 
-    /** Until when, epoch milliseconds, the latest run's last refused session said the usage limit holds; 0 for none. */
+    /**
+     * Until when, epoch milliseconds, the latest run's refused sessions said the usage limit holds, those before
+     * another account became active ({@link ExploreEvent.Limited#lifted}) left out; 0 for none.
+     */
     public long limitedUntil() {
-        return events.stream().filter(ExploreEvent.Limited.class::isInstance)
-                .mapToLong(e -> ((ExploreEvent.Limited) e).until()).max().orElse(0);
+        long until = 0;
+        for (ExploreEvent event : events) {
+            if (event instanceof ExploreEvent.Limited limited) {
+                until = limited.lifts() ? 0 : Math.max(until, limited.until());
+            }
+        }
+        return until;
+    }
+
+    /**
+     * Whether the run still waits at {@code nowMs} on somebody for the stop {@code stopId}, open or parked: neither
+     * reloaded for, handed to the user, nor settled off the page's tree. A resume sent under {@code answerWithinMs} ago
+     * that the run has not answered yet counts as settled. False for a stop the run never stopped on.
+     */
+    public boolean unsettled(String stopId, long nowMs, long answerWithinMs) {
+        Optional<Stop> stop = open().filter(s -> s.id().equals(stopId)).or(() -> parked(stopId));
+        if (stop.isEmpty() || asked(stopId).isPresent() || settled(stop.get())) return false;
+        for (int i = events.size() - 1; i >= 0; i--) {
+            switch (events.get(i)) {
+                case ExploreEvent.Reloaded reloaded when reloaded.stopId().equals(stopId) -> {
+                    return true;
+                }
+                case ExploreEvent.Claude(String call, long at) when call.equals("resume " + stopId)
+                        || call.equals("resume " + stopId + " ignore") -> {
+                    return nowMs - at >= answerWithinMs;
+                }
+                default -> {
+                }
+            }
+        }
+        return true;
     }
 
     /**
@@ -521,15 +553,18 @@ public record JournalView(List<ExploreEvent> all, List<ExploreEvent> events, Lis
     }
 
     /**
-     * Whether the Reader's try at a {@link StopKind#STUCK} on {@code stop}'s screen is spent: it ended and the run
-     * pressed nothing since. A try that added a press ({@link EditTool#changesMap}) still holds its own stop until the
-     * resume it sends; a bare cut adds nothing to press, and nor do ranks. A later stuck there with no press between is
-     * the user's, whatever the try added, so a press the run cannot take is never added again and again.
+     * Whether the Reader's try at a {@link StopKind#STUCK} on {@code stop}'s screen is spent: it ended, or its stop was
+     * parked after its tries, and the run pressed nothing since. A try that added a press ({@link EditTool#changesMap})
+     * still holds its own stop until the resume it sends; a bare cut adds nothing to press, and nor do ranks. A later
+     * stuck there with no press between is the user's, whatever the try added, so a press the run cannot take is never
+     * added again and again.
      */
     boolean readerTried(Stop stop) {
         Set<String> stuck = new HashSet<>();
         Set<String> changing = new HashSet<>();
         Set<String> reading = new HashSet<>();
+        Set<String> refused = new HashSet<>();
+        Set<String> spent = new HashSet<>();
         String lastRead = null;
         boolean tried = false;
         boolean added = false;
@@ -540,12 +575,27 @@ public record JournalView(List<ExploreEvent> all, List<ExploreEvent> events, Lis
                 case ExploreEvent.Leased leased when leased.role() == StopRole.CARTOGRAPHER
                         && stuck.contains(leased.stopId()) -> {
                     reading.add(leased.stopId());
+                    refused.remove(leased.stopId());
                     added = false;
                 }
+                case ExploreEvent.Limited limited when reading.contains(limited.stopId()) ->
+                        refused.add(limited.stopId());
                 // A try that failed to start or ran out of time is no try: the Coordinator's attempts cap bounds those.
-                case ExploreEvent.Released released when reading.remove(released.stopId()) && released.ok() -> {
+                case ExploreEvent.Released released when reading.remove(released.stopId()) -> {
+                    if (released.ok()) {
+                        tried = true;
+                        lastRead = released.stopId();
+                    } else if (!refused.contains(released.stopId())) {
+                        spent.add(released.stopId());
+                    }
+                }
+                // Given up on after a failed try: a later stuck there is not read three times again. Parked with none
+                // but what the usage limit refused, nobody read it yet.
+                case ExploreEvent.Parked parked when spent.contains(parked.stopId())
+                        && !reading.contains(parked.stopId()) -> {
                     tried = true;
-                    lastRead = released.stopId();
+                    lastRead = parked.stopId();
+                    added = false;
                 }
                 // Only the stuck Reader's own edits count, not another stop's at the same time.
                 case ExploreEvent.EditQueued queued when reading.contains(queued.stopId())

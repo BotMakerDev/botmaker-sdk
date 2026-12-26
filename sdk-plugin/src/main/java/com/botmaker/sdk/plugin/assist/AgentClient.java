@@ -5,6 +5,7 @@ package com.botmaker.sdk.plugin.assist;
 
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * An AI client the explore crew's workers run on: today Claude's own CLI ({@link ClaudeCli}), others later (decided
@@ -18,6 +19,14 @@ public interface AgentClient {
 
     /** Whether the user is signed in to the client by their own subscription: when not, no worker starts. */
     boolean available();
+
+    /**
+     * Which of the user's accounts the client is signed in to now, only ever compared with an earlier answer: it may
+     * name the user, so it is never written or shown. Empty when signed out, or for a client that cannot say.
+     */
+    default Optional<String> account() {
+        return Optional.empty();
+    }
 
     /**
      * The command line of one headless session of {@code role} given {@code prompt}, its MCP servers only those of

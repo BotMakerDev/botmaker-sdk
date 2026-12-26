@@ -701,7 +701,11 @@ only channel.
   over the journal that beats, leases a stop to its role's worker with an expiry, takes back a lease that ran out
   (`Released(false, "timeout")`) and leases it again up to its attempts, parks a stop whose role is absent, and ends a
   run with no progress for its quiet time. A watchdog ends the run `STUCK: coordinator silent` when its beat is older
-  than the heartbeat.
+  than the heartbeat. **A clean exit is no success by itself** (2026-12-26): a Reader that ends with its stop neither
+  resumed nor handed to the user failed its try (`Released(false, "settled nothing")`, `JournalView.unsettled`), so the
+  stop is leased again, then parked, and the run goes on. While a usage limit holds, `AccountWatch` looks every 15
+  seconds at which account `claude` is signed in to; another one than the refused session's lifts the limit
+  (`Limited.lifted`). The account is compared in memory only, never written.
 - **Reader** (the Cartographer's role): a Claude session per stop that looks, queues map edits (`EditQueued`, ids
   `<stop>-N`), ranks the screen's presses (`Ranked`, 0 to 10, tagged) and resumes. One writer carries the edits out
   (`EditWriter`): each id once, so a host restarted with edits queued writes none twice, none once the
@@ -718,7 +722,8 @@ only channel.
   `role` still says user): its prompt gives the goal, the frame's texts and the presses the map holds; it adds a
   press toward the goal by `crop_pictures` with `screen` (an untried input; `edit_map set_input` refuses an input the
   screen lacks), ranks and resumes. Ranks alone add nothing, and a resume with nothing added is refused
-  (`NOTHING_ADDED`). Its try is spent until the run presses something: a later stuck there before any press is the
+  (`NOTHING_ADDED`): a Reader that finds nothing to draw or add hands the stop to the user (`explore` action `ask`),
+  with why. Its try is spent until the run presses something: a later stuck there before any press is the
   user's, so a press the run cannot take is never added in a loop. A run with no goal keeps STUCK the user's.
 - **Each worker's session streams** (2026-11-24): `claude` runs with `--output-format stream-json`, each line written
   as it comes to `Journal.workerLog(stopId)` (`explore/<run>/workers/<stopId>.log`), every session of a stop one

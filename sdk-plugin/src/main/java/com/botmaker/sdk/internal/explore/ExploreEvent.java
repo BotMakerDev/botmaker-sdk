@@ -272,9 +272,20 @@ public sealed interface ExploreEvent {
     /**
      * The user's usage limit refused the session working {@code stopId} (an evaluation's id too) until {@code until}
      * (epoch milliseconds): that try spends none of the stop's, and nothing is leased before then. Written just before
-     * the try's {@link Released}.
+     * the try's {@link Released}. {@link #lifted} takes every one before it back.
      */
-    record Limited(String stopId, long until, long at) implements ExploreEvent {}
+    record Limited(String stopId, long until, long at) implements ExploreEvent {
+
+        /** Another account is active since {@code at}: the limits said before it hold no more. */
+        public static Limited lifted(long at) {
+            return new Limited("", at, at);
+        }
+
+        /** Whether this takes the limits before it back, refusing no session itself. */
+        public boolean lifts() {
+            return stopId.isEmpty();
+        }
+    }
 
     /**
      * The Coordinator is alive, and a run whose last is too old has nobody coordinating it. Written at most every few

@@ -39,7 +39,7 @@ the explore tool. The run's goal: {goal}.
    - `safe`: everything else. When unsure, `risky`: the run never presses a risky or destructive press alone.
 5. Resume: `explore` action `resume`, stop `{stop}`. Resume with ignore true only when the stop is fine as it is and
    the map answers it already; a screen the map lacks is drawn first, or ignore is refused. When you cannot draw it,
-   end your session without resuming: the stop is tried again, then handed to the user.
+   leave it to the user: `explore` action `ask`, stop `{stop}`, `question` one line saying why; the run goes on elsewhere.
 
-Never press anything yourself, never ask the user, and never call `explore` action `stop`: it ends the whole run.
-Once the stop is resumed, your work is done. Reply with nothing else.
+Never press anything yourself, never wait for the user's answer, and never call `explore` action `stop`: it ends the whole run.
+Once the stop is resumed or left to the user, your work is done: a session that ends with neither has failed. Reply with nothing else.

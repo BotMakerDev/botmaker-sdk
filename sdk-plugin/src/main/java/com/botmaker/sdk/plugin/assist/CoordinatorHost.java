@@ -126,12 +126,15 @@ public final class CoordinatorHost implements RunCompanion {
         this.project = project;
         this.before = Journal.latest(project).map(Journal::runId).orElse(null);
         MechanicLane lane = lane();
-        Worker worker = client == null ? null : (journal, role, stop, limit) -> tracked(() ->
+        AccountWatch accounts = client == null ? null : new AccountWatch(client::account);
+        Worker worker = client == null ? null : (journal, role, stop, limit) -> tracked(() -> accounts.during(() ->
                 role == StopRole.MECHANIC && lane != null
                         ? lane.run(client, journal, stop, limit, System::currentTimeMillis)
                         : new WorkerRunner(journal.folder()).run(client, role, stop, JournalView.of(journal).goal(),
-                        limit));
-        Evaluator evaluator = evaluator();
+                        limit)));
+        Evaluator grader = evaluator();
+        Evaluator evaluator = grader == null ? null : (journal, id, why, limit) ->
+                accounts.during(() -> grader.run(journal, id, why, limit));
         TreeAnswerWatch.Writer writer = TreeAnswerWatch.into(services);
         // The latest run's journal, read again each round: the run begins its own once its process is up.
         Supplier<Optional<Journal>> latest = () -> Journal.latest(project);
@@ -148,8 +151,8 @@ public final class CoordinatorHost implements RunCompanion {
         }, every, every, TimeUnit.MILLISECONDS);
         EditWriter.Apply edits = EditWriter.into(services);
         thread = Thread.ofPlatform().daemon().name("explore-coordinator").start(() -> coordinate(latest,
-                view -> new Coordinator(settings, crewFor(view, client, lane)), writer, worker, evaluator, edits,
-                pictured -> TreeAnswers.pictured(services, pictured)));
+                view -> new Coordinator(settings, crewFor(view, client, lane)), writer, worker, evaluator, accounts,
+                edits, pictured -> TreeAnswers.pictured(services, pictured)));
     }
 
     /** The Mechanic's lane on this machine; null where there is none. */
@@ -273,8 +276,8 @@ public final class CoordinatorHost implements RunCompanion {
     }
 
     private void coordinate(Supplier<Optional<Journal>> latest, Function<JournalView, Coordinator> coordinators,
-                            TreeAnswerWatch.Writer writer, Worker worker, Evaluator evaluator, EditWriter.Apply edits,
-                            Consumer<ExploreEvent.Pictured> picture) {
+                            TreeAnswerWatch.Writer writer, Worker worker, Evaluator evaluator, AccountWatch accounts,
+                            EditWriter.Apply edits, Consumer<ExploreEvent.Pictured> picture) {
         Set<ExploreEvent.Pictured> pictured = new HashSet<>();
         String failedLast = null;
         JournalView.Reader reader = null;
@@ -296,6 +299,7 @@ public final class CoordinatorHost implements RunCompanion {
                         JournalView view = reader.view();
                         // Its crew is known once the run said its goal: a journal before its start has none yet.
                         if (coordinator == null && view.began()) coordinator = coordinators.apply(view);
+                        if (accounts != null) accounts.look(now, view, System.currentTimeMillis());
                         try {
                             if (coordinator != null) {
                                 round(now, view, coordinator, System::currentTimeMillis, writer, settlers, worker,
@@ -468,6 +472,11 @@ public final class CoordinatorHost implements RunCompanion {
         // (the process started a little after the lease did); a stopped one belongs to a run that is ending.
         long now = clock.getAsLong();
         if (now >= lease.expiresAt() || result.givenBack()) return;
+        // A Reader that exits cleanly with the run still waiting on its stop did nothing for it: a failed try.
+        if (result.ok() && lease.role() == StopRole.CARTOGRAPHER
+                && Coordinator.unsettled(JournalView.of(journal), lease.stopId(), now)) {
+            result = WorkerRunner.Result.nothing();
+        }
         released(journal, lease.stopId(), lease.attempt(), result, now);
     }
 

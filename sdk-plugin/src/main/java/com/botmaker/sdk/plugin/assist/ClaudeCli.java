@@ -56,6 +56,23 @@ public final class ClaudeCli implements AgentClient {
         return run.apply(List.of(executable, "auth", "status")).map(ClaudeCli::byClaudeAi).orElse(false);
     }
 
+    /** The account and the organization {@code claude auth status} names, for a claude.ai sign-in. */
+    @Override
+    public Optional<String> account() {
+        return run.apply(List.of(executable, "auth", "status")).filter(ClaudeCli::byClaudeAi)
+                .flatMap(ClaudeCli::accountOf);
+    }
+
+    private static Optional<String> accountOf(String status) {
+        try {
+            JsonNode node = JSON.readTree(status);
+            String account = node.path("email").asText() + " " + node.path("orgId").asText();
+            return account.isBlank() ? Optional.empty() : Optional.of(account);
+        } catch (IOException notJson) {
+            return Optional.empty();
+        }
+    }
+
     /** Whether {@code status}, what {@code claude auth status} printed, is a claude.ai sign-in. */
     static boolean byClaudeAi(String status) {
         try {

@@ -12,6 +12,7 @@ import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Claude's CLI as the crew's client: the user's own claude.ai sign-in, headless and lean, never an API key. */
@@ -68,5 +69,19 @@ class ClaudeCliTest {
         assertTrue(signedIn.available());
         assertEquals(List.of(List.of("claude", "auth", "status")), asked);
         assertFalse(new ClaudeCli("claude", command -> Optional.empty()).available());
+    }
+
+    /** Two accounts answer differently, the same one the same, and a sign-in by a key is none. */
+    @Test
+    void anAccountIsTheClaudeAiSignInsOwn() {
+        assertEquals(account("claude.ai", "a@b.c", "1"), account("claude.ai", "a@b.c", "1"));
+        assertTrue(account("claude.ai", "a@b.c", "1").isPresent());
+        assertNotEquals(account("claude.ai", "a@b.c", "1"), account("claude.ai", "d@b.c", "2"));
+        assertTrue(account("api_key", "a@b.c", "1").isEmpty());
+    }
+
+    private static Optional<String> account(String method, String email, String organization) {
+        return new ClaudeCli("claude", command -> Optional.of("{\"loggedIn\": true, \"authMethod\": \"" + method
+                + "\", \"email\": \"" + email + "\", \"orgId\": \"" + organization + "\"}")).account();
     }
 }

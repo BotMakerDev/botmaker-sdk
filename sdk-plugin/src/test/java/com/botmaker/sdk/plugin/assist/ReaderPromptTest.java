@@ -6,6 +6,8 @@ package com.botmaker.sdk.plugin.assist;
 import com.botmaker.sdk.internal.explore.Stop;
 import com.botmaker.sdk.internal.explore.StopKind;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 
 import java.util.List;
 import java.util.Map;
@@ -16,7 +18,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /** The Reader's prompt for each kind of stop it takes. */
 class ReaderPromptTest {
 
-    /** A goal run's stuck: the Reader adds the frame's presses toward the goal, or ends without resuming. */
+    /** A goal run's stuck: the Reader adds the frame's presses toward the goal, or leaves it to the user. */
     @Test
     void aStuckStopsPromptAsksForThePressesTowardTheGoal() {
         Stop stuck = new Stop("stuck-1", StopKind.STUCK, "HOME", "HOME", "", List.of(), List.of(), Map.of(), List.of(),
@@ -66,6 +68,18 @@ class ReaderPromptTest {
         assertTrue(prompt.indexOf("\"verdict\":\"free\"") < prompt.indexOf("rank_presses"), prompt);
         assertTrue(prompt.contains("\"back\":true"), prompt);
         assertFalse(prompt.matches("(?s).*\\{(stop|kind|on|why|goal)}.*"), "every placeholder filled: " + prompt);
+    }
+
+    /** A session that ends with its stop open has failed: a Reader that gives up says so through the tool. */
+    @ParameterizedTest
+    @EnumSource(value = StopKind.class, names = {"UNKNOWN_SCREEN", "STUCK", "NO_VERDICT"})
+    void aReaderThatGivesUpLeavesItsStopToTheUserThroughTheTool(StopKind kind) {
+        for (List<String> elements : List.of(List.<String>of(), List.of("\"Wi-Fi\" tappable (0,80 540x60)"))) {
+            String prompt = ReaderPrompt.of(new Stop("s-1", kind, "HOME", "HOME", "", List.of(), elements, Map.of(),
+                    List.of(), "why", 2), "");
+            assertTrue(prompt.contains("`explore` action `ask`") || prompt.contains("`explore`\n   action `ask`"), prompt);
+            assertFalse(prompt.contains("without resuming"), prompt);
+        }
     }
 
     /** Inputs with no verdict are judged against the goal, all of them, in one kind of edit. */

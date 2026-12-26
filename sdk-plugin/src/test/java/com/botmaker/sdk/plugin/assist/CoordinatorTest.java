@@ -16,6 +16,8 @@ import com.botmaker.sdk.internal.explore.tree.TreeAnswer;
 import com.botmaker.sdk.plugin.run.SdkRuns;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -370,6 +372,7 @@ class CoordinatorTest {
         List<Object> ran = new ArrayList<>();
         CoordinatorHost.Worker worker = (on, role, stop, limit) -> {
             ran.addAll(List.of(role, stop.id(), limit));
+            on.append(new ExploreEvent.Reloaded(stop.id(), 1, List.of(), 60));
             return WorkerRunner.Result.done();
         };
 
@@ -381,6 +384,173 @@ class CoordinatorTest {
                 .filter(ExploreEvent.Released.class::isInstance).map(ExploreEvent.Released.class::cast).toList();
         assertEquals(1, released.size());
         assertTrue(released.getFirst().ok());
+    }
+
+    /**
+     * Audit 2026-12-25: a Reader that looked, said it would leave the stop and exited 0 left the run waiting for good.
+     * Its try failed: the stop is given again, parked at the third, and the run is told to go on.
+     */
+    @Test
+    void aWorkerThatExitsCleanlyWithItsStopOpenSettledNothing(@TempDir Path folder) {
+        Journal journal = running(folder, stop("unknown-1", StopKind.UNKNOWN_SCREEN));
+
+        assertEquals(3, roundsUntilParked(journal, "unknown-1"));
+
+        assertEquals(List.of("settled nothing", "settled nothing", "settled nothing"), released(journal).stream()
+                .map(ExploreEvent.Released::why).toList());
+        assertTrue(released(journal).stream().noneMatch(ExploreEvent.Released::ok));
+    }
+
+    /**
+     * The stops three real runs waited on after a clean exit: SwordXStaff 20261125-151738, GoogleSignIn 20261124-235510
+     * and GoogleSignOut 20261125-141209. None waits: each is tried to its cap, then parked.
+     */
+    @ParameterizedTest
+    @CsvSource({"no_verdict-1,NO_VERDICT,", "stuck-1,STUCK,SEARCH_PAGE", "stuck-7,STUCK,SEARCH"})
+    void theStopsRealRunsWaitedOnAreParked(String id, StopKind kind, String screen, @TempDir Path folder) {
+        Journal journal = new Journal(folder);
+        journal.append(new ExploreEvent.Began(true, "map the settings", 1));
+        journal.append(new ExploreEvent.Stopped(new Stop(id, kind, screen, screen == null ? "map" : screen, null,
+                List.of(), List.of(), Map.of(), List.of(), "why", 2), false, 2));
+
+        assertEquals(3, roundsUntilParked(journal, id));
+    }
+
+    /** A journal that already says such a try was done is not waited on either: the stop is still open. */
+    @Test
+    void aDoneTryWhoseStopIsStillOpenIsTriedAgain(@TempDir Path folder) {
+        Journal journal = running(folder, stop("no_verdict-1", StopKind.NO_VERDICT));
+        journal.append(new ExploreEvent.Leased("no_verdict-1", StopRole.CARTOGRAPHER, 1, 150, 50));
+        journal.append(new ExploreEvent.Released("no_verdict-1", 1, true, "", 60));
+
+        assertEquals(List.of(new Coordinator.Action.Lease("no_verdict-1", StopRole.CARTOGRAPHER, 2, 170)),
+                leasesAndMore(coordinator(CARTOGRAPHERS).step(JournalView.of(journal), 70, false)));
+    }
+
+    /** A resume the run has not answered yet is no failed try; one it never answers is, once its time is up. */
+    @Test
+    void aResumeUnderWayHoldsItsStopUntilItsTimeIsUp(@TempDir Path folder) {
+        Journal journal = running(folder, stop("unknown-1", StopKind.UNKNOWN_SCREEN));
+        Coordinator coordinator = coordinator(CARTOGRAPHERS);
+        CoordinatorHost.round(journal, JournalView.of(journal), coordinator, () -> 50, refusingWriter(),
+                Runnable::run, (on, role, stop, limit) -> {
+                    on.append(new ExploreEvent.Claude("resume " + stop.id(), 55));
+                    return WorkerRunner.Result.done();
+                });
+
+        assertTrue(released(journal).getFirst().ok());
+        assertEquals(List.of(), leasesAndMore(coordinator.step(JournalView.of(journal), 60, false)));
+        long late = 55 + ExploreTools.RESUME_WITHIN.toMillis();
+        journal.append(new ExploreEvent.Heartbeat(late));
+        assertTrue(Coordinator.unsettled(JournalView.of(journal), "unknown-1", late));
+        journal.append(new ExploreEvent.Reloaded("unknown-1", 1, List.of("does not compile"), 58));
+        assertEquals(List.of(new Coordinator.Action.Lease("unknown-1", StopRole.CARTOGRAPHER, 2, 170)),
+                leasesAndMore(coordinator.step(JournalView.of(journal), 70, false)), "its resume was refused");
+    }
+
+    /** A Reader that leaves its stop to the user is done: the run is told to park it, with the Reader's reason. */
+    @Test
+    void aStopLeftToTheUserIsParkedWithTheWorkersReason(@TempDir Path folder) {
+        Journal journal = running(folder, stop("unknown-1", StopKind.UNKNOWN_SCREEN));
+
+        CoordinatorHost.round(journal, JournalView.of(journal), coordinator(CARTOGRAPHERS), () -> 50, refusingWriter(),
+                Runnable::run, (on, role, stop, limit) -> {
+                    assertFalse(ExploreTools.ask(on, stop.id(), "the frame is black").isRefused());
+                    return WorkerRunner.Result.done();
+                });
+
+        assertTrue(released(journal).getFirst().ok());
+        assertEquals(new Journal.Command.Park("unknown-1"), journal.takeCommand().orElseThrow());
+        JournalView view = JournalView.of(journal);
+        assertEquals(Optional.of("the frame is black"), view.asked("unknown-1"));
+        assertEquals(List.of(), leasesAndMore(coordinator(CARTOGRAPHERS).step(view, 60, false)));
+    }
+
+    /** The user switched accounts during the wait: the limit was the other's, and no try was spent. */
+    @Test
+    void aUsageLimitEndsWhenAnotherAccountIsActive(@TempDir Path folder) {
+        Journal journal = limited(folder);
+        String[] active = {"first"};
+        AccountWatch accounts = new AccountWatch(() -> Optional.of(active[0]));
+        accounts.during(() -> WorkerRunner.Result.limited(100_000));
+        active[0] = "second";
+
+        accounts.look(journal, JournalView.of(journal), 60);
+
+        assertEquals(0, JournalView.of(journal).limitedUntil());
+        assertEquals(List.of(new Coordinator.Action.Lease("unknown-1", StopRole.CARTOGRAPHER, 2, 161)),
+                leasesAndMore(coordinator(CARTOGRAPHERS).step(JournalView.of(journal), 61, false)));
+        assertEquals(1, JournalView.of(journal).limitedTries("unknown-1"));
+        journal.append(new ExploreEvent.Limited("unknown-1", 90_000, 70));
+        assertEquals(90_000, JournalView.of(journal).limitedUntil(), "the second account's own limit holds");
+    }
+
+    /** The same account, or none while a switch is halfway: the limit is waited out. */
+    @Test
+    void aUsageLimitHoldsWhileTheAccountIsTheSame(@TempDir Path folder) {
+        Journal journal = limited(folder);
+        List<Optional<String>> answers = new ArrayList<>(List.of(Optional.of("first"), Optional.of("first"),
+                Optional.empty()));
+        AccountWatch accounts = new AccountWatch(answers::removeFirst);
+        accounts.during(() -> WorkerRunner.Result.limited(100_000));
+
+        accounts.look(journal, JournalView.of(journal), 60);
+        accounts.look(journal, JournalView.of(journal), 61);
+        assertEquals(1, answers.size(), "asked once in a while, not each round");
+        accounts.look(journal, JournalView.of(journal), 60 + AccountWatch.EVERY.toMillis());
+
+        assertTrue(answers.isEmpty());
+        assertEquals(100_000, JournalView.of(journal).limitedUntil());
+        assertEquals(List.of(), leasesAndMore(coordinator(CARTOGRAPHERS).step(JournalView.of(journal), 99_999, false)));
+    }
+
+    /** Refused on an account that could not be read: the earlier refused one no longer says who is limited. */
+    @Test
+    void aRefusalOnAnUnknownAccountLiftsNothing(@TempDir Path folder) {
+        Journal journal = limited(folder);
+        List<Optional<String>> answers = new ArrayList<>(List.of(Optional.of("first"), Optional.empty(),
+                Optional.of("second")));
+        AccountWatch accounts = new AccountWatch(answers::removeFirst);
+        accounts.during(() -> WorkerRunner.Result.limited(90_000));
+        accounts.during(() -> WorkerRunner.Result.limited(100_000));
+
+        accounts.look(journal, JournalView.of(journal), 60);
+
+        assertEquals(100_000, JournalView.of(journal).limitedUntil());
+    }
+
+    /** {@code unknown-1} open, its first try refused by the usage limit until 100 000. */
+    private static Journal limited(Path folder) {
+        Journal journal = running(folder, stop("unknown-1", StopKind.UNKNOWN_SCREEN));
+        journal.append(new ExploreEvent.Leased("unknown-1", StopRole.CARTOGRAPHER, 1, 150, 50));
+        journal.append(new ExploreEvent.Limited("unknown-1", 100_000, 55));
+        journal.append(new ExploreEvent.Released("unknown-1", 1, false, "usage limit", 55));
+        return journal;
+    }
+
+    /** How many tries by a worker that exits 0 having done nothing it takes until the run is told to park {@code id}. */
+    private static int roundsUntilParked(Journal journal, String id) {
+        int[] tries = {0};
+        for (int round = 0; round < 10; round++) {
+            long now = 50 + round;
+            CoordinatorHost.round(journal, JournalView.of(journal), coordinator(CARTOGRAPHERS), () -> now,
+                    refusingWriter(), Runnable::run, (on, role, stop, limit) -> {
+                        tries[0]++;
+                        on.append(new ExploreEvent.Claude("look " + stop.id(), now));
+                        return WorkerRunner.Result.done();
+                    });
+            Optional<Journal.Command> told = journal.takeCommand();
+            if (told.isPresent()) {
+                assertEquals(new Journal.Command.Park(id), told.get());
+                return tries[0];
+            }
+        }
+        throw new AssertionError(id + " is waited on: " + journal.events());
+    }
+
+    private static List<ExploreEvent.Released> released(Journal journal) {
+        return journal.events().stream().filter(ExploreEvent.Released.class::isInstance)
+                .map(ExploreEvent.Released.class::cast).toList();
     }
 
     /** A worker killed at its lease's end writes nothing: the Coordinator's requeue releases it. */
