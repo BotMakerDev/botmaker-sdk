@@ -29,6 +29,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.LongSupplier;
 
 /**
@@ -65,8 +66,11 @@ public final class SignInHost implements AutoCloseable {
     private final ServerSocket server;
     private final Thread serving;
 
-    /** Whether the last call asked the user, so the next one says they are done; read by {@link #close()} too. */
-    private volatile boolean waitingForYou;
+    /**
+     * Whether the user was asked and has not answered: by the last call, which the next one ends, or by the code
+     * dialog, open until its answer. Ended by {@link #resume()} only, which {@link #close()} calls too.
+     */
+    private final AtomicBoolean waitingForYou = new AtomicBoolean();
     private boolean codeTyped;
     /** What the run said Google refused, read by the driver once the run ended. */
     private volatile Refusal refusal;
@@ -154,9 +158,14 @@ public final class SignInHost implements AutoCloseable {
         return passwordAccepted;
     }
 
-    /** Whether the run asked the user and has not called since: the user's time, not the run's. */
+    /** Whether the user is asked, by the run or by BotMaker's code dialog: the user's time, not the run's. */
     public boolean waitingForYou() {
-        return waitingForYou;
+        return waitingForYou.get();
+    }
+
+    /** Says the user is no longer waited for, once for each time they were asked. */
+    private void resume() {
+        if (waitingForYou.getAndSet(false)) context.resumed();
     }
 
     /** Whether a value the run asked for had signs BotMaker cannot type. */
@@ -179,10 +188,7 @@ public final class SignInHost implements AutoCloseable {
                 Thread.currentThread().interrupt();
             }
         }
-        if (waitingForYou) {
-            waitingForYou = false;
-            context.resumed();
-        }
+        resume();
     }
 
     private void serve() {
@@ -227,10 +233,7 @@ public final class SignInHost implements AutoCloseable {
         if (!DoorLines.tokenMatches(tokenText, message.path("token").asText(""))) return refused("wrong token");
         if (context.cancelled()) return refused("the sign-in was cancelled");
         SignInClient.Op op = SignInClient.Op.fromId(message.path("op").asText(""));
-        if (op != SignInClient.Op.NEEDS_YOU && waitingForYou) {
-            waitingForYou = false;
-            context.resumed();
-        }
+        if (op != SignInClient.Op.NEEDS_YOU) resume();
         return switch (op) {
             case REQUEST -> ok().put("id", id).put("method", stepOf(method).id());
             case SIGNED_IN -> ok().put("signedIn", signedIn());
@@ -239,7 +242,7 @@ public final class SignInHost implements AutoCloseable {
                 // Google sends a prompt elsewhere (the phone) only for a password it took
                 if (passwordTyped && where == NeedsYou.ELSEWHERE) passwordAccepted = true;
                 context.needsYou(SignInClient.waitWords(message));
-                waitingForYou = true;
+                waitingForYou.set(true);
                 yield ok();
             }
             case TYPE -> type(SignInClient.Value.fromId(message.path("value").asText("")), message.path("field"));
@@ -303,20 +306,20 @@ public final class SignInHost implements AutoCloseable {
             context.needsYou((asked == Verification.BACKUP_CODE ? "Type one of the account's backup codes"
                     : "Type the code Google texted, or the one your authenticator app shows,")
                     + " in BotMaker's dialog (try " + attempt + " of " + InstanceSignIn.CODE_TRIES + ").");
+            waitingForYou.set(true);
             char[] code;
             try {
                 code = second.codes().ask(email, asked, attempt);
             } catch (InterruptedException | RuntimeException e) {
-                context.resumed();
+                resume();
                 throw e;
             }
             if (code == null || code.length == 0) {
                 // the user answers on the instance's screen: the needs-you stays until the run's next call
-                waitingForYou = true;
                 return refused("the user answers on the instance's screen");
             }
             try {
-                context.resumed();
+                resume();
                 // closed or cancelled while the dialog was open: nothing is typed into an instance no longer ours
                 if (!open() || context.cancelled()) return refused("the sign-in was cancelled");
                 if (!InstanceSignIn.typeable(code)) {

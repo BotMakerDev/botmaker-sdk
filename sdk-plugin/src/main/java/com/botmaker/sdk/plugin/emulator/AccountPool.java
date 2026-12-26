@@ -189,7 +189,7 @@ public final class AccountPool {
      * the user's own account stays in the book to sign in with by hand).
      */
     static List<Account> candidates(List<AccountRecord> book) {
-        // a link names its account by any of its addresses: one merged away leaves the link on an alias
+        // a link may name its account by any of its addresses
         List<AccountRecord> kept = book.stream().filter(AccountRecord::neverDealt).toList();
         List<Account> out = book.stream()
                 .filter(record -> !record.neverDealt() && record.signsInWith()

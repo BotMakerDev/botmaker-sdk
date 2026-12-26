@@ -111,6 +111,24 @@ class AccountsListModelTest {
     }
 
     @Test
+    void aRemovalNamesTheAccountsThatSignInWithTheOneRemoved() {
+        AccountRecord farm = FARM.withAlias("main@example.com");
+        AccountRecord first = AccountRecord.ofLaunchTarget("emu-app:com.game", "first", "")
+                .withSignsInWith(Optional.of(FARM.key()));
+        AccountRecord second = AccountRecord.ofLaunchTarget("steam:1", "second", "")
+                .withSignsInWith(Optional.of(FARM.key()));
+        AccountRecord mains = AccountRecord.ofLaunchTarget("steam:1", "third", "")
+                .withSignsInWith(Optional.of(MAIN.key()));
+        assertEquals("", AccountsListModel.signsInWords(MAIN, List.of(MAIN, farm, first, second)));
+        assertEquals("", AccountsListModel.signsInWords(farm, List.of(MAIN, farm, mains)),
+                "an alias that is still another entry's own address");
+        assertEquals("first (emu-app:com.game) signs in with it.",
+                AccountsListModel.signsInWords(farm, List.of(MAIN, farm, first)));
+        assertEquals("first (emu-app:com.game), second (steam:1) sign in with it.",
+                AccountsListModel.signsInWords(farm, List.of(MAIN, farm, first, second)));
+    }
+
+    @Test
     void theWarningSaysWhyALinkIsBrokenOrDisagrees() {
         Set<AccountRecord.Key> book = Set.of(MAIN.key(), AT_ONE.key());
         assertEquals(Optional.empty(), AccountsListModel.warning(AT_ONE, book, PC), "MEmu_1 holds main");

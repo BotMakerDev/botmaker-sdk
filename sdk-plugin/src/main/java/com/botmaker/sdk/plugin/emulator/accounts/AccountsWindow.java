@@ -1081,7 +1081,9 @@ public final class AccountsWindow {
         boolean launch = account.kind() == AccountRecord.Kind.LAUNCH_TARGET;
         boolean google = account.kind() == AccountRecord.Kind.GOOGLE;
         boolean keyHeld = google && keyed.contains(account.key());
+        String signsIn = AccountsListModel.signsInWords(account, book);
         if (!confirm("Remove " + account.name() + " from the accounts?", "No configuration lists it."
+                + (signsIn.isEmpty() ? "" : " " + signsIn)
                 + (forget ? " Its remembered password is forgotten too." : "")
                 + (keyHeld ? " Its authenticator key is forgotten too." : ""), "Remove")) return;
         PasswordStore store = EmulatorsWindow.passwords(services);

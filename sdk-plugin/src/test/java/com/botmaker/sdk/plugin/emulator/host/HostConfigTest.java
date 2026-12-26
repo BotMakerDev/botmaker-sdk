@@ -30,6 +30,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -225,6 +226,19 @@ class HostConfigTest {
         assertTrue(after.instanceSettings().list().isEmpty(), "what it does not read goes too");
         assertEquals(Map.of(OTHER, List.of("Bot")), HostConfig.usedBy(after.usedBy()));
         assertEquals(before, HostConfig.dropped(before, new InstanceKey(PlatformId.MEMU, "Nobody")));
+    }
+
+    @Test
+    void aDeletedInstancesLastGoogleReadGoesWithItInTheSameStep() {
+        MemoryHost host = new MemoryHost();
+        HostGoogleReads.Row read = new HostGoogleReads.Row("LDPlayer-1", "main@gmail.com", "2026-11-27T10:00:00Z");
+        HostGoogleReads.Row other = new HostGoogleReads.Row("MuMu-0", "", "2026-11-27T10:00:00Z");
+        host.values.put(SdkRunValues.GOOGLE_READS.id(), HostGoogleReads.of(read, other));
+
+        assertEquals(Optional.empty(), HostConfig.forget(host.services(), FARM));
+
+        assertEquals(HostGoogleReads.of(other), HostConfig.googleReads(host.services()));
+        assertEquals(List.of("Forget an instance"), host.steps);
     }
 
     @Test

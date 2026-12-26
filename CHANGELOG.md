@@ -19,6 +19,15 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **Accounts merged into one keep the game accounts that sign in with them.** A game's account that signed in with the
+  merged address now signs in with the account kept, in the Accounts window, in a deal and in an export. Links left
+  behind by an earlier merge are read the same way.
+- **Removing an account that a game's account signs in with says so first**, and names it. The assistant's `accounts
+  remove` refuses it until the link is changed.
+- **Editing a game's account keeps its place in the accounts**, so the account a single run is dealt stays the same.
+- **The time you take to type a code in BotMaker's dialog no longer counts as the sign-in's.** You have 15 minutes, as
+  for a question on the emulator's screen; after 5 the sign-in stopped.
+- **A new emulator instance no longer starts with the Google accounts of a deleted one of the same name.**
 - **A game VM that doesn't answer is no longer shown as shut down.** Its window and the source picker say that they
   couldn't tell whether it runs, *Shut down* stays available, and its automatic shutdown leaves it as it is meanwhile.
 - **A refused map edit no longer leaves half of itself in your bot.** Renaming a screen and moving the start or the

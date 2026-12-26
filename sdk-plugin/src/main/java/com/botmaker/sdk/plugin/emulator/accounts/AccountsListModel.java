@@ -135,6 +135,17 @@ final class AccountsListModel {
                 .toList();
     }
 
+    /**
+     * What the removal of {@code account} says of the launch targets' accounts of {@code book} that sign in with it,
+     * each by its name and launch target; empty when none does.
+     */
+    static String signsInWords(AccountRecord account, List<AccountRecord> book) {
+        List<String> with = HostBook.signingInWith(account, book).stream()
+                .map(one -> one.name() + " (" + one.target() + ")").toList();
+        return with.isEmpty() ? "" : String.join(", ", with) + (with.size() == 1 ? " signs" : " sign")
+                + " in with it.";
+    }
+
     /** Whether the store keeps a password under any of the account's addresses. */
     static boolean remembered(AccountRecord account, Set<String> remembered) {
         return PasswordStore.rememberedAny(account.addresses(), remembered);

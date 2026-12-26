@@ -198,8 +198,9 @@ public final class HostConfig {
     }
 
     /**
-     * Forgets an instance that was deleted: its rows, the bots seen launching it, and the renames that led to it. A
-     * bot that still names it is told so by its checks ("no instance").
+     * Forgets an instance that was deleted: its rows, the bots seen launching it, the renames that led to it, and its
+     * last Google read, which a new instance of its name would be taken to hold. A bot that still names it is told so
+     * by its checks ("no instance").
      */
     public static Optional<String> forget(StudioServices services, InstanceKey key) {
         return step(services, FORGOTTEN,() -> {
@@ -207,8 +208,13 @@ public final class HostConfig {
             Optional<String> refused = write(services, before, dropped(before, key));
             if (refused.isPresent()) return refused;
             HostLabels renames = renames(services);
-            return write(services, SdkHostValues.INSTANCE_RENAMES, HostLabels.class, renames,
+            refused = write(services, SdkHostValues.INSTANCE_RENAMES, HostLabels.class, renames,
                     InstanceRenames.dropped(renames, key));
+            if (refused.isPresent()) return refused;
+            HostGoogleReads reads = read(services, SdkRunValues.GOOGLE_READS, HostGoogleReads.class, null);
+            return reads == null ? Optional.empty()
+                    : write(services, SdkRunValues.GOOGLE_READS, HostGoogleReads.class, reads, new HostGoogleReads(
+                            reads.list().stream().filter(row -> !row.instance().equals(key.reference())).toList()));
         });
     }
 

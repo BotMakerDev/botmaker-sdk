@@ -616,6 +616,74 @@ class HostBookTest {
     }
 
     @Test
+    void anAccountThatSignsInWithAMergedOneSignsInWithTheOneKept(@TempDir Path dir) throws IOException {
+        HostBook book = book(Optional.empty());
+        book.addAll(List.of(FARM, ALT));
+        AccountRecord linked = GAME_MAIN.withSignsInWith(Optional.of(ALT.key()));
+        book.keep(null, linked);
+        int steps = host.steps.size();
+
+        List<AccountRecord> after = book.merge(FARM.key(), ALT.key());
+
+        assertEquals(List.of(FARM.withAlias("alt@example.com"), GAME_MAIN.withSignsInWith(Optional.of(FARM.key()))),
+                after);
+        assertEquals(after, book.kept(), "written so");
+        assertEquals("google:farm@example.com",
+                ((HostKnown) host.values.get(SdkHostValues.BOOK.id())).list().getLast().signsInWith());
+        assertEquals(steps + 1, host.steps.size(), "one step of undo");
+        AccountRecord noted = AccountRecord.ofLaunchTarget("emu-app:com.game", "main", "noted")
+                .withSignsInWith(Optional.of(ALT.key()));
+        assertEquals(Optional.of(FARM.key()), book.keep(linked.key(), noted).getLast().signsInWith(),
+                "an edit begun before the merge");
+        assertEquals(Optional.of(FARM.key()), book.link(linked.key(), Optional.of(ALT.key()), "").getLast()
+                .signsInWith());
+
+        Path exported = dir.resolve("export.json");
+        HostBook.export(book.kept(), exported);
+        host.values.clear();
+        assertEquals(Optional.of(FARM.key()), book.importFrom(exported).getLast().signsInWith());
+    }
+
+    @Test
+    void recordingAnAliasMovesTheLinksOfTheEntryItFolds() throws IOException {
+        HostBook book = book(Optional.empty());
+        book.addAll(List.of(FARM, ALT));
+        book.keep(null, GAME_MAIN.withSignsInWith(Optional.of(ALT.key())));
+        assertEquals(Optional.of(FARM.key()), book.recordAlias(FARM.key(), "alt@example.com").getLast().signsInWith());
+    }
+
+    @Test
+    void aLinkLeftOnAnAliasByAnEarlierMergeIsReadAsItsAccounts(@TempDir Path dir) throws IOException {
+        AccountRecord merged = FARM.withAlias("alt@example.com");
+        AccountRecord linked = GAME_MAIN.withSignsInWith(Optional.of(ALT.key()));
+        host.values.put(SdkHostValues.BOOK.id(), HostKnown.of(
+                new HostKnown.Entry("google", "farm@example.com", "farm", "alt@example.com", "", "", "", ""),
+                new HostKnown.Entry("launch-target", "main", "farm", "", "", "emu-app:com.game",
+                        "google:alt@example.com", "")));
+        HostBook book = book(Optional.empty());
+        assertEquals(List.of(merged, GAME_MAIN.withSignsInWith(Optional.of(FARM.key()))), book.kept());
+
+        // a file with the link alone: this PC's account answers to the address it names
+        Path exported = dir.resolve("export.json");
+        HostBook.export(List.of(linked), exported);
+        host.values.put(SdkHostValues.BOOK.id(), HostKnown.none());
+        book.add(merged);
+        assertEquals(Optional.of(FARM.key()), book.importFrom(exported).getLast().signsInWith());
+    }
+
+    @Test
+    void anEditedAccountKeepsItsPlaceInTheBook() throws IOException {
+        HostBook book = book(Optional.empty());
+        book.add(GAME_MAIN);
+        book.add(FARM);
+        AccountRecord noted = AccountRecord.ofLaunchTarget("emu-app:com.game", "main", "noted");
+        assertEquals(List.of(noted, FARM), book.keep(GAME_MAIN.key(), noted));
+        AccountRecord renamed = AccountRecord.ofLaunchTarget("emu-app:com.game", "alt", "noted");
+        assertEquals(List.of(renamed, FARM), book.keep(noted.key(), renamed));
+        assertEquals(List.of(renamed, FARM), book.kept());
+    }
+
+    @Test
     void aLaunchTargetsAccountSignsInWithNoOtherLaunchTargetsAccount() throws IOException {
         HostBook book = book(Optional.empty());
         AccountRecord other = AccountRecord.ofLaunchTarget("steam:12345", "main", "");

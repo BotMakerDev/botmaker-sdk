@@ -160,7 +160,8 @@ public final class HostBook {
                 refused.set(key.name() + " is not a launch target's account in this PC's account book.");
                 return;
             }
-            Optional<AccountRecord.Key> with = signsInWith == null ? Optional.empty() : signsInWith;
+            Optional<AccountRecord.Key> with = signsInWith == null ? Optional.empty()
+                    : signsInWith.map(link -> resolved(book, link));
             if (with.isPresent() && !book.containsKey(with.get())) {
                 refused.set(with.get().name() + " is not in this PC's account book.");
                 return;
@@ -176,18 +177,20 @@ public final class HostBook {
     }
 
     /**
-     * The Accounts window's Add or Save of a launch target's account, as one change: {@code next} as given, its name,
+     * The Accounts window's Add or Save of a launch target's account, as one change: {@code given}, its name,
      * note and links, in place of the account {@code was} keys ({@code null} to add one). Refused when another account
-     * of the book has {@code next}'s key, when {@code was} is not in the book, or for a {@code signsInWith} the book does
+     * of the book has {@code given}'s key, when {@code was} is not in the book, or for a {@code signsInWith} the book does
      * not hold, unless {@code was} had it already: a link the book lost stays, shown broken, through an unrelated edit.
+     * An account changed keeps its place in the book, whose order a deal follows.
      */
-    public List<AccountRecord> keep(AccountRecord.Key was, AccountRecord next) throws IOException {
-        if (next.kind() != AccountRecord.Kind.LAUNCH_TARGET
+    public List<AccountRecord> keep(AccountRecord.Key was, AccountRecord given) throws IOException {
+        if (given.kind() != AccountRecord.Kind.LAUNCH_TARGET
                 || was != null && was.kind() != AccountRecord.Kind.LAUNCH_TARGET) {
-            throw new IOException(next.name() + " is not a launch target's account.");
+            throw new IOException(given.name() + " is not a launch target's account.");
         }
         AtomicReference<String> refused = new AtomicReference<>();
         List<AccountRecord> after = change(was == null ? "Add an account" : "Change an account", book -> {
+            AccountRecord next = given.withSignsInWith(given.signsInWith().map(link -> resolved(book, link)));
             boolean linkKept = was != null && book.containsKey(was)
                     && book.get(was).signsInWith().equals(next.signsInWith());
             if (was != null && !book.containsKey(was)) {
@@ -198,12 +201,24 @@ public final class HostBook {
                 refused.set(next.signsInWith().get().name() + " is not in this PC's account book.");
             } else {
                 // the window has no say in deals: an account kept from them stays so through its edit
-                AccountRecord before = was == null ? null : book.remove(was);
-                book.put(next.key(), before != null && before.neverDealt() ? next.withNeverDealt(true) : next);
+                AccountRecord before = was == null ? null : book.get(was);
+                AccountRecord kept = before != null && before.neverDealt() ? next.withNeverDealt(true) : next;
+                if (before == null) book.put(kept.key(), kept);
+                else replace(book, was, kept);
             }
         });
         if (refused.get() != null) throw new IOException(refused.get());
         return after;
+    }
+
+    /** Puts {@code next} where the account {@code was} keys stands in {@code book}. */
+    private static void replace(Map<AccountRecord.Key, AccountRecord> book, AccountRecord.Key was, AccountRecord next) {
+        List<AccountRecord> inOrder = List.copyOf(book.values());
+        book.clear();
+        inOrder.forEach(account -> {
+            AccountRecord here = account.key().equals(was) ? next : account;
+            book.put(here.key(), here);
+        });
     }
 
     /**
@@ -227,7 +242,19 @@ public final class HostBook {
         return after;
     }
 
-    /** Takes the account out of the book; the caller offers it only for one no configuration lists. */
+    /**
+     * The launch targets' accounts of {@code book}, as {@link #kept} or {@link #known} read it, that sign in with
+     * {@code account}, in its order. Each link read is on a main address, so an alias is not looked for: it may be
+     * another entry's main one.
+     */
+    public static List<AccountRecord> signingInWith(AccountRecord account, List<AccountRecord> book) {
+        return book.stream().filter(one -> one.signsInWith().filter(account.key()::equals).isPresent()).toList();
+    }
+
+    /**
+     * Takes the account out of the book; the caller offers it only for one no configuration lists, and says first which
+     * accounts sign in with it ({@link #signingInWith}).
+     */
     public List<AccountRecord> remove(AccountRecord.Key key) throws IOException {
         return change("Remove an account", book -> book.remove(key));
     }
@@ -317,6 +344,22 @@ public final class HostBook {
                 .filter(other -> other.aliases().contains(address)).findFirst();
     }
 
+    /** The key of the entry {@code link} names, by its main address or an alias; {@code link} itself when none does. */
+    private static AccountRecord.Key resolved(Map<AccountRecord.Key, AccountRecord> book, AccountRecord.Key link) {
+        return book.containsKey(link) ? link
+                : aliasHolder(book, link, link.name()).map(AccountRecord::key).orElse(link);
+    }
+
+    /**
+     * Points each {@code signsInWith} of {@code book} that names an alias at the entry that has it, so a link follows
+     * its account when a merge or an import makes its address an alias. A link no entry answers to stays as it is.
+     */
+    private static void relink(Map<AccountRecord.Key, AccountRecord> book) {
+        book.replaceAll((key, account) -> account.signsInWith().map(with -> resolved(book, with))
+                .filter(with -> !account.signsInWith().get().equals(with))
+                .map(with -> account.withSignsInWith(Optional.of(with))).orElse(account));
+    }
+
     /** Takes {@code address} off the account's aliases. */
     public List<AccountRecord> removeAlias(AccountRecord.Key key, String address) throws IOException {
         return change("Remove an alias", book -> book.computeIfPresent(key,
@@ -327,8 +370,9 @@ public final class HostBook {
      * Makes {@code absorbed} one account with {@code kept}, as one step: its main address and aliases become
      * {@code kept}'s aliases, its note is added to {@code kept}'s, and its verification is taken when {@code kept}
      * follows the default. The instances that listed it keep its address, the one Android lists them under, which
-     * {@code kept} now answers to: renaming them would have Apply sign the account in a second time. Passwords are
-     * not the book's: the caller keeps the one the user picked in the OS store.
+     * {@code kept} now answers to: renaming them would have Apply sign the account in a second time. An account that
+     * signs in with {@code absorbed} signs in with {@code kept} ({@link #relink}). Passwords are not the book's: the
+     * caller keeps the one the user picked in the OS store.
      */
     public List<AccountRecord> merge(AccountRecord.Key kept, AccountRecord.Key absorbed) throws IOException {
         if (kept.equals(absorbed)) throw new IOException("An account is not merged into itself.");
@@ -468,6 +512,7 @@ public final class HostBook {
                         .withNeverDealt(was.neverDealt() || account.neverDealt());
                 book.put(key, merged.signsInWith().isEmpty() ? merged.withSignsInWith(account.signsInWith()) : merged);
             });
+            relink(book);
             // A link the file brought to an entry neither it nor the book holds is dropped, as link() refuses one.
             given.keySet().forEach(key -> book.computeIfPresent(key, (k, account) -> account.signsInWith()
                     .filter(with -> !book.containsKey(with)).isPresent()
@@ -569,6 +614,7 @@ public final class HostBook {
             }
             Map<AccountRecord.Key, AccountRecord> book = understood(before.list());
             edit.accept(book);
+            relink(book);
             after.set(List.copyOf(book.values()));
             return HostConfig.write(services, SdkHostValues.BOOK, HostKnown.class, before, written(book, before));
         });
@@ -692,12 +738,14 @@ public final class HostBook {
                 row.target(), AccountRecord.Key.parse(row.signsInWith()), row.playsAt(), row.neverDealt());
     }
 
+    /** The accounts of {@code rows} this build reads, by key, each link on the account it names ({@link #relink}). */
     private static Map<AccountRecord.Key, AccountRecord> understood(List<HostKnown.Entry> rows) {
         Map<AccountRecord.Key, AccountRecord> out = new LinkedHashMap<>();
         for (HostKnown.Entry row : rows) {
             AccountRecord account = record(row);
             if (account != null) out.putIfAbsent(account.key(), account);
         }
+        relink(out);
         return out;
     }
 

@@ -50,7 +50,7 @@ final class AccountTools {
                String target) implements Action {
     }
 
-    @Describe("take a facebook or mail account no configuration lists out of the book")
+    @Describe("take a facebook or mail account no configuration lists and no account signs in with out of the book")
     record Remove(@Describe(ACCOUNT) String account) implements Action {
     }
 
@@ -122,7 +122,7 @@ final class AccountTools {
             if (found.refusal() != null) return AgentReply.refused(found.refusal());
             AccountRecord account = found.account();
             return switch (action) {
-                case Remove remove -> remove(account, held, book);
+                case Remove remove -> remove(account, held, kept, book);
                 case First first -> {
                     book.first(account.key());
                     yield AgentReply.text(ref(account) + " is first.");
@@ -165,9 +165,12 @@ final class AccountTools {
         return AgentReply.text("Added " + ref(account) + ".");
     }
 
-    /** As the window's Remove: only one no configuration lists, and a secret's owner only there, which forgets it. */
-    private static AgentReply remove(AccountRecord account, Set<AccountRecord.Key> held, HostBook book)
-            throws IOException {
+    /**
+     * As the window's Remove: only one no configuration lists, and a secret's owner only there, which forgets it. One
+     * another account signs in with is refused, where the window asks.
+     */
+    private static AgentReply remove(AccountRecord account, Set<AccountRecord.Key> held,
+                                     java.util.List<AccountRecord> kept, HostBook book) throws IOException {
         if (account.keys().stream().anyMatch(held::contains)) {
             return AgentReply.refused(ref(account) + " is listed by an emulator's or instance's configuration; take "
                     + "it off there first.");
@@ -175,6 +178,12 @@ final class AccountTools {
         if (account.kind() == Kind.GOOGLE || account.kind() == Kind.LAUNCH_TARGET) {
             return AgentReply.refused(ref(account) + " may have a remembered password: remove it in the Accounts "
                     + "window, which forgets that too.");
+        }
+        java.util.List<AccountRecord> signingIn = HostBook.signingInWith(account, kept);
+        if (!signingIn.isEmpty()) {
+            return AgentReply.refused(signingIn.stream().map(AccountTools::ref).collect(Collectors.joining(", "))
+                    + (signingIn.size() == 1 ? " signs" : " sign") + " in with " + ref(account)
+                    + ": link another account there, or none, first.");
         }
         book.remove(account.key());
         return AgentReply.text("Removed " + ref(account) + ".");

@@ -176,6 +176,21 @@ class SignInHostTest {
     }
 
     @Test
+    void theHostWaitsForTheUserWhileTheCodeDialogIsOpenOnly() throws IOException {
+        List<Boolean> waiting = new ArrayList<>();
+        InstanceSignIn.SecondStep second = new InstanceSignIn.SecondStep(email -> Verification.CODE,
+                (email, how, attempt) -> {
+                    waiting.add(host.waitingForYou());
+                    return CODE.toCharArray();
+                });
+        SignInClient client = client(SignInHost.open(device, EMAIL, PASSWORD, second, context));
+        assertTrue(client.type(SignInClient.Value.CODE, FIELD).isTyped());
+        assertEquals(List.of(true), waiting);
+        assertFalse(host.waitingForYou(), "the answer came");
+        assertEquals(1, context.resumes.get());
+    }
+
+    @Test
     void aDeclinedPromptLeavesTheUserAskedUntilTheNextCall() throws IOException {
         InstanceSignIn.SecondStep second = new InstanceSignIn.SecondStep(email -> Verification.CODE,
                 (email, how, attempt) -> null);

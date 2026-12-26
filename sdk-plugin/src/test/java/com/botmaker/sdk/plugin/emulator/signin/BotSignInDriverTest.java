@@ -12,6 +12,7 @@ import com.botmaker.sdk.internal.config.InstalledGame;
 import com.botmaker.sdk.internal.signin.SignInClient;
 import com.botmaker.shared.emulator.EmulatorInstance;
 import com.botmaker.shared.emulator.PlatformId;
+import com.botmaker.shared.emulator.config.AccountRecord.Verification;
 import com.botmaker.shared.emulator.config.Operation;
 import com.botmaker.shared.emulator.google.AccountDevice;
 import com.botmaker.shared.emulator.google.InstanceSignIn;
@@ -31,10 +32,13 @@ import java.util.OptionalInt;
 import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CopyOnWriteArraySet;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.Consumer;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -197,6 +201,33 @@ class BotSignInDriverTest {
         };
 
         Attempt attempt = driver(runs).signIn(INSTANCE, device, EMAIL, PASSWORD, ASK, context);
+
+        assertEquals(End.FAILED, attempt.result().end(), "ended by the run, not timed out");
+    }
+
+    @Test
+    void aCodeDialogOpenLongerThanTheRunsTimeDoesNotEndTheRun() throws Exception {
+        CountDownLatch opened = new CountDownLatch(1);
+        CountDownLatch answered = new CountDownLatch(1);
+        InstanceSignIn.SecondStep second = new InstanceSignIn.SecondStep(email -> Verification.CODE,
+                (email, how, attempt) -> {
+                    opened.countDown();
+                    answered.await();
+                    return "481516".toCharArray();
+                });
+        // the run's call for the code waits on the dialog, while the driver looks at the run
+        FakeRuns runs = new FakeRuns(client -> {
+            Thread.ofPlatform().daemon().start(() -> client.type(SignInClient.Value.CODE, FIELD));
+            assertDoesNotThrow(() -> assertTrue(opened.await(10, TimeUnit.SECONDS), "the dialog opens"));
+        });
+        runs.endsAfterBody = false;
+        runs.eachAwait = () -> {
+            clock.addAndGet(Duration.ofMinutes(1).toMillis());
+            if (clock.get() > 1_700_000_000_000L + Duration.ofMinutes(8).toMillis()) runs.running.set(false);
+        };
+
+        Attempt attempt = driver(runs).signIn(INSTANCE, device, EMAIL, PASSWORD, second, context);
+        answered.countDown();
 
         assertEquals(End.FAILED, attempt.result().end(), "ended by the run, not timed out");
     }

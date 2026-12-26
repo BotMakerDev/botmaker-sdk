@@ -56,6 +56,20 @@ class AccountToolsTest {
     }
 
     @Test
+    void removeIsRefusedForAnAccountAnotherSignsInWith() throws IOException {
+        act(new AccountTools.Add("mail", "farm@example.com", null, null));
+        act(new AccountTools.Add("launch-target", "main", null, "emu-app:com.game"));
+        assertFalse(act(new AccountTools.Link("main", "farm@example.com", null)).isRefused());
+        AgentReply refused = act(new AccountTools.Remove("farm@example.com"));
+        assertTrue(refused.isRefused());
+        assertTrue(text(refused).startsWith("launch-target:emu-app:com.game/main signs in with mail:farm@example.com"),
+                text(refused));
+        assertFalse(act(new AccountTools.Link("main", null, null)).isRefused());
+        assertFalse(act(new AccountTools.Remove("farm@example.com")).isRefused());
+        assertEquals(List.of("main"), names(book()));
+    }
+
+    @Test
     void aliasesAndVerificationAreAGoogleAccountsOnlyAndNoOpOrBlankIsRefused() {
         act(new AccountTools.Add("facebook", "player", null, null));
         act(new AccountTools.Add("google", "farm@example.com", null, null));
