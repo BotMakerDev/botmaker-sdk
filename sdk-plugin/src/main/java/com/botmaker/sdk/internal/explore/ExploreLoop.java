@@ -310,6 +310,11 @@ public final class ExploreLoop {
         /** Asks {@code gate} from now on before each press a walk chose itself, a popup's closing too. */
         default void gated(PressGate gate) {}
 
+        /** Whether the game shows {@code button} now, found by its picture, its words or its spot. */
+        default boolean shows(Button button) {
+            return true;
+        }
+
         /** What is in front of the bot now. */
         Foreground front();
 
@@ -476,6 +481,8 @@ public final class ExploreLoop {
     private Kept kept;
     /** The popup that stays on the game, nothing the run may press having closed it, with why; null: none. */
     private Kept left;
+    /** Whether a popup was closed since {@link #forgetPopups}: the press under way may be what opened it. */
+    private boolean closedPopup;
     /** What was pressed to close a popup, by place, until a screen shows: pressed once on a popup that stays. */
     private final Set<String> closings = new HashSet<>();
     /** The popups left since a screen last showed. */
@@ -623,7 +630,7 @@ public final class ExploreLoop {
         this.nowMs = nowMs;
         this.dev = play.dev();
         this.pauses = new Pauses(journal, play, settings, nowMs, this::emit, dev);
-        this.chooser = new Chooser(map, play, this::readsTrees, pauses::avoided);
+        this.chooser = new Chooser(map, play, pauses::avoided);
         this.clock = new ScreenClock(settings.screenBudget(), nowMs, this::emit, this::open, chooser::left,
                 pauses::built);
         this.replay = new Replay(journal, nowMs, this::emit);
@@ -811,17 +818,49 @@ public final class ExploreLoop {
 
     /**
      * How a run ends that has nothing left to press: done, with no goal; with one not reached, unreachable when
-     * nothing waits on the user, else stuck on what does, said as a finding.
+     * nothing waits on the user, else stuck on what does. Either is said as a finding, the first with each input the
+     * run left and why.
      */
     private End finishedEnd() {
         if (!goal.given()) return End.DONE;
         // Only what the Reader ranked toward the goal waits on the user for it: a denied label met on the way does not.
         List<Frontier.Parked> yours = frontier.needsYou().stream().filter(p -> p.entry().rank() > 0).toList();
-        if (yours.isEmpty()) return End.UNREACHABLE;
+        if (yours.isEmpty()) {
+            List<String> left = notPressed();
+            emit(new ExploreEvent.Finding(FindingKind.STUCK, "", "the goal was not reached; " + (left.isEmpty()
+                    ? "every input of the map was pressed" : left.size() + " input(s) were not pressed: "
+                    + String.join("; ", left.subList(0, Math.min(LEFT_SAID, left.size())))
+                    + (left.size() > LEFT_SAID ? "; and " + (left.size() - LEFT_SAID) + " more" : "")),
+                    nowMs.getAsLong()));
+            return End.UNREACHABLE;
+        }
         emit(new ExploreEvent.Finding(FindingKind.STUCK, String.join(", ", yours.stream()
                 .map(p -> p.entry().key()).toList()), "the goal was not reached; " + yours.size()
                 + " press(es) wait on you", nowMs.getAsLong()));
         return End.STUCK;
+    }
+
+    /** How many inputs left the finding of an unreachable goal names. */
+    private static final int LEFT_SAID = 20;
+
+    /** Each input the run left, as {@code Shop.buy: why}: what a guard refused, else what the chooser says. */
+    private List<String> notPressed() {
+        Map<String, String> refusals = new HashMap<>();
+        for (ExploreEvent event : journal.events()) {
+            if (event instanceof ExploreEvent.Refused past) refusals.put(field(past.screen(), past.by()), past.why());
+        }
+        Map<String, String> parked = new HashMap<>();
+        frontier.parked().forEach(p -> parked.put(p.entry().key(), p.why()));
+        List<String> left = new ArrayList<>();
+        map.screens().forEach((screen, on) -> on.inputs().keySet().forEach(name -> {
+            String press = field(screen, name);
+            // A guard's word holds while the press is kept from the run's walks; said before one that went through, not.
+            Optional<String> why = guarded.containsKey(press) ? Optional.ofNullable(refusals.get(press))
+                    : Optional.ofNullable(parked.get(Frontier.keyOf(screen, name)))
+                    .or(() -> chooser.notPressed(screen, name));
+            why.ifPresent(said -> left.add(screen + "." + name + ": " + said));
+        }));
+        return left;
     }
 
     /**
@@ -1144,7 +1183,7 @@ public final class ExploreLoop {
         }
         if (unknown.isPresent()) return settleUnknown(unknown.get(), null) != Paused.END;
         if (where.isEmpty()) {
-            return unknownScreen(lastEdge);
+            return unknownScreen(lastEdge, "");
         }
         String screen = where.get();
         closings.clear();
@@ -1205,12 +1244,12 @@ public final class ExploreLoop {
                 probed.add(screen);
                 notes.addAll(rules(screen));
             }
-            Optional<String> input = chooser.inputsLeft(screen).stream().findFirst();
-            if (input.isPresent()) return pressInput(screen, input.get(), look);
         }
+        Optional<String> input = chooser.input(screen);
+        if (input.isPresent()) return pressInput(screen, input.get(), look);
         Optional<Edge> untried = chooser.untried(screen);
         if (untried.isPresent()) return press(screen, untried.get(), Mode.UNTRIED, look);
-        if (readsTrees() && !notes.isEmpty()) {
+        if (!notes.isEmpty()) {
             return settle(StopKind.SETTLED, screen, "notes " + screen + "#" + ++settledNotes, List.of(),
                     settledWhy(screen)) != Paused.END;
         }
@@ -1233,12 +1272,12 @@ public final class ExploreLoop {
 
     /**
      * The round spent on a screen the map lacks and no tree tells, reached by {@code place} (null: not known): the
-     * Reader's, from its picture.
+     * Reader's, from its picture and {@code before}, the frame saved before the press that led there (blank: none).
      */
-    private boolean unknownScreen(String place) {
+    private boolean unknownScreen(String place, String before) {
         Paused paused = stop(StopKind.UNKNOWN_SCREEN, null, place == null ? "unknown" : place, play.look(null),
                 "no screen of the map matches the frame" + (place == null ? "" : ", after " + place)
-                        + ": cut its markers and add it", false);
+                        + ": cut its markers and add it", false, null, before);
         if (paused == Paused.PARKED || paused == null) {
             boolean recovered = play.recover(this::refused);
             // What covers the game is the user's to close: one restart may clear it, a second would not. A popup
@@ -1254,6 +1293,7 @@ public final class ExploreLoop {
     private void forgetPopups() {
         kept = null;
         left = null;
+        closedPopup = false;
     }
 
     /**
@@ -1304,7 +1344,10 @@ public final class ExploreLoop {
         }
         Guards.Refusal refusal = judged(asked, press, label);
         if (!told(screen, key, label, refusal)) {
-            if (asked.closing()) closings.add(press);
+            if (asked.closing()) {
+                closings.add(press);
+                closedPopup = true;
+            }
             return true;
         }
         if (asked.closing()) keep(asked, key, label, refusal);
@@ -1439,8 +1482,10 @@ public final class ExploreLoop {
         Optional<Edge> way = map.edges().stream().filter(e -> e.from().equals(screen)
                 && e.label().equals(entry.press()) && chooser.untriedEdge(e)).findFirst();
         if (way.isPresent()) return Optional.of(press(screen, way.get(), Mode.BEST, look));
-        if (readsTrees() && chooser.inputsLeft(screen).contains(entry.press())) {
-            return Optional.of(pressInput(screen, entry.press(), look));
+        if (chooser.inputsLeft(screen).contains(entry.press())) {
+            if (chooser.shows(screen, entry.press())) return Optional.of(pressInput(screen, entry.press(), look));
+            frontier.park(entry, Chooser.NOT_SEEN);
+            return Optional.of(true);
         }
         // Tried already, or gone from the map: nothing left of it to press.
         frontier.pressed(screen, entry.press());
@@ -1732,7 +1777,7 @@ public final class ExploreLoop {
                     && !pictures.contains(screen + "." + input.getKey())) uncropped++;
         }
         long untried = map.edges().stream().filter(e -> e.from().equals(screen) && chooser.untriedEdge(e)).count()
-                + (readsTrees() ? chooser.inputsLeft(screen).size() : 0);
+                + chooser.inputsLeft(screen).size();
         long unjudged = map.untagged().stream().filter(name -> name.screen().equals(screen)
                 || map.shows(screen, PartKey.of(name.screen(), name.field()))).count();
         // A way whose condition says no is not tried yet: the screen waits for it to hold. An unknown one is untried.
@@ -1905,7 +1950,9 @@ public final class ExploreLoop {
     /**
      * Presses {@code field} of {@code screen}, an input that is no way, and judges what it did off the tree before and
      * after: a way to a screen the bot has is settled at once, a page or an overlay it has not is added with its way,
-     * and anything else is a note handed on with the next settled stop.
+     * and anything else is a note handed on with the next settled stop. When neither tree tells the screen, the markers
+     * the frame shows judge alone: another screen of the map, none of them (the Reader's, with the frames before and
+     * after), or the same one, whatever moved behind it.
      */
     private boolean pressInput(String screen, String field, Look look) {
         String key = screen + "." + field;
@@ -1919,6 +1966,7 @@ public final class ExploreLoop {
                 && !around.at().isEmpty() && Guards.textField(around.at().getFirst())) {
             // Set aside while the stop is open or parked; its resume tries the place again.
             chooser.tryOnce(key);
+            chooser.missed(key, "a text field the map does not say what to type in");
             return stop(StopKind.UNTYPED_FIELD, screen, key, look, field + " is a text field, and a tap only focuses "
                     + "it: say what it types with set_input, typesParameter a parameter's method reference "
                     + "(Login::email) with secret for a password, or types a text; or resume with ignore to press it "
@@ -1933,6 +1981,8 @@ public final class ExploreLoop {
         // What the guard stopped before this press is not its doing.
         play.stopped();
         Effect.State before = play.state().orElse(Effect.State.of(null, ""));
+        // The next stop's own number, so a press that raises none leaves its frame for the next to write over.
+        String shot = website() || tells(before) ? "" : play.keep("before-" + (stops + 1));
         clock.doing(Spent.PRESSING);
         pressed(screen, field);
         lastEdge = null;
@@ -1942,6 +1992,8 @@ public final class ExploreLoop {
         ScreenWalk.Press press = play.press(screen, field, settings.edge().toMillis());
         clock.took(nowMs.getAsLong() - started);
         pressing = null;
+        if (press.times() == 0) chooser.missed(key, press.why().isBlank() ? "not pressed when tried" : press.why());
+        else chooser.landed(key);
         if (left != null) return underPopup(screen, field, key, Mode.UNTRIED, input);
         Optional<Boolean> covered = press.times() == 0 && press.result() == Pressed.Result.NOT_NOW
                 ? covered(screen, key, field, look) : Optional.empty();
@@ -1965,11 +2017,23 @@ public final class ExploreLoop {
         passedCrash(key);
         // An app says no path: the screen it shows, or that none matches, is all that tells a page that came.
         boolean appChanged = effect instanceof Effect.Changes && !website();
-        if ((effect.way() || appChanged) && to != null && !to.equals(screen)) {
+        boolean byFrame = !website() && !tells(before) && !tells(after);
+        if ((effect.way() || appChanged || byFrame) && to != null && !to.equals(screen)) {
             from = screen;
             by = field;
             return settle(StopKind.SETTLED, screen, key, List.of(new TreeAnswer.NewWay(screen, field, to)),
                     field + " leads to " + map.shown(to)) != Paused.END;
+        }
+        if (byFrame) {
+            from = screen;
+            by = field;
+            if (to == null) {
+                // Another window in front is the guards' to say, on the next round.
+                return guards.front(play.around(null, null)).refused() || unknownScreen(key, shot);
+            }
+            // A popup closed meanwhile may be what it opened, or one that came by itself: neither is said.
+            if (!closedPopup) notes.add(new TreeAnswer.InputNote(screen, field, "Stays on " + map.shown(screen)));
+            return true;
         }
         // An overlay over the same page, or a page no screen matches: a screen to add, reached by this input.
         if (effect instanceof Effect.Opens || effect instanceof Effect.Navigates && to == null
@@ -1977,7 +2041,7 @@ public final class ExploreLoop {
                 && !guards.front(play.around(null, null)).refused()) {
             from = screen;
             by = field;
-            return tells(after) ? settleUnknown(after, new InputName(screen, field)) != Paused.END : unknownScreen(key);
+            return tells(after) ? settleUnknown(after, new InputName(screen, field)) != Paused.END : unknownScreen(key, shot);
         }
         // Part of the screen swapped for another page (a tablet's right pane) while its own markers still show.
         if (appChanged && screen.equals(to) && Input.buttonOf(input) instanceof Button pressed
@@ -2172,7 +2236,7 @@ public final class ExploreLoop {
      * again: null.
      */
     private Paused stop(StopKind kind, String screen, String place, Look look, String missing, boolean neverParks) {
-        return stop(kind, screen, place, look, missing, neverParks, null);
+        return stop(kind, screen, place, look, missing, neverParks, null, "");
     }
 
     /**
@@ -2183,14 +2247,15 @@ public final class ExploreLoop {
      */
     Paused fault(StopKind plain, String screen, String place, String source, String why, String evidence) {
         if (!dev) return stop(plain, screen, place, Look.NOTHING, why, false);
-        return stop(StopKind.FAULT, screen, place, Look.NOTHING, why, true, new Fault(plain, source, evidence));
+        return stop(StopKind.FAULT, screen, place, Look.NOTHING, why, true, new Fault(plain, source, evidence), "");
     }
 
     /** What found a fault the run raised, what proves it, and the kind of stop its place raised before it was one. */
     private record Fault(StopKind plain, String source, String evidence) {}
 
+    /** As above, raised for {@code fault} (null: none), {@code before} the frame before the press (blank: none). */
     private Paused stop(StopKind kind, String screen, String place, Look look, String missing, boolean neverParks,
-                        Fault fault) {
+                        Fault fault, String before) {
         boolean settles = settling;
         settling = false;
         if (pauses.parked(kind, place)) return null;
@@ -2198,15 +2263,15 @@ public final class ExploreLoop {
         if (fault == null && dev && replay.replays(kind, place)) {
             settling = settles;
             return stop(StopKind.FAULT, screen, place, look, missing, true, new Fault(kind, replay.source(),
-                    "the stop came back as " + kind.id() + " after the SDK's reload"));
+                    "the stop came back as " + kind.id() + " after the SDK's reload"), before);
         }
         String id = kind.id() + "-" + ++stops;
         Shown shown = play.shown(screen);
         Stop stop = new Stop(id, kind, screen, place, play.keep(id), look.texts(), shown.elements(), shown.facts(),
-                List.copyOf(presses), missing, nowMs.getAsLong());
+                List.copyOf(presses), missing, nowMs.getAsLong(), before);
         boolean again = resumed != null && resumed.same(stop) || kind == StopKind.FAULT && replay.on(place);
         if (again) stop = new Stop(id, kind, screen, place, stop.framePath(), stop.texts(), stop.elements(),
-                stop.facts(), stop.lastPresses(), "the fix did not take: " + missing, stop.at());
+                stop.facts(), stop.lastPresses(), "the fix did not take: " + missing, stop.at(), before);
         resumed = null;
         // A stop elsewhere, or one that only pauses on the fault's place, leaves the replay waiting for it. One of
         // another kind that set the place aside as tried means the fault is never met again: the replay is lost, and

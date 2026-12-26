@@ -23,6 +23,10 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
   view") reads the same tree on every screen. A screen of it the map lacks is now a stop with its picture, for the Reader
   to cut; Android's own pages and sheets over the game are still written from their tree. A view the app draws on never
   marks a screen.
+- **Keep exploring presses a game's free buttons itself, however they are found.** Before, it pressed only the buttons a
+  tree finds. One found by its picture, its words or its spot is pressed when the game shows it, under the same guards. The
+  screen's markers say what the press did: a way, the same screen, or a new one, a stop with the frames before and after.
+- **A run that ends *Unreachable within the caps* says why.** It names each button it did not press, with the reason.
 - **A run's trace no longer holds what a bot types.** Calls to `Keyboard.type` and `Navigate.type` are left out of it,
   since the text can be a password.
 - **`Pick.untilNone()` says when it was ended early.** Ended by its fifty presses, by the walk's time, by the run's stop

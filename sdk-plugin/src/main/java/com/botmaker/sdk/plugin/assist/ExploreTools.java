@@ -582,6 +582,7 @@ final class ExploreTools {
                 + "lacks" : stop.screen()) + (stop.place().isEmpty() ? "" : " (" + stop.place() + ")"));
         lines.add("Missing: " + stop.missing());
         if (!stop.framePath().isEmpty()) lines.add("Frame: " + stop.framePath());
+        if (!stop.beforePath().isEmpty()) lines.add("Frame before the press: " + stop.beforePath());
         if (!stop.texts().isEmpty()) {
             lines.add("Read on it: " + stop.texts().stream().limit(TEXTS).map(t -> "\"" + t.text() + "\""
                     + (t.box() == null ? "" : " (" + t.box().x() + "," + t.box().y() + " " + t.box().width() + "x"
@@ -643,8 +644,15 @@ final class ExploreTools {
         claude(journal, "look " + id);
         String goal = view.goal().isBlank() ? "Goal: none; map what the screen is." : "Goal: " + view.goal() + ".";
         AgentReply text = AgentReply.text(goal + "\n" + whole(stop.get(), view));
-        return frame(stop.get().framePath()).map(image -> text.and(AgentReply.image(Images.scaled(image,
-                Frames.fit(image.getWidth(), image.getHeight(), Frames.LOOK_EDGE))))).orElse(text);
+        AgentReply shown = pictured(text, stop.get().framePath());
+        return stop.get().beforePath().isEmpty() ? shown
+                : pictured(shown.and(AgentReply.text("And before the press:")), stop.get().beforePath());
+    }
+
+    /** {@code reply} with the frame saved at {@code path} after it, at the size a look shows; alone when unread. */
+    private static AgentReply pictured(AgentReply reply, String path) {
+        return frame(path).map(image -> reply.and(AgentReply.image(Images.scaled(image,
+                Frames.fit(image.getWidth(), image.getHeight(), Frames.LOOK_EDGE))))).orElse(reply);
     }
 
     /**

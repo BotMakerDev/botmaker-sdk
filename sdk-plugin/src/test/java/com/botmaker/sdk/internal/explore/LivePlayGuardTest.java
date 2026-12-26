@@ -13,6 +13,8 @@ import com.botmaker.sdk.api.screens.Gesture;
 import com.botmaker.sdk.api.screens.Grid;
 import com.botmaker.sdk.api.screens.Input;
 import com.botmaker.sdk.api.screens.Pick;
+import com.botmaker.sdk.api.screens.Scroll;
+import com.botmaker.sdk.api.screens.Strip;
 import com.botmaker.sdk.api.text.TextResult;
 import com.botmaker.sdk.api.text.Words;
 import com.botmaker.sdk.api.vision.ImageTemplate;
@@ -99,7 +101,7 @@ class LivePlayGuardTest {
     }
 
     private static Guards.Kind judged(Reach reach, Input input, Pick pick) {
-        return Guards.with(List.of()).check(input, LivePlay.around(reach, input, pick, () -> Foreground.UNKNOWN)).kind();
+        return Guards.with(List.of()).check(input, LivePlay.around(reach, input, pick, null, () -> Foreground.UNKNOWN)).kind();
     }
 
     @Test
@@ -112,7 +114,7 @@ class LivePlayGuardTest {
 
     private static Guards.Kind asked(Reach reach, Button button, Rect place) {
         PressGate.Asked asked = new PressGate.Asked("HOME", null, button, null, place, reach.look().orElseThrow(), false);
-        return Guards.with(List.of()).check(button, LivePlay.around(reach, asked, () -> Foreground.UNKNOWN)).kind();
+        return Guards.with(List.of()).check(button, LivePlay.around(reach, asked, null, () -> Foreground.UNKNOWN)).kind();
     }
 
     /** A walk's press is judged at the place the walk found, else where its words are on the walk's own frame. */
@@ -146,16 +148,16 @@ class LivePlayGuardTest {
         Button open = Button.of(ANCHOR).free();
         Rect place = new Rect(300, 300, 400, 200);
         BufferedImage empty = new BufferedImage(1000, 1000, BufferedImage.TYPE_INT_RGB);
-        Beside read = LivePlay.around(new Sheet(List.of()), at(open, place, empty), () -> Foreground.UNKNOWN)
+        Beside read = LivePlay.around(new Sheet(List.of()), at(open, place, empty), null, () -> Foreground.UNKNOWN)
                 .beside().orElseThrow();
         Sheet unreadable = new Sheet(null);
 
-        assertFalse(read.differs(LivePlay.beside(unreadable, at(open, place, empty)).orElseThrow()));
-        assertTrue(read.differs(LivePlay.beside(unreadable, at(open, place, drawn(720, 380, 6))).orElseThrow()),
+        assertFalse(read.differs(LivePlay.beside(unreadable, at(open, place, empty), null).orElseThrow()));
+        assertTrue(read.differs(LivePlay.beside(unreadable, at(open, place, drawn(720, 380, 6)), null).orElseThrow()),
                 "a price as small as a digit, beside a large button");
-        assertFalse(read.differs(LivePlay.beside(unreadable, at(open, place, drawn(20, 900, 60))).orElseThrow()),
+        assertFalse(read.differs(LivePlay.beside(unreadable, at(open, place, drawn(20, 900, 60)), null).orElseThrow()),
                 "far from it");
-        assertTrue(read.differs(LivePlay.beside(unreadable, at(open, new Rect(300, 300, 300, 200), empty))
+        assertTrue(read.differs(LivePlay.beside(unreadable, at(open, new Rect(300, 300, 300, 200), empty), null)
                 .orElseThrow()), "another size");
     }
 
@@ -164,8 +166,8 @@ class LivePlayGuardTest {
     void wordsWithNoPlaceHaveNoPictureBesideThem() {
         Button open = Button.of(Caption.of(Words.of("Open"), Area.ofFrame(0, 0, 1, 1))).free();
 
-        assertEquals(Optional.empty(), LivePlay.beside(new Sheet(null), at(open, null, FRAME)));
-        assertTrue(LivePlay.beside(new Sheet(null), at(open, new Rect(100, 100, 60, 20), FRAME)).isPresent());
+        assertEquals(Optional.empty(), LivePlay.beside(new Sheet(null), at(open, null, FRAME), null));
+        assertTrue(LivePlay.beside(new Sheet(null), at(open, new Rect(100, 100, 60, 20), FRAME), null).isPresent());
     }
 
     @Test
@@ -223,5 +225,26 @@ class LivePlayGuardTest {
         assertEquals(Guards.Kind.NONE, judged(cells, Pick.cell(1, 2), besideTheThird));
         assertEquals(Guards.Kind.TEXT, judged(cells, Pick.cell(1, 3), besideTheThird));
         assertEquals(Guards.Kind.TEXT, judged(cells, Pick.each(null), besideTheThird));
+    }
+
+    /** A button is on the screen when its picture is found; one whose text could not be read is the guards' to say. */
+    @Test
+    void aButtonShowsWhereItIsFound() {
+        assertTrue(LivePlay.shows(new Sheet(List.of()), click(ANCHOR.id())));
+        assertFalse(LivePlay.shows(new Sheet(List.of()), click("elsewhere")));
+        assertTrue(LivePlay.shows(new Sheet(null), Button.of(Caption.of(Words.of("Shop"), Area.ofFrame(0, 0, 1, 1)))));
+    }
+
+    /** A strip's member is judged where its strip is, as it is pressed: a copy of it elsewhere lets no price through. */
+    @Test
+    void aStripsMemberIsJudgedAlongItsStrip() {
+        ImageTemplate member = ANCHOR.at(new Rect(700, 700, 50, 50));
+        Button button = Button.of(member).free();
+        Strip strip = Strip.of(Scroll.wheel(1), List.of(member));
+        Reach sheet = new Sheet(List.of(line("€ 4.99", 760, 700)));
+
+        assertEquals(Guards.Kind.NONE, judged(sheet, button, null), "the copy outside the strip");
+        assertEquals(Guards.Kind.TEXT, Guards.with(List.of()).check(button,
+                LivePlay.around(sheet, button, null, strip, () -> Foreground.UNKNOWN)).kind());
     }
 }

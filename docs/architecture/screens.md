@@ -691,6 +691,12 @@ only channel.
   tells too, but not alone over such a view. With none, a
   screen the map lacks is an `UNKNOWN_SCREEN` stop with its frame, the Reader's; Android's own page or sheet over the
   game is still written from its tree.
+  **The run presses every free button itself** (2026-12-26), one a tree finds or not. One found by its picture, words or
+  spot is first looked for (`Play.shows`); absent, it is looked for again on the next visit, then given up. When no tree
+  tells the screen, the markers the frame shows judge the press: another screen of the map is a way, the same one a note
+  whatever moved behind it, and none an `UNKNOWN_SCREEN` stop holding the frame before the press too (`Stop.beforePath`).
+  A press during which a popup was closed gets no note: the popup may be what it opened.
+  A run ending `UNREACHABLE` writes a finding naming each input left and why.
 - **Coordinator** (`plugin/assist/Coordinator`, stepped by `CoordinatorHost` in the core's run companion): a pure step
   over the journal that beats, leases a stop to its role's worker with an expiry, takes back a lease that ran out
   (`Released(false, "timeout")`) and leases it again up to its attempts, parks a stop whose role is absent, and ends a

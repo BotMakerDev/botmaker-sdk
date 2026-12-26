@@ -127,6 +127,9 @@ class ExploreLoopTest {
         @Override
         public ScreenWalk.Press press(String screen, String field, long withinMs) {
             pressed.add(screen + "." + field);
+            if (field.equals(closesPopupAfter)) {
+                gate.opens(new PressGate.Asked("OFFER", null, null, null, null, null, true));
+            }
             if (notPressed.containsKey(field)) return new ScreenWalk.Press(notPressed.get(field), at, 0, "not pressed");
             Effect.State left = afterPress.get(field);
             if (left != null) state = left;
@@ -135,6 +138,8 @@ class ExploreLoopTest {
             return new ScreenWalk.Press(Pressed.Result.DONE, at, 1, "");
         }
 
+        /** The field whose press meets a popup, closed before the screen is read; none by default. */
+        String closesPopupAfter = "";
         /** What a press of a field answers with nothing pressed; a field not here is pressed. */
         final Map<String, Pressed.Result> notPressed = new HashMap<>();
         /** The screen a press of a field shows, null for none of the map; a field not here stays. */
@@ -324,6 +329,14 @@ class ExploreLoopTest {
             this.refused = refused;
             if (walks != null) return walk(screen, refused);
             return goTo(screen);
+        }
+
+        /** Whether an input found by no tree is on the screen when the run looks for it; every one by default. */
+        Predicate<Button> onScreen = button -> true;
+
+        @Override
+        public boolean shows(Button button) {
+            return onScreen.test(button);
         }
 
         /** Whether a way's button is on the screen when the run looks for it; every one by default. */
@@ -1542,6 +1555,139 @@ class ExploreLoopTest {
     void aGoalNotReachedWithNothingWaitingIsUnreachable() {
         assertEquals(ExploreLoop.End.UNREACHABLE,
                 toward(map(), new Game(), new ExploreGoal("the shop", null), s -> s).run());
+    }
+
+    /** One screen A holding {@code inputs}. */
+    private static ScreenGraph inputsOnA(Input... inputs) {
+        Map<String, MapScreen> screens = new LinkedHashMap<>();
+        screens.put("A", screen(Setup.named("A").start(), inputs));
+        return ScreenGraph.of(screens);
+    }
+
+    /** A run toward a goal over a Unity game holding {@code inputs} on A, {@code shop} ranked best. */
+    private ExploreLoop.End playUnity(Game game, Input... inputs) {
+        journal().append(new ExploreEvent.Ranked("A", "shop", 9, PressTag.SAFE, 0));
+        game.state = Effect.State.of(unity(), "");
+        return toward(inputsOnA(inputs), game, new ExploreGoal("the shop", null), s -> s).run();
+    }
+
+    /** The one finding an unreachable goal is said by. */
+    private String whyUnreachable() {
+        return events(ExploreEvent.Finding.class).getLast().why();
+    }
+
+    /** A picture's button of a game no tree tells is pressed, best first, and the screen its markers show is its way. */
+    @Test
+    void aRankedPictureButtonIsPressedAndItsWaySettledByTheFrame() {
+        Map<String, MapScreen> screens = new LinkedHashMap<>();
+        screens.put("A", screen(Setup.named("A").start(), click("bag").free(), click("shop").free()));
+        screens.put("B", screen(Setup.named("B")));
+        journal().append(new ExploreEvent.Ranked("A", "shop", 9, PressTag.SAFE, 0));
+        Game game = new Game();
+        game.state = Effect.State.of(unity(), "");
+        game.leadsTo.put("shop", "B");
+
+        toward(ScreenGraph.of(screens), game, new ExploreGoal("map the game", null), s -> s).run();
+
+        assertEquals("A.shop", game.pressed.getFirst(), "the ranked one before the map's first");
+        assertTrue(events(ExploreEvent.Settled.class).stream().anyMatch(settled -> settled.answers()
+                .contains(new TreeAnswer.NewWay("A", "shop", "B"))), journal().events().toString());
+    }
+
+    /** With no tree read at all, a free button is pressed too. */
+    @Test
+    void aGameWithNoTreePressesItsFreeButtons() {
+        Game game = new Game();
+
+        loop(inputsOnA(click("shop").free()), game, same(inputsOnA(click("shop").free())), Duration.ofHours(1)).run();
+
+        assertEquals(List.of("A.shop"), game.pressed);
+    }
+
+    @Test
+    void anInputNeverPressedIsLeftAndSaid() {
+        Game game = new Game();
+
+        assertEquals(ExploreLoop.End.UNREACHABLE, playUnity(game, click("shop").never("it buys")));
+
+        assertEquals(List.of(), game.pressed);
+        assertTrue(whyUnreachable().contains("A.shop: never pressed: it buys"), whyUnreachable());
+    }
+
+    @Test
+    void aButtonNotOnTheScreenIsNotPressedAndSaid() {
+        Game game = new Game();
+        game.onScreen = button -> false;
+
+        assertEquals(ExploreLoop.End.UNREACHABLE, playUnity(game, click("shop").free()));
+
+        assertEquals(List.of(), game.pressed);
+        assertTrue(whyUnreachable().contains("A.shop: " + Chooser.NOT_SEEN), whyUnreachable());
+    }
+
+    @Test
+    void aPictureButtonBesideAPriceIsNotPressedAndSaid() {
+        Game game = new Game();
+        game.pricedPicture = click("shop").picture().id();
+
+        assertEquals(ExploreLoop.End.UNREACHABLE, playUnity(game, click("shop").free()));
+
+        assertEquals(List.of(), game.pressed);
+        assertTrue(whyUnreachable().contains("A.shop: ") && whyUnreachable().contains("4.99"), whyUnreachable());
+    }
+
+    /** Whatever moved behind it, the same markers are the same screen: no way, no stop, a note. */
+    @Test
+    void aBackgroundThatMovesIsNoNewScreen() {
+        Game game = new Game();
+        game.keptIn = "/run";
+
+        playUnity(game, click("shop").free());
+
+        assertEquals(List.of("A.shop"), game.pressed);
+        assertTrue(stops().stream().noneMatch(s -> s.stop().kind() == StopKind.UNKNOWN_SCREEN), stops().toString());
+        assertTrue(events(ExploreEvent.Settled.class).stream().anyMatch(settled -> settled.answers()
+                .contains(new TreeAnswer.InputNote("A", "shop", "Stays on A"))), journal().events().toString());
+    }
+
+    /** The popup closed during a press may be what it opened: "Stays on" would keep every later run off it. */
+    @Test
+    void aPressThatMetAPopupIsNotSaidToStay() {
+        Game game = new Game();
+        game.closesPopupAfter = "shop";
+
+        playUnity(game, click("shop").free());
+
+        assertEquals(List.of("A.shop"), game.pressed);
+        assertTrue(events(ExploreEvent.Settled.class).stream().flatMap(settled -> settled.answers().stream())
+                .noneMatch(TreeAnswer.InputNote.class::isInstance), journal().events().toString());
+    }
+
+    /** A try that pressed nothing, a button greyed out, is among the inputs left, with why. */
+    @Test
+    void aTryThatPressedNothingIsLeftAndSaid() {
+        Game game = new Game();
+        game.notPressed.put("shop", Pressed.Result.DISABLED);
+
+        assertEquals(ExploreLoop.End.UNREACHABLE, playUnity(game, click("shop").free()));
+
+        assertTrue(whyUnreachable().contains("A.shop: not pressed"), whyUnreachable());
+    }
+
+    /** A press that leads to no screen of the map is the Reader's, with the frame before it and the one after. */
+    @Test
+    void aPressToAnUnknownScreenStopsWithBothFrames() {
+        Game game = new Game();
+        game.keptIn = "/run";
+        game.leadsTo.put("shop", null);
+
+        playUnity(game, click("shop").free());
+
+        Stop stop = stops().getFirst().stop();
+        assertEquals(StopKind.UNKNOWN_SCREEN, stop.kind());
+        assertEquals("A.shop", stop.place());
+        assertEquals("/run/before-1.png", stop.beforePath());
+        assertEquals("/run/unknown_screen-1.png", stop.framePath());
     }
 
     /** A map with a way {@code delete} beside {@code b}. */
