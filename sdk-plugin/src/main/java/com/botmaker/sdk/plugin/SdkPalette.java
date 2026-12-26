@@ -24,6 +24,7 @@ import com.botmaker.sdk.api.input.Keyboard;
 import com.botmaker.sdk.api.input.Mouse;
 import com.botmaker.sdk.api.input.MouseButton;
 import com.botmaker.sdk.api.random.Chance;
+import com.botmaker.sdk.api.screens.Button;
 import com.botmaker.sdk.api.screens.Do;
 import com.botmaker.sdk.api.screens.Navigate;
 import com.botmaker.sdk.api.screens.Pressed;
@@ -115,6 +116,9 @@ public final class SdkPalette implements PaletteHolder {
                 .label((Ref.Void1<Class<?>[]>) Bot::run, "Run the bot's plan")
                 .label((Ref.Void1<String>) Bot::stop, "Stop, saying why")
                 .untraced((Ref.Void1<Class<?>[]>) Bot::run, (Ref.Void2<Runnable, Class<?>[]>) Bot::trial)
+                // What a bot types can be a password, and a run's trace writes a call's arguments down.
+                .untraced((Ref.Void1<String>) Keyboard::type, (Ref.Void2<CaptureSource, String>) Keyboard::type,
+                        (Ref.Of2<Button, String, Pressed>) Navigate::type)
 
                 .fills(Text::lastMatch, "Text found")
                 .fills(Matches::none, "Pictures found")

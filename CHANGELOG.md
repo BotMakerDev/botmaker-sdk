@@ -19,6 +19,8 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **A run's trace no longer holds what a bot types.** Calls to `Keyboard.type` and `Navigate.type` are left out of it,
+  since the text can be a password.
 - **`Pick.untilNone()` says when it was ended early.** Ended by its fifty presses, by the walk's time, by the run's stop
   or by a screen that could not be captured, the press answers `NOT_NOW` with how many times it pressed. It answered
   `DONE`, as if nothing was left to press.
