@@ -141,6 +141,8 @@ final class MapGuide {
     static final String CUT_INPUTS = "Draw boxes around more of its buttons: each is noted untried";
     static final String CUT_MARKER = "Draw a box around a part only this screen shows; on a screen with markers, one "
             + "more of them: it shows where all of them are found";
+    static final String ALL_CUT = "Every button this screen shows is on the map: the screen is then done. One missing is "
+            + "cut with ✂ Cut inputs first";
     static final String GO_HERE = "Walk the game here by the map, as Navigate.to does in a run";
     static final String ADD_MARKER = "One more marker from a picture the bot has, or a picture this screen never "
             + "shows where a look-alike does";
@@ -287,7 +289,8 @@ final class MapGuide {
                             + "a part only it shows. \"nothing cut\": it has a marker but no input."),
                     new Entry("2 left", "screen-pill-untried", "Inputs are left to press, untried or failed, as a run "
                             + "exploring reads them. \"not all cut\": every input cut is done, but the screen does not "
-                            + "say all its inputs are cut (✂ Cut inputs, then mark it all cut)."),
+                            + "say all its inputs are cut: ✂ Cut the ones missing, then press ✓ Every input is cut in its "
+                            + "panel."),
                     new Entry("✓ done", "screen-pill-finished", "All cut, and no input left; \"not seen\" counts inputs "
                             + "that come and go and were not there."),
                     new Entry("list", "screen-pill-plain", "Its shape once finished, a popup, or a screen reached "

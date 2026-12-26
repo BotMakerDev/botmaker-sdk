@@ -1820,6 +1820,8 @@ class SdkAssistTest {
         assertEquals(BotConstants.input("HOME", "ore"), screen("MINE").fromInput(), "reached through Home's ore");
         assertNull(input("HOME", "ore").never(), "the input that opens it is untried again");
         assertTrue(ScreenEdits.delete(host, "HOME").contains("Mine is reached from it"), "a parent stays");
+        assertEquals("Every input of Mine is cut.", ScreenEdits.setAllCut(host, "MINE"));
+        assertTrue(screen("MINE").setup().isAllCut());
         assertEquals("Renamed Deep mine, Screens.DEEP_MINE.", ScreenEdits.rename(host, "MINE", "Deep mine"));
         assertEquals("Deep mine", screen("DEEP_MINE").name(), "the constant follows the name");
         assertTrue(host.calls.contains("renameGroup screen_map MINE DEEP_MINE"), host.calls.toString());

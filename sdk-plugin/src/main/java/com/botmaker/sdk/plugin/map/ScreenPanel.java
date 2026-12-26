@@ -172,6 +172,9 @@ final class ScreenPanel {
     /** When {@code constant}'s shot ({@code shot}) and each picture it uses ({@code pictures}) were written; 0: none. */
     record Written(String constant, long shot, List<Long> pictures) {}
 
+    /** The button that says a screen's inputs are all cut. */
+    static final String ALL_CUT = "✓ Every input is cut";
+
     /** A try under way: the map when it began ({@code map}) and the screens it had then. */
     private record TryWatch(ScreenGraph map, Set<String> had) {}
 
@@ -597,6 +600,15 @@ final class ScreenPanel {
                 first, cut);
     }
 
+    /**
+     * Whether all that is left of {@code screen} is to say that all its inputs are cut: it is told, it has inputs and
+     * none is left to try. A card says so as "not all cut".
+     */
+    static boolean owesAllCut(MapScreen screen, List<Row> rows) {
+        return screen.hasMarker() && !rows.isEmpty() && !screen.setup().isAllCut()
+                && rows.stream().noneMatch(r -> r.state() == ScreenCards.RowState.UNTRIED);
+    }
+
     private List<Node> screen(String notes) {
         Card card = card(selected);
         MapScreen screen = graph.screens().get(selected);
@@ -644,6 +656,12 @@ final class ScreenPanel {
                 menuItem("Survey a scrolling area…", () -> askSurvey(shown)));
         screenMenu.setDisable(busy);
         FlowPane actions = new FlowPane(8, 8, tryNext, go, cutInputs, cutMarker, screenMenu);
+        if (owesAllCut(screen, rows)) {
+            Button allCut = action(ALL_CUT, MapGuide.ALL_CUT, () -> wrote(ScreenEdits.setAllCut(services, shown)));
+            allCut.setDisable(busy);
+            allCut.getStyleClass().add("screen-panel-primary");
+            actions.getChildren().add(1, allCut);
+        }
 
         VBox inputs = new VBox(6);
         if (rows.isEmpty()) inputs.getChildren().add(text("No input cut yet."));

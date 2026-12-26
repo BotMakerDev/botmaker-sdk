@@ -786,6 +786,12 @@ public final class ScreenEdits {
                 notes == null || notes.isBlank() ? "Notes removed." : "Notes saved.");
     }
 
+    /** Says that every input {@code constant} shows is in the map: write_notes' allCut, by hand. */
+    public static String setAllCut(StudioServices services, String constant) {
+        return said(editSetup(services, constant, x -> SetupExprs.SETUPS.set(x, Setup::allCut)),
+                "Every input of " + ScreenMapRead.written(services).shown(constant) + " is cut.");
+    }
+
     /** not_a_screen: {@code constant} off the map, its way in noted on its parent as changing it in place. */
     public static String notAScreen(AgentContext context, String constant) {
         return ScreenDesk.text(MapTools.notAScreen(new MapTools.Mistake(constant), context));

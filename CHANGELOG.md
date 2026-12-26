@@ -22,6 +22,8 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 - **A frozen picture in Screens belongs to one screen.** Another screen picked puts it away, and ✂ on a screen never cuts
   on another one's picture; a picture holding cuts not saved stays, and says whose they are. ❄ Freeze picks the screen
   the game shows. A picture of a screen that owes its marker offers that marker's cut first, not a new screen.
+- **✓ Every input is cut**, a button in Screens' panel, ends a screen mapped by hand: until now only the assistant could
+  say it, and such a screen stayed "not all cut".
 - **Cutting says what to drag**, and a game window, which has no app tree, leaves the board its whole width.
 - **A run's trace no longer holds what a bot types.** Calls to `Keyboard.type` and `Navigate.type` are left out of it,
   since the text can be a password.
