@@ -277,8 +277,6 @@ final class TreeAnswers {
         // The new screens' constants, by the name the answers call them.
         Map<String, String> newConstants = new HashMap<>();
         Set<String> takenConstants = new LinkedHashSet<>(map.constants());
-        Set<String> wayTargets = new LinkedHashSet<>();
-        for (TreeAnswer answer : answers) if (answer instanceof TreeAnswer.NewWay way) wayTargets.add(way.to());
 
         Map<String, MapScreen> screens = new LinkedHashMap<>();
         boolean empty = map.constants().isEmpty();
@@ -302,10 +300,12 @@ final class TreeAnswers {
             }
             // Its tree showed every element: the run writes each as an input, so the screen is all cut.
             if (screen.allCut()) setup = setup.allCut();
-            // A map's first screen is the one the game opens on; an overlay no press opened is one that opens by
-            // itself.
+            // A map's first screen is the one the game opens on. What lies over a page is an overlay, whatever opened
+            // it; one told by the page's route alone is not told from the page, so it is none.
             if (empty && screens.isEmpty()) setup = setup.start();
-            else if (!screen.overlay().none() && !wayTargets.contains(screen.name())) setup = setup.overlay();
+            else if (screen.overlay().overPage() && (screen.route() == null || !markers.isEmpty())) {
+                setup = setup.overlay();
+            }
             MapScreen drawn = MapScreen.of(setup);
             for (Element marker : markers) drawn = drawn.withMark(drawn.fieldFor(marker.shown()), Mark.of(marker));
             screens.put(constant, drawn);

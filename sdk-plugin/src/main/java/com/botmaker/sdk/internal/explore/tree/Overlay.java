@@ -99,6 +99,11 @@ public record Overlay(Kind kind, String name) {
         return kind == Kind.NONE;
     }
 
+    /** Whether it lies over a page that stays in view: a dialog or a menu. A selected tab is the page's own. */
+    public boolean overPage() {
+        return kind == Kind.DIALOG || kind == Kind.MENU;
+    }
+
     /** One line: {@code dialog "Talk to us"}. */
     public String line() {
         return none() ? kind.id() : kind.id() + " \"" + name + "\"";

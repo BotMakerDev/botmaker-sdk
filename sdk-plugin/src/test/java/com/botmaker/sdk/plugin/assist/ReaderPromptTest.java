@@ -10,8 +10,11 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -75,6 +78,35 @@ class ReaderPromptTest {
                 "no second worker asked to judge it: " + prompt);
         assertFalse(prompt.matches("(?s).*\\{(stop|kind|on|why|goal|screens)}.*"),
                 "every placeholder filled: " + prompt);
+    }
+
+    /**
+     * One word and one test for a window, whatever opened it: it leaves the screen behind it in view. The Reader marks
+     * it as it adds it, and one no press opened gets no way in.
+     */
+    @Test
+    void aWindowOverAScreenIsDrawnAsAnOverlay() {
+        for (List<String> elements : List.of(List.<String>of(), List.of("\"Wi-Fi\" tappable (0,80 540x60)"))) {
+            String prompt = ReaderPrompt.of(new Stop("s-1", StopKind.UNKNOWN_SCREEN, null, "HOME.gift", "", List.of(),
+                    elements, Map.of(), List.of(), "a screen the map lacks", 2), "", SCREENS).replaceAll("\\s+", " ");
+
+            assertTrue(prompt.contains("A window that leaves the screen behind it in view is an overlay"), prompt);
+            assertTrue(prompt.contains(elements.isEmpty() ? "`\"overlay\":true`"
+                    : "{\"action\":\"set_kind\",\"screen\":\"<NEW_NAME>\",\"as\":\"overlay\"}"), prompt);
+        }
+    }
+
+    /** The crew's prompts know one kind of window, by one name. */
+    @Test
+    void noPromptOfTheCrewNamesAnotherKindOfWindow() throws Exception {
+        for (String name : List.of(ReaderPrompt.RESOURCE, ReaderPrompt.GAME_RESOURCE, ReaderPrompt.BAD_MAP_RESOURCE,
+                ReaderPrompt.STUCK_RESOURCE, ReaderPrompt.VERDICTS_RESOURCE, EvaluatorPrompt.RESOURCE,
+                "evaluator-end.md", MechanicLane.RESOURCE)) {
+            try (InputStream in = Objects.requireNonNull(ReaderPrompt.class.getResourceAsStream(name), name)) {
+                String prompt = new String(in.readAllBytes(), StandardCharsets.UTF_8).toLowerCase();
+                assertFalse(prompt.contains("popup") || prompt.contains("panel"), name);
+            }
+        }
     }
 
     /** A session that ends with its stop open has failed: a Reader that gives up says so through the tool. */

@@ -14,11 +14,12 @@ nobody reads your reply, only what you write through the explore tool. The run's
    a. Name it, when the map lacks it, by what the game calls it (its title), in plain words: `tool` `edit_map`, `edit`
       `{"action":"new_screen","screen":"<the screen it was reached from>","name":"<its name>","picture":"<the input that
       opened it>"}`. The stop's place says both, as `SCREEN.input`. A window the game opened by itself over a screen
-      names no input: give the screen it covers and leave `picture` out.
+      gets no `new_screen`: its marker, cut as below, adds it.
    b. Its marker, what only this screen shows and what stays still: its title's words, a frame's corner, an icon. Not a
       number, a timer, a portrait, a glow, the scene behind, nor a bar or a tab other screens show too. `tool`
       `crop_pictures`, `edit` `{"screen":"<its name>","boxes":[{"name":"<screen>_title","x":..,"y":..,"width":..,
-      "height":..,"marker":"set"}]}`.
+      "height":..,"marker":"set"}]}`. A window that leaves the screen behind it in view is an overlay, whatever opened
+      it: add `"overlay":true` to that box, and cut nothing of the screen behind.
    c. Its buttons, each with its verdict, in one call: `tool` `crop_pictures`, `edit` `{"screen":"<its name>","boxes":
       [{"name":"<what it opens>","x":..,"y":..,"width":..,"height":..,"verdict":"free"}, …]}`. Cut the icon or the words,
       tight, without the badge, the count or the scene around them. Of several alike (a list's rows), cut none: say

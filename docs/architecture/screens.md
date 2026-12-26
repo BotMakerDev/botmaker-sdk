@@ -733,7 +733,11 @@ only channel.
   (`Play.markerLight`, `ExploreLoop.darkened`), is an `UNKNOWN_SCREEN` stop too: a window the map lacks opened over it.
   Resumed with it still open over the same screen, the game is restarted. Missed: one that darkens nothing, one that
   fades in after the first look, and any over a screen with no picture marker but the pressed button's.
-  A press during which a popup was closed gets no note: the popup may be what it opened.
+  A press during which an overlay was closed gets no note: the overlay may be what it opened.
+  **An overlay a button opens is explored as a page is**: its inputs are pressed, and it is left by its way back to what
+  it covers. With none the run can press, the game is started again once (`leftWindow`). One that opens by itself is
+  closed where it is met, and no walk is for it. A dialog or a menu a tree tells is written as an overlay, whatever
+  opened it (`TreeAnswers`, `Overlay.overPage`), unless only its page's route tells it.
   A run ending `UNREACHABLE` writes a finding naming each input left and why.
 - **Coordinator** (`plugin/assist/Coordinator`, stepped by `CoordinatorHost` in the core's run companion): a pure step
   over the journal that beats, leases a stop to its role's worker with an expiry, takes back a lease that ran out
@@ -756,7 +760,8 @@ only channel.
   stop's own frame (`crop_pictures` through `apply_edit`, 2026-11-24), never a fresh screenshot, and may not resume
   with `ignore` a frame it drew nothing of. **A stop with no elements is a game's** (2026-12-26, `ReaderPrompt`): its
   prompt, `reader-game-prompt.md`, asks for the screen's name, a marker, its buttons with their verdicts and its way
-  back, all as pictures. In a game, a button that starts a fight or claims a free gift is `free` and ranked `safe`, in
+  back, all as pictures. The Reader marks a window as it adds it, by one test: a window that leaves the screen behind it
+  in view is an overlay. One that no press opened is given no way in. In a game, a button that starts a fight or claims a free gift is `free` and ranked `safe`, in
   every Reader prompt that judges or ranks (the user's word, 2026-12-26); one that costs something or shows a price is
   `never`. **An item's button with no price is pressed on a test account only** (the user's word, 2026-12-26): the run
   is told so by its argument `testAccount` (`ExploreBudget`, off unless given), the journal keeps it (`Began`,

@@ -144,20 +144,41 @@ class TreeAnswersTest {
     @Test
     void aDialogAPressOpensIsReachedByItAndTheNoteMarksItsInput() {
         Planned planned = TreeAnswers.plan(java(mapJava()), List.of(
-                new TreeAnswer.NewScreen("Signup", "/", List.of("/"), List.of(),
+                new TreeAnswer.NewScreen("Signup", null, List.of(), List.of(HEADING),
                         new Overlay(Overlay.Kind.DIALOG, "Signup")),
                 new TreeAnswer.NewWay("A", "open", "Signup"),
                 new TreeAnswer.InputNote("A", "toggle", "Changes the theme")),
                 Map.of("TOGGLE", TOGGLE.element()));
 
         Setup dialog = planned.added().getFirst().screen().setup();
-        assertFalse(dialog.isPopup(), "a press opens it: a screen with its way, no popup");
+        assertTrue(dialog.isOverlay(), "the page stays in view under it, whatever opened it");
         assertFalse(dialog.isStart());
         assertNotNull(dialog.from(), "its way in");
         MapScreen a = changed(map(), planned, "A");
         assertEquals("toggle: Changes the theme", a.setup().notes());
         assertTrue(a.input("toggle").orElseThrow().isTried(), "pressed and noted");
-        assertTrue(planned.elements().isEmpty(), "the bot's own TOGGLE kept: " + planned.elements());
+        assertEquals(Set.of("PRICING_PLANS"), planned.elements().keySet(), "the bot's own TOGGLE kept");
+    }
+
+    /** The tab a page has selected is the page itself, over nothing: no overlay, pressed to or not. */
+    @Test
+    void aPageWithATabSelectedIsNoOverlay() {
+        Planned planned = TreeAnswers.plan(java(mapJava()), List.of(
+                new TreeAnswer.NewScreen("Prices", "/", List.of("/"), List.of(),
+                        new Overlay(Overlay.Kind.TAB, "Prices"))), Map.of());
+
+        assertFalse(planned.added().getFirst().screen().setup().isOverlay());
+    }
+
+    /** A dialog told by its page's route alone would be seen over the page each time the page shows. */
+    @Test
+    void aDialogNothingOfItsOwnTellsIsNoOverlay() {
+        Planned planned = TreeAnswers.plan(java(mapJava()), List.of(
+                new TreeAnswer.NewScreen("Signup", "/", List.of("/"), List.of(),
+                        new Overlay(Overlay.Kind.DIALOG, "Signup")),
+                new TreeAnswer.NewWay("A", "open", "Signup")), Map.of());
+
+        assertFalse(planned.added().getFirst().screen().setup().isOverlay());
     }
 
     @Test

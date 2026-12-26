@@ -1286,7 +1286,7 @@ public final class ExploreLoop {
         if (best.isPresent()) return best.get();
         next = chooser.next(screen, to -> walks(screen, to), this::refused);
         if (next.isPresent()) return walk(screen, next.get());
-        if (leftPanel(screen)) return true;
+        if (leftWindow(screen)) return true;
         // No screen to leave for, so none to come back from: the ways not seen here are tried, not waited on.
         if (chooser.giveUpNotSeen()) return true;
         if (idleSaid.add(screen)) {
@@ -1393,8 +1393,8 @@ public final class ExploreLoop {
         Set<String> known = Set.copyOf(map.screens().keySet());
         Paused paused = stop(StopKind.UNKNOWN_SCREEN, null, place, play.look(null), map.shown(screen)
                 + " still shows, darkened, behind what " + place + " opened over it: cut the markers of what opened, "
-                + "none of " + map.shown(screen) + "'s, and add it. When nothing opened and the press only darkened "
-                + "the game, resume", false, null, before);
+                + "none of " + map.shown(screen) + "'s, and add it as an overlay. When nothing opened and the press "
+                + "only darkened the game, resume", false, null, before);
         if (paused == Paused.END) return false;
         if (paused == Paused.PARKED || paused == null) {
             play.restart();
@@ -1512,7 +1512,7 @@ public final class ExploreLoop {
         }
         // Nothing says what an overlay the map lacks would spend on.
         if (asked.closing() && asked.screen() == null && asked.input().verdict() instanceof Verdict.Spends) {
-            return new Guards.Refusal(Guards.Kind.NEVER, "It spends, on a popup the map lacks.");
+            return new Guards.Refusal(Guards.Kind.NEVER, "It spends, on a window the map lacks.");
         }
         Guards.Around around = play.around(asked);
         boolean usual = asked.edge() == null ? asked.closing() : asked.edge().via() == null;
@@ -2291,23 +2291,22 @@ public final class ExploreLoop {
     }
 
     /**
-     * Starts the app again from a panel, an overlay an input opens, with nothing left to press while another screen has
-     * work: an app's panel has no way back the run presses. Once per panel until something is pressed, so one that
-     * restores it is not restarted for
-     * ever.
+     * Starts the app again from {@code screen}, an overlay an input opens on top of what the game shows, with nothing
+     * left to press and no way back the run presses, while another screen has work. Once per overlay until something is
+     * pressed, so an app that opens on it again is not restarted for ever.
      */
-    private boolean leftPanel(String screen) {
-        boolean panel = map.close() == null && !map.onlyByItself(screen) && map.screen(screen)
+    private boolean leftWindow(String screen) {
+        boolean stuck = map.close() == null && !map.onlyByItself(screen) && map.screen(screen)
                 .filter(s -> s.isOverlay() && s.back() == null).isPresent();
-        if (website() || !panel || !panelsLeft.add(screen + "@" + pressCount)) return false;
+        if (website() || !stuck || !windowsLeft.add(screen + "@" + pressCount)) return false;
         boolean work = map.screens().keySet().stream().filter(other -> !other.equals(screen))
                 .anyMatch(other -> !chooser.inputsLeft(other).isEmpty() || chooser.untried(other).isPresent());
         if (work) play.restart();
         return work;
     }
 
-    /** The panels the app was started again from, each with the run's presses then. */
-    private final Set<String> panelsLeft = new HashSet<>();
+    /** The overlays the app was started again from, each with the run's presses then. */
+    private final Set<String> windowsLeft = new HashSet<>();
 
     /** The place of a website's page as a stop on it names it: its bare path and overlay; null off a website. */
     private static String pagePlace(Effect.State state) {

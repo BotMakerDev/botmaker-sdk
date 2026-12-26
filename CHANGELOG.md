@@ -108,6 +108,9 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
   price, or says it buys, spends or pays, is still never pressed.
   The bot's map keeps such a button as never pressed, with a reason that says so, and no run on another account presses
   it.
+- **Keep exploring maps a window as an overlay.** The Reader marks one that leaves the screen behind it in view, whatever
+  opened it, and gives one that opened by itself no way in. A website's dialog or menu opened by a press is an overlay
+  too, where it was a page. A page with one of its tabs selected is a page, where it was a popup when no press led to it.
 - **A popup over a screen is no longer taken for that screen.** A popup that darkens what is behind it leaves the
   screen's title in view, and *Keep exploring* noted that the press changed nothing. When the screen stays darker for a
   few seconds after a press, the run now stops for the Reader to draw what opened, and restarts the game when it was

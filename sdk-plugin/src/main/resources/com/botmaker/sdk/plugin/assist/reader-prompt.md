@@ -29,6 +29,8 @@ the explore tool. The run's goal: {goal}.
      from>","name":"<NEW_NAME>","picture":"<that screen's input that opened it>"}` (`look`'s place says which). Then
      mark it: by `save_element` as above, `screen` `<NEW_NAME>`; with no elements, cut its marker (its title or
      heading) and `{"action":"add_marker","screen":"<NEW_NAME>","picture":"<the marker you cut>"}`.
+     A window that leaves the screen behind it in view is an overlay, whatever opened it: then `edit_map`
+     `{"action":"set_kind","screen":"<NEW_NAME>","as":"overlay"}`.
    - A text beside a picture: `edit_map` `add_text` with `anchor` (a picture the map holds, `read_map` names
      them) and `box`, the text's area on the frame.
    Send one edit per call, in order, and read each answer: a refused one says why; fix it under a new id.

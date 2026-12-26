@@ -1781,6 +1781,7 @@ class ExploreLoopTest {
         assertEquals("A.shop", stop.place());
         assertTrue(stop.missing().startsWith("A still shows, darkened, behind what A.shop opened over it"),
                 stop.missing());
+        assertTrue(stop.missing().contains("add it as an overlay"), stop.missing());
         assertTrue(game.restarts > 0, "left parked, the popup is cleared: a walk would take it for A");
         assertTrue(events(ExploreEvent.Settled.class).stream().noneMatch(settled -> settled.answers()
                 .contains(new TreeAnswer.InputNote("A", "shop", "Stays on A"))), journal().events().toString());
@@ -1831,6 +1832,48 @@ class ExploreLoopTest {
 
         assertEquals(0, restartsAtResume[0], stops().toString());
         assertEquals(0, game.restarts, "the popup is on the map: a restart would leave it");
+    }
+
+    /** A window a button opens is a screen to explore: its inputs are pressed, then its close button shows the page. */
+    @Test
+    void aWindowAButtonOpensIsExploredAndLeftByItsCloseButton() {
+        Button close = click("close").free();
+        Map<String, MapScreen> screens = new LinkedHashMap<>();
+        screens.put("A", screen(Setup.named("A").start(), click("chest").free(), click("d").free()));
+        screens.put("CHEST", screen(Setup.named("Chest").overlay().from(ref("A", "chest")).back(ref("CHEST", "close")),
+                click("info").free(), close));
+        screens.put("D", screen(Setup.named("D").from(ref("A", "d"))));
+        ScreenGraph map = ScreenGraph.of(screens);
+        Game game = new Game();
+        game.walks = map;
+
+        loop(map, game, same(map), Duration.ofMinutes(12)).run();
+
+        assertTrue(game.taken.contains("A.chest→CHEST"), game.taken.toString());
+        assertEquals(1, game.pressed.stream().filter("CHEST.info"::equals).count(), game.pressed.toString());
+        assertTrue(game.taken.contains("CHEST.close→A") || game.stepped.contains("CHEST.close→A"),
+                game.taken + " " + game.stepped);
+        assertTrue(game.taken.contains("A.d→D"), "the page below goes on: " + game.taken);
+        assertEquals(0, game.restarts);
+        assertTrue(stops().stream().noneMatch(s -> s.stop().kind() == StopKind.UNKNOWN_SCREEN), stops().toString());
+    }
+
+    /** A window that opens by itself is closed where it is met, and no walk of the run is ever for it. */
+    @Test
+    void aWindowThatOpensByItselfIsClosedAndNeverPlanned() {
+        Map<String, MapScreen> screens = new LinkedHashMap<>(map().screens());
+        screens.put("GIFT", screen(Setup.named("Gift").overlay().back(ref("GIFT", "close")), click("close").free(),
+                click("claim").free()));
+        ScreenGraph map = ScreenGraph.of(screens);
+        Game game = new Game();
+        game.popup = map.backOf("GIFT").orElseThrow();
+
+        loop(map, game, same(map), Duration.ofMinutes(12)).run();
+
+        assertEquals(1, game.popupsClosed);
+        assertTrue(game.taken.containsAll(List.of("A.b→B", "A.d→D")), game.taken.toString());
+        assertFalse(game.walkedTo.contains("GIFT"), game.walkedTo.toString());
+        assertTrue(game.pressed.stream().noneMatch(p -> p.startsWith("GIFT.")), game.pressed.toString());
     }
 
     /** Resumes the first stop {@code game} waits on, once {@code first} is done. */

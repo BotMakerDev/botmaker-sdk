@@ -351,8 +351,8 @@ public record Setup(String name, Kind kind, Ways access, List<ScreenVariant> var
     }
 
     /**
-     * This screen, shown over another, which stays below it: a reward, a level up, an offer. It is no start screen,
-     * panel or tab then.
+     * This screen, shown over another, which stays below it: a reward, a level up, an offer. It is no start screen
+     * or tab then.
      */
     public Setup overlay() {
         return with(Kind.OVERLAY);
