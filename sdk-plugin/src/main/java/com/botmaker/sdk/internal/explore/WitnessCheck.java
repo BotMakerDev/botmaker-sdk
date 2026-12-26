@@ -13,8 +13,6 @@ import com.fasterxml.jackson.annotation.JsonValue;
 public enum WitnessCheck {
     /** The goal's screen, named when the run began, is on the map. */
     SCREEN_ON_MAP("screen_on_map", "Screen on the map"),
-    /** The goal's mark, a picture, matches the frame again. */
-    PICTURE("picture", "Picture matches"),
     /** The goal's mark, a text, is read on the frame again. */
     TEXT("text", "Text matches"),
     /** A check this SDK does not know, read from a journal a newer one wrote. */

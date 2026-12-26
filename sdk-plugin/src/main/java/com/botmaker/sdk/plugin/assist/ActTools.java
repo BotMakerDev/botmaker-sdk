@@ -50,6 +50,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 
 /**
@@ -476,17 +477,22 @@ final class ActTools {
         // A text field of the map types its text once clicked, as a run types it; one whose body gives it is clicked.
         if (text != null) {
             String typedText = text;
-            return acted(context, screen, spotted.frame(), at, desktop, settleMs, false, "Typed \"" + text + "\" in "
+            AtomicBoolean stopped = new AtomicBoolean();
+            Entered entered = acted(context, screen, spotted.frame(), at, desktop, settleMs, false, "Typed \"" + text + "\" in "
                     + spotted.name() + " at " + at.x() + "," + at.y(), "type " + spotted.name(), share, hands -> {
                 hands.press(at.x(), at.y(), gesture, copy.holdTime().toMillis());
                 try {
                     Thread.sleep(Reach.FIELD_FOCUS_MS);
                 } catch (InterruptedException e) {
                     Thread.currentThread().interrupt();
+                    stopped.set(true);
                     return;
                 }
                 hands.type(typedText, copy.isClearing(), copy.isSubmitting());
             });
+            // Its field was clicked, so an answer that is not a refusal: it is not tried again unseen.
+            return stopped.get() ? Entered.no(AgentReply.text("Clicked " + spotted.name() + " at " + at.x() + ","
+                    + at.y() + "; stopped before the text, nothing was typed.")) : entered;
         }
         if (gesture != Gesture.CLICK) {
             long holdMs = copy.holdTime().toMillis();

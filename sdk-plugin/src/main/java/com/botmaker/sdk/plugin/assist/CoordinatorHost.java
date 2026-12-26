@@ -237,7 +237,8 @@ public final class CoordinatorHost implements RunCompanion {
                 Thread.currentThread().interrupt();
             }
             if (EvaluatorTrigger.held(JournalView.of(journal)).isPresent()) {
-                journal.append(new ExploreEvent.Released(id, 1, false, "timeout", clock.getAsLong()));
+                journal.append(new ExploreEvent.Released(id, 1, false, WorkerRunner.End.TIMEOUT.id(),
+                        clock.getAsLong()));
             }
         }
         synchronized (ENDING) {
@@ -257,10 +258,10 @@ public final class CoordinatorHost implements RunCompanion {
             result = evaluator.run(journal, evaluate.id(), evaluate.why(),
                     Duration.ofMillis(Math.max(0, evaluate.expiresAt() - clock.getAsLong())));
         } catch (RuntimeException failed) {
-            result = new WorkerRunner.Result(false, String.valueOf(failed.getMessage()));
+            result = WorkerRunner.Result.failed(String.valueOf(failed.getMessage()));
         }
         long now = clock.getAsLong();
-        if (now >= evaluate.expiresAt() || result.why().equals("timeout") || result.why().equals("stopped")) return;
+        if (now >= evaluate.expiresAt() || result.givenBack()) return;
         released(journal, evaluate.id(), 1, result, now);
     }
 
@@ -374,7 +375,7 @@ public final class CoordinatorHost implements RunCompanion {
                     }
                 }
                 case Coordinator.Action.Requeue requeue -> journal.append(new ExploreEvent.Released(requeue.stopId(),
-                        requeue.attempt(), false, "timeout", nowMs));
+                        requeue.attempt(), false, WorkerRunner.End.TIMEOUT.id(), nowMs));
                 case Coordinator.Action.Park park -> {
                     SdkLog.info("Explore: " + park.stopId() + " parked, " + park.why());
                     journal.command("park " + park.stopId());
@@ -443,12 +444,12 @@ public final class CoordinatorHost implements RunCompanion {
         try {
             result = worker.run(journal, lease.role(), stop, limit);
         } catch (RuntimeException failed) {
-            result = new WorkerRunner.Result(false, String.valueOf(failed.getMessage()));
+            result = WorkerRunner.Result.failed(String.valueOf(failed.getMessage()));
         }
         // A try that ran out is released by the Coordinator's requeue already, even one that ended just past its lease
         // (the process started a little after the lease did); a stopped one belongs to a run that is ending.
         long now = clock.getAsLong();
-        if (now >= lease.expiresAt() || result.why().equals("timeout") || result.why().equals("stopped")) return;
+        if (now >= lease.expiresAt() || result.givenBack()) return;
         released(journal, lease.stopId(), lease.attempt(), result, now);
     }
 

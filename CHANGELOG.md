@@ -19,6 +19,16 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **Keep exploring, restarted on a rebuilt SDK, has what was left of its time and presses when it held the fault.** It
+  started again with all of them at each restart. One you start with a budget of its own has all its time and presses.
+- **A goal's mark is read in whole words, and has three characters or more.** `set` was seen in "Settings", and the run
+  ended as if its goal was reached.
+- **What a press did on a website is said by the address alone** when it left the site or was not let through, without
+  the `?…` and `#…` that follow it.
+- **The assistant's keys all come up again when a press fails or is stopped.** A modifier could stay held in the game.
+- **A text step stopped before it types says that nothing was typed.** It said the text was in the field.
+- **launch_game tries again after a private display that failed to start.** It went on answering that one was still
+  coming up. In the same way a setup that fails to be made again says so in setup's readiness, not the step it was at.
 - **A run keeps the parameter groups BotMaker gave it when the SDK finds none in your bot**, so a part
   (`Params.get(Login::email)`) still reads.
 - **On a slow game, a walk types a text and drags once.** When the next screen took longer than its step's time, a field

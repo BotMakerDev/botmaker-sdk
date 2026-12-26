@@ -28,7 +28,7 @@ public final class KeepExploring {
         ExploreEntry.main("Keep exploring", args, ExploreBudget.class, (given, pending) -> {
             ExploreBudget budget = ResumeFile.budgetOf(given, pending);
             return new ExploreEntry.Start(budget, budget.toward(pending.map(ResumeFile::discover).orElse(null)),
-                    List.of());
+                    List.of(), given.given());
         });
     }
 }

@@ -379,15 +379,15 @@ class ExploreRegressionTest {
             // A hung session writes nothing; its process is killed when the lease runs out, on the run's own clock.
             if (hangs > 0) {
                 hangs--;
-                return new WorkerRunner.Result(false, "timeout");
+                return WorkerRunner.Result.timeout();
             }
             // The stop's place names the screen the last press led to; a stop with no press reads the screen shown.
             int arrow = stop.place().lastIndexOf('→');
             String screen = arrow < 0 ? game.at : stop.place().substring(arrow + 1);
             ReaderAnswer answer = run.reader().get(screen);
-            if (answer == null) return new WorkerRunner.Result(false, "nothing recorded for " + screen);
+            if (answer == null) return WorkerRunner.Result.failed("nothing recorded for " + screen);
             // Nothing to draw or add: the session ends without resuming, as the prompt says.
-            if (answer.draws().isEmpty() && answer.adds().isEmpty()) return new WorkerRunner.Result(true, "");
+            if (answer.draws().isEmpty() && answer.adds().isEmpty()) return WorkerRunner.Result.done();
             int n = 0;
             for (String draw : answer.draws()) {
                 journal.append(new ExploreEvent.EditQueued(stop.id() + "-" + ++n, stop.id(), "edit_map",
@@ -404,7 +404,7 @@ class ExploreRegressionTest {
                         game.nowMs));
             }
             journal.command("resume " + stop.id());
-            return new WorkerRunner.Result(true, "");
+            return WorkerRunner.Result.done();
         }
 
         private AgentReply apply(String tool, Map<String, Object> arguments) {
@@ -423,11 +423,11 @@ class ExploreRegressionTest {
 
         /** The Evaluator: proposes done with the mark recorded for the screen shown. */
         private WorkerRunner.Result evaluate(Journal journal, String id, EvaluatorTrigger.Why why, Duration limit) {
-            if (why == EvaluatorTrigger.Why.END) return new WorkerRunner.Result(true, "");
+            if (why == EvaluatorTrigger.Why.END) return WorkerRunner.Result.done();
             String mark = wrongFirst != null ? wrongFirst : run.evaluator().get(game.at);
             wrongFirst = null;
             if (mark != null) journal.command("done " + mark);
-            return new WorkerRunner.Result(true, "");
+            return WorkerRunner.Result.done();
         }
     }
 
@@ -462,7 +462,7 @@ class ExploreRegressionTest {
         @Override
         public ExploreLoop.Look look(String screen) {
             return new ExploreLoop.Look(run.named(at).texts().stream()
-                    .map(text -> new Stop.Text(text, new Rect(0, 0, 9, 9))).toList(), List.of());
+                    .map(text -> new Stop.Text(text, new Rect(0, 0, 9, 9))).toList());
         }
 
         @Override

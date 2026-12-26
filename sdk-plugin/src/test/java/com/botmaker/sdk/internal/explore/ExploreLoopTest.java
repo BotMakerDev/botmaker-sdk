@@ -1302,8 +1302,7 @@ class ExploreLoopTest {
     @Test
     void exploringPlaysNoPlanAndStopsForNoFact() {
         Game game = new Game();
-        game.seen.put("A", new ExploreLoop.Look(List.of(new Stop.Text("Gold 1200", new Rect(40, 40, 80, 20))),
-                List.of()));
+        game.seen.put("A", new ExploreLoop.Look(List.of(new Stop.Text("Gold 1200", new Rect(40, 40, 80, 20)))));
         game.plan = Plan.of(Plan.tier(Goal.done(() -> Do.press(click("b")))));
 
         loop(map(), game, same(map()), Duration.ofMinutes(12)).run();
@@ -1462,6 +1461,23 @@ class ExploreLoopTest {
         assertTrue(game.taken.containsAll(List.of("A.b→B", "A.d→D")), game.taken.toString());
     }
 
+    /** A mark of two characters is refused with why, so the next one named is longer. */
+    @Test
+    void doneWithAMarkTooShortSaysSo() {
+        Game game = new Game();
+        game.arrival = edge -> {
+            if (game.taken.size() == 1) journal().command("done OK");
+            return new Took(Arrival.AT_TARGET, edge.to());
+        };
+        game.seen.put("B", new ExploreLoop.Look(List.of(new Stop.Text("OK", new Rect(0, 0, 9, 9)))));
+
+        toward(map(), game, ExploreGoal.NONE, s -> s).run();
+
+        assertTrue(events(ExploreEvent.Witnessed.class).isEmpty());
+        ExploreEvent.Finding finding = events(ExploreEvent.Finding.class).getFirst();
+        assertTrue(finding.why().contains("\"OK\", too short"), finding.why());
+    }
+
     /** A done whose mark the frame shows is witnessed by its text, and the run ends done at once. */
     @Test
     void doneWithAWitnessEndsTheRunDone() {
@@ -1470,8 +1486,7 @@ class ExploreLoopTest {
             journal().command("done welcome back");
             return new Took(Arrival.AT_TARGET, edge.to());
         };
-        game.seen.put("B", new ExploreLoop.Look(List.of(new Stop.Text("Welcome  Back, Ann", new Rect(0, 0, 9, 9))),
-                List.of()));
+        game.seen.put("B", new ExploreLoop.Look(List.of(new Stop.Text("Welcome  Back, Ann", new Rect(0, 0, 9, 9)))));
 
         assertEquals(ExploreLoop.End.DONE, toward(map(), game, new ExploreGoal("sign in", null), s -> s).run());
 
@@ -2545,6 +2560,12 @@ class ExploreLoopTest {
 
     /** {@link #heldAndLeft(StopKind, String, String, Set)} by a run started with {@code budget}. */
     private void heldAndLeft(StopKind replays, String screen, String place, Set<String> tried, ExploreBudget budget) {
+        heldAndLeft(replays, screen, place, tried, budget, Duration.ZERO, 0);
+    }
+
+    /** As above, the run having spent {@code time} and {@code presses} when it held. */
+    private void heldAndLeft(StopKind replays, String screen, String place, Set<String> tried, ExploreBudget budget,
+                             Duration time, int presses) {
         Journal journal = journal();
         Stop fault = new Stop("fault-3", StopKind.FAULT, screen, place, "", List.of(), List.of(), Map.of(), List.of(),
                 "judged wrong", 1);
@@ -2552,7 +2573,64 @@ class ExploreLoopTest {
         journal.append(new ExploreEvent.Stopped(fault, false, 1));
         journal.append(new ExploreEvent.Faulted("fault-3", "claude", "judged wrong", "", "9.9.9-SNAPSHOT", 1));
         journal.append(new ExploreEvent.Ended(ExploreLoop.End.STOPPED, 2));
-        new ResumeFile(fault, replays, "claude", Set.of("A"), tried, Set.of(), Set.of(), budget, null).write(journal);
+        new ResumeFile(fault, replays, "claude", Set.of("A"), tried, Set.of(), Set.of(), budget, null,
+                time.toMillis(), presses).write(journal);
+    }
+
+    /** A restart is the same run: of 100 presses 99 were spent before it, so it makes one. */
+    @Test
+    void aRestartedRunHasOnlyThePressesLeft() {
+        heldAndLeft(StopKind.WRONG_ARRIVAL, "A", "A.d→D", Set.of("A.b→B", "A.d→D"), ExploreBudget.NONE,
+                Duration.ZERO, 99);
+        Game game = new Game();
+        game.dev = true;
+
+        ExploreLoop.End end = new ExploreLoop(map(), game, same(map()), Guards.with(List.of()), journal(),
+                ExploreLoop.Settings.DEFAULT.within(Duration.ofHours(1)).spending(100, 0), () -> game.nowMs)
+                .resuming(ResumeFile.pending(journal(), why -> {})).run();
+
+        assertEquals(ExploreLoop.End.BUDGET, end);
+        assertEquals(List.of("A.d→D"), game.taken, "one press, the fault's");
+    }
+
+    @Test
+    void aRestartedRunHasOnlyTheTimeLeft() {
+        heldAndLeft(StopKind.WRONG_ARRIVAL, "A", "A.d→D", Set.of("A.d→D"), ExploreBudget.NONE,
+                Duration.ofMinutes(8), 0);
+        Game game = new Game();
+        game.dev = true;
+        // A way behind a fact that says no keeps the run waiting, so its budget ends it.
+        Gold gold = new Gold();
+        gold.read = 0;
+        ScreenGraph waiting = mapBehind(gold);
+
+        ExploreLoop.End end = loop(waiting, game, same(waiting), Duration.ofMinutes(10))
+                .resuming(ResumeFile.pending(journal(), why -> {})).run();
+
+        assertEquals(ExploreLoop.End.BUDGET, end);
+        assertTrue(game.nowMs < Duration.ofMinutes(4).toMillis(), "ran the 2 minutes left: " + game.nowMs);
+    }
+
+    /** What a run spent is in its memory, with what the runs before it spent. */
+    @Test
+    void aHeldFaultKeepsWhatTheRunSpent() {
+        heldAndLeft(StopKind.WRONG_ARRIVAL, "A", "A.d→D", Set.of("A.b→B", "A.d→D"), ExploreBudget.NONE,
+                Duration.ofMinutes(8), 5);
+        Game game = new Game();
+        game.dev = true;
+        // The fix did not take, so the fault is held again after the press that replays it.
+        game.arrival = edge -> edge.to().equals("D") ? new Took(Arrival.ELSEWHERE, "B")
+                : new Took(Arrival.AT_TARGET, edge.to());
+        game.onIdle = () -> {
+            if (game.nowMs >= Duration.ofMinutes(30).toMillis()) journal().command("stop");
+        };
+
+        resumed(game, Duration.ofHours(2)).run();
+
+        ResumeFile file = ResumeFile.read(journal(), why -> {}).orElseThrow();
+        assertEquals(6, file.presses());
+        assertTrue(file.spentMs() >= Duration.ofMinutes(8).toMillis()
+                && file.spentMs() < Duration.ofMinutes(20).toMillis(), "as at the hold: " + file.spentMs());
     }
 
     /**

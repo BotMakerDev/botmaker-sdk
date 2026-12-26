@@ -15,12 +15,14 @@ import com.botmaker.sdk.api.bot.ReferenceVersion;
 import com.botmaker.sdk.api.capture.Place;
 import com.botmaker.sdk.api.signin.Account;
 import com.botmaker.sdk.plugin.emulator.KeptRow;
+import com.botmaker.sdk.plugin.emulator.SetupLayers;
 import com.botmaker.shared.emulator.reference.KeptDevice;
 import com.botmaker.shared.emulator.reference.PcSettings;
 import com.botmaker.shared.emulator.reference.PcSettings.WindowScale;
 import com.botmaker.shared.emulator.reference.ReferenceDevice;
 import com.botmaker.shared.emulator.reference.ReferenceDevice.Gpu;
 import com.botmaker.shared.emulator.reference.ReferenceDevices;
+import com.botmaker.shared.launch.GameInstall;
 import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Proxy;
@@ -30,13 +32,17 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.function.Function;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutionException;
+import java.util.function.BiConsumer;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** setup's {@code emulator_checks} and {@code fix}, over rows and fixes the tests give: nothing asks for a password. */
@@ -200,6 +206,38 @@ class SetupToolsTest {
         assertTrue(ChecksTools.stopping(down).equals("Container and session running fails: The service is not "
                 + "running. setup's fix runs its fix."), ChecksTools.stopping(down));
         assertTrue(ChecksTools.stopping(BY_HAND).contains("sudo restorecon"), ChecksTools.stopping(BY_HAND));
+    }
+
+    /** A launch that fails as it starts is over: the next one is made, and not told a display is coming up. */
+    @Test
+    void aLaunchThatThrowsLeavesNoDisplayComingUp() {
+        CompletableFuture<String> failed = SetupTools.bringUp(answer -> {
+            throw new IllegalStateException("no display server");
+        }).orElseThrow();
+        ExecutionException why = assertThrows(ExecutionException.class, failed::get);
+        assertEquals("no display server", why.getCause().getMessage());
+
+        List<BiConsumer<Boolean, String>> answers = new ArrayList<>();
+        CompletableFuture<String> second = SetupTools.bringUp(answers::add).orElseThrow();
+        assertEquals(Optional.empty(), SetupTools.bringUp(answers::add), "one is coming up now");
+        answers.getFirst().accept(true, "up");
+        assertEquals("up", second.join());
+        assertEquals(1, answers.size());
+    }
+
+    /** A rebuild that throws says so where readiness reads it, not the step it was at. */
+    @Test
+    void aRebuildThatThrowsSaysItFailed() {
+        List<String> line = new ArrayList<>();
+
+        assertThrows(IllegalStateException.class, () -> SetupTools.rebuilt("The game", line::add, () -> {
+            throw new IllegalStateException("the device is gone");
+        }));
+
+        assertEquals(List.of("Setting The game up on the reference device failed: "
+                + "java.lang.IllegalStateException: the device is gone"), line);
+        assertEquals(GameInstall.Outcome.FAILED, SetupTools.rebuilt("The game", line::add,
+                () -> new SetupLayers.Failed("no room")).outcome());
     }
 
     /** list_windows with no bot open (2026-11-10): the services refuse a bot's folder, and the desktop is listed. */

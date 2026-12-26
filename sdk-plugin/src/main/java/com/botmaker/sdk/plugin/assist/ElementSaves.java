@@ -420,12 +420,6 @@ public final class ElementSaves {
         return part.words().isBlank() ? part.element().id() : part.words();
     }
 
-    private static List<Element> plus(List<Element> elements, Element element) {
-        List<Element> more = new ArrayList<>(elements);
-        more.add(element);
-        return more;
-    }
-
     private static String described(Part part) {
         String what = part.words().isBlank() ? "an element" : "\"" + part.words() + "\"";
         return what + switch (part.as()) {

@@ -117,7 +117,8 @@ final class Replay {
 
     /** The run's memory, for a restart on the rebuilt SDK to go on from the fault {@code fault}. */
     ResumeFile memory(Stop fault, StopKind replays, String source, Set<String> seen, Set<String> tried,
-                      Set<String> worked, Set<String> answered) {
-        return new ResumeFile(fault, replays, source, seen, tried, worked, answered, startedBudget, startedDiscover);
+                      Set<String> worked, Set<String> answered, long spentMs, int presses) {
+        return new ResumeFile(fault, replays, source, seen, tried, worked, answered, startedBudget, startedDiscover,
+                spentMs, presses);
     }
 }

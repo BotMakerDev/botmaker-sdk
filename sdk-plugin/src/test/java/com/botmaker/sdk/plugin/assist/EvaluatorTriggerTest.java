@@ -127,7 +127,7 @@ class EvaluatorTriggerTest {
         CoordinatorHost.carryOut(journal, JournalView.of(journal), actions, () -> 50, null, Runnable::run, null,
                 (j, id, why, limit) -> {
                     runs.incrementAndGet();
-                    return new WorkerRunner.Result(true, "");
+                    return WorkerRunner.Result.done();
                 });
         assertEquals(1, runs.get());
         assertEquals(Optional.empty(), EvaluatorTrigger.held(JournalView.of(journal)), "released once it finished");
@@ -163,7 +163,7 @@ class EvaluatorTriggerTest {
             assertEquals(EvaluatorTrigger.Why.END, why);
             assertFalse(ExploreTools.recordFinding(j, "bad_map", "ACCOUNTS is two screens", "frame-7", "ACCOUNTS")
                     .isRefused(), "the end's Evaluator writes findings into the ended run");
-            return new WorkerRunner.Result(true, "");
+            return WorkerRunner.Result.done();
         };
 
         assertTrue(EvaluatorTrigger.atEnd(JournalView.of(journal)));

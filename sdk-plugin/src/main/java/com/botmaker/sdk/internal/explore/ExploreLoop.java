@@ -3,7 +3,6 @@
 
 package com.botmaker.sdk.internal.explore;
 
-import com.botmaker.sdk.api.geometry.Rect;
 import com.botmaker.sdk.api.plan.Goal;
 import com.botmaker.sdk.api.plan.Plan;
 import com.botmaker.sdk.api.screens.Button;
@@ -247,17 +246,13 @@ public final class ExploreLoop {
         }
     }
 
-    /**
-     * What was read on the game: the frame's every line, the tree's elements, the facts' values, and the places on
-     * the frame that the screen's readouts cover.
-     */
-    public record Look(List<Stop.Text> texts, List<Rect> covered) {
+    /** What was read on the game: the frame's every line. */
+    public record Look(List<Stop.Text> texts) {
 
-        public static final Look NOTHING = new Look(List.of(), List.of());
+        public static final Look NOTHING = new Look(List.of());
 
         public Look {
             texts = texts == null ? List.of() : List.copyOf(texts);
-            covered = covered == null ? List.of() : List.copyOf(covered);
         }
     }
 
@@ -406,14 +401,6 @@ public final class ExploreLoop {
             return Optional.empty();
         }
 
-        /**
-         * Whether a picture called {@code mark} matches what the game shows now: a goal's witness by picture. False
-         * for a game that cannot match one (the picture check is the SDK's own matcher, wired with the crew's marks).
-         */
-        default boolean shows(String mark) {
-            return false;
-        }
-
         /** Whether the run plays on an SDK under development, so it raises and holds Discover faults. */
         default boolean dev() {
             return DevBuild.on();
@@ -519,6 +506,8 @@ public final class ExploreLoop {
     /** How many times in a row the server answered an error page after each place: a way, an input or a page. */
     private final Map<String, Integer> errorPages = new HashMap<>();
     private long began;
+    /** The time the runs this one goes on from spent of its budget. */
+    private long spentBefore;
     private long lastPress;
     /** How many rounds in a row found nothing to press since the press at {@link #idleMark}; ends the run at {@link #IDLE_ROUNDS}. */
     private int idleRounds;
@@ -582,7 +571,7 @@ public final class ExploreLoop {
     private final List<ExploreEvent.Ranked> unnamed = new ArrayList<>();
     /** Where the next read of the journal starts: the ranks and leases the plugin side wrote meanwhile. */
     private long journalRead;
-    /** The presses this run made, and the agent sessions the crew started for it: its budget counts both. */
+    /** The presses this run and those it goes on from made, and the agent sessions the crew started for it: its budget counts both. */
     private int pressCount;
     private int calls;
     /** Whether a witness held: the goal was reached. */
@@ -725,6 +714,8 @@ public final class ExploreLoop {
         chooser.triedBefore(file.tried());
         worked.addAll(file.worked());
         answered.addAll(file.answered());
+        spentBefore = file.spentMs();
+        pressCount = file.presses();
         guardedBefore();
         Stop fault = file.fault();
         chooser.retry(file.replays(), fault.place());
@@ -778,7 +769,13 @@ public final class ExploreLoop {
 
     /** The run's memory, for a restart on the rebuilt SDK to go on from the fault {@code fault}. */
     private ResumeFile memory(Stop fault, StopKind replays, String source) {
-        return replay.memory(fault, replays, source, seen, chooser.tried(), worked, answered);
+        return replay.memory(fault, replays, source, seen, chooser.tried(), worked, answered, spentMs(),
+                pressCount);
+    }
+
+    /** The time spent of the run's budget, by it and the runs it goes on from. */
+    private long spentMs() {
+        return spentBefore + nowMs.getAsLong() - began;
     }
 
     private End rounds() {
@@ -977,18 +974,18 @@ public final class ExploreLoop {
 
     /**
      * A done proposed, {@code mark} what shows it (blank: none): the goal counts as reached only when a witness holds on
-     * the frame shown now (the goal's screen, else the mark by picture or text), then said; else a finding says why
-     * not, and the run goes on.
+     * the frame shown now (the goal's screen, else the mark's text), then said; else a finding says why not, and
+     * the run goes on.
      */
     private boolean witnessed(String mark) {
         Optional<String> where = play.where();
         Look look = play.look(where.orElse(null));
         String frame = play.keep("done-" + ++proposals);
         Witness.Frame shown = new Witness.Frame(frame, where, name -> map.screen(name).isPresent(),
-                look.texts().stream().map(Stop.Text::text).toList(), play::shows);
+                look.texts().stream().map(Stop.Text::text).toList());
         List<Witness.Check> checks = new ArrayList<>();
         goal.goalScreen().ifPresent(name -> checks.add(new Witness.Check.ScreenOnMap(name)));
-        if (mark != null && !mark.isBlank()) checks.add(new Witness.Check.PictureOrText(mark));
+        if (mark != null && !mark.isBlank()) checks.add(new Witness.Check.Text(mark));
         for (Witness.Check check : checks) {
             Optional<WitnessCheck> how = Witness.how(check, shown);
             if (how.isEmpty()) continue;
@@ -999,13 +996,16 @@ public final class ExploreLoop {
         }
         emit(new ExploreEvent.Finding(FindingKind.NO_WITNESS, frame, checks.isEmpty()
                 ? "done was proposed with no mark and the run has no goal screen: nothing to check"
+                : mark != null && !mark.isBlank() && Witness.tooShort(mark)
+                ? "done was proposed with \"" + mark.strip() + "\", too short to be a mark: name a text of "
+                        + Witness.MIN_MARK + " characters or more"
                 : "done was proposed, but no check held on the frame shown now", nowMs.getAsLong()));
         return false;
     }
 
     /** Whether the run's budget, of time, screens, presses or agent sessions, is spent; never, without one. */
     private boolean spent() {
-        return settings.hours() != null && nowMs.getAsLong() - began >= settings.hours().toMillis()
+        return settings.hours() != null && spentMs() >= settings.hours().toMillis()
                 || settings.maxScreens() > 0 && seen.size() >= settings.maxScreens()
                 || settings.maxPresses() > 0 && pressCount >= settings.maxPresses()
                 || settings.maxCalls() > 0 && calls >= settings.maxCalls();

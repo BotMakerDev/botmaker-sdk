@@ -162,7 +162,7 @@ final class ExploreTools {
     }
 
     @Describe("the goal looks reached: the run checks mark and ends done if it holds")
-    record ProposeDone(@Describe("a text shown once the goal is reached") String mark) implements Action {
+    record ProposeDone(@Describe("whole words shown once the goal is reached") String mark) implements Action {
     }
 
     /** The finding kinds the Evaluator says; a done without a witness is the run's own. */
@@ -505,7 +505,7 @@ final class ExploreTools {
         }
     }
 
-    /** Asks the run to end, after any resume under way: one command file, so a stop never overwrites a resume. */
+    /** Asks the run to end, after any resume under way: the run takes its commands in the order they were given. */
     static AgentReply stop(Journal journal, Duration within) {
         synchronized (RESUMING) {
             JournalView view = JournalView.of(journal);

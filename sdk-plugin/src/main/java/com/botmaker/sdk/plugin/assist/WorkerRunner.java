@@ -45,13 +45,66 @@ public final class WorkerRunner {
     /** The worker-only MCP config's resource, copied into the run's folder. */
     static final String MCP_CONFIG = "worker-mcp.json";
 
+    /** The ways a worker's try ends; {@link #id()} is what the journal says of it. */
+    public enum End {
+        /** It exited cleanly. */
+        DONE(""),
+        /** Its lease ran out, and it was killed. */
+        TIMEOUT("timeout"),
+        /** Its run stopped it. */
+        STOPPED("stopped"),
+        /** The user's usage limit refused it. */
+        LIMITED("usage limit"),
+        /** It was not started, or exited with an error. */
+        FAILED("failed");
+
+        private final String id;
+
+        End(String id) {
+            this.id = id;
+        }
+
+        public String id() {
+            return id;
+        }
+    }
+
     /**
-     * How a worker's try ended: {@code ok} when it exited cleanly, else {@code why} in a word or two; {@code limitedUntil}
-     * (epoch milliseconds) when the user's usage limit refused it, 0 otherwise.
+     * How a worker's try ended, {@code why} in a word or two unless it is done; {@code limitedUntil} (epoch
+     * milliseconds) when the user's usage limit refused it, 0 otherwise.
      */
-    public record Result(boolean ok, String why, long limitedUntil) {
-        public Result(boolean ok, String why) {
-            this(ok, why, 0);
+    public record Result(End end, String why, long limitedUntil) {
+
+        static Result done() {
+            return new Result(End.DONE, End.DONE.id(), 0);
+        }
+
+        static Result timeout() {
+            return new Result(End.TIMEOUT, End.TIMEOUT.id(), 0);
+        }
+
+        static Result stopped() {
+            return new Result(End.STOPPED, End.STOPPED.id(), 0);
+        }
+
+        static Result limited(long until) {
+            return new Result(End.LIMITED, End.LIMITED.id(), until);
+        }
+
+        static Result failed(String why) {
+            return new Result(End.FAILED, why, 0);
+        }
+
+        public boolean ok() {
+            return end == End.DONE;
+        }
+
+        /**
+         * Whether the try is given back by another than its worker's thread: one that ran out by the Coordinator's
+         * requeue, a stopped one by the end of its run.
+         */
+        boolean givenBack() {
+            return end == End.TIMEOUT || end == End.STOPPED;
         }
     }
 
@@ -78,7 +131,7 @@ public final class WorkerRunner {
     /** As {@link #run(AgentClient, StopRole, Stop, Duration)}, for a run exploring toward {@code goal} (blank: none). */
     public Result run(AgentClient client, StopRole role, Stop stop, String goal, Duration limit) {
         Optional<WorkerRole> worker = WorkerRole.of(role);
-        if (worker.isEmpty()) return new Result(false, "no worker takes this stop");
+        if (worker.isEmpty()) return Result.failed("no worker takes this stop");
         return run(client.command(prompt(worker.get(), stop, goal), worker.get(), mcpConfig()), stop.id(), limit);
     }
 
@@ -113,21 +166,21 @@ public final class WorkerRunner {
             process.getOutputStream().close();
             writer = Thread.ofVirtual().start(() -> copy(process.getInputStream(), log));
         } catch (IOException notStarted) {
-            return new Result(false, "not started: " + notStarted.getMessage());
+            return Result.failed("not started: " + notStarted.getMessage());
         }
         Result result;
         try {
             if (!process.waitFor(limit.toMillis(), TimeUnit.MILLISECONDS)) {
                 kill(process);
-                result = new Result(false, "timeout");
+                result = Result.timeout();
             } else {
                 int exit = process.exitValue();
-                result = exit == 0 ? new Result(true, "") : new Result(false, "exit " + exit);
+                result = exit == 0 ? Result.done() : Result.failed("exit " + exit);
             }
         } catch (InterruptedException stopped) {
             kill(process);
             Thread.currentThread().interrupt();
-            return new Result(false, "stopped");
+            return Result.stopped();
         }
         try {
             // The pipe closes with the process: what it printed last is in the log before its result is given.
@@ -137,7 +190,7 @@ public final class WorkerRunner {
         }
         // A session the usage limit refused exits cleanly having done nothing: it is no try of the stop's.
         long limited = WorkerLog.limitedUntil(log, from);
-        return limited > 0 ? new Result(false, "usage limit", limited) : result;
+        return limited > 0 ? Result.limited(limited) : result;
     }
 
     /**

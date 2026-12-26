@@ -34,7 +34,8 @@ public final class Discover {
         ExploreEntry.main("Discover", args, DiscoverArgs.class, (given, pending) -> {
             DiscoverArgs started = ResumeFile.discoverOf(given, pending);
             List<TreeAnswer> settled = target(started);
-            return settled == null ? null : new ExploreEntry.Start(started.budget(), started, settled);
+            return settled == null ? null
+                    : new ExploreEntry.Start(started.budget(), started, settled, given.given());
         });
     }
 

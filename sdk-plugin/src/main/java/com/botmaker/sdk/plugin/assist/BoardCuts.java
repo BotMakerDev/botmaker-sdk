@@ -223,7 +223,7 @@ public final class BoardCuts {
             String one = cut.as() instanceof Member ? member(context, screen,
                     writes.stream().map(at -> cuts.get(at).name()).toList(), (Member) cuts.get(writes.getFirst()).as())
                     : reply == null ? null : ScreenDesk.text(reply);
-            if (reply != null ? reply.isRefused() : one != null && one.startsWith(ScreenEdits.NOT_WRITTEN)) {
+            if (reply != null ? reply.isRefused() : one != null && ScreenEdits.refused(one)) {
                 for (int at : writes) if (!refused.contains(at)) refused.add(at);
             }
             if (one != null && !one.isBlank()) said.add(one);
@@ -236,7 +236,7 @@ public final class BoardCuts {
             String one = FxCall.call(() -> ScreenEdits.areaBeside(context.services(), reads.anchor(), cut.box(), frame)
                     .map(in -> ScreenEdits.addText(context.services(), screen, in, reads.text(), field))
                     .orElseGet(() -> ScreenEdits.noArea(reads.anchor())));
-            if (one.startsWith(ScreenEdits.NOT_WRITTEN)) refused.add(i);
+            if (ScreenEdits.refused(one)) refused.add(i);
             said.add(one);
         }
         // An area or a number read on the screen, measured from its anchor, once a number's digits are saved.
@@ -256,7 +256,7 @@ public final class BoardCuts {
             String one = FxCall.call(() -> ScreenEdits.areaBeside(context.services(), anchor, cut.box(), frame)
                     .map(in -> ScreenEdits.addReadout(context.services(), screen, cut.name(), in, digits, subject))
                     .orElseGet(() -> ScreenEdits.noArea(anchor)));
-            if (one.startsWith(ScreenEdits.NOT_WRITTEN)) refused.add(i);
+            if (ScreenEdits.refused(one)) refused.add(i);
             said.add(one);
         }
         // A spot is measured from its anchor where the anchor was cut, as edit_map's add_spot writes it.
@@ -265,7 +265,7 @@ public final class BoardCuts {
             Cut cut = cuts.get(i);
             String one = screen == null ? ScreenEdits.NOT_WRITTEN + cut.name() + ": a spot is a screen's: pick it."
                     : FxCall.call(() -> spot(context, screen, cut, spot));
-            if (one.startsWith(ScreenEdits.NOT_WRITTEN)) refused.add(i);
+            if (ScreenEdits.refused(one)) refused.add(i);
             said.add(one);
         }
         for (int i = 0; i < cuts.size(); i++) {

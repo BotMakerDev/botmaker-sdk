@@ -268,7 +268,7 @@ final class ScreenHands {
             PluginValues.MethodWrite wrote = services.pluginValues().createMethod(MethodShape.BOOLEAN, className,
                     name.getText().strip());
             if (!wrote.written()) {
-                done.accept("Not written: " + wrote.refusal());
+                done.accept(ScreenEdits.NOT_WRITTEN + wrote.refusal());
                 return;
             }
             set.accept(wrote.reference());

@@ -35,7 +35,8 @@ class ResumeFileTest {
     void itReadsBackAsWritten() {
         Journal journal = new Journal(folder);
         ResumeFile file = new ResumeFile(fault(), StopKind.WRONG_ARRIVAL, "claude", Set.of("A", "D"),
-                Set.of("A.d→D", "A.b→B"), Set.of("A.b→B"), Set.of("A#20,40"), null, null);
+                Set.of("A.d→D", "A.b→B"), Set.of("A.b→B"), Set.of("A#20,40"), null, null,
+                90_000, 12);
 
         file.write(journal);
 
@@ -50,7 +51,7 @@ class ResumeFileTest {
         ExploreBudget budget = new ExploreBudget(10, null);
         DiscoverArgs discover = new DiscoverArgs("https://example.com", 10, 40, true);
         ResumeFile file = new ResumeFile(fault(), StopKind.CRASH, "exception", Set.of("A"), Set.of(), Set.of(),
-                Set.of(), budget, discover);
+                Set.of(), budget, discover, 0, 0);
 
         file.write(journal);
 
@@ -62,8 +63,17 @@ class ResumeFileTest {
         assertEquals(discover, ResumeFile.discoverOf(new DiscoverArgs(null, null, null, null), Optional.of(back)));
         DiscoverArgs none = new DiscoverArgs(null, null, null, null);
         ResumeFile kept = new ResumeFile(fault(), StopKind.CRASH, "exception", Set.of(), Set.of(), Set.of(), Set.of(),
-                budget, null);
+                budget, null, 0, 0);
         assertEquals(none, ResumeFile.discoverOf(none, Optional.of(kept)), "a Keep exploring file kept none");
+    }
+
+    @Test
+    void aRunGivenItsOwnArgumentsHasSpentNothing() {
+        ResumeFile file = new ResumeFile(fault(), StopKind.CRASH, "exception", Set.of("A"), Set.of("A.b→B"), Set.of(),
+                Set.of(), new ExploreBudget(10, null), null, 90_000, 12);
+
+        assertEquals(new ResumeFile(fault(), StopKind.CRASH, "exception", Set.of("A"), Set.of("A.b→B"), Set.of(),
+                Set.of(), new ExploreBudget(10, null), null, 0, 0), file.unspent());
     }
 
     @Test

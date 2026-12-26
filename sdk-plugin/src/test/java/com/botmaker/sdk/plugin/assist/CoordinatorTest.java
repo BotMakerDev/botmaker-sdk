@@ -312,7 +312,7 @@ class CoordinatorTest {
         List<Object> ran = new ArrayList<>();
         CoordinatorHost.Worker worker = (on, role, stop, limit) -> {
             ran.addAll(List.of(role, stop.id(), limit));
-            return new WorkerRunner.Result(true, "");
+            return WorkerRunner.Result.done();
         };
 
         CoordinatorHost.round(journal, JournalView.of(journal), coordinator(CARTOGRAPHERS), () -> 50, refusingWriter(),
@@ -331,7 +331,7 @@ class CoordinatorTest {
         Journal journal = running(folder, stop("unknown-1", StopKind.UNKNOWN_SCREEN));
 
         CoordinatorHost.round(journal, JournalView.of(journal), coordinator(CARTOGRAPHERS), () -> 50, refusingWriter(),
-                Runnable::run, (on, role, stop, limit) -> new WorkerRunner.Result(false, "timeout"));
+                Runnable::run, (on, role, stop, limit) -> WorkerRunner.Result.timeout());
 
         assertTrue(JournalView.of(journal).events().stream().noneMatch(ExploreEvent.Released.class::isInstance));
     }
@@ -345,7 +345,7 @@ class CoordinatorTest {
         CoordinatorHost.round(journal, JournalView.of(journal), coordinator(CARTOGRAPHERS), () -> now[0],
                 refusingWriter(), Runnable::run, (on, role, stop, limit) -> {
                     now[0] = 151;
-                    return new WorkerRunner.Result(true, "");
+                    return WorkerRunner.Result.done();
                 });
 
         assertTrue(JournalView.of(journal).events().stream().noneMatch(ExploreEvent.Released.class::isInstance));

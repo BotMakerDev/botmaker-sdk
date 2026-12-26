@@ -1712,6 +1712,41 @@ class SdkAssistTest {
         assertTrue(tried.contains("only a run of the bot runs it"), tried);
     }
 
+    /** A step stopped once its field was clicked says that nothing was typed, not that the text was. */
+    @Test
+    void aTextStepStoppedBeforeItTypesSaysSo() {
+        RecordingNativeController game = new RecordingNativeController() {
+            @Override
+            public void mouseButton(int button, boolean press) {
+                super.mouseButton(button, press);
+                if (!press) Thread.currentThread().interrupt();
+            }
+        };
+        NativeControllerFactory.setForTesting(game);
+        ImageTemplate ore = new ImageTemplate(TemplateLibrary.pathForName("ore"));
+        put("HOME", MapFixtures.screen(List.of(ore), Setup.named("Home"), Button.of(ore).free()));
+        host.set("screen_map").put("HOME.ore", ObjectRow.row(Object.class, "").withExpr(ObjectRow.read(Input.class,
+                "Button.of(new ImageTemplate(\"" + ore.filePath() + "\")).free()")));
+        agent.frame = withPatchAt(120, 80);
+        assertFalse(run("edit_map", "screen", "Home", "action", "set_input", "picture", "ore",
+                "types", "hi").isRefused());
+
+        AgentReply reply;
+        boolean stopped;
+        try {
+            reply = tryOne("screen", "Home", "picture", "ore", "desktop", true, "settleMs", 0);
+        } finally {
+            stopped = Thread.interrupted();
+        }
+
+        assertTrue(stopped, "the stop is kept for the caller");
+        assertTrue(game.events.stream().noneMatch(e -> e.startsWith("typeText") || e.startsWith("keyDown")),
+                game.events.toString());
+        assertFalse(reply.isRefused(), "the field was clicked: not a step to try again blindly");
+        assertTrue(text(reply).contains("nothing was typed"), text(reply));
+        assertFalse(text(reply).contains("Typed \"hi\""), text(reply));
+    }
+
     /**
      * set_input makes a button a field typing a parameter, or the Secret a parameter names (2026-11-25), and refuses
      * two sources, a secret with no parameter, and a reference that is no method's.

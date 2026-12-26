@@ -39,13 +39,13 @@ class WorkerRunnerTest {
 
     @Test
     void aCleanExitIsOk() throws IOException {
-        assertEquals(new WorkerRunner.Result(true, ""),
+        assertEquals(WorkerRunner.Result.done(),
                 new WorkerRunner(folder).run(worker("exit 0"), "s1", Duration.ofSeconds(10)));
     }
 
     @Test
     void aFailedExitSaysItsCode() throws IOException {
-        assertEquals(new WorkerRunner.Result(false, "exit 3"),
+        assertEquals(WorkerRunner.Result.failed("exit 3"),
                 new WorkerRunner(folder).run(worker("exit 3"), "s1", Duration.ofSeconds(10)));
     }
 
@@ -54,9 +54,9 @@ class WorkerRunnerTest {
         String refused = "{\"type\":\"rate_limit_event\",\"rate_limit_info\":{\"status\":\"rejected\",\"resetsAt\":1795570200}}";
         WorkerRunner runner = new WorkerRunner(folder);
 
-        assertEquals(new WorkerRunner.Result(false, "usage limit", 1_795_570_200_000L),
+        assertEquals(WorkerRunner.Result.limited(1_795_570_200_000L),
                 runner.run(worker("echo '" + refused + "'; exit 0"), "s1", Duration.ofSeconds(10)));
-        assertEquals(new WorkerRunner.Result(true, ""), runner.run(worker("exit 0"), "s1", Duration.ofSeconds(10)),
+        assertEquals(WorkerRunner.Result.done(), runner.run(worker("exit 0"), "s1", Duration.ofSeconds(10)),
                 "the next session of the stop reads only its own lines");
     }
 
@@ -66,7 +66,7 @@ class WorkerRunnerTest {
 
         WorkerRunner.Result result = new WorkerRunner(folder).run(worker("sleep 30"), "s1", Duration.ofMillis(300));
 
-        assertEquals(new WorkerRunner.Result(false, "timeout"), result);
+        assertEquals(WorkerRunner.Result.timeout(), result);
         assertTrue(Duration.ofNanos(System.nanoTime() - start).compareTo(Duration.ofSeconds(5)) < 0);
     }
 

@@ -75,9 +75,11 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.BiConsumer;
 import java.util.function.BiFunction;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.function.Supplier;
 
 /**
  * Where the bot looks and how it runs: its capture source, its settings (the Settings parameters), the emulator it
@@ -519,17 +521,25 @@ final class SetupTools {
                         + "says when it ends.");
             }
             INSTALL_LINE.set("Setting " + spec.describe() + " up on the reference device…");
-            INSTALLING.set(CompletableFuture.supplyAsync(() -> {
-                SetupLayers.Verdict verdict = SetupLayers.rebuild(context.services(), spec, recipe.get(),
-                        INSTALL_LINE::set);
-                INSTALL_LINE.set(verdict.words());
-                return new GameInstall.Result(verdict instanceof SetupLayers.Saved ? GameInstall.Outcome.INSTALLED
-                        : GameInstall.Outcome.FAILED, verdict.words());
-            }, INSTALLS));
+            INSTALLING.set(CompletableFuture.supplyAsync(() -> rebuilt(spec.describe(), INSTALL_LINE::set,
+                    () -> SetupLayers.rebuild(context.services(), spec, recipe.get(), INSTALL_LINE::set)), INSTALLS));
         }
         return AgentReply.text("Setting the game up on the reference device in the background (up to "
                 + SetupLayers.WALK_WAIT.toMinutes() + " minutes of walking, plus its boot): setup's readiness says how "
                 + "it went.");
+    }
+
+    /** How {@code rebuild}, {@code game}'s setup, went: its last words said to {@code line}, a failure's too. */
+    static GameInstall.Result rebuilt(String game, Consumer<String> line, Supplier<SetupLayers.Verdict> rebuild) {
+        try {
+            SetupLayers.Verdict verdict = rebuild.get();
+            line.accept(verdict.words());
+            return new GameInstall.Result(verdict instanceof SetupLayers.Saved ? GameInstall.Outcome.INSTALLED
+                    : GameInstall.Outcome.FAILED, verdict.words());
+        } catch (RuntimeException e) {
+            line.accept("Setting " + game + " up on the reference device failed: " + e);
+            throw e;
+        }
     }
 
     private static final String NOTHING_LAUNCHED = "The bot launches nothing on this computer. list_games and "
@@ -983,20 +993,15 @@ final class SetupTools {
             return AgentReply.text(spec.describe() + " is running already in the private display "
                     + live.displayName() + ".");
         }
-        CompletableFuture<String> done = new CompletableFuture<>();
-        // The session is held only once the game's window is up: until then a second call would start a second one.
-        if (!STARTING.compareAndSet(null, done)) {
+        Optional<CompletableFuture<String>> starting = bringUp(answer -> FxCall.call(() -> {
+            QuickLaunch.launchPrivately(spec, services, answer);
+            return null;
+        }));
+        if (starting.isEmpty()) {
             return AgentReply.text("A private display is still coming up for " + spec.describe()
                     + ": screenshot shows it once it is.");
         }
-        done.whenComplete((message, why) -> STARTING.compareAndSet(done, null));
-        FxCall.call(() -> {
-            QuickLaunch.launchPrivately(spec, services, (ok, message) -> {
-                if (ok) done.complete(message);
-                else done.completeExceptionally(new IllegalStateException(message));
-            });
-            return null;
-        });
+        CompletableFuture<String> done = starting.get();
         int wait = launch.seconds() == null ? 0 : Math.min(Math.max(launch.seconds(), 0), MAX_LAUNCH_WAIT);
         try {
             // The waiting said as waiting, and the note on why a private display is not resized left to the windows
@@ -1004,9 +1009,10 @@ final class SetupTools {
             String up = ToolTiming.timed(ToolTiming.Phase.WAIT, () -> done.get(Math.max(wait, 2), TimeUnit.SECONDS));
             return AgentReply.text(replaced + up.replace(" " + SessionBackends.FIXED_SIZE_NOTE, ""));
         } catch (ExecutionException refused) {
+            Throwable why = refused.getCause();
             return AgentReply.refused(replaced + spec.describe() + " could not be launched: "
-                    + refused.getCause().getMessage());
-        } catch (TimeoutException starting) {
+                    + Objects.requireNonNullElse(why.getMessage(), why.toString()));
+        } catch (TimeoutException slow) {
             return AgentReply.text(replaced + "Bringing up a private display and launching " + spec.describe() + " in it. "
                     + (wait > 0 ? "It is not up after " + wait + "s; " : "")
                     + "screenshot shows it once it is.");
@@ -1016,6 +1022,27 @@ final class SetupTools {
         } catch (Exception unexpected) {
             return AgentReply.refused(spec.describe() + " could not be launched: " + unexpected.getMessage());
         }
+    }
+
+    /**
+     * What {@code launch} says of the display it brings up, once it does: its message, or the failure it answers with.
+     * Empty, and nothing launched, while another is still coming up: the session is held only once the game's window is
+     * up, and until then a second call would start a second one.
+     */
+    static Optional<CompletableFuture<String>> bringUp(Consumer<BiConsumer<Boolean, String>> launch) {
+        CompletableFuture<String> done = new CompletableFuture<>();
+        if (!STARTING.compareAndSet(null, done)) return Optional.empty();
+        done.whenComplete((message, why) -> STARTING.compareAndSet(done, null));
+        try {
+            launch.accept((ok, message) -> {
+                if (ok) done.complete(message);
+                else done.completeExceptionally(new IllegalStateException(message));
+            });
+        } catch (RuntimeException | Error failed) {
+            // Never left coming up: every later launch would wait on a display that is not.
+            done.completeExceptionally(failed);
+        }
+        return Optional.of(done);
     }
 
     /** The private display launch_game is bringing up, until it is held or refused; null when none. */

@@ -111,7 +111,7 @@ class MechanicLaneTest {
                         + "echo 'fixed the press' > .mechanic/note.md"),
                 journal, stop("finding-1", StopKind.FAULT), Duration.ofSeconds(20), () -> 7);
 
-        assertEquals(new WorkerRunner.Result(true, ""), result);
+        assertEquals(WorkerRunner.Result.done(), result);
         String branch = "explore/" + journal.runId() + "/finding-1";
         assertEquals(new ExploreEvent.Branched("finding-1", branch, "fixed the press", 7), left(journal));
         assertEquals("Code.java", git(checkout, "diff", "--name-only", "HEAD", branch), "its desk is not committed");
@@ -129,7 +129,7 @@ class MechanicLaneTest {
         WorkerRunner.Result result = lane(checkout).run(client("echo half > Code.java\nsleep 30"), journal,
                 stop("finding-1", StopKind.FAULT), Duration.ofSeconds(1), () -> 7);
 
-        assertEquals("timeout", result.why());
+        assertEquals(WorkerRunner.Result.timeout(), result);
         assertEquals("it ended early: timeout", left(journal).note());
         assertEquals("half", git(checkout, "show", left(journal).branch() + ":Code.java"));
     }

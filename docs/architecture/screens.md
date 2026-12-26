@@ -631,8 +631,9 @@ fixed and rebuilt, and the run restarts on the new jar and replays it.
 - **Held, never parked**: only the SDK's reload, `explore resume <id> ignore` (a misreading, which deletes the memory)
   or the run's end lets it go. A plain `resume` of it changes nothing but says `ExploreLoop.FAULT_RESUMES`.
 - **`resume.json`** (`ResumeFile`), beside the journal, is written before the run holds: the fault, the stop kind its
-  place raised, its source, and the screens seen, presses tried, ways that worked and text places answered. It is run
-  data, never in `params/`, a version, a publish or a `.bmk`. A *Keep exploring* that finds it starts there
+  place raised, its source, the screens seen, presses tried, ways that worked and text places answered, and the time
+  and presses spent of the run's budget: a restart has what is left, one started with arguments of its own the whole
+  of theirs. It is run data, never in `params/`, a version, a publish or a `.bmk`. A *Keep exploring* that finds it starts there
   (`ExploreEvent.Restarted`, ↻ in 🔭 Explore), walks back to the fault's place and replays it: the plain stop passes it
   (✔ fixed, `replayed`), the stop again is "the fix did not take".
 - **`explore reload_sdk <id>`** (`ExploreTools.reloadSdk`) is refused unless `<id>` is the fault held now. It calls the

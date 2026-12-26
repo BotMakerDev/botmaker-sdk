@@ -150,6 +150,15 @@ class TreeAnswerTest {
                 List.of(new Guard.Stopped(Guard.Kind.EXIT, "https://x.com/nunu", "GET"))));
         assertEquals(new Effect.Fails("blocked write: POST https://nunu.ai/api/signup"), Effect.judge(before, before,
                 List.of(new Guard.Stopped(Guard.Kind.WRITE, "https://nunu.ai/api/signup", "POST"))));
+        // An address is said bare, whatever its query and fragment hold.
+        assertEquals(new Effect.Exits("https://x.com/nunu"), Effect.judge(before, before,
+                List.of(new Guard.Stopped(Guard.Kind.EXIT, "https://x.com/nunu?ref=1&lang=en#top", "GET"))));
+        assertEquals(new Effect.Exits("https://x.com/nunu"), Effect.judge(before, before,
+                List.of(new Guard.Stopped(Guard.Kind.EXIT, "https://x.com/nunu#a?b", "GET"))));
+        assertEquals(new Effect.Fails("blocked write: POST https://nunu.ai/api/signup"), Effect.judge(before, before,
+                List.of(new Guard.Stopped(Guard.Kind.WRITE, "https://nunu.ai/api/signup?v=2#form", "POST"))));
+        assertEquals(new Effect.Fails("not visited (robots.txt): https://nunu.ai/search"), Effect.judge(before, before,
+                List.of(new Guard.Stopped(Guard.Kind.ROBOTS, "https://nunu.ai/search?q=1", "GET"))));
         // A page that came is the press's way, whatever telemetry the guard blocked beside it.
         assertEquals(new Effect.Navigates("/pricing"), Effect.judge(before, Effect.State.of(home, "/pricing"),
                 List.of(new Guard.Stopped(Guard.Kind.WRITE, "https://nunu.ai/monitoring", "POST"))));
@@ -166,12 +175,12 @@ class TreeAnswerTest {
                         "Failed to load resource: net::ERR_FAILED")), List.of()));
         assertEquals(new Effect.Fails("console error: TypeError: x is undefined"), Effect.judge(before,
                 new Effect.State(home, "/", List.of(), List.of("TypeError: x is undefined")), List.of()));
-        // An exit's one-visit query (an OAuth state) is dropped; a query that names the place is kept.
+        // A query made for one visit (an OAuth state) and one that names the place are dropped alike.
         assertEquals(new Effect.Exits("https://api.workos.com/user_management/authorize"), Effect.judge(before,
                 before, List.of(new Guard.Stopped(Guard.Kind.EXIT,
                         "https://api.workos.com/user_management/authorize?client_id=c&state=Fe26.2*1&code_challenge=x",
                         "GET"))));
-        assertEquals(new Effect.Exits("https://www.youtube.com/watch?v=MgHj3ZEHrR4"), Effect.judge(before, before,
+        assertEquals(new Effect.Exits("https://www.youtube.com/watch"), Effect.judge(before, before,
                 List.of(new Guard.Stopped(Guard.Kind.EXIT, "https://www.youtube.com/watch?v=MgHj3ZEHrR4", "GET"))));
         // A dialog closed leaves the page under it: a way back, as its Close button is.
         Effect closed = Effect.judge(Effect.State.of(dialog, "/"), before, List.of());

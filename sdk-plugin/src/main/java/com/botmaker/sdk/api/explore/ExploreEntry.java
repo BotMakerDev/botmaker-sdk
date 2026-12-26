@@ -31,10 +31,11 @@ final class ExploreEntry {
     private ExploreEntry() {}
 
     /**
-     * How a run starts: its budget, what a <em>Discover</em> run was started with (null: none), and what its start
-     * settled already, handed on with the first stop it settles.
+     * How a run starts: its budget, what a <em>Discover</em> run was started with (null: none), what its start settled
+     * already, handed on with the first stop it settles, and whether that budget is its own, given at this start: the
+     * run then has the whole of it, one going on from a restart's kept arguments only what is left.
      */
-    record Start(ExploreBudget budget, DiscoverArgs discover, List<TreeAnswer> settled) {}
+    record Start(ExploreBudget budget, DiscoverArgs discover, List<TreeAnswer> settled, boolean own) {}
 
     /**
      * The run's main, {@code name} its name in what it says: {@code args} are the binary names of the bot's value
@@ -62,7 +63,7 @@ final class ExploreEntry {
             Optional<ResumeFile> pending = LivePlay.pending(project());
             Start started = start.apply(given, pending);
             if (started == null) return;
-            explore(name, first, started, pending);
+            explore(name, first, started, started.own() ? pending.map(ResumeFile::unspent) : pending);
         }, first.holders());
     }
 

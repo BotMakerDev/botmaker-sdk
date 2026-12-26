@@ -113,7 +113,7 @@ public sealed interface Effect {
     static Effect judge(State before, State after, List<Guard.Stopped> stopped) {
         List<Guard.Stopped> stops = stopped == null ? List.of() : stopped;
         for (Guard.Stopped stop : stops) {
-            if (stop.kind() == Guard.Kind.EXIT) return new Exits(exitUrl(stop.url()));
+            if (stop.kind() == Guard.Kind.EXIT) return new Exits(bareUrl(stop.url()));
         }
         // A page the server refused is a broken way, not a page to map.
         if (after.httpError()) {
@@ -131,9 +131,10 @@ public sealed interface Effect {
         if (!was.none() && now.none()) return new Closes(was);
         for (Guard.Stopped stop : stops) {
             if (stop.kind() == Guard.Kind.WRITE) {
-                return new Fails("blocked write: " + (stop.method().isEmpty() ? "" : stop.method() + " ") + stop.url());
+                return new Fails("blocked write: " + (stop.method().isEmpty() ? "" : stop.method() + " ")
+                        + bareUrl(stop.url()));
             }
-            if (stop.kind() == Guard.Kind.ROBOTS) return new Fails("not visited (robots.txt): " + stop.url());
+            if (stop.kind() == Guard.Kind.ROBOTS) return new Fails("not visited (robots.txt): " + bareUrl(stop.url()));
         }
         for (String error : after.errorsShown()) {
             if (!before.errorsShown().contains(error)) return new ShowsError(error);
@@ -174,21 +175,12 @@ public sealed interface Effect {
     }
 
     /**
-     * {@code url} as an exit says it: without its query when the query holds a value made for one visit (an OAuth
-     * {@code state}, a {@code nonce}, a {@code code_challenge}), which differs on every press and says nothing.
+     * {@code url} as an effect says it, without its query and fragment: they may differ at every press, and the address
+     * alone says where it led.
      */
-    static String exitUrl(String url) {
-        int query = url.indexOf('?');
-        if (query < 0) return url;
-        for (String pair : url.substring(query + 1).split("&")) {
-            String key = pair.contains("=") ? pair.substring(0, pair.indexOf('=')) : pair;
-            if (ONE_VISIT.contains(key)) return url.substring(0, query);
-        }
-        return url;
+    static String bareUrl(String url) {
+        return url.split("[?#]", 2)[0];
     }
-
-    /** The query keys whose value is made for one visit. */
-    Set<String> ONE_VISIT = Set.of("state", "nonce", "code_challenge", "code_verifier", "session_state");
 
     /** {@code place} as compared: a website's path bare, an app's activity as it is. */
     private static String path(String place) {

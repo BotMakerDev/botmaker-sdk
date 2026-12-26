@@ -19,6 +19,7 @@ import com.botmaker.shared.capture.NativeControllerFactory;
 
 import java.awt.Rectangle;
 import java.util.List;
+import java.util.function.Consumer;
 
 /**
  * Input on a game outside a run, in the pixels of the frame read from it: the assistant's click, key and scroll.
@@ -86,16 +87,13 @@ public sealed interface Hands permits Hands.InSession, Hands.OnEmulator, Hands.O
         public void keys(Combo combo) {
             NativeController controller = session.controller();
             GenericWindow window = session.attached();
-            List<Key> keys = combo.keys();
-            for (Key key : keys) {
+            held(combo.keys(), key -> {
                 if (window == null) controller.keyDown(key.nativeCode());
                 else controller.keyDown(window, key.nativeCode());
-            }
-            hold(combo);
-            for (Key key : keys.reversed()) {
+            }, key -> {
                 if (window == null) controller.keyUp(key.nativeCode());
                 else controller.keyUp(window, key.nativeCode());
-            }
+            }, () -> hold(combo));
         }
 
         @Override
@@ -245,9 +243,8 @@ public sealed interface Hands permits Hands.InSession, Hands.OnEmulator, Hands.O
                         + ".");
             }
             NativeController controller = NativeControllerFactory.get();
-            for (Key key : combo.keys()) controller.keyDown(key.nativeCode());
-            hold(combo);
-            for (Key key : combo.keys().reversed()) controller.keyUp(key.nativeCode());
+            held(combo.keys(), key -> controller.keyDown(key.nativeCode()), key -> controller.keyUp(key.nativeCode()),
+                    () -> hold(combo));
         }
 
         @Override
@@ -270,6 +267,20 @@ public sealed interface Hands permits Hands.InSession, Hands.OnEmulator, Hands.O
             java.awt.Point back = controller.cursorPosition();
             glide(controller, origin.x() + fromX, origin.y() + fromY, origin.x() + toX, origin.y() + toY, ms);
             if (back != null) controller.mouseMove(back.x, back.y);
+        }
+    }
+
+    /** {@code keys} {@code down} in order, {@code hold}, and each {@code up} in reverse, up whatever throws between. */
+    private static void held(List<Key> keys, Consumer<Key> down, Consumer<Key> up, Runnable hold) {
+        if (keys.isEmpty()) {
+            hold.run();
+            return;
+        }
+        try {
+            down.accept(keys.getFirst());
+            held(keys.subList(1, keys.size()), down, up, hold);
+        } finally {
+            up.accept(keys.getFirst());
         }
     }
 

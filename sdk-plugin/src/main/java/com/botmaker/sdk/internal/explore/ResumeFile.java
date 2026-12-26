@@ -25,9 +25,12 @@ import java.util.function.Consumer;
  * @param budget   the budget the run was started with, which a restart started with none takes (2026-11-20): a dev
  *                 reload or a crash restart hands the entry no arguments
  * @param discover what <em>Discover</em> was started with, taken the same way; null for a <em>Keep exploring</em> run
+ * @param spentMs  the time spent of that budget when the run held the fault, over all its starts
+ * @param presses  the presses spent of it, counted the same way
  */
 public record ResumeFile(Stop fault, StopKind replays, String source, Set<String> seen, Set<String> tried,
-                         Set<String> worked, Set<String> answered, ExploreBudget budget, DiscoverArgs discover) {
+                         Set<String> worked, Set<String> answered, ExploreBudget budget, DiscoverArgs discover,
+                         long spentMs, int presses) {
 
     /** The file's name in the journal's folder. */
     static final String FILE = "resume.json";
@@ -77,6 +80,11 @@ public record ResumeFile(Stop fault, StopKind replays, String source, Set<String
      */
     public static ExploreBudget budgetOf(ExploreBudget given, Optional<ResumeFile> file) {
         return given.given() ? given : file.map(ResumeFile::budget).orElse(given);
+    }
+
+    /** This memory with no time or press spent: for a run started with its own arguments, which has all of its own. */
+    public ResumeFile unspent() {
+        return new ResumeFile(fault, replays, source, seen, tried, worked, answered, budget, discover, 0, 0);
     }
 
     /** What a <em>Discover</em> starting now takes: {@code given} when it gives anything, else what {@code file} kept. */

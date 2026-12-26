@@ -1804,13 +1804,6 @@ final class MapTools {
                         Optional<String> over) {}
 
     /**
-     * What each of {@code constant}'s readouts shows, {@code read} as a run reads it: {@code " Its readouts read:
-     * gems \"130\", energy \"300/300\"."}, so a wrong area or digit set shows before a fact is fed from it (2026-11-09).
-     * A readout of an area that reads nothing adds what {@code whyNothing} says of the area ({@link #whyNothing}):
-     * {@code "coins nothing (coin_icon is not shown)"}. It is asked only then, so a readout that reads costs no
-     * second match. Blank for a screen with none.
-     */
-    /**
      * A shaped readout's rows as which_screen says them, top first, each record as Java prints it: {@code 2 rows:
      * RecentApp[name=Brave, lastOpened=0 min. ago]; …}, or {@code 0 rows}.
      */
@@ -1820,6 +1813,13 @@ final class MapTools {
                 : said + ": " + rows.stream().map(String::valueOf).collect(Collectors.joining("; "));
     }
 
+    /**
+     * What each of {@code constant}'s readouts shows, {@code read} as a run reads it: {@code " Its readouts read:
+     * gems \"130\", energy \"300/300\"."}, so a wrong area or digit set shows before a fact is fed from it (2026-11-09).
+     * A readout of an area that reads nothing adds what {@code whyNothing} says of the area ({@link #whyNothing}):
+     * {@code "coins nothing (coin_icon is not shown)"}. It is asked only then, so a readout that reads costs no
+     * second match. Blank for a screen with none.
+     */
     static String readings(ScreenGraph graph, String constant, Function<Readout, Optional<String>> read,
                            Function<Area, String> whyNothing) {
         Map<String, Readout> readouts = graph.screens().get(constant).readouts();

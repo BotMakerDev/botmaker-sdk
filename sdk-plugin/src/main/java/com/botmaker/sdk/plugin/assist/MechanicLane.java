@@ -116,11 +116,11 @@ final class MechanicLane {
             if (command.isEmpty()) throw new IOException(client.id() + " works in no lane");
         } catch (IOException | UncheckedIOException failed) {
             if (added) drop(lane, branch);
-            return new WorkerRunner.Result(false, "no lane: " + failed.getMessage());
+            return WorkerRunner.Result.failed("no lane: " + failed.getMessage());
         } catch (InterruptedException stopped) {
             if (added) drop(lane, branch);
             Thread.currentThread().interrupt();
-            return new WorkerRunner.Result(false, "stopped");
+            return WorkerRunner.Result.stopped();
         }
         // The lane's own work before and after is within the lease too.
         Duration left = limit.minusNanos(System.nanoTime() - started).minus(
