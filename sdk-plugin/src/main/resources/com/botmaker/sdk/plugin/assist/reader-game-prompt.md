@@ -26,8 +26,8 @@ nobody reads your reply, only what you write through the explore tool. The run's
       - `free`: it opens a screen, switches a tab or goes back, and spends nothing;
       - `never:<why>`: it buys, spends what the game gives, sells, upgrades, starts a fight, claims, sends, resets,
         deletes, signs out or opens a page outside the game. When unsure, `never:unsure what it does`.
-   d. Its way back, its close or back button, in the same call as the buttons: the box with `"back":true` and no
-      verdict. A screen with none: say nothing.
+   d. Its way back, its close or back button, in the same call as the buttons: the box with
+      `"back":true,"verdict":"free"`. A screen with none: say nothing.
    A cut is refused when a frame taken a few seconds later does not show it once, where you cut it: cut a stiller part, or
    more of what is around it, under a new edit id.
 4. Rank its buttons: `explore` action `rank_presses`, stop `{stop}`, `screen` its name, each press by the name you cut it
