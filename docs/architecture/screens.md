@@ -763,7 +763,8 @@ only channel.
   after the other; `WorkerLog.read(path, from)` reads on from an offset as typed lines (start, thinking, said, tool
   call and answer, end), picture data slimmed to its size.
 - **Evaluator**: a session started after K presses with no progress, after a safety net of presses, and at the run's
-  end. It records findings (drift, stuck, bad map, SDK fault) and proposes done with a mark; its stuck ends the run.
+  end. `progress` tells it what the run may press next apart from what it leaves to the user (risky, destructive or
+  denied). It records findings (drift, stuck, bad map, SDK fault) and proposes done with a mark; its stuck ends the run.
 - **Mechanic** (dev mode): one bounded try per SDK fault in a sandboxed worktree lane, its branch the user's to merge.
 
 `ExploreRegressionTest` replays goal runs recorded under `src/test/resources/explore-goal-runs/<goal>/run.json`

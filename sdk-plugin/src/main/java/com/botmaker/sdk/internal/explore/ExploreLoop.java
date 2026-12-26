@@ -915,13 +915,11 @@ public final class ExploreLoop {
      * after the next reload ({@link #renameRanks}). One nobody watching may make is held either way.
      */
     private void rank(ExploreEvent.Ranked ranked) {
-        PressTag tag = Frontier.tagOf(ranked.press(), ranked.tag());
         Optional<String> field = fieldOf(ranked.screen(), ranked.press());
         if (field.isEmpty()) unnamed.add(ranked);
-        ExploreEvent.Ranked named = new ExploreEvent.Ranked(ranked.screen(), field.orElse(ranked.press()),
-                ranked.rank(), tag, ranked.at());
+        ExploreEvent.Ranked named = ranked.by(field.orElse(ranked.press()));
         frontier.take(named);
-        if (!tag.unattended()) hold(named.screen(), named.press());
+        if (!named.unattended()) hold(named.screen(), named.press());
     }
 
     /** The ranks kept by their words, named again on the reloaded map: each one an input now says moves to its field. */

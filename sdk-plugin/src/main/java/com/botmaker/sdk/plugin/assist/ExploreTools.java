@@ -678,7 +678,7 @@ final class ExploreTools {
 
     /**
      * What the Evaluator judges the run by: its goal, where it is, its latest presses with their ranks, the presses it
-     * may make next, best first, and the findings said so far.
+     * may make next, best first, those it leaves to the user, and the findings said so far.
      */
     static AgentReply progress(Journal journal) {
         JournalView view = JournalView.of(journal);
@@ -700,12 +700,15 @@ final class ExploreTools {
                         .orElse(""))
                 .append(t.arrival() == null ? "" : " → " + t.arrival()));
         if (presses.isEmpty()) text.append(" none yet.");
-        List<ExploreEvent.Ranked> next = view.openRanks().stream()
-                .sorted(Comparator.comparingInt(ExploreEvent.Ranked::rank).reversed()).limit(PROGRESS_PRESSES).toList();
-        text.append("\n\nMay press next, best first:");
-        next.forEach(r -> text.append("\n- ").append(r.screen()).append(" › ").append(r.press()).append(" (rank ")
-                .append(r.rank()).append(", ").append(r.tag().id()).append(')'));
-        if (next.isEmpty()) text.append(" nothing ranked.");
+        Map<Boolean, List<ExploreEvent.Ranked>> open = view.openRanks().stream()
+                .sorted(Comparator.comparingInt(ExploreEvent.Ranked::rank).reversed())
+                .collect(Collectors.partitioningBy(ExploreEvent.Ranked::unattended));
+        text.append("\n\nMay press next, best first:").append(listed(open.get(true)));
+        if (view.testAccount()) {
+            text.append("\nThe account is a test one: what the map marks \"never: ")
+                    .append(ScreenGraph.TEST_ACCOUNT_ONLY).append("\", this run presses.");
+        }
+        text.append("\n\nLeft to the user, never pressed by the run:").append(listed(open.get(false)));
         List<ExploreEvent.Finding> findings = view.findings();
         text.append("\n\nFindings:");
         findings.forEach(f -> text.append("\n- ").append(f.kind().id()).append(": ").append(f.why())
@@ -714,7 +717,13 @@ final class ExploreTools {
         return AgentReply.text(text.toString());
     }
 
-    /** How many presses {@code progress} lists, of those made and of those to make. */
+    /** The first {@value #PROGRESS_PRESSES} of {@code ranks}, one a line. */
+    private static String listed(List<ExploreEvent.Ranked> ranks) {
+        return ranks.isEmpty() ? " none." : ranks.stream().limit(PROGRESS_PRESSES).map(r -> "\n- " + r.screen() + " › "
+                + r.press() + " (rank " + r.rank() + ", " + r.tag().id() + ")").collect(Collectors.joining());
+    }
+
+    /** How many presses {@code progress} lists, of those made and of each kind of those not made. */
     private static final int PROGRESS_PRESSES = 15;
 
     /**
@@ -877,7 +886,11 @@ final class ExploreTools {
         claude(journal, "rank_presses " + id);
         long at = System.currentTimeMillis();
         for (Rank rank : presses) {
-            journal.append(new ExploreEvent.Ranked(screen, rank.press().strip(), rank.rank(), PressTag.fromId(rank.tag()), at));
+            String press = rank.press().strip();
+            // By its field, as the run's try says it: a rank by another spelling would stay open once pressed.
+            Optional<String> field = map == null ? Optional.empty() : ExploreLoop.fieldOf(map, screen, press);
+            journal.append(new ExploreEvent.Ranked(screen, press, rank.rank(), PressTag.fromId(rank.tag()), at)
+                    .by(field.orElse(press)));
         }
         return AgentReply.text("Ranked " + presses.size() + " press(es) of " + screen + "; the run presses the best "
                 + "first.");

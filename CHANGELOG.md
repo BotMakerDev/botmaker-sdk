@@ -19,6 +19,8 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **What a run may press next is told right.** The list Claude judges a run by also held the presses the run leaves to
+  you, and some it had already made. The first now have a list of their own, and the others leave it once made.
 - **Keep exploring no longer walks in circles.** Over its time, a screen with one ranked press left called the run back
   from every other screen, and sent it away again with nothing pressed. That press now waits until the other screens
   are done, and the same walk with nothing pressed is made three times at most, whatever its cause.

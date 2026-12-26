@@ -350,6 +350,16 @@ public sealed interface ExploreEvent {
         public Ranked {
             tag = tag == null ? PressTag.UNKNOWN : tag;
         }
+
+        /** This rank by {@code field}, the input its words name; a denied label stays denied by its field. */
+        public Ranked by(String field) {
+            return new Ranked(screen, field, rank, Frontier.tagOf(press, tag), at);
+        }
+
+        /** Whether the run may make the press itself; one it may not waits on the user. */
+        public boolean unattended() {
+            return Frontier.tagOf(press, tag).unattended();
+        }
     }
 
     /**
