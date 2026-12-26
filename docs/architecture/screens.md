@@ -902,6 +902,10 @@ map tool against the hand path that covers it, and fails on one with none.
 - **What an action answered** is said on the board and the panel in the user's words (`PlainAnswer`): what changed on the
   map between the read before and the one after, else the answer's first sentences. A refusal says why first. The
   answer itself is the assistant's and stays as it is, under *Details*.
+- **An empty map asks *Which game?*** (`GamePick`, in `plugin/source`) on the *First screen* tab: a tile for each open
+  window, emulator and phone (`OpenGame`, which `SourcePicker`'s tiles are made from too), listed each time it comes on
+  screen. A click writes the capture source, then plays. It starts no adb server and no emulator, so a phone on a cable
+  may be missing until *My game is not here…* opens the whole chooser.
 - **▶ Play** (`PlayBoard`) maps a game by playing it on the board: a click on the live picture is sent to the game, and
   what it opens is put on the map.
   - The right panel folds while playing, and the picture keeps its size whatever is said, so a button never moves under

@@ -24,6 +24,11 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
   game shows them. Going on playing keeps the answers, and Undo takes the last one back. It finds the button's box around
   your click and the screen's marker by itself, and asks you to draw either when it cannot. *Mark without pressing* notes one that
   spends gems without pressing it. For a game in a window; a phone or an emulator still goes by ❄ Freeze and ✂ Cut.
+- **An empty map asks which game.** Screens shows a picture of each open window, emulator and phone: one click makes it
+  what the bot watches and starts playing it. *My game is not here…* opens the whole chooser. A bot whose map has begun
+  has *▶ Play the game* beside its graph.
+- The capture source chooser calls a monitor *Monitor*: its *Screens* tab was easily taken for the game's screens. It no
+  longer offers BotMaker's own windows whose title does not say BotMaker, such as Screens itself.
 - **A frozen picture in Screens belongs to one screen.** Another screen picked puts it away, and ✂ on a screen never cuts
   on another one's picture; a picture holding cuts not saved stays, and says whose they are. ❄ Freeze picks the screen
   the game shows. A picture of a screen that owes its marker offers that marker's cut first, not a new screen.

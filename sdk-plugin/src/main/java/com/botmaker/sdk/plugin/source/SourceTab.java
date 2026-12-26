@@ -21,7 +21,7 @@ enum SourceTab {
     AUTOMATIC("Automatic"),
     WINDOWS("Windows"),
     DEVICES("Emulators & phones"),
-    SCREENS("Screens"),
+    MONITORS("Monitors"),
     VM("Game VM");
 
     private final String displayName;
@@ -38,7 +38,7 @@ enum SourceTab {
     static List<SourceTab> shown(boolean automatic, boolean vm) {
         List<SourceTab> tabs = new ArrayList<>();
         if (automatic) tabs.add(AUTOMATIC);
-        tabs.addAll(List.of(WINDOWS, DEVICES, SCREENS));
+        tabs.addAll(List.of(WINDOWS, DEVICES, MONITORS));
         if (vm) tabs.add(VM);
         return List.copyOf(tabs);
     }
@@ -54,6 +54,6 @@ enum SourceTab {
         if (vm && (whole instanceof NamedWindow || CaptureLabels.isDesktop(whole))) return VM;
         if (whole instanceof NamedWindow) return WINDOWS;
         if (whole instanceof EmulatorSource) return DEVICES;
-        return SCREENS;
+        return MONITORS;
     }
 }

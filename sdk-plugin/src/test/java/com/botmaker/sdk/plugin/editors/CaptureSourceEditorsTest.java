@@ -55,7 +55,7 @@ class CaptureSourceEditorsTest {
     void aRegionIsLabelledByWhatItNarrows() {
         assertEquals("Game (region)",
                 CaptureSourceEditors.label(CaptureSource.window("steam_app_0", "Game").region(new Rect(0, 0, 5, 5))));
-        assertEquals("Screen 2", CaptureSourceEditors.label(CaptureSource.monitor(1)));
+        assertEquals("Monitor 2", CaptureSourceEditors.label(CaptureSource.monitor(1)));
     }
 
     @Test

@@ -84,6 +84,8 @@ final class ScreenBoard {
     private String constant;
     /** What is said in the shot's place while no screen is shown. */
     private String nothing = "";
+    /** What is asked in the shot's place while no screen is shown; null says {@link #nothing}. */
+    private Node asked;
     /** What the board shows, so a poll that changed nothing draws nothing. */
     private Object drawn;
     /** How much wider than the tab the shot is drawn: 1 fits it. */
@@ -268,7 +270,15 @@ final class ScreenBoard {
     /** No screen to show: {@code named} on the bar and {@code said} in the shot's place. */
     void none(String named, String said) {
         nothing = said;
+        asked = null;
         show(null, null, said, null);
+        title.setText(named);
+    }
+
+    /** No screen to show: {@code named} on the bar and {@code asked} in the shot's place. */
+    void none(String named, Node asked) {
+        this.asked = asked;
+        show(null, null, asked, null);
         title.setText(named);
     }
 
@@ -299,6 +309,12 @@ final class ScreenBoard {
         drawnRoom = room;
         if (cover != null) {
             holder.getChildren().setAll(fitted(cover.apply(width), width, cover));
+            return;
+        }
+        if (shotAt == null && asked != null) {
+            if (asked instanceof Region region) region.setMaxWidth(width);
+            // Kept where it is when the tab is resized: it looks for the games again each time it is put on screen.
+            if (!holder.getChildren().equals(List.of(asked))) holder.getChildren().setAll(asked);
             return;
         }
         if (shotAt == null) {
