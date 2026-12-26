@@ -49,6 +49,11 @@ final class PanelContext implements AgentContext {
                 ? new PanelContext(services, open, last) : this;
     }
 
+    /** The window its source is, once {@link #found()} found it; empty for another kind of source. */
+    Optional<Window> window() {
+        return source != null && source.base() instanceof Window open ? Optional.of(open) : Optional.empty();
+    }
+
     /** Whether the source is a website with no browser up, which a read would start. */
     boolean isUnopenedWebsite() {
         return source != null && source.base() instanceof WebSource web && !web.isOpen();

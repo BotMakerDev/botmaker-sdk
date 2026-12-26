@@ -143,7 +143,7 @@ final class SourceStrip {
                     + (byTitle ? " and its title, since that class is shared" : "") + ", wherever it moves.";
         }
         if (whole instanceof EmulatorSource emulator) return "Read from " + emulator.instanceName() + " over adb.";
-        if (whole instanceof Monitor monitor) return "Screen " + (monitor.index() + 1) + " of this computer.";
+        if (whole instanceof Monitor monitor) return "Monitor " + (monitor.index() + 1) + " of this computer.";
         return "Every monitor of this computer together.";
     }
 

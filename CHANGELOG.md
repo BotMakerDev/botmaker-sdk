@@ -40,6 +40,26 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
   and `panel`, and `crop_pictures` and `place_pictures` take `overlay` in place of `popup`. An input that opens a window is
   now written as its way in, where it was only noted, and `which_screen` says the page and the windows over it. `read_map`
   points at pages that look like windows over the page that opens them, and at an overlay with a `backTo`.
+- **Keep exploring no longer walks in circles.** Over its time, a screen with one ranked press left called the run back
+  from every other screen, and sent it away again with nothing pressed. That press now waits until the other screens
+  are done, and the same walk with nothing pressed is made three times at most, whatever its cause.
+- **Map a game by playing it.** ▶ Play, beside ❄ Freeze in Screens, shows the game live: click its picture and the click
+  goes to the game. When a new screen opens, BotMaker asks its name and which button you pressed, both filled in when the
+  game shows them. Going on playing keeps the answers, and Undo takes the last one back. It finds the button's box around
+  your click and the screen's marker by itself, and asks you to draw either when it cannot. *Mark without pressing* notes one that
+  spends gems without pressing it. A press held down is a long press of the game, noted as long as you held it; a drag and
+  the wheel scroll its lists. *◁ Back key* presses Escape, noted when it is the way back. *Type into the game* sends what
+  you type, which is never noted. For a game in a window (holds, drags and the wheel on Linux only so far); a phone or an
+  emulator still goes by ❄ Freeze and ✂ Cut.
+- **Playing can save a picture before and after each press**, to check how well BotMaker reads a real game. It is off
+  each time Screens opens. The pictures stay on this PC, outside the bot; the window says where, and deletes them.
+  Nothing is saved while you type, nor of a screen you typed on. Untick it before you sign in: a sign-in page is not
+  always recognised.
+- **An empty map asks which game.** Screens shows a picture of each open window, emulator and phone: one click makes it
+  what the bot watches and starts playing it. *My game is not here…* opens the whole chooser. A bot whose map has begun
+  has *▶ Play the game* beside its graph.
+- The capture source chooser calls a monitor *Monitor*: its *Screens* tab was easily taken for the game's screens. It no
+  longer offers BotMaker's own windows whose title does not say BotMaker, such as Screens itself.
 - **A Home button on every page is a way the bot can take.** A button leading up to a screen the page is reached
   through, beside the page's own way back, was only written in the page's notes. It is now a way into that screen, by
   the crew and by *Leads to…*, and a walk goes home by it in one press. The first screen stays the first.

@@ -128,6 +128,7 @@ class ExploreLoopTest {
         @Override
         public ScreenWalk.Press press(String screen, String field, long withinMs) {
             pressed.add(screen + "." + field);
+            idleWalks = 0;
             if (field.equals(closesPopupAfter)) {
                 gate.opens(new PressGate.Asked("OFFER", null, null, null, null, null, true));
             }
@@ -335,6 +336,13 @@ class ExploreLoopTest {
 
         /** Each screen the run walked to, in order. */
         final List<String> walkedTo = new ArrayList<>();
+        /** The walks since the last press, and the most there were in a row with nothing pressed between. */
+        private int idleWalks;
+        int mostIdleWalks;
+        /** How long a walk takes. */
+        long walkMs;
+        /** Where a walk from a screen to another ends, when not at its target: by {@code from→to}. */
+        final Map<String, String> strays = new HashMap<>();
         /** The ways the run's last walk kept off. */
         Predicate<Edge> refused = edge -> false;
 
@@ -342,6 +350,13 @@ class ExploreLoopTest {
         public boolean goTo(String screen, Predicate<Edge> refused) {
             walkedTo.add(screen);
             this.refused = refused;
+            mostIdleWalks = Math.max(mostIdleWalks, ++idleWalks);
+            nowMs += walkMs;
+            String strayed = strays.get(at + "→" + screen);
+            if (strayed != null) {
+                at = strayed;
+                return false;
+            }
             if (walks != null) return walk(screen, refused);
             return goTo(screen);
         }
@@ -368,6 +383,7 @@ class ExploreLoopTest {
         @Override
         public Took take(Edge edge, long withinMs) {
             taken.add(ExploreLoop.key(edge));
+            idleWalks = 0;
             nowMs += takeMs;
             Took took = arrival.apply(edge);
             at = took.at();
@@ -1408,6 +1424,89 @@ class ExploreLoopTest {
         return new ExploreLoop(map, game, same(map), Guards.with(List.of()), journal(),
                 settings.apply(ExploreLoop.Settings.DEFAULT.within(Duration.ofHours(1))), () -> game.nowMs)
                 .toward(goal);
+    }
+
+    /**
+     * A town whose first screen runs over its budget with one press of its own left, ranked as high as a Home button on
+     * each page it opens (the benchmark's game 3, 2026-12-26): the pages' buttons are pressed before the run goes back
+     * for it, and nothing is walked to for nothing. Every stop is answered, and a Home button pressed is then a way.
+     */
+    @Test
+    void aPressLeftOnASetAsideScreenDoesNotCallTheRunBackFromAnOpenOne() {
+        List<String> pages = List.of("tailor", "smith", "guild", "profile");
+        Game game = new Game();
+        game.at = "TOWN";
+        game.recoversTo = "TOWN";
+        game.takeMs = 25_000;
+        game.walkMs = 1_000;
+        for (String page : pages) {
+            game.leadsTo.put(page + "Home", "TOWN");
+            journal().append(new ExploreEvent.Ranked("TOWN", page, 8, PressTag.SAFE, 0));
+        }
+        journal().append(new ExploreEvent.Ranked("TOWN", "tower", 2, PressTag.SAFE, 0));
+        for (String page : pages) {
+            journal().append(new ExploreEvent.Ranked(page.toUpperCase(), page + "Home", 2, PressTag.SAFE, 0));
+        }
+        Set<String> answered = new HashSet<>();
+        game.onIdle = () -> stops().stream().map(each -> each.stop().id()).filter(answered::add)
+                .forEach(id -> journal().command("resume " + id));
+        ScreenGraph map = town(pages, game);
+
+        ExploreLoop.End end = new ExploreLoop(map, game,
+                () -> new ExploreLoop.Reload.Reloaded(1, town(pages, game), null, List.of()), Guards.with(List.of()),
+                journal(), ExploreLoop.Settings.DEFAULT.within(Duration.ofMinutes(30))
+                .screens(ExploreLoop.ScreenBudget.fixed(Duration.ofSeconds(90))), () -> game.nowMs)
+                .toward(new ExploreGoal("map every screen", null)).run();
+
+        assertEquals("TOWN", events(ExploreEvent.SetAside.class).getFirst().screen());
+        assertTrue(game.mostIdleWalks <= 3, game.mostIdleWalks + " walks in a row pressed nothing: " + game.walkedTo);
+        assertEquals(Set.of("TAILOR.tailorHome", "SMITH.smithHome", "GUILD.guildHome", "PROFILE.profileHome",
+                "TOWN.tower"), new HashSet<>(game.pressed), "every free input is pressed: " + game.walkedTo);
+        assertEquals("TOWN.tower", game.pressed.getLast(), "the set-aside screen's own comes last: " + game.pressed);
+        assertTrue(stops().stream().noneMatch(s -> s.stop().kind() == StopKind.STUCK), stops().toString());
+        assertEquals(ExploreLoop.End.UNREACHABLE, end, "a goal with no screen ends once every input was pressed");
+    }
+
+    /** A town that opens {@code pages}, each with a Home button: a way into the town once {@code game} pressed it. */
+    private static ScreenGraph town(List<String> pages, Game game) {
+        Map<String, MapScreen> screens = new LinkedHashMap<>();
+        List<Input> ways = new ArrayList<>();
+        pages.forEach(page -> ways.add(click(page).free()));
+        ways.add(game.pressed.contains("TOWN.tower") ? click("tower").free().tried() : click("tower").free());
+        List<Way> homes = new ArrayList<>();
+        for (String page : pages) {
+            String constant = page.toUpperCase();
+            screens.put(constant, screen(Setup.named(page).from(ref("TOWN", page)), click(page + "Home").free()));
+            if (game.pressed.contains(constant + "." + page + "Home")) homes.add(Way.of(ref(constant, page + "Home")));
+        }
+        screens.put("TOWN", screen(Setup.named("Town").start().alsoFrom(homes), ways.toArray(Input[]::new)));
+        return ScreenGraph.of(screens);
+    }
+
+    /**
+     * Walks that end elsewhere and lead round again, with no press between: each is made a few times, then no more, and
+     * the run says what is open instead of walking until nothing was pressed for {@code stuckAfter}.
+     */
+    @Test
+    void walksThatLeadRoundWithNothingPressedEnd() {
+        Game game = new Game();
+        game.walkMs = 1_000;
+        game.strays.put("A→B", "D");
+        game.strays.put("D→B", "A");
+        Map<String, MapScreen> screens = new LinkedHashMap<>();
+        screens.put("A", screen(Setup.named("A").start(), click("b").free().tried(), click("d").free()));
+        screens.put("B", screen(Setup.named("B").from(ref("A", "b")), click("x").free()));
+        screens.put("D", screen(Setup.named("D").from(ref("A", "d"))));
+        game.arrival = edge -> new Took(Arrival.AT_TARGET, edge.to().equals("B") ? "A" : edge.to());
+
+        loop(ScreenGraph.of(screens), game, same(ScreenGraph.of(screens)), Duration.ofMinutes(40)).run();
+
+        assertTrue(game.walkedTo.size() <= 12, "walked " + game.walkedTo.size() + " times: " + game.walkedTo);
+        Stop stuck = stops().stream().map(ExploreEvent.Stopped::stop).filter(s -> s.kind() == StopKind.STUCK)
+                .findFirst().orElseThrow();
+        assertTrue(stuck.missing().startsWith("nothing is left the run can press itself; still open: "),
+                stuck.missing());
+        assertTrue(stuck.missing().contains("B: "), stuck.missing());
     }
 
     /** The frontier's best press is made first, before the one the map lists first. */

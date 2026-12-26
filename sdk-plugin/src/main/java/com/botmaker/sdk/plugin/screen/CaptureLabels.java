@@ -89,7 +89,7 @@ public final class CaptureLabels {
         String label;
         if (whole instanceof AutomaticSource) label = AUTOMATIC;
         else if (whole instanceof CurrentSource) label = PROJECT_DEFAULT;
-        else if (whole instanceof Monitor monitor) label = "Screen " + (monitor.index() + 1);
+        else if (whole instanceof Monitor monitor) label = "Monitor " + (monitor.index() + 1);
         else if (whole instanceof NamedWindow window) {
             label = blank(window.label()) ? "Window" : window.label();
         } else if (whole instanceof EmulatorSource emulator) {

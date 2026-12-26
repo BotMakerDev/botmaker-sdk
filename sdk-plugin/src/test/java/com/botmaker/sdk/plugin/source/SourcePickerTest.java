@@ -29,7 +29,7 @@ class SourcePickerTest {
         assertEquals(SourceTab.WINDOWS,
                 SourceTab.opening(CaptureSource.window("steam_app_0", "Game"), WAYDROID, true, false));
         assertEquals(SourceTab.DEVICES, SourceTab.opening(CaptureSource.emulator("Waydroid"), WAYDROID, true, false));
-        assertEquals(SourceTab.SCREENS, SourceTab.opening(CaptureSource.monitor(1), WAYDROID, true, false));
+        assertEquals(SourceTab.MONITORS, SourceTab.opening(CaptureSource.monitor(1), WAYDROID, true, false));
         assertEquals(SourceTab.WINDOWS, SourceTab.opening(
                 CaptureSource.window("steam_app_0", "Game").region(new Rect(0, 0, 5, 5)), WAYDROID, true, false),
                 "a region opens on the tab of what it narrows");
@@ -38,13 +38,13 @@ class SourcePickerTest {
     @Test
     void aSurfaceOnlyPickerHasNoAutomaticTab() {
         assertFalse(SourceTab.shown(false, false).contains(SourceTab.AUTOMATIC));
-        assertEquals(SourceTab.SCREENS, SourceTab.opening(null, null, false, false));
+        assertEquals(SourceTab.MONITORS, SourceTab.opening(null, null, false, false));
         assertEquals(SourceTab.AUTOMATIC, SourceTab.shown(true, false).get(0));
     }
 
     @Test
     void theGameVmTabOnlyWithAVm() {
-        assertEquals(List.of(SourceTab.AUTOMATIC, SourceTab.WINDOWS, SourceTab.DEVICES, SourceTab.SCREENS),
+        assertEquals(List.of(SourceTab.AUTOMATIC, SourceTab.WINDOWS, SourceTab.DEVICES, SourceTab.MONITORS),
                 SourceTab.shown(true, false));
         assertTrue(SourceTab.shown(true, true).contains(SourceTab.VM));
         assertEquals(SourceTab.VM,

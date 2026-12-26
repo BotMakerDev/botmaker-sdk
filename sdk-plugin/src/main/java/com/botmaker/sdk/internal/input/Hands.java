@@ -9,6 +9,7 @@ import com.botmaker.sdk.api.input.Combo;
 import com.botmaker.sdk.api.input.Key;
 import com.botmaker.sdk.api.input.MouseButton;
 import com.botmaker.sdk.api.screens.Gesture;
+import com.botmaker.sdk.internal.capture.Window;
 import com.botmaker.sdk.internal.emulator.AndroidKeys;
 import com.botmaker.sdk.internal.emulator.EmulatorSource;
 import com.botmaker.session.PointerPolicy;
@@ -26,7 +27,8 @@ import java.util.function.Consumer;
  * Each kind of place takes it as a run's {@code Mouse} and {@code Keyboard} would there: a private display through
  * its own controller and {@link PointerPolicy}, an emulator by touch, this desktop with the cursor put back.
  */
-public sealed interface Hands permits Hands.InSession, Hands.OnEmulator, Hands.OnDesktop {
+public sealed interface Hands permits Hands.InSession, Hands.OnEmulator, Hands.OnDesktop,
+        Hands.InWindow {
 
     /** How long a key is held between press and release: a game polling its keys misses a tap with none. */
     long KEY_HOLD_MS = 40;
@@ -267,6 +269,66 @@ public sealed interface Hands permits Hands.InSession, Hands.OnEmulator, Hands.O
             java.awt.Point back = controller.cursorPosition();
             glide(controller, origin.x() + fromX, origin.y() + fromY, origin.x() + toX, origin.y() + toY, ms);
             if (back != null) controller.mouseMove(back.x, back.y);
+        }
+    }
+
+    /**
+     * One window of this desktop, as a game is played on its picture: a click, a key and text go to the window itself,
+     * without the user's own pointer. A hold, a drag and the wheel go to the point of the screen it has there, so only
+     * where nothing lies over it.
+     */
+    record InWindow(Window window) implements Hands {
+
+        @Override
+        public void click(int x, int y) {
+            window.click(x, y);
+        }
+
+        @Override
+        public void press(int x, int y, Gesture gesture, long holdMs) {
+            if (gesture == Gesture.CLICK || gesture == Gesture.UNKNOWN) click(x, y);
+            else screen(x, y).press(x, y, gesture, holdMs);
+        }
+
+        @Override
+        public void keys(Combo combo) {
+            held(combo.keys(), key -> window.key(key, true), key -> window.key(key, false), () -> hold(combo));
+        }
+
+        @Override
+        public void text(String text) {
+            window.text(text);
+        }
+
+        @Override
+        public void scroll(int x, int y, int amount) {
+            screen(x, y).scroll(x, y, amount);
+        }
+
+        @Override
+        public void drag(int fromX, int fromY, int toX, int toY, long ms) {
+            screen(toX, toY);
+            screen(fromX, fromY).drag(fromX, fromY, toX, toY, ms);
+        }
+
+        /** The desktop's own hands on the window, once a press at ({@code x}, {@code y}) is known to land on it. */
+        private Hands screen(int x, int y) {
+            switch (window.landing(x, y)) {
+                case WINDOW -> {
+                }
+                case ANOTHER -> throw new Covered("Another window lies over your game there. Move it off your game, "
+                        + "then do it again. Plain clicks still work.");
+                case UNKNOWN -> throw new Covered("BotMaker cannot tell on this computer whether another window lies "
+                        + "over your game, so only plain clicks are sent to it.");
+            }
+            return new OnDesktop(window.origin());
+        }
+    }
+
+    /** An input not sent, since it could land on another window than the game's; its message is for the user. */
+    final class Covered extends RuntimeException {
+        private Covered(String why) {
+            super(why);
         }
     }
 

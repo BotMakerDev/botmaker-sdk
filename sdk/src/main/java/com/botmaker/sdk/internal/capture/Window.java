@@ -7,6 +7,7 @@ import com.botmaker.sdk.api.capture.CaptureSource;
 import com.botmaker.sdk.api.console.Debug;
 import com.botmaker.sdk.api.geometry.Point;
 import com.botmaker.sdk.api.geometry.Rect;
+import com.botmaker.sdk.api.input.Key;
 import com.botmaker.sdk.internal.bot.Watchdog;
 import com.botmaker.sdk.internal.session.BotSession;
 import com.botmaker.session.DesktopSession;
@@ -145,6 +146,27 @@ public class Window implements CaptureSource {
         Debug.log("click " + relativeX + "," + relativeY + " in " + title());
         Watchdog.acted();
         controller().postLeftClick(handle, relativeX, relativeY);
+    }
+
+    /** What a press at a point of this window, relative to its top-left, would land on now. */
+    public NativeController.Landing landing(int relativeX, int relativeY) {
+        Rectangle at = handle.getRect();
+        return controller().landing(handle, at.x + relativeX, at.y + relativeY);
+    }
+
+    /** {@code key} pressed down or let go in this window, whichever window has the focus. */
+    public void key(Key key, boolean down) {
+        Debug.log("key " + key + (down ? " down in " : " up in ") + title());
+        Watchdog.acted();
+        if (down) controller().keyDown(handle, key.nativeCode());
+        else controller().keyUp(handle, key.nativeCode());
+    }
+
+    /** {@code text} typed into this window; what it says is never logged. */
+    public void text(String text) {
+        Debug.log("text in " + title());
+        Watchdog.acted();
+        controller().typeText(handle, text);
     }
 
     /** Bring this window to the foreground and give it input focus. */

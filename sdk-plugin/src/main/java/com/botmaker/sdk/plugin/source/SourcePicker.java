@@ -12,13 +12,11 @@ import com.botmaker.sdk.api.geometry.Rect;
 import com.botmaker.sdk.internal.capture.AmbientSource;
 import com.botmaker.sdk.internal.capture.AutomaticSource;
 import com.botmaker.sdk.internal.capture.NamedWindow;
-import com.botmaker.sdk.internal.emulator.EmulatorSource;
 import com.botmaker.sdk.plugin.params.LaunchTargets;
 import com.botmaker.sdk.plugin.screen.CaptureLabels;
 import com.botmaker.sdk.plugin.screen.CaptureValue;
 import com.botmaker.sdk.plugin.screen.EditorFrame;
 import com.botmaker.sdk.plugin.screen.FrameShotSource;
-import com.botmaker.sdk.plugin.screen.OpenWindows;
 import com.botmaker.sdk.plugin.screen.ScreenOverlay;
 import com.botmaker.session.Preview;
 import com.botmaker.session.display.GamescopeHost;
@@ -33,7 +31,6 @@ import com.botmaker.shared.emulator.EmulatorProbe;
 import com.botmaker.shared.emulator.PhoneState;
 import com.botmaker.shared.emulator.PlatformId;
 import com.botmaker.shared.emulator.Platforms.PlatformStatus;
-import com.botmaker.shared.launch.GameWindows;
 import com.botmaker.shared.launch.LaunchSpec;
 import com.botmaker.shared.launch.WindowIdentity;
 import com.botmaker.shared.vm.GuestOs;
@@ -87,7 +84,7 @@ import java.util.function.Consumer;
 /**
  * The Choose capture source window (layout A, spec {@code 2026-11-25-auto-capture-design.md}), framed like the Game
  * window: a top bar saying what the bot reads, with ▶ Try; the tabs {@link SourceTab} — Automatic, Windows, Emulators
- * &amp; phones, Screens, and the Game VM when the bot has one — opened on the tab of the current value; under them the
+ * &amp; phones, Monitors, and the Game VM when the bot has one — opened on the tab of the current value; under them the
  * {@link SourceStrip} of the picked tile, with its region; Cancel and Select.
  *
  * <p>It is the plugin's own vocabulary end to end — a tile stands for one {@link CaptureSource}, which is the SDK's
@@ -163,17 +160,18 @@ public final class SourcePicker {
         choose(context.services());
     }
 
-    /** As {@link #choose(ActionContext)}, for a window of this plugin's own. */
-    public static void choose(StudioServices services) {
-        new SourcePicker(services, Modals.owner(services))
+    /** As {@link #choose(ActionContext)}, for a window of this plugin's own; whether a source was picked. */
+    public static boolean choose(StudioServices services) {
+        Optional<Selection> chosen = new SourcePicker(services, Modals.owner(services))
                 .preselect(CaptureValue.written(services))
-                .showAndWait()
-                .ifPresent(selection -> {
-                    if (!(selection instanceof Selection.Concrete concrete)) return;
-                    CaptureValue.point(services, concrete.target(), concrete.region());
-                    services.status("Capture source is now "
-                            + CaptureLabels.longLabel(CaptureValue.current(services)) + ".");
-                });
+                .showAndWait();
+        chosen.ifPresent(selection -> {
+            if (!(selection instanceof Selection.Concrete concrete)) return;
+            CaptureValue.point(services, concrete.target(), concrete.region());
+            services.status("Capture source is now "
+                    + CaptureLabels.longLabel(CaptureValue.current(services)) + ".");
+        });
+        return chosen.isPresent();
     }
 
     /**
@@ -316,7 +314,7 @@ public final class SourcePicker {
                 case WINDOWS -> withFooter(scroll(windows), launchAndPick, refreshWindows);
                 case DEVICES -> withFooter(scroll(sectionLabel("Emulators"), emulators,
                         sectionLabel("Phones"), phones), refreshDevices);
-                case SCREENS -> scroll(sectionLabel("Desktop"), desktop, sectionLabel("Monitors"), monitors);
+                case MONITORS -> scroll(sectionLabel("Desktop"), desktop, sectionLabel("Monitors"), monitors);
                 case VM -> withFooter(scroll(vm), refreshVm);
             };
             Tab t = new Tab(tab == SourceTab.VM ? tab.displayName() + " " + vmName : tab.displayName(), content);
@@ -481,7 +479,7 @@ public final class SourcePicker {
      * dialog, and the desktop and each monitor used to be one each.
      *
      * <p><b>Monitors are numbered as {@code CaptureSource.monitor(i)} numbers them</b> — AWT's screen devices,
-     * the order the bot captures in — not JavaFX's {@code Screen} list, whose order is its own, so "Screen 2"
+     * the order the bot captures in — not JavaFX's {@code Screen} list, whose order is its own, so "Monitor 2"
      * writes a bot that reads screen 2 on a machine where the two disagree. The thumbnail is cut from the grab with the same bounds the bot's monitor capture uses.
      */
     private void loadDesktopAndScreens(FlowPane desktopInto, FlowPane monitorsInto) {
@@ -500,8 +498,8 @@ public final class SourcePicker {
         List<Rectangle> bounds = new ArrayList<>();
         for (int i = 0; i < devices.length; i++) {
             Rectangle b = ScreenCapture.monitorBounds(i);
-            VBox tile = tile("Screen %d — %d×%d".formatted(i + 1, b.width, b.height),
-                    devices[i] == primary ? "Primary monitor" : "Monitor");
+            VBox tile = tile("Monitor %d — %d×%d".formatted(i + 1, b.width, b.height),
+                    devices[i] == primary ? "The main one" : "One of this computer's");
             CaptureSource target = CaptureSource.monitor(i);
             clickable(tile, target);
             offer(tile, target);
@@ -543,19 +541,7 @@ public final class SourcePicker {
                 Platform.runLater(() -> into.getChildren().add(emptyEmulatorsHint(statuses)));
                 return;
             }
-            for (EmulatorInstance instance : instances) {
-                String name = instance.name();
-                boolean running = EmulatorProbe.isRunning(instance);
-                Image image = running ? toFx(emulatorThumbnail(instance)) : null;
-                Platform.runLater(() -> {
-                    VBox tile = tile(name, running ? "Emulator · running" : "Emulator · stopped");
-                    CaptureSource target = new EmulatorSource(instance.reference());
-                    clickable(tile, target);
-                    setThumb(tile, image, running ? "No preview" : "Stopped");
-                    offer(tile, target);
-                    into.getChildren().add(tile);
-                });
-            }
+            for (EmulatorInstance instance : instances) add(into, OpenGame.emulator(instance));
         });
     }
 
@@ -568,7 +554,7 @@ public final class SourcePicker {
      * grid. The window grab is lossy (the desktop sizes that window, so the image is scaled and letterboxed),
      * which is fine for a thumbnail and is <em>not</em> how a bot reads the same emulator.
      */
-    private static BufferedImage emulatorThumbnail(EmulatorInstance instance) {
+    static BufferedImage emulatorThumbnail(EmulatorInstance instance) {
         BufferedImage shot = EmulatorProbe.screencap(instance);
         if (shot != null && !Preview.isBlank(shot)) return shot;
         try {
@@ -600,12 +586,12 @@ public final class SourcePicker {
             for (int i = 0; i < phones.size(); i++) {
                 EmulatorInstance phone = phones.get(i);
                 PhoneState state = states.get(i);
-                VBox tile = tile(phone.name(), state.displayName());
+                OpenGame game = OpenGame.phone(phone, state);
+                VBox tile = tile(game.name(), game.kind());
                 if (!state.advice().isEmpty()) Tooltip.install(tile, new Tooltip(state.advice()));
-                CaptureSource target = new EmulatorSource(phone.reference());
-                clickable(tile, target);
-                setThumb(tile, images.get(i), state.online() ? "No preview" : "Not readable yet");
-                offer(tile, target);
+                clickable(tile, game.source());
+                setThumb(tile, images.get(i), game.missing());
+                offer(tile, game.source());
                 nodes.add(tile);
             }
             if (phones.isEmpty()) {
@@ -723,43 +709,25 @@ public final class SourcePicker {
 
     private void loadWindows(FlowPane into) {
         thumbs().submit(() -> {
-            List<GenericWindow> found;
-            try {
-                found = NativeControllerFactory.get().getAllWindows();
-            } catch (Throwable noWindows) {
-                found = List.of();
-            }
+            List<GenericWindow> found = OpenGame.allWindows();
             long named = found.stream().filter(w -> w.getTitle() != null && !w.getTitle().isBlank()).count();
             if (named == 0) {
                 Platform.runLater(() -> into.getChildren().add(emptyWindowsHint()));
                 return;
             }
-            // One tile per identity: the source a tile writes is window(class, title), which matches the first
-            // window it names whichever tile was clicked, so a second tile would be the same choice drawn twice.
-            // BotMaker's own windows are never the game (2026-10-13), and a window with no class cannot be named.
-            Set<WindowIdentity> seen = new HashSet<>();
-            for (GenericWindow window : OpenWindows.pickable(found)) {
-                String title = window.getTitle();
-                WindowIdentity identity = WindowIdentity.of(window);
-                if (identity == null || !seen.add(identity)) continue;
-                // The window a run finds by this identity, which is what the thumbnail must show when several share it.
-                GenericWindow shown = GameWindows.named(identity, found).orElse(window);
-                BufferedImage shot;
-                try {
-                    shot = NativeControllerFactory.get().captureWindow(shown);
-                } catch (Throwable notCaptured) {
-                    shot = null;
-                }
-                Image image = toFx(shot);
-                Platform.runLater(() -> {
-                    VBox tile = tile(title, "Window · " + identity.windowClass());
-                    CaptureSource target = NamedWindow.of(identity);
-                    clickable(tile, target);
-                    setThumb(tile, image, "No preview");
-                    offer(tile, target);
-                    into.getChildren().add(tile);
-                });
-            }
+            for (OpenGame game : OpenGame.windows(found)) add(into, game);
+        });
+    }
+
+    /** {@code game}'s tile added to {@code into} with its picture. Thumbnail thread. */
+    private void add(FlowPane into, OpenGame game) {
+        Image image = toFx(game.picture().get());
+        Platform.runLater(() -> {
+            VBox tile = tile(game.name(), game.kind());
+            clickable(tile, game.source());
+            setThumb(tile, image, game.missing());
+            offer(tile, game.source());
+            into.getChildren().add(tile);
         });
     }
 
@@ -772,7 +740,7 @@ public final class SourcePicker {
         boolean wayland = System.getenv("WAYLAND_DISPLAY") != null;
         Label label = hint(wayland
                 ? "No windows detected. On Wayland only X11/XWayland apps (e.g. many games via Proton) are\n"
-                        + "listed; native Wayland windows can't be enumerated. Use a Screen or Automatic."
+                        + "listed; native Wayland windows can't be enumerated. Use a Monitor or Automatic."
                 : "No windows detected. Open the app you want to capture, then press ↻.");
         label.setStyle("-fx-padding: 6 2 2 2;");
         return label;
@@ -784,7 +752,7 @@ public final class SourcePicker {
         return label;
     }
 
-    VBox tile(String name, String subtitle) {
+    static VBox tile(String name, String subtitle) {
         StackPane holder = new StackPane();
         holder.setMinSize(TILE_W, THUMB_H);
         holder.setPrefSize(TILE_W, THUMB_H);
@@ -808,23 +776,27 @@ public final class SourcePicker {
         Platform.runLater(() -> setThumb(tile, image, "No preview"));
     }
 
-    private Image toFx(BufferedImage image) {
+    static Image toFx(BufferedImage image) {
         return image == null ? null : ScreenOverlay.toFxImage(image);
+    }
+
+    /** {@link #thumb}, the picked tile's reaching the strip too. */
+    private void setThumb(VBox tile, Image image, String missing) {
+        thumb(tile, image, missing);
+        if (image != null && tile == selectedTile) strip.preview(image);
     }
 
     /**
      * Replaces the tile's "…" with {@code image}, or with {@code missing} when there is none — a tile left on
-     * "…" reads as still loading for ever. A tile with no preview is still a tile the user can pick. The picked
-     * tile's preview reaches the strip too.
+     * "…" reads as still loading for ever. A tile with no preview is still a tile the user can pick.
      */
-    private void setThumb(VBox tile, Image image, String missing) {
+    static void thumb(VBox tile, Image image, String missing) {
         if (tile.getChildren().isEmpty() || !(tile.getChildren().get(0) instanceof StackPane holder)) return;
         if (image == null) {
             holder.getChildren().setAll(Styles.on(new Label(missing), Styles.MUTED_TEXT));
             return;
         }
         tile.getProperties().put(IMAGE, image);
-        if (tile == selectedTile) strip.preview(image);
         ImageView view = new ImageView(image);
         view.setPreserveRatio(true);
         view.setFitWidth(TILE_W);

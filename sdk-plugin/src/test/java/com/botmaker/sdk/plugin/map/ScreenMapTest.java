@@ -13,6 +13,8 @@ import com.botmaker.sdk.api.screens.Setup;
 import com.botmaker.sdk.internal.values.SdkValues;
 import com.botmaker.sdk.plugin.SpelledValues;
 import com.botmaker.sdk.plugin.pictures.ScreenMapRead;
+import com.botmaker.sdk.plugin.source.GamePick;
+import com.botmaker.sdk.plugin.source.OpenGame;
 import javafx.scene.control.Labeled;
 import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
@@ -39,6 +41,7 @@ import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -57,6 +60,19 @@ class ScreenMapTest extends ApplicationTest {
         System.setProperty("java.awt.headless", "true");
     }
 
+    /** What an empty map lists: this computer's windows and devices are not looked at. */
+    static final GamePick.Games NO_GAME = new GamePick.Games() {
+        @Override
+        public List<OpenGame> windows() {
+            return List.of();
+        }
+
+        @Override
+        public List<OpenGame> devices() {
+            return List.of();
+        }
+    };
+
     @TempDir
     Path project;
 
@@ -70,6 +86,7 @@ class ScreenMapTest extends ApplicationTest {
     @BeforeEach
     void openTheWindow() throws Exception {
         current = project;
+        GamePick.listedBy(NO_GAME);
         services = services();
         java("HOME");
         window = open();
@@ -84,6 +101,7 @@ class ScreenMapTest extends ApplicationTest {
             windows().forEach(Stage::hide);
         });
         ScreenMapRead.forget();
+        GamePick.listedBy(null);
     }
 
     @Test
@@ -118,6 +136,16 @@ class ScreenMapTest extends ApplicationTest {
         assertTrue(listening.get() > 0);
     }
 
+    /** Play pressed beside the graph: the game is played on a screen's board, which the graph has none of. */
+    @Test
+    void playFromTheGraphOpensABoard() throws Exception {
+        assertEquals("Graph", front());
+
+        clickOn("▶ Play the game");
+
+        until(() -> front().equalsIgnoreCase("HOME"));
+    }
+
     /** A bot with no screen: a tab to make the first one in, which its own takes the place of, renamed too. */
     @Test
     void anEmptyMapOpensOnItsFirstScreensTab() throws Exception {
@@ -130,10 +158,20 @@ class ScreenMapTest extends ApplicationTest {
         window = open();
         until(() -> tabs().equals(List.of("Graph", "First screen")));
         assertEquals("First screen", front());
+        assertTrue(says(GamePick.QUESTION), "it asks which game to play");
+        Labeled freeze = window.getScene().getRoot().lookupAll(".button").stream().filter(Labeled.class::isInstance)
+                .map(Labeled.class::cast).filter(b -> b.getText() != null && b.getText().startsWith("❄")
+                        && MapGuide.FREEZE.equals(b.getTooltip() == null ? null : b.getTooltip().getText()))
+                .findFirst().orElseThrow();
+        // As during a grab, which leaving the board drops, as it stops the game being played.
+        interact(() -> freeze.setDisable(true));
 
         java("HOME");
         until(() -> tabs().equals(List.of("Graph", "HOME")));
         assertEquals("HOME", front());
+        assertFalse(says(GamePick.QUESTION), "a map with a screen does not ask");
+        assertTrue(freeze.isDisable(), "the first screen's own tab took the place of the one it was made in, and the "
+                + "board was never left");
 
         values.screens.remove("HOME");
         java("TOWN");

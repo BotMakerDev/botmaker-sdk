@@ -44,6 +44,7 @@ import com.botmaker.sdk.api.geometry.Rect;
 import com.botmaker.sdk.api.geometry.Size;
 import com.botmaker.sdk.api.screens.Axes;
 import com.botmaker.sdk.api.screens.Button;
+import com.botmaker.sdk.api.screens.Gesture;
 import com.botmaker.sdk.api.screens.Group;
 import com.botmaker.sdk.api.screens.GroupSetup;
 import com.botmaker.sdk.api.screens.Do;
@@ -52,6 +53,7 @@ import com.botmaker.sdk.api.screens.Custom;
 import com.botmaker.sdk.api.screens.Hotkey;
 import com.botmaker.sdk.api.screens.Input;
 import com.botmaker.sdk.api.screens.TextField;
+import com.botmaker.sdk.api.input.Combo;
 import com.botmaker.sdk.api.input.Key;
 import com.botmaker.sdk.api.screens.ScreenVariant;
 import com.botmaker.sdk.api.screens.Scroll;
@@ -1807,6 +1809,153 @@ class SdkAssistTest {
                 "types", "").isRefused());
         TextField plain = assertInstanceOf(TextField.class, input("HOME", "email"));
         assertNull(plain.typedParameter(), "a text in its place drops the parameter");
+    }
+
+    private PlayKeeps keeps;
+
+    /** A press on {@code before}'s patch at 120,80 that led to {@code led}, over a picture made of noise {@code seed}. */
+    private PlayKeeps.Kept played(String from, PlayKeeps.Pressed pressed, PlayKeeps.Led led, long seed) {
+        if (keeps == null) keeps = new PlayKeeps(agent);
+        return keeps.keep("Keep it", new PlayKeeps.Keep(from, pressed, led, withPatchAt(120, 80),
+                noise(WATCHED.width(), WATCHED.height(), seed)));
+    }
+
+    /** The map of a game played: Home, its title told at 10,10. */
+    private void playedHome() {
+        assertEquals(new PlayKeeps.Kept("Keep it.", PlayKeeps.Ending.WRITTEN, "HOME"), played(null, null,
+                new PlayKeeps.ToNew("Home", new Rect(10, 10, 80, 30)), 21));
+    }
+
+    @Test
+    void aGamePlayedWritesItsScreensTheirMarkersAndTheirWays() {
+        playedHome();
+        assertTrue(screen("HOME").hasMarker());
+        assertTrue(ScreenShots.file(resources, ScreenMapRead.shape(host), "HOME").filter(Files::isRegularFile)
+                .isPresent(), "its shot is kept");
+
+        PlayKeeps.Kept shop = played("HOME", new PlayKeeps.ToCut("shop", new Rect(120, 80, SIZE, SIZE), null),
+                new PlayKeeps.ToNew("Shop", new Rect(10, 10, 80, 30)), 22);
+
+        assertEquals(new PlayKeeps.Kept("Keep it.", PlayKeeps.Ending.WRITTEN, "SHOP"), shop);
+        assertEquals(1, screen("HOME").inputs().size(), "the button pressed: " + screen("HOME").inputs());
+        String field = screen("HOME").inputs().keySet().iterator().next();
+        assertEquals(BotConstants.input("HOME", field), screen("SHOP").fromInput());
+        assertTrue(screen("SHOP").hasMarker());
+    }
+
+    @Test
+    void aPlayedPressNotesTheWayBackAKnownScreenAndNothing() {
+        playedHome();
+        played("HOME", new PlayKeeps.ToCut("shop", new Rect(120, 80, SIZE, SIZE), null),
+                new PlayKeeps.ToNew("Shop", new Rect(10, 10, 80, 30)), 22);
+
+        assertFalse(played("SHOP", new PlayKeeps.ToCut("shop_close", new Rect(200, 150, 40, 40), null),
+                new PlayKeeps.Back(), 21).refused());
+        assertTrue(java("SHOP", null).contains("back"), java("SHOP", null));
+
+        assertFalse(played("HOME", new PlayKeeps.ToCut("bell", new Rect(300, 200, 40, 40), null),
+                new PlayKeeps.Nowhere(), 21).refused());
+        assertTrue(screen("HOME").inputs().values().stream().anyMatch(Input::isTried), "the bell opens nothing");
+
+        assertFalse(played("HOME", new PlayKeeps.ToCut("gems", new Rect(20, 220, 40, 40), null),
+                new PlayKeeps.Unpressed("it spends"), 21).refused());
+        assertTrue(screen("HOME").inputs().values().stream().anyMatch(i -> "it spends".equals(i.never())));
+
+        assertFalse(played("HOME", new PlayKeeps.ToCut("cart", new Rect(340, 20, 40, 40), null),
+                new PlayKeeps.ToKnown("SHOP"), 22).refused());
+        assertEquals(2, screen("SHOP").ways().size(), "one more way in");
+    }
+
+    /** A Home button on a page that has its own way back: the first screen is no loading screen, and stays the first. */
+    @Test
+    void aPlayedHomeButtonLeadsToTheFirstScreen() {
+        playedHome();
+        assertTrue(screen("HOME").setup().isStart());
+        played("HOME", new PlayKeeps.ToCut("shop", new Rect(120, 80, SIZE, SIZE), null),
+                new PlayKeeps.ToNew("Shop", new Rect(10, 10, 80, 30)), 22);
+        played("SHOP", new PlayKeeps.ToCut("shop_close", new Rect(200, 150, 40, 40), null),
+                new PlayKeeps.Back(), 21);
+
+        PlayKeeps.Kept home = played("SHOP", new PlayKeeps.ToCut("house", new Rect(300, 200, 40, 40), null),
+                new PlayKeeps.ToKnown("HOME"), 21);
+
+        assertFalse(home.refused(), home.said());
+        assertFalse(screen("HOME").setup().isStart());
+        assertEquals(1, screen("HOME").setup().alsoFrom().size());
+        assertEquals(Optional.of("HOME"), ScreenMapRead.writtenRules(host).root());
+    }
+
+    @Test
+    void aPlayedHoldIsWrittenAsLongAsItWasHeld() {
+        playedHome();
+        Duration held = Duration.ofMillis(1_200);
+
+        PlayKeeps.Kept shop = played("HOME", new PlayKeeps.ToCut("shop", new Rect(120, 80, SIZE, SIZE), held),
+                new PlayKeeps.ToNew("Shop", new Rect(10, 10, 80, 30)), 22);
+
+        assertFalse(shop.refused(), shop.said());
+        Button button = Input.buttonOf(screen("HOME").inputs().values().iterator().next());
+        assertEquals(Gesture.HOLD, button.gesture());
+        assertEquals(held, button.hold());
+
+        assertFalse(played("SHOP", new PlayKeeps.ToCut("shop_close", new Rect(200, 150, 40, 40), held),
+                new PlayKeeps.Back(), 21).refused());
+        assertTrue(java("SHOP", null).contains(".back(Screens.SHOP.shopClose)"), java("SHOP", null));
+        assertEquals(held, Input.buttonOf(screen("SHOP").inputs().get("shopClose")).hold());
+    }
+
+    @Test
+    void aPlayedBackKeyIsWrittenAsTheWayBack() {
+        playedHome();
+        played("HOME", new PlayKeeps.ToCut("shop", new Rect(120, 80, SIZE, SIZE), null),
+                new PlayKeeps.ToNew("Shop", new Rect(10, 10, 80, 30)), 22);
+
+        PlayKeeps.Kept back = played("SHOP", new PlayKeeps.ByKeys(Combo.of(Key.ESCAPE)), new PlayKeeps.Back(), 21);
+
+        assertFalse(back.refused(), back.said());
+        assertTrue(java("SHOP", null).contains(".back(Screens.SHOP.keyEsc)"), java("SHOP", null));
+        assertInstanceOf(Hotkey.class, screen("SHOP").inputs().get("keyEsc"));
+    }
+
+    @Test
+    void aPlayedScreenIsRefusedWhenItsMarkerShowsOnAnother() {
+        playedHome();
+
+        PlayKeeps.Kept same = played("HOME", new PlayKeeps.ToCut("shop", new Rect(120, 80, SIZE, SIZE), null),
+                new PlayKeeps.ToNew("Shop", new Rect(10, 10, 80, 30)), 21);
+
+        assertEquals(PlayKeeps.Ending.MARKER_ELSEWHERE, same.ending(), same.said());
+        assertEquals(List.of("HOME"), List.copyOf(ScreenMapRead.of(host).screens().keySet()), "all of it taken back");
+
+        PlayKeeps.Kept again = played("HOME", new PlayKeeps.ToCut("shop", new Rect(120, 80, SIZE, SIZE), null),
+                new PlayKeeps.ToNew("Shop", new Rect(10, 10, 80, 30)), 22);
+        assertFalse(again.refused(), "the pictures it left are cut anew: " + again.said());
+    }
+
+    @Test
+    void aPlayedPressTakenBackIsKeptAgainUnderItsName() {
+        playedHome();
+        PlayKeeps.ToCut bell = new PlayKeeps.ToCut("bell", new Rect(300, 200, 40, 40), null);
+        played("HOME", bell, new PlayKeeps.Nowhere(), 21);
+        assertTrue(keeps.taken().contains("bell"));
+
+        host.history().undo();
+        keeps.undone();
+        assertFalse(keeps.taken().contains("bell"), "its name is free again: " + keeps.taken());
+        assertTrue(ScreenEdits.pictures(host).contains("bell"), "its file is there for a redo");
+
+        assertFalse(played("HOME", bell, new PlayKeeps.Nowhere(), 21).refused());
+        assertTrue(keeps.taken().contains("bell"));
+    }
+
+    @Test
+    void aPlayedPressTheMapRefusesSaysWhy() {
+        playedHome();
+
+        PlayKeeps.Kept twice = played(null, null, new PlayKeeps.ToNew("Home", new Rect(10, 10, 80, 30)), 23);
+
+        assertTrue(twice.refused() && twice.said().startsWith(ScreenEdits.NOT_WRITTEN), twice.said());
+        assertNull(twice.screen());
     }
 
     /** 🗺 Screens' hand tools set what try_input records, and add and remove screens (2026-10-15). */
@@ -3715,12 +3864,15 @@ class SdkAssistTest {
             return java;
         }
 
+        /** The rows before the last step, which an undo puts back; null when there is none to undo. */
+        private Map<String, Map<String, ObjectRow>> before;
+
         /** Every row as it stands, for a together refused to put back. */
         private Map<String, Map<String, ObjectRow>> rows() {
             Map<String, Map<String, ObjectRow>> copy = new HashMap<>();
             sets.forEach((set, rows) -> {
                 Map<String, ObjectRow> kept = new LinkedHashMap<>();
-                rows.forEach((member, row) -> kept.put(member, row.copy()));
+                rows.forEach((member, row) -> kept.put(member, row == null ? null : row.copy()));
                 copy.put(set, kept);
             });
             return copy;
@@ -3736,17 +3888,26 @@ class SdkAssistTest {
         @Override
         public History history() {
             return new History() {
-                @Override public boolean canUndo() { return false; }
+                @Override public boolean canUndo() { return before != null; }
                 @Override public boolean canRedo() { return false; }
-                @Override public String undoLabel() { return ""; }
+                @Override public String undoLabel() { return before == null ? "" : steps.getLast(); }
                 @Override public String redoLabel() { return ""; }
-                @Override public void undo() { }
+                @Override
+                public void undo() {
+                    sets.clear();
+                    sets.putAll(before);
+                    before = null;
+                }
+
                 @Override public void redo() { }
                 @Override public AutoCloseable onChanged(Runnable listener) { return () -> { }; }
 
                 @Override
                 public void batch(String label, Runnable writes) {
-                    if (batching++ == 0) steps.add(label);
+                    if (batching++ == 0) {
+                        steps.add(label);
+                        before = rows();
+                    }
                     try {
                         writes.run();
                     } finally {

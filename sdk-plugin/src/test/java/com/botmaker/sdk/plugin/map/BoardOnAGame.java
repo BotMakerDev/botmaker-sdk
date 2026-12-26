@@ -90,7 +90,7 @@ abstract class BoardOnAGame extends ApplicationTest {
                 "SHOP", MapFixtures.screen("Shop")), Map.of());
         board = new ScreenBoard();
         live = new LiveBoard(services, board, new ScreenHands(services, () -> graph, said::add), () -> graph, game,
-                said::add, selected::add, lit -> {}, (doing, screen, work) -> true);
+                said::add, selected::add, lit -> {}, (doing, screen, work) -> true, area -> {});
         stage.setScene(new Scene((Parent) board.node(), 1200, 700));
         stage.show();
     }
