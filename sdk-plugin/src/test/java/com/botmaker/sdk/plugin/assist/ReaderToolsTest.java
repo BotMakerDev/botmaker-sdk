@@ -284,6 +284,7 @@ class ReaderToolsTest {
         assertTrue(next.contains("TOWN › smith") && !next.contains("tower") && !next.contains("buyNow"), said);
         assertTrue(left.contains("TOWN › tower") && left.contains("SHOP › buyNow"), said);
         assertTrue(next.contains("never: " + ScreenGraph.TEST_ACCOUNT_ONLY), "why the map's never is pressed: " + said);
+        assertTrue(next.contains("but not a button whose words confirm, accept or take"), said);
         Journal own = new Journal(folder.resolve("own"));
         own.append(new ExploreEvent.Began(false, "map every screen", 1));
         assertFalse(text(ExploreTools.progress(own)).contains(ScreenGraph.TEST_ACCOUNT_ONLY));

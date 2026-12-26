@@ -3,8 +3,14 @@
 
 package com.botmaker.sdk.internal.screens;
 
+import com.botmaker.sdk.api.screens.Area;
+import com.botmaker.sdk.api.screens.Button;
+import com.botmaker.sdk.api.screens.Caption;
+import com.botmaker.sdk.api.screens.Element;
 import com.botmaker.sdk.api.screens.Setup;
+import com.botmaker.sdk.api.screens.Verdict;
 import com.botmaker.sdk.api.screens.Way;
+import com.botmaker.sdk.api.text.Words;
 import com.botmaker.sdk.internal.bot.BotConstants;
 import org.junit.jupiter.api.Test;
 
@@ -23,6 +29,7 @@ import static com.botmaker.sdk.internal.screens.ScreenGraph.Presence.ALWAYS;
 import static com.botmaker.sdk.internal.screens.ScreenGraph.Presence.LOCKED;
 import static com.botmaker.sdk.internal.screens.ScreenGraph.Presence.SOMETIMES;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** The map's graph algorithms on JGraphT: what {@link ScreenGraph} answers through {@link MapGraph}. */
@@ -261,5 +268,30 @@ class MapGraphTest {
 
         assertEquals(SOMETIMES, graph.presence("SHOP"), "an open button behind an occasional one comes and goes");
         assertEquals(LOCKED, graph.presence("BOSS"), "a lock is worse than coming and going");
+    }
+
+    /** The mark frees an item's button on a test account, never one whose picture, field or words take the item. */
+    @Test
+    void aTestAccountFreesAnItemsButtonButNotOneThatTakesIt() {
+        Button opaque = click("btn_3").never(ScreenGraph.TEST_ACCOUNT_ONLY);
+        ScreenGraph graph = ScreenGraph.of(Map.of("SWORD", screen("Sword").withInput("confirmIt", opaque)))
+                .onTestAccount();
+
+        for (String item : List.of("short_sword", "book", "target_dummy", "eyes_of_ice", "broken_shield")) {
+            assertEquals(Verdict.FREE, graph.verdict(marked(click(item))), item);
+        }
+        for (String taking : List.of("confirm", "btn_ok", "yesButton", "get-it", "Accept", "buyNow", "complete")) {
+            assertInstanceOf(Verdict.Never.class, graph.verdict(marked(click(taking))), taking);
+        }
+        assertInstanceOf(Verdict.Never.class, graph.verdict(opaque), "its field says it");
+        assertInstanceOf(Verdict.Never.class,
+                graph.verdict(marked(Button.of(Element.byLabel(Words.of("CONFIRM"))))), "its element says it");
+        assertInstanceOf(Verdict.Never.class,
+                graph.verdict(marked(Button.of(Caption.of(Words.of("Ok"), Area.ofFrame(0, 0, 1, 1))))), "it is words");
+        assertEquals(Verdict.FREE, graph.verdict(click("confirm").free()), "free is the map's own word");
+    }
+
+    private static Button marked(Button button) {
+        return button.never(ScreenGraph.TEST_ACCOUNT_ONLY);
     }
 }

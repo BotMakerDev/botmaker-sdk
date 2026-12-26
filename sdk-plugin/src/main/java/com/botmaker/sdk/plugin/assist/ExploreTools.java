@@ -706,7 +706,8 @@ final class ExploreTools {
         text.append("\n\nMay press next, best first:").append(listed(open.get(true)));
         if (view.testAccount()) {
             text.append("\nThe account is a test one: what the map marks \"never: ")
-                    .append(ScreenGraph.TEST_ACCOUNT_ONLY).append("\", this run presses.");
+                    .append(ScreenGraph.TEST_ACCOUNT_ONLY).append("\", this run presses, but not a ")
+                    .append("button whose words confirm, accept or take something.");
         }
         text.append("\n\nLeft to the user, never pressed by the run:").append(listed(open.get(false)));
         List<ExploreEvent.Finding> findings = view.findings();

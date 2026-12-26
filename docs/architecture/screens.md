@@ -768,8 +768,11 @@ only channel.
   `Restarted`, `JournalView.testAccount`), and the game, verdicts and stuck prompts then say it (`ReaderPrompt.ITEMS`).
   The bot's map never holds such a button as `free`, which the next run, on the user's own account, would press: it is
   `never` with one fixed reason (`ScreenGraph.TEST_ACCOUNT_ONLY`), and only the run told its account is a test one reads
-  that as free (`ScreenGraph.onTestAccount`, `verdict`). What a run may press is asked of `ScreenGraph.verdict`, not of
-  the input.
+  that as free (`ScreenGraph.onTestAccount`, `verdict`). It is the mark of a button that
+  opens or shows an item: one whose picture, field or words confirm, accept or take something stays `never` there,
+  whatever the Reader said (benchmark `last-3-lookalikes-4`: Confirm on an item's window). A tick with no word, cut
+  under a name that says nothing, only the prompt keeps out. What a run may press is asked of `ScreenGraph.verdict`, not
+  of the input.
   Nothing else marks an account as a test one, and the 🔭 Explore window does not offer it: `run_bot` with `args` gives
   it. Three seconds after a stop the run keeps a second frame (`Stop.laterPath`, `Pauses`); a cut that frame does not
   show once, where it was cut, is refused (`PictureTools.gone`). `look` shows a frame shrunk and says by how much, since

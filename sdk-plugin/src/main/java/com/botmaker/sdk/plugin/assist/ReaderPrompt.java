@@ -31,12 +31,18 @@ final class ReaderPrompt {
     static final String STUCK_RESOURCE = "reader-stuck-prompt.md";
     static final String VERDICTS_RESOURCE = "reader-verdicts-prompt.md";
 
-    /** The user's word (2026-12-26), said on a test account alone; elsewhere an item is left to the user, as before. */
+    /**
+     * The user's word (2026-12-26), said on a test account alone; elsewhere an item is left to the user, as before. That
+     * word is on the item's button, not on the Confirm of its window, which stays never ({@link ScreenGraph#verdict}).
+     */
     private static final String ITEMS = """
-            \nThe account in play is a test account, so in a game, unless the goal forbids it, a button that shows an
-            item and no price is `never:%s`, word for word, ranked `safe`,
-            unsure or not what it does: this run presses it, and a run on any other account does not. Never write
-            `free` for it.
+            \nThe account in play is a test account, so in a game, unless the goal forbids it, a button that opens
+            or shows an item, with no price, is `never:%s`, word for word,
+            ranked `safe`, unsure or not what it does: this run presses it, and a run on any other account does not.
+            Never write `free` for it.
+            A button that confirms, accepts or takes something on an item's own window (Confirm, OK, Yes, Get, Accept or
+            Buy, in words or as a tick) is no such button: it is `never` with its own reason, ranked `risky`, unless the
+            screen says it is free.
             A button that shows a price, or whose words say it buys, spends or pays, is `never` with its own reason,
             ranked `destructive`.
             """.formatted(ScreenGraph.TEST_ACCOUNT_ONLY);

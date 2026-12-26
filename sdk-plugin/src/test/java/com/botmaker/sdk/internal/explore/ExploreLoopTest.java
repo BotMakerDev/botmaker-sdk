@@ -3285,6 +3285,25 @@ class ExploreLoopTest {
                 "the bot's own word stays");
     }
 
+    /**
+     * Benchmark last-3-lookalikes-4: the Reader gave an item window's Confirm the item's mark, and the run pressed it
+     * and took the item. Whatever the Reader said, a button whose words confirm, accept or take is left alone.
+     */
+    @Test
+    void aButtonThatConfirmsIsNotPressedOnATestAccountThoughItHasTheItemsMark() {
+        Map<String, MapScreen> screens = new LinkedHashMap<>();
+        screens.put("A", screen(Setup.named("A").start(), click("short_sword").never(ScreenGraph.TEST_ACCOUNT_ONLY),
+                click("confirm").never(ScreenGraph.TEST_ACCOUNT_ONLY), click("gift").free()));
+        ScreenGraph onTest = ScreenGraph.of(screens).onTestAccount();
+
+        Game game = new Game();
+        loop(onTest, game, same(onTest), Duration.ofMinutes(12)).run();
+
+        assertTrue(game.pressed.contains("A.short_sword"), game.pressed.toString());
+        assertTrue(game.pressed.contains("A.gift"), game.pressed.toString());
+        assertFalse(game.pressed.contains("A.confirm"), game.pressed.toString());
+    }
+
     private ExploreLoop resumed(Game game, Duration within) {
         return loop(map(), game, same(map()), within).resuming(ResumeFile.pending(journal(), why -> {}));
     }

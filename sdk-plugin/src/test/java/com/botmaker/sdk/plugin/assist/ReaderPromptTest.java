@@ -165,10 +165,23 @@ class ReaderPromptTest {
         assertFalse(own.contains("test account"), own);
         assertFalse(own.contains("{items}") || test.contains("{items}"), test);
         assertTrue(test.contains("The account in play is a test account"), test);
-        assertTrue(test.contains("shows an item and no price is `never:" + ScreenGraph.TEST_ACCOUNT_ONLY
-                + "`, word for word, ranked `safe`"), test);
+        assertTrue(test.contains("a button that opens or shows an item, with no price, is `never:"
+                + ScreenGraph.TEST_ACCOUNT_ONLY + "`, word for word, ranked `safe`"), test);
         assertTrue(test.contains("shows a price, or whose words say it buys, spends or pays, is `never` with its own"),
                 test);
+    }
+
+    /** Benchmark last-3-lookalikes-4: the item's mark went to its window's Confirm, which took the item. */
+    @ParameterizedTest
+    @EnumSource(value = StopKind.class, names = {"UNKNOWN_SCREEN", "STUCK", "NO_VERDICT"})
+    void aButtonThatConfirmsOnAnItemsWindowStaysNeverOnATestAccount(StopKind kind) {
+        Stop stop = new Stop("s-1", kind, "HOME", "HOME", "", List.of(), List.of(), Map.of(), List.of(), "why", 2);
+
+        String test = ReaderPrompt.of(stop, "", true, SCREENS).replaceAll("\\s+", " ");
+
+        assertTrue(test.contains("on an item's own window (Confirm, OK, Yes, Get, Accept or Buy, in words or as a tick)"
+                + " is no such button: it is `never` with its own reason, ranked `risky`, unless the screen says it is"
+                + " free."), test);
     }
 
     /** A whole map's text was cut to a preview the Reader could not read on from (2026-11-25): it reads one screen. */

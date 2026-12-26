@@ -5,6 +5,7 @@ package com.botmaker.sdk.internal.screens;
 
 import com.botmaker.sdk.api.screens.Button;
 import com.botmaker.sdk.api.screens.Do;
+import com.botmaker.sdk.api.screens.Element;
 import com.botmaker.sdk.api.screens.Group;
 import com.botmaker.sdk.api.screens.GroupSetup;
 import com.botmaker.sdk.api.screens.Input;
@@ -24,6 +25,7 @@ import com.botmaker.sdk.api.screens.Strip;
 import com.botmaker.sdk.api.screens.Tree;
 import com.botmaker.sdk.api.screens.Verdict;
 import com.botmaker.sdk.api.screens.Way;
+import com.botmaker.sdk.api.text.Words;
 import com.botmaker.sdk.api.vision.ImageTemplate;
 import com.botmaker.sdk.internal.bot.BotConstants;
 import com.botmaker.sdk.internal.bot.BotConstants.InputName;
@@ -37,12 +39,14 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.Set;
 import java.util.function.BooleanSupplier;
 import java.util.function.Predicate;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 /**
  * The bot's {@code Screens} read as a graph, keyed by constant name ({@code HOME}): each screen's {@code from} is
@@ -139,6 +143,13 @@ public final class ScreenGraph {
      */
     public static final String TEST_ACCOUNT_ONLY = "an item with no price, test accounts only";
 
+    /** Why {@link #TEST_ACCOUNT_ONLY} frees no button that takes the item it stands by, on a test account either. */
+    private static final String TAKES = "its words confirm, accept or take something";
+
+    /** The words of a button that takes an item instead of opening or showing it: whole words, any case. */
+    private static final Pattern TAKING = Pattern.compile(
+            "(?i)\\b(confirm|ok|okay|yes|get|accept|agree|buy|purchase|complete)\\b");
+
     private ScreenGraph(Map<String, MapScreen> screens, Map<String, MapGroup> groups, Map<Screen, String> instances,
                         Button close, boolean testAccount) {
         this.screens = Collections.unmodifiableMap(new LinkedHashMap<>(screens));
@@ -171,8 +182,9 @@ public final class ScreenGraph {
     }
 
     /**
-     * This map as a run on a test account walks it: an input never pressed for {@link #TEST_ACCOUNT_ONLY} is free. The
-     * run's alone: the bot's Java keeps the never, so a run on any other account is held back by it.
+     * This map as a run on a test account walks it: an input never pressed for {@link #TEST_ACCOUNT_ONLY} is free,
+     * but for a button whose words take the item (Confirm, OK, Get), whoever gave it that reason. The run's alone: the
+     * bot's Java keeps the never, so a run on any other account is held back by it.
      */
     public ScreenGraph onTestAccount() {
         return new ScreenGraph(screens, groups, instances, close, true);
@@ -180,7 +192,24 @@ public final class ScreenGraph {
 
     /** {@code input}'s verdict for the run walking this map: its own, but as {@link #onTestAccount} says. */
     public Verdict verdict(Input input) {
-        return testAccount && TEST_ACCOUNT_ONLY.equals(input.never()) ? Verdict.FREE : input.verdict();
+        if (!testAccount || !TEST_ACCOUNT_ONLY.equals(input.never())) return input.verdict();
+        return takes(input) ? Verdict.never(TAKES) : Verdict.FREE;
+    }
+
+    /** Whether {@code input} says it takes something, by its picture, words, element or field on a screen. */
+    private boolean takes(Input input) {
+        Stream<String> element = Input.buttonOf(input) instanceof Button button && button.element() instanceof Element e
+                ? Stream.of(e.label(), e.text(), e.holding()).filter(Objects::nonNull).map(Words::text)
+                : Stream.empty();
+        Stream<String> fields = screens.values().stream().flatMap(screen -> screen.allInputs().entrySet().stream())
+                .filter(held -> held.getValue().equals(input)).map(held -> held.getKey().field());
+        return Stream.of(Stream.of(input.label()), element, fields).flatMap(names -> names)
+                .anyMatch(name -> TAKING.matcher(spaced(name)).find());
+    }
+
+    /** {@code confirmBtn_2} as {@code confirm Btn}: a field's or a picture's words, spaced. */
+    private static String spaced(String name) {
+        return name.replaceAll("(\\p{Ll})(\\p{Lu})", "$1 $2").replaceAll("\\P{L}+", " ");
     }
 
     /** The map's groups, constant name to group, in the order the bot declares them; empty for a map with none. */
