@@ -730,8 +730,12 @@ public final class ScreenWalk {
                                 || reach.seen(button, strip, null, again).isPresent())
                         .map(again -> reach.perform(input, strip, areaOf(screen, input), null, again))
                         .orElse(false), at);
-                if (ThenCall.failed(action, answering).isPresent()) records.done(key, false);
-                else if (asked) records.pressed(key, action, true);
+                Optional<ThenCall.Failure> failed = ThenCall.failed(action, answering);
+                if (failed.isEmpty()) {
+                    if (asked) records.pressed(key, action, true);
+                } else if (!failed.get().waySpent()) {
+                    records.done(key, false);
+                }
                 Debug.log("Done on sight: " + graph.shown(at) + "'s " + field.getKey() + ".");
             } finally {
                 records.finish(action);
@@ -825,7 +829,10 @@ public final class ScreenWalk {
         Debug.log(name + " shows " + way.get().constant().name() + " first of the ways its order ranks: " + field
                 + " pressed.");
         Press press = pressChosen(constant, field);
-        if (press.result() == Pressed.Result.DONE) SpentWays.pressed(way.get().constant());
+        // One that led elsewhere than the map says was pressed too: the words it brings are of this way.
+        if (press.result() == Pressed.Result.DONE || press.result() == Pressed.Result.LEFT) {
+            SpentWays.pressed(way.get().constant());
+        }
         return press;
     }
 

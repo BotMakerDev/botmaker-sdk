@@ -3,6 +3,7 @@
 
 package com.botmaker.sdk.internal.screens;
 
+import com.botmaker.bot.params.Param;
 import com.botmaker.sdk.api.geometry.Point;
 import com.botmaker.sdk.api.geometry.Rect;
 import com.botmaker.sdk.api.input.Combo;
@@ -12,15 +13,21 @@ import com.botmaker.sdk.api.screens.Custom;
 import com.botmaker.sdk.api.screens.Do;
 import com.botmaker.sdk.api.screens.Gesture;
 import com.botmaker.sdk.api.screens.Input;
+import com.botmaker.sdk.api.screens.Pressed;
 import com.botmaker.sdk.api.screens.Scroll;
 import com.botmaker.sdk.api.screens.Setup;
 import com.botmaker.sdk.api.screens.Strip;
+import com.botmaker.sdk.api.text.Words;
 import com.botmaker.sdk.api.vision.ImageTemplate;
 import com.botmaker.sdk.internal.plan.DoneRecords;
 import com.botmaker.sdk.internal.plan.DoneStores;
+import com.botmaker.sdk.internal.plan.SpentWays;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.awt.Color;
+import java.awt.Font;
+import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
 import java.nio.file.Path;
 import java.time.Clock;
@@ -71,7 +78,7 @@ class OnSightTest {
     }
 
     /** Home shows the ad while {@link #ad}; a press of a picture is said, the ad's closing it, the shop's opening it. */
-    private static final class Game implements Reach {
+    private static class Game implements Reach {
         final List<String> pictures = List.of("home", "ad_close", "shop", "shop_title", "also");
         final List<String> pressed = new ArrayList<>();
         final Set<String> leadsToShop = new HashSet<>(Set.of("shop"));
@@ -331,5 +338,88 @@ class OnSightTest {
         assertEquals(1, runs[0]);
         assertTrue(inner.getFirst().arrived());
         assertTrue(records.last("HOME.own").isPresent());
+    }
+
+    private enum Way { SMS, BACKUP, KEY }
+
+    @Param
+    public static class Ranking {
+        public List<Way> ways() {
+            return List.of(Way.SMS, Way.BACKUP, Way.KEY);
+        }
+    }
+
+    /** Each way's page says for a moment it cannot be used: the next walk there takes the next, at the same time. */
+    @Test
+    void aSpentWayKeepsNoFailedRecordAndTheNextWalkTakesTheNext(@TempDir Path dir) {
+        DoneRecords records = records(dir);
+        BufferedImage refused = drawn("Too many failed attempts");
+        Game game = new Game() {
+            long refusedUntil = System.nanoTime();
+
+            @Override
+            public Optional<BufferedImage> look() {
+                return System.nanoTime() < refusedUntil ? Optional.of(refused) : super.look();
+            }
+
+            @Override
+            public void press(Point at, Gesture gesture, Duration hold) {
+                super.press(at, gesture, hold);
+                refusedUntil = System.nanoTime() + Duration.ofMillis(1500).toNanos();
+            }
+        };
+        game.also = true;
+        Button sms = click("also");
+        Do choose = Do.pressFirst(Ranking::ways, Way.SMS, sms).or(Way.BACKUP, AD_CLOSE).or(Way.KEY, SHOP)
+                .spentIf(Words.of("Too many failed attempts")).onSight();
+        ScreenGraph map = map(Map.of("choose", choose), sms);
+        SpentWays.forget();
+        try {
+            assertTrue(go(map, game, records, "HOME").arrived());
+            assertEquals(List.of("also"), game.pressed);
+            assertTrue(records.last("HOME.choose").isEmpty(), "a way spent is no failed press");
+
+            assertTrue(go(map, game, records, "HOME").arrived());
+            assertEquals(List.of("also", "ad_close"), game.pressed, "the next way, with no wait for a retry");
+        } finally {
+            SpentWays.forget();
+        }
+    }
+
+    /** A way pressed that led elsewhere than the map says is the one its words spend, not one pressed before it. */
+    @Test
+    void aWayThatLedElsewhereIsTheOnePressedLast() {
+        Game game = new Game() {
+            @Override
+            public void press(Point at, Gesture gesture, Duration hold) {
+                super.press(at, gesture, hold);
+                screen = "HOME";
+            }
+        };
+        Do choose = Do.pressFirst(Ranking::ways, Way.SMS, SHOP).spentIf(Words.of("Too many failed attempts"));
+        SpentWays.forget();
+        try {
+            SpentWays.pressed(Way.KEY);
+
+            ScreenWalk.Press press = new ScreenWalk(map(Map.of("choose", choose)), game, 2_000, null)
+                    .pressFirst("HOME", choose);
+
+            assertEquals(Pressed.Result.LEFT, press.result(), press.why());
+            assertEquals(Optional.of(Way.SMS), SpentWays.spendLast());
+        } finally {
+            SpentWays.forget();
+        }
+    }
+
+    private static BufferedImage drawn(String words) {
+        BufferedImage image = new BufferedImage(700, 100, BufferedImage.TYPE_INT_RGB);
+        Graphics2D g = image.createGraphics();
+        g.setColor(Color.WHITE);
+        g.fillRect(0, 0, 700, 100);
+        g.setColor(Color.BLACK);
+        g.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 36));
+        g.drawString(words, 40, 60);
+        g.dispose();
+        return image;
     }
 }

@@ -153,7 +153,8 @@ public final class Navigate {
      * when: nothing here asks whether the action is due or what it needs. {@link Pressed.Result#ABSENT} for one no
      * screen of the map holds; a press that pressed nothing keeps no record. Its call ({@link Do#then}) runs after a
      * press that went as the map says; one that did not end done answers {@link Pressed.Result#LEFT}, kept as not
-     * worked.
+     * worked. One that only spent its way ({@link Do#spentIf}) answers the same and keeps no record, so the next press
+     * takes the next way.
      *
      * @throws BotStuckException as {@link #to} does, when the walk to its screen gets stuck
      */
@@ -178,10 +179,10 @@ public final class Navigate {
             }, name.get().screen());
             boolean answerable = first.result() == Pressed.Result.DONE
                     || first.result() == Pressed.Result.LEFT && action.answersUnmet();
-            boolean failed = answerable && ThenCall.failed(action, answering).isPresent();
+            Optional<ThenCall.Failure> failed = answerable ? ThenCall.failed(action, answering) : Optional.empty();
             Pressed pressed = last.get();
-            if (failed) {
-                records.done(key, false);
+            if (failed.isPresent()) {
+                if (!failed.get().waySpent()) records.done(key, false);
                 return new Pressed(Pressed.Result.LEFT, pressed.landed(), pressed.times(), pressed.state());
             }
             if (pressed.result() == Pressed.Result.DONE || pressed.result() == Pressed.Result.LEFT) {

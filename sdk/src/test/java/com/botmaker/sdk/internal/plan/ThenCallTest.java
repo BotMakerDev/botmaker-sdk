@@ -70,6 +70,14 @@ class ThenCallTest {
             return this;
         }
 
+        /** What the ranked press's parameter holds. */
+        List<RanksTest.Way> order = List.of(RanksTest.Way.SMS_CODE, RanksTest.Way.BACKUP_CODE);
+
+        @Override
+        public Object orderOf(Do action) {
+            return order;
+        }
+
         int frames;
         /** Whether every frame is the same picture; else each differs from the one before. */
         boolean still;
@@ -115,7 +123,7 @@ class ThenCallTest {
         List<String> called = new ArrayList<>();
         Do linking = Do.press(click("link")).then(PICKER).ifUnmet().answeredBy(SIGN_IN);
 
-        Optional<String> failed = ThenCall.failed(linking, game, calls(called, new CallResult.Done()), WATCH);
+        Optional<ThenCall.Failure> failed = ThenCall.failed(linking, game, calls(called, new CallResult.Done()), WATCH);
 
         assertTrue(failed.isEmpty(), "answered and done: " + failed);
         assertEquals(List.of("sign-in", "picker"), called);
@@ -137,7 +145,7 @@ class ThenCallTest {
         List<String> called = new ArrayList<>();
         Do linking = Do.press(click("link")).then(PICKER).ifUnmet().answeredBy(SIGN_IN);
 
-        Optional<String> failed = ThenCall.failed(linking, game, calls(called, new CallResult.Done()), WATCH);
+        Optional<ThenCall.Failure> failed = ThenCall.failed(linking, game, calls(called, new CallResult.Done()), WATCH);
 
         assertTrue(failed.isEmpty(), "answered and done: " + failed);
         assertEquals(List.of("sign-in", "picker"), called);
@@ -214,10 +222,11 @@ class ThenCallTest {
             assertFalse(SpentWays.spent(RanksTest.Way.SMS_CODE), "no words, nothing spent");
 
             Game locked = new Game().reads("Choose how you want to sign in").reads("Too many failed attempts");
-            Optional<String> failed = ThenCall.failed(choosing, locked, calls(new ArrayList<>(),
+            Optional<ThenCall.Failure> failed = ThenCall.failed(choosing, locked, calls(new ArrayList<>(),
                     new CallResult.Done()), WATCH);
 
-            assertTrue(failed.orElseThrow().contains("SMS_CODE is spent"), failed.toString());
+            assertTrue(failed.orElseThrow().why().contains("SMS_CODE is spent"), failed.toString());
+            assertTrue(failed.get().waySpent(), "a way spent is no failure to retry later");
             assertTrue(SpentWays.spent(RanksTest.Way.SMS_CODE));
             assertFalse(SpentWays.spent(RanksTest.Way.BACKUP_CODE));
             Do leaving = Do.pressFirst(RanksTest.Running::ways, RanksTest.Way.BACKUP_CODE, click("another"))
@@ -232,12 +241,80 @@ class ThenCallTest {
         }
     }
 
+    /** No way pressed that the words could newly spend: no next way to take, so the press failed as any other does. */
+    @Test
+    void wordsThatSpendNoNewWayAreAFailureLikeAnyOther() {
+        SpentWays.forget();
+        try {
+            Do choosing = Do.pressFirst(RanksTest.Running::ways, RanksTest.Way.SMS_CODE, click("sms"))
+                    .or(RanksTest.Way.BACKUP_CODE, click("backup"))
+                    .spentIf(Words.of("Too many failed attempts"));
+            Function<CalledBot, CallResult> none = calls(new ArrayList<>(), new CallResult.Done());
+
+            assertFalse(ThenCall.failed(choosing, new Game().reads("Too many failed attempts"), none, WATCH)
+                    .orElseThrow().waySpent(), "no way was pressed");
+
+            SpentWays.pressed(RanksTest.Way.SMS_CODE);
+            assertTrue(ThenCall.failed(choosing, new Game().reads("Too many failed attempts"), none, WATCH)
+                    .orElseThrow().waySpent());
+            assertFalse(ThenCall.failed(choosing, new Game().reads("Too many failed attempts"), none, WATCH)
+                    .orElseThrow().waySpent(), "spent already");
+        } finally {
+            SpentWays.forget();
+        }
+    }
+
+    /** The last way of its order: spent too, and with none to take next the press failed, for its retry to say when. */
+    @Test
+    void theLastWaySpentIsAFailureLikeAnyOther() {
+        SpentWays.forget();
+        try {
+            Do choosing = Do.pressFirst(RanksTest.Running::ways, RanksTest.Way.SMS_CODE, click("sms"))
+                    .or(RanksTest.Way.BACKUP_CODE, click("backup"))
+                    .spentIf(Words.of("Too many failed attempts"));
+            Game game = new Game().reads("Too many failed attempts");
+            game.order = List.of(RanksTest.Way.SMS_CODE);
+            SpentWays.pressed(RanksTest.Way.SMS_CODE);
+
+            ThenCall.Failure failed = ThenCall.failed(choosing, game,
+                    calls(new ArrayList<>(), new CallResult.Done()), WATCH).orElseThrow();
+
+            assertFalse(failed.waySpent(), "no way is left to take at once");
+            assertTrue(failed.why().endsWith("SMS_CODE is spent for this run, and no way is left after it"), failed.why());
+            assertTrue(SpentWays.spent(RanksTest.Way.SMS_CODE));
+        } finally {
+            SpentWays.forget();
+        }
+    }
+
+    /** The words of the way spent are gone before the next is pressed, or they would spend that one too. */
+    @Test
+    void theWordsOfASpentWayAreWaitedOut() {
+        SpentWays.forget();
+        try {
+            Do choosing = Do.pressFirst(RanksTest.Running::ways, RanksTest.Way.SMS_CODE, click("sms"))
+                    .or(RanksTest.Way.BACKUP_CODE, click("backup"))
+                    .spentIf(Words.of("Too many failed attempts"));
+            String words = "Too many failed attempts";
+            Game game = new Game().reads(words).reads(words).reads(words).reads("Choose a way");
+            SpentWays.pressed(RanksTest.Way.SMS_CODE);
+
+            assertTrue(ThenCall.failed(choosing, game, calls(new ArrayList<>(), new CallResult.Done()),
+                    Duration.ofSeconds(10)).orElseThrow().waySpent());
+
+            assertEquals(4, game.looks, "looked until a frame without them");
+        } finally {
+            SpentWays.forget();
+        }
+    }
+
     @Test
     void wordsSeenOnceAreAnsweredThePressMadeAgainAndThenItsCallRuns() {
         Game game = new Game().reads(TOAST);
         List<String> called = new ArrayList<>();
 
-        Optional<String> failed = ThenCall.failed(linking(), game, calls(called, new CallResult.Done()), WATCH);
+        Optional<ThenCall.Failure> failed = ThenCall.failed(linking(), game,
+                calls(called, new CallResult.Done()), WATCH);
 
         assertTrue(failed.isEmpty(), "answered and done: " + failed);
         assertEquals(List.of("sign-in", "picker"), called, "the answering bot first, then the press's own call");
@@ -250,7 +327,8 @@ class ThenCallTest {
         List<String> called = new ArrayList<>();
 
         long start = System.nanoTime();
-        Optional<String> failed = ThenCall.failed(linking(), game, calls(called, new CallResult.Done()), WATCH);
+        Optional<ThenCall.Failure> failed = ThenCall.failed(linking(), game,
+                calls(called, new CallResult.Done()), WATCH);
         long tookMs = Duration.ofNanos(System.nanoTime() - start).toMillis();
 
         assertTrue(failed.isEmpty());
@@ -264,9 +342,11 @@ class ThenCallTest {
         Game game = new Game().reads(TOAST).reads(TOAST);
         List<String> called = new ArrayList<>();
 
-        Optional<String> failed = ThenCall.failed(linking(), game, calls(called, new CallResult.Done()), WATCH);
+        Optional<ThenCall.Failure> failed = ThenCall.failed(linking(), game,
+                calls(called, new CallResult.Done()), WATCH);
 
-        assertEquals(Optional.of("\"No credentials available\" shown again after sign-in"), failed);
+        assertEquals(Optional.of(new ThenCall.Failure("\"No credentials available\" shown again after sign-in", false)),
+                failed);
         assertEquals(1, game.presses, "pressed again once, never a third time");
         assertEquals(List.of("sign-in"), called, "the press's own call does not run after a failure");
     }
@@ -276,11 +356,11 @@ class ThenCallTest {
         Game game = new Game().reads(TOAST);
         List<String> called = new ArrayList<>();
 
-        Optional<String> failed = ThenCall.failed(linking(), game,
+        Optional<ThenCall.Failure> failed = ThenCall.failed(linking(), game,
                 calls(called, new CallResult.Failed("no account")), WATCH);
 
-        assertTrue(failed.orElseThrow().startsWith("sign-in "), failed.get());
-        assertTrue(failed.get().contains("no account"), failed.get());
+        assertTrue(failed.orElseThrow().why().startsWith("sign-in "), failed.toString());
+        assertTrue(failed.get().why().contains("no account"), failed.toString());
         assertEquals(0, game.presses, "nothing pressed after a failed answer");
     }
 
@@ -301,7 +381,7 @@ class ThenCallTest {
         Game game = new Game().reads(TOAST);
         List<String> called = new ArrayList<>();
 
-        Optional<String> failed = ThenCall.failed(action, game, calls(called, new CallResult.Done()), WATCH);
+        Optional<ThenCall.Failure> failed = ThenCall.failed(action, game, calls(called, new CallResult.Done()), WATCH);
 
         assertTrue(failed.isEmpty(), "done: " + failed);
         assertEquals(List.of("sign-in"), called);
@@ -314,7 +394,8 @@ class ThenCallTest {
         game.unreadable = true;
         List<String> called = new ArrayList<>();
 
-        Optional<String> failed = ThenCall.failed(linking(), game, calls(called, new CallResult.Done()), WATCH);
+        Optional<ThenCall.Failure> failed = ThenCall.failed(linking(), game,
+                calls(called, new CallResult.Done()), WATCH);
 
         assertTrue(failed.isEmpty());
         assertEquals(List.of("picker"), called);

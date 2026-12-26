@@ -27,12 +27,13 @@ public final class SpentWays {
         last = constant;
     }
 
-    /** Spends the way pressed last, for the rest of the run: the way spent, empty when none was pressed. */
+    /**
+     * Spends the way pressed last, for the rest of the run: the way spent, empty when none was pressed or it was spent
+     * already.
+     */
     public static Optional<Enum<?>> spendLast() {
         Enum<?> constant = last;
-        if (constant == null) return Optional.empty();
-        SPENT.add(key(constant));
-        return Optional.of(constant);
+        return constant != null && SPENT.add(key(constant)) ? Optional.of(constant) : Optional.empty();
     }
 
     /** Whether {@code constant}'s way is spent for this run. */
@@ -50,7 +51,7 @@ public final class SpentWays {
     }
 
     /** Forgets every spent way and the last pressed, as a new run starts; for tests. */
-    static void forget() {
+    public static void forget() {
         SPENT.clear();
         last = null;
     }

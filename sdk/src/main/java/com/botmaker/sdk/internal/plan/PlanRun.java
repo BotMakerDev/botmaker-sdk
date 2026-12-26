@@ -121,7 +121,7 @@ public final class PlanRun {
          * {@link Do#then}) and waits for their end: empty when it has none or they ended done, else why not. Its words
          * answered, the step is pressed once more.
          */
-        default Optional<String> call(Step step) {
+        default Optional<ThenCall.Failure> call(Step step) {
             return ThenCall.failed(step.action(),
                     ThenCall.Answering.of(this::frame, () -> press(step) == Pressed.Result.DONE, step.screen()));
         }
@@ -810,7 +810,7 @@ public final class PlanRun {
             }
             // A press answered when its goal stays unmet is so wherever it led: another app's page is no failure yet.
             if (result == Pressed.Result.DONE || result == Pressed.Result.LEFT && next.action().answersUnmet()) {
-                Optional<String> callFailed = game.call(next);
+                Optional<ThenCall.Failure> callFailed = game.call(next);
                 // The gap to the next press counts from the call's end: the called bot used the game till then.
                 if (next.action().then() != null || next.action().answers() || next.action().answersUnmet()) {
                     lastPress = records.clock().instant();
@@ -862,8 +862,9 @@ public final class PlanRun {
     }
 
     /**
-     * {@code next} pressed at {@code pressed}: kept as {@link #recorded} once every fact its check reads was read since,
-     * else left unproven for the next round to read, and counted as a press that showed nothing.
+     * {@code next} pressed at {@code pressed}: kept as {@link #recorded} once its check's facts were
+     * {@link #unread read since}, else left unproven for the next round to read, and counted as a press that showed
+     * nothing.
      */
     private void checked(Step next, Goal goal, Pressed.Result result, Instant pressed) {
         Set<Method> unread = unread(next.action(), pressed);
@@ -876,13 +877,25 @@ public final class PlanRun {
                 + " next round.", goal, next);
     }
 
-    /** The facts {@code action}'s check reads whose reading was not taken at or after {@code since}. */
+    /**
+     * The facts {@code action}'s check reads whose reading was not taken at or after {@code since}: of those a screen
+     * feeds, when it reads any. The others are stored values ({@code sameAs(Progress::keptPlayer)}), which no press
+     * makes newer. A check that reads stored values only asks for each of them.
+     */
     private Set<Method> unread(Do action, Instant since) {
+        Set<Method> read = FactsRead.of(action.checks());
+        boolean anyFed = read.stream().anyMatch(this::fed);
         Set<Method> unread = new LinkedHashSet<>();
-        for (Method fact : FactsRead.of(action.checks())) {
+        for (Method fact : read) {
+            if (anyFed && !fed(fact)) continue;
             if (game.readAt(fact).filter(at -> !at.isBefore(since)).isEmpty()) unread.add(fact);
         }
         return unread;
+    }
+
+    /** Whether a screen feeds {@code fact}. */
+    private boolean fed(Method fact) {
+        return !game.screensOf(fact).isEmpty();
     }
 
     /**
@@ -956,13 +969,20 @@ public final class PlanRun {
         say(next.key() + " did not work: " + failed + "; " + again + ".", goal, next);
     }
 
-    /** {@code next} pressed at {@code pressed}, and the call it makes ended otherwise than done: kept as not worked. */
-    private void callFailed(Step next, Goal goal, String why, Instant pressed) {
+    /**
+     * {@code next} pressed at {@code pressed}, and the call it makes ended otherwise than done: kept as not worked,
+     * but for a way it spent, which keeps no record: the next round takes the next way at once.
+     */
+    private void callFailed(Step next, Goal goal, ThenCall.Failure failure, Instant pressed) {
         fruitless = null;
+        if (failure.waySpent()) {
+            say(next.key() + " did not work: " + failure.why() + "; tried again now.", goal, next);
+            return;
+        }
         records.done(next.key(), false, pressed);
         String again = Readiness.dueAt(next.action(), records.last(next.key()), records.clock())
                 .map(at -> "tried again at " + time(at)).orElse("not tried again");
-        say(next.key() + " did not work: " + why + "; " + again + ".", goal, next);
+        say(next.key() + " did not work: " + failure.why() + "; " + again + ".", goal, next);
     }
 
     /**

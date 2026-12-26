@@ -495,7 +495,7 @@ class PlanRunTest {
         List<String> called = new ArrayList<>();
         FakeGame game = new FakeGame() {
             @Override
-            public Optional<String> call(Step step) {
+            public Optional<ThenCall.Failure> call(Step step) {
                 called.add(step.action().then().artifactId());
                 signedIn.set(true);
                 return Optional.empty();
@@ -507,6 +507,35 @@ class PlanRunTest {
 
         assertEquals(List.of("picker"), called, "called once, after its press");
         assertTrue(records.last("HOME.signIn").orElseThrow().held(), "kept as worked");
+    }
+
+    @Test
+    void aSpentWayKeepsNoFailedRecordAndTheNextWayIsPressedAtOnce() {
+        AtomicBoolean signedIn = new AtomicBoolean();
+        Goal in = metWhen(signedIn);
+        on("HOME", "chooseWay", Do.press(click("sms")).serves(in));
+        FakeGame game = new FakeGame() {
+            int calls;
+
+            @Override
+            public Optional<ThenCall.Failure> call(Step step) {
+                if (++calls == 1) return Optional.of(new ThenCall.Failure("SMS_CODE is spent", true));
+                signedIn.set(true);
+                return Optional.empty();
+            }
+        };
+        DoneRecords records = records();
+        PlanRun run = run(Plan.of(Plan.tier(in)), game, records);
+
+        run.round();
+        assertTrue(records.last("HOME.chooseWay").isEmpty(), "a way spent is no failed press");
+        assertTrue(game.said.getLast().startsWith("HOME.chooseWay did not work: SMS_CODE is spent; tried again now"),
+                game.said.getLast());
+
+        assertEquals(End.MET, run.run());
+        assertEquals(List.of("press HOME.chooseWay", "press HOME.chooseWay"), game.did);
+        assertTrue(game.idled.stream().allMatch(idle -> idle.compareTo(PlanRun.PRESS_GAP) <= 0),
+                "no wait but the gap between two presses: " + game.idled);
     }
 
     @Test
@@ -925,6 +954,47 @@ class PlanRunTest {
                 + " not be read again since its press: no record kept")), String.join("\n", game.said));
         assertTrue(game.said.stream().anyMatch(line -> line.startsWith("HOME.train was pressed 3 times in a row and"
                 + " its check could not be read after any")), String.join("\n", game.said));
+    }
+
+    /** The level is read off HOME; the gold it is compared with is a stored value, which no screen feeds. */
+    @Test
+    void aCheckAgainstAStoredValueIsRecordedAfterOnePress() throws ReflectiveOperationException {
+        AtomicBoolean trained = new AtomicBoolean();
+        Goal strong = metWhen(trained);
+        on("HOME", "train", Do.press(click("train")).serves(strong)
+                .checks(Need.when(Hero::level).sameAs(Hero::gold)).once());
+        FakeGame game = new FakeGame();
+        game.feeds.put(levelMethod(), List.of("HOME"));
+        game.readAt.put(Hero.class.getMethod("gold"), NOON.minus(Duration.ofDays(1)));
+        game.effects.put("HOME.train", () -> trained.set(true));
+        DoneRecords records = records();
+        PlanRun run = run(Plan.of(Plan.tier(strong)), game, records);
+
+        run.round();
+
+        assertEquals(List.of("press HOME.train", "read HOME"), game.did);
+        assertTrue(records.last("HOME.train").isPresent(), "proven by the level read since: " + game.said);
+        assertTrue(game.said.stream().noneMatch(line -> line.contains("unproven")), String.join("\n", game.said));
+    }
+
+    /** The fact a screen feeds is still waited for, the stored one never named. */
+    @Test
+    void aCheckAgainstAStoredValueWaitsForTheFactAScreenFeeds() {
+        Goal strong = Goal.of(Need.atLeast(Hero::level, 5));
+        on("ARENA", "train", Do.press(click("train")).serves(strong)
+                .checks(Need.when(Hero::level).sameAs(Hero::gold)).once());
+        FakeGame game = new FakeGame();
+        game.feeds.put(levelMethod(), List.of("HOME"));
+        DoneRecords records = records();
+        PlanRun run = run(Plan.of(Plan.tier(strong)), game, records);
+
+        run.round();
+        assertTrue(records.last("ARENA.train").isEmpty(), "the level was not read since the press");
+        assertTrue(game.said.getLast().startsWith("ARENA.train pressed, unproven: its check reads level, not read"),
+                game.said.getLast());
+
+        run.round();
+        assertTrue(records.last("ARENA.train").isPresent(), "kept once the level is read");
     }
 
     /** HOME.train, whose check reads a fact no screen feeds: pressed, never proven, never progress. */

@@ -40,7 +40,8 @@ import java.util.function.Supplier;
  * The calls a pressed {@link Do} makes, run where its press went as the map says: by the plan run, by a walk doing it
  * on sight, and by {@code Navigate.press}. First the words it answers ({@link Do#ifShown}): seen within {@link #WATCH}
  * of the press, {@link Do#answeredBy}'s bot is called and the input pressed once more. Then {@link Do#then}'s bot.
- * Each caller keeps the press as one that did not work when a call did not end done.
+ * Each caller keeps the press as one that did not work when a call did not end done, but for a way it spent
+ * ({@link Failure#waySpent}).
  */
 public final class ThenCall {
 
@@ -53,6 +54,15 @@ public final class ThenCall {
     private static final int MOVED_LOOKS = 2;
 
     private ThenCall() {}
+
+    /**
+     * Why a press did not do what it is for.
+     *
+     * @param why      said in the run's log ({@code "GoogleChooseAccount failed: no account"})
+     * @param waySpent whether it only spent the way pressed ({@link Do#spentIf}) and its order ranks another: no failed
+     *                 record is kept then, so the action is due again at once and its next press takes the next way
+     */
+    public record Failure(String why, boolean waySpent) {}
 
     /** What a caller gives to answer a press's words: the game's frames, and the same press made once more. */
     public interface Answering {
@@ -140,6 +150,11 @@ public final class ThenCall {
             };
         }
 
+        /** What the parameter that ranks {@code action}'s ways holds now. */
+        default Object orderOf(Do action) {
+            return new RunReach().valueOf(action.ranked().order());
+        }
+
         /** The lines of text {@code frame} shows, read by OCR. */
         default List<String> lines(BufferedImage frame) {
             return Reach.ocr(frame).stream().map(TextResult::text).toList();
@@ -148,29 +163,33 @@ public final class ThenCall {
 
     /**
      * Runs {@code action}'s calls and waits for their end: empty when it has none or they did what they are for, else
-     * why not ({@code "GoogleChooseAccount failed: no account"}), said in the run's log. A call that was stopped stops
-     * this run ({@link Bot#stop()}).
+     * why not, said in the run's log. A call that was stopped stops this run ({@link Bot#stop()}).
      */
-    public static Optional<String> failed(Do action, Answering answering) {
+    public static Optional<Failure> failed(Do action, Answering answering) {
         return failed(action, answering, bot -> Calls.bot(bot).run(), WATCH);
     }
 
-    static Optional<String> failed(Do action, Answering answering, Function<CalledBot, CallResult> calls,
-                                   Duration watch) {
+    static Optional<Failure> failed(Do action, Answering answering, Function<CalledBot, CallResult> calls,
+                                    Duration watch) {
         // A ranked way the game says it cannot use now: spent for the run, so the next press takes the next way. The
         // words may come with the next page, slower than a toast.
         if (action.spends() && shown(action.ranked().spentIf(), answering, watch.multipliedBy(SPENT_WATCH_TIMES),
                 true)) {
+            // Only a way newly spent leaves the next one to take: anything else would be pressed again without end.
             Optional<Enum<?>> spent = SpentWays.spendLast();
+            boolean next = spent.isPresent()
+                    && !Ranks.before(SpentWays.unspent(answering.orderOf(action)), action.ranked()).isEmpty();
+            // Words still up at the next way's press would be taken for its own, and spend it untried.
+            if (next) untilGone(action.ranked().spentIf(), answering, watch);
             return said("\"" + action.ranked().spentIf().text() + "\" shown after " + action.input().label()
-                    + spent.map(way -> ": " + way.name() + " is spent for this run, the next way is taken")
-                    .orElse(""));
+                    + spent.map(way -> ": " + way.name() + " is spent for this run, "
+                            + (next ? "the next way is taken" : "and no way is left after it")).orElse(""), next);
         }
         if (action.answers() && shown(action.ifShown(), answering, watch)) {
             CalledBot answer = action.answeredBy();
             Say.info("\"" + action.ifShown().text() + "\" shown after " + action.input().label() + ": calling "
                     + answer.artifactId() + ".");
-            Optional<String> unanswered = called(answer, calls);
+            Optional<Failure> unanswered = called(answer, calls);
             if (unanswered.isPresent()) return unanswered;
             if (!answering.pressAgain()) {
                 return said(action.input().label() + " could not be pressed again after " + answer.artifactId());
@@ -184,7 +203,7 @@ public final class ThenCall {
             // read again by the next round either way.
             CalledBot answer = action.answeredBy();
             Say.info(action.input().label() + " left the game or its goal unmet: calling " + answer.artifactId() + ".");
-            Optional<String> unanswered = called(answer, calls);
+            Optional<Failure> unanswered = called(answer, calls);
             if (unanswered.isPresent()) return unanswered;
             // The called bot had the game: back where the press was made before it is made once more. Once per press.
             if (!answering.back() || !answering.pressAgain()) {
@@ -232,6 +251,23 @@ public final class ThenCall {
         return false;
     }
 
+    /** Waits, at most {@code watch}, for a frame that reads without {@code words} or shows the page the press led to. */
+    private static void untilGone(Words words, Answering answering, Duration watch) {
+        long end = System.nanoTime() + watch.toNanos();
+        while (System.nanoTime() < end) {
+            Optional<BufferedImage> frame = answering.frame();
+            if (frame.isPresent() && (answering.movedOn(frame.get()) || read(answering, frame.get())
+                    .filter(lines -> lines.stream().noneMatch(line -> LineMatch.within(line, words.text())))
+                    .isPresent())) return;
+            try {
+                Thread.sleep(NO_FRAME_MS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return;
+            }
+        }
+    }
+
     /** Whether two frames have the same size and every pixel alike. */
     static boolean samePixels(BufferedImage a, BufferedImage b) {
         if (a == b) return true;
@@ -273,7 +309,7 @@ public final class ThenCall {
     }
 
     /** {@code bot} called and waited for: empty when it ended done, else why not. */
-    private static Optional<String> called(CalledBot bot, Function<CalledBot, CallResult> calls) {
+    private static Optional<Failure> called(CalledBot bot, Function<CalledBot, CallResult> calls) {
         // A called bot is lent this run's claims, its account among them: a setup walk is dealt none.
         SetupRun.refuseAccount();
         Say.info("Calling " + bot.artifactId() + ".");
@@ -287,8 +323,12 @@ public final class ThenCall {
         return said(bot.artifactId() + " " + result.words());
     }
 
-    private static Optional<String> said(String why) {
+    private static Optional<Failure> said(String why) {
+        return said(why, false);
+    }
+
+    private static Optional<Failure> said(String why, boolean waySpent) {
         Say.warn(why);
-        return Optional.of(why);
+        return Optional.of(new Failure(why, waySpent));
     }
 }

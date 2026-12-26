@@ -19,6 +19,10 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **When the game says a way can't be used now (`spentIf`), the next way is pressed at once.** The press was kept as a
+  failed one, so the next way waited for the retry, 30 minutes unless you set another.
+- **A check that compares what a screen shows with a value your bot keeps** (`Need.when(…).sameAs(…)`) **is settled by
+  one press.** The run waited for the kept value to be read again, which no screen does, and pressed again.
 - **A wait for a picture, a text or a colour to go no longer ends because the screen could not be read.** With no frame
   (the window closed, the emulator did not answer) it goes on, and times out if none comes back. In the same way
   `ImageScroller` says "it moved" only when it saw it.
