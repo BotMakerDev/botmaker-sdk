@@ -287,7 +287,7 @@ class MapGraphTest {
         }
         for (String taking : List.of("confirm", "btn_ok", "yesButton", "get-it", "Accept", "buyNow", "complete",
                 "OKButton", "confirmbtn", "btnConfirm", "buttonok", "claim", "claimAll", "take_it", "collect", "redeem",
-                "tick")) {
+                "tick", "OKbtn", "OKbutton", "OKay")) {
             assertInstanceOf(Verdict.Never.class, graph.verdict(marked(click(taking))), taking);
         }
         assertInstanceOf(Verdict.Never.class, graph.verdict(opaque), "its field says it");

@@ -210,13 +210,16 @@ public final class ScreenGraph {
                 .filter(held -> held.getValue().equals(input) || screen.effective(held.getValue()).equals(input))
                 .map(held -> held.getKey().field()));
         return Stream.of(Stream.of(input.label()), element, fields).flatMap(names -> names)
-                .anyMatch(name -> TAKING.matcher(spaced(name)).find());
+                .flatMap(ScreenGraph::spaced).anyMatch(name -> TAKING.matcher(name).find());
     }
 
-    /** {@code confirmBtn_2} as {@code confirm Btn}, {@code OKButton} as {@code OK Button}: a name's words, spaced. */
-    private static String spaced(String name) {
-        return name.replaceAll("(\\p{Ll})(\\p{Lu})", "$1 $2").replaceAll("(\\p{Lu})(\\p{Lu}\\p{Ll})", "$1 $2")
-                .replaceAll("\\P{L}+", " ");
+    /**
+     * A name's words, spaced: {@code confirmBtn_2} as {@code confirm Btn}. Capitals run into a word are read both ways,
+     * since {@code OKButton} is {@code OK Button} and {@code OKbtn} is no {@code O Kbtn}.
+     */
+    private static Stream<String> spaced(String name) {
+        String words = name.replaceAll("(\\p{Ll})(\\p{Lu})", "$1 $2").replaceAll("\\P{L}+", " ");
+        return Stream.of(words, words.replaceAll("(\\p{Lu})(\\p{Lu}\\p{Ll})", "$1 $2"));
     }
 
     /** The map's groups, constant name to group, in the order the bot declares them; empty for a map with none. */
