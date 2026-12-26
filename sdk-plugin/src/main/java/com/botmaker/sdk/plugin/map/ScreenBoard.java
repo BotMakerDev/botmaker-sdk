@@ -9,6 +9,7 @@ import javafx.beans.binding.Bindings;
 import javafx.css.PseudoClass;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
+import javafx.geometry.VPos;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
@@ -16,6 +17,7 @@ import javafx.scene.control.ScrollPane;
 import javafx.scene.control.Tooltip;
 import javafx.scene.input.ScrollEvent;
 import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
@@ -54,7 +56,8 @@ final class ScreenBoard {
     private final Label hint = new Label("Click a box: go where it leads · right-click: pick it · the wheel scrolls, "
             + "Ctrl+wheel zooms · a drag moves it");
     private final HBox bar;
-    private final HBox line = new HBox(8);
+    /** Wrapped, not squeezed: while cutting, a narrow board cut every button to "...". */
+    private final FlowPane line = new FlowPane(8, 6);
     /** The shot's legend, on the bar so it never zooms nor scrolls away; empty for no screen. */
     private final StackPane legend = new StackPane();
     /** What the last action answered, under the line: the panel's own status may be scrolled out of view. */
@@ -113,12 +116,14 @@ final class ScreenBoard {
             zoom = 1;
             draw(true);
         });
+        fit.setMinWidth(Region.USE_PREF_SIZE);
         hint.getStyleClass().add("screen-panel-path");
         hint.setMinWidth(0);
         hint.managedProperty().bind(hint.visibleProperty());
         bar = new HBox(10, title, hint, fit);
         bar.setAlignment(Pos.CENTER_LEFT);
         line.setAlignment(Pos.CENTER_LEFT);
+        line.setRowValignment(VPos.CENTER);
         line.managedProperty().bind(line.visibleProperty());
         line.visibleProperty().bind(Bindings.isNotEmpty(line.getChildren()));
         news.setWrapText(true);
@@ -150,6 +155,9 @@ final class ScreenBoard {
 
     /** Puts {@code controls} on the bar, before Fit. */
     void controls(Node... controls) {
+        for (Node each : controls) {
+            if (each instanceof Region control) control.setMinWidth(Region.USE_PREF_SIZE);
+        }
         bar.getChildren().addAll(bar.getChildren().size() - 1, List.of(controls));
     }
 
