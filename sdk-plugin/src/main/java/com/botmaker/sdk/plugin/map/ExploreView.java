@@ -18,6 +18,7 @@ import com.botmaker.sdk.internal.observe.RunEvent;
 import com.botmaker.sdk.internal.observe.RunFrames;
 import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
+import com.botmaker.sdk.plugin.Showing;
 import com.botmaker.sdk.plugin.assist.Coordinator;
 import com.botmaker.sdk.plugin.assist.ScreenDesk;
 import com.botmaker.sdk.plugin.run.RunBoxes;
@@ -238,8 +239,8 @@ final class ExploreView {
         runState = services.runs().onStateChanged(running -> Platform.runLater(this::buttons));
         ticker.setCycleCount(Timeline.INDEFINITE);
         marksTicker.setCycleCount(Timeline.INDEFINITE);
-        root.sceneProperty().addListener((o, was, is) -> {
-            if (is != null && !closed) {
+        Showing.of(root).addListener((o, was, is) -> {
+            if (is && !closed) {
                 ticker.play();
                 hearGoing();
                 tick();

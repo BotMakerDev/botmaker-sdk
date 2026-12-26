@@ -19,6 +19,13 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **🗺 Screens goes on following your bot after you look at another one.** Come back to the bot and its window has what
+  changed meanwhile, then follows the map and the runs again; it stayed as it was until you closed it. While another bot
+  is in front it reads nothing, and neither do its Goals, Explore and Elements views.
+- **✕ on a screen's words takes off that row alone**, when the screen is told by the same words in two places. The
+  assistant's `remove_text` asks which one, naming each with its place.
+- **A screen's words are kept when they are its last marker, or when another screen's shot shows what would be left**, as
+  its pictures already were.
 - **The marker of a screen that ▶ Try opened is cut on that screen's own shot.** It started on the frame frozen before the
   try, when there was one. If you have cuts or unsaved ticked rows on that frame, they stay, and the panel tells you what
   to do.

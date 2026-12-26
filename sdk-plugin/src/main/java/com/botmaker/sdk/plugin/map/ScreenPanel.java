@@ -249,7 +249,7 @@ final class ScreenPanel {
         live.pause();
     }
 
-    /** The window closed: the live board stops reading the game and lets its input thread go. */
+    /** The window closed or is hidden: the live board stops reading the game and lets its input thread go. */
     void stopLive() {
         live.close();
     }
@@ -894,10 +894,10 @@ final class ScreenPanel {
         HBox.setHgrow(label, Priority.ALWAYS);
         Label kind = pill("reads", "screen-pill-plain");
         kind.setTooltip(new Tooltip(MapGuide.TEXT_MARKER));
-        String text = words.words() == null ? "" : words.words().text();
+        // Off the FX thread, as a picture's; this row, not every one of the same words.
         Button off = action("✕", "Remove " + words.said() + " from what tells " + graph.shown(constant) + " apart",
                 () -> run("Taking " + words.said() + " off…", constant,
-                        () -> ScreenEdits.removeText(services, constant, text)));
+                        () -> ScreenEdits.removeText(services, constant, words)));
         off.setDisable(busy);
         HBox line = new HBox(8, label, kind, off);
         line.setAlignment(Pos.CENTER_LEFT);

@@ -10,6 +10,7 @@ import com.botmaker.sdk.api.screens.Input;
 import com.botmaker.sdk.internal.values.SdkValues;
 import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
+import com.botmaker.sdk.plugin.Showing;
 import com.botmaker.sdk.plugin.assist.ElementSaves;
 import com.botmaker.sdk.plugin.assist.ScreenShots;
 import com.botmaker.sdk.plugin.pictures.ResourceManagerDialog;
@@ -141,8 +142,8 @@ final class ElementsView {
         root.setTop(bar);
         chips.selectToggle(chips.getToggles().getFirst());
         boolean[] shownOnce = {false};
-        root.sceneProperty().addListener((o, was, is) -> {
-            if (is == null) return;
+        Showing.of(root).addListener((o, was, is) -> {
+            if (!is) return;
             if (shownOnce[0]) read[0].run();
             shownOnce[0] = true;
         });

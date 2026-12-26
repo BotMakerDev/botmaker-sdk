@@ -139,6 +139,24 @@ class ExploreViewTest extends ApplicationTest {
         assertEquals(null, view.watchedRun());
     }
 
+    /** A window hidden and shown again, its scene kept: as Studio does with a bot's windows left for another's. */
+    @Test
+    void aHiddenWindowWatchesNothingUntilItIsShownAgain() {
+        List<ViewedRun> one = List.of(new ViewedRun("r-1", "GoogleSignIn"));
+        goingRuns = one;
+        interact(() -> view.going(one));
+        WaitForAsyncUtils.waitForFxEvents();
+        assertEquals("r-1", view.watchedRun());
+
+        interact(stage::hide);
+        assertTrue(watchers.isEmpty(), "hidden: nothing watched");
+
+        interact(stage::show);
+        interact(() -> view.going(one));
+        WaitForAsyncUtils.waitForFxEvents();
+        assertEquals("r-1", view.watchedRun(), "shown again: watched again");
+    }
+
     /** The shown run ends: its note and frame stay a moment, and a late frame of it is never drawn as another's. */
     @Test
     void endedRunIsHeldAndItsLateFrameDropped() {

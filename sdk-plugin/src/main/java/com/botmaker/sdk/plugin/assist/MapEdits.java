@@ -449,7 +449,7 @@ final class MapEdits {
         }
     }
 
-    @Describe("delete a group no screen shows and nothing names")
+    @Describe("delete an unused group")
     record DeleteGroup(String group) implements Edit {
         @Override
         public String screen() {
@@ -482,7 +482,9 @@ final class MapEdits {
         if (context.services().projectDir() == null) return AgentReply.refused(Frames.noProject());
         try {
             // Off the FX thread: what tells a screen apart is matched over every other screen's shot first.
-            if (edit instanceof AddMarker || edit instanceof RemoveMarker) return marker(edit, context);
+            if (edit instanceof AddMarker || edit instanceof RemoveMarker || edit instanceof RemoveText) {
+                return marker(edit, context);
+            }
             if (edit instanceof SetClue clue) return FxCall.call(() -> said(ElementClues.containing(context.services(),
                     clue.element(), clue.text())));
             if (edit instanceof LearnInteractions on) {
@@ -681,7 +683,7 @@ final class MapEdits {
                     in -> ScreenEdits.addSaying(services, screen, in, add.text(), add.saysParameter(), add.field())));
             case AddText add -> said(beside(services, add.anchor(), add.box(),
                     in -> ScreenEdits.addText(services, screen, in, add.text(), add.field())));
-            case RemoveText remove -> said(ScreenEdits.removeText(services, screen, remove.text()));
+            case RemoveText ignored -> marker(edit, context);
             case AddReadout readout when has(readout.shape()) || has(readout.component()) ->
                     said(beside(services, readout.anchor(), readout.box(),
                             in -> ScreenEdits.addRowReadout(services, screen, readout.name(), in, readout.shape(),
@@ -876,7 +878,7 @@ final class MapEdits {
     }
 
     /**
-     * add_marker and remove_marker. An absent picture the game shows on the screen now is refused: it would not tell
+     * add_marker, remove_marker and remove_text. An absent picture the game shows on the screen now is refused: it would not tell
      * the screen apart, it would hide it. It is kept when another screen it marks shows too: then the game shows that
      * one, and the picture is what tells the two apart.
      */
@@ -889,6 +891,7 @@ final class MapEdits {
         }
         String screen = found.get();
         if (edit instanceof RemoveMarker remove) return said(ScreenEdits.removeMarker(services, screen, remove.picture()));
+        if (edit instanceof RemoveText remove) return said(ScreenEdits.removeText(services, screen, remove.text()));
         AddMarker add = (AddMarker) edit;
         if (has(add.element())) {
             if (has(add.picture())) return AgentReply.refused("Give a picture or an element, not both.");

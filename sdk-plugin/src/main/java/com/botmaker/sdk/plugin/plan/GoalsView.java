@@ -18,6 +18,7 @@ import com.botmaker.sdk.internal.values.SdkValues;
 import com.botmaker.sdk.internal.config.InstalledGame;
 import com.botmaker.sdk.internal.plan.DoneKey;
 import com.botmaker.sdk.internal.plan.DoneRecords;
+import com.botmaker.sdk.plugin.Showing;
 import com.botmaker.sdk.plugin.values.SdkRunValues;
 import com.botmaker.sdk.internal.plan.HostDone;
 import com.botmaker.sdk.internal.plan.PlanModel;
@@ -174,8 +175,8 @@ public final class GoalsView {
         goals.subscriptions.add(services.runs().onTrace(goals::traced));
         goals.subscriptions.add(services.runs().onStateChanged(on -> Platform.runLater(() -> goals.runningOn(null))));
         onClosed.accept(goals::stop);
-        goals.root.sceneProperty().addListener((o, was, is) -> {
-            if (is != null) goals.read();
+        Showing.of(goals.root).addListener((o, was, is) -> {
+            if (is) goals.read();
         });
         return goals.root;
     }

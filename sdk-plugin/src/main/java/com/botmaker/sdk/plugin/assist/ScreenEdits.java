@@ -1247,20 +1247,49 @@ public final class ScreenEdits {
                         + (held.isEmpty() ? "; declared Shapes." + record + "." : "."));
     }
 
-    /** {@code constant} told by its words {@code text} no more; the {@code Texts} constant stays for its other uses. */
+    /**
+     * {@code constant} told by its words {@code text} no more, asked by the words alone or, where two of its markers
+     * have the same ones, with their place as the refusal names it: {@code "Shop" at 0, 1 from bar, 1 x 1}. Else as
+     * {@link #removeText(StudioServices, String, Caption)}.
+     */
     public static String removeText(StudioServices services, String constant, String text) {
-        ScreenGraph graph = ScreenBook.read(services);
-        MapScreen on = graph.screens().get(constant);
-        if (on == null) return NOT_WRITTEN + "no screen " + constant + ".";
+        ScreenGraph graph = FxCall.call(() -> ScreenBook.read(services));
+        if (graph.screens().get(constant) == null) return NOT_WRITTEN + "no screen " + constant + ".";
         String words = text == null ? "" : text.strip();
-        Markers was = graph.markers(constant);
-        List<Caption> now = was.texts().stream()
-                .filter(c -> c.words() == null || !c.words().text().equalsIgnoreCase(words)).toList();
-        if (now.size() == was.texts().size()) {
-            return NOT_WRITTEN + graph.shown(constant) + " is not told by \"" + words + "\".";
+        List<Caption> texts = graph.markers(constant).texts();
+        List<Caption> asked = texts.stream().filter(c -> placed(c).equals(words)).distinct().toList();
+        if (asked.isEmpty()) {
+            asked = texts.stream().filter(c -> c.words() != null && c.words().text().equalsIgnoreCase(words))
+                    .distinct().toList();
         }
-        return said(editParts(services, constant, s -> graph.toldBy(constant, s, was.withTexts(now))),
-                graph.shown(constant) + " is told by \"" + words + "\" no more.");
+        if (asked.isEmpty()) return NOT_WRITTEN + graph.shown(constant) + " is not told by \"" + words + "\".";
+        if (asked.size() > 1) {
+            return NOT_WRITTEN + graph.shown(constant) + " is told by these words in " + asked.size()
+                    + " places. Give one as text: " + asked.stream().map(ScreenEdits::placed)
+                    .collect(Collectors.joining("; ")) + ".";
+        }
+        return removeText(services, constant, asked.getFirst());
+    }
+
+    /**
+     * {@code constant} told by {@code row}, one of its words in their area, no more; the {@code Texts} constant stays
+     * for its other uses. Refused for its last marker, and when another screen's shot shows what is left. Off the FX
+     * thread, as {@link #removeMarker}.
+     */
+    public static String removeText(StudioServices services, String constant, Caption row) {
+        ScreenGraph graph = FxCall.call(() -> ScreenBook.read(services));
+        if (graph.screens().get(constant) == null) return NOT_WRITTEN + "no screen " + constant + ".";
+        Markers was = graph.markers(constant);
+        List<Caption> left = new ArrayList<>(was.texts());
+        if (!left.remove(row)) return NOT_WRITTEN + graph.shown(constant) + " is not told by " + placed(row) + ".";
+        Markers now = was.withTexts(left);
+        if (!now.any()) return NOT_WRITTEN + row.said() + " is its last marker: add another first.";
+        return toldBy(services, constant, now);
+    }
+
+    /** {@code caption} with where it is read, which tells it from another of the same words. */
+    private static String placed(Caption caption) {
+        return caption.in() == null ? caption.said() : caption.said() + " at " + caption.in().said();
     }
 
     /** The furthest a spot sits from its anchor, and a grid's step, in the anchor's sizes; the most rows or columns. */

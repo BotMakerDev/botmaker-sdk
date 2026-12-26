@@ -160,7 +160,13 @@ public final class ScreenMap {
     /** The items ⋯ always holds, in their order; Missed frames ▸ comes after them when there is one. */
     private final List<MenuItem> fixedMore = new ArrayList<>();
     private final Timeline poll;
+    /** What follows the bot while the map shows: its runs and its history. */
     private final List<AutoCloseable> subscriptions = new ArrayList<>();
+    /**
+     * What ends the rail's other views, once the window closes: Explore watches nothing while hidden, Goals
+     * goes on hearing the run.
+     */
+    private final List<AutoCloseable> views = new ArrayList<>();
     private Window window;
     private Stage guide;
     private ScreenGraph graph = ScreenGraph.of(Map.of());
@@ -177,6 +183,8 @@ public final class ScreenMap {
     private boolean reading;
     /** Set once the window or pane closed: a read still running draws nothing. */
     private boolean stopped;
+    /** Set while the window is hidden, its bot left for another: nothing is read or drawn until it shows again. */
+    private boolean paused;
     /** Each read asked, counted: a read off the FX thread that another overtook draws nothing. */
     private long reads;
     /** {@code Screens.java} as the last poll's read found it; null until one drew. A poll reads only when it moved. */
@@ -508,9 +516,9 @@ public final class ScreenMap {
     private Node view(ScreensRail.View view) {
         return switch (view) {
             case MAP -> root;
-            case GOALS -> GoalsView.view(services, this::openScreen, closing -> subscriptions.add(closing::run));
+            case GOALS -> GoalsView.view(services, this::openScreen, closing -> views.add(closing::run));
             case ELEMENTS -> ElementsView.view(services, () -> graph, () -> window);
-            case EXPLORE -> ExploreView.view(services, () -> graph, closing -> subscriptions.add(closing::run));
+            case EXPLORE -> ExploreView.view(services, () -> graph, closing -> views.add(closing::run));
             case UNKNOWN -> UnknownPagesView.view(services);
         };
     }
@@ -548,7 +556,10 @@ public final class ScreenMap {
     public static void open(StudioServices services, String constant) {
         Path project = services.projectDir();
         ScreenMap open = project == null ? null : OPEN.get(project);
-        if (open != null && open.window instanceof Stage shown) {
+        if (open != null && !open.showing()) {
+            // Its window was closed by the host, not by the user: this one takes its place.
+            open.closed();
+        } else if (open != null && open.window instanceof Stage shown) {
             shown.toFront();
             shown.requestFocus();
             // A screen asked for is on the map; a bare press keeps the view the window was left on.
@@ -572,12 +583,23 @@ public final class ScreenMap {
         });
         stage.setFullScreenExitHint("F11 or Esc leaves full screen");
         if (project != null) OPEN.put(project, map);
-        stage.setOnHidden(e -> {
-            map.stop();
-            if (project != null) OPEN.remove(project, map);
-        });
+        // Studio hides the window while another bot is in front and shows it again later: only a close ends the map.
+        stage.setOnCloseRequest(e -> map.closed());
+        stage.setOnHidden(e -> map.pause());
         stage.show();
         map.start(constant);
+        stage.setOnShown(e -> map.resume());
+    }
+
+    /** Whether its window shows. */
+    private boolean showing() {
+        return window != null && window.isShowing();
+    }
+
+    /** The window closed for good: the map stops, and its project's next one is a new one. */
+    private void closed() {
+        stop();
+        if (project != null) OPEN.remove(project, this);
     }
 
     /** The first word of the window's key ({@link #reopenKey}): {@code screens <view> [<screen>]}. */
@@ -603,7 +625,8 @@ public final class ScreenMap {
         }
         Path project = services.projectDir();
         // One the user opened since is theirs: left on what it shows.
-        if (project != null && OPEN.containsKey(project)) return true;
+        ScreenMap open = project == null ? null : OPEN.get(project);
+        if (open != null && open.showing()) return true;
         open(services, parts.length > 2 ? parts[2] : null);
         ScreenMap shown = project == null ? null : OPEN.get(project);
         if (shown != null && view != ScreensRail.View.MAP) shown.showView(view);
@@ -628,6 +651,11 @@ public final class ScreenMap {
             if (constant != null) canvas.select(constant);
         };
         readLater(false);
+        follow();
+    }
+
+    /** Follows the map, the bot's runs and its history until {@link #unfollow}. */
+    private void follow() {
         poll.play();
         subscriptions.add(services.runs().onTelemetry(this::telemetry));
         // A run starting or ending leaves no screen known to be on the game.
@@ -642,33 +670,63 @@ public final class ScreenMap {
         }
     }
 
+    /** The window is hidden, not closed: nothing is read, heard or watched until {@link #resume}. */
+    private void pause() {
+        if (stopped || paused) return;
+        paused = true;
+        unfollow();
+        // What the game shows is not known once the window comes back.
+        canvas.setHere(null);
+    }
+
+    /** The window shows again: what changed meanwhile is read at once, then followed as before. */
+    private void resume() {
+        if (stopped || !paused) return;
+        paused = false;
+        // The steps made while hidden went unheard: one may have moved a cut with no screen changed.
+        if (panel != null) panel.historyChanged();
+        readLater(true);
+        // The read lets the map go when its project is no longer the one open.
+        if (!stopped) follow();
+    }
+
     /** Stops following; what the window or pane does when it closes. */
     void stop() {
         stopped = true;
-        poll.stop();
-        if (panel != null) panel.stopLive();
-        for (AutoCloseable subscription : subscriptions) {
-            try {
-                subscription.close();
-            } catch (Exception ignored) {
-                // the host has let go of it already
-            }
-        }
-        subscriptions.clear();
+        unfollow();
+        close(views);
         canvas.setTrying(null);
         if (panel != null) panel.close();
         if (guide != null) guide.close();
     }
 
+    /** Ends what {@link #follow} started, and the live board. */
+    private void unfollow() {
+        poll.stop();
+        if (panel != null) panel.stopLive();
+        close(subscriptions);
+    }
+
+    private static void close(List<AutoCloseable> held) {
+        for (AutoCloseable each : held) {
+            try {
+                each.close();
+            } catch (Exception ignored) {
+                // the host has let go of it already
+            }
+        }
+        held.clear();
+    }
+
     /** The legend of the map's signs, one window: asked again, it comes to the front. */
     private void showGuide(Node from) {
-        if (guide != null) {
+        // Hidden and shown again with the map's own window, it is still this one; closed, another opens.
+        if (guide != null && guide.isShowing()) {
             guide.setIconified(false);
             guide.toFront();
             return;
         }
         guide = MapGuide.open(services, from.getScene() == null ? null : from.getScene().getWindow());
-        guide.setOnHidden(e -> guide = null);
         guide.show();
     }
 
@@ -695,6 +753,7 @@ public final class ScreenMap {
      * starts from it. On the FX thread.
      */
     void refresh() {
+        if (paused) return;    // read when the window shows again
         reads++;
         // The reads still out are older than this one, and dropped: the next poll may read.
         reading = false;
@@ -710,7 +769,7 @@ public final class ScreenMap {
      *               drop's read held it 300 to 900 ms)
      */
     private void readLater(boolean edited) {
-        if (reading && !edited || !stillOpen()) return;
+        if (paused || reading && !edited || !stillOpen()) return;
         reading = true;
         long asked = ++reads;
         ScreensFile was = lastFile;
@@ -745,7 +804,7 @@ public final class ScreenMap {
             Platform.runLater(() -> {
                 if (asked != reads) return;
                 reading = false;
-                if (stopped || !stillOpen()) return;
+                if (stopped || paused || !stillOpen()) return;
                 if (filesChanged) {
                     canvas.redraw();
                 }
@@ -770,7 +829,7 @@ public final class ScreenMap {
             // Only the latest read frees the next: an older one ending early would let a poll start beside it.
             if (asked != reads) return;
             reading = false;
-            if (stopped || !stillOpen()) return;
+            if (stopped || paused || !stillOpen()) return;
             apply(done);
             // Kept only for a read that drew: a failed one, or an empty one the last drawing stayed over, is read
             // again at the next poll.
