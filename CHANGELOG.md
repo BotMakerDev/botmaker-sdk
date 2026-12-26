@@ -19,6 +19,9 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **Keep exploring no longer walks in circles.** Over its time, a screen with one ranked press left called the run back
+  from every other screen, and sent it away again with nothing pressed. That press now waits until the other screens
+  are done, and the same walk with nothing pressed is made three times at most, whatever its cause.
 - **A Home button on every page is a way the bot can take.** A button leading up to a screen the page is reached
   through, beside the page's own way back, was only written in the page's notes. It is now a way into that screen, by
   the crew and by *Leads to…*, and a walk goes home by it in one press. The first screen stays the first.

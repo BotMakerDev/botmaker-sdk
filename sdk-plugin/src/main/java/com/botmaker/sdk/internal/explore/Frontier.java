@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Predicate;
 import java.util.function.ToIntFunction;
 import java.util.regex.Pattern;
 
@@ -128,9 +129,15 @@ final class Frontier {
      * the cap is parked {@link Hold#DEPTH} on the way. Empty when none is left within the cap.
      */
     Optional<Entry> next(int depthCap) {
+        return next(depthCap, screen -> true);
+    }
+
+    /** {@link #next(int)} among the presses of the screens {@code on} lets through. */
+    Optional<Entry> next(int depthCap, Predicate<String> on) {
         List<Entry> best = new ArrayList<>(open.values());
         best.sort(Comparator.comparingInt(Entry::rank).reversed());
         for (Entry entry : best) {
+            if (!on.test(entry.screen())) continue;
             int depth = depthOf.applyAsInt(entry.screen());
             if (depth <= depthCap) return Optional.of(entry);
             park(entry, Hold.DEPTH, depth == Integer.MAX_VALUE ? "no way reaches " + entry.screen()

@@ -552,6 +552,13 @@ public final class ExploreLoop {
      * run cannot go to and fro between two that both fail.
      */
     private final Set<String> walkedBack = new HashSet<>();
+    /** How often the same walk is made with nothing pressed since, before it is made no more. */
+    private static final int WALKS_ALIKE = 3;
+    /**
+     * How often each walk, {@code from→to}, was made since the last press or change of the map: walks that lead round
+     * the same few screens end, whatever sent the run on them.
+     */
+    private final Map<String, Integer> walked = new HashMap<>();
     /** The stop resumed last, until the next round says whether the fix took. */
     private Stop resumed;
     private int generation;
@@ -1252,8 +1259,9 @@ public final class ExploreLoop {
                 if (low != null) return low != Paused.END;
             }
         }
-        // A goal-directed run presses the frontier's best first, wherever it is; with nothing ranked, as below.
-        Optional<Boolean> best = best(screen, look);
+        // A goal-directed run presses the frontier's best first, wherever it is; with nothing ranked, as below. A
+        // set-aside screen's waits, as its other work does: it would send the run back here.
+        Optional<Boolean> best = best(screen, look, on -> on.equals(screen) || !clock.aside(on));
         if (best.isPresent()) return best.get();
         // The screen is finished before it is left: its inputs left, which mostly stay, before its ways, which leave.
         if (readsTrees()) {
@@ -1272,8 +1280,11 @@ public final class ExploreLoop {
                     settledWhy(screen)) != Paused.END;
         }
         // Nothing left here the run presses itself: the nearest screen not done, a set-aside one last.
-        Optional<String> next = chooser.next(screen, to -> !clock.aside(to) && walks(screen, to), this::refused)
-                .or(() -> chooser.next(screen, to -> walks(screen, to), this::refused));
+        Optional<String> next = chooser.next(screen, to -> !clock.aside(to) && walks(screen, to), this::refused);
+        if (next.isPresent()) return walk(screen, next.get());
+        best = best(screen, look, on -> true);
+        if (best.isPresent()) return best.get();
+        next = chooser.next(screen, to -> walks(screen, to), this::refused);
         if (next.isPresent()) return walk(screen, next.get());
         if (leftPanel(screen)) return true;
         // No screen to leave for, so none to come back from: the ways not seen here are tried, not waited on.
@@ -1564,14 +1575,14 @@ public final class ExploreLoop {
     }
 
     /**
-     * The round spent on the frontier's best press within the depth cap: pressed when it is on {@code screen}, walked
-     * to when it is elsewhere, parked when no way leads there, dropped when it is no longer pressable. Empty when the
-     * frontier has nothing open within the cap: the round goes on as an unranked one.
+     * The round spent on the frontier's best press within the depth cap, on a screen {@code on} lets through: pressed
+     * when it is on {@code screen}, walked to when it is elsewhere, parked when no way leads there, dropped when it is
+     * no longer pressable. Empty when the frontier has no such press open: the round goes on as an unranked one.
      */
-    private Optional<Boolean> best(String screen, Look look) {
+    private Optional<Boolean> best(String screen, Look look, Predicate<String> on) {
         // Ranks a run with no goal finds (carried from one toward a goal) are not its order.
         if (!goal.given()) return Optional.empty();
-        Optional<Frontier.Entry> next = frontier.next(settings.depthCap());
+        Optional<Frontier.Entry> next = frontier.next(settings.depthCap(), on);
         if (next.isEmpty()) return Optional.empty();
         Frontier.Entry entry = next.get();
         if (!entry.screen().equals(screen)) {
@@ -1579,9 +1590,9 @@ public final class ExploreLoop {
                 frontier.park(entry, "no way from " + screen + " to " + entry.screen());
                 return Optional.of(true);
             }
-            // A walk there that came back here did not arrive: the entry waits for the map to change.
+            // A walk there that came back here, or was made again and again: the entry waits for the map to change.
             if (!walks(screen, entry.screen())) {
-                frontier.park(entry, "the walk from " + screen + " to " + entry.screen() + " did not arrive");
+                frontier.park(entry, "the walk from " + screen + " to " + entry.screen() + " led to no press");
                 return Optional.of(true);
             }
             return Optional.of(walk(screen, entry.screen()));
@@ -1607,16 +1618,19 @@ public final class ExploreLoop {
 
     /**
      * Whether the run may walk from {@code screen} to {@code to}: not when that walk came back here since the map last
-     * changed. The last walk is counted as come back once the run stands where it began.
+     * changed, nor when it was made {@link #WALKS_ALIKE} times with nothing pressed since. The last walk is counted as
+     * come back once the run stands where it began.
      */
     private boolean walks(String screen, String to) {
         if (lastWalk != null && lastWalk.startsWith(screen + "→")) walkedBack.add(lastWalk);
-        return !walkedBack.contains(screen + "→" + to);
+        String walk = screen + "→" + to;
+        return !walkedBack.contains(walk) && walked.getOrDefault(walk, 0) < WALKS_ALIKE;
     }
 
     private boolean walk(String screen, String to) {
         clock.doing(Spent.WALKING);
         lastWalk = screen + "→" + to;
+        walked.merge(lastWalk, 1, Integer::sum);
         lastEdge = null;
         from = screen;
         by = Mode.WALK.id();
@@ -1802,6 +1816,7 @@ public final class ExploreLoop {
         if (replay.on()) passed(StopKind.STUCK, replay.fault().place());
         lastPress = nowMs.getAsLong();
         lastWalk = null;
+        walked.clear();
         clock.pressed(screen);
         presses.addLast(screen + ": " + what);
         while (presses.size() > Stop.PRESSES) presses.removeFirst();
@@ -2448,6 +2463,7 @@ public final class ExploreLoop {
             // The reloaded map can hold the way a parked press lacked, and the input a rank's words name.
             renameRanks();
             walkedBack.clear();
+            walked.clear();
             // A press may have another verdict or place now, and a popup another way out.
             cleared.clear();
             closings.clear();

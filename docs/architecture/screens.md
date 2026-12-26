@@ -605,7 +605,9 @@ website), not how fast one press goes: a whole screen should be built in a minut
 - **The budget** (`Settings.screenBudget`, a `ScreenBudget`, 2026-11-20): the presses the screen has had and still has left, times the press
   call's time measured this run, never below 2 minutes nor above 15, never shrinking; a screen whose clock runs past
   it unbuilt is set aside
-  (`ExploreEvent.SetAside`). The run walks to the nearest other open screen and comes back once no other is open.
+  (`ExploreEvent.SetAside`). The run walks to the nearest other open screen and comes back once no other is open, for
+  a ranked press on it too. The same walk made three times with nothing pressed since is made no more until a press or
+  a changed map (`ExploreLoop.walks`): walks that lead round end, and the run stops on what is still open.
   Back and still unbuilt after a second budget, the run stops as `StopKind.LOW_YIELD`, saying what is open and where
   the clock went. A `resume` gives the screen a fresh clock, answered once it builds; `resume ignore` leaves it as it
   is for the run, across a restart too. A low-yield stop holds nothing open itself, and a parked one is answered when
