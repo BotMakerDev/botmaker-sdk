@@ -1,12 +1,12 @@
 # JReleaser — what ONE release of this repository looks like.
 #
-# The split with the umbrella's release.sh is the whole design:
+# The split with sluice is the whole design:
 #
-#   * release.sh knows the CONSTELLATION — which of the eight repositories changed, what each one's next
+#   * sluice knows the CONSTELLATION — which repositories changed, what each one's next
 #     version is, the order the tags go out in, and which upstream ref each downstream pins. Nothing in
 #     JReleaser can express that: its unit of work is one repository, one version, one release. The
 #     pom versions this release commit carries, and the SDK_FALLBACK_VERSION bump a --sdk release makes in
-#     Studio, are written by the release library for the same reason.
+#     Studio, are written by sluice for the same reason.
 #   * this file knows what a release IS — the tag, the GitHub Release, and the notes on it.
 #
 # WHERE THIS RUNS: this repository's own CI, on a version tag, and nowhere else —
@@ -50,7 +50,7 @@ release:
     name: botmaker-sdk
     tagName: 'v{{projectVersion}}'
     releaseName: 'v{{projectVersion}}'
-    # release.sh created and pushed the tag, and that push is what started the workflow running this —
+    # sluice created and pushed the tag, and that push is what started the workflow running this —
     # so there is nothing left to tag. Keeping the tag on the umbrella's side is deliberate: the tag is
     # what orders a cross-module release and triggers every downstream CI job, and that ordering is the
     # one thing JReleaser has no way to express.
@@ -64,8 +64,8 @@ release:
       sections:
         - ASSETS
     # The CHANGELOG.md section for exactly this version, written here by the workflow's `notes` step
-    # through tools/changelog-section.sh — the SAME script the umbrella's release.sh calls to gate the
-    # release (check_changelog). This module is the one where CHANGELOG.md has a THIRD reader: the whole
+    # through tools/changelog-section.sh — the SAME script sluice calls to gate the
+    # release. This module is the one where CHANGELOG.md has a THIRD reader: the whole
     # file ships inside the jar as META-INF/botmaker/whats-new.md, and Studio's upgrade dialog leads with
     # it. One extractor for the gate and the notes; the jar carries the unextracted original, because a bot
     # may jump several releases at once and must be able to answer every span ending at its own version.
