@@ -27,7 +27,10 @@ import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
+import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.Iterator;
@@ -73,6 +76,29 @@ public final class ScreenShots {
     private ScreenShots() {}
 
     /**
+     * Where {@code path}, as the bot's Java names a shot, is in {@code resources}: the one way a shot's path becomes a
+     * file, to read, write, copy or delete it. Empty for none, and for one that is no path inside the folder: absolute,
+     * leading out of it, or behind a link that does (a bot may be someone else's).
+     */
+    public static Optional<Path> inResources(Path resources, String path) {
+        if (resources == null || path == null || path.isBlank()) return Optional.empty();
+        try {
+            Path named = Path.of(path);
+            Path root = resources.toAbsolutePath().normalize();
+            Path file = root.resolve(named).normalize();
+            if (named.isAbsolute() || file.equals(root) || !file.startsWith(root)) return Optional.empty();
+            // What is there already says where the rest would go: a new shot's folder may not be made yet.
+            Path there = file;
+            while (!there.equals(root) && !Files.exists(there, LinkOption.NOFOLLOW_LINKS)) there = there.getParent();
+            if (!there.equals(root) && !there.toRealPath().startsWith(root.toRealPath())) return Optional.empty();
+            // The path that was checked, never the one written: a link followed by .. is another file to the system.
+            return Optional.of(resources.resolve(root.relativize(file)));
+        } catch (InvalidPathException | IOException unknown) {
+            return Optional.empty();
+        }
+    }
+
+    /**
      * How big the shot in {@code file} is, read off its header without decoding it, so a card can be laid out at the
      * shot's shape while the shot itself loads; {@code 0 × 0} when there is none.
      */
@@ -110,7 +136,7 @@ public final class ScreenShots {
             List<String> named = Stream.concat(screen.shot().stream(),
                     screen.looks().stream().flatMap(look -> look.shot().stream())).toList();
             for (String path : named) {
-                Size size = size(resources.resolve(path));
+                Size size = size(inResources(resources, path).orElse(null));
                 // A website's shot is its whole page: the bot's width, as tall as the page (2026-11-21).
                 if (size.empty() || size.equals(bot)
                         || website && size.width() == bot.width() && size.height() > bot.height()) continue;
@@ -133,13 +159,12 @@ public final class ScreenShots {
      */
     public static Optional<Path> file(Path resources, MapShape map, String constant, String look) {
         if (resources == null || map == null || constant == null) return Optional.empty();
-        return map.screen(constant).flatMap(screen -> named(screen, look)).map(resources::resolve);
+        return map.screen(constant).flatMap(screen -> named(screen, look)).flatMap(p -> inResources(resources, p));
     }
 
     /** Where {@code screen}'s own shot is in {@code resources}, as its Java names it; empty when it names none. */
     public static Optional<Path> file(Path resources, MapScreen screen) {
-        if (resources == null || screen == null) return Optional.empty();
-        return Optional.ofNullable(screen.setup().shot()).map(resources::resolve);
+        return screen == null ? Optional.empty() : inResources(resources, screen.setup().shot());
     }
 
     /** The shot shown for {@code constant} in {@code look}: that look's, else the screen's own while the look has none. */
@@ -153,10 +178,20 @@ public final class ScreenShots {
         return file(resources, map, constant).filter(Files::isRegularFile).isPresent();
     }
 
-    /** {@code look} as its shot's file names it: lower case, a dash for each run of other marks; empty for none. */
+    /** Whether {@code look} is the plain look, the screen's own: no name, never a name a file cannot show. */
+    private static boolean plain(String look) {
+        return look == null || look.isBlank();
+    }
+
+    /**
+     * {@code look} as its shot's file names it: its letters and digits of any script, lower case, a dash for each run
+     * of other marks; a short hash for a name of marks alone; empty for the plain look.
+     */
     static String lookId(String look) {
-        if (look == null) return "";
-        return look.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]+", "-").replaceAll("^-|-$", "");
+        if (plain(look)) return "";
+        String id = Normalizer.normalize(look, Normalizer.Form.NFC).toLowerCase(Locale.ROOT)
+                .replaceAll("[^\\p{L}\\p{M}\\p{N}]+", "-").replaceAll("^-|-$", "");
+        return id.isEmpty() ? Integer.toHexString(look.strip().hashCode()) : id;
     }
 
     /**
@@ -176,7 +211,8 @@ public final class ScreenShots {
     /**
      * Saves {@code frame} as {@code constant}'s shot in {@code look} (its own for null), over the one it had, and
      * writes the path into its Java when it named none: one step of Studio's history. Off the FX thread: it writes a
-     * file. A shot that cannot be written is left, as is a look the screen does not have. The map is read as its Java
+     * file. A shot that cannot be written is left, as is a look the screen does not have; a path the Java names outside
+     * the resources is no shot, and a first one's takes its place. The map is read as its Java
      * is written at the call: one that will not read throws why, for the tool to say rather than that a shot was taken.
      */
     static void save(StudioServices services, String constant, String look, BufferedImage frame) {
@@ -185,13 +221,14 @@ public final class ScreenShots {
         MapShape map = FxCall.call(() -> ScreenMapRead.written(services));
         Optional<ScreenShape> screen = map.screen(constant);
         if (screen.isEmpty()) return;
-        String plain = lookId(look).isEmpty() ? null : look;
-        if (plain != null && screen.get().looks().stream().noneMatch(v -> v.name().equals(plain))) return;
-        Optional<String> named = named(screen.get(), plain);
-        String path = named.orElseGet(() -> fresh(map, constant, plain));
-        if (!write(resources.resolve(path), frame) || named.isPresent()) return;
+        String of = plain(look) ? null : look;
+        if (of != null && screen.get().looks().stream().noneMatch(v -> v.name().equals(of))) return;
+        Optional<String> named = named(screen.get(), of).filter(p -> inResources(resources, p).isPresent());
+        String path = named.orElseGet(() -> fresh(map, constant, of));
+        Optional<Path> file = inResources(resources, path);
+        if (file.isEmpty() || !write(file.get(), frame) || named.isPresent()) return;
         try {
-            FxCall.call(() -> ScreenEdits.editSetup(services, constant, x -> shotNamed(x, plain, path, false)));
+            FxCall.call(() -> ScreenEdits.editSetup(services, constant, x -> shotNamed(x, of, path, false)));
         } catch (IllegalStateException busy) {
             // The file is kept; the next save names it again.
         }
@@ -255,7 +292,8 @@ public final class ScreenShots {
         try {
             for (String shot : Stream.concat(screen.shot().stream(),
                     screen.looks().stream().flatMap(look -> look.shot().stream())).toList()) {
-                Files.deleteIfExists(resources.resolve(shot));
+                Optional<Path> file = inResources(resources, shot);
+                if (file.isPresent()) Files.deleteIfExists(file.get());
             }
         } catch (IOException ignored) {
             // A stray shot is named by no screen: nothing reads it.
@@ -280,7 +318,7 @@ public final class ScreenShots {
         for (ScreenShape screen : map.screens().values()) {
             if (screen.shot().isEmpty()) unnamed(resources, taken, screen.constant(), null).ifPresent(found::add);
             for (ScreenLook look : screen.looks()) {
-                if (look.shot().isEmpty() && !lookId(look.name()).isEmpty()) {
+                if (look.shot().isEmpty() && !plain(look.name())) {
                     unnamed(resources, taken, screen.constant(), look.name()).ifPresent(found::add);
                 }
             }
@@ -291,7 +329,9 @@ public final class ScreenShots {
     private static Optional<Unnamed> unnamed(Path resources, Set<String> taken, String constant, String look) {
         String id = lookId(look);
         String path = FOLDER + "/" + constant + (id.isEmpty() ? "" : "@" + id) + ".png";
-        if (!Files.isRegularFile(resources.resolve(path)) || !taken.add(path)) return Optional.empty();
+        if (inResources(resources, path).filter(Files::isRegularFile).isEmpty() || !taken.add(path)) {
+            return Optional.empty();
+        }
         return Optional.of(new Unnamed(constant, look, path));
     }
 
@@ -379,16 +419,15 @@ public final class ScreenShots {
      */
     static boolean writeViews(Path resources, Scrolling area, Map<AreaSurvey.View, BufferedImage> views) {
         // A folder the bot's Java or a call names outside the resources (../) is never written or emptied.
-        Path root = resources.toAbsolutePath().normalize();
-        if (!root.resolve(area.views()).normalize().startsWith(root)) return false;
+        Optional<Path> folder = inResources(resources, area.views());
+        if (folder.isEmpty()) return false;
         Set<Path> written = new HashSet<>();
         for (Map.Entry<AreaSurvey.View, BufferedImage> view : views.entrySet()) {
-            Path file = resources.resolve(area.viewFile(view.getKey().column(), view.getKey().row()));
-            if (!write(file, view.getValue())) return false;
-            written.add(file);
+            Optional<Path> file = inResources(resources, area.viewFile(view.getKey().column(), view.getKey().row()));
+            if (file.isEmpty() || !write(file.get(), view.getValue())) return false;
+            written.add(file.get());
         }
-        Path folder = resources.resolve(area.views());
-        try (Stream<Path> old = Files.isDirectory(folder) ? Files.list(folder) : Stream.empty()) {
+        try (Stream<Path> old = Files.isDirectory(folder.get()) ? Files.list(folder.get()) : Stream.empty()) {
             for (Path file : old.filter(f -> VIEW_FILE.matcher(f.getFileName().toString()).matches())
                     .filter(f -> !written.contains(f)).toList()) {
                 Files.deleteIfExists(file);
@@ -401,7 +440,7 @@ public final class ScreenShots {
 
     /** The path {@code screen}'s Java names for its shot in {@code look}, its own for null or blank; empty for none. */
     private static Optional<String> named(ScreenShape screen, String look) {
-        if (lookId(look).isEmpty()) return screen.shot();
+        if (plain(look)) return screen.shot();
         return screen.looks().stream().filter(v -> v.name().equals(look)).findFirst().flatMap(ScreenLook::shot);
     }
 }

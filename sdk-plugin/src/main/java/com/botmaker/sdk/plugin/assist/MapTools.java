@@ -1070,12 +1070,14 @@ final class MapTools {
                 .shot(shot));
         // Tried again, what it did before goes: the way it opens is what it does now.
         Optional<String> failed = write(() -> ScreenEdits.editParts(services, screen, s -> s.withInput(field,
-                        base.untried()))
-                .or(() -> ScreenBook.add(services, constant, made)));
+                base.untried())));
         if (failed.isPresent()) return unwritten(failed.get());
+        // After it, never with it: the way in names the field, which may be new.
+        failed = write(() -> ScreenBook.add(services, constant, made));
+        if (failed.isPresent()) return inPart(graph, screen, field, child + " could not be added", failed.get());
         // A draft: the frame right after the click may be the way there (Firestone's Arena replay kept its VS
         // splash, 2026-10-16). The marker's cut replaces it with the frame the marker was cut from.
-        if (services.resourcesDir() != null) ScreenShots.write(services.resourcesDir().resolve(shot), frame);
+        ScreenShots.inResources(services.resourcesDir(), shot).ifPresent(file -> ScreenShots.write(file, frame));
         String from = graph.shown(screen);
         return AgentReply.text("Opened " + child + ", added to the map as Screens." + constant + ", reached from "
                         + from + " by " + field + (pick == null ? "" : " " + pick.label()) + "; it owes its marker. Screens' 🧩 Elements groups the "
@@ -1127,9 +1129,11 @@ final class MapTools {
         boolean already = graph.leads(screen, field).stream().anyMatch(lead -> lead.to().equals(known)
                 && (lead.state() == null || lead.state().equals(look)) && Objects.equals(lead.pick(), pick));
         Optional<String> failed = write(() -> ScreenEdits.editParts(services, screen, s -> s.withInput(field,
-                        base.untried()))
-                .or(() -> already && target.setup().takes() != null ? Optional.empty()
-                        : ScreenEdits.editSetup(services, known, x -> {
+                base.untried())));
+        if (failed.isPresent()) return unwritten(failed.get());
+        // After it, never with it: the way in names the field, which may be new.
+        failed = write(() -> already && target.setup().takes() != null ? Optional.empty()
+                : ScreenEdits.editSetup(services, known, x -> {
                     Duration takes = measured(took);
                     Expr<Setup> timed = target.setup().takes() != null || takes == null ? x
                             : SetupExprs.value(x, Setup::takes,SetupExprs.plain(takes));
@@ -1139,8 +1143,11 @@ final class MapTools {
                         ways.add(way(screen, field, look, pick));
                         return s.alsoFrom(ways);
                     });
-                })));
-        if (failed.isPresent()) return unwritten(failed.get());
+                }));
+        if (failed.isPresent()) {
+            return inPart(graph, screen, field, (already ? "the time " + to + " takes to show"
+                    : "the way into " + to) + " could not be written", failed.get());
+        }
         return noted(services, screen, field, null, "opens " + to + ", mapped already: a way into it", false);
     }
 
@@ -2062,6 +2069,12 @@ final class MapTools {
 
     private static AgentReply unwritten(String why) {
         return AgentReply.refused("The input was used, but the bot's Screens could not be written: " + why);
+    }
+
+    /** The input was noted and what it opened was not: {@code missing} says which, {@code why} what refused it. */
+    private static AgentReply inPart(ScreenGraph graph, String screen, String field, String missing, String why) {
+        return AgentReply.refused("The input was used and is on the map as " + graph.shown(screen) + "'s " + field
+                + ", untried, but " + missing + ": " + why);
     }
 
     private static String plainName() {

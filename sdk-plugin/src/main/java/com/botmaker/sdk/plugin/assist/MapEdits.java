@@ -1565,7 +1565,7 @@ final class MapEdits {
 
     /** What {@link ScreenEdits} answered: refused when Studio would not write it. */
     private static AgentReply said(String answer) {
-        return answer.startsWith("Not written") ? AgentReply.refused(answer) : AgentReply.text(answer);
+        return ScreenEdits.refused(answer) ? AgentReply.refused(answer) : AgentReply.text(answer);
     }
 
     private static boolean has(String typed) {

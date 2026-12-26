@@ -112,6 +112,8 @@ public final class ScreenEdits {
 
     /** How an answer begins when nothing was written. */
     public static final String NOT_WRITTEN = "Not written: ";
+    /** How an answer begins when some of its writes were made and a later one was refused. */
+    public static final String WRITTEN_IN_PART = "Written in part: ";
 
     /** The longest text a field types: a search, a name, a line of chat. */
     public static final int LONGEST_TEXT = 500;
@@ -450,7 +452,7 @@ public final class ScreenEdits {
         Optional<String> taken = map.named(typed).filter(c -> !c.equals(constant));
         if (taken.isPresent()) return NOT_WRITTEN + "Screens." + taken.get() + " is called " + typed + " already.";
         String renamed = ScreenBook.constantFor(map, typed, constant);
-        Optional<String> failed = ScreenBook.step(services, "Rename " + map.shown(constant) + " to " + typed,
+        Optional<String> failed = ScreenBook.together(services, "Rename " + map.shown(constant) + " to " + typed,
                 () -> editSetup(services, constant, x -> SetupExprs.named(x, typed))
                         .or(() -> renamed.equals(constant) ? Optional.empty()
                                 : ScreenBook.renameConstant(services, constant, renamed)));
@@ -603,7 +605,7 @@ public final class ScreenEdits {
                 // Every other ready mark goes, popups' and hand-written seconds' too: one ready screen per map.
                 List<String> was = map.screens().values().stream()
                         .filter(s -> s.ready() && !s.constant().equals(constant)).map(ScreenShape::constant).toList();
-                Optional<String> failed = ScreenBook.step(services, "Make " + shown + " the ready screen", () -> {
+                Optional<String> failed = ScreenBook.together(services, "Make " + shown + " the ready screen", () -> {
                     for (String other : was) {
                         Optional<String> refused = editSetup(services, other, SetupExprs::notReady);
                         if (refused.isPresent()) return refused;
@@ -672,7 +674,7 @@ public final class ScreenEdits {
         }
         List<String> waysOff = screen.ways().stream().map(way -> wayText(rules, way)).toList();
         Optional<String> was = rules.start().filter(c -> !c.equals(constant));
-        Optional<String> failed = ScreenBook.step(services, "Make " + map.shown(constant) + " the start screen",
+        Optional<String> failed = ScreenBook.together(services, "Make " + map.shown(constant) + " the start screen",
                 () -> was.flatMap(c -> editSetup(services, c, x -> SetupExprs.start(x, false)))
                         .or(() -> editSetup(services, constant, x -> SetupExprs.start(x, true))));
         return said(failed, "The game opens on " + map.shown(constant) + " now"
@@ -853,7 +855,7 @@ public final class ScreenEdits {
         MapShape map = ScreenMapRead.written(services);
         Optional<String> shot = map.screen(constant).flatMap(ScreenShape::shot);
         if (shot.isEmpty()) return NOT_WRITTEN + "it has no shot of its own.";
-        Optional<Path> file = Optional.ofNullable(services.resourcesDir()).map(dir -> dir.resolve(shot.get()));
+        Optional<Path> file = ScreenShots.inResources(services.resourcesDir(), shot.get());
         Optional<String> failed = editSetup(services, constant,
                 x -> SetupExprs.value(x, Setup::shot, (Expr<String>) null));
         if (failed.isEmpty() && file.isPresent()) {
@@ -1220,25 +1222,28 @@ public final class ScreenEdits {
         Optional<Component> has = held.flatMap(r -> r.components().stream()
                 .filter(c -> c.name().equals(part)).findFirst());
         if (held.isPresent() && has.isEmpty()) return NOT_WRITTEN + "Shapes." + record + " has no " + part + ".";
-        RecordOf shaped = held.orElse(null);
-        Component piece = has.orElse(null);
-        if (held.isEmpty()) {
-            piece = Component.of(part, String.class);
-            List<Component> parts = List.of(piece);
-            Optional<String> failed = values.create(SdkValues.SHAPES)
-                    .or(() -> values.addRecord(SdkValues.SHAPES, record, parts));
-            if (failed.isPresent()) return NOT_WRITTEN + failed.get();
-            shaped = RecordOf.of(record, parts);
-        }
-        // The record's accessor as the host finds it by the record and component it declares.
-        Optional<ShapeField.Accessor> accessor = services.component(ShapeField.Accessor.class, SdkValues.SHAPES,
-                shaped, piece).flatMap(SdkExprs::value);
-        if (accessor.isEmpty()) return NOT_WRITTEN + "BotMaker finds no Shapes." + record + " " + part + " in the bot.";
-        Readout readout = Readout.each(in.anchor()).fields(new ShapeField(accessor.get(), Readout.text(in)));
+        Component piece = has.orElseGet(() -> Component.of(part, String.class));
+        RecordOf shaped = held.orElseGet(() -> RecordOf.of(record, List.of(piece)));
         String named = on.fieldFor(field);
-        return said(editParts(services, constant, s -> s.withReadout(named, readout)),
-                named + " reads each " + in.anchor().id() + " as a row of Shapes." + record + ", its " + part
-                        + " in " + in.said() + " on " + map.shown(constant)
+        List<ScreenBook.Part> writes = new ArrayList<>();
+        if (held.isEmpty()) {
+            writes.add(new ScreenBook.Part("Shapes." + record, () -> ScreenBook.together(services,
+                    "Declare Shapes." + record, () -> values.create(SdkValues.SHAPES)
+                            .or(() -> values.addRecord(SdkValues.SHAPES, record, shaped.components())))));
+        }
+        writes.add(new ScreenBook.Part(named, () -> {
+            // The record's accessor as the host finds it by the record and component it declares.
+            Optional<ShapeField.Accessor> accessor = services.component(ShapeField.Accessor.class, SdkValues.SHAPES,
+                    shaped, piece).flatMap(SdkExprs::value);
+            if (accessor.isEmpty()) {
+                return Optional.of("BotMaker finds no Shapes." + record + " " + part + " in the bot.");
+            }
+            Readout readout = Readout.each(in.anchor()).fields(new ShapeField(accessor.get(), Readout.text(in)));
+            return editParts(services, constant, s -> s.withReadout(named, readout));
+        }));
+        return ScreenBook.inOrder(services, "Read " + named + " on " + map.shown(constant), writes)
+                .orElseGet(() -> named + " reads each " + in.anchor().id() + " as a row of Shapes." + record + ", its "
+                        + part + " in " + in.said() + " on " + map.shown(constant)
                         + (held.isEmpty() ? "; declared Shapes." + record + "." : "."));
     }
 
@@ -2132,6 +2137,11 @@ public final class ScreenEdits {
                                              UnaryOperator<MapScreen> change) {
         return editSetup(services, constant,
                 x -> SetupExprs.ways(services, x, s -> change.apply(MapScreen.of(s)).setup()));
+    }
+
+    /** Whether {@code answer} says an edit was refused, whole or in part. */
+    static boolean refused(String answer) {
+        return answer.startsWith(NOT_WRITTEN) || answer.startsWith(WRITTEN_IN_PART);
     }
 
     private static String said(Optional<String> failed, String done) {

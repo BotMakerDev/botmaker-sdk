@@ -11,6 +11,7 @@ import com.botmaker.sdk.internal.values.SdkValues;
 import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
 import com.botmaker.sdk.plugin.assist.ElementSaves;
+import com.botmaker.sdk.plugin.assist.ScreenShots;
 import com.botmaker.sdk.plugin.pictures.ResourceManagerDialog;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
@@ -304,7 +305,7 @@ final class ElementsView {
         box.setMinSize(THUMB, THUMB);
         box.setPrefSize(THUMB, THUMB);
         box.setMaxSize(THUMB, THUMB);
-        Path file = shot == null || resources == null ? null : resources.resolve(shot);
+        Path file = ScreenShots.inResources(resources, shot).orElse(null);
         if (file != null && Files.isRegularFile(file)) {
             ImageView view = new ImageView(new Image(file.toUri().toString(), THUMB * 2, 0, true, true));
             view.setPreserveRatio(true);

@@ -102,6 +102,16 @@ public final class ObjectRow implements ValueContext {
         return this;
     }
 
+    /** This row as it stands, for a host to put back: a write to either leaves the other. */
+    public ObjectRow copy() {
+        ObjectRow copy = new ObjectRow(type);
+        copy.value = value;
+        copy.expr = expr;
+        copy.writes = writes;
+        copy.names = names;
+        return copy;
+    }
+
     /** The row's Java as the bot's file would hold it, or empty when it does not write. */
     public String java() {
         return GRAMMAR.write(expression(Object.class), null, writing()).map(JavaValue::source).orElse("");

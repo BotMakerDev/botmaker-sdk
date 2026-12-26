@@ -183,7 +183,8 @@ final class ScreenBoard {
     /** Whether {@code said} is a refusal, as the edits and the tools word one. */
     static boolean refused(String said) {
         String s = said.strip();
-        return s.contains(ScreenEdits.NOT_WRITTEN) || s.startsWith("It failed") || s.contains("Nothing was saved");
+        return s.contains(ScreenEdits.NOT_WRITTEN) || s.contains(ScreenEdits.WRITTEN_IN_PART)
+                || s.startsWith("It failed") || s.contains("Nothing was saved");
     }
 
     /**

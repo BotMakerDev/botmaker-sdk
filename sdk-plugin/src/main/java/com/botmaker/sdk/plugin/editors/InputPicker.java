@@ -260,7 +260,7 @@ public final class InputPicker {
         }
 
         VBox body = new VBox(6, head);
-        Path shot = resources == null ? null : screen.shot().map(resources::resolve).orElse(null);
+        Path shot = screen.shot().flatMap(path -> ScreenShots.inResources(resources, path)).orElse(null);
         shot(shot, services.pluginValues(), choices, kind,
                 choice -> pick(ctx, constant, choice.field(), popup, button, map)).ifPresent(body.getChildren()::add);
         ScrollPane rows = new ScrollPane(list);

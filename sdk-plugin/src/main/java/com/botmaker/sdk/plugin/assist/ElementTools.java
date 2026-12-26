@@ -186,7 +186,7 @@ final class ElementTools {
                 said = said + " " + FxCall.call(() -> switchFacts(services, screen.get()));
             }
         }
-        return said.startsWith(ScreenEdits.NOT_WRITTEN) ? AgentReply.refused(said) : AgentReply.text(said);
+        return ScreenEdits.refused(said) ? AgentReply.refused(said) : AgentReply.text(said);
     }
 
     /**

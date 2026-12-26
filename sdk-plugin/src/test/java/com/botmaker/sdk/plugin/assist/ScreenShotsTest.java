@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.awt.image.BufferedImage;
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
@@ -19,6 +20,7 @@ import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** A screen's shot is the file its Java names (2026-10-22), never one found by its constant; read, never evaluated. */
@@ -149,6 +151,57 @@ class ScreenShotsTest {
         MapShape map = map(screens);
 
         assertEquals("screens/HOME_2.png", ScreenShots.fresh(map, "HOME", null), "an area's content holds that path");
+    }
+
+    @Test
+    void aShotIsOnlyEverAFileOfTheResources(@TempDir Path bot) throws IOException {
+        Path resources = Files.createDirectories(bot.resolve("src/main/resources"));
+        Path beside = Files.writeString(bot.resolve("src/x.png"), "mine");
+        Path absolute = Files.writeString(bot.resolve("y.png"), "mine");
+        MapShape map = map(Map.of("HOME", "Setup.named(\"Home\").shot(\"../../x.png\").variants(List.of("
+                + "ScreenVariant.named(\"Night\").shot(\"" + absolute + "\")))"));
+
+        assertEquals(Optional.empty(), ScreenShots.file(resources, map, "HOME"));
+        assertEquals(Optional.empty(), ScreenShots.file(resources, map, "HOME", "Night"));
+        assertFalse(ScreenShots.has(resources, map, "HOME"));
+        ScreenShots.remove(resources, map.screens().get("HOME"));
+        assertTrue(Files.exists(beside));
+        assertTrue(Files.exists(absolute));
+    }
+
+    @Test
+    void aShotInALinkedFolderIsNoFileOfTheResources(@TempDir Path bot) throws IOException {
+        Path resources = Files.createDirectories(bot.resolve("resources"));
+        Path other = Files.createDirectories(bot.resolve("other"));
+        Path kept = Files.writeString(other.resolve("x.png"), "mine");
+        Files.createSymbolicLink(resources.resolve("linked"), other);
+        MapShape map = map(Map.of("HOME", "Setup.named(\"Home\").shot(\"linked/x.png\")"));
+
+        assertEquals(Optional.empty(), ScreenShots.file(resources, map, "HOME"));
+        ScreenShots.remove(resources, map.screens().get("HOME"));
+        assertTrue(Files.exists(kept));
+
+        // The system follows the link before it reads the .., so the file is the one checked, not the path as written.
+        Path beside = Files.writeString(bot.resolve("y.png"), "mine");
+        MapShape back = map(Map.of("HOME", "Setup.named(\"Home\").shot(\"linked/../y.png\")"));
+        assertEquals(Optional.of(resources.resolve("y.png")), ScreenShots.file(resources, back, "HOME"));
+        ScreenShots.remove(resources, back.screens().get("HOME"));
+        assertTrue(Files.exists(beside));
+    }
+
+    @Test
+    void aLookNamedInAnyScriptIsNeverThePlainLook(@TempDir Path resources) {
+        MapShape map = map(Map.of("EVENT", "Setup.named(\"Event\").shot(\"screens/EVENT.png\").variants(List.of("
+                + "ScreenVariant.named(\"夜\"), ScreenVariant.named(\"★\").shot(\"screens/star.png\")))"));
+
+        assertEquals(Optional.empty(), ScreenShots.file(resources, map, "EVENT", "夜"),
+                "the look names no shot, and the screen's own is not its");
+        assertEquals(Optional.of(resources.resolve("screens/star.png")),
+                ScreenShots.file(resources, map, "EVENT", "★"));
+        assertEquals("screens/EVENT@夜.png", ScreenShots.fresh(map, "EVENT", "夜"));
+        String star = ScreenShots.fresh(map, "EVENT", "★");
+        assertTrue(star.matches("screens/EVENT@[0-9a-f]+\\.png"), "a name of marks alone is a short hash: " + star);
+        assertNotEquals(star, ScreenShots.fresh(map, "EVENT", "☆"));
     }
 
     private static MapShape map(Map<String, String> screens) {

@@ -562,12 +562,11 @@ final class TreeAnswers {
      * element showing "?", as before: nothing to fail a write for.
      */
     private static boolean copy(StudioServices services, String shot, String file) {
-        Path resources = services.resourcesDir();
-        if (resources == null) return false;
+        Optional<Path> to = ScreenShots.inResources(services.resourcesDir(), shot);
+        if (to.isEmpty()) return false;
         try {
-            Path to = resources.resolve(shot);
-            Files.createDirectories(to.getParent());
-            Files.copy(Path.of(file), to, StandardCopyOption.REPLACE_EXISTING);
+            Files.createDirectories(to.get().getParent());
+            Files.copy(Path.of(file), to.get(), StandardCopyOption.REPLACE_EXISTING);
             return true;
         } catch (IOException | RuntimeException uncopied) {
             SdkLog.warn(shot + " could not be copied: " + uncopied.getMessage());
@@ -577,10 +576,10 @@ final class TreeAnswers {
 
     /** Whether the bot's picture {@code shot} shows no detail ({@link Images#flat}); one unread is not. */
     private static boolean flat(StudioServices services, String shot) {
-        Path resources = services.resourcesDir();
-        if (resources == null) return false;
+        Optional<Path> file = ScreenShots.inResources(services.resourcesDir(), shot);
+        if (file.isEmpty()) return false;
         try {
-            BufferedImage image = ImageIO.read(resources.resolve(shot).toFile());
+            BufferedImage image = ImageIO.read(file.get().toFile());
             return image != null && Images.flat(image);
         } catch (IOException | RuntimeException unread) {
             return false;

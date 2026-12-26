@@ -20,6 +20,8 @@ import com.botmaker.plugin.api.slot.ValueContext;
 import com.botmaker.plugin.api.source.ManagedValue;
 import com.botmaker.plugin.api.source.ParameterWrite;
 import com.botmaker.plugin.api.source.PluginValues;
+import com.botmaker.plugin.api.source.PluginValues.Component;
+import com.botmaker.plugin.api.source.PluginValues.RecordOf;
 import com.botmaker.plugin.api.source.RunParameter;
 import com.botmaker.plugin.api.value.Expr;
 import com.botmaker.bot.calls.CalledBot;
@@ -91,6 +93,9 @@ import com.botmaker.sdk.plugin.plan.PlanTools;
 import com.botmaker.sdk.plugin.types.ScreenTypes;
 import com.botmaker.shared.capture.GenericWindow;
 import com.botmaker.shared.capture.NativeControllerFactory;
+import com.botmaker.shared.emulator.tree.Trait;
+import com.botmaker.shared.emulator.tree.UiNode;
+import com.botmaker.shared.emulator.tree.UiTree;
 import org.eclipse.jdt.core.dom.MethodReference;
 import org.eclipse.jdt.core.dom.QualifiedName;
 import org.junit.jupiter.api.AfterEach;
@@ -1518,6 +1523,14 @@ class SdkAssistTest {
         run("crop_pictures", "screen", "Home", "boxes", List.of(box("bag", 200, 20, 48, 48)));
 
         game.then(splash);
+        host.refuse = "addClass screen_map BAG";
+        AgentReply unadded = tryOne("screen", "Home", "picture", "bag", "opens", "Bag", "desktop", true, "settleMs", 0);
+        assertTrue(unadded.isRefused(), text(unadded));
+        assertTrue(text(unadded).contains("The input was used and is on the map as Home's bag, "
+                + "untried, but Bag could not be added: "), text(unadded));
+        host.refuse = null;
+        agent.frame = home;
+        game.then(splash);
         tryOne("screen", "Home", "picture", "bag", "opens", "Bag", "desktop", true, "settleMs", 0);
         assertEquals(splash.getRGB(5, 5), shot("BAG").getRGB(5, 5), "the frame after the click, a draft");
         assertTrue(ScreenEdits.retakeShot(agent, "BAG").startsWith("Bag has no marker yet"),
@@ -1734,6 +1747,119 @@ class SdkAssistTest {
         assertEquals(BotConstants.input("HOME", "ore"), screen("HOME").back());
         assertEquals(List.of(), ScreenGraph.of(Map.of("HOME", screen("HOME"))).untried("HOME"),
                 "the way back is no input to try");
+    }
+
+    /** A rename is both its writes or neither: a name does not change on a constant that kept its own. */
+    @Test
+    void aRenameWhoseConstantIsRefusedLeavesTheNameAsItWas() {
+        put("MINE", MapFixtures.screen(Setup.named("Mine")));
+        host.refuse = "renameGroup screen_map MINE";
+
+        String said = ScreenEdits.rename(host, "MINE", "Deep mine");
+
+        assertEquals(ScreenEdits.NOT_WRITTEN + "Refused: renameGroup screen_map MINE DEEP_MINE", said);
+        assertEquals("Mine", screen("MINE").name());
+        assertFalse(host.set("screen_map").containsKey("DEEP_MINE"));
+    }
+
+    /** A mark moved from one screen to another is off the first only when it is on the second. */
+    @Test
+    void aMarkMovedIsBothItsWritesOrNeither() {
+        put("TITLE", MapFixtures.screen(Setup.named("Title").ready()));
+        put("LOADING", MapFixtures.screen(Setup.named("Loading").start()));
+        put("HOME", MapFixtures.screen(Setup.named("Home")));
+        host.refuseTogether = "Screens.java changed on disk.";
+
+        assertTrue(ScreenEdits.setSetup(host, "HOME", MapEdits.SetupRole.READY)
+                .startsWith(ScreenEdits.NOT_WRITTEN));
+        assertTrue(screen("TITLE").setup().isReady());
+        assertTrue(ScreenEdits.setStart(host, "HOME", true).startsWith(ScreenEdits.NOT_WRITTEN));
+        assertTrue(screen("LOADING").setup().isStart());
+        assertEquals(List.of("Make Home the ready screen", "Make Home the start screen"), host.togethers);
+    }
+
+    /** A refusal the SDK finds itself, after a write already sent, takes that write back as the host's would. */
+    @Test
+    void aRefusalFoundInATogetherTakesItsWritesBack() {
+        put("HOME", MapFixtures.screen(Setup.named("Home")));
+
+        Optional<String> failed = ScreenBook.together(host, "Two writes",
+                () -> ScreenEdits.editSetup(host, "HOME", x -> SetupExprs.named(x, "Hall"))
+                        .or(() -> ScreenEdits.editSetup(host, "GONE", x -> SetupExprs.named(x, "Shop"))));
+
+        assertTrue(failed.orElse("").contains("GONE"), failed.toString());
+        assertEquals("Home", screen("HOME").name());
+    }
+
+    /** A shot is only ever a file of the resources: one named elsewhere is left, and the next is named inside. */
+    @Test
+    void aShotIsSavedInTheResourcesWhateverTheJavaNames() throws IOException {
+        Path other = Files.writeString(resources.resolve("../../x.png").normalize(), "mine");
+        setupJava("HOME", "Setup.named(\"Home\").shot(\"../../x.png\")");
+
+        ScreenShots.save(host, "HOME", null, patch());
+        assertEquals("mine", Files.readString(other));
+        assertEquals("screens/HOME.png", screen("HOME").setup().shot());
+        assertTrue(Files.isRegularFile(resources.resolve("screens/HOME.png")));
+
+        setupJava("HOME", "Setup.named(\"Home\").shot(\"../../x.png\")");
+        assertTrue(ScreenEdits.dropShot(host, "HOME").contains("has no shot now"));
+        assertNull(screen("HOME").setup().shot());
+        assertEquals("mine", Files.readString(other));
+    }
+
+    /** A look whose name holds no Latin letter gets a shot of its own, and the screen keeps its. */
+    @Test
+    void aLookNamedInAnyScriptKeepsTheScreensShot() throws IOException {
+        setupJava("HOME", "Setup.named(\"Home\").shot(\"screens/HOME.png\").variants(List.of("
+                + "ScreenVariant.named(\"夜\")))");
+        BufferedImage day = noise(40, 30, 61);
+
+        ScreenShots.save(host, "HOME", null, day);
+        ScreenShots.save(host, "HOME", "夜", noise(40, 30, 62));
+
+        assertEquals(day.getRGB(5, 5), shot("HOME").getRGB(5, 5));
+        assertEquals("screens/HOME@夜.png", screen("HOME").setup().variants().getFirst().shot());
+        assertTrue(Files.isRegularFile(resources.resolve("screens/HOME@夜.png")));
+    }
+
+    /** Writes that name what the one before declared go in order, and a refusal says which are in the bot. */
+    @Test
+    void aRowReadoutRefusedAfterItsRecordSaysTheRecordIsThere() {
+        put("HOME", MapFixtures.screen(marks("ore"), Setup.named("Home")));
+        agent.frame = withPatchAt(120, 80);
+        run("screenshot");
+        Object[] players = {"screen", "Home", "action", "add_readout", "name", "players", "anchor", "ore", "box",
+                Map.of("x", 180, "y", 80, "width", 96, "height", 24), "shape", "Player", "component", "name"};
+
+        host.refuse = "addRecord shapes Player";
+        assertTrue(text(run("edit_map", players)).startsWith(ScreenEdits.NOT_WRITTEN), "nothing is in the bot");
+        host.refuse = null;
+        // The host finds no Shapes.Player::name in the bot.
+        AgentReply partly = run("edit_map", players);
+
+        assertTrue(partly.isRefused(), text(partly));
+        assertTrue(text(partly).startsWith("Written in part: Shapes.Player. The rest is not: BotMaker finds no "
+                + "Shapes.Player name"), text(partly));
+        assertEquals(List.of("Player"), host.records.stream().map(RecordOf::name).toList());
+    }
+
+    /** A shape saved is records, constants, a readout: one refused says what those before it left in the bot. */
+    @Test
+    void aShapeRefusedPartWaySaysWhatIsInTheBot() {
+        put("HOME", MapFixtures.screen(Setup.named("Home")));
+        UiTree tree = ShapeSavesTest.BADGES;
+        UiNode row = tree.all().stream().filter(n -> n.has(Trait.CLICKABLE)).findFirst().orElseThrow();
+        ShapeSaves.Spec spec = ShapeSaves.parse(
+                "{\"shape\": \"RecentApp\", \"fields\": {\"name\": \"Brave\"}}").spec();
+
+        host.refuse = "add elements";
+        String said = ShapeSaves.save(agent, "HOME", tree, row, spec, false);
+
+        assertTrue(said.startsWith("Written in part: Shapes.RecentApp. The rest is not: Refused: add elements"), said);
+        host.records.clear();
+        host.refuse = "addRecord shapes RecentApp";
+        assertTrue(ShapeSaves.save(agent, "HOME", tree, row, spec, false).startsWith(ScreenEdits.NOT_WRITTEN));
     }
 
     /** A screen that shows by itself after another (a page after a phone's approval) is added with no input. */
@@ -3386,7 +3512,47 @@ class SdkAssistTest {
         final List<String> togethers = new ArrayList<>();
         /** When set, every together is refused with it. */
         String refuseTogether;
+        /** When set, each write whose call starts with it is refused: at once, or at the end of its together. */
+        String refuse;
+        /** The bot's Shapes, as declared. */
+        final List<RecordOf> records = new ArrayList<>();
         private int batching;
+        /** Whether a together is open, and why it ends refused; null while it does not. */
+        private boolean sending;
+        private String sendingRefused;
+
+        /**
+         * {@code write} made and noted as {@code call}, or refused as {@link #refuse} says: a together's writes answer
+         * nothing until its end, as a host's do.
+         */
+        private Optional<String> made(String call, Runnable write) {
+            if (refuse == null || !call.startsWith(refuse)) {
+                calls.add(call);
+                write.run();
+                return Optional.empty();
+            }
+            if (!sending) return Optional.of("Refused: " + call);
+            if (sendingRefused == null) sendingRefused = "Refused: " + call;
+            return Optional.empty();
+        }
+
+        /** Every row as it stands, for a together refused to put back. */
+        private Map<String, Map<String, ObjectRow>> rows() {
+            Map<String, Map<String, ObjectRow>> copy = new HashMap<>();
+            sets.forEach((set, rows) -> {
+                Map<String, ObjectRow> kept = new LinkedHashMap<>();
+                rows.forEach((member, row) -> kept.put(member, row.copy()));
+                copy.put(set, kept);
+            });
+            return copy;
+        }
+
+        @Override public List<RecordOf> records(ManagedValue<?> set) { return List.copyOf(records); }
+
+        @Override
+        public Optional<String> addRecord(ManagedValue<?> set, String name, List<Component> components) {
+            return made("addRecord " + name(set.id()) + " " + name, () -> records.add(RecordOf.of(name, components)));
+        }
 
         @Override
         public History history() {
@@ -3414,8 +3580,29 @@ class SdkAssistTest {
                     if (batching == 0) togethers.add(label);
                     // Refused as Studio refuses one: none of its writes made.
                     if (refuseTogether != null) return Optional.of(refuseTogether);
-                    batch(label, writes);
-                    return Optional.empty();
+                    // One inside another is part of the outer one.
+                    if (sending) {
+                        writes.run();
+                        return Optional.empty();
+                    }
+                    Map<String, Map<String, ObjectRow>> was = rows();
+                    List<RecordOf> had = List.copyOf(records);
+                    boolean kept = false;
+                    sending = true;
+                    sendingRefused = null;
+                    try {
+                        batch(label, writes);
+                        kept = sendingRefused == null;
+                        return Optional.ofNullable(sendingRefused);
+                    } finally {
+                        sending = false;
+                        if (!kept) {
+                            sets.clear();
+                            sets.putAll(was);
+                            records.clear();
+                            records.addAll(had);
+                        }
+                    }
                 }
             };
         }
@@ -3472,9 +3659,8 @@ class SdkAssistTest {
         @Override
         public Optional<String> add(String id, String member, Object value) {
             if (set(name(id)).containsKey(member)) return Optional.of(member + " is taken.");
-            calls.add("add " + name(id) + " " + member);
-            set(name(id)).put(member, ObjectRow.row(Object.class, "").withValue(value));
-            return Optional.empty();
+            return made("add " + name(id) + " " + member,
+                    () -> set(name(id)).put(member, ObjectRow.row(Object.class, "").withValue(value)));
         }
 
         /**
@@ -3488,9 +3674,7 @@ class SdkAssistTest {
             ObjectRow row = ObjectRow.row(Object.class, "").namedBy(names);
             Optional<String> refused = row.set(value);
             if (refused.isPresent()) return refused;
-            calls.add("add " + name(set.id()) + " " + member);
-            rows.put(member.toString(), row);
-            return Optional.empty();
+            return made("add " + name(set.id()) + " " + member, () -> rows.put(member.toString(), row));
         }
 
         @Override
@@ -3541,9 +3725,8 @@ class SdkAssistTest {
         @Override
         public Optional<String> addClass(String id, String member, Expr<?> setup) {
             if (set(name(id)).containsKey(member)) return Optional.of(member + " is taken.");
-            calls.add("addClass " + name(id) + " " + member);
-            set(name(id)).put(member, ObjectRow.row(Object.class, "").withExpr(setup));
-            return Optional.empty();
+            return made("addClass " + name(id) + " " + member,
+                    () -> set(name(id)).put(member, ObjectRow.row(Object.class, "").withExpr(setup)));
         }
 
         @Override
@@ -3557,14 +3740,14 @@ class SdkAssistTest {
 
         @Override
         public Optional<String> renameGroup(String id, String group, String newName) {
-            calls.add("renameGroup " + name(id) + " " + group + " " + newName);
-            for (String member : List.copyOf(set(name(id)).keySet())) {
-                // A set of classes: the class is the group itself, its fields are under it.
-                if (member.equals(group) || member.startsWith(group + ".")) {
-                    set(name(id)).put(newName + member.substring(group.length()), set(name(id)).remove(member));
+            return made("renameGroup " + name(id) + " " + group + " " + newName, () -> {
+                for (String member : List.copyOf(set(name(id)).keySet())) {
+                    // A set of classes: the class is the group itself, its fields are under it.
+                    if (member.equals(group) || member.startsWith(group + ".")) {
+                        set(name(id)).put(newName + member.substring(group.length()), set(name(id)).remove(member));
+                    }
                 }
-            }
-            return Optional.empty();
+            });
         }
 
         @Override

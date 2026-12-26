@@ -788,11 +788,11 @@ final class ScreenCanvas {
      */
     private Path shotFile(String constant) {
         String look = looks.get(constant);
-        String shot = cards.stream().filter(c -> c.constant().equals(constant)).findFirst()
-                .map(card -> card.shots().containsKey(look == null ? "" : look)
-                        && Files.isRegularFile(resources.resolve(card.shot(look))) ? card.shot(look) : card.shot(null))
+        return cards.stream().filter(c -> c.constant().equals(constant)).findFirst()
+                .flatMap(card -> Optional.ofNullable(card.shots().get(look == null ? "" : look))
+                        .flatMap(shot -> ScreenShots.inResources(resources, shot)).filter(Files::isRegularFile)
+                        .or(() -> ScreenShots.inResources(resources, card.shot(null))))
                 .orElse(null);
-        return shot == null ? null : resources.resolve(shot);
     }
 
     /**

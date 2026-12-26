@@ -4,6 +4,7 @@
 package com.botmaker.sdk.plugin.assist;
 
 import com.botmaker.plugin.api.StudioServices;
+import com.botmaker.sdk.plugin.assist.ScreenBook.Part;
 import com.botmaker.sdk.plugin.pictures.SdkExprs;
 import com.botmaker.plugin.api.assist.AgentContext;
 import com.botmaker.plugin.api.source.PluginValues;
@@ -362,7 +363,8 @@ public final class ShapeSaves {
 
     /**
      * {@code spec} read in {@code row} of {@code tree}, saved on {@code screen}: the records, the constants, then the
-     * readout. What was done in sentences, or why nothing was ({@link ScreenEdits#NOT_WRITTEN}).
+     * readout. What was done in sentences, or why nothing was ({@link ScreenEdits#NOT_WRITTEN}) or only some of it
+     * ({@link ScreenEdits#WRITTEN_IN_PART}): each names what the one before declared, so they go in order.
      */
     static String save(AgentContext context, String screen, UiTree tree, UiNode row, Spec spec, boolean pressed) {
         StudioServices services = context.services();
@@ -383,23 +385,27 @@ public final class ShapeSaves {
         // The shape and its button, one step: one undo takes both back.
         List<String> button = new ArrayList<>();
         List<Readout> written = new ArrayList<>();
-        Optional<String> failed = FxCall.call(() -> ScreenBook.step(services, "Save the shape " + spec.shape(),
-                () -> declare(services, planned).or(() -> {
-                    Planned found = plan(tree, row, spec, elements, records, accessors(services));
-                    if (found.refusal() != null) return Optional.of(found.refusal());
-                    written.add(found.readout());
-                    return ScreenBook.edit(services, screen, fields -> {
-                        fields.set(field, shaped(services, fields.field(field, Readout.class), found.readout()));
-                        return Optional.empty();
-                    });
-                }).or(() -> {
-                    if (!pressed) return Optional.empty();
-                    String pressing = rowButton(services, screen, spec.shape(), before, written.getFirst());
-                    if (pressing == null) return Optional.of("Its rows' button could not be written.");
-                    button.add(pressing);
-                    return Optional.empty();
-                })));
-        if (failed.isPresent()) return ScreenEdits.NOT_WRITTEN + failed.get();
+        List<Part> writes = new ArrayList<>(declared(services, planned));
+        writes.add(new Part(graph.shown(screen) + "'s " + field, () -> {
+            Planned found = plan(tree, row, spec, elements, records, accessors(services));
+            if (found.refusal() != null) return Optional.of(found.refusal());
+            written.add(found.readout());
+            return ScreenBook.edit(services, screen, fields -> {
+                fields.set(field, shaped(services, fields.field(field, Readout.class), found.readout()));
+                return Optional.empty();
+            });
+        }));
+        if (pressed) {
+            writes.add(new Part("its rows' button", () -> {
+                String pressing = rowButton(services, screen, spec.shape(), before, written.getFirst());
+                if (pressing == null) return Optional.of("Its rows' button could not be written.");
+                button.add(pressing);
+                return Optional.empty();
+            }));
+        }
+        Optional<String> failed = FxCall.call(() -> ScreenBook.inOrder(services, "Save the shape " + spec.shape(),
+                writes));
+        if (failed.isPresent()) return failed.get();
         List<String> said = new ArrayList<>();
         if (!planned.records().isEmpty()) {
             said.add("Declared " + planned.records().stream().map(r -> "Shapes." + r.name())
@@ -440,26 +446,28 @@ public final class ShapeSaves {
                         + shape + " in the bot."));
     }
 
-    /** Declares {@code planned}'s records, then its constants. On the FX thread. */
-    private static Optional<String> declare(StudioServices services, Planned planned) {
+    /**
+     * The writes that declare {@code planned}'s records, then its constants: the records all or none, each constant on
+     * its own, since it may hold one before it. Run on the FX thread.
+     */
+    private static List<Part> declared(StudioServices services, Planned planned) {
         PluginValues values = services.pluginValues();
+        List<Part> writes = new ArrayList<>();
         if (!planned.records().isEmpty()) {
-            Optional<String> missing = values.create(SdkValues.SHAPES);
-            if (missing.isPresent()) return missing;
-        }
-        for (RecordOf record : planned.records()) {
-            Optional<String> failed = values.addRecord(SdkValues.SHAPES, record.name(), record.components());
-            if (failed.isPresent()) return failed;
-        }
-        if (!planned.constants().isEmpty()) {
-            Optional<String> missing = values.create(ELEMENTS.value());
-            if (missing.isPresent()) return missing;
+            String names = planned.records().stream().map(r -> "Shapes." + r.name()).collect(Collectors.joining(", "));
+            writes.add(new Part(names, () -> ScreenBook.together(services, "Declare " + names, () -> {
+                Optional<String> refused = values.create(SdkValues.SHAPES);
+                for (RecordOf record : planned.records()) {
+                    refused = refused.or(() -> values.addRecord(SdkValues.SHAPES, record.name(), record.components()));
+                }
+                return refused;
+            })));
         }
         for (Constant constant : planned.constants()) {
-            Optional<String> failed = ELEMENTS.add(values, Member.of(constant.name()), constant.element());
-            if (failed.isPresent()) return failed;
+            writes.add(new Part("Elements." + constant.name(), () -> values.create(ELEMENTS.value())
+                    .or(() -> ELEMENTS.add(values, Member.of(constant.name()), constant.element()))));
         }
-        return Optional.empty();
+        return writes;
     }
 
     /**

@@ -19,6 +19,12 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **A refused map edit no longer leaves half of itself in your bot.** Renaming a screen and moving the start or the
+  ready mark now write all of their changes or none. A readout or a list's shape needs several steps, each using the one
+  before: when a later one is refused, the answer begins with "Written in part" and says what is in the bot.
+- **A look can be named in any script.** A look named `夜` was taken for the screen's plain look, and its picture replaced
+  the screen's own.
+- **A screen's shot is always a file of the bot's resources folder.**
 - **Launching a game whose launcher isn't installed says so on Linux and macOS**, where a Steam or Epic launch, or
   Steam's *Install it*, could report success with nothing opened. Heroic's games are also found on Windows and macOS.
 - **Applying a Google account keeps the time zone and language you configured.** Signing in sets the emulator to this

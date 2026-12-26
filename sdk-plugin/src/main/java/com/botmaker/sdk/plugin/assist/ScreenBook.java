@@ -201,15 +201,50 @@ final class ScreenBook {
 
     /**
      * {@code writes} as {@link #step} makes them, sent to Studio together: all made as one step named {@code label}, or
-     * none. The refusal of one when one was refused, else what {@code writes} answered.
+     * none. The refusal of one when one was refused, Studio's or one {@code writes} answered; empty when all were made.
      */
     static Optional<String> together(StudioServices services, String label, Supplier<Optional<String>> writes) {
-        List<Optional<String>> answer = new ArrayList<>(List.of(Optional.empty()));
         try {
-            return services.history().together(label, () -> answer.set(0, writes.get())).or(answer::getFirst);
+            return services.history().together(label, () -> writes.get().ifPresent(why -> {
+                // Studio makes none of the writes only when it is told: an ordinary return sends those before this one.
+                throw new Refused(why);
+            }));
+        } catch (Refused refused) {
+            return Optional.of(refused.getMessage());
         } finally {
             ScreenMapRead.forget();
         }
+    }
+
+    /** Thrown out of a {@link #together} to take its writes back: the message is why. */
+    private static final class Refused extends RuntimeException {
+        Refused(String why) {
+            super(why, null, false, false);
+        }
+    }
+
+    /** One of the writes of {@link #inOrder}: {@code done} names what it leaves in the bot. */
+    record Part(String done, Supplier<Optional<String>> write) {}
+
+    /**
+     * {@code parts} written one after the other in one step named {@code label}, up to the first refused: for writes
+     * that name what an earlier one declares, which {@link #together} cannot send. Empty when all were made, else the
+     * whole answer to give: {@link ScreenEdits#NOT_WRITTEN} when the first was refused, else
+     * {@link ScreenEdits#WRITTEN_IN_PART} with what is in the bot now, and why the rest is not.
+     */
+    static Optional<String> inOrder(StudioServices services, String label, List<Part> parts) {
+        return step(services, label, () -> {
+            List<String> done = new ArrayList<>();
+            for (Part part : parts) {
+                Optional<String> refused = part.write().get();
+                if (refused.isPresent()) {
+                    return refused.map(why -> done.isEmpty() ? ScreenEdits.NOT_WRITTEN + why
+                            : ScreenEdits.WRITTEN_IN_PART + String.join(", ", done) + ". The rest is not: " + why);
+                }
+                done.add(part.done());
+            }
+            return Optional.empty();
+        });
     }
 
     /**

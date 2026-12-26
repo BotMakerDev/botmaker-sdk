@@ -354,7 +354,8 @@ game's, plays where it is placed with the device's own look.
   (2026-10-30): the first read of a 🗺 Screens window or pane, once a project and Studio session, names a map's old shots (`ScreenShots.unnamed`, then
   `adopt` through `ScreenBook.updateAll`, one history step), `screens/<CONSTANT>.png` for a screen naming none and
   `screens/<CONSTANT>@<look>.png` for a look naming none, each only while the file is there and no screen or look
-  names it. A delete removes the files its Java names.
+  names it. A delete removes the files its Java names. `ScreenShots.inResources` turns a screen's shot, as the Java
+  names it, into its file; it answers empty for a path outside the resources.
 - **A rename renames the constant** (2026-10-22): `edit_map rename` and the card's ⋯ *Rename* give the screen its
   name and the constant and class that name makes (`ScreenBook.constantFor(graph, name, own)`), every use renamed
   by binding (`PluginValues.renameGroup`), one history step; a name that makes the same constant keeps it. Studio's
@@ -537,7 +538,9 @@ drawn as pictures (the user's rule of 2026-11-28: a screen's structure is BotMak
 ## The assistant's tools (`plugin/assist`)
 
 - **`ScreenBook`** reads and writes `Screens.java` through the host, on the FX thread; `plugin/pictures/ScreenMapRead`
-  is the one safe read the editors, picture groups and the constant view share.
+  is the one safe read the editors, picture groups and the constant view share. Writes that do not name each other go in
+  `ScreenBook.together`, all or none. One that names what the write before it declares goes through
+  `ScreenBook.inOrder`, whose answer says what was written and what was not (`ScreenEdits.WRITTEN_IN_PART`).
 - **The editor's map is the Java as written** (2026-12-14 to 12-17, plan `../docs/superpowers/plans/2026-12-14-tools-read-expr-parts.md`
   in the umbrella): `plugin/pictures/MapShape`, read by `MapShapes.read` off the `Expr`s of `Screens.java` and
   `Groups.java`, never evaluated, holds each screen's and group's parts, ways in and way back. A run walks its own
