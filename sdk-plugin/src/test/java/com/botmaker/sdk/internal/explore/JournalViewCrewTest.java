@@ -205,6 +205,36 @@ class JournalViewCrewTest {
                 new ExploreEvent.Stopped(early, false, 8)).roleOf(early), "no screen to add a press to");
     }
 
+    /** A stuck parked after its tries is given up on: the next there is the user's until the run presses something. */
+    @Test
+    void aStuckParkedAfterItsTriesIsNotReadAgain() {
+        List<ExploreEvent> events = new ArrayList<>(List.of(new ExploreEvent.Began(false, "reach Accounts", 1),
+                new ExploreEvent.Stopped(stuck("stuck-1"), false, 2),
+                new ExploreEvent.Leased("stuck-1", StopRole.CARTOGRAPHER, 1, 100, 3),
+                new ExploreEvent.Released("stuck-1", 1, false, "settled nothing", 4),
+                new ExploreEvent.Parked("stuck-1", 5)));
+        Stop again = stuck("stuck-2");
+        events.add(new ExploreEvent.Stopped(again, false, 6));
+        assertEquals(StopRole.USER, view(events).roleOf(again));
+
+        events.add(new ExploreEvent.Tried("HOME", "back", ExploreLoop.Mode.UNTRIED, null, 7));
+        assertEquals(StopRole.CARTOGRAPHER, view(events).roleOf(again));
+    }
+
+    /** Parked while the usage limit held: no Reader read it, so it is still the Reader's once the limit is over. */
+    @Test
+    void aStuckParkedUnderTheUsageLimitIsStillTheReaders() {
+        Stop stuck = stuck("stuck-1");
+        List<ExploreEvent> events = List.of(new ExploreEvent.Began(false, "reach Accounts", 1),
+                new ExploreEvent.Stopped(stuck, false, 2),
+                new ExploreEvent.Leased("stuck-1", StopRole.CARTOGRAPHER, 1, 100, 3),
+                new ExploreEvent.Limited("stuck-1", 90, 4),
+                new ExploreEvent.Released("stuck-1", 1, false, "usage limit", 4),
+                new ExploreEvent.Parked("stuck-1", 5));
+
+        assertEquals(StopRole.CARTOGRAPHER, view(events).roleOf(stuck));
+    }
+
     @Test
     void onlyAMapEditOrACutOnTheStuckScreenChangesTheMap() {
         assertTrue(EditTool.EDIT_MAP.changesMap("{\"action\":\"new_screen\"}", "HOME"));

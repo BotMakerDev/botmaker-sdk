@@ -127,6 +127,9 @@ class ExploreLoopTest {
         @Override
         public ScreenWalk.Press press(String screen, String field, long withinMs) {
             pressed.add(screen + "." + field);
+            if (field.equals(closesPopupAfter)) {
+                gate.opens(new PressGate.Asked("OFFER", null, null, null, null, null, true));
+            }
             if (notPressed.containsKey(field)) return new ScreenWalk.Press(notPressed.get(field), at, 0, "not pressed");
             Effect.State left = afterPress.get(field);
             if (left != null) state = left;
@@ -135,6 +138,8 @@ class ExploreLoopTest {
             return new ScreenWalk.Press(Pressed.Result.DONE, at, 1, "");
         }
 
+        /** The field whose press meets a popup, closed before the screen is read; none by default. */
+        String closesPopupAfter = "";
         /** What a press of a field answers with nothing pressed; a field not here is pressed. */
         final Map<String, Pressed.Result> notPressed = new HashMap<>();
         /** The screen a press of a field shows, null for none of the map; a field not here stays. */
@@ -228,9 +233,11 @@ class ExploreLoopTest {
 
         /** Where {@link #keep} saves a frame, blank for nowhere. */
         String keptIn = "";
+        final List<String> keptNames = new ArrayList<>();
 
         @Override
         public String keep(String name) {
+            keptNames.add(name);
             return keptIn.isEmpty() ? "" : keptIn + "/" + name + ".png";
         }
 
@@ -324,6 +331,14 @@ class ExploreLoopTest {
             this.refused = refused;
             if (walks != null) return walk(screen, refused);
             return goTo(screen);
+        }
+
+        /** Whether an input found by no tree is on the screen when the run looks for it; every one by default. */
+        Predicate<Button> onScreen = button -> true;
+
+        @Override
+        public boolean shows(Button button) {
+            return onScreen.test(button);
         }
 
         /** Whether a way's button is on the screen when the run looks for it; every one by default. */
@@ -569,6 +584,49 @@ class ExploreLoopTest {
         assertEquals("/run/inputs/Pricing.docs.png", inputs.get(1).picture(), "each input rendered");
         assertTrue(JournalView.of(journal()).settled(stopped.stop()), "the plugin side's, not Claude's");
         assertEquals(1, events(ExploreEvent.Parked.class).size(), "nobody wrote it in 10 min");
+    }
+
+    /** Sword x Staff's tree, read on Android: one view, "Game view", the same on every screen of the game. */
+    static UiTree unity() {
+        return new UiTree(List.of(gameWindow()));
+    }
+
+    private static UiNode gameWindow() {
+        Rectangle frame = new Rectangle(0, 0, 1080, 1920);
+        return new UiNode("", "", "", "android.widget.FrameLayout", "com.zjcs.android.us", frame,
+                EnumSet.of(Trait.ENABLED), List.of(new UiNode("com.zjcs.android.us:id/unitySurfaceView", "", "Game view",
+                "android.view.View", "com.zjcs.android.us", frame, EnumSet.of(Trait.ENABLED), List.of())));
+    }
+
+    /** A game drawn on one view reads a tree that says nothing: its unknown screen is the Reader's, by its picture. */
+    @Test
+    void anUnknownScreenOfAGameWhoseTreeSaysNothingIsTheReaders() {
+        Game game = appGame(unity());
+        game.at = null;
+        game.keptIn = "/run";
+
+        loop(map(), game, same(map()), Duration.ofMinutes(12)).run();
+
+        ExploreEvent.Stopped stopped = stops().getFirst();
+        assertEquals(StopKind.UNKNOWN_SCREEN, stopped.stop().kind());
+        assertEquals("/run/" + stopped.stop().id() + ".png", stopped.stop().framePath());
+        assertFalse(JournalView.of(journal()).settled(stopped.stop()), "the Reader's, not the run's");
+        assertEquals(List.of(), events(ExploreEvent.Settled.class));
+    }
+
+    /** Android's own sheet over that game does tell: it is written from its tree, never told by the game's view. */
+    @Test
+    void aSheetOverAGameWhoseTreeSaysNothingIsSettledFromItsTree() {
+        UiNode sheet = new UiNode("com.google.android.gms:id/main_title", "Choose an account", "",
+                "android.widget.TextView", "com.google.android.gms", new Rectangle(100, 900, 800, 80),
+                EnumSet.of(Trait.ENABLED), List.of());
+        Game game = appGame(new UiTree(List.of(gameWindow(), sheet)));
+        game.at = null;
+
+        loop(map(), game, same(map()), Duration.ofMinutes(3)).run();
+
+        assertEquals(List.of("#main_title"),
+                answers(TreeAnswer.NewScreen.class).getFirst().markers().stream().map(Locator::line).toList());
     }
 
     /** A page the server answered with an error (a 431) is no screen: the run goes back to one it knows. */
@@ -1501,6 +1559,152 @@ class ExploreLoopTest {
                 toward(map(), new Game(), new ExploreGoal("the shop", null), s -> s).run());
     }
 
+    /** One screen A holding {@code inputs}. */
+    private static ScreenGraph inputsOnA(Input... inputs) {
+        Map<String, MapScreen> screens = new LinkedHashMap<>();
+        screens.put("A", screen(Setup.named("A").start(), inputs));
+        return ScreenGraph.of(screens);
+    }
+
+    /** A run toward a goal over a Unity game holding {@code inputs} on A, {@code shop} ranked best. */
+    private ExploreLoop.End playUnity(Game game, Input... inputs) {
+        journal().append(new ExploreEvent.Ranked("A", "shop", 9, PressTag.SAFE, 0));
+        game.state = Effect.State.of(unity(), "");
+        return toward(inputsOnA(inputs), game, new ExploreGoal("the shop", null), s -> s).run();
+    }
+
+    /** The one finding an unreachable goal is said by. */
+    private String whyUnreachable() {
+        return events(ExploreEvent.Finding.class).getLast().why();
+    }
+
+    /** A picture's button of a game no tree tells is pressed, best first, and the screen its markers show is its way. */
+    @Test
+    void aRankedPictureButtonIsPressedAndItsWaySettledByTheFrame() {
+        Map<String, MapScreen> screens = new LinkedHashMap<>();
+        screens.put("A", screen(Setup.named("A").start(), click("bag").free(), click("shop").free()));
+        screens.put("B", screen(Setup.named("B")));
+        journal().append(new ExploreEvent.Ranked("A", "shop", 9, PressTag.SAFE, 0));
+        Game game = new Game();
+        game.state = Effect.State.of(unity(), "");
+        game.leadsTo.put("shop", "B");
+
+        toward(ScreenGraph.of(screens), game, new ExploreGoal("map the game", null), s -> s).run();
+
+        assertEquals("A.shop", game.pressed.getFirst(), "the ranked one before the map's first");
+        assertTrue(events(ExploreEvent.Settled.class).stream().anyMatch(settled -> settled.answers()
+                .contains(new TreeAnswer.NewWay("A", "shop", "B"))), journal().events().toString());
+    }
+
+    /** With no tree read at all, a free button is pressed too. */
+    @Test
+    void aGameWithNoTreePressesItsFreeButtons() {
+        Game game = new Game();
+
+        loop(inputsOnA(click("shop").free()), game, same(inputsOnA(click("shop").free())), Duration.ofHours(1)).run();
+
+        assertEquals(List.of("A.shop"), game.pressed);
+    }
+
+    @Test
+    void anInputNeverPressedIsLeftAndSaid() {
+        Game game = new Game();
+
+        assertEquals(ExploreLoop.End.UNREACHABLE, playUnity(game, click("shop").never("it buys")));
+
+        assertEquals(List.of(), game.pressed);
+        assertTrue(whyUnreachable().contains("A.shop: never pressed: it buys"), whyUnreachable());
+    }
+
+    @Test
+    void aButtonNotOnTheScreenIsNotPressedAndSaid() {
+        Game game = new Game();
+        game.onScreen = button -> false;
+
+        assertEquals(ExploreLoop.End.UNREACHABLE, playUnity(game, click("shop").free()));
+
+        assertEquals(List.of(), game.pressed);
+        assertTrue(whyUnreachable().contains("A.shop: " + Chooser.NOT_SEEN), whyUnreachable());
+    }
+
+    @Test
+    void aPictureButtonBesideAPriceIsNotPressedAndSaid() {
+        Game game = new Game();
+        game.pricedPicture = click("shop").picture().id();
+
+        assertEquals(ExploreLoop.End.UNREACHABLE, playUnity(game, click("shop").free()));
+
+        assertEquals(List.of(), game.pressed);
+        assertTrue(whyUnreachable().contains("A.shop: ") && whyUnreachable().contains("4.99"), whyUnreachable());
+    }
+
+    /** Whatever moved behind it, the same markers are the same screen: no way, no stop, a note. */
+    @Test
+    void aBackgroundThatMovesIsNoNewScreen() {
+        Game game = new Game();
+        game.keptIn = "/run";
+
+        playUnity(game, click("shop").free());
+
+        assertEquals(List.of("A.shop"), game.pressed);
+        assertTrue(stops().stream().noneMatch(s -> s.stop().kind() == StopKind.UNKNOWN_SCREEN), stops().toString());
+        assertTrue(events(ExploreEvent.Settled.class).stream().anyMatch(settled -> settled.answers()
+                .contains(new TreeAnswer.InputNote("A", "shop", "Stays on A"))), journal().events().toString());
+    }
+
+    /** The popup closed during a press may be what it opened: "Stays on" would keep every later run off it. */
+    @Test
+    void aPressThatMetAPopupIsNotSaidToStay() {
+        Game game = new Game();
+        game.closesPopupAfter = "shop";
+
+        playUnity(game, click("shop").free());
+
+        assertEquals(List.of("A.shop"), game.pressed);
+        assertTrue(events(ExploreEvent.Settled.class).stream().flatMap(settled -> settled.answers().stream())
+                .noneMatch(TreeAnswer.InputNote.class::isInstance), journal().events().toString());
+    }
+
+    /** A try that pressed nothing, a button greyed out, is among the inputs left, with why. */
+    @Test
+    void aTryThatPressedNothingIsLeftAndSaid() {
+        Game game = new Game();
+        game.notPressed.put("shop", Pressed.Result.DISABLED);
+
+        assertEquals(ExploreLoop.End.UNREACHABLE, playUnity(game, click("shop").free()));
+
+        assertTrue(whyUnreachable().contains("A.shop: not pressed"), whyUnreachable());
+    }
+
+    /** A stop's second frame, a few seconds after its own, is what a worker's cut is checked on. */
+    @Test
+    void aStopKeepsALaterFrameOnce() {
+        Game game = new Game();
+        game.keptIn = "/run";
+        game.leadsTo.put("shop", null);
+
+        playUnity(game, click("shop").free());
+
+        assertEquals(1, game.keptNames.stream().filter("unknown_screen-1-later"::equals).count(), game.keptNames + "");
+        assertEquals("/run/unknown_screen-1-later.png", stops().getFirst().stop().laterPath());
+    }
+
+    /** A press that leads to no screen of the map is the Reader's, with the frame before it and the one after. */
+    @Test
+    void aPressToAnUnknownScreenStopsWithBothFrames() {
+        Game game = new Game();
+        game.keptIn = "/run";
+        game.leadsTo.put("shop", null);
+
+        playUnity(game, click("shop").free());
+
+        Stop stop = stops().getFirst().stop();
+        assertEquals(StopKind.UNKNOWN_SCREEN, stop.kind());
+        assertEquals("A.shop", stop.place());
+        assertEquals("/run/before-1.png", stop.beforePath());
+        assertEquals("/run/unknown_screen-1.png", stop.framePath());
+    }
+
     /** A map with a way {@code delete} beside {@code b}. */
     private static ScreenGraph withDelete() {
         Map<String, MapScreen> screens = new LinkedHashMap<>();
@@ -2119,12 +2323,101 @@ class ExploreLoopTest {
 
         Stop batch = stops().getFirst().stop();
         assertEquals(StopKind.NO_VERDICT, batch.kind());
+        assertEquals("A", batch.screen());
         assertTrue(batch.missing().contains("A.b") && batch.missing().contains("A.d"), batch.missing());
         // A way back has no input to judge: only what is in front guards it.
         assertTrue(game.taken.stream().noneMatch(t -> t.startsWith("A.")),
                 "no input pressed without a verdict: " + game.taken);
-        assertEquals(1, stops().stream().filter(s -> s.stop().place().equals(batch.place())).count(),
-                "the batch is raised once");
+        assertEquals(1, stops().stream().filter(s -> s.stop().kind() == StopKind.NO_VERDICT).count(),
+                "asked once, and not again for each input");
+    }
+
+    /** SwordXStaff's first goal run asked for 205 verdicts before it moved: only the screen it stands on is asked. */
+    @Test
+    void aMapWithNoVerdictsIsAskedForOneScreenAtATimeAsTheRunGetsThere() {
+        Map<String, MapScreen> screens = new LinkedHashMap<>();
+        screens.put("A", screen(Setup.named("A").start(), click("b"), click("d")));
+        screens.put("B", screen(Setup.named("B").from(ref("A", "b")), click("deep")));
+        for (int i = 0; i < 40; i++) {
+            screens.put("S" + i, screen(Setup.named("S" + i).from(ref("B", "deep")), click("v"), click("w"), click("x"),
+                    click("y"), click("z")));
+        }
+        Map<String, MapScreen> judged = new LinkedHashMap<>(screens);
+        judged.put("A", screen(Setup.named("A").start(), click("b").free(), click("d").never("it buys")));
+        Game game = new Game();
+        game.onIdle = () -> {
+            if (stops().size() == 1 && events(ExploreEvent.Reloaded.class).isEmpty()) {
+                journal().command("resume " + openStop());
+            }
+        };
+
+        loop(ScreenGraph.of(screens), game, () -> new ExploreLoop.Reload.Reloaded(1, ScreenGraph.of(judged), null,
+                List.of()), Duration.ofMinutes(5)).run();
+
+        List<Stop> asked = stops().stream().map(ExploreEvent.Stopped::stop)
+                .filter(s -> s.kind() == StopKind.NO_VERDICT).toList();
+        assertEquals(List.of("A", "B"), asked.stream().map(Stop::screen).toList());
+        assertEquals("2 inputs have no verdict; say free, spends or never for each: A.b, A.d", asked.get(0).missing());
+        assertEquals("1 input has no verdict; say free, spends or never for each: B.deep", asked.get(1).missing());
+        assertEquals(1, events(ExploreEvent.Fixed.class).size(), "A's verdicts took");
+    }
+
+    /** A's verdicts are left parked, and C, reached by a free way, asks its own; its resume loads {@code a}, {@code c}. */
+    private Game verdictsParkedOnA(MapScreen a, MapScreen c) {
+        Map<String, MapScreen> screens = new LinkedHashMap<>();
+        screens.put("A", screen(Setup.named("A").start(), click("b"), click("c").free()));
+        screens.put("B", screen(Setup.named("B").from(ref("A", "b"))));
+        screens.put("C", screen(Setup.named("C").from(ref("A", "c")), click("x")));
+        Map<String, MapScreen> resumed = new LinkedHashMap<>(screens);
+        resumed.put("A", a);
+        resumed.put("C", c);
+        Game game = new Game();
+        boolean[] sent = {false};
+        game.onIdle = () -> {
+            if (!sent[0] && "C".equals(stops().getLast().stop().screen())) {
+                sent[0] = true;
+                journal().command("resume " + openStop());
+            }
+        };
+        loop(ScreenGraph.of(screens), game, same(ScreenGraph.of(resumed)), Duration.ofMinutes(14)).run();
+        return game;
+    }
+
+    private List<Stop> verdictStops() {
+        return stops().stream().map(ExploreEvent.Stopped::stop).filter(s -> s.kind() == StopKind.NO_VERDICT).toList();
+    }
+
+    @Test
+    void aWayRefusedForItsVerdictIsPressedOnceItHasOneAndItsParkedStopCloses() {
+        Game game = verdictsParkedOnA(screen(Setup.named("A").start(), click("b").free(), click("c").free()),
+                screen(Setup.named("C").from(ref("A", "c")), click("x").never("it buys")));
+
+        assertEquals(List.of("A", "C"), verdictStops().stream().map(Stop::place).toList());
+        assertTrue(game.taken.contains("A.b→B"), game.taken.toString());
+        assertTrue(journal().queue().isEmpty(), "A's stop closed with its inputs judged");
+    }
+
+    @Test
+    void anInputAddedWhileItsScreensStopIsParkedIsAskedForAlone() {
+        Game game = verdictsParkedOnA(screen(Setup.named("A").start(), click("b"), click("c").free(), click("e")),
+                screen(Setup.named("C").from(ref("A", "c")), click("x").never("it buys")));
+
+        assertEquals(List.of("A", "C", "A#2"), verdictStops().stream().map(Stop::place).toList());
+        assertTrue(verdictStops().getLast().missing().endsWith("each: A.e"), verdictStops().getLast().missing());
+        assertFalse(game.taken.contains("A.b→B"), "still without a verdict");
+    }
+
+    @Test
+    void whatARunBeforeLeftParkedIsNotAskedForAgain() {
+        Map<String, MapScreen> screens = new LinkedHashMap<>();
+        screens.put("A", screen(Setup.named("A").start(), click("b")));
+        screens.put("B", screen(Setup.named("B").from(ref("A", "b"))));
+        loop(ScreenGraph.of(screens), new Game(), same(ScreenGraph.of(screens)), Duration.ofMinutes(14)).run();
+        assertEquals(1, journal().queue().size());
+
+        loop(ScreenGraph.of(screens), new Game(), same(ScreenGraph.of(screens)), Duration.ofMinutes(14)).run();
+
+        assertEquals(1, verdictStops().size(), verdictStops().toString());
     }
 
     /** A dialog opened from B and from A: its close goes back where the game came from, not to its first parent. */

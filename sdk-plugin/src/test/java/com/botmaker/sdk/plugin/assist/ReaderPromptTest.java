@@ -6,6 +6,8 @@ package com.botmaker.sdk.plugin.assist;
 import com.botmaker.sdk.internal.explore.Stop;
 import com.botmaker.sdk.internal.explore.StopKind;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 
 import java.util.List;
 import java.util.Map;
@@ -16,21 +18,25 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /** The Reader's prompt for each kind of stop it takes. */
 class ReaderPromptTest {
 
-    /** A goal run's stuck: the Reader adds the frame's presses toward the goal, or ends without resuming. */
+    private static final List<String> SCREENS = List.of("HOME", "SHOP");
+
+    /** A goal run's stuck: the Reader adds the frame's presses toward the goal, or leaves it to the user. */
     @Test
     void aStuckStopsPromptAsksForThePressesTowardTheGoal() {
         Stop stuck = new Stop("stuck-1", StopKind.STUCK, "HOME", "HOME", "", List.of(), List.of(), Map.of(), List.of(),
                 "nothing is left the run can press itself", 2);
 
-        String prompt = ReaderPrompt.of(stuck, "open the accounts settings");
+        String prompt = ReaderPrompt.of(stuck, "open the accounts settings", SCREENS);
 
         assertTrue(prompt.contains("stuck-1"), prompt);
         assertTrue(prompt.contains("open the accounts settings"), prompt);
         assertTrue(prompt.contains("HOME"), prompt);
         assertTrue(prompt.contains("crop_pictures") && prompt.contains("read_map"), prompt);
-        assertFalse(prompt.matches("(?s).*\\{(stop|kind|on|why|goal)}.*"), "every placeholder filled: " + prompt);
+        assertFalse(prompt.matches("(?s).*\\{(stop|kind|on|why|goal|screens)}.*"),
+                "every placeholder filled: " + prompt);
         assertFalse(prompt.equals(ReaderPrompt.of(new Stop("unknown_screen-1", StopKind.UNKNOWN_SCREEN, null, "", "",
-                List.of(), List.of(), Map.of(), List.of(), "a screen the map lacks", 2), "open the accounts settings")));
+                List.of(), List.of(), Map.of(), List.of(), "a screen the map lacks", 2), "open the accounts settings",
+                SCREENS)));
     }
 
     /**
@@ -41,15 +47,43 @@ class ReaderPromptTest {
     void theReaderMarksByAnElementWhenTheStopHasElements() {
         String prompt = ReaderPrompt.of(new Stop("unknown_screen-1", StopKind.UNKNOWN_SCREEN, null, "", "", List.of(),
                 List.of("\"Network & internet\" tappable (0,80 540x60)"), Map.of(), List.of(), "a screen the map lacks",
-                2), "");
+                2), "", SCREENS);
 
         assertTrue(prompt.contains("`save_element`") && prompt.contains("\"as\":\"marker\""), prompt);
         assertTrue(prompt.indexOf("save_element") < prompt.indexOf("crop_pictures"), "the element first: " + prompt);
         assertTrue(prompt.contains("by a picture only when the stop has no elements"), prompt);
         for (StopKind kind : List.of(StopKind.BAD_MAP, StopKind.STUCK)) {
             String other = ReaderPrompt.of(new Stop(kind.name().toLowerCase() + "-1", kind, "HOME", "HOME", "",
-                    List.of(), List.of(), Map.of(), List.of(), "why", 2), "");
+                    List.of(), List.of(), Map.of(), List.of(), "why", 2), "", SCREENS);
             assertTrue(other.contains("save_element"), kind + ": " + other);
+        }
+    }
+
+    /** A game's screen reads no tree: it is cut in pictures, in the order the map takes them, and no tree is named. */
+    @Test
+    void aStopWithNoElementsIsDrawnInPictures() {
+        String prompt = ReaderPrompt.of(new Stop("unknown_screen-1", StopKind.UNKNOWN_SCREEN, null, "ISLAND.bag", "",
+                List.of(), List.of(), Map.of(), List.of(), "a screen the map lacks", 2), "", SCREENS);
+
+        assertFalse(prompt.contains("save_element"), prompt);
+        assertFalse(prompt.toLowerCase().matches("(?s).*\\b(tree|elements?)\\b.*"), prompt);
+        assertTrue(prompt.indexOf("new_screen") < prompt.indexOf("\"marker\":\"set\""), prompt);
+        assertTrue(prompt.indexOf("\"marker\":\"set\"") < prompt.indexOf("\"verdict\":\"free\""), prompt);
+        assertTrue(prompt.indexOf("\"verdict\":\"free\"") < prompt.indexOf("rank_presses"), prompt);
+        assertTrue(prompt.contains("\"back\":true"), prompt);
+        assertFalse(prompt.matches("(?s).*\\{(stop|kind|on|why|goal|screens)}.*"),
+                "every placeholder filled: " + prompt);
+    }
+
+    /** A session that ends with its stop open has failed: a Reader that gives up says so through the tool. */
+    @ParameterizedTest
+    @EnumSource(value = StopKind.class, names = {"UNKNOWN_SCREEN", "STUCK", "NO_VERDICT"})
+    void aReaderThatGivesUpLeavesItsStopToTheUserThroughTheTool(StopKind kind) {
+        for (List<String> elements : List.of(List.<String>of(), List.of("\"Wi-Fi\" tappable (0,80 540x60)"))) {
+            String prompt = ReaderPrompt.of(new Stop("s-1", kind, "HOME", "HOME", "", List.of(), elements, Map.of(),
+                    List.of(), "why", 2), "", SCREENS);
+            assertTrue(prompt.contains("`explore` action `ask`") || prompt.contains("`explore`\n   action `ask`"), prompt);
+            assertFalse(prompt.contains("without resuming"), prompt);
         }
     }
 
@@ -58,10 +92,24 @@ class ReaderPromptTest {
     void aNoVerdictStopsPromptAsksToJudgeAgainstTheGoal() {
         String prompt = ReaderPrompt.of(new Stop("no_verdict-1", StopKind.NO_VERDICT, null, "map", "", List.of(),
                 List.of(), Map.of(), List.of(), "1 inputs have no verdict: HOME.airplaneMode", 2),
-                "map the settings, changing no setting");
+                "map the settings, changing no setting", SCREENS);
 
         assertTrue(prompt.contains("set_verdict") && prompt.contains("HOME.airplaneMode"), prompt);
         assertTrue(prompt.contains("changing no setting") && prompt.contains("rank_presses"), prompt);
-        assertFalse(prompt.matches("(?s).*\\{(stop|kind|on|why|goal)}.*"), "every placeholder filled: " + prompt);
+        assertFalse(prompt.matches("(?s).*\\{(stop|kind|on|why|goal|screens)}.*"),
+                "every placeholder filled: " + prompt);
+    }
+
+    /** A whole map's text was cut to a preview the Reader could not read on from (2026-11-25): it reads one screen. */
+    @ParameterizedTest
+    @EnumSource(value = StopKind.class, names = {"UNKNOWN_SCREEN", "STUCK", "NO_VERDICT", "BAD_MAP"})
+    void aReaderReadsOneScreenOfTheMapByItsName(StopKind kind) {
+        for (List<String> elements : List.of(List.<String>of(), List.of("\"Wi-Fi\" tappable (0,80 540x60)"))) {
+            String prompt = ReaderPrompt.of(new Stop("s-1", kind, "HOME", "HOME", "", List.of(), elements, Map.of(),
+                    List.of(), "why", 2), "", SCREENS);
+
+            assertTrue(prompt.contains("HOME, SHOP"), prompt);
+            assertTrue(prompt.matches("(?s).*`read_map`,? (with (that )?)?`screen`.*"), prompt);
+        }
     }
 }

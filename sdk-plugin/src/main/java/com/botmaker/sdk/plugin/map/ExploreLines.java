@@ -142,7 +142,8 @@ final class ExploreLines {
             case ExploreEvent.Leased e -> "⇢ " + e.stopId() + " to " + e.role().displayName()
                     + (e.attempt() > 1 ? " (try " + e.attempt() + ")" : "");
             case ExploreEvent.Released e -> e.ok() ? null : "↺ " + e.stopId() + " taken back: " + e.why();
-            case ExploreEvent.Limited e -> "⏳ Usage limit: the crew waits until " + clock(e.until());
+            case ExploreEvent.Limited e -> e.lifts() ? "⏳ Another account is active: the crew goes on"
+                    : "⏳ Usage limit: the crew waits until " + clock(e.until());
             case ExploreEvent.Heartbeat e -> null;
             case ExploreEvent.Finding e -> "⚑ " + e.kind().displayName() + ": " + e.why();
             // Its finding is said just before it; the Reader's lease on it is the line that follows.

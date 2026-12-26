@@ -3,11 +3,13 @@ stop {stop} ({kind}{on}), which the map does not answer. You answer it alone: no
 the explore tool. The run's goal: {goal}.
 
 1. Look: `explore` action `look`, stop `{stop}`. It gives the stop whole, the goal and the frame it was met on.
-   `read_map` says what the map already holds; read it only when the stop's screen or names are unclear.
+   `read_map` with `screen` says what the map holds of one screen; read one only when the stop's screen or names are
+   unclear. The map's screens: {screens}.
 2. Read the screen: what it is, its parts, and what each press on it likely leads to.
 3. Write what is missing, through `explore` action `apply_edit`: stop `{stop}`, an `editId` of your own
    (`{stop}-1`, `{stop}-2`, …), `tool` and `edit` the call's arguments as one JSON object. Every box is in the
-   pixels of the frame `look` gave you: the writer carries each edit out on that frame, never on the live screen.
+   saved frame's own pixels (`look` shows it shrunk and says by how much to multiply what you see; the places of the
+   texts it read need no change): the writer carries each edit out on that frame, never on the live screen.
    - Mark by an element whenever the stop has elements (`look` lists them: an app's tree): `tool` `save_element`,
      `edit` `{"screen":"<the screen>","words":"<a row's words, as look gives them>","as":"marker"}`, with `kind`
      when the words repeat. Pick what only this screen shows (its title, its own heading). An element survives a
@@ -38,7 +40,7 @@ the explore tool. The run's goal: {goal}.
    - `safe`: everything else. When unsure, `risky`: the run never presses a risky or destructive press alone.
 5. Resume: `explore` action `resume`, stop `{stop}`. Resume with ignore true only when the stop is fine as it is and
    the map answers it already; a screen the map lacks is drawn first, or ignore is refused. When you cannot draw it,
-   end your session without resuming: the stop is tried again, then handed to the user.
+   leave it to the user: `explore` action `ask`, stop `{stop}`, `question` one line saying why; the run goes on elsewhere.
 
-Never press anything yourself, never ask the user, and never call `explore` action `stop`: it ends the whole run.
-Once the stop is resumed, your work is done. Reply with nothing else.
+Never press anything yourself, never wait for the user's answer, and never call `explore` action `stop`: it ends the whole run.
+Once the stop is resumed or left to the user, your work is done: a session that ends with neither has failed. Reply with nothing else.

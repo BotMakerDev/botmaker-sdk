@@ -20,6 +20,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.time.Duration;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -36,11 +37,11 @@ import java.util.function.Consumer;
 public final class WorkerRunner {
 
     /**
-     * What is taken out of a worker's environment: a key or a cloud provider would bill apart from the user's
-     * subscription, and the crew runs on that subscription only.
+     * What is taken out of a worker's environment: a key, a cloud provider or another address would take it off the
+     * user's subscription, and the crew runs on that subscription only.
      */
     static final List<String> SCRUBBED = List.of("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN",
-            "CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX", "CLAUDE_CODE_USE_FOUNDRY");
+            "ANTHROPIC_BASE_URL", "CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX", "CLAUDE_CODE_USE_FOUNDRY");
 
     /** The worker-only MCP config's resource, copied into the run's folder. */
     static final String MCP_CONFIG = "worker-mcp.json";
@@ -55,6 +56,8 @@ public final class WorkerRunner {
         STOPPED("stopped"),
         /** The user's usage limit refused it. */
         LIMITED("usage limit"),
+        /** It ended by itself with its stop as open as before: no resume, and nothing handed to the user. */
+        NOTHING("settled nothing"),
         /** It was not started, or exited with an error. */
         FAILED("failed");
 
@@ -91,6 +94,10 @@ public final class WorkerRunner {
             return new Result(End.LIMITED, End.LIMITED.id(), until);
         }
 
+        static Result nothing() {
+            return new Result(End.NOTHING, End.NOTHING.id(), 0);
+        }
+
         static Result failed(String why) {
             return new Result(End.FAILED, why, 0);
         }
@@ -110,9 +117,23 @@ public final class WorkerRunner {
 
     /** The run's folder: the worker's working directory, and where its MCP config and its log are. */
     private final Path folder;
+    /** What the workers' server serves, of which each is offered its role's tools; null: not asked. */
+    private final WorkerServer.Served served;
+    /** The names of the screens the run's map holds, which a prompt lists. */
+    private final Collection<String> screens;
 
     public WorkerRunner(Path folder) {
+        this(folder, null, List.of());
+    }
+
+    WorkerRunner(Path folder, WorkerServer.Served served, Collection<String> screens) {
         this.folder = folder;
+        this.served = served;
+        this.screens = List.copyOf(screens);
+    }
+
+    private List<String> others(WorkerRole role) {
+        return served == null ? List.of() : served.others(role);
     }
 
     /** Takes {@link #SCRUBBED} out of {@code environment}. */
@@ -132,7 +153,8 @@ public final class WorkerRunner {
     public Result run(AgentClient client, StopRole role, Stop stop, String goal, Duration limit) {
         Optional<WorkerRole> worker = WorkerRole.of(role);
         if (worker.isEmpty()) return Result.failed("no worker takes this stop");
-        return run(client.command(prompt(worker.get(), stop, goal), worker.get(), mcpConfig()), stop.id(), limit);
+        return run(client.command(prompt(worker.get(), stop, goal, screens), worker.get(), mcpConfig(),
+                others(worker.get())), stop.id(), limit);
     }
 
     /**
@@ -140,8 +162,8 @@ public final class WorkerRunner {
      * {@code why}: its result by {@code limit}. What it judged is what it wrote through the explore tools meanwhile.
      */
     Result evaluate(AgentClient client, String id, String run, String goal, EvaluatorTrigger.Why why, Duration limit) {
-        return run(client.command(EvaluatorPrompt.of(id, run, goal, why), WorkerRole.EVALUATOR, mcpConfig()), id,
-                limit);
+        return run(client.command(EvaluatorPrompt.of(id, run, goal, why, screens), WorkerRole.EVALUATOR, mcpConfig(),
+                others(WorkerRole.EVALUATOR)), id, limit);
     }
 
     /** Runs {@code command} as a worker of {@code stopId}: its result by {@code limit}. */
@@ -244,11 +266,11 @@ public final class WorkerRunner {
     }
 
     /**
-     * What {@code role} is asked about {@code stop} of a run toward {@code goal}: the Reader's own prompt, else which
-     * stop, and that its answer goes through the tools.
+     * What {@code role} is asked about {@code stop} of a run toward {@code goal}, its map holding {@code screens}: the
+     * Reader's own prompt, else which stop, and that its answer goes through the tools.
      */
-    static String prompt(WorkerRole role, Stop stop, String goal) {
-        if (role == WorkerRole.READER) return ReaderPrompt.of(stop, goal);
+    static String prompt(WorkerRole role, Stop stop, String goal, Collection<String> screens) {
+        if (role == WorkerRole.READER) return ReaderPrompt.of(stop, goal, screens);
         return prompt(role, stop);
     }
 

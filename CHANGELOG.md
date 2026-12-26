@@ -34,6 +34,30 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
   showed the assistant's whole answer, which is under *Details* now. ❄ Freeze clears the last answer.
 - **Cutting says what to drag**, and a game window, which has no app tree, leaves the board its whole width. On a narrow
   board the cut buttons wrap: their words were cut to "...".
+- **Keep exploring no longer writes a screen from a tree that says nothing.** A game drawn on one view (Unity's "Game
+  view") reads the same tree on every screen. A screen of it the map lacks is now a stop with its picture, for the Reader
+  to cut; Android's own pages and sheets over the game are still written from their tree. A view the app draws on never
+  marks a screen.
+- **Keep exploring presses a game's free buttons itself, however they are found.** Before, it pressed only the buttons a
+  tree finds. One found by its picture, its words or its spot is pressed when the game shows it, under the same guards. The
+  screen's markers say what the press did: a way, the same screen, or a new one, a stop with the frames before and after.
+- **The crew's Reader draws a game's screen in pictures.** It names the screen, cuts its marker, its buttons and its way
+  back, and says which buttons a run may press alone. A cut that a frame taken three seconds later does not show once, where
+  it was cut, is refused; so is a rank of a button the map does not hold, with the names it does. The Reader is told by how
+  much its frame is shrunk, so its cuts fall where it means them.
+- **A Reader that ends without settling its stop no longer leaves the run waiting.** The try counts as failed: the stop is
+  given again, up to three tries, then left for you, and the run goes on. A Reader that cannot settle one says why.
+- **The crew goes on when you switch Claude accounts.** Stopped by a usage limit, it looks every 15 seconds at which
+  account is active, and starts again at once under another, without waiting for the limit to end.
+- **A stuck run says what it waits on.** *Keep exploring* and *Discover* blamed "another window" for every run that
+  ended stuck, even when it waited on presses left to you; the last line of the log now names them.
+- **A map with no verdicts no longer holds a run at its start.** *Keep exploring* asks which buttons it may press one
+  screen at a time, when it gets there, and starts moving after the first. The crew's workers read one screen of the map
+  at a time too, from a list of its names, so nothing they read is cut short.
+- **The crew does not start on another version's tools.** Before its first worker, a run asks BotMaker which tools it
+  serves. When one the crew needs is missing, no worker starts, the run says which version is served and which it needs,
+  and goes on without the crew. Each worker is offered the tools of its role only.
+- **A run that ends *Unreachable within the caps* says why.** It names each button it did not press, with the reason.
 - **A run's trace no longer holds what a bot types.** Calls to `Keyboard.type` and `Navigate.type` are left out of it,
   since the text can be a password.
 - **`Pick.untilNone()` says when it was ended early.** Ended by its fifty presses, by the walk's time, by the run's stop

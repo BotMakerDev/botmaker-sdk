@@ -657,7 +657,7 @@ A run exploring on its own hands each stop to one role, so no agent sees a stop 
 its `StopRole`, which every stop line of the journal carries as `role`.
 
 - **Settler**: the run's own side. What a page's tree answers (`TreeAnswer`) is written into the bot by the run's
-  companion, `plugin/assist/SdkCompanions` → `TreeAnswerWatch`, declared by the SDK's `companions(…)` step: the core
+  companion, `plugin/SdkCompanions` → `TreeAnswerWatch`, declared by the SDK's `companions(…)` step: the core
   starts it with a Keep exploring or Discover run and stops it at the run's end, once however many clients are
   connected (contract `run.RunCompanion`). Its code stays in the SDK.
 - **Cartographer**: a Claude session with the map tools only. It takes stops about the map, its pictures,
@@ -686,23 +686,56 @@ only channel.
   agent session against the budget (`Settings.spending(presses, calls)`, `End.BUDGET`). It ends `DONE` only on a
   witness (`Witnessed`): the goal's screen reached, or a proposed done whose mark the frame shown now reads; a done
   with no witness is a `Finding(NO_WITNESS)` and the run goes on.
+  **Whether a tree tells the screen is asked of each screen** (`TreeTells`, 2026-12-26): it needs a heading
+  or a named part other than the view the app draws on, which is all a Unity game's tree holds on every screen; an input
+  tells too, but not alone over such a view. With none, a
+  screen the map lacks is an `UNKNOWN_SCREEN` stop with its frame, the Reader's; Android's own page or sheet over the
+  game is still written from its tree.
+  **The run presses every free button itself** (2026-12-26), one a tree finds or not. One found by its picture, words or
+  spot is first looked for (`Play.shows`); absent, it is looked for again on the next visit, then given up. When no tree
+  tells the screen, the markers the frame shows judge the press: another screen of the map is a way, the same one a note
+  whatever moved behind it, and none an `UNKNOWN_SCREEN` stop holding the frame before the press too (`Stop.beforePath`).
+  A press during which a popup was closed gets no note: the popup may be what it opened.
+  A run ending `UNREACHABLE` writes a finding naming each input left and why.
 - **Coordinator** (`plugin/assist/Coordinator`, stepped by `CoordinatorHost` in the core's run companion): a pure step
   over the journal that beats, leases a stop to its role's worker with an expiry, takes back a lease that ran out
   (`Released(false, "timeout")`) and leases it again up to its attempts, parks a stop whose role is absent, and ends a
   run with no progress for its quiet time. A watchdog ends the run `STUCK: coordinator silent` when its beat is older
-  than the heartbeat.
+  than the heartbeat. **A clean exit is no success by itself** (2026-12-26): a Reader that ends with its stop neither
+  resumed nor handed to the user failed its try (`Released(false, "settled nothing")`, `JournalView.unsettled`), so the
+  stop is leased again, then parked, and the run goes on. While a usage limit holds, `AccountWatch` looks every 15
+  seconds at which account `claude` is signed in to; another one than the refused session's lifts the limit
+  (`Limited.lifted`). The account is compared in memory only, never written. **The workers' server is asked first**
+  (2026-12-26): before a crew's first lease, `WorkerServer` starts the server of `worker-mcp.json`, lists its tools and
+  the plugin version it serves, and compares them with this plugin's own `explore` and `read_map` schemas. An action or a
+  field missing there, or no answer twice, leaves the Reader and the Evaluator absent (their stops are parked) and
+  writes a `NO_TOOLS` finding with both versions. A worker's session refuses every served tool its role does not name
+  (`--disallowedTools`), so it does not see them.
 - **Reader** (the Cartographer's role): a Claude session per stop that looks, queues map edits (`EditQueued`, ids
   `<stop>-N`), ranks the screen's presses (`Ranked`, 0 to 10, tagged) and resumes. One writer carries the edits out
   (`EditWriter`): each id once, so a host restarted with edits queued writes none twice, none once the
   run ended, and never one that acts on the game (`MapEdits.OnGame`). The Reader cuts its pictures on the
   stop's own frame (`crop_pictures` through `apply_edit`, 2026-11-24), never a fresh screenshot, and may not resume
-  with `ignore` a frame it drew nothing of. A screen the Evaluator flags as wrongly mapped (`MapFlagged`) comes back
+  with `ignore` a frame it drew nothing of. **A stop with no elements is a game's** (2026-12-26, `ReaderPrompt`): its
+  prompt, `reader-game-prompt.md`, asks for the screen's name, a marker, its buttons with their verdicts and its way
+  back, all as pictures. Three seconds after a stop the run keeps a second frame (`Stop.laterPath`, `Pauses`); a cut
+  that frame does not show once, where it was cut, is refused (`PictureTools.gone`). `look` shows a frame shrunk and
+  says by how much, since boxes are in the saved frame's pixels. A rank of a screen or an input the map does not hold
+  is refused with the names it holds (`ExploreTools.rank`). **Verdicts are asked for one screen at a time** (2026-12-26,
+  `ExploreLoop.judge`): the first time the run stands on a screen with inputs that lack one, those of the parts it
+  shares included, one `NO_VERDICT` stop on that screen names them all. An input is named by one stop, and again only
+  when that stop's resume left it without a verdict; one added while the screen's stop is parked gets a stop of its own. A
+  way refused meanwhile is pressed once its input has a verdict, and a parked stop whose inputs all have one closes at
+  the reload. Every
+  worker's prompt lists the map's screen names and asks for `read_map` with `screen`, since a whole map's text is cut
+  before the worker sees it. A screen the Evaluator flags as wrongly mapped (`MapFlagged`) comes back
   to it as a stop `bad_map-N` holding that screen's frame only. **A STUCK stop on a goal run is the Reader's first**
   (2026-11-24, `JournalView.roleOf`, not `StopRole.of`: a kind alone cannot know the run's goal, so the journal's
   `role` still says user): its prompt gives the goal, the frame's texts and the presses the map holds; it adds a
   press toward the goal by `crop_pictures` with `screen` (an untried input; `edit_map set_input` refuses an input the
   screen lacks), ranks and resumes. Ranks alone add nothing, and a resume with nothing added is refused
-  (`NOTHING_ADDED`). Its try is spent until the run presses something: a later stuck there before any press is the
+  (`NOTHING_ADDED`): a Reader that finds nothing to draw or add hands the stop to the user (`explore` action `ask`),
+  with why. Its try is spent until the run presses something: a later stuck there before any press is the
   user's, so a press the run cannot take is never added in a loop. A run with no goal keeps STUCK the user's.
 - **Each worker's session streams** (2026-11-24): `claude` runs with `--output-format stream-json`, each line written
   as it comes to `Journal.workerLog(stopId)` (`explore/<run>/workers/<stopId>.log`), every session of a stop one

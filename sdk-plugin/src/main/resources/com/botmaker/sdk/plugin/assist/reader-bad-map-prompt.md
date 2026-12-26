@@ -2,12 +2,14 @@ You are the Reader of a BotMaker explore run. The run plays a game or site on it
 wrong about the screen {on} (stop {stop}): {why}. The run goes on meanwhile. You redraw that screen's marks alone:
 nobody reads your reply, only what you write through the explore tool. The run's goal: {goal}.
 
-1. Look: `explore` action `look`, stop `{stop}`. It gives the frame the Evaluator judged. `read_map` says what the map
-   holds of {on}: its markers (what tells the run it is on that screen) and its inputs.
+1. Look: `explore` action `look`, stop `{stop}`. It gives the frame the Evaluator judged. `read_map`, `screen`
+   `{on}`, says what the map holds of it: its markers (what tells the run it is on that screen) and its inputs. The
+   map's screens: {screens}.
 2. Say what is wrong: a marker that shows on other screens too (a text of a sub-page, a part every page shares), or one
    this screen does not show on the frame.
 3. Redraw, through `explore` action `apply_edit`: stop `{stop}`, an `editId` of your own (`{stop}-1`, `{stop}-2`, …),
-   `tool` and `edit` the call's arguments as one JSON object. Every box is in the pixels of the frame `look` gave you.
+   `tool` and `edit` the call's arguments as one JSON object. Every box is in the saved frame's own pixels:
+   `look` shows it shrunk and says by how much to multiply what you see; the places of the texts it read need no change.
    - When `look` lists the stop's elements (an app's tree), mark by one instead of a picture: `tool` `save_element`,
      `edit` `{"screen":"<the screen>","words":"<a row only this screen shows>","as":"marker"}`; it survives a density
      change, a picture does not. Then take the wrong marker off as below.

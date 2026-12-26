@@ -169,7 +169,8 @@ public final class Coordinator {
                 continue;
             }
             if (role == StopRole.SETTLER && !settlerTakes(view, stop)) continue;
-            if (done(view, id)) continue;
+            // A Reader that ended with its stop open (its resume was refused after it left) is not done.
+            if (done(view, id) && !(role == StopRole.CARTOGRAPHER && unsettled(view, id, nowMs))) continue;
             if (crew.absent().contains(role)) {
                 // A queued stop is parked already; only the open one holds the run.
                 if (parks && !commandGiven) {
@@ -254,6 +255,11 @@ public final class Coordinator {
     /** Whether the Settler has work at {@code stop}: answers the run settled, and no reload for it yet. */
     private static boolean settlerTakes(JournalView view, Stop stop) {
         return view.settled(stop) && view.reloadOf(stop.id()).isEmpty();
+    }
+
+    /** Whether the run still waits on somebody for {@code stopId}, no resume of it under way. */
+    static boolean unsettled(JournalView view, String stopId, long nowMs) {
+        return view.unsettled(stopId, nowMs, ExploreTools.RESUME_WITHIN.toMillis());
     }
 
     /** Whether a try of {@code stopId} finished: nothing more is asked of its role. */

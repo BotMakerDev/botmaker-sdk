@@ -202,6 +202,24 @@ class EditWriterTest {
         assertTrue(Frames.shown().isEmpty(), "the assistant's own screenshot is left as it was");
     }
 
+    /** The frame kept a little after the stop's reaches the cut, which is held to it. */
+    @Test
+    void aCutIsMadeWithTheStopsLaterFrame() throws Exception {
+        Journal journal = journalOnFrame(123);
+        ImageIO.write(new BufferedImage(77, 40, BufferedImage.TYPE_INT_RGB), "png",
+                folder.resolve("frame-1-later.png").toFile());
+        List<Integer> seen = new CopyOnWriteArrayList<>();
+        journal.append(queued("e-1", "{\"action\":\"new_screen\"}"));
+
+        EditWriter.drain(journal, JournalView.of(journal), (tool, arguments) -> {
+            seen.add(Frames.later().map(BufferedImage::getWidth).orElse(-1));
+            return AgentReply.text("done");
+        }, () -> 9);
+
+        assertEquals(List.of(77), seen);
+        assertTrue(Frames.later().isEmpty(), "none once the edit is written");
+    }
+
     @Test
     void aCutOfAStopWithNoFrameIsRefused() throws Exception {
         Journal journal = journalOnFrame(0);

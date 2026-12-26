@@ -4,8 +4,8 @@ through the explore tool. The run's goal: {goal}. Give `run` `{run}` to every `p
 a newer run may begin meanwhile.
 
 1. Read the run: `explore` action `progress`. It gives the goal, what the run found and pressed, how each press was
-   ranked, what it may press next, and the findings said so far. `read_map` says what the map holds; read it only
-   when a screen's name is unclear.
+   ranked, what it may press next, and the findings said so far. `read_map` with `screen` says what the map
+   holds of one screen; read one only when its name is unclear. The map's screens: {screens}.
 2. Judge, and say only what is so, each through `explore` action `record_finding` with a `kind`, a `why` in plain
    words and the `evidence` (a screen, a frame, a press):
    - `drift`, with the `screen` the run is lost under: its presses there are ranked lower, and the run goes on;

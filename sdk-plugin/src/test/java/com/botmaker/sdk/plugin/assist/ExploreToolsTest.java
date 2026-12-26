@@ -124,6 +124,21 @@ class ExploreToolsTest {
                 && call.equals(JournalView.WAIT), "the call is in the journal, for the Explore tab");
     }
 
+    /** A press that led to a screen nobody knows is looked at from both sides. */
+    @Test
+    void aStopSaysTheFrameBeforeItsPress() {
+        Journal journal = journal();
+        journal.append(new ExploreEvent.Began(false, 1));
+        Stop stop = stop("unknown_screen-1");
+        journal.append(new ExploreEvent.Stopped(new Stop(stop.id(), stop.kind(), stop.screen(), stop.place(),
+                stop.framePath(), stop.texts(), stop.elements(), stop.facts(), stop.lastPresses(), stop.missing(),
+                stop.at(), "/tmp/frames/before-1.png"), false, 2));
+
+        String said = text(ExploreTools.waitFor(journal, Duration.ofSeconds(30)));
+
+        assertTrue(said.contains("Frame before the press: /tmp/frames/before-1.png"), said);
+    }
+
     /** The routing table of the audit's §2.3: every kind has one role, none this SDK does not know. */
     @Test
     void eachStopKindHasOneRole() {

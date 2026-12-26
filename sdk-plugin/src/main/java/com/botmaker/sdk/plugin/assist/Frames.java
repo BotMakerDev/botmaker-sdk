@@ -92,7 +92,10 @@ final class Frames {
      * seen by that edit alone, so the assistant's last screenshot is neither read nor replaced by it. Empty when the
      * stop saved no frame: such an edit sees no screenshot at all.
      */
-    private static final ScopedValue<Optional<BufferedImage>> SHOWN_HERE = ScopedValue.newInstance();
+    private static final ScopedValue<Saved> SHOWN_HERE = ScopedValue.newInstance();
+
+    /** A stop's saved {@code frame}, and the one taken a little {@code later}, each empty when the run saved none. */
+    record Saved(Optional<BufferedImage> frame, Optional<BufferedImage> later) {}
 
     private Frames() {}
 
@@ -101,19 +104,29 @@ final class Frames {
     }
 
     static Optional<BufferedImage> shown() {
-        return SHOWN_HERE.isBound() ? SHOWN_HERE.get() : Optional.ofNullable(shown);
+        return SHOWN_HERE.isBound() ? SHOWN_HERE.get().frame() : Optional.ofNullable(shown);
     }
 
     /** {@code work}'s answer, {@link #shown()} being {@code frame} while it runs, on this thread alone. */
     static <T> T showing(Optional<BufferedImage> frame, Supplier<T> work) {
-        return ScopedValue.where(SHOWN_HERE, frame).call(work::get);
+        return showing(new Saved(frame, Optional.empty()), work);
+    }
+
+    /** As {@link #showing(Optional, Supplier)}, {@link #later()} being the frame taken after it. */
+    static <T> T showing(Saved saved, Supplier<T> work) {
+        return ScopedValue.where(SHOWN_HERE, saved).call(work::get);
+    }
+
+    /** The frame taken a little after the saved one {@link #shown()} is; empty when there is none, or none is saved. */
+    static Optional<BufferedImage> later() {
+        return SHOWN_HERE.isBound() ? SHOWN_HERE.get().later() : Optional.empty();
     }
 
     /** {@code work} carrying this thread's {@link #showing} frame, if any, to the thread that runs it. */
     static <T> Supplier<T> carried(Supplier<T> work) {
         if (!SHOWN_HERE.isBound()) return work;
-        Optional<BufferedImage> frame = SHOWN_HERE.get();
-        return () -> showing(frame, work);
+        Saved saved = SHOWN_HERE.get();
+        return () -> showing(saved, work);
     }
 
     /** Whether {@link #shown()} is a stop's saved frame, a still of the past: no live look can confirm a cut of it. */

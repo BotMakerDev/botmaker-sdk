@@ -8,10 +8,15 @@ import com.botmaker.sdk.api.bot.Bot;
 import com.botmaker.sdk.api.console.Debug;
 import com.botmaker.sdk.internal.explore.DiscoverArgs;
 import com.botmaker.sdk.internal.explore.ExploreBudget;
+import com.botmaker.sdk.internal.explore.ExploreEvent;
 import com.botmaker.sdk.internal.explore.ExploreLoop;
+import com.botmaker.sdk.internal.explore.FindingKind;
 import com.botmaker.sdk.internal.explore.Generation;
+import com.botmaker.sdk.internal.explore.Journal;
 import com.botmaker.sdk.internal.explore.LivePlay;
 import com.botmaker.sdk.internal.explore.ResumeFile;
+import com.botmaker.sdk.internal.explore.Stop;
+import com.botmaker.sdk.internal.explore.StopKind;
 import com.botmaker.sdk.internal.explore.tree.TreeAnswer;
 import com.botmaker.sdk.internal.trace.Say;
 
@@ -82,14 +87,36 @@ final class ExploreEntry {
         Runnable restart = () -> Bot.restartGame(restarts.incrementAndGet());
         ExploreLoop.End end = LivePlay.explore(first, project(), restart, start.budget(), start.discover(),
                 start.settled(), pending);
-        Say.info(switch (end) {
-            case BUDGET -> name + " ended: its budget is spent.";
-            case DONE -> start.discover() != null && start.discover().explores().given()
-                    ? name + " ended: its goal is reached, a witness checked it."
-                    : name + " ended: the map is complete, nothing is left to press.";
-            case UNREACHABLE -> name + " ended: its goal cannot be reached within its caps.";
-            case STUCK -> name + " ended: another window stayed in front of the game, nothing could be pressed.";
-            default -> name + " ended.";
-        });
+        List<ExploreEvent> events = Journal.latest(project()).map(Journal::events).orElse(List.of());
+        Say.info(name + " ended" + why(end, start.discover() != null && start.discover().explores().given(), events));
+    }
+
+    /** What the run's last line says after "ended", for {@code end}, a goal {@code given} or not, and its journal. */
+    static String why(ExploreLoop.End end, boolean given, List<ExploreEvent> events) {
+        return switch (end) {
+            case BUDGET -> ": its budget is spent.";
+            case DONE -> given ? ": its goal is reached, a witness checked it."
+                    : ": the map is complete, nothing is left to press.";
+            case UNREACHABLE -> ": its goal cannot be reached within its caps.";
+            case STUCK -> ": " + stuck(events) + ".";
+            default -> ".";
+        };
+    }
+
+    /** Why a run ended stuck: the window it was still stopped on, else what it said it waits on. */
+    private static String stuck(List<ExploreEvent> events) {
+        Stop open = null;
+        ExploreEvent.Finding said = null;
+        for (ExploreEvent event : events) {
+            if (event instanceof ExploreEvent.Stopped stopped) open = stopped.stop();
+            if (event instanceof ExploreEvent.Fixed fixed && open != null && open.id().equals(fixed.stopId())) {
+                open = null;
+            }
+            if (event instanceof ExploreEvent.Finding finding && finding.kind() == FindingKind.STUCK) said = finding;
+        }
+        if (said == null || open != null && open.kind() == StopKind.GUARD) {
+            return "another window stayed in front of the game, nothing could be pressed";
+        }
+        return said.why() + (said.evidence().isBlank() ? "" : ": " + said.evidence());
     }
 }

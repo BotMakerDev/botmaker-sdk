@@ -27,10 +27,11 @@ import java.util.Objects;
  * @param lastPresses the last ten presses, oldest first
  * @param missing    one line saying what is missing
  * @param at         when, epoch milliseconds
+ * @param beforePath the frame saved just before the press that led here, or {@code ""} when none was
  */
 public record Stop(String id, StopKind kind, String screen, String place, String framePath, List<Text> texts,
                    List<String> elements, Map<String, String> facts, List<String> lastPresses, String missing,
-                   long at) {
+                   long at, String beforePath) {
 
     /** How many presses a stop keeps. */
     public static final int PRESSES = 10;
@@ -40,6 +41,12 @@ public record Stop(String id, StopKind kind, String screen, String place, String
         public Text {
             text = text == null ? "" : text;
         }
+    }
+
+    /** A stop with no frame of what came before it. */
+    public Stop(String id, StopKind kind, String screen, String place, String framePath, List<Text> texts,
+                List<String> elements, Map<String, String> facts, List<String> lastPresses, String missing, long at) {
+        this(id, kind, screen, place, framePath, texts, elements, facts, lastPresses, missing, at, "");
     }
 
     public Stop {
@@ -53,6 +60,7 @@ public record Stop(String id, StopKind kind, String screen, String place, String
         lastPresses = lastPresses == null ? List.of()
                 : List.copyOf(lastPresses.subList(Math.max(0, lastPresses.size() - PRESSES), lastPresses.size()));
         missing = missing == null ? "" : missing;
+        beforePath = beforePath == null ? "" : beforePath;
     }
 
     /** Who takes it; written on the journal's lines for {@code tools/explore-watch.sh}, never read back. */
@@ -64,5 +72,14 @@ public record Stop(String id, StopKind kind, String screen, String place, String
     /** Whether {@code other} is this stop again: the same kind on the same place. */
     public boolean same(Stop other) {
         return other != null && kind == other.kind && place.equals(other.place);
+    }
+
+    /** What the name of the frame taken a few seconds after the stop's own ends with. */
+    static final String LATER = "-later";
+    private static final String PNG = ".png";
+
+    /** Where the frame taken a few seconds after {@link #framePath} is, once the run saved it; blank for none. */
+    public String laterPath() {
+        return framePath.endsWith(PNG) ? framePath.substring(0, framePath.length() - PNG.length()) + LATER + PNG : "";
     }
 }
