@@ -14,6 +14,7 @@ import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.ScrollPane;
+import javafx.scene.control.ToggleButton;
 import javafx.scene.control.Tooltip;
 import javafx.scene.input.ScrollEvent;
 import javafx.scene.layout.BorderPane;
@@ -63,6 +64,10 @@ final class ScreenBoard {
     /** What the last action answered, under the line: the panel's own status may be scrolled out of view. */
     private final Label news = new Label();
     private final HBox newsRow;
+    private final ToggleButton details = new ToggleButton("Details");
+    /** The whole answer, under {@link #news} while Details is on: scrolled, so it never pushes the picture away. */
+    private final Label whole = new Label();
+    private static final double WHOLE_HEIGHT = 130;
     private final BorderPane root = new BorderPane(scroller);
     /** The shot at a width, its inputs boxed; null while no screen is picked. */
     private DoubleFunction<Optional<Node>> shotAt;
@@ -135,14 +140,25 @@ final class ScreenBoard {
         Button dismiss = new Button("✕");
         dismiss.setTooltip(new Tooltip("Hide this message"));
         dismiss.setOnAction(e -> say(null));
-        newsRow = new HBox(8, news, dismiss);
+        dismiss.setMinWidth(Region.USE_PREF_SIZE);
+        details.setTooltip(new Tooltip("The whole answer, as the assistant reads it"));
+        details.setMinWidth(Region.USE_PREF_SIZE);
+        details.managedProperty().bind(details.visibleProperty());
+        whole.setWrapText(true);
+        whole.getStyleClass().add("screen-board-news");
+        ScrollPane wholeRow = new ScrollPane(whole);
+        wholeRow.setFitToWidth(true);
+        wholeRow.setMaxHeight(WHOLE_HEIGHT);
+        wholeRow.managedProperty().bind(wholeRow.visibleProperty());
+        wholeRow.visibleProperty().bind(details.selectedProperty());
+        newsRow = new HBox(8, news, details, dismiss);
         newsRow.setAlignment(Pos.CENTER_LEFT);
         newsRow.managedProperty().bind(newsRow.visibleProperty());
         newsRow.setVisible(false);
         legend.setAlignment(Pos.CENTER_LEFT);
         legend.managedProperty().bind(legend.visibleProperty());
         legend.visibleProperty().bind(Bindings.isNotEmpty(legend.getChildren()));
-        VBox top = new VBox(6, bar, line, legend, newsRow);
+        VBox top = new VBox(6, bar, line, legend, newsRow, wholeRow);
         top.setPadding(new Insets(6, 10, 6, 10));
         top.getStyleClass().add("screen-map-bar");
         root.setTop(top);
@@ -186,9 +202,18 @@ final class ScreenBoard {
 
     /** What the last action answered, kept until the next one or ✕; null or blank hides it. */
     void say(String said) {
+        say(said, said);
+    }
+
+    /** {@link #say(String)}, {@code full} the whole answer {@code said} was made of: Details shows it. */
+    void say(String said, String full) {
         boolean shown = said != null && !said.isBlank();
         news.setText(shown ? said.strip() : "");
-        news.pseudoClassStateChanged(REFUSED, shown && refused(said));
+        news.pseudoClassStateChanged(REFUSED, shown && refused(full == null ? said : full));
+        // Off, it hides the whole answer too, whatever hid the row.
+        details.setSelected(false);
+        details.setVisible(shown && full != null && !full.strip().equals(said.strip()));
+        whole.setText(details.isVisible() ? full.strip() : "");
         newsRow.setVisible(shown);
     }
 

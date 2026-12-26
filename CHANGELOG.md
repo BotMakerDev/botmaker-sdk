@@ -28,6 +28,8 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
   the screen, cut its marker, all on one line. The panel's name field, whose cut button led nowhere, is gone.
 - **A screen a ▶ Try opens is named before its marker is cut.** The title read on it is offered; it kept the name of the
   button that opened it. Renamed, a screen keeps its tab.
+- **Screens says what an action did, in a line or two**: "Shop is on the map, opened from Home. Cut its marker next." It
+  showed the assistant's whole answer, which is under *Details* now. ❄ Freeze clears the last answer.
 - **Cutting says what to drag**, and a game window, which has no app tree, leaves the board its whole width. On a narrow
   board the cut buttons wrap: their words were cut to "...".
 - **A run's trace no longer holds what a bot types.** Calls to `Keyboard.type` and `Navigate.type` are left out of it,

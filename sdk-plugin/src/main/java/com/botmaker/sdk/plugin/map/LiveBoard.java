@@ -360,6 +360,8 @@ final class LiveBoard {
         context = new PanelContext(services, CaptureValue.current(services));
         PanelContext reads = context;
         long mine = ++grabs;
+        // What an action on the frame before answered, a refusal in red, says nothing of this one.
+        board.say("", null);
         freeze.setDisable(true);
         Async.load("board-freeze", () -> grabOne(() -> game.look(reads)), got -> {
             if (mine != grabs) return;
@@ -898,7 +900,7 @@ final class LiveBoard {
                     else endCut();
                 });
                 return saved.said() + (saved.anyRefused() ? "\n" + (saved.refused().size() == 1 ? "The cut refused is"
-                        : "The " + saved.refused().size() + " cuts refused are") + " kept: fix and ✓ Save again." : "");
+                        : "The " + saved.refused().size() + " cuts refused are") + " " + PlainAnswer.KEPT : "");
             });
             if (!started) done.accept("A try or a walk is running: the cuts are kept; ✓ Save again once it ends.");
         }, done);

@@ -862,6 +862,9 @@ map tool against the hand path that covers it, and fails on one with none.
   the map is read again after the try) on the shot the try took, a frame frozen before dropped; a frame holding cuts or
   unsaved ticked rows stays, and the panel says so (`LiveBoard.cutOpened`).
   **Leads to…** records a way into a screen already mapped (`ScreenEdits.addWay`, `MapEdits.AddWay` for the tools).
+- **What an action answered** is said on the board and the panel in the user's words (`PlainAnswer`): what changed on the
+  map between the read before and the one after, else the answer's first sentences. A refusal says why first. The
+  answer itself is the assistant's and stays as it is, under *Details*.
 - **❄ Freeze** (`LiveBoard`): one lossless frame of the game, grabbed off the FX thread through `ScreenDesk.look`
   when pressed (`LiveBoard.grabOne`), where the project's capture reads now; ❄ Again grabs another. The old ● Live
   (a 60 fps loop on the board, input on the game, its own screen recognition and **Record** of a way a click proved)

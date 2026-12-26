@@ -183,6 +183,8 @@ final class ScreenPanel {
 
     /** The try watched for a screen it opens; null when none is. */
     private TryWatch watching;
+    /** What {@link #cutOpened} has to say beside the try's own answer, said with it; null for nothing. */
+    private String kept;
 
     /** Where a screen's pictures were cut, read when they were written at {@code times}. */
     private record Cuts(List<Long> times, Map<String, FrameCut> cuts) {}
@@ -1101,8 +1103,19 @@ final class ScreenPanel {
     /** What an edit answered: said, and the map read again. */
     private void wrote(String said) {
         drawn = null;
-        say(said);
+        ScreenGraph was = graph;
         changed.run();
+        answered(was, selected, said);
+    }
+
+    /** Says what an action on {@code constant} answered, plainly, the map read again since {@code was}. */
+    private void answered(ScreenGraph was, String constant, String said) {
+        String plain = PlainAnswer.of(was, graph, constant, said);
+        String more = kept == null ? "" : "\n" + kept;
+        kept = null;
+        status.setText((plain + more).strip());
+        // Also on the board: the panel's status sits under all of the screen, often scrolled out of view.
+        board.say(plain + more, said == null ? null : said + more);
     }
 
     private void showPicture(String constant, ScreenCards.Row row) {
@@ -1234,8 +1247,7 @@ final class ScreenPanel {
                 .map(Map.Entry::getKey).findFirst().ifPresent(opened -> {
                     canvas.select(opened);
                     showBoard.run();
-                    // Beside the try's own answer, which the status holds.
-                    live.cutOpened(opened, was.named()).ifPresent(kept -> say((status.getText() + "\n" + kept).strip()));
+                    live.cutOpened(opened, was.named()).ifPresent(note -> kept = note);
                 });
     }
 
@@ -1264,6 +1276,7 @@ final class ScreenPanel {
         if (busy) return;
         // Only a try watches for the screen it opens: any other action ends the watch.
         watching = null;
+        ScreenGraph was = graph;
         setBusy(true, doing);
         canvas.setTrying(constant);
         Thread.ofVirtual().name("screen-map-action").start(() -> {
@@ -1276,8 +1289,9 @@ final class ScreenPanel {
                 // Whatever ended it, an Error too, the panel is free again.
                 Platform.runLater(() -> {
                     canvas.setTrying(null);
-                    setBusy(false, said[0]);
+                    setBusy(false, "");
                     changed.run();
+                    answered(was, constant, said[0]);
                 });
             }
         });
