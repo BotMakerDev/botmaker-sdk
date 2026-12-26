@@ -28,6 +28,9 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
@@ -44,6 +47,10 @@ import java.util.stream.Collectors;
  * <p>Besides {@code find}/{@code findAll}/{@code findAny} this class owns the lambda control-flow helpers
  * ({@link #whileFind}, {@link #untilFind}, {@link #ifFind}) — each is one capture that hands the matched
  * {@link MatchResult} to your action.
+ *
+ * <p><b>A picture that cannot be loaded is not a picture that is not there.</b> A search for that one picture throws,
+ * naming its file. In a group, and in the looks that answer a score ({@link #bestMatch}, {@link #allMatches}), it is
+ * one error line, once for each picture, and the other pictures are still searched for.
  *
  * <p><b>Two shapes per operation</b>: the plain form, which searches {@link Source#current()}, and the
  * {@code CaptureSource} form. How sure a match must be is {@link BotSettings}' {@code confidence}, and how far a
@@ -93,6 +100,7 @@ public class ImageFinder {
      * so asking it twice a second leaves no mark. A bot asks {@link #find}.
      */
     public static MatchResult bestMatch(ImageTemplate template, CaptureSource source) {
+        if (!readable(template)) return MatchResult.notFound();
         Mat background = null;
         try {
             BufferedImage screenshot = source.capture();
@@ -136,6 +144,7 @@ public class ImageFinder {
      * {@link Vision}, sends no telemetry and writes no trace.
      */
     public static List<MatchResult> allMatches(ImageTemplate template, CaptureSource source, double confidence) {
+        if (!readable(template)) return List.of();
         Mat background = null;
         try {
             BufferedImage screenshot = source.capture();
@@ -184,8 +193,8 @@ public class ImageFinder {
      * Each template's best match on {@code background} at its own primary scale, as {@link OpencvManager#findBest}
      * gives it, in order: the frame prepared once and the templates matched side by side. The templates are loaded
      * here, one at a time, before any match runs: loading is not safe from several threads. One that cannot be read
-     * is null, as one that matched nowhere, and the others are still matched. A {@code margin} of 0 or more looks
-     * for each only {@link #near} its place.
+     * is one error line and null, as one that matched nowhere, and the others are still matched. A {@code margin} of 0
+     * or more looks for each only {@link #near} its place.
      */
     private static List<RawMatch> bestEach(List<ImageTemplate> templates, Mat background, int margin) {
         // One search per frame, side by side; each template's frames are folded back into its best below. A moving
@@ -209,6 +218,7 @@ public class ImageFinder {
                         searches.add(new OpencvManager.Search(frame, sight.authored(), area));
                     }
                 } catch (RuntimeException unreadable) {
+                    unreadable(template, unreadable);
                     firsts[t] = searches.size();
                     searches.add(null);
                 }
@@ -398,6 +408,24 @@ public class ImageFinder {
         return new Rectangle(left, top, right - left, bottom - top);
     }
 
+    /** The pictures already told of as unreadable, by file and frames: a poll says it once, not at each look. */
+    private static final Set<String> UNREADABLE = ConcurrentHashMap.newKeySet();
+
+    /** Whether {@code template}'s picture loads; one of a group that does not is told once, and passed over. */
+    static boolean readable(ImageTemplate template) {
+        try {
+            template.frameMats();
+            return true;
+        } catch (RuntimeException e) {
+            unreadable(template, e);
+            return false;
+        }
+    }
+
+    private static void unreadable(ImageTemplate template, RuntimeException why) {
+        if (UNREADABLE.add(template.filePath() + "#" + template.frames())) Debug.error(why.getMessage());
+    }
+
     /** The confidence every match uses: {@link BotSettings}'. */
     static double confidence() {
         return BotSettings.current().confidence();
@@ -409,6 +437,7 @@ public class ImageFinder {
      */
     static MatchResult findAnyInternal(CaptureSource source, double confidence, ImageTemplate... templates) {
         for (ImageTemplate template : templates) {
+            if (!readable(template)) continue;
             MatchResult result = findInternal(template, source, confidence);
             if (result.isFound()) {
                 return result;
@@ -528,16 +557,18 @@ public class ImageFinder {
 
     /**
      * Internal method that performs the actual find operation and returns the MatchResult.
-     * Does not update Vision - caller is responsible for that.
+     * Does not update Vision - caller is responsible for that. No frame, or one that cannot be read, is
+     * {@link MatchResult#unread()}; a picture that cannot be loaded throws, naming its file.
      */
     static MatchResult findInternal(ImageTemplate template, CaptureSource source, double confidence) {
         // Note: a genuine native-load failure surfaces as an Error (e.g. UnsatisfiedLinkError),
         // which is intentionally NOT caught here so it cannot masquerade as "not found".
+        template.frameMats();
         Mat background = null;
         try {
             BufferedImage screenshot = source.capture();
             if (screenshot == null) {
-                return MatchResult.notFound();
+                return MatchResult.unread();
             }
             background = OpencvManager.bufferedImageToMat(screenshot);
 
@@ -565,7 +596,7 @@ public class ImageFinder {
             if (Debug.isEnabled()) {
                 Debug.error("Error finding template: " + e.getMessage(), e);
             }
-            return MatchResult.notFound();
+            return MatchResult.unread();
         } finally {
             if (background != null) {
                 background.release();
@@ -631,6 +662,7 @@ public class ImageFinder {
         double confidence = confidence();
         MatchResult best = MatchResult.notFound();
         for (ImageTemplate template : group.templates()) {
+            if (!readable(template)) continue;
             MatchResult result = findInternal(template, source, confidence);
             if (result.isFound() && (!best.isFound() || result.confidence() > best.confidence())) {
                 best = result;
@@ -765,6 +797,7 @@ public class ImageFinder {
 
             MatchResult best = MatchResult.notFound();
             for (ImageTemplate good : goods) {
+                if (!readable(good)) continue;
                 RawMatch gm = bestOver(good, background, confidence);
                 if (gm == null) {
                     continue;
@@ -810,6 +843,7 @@ public class ImageFinder {
             int offsetY = origin.y();
 
             for (ImageTemplate good : goods) {
+                if (!readable(good)) continue;
                 RawMatch gm = bestOver(good, background, confidence);
                 if (gm == null) {
                     continue;
@@ -857,6 +891,7 @@ public class ImageFinder {
 
             List<MatchResult> results = new ArrayList<>();
             for (ImageTemplate good : goods) {
+                if (!readable(good)) continue;
                 List<RawMatch> matches = all(good, background, confidence);
                 for (RawMatch gm : matches) {
                     if (beatsAllBads(gm, good, bads, background, margin)) {
@@ -890,6 +925,8 @@ public class ImageFinder {
         boolean coarse = template.coarse();
         try (Shot shot = new Shot(background)) {
             for (ImageTemplate bad : bads) {
+                // Nothing to score against: the good one is not told from its look-alike, so it does not win.
+                if (!readable(bad)) return false;
                 if (scoreAround(Sight.of(bad, shot, coarse), good) >= good.score() - margin) {
                     return false;
                 }
@@ -946,6 +983,7 @@ public class ImageFinder {
      * Does not update Vision - caller is responsible for that.
      */
     static List<MatchResult> findAllInternal(ImageTemplate template, CaptureSource source, double confidence) {
+        template.frameMats();   // a picture that cannot be loaded throws, frame or none
         BufferedImage screenshot = source.capture();
         if (screenshot == null) {
             return new ArrayList<>();
@@ -973,6 +1011,16 @@ public class ImageFinder {
      */
     static List<MatchResult> findAllIn(BufferedImage screenshot, ImageTemplate template, ImageTemplateGroup bad,
                                        CaptureSource source, double confidence) {
+        return lookAllIn(screenshot, template, bad, source, confidence).orElseGet(ArrayList::new);
+    }
+
+    /**
+     * Internal: {@link #findAllIn(BufferedImage, ImageTemplate, ImageTemplateGroup, CaptureSource, double)}, empty
+     * when the pixels could not be read; a picture that cannot be loaded throws, naming its file.
+     */
+    static Optional<List<MatchResult>> lookAllIn(BufferedImage screenshot, ImageTemplate template,
+                                                 ImageTemplateGroup bad, CaptureSource source, double confidence) {
+        template.frameMats();
         Mat background = null;
         try {
             background = OpencvManager.bufferedImageToMat(screenshot);
@@ -994,13 +1042,13 @@ public class ImageFinder {
                     .collect(Collectors.toList());
 
             emitMatches(source, results);
-            return results;
+            return Optional.of(results);
 
         } catch (Exception e) {
             if (Debug.isEnabled()) {
                 Debug.error("Error in findAll: " + e.getMessage(), e);
             }
-            return new ArrayList<>();
+            return Optional.empty();
         } finally {
             if (background != null) {
                 background.release();
@@ -1035,7 +1083,7 @@ public class ImageFinder {
         double confidence = confidence();
         List<MatchResult> all = new ArrayList<>();
         for (ImageTemplate template : group.templates()) {
-            all.addAll(findAllInternal(template, source, confidence));
+            if (readable(template)) all.addAll(findAllInternal(template, source, confidence));
         }
         Vision.setLastMatchList(all);
         return all.size();
@@ -1154,6 +1202,7 @@ public class ImageFinder {
      * @param action   the action to run with each match result
      */
     public static void whileFind(ImageTemplate template, CaptureSource source, Consumer<MatchResult> action) {
+        template.frameMats();   // one picture, though searched for as a group of one: it throws if it cannot load
         PopupGuard.check();
         Rounds rounds = Rounds.of(Rounds.Loop.WHILE_FIND, template, source, action);
         ImageTemplateGroup one = ImageTemplateGroup.of(template);
@@ -1458,7 +1507,8 @@ public class ImageFinder {
      */
     public static void untilFindAll(ImageTemplateGroup group, CaptureSource source, Runnable action) {
         if (group.isEmpty()) return;   // allMatch over nothing is vacuously true; keep it "matches nothing"
-        untilSeen(Rounds.of(Rounds.Loop.UNTIL_FIND_ALL, group, source, action), source, () -> group.templates().stream().allMatch(t -> find(t, source)),
+        untilSeen(Rounds.of(Rounds.Loop.UNTIL_FIND_ALL, group, source, action), source,
+                () -> group.templates().stream().allMatch(t -> readable(t) && find(t, source)),
                 Duration.ofMillis(BotSettings.current().patience()), action);
     }
 }

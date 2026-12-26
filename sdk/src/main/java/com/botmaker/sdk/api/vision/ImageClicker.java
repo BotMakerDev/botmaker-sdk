@@ -277,7 +277,7 @@ public class ImageClicker {
      */
     public static boolean clickAny(ImageTemplateGroup group, CaptureSource source) {
         for (ImageTemplate template : group.templates()) {
-            if (click(template, source)) {
+            if (ImageFinder.readable(template) && click(template, source)) {
                 return true;
             }
         }
@@ -496,7 +496,9 @@ public class ImageClicker {
         double confidence = ImageFinder.confidence();
         List<MatchResult> all = new java.util.ArrayList<>();
         for (ImageTemplate template : group.templates()) {
-            all.addAll(ImageFinder.findAllInternal(template, source, confidence));
+            if (ImageFinder.readable(template)) {
+                all.addAll(ImageFinder.findAllInternal(template, source, confidence));
+            }
         }
         Vision.setLastMatchList(all);
         for (MatchResult match : all) {

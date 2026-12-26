@@ -13,6 +13,7 @@ import com.botmaker.sdk.api.time.Wait;
 
 import java.awt.image.BufferedImage;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * Scrolls and drags anchored on a picture, each proved by that picture moving: found again at another place, or
@@ -68,6 +69,7 @@ public final class ImageScroller {
 
     /** {@link #drag(ImageTemplate, double, double)} on {@code source}. */
     public static boolean drag(ImageTemplate picture, double dx, double dy, CaptureSource source) {
+        picture.frameMats();   // a picture that cannot be loaded throws, frame or none
         PopupGuard.check();
         BufferedImage frame = source.capture();
         MatchResult at = frame == null ? MatchResult.notFound() : best(frame, picture, source);
@@ -91,6 +93,8 @@ public final class ImageScroller {
 
     /** {@link #drag(ImageTemplate, ImageTemplate)} on {@code source}. */
     public static boolean drag(ImageTemplate from, ImageTemplate to, CaptureSource source) {
+        from.frameMats();
+        to.frameMats();
         PopupGuard.check();
         BufferedImage frame = source.capture();
         if (frame == null) return false;
@@ -115,8 +119,8 @@ public final class ImageScroller {
     /**
      * Whether {@code picture}, last seen at {@code before}, leaves that place within the bot's patience: no copy of
      * it is there any more. A twin further down a list taking the best match does not count as still, and a
-     * picture gone from the screen (scrolled off, or covered) counts as moved. Looked at once at least, even with
-     * no patience.
+     * picture gone from the screen (scrolled off, or covered) counts as moved; a screen that could not be read does
+     * not. Looked at once at least, even with no patience.
      */
     private static boolean movedAway(ImageTemplate picture, MatchResult before, CaptureSource source, String did) {
         Point was = before.center();
@@ -132,14 +136,23 @@ public final class ImageScroller {
         return moved;
     }
 
-    /** Whether some copy of {@code picture} is on {@code source} within {@link #MOVED_PX} of {@code was}. */
+    /**
+     * Whether some copy of {@code picture} is on {@code source} within {@link #MOVED_PX} of {@code was}, or no frame
+     * could be read to tell.
+     */
     private static boolean stillAt(Point was, ImageTemplate picture, CaptureSource source) {
-        BufferedImage frame = source.capture();
-        if (frame == null) return false;
-        for (MatchResult each : ImageFinder.findAllIn(frame, picture, source, ImageFinder.confidence())) {
-            if (each.isFound() && !moved(was, each.center())) return true;
+        BufferedImage frame;
+        try {
+            frame = source.capture();
+        } catch (RuntimeException e) {
+            if (Debug.isEnabled()) Debug.error("Error looking whether it moved: " + e.getMessage(), e);
+            return true;
         }
-        return false;
+        if (frame == null) return true;
+        Optional<List<MatchResult>> seen = ImageFinder.lookAllIn(frame, picture, ImageTemplateGroup.of(), source,
+                ImageFinder.confidence());
+        return seen.isEmpty()
+                || seen.get().stream().anyMatch(each -> each.isFound() && !moved(was, each.center()));
     }
 
     static boolean moved(Point was, Point now) {

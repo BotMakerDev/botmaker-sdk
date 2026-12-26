@@ -35,6 +35,7 @@ public class MatchResult {
     private final int height;
     private final double confidence;     // 0.0 to 1.0
     private final boolean found;
+    private final boolean unread;
     private final String templateId;
 
     MatchResult(Point location, int width, int height, double confidence, String templateId) {
@@ -43,20 +44,30 @@ public class MatchResult {
         this.height = height;
         this.confidence = confidence;
         this.found = true;
+        this.unread = false;
         this.templateId = templateId;
     }
 
-    private MatchResult(double confidence) {
+    private MatchResult(double confidence, boolean unread) {
         this.location = new Point(0, 0);
         this.width = 0;
         this.height = 0;
         this.confidence = confidence;
         this.found = false;
+        this.unread = unread;
         this.templateId = null;
     }
 
     static MatchResult notFound() {
-        return new MatchResult(0.0);
+        return new MatchResult(0.0, false);
+    }
+
+    /**
+     * A not-found result of a look that saw nothing: the source gave no frame, or the frame could not be read. A bot
+     * reads it as not found; what waits for a picture to leave asks {@link #isUnread()}, since nobody saw it gone.
+     */
+    static MatchResult unread() {
+        return new MatchResult(0.0, true);
     }
 
     /**
@@ -66,11 +77,16 @@ public class MatchResult {
      * find contract is unchanged.
      */
     static MatchResult miss(double bestScore) {
-        return new MatchResult(bestScore);
+        return new MatchResult(bestScore, false);
     }
 
     public boolean isFound() {
         return found;
+    }
+
+    /** Whether the look had no frame to read, so that not found says nothing of the screen. */
+    boolean isUnread() {
+        return unread;
     }
 
     public double confidence() {
@@ -82,15 +98,12 @@ public class MatchResult {
         return found ? new Point(location.x() + width / 2, location.y() + height / 2) : null;
     }
 
+    /** A random point of the match's middle half, both ways: never its edge, where a round button has no pixel. */
     public Point randomClickPoint() {
         if (!found) return null;
-
-        int randomXOffset = RANDOM.nextInt((width / 2) + 1);
-        int randomYOffset = RANDOM.nextInt((height / 2) + 1);
-
         return new Point(
-                location.x() + randomXOffset + 1,
-                location.y() + randomYOffset + 1
+                location.x() + width / 4 + RANDOM.nextInt(width / 2 + 1),
+                location.y() + height / 4 + RANDOM.nextInt(height / 2 + 1)
         );
     }
 

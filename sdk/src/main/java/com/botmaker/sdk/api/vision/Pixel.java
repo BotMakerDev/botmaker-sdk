@@ -17,6 +17,7 @@ import java.awt.image.BufferedImage;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.function.BooleanSupplier;
 
 /**
@@ -212,15 +213,26 @@ public class Pixel {
         return false;
     }
 
-    /** Polls until {@code target} is gone from the current source, or {@code timeout} elapses. */
+    /**
+     * Polls until {@code target} is gone from the current source, or {@code timeout} elapses. Only a frame without
+     * it says it is gone: while the source gives none, the wait goes on.
+     */
     public static boolean waitForGone(Color target, Precision precision, Duration timeout) {
         return waitForGone(target, Source.current(), precision, timeout);
     }
 
     /** {@link #waitForGone(Color, Precision, Duration)} in {@code source}. */
     public static boolean waitForGone(Color target, CaptureSource source, Precision precision, Duration timeout) {
-        if (poll(timeout, () -> !find(target, source, precision))) return true;
-        MissFrames.missed("timed out: colour " + hex(target) + " still showing", source, null);
+        boolean[] unread = {false};
+        boolean gone = poll(timeout, () -> {
+            Optional<List<ColorMatch>> seen = look(target, source, precision);
+            Vision.setLastColorMatch(best(seen.orElseGet(List::of)));
+            unread[0] = seen.isEmpty();
+            return seen.isPresent() && seen.get().isEmpty();
+        });
+        if (gone) return true;
+        MissFrames.missed("timed out: colour " + hex(target)
+                + (unread[0] ? " not seen gone, the screen could not be read" : " still showing"), source, null);
         return false;
     }
 
@@ -248,22 +260,31 @@ public class Pixel {
     // ---------------------------------------------------------------------
 
     static ColorMatch findInternal(Color target, CaptureSource source, Precision precision) {
-        List<ColorMatch> all = findAllInternal(target, source, precision);
-        return all.isEmpty() ? ColorMatch.notFound() : all.get(0);
+        return best(findAllInternal(target, source, precision));
+    }
+
+    /** The first of {@code all}, which are largest first, or not found. */
+    private static ColorMatch best(List<ColorMatch> all) {
+        return all.isEmpty() ? ColorMatch.notFound() : all.getFirst();
     }
 
     static List<ColorMatch> findAllInternal(Color target, CaptureSource source, Precision precision) {
+        return look(target, source, precision).orElseGet(ArrayList::new);
+    }
+
+    /** Every cluster of {@code target} on {@code source}, largest first; empty when no frame could be read. */
+    private static Optional<List<ColorMatch>> look(Color target, CaptureSource source, Precision precision) {
         // A genuine native-load failure surfaces as an Error (e.g. UnsatisfiedLinkError) and is intentionally
         // NOT caught, so it cannot masquerade as "no such colour".
         try {
             BufferedImage img = source.capture();
-            if (img == null) return new ArrayList<>();
+            if (img == null) return Optional.empty();
             List<RawColorMatch> raw = ColorMatcher.findClusters(
                     img, target, precision.deltaE(), precision.minArea(), precision.minCount());
-            return map(raw, source, img, target);
+            return Optional.of(map(raw, source, img, target));
         } catch (Exception e) {
             Debug.error("error finding colour: " + e.getMessage(), e);
-            return new ArrayList<>();
+            return Optional.empty();
         }
     }
 

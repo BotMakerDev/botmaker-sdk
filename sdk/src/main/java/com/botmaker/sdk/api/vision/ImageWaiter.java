@@ -79,7 +79,7 @@ public class ImageWaiter {
 
     /**
      * Waits up to {@code timeout} for {@code template} to leave the current capture source, polling every
-     * 100ms.
+     * 100ms. Only a frame without it says it left: while the source gives none, the wait goes on.
      *
      * @param template the image template to wait to disappear
      * @param timeout  how long to wait
@@ -97,12 +97,14 @@ public class ImageWaiter {
     private static boolean awaitGone(ImageTemplate template, CaptureSource source, long timeoutMs,
                                      double confidence) {
         long startTime = System.currentTimeMillis();
+        boolean unread = false;
 
         while (System.currentTimeMillis() - startTime < timeoutMs) {
             PopupGuard.check();   // per poll, as in waitFor
             MatchResult result = ImageFinder.findInternal(template, source, confidence);
             Vision.setLastMatch(result);
-            if (!result.isFound()) {
+            unread = result.isUnread();
+            if (!result.isFound() && !unread) {
                 Debug.log("" + template.id() + " disappeared after "
                         + (System.currentTimeMillis() - startTime) + "ms");
                 return true;
@@ -113,7 +115,8 @@ public class ImageWaiter {
 
         // Set last match to notFound since we timed out waiting for it to disappear
         Vision.setLastMatch(MatchResult.notFound());
-        MissFrames.missed("timed out: " + template.id() + " still showing", source, null);
+        MissFrames.missed("timed out: " + template.id()
+                + (unread ? " not seen gone, the screen could not be read" : " still showing"), source, null);
         return false;
     }
 

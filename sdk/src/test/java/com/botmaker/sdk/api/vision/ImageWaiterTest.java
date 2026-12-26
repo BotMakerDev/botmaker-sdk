@@ -79,6 +79,17 @@ class ImageWaiterTest {
         assertEquals(List.of(), observed);
     }
 
+    @Test
+    void noFrameIsNotAPictureGone(@TempDir Path tmp) throws Exception {
+        assertFalse(ImageWaiter.waitUntilGone(template(patch(), tmp), source(null), Duration.ofMillis(250)));
+        assertFalse(Vision.lastMatch().isFound());
+    }
+
+    @Test
+    void aPictureTheFrameDoesNotShowIsGone(@TempDir Path tmp) throws Exception {
+        assertTrue(ImageWaiter.waitUntilGone(template(patch(), tmp), source(noise()), Duration.ofSeconds(5)));
+    }
+
     private CaptureSource source(BufferedImage frame) {
         return new CaptureSource() {
             @Override

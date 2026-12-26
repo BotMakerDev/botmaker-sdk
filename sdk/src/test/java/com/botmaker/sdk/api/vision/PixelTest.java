@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Test;
 
 import java.awt.Color;
 import java.awt.image.BufferedImage;
+import java.time.Duration;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -157,6 +158,18 @@ class PixelTest {
                 Precision.EXACT.minArea(400)));
         assertFalse(Pixel.findInRange(new Color(150, 0, 0), new Color(255, 80, 80), source,
                 Precision.LOOSE.minArea(401)));
+    }
+
+    @Test
+    void noFrameIsNotAColourGone() {
+        assertFalse(Pixel.waitForGone(Color.RED, new FakeSource(null, 0, 0), Precision.TIGHT, Duration.ofMillis(250)));
+        assertFalse(Vision.lastColorMatch().isFound());
+    }
+
+    @Test
+    void aColourTheFrameDoesNotShowIsGone() {
+        assertTrue(Pixel.waitForGone(Color.BLUE, new FakeSource(sceneWithRedPatch(), 0, 0), Precision.TIGHT,
+                Duration.ofSeconds(5)));
     }
 
     @Test

@@ -19,6 +19,14 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **A wait for a picture, a text or a colour to go no longer ends because the screen could not be read.** With no frame
+  (the window closed, the emulator did not answer) it goes on, and times out if none comes back. In the same way
+  `ImageScroller` says "it moved" only when it saw it.
+- **A search for a picture whose file is missing or is no image now stops with an error that names the file.** It
+  answered "not found", so the bot waited for a button it never loaded. In a group it is one error line for each such
+  picture, and the others are still searched for; a look-alike that cannot be loaded lets no picture win against it.
+- **A random click lands anywhere in the middle half of a match.** It only landed in the top-left quarter, and just
+  outside a match of one pixel.
 - **A run with no plan starts a desktop game again when its window is gone and it no longer runs.** It said it did, but
   went on looking for the window. A minimized game is left alone.
 - **A run or a try of an Android game stops with "No emulator runs. Start one."** when its launch target names no emulator

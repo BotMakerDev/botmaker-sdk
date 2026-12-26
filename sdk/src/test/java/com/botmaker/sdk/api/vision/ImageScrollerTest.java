@@ -113,6 +113,28 @@ class ImageScrollerTest {
     }
 
     @Test
+    void noFrameAfterTheScrollIsNoMove(@TempDir Path tmp) throws Exception {
+        ListSource list = new ListSource(item(), 60, 0, 120) {
+            @Override public BufferedImage capture() {
+                return gestures.isEmpty() ? super.capture() : null;
+            }
+        };
+        assertFalse(ImageScroller.scrollAt(picture(tmp), -3, list));
+        assertEquals(1, list.gestures.size());
+    }
+
+    @Test
+    void aCaptureThatFailsAfterTheScrollIsNoMove(@TempDir Path tmp) throws Exception {
+        ListSource list = new ListSource(item(), 60, 0, 120) {
+            @Override public BufferedImage capture() {
+                if (!gestures.isEmpty()) throw new IllegalStateException("the device went away");
+                return super.capture();
+            }
+        };
+        assertFalse(ImageScroller.scrollAt(picture(tmp), -3, list));
+    }
+
+    @Test
     void aPictureNotOnTheScreenIsNotScrolled(@TempDir Path tmp) throws Exception {
         ListSource list = new ListSource(item(), 60, 0, 120);
         list.y = 1000;

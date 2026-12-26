@@ -19,6 +19,7 @@ import java.awt.image.BufferedImage;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.regex.Pattern;
 
@@ -358,7 +359,10 @@ public final class Text {
         return false;
     }
 
-    /** Polls until {@code needle} is <em>gone</em> from {@code source}, or {@code timeout} elapses. */
+    /**
+     * Polls until {@code needle} is <em>gone</em> from {@code source}, or {@code timeout} elapses. Only a frame
+     * without it says it is gone: while the source gives none, or it cannot be read, the wait goes on.
+     */
     public static boolean waitForGone(String needle, CaptureSource source, Duration timeout) {
         return waitForGone(needle, source, DEFAULT_OPTIONS, timeout);
     }
@@ -366,11 +370,17 @@ public final class Text {
     /** {@link #waitForGone(String, CaptureSource, Duration)} using {@code opts}. */
     public static boolean waitForGone(String needle, CaptureSource source, OcrOptions opts, Duration timeout) {
         long deadline = System.currentTimeMillis() + timeout.toMillis();
+        boolean unread = false;
         while (System.currentTimeMillis() < deadline) {
-            if (!find(needle, source, opts)) return true;
+            Optional<List<TextMatch>> seen = look(source, opts);
+            TextMatch hit = firstMatching(seen.orElseGet(List::of), m -> containsIgnoreCase(m.text(), needle));
+            setLastMatch(hit);
+            unread = seen.isEmpty();
+            if (!unread && !hit.isFound()) return true;
             if (sleep()) return false;
         }
-        MissFrames.missed("timed out: text \"" + needle + "\" still showing", source, null);
+        MissFrames.missed("timed out: text \"" + needle + "\""
+                + (unread ? " not seen gone, the screen could not be read" : " still showing"), source, null);
         return false;
     }
 
@@ -378,16 +388,21 @@ public final class Text {
     // internals
     // ---------------------------------------------------------------------
 
+    /** {@link #look}, no frame read as no text. */
+    private static List<TextMatch> recognize(CaptureSource source, OcrOptions opts) {
+        return look(source, opts).orElseGet(ArrayList::new);
+    }
+
     /**
      * Recognizes {@code source} and maps every {@link TextResult} (source-local coords) onto a
      * {@link TextMatch} (absolute screen coords) via the source origin — the OCR analogue of
-     * {@code Pixel.map(...)}. A genuine native-load failure surfaces as an {@link Error} and is
-     * intentionally not caught, so it cannot masquerade as "no text".
+     * {@code Pixel.map(...)}; empty when no frame could be read. A genuine native-load failure surfaces as an
+     * {@link Error} and is intentionally not caught, so it cannot masquerade as "no text".
      */
-    private static List<TextMatch> recognize(CaptureSource source, OcrOptions opts) {
+    private static Optional<List<TextMatch>> look(CaptureSource source, OcrOptions opts) {
         try {
             BufferedImage img = source.capture();
-            if (img == null) return new ArrayList<>();
+            if (img == null) return Optional.empty();
             List<TextResult> raw = OcrEngine.recognize(img, orDefault(opts));
             Point origin = source.origin();
             List<TextMatch> out = new ArrayList<>(raw.size());
@@ -396,10 +411,10 @@ public final class Text {
                 Rect abs = new Rect(b.x() + origin.x(), b.y() + origin.y(), b.width(), b.height());
                 out.add(new TextMatch(r.text(), abs, r.confidence()));
             }
-            return out;
+            return Optional.of(out);
         } catch (Exception e) {
             Debug.error("error reading text: " + e.getMessage(), e);
-            return new ArrayList<>();
+            return Optional.empty();
         }
     }
 

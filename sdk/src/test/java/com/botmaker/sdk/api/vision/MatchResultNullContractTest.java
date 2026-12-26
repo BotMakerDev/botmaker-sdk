@@ -148,9 +148,30 @@ class MatchResultNullContractTest {
         MatchResult m = found(); // (10,20) 40x30
         for (int i = 0; i < 500; i++) {
             Point p = m.randomClickPoint();
-            assertTrue(p.x() >= 10 && p.x() <= 50, "x escaped the match: " + p.x());
-            assertTrue(p.y() >= 20 && p.y() <= 50, "y escaped the match: " + p.y());
+            assertTrue(p.x() >= 10 && p.x() < 50, "x escaped the match: " + p.x());
+            assertTrue(p.y() >= 20 && p.y() < 50, "y escaped the match: " + p.y());
         }
+    }
+
+    @Test
+    void theRandomClickPointFillsTheMiddleHalf() {
+        MatchResult m = new MatchResult(new Point(10, 20), 100, 40, 0.9, "wide");
+        boolean right = false;
+        boolean low = false;
+        for (int i = 0; i < 1000; i++) {
+            Point p = m.randomClickPoint();
+            assertTrue(p.x() >= 35 && p.x() <= 85, "x is not in the middle half: " + p.x());
+            assertTrue(p.y() >= 30 && p.y() <= 50, "y is not in the middle half: " + p.y());
+            right |= p.x() > 60;
+            low |= p.y() > 40;
+        }
+        assertTrue(right && low, "both sides of the centre are clicked");
+    }
+
+    @Test
+    void aMatchOfOnePixelIsClickedOnThatPixel() {
+        MatchResult m = new MatchResult(new Point(10, 20), 1, 1, 0.9, "dot");
+        for (int i = 0; i < 50; i++) assertEquals(new Point(10, 20), m.randomClickPoint());
     }
 
     @Test
