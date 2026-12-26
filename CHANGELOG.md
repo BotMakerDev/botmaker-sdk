@@ -29,6 +29,13 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
   a way in: `Navigate.where()` answers the overlay, no longer the page under it, and after `Navigate.press` opened it, it
   stays until the next step leaves it. Only `Navigate` keeps it open: after a click by hand (`ImageClicker`), the next look
   still closes it.
+- **A window your map does not know no longer sends the bot round in circles.** When the game shows no screen of the
+  map, a run presses one of the map's close buttons as before, then, on Android, Back: once, only when the game had time
+  to load and holds still. If the window goes, the run goes on and warns "An unmapped window covered Home; Back closed
+  it: map it." If it stays, or the game has no Back (a desktop game, a website), **the run now ends**, says what it
+  pressed, and keeps a picture of the window to map it from. Before, it restarted the game and met the window again.
+  This holds for a wait that times out (`ImageWaiter`, `Text`) on a window the map lacks too: a bot that works on such a
+  window by hand maps it, or turns `PopupGuard.enabled(false)` around that step.
 - **A Home button on every page is a way the bot can take.** A button leading up to a screen the page is reached
   through, beside the page's own way back, was only written in the page's notes. It is now a way into that screen, by
   the crew and by *Leads to…*, and a walk goes home by it in one press. The first screen stays the first.

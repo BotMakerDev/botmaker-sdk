@@ -57,6 +57,7 @@ import org.opencv.core.Mat;
 
 import java.awt.image.BufferedImage;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -665,6 +666,19 @@ public interface Reach {
     default String inFront() {
         return "";
     }
+
+    /** Whether the app in front is the game's own; false where that cannot be told. */
+    default boolean gameInFront() {
+        return false;
+    }
+
+    /** When the game was last sent an input, on {@link #nowMs}'s clock; the epoch when that is not known. */
+    default Instant lastPress() {
+        return Instant.EPOCH;
+    }
+
+    /** Keeps {@code frame} with the run as what {@code what} looked like, where there is a run to keep it with. */
+    default void keep(String what, BufferedImage frame) {}
 
     /**
      * The window in focus over the app's page, Android's popup or dialog ({@code PopupWindow:3d4a864}), or {@code ""}:

@@ -29,6 +29,7 @@ import com.botmaker.sdk.internal.emulator.GameVersions;
 import com.botmaker.sdk.internal.observe.Bots;
 import com.botmaker.sdk.internal.params.RunFacts;
 import com.botmaker.sdk.internal.plan.Round.Step;
+import com.botmaker.sdk.internal.screens.Cover;
 import com.botmaker.sdk.internal.screens.ElementMatch;
 import com.botmaker.sdk.internal.screens.Reach;
 import com.botmaker.sdk.internal.screens.RestTime;
@@ -156,8 +157,10 @@ public final class RunGame implements PlanRun.Game {
     }
 
     /**
-     * Presses {@code step}; when the game then shows no screen of the map, what covers it is cleared by the map's close
-     * buttons, so the facts the run reads next are read off a screen it knows.
+     * Presses {@code step}; when the game then shows no screen of the map, what covers it is cleared
+     * ({@link ScreenWalk#uncover}), so the facts the run reads next are read off a screen it knows.
+     *
+     * @throws Ending.Failed when a window the map lacks stays over the game
      */
     @Override
     public Pressed.Result press(Step step) {
@@ -177,10 +180,15 @@ public final class RunGame implements PlanRun.Game {
         if (press.result() != Pressed.Result.DONE) Debug.log(press.why());
         String at = press.at();
         if (at == null) {
-            Optional<ScreenWalk.Uncovered> cleared = reach.look().flatMap(frame -> walk.uncover(frame, screen));
-            if (cleared.isPresent()) {
-                at = cleared.get().at();
-                Debug.log(walk.covered(screen, cleared.get()));
+            switch (reach.look().map(frame -> walk.uncover(frame, screen, reach.lastPress()))
+                    .orElseGet(Cover.Clear::new)) {
+                case Cover.Uncovered cleared -> {
+                    at = cleared.at();
+                    Say.warn(walk.covered(screen, cleared));
+                }
+                case Cover.Left(String why) -> throw Ending.fail(why);
+                // It may have waited for the game to load: where it is now is looked at again.
+                case Cover.Clear() -> at = reach.look().flatMap(frame -> walk.placeOn(frame, screen)).orElse(null);
             }
         }
         if (at != null) {

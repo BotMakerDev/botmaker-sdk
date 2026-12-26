@@ -50,6 +50,7 @@ public final class ScreenMaps {
         }
         installed = found;
         last = null;
+        backSpent = false;
         lost();
         // The run's last lines: one per screen it came to, which only a local run's reports read.
         SdkRun.atEnd(ScreenMaps::sayTime);
@@ -72,6 +73,7 @@ public final class ScreenMaps {
     public static void use(ScreenGraph map) {
         installed = map == null ? ScreenGraph.of(Map.of()) : map;
         last = null;
+        backSpent = false;
         lost();
     }
 
@@ -109,6 +111,20 @@ public final class ScreenMaps {
         return last;
     }
 
+    /**
+     * Whether Android's Back was pressed on a window the map lacks and no screen of the map was {@link #seen} since: a
+     * second one can quit the game, so a recovery or a restart does not give it back.
+     */
+    private static volatile boolean backSpent;
+
+    static boolean backSpent() {
+        return backSpent;
+    }
+
+    static void spendBack() {
+        backSpent = true;
+    }
+
     /** The overlay the run is on; null while it is on a page. */
     private static volatile String held;
 
@@ -138,6 +154,7 @@ public final class ScreenMaps {
         map.screen(constant).ifPresent(s -> LayerWatch.setupOnlyReached(s.setup()));
         Optional<MapScreen> screen = map.screen(constant);
         if (screen.isEmpty() || map.onlyByItself(constant)) return;
+        backSpent = false;
         if (screen.get().isOverlay()) {
             held = constant;
         } else {

@@ -4,6 +4,7 @@
 package com.botmaker.sdk.internal.screens;
 
 import com.botmaker.sdk.api.bot.Bot;
+import com.botmaker.bot.calls.Ending;
 import com.botmaker.sdk.api.screens.Button;
 import com.botmaker.sdk.api.screens.Custom;
 import com.botmaker.sdk.api.screens.Input;
@@ -11,6 +12,7 @@ import com.botmaker.sdk.api.screens.Pick;
 import com.botmaker.sdk.api.screens.Strip;
 import com.botmaker.sdk.internal.screens.MapWalk.Arrival;
 import com.botmaker.sdk.internal.screens.MapWalk.Took;
+import com.botmaker.sdk.internal.trace.Say;
 
 import java.util.Optional;
 import java.util.Set;
@@ -49,12 +51,24 @@ public final class LiveMoves implements MapWalk.Moves {
 
     @Override
     public boolean goTo(String screen) {
-        return went(walk().uncovering().go(screen, ScreenMaps.lastSeen())).arrived();
+        return walked(walk().uncovering(), screen);
     }
 
     /** Walks to {@code screen} as {@link #goTo(String)} does, never by a way {@code refused} names. */
     public boolean goTo(String screen, Predicate<ScreenGraph.Edge> refused) {
-        return went(walk().uncovering().avoiding(refused).go(screen, ScreenMaps.lastSeen())).arrived();
+        return walked(walk().uncovering().avoiding(refused), screen);
+    }
+
+    /** A window the map lacks that stays ends a plain run; a mapping walk has other screens to go to, so it is told. */
+    private boolean walked(ScreenWalk walk, String screen) {
+        try {
+            return went(walk.go(screen, ScreenMaps.lastSeen())).arrived();
+        } catch (Ending.Failed covered) {
+            ScreenMaps.lost();
+            lost = covered.why();
+            Say.warn(lost);
+            return false;
+        }
     }
 
     /**

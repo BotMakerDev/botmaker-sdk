@@ -115,6 +115,7 @@ public final class Watchdog {
      * and the restart that just ended paid it.
      */
     public static void restarted() {
+        lastActed = System.nanoTime() / 1_000_000;
         SystemDialogs.restarted();
     }
 
@@ -134,7 +135,15 @@ public final class Watchdog {
 
     /** Counts a click, swipe, key or text sent to the game. */
     public static void acted() {
+        lastActed = System.nanoTime() / 1_000_000;
         STILL.acted(System.currentTimeMillis());
+    }
+
+    private static volatile long lastActed;
+
+    /** When the game was last sent an input or restarted, in ms of {@link System#nanoTime}; 0 before any. */
+    public static long lastActed() {
+        return lastActed;
     }
 
     /**

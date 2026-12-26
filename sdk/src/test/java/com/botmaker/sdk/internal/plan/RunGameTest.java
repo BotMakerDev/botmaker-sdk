@@ -3,6 +3,7 @@
 
 package com.botmaker.sdk.internal.plan;
 
+import com.botmaker.bot.calls.Ending;
 import com.botmaker.shared.emulator.tree.Trait;
 import com.botmaker.shared.emulator.tree.UiNode;
 import com.botmaker.shared.emulator.tree.UiTree;
@@ -31,6 +32,7 @@ import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** What a plan's step presses on the game. */
@@ -95,6 +97,25 @@ class RunGameTest {
             assertEquals(List.of("item", "use"), game.clicked);
             assertEquals(Optional.of("ITEM_INFO"), run.where());
             assertEquals("ITEM_INFO", ScreenMaps.at());
+        } finally {
+            WindowGame.leave();
+        }
+    }
+
+    /** A step that opens a window the map lacks, which nothing closes: the run ends there, no recovery goes round. */
+    @Test
+    void aStepThatOpensAWindowTheMapLacksEndsTheRun(@TempDir Path pictures) {
+        WindowGame game = new WindowGame(pictures);
+        game.useIsUnmapped = true;
+        try {
+            PlanRun.Game run = RunGame.on(game.map);
+            assertTrue(run.walk("ITEM_INFO"));
+
+            Ending.Failed end = assertThrows(Ending.Failed.class,
+                    () -> run.press(new Step(game.info.useIt, "ITEM_INFO", "useIt")));
+
+            assertTrue(end.why().startsWith("An unmapped window covers Item info."), end.why());
+            assertEquals(List.of("item", "use"), game.clicked);
         } finally {
             WindowGame.leave();
         }

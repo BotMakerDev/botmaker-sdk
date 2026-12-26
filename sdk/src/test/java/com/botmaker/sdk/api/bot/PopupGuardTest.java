@@ -3,6 +3,7 @@
 
 package com.botmaker.sdk.api.bot;
 
+import com.botmaker.bot.calls.Ending;
 import com.botmaker.sdk.api.capture.CaptureSource;
 import com.botmaker.sdk.api.capture.Source;
 import com.botmaker.sdk.api.geometry.Point;
@@ -38,6 +39,7 @@ import java.util.Random;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -292,6 +294,29 @@ class PopupGuardTest {
         assertEquals(1, game.clicks.size(), "Shop's close button, the map's only one: " + game.clicks);
         assertFalse(game.cover);
         assertEquals("HOME", ScreenMaps.lastSeen(), "the screen it uncovered");
+    }
+
+    /** Seen on Home, then a window the map lacks and no Back to close it with: the wait ends the run, saying so. */
+    @Test
+    void aWindowTheMapLacksThatStaysEndsTheRunAtATimedOutWait() {
+        Game game = play(withOffer(), frame(false), null);
+        ScreenMaps.seen("HOME");
+
+        Ending.Failed end = assertThrows(Ending.Failed.class,
+                () -> ImageWaiter.waitFor(offer, game, Duration.ofMillis(300)));
+
+        assertEquals("An unmapped window covers Home. No close button of the map closes it. "
+                + "Map this window in Screens.", end.why());
+        assertEquals(List.of(), game.clicks);
+    }
+
+    /** No screen of the map seen yet in the run: a wait on a game the map does not tell only fails, as before. */
+    @Test
+    void aTimedOutWaitBeforeAnyScreenWasSeenOnlyFails() {
+        Game game = play(withOffer(), frame(false), null);
+
+        assertFalse(ImageWaiter.waitFor(offer, game, Duration.ofMillis(300)));
+        assertEquals(List.of(), game.clicks);
     }
 
     @Test

@@ -31,6 +31,7 @@ import com.botmaker.sdk.api.screens.State;
 import com.botmaker.sdk.api.screens.Strip;
 import com.botmaker.sdk.api.screens.Tree;
 import com.botmaker.sdk.api.screens.Way;
+import com.botmaker.bot.calls.Ending;
 import com.botmaker.bot.params.ParamsMemory;
 import com.botmaker.bot.secrets.Secret;
 import com.botmaker.sdk.api.text.TextResult;
@@ -40,10 +41,12 @@ import com.botmaker.sdk.internal.bot.BotConstants;
 import com.botmaker.sdk.internal.params.RecordPartTest;
 import com.botmaker.sdk.internal.params.fixture.Shapes;
 import com.botmaker.runlog.api.Level;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 
 import java.awt.image.BufferedImage;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -64,6 +67,7 @@ import static com.botmaker.sdk.internal.screens.MapFixtures.ref;
 import static com.botmaker.sdk.internal.screens.MapFixtures.with;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
@@ -76,6 +80,11 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class ScreenWalkTest {
 
     private static final long STEP_MS = 2_000;
+
+    @AfterEach
+    void forgetTheRun() {
+        ScreenMaps.use(null);
+    }
 
     /** A setup and the pictures that tell it, which {@link #screen(Told, Input...)} makes marks of. */
     private record Told(Setup setup, List<ImageTemplate> shown, List<ImageTemplate> absent) {
@@ -168,6 +177,8 @@ class ScreenWalkTest {
         boolean closes = true;
         /** An overlay the map lacks, over the screen: it shows {@link #OVERLAY}'s pictures and closes by them. */
         boolean overlay;
+        /** When {@link #overlay} goes on its own: a loading picture. */
+        long overlayUntil = Long.MAX_VALUE;
         long now;
         /** A picture that runs out: after {@link #left} clicks it is gone, {@link #greyed} shown in its place. */
         String runsOut;
@@ -186,6 +197,15 @@ class ScreenWalkTest {
         boolean hasBack;
         /** The app in front, as Android names it. */
         String front = "";
+        /** What Android's Back does while an overlay the map lacks shows; null: nothing. */
+        Runnable backOverUnmapped;
+        /** When the game was last sent an input. */
+        long pressedAt = -600_000;
+        /** Whether every look differs from the one before: a picture that moves. */
+        boolean moving;
+        private boolean lit;
+        /** What was kept with the run, picture by picture. */
+        final List<String> kept = new ArrayList<>();
         /** A picture drawn only from a time on, after its screen's marker: a menu fading in. */
         final Map<String, Long> drawnAt = new HashMap<>();
 
@@ -223,11 +243,13 @@ class ScreenWalkTest {
 
         private String showing() {
             while (!timeline.isEmpty() && timeline.firstKey() <= now) screen = timeline.pollFirstEntry().getValue();
+            if (now >= overlayUntil) overlay = false;
             return overlay ? OVERLAY : popup != null ? popup : screen;
         }
 
         private void did(String what) {
             done.add(what);
+            pressedAt = now;
             if (what.startsWith("click ") && deaf > 0) {
                 deaf--;
                 return;
@@ -235,6 +257,7 @@ class ScreenWalkTest {
             String key = showing() + " " + what;
             if (overlay) {
                 if (what.equals("click close_x")) overlay = false;
+                if (what.equals("back") && backOverUnmapped != null) backOverUnmapped.run();
                 return;
             }
             if (popup != null) {
@@ -268,7 +291,10 @@ class ScreenWalkTest {
         public Optional<BufferedImage> look() {
             now += lookMs;
             if (fading > 0 && --fading == 0) closed();
-            return Optional.of(new BufferedImage(1, 1, BufferedImage.TYPE_INT_RGB));
+            BufferedImage frame = new BufferedImage(1, 1, BufferedImage.TYPE_INT_RGB);
+            lit = moving && !lit;
+            if (lit) frame.setRGB(0, 0, 0xFFFFFF);
+            return Optional.of(frame);
         }
 
         @Override
@@ -291,6 +317,21 @@ class ScreenWalkTest {
         @Override
         public String inFront() {
             return front;
+        }
+
+        @Override
+        public boolean gameInFront() {
+            return front.equals("game");
+        }
+
+        @Override
+        public Instant lastPress() {
+            return Instant.ofEpochMilli(pressedAt);
+        }
+
+        @Override
+        public void keep(String what, BufferedImage frame) {
+            kept.add(what);
         }
 
         @Override
@@ -1560,7 +1601,7 @@ class ScreenWalkTest {
 
         assertEquals(ScreenWalk.Outcome.ARRIVED, walked.outcome(), walked.why());
         assertEquals(List.of("click close_x", "click campaign"), game.done, "Offer's way out, the map's close button");
-        assertTrue(walked.why().contains("An unmapped popup covered the game (close_x closed it): map it in Upkeep."),
+        assertTrue(walked.why().contains("An unmapped window covered the game; close_x closed it: map it."),
                 walked.why());
     }
 
@@ -1583,8 +1624,287 @@ class ScreenWalkTest {
         game.shows.get(OVERLAY).clear();
         ScreenWalk walk = new ScreenWalk(game.map, game, STEP_MS, null);
 
-        assertEquals(Optional.empty(), walk.uncover(game.look().orElseThrow(), "HOME"));
+        Cover left = walk.uncover(game.look().orElseThrow(), "HOME", game.lastPress());
+
+        assertEquals(new Cover.Left("An unmapped window covers Home. No close button of the map closes it. "
+                + "Map this window in Screens."), left);
         assertEquals(List.of(), game.done, "no key, no guess");
+    }
+
+    /** An Android game on Home, a window the map lacks over it that no close button of the map closes. */
+    private static Game covered() {
+        Map<String, MapScreen> screens = screens();
+        screens.put("QUIT", screen(marks("quit"), Setup.named("Quit confirm").back(click("cancel")).overlay()));
+        Game game = new Game("HOME", ScreenGraph.of(screens));
+        game.overlay = true;
+        game.shows.get(OVERLAY).clear();
+        game.hasBack = true;
+        game.front = "game";
+        game.leads.put("QUIT click cancel", "HOME");
+        ScreenMaps.use(game.map);
+        return game;
+    }
+
+    private static ScreenWalk uncovering(Game game) {
+        return new ScreenWalk(game.map, game, STEP_MS, null).uncovering();
+    }
+
+    private static Cover uncover(Game game) {
+        return uncovering(game).uncover(game.look().orElseThrow(), "HOME", game.lastPress());
+    }
+
+    private static String left(Cover cover) {
+        return assertInstanceOf(Cover.Left.class, cover).why();
+    }
+
+    @Test
+    void backClosesAWindowTheMapLacksAndTheWalkGoesOn() {
+        Game game = covered();
+        game.backOverUnmapped = () -> game.overlay = false;
+
+        ScreenWalk.Result walked = uncovering(game).go("CAMPAIGN", "HOME");
+
+        assertEquals(ScreenWalk.Outcome.ARRIVED, walked.outcome(), walked.why());
+        assertEquals(List.of("back", "click campaign"), game.done);
+        assertTrue(walked.why().contains("An unmapped window covered Home; Back closed it: map it."), walked.why());
+    }
+
+    /** The map's own close picture is tried first, once, and Back only when the window stays. */
+    @Test
+    void backComesAfterTheMapsCloseButton() {
+        Game game = covered();
+        game.shows.get(OVERLAY).add("close_x");
+        game.deaf = 1;
+        game.backOverUnmapped = () -> game.overlay = false;
+
+        assertEquals(new Cover.Uncovered("HOME", "Back"), uncover(game));
+        assertEquals(List.of("click close_x", "back"), game.done);
+        assertTrue(game.now >= 60_000, "Home's load passed since the click: " + game.now);
+    }
+
+    /** A mapped question Back brings up is answered by its own way out, and by nothing else. */
+    @Test
+    void theQuitQuestionBackBringsUpIsCancelled() {
+        Game game = covered();
+        game.backOverUnmapped = () -> {
+            game.overlay = false;
+            game.popup = "QUIT";
+        };
+
+        assertEquals(new Cover.Uncovered("HOME", "Back, then cancel,"), uncover(game));
+        assertEquals(List.of("back", "click cancel"), game.done);
+    }
+
+    @Test
+    void theWindowStillThereAfterTheQuitQuestionEndsTheRun() {
+        Game game = covered();
+        game.backOverUnmapped = () -> {
+            game.overlay = false;
+            game.popup = "QUIT";
+        };
+        game.leads.put("QUIT click cancel", OVERLAY);
+
+        String why = left(uncover(game));
+
+        assertTrue(why.contains("Home") && why.contains("Back, then cancel, was pressed"), why);
+        assertEquals(List.of("back", "click cancel"), game.done);
+    }
+
+    /** Its Cancel not on the screen, the usual close button and a second Back are not pressed in its place. */
+    @Test
+    void aQuitQuestionWithoutItsWayOutIsLeftAlone() {
+        Game game = covered();
+        game.shows.get("QUIT").remove("cancel");
+        game.shows.get("QUIT").add("close_x");
+        game.backOverUnmapped = () -> {
+            game.overlay = false;
+            game.popup = "QUIT";
+        };
+
+        String why = left(uncover(game));
+
+        assertTrue(why.contains("Quit confirm"), why);
+        assertEquals(List.of("back"), game.done);
+    }
+
+    /** The same window, or a question the map lacks: nothing more is pressed, and the run ends with what to do. */
+    @Test
+    void aWindowThatStaysAfterBackEndsTheRun() {
+        Game game = covered();
+
+        Ending.Failed end = assertThrows(Ending.Failed.class, () -> uncovering(game).go("CAMPAIGN", "HOME"));
+
+        assertEquals("An unmapped window covers Home. Back was pressed and it stayed. Map this window in Screens.",
+                end.why());
+        assertEquals(List.of("back"), game.done);
+        assertEquals(List.of("an unmapped window over Home"), game.kept);
+    }
+
+    @Test
+    void backThatLeavesTheGameEndsTheRun() {
+        Game game = covered();
+        game.backOverUnmapped = () -> game.front = "com.android.launcher3";
+
+        String why = left(uncover(game));
+
+        assertTrue(why.contains("Back left the game: com.android.launcher3 is in front."), why);
+        assertEquals(List.of("back"), game.done);
+    }
+
+    /** A desktop game or a website has no Back of Android's: no key, the run ends. */
+    @Test
+    void withNoBackOfAndroidsNoKeyIsPressed() {
+        Game game = covered();
+        game.hasBack = false;
+
+        assertTrue(left(uncover(game)).contains("No close button of the map closes it."));
+        assertEquals(List.of(), game.done);
+    }
+
+    @Test
+    void backWaitsForTheLastScreensLoadSinceTheLastPress() {
+        Game game = covered();
+        game.now = 1_000_000;
+        game.pressedAt = game.now;
+        long[] at = new long[1];
+        game.backOverUnmapped = () -> {
+            at[0] = game.now;
+            game.overlay = false;
+        };
+
+        assertEquals(new Cover.Uncovered("HOME", "Back"), uncover(game));
+        assertTrue(at[0] >= 1_060_000, "pressed at " + at[0]);
+    }
+
+    /** Black for 20 s after a press, then the screen: the game was loading, nothing is pressed. */
+    @Test
+    void aLoadingPictureIsWaitedOutWithNoBack() {
+        Game game = covered();
+        game.now = 0;
+        game.pressedAt = 0;
+        game.overlayUntil = 20_000;
+
+        assertEquals(new Cover.Clear(), uncover(game));
+        assertEquals(List.of(), game.done);
+        assertTrue(game.now >= 20_000 && game.now < 21_000, "until its screen shows: " + game.now);
+    }
+
+    /** A walk whose own time ends before the load does presses nothing: its recovery comes back to it. */
+    @Test
+    void aWalkOutOfTimeBeforeTheLoadPressesNoBack() {
+        Game game = covered();
+        game.pressedAt = 0;
+
+        assertEquals(new Cover.Clear(), uncovering(game).by(5_000)
+                .uncover(game.look().orElseThrow(), "HOME", game.lastPress()));
+        assertEquals(List.of(), game.done);
+    }
+
+    @Test
+    void aScreenFollowedByAnotherOnItsOwnGetsNoBack() {
+        Map<String, MapScreen> screens = new LinkedHashMap<>();
+        screens.put("LOADING", screen(marks("loading"), Setup.named("Loading").start()));
+        screens.put("HOME", screen(marks("home"), Setup.named("Home")
+                .fromWay(Way.onItsOwn(BotConstants.screen("LOADING")))));
+        Game game = new Game(OVERLAY, ScreenGraph.of(screens));
+        game.shows.get(OVERLAY).clear();
+        game.hasBack = true;
+        game.front = "game";
+
+        assertEquals(new Cover.Clear(), uncovering(game).uncover(game.look().orElseThrow(), "LOADING",
+                game.lastPress()));
+        assertEquals(List.of(), game.done);
+    }
+
+    @Test
+    void aMovingPictureGetsNoBack() {
+        Game game = covered();
+        game.moving = true;
+
+        assertEquals(new Cover.Clear(), uncover(game));
+        assertEquals(List.of(), game.done);
+    }
+
+    /** Another app in front, or none that reads, is the recovery's to bring back. */
+    @Test
+    void anotherAppInFrontGetsNoBack() {
+        for (String front : List.of("com.android.launcher3", "")) {
+            Game game = covered();
+            game.front = front;
+
+            assertEquals(new Cover.Clear(), uncover(game));
+            assertEquals(List.of(), game.done);
+        }
+    }
+
+    @Test
+    void aBackTheGateRefusesIsNotPressed() {
+        Game game = covered();
+        ScreenWalk walk = uncovering(game).through(asked -> asked.input() != null);
+
+        assertEquals(new Cover.Clear(), walk.uncover(game.look().orElseThrow(), "HOME", game.lastPress()));
+        assertEquals(List.of(), game.done);
+    }
+
+    /** One Back until a screen of the map is seen, a recovery between the two aside; then one again. */
+    @Test
+    void backIsPressedOnceUntilAScreenOfTheMapIsSeen() {
+        Game game = covered();
+        left(uncover(game));
+        ScreenMaps.lost();
+
+        assertTrue(left(uncover(game)).contains("Back was pressed once already"));
+        assertEquals(List.of("back"), game.done);
+
+        ScreenMaps.seen("OFFER");
+        left(uncover(game));
+        assertEquals(List.of("back"), game.done, "a popup that opens by itself is no screen the run is on");
+
+        ScreenMaps.seen("HOME");
+        left(uncover(game));
+        assertEquals(List.of("back", "back"), game.done);
+    }
+
+    /** What a key brought up may ask to quit: neither that walk nor the next presses Back on it. */
+    @Test
+    void whatAKeyBroughtUpGetsNoBack() {
+        Map<String, MapScreen> screens = new LinkedHashMap<>(mapBackByEscape().screens());
+        screens.put("MAP", screens.get("MAP").setup(s -> s.loads(Duration.ofMillis(100))));
+        Game game = new Game("MAP", ScreenGraph.of(screens));
+        game.leads.put("MAP key ESCAPE", OVERLAY);
+        game.shows.get(OVERLAY).clear();
+        game.hasBack = true;
+        game.front = "game";
+        ScreenMaps.use(game.map);
+
+        assertEquals(ScreenWalk.Outcome.MISSING, uncovering(game).go("HOME", "MAP").outcome());
+        assertEquals(List.of("key ESCAPE"), game.done);
+
+        assertTrue(left(uncovering(game).uncover(game.look().orElseThrow(), "MAP", game.lastPress()))
+                .contains("Back was pressed once already"));
+        assertEquals(List.of("key ESCAPE"), game.done);
+    }
+
+    /** Never on a screen of the map in this run: nothing says a window covers it. */
+    @Test
+    void withNoScreenSeenYetNothingEndsTheRun() {
+        Game game = covered();
+
+        assertEquals(new Cover.Clear(), uncovering(game).uncover(game.look().orElseThrow(), null, game.lastPress()));
+        assertEquals(List.of(), game.done);
+    }
+
+    /** A mapping walk goes on by its own recovery: the end of a plain run is only a move that failed there. */
+    @Test
+    void aMappingWalkIsToldOfTheWindowAndGoesOn() {
+        Game game = covered();
+        ScreenMaps.seen("HOME");
+        LiveMoves moves = new LiveMoves(game.map, game, () -> { });
+
+        assertFalse(moves.goTo("CAMPAIGN"));
+
+        assertTrue(moves.lost().contains("An unmapped window covers Home."), moves.lost());
+        assertEquals(List.of("back"), game.done);
     }
 
     /** A panel over its parent leaves the parent's marker in view: the panel is where the game is (2026-10-15). */

@@ -6,6 +6,7 @@ package com.botmaker.sdk.internal.plan;
 import com.botmaker.bot.calls.CalledBot;
 import com.botmaker.bot.params.Params;
 import com.botmaker.bot.params.ParamsMemory;
+import com.botmaker.bot.calls.Ending;
 import com.botmaker.sdk.internal.host.RunCard;
 import com.botmaker.sdk.api.plan.Goal;
 import com.botmaker.sdk.api.plan.Keep;
@@ -419,6 +420,30 @@ class PlanRunTest {
         DoneRecords records = records();
         records.done("HOME.chest", true);
         assertFalse(run(Plan.of(Plan.tier(chest)), new FakeGame(), records).metNow());
+    }
+
+    /** A window the map lacks ends the run wherever a goal or a press meets it: no catch of the plan keeps it. */
+    @Test
+    void theRunsFailedEndGoesThroughThePlan() {
+        AtomicBoolean ends = new AtomicBoolean();
+        Goal gold = Goal.of(() -> {
+            if (ends.get()) throw Ending.fail("An unmapped window covers Home.");
+            return false;
+        });
+        on("SHOP", "sell", Do.press(click("sell")).serves(gold));
+        FakeGame game = new FakeGame();
+        game.effects.put("SHOP.sell", () -> ends.set(true));
+        PlanRun run = run(Plan.of(Plan.tier(gold)), game, records());
+
+        assertEquals("An unmapped window covers Home.", assertThrows(Ending.Failed.class, run::run).why());
+        assertThrows(Ending.Failed.class, run::metNow);
+
+        FakeGame pressed = new FakeGame();
+        pressed.effects.put("SHOP.sell", () -> {
+            throw Ending.fail("An unmapped window covers Shop.");
+        });
+        ends.set(false);
+        assertThrows(Ending.Failed.class, run(Plan.of(Plan.tier(gold)), pressed, records())::run);
     }
 
     @Test

@@ -47,6 +47,9 @@ public final class WindowGame implements CaptureSource {
 
     /** The overlays that show, {@code info} and {@code offer}. */
     public final Set<String> open = new LinkedHashSet<>();
+    /** Whether a window the map lacks covers everything once {@code use} is clicked, and does now. */
+    public boolean useIsUnmapped;
+    private boolean covered;
     /** The picture of each click, in order; {@code none} for a click on nothing drawn. */
     public final List<String> clicked = new ArrayList<>();
 
@@ -142,6 +145,7 @@ public final class WindowGame implements CaptureSource {
     }
 
     private List<String> shown() {
+        if (covered) return List.of();
         List<String> shown = new ArrayList<>(List.of("home", "item"));
         if (open.contains("info")) shown.addAll(List.of("info", "use", "info_close"));
         if (open.contains("offer")) shown.addAll(List.of("offer", "offer_close"));
@@ -159,6 +163,7 @@ public final class WindowGame implements CaptureSource {
         clicked.add(on);
         switch (on) {
             case "item" -> open.add("info");
+            case "use" -> covered = useIsUnmapped;
             case "info_close" -> open.remove("info");
             case "offer_close" -> open.remove("offer");
             default -> { }

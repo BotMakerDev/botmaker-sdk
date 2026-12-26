@@ -8,6 +8,7 @@ import com.botmaker.sdk.api.bot.Bot;
 import com.botmaker.sdk.api.bot.BotSettings;
 import com.botmaker.sdk.api.plan.Goal;
 import com.botmaker.sdk.api.plan.Plan;
+import com.botmaker.bot.calls.Ending;
 import com.botmaker.sdk.api.screens.Answer;
 import com.botmaker.sdk.api.screens.Do;
 import com.botmaker.sdk.api.screens.Element;
@@ -571,6 +572,8 @@ public final class PlanRun {
             if (round.tier().isPresent() || round.due().isPresent()) return false;
             return plan.tiers().stream().flatMap(tier -> tier.goals().stream())
                     .allMatch(goal -> goal.applies() == Answer.NO || model.read(goal) == Answer.YES);
+        } catch (Ending.Failed over) {
+            throw over;
         } catch (RuntimeException unread) {
             return false;
         }

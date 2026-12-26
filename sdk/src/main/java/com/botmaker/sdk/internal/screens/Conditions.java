@@ -3,6 +3,7 @@
 
 package com.botmaker.sdk.internal.screens;
 
+import com.botmaker.bot.calls.Ending;
 import com.botmaker.sdk.api.screens.Answer;
 import com.botmaker.sdk.api.screens.Condition;
 import com.botmaker.sdk.internal.bot.InstalledRun;
@@ -21,8 +22,8 @@ public final class Conditions {
 
     /**
      * What {@code condition} says: a {@link Condition}'s own answer; a plain supplier yes or no; none yes; one that
-     * cannot answer (a name, a method that threw) unknown. A stop thrown inside it, or wrapped, goes on: the run
-     * ends.
+     * cannot answer (a name, a method that threw) unknown. A stop or the run's failed end thrown inside it, or wrapped,
+     * goes on: the run ends.
      */
     public static Answer answer(BooleanSupplier condition) {
         if (condition == null) return Answer.YES;
@@ -30,7 +31,7 @@ public final class Conditions {
             return condition instanceof Condition c ? c.answer() : Answer.of(condition.getAsBoolean());
         } catch (RuntimeException unknown) {
             for (Throwable at = unknown; at != null; at = at.getCause() == at ? null : at.getCause()) {
-                if (InstalledRun.isStop(at)) throw (RuntimeException) at;
+                if (InstalledRun.isStop(at) || at instanceof Ending.Failed) throw (RuntimeException) at;
             }
             return Answer.UNKNOWN;
         }

@@ -5,6 +5,8 @@ package com.botmaker.sdk.api.bot;
 
 import com.botmaker.sdk.api.console.Debug;
 import com.botmaker.sdk.internal.bot.BotStuckException;
+import com.botmaker.bot.calls.Ending;
+import com.botmaker.sdk.internal.screens.Cover;
 import com.botmaker.sdk.internal.screens.RunReach;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
 import com.botmaker.sdk.internal.screens.ScreenMaps;
@@ -42,8 +44,8 @@ import java.util.Set;
  * closed as any other: go to it with {@code Navigate}.
  *
  * <p><b>An overlay the map lacks.</b> When a wait times out on a frame that shows no screen of the map, {@link
- * #uncover()} tries the map's close buttons and warns that an unmapped popup covered the screen, so
- * the bot's author maps it in Upkeep.
+ * #uncover()} tries the map's close buttons, then on Android its Back, once, and warns that an unmapped window covered
+ * the screen, so the bot's author maps it. A window that stays ends the run, its picture kept with it.
  *
  * <p><b>Reentrancy.</b> The check's own looks go through the vision code that calls it. A thread-local flag makes
  * {@link #check()} a no-op while the check is already running on that thread.
@@ -65,7 +67,7 @@ public final class PopupGuard {
     /** True while this thread is inside {@link #check()} or {@link #uncover()} — the recursion stop. */
     private static final ThreadLocal<Boolean> running = ThreadLocal.withInitial(() -> Boolean.FALSE);
 
-    /** Where the warning for an unmapped popup is written from. */
+    /** Where the warning for an unmapped window is written from. */
     private static final String SOURCE = "Screens";
 
     /**
@@ -108,25 +110,33 @@ public final class PopupGuard {
 
     /**
      * After a wait timed out: when the game shows no screen of the bot's map, clears what covers it (the map's close
-     * buttons; never a key) and warns that an unmapped popup covered the screen it was last seen on. Nothing while the
-     * guard is off or already running on this thread, or while the map tells no screen yet.
+     * buttons, then Android's Back, once) and warns that an unmapped window covered the screen it was last seen on.
+     * Nothing while the guard is off or already running on this thread, while the map tells no screen yet, or while
+     * the game may be loading.
+     *
+     * @throws Ending.Failed when the window stays: the run ends, saying to map it
      */
     public static void uncover() {
         if (!enabled || Boolean.TRUE.equals(running.get()) || Thread.currentThread().isInterrupted()) return;
         ScreenWalk walk = walk(ScreenMaps.installed());
         running.set(Boolean.TRUE);
         try {
+            RunReach reach = new RunReach();
             Optional<BufferedImage> frame;
             try {
-                frame = new RunReach().look();
+                frame = reach.look();
             } catch (RuntimeException uncaptured) {
                 return;    // the wait already failed; a source that will not capture uncovers nothing
             }
             String near = ScreenMaps.lastSeen();
-            frame.flatMap(f -> walk.uncover(f, near)).ifPresent(cleared -> {
-                ScreenMaps.seen(cleared.at());
-                SdkRun.warn(SOURCE, walk.covered(near, cleared));
-            });
+            switch (frame.map(f -> walk.uncover(f, near, reach.lastPress())).orElseGet(Cover.Clear::new)) {
+                case Cover.Uncovered cleared -> {
+                    ScreenMaps.seen(cleared.at());
+                    SdkRun.warn(SOURCE, walk.covered(near, cleared));
+                }
+                case Cover.Left(String why) -> throw Ending.fail(why);
+                case Cover.Clear() -> { }
+            }
         } catch (ScreenWalk.Stayed stayed) {
             throw new BotStuckException(stayed.getMessage());
         } finally {

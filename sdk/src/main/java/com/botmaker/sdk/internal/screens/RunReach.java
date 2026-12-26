@@ -25,10 +25,13 @@ import com.botmaker.sdk.internal.capture.OwnInput;
 import com.botmaker.sdk.internal.capture.StillSource;
 import com.botmaker.sdk.internal.emulator.EmulatorSource;
 import com.botmaker.sdk.internal.emulator.ReadableSource;
+import com.botmaker.sdk.internal.launch.LaunchTarget;
+import com.botmaker.sdk.internal.launch.Target;
 import com.botmaker.sdk.internal.observe.HeldBoxes;
 import com.botmaker.sdk.internal.observe.IpcObserver;
 import com.botmaker.sdk.internal.observe.Surface;
 import com.botmaker.sdk.api.geometry.Size;
+import com.botmaker.sdk.internal.trace.MissFrames;
 import com.botmaker.sdk.internal.trace.Say;
 import com.botmaker.sdk.internal.trace.Trace;
 import com.botmaker.sdk.internal.vision.BotScreen;
@@ -41,6 +44,7 @@ import com.botmaker.sdk.internal.web.WebSource;
 
 import java.awt.image.BufferedImage;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -730,6 +734,24 @@ public final class RunReach implements Reach {
     public String inFront() {
         return Source.current() != null && Source.current().base() instanceof EmulatorSource device
                 ? device.focusedPackage() : "";
+    }
+
+    /** The run's game, or an app under its package: {@code com.android.settings.intelligence} is the Settings app's. */
+    @Override
+    public boolean gameInFront() {
+        if (!(Target.current() instanceof LaunchTarget.EmulatorApp app)) return false;
+        String front = inFront();
+        return front.equals(app.packageName()) || front.startsWith(app.packageName() + ".");
+    }
+
+    @Override
+    public Instant lastPress() {
+        return Instant.ofEpochMilli(Watchdog.lastActed());
+    }
+
+    @Override
+    public void keep(String what, BufferedImage frame) {
+        MissFrames.missed(what, Source.current(), frame);
     }
 
     /** Asked once a second at most: a walk plans by it for each way back, and each ask is a shell call. */

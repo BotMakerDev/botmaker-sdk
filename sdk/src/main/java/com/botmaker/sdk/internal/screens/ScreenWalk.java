@@ -33,9 +33,12 @@ import com.botmaker.sdk.internal.plan.Readiness;
 import com.botmaker.sdk.internal.plan.SpentWays;
 import com.botmaker.sdk.internal.plan.ThenCall;
 import com.botmaker.sdk.internal.trace.Say;
+import com.botmaker.sdk.internal.vision.FrameChange;
+import com.botmaker.bot.calls.Ending;
 import com.botmaker.runlog.api.Level;
 
 import java.awt.image.BufferedImage;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
@@ -585,10 +588,21 @@ public final class ScreenWalk {
                     reach.pause(Wait.POLL_MS);    // the loop's top ends it on a stop or a frozen game
                     continue;
                 }
-                Optional<Uncovered> cleared = uncover(frame.get(), trail.at);
-                if (cleared.isPresent()) {
-                    uncovered = covered(trail.at, cleared.get());
-                    continue;    // planned from a fresh look: this one is the covered frame
+                switch (keyedFrom == null ? uncover(frame.get(), trail.at, reach.lastPress())
+                        : tappedAway(frame.get(), trail.at)) {
+                    case Cover.Uncovered cleared -> {
+                        uncovered = covered(trail.at, cleared);
+                        continue;    // planned from a fresh look: this one is the covered frame
+                    }
+                    case Cover.Left(String why) -> throw Ending.fail(why);
+                    case Cover.Clear() -> {
+                        // Asked of a fresh look: it may have waited for the game to load.
+                        Optional<BufferedImage> now = closeOthers(reach.look());
+                        if (now.isPresent()) {
+                            frame = now;
+                            here = placeOn(now.get(), trail.near());
+                        }
+                    }
                 }
             }
             if (here.isEmpty() && trail.at == null && !waited && graph.start().isPresent()) {
@@ -603,6 +617,8 @@ public final class ScreenWalk {
             }
             if (here.isEmpty() && keyedFrom != null) {
                 // A key is the walk's last resort: one that lands off the map is the map's gap, said where it landed.
+                // What it brought up may ask to quit: the run's next walk presses no Back on it.
+                if (uncovers) ScreenMaps.spendBack();
                 String front = reach.inFront();
                 return new Result(Outcome.MISSING, trail.at, walked, keyedFrom + " left the bot's map"
                         + (front.isEmpty() ? "" : ": " + front + " is in front") + ". Map where it lands, or map "
@@ -2057,21 +2073,64 @@ public final class ScreenWalk {
         return Wait.until(reach, within(stepMs), () -> reach.look().filter(frame -> !shows.on(reach, frame)));
     }
 
-    /** What cleared an overlay the map does not know, and the screen of the map it uncovered. */
-    public record Uncovered(String at, String how) {}
-
     /**
-     * Clears what covers the game when {@code frame} shows no screen and no popup of the map: an overlay the map
-     * lacks. The map's close buttons (the usual one first, then each way back that is a picture) are looked for on
-     * {@code frame} and the first found clicked; no key is pressed. Empty when {@code frame} shows a screen of the map
-     * already, when the map tells no screen yet, or when nothing brought one back.
+     * Clears what covers the game when {@code frame} shows no screen and no overlay of the map: a window the map lacks,
+     * over {@code near}, the screen last seen. The map's close buttons first ({@link #tapped}). Then Android's Back,
+     * which can quit a game or leave it, so it is pressed only when all of these hold:
+     * <ul>
+     * <li>nothing may be loading: {@code near} is followed by no screen on its own, its load and a step's time have
+     *     passed since {@code lastPress} (on {@link Reach#nowMs}), and the picture holds still;</li>
+     * <li>the game's own app is in front ({@link Reach#gameInFront}) and {@link #gate} lets it;</li>
+     * <li>it was not pressed since a screen of the map was last seen ({@link ScreenMaps#backSpent}).</li>
+     * </ul>
+     * A quit question of the map it brings up is answered by its own way out; nothing else is pressed after it.
+     * A window that stays, or a platform with no Back, is {@link Cover.Left}, its picture kept with the run.
+     * {@link Cover.Clear} while the map tells no screen, or none was seen yet.
      */
-    public Optional<Uncovered> uncover(BufferedImage frame, String near) {
-        boolean tells = graph.screens().values().stream().anyMatch(s -> !s.isOverlay() && s.hasMarker());
-        if (!tells || Thread.currentThread().isInterrupted() || whereOn(frame, near).isPresent()
-                || popupOn(frame).isPresent()) {
-            return Optional.empty();
+    public Cover uncover(BufferedImage frame, String near, Instant lastPress) {
+        if (!uncoverable(frame, near)) return new Cover.Clear();
+        Tap tap = tapped(frame, near);
+        if (tap.at() != null) return new Cover.Uncovered(tap.at(), tap.pressed());
+        if (near == null || !graph.followers(near).isEmpty()) return new Cover.Clear();
+        long pressedAt = tap.pressed() == null ? lastPress.toEpochMilli() : reach.nowMs();
+        Optional<BufferedImage> still = stillCovered(near, pressedAt + Math.max(graph.loadMs(near), stepMs));
+        if (still.isEmpty()) return new Cover.Clear();
+        BufferedImage window = still.get();
+        if (!reach.hasSystemBack()) {
+            return left(near, window, tap.pressed() == null ? "No close button of the map closes it."
+                    : tap.pressed() + " was pressed and it stayed.");
         }
+        if (!reach.gameInFront()) return new Cover.Clear();
+        if (ScreenMaps.backSpent()) return left(near, window, "Back was pressed once already and it stayed.");
+        if (!gate.opens(PressGate.Asked.close(null, null, null, null, window))) return new Cover.Clear();
+        ScreenMaps.spendBack();
+        if (!reach.systemBack()) return left(near, window, "Back could not be pressed.");
+        return afterBack(near, window);
+    }
+
+    /** {@link #uncover} by the map's close buttons alone: a key's landing may be a question a Back answers with yes. */
+    private Cover tappedAway(BufferedImage frame, String near) {
+        if (!uncoverable(frame, near)) return new Cover.Clear();
+        Tap tap = tapped(frame, near);
+        return tap.at() == null ? new Cover.Clear() : new Cover.Uncovered(tap.at(), tap.pressed());
+    }
+
+    /** Whether {@code frame} shows no screen and no overlay of a map that tells its screens. */
+    private boolean uncoverable(BufferedImage frame, String near) {
+        return graph.screens().values().stream().anyMatch(s -> !s.isOverlay() && s.hasMarker())
+                && !Thread.currentThread().isInterrupted() && !known(frame, near);
+    }
+
+    /** Whether {@code frame} shows a screen or an overlay of the map. */
+    private boolean known(BufferedImage frame, String near) {
+        return whereOn(frame, near).isPresent() || popupOn(frame).isPresent();
+    }
+
+    /** What a press of the map's close buttons came to: the one {@code pressed}, the place it uncovered, or nulls. */
+    private record Tap(String pressed, String at) {}
+
+    /** The first of the map's close buttons {@code frame} shows, the usual one first, clicked once. */
+    private Tap tapped(BufferedImage frame, String near) {
         List<Button> closes = closeButtons();
         // A close button of an app is found in the tree, the others all at once by their pictures.
         List<Optional<Rect>> pictured = reach.findEach(closes.stream().filter(b -> !b.isElement())
@@ -2082,20 +2141,81 @@ public final class ScreenWalk {
             found.add(b.isElement() ? reach.seen(b, frame).map(Reach.Seen::place) : pictured.get(next++));
         }
         for (int i = 0; i < closes.size(); i++) {
+            Button button = closes.get(i);
             if (found.get(i).isEmpty() || !gate.opens(
-                    PressGate.Asked.close(null, null, closes.get(i), found.get(i).get(), frame))) continue;
-            reach.press(closes.get(i), found.get(i).get(), frame);
-            Optional<String> at = screenWithin(near);
-            if (at.isPresent()) return Optional.of(new Uncovered(at.get(), closes.get(i).picture().id()));
-            break;
+                    PressGate.Asked.close(null, null, button, found.get(i).get(), frame))) continue;
+            reach.press(button, found.get(i).get(), frame);
+            return new Tap(button.isElement() ? button.label() : button.picture().id(),
+                    screenWithin(near).orElse(null));
         }
-        return Optional.empty();
+        return new Tap(null, null);
     }
 
-    /** The note for an overlay the map lacks, over {@code near} (the screen last seen, or null), cleared as said. */
-    public String covered(String near, Uncovered cleared) {
-        return "An unmapped popup covered " + (near == null ? "the game" : graph.shown(near)) + " (" + cleared.how()
-                + " closed it): map it in Upkeep.";
+    /**
+     * The game's picture once it held still at {@code readyMs} or later and still shows nothing of the map; empty when
+     * something of it shows by then, when it keeps moving, or when the walk's time or a stop ends the wait.
+     */
+    private Optional<BufferedImage> stillCovered(String near, long readyMs) {
+        long most = Math.max(0, readyMs - reach.nowMs()) + Wait.SETTLE_MS;
+        AtomicReference<BufferedImage> last = new AtomicReference<>();
+        return Wait.until(reach, within(most), () -> reach.look().flatMap(now -> {
+            if (known(now, near)) return Optional.of(Optional.<BufferedImage>empty());
+            BufferedImage was = last.getAndSet(now);
+            boolean still = was != null
+                    && FrameChange.share(was, now, FrameChange.Motion.NONE) < FrameChange.ANSWER_SHARE;
+            return still && reach.nowMs() >= readyMs ? Optional.of(Optional.of(now)) : Optional.empty();
+        })).flatMap(covered -> covered);
+    }
+
+    /** What Android's Back came to on {@code window}, over {@code near}, given a step's time whatever the walk has left. */
+    private Cover afterBack(String near, BufferedImage window) {
+        Optional<BufferedImage> shown = knownWithin(near);
+        String how = "Back";
+        Optional<String> asked = shown.flatMap(this::popupOn).filter(graph::onlyByItself);
+        if (asked.isPresent()) {
+            Input out = graph.backOf(asked.get()).map(ScreenGraph.Edge::via).orElse(null);
+            if (!answered(asked.get(), out, shown.get())) {
+                return left(near, window, "Back was pressed and brought up " + graph.shown(asked.get())
+                        + ", whose own way out was not pressed.");
+            }
+            how = "Back, then " + out.label() + ",";
+            shown = knownWithin(near).filter(frame -> popupOn(frame).filter(graph::onlyByItself).isEmpty());
+        }
+        Optional<String> at = shown.flatMap(frame -> placeOn(frame, near));
+        if (at.isPresent()) return new Cover.Uncovered(at.get(), how);
+        String front = reach.inFront();
+        if (!front.isEmpty() && !reach.gameInFront()) {
+            return left(near, window, "Back left the game: " + front + " is in front.");
+        }
+        return left(near, window, how + " was pressed and it stayed.");
+    }
+
+    /** The first look within a step's time that shows something of the map; empty when none does. */
+    private Optional<BufferedImage> knownWithin(String near) {
+        return Wait.until(reach, reach.nowMs() + stepMs, () -> reach.look().filter(frame -> known(frame, near)));
+    }
+
+    /** Whether {@code question}, on {@code frame}, went by its own way {@code out}: never a key or the bot's code. */
+    private boolean answered(String question, Input out, BufferedImage frame) {
+        if (out == null || out instanceof Hotkey || out instanceof Custom || absent(out, null, frame)) return false;
+        ScreenGraph.Edge back = graph.backOf(question).orElseThrow();
+        Markers shows = graph.markers(question);
+        return gate.opens(PressGate.Asked.close(question, back, out, null, frame)) && reach.perform(out, frame)
+                && Wait.until(reach, reach.nowMs() + stepMs,
+                        () -> reach.look().filter(now -> !shows.on(reach, now))).isPresent();
+    }
+
+    /** The run's end over {@code window}, still there after {@code what}: said with what to do, its picture kept. */
+    private Cover left(String near, BufferedImage window, String what) {
+        reach.keep("an unmapped window over " + graph.shown(near), window);
+        return new Cover.Left("An unmapped window covers " + graph.shown(near) + ". " + what
+                + " Map this window in Screens.");
+    }
+
+    /** The note for a window the map lacks, over {@code near} (the screen last seen, or null), cleared as said. */
+    public String covered(String near, Cover.Uncovered cleared) {
+        return "An unmapped window covered " + (near == null ? "the game" : graph.shown(near)) + "; " + cleared.how()
+                + " closed it: map it.";
     }
 
     /** The map's close buttons: the usual one, then every way back that clicks a picture, each picture once. */

@@ -534,14 +534,22 @@ drawn as pictures (the user's rule of 2026-11-28: a screen's structure is BotMak
   first closes only the keyboard. `PopupGuard.check` calls it before every vision step, keeping the overlay held; with no overlay in the map it takes
   no frame. A raw click that opens an overlay does not hold it, so the next vision step closes it: `Navigate.press` and
   `Navigate.to` hold it.
-  `uncover` clears an overlay the map lacks when a frame shows no screen of it: the map's close buttons (each
-  way back that clicks a picture). **A walk presses a key last** (2026-11-28; Escape asked to quit the
+  `uncover` clears a window the map lacks when a frame shows no screen of it: one of the map's close buttons (each
+  way back that clicks a picture), then **Android's Back, once**, since Back can quit a game or leave it. Back waits until
+  the last seen screen's load and a step's time have passed since the last input and the picture holds still; it is never
+  pressed on a screen another follows on its own, on what a key brought up, while another app is in front, where the
+  `PressGate` refuses it, or again before a screen of the map was seen (`ScreenMaps.backSpent`, kept over a recovery and a
+  restart). A mapped quit question it brings up is answered by its own way out alone. **A window that stays ends the
+  run** (`Cover.Left`, thrown as `Ending.fail`, which no recovery takes up), and so does one on a platform with no Back:
+  the words say what was pressed and to map the window in Screens, and its picture is kept with the run. A window
+  behind which the page is still recognised goes unseen. **A walk presses a key last** (2026-11-28; Escape asked to quit the
   game or closed the wrong screen, 2026-11-03): a way that is a key, or Android's Back on a page, is taken only when no
   way without one leads there, and that Back never where the page's Escape is mapped to open another screen. A key that
   lands off the map ends the walk MISSING; so does a way back with no input, no close button and no Back, "map the button
   that does it". A `Navigate` walk (`uncovering()`) uncovers once,
-  after a second look, and says so; the assistant's walks never do. A timed-out wait clicks only, through
-  `PopupGuard.uncover`, which warns "an unmapped popup covered …: map it in Upkeep".
+  after a second look, and says so ("An unmapped window covered Home; Back closed it: map it."); the assistant's walks
+  never do. A timed-out wait does the same through `PopupGuard.uncover`, and a plan's press that ends on no screen of the map
+  through `RunGame`. A mapping walk (`LiveMoves`) is told of a window that stays, and goes on by its own recovery.
 - **A run recovers through its home**: a `BotStuckException` from a press or a `Custom` method ends the round, the
   run goes home and the plan picks again. `InstalledRun.home()` is a walk to `ScreenGraph.home()` (the run's
   own home method went on 2026-12-07): the `root()` (the start screen, else the first screen reached from none, popups aside), or
