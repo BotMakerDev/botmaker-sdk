@@ -22,8 +22,10 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 - **Applying a Google account keeps the time zone and language you configured.** Signing in sets the emulator to this
   PC's, and they stayed until the next Apply. The Emulators window now puts yours back after the last sign-in, and the
   operation's line says so. The language shows from the emulator's next start.
-- **A text an emulator cannot type stops the step and names the characters.** Android's text input takes plain letters,
-  digits and signs only: `été` typed `t` and your bot went on. It now fails with the characters it could not type. A `%`
+- **The run's log says how much was typed, not what.** On the desktop and on an emulator, `Keyboard.type` and a
+  text field a run fills write a line like `type 12 characters`.
+- **A text an emulator cannot type stops the step and says so.** Android's text input takes plain letters, digits and
+  signs only: `été` typed `t` and your bot went on. It now fails, saying how many characters it could not type. A `%`
   followed by an `s`, as in `100%sure`, is typed as written, where it became a space.
 - **A check on a part of a fact waits for the fact.** `Need.when(Shop::price).atLeast(5)` answered from the method's
   body before your bot had read the `Shop` fact, or once its reading was too old. It now answers unknown then, and a

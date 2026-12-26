@@ -14,6 +14,7 @@ import com.botmaker.sdk.internal.observe.Bots;
 import com.botmaker.sdk.internal.observe.Surface;
 import com.botmaker.sdk.internal.observe.SwipeEvent;
 import com.botmaker.sdk.internal.trace.SdkRun;
+import com.botmaker.sdk.internal.trace.TypedText;
 import com.botmaker.shared.device.ScrcpyDevice;
 import com.botmaker.shared.emulator.AdbDevice;
 import com.botmaker.shared.emulator.EmulatorInstance;
@@ -26,7 +27,6 @@ import java.util.List;
 import java.util.OptionalInt;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.regex.Pattern;
 
 /**
  * A connected Android emulator, exposed as a {@link CaptureSource} so the whole vision stack
@@ -314,12 +314,27 @@ public final class Emulator implements CaptureSource, OwnInput {
         device.clearField();
     }
 
-    /** Types {@code text} into the focused field; an address in it is logged with its part before the {@code @} masked. */
+    /**
+     * Types {@code text} into the focused field; the run's log says its length only.
+     *
+     * @throws IllegalArgumentException saying how many characters Android's text input cannot type, not which: the
+     *                                  message ends in the run's log; nothing is typed then
+     */
     @Override
     public void text(String text) {
-        Debug.log("text \"" + masked(text) + "\"");
+        Debug.log(TypedText.said(text));
+        requireTypeable(text);
         acted();
         device.text(text);
+    }
+
+    private static void requireTypeable(String text) {
+        if (text == null) return;
+        long refused = text.codePoints().filter(character -> !AdbDevice.types(character)).count();
+        if (refused == 0) return;
+        throw new IllegalArgumentException("Android's text input cannot type " + refused + " of this text's "
+                + TypedText.counted(text.codePointCount(0, text.length()))
+                + ": it types plain letters, digits and signs (ASCII) only.");
     }
 
     /** One key Android has is sent as its key event; keys held together are not. */
@@ -467,11 +482,4 @@ public final class Emulator implements CaptureSource, OwnInput {
     public String toString() {
         return "Emulator[" + instance.platformId().id() + ":" + instance.name() + " @ " + device.endpoint() + "]";
     }
-
-    /** {@code text} with each word holding an {@code @} as {@code •••@•••}: a run's log keeps no address, whole. */
-    static String masked(String text) {
-        return text == null ? null : ADDRESS.matcher(text).replaceAll("•••@•••");
-    }
-
-    private static final Pattern ADDRESS = Pattern.compile("[^\\s\"]*@[^\\s\"]*");
 }

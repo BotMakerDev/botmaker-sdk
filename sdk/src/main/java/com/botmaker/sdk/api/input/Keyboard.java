@@ -13,6 +13,7 @@ import com.botmaker.shared.capture.GenericWindow;
 import com.botmaker.shared.capture.NativeController;
 import com.botmaker.shared.capture.NativeControllerFactory;
 import com.botmaker.sdk.internal.session.BotSession;
+import com.botmaker.sdk.internal.trace.TypedText;
 import com.botmaker.session.DesktopSession;
 
 import java.time.Duration;
@@ -211,7 +212,7 @@ public class Keyboard {
         }
     }
 
-    /** Type {@code text} into {@code source}'s window (see {@link #type(String)}). */
+    /** Type {@code text} into {@code source}'s window (see {@link #type(String)}); the run's log says its length only. */
     public static void type(CaptureSource source, String text) {
         Optional<OwnInput> own = OwnInput.of(source);
         if (own.isPresent()) {
@@ -219,7 +220,7 @@ public class Keyboard {
             return;
         }
         GenericWindow w = WindowBacked.of(source);
-        Debug.log("type \"" + text + "\""
+        Debug.log(TypedText.said(text)
                 + (w == null ? " (focused window)" : " -> " + w.getTitle()));
         Watchdog.acted();
         if (w == null) {
