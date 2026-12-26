@@ -2472,8 +2472,8 @@ class SdkAssistTest {
         put("HOME", MapFixtures.screen(marks("ore"), Setup.named("Home"), Button.of(picture("gem"))));
         setupJava("UPGRADE", "Setup.named(\"Upgrade\").from(Screens.HOME.gem)");
 
-        assertEquals("An overlay now, opened over Home.", text(run("edit_map", "screen", "Upgrade", "action", "set_kind",
-                "as", "overlay")));
+        assertEquals("An overlay now, opened over Home.", text(run("edit_map", "screen", "Upgrade",
+                "action", "set_kind", "as", "overlay")));
         assertTrue(screen("UPGRADE").isOverlay());
         assertEquals(BotConstants.input("HOME", "gem"), screen("UPGRADE").from().via(), "its way in stays");
         AgentReply first = run("edit_map", "screen", "Home", "action", "set_kind", "as", "overlay");

@@ -29,7 +29,8 @@ import java.util.Set;
 
 /**
  * A pretend game of drawn frames, played through the real capture, vision and map: Home's {@code item} opens Item info,
- * an overlay that hides none of Home, and an offer opens by itself over whatever shows. What is open is in {@link #open}.
+ * an overlay that hides none of Home, and an offer opens by itself over whatever shows. What is open is in {@link
+ * #open}.
  */
 public final class WindowGame implements CaptureSource {
 

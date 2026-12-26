@@ -52,8 +52,8 @@ public final class PlanModel {
 
     /**
      * {@code at} is the screen the game shows; one the map does not hold is taken as the map's home, and so is an
-     * overlay that opens {@link ScreenGraph#onlyByItself by itself}: a walk closes it first, whatever lies under it. One
-     * an input opens is a place as any other.
+     * overlay that opens {@link ScreenGraph#onlyByItself by itself}: a walk closes it first, whatever lies under it.
+     * One an input opens is a place as any other.
      */
     public PlanModel(Plan plan, ScreenGraph map, DoneRecords records, String at) {
         this(plan, map, records, at, Map.of());

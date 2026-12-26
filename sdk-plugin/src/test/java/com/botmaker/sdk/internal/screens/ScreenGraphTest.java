@@ -625,8 +625,10 @@ class ScreenGraphTest {
         assertEquals(List.of(), List.copyOf(graph.opensFrom("HOME")));
     }
 
-    /** A popup shows over any screen: its inputs are tried while it shows, and Discovery never walks to it. */
-    /** An overlay an input opens is a place of the map: a parent, a depth, paths to it, and it closes to what it covers. */
+    /**
+     * An overlay an input opens is a place of the map: a parent, a depth, paths to it, and it closes to what it
+     * covers.
+     */
     @Test
     void anOverlayAnInputOpensIsAPlaceOfTheMap() {
         Map<String, MapScreen> screens = new LinkedHashMap<>();
@@ -658,6 +660,7 @@ class ScreenGraphTest {
         return path.orElseThrow().stream().map(ScreenGraph.Edge::to).toList();
     }
 
+    /** A popup shows over any screen: its inputs are tried while it shows, and Discovery never walks to it. */
     @Test
     void aPopupIsNoScreenToExploreNext() {
         Map<String, MapScreen> screens = new LinkedHashMap<>(upMap(click("mail").tried()).screens());

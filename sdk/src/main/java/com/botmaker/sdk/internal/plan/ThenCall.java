@@ -96,7 +96,8 @@ public final class ThenCall {
 
         /**
          * Whether the game is, in {@code frame}, on a screen of the map other than the one the press was made on: the
-         * page the press led to has loaded. An overlay that opens by itself is never that page. False when the press's screen is not known.
+         * page the press led to has loaded. An overlay that opens by itself is never that page. False when the
+         * press's screen is not known.
          */
         default boolean movedOn(BufferedImage frame) {
             return false;
@@ -142,7 +143,8 @@ public final class ThenCall {
                 public boolean movedOn(BufferedImage frame) {
                     if (screen == null) return false;
                     ScreenGraph map = ScreenMaps.installed();
-                    // An overlay that opens by itself is no place: the page under it would read as the next one at once.
+                    // An overlay that opens by itself is no place: the page under it would read as the next one at
+                    // once.
                     if (map.screen(screen).isPresent() && map.onlyByItself(screen)) return false;
                     return new ScreenWalk(map, new RunReach(), ScreenWalk.STEP_MS, null).placeOn(frame, screen)
                             .filter(at -> !at.equals(screen)).isPresent();

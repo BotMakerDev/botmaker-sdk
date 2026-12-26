@@ -153,7 +153,10 @@ public final class ScreenWalk {
     /** Asked before each press the walk chose itself: {@link PressGate#OPEN} but for an explore run ({@link #through}). */
     private final PressGate gate;
 
-    /** The overlay the run was on before this walk, left open until the walk leaves it; null for none ({@link #holding}). */
+    /**
+     * The overlay the run was on before this walk, left open until the walk leaves it; null for none ({@link
+     * #holding}).
+     */
     private final String held;
     /** The overlays that stay open as the walk looks: the one it is on and those it goes to ({@link #stay}). */
     private Set<String> keep;
@@ -1598,7 +1601,10 @@ public final class ScreenWalk {
                 + "game as the map has it" + (missed.isEmpty() ? "." : ": " + labels(missed) + " not found."));
     }
 
-    /** What {@code overlay} is left to: what {@code frame} shows under it, else {@code page}, the last seen, or null. */
+    /**
+     * What {@code overlay} is left to: what {@code frame} shows under it, else {@code page}, the last seen, or
+     * null.
+     */
     private String below(String overlay, BufferedImage frame, String page) {
         return new Shown(null, over(frame)).below(overlay).or(() -> whereOn(frame, page)).orElse(page);
     }
@@ -2167,7 +2173,10 @@ public final class ScreenWalk {
         })).flatMap(covered -> covered);
     }
 
-    /** What Android's Back came to on {@code window}, over {@code near}, given a step's time whatever the walk has left. */
+    /**
+     * What Android's Back came to on {@code window}, over {@code near}, given a step's time whatever the walk has
+     * left.
+     */
     private Cover afterBack(String near, BufferedImage window) {
         Optional<BufferedImage> shown = knownWithin(near);
         String how = "Back";
@@ -2236,7 +2245,10 @@ public final class ScreenWalk {
         return closes;
     }
 
-    /** The screen of the map the game shows within {@link #UNCOVER_MS}, other overlays closed; empty when none shows. */
+    /**
+     * The screen of the map the game shows within {@link #UNCOVER_MS}, other overlays closed; empty when none
+     * shows.
+     */
     private Optional<String> screenWithin(String near) {
         return Wait.until(reach, within(Math.min(stepMs, UNCOVER_MS)),
                 () -> closeOthers(reach.look()).flatMap(f -> placeOn(f, near)));

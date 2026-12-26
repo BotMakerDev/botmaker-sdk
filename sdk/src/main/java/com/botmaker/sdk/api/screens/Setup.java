@@ -383,7 +383,9 @@ public record Setup(String name, Kind kind, Ways access, List<ScreenVariant> var
         return notOverlay();
     }
 
-    /** This screen, the one the game opens on: its loading screen, with no way in. It is no overlay, panel or tab then. */
+    /**
+     * This screen, the one the game opens on: its loading screen, with no way in. It is no overlay or tab then.
+     */
     public Setup start() {
         return with(Kind.START);
     }

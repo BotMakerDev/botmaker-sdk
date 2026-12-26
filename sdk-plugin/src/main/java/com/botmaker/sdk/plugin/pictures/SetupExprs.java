@@ -127,7 +127,8 @@ public final class SetupExprs {
      * no tab, and a tab no overlay or start screen. {@code panelOf(…)} is an overlay's old word.
      */
     public static final CallSchema<Setup> SETUPS =CallSchema.of(Setup.class)
-            .exclusive(OVERLAY, NOT_OVERLAY, POPUP, NOT_POPUP, PANEL_OF).exclusive(START, NOT_START).exclusive(TAB, NOT_TAB)
+            .exclusive(OVERLAY, NOT_OVERLAY, POPUP, NOT_POPUP, PANEL_OF)
+            .exclusive(START, NOT_START).exclusive(TAB, NOT_TAB)
             .exclusive(READY, NOT_READY).exclusive(SETUP_ONLY, NOT_SETUP_ONLY)
             .clearedOn(OVERLAY, START, NOT_START, TAB, NOT_TAB)
             .clearedOn(START, OVERLAY, NOT_OVERLAY, POPUP, NOT_POPUP, TAB, NOT_TAB, PANEL_OF)

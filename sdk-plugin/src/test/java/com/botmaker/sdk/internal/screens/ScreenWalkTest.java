@@ -1111,7 +1111,8 @@ class ScreenWalkTest {
         assertTrue(walked.why().startsWith("Offer stayed after"), walked.why());
         assertFalse(game.done.stream().anyMatch(d -> d.startsWith("key ")), "no key pressed: " + game.done);
         ScreenWalk walk = new ScreenWalk(game.map, game, STEP_MS, null);
-        assertThrows(ScreenWalk.Stayed.class, () -> walk.closeOverlays(game.look(), Set.of()), "the guard's own call throws");
+        assertThrows(ScreenWalk.Stayed.class, () -> walk.closeOverlays(game.look(), Set.of()),
+                "the guard's own call throws");
     }
 
     /** A popup that stays two screens on: the walk ended where it was then, with the screens it reached. */
@@ -2413,7 +2414,10 @@ class ScreenWalkTest {
         assertEquals(List.of("CART", "HOME"), home.walked(), "through Cart, never straight to Home");
     }
 
-    /** A window that blurs what is behind it: the way is planned from the page last seen, and what shows is believed. */
+    /**
+     * A window that blurs what is behind it: the way is planned from the page last seen, and what shows is
+     * believed.
+     */
     @Test
     void anOverlayOverNothingRecognisedIsLeftToThePageLastSeen() {
         Game cart = shop("CART", "ITEM_INFO");

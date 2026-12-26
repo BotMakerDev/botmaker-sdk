@@ -184,7 +184,10 @@ public record MapShape(Map<String, ScreenShape> screens, Map<String, GroupShape>
             return setup.map(s -> s.has(Setup::allCut)).orElse(false);
         }
 
-        /** Whether it is a tab: {@code tab()} written after any {@code notTab()}, {@code overlay()} or {@code start()}. */
+        /**
+         * Whether it is a tab: {@code tab()} written after any {@code notTab()}, {@code overlay()} or {@code
+         * start()}.
+         */
         public boolean tab() {
             return kindIs(SetupExprs.TAB, List.of(SetupExprs.TAB, SetupExprs.NOT_TAB, SetupExprs.OVERLAY,
                     SetupExprs.POPUP, SetupExprs.PANEL_OF, SetupExprs.START));

@@ -55,7 +55,8 @@ class SetupKindTest {
     @Test
     void aPopupIsAnOverlay() {
         assertEquals(base().overlay(), base().popup());
-        assertEquals(Kind.OVERLAY, new Setup("Gear", Kind.POPUP, null, null, null, null, null, null, null, null).kind());
+        assertEquals(Kind.OVERLAY, new Setup("Gear", Kind.POPUP, null, null, null, null, null, null, null,
+                null).kind());
         assertTrue(base().overlay().isPopup());
         assertEquals(Kind.PAGE, base().overlay().notPopup().kind());
         assertEquals(Kind.TAB, new Setup("Gear", new Kind.Inside(null, true), null, null, null, null, null, null, null,

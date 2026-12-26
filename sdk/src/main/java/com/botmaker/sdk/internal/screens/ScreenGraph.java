@@ -462,7 +462,10 @@ public final class ScreenGraph {
         return laws().selects(constant, key);
     }
 
-    /** Whether {@code constant} is an overlay that no input opens ({@link MapLaws#onlyByItself}): no walk leads to it. */
+    /**
+     * Whether {@code constant} is an overlay that no input opens ({@link MapLaws#onlyByItself}): no walk leads to
+     * it.
+     */
     public boolean onlyByItself(String constant) {
         return laws().onlyByItself(constant);
     }

@@ -59,12 +59,16 @@ class MigrationsTest {
                 (jar, named) -> !named.contains(".internal.")).stream()
                 // panelOf's rule is written, below.
                 .filter(body -> !body.name().toLowerCase(Locale.ROOT).contains("panel"))
-                .collect(Collectors.toMap(OwnBody::name, body -> body.problem() == null ? body.body() : body.problem()));
+                .collect(Collectors.toMap(OwnBody::name,
+                        body -> body.problem() == null ? body.body() : body.problem()));
         assertEquals(Map.of("popup", "self.overlay()", "notPopup", "self.notOverlay()", "isPopup",
                 "self.isOverlay()"), bodies);
     }
 
-    /** A panel of a screen, or of none, is an overlay: the rule names no screen, its way in says where it opens from. */
+    /**
+     * A panel of a screen, or of none, is an overlay: the rule names no screen, its way in says where it opens
+     * from.
+     */
     @SuppressWarnings("removal")
     @Test
     void aPanelBecomesAnOverlay() throws IOException {

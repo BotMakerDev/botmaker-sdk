@@ -318,8 +318,8 @@ final class ScreenHands {
                 ScreenEdits.notAScreen(new PanelContext(services, CaptureValue.current(services)), constant)));
         MenuItem delete = item("Delete…", () -> confirm("Delete " + shown, "Delete " + shown + " from the map? Its "
                 + "pictures stay.", () -> done.accept(ScreenEdits.delete(services, constant))));
-        return List.of(rename, overlay, start, tab, loads, shot, new SeparatorMenuItem(), place, child, new SeparatorMenuItem(),
-                notScreen, delete);
+        return List.of(rename, overlay, start, tab, loads, shot, new SeparatorMenuItem(), place, child,
+                new SeparatorMenuItem(), notScreen, delete);
     }
 
     /** Adds pictures the bot has to {@code constant}: as inputs, its marker or its way back. */

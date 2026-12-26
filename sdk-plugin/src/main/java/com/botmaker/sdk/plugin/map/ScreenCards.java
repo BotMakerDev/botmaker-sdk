@@ -92,8 +92,8 @@ final class ScreenCards {
      * @param shots     its shots by name
      */
     record Card(String constant, String name, String marker, State state, String said, String shape, boolean byItself,
-                boolean start, String over, ScreenGraph.Presence presence, int tried, int inputs, String stage, Point at,
-                Map<String, String> shots) {
+                boolean start, String over, ScreenGraph.Presence presence, int tried, int inputs, String stage,
+                Point at, Map<String, String> shots) {
 
         Card {
             shots = shots == null ? Map.of() : Map.copyOf(shots);

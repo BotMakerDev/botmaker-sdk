@@ -61,7 +61,10 @@ final class Migrations {
         return Place.android(name);
     }
 
-    /** 2026-12-26: a popup is an overlay; {@code Setup}'s own words, {@code popup()} and the like, say so themselves. */
+    /**
+     * 2026-12-26: a popup is an overlay; {@code Setup}'s own words, {@code popup()} and the like, say so
+     * themselves.
+     */
     @SuppressWarnings("removal")
     @Migrate(value = Kind.Popup.class, kind = Migrate.Kind.TYPE)
     static Kind.Overlay popup() {
