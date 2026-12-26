@@ -51,8 +51,9 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
   account is active, and starts again at once under another, without waiting for the limit to end.
 - **A popup over a screen is no longer taken for that screen.** A popup that darkens what is behind it leaves the
   screen's title in view, and *Keep exploring* noted that the press changed nothing. When the screen stays darker for a
-  few seconds after a press, the run now stops for the Reader to draw what opened. A popup that darkens nothing is still
-  missed.
+  few seconds after a press, the run now stops for the Reader to draw what opened, and restarts the game when it was
+  left open undrawn. Still missed: a popup that darkens nothing, one that fades in after the press has settled, and any
+  over a screen with no picture marker or none but the pressed button's.
 - **A back button the Reader cuts is free at once.** It was cut with no verdict, so *Keep exploring* started a second
   worker on each new screen only to say so.
 - **A stuck run says what it waits on.** *Keep exploring* and *Discover* blamed "another window" for every run that

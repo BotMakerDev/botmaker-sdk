@@ -1686,6 +1686,71 @@ class ExploreLoopTest {
                 .contains(new TreeAnswer.InputNote("A", "shop", "Stays on A"))), journal().events().toString());
     }
 
+    /**
+     * Resumed with nothing drawn, the popup is still open and the title behind it still tells A: the game is restarted
+     * before another press lands under it, and the press that opened it is not made again.
+     */
+    @Test
+    void aPopupTheReaderDidNotDrawIsClearedBeforeTheNextPress() {
+        Game game = new Game();
+        game.lights.addAll(List.of(1.0, 0.401));
+        game.onRestart = () -> {
+            game.lights.clear();
+            game.lights.add(1.0);
+        };
+        resumesOnce(game, () -> {});
+
+        playUnity(game, click("shop").free(), click("bag").free(), click("mail").free());
+
+        assertEquals(List.of("A.shop", "A.bag", "A.mail"), game.pressed);
+        assertEquals(1, game.restarts, "cleared once, before bag");
+        assertEquals(1, stops().stream().filter(s -> s.stop().kind() == StopKind.UNKNOWN_SCREEN).count(),
+                stops().toString());
+        assertEquals(List.of("bag", "mail"), staysOnA(), "nothing is said of shop, whose popup was not drawn");
+    }
+
+    /** Drawn, the popup is the screen the game shows: nothing to clear. */
+    @Test
+    void aPopupTheReaderDrewIsNotClearedByARestart() {
+        journal().append(new ExploreEvent.Ranked("A", "shop", 9, PressTag.SAFE, 0));
+        Game game = new Game();
+        game.state = Effect.State.of(unity(), "");
+        game.lights.addAll(List.of(1.0, 0.401));
+        Map<String, MapScreen> drawn = new LinkedHashMap<>(inputsOnA(click("shop").free()).screens());
+        drawn.put("GIFT", screen(Setup.named("Gift")));
+        ScreenGraph after = ScreenGraph.of(drawn);
+        int[] restartsAtResume = {-1};
+        resumesOnce(game, () -> {
+            game.at = "GIFT";
+            restartsAtResume[0] = game.restarts;
+        });
+
+        new ExploreLoop(inputsOnA(click("shop").free()), game, same(after), Guards.with(List.of()), journal(),
+                ExploreLoop.Settings.DEFAULT.within(Duration.ofMinutes(1)), () -> game.nowMs)
+                .toward(new ExploreGoal("the shop", null)).run();
+
+        assertEquals(0, restartsAtResume[0], stops().toString());
+        assertEquals(0, game.restarts, "the popup is on the map: a restart would leave it");
+    }
+
+    /** Resumes the first stop {@code game} waits on, once {@code first} is done. */
+    private void resumesOnce(Game game, Runnable first) {
+        boolean[] sent = {false};
+        game.onIdle = () -> {
+            if (sent[0] || stops().isEmpty()) return;
+            sent[0] = true;
+            first.run();
+            journal().command("resume " + openStop());
+        };
+    }
+
+    /** The inputs of A noted as staying on it, in order. */
+    private List<String> staysOnA() {
+        return events(ExploreEvent.Settled.class).stream().flatMap(settled -> settled.answers().stream())
+                .filter(TreeAnswer.InputNote.class::isInstance).map(TreeAnswer.InputNote.class::cast)
+                .filter(note -> note.note().equals("Stays on A")).map(TreeAnswer.InputNote::field).toList();
+    }
+
     /** Another app's window over the game darkens it too: the guards stop on it, no Reader draws it. */
     @Test
     void anotherAppsWindowThatDarkensTheGameIsNoScreenToAdd() {
