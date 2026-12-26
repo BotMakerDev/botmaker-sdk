@@ -89,6 +89,12 @@ public final class PlanRun {
     /** The headline of a status while the game shows a screen the map does not hold. */
     static final String UNKNOWN_PAGE = "A screen BotMaker doesn't know";
 
+    /** What a status's headline says before the name of the goal at work; the SDK's status view reads it back. */
+    public static final String WORKING_ON = "Working on ";
+
+    /** The fact a status names the place the run plays at by; the SDK's status view reads it back. */
+    public static final String PLACE = "Place";
+
     /** Why a run of a plan ended. */
     public enum End {
         /** Every goal is met and none comes due again. */
@@ -476,7 +482,7 @@ public final class PlanRun {
         plan.tiers().forEach(tier -> goals.addAll(tier.goals()));
         int met = (int) goals.stream().filter(goal -> model.read(goal) == Answer.YES).count();
         Goal working = round.doing().isEmpty() ? null : goalOf(round, round.doing().getFirst());
-        String headline = working != null ? "Working on " + name(working)
+        String headline = working != null ? WORKING_ON + name(working)
                 : met == goals.size() ? "Every goal is met" : "Waiting for a goal to come due";
         RunCard status = facts(RunCard.of(headline).progress(met, goals.size()), at);
         if (at != null) takeStill(at, now);
@@ -498,7 +504,7 @@ public final class PlanRun {
     /** {@code status} with the screen {@code at} (when it shows one) and the place the run plays at. */
     private RunCard facts(RunCard status, String at) {
         RunCard with = at == null ? status : status.fact("Screen", map.shown(at));
-        return game.place().map(place -> with.fact("Place", place)).orElse(with);
+        return game.place().map(place -> with.fact(PLACE, place)).orElse(with);
     }
 
     /** Tells {@code status} unless it is the one told last. */

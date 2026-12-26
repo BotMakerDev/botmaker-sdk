@@ -55,7 +55,9 @@ public final class SystemDialogs {
      */
     static final class Count {
         private int times;
-        private long since;
+        /** Since when the dialog now up has been found over a game that stands still, or {@link #NOT_STUCK}. */
+        private long since = NOT_STUCK;
+        private static final long NOT_STUCK = -1;
         private long last;
         /** Whether the last look found the game's "isn't responding" up. */
         private boolean up;
@@ -94,6 +96,7 @@ public final class SystemDialogs {
             }
             if (hung && working) {
                 if (workingSince == NOT_WORKING) workingSince = now;
+                since = NOT_STUCK;
                 last = now;
                 if (now - workingSince < WORKING_MS) return Act.BACK;
                 times = 0;
@@ -112,7 +115,7 @@ public final class SystemDialogs {
                     yield Act.BACK_AND_RESTART;
                 }
                 case NOT_RESPONDING -> {
-                    if (times == 0) since = now;
+                    if (!wasUp || since == NOT_STUCK) since = now;
                     if (!wasUp) times++;
                     last = now;
                     if (times < HUNG_TIMES && now - since < HUNG_MS) yield Act.BACK;

@@ -150,7 +150,7 @@ public class ImageClicker {
      */
     public static int clickEachLast() {
         Vision.Frame frame = Vision.currentFrame();
-        return frame == null ? 0 : clickEach(frame, frame.matches().all());
+        return frame == null ? 0 : clickEach(frame.source(), frame.matches().all());
     }
 
     /**
@@ -171,7 +171,7 @@ public class ImageClicker {
         for (MatchResult match : frame.matches().all()) {
             if (namedAmong(match, templates)) chosen.add(match);
         }
-        return clickEach(frame, chosen);
+        return clickEach(frame.source(), chosen);
     }
 
     /**
@@ -230,16 +230,23 @@ public class ImageClicker {
         return visible;
     }
 
-    /** Clicks {@code matches} in order, recording them as the last match list. */
-    private static int clickEach(Vision.Frame frame, List<MatchResult> matches) {
+    /**
+     * Clicks {@code matches} in order, recording them as the last match list, until the run is stopped (its thread
+     * interrupted).
+     *
+     * @return how many were clicked
+     */
+    private static int clickEach(CaptureSource source, List<MatchResult> matches) {
         Vision.setLastMatchList(matches);
+        int clicked = 0;
         for (MatchResult match : matches) {
-            clickResult(frame.source(), match);
+            if (Thread.currentThread().isInterrupted()) break;
+            if (clickResult(source, match)) clicked++;
         }
         if (Debug.isEnabled() && !matches.isEmpty()) {
-            Debug.log("Clicked " + matches.size() + " matches of the current frame");
+            Debug.log("Clicked " + clicked + " of " + matches.size() + " matches");
         }
-        return matches.size();
+        return clicked;
     }
 
     /** Re-matches {@code templates} against the frame's own pixels and clicks every occurrence found. */
@@ -250,7 +257,7 @@ public class ImageClicker {
             occurrences.addAll(ImageFinder.findAllIn(
                     frame.pixels(), template, frame.bad(), frame.source(), BotSettings.current().confidence()));
         }
-        return clickEach(frame, occurrences);
+        return clickEach(frame.source(), occurrences);
     }
 
     // --- clickAny: the first template in the group, in order, that clears the threshold ---
@@ -269,19 +276,19 @@ public class ImageClicker {
     }
 
     /**
-     * Clicks the first template in the group (in order) that appears on a specific capture source.
+     * Clicks the first template in the group (in order) that appears on a specific capture source. The whole group is
+     * looked for on one capture.
      *
      * @param group  the template group to search for, in priority order
      * @param source the capture source to search within
      * @return true if any template in the group was found and clicked, false otherwise
      */
     public static boolean clickAny(ImageTemplateGroup group, CaptureSource source) {
-        for (ImageTemplate template : group.templates()) {
-            if (ImageFinder.readable(template) && click(template, source)) {
-                return true;
-            }
-        }
-        return false;
+        PopupGuard.check();
+        List<MatchResult> found = ImageFinder.findFrame(group, source, ImageFinder.confidence()).matches().all();
+        MatchResult first = found.isEmpty() ? MatchResult.notFound() : found.getFirst();
+        Vision.setLastMatch(first);
+        return clickResult(source, first);
     }
 
     // --- clickBest over an ImageTemplateGroup ---
@@ -418,17 +425,7 @@ public class ImageClicker {
         PopupGuard.check();
         List<MatchResult> winners = ImageFinder.compareAll(good.templates(), bad.templates(), source,
                 ImageFinder.confidence(), ImageFinder.margin());
-        Vision.setLastMatchList(winners);
-        for (MatchResult match : winners) {
-            Point clickPoint = BotSettings.current().randomizeClicks() ? match.randomClickPoint() : match.center();
-            source.click(clickPoint);
-            emitClick(clickPoint);
-            Wait.milliseconds(BotSettings.current().foundDelay());
-        }
-        if (Debug.isEnabled() && !winners.isEmpty()) {
-            Debug.log("Clicked " + winners.size() + " compare-winning locations");
-        }
-        return winners.size();
+        return clickEach(source, winners);
     }
 
     // --- clickAll (every location above the threshold) ---
@@ -455,18 +452,7 @@ public class ImageClicker {
      */
     public static int clickAll(ImageTemplate template, CaptureSource source) {
         PopupGuard.check();
-        List<MatchResult> matches = ImageFinder.findAllInternal(template, source, ImageFinder.confidence());
-        Vision.setLastMatchList(matches);
-        for (MatchResult match : matches) {
-            Point clickPoint = BotSettings.current().randomizeClicks() ? match.randomClickPoint() : match.center();
-            source.click(clickPoint);
-            emitClick(clickPoint);
-            Wait.milliseconds(BotSettings.current().foundDelay());
-        }
-        if (Debug.isEnabled() && !matches.isEmpty()) {
-            Debug.log("Clicked " + matches.size() + " instances of " + template.id());
-        }
-        return matches.size();
+        return clickEach(source, ImageFinder.findAllInternal(template, source, ImageFinder.confidence()));
     }
 
     // --- clickAll over an ImageTemplateGroup ---
@@ -493,24 +479,7 @@ public class ImageClicker {
      */
     public static int clickAll(ImageTemplateGroup group, CaptureSource source) {
         PopupGuard.check();
-        double confidence = ImageFinder.confidence();
-        List<MatchResult> all = new java.util.ArrayList<>();
-        for (ImageTemplate template : group.templates()) {
-            if (ImageFinder.readable(template)) {
-                all.addAll(ImageFinder.findAllInternal(template, source, confidence));
-            }
-        }
-        Vision.setLastMatchList(all);
-        for (MatchResult match : all) {
-            Point clickPoint = BotSettings.current().randomizeClicks() ? match.randomClickPoint() : match.center();
-            source.click(clickPoint);
-            emitClick(clickPoint);
-            Wait.milliseconds(BotSettings.current().foundDelay());
-        }
-        if (Debug.isEnabled() && !all.isEmpty()) {
-            Debug.log("Clicked " + all.size() + " instances across the group");
-        }
-        return all.size();
+        return clickEach(source, ImageFinder.findAllInternal(group, source, ImageFinder.confidence()));
     }
 
     // --- Internal helper methods ---

@@ -56,11 +56,6 @@ import java.util.function.Consumer;
 public class Keyboard {
 
     /**
-     * The controller keys are delivered through — the {@link BotSession}'s {@code :N}-bound controller when
-     * an isolated session is registered, else the process-wide {@code :0} singleton (today's behaviour). See
-     * {@link Mouse}'s equivalent choke point.
-     */
-    /**
      * How a hold or a step's wait is spent: asleep, the interrupt flag restored so a stop request is kept. A
      * seam for the tests, which record the wait instead; package-private, so no bot sees it.
      */
@@ -72,6 +67,11 @@ public class Keyboard {
         }
     };
 
+    /**
+     * The controller keys are delivered through — the {@link BotSession}'s {@code :N}-bound controller when
+     * an isolated session is registered, else the process-wide {@code :0} singleton (today's behaviour). See
+     * {@link Mouse}'s equivalent choke point.
+     */
     private static NativeController controller() {
         DesktopSession session = BotSession.get();
         return session != null ? session.controller() : NativeControllerFactory.get();

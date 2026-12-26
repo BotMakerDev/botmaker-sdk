@@ -14,6 +14,7 @@ import com.botmaker.sdk.api.screens.Setup;
 import com.botmaker.sdk.internal.bot.BotConstants;
 import com.botmaker.sdk.internal.plan.DoneStores;
 import com.botmaker.sdk.internal.plan.PlanModel;
+import com.botmaker.sdk.internal.plan.PlanRun;
 import com.botmaker.sdk.internal.plan.view.StudioPlan;
 import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
@@ -52,9 +53,9 @@ class SdkStatusViewTest {
 
     @Test
     void thePlaceIsTheStatussPlaceFact() {
-        assertEquals(Optional.of("waydroid"), SdkStatusViewModel.place(RunStatus.of("Working on GOLD")
-                .fact("Screen", "Home").fact(SdkStatusViewModel.PLACE, "waydroid")));
-        assertEquals(Optional.empty(), SdkStatusViewModel.place(RunStatus.of("Working on GOLD")));
+        assertEquals(Optional.of("waydroid"), SdkStatusViewModel.place(RunStatus.of(PlanRun.WORKING_ON + "GOLD")
+                .fact("Screen", "Home").fact(PlanRun.PLACE, "waydroid")));
+        assertEquals(Optional.empty(), SdkStatusViewModel.place(RunStatus.of(PlanRun.WORKING_ON + "GOLD")));
     }
 
     /** A waiting status's first picture is the readout, framed where it shows on the live frame. */
@@ -86,7 +87,7 @@ class SdkStatusViewTest {
                 DoneStores.at(dir.resolve("done.json"), Clock.fixed(Instant.EPOCH, ZoneOffset.UTC)), "HOME"),
                 studio), ZoneOffset.UTC);
 
-        List<List<SdkStatusViewModel.Goal>> tiers = SdkStatusViewModel.tiers(view, RunStatus.of("Working on GOLD"));
+        List<List<SdkStatusViewModel.Goal>> tiers = SdkStatusViewModel.tiers(view, RunStatus.of(PlanRun.WORKING_ON + "GOLD"));
         assertEquals(2, tiers.size());
         assertTrue(tiers.getFirst().getFirst().atWork());
         assertFalse(tiers.get(1).getFirst().atWork());

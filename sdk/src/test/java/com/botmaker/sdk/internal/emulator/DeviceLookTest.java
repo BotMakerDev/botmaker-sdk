@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class DeviceLookTest {
@@ -107,8 +108,24 @@ class DeviceLookTest {
         assertTrue(display.said.contains("settings put system font_scale 1.15"), display.said.toString());
     }
 
+    /** A look that could not be set whole leaves the emulator as it was. */
+    @Test
+    void aLookThatFailsHalfwayIsPutBack() {
+        FakeShell display = new FakeShell(Map.of("settings get system font_scale", "1.15"));
+        display.refuses = "cmd uimode night yes";
+
+        assertThrows(IllegalStateException.class, () -> DeviceLook.show(display, LOOK));
+
+        int refused = display.said.indexOf("cmd uimode night yes");
+        assertTrue(display.said.lastIndexOf("settings put system font_scale 1.15") > refused, display.said.toString());
+        assertTrue(display.said.stream().skip(refused).noneMatch(said -> said.contains("user_rotation 0")),
+                display.said.toString());
+    }
+
     static final class FakeShell implements EmulatorSize.Display {
         final List<String> said = new ArrayList<>();
+        /** The command that fails; null: none. */
+        String refuses;
         private final Map<String, String> answers;
 
         FakeShell(Map<String, String> answers) {
@@ -118,6 +135,7 @@ class DeviceLookTest {
         @Override
         public String shell(String command) {
             said.add(command);
+            if (command.equals(refuses)) throw new IllegalStateException("refused");
             return answers.getOrDefault(command, "");
         }
 

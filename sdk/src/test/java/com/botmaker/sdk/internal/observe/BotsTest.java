@@ -7,6 +7,9 @@ import com.botmaker.sdk.api.geometry.Point;
 import com.botmaker.sdk.api.geometry.Rect;
 import org.junit.jupiter.api.Test;
 
+import java.io.ByteArrayOutputStream;
+import java.io.PrintStream;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -52,6 +55,28 @@ class BotsTest {
             Bots.removeObserver(observer);
         }
         assertFalse(Bots.hasObservers());
+    }
+
+    /** A failing observer is told of once, whichever events it fails on: a run sends many a second. */
+    @Test
+    void aThrowingObserverIsSaidOnce() {
+        BotObserver bad = new BotObserver() {
+            @Override public void onMatch(MatchEvent e) { throw new IllegalStateException("boom"); }
+            @Override public void onClick(ClickEvent e) { throw new IllegalStateException("boom"); }
+        };
+        PrintStream was = System.err;
+        ByteArrayOutputStream said = new ByteArrayOutputStream();
+        System.setErr(new PrintStream(said, true, StandardCharsets.UTF_8));
+        Bots.addObserver(bad);
+        try {
+            Bots.fireMatch(new MatchEvent(Surface.ofScreen(), null, null));
+            Bots.fireMatch(new MatchEvent(Surface.ofScreen(), null, null));
+            Bots.fireClick(new ClickEvent(Surface.ofScreen(), new Point(3, 4), ClickEvent.LEFT));
+        } finally {
+            Bots.removeObserver(bad);
+            System.setErr(was);
+        }
+        assertEquals(1, said.toString(StandardCharsets.UTF_8).lines().filter(l -> l.contains("boom")).count());
     }
 
     @Test

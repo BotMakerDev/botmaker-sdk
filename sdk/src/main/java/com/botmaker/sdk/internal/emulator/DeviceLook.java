@@ -14,11 +14,8 @@ import com.botmaker.shared.emulator.reference.ReferenceDevice;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -40,10 +37,7 @@ public final class DeviceLook {
     static final Pattern LOCALE_TAGS = Pattern.compile("[A-Za-z]{2,8}(-[A-Za-z0-9]{1,8})*(,[A-Za-z]{2,8}(-[A-Za-z0-9]{1,8})*)*");
     private static final String[] ANIMATION_SCALES =
             {"window_animation_scale", "transition_animation_scale", "animator_duration_scale"};
-    /** The devices whose restore already waits for the bot's end. */
-    private static final Set<String> HOOKED = ConcurrentHashMap.newKeySet();
-    /** What the tools set, by emulator, and what goes back when the project closes. */
-    private static final Map<String, Held> HELD = new ConcurrentHashMap<>();
+    private static final HeldShow<Look> SHOWN = new HeldShow<>("emulator-look-reset", 0);
 
     private static volatile List<String> apps = List.of();
 
@@ -90,8 +84,6 @@ public final class DeviceLook {
         }
     }
 
-    private record Held(EmulatorSize.Display display, Look look, List<String> back) {}
-
     /** Takes the bot's launch targets, as the run hands them over: their emulator apps get the reference's language. */
     public static void useTargets(List<Launcher> targets) {
         apps = appsOf(targets == null ? List.of()
@@ -120,15 +112,11 @@ public final class DeviceLook {
      * phone ({@link Emulator#leftAsIs}).
      */
     public static boolean showAt(CaptureSource source, Look look) {
-        Emulator emulator = source instanceof Emulator e ? e
-                : source instanceof EmulatorSource s ? s.connected() : null;
-        if (emulator == null || emulator.leftAsIs()) return false;
+        Emulator emulator = HeldShow.settable(source);
+        if (emulator == null) return false;
         EmulatorSize.Display display = EmulatorSize.Display.of(emulator.device());
         try {
-            List<String> back = show(display, look);
-            if (HOOKED.add(display.endpoint())) {
-                Runtime.getRuntime().addShutdownHook(new Thread(() -> restore(display, back), "emulator-look-reset"));
-            }
+            SHOWN.backAtEnd(display, show(display, look));
             SdkRun.debug(SOURCE, "The emulator shows the bot's look for this run: " + said(look)
                     + "; it is reset when the bot ends.");
             return true;
@@ -143,36 +131,23 @@ public final class DeviceLook {
      * emulator and look. False when it is no emulator or is down. Blocking: it may connect to the emulator.
      */
     public static boolean holdAt(CaptureSource source, Look look) {
-        if (source == null) return false;
-        CaptureSource base = source.base();
-        String key = base instanceof EmulatorSource s ? s.instanceName() : null;
-        Held held = key == null ? null : HELD.get(key);
-        if (held != null && held.look().equals(look)) return true;
-        Emulator emulator = base instanceof EmulatorSource s ? s.reachedIfUp() : base instanceof Emulator e ? e : null;
-        if (emulator == null) return false;
-        return hold(key == null ? emulator.device().endpoint() : key, EmulatorSize.Display.of(emulator.device()), look);
+        return SHOWN.holdAt(source, look, display -> Optional.of(show(display, look)));
     }
 
     /** {@link #holdAt} on {@code display}: a second look keeps the first restore, the user's own. */
-    static synchronized boolean hold(String key, EmulatorSize.Display display, Look look) {
-        Held held = HELD.get(key);
-        if (held != null && held.look().equals(look)) return true;
-        try {
-            List<String> back = show(display, look);
-            HELD.put(key, new Held(display, look, held != null ? held.back() : back));
-            return true;
-        } catch (RuntimeException refused) {
-            return false;
-        }
+    static boolean hold(String key, EmulatorSize.Display display, Look look) {
+        return SHOWN.hold(key, display, look, on -> Optional.of(show(on, look)));
     }
 
     /** Puts back every emulator look the tools set: the project closes. */
-    public static synchronized void releaseAll() {
-        HELD.values().forEach(held -> restore(held.display(), held.back()));
-        HELD.clear();
+    public static void releaseAll() {
+        SHOWN.releaseAll();
     }
 
-    /** Sets {@code display} to {@code look}, answering the commands that put back what it had, read first. */
+    /**
+     * Sets {@code display} to {@code look}, answering the commands that put back what it had, read
+     * first; said at once when the device refuses the look part way.
+     */
     static List<String> show(EmulatorSize.Display display, Look look) {
         List<String> back = new ArrayList<>();
         List<String> set = new ArrayList<>();
@@ -201,7 +176,7 @@ public final class DeviceLook {
         }
         back.add(settingBack(display, "system", "time_12_24"));
         set.add("settings put system time_12_24 " + (look.clock24h() ? "24" : "12"));
-        set.forEach(display::shell);
+        HeldShow.set(display, set, back);
         return List.copyOf(back);
     }
 
@@ -216,17 +191,6 @@ public final class DeviceLook {
     private static String answer(EmulatorSize.Display display, String command) {
         String said = display.shell(command);
         return said == null ? "" : said;
-    }
-
-    private static void restore(EmulatorSize.Display display, List<String> back) {
-        for (String command : back) {
-            try {
-                display.shell(command);
-            } catch (RuntimeException gone) {
-                // The emulator closed first: nothing is left to reset.
-                return;
-            }
-        }
     }
 
     private static String number(double value) {

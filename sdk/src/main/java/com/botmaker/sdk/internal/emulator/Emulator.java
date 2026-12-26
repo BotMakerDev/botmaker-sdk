@@ -44,7 +44,8 @@ import java.util.concurrent.ConcurrentHashMap;
  *
  * <p>Also exposes the native input verbs a mobile bot needs directly ({@link #tap}, {@link #swipe},
  * {@link #back}, {@link #home}, {@link #text}, {@link #key}, {@link #startApp}). Obtain instances from
- * {@link Emulators}. Not thread-safe for concurrent capture on one connection.
+ * {@link Emulators}. One connection serves every source of its instance ({@link EmulatorSource}), from any thread:
+ * its shell commands go one at a time.
  */
 public final class Emulator implements CaptureSource, OwnInput {
 
@@ -140,11 +141,16 @@ public final class Emulator implements CaptureSource, OwnInput {
     static final long STREAM_LAG_MS = 200;
 
     /** When this device was last given an input, on the wall clock. */
-    private volatile long inputAt;
+    volatile long inputAt;
 
     /** A bot's input to the game: the watchdog told, and the stream's next frame made to come after it. */
     private void acted() {
         Watchdog.acted();
+        changing();
+    }
+
+    /** What is sent next changes the picture: the stream's next frame is made to come after it. */
+    private void changing() {
         inputAt = System.currentTimeMillis();
     }
 
@@ -304,6 +310,7 @@ public final class Emulator implements CaptureSource, OwnInput {
     /** Presses the Home button. */
     public void home() {
         Debug.log("home");
+        changing();
         device.key(KEYCODE_HOME);
     }
 
@@ -355,7 +362,14 @@ public final class Emulator implements CaptureSource, OwnInput {
     /** Launches an installed app by package name (its launcher activity). */
     public void startApp(String packageName) {
         Debug.log("startApp " + packageName);
+        changing();
         device.bringToFront(packageName);
+    }
+
+    /** {@link #startApp}, or {@code page} opened again when the app starts on one; whether Android started it. */
+    boolean bringToFront(String packageName, String page) {
+        changing();
+        return device.bringToFront(packageName, page);
     }
 
     /** Force-stops an app by package name ({@code am force-stop}) — the "close it" half of a restart. */

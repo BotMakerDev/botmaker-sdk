@@ -214,12 +214,6 @@ public final class Vision {
     }
 
     /**
-     * Internal method: updates the last match result list for the current thread.
-     * Called by vision API methods that return multiple results.
-     *
-     * @param results the list of match results to store
-     */
-    /**
      * Internal method: updates the last group result for the current thread.
      *
      * <p>Also seeds {@link #lastMatch()} with {@code matches.best()} so the single-match accessor keeps
@@ -232,6 +226,12 @@ public final class Vision {
         lastMatchList.remove();
     }
 
+    /**
+     * Internal method: updates the last match result list for the current thread.
+     * Called by vision API methods that return multiple results.
+     *
+     * @param results the list of match results to store
+     */
     static void setLastMatchList(List<MatchResult> results) {
         lastMatchList.set(results);
         if (!results.isEmpty()) {

@@ -151,7 +151,6 @@ public class Pixel {
      * band <em>is</em> the colour test here, so there is no target colour for a ΔE tolerance to measure from.
      */
     public static boolean findInRange(Color low, Color high, CaptureSource source, Precision precision) {
-        Rect region = source.subRegion();
         BufferedImage img = source.capture();
         if (img == null) {
             Vision.setLastColorMatch(ColorMatch.notFound());

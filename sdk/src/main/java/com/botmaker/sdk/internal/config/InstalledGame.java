@@ -20,6 +20,7 @@ import com.botmaker.sdk.internal.emulator.EmulatorSource;
 import com.botmaker.sdk.internal.emulator.Emulators;
 import com.botmaker.sdk.internal.emulator.GameVersions;
 import com.botmaker.sdk.internal.emulator.LayerWatch;
+import com.botmaker.sdk.internal.launch.Target;
 import com.botmaker.sdk.internal.observe.DeviceTold;
 import com.botmaker.sdk.internal.trace.Say;
 import com.botmaker.sdk.internal.trace.SdkRun;
@@ -126,6 +127,8 @@ public final class InstalledGame {
             }
             case AutoCapture.Decision.Fail fail -> throw new IllegalStateException(fail.message());
         }
+        // A process that runs one bot after another launches this one's game, not the one before's.
+        Target.forget();
     }
 
     /**

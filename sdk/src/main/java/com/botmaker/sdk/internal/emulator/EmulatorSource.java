@@ -30,6 +30,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Supplier;
 
 /**
  * A {@link CaptureSource} that targets an emulator <em>by instance name</em>, connecting lazily on first use —
@@ -60,7 +61,14 @@ public final class EmulatorSource implements CaptureSource, ReadableSource, OwnI
      */
     private static final Map<String, TreeLease> READERS = new ConcurrentHashMap<>();
 
-    private volatile Emulator connected;
+    /**
+     * The connection to each instance, by its name, shared by every source naming it: Studio builds a new source for
+     * each tool call, and one of its own each left every one of them open.
+     */
+    private static final Map<String, Connection> CONNECTIONS = new ConcurrentHashMap<>();
+
+    /** Whether this source reached its instance: until then it answers for it by a scan. */
+    private volatile boolean reached;
     private volatile boolean launchDispatched;
 
     public EmulatorSource(String instanceName) {
@@ -99,9 +107,14 @@ public final class EmulatorSource implements CaptureSource, ReadableSource, OwnI
         return top == 0 ? p : new Point(p.x(), p.y() + top);
     }
 
+    /** The connection this source shares with the others of its instance. */
+    Connection connection() {
+        return CONNECTIONS.computeIfAbsent(instanceName, name -> new Connection());
+    }
+
     /** The emulator a capture has already connected to, or null: never connects or launches one. */
     Emulator connected() {
-        Emulator cached = connected;
+        Emulator cached = reached ? connection().last() : null;
         return cached != null && cached.isPresent() ? cached : null;
     }
 
@@ -113,7 +126,7 @@ public final class EmulatorSource implements CaptureSource, ReadableSource, OwnI
 
     @Override
     public boolean isPresent() {
-        Emulator emu = connected;
+        Emulator emu = reached ? connection().last() : null;
         return emu != null ? emu.isPresent() : findRef(RECENT).map(EmulatorRef::running).orElse(false);
     }
 
@@ -181,7 +194,7 @@ public final class EmulatorSource implements CaptureSource, ReadableSource, OwnI
     /** {@link #bringToFront(String)}, or {@code page} opened again when the app starts on one (2026-11-25). */
     public boolean bringToFront(String packageName, String page) {
         Emulator emu = resolve();
-        return emu != null && emu.device().bringToFront(packageName, page);
+        return emu != null && emu.bringToFront(packageName, page);
     }
 
     /**
@@ -274,10 +287,9 @@ public final class EmulatorSource implements CaptureSource, ReadableSource, OwnI
 
     /**
      * One instance's tree reader and the connection it reads through; reads one at a time. The reader stays while its
-     * connection is up, whichever source asks: each source connects on its own, and a reader opened per connection
-     * would start the device's reader again on every tool call. Unread for {@link #IDLE}, it is closed: its process
-     * holds the device's one UiAutomation, which a bot's run, another tool or {@code uiautomator dump} then could not
-     * get while Studio stayed open (2026-11-01).
+     * connection is up, whichever source asks. Unread for {@link #IDLE}, it is closed: its process holds the device's
+     * one UiAutomation, which a bot's run, another tool or {@code uiautomator dump} then could not get while Studio
+     * stayed open (2026-11-01).
      */
     private static final class TreeLease {
         private static final Duration IDLE = Duration.ofSeconds(30);
@@ -328,56 +340,86 @@ public final class EmulatorSource implements CaptureSource, ReadableSource, OwnI
     }
 
     /**
-     * The live emulator, or {@code null} while it isn't reachable yet. Reuses a healthy cached connection;
-     * otherwise looks the instance up, connects if it's running, or dispatches a one-time launch if it isn't.
+     * One instance's connection, whichever source asks: opened by the first that needs it, and closed before another
+     * takes its place once it has dropped. A healthy one is asked for outside the lock, so its sources wait on each
+     * other only while it is opened.
      */
+    static final class Connection {
+        private volatile Emulator live;
+
+        /** The emulator last reached, which may have dropped since; null when none was, or it went down. */
+        Emulator last() {
+            return live;
+        }
+
+        /** Closes the connection when it is to another address than {@code endpoint}, where the instance is now. */
+        synchronized void only(String endpoint) {
+            Emulator had = live;
+            if (had == null || had.instance().endpoint().equals(endpoint)) return;
+            live = null;
+            had.disconnect();
+        }
+
+        /** The emulator, reached again by {@code opens} (null: it cannot be) when none is or it dropped. */
+        Emulator reach(Supplier<Emulator> opens) {
+            Emulator had = live;
+            if (had != null && had.isPresent()) return had;
+            synchronized (this) {
+                // Another source may have reached it while this one waited, or it was only slow to answer: closing it
+                // would fail what others read through it.
+                if (live != null && live.isPresent()) return live;
+                if (live != null) live.disconnect();
+                live = null;
+                live = opens.get();
+                return live;
+            }
+        }
+    }
+
     /**
      * The emulator, connected now when it runs; null when it is down. Never launches one: {@link EmulatorSize#holdAt}
      * runs on tool calls that only ask where the look tools read, which a launch would answer wrongly.
      */
     Emulator reachedIfUp() {
-        Emulator cached = connected();
-        if (cached != null) return cached;
+        if (!reached) {
+            // What answers at the kept connection's address may be another instance started since.
+            Optional<EmulatorRef> ref = findRef(RECENT).filter(EmulatorRef::running);
+            if (ref.isEmpty()) return null;
+            connection().only(ref.get().endpoint());
+        }
+        Emulator emu = connection().reach(this::open);
+        if (emu != null) reached = true;
+        return emu;
+    }
+
+    /** A new connection to the instance; null when it is down or does not take one. */
+    private Emulator open() {
         Optional<EmulatorRef> ref = findRef(RECENT);
         if (ref.isEmpty() || !ref.get().running()) return null;
         try {
-            Emulator emu = ref.get().connect();
-            connected = emu;
-            return emu;
+            return ref.get().connect();
         } catch (Exception e) {
             return null;
         }
     }
 
+    /**
+     * The live emulator, or {@code null} while it isn't reachable yet. Reuses a healthy connection; otherwise looks the
+     * instance up, connects if it's running, or dispatches a one-time launch if it isn't.
+     */
     private Emulator resolve() {
-        Emulator cached = connected;
-        if (cached != null && cached.isPresent()) {
-            return cached;
+        Emulator emu = reachedIfUp();
+        if (emu == null && !launchDispatched && findRef(RECENT).filter(ref -> !ref.running()).isPresent()) {
+            dispatchLaunch();
         }
-        connected = null;
-
-        Optional<EmulatorRef> ref = findRef(RECENT);
-        if (ref.isEmpty()) {
-            return null;
-        }
-        EmulatorRef r = ref.get();
-        if (r.running()) {
-            try {
-                Emulator emu = r.connect();
-                connected = emu;
-                return emu;
-            } catch (Exception e) {
-                return null;
-            }
-        }
-        // Not running: dispatch a launch once, then let subsequent captures pick it up as it boots. Asked afresh
-        // first: a scan a second old can miss an instance that has just come up, and a second launch of it is not
-        // harmless on every product.
-        if (!launchDispatched) dispatchLaunch();
-        return null;
+        return emu;
     }
 
-    /** Launches the instance when a fresh scan still finds it down; once, whichever capture thread gets here first. */
+    /**
+     * Launches the instance when a fresh scan still finds it down; once, whichever capture thread gets here first. A
+     * scan a second old can miss an instance that has just come up, and a second launch of it is not harmless on every
+     * product.
+     */
     private synchronized void dispatchLaunch() {
         if (launchDispatched) return;
         Optional<EmulatorRef> now = findRef(Duration.ZERO);

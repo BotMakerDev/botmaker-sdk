@@ -44,12 +44,18 @@ public final class RegionSource implements CaptureSource, WindowBacked {
     public BufferedImage capture() {
         BufferedImage img = parent.capture();
         if (img == null) return null;
+        Rect inside = inside();
+        int w = Math.min(inside.width(), img.getWidth() - inside.x());
+        int h = Math.min(inside.height(), img.getHeight() - inside.y());
+        if (w <= 0 || h <= 0) return null;
+        return img.getSubimage(inside.x(), inside.y(), w, h);
+    }
+
+    /** {@link #sub()} cut at the parent's near edges: what starts before them ends where it was asked to. */
+    private Rect inside() {
         int x = Math.max(0, sub.x());
         int y = Math.max(0, sub.y());
-        int w = Math.min(sub.width(), img.getWidth() - x);
-        int h = Math.min(sub.height(), img.getHeight() - y);
-        if (w <= 0 || h <= 0) return null;
-        return img.getSubimage(x, y, w, h);
+        return new Rect(x, y, Math.max(0, sub.x() + sub.width() - x), Math.max(0, sub.y() + sub.height() - y));
     }
 
     @Override
@@ -92,9 +98,9 @@ public final class RegionSource implements CaptureSource, WindowBacked {
     @Override
     public Rect subRegion() {
         Rect pr = parent.subRegion();
-        int bx = (pr != null ? pr.x() : 0) + Math.max(0, sub.x());
-        int by = (pr != null ? pr.y() : 0) + Math.max(0, sub.y());
-        return new Rect(bx, by, sub.width(), sub.height());
+        Rect inside = inside();
+        return new Rect((pr != null ? pr.x() : 0) + inside.x(), (pr != null ? pr.y() : 0) + inside.y(),
+                inside.width(), inside.height());
     }
 
     @Override

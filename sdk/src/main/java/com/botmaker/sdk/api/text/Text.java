@@ -19,6 +19,7 @@ import java.awt.image.BufferedImage;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.regex.Pattern;
@@ -425,9 +426,9 @@ public final class Text {
         return TextMatch.notFound();
     }
 
-    private static boolean containsIgnoreCase(String haystack, String needle) {
+    static boolean containsIgnoreCase(String haystack, String needle) {
         if (haystack == null || needle == null) return false;
-        return haystack.toLowerCase().contains(needle.toLowerCase());
+        return haystack.toLowerCase(Locale.ROOT).contains(needle.toLowerCase(Locale.ROOT));
     }
 
     /**
@@ -437,11 +438,11 @@ public final class Text {
      * {@link LineMatch#distance} is compared to the budget — so a short needle can match inside a longer
      * noisy line without the line's extra length counting against it.
      */
-    private static boolean fuzzyContains(String line, String needle, int maxDistance) {
+    static boolean fuzzyContains(String line, String needle, int maxDistance) {
         if (line == null || needle == null) return false;
         if (maxDistance < 0) maxDistance = 0;
-        String hay = line.toLowerCase();
-        String pat = needle.toLowerCase();
+        String hay = line.toLowerCase(Locale.ROOT);
+        String pat = needle.toLowerCase(Locale.ROOT);
         if (pat.isEmpty()) return true;
         if (hay.contains(pat)) return true;                       // distance 0 fast path
         if (hay.length() < pat.length() - maxDistance) return false;

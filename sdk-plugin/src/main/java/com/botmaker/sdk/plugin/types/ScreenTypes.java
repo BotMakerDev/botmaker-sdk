@@ -103,7 +103,7 @@ public final class ScreenTypes implements TypeHolder {
                 AT_MOST_SHAPE, IS_SHAPE, IS_TRUE_SHAPE, IS_SET_SHAPE, IS_UNSET_SHAPE, SAME_AS_SHAPE, HAS_SHAPE,
                 CONDITION_OF_SHAPE, CONDITION_ALL_SHAPE, CONDITION_ANY_SHAPE,
                 CONDITION_XOR_SHAPE, CONDITION_NOT_SHAPE, SIGNED_IN_SHAPE, FIELD_FILLED_SHAPE, FIELD_VALID_SHAPE,
-                FIELD_HOLDS_SHAPE, FIELD_LACKS_SHAPE, FIELD_AT_LEAST_SHAPE, FIELD_IN_RANGE_SHAPE, PICK_FIRST, PLACE_ABOVE, PLACE_BELOW, PLACE_LEFT_OF, PLACE_NEAREST, PLACE_RIGHT_OF, SHADES_NONE);
+                FIELD_HOLDS_SHAPE, FIELD_LACKS_SHAPE, FIELD_AT_LEAST_SHAPE, FIELD_IN_RANGE_SHAPE, PICK_FIRST, SHADES_NONE);
     }
 
     /**
@@ -576,21 +576,6 @@ public final class ScreenTypes implements TypeHolder {
 
     public static final DeclaredCall<Pick> PICK_FIRST = ComponentType.part(Pick.class)
             .writtenAs((Ref.Of0<Pick>) Pick::first);
-
-    public static final DeclaredCall<Place> PLACE_ABOVE = ComponentType.part(Place.class)
-            .writtenAs((Ref.Of1<Caption, Place>) Place::above);
-
-    public static final DeclaredCall<Place> PLACE_BELOW = ComponentType.part(Place.class)
-            .writtenAs((Ref.Of1<Caption, Place>) Place::below);
-
-    public static final DeclaredCall<Place> PLACE_LEFT_OF = ComponentType.part(Place.class)
-            .writtenAs((Ref.Of1<Caption, Place>) Place::leftOf);
-
-    public static final DeclaredCall<Place> PLACE_NEAREST = ComponentType.part(Place.class)
-            .writtenAs((Ref.Of1<Caption, Place>) Place::nearest);
-
-    public static final DeclaredCall<Place> PLACE_RIGHT_OF = ComponentType.part(Place.class)
-            .writtenAs((Ref.Of1<Caption, Place>) Place::rightOf);
 
     public static final DeclaredCall<Shades> SHADES_NONE = ComponentType.part(Shades.class).writtenAs(Shades::none);
 

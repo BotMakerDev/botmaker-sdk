@@ -19,6 +19,20 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **Clicking a group of pictures reads the screen once, and stops when the bot does.** `ImageClicker.clickAny` and
+  `clickAll` on a group, `ImageFinder.findBest` and `findAll` look for every picture of the group on one capture. The
+  click-all forms stop at the next click when the run is stopped, and answer how many they really clicked.
+- **An emulator has one connection, whoever asks.** Studio's tools each opened their own and left it open. A connection
+  that dropped is closed before another takes its place, and an instance now at another address is reached there.
+- **An emulator that refuses the bot's size or look part way gets its own back at once.** It stayed half set until then.
+- **A bot run after another in the same process launches its own game.** A launch target set in code counts once the run
+  has begun: one set before it is forgotten.
+- **A game that hangs again is given its full time again.** The wait before a restart counts from the "isn't responding"
+  now up, not from an earlier one the game came back from.
+- **Smaller faults.** Going home, starting an app or bringing one in front waits for a new frame. A region that starts
+  outside its window keeps its far edge where it was asked. Text is matched without its case the same way in every
+  system language. What watches a run and fails is said once in the log.
+
 - **An exploration that could not be told to park, stop or go on is not written as if it was.** A park and a stop are
   asked for again until they are written, and the log says so. A stop the run settled itself, whose answers are in
   the bot, is parked rather than left open with nobody on it.

@@ -9,6 +9,7 @@ import com.botmaker.sdk.api.vision.ImageFinder;
 import com.botmaker.sdk.api.vision.ImageTemplate;
 import com.botmaker.sdk.api.vision.MatchResult;
 import com.botmaker.sdk.internal.capture.StillSource;
+import com.botmaker.sdk.internal.plan.PlanRun;
 import com.botmaker.sdk.plugin.plan.PlanViewModel;
 
 import javax.imageio.ImageIO;
@@ -27,14 +28,8 @@ import java.util.TreeSet;
  */
 public final class SdkStatusViewModel {
 
-    /** The fact a run's status names its place by ({@code PlanRun}). */
-    static final String PLACE = "Place";
-
     /** How sure a match of the readout on the live frame is before it is framed. */
     static final double FRAMED_AT = 0.9;
-
-    /** What a headline says when a goal is at work, before its name. */
-    private static final String WORKING = "Working on ";
 
     /** One goal of the plan's tiers, as the view lists it: its name, how it stands, and whether it is at work. */
     public record Goal(String name, String said, boolean atWork) {}
@@ -43,7 +38,7 @@ public final class SdkStatusViewModel {
 
     /** The instance the run plays at, as the status names it; empty when it names none. */
     public static Optional<String> place(RunStatus status) {
-        return status.facts().stream().filter(fact -> fact.name().equals(PLACE)).map(RunStatus.Fact::value)
+        return status.facts().stream().filter(fact -> fact.name().equals(PlanRun.PLACE)).map(RunStatus.Fact::value)
                 .filter(value -> !value.isBlank()).findFirst();
     }
 
@@ -62,7 +57,8 @@ public final class SdkStatusViewModel {
 
     /** The goals of {@code plan}'s tiers, most important first, the one the headline works on marked at work. */
     public static List<List<Goal>> tiers(PlanViewModel plan, RunStatus status) {
-        String working = status.headline().startsWith(WORKING) ? status.headline().substring(WORKING.length()) : "";
+        String working = status.headline().startsWith(PlanRun.WORKING_ON)
+                ? status.headline().substring(PlanRun.WORKING_ON.length()) : "";
         return plan.tiers().stream().map(tier -> tier.chips().stream()
                 .map(chip -> new Goal(chip.name(), chip.said(), chip.name().equals(working))).toList()).toList();
     }

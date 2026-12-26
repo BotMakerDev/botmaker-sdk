@@ -49,7 +49,6 @@ import java.util.function.Predicate;
  * {@link #DEFAULTS}. What the bot <em>launches</em> is not here: that is a fact about this machine, and it
  * arrives as the {@code botmaker.launch.target} system property.
  *
- * @param clicks           the pauses around a match and where a click lands
  * <h2>Where the game runs (2026-10-07)</h2>
  *
  * <p>Four settings used to answer one question — a real-input tick, its Linux backend, a private-display tick
@@ -58,6 +57,7 @@ import java.util.function.Predicate;
  * {@link RunIn} asks the question once ({@link Where}), and the take-over tick only means something on the
  * desktop. The two backends are kept, for a machine that needs one pinned.
  *
+ * @param clicks           the pauses around a match and where a click lands
  * @param vision           how sure a match has to be
  * @param loops            how long a vision loop gives each action to show, and how many rounds it runs before
  *                         the bot is stuck

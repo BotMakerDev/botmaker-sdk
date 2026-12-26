@@ -20,7 +20,7 @@ import com.botmaker.sdk.internal.session.SessionBootstrap;
  * system can launch, or a {@code -Dbotmaker.launch.target} given by hand (see {@link InstalledGame#launchTarget}).
  * When none is configured the target is {@code null} and {@link #start()} is a no-op: an empty game-bot scaffold
  * that hasn't picked a game yet simply doesn't launch anything. Override at runtime with
- * {@link #set(LaunchTarget)}.
+ * {@link #set(LaunchTarget)}, once the run has begun: its start forgets what was set before it ({@link #forget}).
  *
  * <p><b>Not in the palette</b>: {@code Bot.start} launches the target itself, so a block doing it
  * again is a second way to say what the run already does. The class stays public for a hand-written bot, and
@@ -62,6 +62,12 @@ public final class Target {
     public static void set(LaunchTarget target) {
         current = target;
         initialised = true;
+    }
+
+    /** Forgets the target kept from an earlier run or set by hand: the next one asked for is the bot's as it is now. */
+    public static synchronized void forget() {
+        initialised = false;
+        current = null;
     }
 
     /**

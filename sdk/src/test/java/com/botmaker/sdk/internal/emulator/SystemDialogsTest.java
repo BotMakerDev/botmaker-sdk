@@ -61,6 +61,31 @@ class SystemDialogsTest {
         assertEquals(Act.BACK_AND_RESTART, count.seen(HUNG, 12_000));
     }
 
+    /** The minute is the dialog's own: one that shows long after another was closed is waited on as the first was. */
+    @Test
+    void aDialogLongAfterAnotherIsWaitedOnToo() {
+        Count looked = new Count();
+        assertEquals(Act.BACK, looked.seen(HUNG, 0));
+        assertEquals(Act.NOTHING, looked.seen(Optional.empty(), 2_000));
+        assertEquals(Act.BACK, looked.seen(HUNG, 70_000));
+
+        Count answered = new Count();
+        assertEquals(Act.BACK, answered.seen(HUNG, 0));
+        answered.answered();
+        assertEquals(Act.BACK, answered.seen(HUNG, 70_000));
+        assertEquals(Act.BACK_AND_RESTART, answered.seen(HUNG, 70_000 + SystemDialogs.HUNG_MS), "its own minute");
+    }
+
+    /** A game that worked under its dialog and then stands still has its minute from the first look that found it so. */
+    @Test
+    void aGameThatStopsWorkingUnderItsDialogIsRestartedAMinuteLater() {
+        Count count = new Count();
+        assertEquals(Act.BACK, count.seen(HUNG, 0, true));
+        assertEquals(Act.BACK, count.seen(HUNG, 10_000));
+        assertEquals(Act.BACK, count.seen(HUNG, 40_000));
+        assertEquals(Act.BACK_AND_RESTART, count.seen(HUNG, 10_000 + SystemDialogs.HUNG_MS));
+    }
+
     /** A game that works under its dialogs is waited on, past the three times, until it has worked three minutes. */
     @Test
     void aGameThatWorksIsWaitedOnUntilItHasWorkedTooLong() {

@@ -61,13 +61,31 @@ class EmulatorSizeTest {
         assertEquals(List.of("wm size 900x1600", "wm density reset"), display.said);
     }
 
+    /** A display whose density could not be set gets its size back too, and nothing is held. */
+    @Test
+    void aSizeWhoseDensityFailsIsPutBack() {
+        FakeDisplay display = new FakeDisplay();
+        display.refuses = "wm density 120";
+
+        assertFalse(EmulatorSize.hold("waydroid-half", display, new Size(720, 1280), 0));
+
+        assertEquals(List.of("wm size", "wm density", "wm size 720x1280", "wm density 120", "wm size 900x1600",
+                "wm density reset"), display.said);
+        display.said.clear();
+        EmulatorSize.releaseAll();
+        assertTrue(display.said.isEmpty(), "nothing was held");
+    }
+
     /** A Waydroid-like guest: 1080×1920 at 180 dpi, portrait, with an override the user set. */
     static final class FakeDisplay implements EmulatorSize.Display {
         final List<String> said = new ArrayList<>();
+        /** The command that fails; null: none. */
+        String refuses;
 
         @Override
         public String shell(String command) {
             said.add(command);
+            if (command.equals(refuses)) throw new IllegalStateException("refused");
             return switch (command) {
                 case "wm size" -> "Physical size: 1080x1920\nOverride size: 900x1600\n";
                 case "wm density" -> "Physical density: 180\n";

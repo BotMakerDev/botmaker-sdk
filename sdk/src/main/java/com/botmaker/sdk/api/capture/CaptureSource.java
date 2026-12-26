@@ -44,8 +44,7 @@ import java.awt.image.BufferedImage;
  * {@code internal.observe}, not by bots. {@link #hasWindowIdentity()} and {@link #click(Point)} are
  * <b>implementor surface</b>: they exist so a new kind of source can describe and route itself — {@code click}
  * says so in as many words, "the single seam that lets the whole vision→click pipeline target an emulator" —
- * and a bot uses plain {@code Mouse}, which goes through it. An override point is
- * not a menu entry; that is the same verdict {@code Emulators} reached from the other direction.
+ * and a bot uses plain {@code Mouse}, which goes through it. An override point is not a menu entry.
  */
 public interface CaptureSource {
 

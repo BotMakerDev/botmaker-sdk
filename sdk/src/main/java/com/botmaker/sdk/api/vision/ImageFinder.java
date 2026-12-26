@@ -659,15 +659,7 @@ public class ImageFinder {
      */
     public static boolean findBest(ImageTemplateGroup group, CaptureSource source) {
         PopupGuard.check();
-        double confidence = confidence();
-        MatchResult best = MatchResult.notFound();
-        for (ImageTemplate template : group.templates()) {
-            if (!readable(template)) continue;
-            MatchResult result = findInternal(template, source, confidence);
-            if (result.isFound() && (!best.isFound() || result.confidence() > best.confidence())) {
-                best = result;
-            }
-        }
+        MatchResult best = findFrame(group, source, confidence()).matches().best();
         Vision.setLastMatch(best);
         return best.isFound();
     }
@@ -992,6 +984,19 @@ public class ImageFinder {
     }
 
     /**
+     * Internal: every location of each template of {@code group} that loads, in its order, all read from one capture.
+     * Does not update Vision - caller is responsible for that.
+     */
+    static List<MatchResult> findAllInternal(ImageTemplateGroup group, CaptureSource source, double confidence) {
+        List<MatchResult> all = new ArrayList<>();
+        List<ImageTemplate> readable = group.templates().stream().filter(ImageFinder::readable).toList();
+        BufferedImage screenshot = readable.isEmpty() ? null : source.capture();
+        if (screenshot == null) return all;
+        for (ImageTemplate template : readable) all.addAll(findAllIn(screenshot, template, source, confidence));
+        return all;
+    }
+
+    /**
      * Internal: every location of {@code template} in <em>already-captured</em> pixels, at or above
      * {@code confidence}, in absolute coordinates via {@code source}'s origin.
      *
@@ -1080,11 +1085,7 @@ public class ImageFinder {
      */
     public static int findAll(ImageTemplateGroup group, CaptureSource source) {
         PopupGuard.check();
-        double confidence = confidence();
-        List<MatchResult> all = new ArrayList<>();
-        for (ImageTemplate template : group.templates()) {
-            if (readable(template)) all.addAll(findAllInternal(template, source, confidence));
-        }
+        List<MatchResult> all = findAllInternal(group, source, confidence());
         Vision.setLastMatchList(all);
         return all.size();
     }
