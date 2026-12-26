@@ -12,10 +12,12 @@ import com.botmaker.shared.emulator.config.EmulatorConfig;
 import com.botmaker.shared.emulator.config.InstanceFacts;
 import com.botmaker.shared.emulator.config.InstanceKey;
 import com.botmaker.shared.emulator.config.Layer;
+import com.botmaker.shared.emulator.config.Operation;
 import com.botmaker.shared.emulator.config.Wanted;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -23,6 +25,7 @@ import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** What one Apply would do on the rows picked. */
@@ -50,6 +53,37 @@ class ApplyPlanTest {
             assertEquals(0, row.changes());
             assertEquals(List.of(), ApplyPlan.of(List.of(row)));
         }
+    }
+
+    @Test
+    void whatASignInPutBackIsSaidWhetherTheApplyIsDoneOrNot() {
+        List<String> steps = new ArrayList<>();
+        Operation.Context context = new Operation.Context() {
+            @Override
+            public void step(String words) {
+                steps.add(words);
+            }
+
+            @Override
+            public void progress(double fraction) {}
+
+            @Override
+            public void needsYou(String why) {}
+
+            @Override
+            public void resumed() {}
+
+            @Override
+            public boolean cancelled() {
+                return false;
+            }
+        };
+        assertNull(ApplyPlan.ended(List.of(), List.of("Its time zone is set."), context));
+        assertEquals(List.of("Its time zone is set."), steps, "a done operation shows its last step");
+        assertEquals("Locale: needs root. Its time zone is set.",
+                ApplyPlan.ended(List.of("Locale: needs root."), List.of("Its time zone is set."), context));
+        assertNull(ApplyPlan.ended(List.of(), List.of(), context));
+        assertEquals(1, steps.size());
     }
 
     /** Farm, stopped, its configuration asking 60 FPS and its product saying {@code settings}. */

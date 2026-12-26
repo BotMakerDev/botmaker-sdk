@@ -15,12 +15,15 @@ import com.botmaker.shared.emulator.google.InstanceSignIn;
 import com.botmaker.shared.emulator.google.PasswordStore;
 import com.botmaker.shared.emulator.google.Passwords;
 import com.botmaker.shared.emulator.google.SignInDriver;
+import com.botmaker.shared.emulator.google.SignInReady;
 
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * What one Apply would do, instance by instance, with no JavaFX: the settings it writes, the Google accounts it signs
@@ -141,7 +144,8 @@ final class ApplyPlan {
 
     /**
      * The operation for one item: its settings through {@link Apply}, then its accounts and games on the running
-     * instance, in the one operation. Null when all of it worked, else what did not.
+     * instance, in the one operation. A sign-in sets this PC's time zone and region; what the configuration asks for is
+     * put back after the last one. Null when all of it worked, else what did not.
      *
      * @param log       where the settings written are logged for Undo
      * @param passwords the batch's, asked once per account and cleared by the window when the batch ends
@@ -154,6 +158,7 @@ final class ApplyPlan {
         EmulatorInstance instance = item.row().instance();
         return context -> {
             List<String> problems = new ArrayList<>();
+            List<String> notes = new ArrayList<>();
             if (!item.changes().isEmpty()) {
                 Apply.Outcome outcome = new Apply(ApplyHost.live(), instance, item.row().facts(), log)
                         .run(item.changes(), context);
@@ -163,10 +168,20 @@ final class ApplyPlan {
             if (context.cancelled()) return "Cancelled.";
             if (!item.accounts().isEmpty() || !item.games().isEmpty()) {
                 String rest = new InstanceChanges(InstanceChanges.Host.live(), driver)
-                        .run(instance, item.accounts(), item.games(), passwords, second, listedAs, context);
+                        .run(instance, item.accounts(), item.games(), passwords, second, listedAs,
+                                SignInReady.Place.of(item.row().diff()), notes::add, context);
                 if (rest != null) problems.add(rest);
             }
-            return problems.isEmpty() ? null : String.join(" ", problems);
+            return ended(problems, notes, context);
         };
+    }
+
+    /** The operation's end, which always says {@code notes}: a done one shows its last step, a failed one why. */
+    static String ended(List<String> problems, List<String> notes, Operation.Context context) {
+        if (!problems.isEmpty()) {
+            return Stream.concat(problems.stream(), notes.stream()).collect(Collectors.joining(" "));
+        }
+        if (!notes.isEmpty()) context.step(String.join(" ", notes));
+        return null;
     }
 }

@@ -19,6 +19,9 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **Applying a Google account keeps the time zone and language you configured.** Signing in sets the emulator to this
+  PC's, and they stayed until the next Apply. The Emulators window now puts yours back after the last sign-in, and the
+  operation's line says so. The language shows from the emulator's next start.
 - **A text an emulator cannot type stops the step and names the characters.** Android's text input takes plain letters,
   digits and signs only: `été` typed `t` and your bot went on. It now fails with the characters it could not type. A `%`
   followed by an `s`, as in `100%sure`, is typed as written, where it became a space.
