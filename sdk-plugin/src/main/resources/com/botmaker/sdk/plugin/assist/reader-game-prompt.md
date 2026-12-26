@@ -23,18 +23,19 @@ nobody reads your reply, only what you write through the explore tool. The run's
       [{"name":"<what it opens>","x":..,"y":..,"width":..,"height":..,"verdict":"free"}, …]}`. Cut the icon or the words,
       tight, without the badge, the count or the scene around them. Of several alike (a list's rows), cut none: say
       nothing of them. A verdict is:
-      - `free`: it opens a screen, switches a tab or goes back, and spends nothing;
-      - `never:<why>`: it buys, spends what the game gives, sells, upgrades, starts a fight, claims, sends, resets,
-        deletes, signs out or opens a page outside the game. When unsure, `never:unsure what it does`.
+      - `free`: it opens a screen, switches a tab, goes back, starts a fight or claims a free gift, and spends nothing;
+      - `never:<why>`: it buys, spends what the game gives, sells, upgrades, sends, resets, deletes, signs out or opens a
+        page outside the game; so is a fight or a claim that costs something or shows a price. When unsure,
+        `never:unsure what it does`.
    d. Its way back, its close or back button, in the same call as the buttons: the box with
       `"back":true,"verdict":"free"`. A screen with none: say nothing.
    A cut is refused when a frame taken a few seconds later does not show it once, where you cut it: cut a stiller part, or
    more of what is around it, under a new edit id.
 4. Rank its buttons: `explore` action `rank_presses`, stop `{stop}`, `screen` its name, each press by the name you cut it
    under, with a rank from 0 to 10 by how likely it leads to the goal (10 likeliest; with no goal, by how much new it
-   likely shows) and a tag: `safe` for a `free` one, `destructive` for one that spends, sells, resets or deletes, `risky`
-   for every other. The run never presses a risky or destructive press alone. A name the screen has no input for is
-   refused, with the names it has.
+   likely shows) and a tag: `safe` for every `free` one, a fight or a free gift too, `destructive` for one that spends,
+   sells, resets or deletes, `risky` for every other. The run never presses a risky or destructive press alone. A name
+   the screen has no input for is refused, with the names it has.
 5. Resume: `explore` action `resume`, stop `{stop}`; the run looks at the game again, so a picture that passes by itself is
    gone by then. Resume with ignore true only when the map answers the screen already. When you cannot draw it,
    leave it to the user: `explore` action `ask`, stop `{stop}`, `question` one line saying why; the run goes on elsewhere.

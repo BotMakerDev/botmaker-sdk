@@ -722,7 +722,9 @@ only channel.
   stop's own frame (`crop_pictures` through `apply_edit`, 2026-11-24), never a fresh screenshot, and may not resume
   with `ignore` a frame it drew nothing of. **A stop with no elements is a game's** (2026-12-26, `ReaderPrompt`): its
   prompt, `reader-game-prompt.md`, asks for the screen's name, a marker, its buttons with their verdicts and its way
-  back, all as pictures. Three seconds after a stop the run keeps a second frame (`Stop.laterPath`, `Pauses`); a cut
+  back, all as pictures. In a game, a button that starts a fight or claims a free gift is `free` and ranked `safe`, in
+  every Reader prompt that judges or ranks (the user's word, 2026-12-26); one that costs something or shows a price is
+  `never`. Three seconds after a stop the run keeps a second frame (`Stop.laterPath`, `Pauses`); a cut
   that frame does not show once, where it was cut, is refused (`PictureTools.gone`). `look` shows a frame shrunk and
   says by how much, since boxes are in the saved frame's pixels. A rank of a screen or an input the map does not hold
   is refused with the names it holds (`ExploreTools.rank`). **Verdicts are asked for one screen at a time** (2026-12-26,

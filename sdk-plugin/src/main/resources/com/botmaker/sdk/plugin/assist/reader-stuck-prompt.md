@@ -20,9 +20,10 @@ You add it alone: nobody reads your reply, only what you write through the explo
    one says why; fix it under a new id.
 4. Rank the screen's presses: `explore` action `rank_presses`, stop `{stop}`, each press you added and each the map
    holds there with a rank from 0 to 10 by how likely it leads to the goal (10 likeliest) and a tag:
-   - `destructive`: signs out, deletes, erases, resets, buys, subscribes, pays;
+   - `destructive`: signs out, deletes, erases, resets, buys, subscribes, pays, or costs something of a game's;
    - `risky`: an ad, an outside link, a permission grant, anything you cannot undo by going back;
-   - `safe`: everything else. When unsure, `risky`: the run never presses a risky or destructive press alone.
+   - `safe`: everything else, and in a game a press that starts a fight or claims a free gift. When
+     unsure, `risky`: the run never presses a risky or destructive press alone.
 5. Resume: `explore` action `resume`, stop `{stop}`. A resume with no press added is refused. When the frame shows
    nothing toward the goal you could add, leave it to the user: `explore` action `ask`, stop `{stop}`, `question` one
    line saying what you looked for; the run goes on elsewhere.
