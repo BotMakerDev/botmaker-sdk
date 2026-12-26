@@ -99,7 +99,7 @@ class WorkerRunnerTest {
     void noCredentialReachesTheWorker() throws IOException {
         Map<String, String> environment = new HashMap<>(Map.of("PATH", "/bin", "ANTHROPIC_API_KEY", "x",
                 "ANTHROPIC_AUTH_TOKEN", "x", "CLAUDE_CODE_USE_BEDROCK", "1", "CLAUDE_CODE_USE_VERTEX", "1",
-                "CLAUDE_CODE_USE_FOUNDRY", "1"));
+                "CLAUDE_CODE_USE_FOUNDRY", "1", "ANTHROPIC_BASE_URL", "http://localhost:1"));
 
         WorkerRunner.scrub(environment);
 
@@ -125,7 +125,7 @@ class WorkerRunnerTest {
             }
 
             @Override
-            public List<String> command(String prompt, WorkerRole role, Path mcpConfig) {
+            public List<String> command(String prompt, WorkerRole role, Path mcpConfig, List<String> others) {
                 asked.addAll(List.of(prompt, role, mcpConfig));
                 return List.of("sh", "-c", "exit 0");
             }

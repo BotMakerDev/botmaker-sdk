@@ -36,11 +36,11 @@ import java.util.function.Consumer;
 public final class WorkerRunner {
 
     /**
-     * What is taken out of a worker's environment: a key or a cloud provider would bill apart from the user's
-     * subscription, and the crew runs on that subscription only.
+     * What is taken out of a worker's environment: a key, a cloud provider or another address would take it off the
+     * user's subscription, and the crew runs on that subscription only.
      */
     static final List<String> SCRUBBED = List.of("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN",
-            "CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX", "CLAUDE_CODE_USE_FOUNDRY");
+            "ANTHROPIC_BASE_URL", "CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX", "CLAUDE_CODE_USE_FOUNDRY");
 
     /** The worker-only MCP config's resource, copied into the run's folder. */
     static final String MCP_CONFIG = "worker-mcp.json";
@@ -116,9 +116,20 @@ public final class WorkerRunner {
 
     /** The run's folder: the worker's working directory, and where its MCP config and its log are. */
     private final Path folder;
+    /** What the workers' server serves, of which each is offered its role's tools; null: not asked. */
+    private final WorkerServer.Served served;
 
     public WorkerRunner(Path folder) {
+        this(folder, null);
+    }
+
+    WorkerRunner(Path folder, WorkerServer.Served served) {
         this.folder = folder;
+        this.served = served;
+    }
+
+    private List<String> others(WorkerRole role) {
+        return served == null ? List.of() : served.others(role);
     }
 
     /** Takes {@link #SCRUBBED} out of {@code environment}. */
@@ -138,7 +149,8 @@ public final class WorkerRunner {
     public Result run(AgentClient client, StopRole role, Stop stop, String goal, Duration limit) {
         Optional<WorkerRole> worker = WorkerRole.of(role);
         if (worker.isEmpty()) return Result.failed("no worker takes this stop");
-        return run(client.command(prompt(worker.get(), stop, goal), worker.get(), mcpConfig()), stop.id(), limit);
+        return run(client.command(prompt(worker.get(), stop, goal), worker.get(), mcpConfig(),
+                others(worker.get())), stop.id(), limit);
     }
 
     /**
@@ -146,8 +158,8 @@ public final class WorkerRunner {
      * {@code why}: its result by {@code limit}. What it judged is what it wrote through the explore tools meanwhile.
      */
     Result evaluate(AgentClient client, String id, String run, String goal, EvaluatorTrigger.Why why, Duration limit) {
-        return run(client.command(EvaluatorPrompt.of(id, run, goal, why), WorkerRole.EVALUATOR, mcpConfig()), id,
-                limit);
+        return run(client.command(EvaluatorPrompt.of(id, run, goal, why), WorkerRole.EVALUATOR, mcpConfig(),
+                others(WorkerRole.EVALUATOR)), id, limit);
     }
 
     /** Runs {@code command} as a worker of {@code stopId}: its result by {@code limit}. */

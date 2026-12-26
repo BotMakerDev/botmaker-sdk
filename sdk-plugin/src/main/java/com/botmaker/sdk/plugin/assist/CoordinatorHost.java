@@ -31,8 +31,8 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.locks.ReentrantLock;
+import java.util.function.BiFunction;
 import java.util.function.Consumer;
-import java.util.function.Function;
 import java.util.function.LongSupplier;
 import java.util.function.Supplier;
 
@@ -63,6 +63,12 @@ public final class CoordinatorHost implements RunCompanion {
     private final Coordinator.Settings settings;
     /** The client the crew's workers run on; null while no worker is started (the Settler alone). */
     private final AgentClient client;
+    /** The server the workers will use. */
+    private final WorkerServer server;
+    /** What it serves, once it was asked and has all a worker needs; null until then. */
+    private volatile WorkerServer.Served served;
+    /** Whether it was asked to the end and cannot equip a worker: none is started, at the run's end neither. */
+    private volatile boolean unequipped;
     /** The threads of the workers running now, each waiting on its process. */
     private final Set<Thread> workers = ConcurrentHashMap.newKeySet();
     private Thread thread;
@@ -77,12 +83,13 @@ public final class CoordinatorHost implements RunCompanion {
      * user's own {@code claude}, signed in by claude.ai, for a run given a goal (see {@link #crewFor}).
      */
     public CoordinatorHost() {
-        this(Coordinator.Settings.DEFAULT, new ClaudeCli());
+        this(Coordinator.Settings.DEFAULT, new ClaudeCli(), WorkerServer.ofWorkers());
     }
 
-    CoordinatorHost(Coordinator.Settings settings, AgentClient client) {
+    CoordinatorHost(Coordinator.Settings settings, AgentClient client, WorkerServer server) {
         this.settings = settings;
         this.client = client;
+        this.server = server;
     }
 
     /**
@@ -111,6 +118,41 @@ public final class CoordinatorHost implements RunCompanion {
         return view.goal().isBlank() ? Coordinator.Crew.SETTLER_ONLY : crewOf(client, lane != null && view.dev());
     }
 
+    /** The roles whose workers work through the bot's tools: the Mechanic has its lane, the Settler no process. */
+    private static final Set<StopRole> TOOLED = Set.of(StopRole.CARTOGRAPHER, StopRole.EVALUATOR);
+
+    /**
+     * {@code crew} as the workers' server lets it be, asked before the first lease, and once more when it did not
+     * answer: with what their prompts name missing there, nobody takes their stops, and the run's journal says why.
+     * {@code served} is told what it serves.
+     */
+    static Coordinator.Crew equipped(Coordinator.Crew crew, Journal journal,
+                                     Supplier<Optional<WorkerServer.Served>> server,
+                                     Consumer<WorkerServer.Served> served, LongSupplier clock) {
+        if (crew.present().stream().noneMatch(TOOLED::contains)) return crew;
+        Optional<WorkerServer.Served> now = Optional.empty();
+        for (int asked = 0; asked < 2 && now.isEmpty() && !Thread.currentThread().isInterrupted(); asked++) {
+            // The answer takes a while: the run is coordinated meanwhile, not silent.
+            journal.append(new ExploreEvent.Heartbeat(clock.getAsLong()));
+            now = server.get();
+        }
+        Optional<String> refusal = WorkerServer.refusal(now);
+        if (refusal.isEmpty()) {
+            served.accept(now.get());
+            return crew;
+        }
+        // Interrupted, the run is over: its server was not at fault.
+        if (!Thread.currentThread().isInterrupted()) {
+            journal.append(new ExploreEvent.Finding(FindingKind.NO_TOOLS, "", refusal.get(), clock.getAsLong()));
+            SdkLog.warn("Explore: " + refusal.get());
+        }
+        Set<StopRole> present = new HashSet<>(crew.present());
+        present.removeAll(TOOLED);
+        Set<StopRole> absent = new HashSet<>(crew.absent());
+        absent.addAll(TOOLED);
+        return new Coordinator.Crew(present, absent);
+    }
+
     @Override
     public List<RunEntry> serves() {
         return new SdkRuns().runs().stream().filter(entry -> entry.title().equals(SdkRuns.KEEP_EXPLORING)
@@ -130,8 +172,8 @@ public final class CoordinatorHost implements RunCompanion {
         Worker worker = client == null ? null : (journal, role, stop, limit) -> tracked(() -> accounts.during(() ->
                 role == StopRole.MECHANIC && lane != null
                         ? lane.run(client, journal, stop, limit, System::currentTimeMillis)
-                        : new WorkerRunner(journal.folder()).run(client, role, stop, JournalView.of(journal).goal(),
-                        limit)));
+                        : new WorkerRunner(journal.folder(), served).run(client, role, stop,
+                        JournalView.of(journal).goal(), limit)));
         Evaluator grader = evaluator();
         Evaluator evaluator = grader == null ? null : (journal, id, why, limit) ->
                 accounts.during(() -> grader.run(journal, id, why, limit));
@@ -151,7 +193,12 @@ public final class CoordinatorHost implements RunCompanion {
         }, every, every, TimeUnit.MILLISECONDS);
         EditWriter.Apply edits = EditWriter.into(services);
         thread = Thread.ofPlatform().daemon().name("explore-coordinator").start(() -> coordinate(latest,
-                view -> new Coordinator(settings, crewFor(view, client, lane)), writer, worker, evaluator, accounts,
+                (journal, view) -> {
+                    Coordinator.Crew crew = equipped(crewFor(view, client, lane), journal, server::ask,
+                            serves -> served = serves, System::currentTimeMillis);
+                    unequipped = served == null && !Thread.currentThread().isInterrupted();
+                    return new Coordinator(settings, crew);
+                }, writer, worker, evaluator, accounts,
                 edits, pictured -> TreeAnswers.pictured(services, pictured)));
     }
 
@@ -163,8 +210,8 @@ public final class CoordinatorHost implements RunCompanion {
     /** The Evaluator on the user's own client; null while no worker is started. */
     private Evaluator evaluator() {
         return client == null ? null : (journal, id, why, limit) -> tracked(() ->
-                new WorkerRunner(journal.folder()).evaluate(client, id, journal.runId(), JournalView.of(journal).goal(),
-                        why, limit));
+                new WorkerRunner(journal.folder(), served).evaluate(client, id, journal.runId(),
+                        JournalView.of(journal).goal(), why, limit));
     }
 
     /** Runs {@code work} on this thread, kept so that {@link #stop()} ends it: a worker never outlives its run. */
@@ -206,10 +253,15 @@ public final class CoordinatorHost implements RunCompanion {
                 // A run that never began leaves an older one latest: that one is not this companion's to close.
                 if (journal.runId().equals(before)) return;
                 // The end's evaluation is a worker of its own: off the core's thread, bounded by its lease.
-                Evaluator grader = crewFor(JournalView.of(journal), client, null).present().contains(StopRole.EVALUATOR)
-                        ? evaluator() : null;
-                Thread.ofPlatform().daemon().name("explore-summary").start(() ->
-                        close(journal, grader, settings.lease(), System::currentTimeMillis));
+                boolean graded = crewFor(JournalView.of(journal), client, null).present().contains(StopRole.EVALUATOR);
+                Thread.ofPlatform().daemon().name("explore-summary").start(() -> {
+                    // A run that ended before its server answered has it asked here.
+                    if (graded && served == null && !unequipped) {
+                        served = server.ask().filter(serves -> serves.missing().isEmpty()).orElse(null);
+                    }
+                    close(journal, graded && served != null ? evaluator() : null, settings.lease(),
+                            System::currentTimeMillis);
+                });
             });
         }
     }
@@ -275,9 +327,10 @@ public final class CoordinatorHost implements RunCompanion {
         journal.append(new ExploreEvent.Released(stopId, attempt, result.ok(), result.why(), now));
     }
 
-    private void coordinate(Supplier<Optional<Journal>> latest, Function<JournalView, Coordinator> coordinators,
-                            TreeAnswerWatch.Writer writer, Worker worker, Evaluator evaluator, AccountWatch accounts,
-                            EditWriter.Apply edits, Consumer<ExploreEvent.Pictured> picture) {
+    private void coordinate(Supplier<Optional<Journal>> latest,
+                            BiFunction<Journal, JournalView, Coordinator> coordinators, TreeAnswerWatch.Writer writer,
+                            Worker worker, Evaluator evaluator, AccountWatch accounts, EditWriter.Apply edits,
+                            Consumer<ExploreEvent.Pictured> picture) {
         Set<ExploreEvent.Pictured> pictured = new HashSet<>();
         String failedLast = null;
         JournalView.Reader reader = null;
@@ -298,7 +351,12 @@ public final class CoordinatorHost implements RunCompanion {
                         Journal now = reader.journal();
                         JournalView view = reader.view();
                         // Its crew is known once the run said its goal: a journal before its start has none yet.
-                        if (coordinator == null && view.began()) coordinator = coordinators.apply(view);
+                        if (coordinator == null && view.began()) {
+                            coordinator = coordinators.apply(now, view);
+                            // The crew's server was asked meanwhile: the run may have gone on, or ended.
+                            if (Thread.currentThread().isInterrupted()) return;
+                            view = reader.view();
+                        }
                         if (accounts != null) accounts.look(now, view, System.currentTimeMillis());
                         try {
                             if (coordinator != null) {

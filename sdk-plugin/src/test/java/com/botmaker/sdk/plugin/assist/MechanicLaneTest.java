@@ -315,7 +315,7 @@ class MechanicLaneTest {
             }
 
             @Override
-            public List<String> command(String prompt, WorkerRole role, Path mcpConfig) {
+            public List<String> command(String prompt, WorkerRole role, Path mcpConfig, List<String> others) {
                 throw new AssertionError("a Mechanic works in its lane");
             }
 

@@ -191,7 +191,7 @@ class ReaderToolsTest {
             }
 
             @Override
-            public List<String> command(String prompt, WorkerRole role, Path mcpConfig) {
+            public List<String> command(String prompt, WorkerRole role, Path mcpConfig, List<String> others) {
                 return List.of("true");
             }
         };

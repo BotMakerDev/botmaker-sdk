@@ -705,7 +705,12 @@ only channel.
   resumed nor handed to the user failed its try (`Released(false, "settled nothing")`, `JournalView.unsettled`), so the
   stop is leased again, then parked, and the run goes on. While a usage limit holds, `AccountWatch` looks every 15
   seconds at which account `claude` is signed in to; another one than the refused session's lifts the limit
-  (`Limited.lifted`). The account is compared in memory only, never written.
+  (`Limited.lifted`). The account is compared in memory only, never written. **The workers' server is asked first**
+  (2026-12-26): before a crew's first lease, `WorkerServer` starts the server of `worker-mcp.json`, lists its tools and
+  the plugin version it serves, and compares them with this plugin's own `explore` and `read_map` schemas. An action or a
+  field missing there, or no answer twice, leaves the Reader and the Evaluator absent (their stops are parked) and
+  writes a `NO_TOOLS` finding with both versions. A worker's session refuses every served tool its role does not name
+  (`--disallowedTools`), so it does not see them.
 - **Reader** (the Cartographer's role): a Claude session per stop that looks, queues map edits (`EditQueued`, ids
   `<stop>-N`), ranks the screen's presses (`Ranked`, 0 to 10, tagged) and resumes. One writer carries the edits out
   (`EditWriter`): each id once, so a host restarted with edits queued writes none twice, none once the

@@ -22,6 +22,8 @@ public enum FindingKind {
     SDK_FAULT("sdk_fault", "SDK fault"),
     /** {@code done} was proposed with nothing code could check on its frame, so the run went on. */
     NO_WITNESS("no_witness", "Done without a witness"),
+    /** No worker of the crew was started: the tools it would get are not those its prompt names. */
+    NO_TOOLS("no_tools", "Crew not started"),
     /** A kind this SDK does not know, read from a journal a newer one wrote. */
     @JsonEnumDefaultValue
     UNKNOWN("unknown", "Unknown");

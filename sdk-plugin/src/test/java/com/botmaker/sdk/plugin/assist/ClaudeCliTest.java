@@ -25,7 +25,8 @@ class ClaudeCliTest {
     @Test
     void aWorkerIsLeanHeadlessAndAlwaysNamesItsModel() {
         for (WorkerRole role : List.of(WorkerRole.READER, WorkerRole.EVALUATOR)) {
-            List<String> command = new ClaudeCli().command("rank it", role, Path.of("/run/worker-mcp.json"));
+            List<String> command = new ClaudeCli().command("rank it", role, Path.of("/run/worker-mcp.json"),
+                    List.of("sdk_plugin_click", "edit_code"));
 
             assertEquals(List.of("claude", "-p", "rank it"), command.subList(0, 3));
             assertEquals(role.model(), after(command, "--model"));
@@ -37,7 +38,10 @@ class ClaudeCliTest {
             assertTrue(command.containsAll(List.of("--disable-slash-commands", "--no-session-persistence",
                     "--strict-mcp-config")), command.toString());
             assertFalse(command.contains("--bare"), "--bare reads only an API key");
-            assertTrue(after(command, "--allowedTools").startsWith("mcp__botmaker__sdk_plugin_explore"));
+            assertEquals("mcp__botmaker__sdk_plugin_explore,mcp__botmaker__sdk_plugin_read_map",
+                    after(command, "--allowedTools"));
+            assertEquals("mcp__botmaker__sdk_plugin_click,mcp__botmaker__edit_code",
+                    after(command, "--disallowedTools"));
         }
     }
 

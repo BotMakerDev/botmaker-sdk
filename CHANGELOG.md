@@ -34,6 +34,9 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
   given again, up to three tries, then left for you, and the run goes on. A Reader that cannot settle one says why.
 - **The crew goes on when you switch Claude accounts.** Stopped by a usage limit, it looks every 15 seconds at which
   account is active, and starts again at once under another, without waiting for the limit to end.
+- **The crew does not start on another version's tools.** Before its first worker, a run asks BotMaker which tools it
+  serves. When one the crew needs is missing, no worker starts, the run says which version is served and which it needs,
+  and goes on without the crew. Each worker is offered the tools of its role only.
 - **A run that ends *Unreachable within the caps* says why.** It names each button it did not press, with the reason.
 - **A run's trace no longer holds what a bot types.** Calls to `Keyboard.type` and `Navigate.type` are left out of it,
   since the text can be a password.

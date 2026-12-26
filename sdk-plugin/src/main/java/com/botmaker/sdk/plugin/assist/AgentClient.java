@@ -30,9 +30,9 @@ public interface AgentClient {
 
     /**
      * The command line of one headless session of {@code role} given {@code prompt}, its MCP servers only those of
-     * {@code mcpConfig}. {@link WorkerRunner} starts it with a scrubbed environment.
+     * {@code mcpConfig}, whose tools {@code others} it is not offered. {@link WorkerRunner} starts it with a scrubbed environment.
      */
-    List<String> command(String prompt, WorkerRole role, Path mcpConfig);
+    List<String> command(String prompt, WorkerRole role, Path mcpConfig, List<String> others);
 
     /**
      * The command line of one headless session of {@code role} given {@code prompt} that edits and builds in the folder

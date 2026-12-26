@@ -84,7 +84,7 @@ public final class ClaudeCli implements AgentClient {
     }
 
     @Override
-    public List<String> command(String prompt, WorkerRole role, Path mcpConfig) {
+    public List<String> command(String prompt, WorkerRole role, Path mcpConfig, List<String> others) {
         List<String> command = new ArrayList<>(List.of(executable, "-p", prompt,
                 // One event per line as the session goes, so its log is read live (WorkerLog).
                 "--output-format", "stream-json", "--verbose",
@@ -99,10 +99,19 @@ public final class ClaudeCli implements AgentClient {
                 "--mcp-config", mcpConfig.toString()));
         if (!role.tools().isEmpty()) {
             command.add("--allowedTools");
-            command.add(role.tools().stream().map(tool -> "mcp__" + SERVER + "__" + tool)
-                    .collect(Collectors.joining(",")));
+            command.add(served(role.tools()));
+        }
+        // Allowed only says what is not asked about: a tool is out of the session's sight once it is refused.
+        if (!others.isEmpty()) {
+            command.add("--disallowedTools");
+            command.add(served(others));
         }
         return command;
+    }
+
+    /** {@code tools} of the bot's server as Claude names them, in one argument. */
+    private static String served(List<String> tools) {
+        return tools.stream().map(tool -> "mcp__" + SERVER + "__" + tool).collect(Collectors.joining(","));
     }
 
     /**
