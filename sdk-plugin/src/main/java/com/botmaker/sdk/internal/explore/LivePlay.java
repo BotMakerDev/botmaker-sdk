@@ -19,6 +19,7 @@ import com.botmaker.sdk.internal.emulator.ReadableSource;
 import com.botmaker.sdk.internal.explore.tree.Effect;
 import com.botmaker.sdk.internal.explore.tree.Locator;
 import com.botmaker.sdk.internal.explore.tree.TreeAnswer;
+import com.botmaker.sdk.internal.explore.tree.TreeTells;
 import com.botmaker.sdk.internal.launch.LaunchTarget;
 import com.botmaker.sdk.internal.launch.Target;
 import com.botmaker.sdk.internal.trace.SdkRun;
@@ -273,16 +274,18 @@ public final class LivePlay implements ExploreLoop.Play {
 
     /**
      * What {@code frame} shows for a stop: the tree's nodes that read, as {@link #line} says them, at most
-     * {@link #ELEMENTS}; and what {@code mapped}'s readouts show, by the fact each feeds. A readout the bot's own error
-     * keeps from reading (an element on a target with no tree, or one the tree finds twice) is left out: it is no
-     * stop's to raise, and a throw here would lose the stop being built.
+     * {@link #ELEMENTS}, none of a tree that says nothing of the screen ({@link TreeTells}); and what {@code mapped}'s
+     * readouts show, by the fact each feeds. A readout the bot's own error keeps from reading (an element on a target
+     * with no tree, or one the tree finds twice) is left out: it is no stop's to raise, and a throw here would lose the
+     * stop being built.
      */
     static ExploreLoop.Shown shown(Reach reach, Optional<MapScreen> mapped, BufferedImage frame) {
         List<String> elements = List.of();
         if (reach.readsTrees()) {
             try {
-                elements = reach.treeOn(frame).map(tree -> tree.nodes().stream().map(LivePlay::line)
-                        .filter(line -> !line.isEmpty()).distinct().limit(ELEMENTS).toList()).orElse(List.of());
+                elements = reach.treeOn(frame).filter(tree -> TreeTells.tells(tree.nodes()))
+                        .map(tree -> tree.nodes().stream().map(LivePlay::line)
+                                .filter(line -> !line.isEmpty()).distinct().limit(ELEMENTS).toList()).orElse(List.of());
             } catch (RuntimeException unread) {
                 elements = List.of();
             }

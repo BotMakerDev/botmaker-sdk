@@ -571,6 +571,49 @@ class ExploreLoopTest {
         assertEquals(1, events(ExploreEvent.Parked.class).size(), "nobody wrote it in 10 min");
     }
 
+    /** Sword x Staff's tree, read on Android: one view, "Game view", the same on every screen of the game. */
+    static UiTree unity() {
+        return new UiTree(List.of(gameWindow()));
+    }
+
+    private static UiNode gameWindow() {
+        Rectangle frame = new Rectangle(0, 0, 1080, 1920);
+        return new UiNode("", "", "", "android.widget.FrameLayout", "com.zjcs.android.us", frame,
+                EnumSet.of(Trait.ENABLED), List.of(new UiNode("com.zjcs.android.us:id/unitySurfaceView", "", "Game view",
+                "android.view.View", "com.zjcs.android.us", frame, EnumSet.of(Trait.ENABLED), List.of())));
+    }
+
+    /** A game drawn on one view reads a tree that says nothing: its unknown screen is the Reader's, by its picture. */
+    @Test
+    void anUnknownScreenOfAGameWhoseTreeSaysNothingIsTheReaders() {
+        Game game = appGame(unity());
+        game.at = null;
+        game.keptIn = "/run";
+
+        loop(map(), game, same(map()), Duration.ofMinutes(12)).run();
+
+        ExploreEvent.Stopped stopped = stops().getFirst();
+        assertEquals(StopKind.UNKNOWN_SCREEN, stopped.stop().kind());
+        assertEquals("/run/" + stopped.stop().id() + ".png", stopped.stop().framePath());
+        assertFalse(JournalView.of(journal()).settled(stopped.stop()), "the Reader's, not the run's");
+        assertEquals(List.of(), events(ExploreEvent.Settled.class));
+    }
+
+    /** Android's own sheet over that game does tell: it is written from its tree, never told by the game's view. */
+    @Test
+    void aSheetOverAGameWhoseTreeSaysNothingIsSettledFromItsTree() {
+        UiNode sheet = new UiNode("com.google.android.gms:id/main_title", "Choose an account", "",
+                "android.widget.TextView", "com.google.android.gms", new Rectangle(100, 900, 800, 80),
+                EnumSet.of(Trait.ENABLED), List.of());
+        Game game = appGame(new UiTree(List.of(gameWindow(), sheet)));
+        game.at = null;
+
+        loop(map(), game, same(map()), Duration.ofMinutes(3)).run();
+
+        assertEquals(List.of("#main_title"),
+                answers(TreeAnswer.NewScreen.class).getFirst().markers().stream().map(Locator::line).toList());
+    }
+
     /** A page the server answered with an error (a 431) is no screen: the run goes back to one it knows. */
     @Test
     void anErrorPageIsNeverSettledAsAScreen() {

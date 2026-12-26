@@ -17,6 +17,7 @@ import com.fasterxml.jackson.annotation.JsonSubTypes;
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
 
 import javax.lang.model.SourceVersion;
+import java.awt.Rectangle;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -356,13 +357,15 @@ public sealed interface TreeAnswer {
 
     /**
      * The parts that tell the screen: with a dialog or a menu open, its own part and what is in it only, so the page
-     * under it marks nothing; then its headings, else its first named parts.
+     * under it marks nothing; then its headings, else its first named parts. Never a view the app draws on
+     * ({@link TreeTells}): it is on every screen.
      */
     private static List<Locator> markers(UiTree tree, Overlay overlay) {
         ElementMatch.Matcher matcher = ElementMatch.in(tree);
         List<Locator> markers = new ArrayList<>();
         List<UiNode> others = new ArrayList<>();
         List<UiNode> scope = matcher.nodes();
+        Rectangle frame = TreeTells.frame(scope);
         for (UiNode node : matcher.nodes()) {
             Role role = WebTree.roleOf(node.className()).orElse(Role.UNKNOWN);
             if ((role == Role.DIALOG || role == Role.ALERT_DIALOG) && overlay.kind() == Overlay.Kind.DIALOG
@@ -377,7 +380,7 @@ public sealed interface TreeAnswer {
             Role role = WebTree.roleOf(node.className()).orElse(Role.UNKNOWN);
             if (role == Role.HEADING && !node.label().isBlank()) {
                 Locator.of(node, matcher).ifPresent(markers::add);
-            } else if (!Locator.acted(node) && node.children().isEmpty()) {
+            } else if (!Locator.acted(node) && node.children().isEmpty() && !TreeTells.drawn(node, frame)) {
                 others.add(node);
             }
         }

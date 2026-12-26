@@ -21,6 +21,7 @@ import com.botmaker.sdk.internal.explore.tree.Locator;
 import com.botmaker.sdk.internal.explore.tree.Overlay;
 import com.botmaker.sdk.internal.explore.tree.RouteGuess;
 import com.botmaker.sdk.internal.explore.tree.TreeAnswer;
+import com.botmaker.sdk.internal.explore.tree.TreeTells;
 import com.botmaker.sdk.api.text.Words;
 import com.botmaker.sdk.internal.screens.ElementMatch;
 import com.botmaker.sdk.internal.trace.Say;
@@ -1132,8 +1133,8 @@ public final class ExploreLoop {
         forgetPopups();
         Optional<String> where = play.where();
         if (where.isEmpty() && left != null) return popupLeft(left);
-        // A page the tree reads is added by the run itself; a frame alone is Claude's to cut.
-        Optional<Effect.State> unknown = where.isEmpty() && readsTrees() ? play.state() : Optional.empty();
+        // A page its tree tells is added by the run itself; a frame alone is Claude's to cut.
+        Optional<Effect.State> unknown = where.isEmpty() ? told() : Optional.empty();
         if (where.isEmpty()) clock(null);
         // An error page the server answered (a 431) is no screen: the run goes back to one it knows.
         if (unknown.isPresent() && unknown.get().httpError()) {
@@ -1143,19 +1144,7 @@ public final class ExploreLoop {
         }
         if (unknown.isPresent()) return settleUnknown(unknown.get(), null) != Paused.END;
         if (where.isEmpty()) {
-            String place = lastEdge == null ? "unknown" : lastEdge;
-            Paused paused = stop(StopKind.UNKNOWN_SCREEN, null, place, play.look(null),
-                    "no screen of the map matches the frame" + (lastEdge == null ? "" : ", after " + lastEdge)
-                            + ": cut its markers and add it", false);
-            if (paused == Paused.PARKED || paused == null) {
-                boolean recovered = play.recover(this::refused);
-                // What covers the game is the user's to close: one restart may clear it, a second would not. A popup
-                // refused one way out and closed by another covers nothing.
-                if (!recovered && left != null) restartOnce(left.popup());
-                else if (!recovered && kept != null && kept.popup() == null) restartOnce(null);
-                else if (!recovered) play.restart();
-            }
-            return paused != Paused.END;
+            return unknownScreen(lastEdge);
         }
         String screen = where.get();
         closings.clear();
@@ -1170,7 +1159,7 @@ public final class ExploreLoop {
         if (resumed != null) passed(StopKind.ERROR_PAGE, resumed.place());
         if (lastEdge != null) errorPages.remove(lastEdge);
         // A page settled as unknown before is passed once a screen of the map matches it.
-        if (replay.on() && readsTrees()) play.state().map(ExploreLoop::pagePlace)
+        if (replay.on()) told().map(ExploreLoop::pagePlace)
                 .ifPresent(page -> passed(StopKind.UNKNOWN_SCREEN, page));
         if (seen.add(screen)) {
             // A new screen can be the way a parked press lacked: each is tried again.
@@ -1240,6 +1229,25 @@ public final class ExploreLoop {
         if (idleEnds(screen, look)) return !finished;
         play.idle(settings.poll());
         return true;
+    }
+
+    /**
+     * The round spent on a screen the map lacks and no tree tells, reached by {@code place} (null: not known): the
+     * Reader's, from its picture.
+     */
+    private boolean unknownScreen(String place) {
+        Paused paused = stop(StopKind.UNKNOWN_SCREEN, null, place == null ? "unknown" : place, play.look(null),
+                "no screen of the map matches the frame" + (place == null ? "" : ", after " + place)
+                        + ": cut its markers and add it", false);
+        if (paused == Paused.PARKED || paused == null) {
+            boolean recovered = play.recover(this::refused);
+            // What covers the game is the user's to close: one restart may clear it, a second would not. A popup
+            // refused one way out and closed by another covers nothing.
+            if (!recovered && left != null) restartOnce(left.popup());
+            else if (!recovered && kept != null && kept.popup() == null) restartOnce(null);
+            else if (!recovered) play.restart();
+        }
+        return paused != Paused.END;
     }
 
     /** Before a look or a press: what it meets of a popup left is its own. */
@@ -1635,6 +1643,16 @@ public final class ExploreLoop {
         while (presses.size() > Stop.PRESSES) presses.removeFirst();
     }
 
+    /** What the screen shown now reads, when its tree says which screen it is; empty for one known by its picture. */
+    private Optional<Effect.State> told() {
+        return readsTrees() ? play.state().filter(ExploreLoop::tells) : Optional.empty();
+    }
+
+    /** Whether {@code state} says which screen it is: a website's page by its path, an app's by its tree. */
+    private static boolean tells(Effect.State state) {
+        return state.place().startsWith("/") || TreeTells.tells(state.tree());
+    }
+
     /** Whether the game reads a tree: kept once it did, asked again while it has not (a first read may fail). */
     private boolean readsTrees() {
         if (!readsTrees) readsTrees = play.state().isPresent();
@@ -1834,7 +1852,7 @@ public final class ExploreLoop {
      */
     private List<TreeAnswer> missingInputs(String screen) {
         MapScreen on = map.screen(screen).orElseThrow();
-        UiTree tree = play.state().map(Effect.State::tree).orElse(null);
+        UiTree tree = told().map(Effect.State::tree).orElse(null);
         if (tree == null) return List.of();
         Map<String, Element> elements = new LinkedHashMap<>();
         for (Map.Entry<String, Input> input : on.inputs().entrySet()) {
@@ -1959,7 +1977,7 @@ public final class ExploreLoop {
                 && !guards.front(play.around(null, null)).refused()) {
             from = screen;
             by = field;
-            return settleUnknown(after, new InputName(screen, field)) != Paused.END;
+            return tells(after) ? settleUnknown(after, new InputName(screen, field)) != Paused.END : unknownScreen(key);
         }
         // Part of the screen swapped for another page (a tablet's right pane) while its own markers still show.
         if (appChanged && screen.equals(to) && Input.buttonOf(input) instanceof Button pressed

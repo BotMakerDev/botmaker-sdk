@@ -686,6 +686,11 @@ only channel.
   agent session against the budget (`Settings.spending(presses, calls)`, `End.BUDGET`). It ends `DONE` only on a
   witness (`Witnessed`): the goal's screen reached, or a proposed done whose mark the frame shown now reads; a done
   with no witness is a `Finding(NO_WITNESS)` and the run goes on.
+  **Whether a tree tells the screen is asked of each screen** (`TreeTells`, 2026-12-26): it needs a heading
+  or a named part other than the view the app draws on, which is all a Unity game's tree holds on every screen; an input
+  tells too, but not alone over such a view. With none, a
+  screen the map lacks is an `UNKNOWN_SCREEN` stop with its frame, the Reader's; Android's own page or sheet over the
+  game is still written from its tree.
 - **Coordinator** (`plugin/assist/Coordinator`, stepped by `CoordinatorHost` in the core's run companion): a pure step
   over the journal that beats, leases a stop to its role's worker with an expiry, takes back a lease that ran out
   (`Released(false, "timeout")`) and leases it again up to its attempts, parks a stop whose role is absent, and ends a

@@ -19,6 +19,10 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **Keep exploring no longer writes a screen from a tree that says nothing.** A game drawn on one view (Unity's "Game
+  view") reads the same tree on every screen. A screen of it the map lacks is now a stop with its picture, for the Reader
+  to cut; Android's own pages and sheets over the game are still written from their tree. A view the app draws on never
+  marks a screen.
 - **A run's trace no longer holds what a bot types.** Calls to `Keyboard.type` and `Navigate.type` are left out of it,
   since the text can be a password.
 - **`Pick.untilNone()` says when it was ended early.** Ended by its fifty presses, by the walk's time, by the run's stop
