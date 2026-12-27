@@ -3176,6 +3176,27 @@ class SdkAssistTest {
         assertEquals(1, host.parameters.size(), "no fact is added");
     }
 
+    /** A goal that keeps a value still keeps it once its test is changed (audit J1). */
+    @Test
+    void aGoalWhoseTestIsChangedGoesOnKeeping() {
+        host.parameters.add(ParameterWrite.of("Progress", "gold", 0));
+        assertFalse(plan("edit_goals", "action", "fact", "goal", "RICH", "fact", "Progress::gold", "test", "at_least",
+                "limit", "1").isRefused());
+        AgentReply kept = plan("edit_goals", "action", "keep", "goal", "RICH", "group", "Progress",
+                "name", "firstGold", "from", "Progress::gold");
+        assertFalse(kept.isRefused(), text(kept));
+        String before = host.set("goals").get("RICH").java();
+        assertTrue(before.contains(".keeps("), before);
+
+        assertFalse(plan("edit_goals", "action", "fact", "goal", "RICH", "fact", "Progress::gold", "test", "at_least",
+                "limit", "5").isRefused());
+
+        String after = host.set("goals").get("RICH").java();
+        assertTrue(after.contains("5"), after);
+        assertEquals(before.substring(before.indexOf(".keeps(")),
+                after.contains(".keeps(") ? after.substring(after.indexOf(".keeps(")) : "", after);
+    }
+
     /** A keep the host refuses once its fact is added says the fact is there. */
     @Test
     void aKeepRefusedAfterItsFactWasAddedSaysTheFactIsThere() {

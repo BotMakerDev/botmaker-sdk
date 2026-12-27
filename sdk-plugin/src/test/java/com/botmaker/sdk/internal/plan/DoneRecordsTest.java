@@ -103,6 +103,37 @@ class DoneRecordsTest {
         assertTrue(again.last("ARENA.fight").orElseThrow().held(), "the next run on the instance reads it");
     }
 
+    /** Two runs live at once on one instance and game: what each did since the other started is kept (audit A2). */
+    @Test
+    void twoRunsLiveOnOneKeyKeepEachOthersRows() {
+        Kept service = new Kept();
+        RunHostValues.serve(service);
+        DoneRecords first = new DoneRecords(new DoneRecords.HostStore("ld/1", GAME), CLOCK);
+        DoneRecords second = new DoneRecords(new DoneRecords.HostStore("ld/1", GAME), CLOCK);
+
+        first.done("HOME.claim", true);
+        second.done("ARENA.fight", true);
+
+        assertEquals(Map.of("HOME.claim", new DoneRecords.Done(NOON, true, 0),
+                        "ARENA.fight", new DoneRecords.Done(NOON, true, 0)),
+                DoneRecords.rows(service.value, "ld/1", GAME));
+    }
+
+    /**
+     * A run on a second account has its own daily to do, though the first account's run did its own on this instance
+     * (audit A2). The records name no account today: the second run is told apart here by nothing but being another's.
+     */
+    @Test
+    void aSecondAccountsRunHasItsOwnDailies() {
+        Kept service = new Kept();
+        RunHostValues.serve(service);
+        new DoneRecords(new DoneRecords.HostStore("ld/1", GAME), CLOCK).done("HOME.claim", true);
+
+        DoneRecords ofAnotherAccount = new DoneRecords(new DoneRecords.HostStore("ld/1", GAME), CLOCK);
+
+        assertEquals(Optional.empty(), ofAnotherAccount.last("HOME.claim"), "the other account never claimed");
+    }
+
     /** A row this version cannot time stays as it is, until its action is done again. */
     @Test
     void aRowWhoseTimeDoesNotReadIsKeptUntilItsActionIsDone() {
