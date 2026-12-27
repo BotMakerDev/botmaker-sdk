@@ -49,7 +49,7 @@ final class MapGuide {
             + "it goes. ▾ for a single pass over the map";
     static final String STOP_EXPLORING = "Stops the run; what it mapped stays";
     static final String RUN_TAB = "The game live, who works on what and why, the run's events, the crew's logs and the "
-            + "summary; a run that starts opens it, and a click on a screen goes back to that screen's tab. The bot's "
+            + "summary; a run that starts opens it, and a click on a screen shows it in the Screen tab. The bot's "
             + "other live runs are chips above the game: a click watches one";
     static final String ADDED = "This run put it on the map";
     static final String UNMAPPED = "The run found this screen, and it is not on the map yet";
@@ -65,14 +65,9 @@ final class MapGuide {
     static final String LOCKED = "Every way in is locked on this account";
     static final String FOLDED = "Folded: Unfold in its right-click menu, or double-click it in the overlay's pane";
 
-    // --- the screen tabs and their jump bar ---
-    static final String SCREEN_TAB = "A screen opened shows in the italic tab, which the next one opened replaces; "
-            + "editing the screen or double-clicking its tab keeps it. × closes it";
-    static final String JUMP_BACK = "Back to the screen looked at before";
-    static final String JUMP_FORWARD = "Forward again";
-    static final String JUMP_ANY = "Open any screen of the map by its name";
-    static final String JUMP_CHIPS = "Open a screen this one's ways lead to, the one it opens from (↩), or one looked "
-            + "at lately, in the map; the game is not moved";
+    // --- the Screen tab's bar ---
+    static final String BACK = "Back to the screen looked at before";
+    static final String BACK_TO_KEPT = "Shows the frozen picture again, with what you drew on it";
 
     // --- the toolbar's ▶▶ ---
     static final String NEXT_UNTRIED = "Pick the next input to try, on the screen Discovery explores next: its "
@@ -286,13 +281,8 @@ final class MapGuide {
                     new Entry("new", null, ADDED + "."),
                     new Entry("a ring", null, RING + "."),
                     new Entry("a yellow link", null, TAKEN + "."))),
-            new Section("Screen tabs", List.of(
-                    new Entry("GUILD (italic)", null, SCREEN_TAB + "."),
-                    new Entry("◀ ▶", null, JUMP_BACK + "; " + JUMP_FORWARD + "."),
-                    new Entry("GUILD ▾", null, JUMP_ANY + "."),
-                    new Entry("ways out · back · recent", null, JUMP_CHIPS + "."))),
             new Section("The Screen tab", List.of(
-                    new Entry("Graph | Screen", null, "The map, or the picked screen's shot as big as the tab."),
+                    new Entry("‹ Back", null, BACK + "."),
                     new Entry("a box", null, "Picks its input: the panel shows its settings, what it opens and "
                             + "whether it may be pressed; ‹ All buttons picks none. More settings holds the rest: "
                             + "information only, comes and goes, a button's looks and copies, a hotkey's key, "
@@ -306,9 +296,9 @@ final class MapGuide {
                             + "."),
                     new Entry("Leads to…", null, LEADS_TO + ", as try_input records an input that led to a screen "
                             + "mapped already."),
-                    new Entry("Fit", null, "Draws the shot as wide as the tab; the wheel zooms, a drag moves it."),
-                    new Entry("▶ Play", null, PLAY + ". Beside the picture it asks what a new screen is called and "
-                            + "what was pressed, both filled in when the game says them; going on playing keeps them. "
+                    new Entry("Fit", null, "Draws the game's picture whole; the wheel zooms, a drag moves it."),
+                    new Entry("▶ Play", null, PLAY + ". The panel is wide while you play, and as it was after. Beside "
+                            + "the picture it asks what a new screen is called and what was pressed, both filled in when the game says them; going on playing keeps them. "
                             + "Undo: " + PLAY_UNDO + ". Mark without pressing: " + PLAY_MARK + ". A press held down is "
                             + "noted as a hold as long; a drag and the wheel only move the game. ◁ Back key: "
                             + PLAY_BACK + ". Type into the game: " + PLAY_TYPE + ". " + PlayShots.KEEP + ": "
@@ -317,7 +307,8 @@ final class MapGuide {
                             + "markers, which the graph lights; ❄ Again grabs a new one. Retake its shot — " + RETAKE_FROZEN + " — or New "
                             + "screen: " + NEW_FROM_FROZEN + ". A frame of no screen of the map offers New screen "
                             + "first: name it, then cut; with a screen picked that owes its marker, that marker's "
-                            + "cut. Another screen picked puts the frame away, unless it holds cuts."),
+                            + "cut. Another screen picked puts the frame away; one you drew on is kept. Go back to it: "
+                            + BACK_TO_KEPT + "."),
                     new Entry("✂ Cut", null, CUT_FROZEN + ". ▢ ⬭ ✎ pick the shape (✎: click its corners, then "
                             + "its first corner again or ✓ Close shape); ▨ Skip a part: " + CUT_IGNORE + "; a click "
                             + "on a cut (its number, for a free shape) picks it: a drag moves it, its corners resize "
@@ -384,7 +375,7 @@ final class MapGuide {
                             + "pressed and why (it spends gems or real money), or is locked, by a picture proving it."),
                     new Entry("▶ Try", null, "Clicks one input on the game and records what it did."),
                     new Entry("▶ Try next", null, TRY_NEXT + "."),
-                    new Entry("✂ Cut inputs", null, CUT_INPUTS + ", on the board: the frame frozen there, the game "
+                    new Entry("✂ Cut inputs", null, CUT_INPUTS + ", on a big picture: the frame frozen, the game "
                             + "frozen now, or the screen's shot. Its ▾ cuts over the game window instead."),
                     new Entry("✂ Cut marker", null, CUT_MARKER + ". How the bot knows this screen lists them, and the "
                             + "pictures it never shows; ✕ takes one off."),
@@ -406,11 +397,7 @@ final class MapGuide {
                             + "The next screen shows within…, how long a walk waits on it for the screen after it; "
                             + "retake the shot; add pictures the bot has; a new screen from here; not a screen, "
                             + "when its way in only changes the screen above; delete; ＋ Hotkey, ＋ Scrolling area. "
-                            + "A card's right-click opens the same menu, with Fold."),
-                    new Entry("the Screen tab", null, "The picture, big: a click on a box shows that button's "
-                            + "settings in the panel. Each box is where its picture is on the shot; a dashed one is "
-                            + "away from its picture's place (placed again while the game shows the screen, it gets "
-                            + "a copy of its own there); one not on the shot is listed under it."))),
+                            + "A card's right-click opens the same menu, with Fold."))),
             new Section("An input's ⋯", List.of(
                     new Entry("Result", null, "What it did: untried, tried (opening nothing), leaves for a screen "
                             + "reached otherwise, or opens a new one."),

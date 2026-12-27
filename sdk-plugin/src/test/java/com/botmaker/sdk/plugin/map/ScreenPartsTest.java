@@ -42,7 +42,7 @@ class ScreenPartsTest {
         Map<String, Input> tabs = new LinkedHashMap<>();
         tabs.put("home", click("nav_home").tried());
         tabs.put("bag", click("nav_bag"));
-        MapGroup bar = ShotLayersTest.group("Nav bar", tabs);
+        MapGroup bar = GroupMaps.group("Nav bar", tabs);
         MapScreen home = screen(setup, click("gate"), quests, click("quest1"), click("quest2"), click("quest3"))
                 .withGroup("NAV_BAR", bar);
         return ScreenGraph.of(Map.of("HOME", home), Map.of("NAV_BAR", bar));

@@ -41,7 +41,6 @@ import com.botmaker.sdk.plugin.assist.Versions;
 import com.botmaker.sdk.plugin.map.MapGuide.Part;
 import com.botmaker.sdk.plugin.map.ScreenCards.Card;
 import com.botmaker.sdk.plugin.map.ScreenCards.Row;
-import com.botmaker.sdk.plugin.map.ShotLayers.Layer;
 import com.botmaker.sdk.plugin.pictures.CaptureTemplates;
 import com.botmaker.sdk.plugin.pictures.FrameCut;
 import com.botmaker.sdk.plugin.pictures.TemplateUses;
@@ -67,6 +66,7 @@ import javafx.scene.control.TextField;
 import javafx.scene.control.TitledPane;
 import javafx.scene.control.Tooltip;
 import javafx.scene.image.ImageView;
+import javafx.scene.input.KeyEvent;
 import javafx.scene.input.MouseButton;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.FlowPane;
@@ -82,7 +82,6 @@ import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -125,9 +124,16 @@ final class ScreenPanel {
     private final Runnable changed;
     private final VBox content = new VBox(12);
     private final ScrollPane root = new ScrollPane(content);
-    /** What the side panel shows: {@link #root}, or {@link #wide} in its place. */
+    /** What the side panel shows: {@link #root}, or {@link #wide} or the game in its place. */
     private final BorderPane holder = new BorderPane(root);
-    private final Label status = new Label();
+    /** What the last action answered, under any of them. */
+    private final AnswerLine answer = new AnswerLine();
+    private final Button goBack = new Button("‹ Back");
+    /** Over what is shown while the game's picture is kept aside: what is kept, and the way back to it. */
+    private final Label keptSays = new Label();
+    private final HBox keptNote;
+    /** The screens looked at, for ‹ Back. */
+    private final LookedAt looked = new LookedAt();
     /** The one window a picture or a screen's shot is shown in, each show replacing the last. */
     private final PictureView viewer;
     /** The ⋯ menus that edit the map by hand. */
@@ -146,18 +152,14 @@ final class ScreenPanel {
     private final Map<String, Audit> audits = new HashMap<>();
     /** The screens whose picture is searched now. */
     private final Set<String> searched = new HashSet<>();
-    /** The selected screen big, in the window's Screen tab; the panel draws it as it draws itself. */
-    private final ScreenBoard board = new ScreenBoard();
-    /** The layers and names the board's legend was built of: a poll that changed neither keeps its ticks as they are. */
-    private Object legendOf;
-    /** The game live on the board, and frames frozen off it. */
+    /** The game, live or frozen, with most of the window in place of the screen. */
+    private final GameView board = new GameView(answer, this::draw);
+    /** What plays the game on the board, and freezes frames off it. */
     private final LiveBoard live;
-    private final Runnable showBoard;
-    /** Run once a button was clicked on the board: its settings are here, so the panel must be in view. */
-    private Runnable onBoardPick = () -> {};
-    /** What an empty map asks on the board. */
+    private final Runnable toFront;
+    /** What an empty map asks. */
     private final GamePick which;
-    /** The selected screen's part picked on the board or in the panel, its own or a group's; null for none. */
+    /** The selected screen's part picked, its own or a group's; null for none. */
     private PartKey picked;
     /** The way between the two screens picked, shown in place of the selected one; null for one or none. */
     private WayBetween between;
@@ -230,16 +232,16 @@ final class ScreenPanel {
 
     /**
      * @param changed     run once an action wrote the map, so the window reads it at once rather than at its next poll
-     * @param showBoard   brings the Screen tab to the front
+     * @param toFront     brings the Screen tab to the front
      * @param liveOn      the screen the live board sees the game on, to light; null for none
      */
     ScreenPanel(StudioServices services, ScreenCanvas canvas, Supplier<Window> owner, Runnable changed,
-                Runnable showBoard, Consumer<String> liveOn) {
+                Runnable toFront, Consumer<String> liveOn) {
         this.services = services;
         this.canvas = canvas;
         this.owner = owner;
         this.changed = changed;
-        this.showBoard = showBoard;
+        this.toFront = toFront;
         viewer = new PictureView(services, owner);
         hands = new ScreenHands(services, () -> graph, this::wrote);
         live = new LiveBoard(services, board, hands, () -> graph, this::wrote, canvas::select, liveOn,
@@ -263,8 +265,29 @@ final class ScreenPanel {
         root.getStylesheets().add(ScreenCanvas.SHEET);
         root.setPrefWidth(440);
         root.setMinWidth(260);
-        status.setWrapText(true);
-        status.getStyleClass().add("screen-panel-status");
+        goBack.setMinWidth(Region.USE_PREF_SIZE);
+        goBack.managedProperty().bind(goBack.visibleProperty());
+        goBack.setOnAction(e -> behind().ifPresent(to -> {
+            if (selected != null) looked.back();
+            canvas.select(to);
+        }));
+        keptSays.setWrapText(true);
+        HBox.setHgrow(keptSays, Priority.ALWAYS);
+        keptSays.setMaxWidth(Double.MAX_VALUE);
+        Button toKept = action("Go back to it", MapGuide.BACK_TO_KEPT, live::back);
+        toKept.setMinWidth(Region.USE_PREF_SIZE);
+        keptNote = line(keptSays, toKept);
+        keptNote.getStyleClass().add("screen-kept-note");
+        keptNote.managedProperty().bind(keptNote.visibleProperty());
+        FlowPane tools = new FlowPane(8, 6, goBack);
+        tools.getChildren().addAll(live.controls());
+        tools.getChildren().add(board.tools());
+        VBox bar = new VBox(6, tools, keptNote);
+        bar.setPadding(new Insets(6, 10, 6, 10));
+        bar.getStyleClass().add("screen-map-bar");
+        holder.getStylesheets().add(ScreenCanvas.SHEET);
+        holder.setTop(bar);
+        holder.setBottom(answer.node());
         // The panel made wider or narrower: what it draws is drawn again at the new width.
         root.viewportBoundsProperty().addListener((o, was, is) -> {
             if (was == null || Math.abs(was.getWidth() - is.getWidth()) >= 8) draw();
@@ -300,8 +323,8 @@ final class ScreenPanel {
         return live.playedOn();
     }
 
-    /** The Screen tab was left: the live board stops reading the game. */
-    void boardHidden() {
+    /** The Screen tab was left: the game is played no more. */
+    void left() {
         live.pause();
     }
 
@@ -323,17 +346,36 @@ final class ScreenPanel {
         onWide = told;
     }
 
-    /** Shows the selected screen with most of the window, or beside the map again; the button picked stays picked. */
+    /**
+     * Shows the selected screen with most of the window, or beside the map again; the button picked stays picked. A
+     * frozen frame is then kept aside; the game played stays until <em>Stop playing</em>.
+     */
     void wide(boolean wide) {
+        if (!wide && board.shows()) {
+            if (live.isPlaying()) return;
+            wideAsked = false;
+            live.putAside();
+            return;
+        }
         if (wideAsked == wide) return;
         wideAsked = wide;
         draw();
         // Esc is heard from where the focus is, and the button pressed is gone.
-        (isWide() ? this.wide.node() : root).requestFocus();
+        if (!board.shows()) (isBig() ? this.wide.node() : root).requestFocus();
     }
 
-    /** Whether the selected screen is shown wide: two screens picked, and none, never are. */
+    /** Whether what is shown takes most of the window: the game does, and the screen the user enlarged. */
     boolean isWide() {
+        return board.shows() || isBig();
+    }
+
+    /** Whether {@code key}, an Esc, is for the cut being drawn rather than to make the panel smaller. */
+    boolean takesEsc(KeyEvent key) {
+        return live.takesEsc(key.getTarget());
+    }
+
+    /** Whether the selected screen is enlarged: two screens picked, and none, never are. */
+    private boolean isBig() {
         return wideAsked && selected != null && between == null;
     }
 
@@ -343,9 +385,15 @@ final class ScreenPanel {
                 Math.min(64, Math.floor((NamesAround.NAME_ON_TWO - 10.0) * size.width() / size.height()))));
     }
 
-    /** The Screen tab's board, which the panel keeps showing the selected screen. */
-    Node board() {
-        return board.node();
+    /** A screen took another constant: what is kept of it is still its own. */
+    void renamed(Renamed renamed) {
+        looked.rename(renamed);
+        live.renamed(renamed);
+    }
+
+    /** The screen ‹ Back goes to: the one looked at before, or the last one while none is picked; empty for none. */
+    private Optional<String> behind() {
+        return selected == null ? looked.latest() : looked.before();
     }
 
     /** Shows {@code constant} of {@code graph}; null for none. Draws again only when something it shows changed. */
@@ -363,9 +411,12 @@ final class ScreenPanel {
         }
         this.selected = now;
         if (now == null) wideAsked = false;
-        live.picked(now);
+        looked.retain(graph.screens().keySet());
+        if (now != null) looked.see(now);
         written = now == null ? null : written(graph, now, canvas.shotTime(now));
         stated++;
+        // Last: a frame it puts aside, or closes, has the screen drawn.
+        live.picked(now);
         draw();
         cutOpened();
     }
@@ -396,14 +447,9 @@ final class ScreenPanel {
         between = way;
     }
 
-    /** {@code shown} is run when a button is clicked on the board, to bring this panel into view. */
-    void onBoardPick(Runnable shown) {
-        onBoardPick = shown;
-    }
-
     /**
-     * Picks the selected screen's part {@code key} (null: none), its own field or a group's, as a box clicked on the
-     * board or on the panel's picture does.
+     * Picks the selected screen's part {@code key} (null: none), its own field or a group's, as a box clicked on its
+     * picture does.
      */
     void pickInput(PartKey key) {
         if (Objects.equals(key, picked)) return;
@@ -411,7 +457,7 @@ final class ScreenPanel {
         draw();
     }
 
-    /** The name the board finds {@code key}'s boxes by: its row's field ({@code NAV_BAR.home}); null for none. */
+    /** The name the picture finds {@code key}'s boxes by: its row's field ({@code NAV_BAR.home}); null for none. */
     private static String boxesOf(PartKey key) {
         return key == null ? null : key.toString();
     }
@@ -454,25 +500,29 @@ final class ScreenPanel {
     }
 
     /**
-     * Draws what changed: the board and the panel when the screen, its files or its audit did, else only the input
-     * picked, its boxes restyled and its settings shown (2026-10-22: a click rebuilt the whole panel and both shots).
+     * Draws what changed: the game while it shows, else the panel when the screen, its files or its audit did, else
+     * only the input picked, its boxes restyled and its settings shown (2026-10-22: a click rebuilt the whole panel).
      */
     private void draw() {
         long start = System.nanoTime();
+        bar();
+        if (board.shows()) {
+            game();
+            return;
+        }
+        boolean wasGame = holder.getCenter() == board.node();
         reads();
         MapScreen at = selected == null ? null : graph.screens().get(selected);
         String notes = at == null || at.notes() == null ? "" : at.notes();
         Map<String, FrameCut> cuts = selected == null ? Map.of() : cutsOf(selected);
         long cut = System.nanoTime();
         // The wide view places itself again at each width.
-        double width = isWide() ? 0 : drawingWidth();
-        // Everything the board shows but the input picked: the screen, its rows, where its inputs were cut and are
+        double width = isBig() ? 0 : drawingWidth();
+        // Everything the picture shows but the input picked: the screen, its rows, where its inputs were cut and are
         // found on its shot, and when the shot and its pictures were written.
         List<Object> shown = selected == null ? List.of() : List.of(at, rows(selected), cuts,
                 Optional.ofNullable(written), Optional.ofNullable(audits.get(selected)),
                 looksPicked.getOrDefault(selected, ""));
-        drawBoard(shown, cuts);
-        long boarded = System.nanoTime();
         // Everything the panel shows: that, its card, its way from the first screen, its ways in, how wide it is
         // drawn, and whether a try runs.
         Neighbours around = selected == null ? null : Neighbours.of(graph, selected);
@@ -483,7 +533,7 @@ final class ScreenPanel {
                 : selected == null
                 ? List.of(read, graph.screens().values().stream().allMatch(MapScreen::isOverlay), busy)
                 : List.of(shown, card(selected), ScreenCards.path(graph, selected), ways(selected), width, busy, around,
-                        isWide());
+                        isBig());
         if (now.equals(drawn)) {
             if (Objects.equals(picked, pickedDrawn)) return;
             repick();
@@ -493,76 +543,59 @@ final class ScreenPanel {
         drawn = now;
         pickedBuilt.clear();
         pickedDrawn = picked;
-        // Told first: the side panel is then as wide as what is drawn into it.
-        if (wideTold != isWide()) {
-            wideTold = isWide();
-            onWide.accept(wideTold);
-        }
-        holder.setCenter(isWide() ? wide.node() : root);
+        tellWide();
+        holder.setCenter(isBig() ? wide.node() : root);
+        // What had the focus went with the game.
+        if (wasGame) holder.getCenter().requestFocus();
         if (selected != null && between == null) {
-            if (!isWide() && !content.getChildren().equals(List.of(view.node(), status))) {
-                content.getChildren().setAll(view.node(), status);
+            if (!isBig() && !content.getChildren().equals(List.of(view.node()))) {
+                content.getChildren().setAll(view.node());
             }
             screen(notes, around, cuts);
         } else {
             content.getChildren().setAll(selected != null ? way(between) : unknown == null ? none() : unknown());
-            content.getChildren().add(status);
         }
         if (at != null) audit(selected, at, cuts);
         Diag.log("map panel: " + selected + " drawn in " + ms(System.nanoTime() - start) + " (cuts "
-                + ms(cut - start) + ", board " + ms(boarded - cut) + ", panel " + ms(System.nanoTime() - boarded)
-                + ")");
+                + ms(cut - start) + ", panel " + ms(System.nanoTime() - cut) + ")");
     }
 
-    /** The input picked, drawn so on the board and on the panel's picture, its settings shown, nothing else drawn. */
+    /** The game shown in place of the screen, which is drawn anew once it goes. */
+    private void game() {
+        drawn = null;
+        tellWide();
+        if (holder.getCenter() == board.node()) return;
+        holder.setCenter(board.node());
+        board.node().requestFocus();
+    }
+
+    /** Whether what is shown is wide, told before it is drawn: the side panel is then as wide as what goes into it. */
+    private void tellWide() {
+        if (wideTold == isWide()) return;
+        wideTold = isWide();
+        onWide.accept(wideTold);
+    }
+
+    /** ‹ Back, which the game played has none of, and what is kept aside. */
+    private void bar() {
+        Optional<String> to = live.isPlaying() ? Optional.empty() : behind();
+        goBack.setVisible(to.isPresent());
+        to.ifPresent(screen -> goBack.setTooltip(new Tooltip("Back to " + graph.shown(screen)
+                + ", the screen looked at before")));
+        Optional<String> said = live.kept();
+        keptNote.setVisible(said.isPresent());
+        keptSays.setText(said.orElse(""));
+    }
+
+    /** The input picked, drawn so on the picture, its settings shown, nothing else drawn. */
     private void repick() {
         pickedDrawn = picked;
-        board.repick(boxesOf(picked));
-        if (isWide()) wide.pick(picked);
+        if (isBig()) wide.pick(picked);
         else if (between == null) view.pick(picked);
     }
 
     private static String ms(long nanos) {
         return String.format(Locale.ROOT, "%.1f ms", nanos / 1e6);
-    }
-
-    /** The board, drawn again only when {@code shown} changed; the input picked restyled on it. */
-    private void drawBoard(Object shown, Map<String, FrameCut> cuts) {
-        if (selected == null) {
-            if (read && ScreenCards.noScreenYet(graph)) {
-                board.none("No map yet", which.node());
-            } else {
-                board.none("No screen picked", "Pick a screen on the graph to see it big here, or ❄ Freeze to see "
-                        + "the game now; the Run tab beside shows it live.");
-            }
-            board.legend(null);
-            legendOf = null;
-            return;
-        }
-        String constant = selected;
-        List<Row> rows = rows(constant);
-        Audit audit = audits.get(constant);
-        List<String> markers = markerIds(constant);
-        // A website's shot is its whole page: read down it, never shrunk to show it whole.
-        board.wholePage(graph.screen(constant).map(s -> s.setup().route() != null).orElse(false));
-        // The input picked when it is drawn: a pick since restyles the drawing, and a zoom draws it picked.
-        board.show(constant, graph.shown(constant), shown, width -> canvas.shotWithInputs(constant,
-                graph, width, rows,
-                markers, cuts, audit, boxesOf(picked), row -> {
-                    pickInput(row.key());
-                    onBoardPick.run();
-                }, null));
-        board.repick(boxesOf(picked));
-        List<Layer> layers = ShotLayers.of(graph, constant, !markers.isEmpty());
-        List<String> labels = layers.stream().map(layer -> ShotLayers.label(graph, constant, layer)).toList();
-        // Its swatches too: a group declared before another moves that one's colour.
-        List<String> styles = layers.stream().map(layer -> ShotLayers.style(graph, layer)).toList();
-        if (!List.of(layers, labels, styles).equals(legendOf)) {
-            legendOf = List.of(layers, labels, styles);
-            Set<Layer> hidden = canvas.hidden();
-            board.legend(ShotLegend.of(layers, layer -> ShotLayers.label(graph, constant, layer),
-                    layer -> ShotLayers.style(graph, layer), hidden, () -> board.layers(hidden)));
-        }
     }
 
     /** The pictures that tell {@code constant}: its markers, by id. */
@@ -616,7 +649,7 @@ final class ScreenPanel {
                 // A shot read while it was written: the next draw checks it again.
                 if (again) audited.remove(constant, from);
                 if (checked.equals(Optional.ofNullable(audits.get(constant)))) {
-                    if (isWide() && constant.equals(selected) && !looking(constant)) wide.looked();
+                    if (isBig() && constant.equals(selected) && !looking(constant)) wide.looked();
                     return;
                 }
                 if (checked.isPresent()) audits.put(constant, checked.get());
@@ -703,7 +736,7 @@ final class ScreenPanel {
 
     /** How wide the panel draws: its width less its padding. */
     private double drawingWidth() {
-        if (isWide()) return Math.max(LEAST_DRAWING, Math.floor(wide.settingsWidth()));
+        if (isBig()) return Math.max(LEAST_DRAWING, Math.floor(wide.settingsWidth()));
         double seen = root.getViewportBounds() == null ? 0 : root.getViewportBounds().getWidth();
         return Math.max(LEAST_DRAWING, Math.floor((seen > 0 ? seen : root.getPrefWidth()) - 2 * PADDING));
     }
@@ -712,13 +745,7 @@ final class ScreenPanel {
         // Read off the FX thread: a bot of 49 screens said "No map yet" with a name field for a second (2026-10-30).
         if (!read) return List.of(heading("Screens"), text("Reading the map…"));
         if (!ScreenCards.noScreenYet(graph)) {
-            Button play = action("▶ Play the game", MapGuide.PLAY, () -> {
-                // The graph has no board: the start screen's tab has one, which then follows the game.
-                graph.screens().entrySet().stream().sorted(Comparator.comparing(e -> !e.getValue().setup().isStart()))
-                        .findFirst().ifPresent(e -> canvas.select(e.getKey()));
-                showBoard.run();
-                live.play();
-            });
+            Button play = action("▶ Play the game", MapGuide.PLAY, live::play);
             play.getStyleClass().add("screen-panel-primary");
             // No Shades section (2026-11-09, the user's call): what which_screen learns of them stays in the bot.
             return List.of(heading("Screens"), text("Pick a screen to see it big, its inputs, try them, cut more and "
@@ -727,14 +754,11 @@ final class ScreenPanel {
                     + "▶▶ Next untried picks the "
                     + "next input to try. ▶ Play goes on with the map from where the game is."), play);
         }
-        Button first = action("❄ Freeze its first screen", MapGuide.FREEZE, () -> {
-            showBoard.run();
-            live.freeze();
-        });
+        Button first = action("❄ Freeze its first screen", MapGuide.FREEZE, live::freeze);
         return List.of(heading("No map yet"), text("The map is every screen of the game and what leads to each. Open "
                 + "the game on its first screen and click its picture: each screen you open is put on the map, and "
-                + "you are asked its name."), text("A phone, an emulator or a screen that cannot be played: freeze "
-                + "its picture and cut it by hand. Name it, draw a box round a part only that screen shows, its "
+                + "you are asked its name."), which.node(), text("A phone, an emulator or a screen that cannot be played: "
+                + "freeze its picture and cut it by hand. Name it, draw a box round a part only that screen shows, its "
                 + "marker, then cut its buttons and ▶ Try each. The assistant's Discovery can fill in the rest."),
                 first);
     }
@@ -765,7 +789,7 @@ final class ScreenPanel {
         Optional<Row> opener = opener(shown);
         boolean free = opener.flatMap(row -> graph.input(shown.from(), row.key()))
                 .filter(input -> input.verdict() instanceof Verdict.Free).isPresent();
-        Button freeze = action("❄ Freeze the game", MapGuide.FREEZE, () -> freezeUnknown(shown));
+        Button freeze = action("❄ Freeze the game", MapGuide.FREEZE, live::freeze);
         if (free) {
             Button map = action("＋ Map this screen", MapGuide.MAP_UNKNOWN, () -> tryRow(shown.from(), opener.get()));
             map.getStyleClass().add("screen-panel-primary");
@@ -811,17 +835,6 @@ final class ScreenPanel {
     private List<String> names(UnknownScreen unknown) {
         return unknown.from() != null && graph.screens().containsKey(unknown.from())
                 ? List.of(graph.shown(unknown.from())) : List.of();
-    }
-
-    /** The game frozen on a board: that of the screen {@code unknown} was reached from, else of the start screen. */
-    private void freezeUnknown(UnknownScreen unknown) {
-        // The graph has no board, and an unknown screen no tab.
-        Optional.ofNullable(unknown.from()).filter(graph.screens()::containsKey)
-                .or(() -> graph.screens().entrySet().stream()
-                        .min(Comparator.comparing(e -> !e.getValue().setup().isStart())).map(Map.Entry::getKey))
-                .ifPresent(canvas::select);
-        showBoard.run();
-        live.freeze();
     }
 
     /**
@@ -979,7 +992,7 @@ final class ScreenPanel {
             actions.getChildren().add(1, allCut);
         }
 
-        actions.getChildren().add(isWide() ? action("Smaller", MapGuide.SMALLER, () -> wide(false))
+        actions.getChildren().add(isBig() ? action("Smaller", MapGuide.SMALLER, () -> wide(false))
                 : action("Enlarge", MapGuide.ENLARGE, () -> enlarge.run()));
 
         VBox markers = new VBox(6);
@@ -1025,9 +1038,10 @@ final class ScreenPanel {
                 .collect(Collectors.toSet());
         ScreenView.Shown seen = new ScreenView.Shown(graph, shown, ScreenParts.of(graph, shown, boxes, others), boxes,
                 canvas.shotSize(shown), screen.setup().route() != null, drawingWidth());
-        if (isWide()) {
+        if (isBig()) {
             wide.looking(looking(shown));
-            wide.show(seen, canvas.placesInViews(shown, graph, rows, audits.get(shown)), picked, head, actions, status);
+            wide.show(seen, canvas.placesInViews(shown, graph, rows, audits.get(shown)),
+                    canvas.readings(shown, graph, cuts, audits.get(shown)), picked, head, actions);
         } else {
             view.show(seen, picked, head, actions, foot);
         }
@@ -1444,9 +1458,7 @@ final class ScreenPanel {
         String plain = PlainAnswer.of(was, graph, constant, said);
         String more = kept == null ? "" : "\n" + kept;
         kept = null;
-        status.setText((plain + more).strip());
-        // Also on the board: the panel's status sits under all of the screen, often scrolled out of view.
-        board.say(plain + more, said == null ? null : said + more);
+        answer.say(plain + more, said == null ? null : said + more);
     }
 
     private void showPicture(String constant, ScreenCards.Row row) {
@@ -1503,10 +1515,10 @@ final class ScreenPanel {
                 + "picture shows in the rail's 🧩 Elements."));
     }
 
-    /** {@code constant} picked and shown big, in the Screen tab: the wheel zooms it. */
+    /** {@code constant} picked and shown in the Screen tab. */
     void showScreen(String constant) {
         canvas.select(constant);
-        showBoard.run();
+        toFront.run();
     }
 
     /** Takes {@code constant}'s shot again from the game, off the FX thread. */
@@ -1553,9 +1565,9 @@ final class ScreenPanel {
     }
 
     /**
-     * Once a try ended and the map was read again: the screen it added, which owes its marker, picked and shown big
-     * on the board, its name asked and its marker cut started, on the shot the try took (2026-10-22: by hand, a new screen was
-     * a freeze, New screen… and a cut away). A frame holding cuts or ticked rows stays, and the panel says so.
+     * Once a try ended and the map was read again: the screen it added, which owes its marker, picked and its shot
+     * shown on the board, its name asked and its marker cut started, on the shot the try took (2026-10-22: by hand, a
+     * new screen was a freeze, New screen… and a cut away). A frame holding cuts or ticked rows stays, and the panel says so.
      */
     private void cutOpened() {
         if (watching == null || busy || graph == watching.map()) return;
@@ -1565,7 +1577,7 @@ final class ScreenPanel {
                 .filter(e -> !was.had().contains(e.getKey()) && !e.getValue().hasMarker())
                 .map(Map.Entry::getKey).findFirst().ifPresent(opened -> {
                     canvas.select(opened);
-                    showBoard.run();
+                    toFront.run();
                     live.cutOpened(opened, was.named()).ifPresent(note -> kept = note);
                 });
     }
@@ -1630,7 +1642,6 @@ final class ScreenPanel {
                 say("Name the screen first.");
                 return;
             }
-            showBoard.run();
             live.cut(on, marker);
         });
         MenuItem over = new MenuItem("Over the game window instead…");
@@ -1710,9 +1721,7 @@ final class ScreenPanel {
     }
 
     private void say(String said) {
-        status.setText(said == null ? "" : said);
-        // Also on the board: the panel's status sits under all of the screen, often scrolled out of view.
-        board.say(said);
+        answer.say(said);
     }
 
     // --- pieces ---

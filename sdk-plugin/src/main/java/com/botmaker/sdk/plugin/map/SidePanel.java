@@ -13,6 +13,7 @@ import javafx.scene.layout.HBox;
 import java.util.EnumMap;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.Consumer;
 
 /**
  * What stands beside the map, one tab at a time: the screen picked, the run, or the goals. The tab behind is out of the
@@ -48,6 +49,7 @@ final class SidePanel {
     private final Map<Tab, Node> nodes = new EnumMap<>(Tab.class);
     private final Map<Tab, ToggleButton> heads = new EnumMap<>(Tab.class);
     private Tab showing;
+    private Consumer<Tab> onShown = tab -> {};
     /** Whether the screen picked has most of the window, and how wide the map and this are together. */
     private boolean wide;
     private double room;
@@ -100,6 +102,12 @@ final class SidePanel {
         heads.get(tab).setSelected(true);
         root.setCenter(nodes.get(tab));
         size();
+        onShown.accept(tab);
+    }
+
+    /** {@code told} each tab that comes to the front from now on. */
+    void onShown(Consumer<Tab> told) {
+        onShown = told;
     }
 
     /** Whether the Screen tab takes most of the window, the map a strip beside it; the other tabs never do. */

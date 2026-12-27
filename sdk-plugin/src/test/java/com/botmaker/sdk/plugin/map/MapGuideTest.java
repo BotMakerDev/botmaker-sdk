@@ -33,8 +33,7 @@ class MapGuideTest {
                 MapGuide.ADD_HOTKEY, MapGuide.REPEATED, MapGuide.CYCLES, MapGuide.WAY_COPY,
                 MapGuide.TRY_HOW, MapGuide.MEASURE,
                 MapGuide.IN_AREA, MapGuide.AREA_SCROLL, MapGuide.ADD_AREA,
-                MapGuide.SCREEN_TAB, MapGuide.JUMP_BACK,
-                MapGuide.JUMP_FORWARD, MapGuide.JUMP_ANY, MapGuide.JUMP_CHIPS)) {
+                MapGuide.BACK, MapGuide.BACK_TO_KEPT)) {
             assertTrue(said.contains(tip), tip);
         }
     }

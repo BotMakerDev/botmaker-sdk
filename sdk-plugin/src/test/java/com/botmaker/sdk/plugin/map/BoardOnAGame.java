@@ -26,6 +26,8 @@ import javafx.scene.control.Button;
 import javafx.scene.control.Labeled;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
+import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.FlowPane;
 import javafx.stage.Stage;
 import javafx.stage.Window;
 import org.junit.jupiter.api.AfterEach;
@@ -80,7 +82,8 @@ abstract class BoardOnAGame extends ApplicationTest {
     final List<String> selected = new ArrayList<>();
     /** The map: Home, told by its title, and Shop, which owes its marker. */
     volatile ScreenGraph graph;
-    ScreenBoard board;
+    AnswerLine answer;
+    GameView board;
     LiveBoard live;
 
     @Override
@@ -89,11 +92,24 @@ abstract class BoardOnAGame extends ApplicationTest {
         graph = ScreenGraph.of(Map.of(
                 "HOME", MapFixtures.screen(MapFixtures.marks("home_title"), Setup.named("Home")),
                 "SHOP", MapFixtures.screen("Shop")), Map.of());
-        board = new ScreenBoard();
+        answer = new AnswerLine();
+        board = new GameView(answer, () -> {});
         live = new LiveBoard(services, board, new ScreenHands(services, () -> graph, said::add), () -> graph, game,
                 said::add, selected::add, lit -> {}, (doing, screen, work) -> true, area -> {});
-        stage.setScene(new Scene((Parent) board.node(), 1200, 700));
+        BorderPane panel = panel();
+        FlowPane bar = new FlowPane();
+        bar.getChildren().addAll(live.controls());
+        bar.getChildren().add(board.tools());
+        panel.setTop(bar);
+        stage.setScene(new Scene(panel, 1200, 700));
         stage.show();
+    }
+
+    /** The game over what the last action answered, as the Screen tab has them. */
+    BorderPane panel() {
+        BorderPane panel = new BorderPane(board.node());
+        panel.setBottom(answer.node());
+        return panel;
     }
 
     @AfterEach
