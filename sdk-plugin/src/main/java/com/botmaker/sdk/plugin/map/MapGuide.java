@@ -69,7 +69,11 @@ final class MapGuide {
                 + "words it reads."),
         INPUTS("Inputs", "Everything pressed on it: buttons, hotkeys, strips, trees. A click on one, or on its box on "
                 + "the board, goes to the screen it opens; a right-click picks it. ▶ tries one, ⋯ edits it."),
-        WAYS_IN("Ways in", "Each input of another screen that opens this one; the first is how it was found."),
+        GOES_TO("Goes to", "The screens it opens, each with the button pressed: the blue lines on the map. A click on "
+                + "one picks it there."),
+        COMES_FROM("Comes from", "The screens that open it, each with the button pressed: the orange lines on the map. "
+                + "A click on one picks it there."),
+        WAYS_IN("Ways in", "Each input of another screen that opens this one, to edit; the first is how it was found."),
         SCREEN_LOOKS("Looks", "Other looks of the whole screen, an event's skin: each shows only while its method "
                 + "says so."),
         WAY_BACK("Way back", "What a walk presses to leave it: its own input, else the usual close button, never a key."),
@@ -119,8 +123,8 @@ final class MapGuide {
          */
         boolean opensFor(Input input) {
             return switch (this) {
-                case MARKERS, INPUTS, PRESSED_BY, BUTTON_LOOKS, KEYS, WORDS, CODE, MEMBERS, STRIP_SCROLL, NODES,
-                     TREE_SCROLL, TRY -> true;
+                case GOES_TO, COMES_FROM, MARKERS, INPUTS, PRESSED_BY, BUTTON_LOOKS, KEYS, WORDS, CODE, MEMBERS,
+                     STRIP_SCROLL, NODES, TREE_SCROLL, TRY -> true;
                 case TEXT_FIELD -> input instanceof Button button && button.isField();
                 case DRAG -> input instanceof Button button && button.isDrag();
                 case WAYS_IN, SCREEN_LOOKS, WAY_BACK, OWES, NOTES, ANSWERS, COPIES, WHERE, GROUP -> false;
@@ -135,6 +139,9 @@ final class MapGuide {
 
     // --- the side panel ---
     static final String TRY_NEXT = "Try the next untried input, as the assistant's try_input does";
+    static final String UNTRIED = "How many of its inputs were never pressed";
+    static final String TURN = "⇄ Other way round shows the way back from the second to the first";
+    static final String GO_THERE = "Walks the game there from the screen it is on now, as a run would";
     static final String CUT_INPUTS = "Draw boxes around more of its buttons: each is noted untried";
     static final String CUT_MARKER = "Draw a box around a part only this screen shows; on a screen with markers, one "
             + "more of them: it shows where all of them are found";
@@ -323,6 +330,9 @@ final class MapGuide {
                     new Entry("Build", "screen-pill-stage", "The stage its notes say it reached."),
                     new Entry("🔒", null, LOCKED + "."),
                     new Entry("⊕", null, FOLDED + "."),
+                    new Entry("3?", null, UNTRIED + "."),
+                    new Entry("no way back", null, "No way known leads home from it: cut its way back, or a button "
+                            + "that leaves it."),
                     new Entry("thick outline", null, "The screen a run is on now; a thin one, the screens it came "
                             + "through. A pulsing card is being tried."),
                     new Entry("click", null, "Picks the screen and shows it big in the Screen tab, its panel on the "
@@ -338,7 +348,15 @@ final class MapGuide {
                             + "other's. Its number says how many screens it opens there, when more than one; the "
                             + "pointer held on it names them."),
                     new Entry("click", null, "A line shows the picture it is clicked by; a right-click says when "
-                            + "its way is open."))),
+                            + "its way is open."),
+                    new Entry("a red line", null, "Its button did not take when last pressed; its right-click says "
+                            + "why."),
+                    new Entry("a screen picked", null, "Its ways out are blue and its ways in orange, a dashed one "
+                            + "open only while a method of the bot says so. Each screen at the other end shows the "
+                            + "button pressed, one both ways has both colours, and the rest is dimmed. A click on an "
+                            + "empty place brings the map back."),
+                    new Entry("Shift-click", null, "Picks a second screen: the way from the first to it is drawn "
+                            + "yellow and numbered, one number a step, and the panel lists the steps. " + TURN + "."))),
             new Section("The panel", List.of(
                     new Entry("▶ Try", null, "Clicks one input on the game and records what it did."),
                     new Entry("▶ Try next", null, TRY_NEXT + "."),

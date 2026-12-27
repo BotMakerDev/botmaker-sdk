@@ -1,0 +1,247 @@
+// SPDX-FileCopyrightText: 2026 LiQiyeDev
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+
+package com.botmaker.sdk.plugin.map;
+
+import com.botmaker.plugin.api.Dialogs;
+import com.botmaker.plugin.api.History;
+import com.botmaker.plugin.api.Runs;
+import com.botmaker.plugin.api.StudioServices;
+import com.botmaker.plugin.api.Theme;
+import com.botmaker.plugin.api.source.PluginValues;
+import com.botmaker.sdk.internal.screens.MapScreen;
+import com.botmaker.sdk.internal.screens.ScreenGraph;
+import com.botmaker.sdk.plugin.source.GamePick;
+import javafx.css.PseudoClass;
+import javafx.scene.Scene;
+import javafx.scene.control.Button;
+import javafx.scene.control.Labeled;
+import javafx.scene.control.TabPane;
+import javafx.scene.input.KeyCode;
+import javafx.scene.layout.BorderPane;
+import javafx.stage.Stage;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.testfx.framework.junit5.ApplicationTest;
+import org.testfx.util.WaitForAsyncUtils;
+
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.OptionalLong;
+import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Consumer;
+import java.util.stream.Collectors;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/** Screens picked in 🗺 Screens, headless: what the map brings out and what the panel says of it. */
+class ScreenMapPickTest extends ApplicationTest {
+
+    static {
+        // Read when the toolkit starts, so before ApplicationTest starts it: no display needed.
+        System.setProperty("testfx.robot", "glass");
+        System.setProperty("testfx.headless", "true");
+        System.setProperty("glass.platform", "Monocle");
+        System.setProperty("monocle.platform", "Headless");
+        System.setProperty("prism.order", "sw");
+        System.setProperty("prism.text", "t2k");
+        System.setProperty("java.awt.headless", "true");
+    }
+
+    @TempDir
+    static Path project;
+
+    private final AtomicBoolean running = new AtomicBoolean();
+    private final List<Consumer<Boolean>> listeners = new ArrayList<>();
+    private final Runs runs = new Runs() {
+        @Override
+        public void start() {
+        }
+
+        @Override
+        public void stop() {
+        }
+
+        @Override
+        public boolean isRunning() {
+            return running.get();
+        }
+
+        @Override
+        public OptionalLong pid() {
+            return OptionalLong.empty();
+        }
+
+        @Override
+        public AutoCloseable onStateChanged(Consumer<Boolean> listener) {
+            listeners.add(listener);
+            return () -> listeners.remove(listener);
+        }
+
+        @Override
+        public AutoCloseable onTelemetry(Consumer<byte[]> listener) {
+            return () -> {
+            };
+        }
+    };
+    private ScreenMap map;
+
+    @Override
+    public void start(Stage stage) {
+        GamePick.listedBy(ScreenMapTest.NO_GAME);
+        map = new ScreenMap(services(project), true);
+        // The window as ScreenMap.open frames it: the rail beside the map, at its least width.
+        stage.setScene(new Scene((BorderPane) map.windowNode(), 1180, 720));
+        stage.show();
+    }
+
+    @AfterEach
+    void stopTheMap() {
+        // Its poll and the live board would outlive the test on the shared toolkit.
+        interact(map::stop);
+        GamePick.listedBy(null);
+    }
+
+    /** The map drawn, its graph in front. */
+    private void drawn(ScreenGraph graph) {
+        interact(() -> map.draw(graph));
+        interact(() -> tabs().getSelectionModel().select(tabs().getTabs().stream()
+                .filter(tab -> "Graph".equals(tab.getText())).findFirst().orElseThrow()));
+        WaitForAsyncUtils.waitForFxEvents();
+    }
+
+    private TabPane tabs() {
+        return (TabPane) map.node().lookup(".tab-pane");
+    }
+
+    /** Shift-clicks each screen of {@code names}, in order. */
+    private void shiftClick(String... names) {
+        for (String name : names) {
+            press(KeyCode.SHIFT).clickOn(map.node().lookupAll(".screen-card-name").stream()
+                    .filter(node -> ((Labeled) node).getText().equals(name)).findFirst().orElseThrow());
+            release(KeyCode.SHIFT);
+            WaitForAsyncUtils.waitForFxEvents();
+        }
+    }
+
+    private List<String> said() {
+        return map.node().lookup(".screen-panel").lookupAll(".label").stream().map(node -> ((Labeled) node).getText())
+                .filter(Objects::nonNull).toList();
+    }
+
+    private Button button(String text) {
+        return map.node().lookupAll(".button").stream().map(Button.class::cast)
+                .filter(b -> text.equals(b.getText())).findFirst().orElseThrow();
+    }
+
+    private Set<String> marked(String mark) {
+        return map.node().lookupAll(".screen-card-view").stream()
+                .filter(view -> view.getPseudoClassStates().contains(PseudoClass.getPseudoClass(mark)))
+                .map(view -> ((Labeled) view.lookup(".screen-card-name")).getText()).collect(Collectors.toSet());
+    }
+
+    private void says(String text) {
+        assertTrue(said().contains(text), text + " in " + said());
+    }
+
+    @Test
+    void oneScreenPickedListsItsWays() {
+        drawn(NeighboursTest.map());
+        shiftClick("Shop");
+        assertEquals(Set.of("Home", "Offer"), marked("out"));
+        says("shop1 and 4 more");
+        says("offer");
+    }
+
+    @Test
+    void twoScreensPickedShowTheWayAndItsOtherWayRound() {
+        drawn(NeighboursTest.map());
+        shiftClick("Home", "Offer");
+        says("From Home to Offer");
+        says("2 presses");
+        assertFalse(button("🧭 Go there now").isDisabled());
+        interact(button("⇄ Other way round")::fire);
+        says("From Offer to Home");
+        says("No way is known: from Offer, no button found so far leads to Home.");
+        interact(button("Clear")::fire);
+        assertEquals(Set.of(), marked("dimmed"));
+        assertFalse(said().contains("From Offer to Home"));
+    }
+
+    @Test
+    void noWayKnownIsSaid() {
+        drawn(NeighboursTest.map());
+        shiftClick("Home", "Closed");
+        says("No way is known: from Home, no button found so far leads to Closed.");
+        assertTrue(button("🧭 Go there now").isDisabled());
+        assertEquals(Set.of("Home", "Closed"), marked("picked"));
+    }
+
+    @Test
+    void theWalkIsOffWhileARunPlays() {
+        drawn(NeighboursTest.map());
+        shiftClick("Home", "Offer");
+        running.set(true);
+        listeners.forEach(each -> each.accept(true));
+        WaitForAsyncUtils.waitForFxEvents();
+        assertTrue(button("🧭 Go there now").isDisabled());
+    }
+
+    @Test
+    void aPickedScreenThatGoesAwayClearsThePick() {
+        drawn(NeighboursTest.map());
+        shiftClick("Offer");
+        Map<String, MapScreen> left = new LinkedHashMap<>(NeighboursTest.map().screens());
+        left.remove("OFFER");
+        drawn(ScreenGraph.of(left));
+        assertEquals(Set.of(), marked("dimmed"));
+        assertEquals(Set.of(), marked("picked"));
+    }
+
+    private StudioServices services(Path project) {
+        return new StudioServices() {
+            @Override
+            public Path projectDir() {
+                return project;
+            }
+
+            @Override
+            public Runs runs() {
+                return runs;
+            }
+
+            @Override
+            public Path resourcesDir() {
+                return project;
+            }
+
+            @Override
+            public Theme theme() {
+                return null;
+            }
+
+            @Override
+            public Dialogs dialogs() {
+                return null;
+            }
+
+            @Override
+            public PluginValues pluginValues() {
+                return null;
+            }
+
+            @Override
+            public History history() {
+                return History.NONE;
+            }
+        };
+    }
+}

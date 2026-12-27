@@ -66,6 +66,7 @@ import javafx.scene.control.ScrollPane;
 import javafx.scene.control.SeparatorMenuItem;
 import javafx.scene.control.SplitMenuButton;
 import javafx.scene.control.TextField;
+import javafx.scene.control.TitledPane;
 import javafx.scene.control.Tooltip;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
@@ -148,6 +149,13 @@ final class ScreenPanel {
     private final GamePick which;
     /** The selected screen's part picked on the board or in the panel, its own or a group's; null for none. */
     private PartKey picked;
+    /** The way between the two screens picked, shown in place of the selected one; null for one or none. */
+    private WayBetween between;
+    /** What ⇄ and Clear do to the two screens picked. */
+    private Runnable turn = () -> {};
+    private Runnable clear = () -> {};
+    /** Told when a run starts and stops: no walk while one plays the game. */
+    private final AutoCloseable runState;
     /** The input drawn picked: a pick restyles the board's boxes and swaps the picked input's part, nothing else. */
     private PartKey pickedDrawn;
     /** Where the picked input's row and editors go in the panel drawn. */
@@ -234,6 +242,7 @@ final class ScreenPanel {
         root.viewportBoundsProperty().addListener((o, was, is) -> {
             if (was == null || Math.abs(was.getWidth() - is.getWidth()) >= 8) draw();
         });
+        runState = services.runs().onStateChanged(running -> Platform.runLater(this::draw));
         pickedPart.managedProperty().bind(pickedPart.visibleProperty());
         pickedPart.visibleProperty().bind(Bindings.isNotEmpty(pickedPart.getChildren()));
         draw();
@@ -304,6 +313,17 @@ final class ScreenPanel {
         stated++;
         draw();
         cutOpened();
+    }
+
+    /** What ⇄ Other way round ({@code turn}) and Clear do to the two screens picked on the map. */
+    void onPair(Runnable turn, Runnable clear) {
+        this.turn = turn;
+        this.clear = clear;
+    }
+
+    /** The way between the two screens picked on the map; null when not two are. Drawn by the {@link #show} after. */
+    void between(WayBetween way) {
+        between = way;
     }
 
     /**
@@ -406,9 +426,12 @@ final class ScreenPanel {
         long boarded = System.nanoTime();
         // Everything the panel shows: that, its card, its way from the first screen, its ways in, how wide it is
         // drawn, and whether a try runs.
-        Object now = selected == null
+        Neighbours around = selected == null ? null : Neighbours.of(graph, selected);
+        Object now = between != null && selected != null
+                ? List.of(between, shownNames(between), width, busy, services.runs().isRunning())
+                : selected == null
                 ? List.of(read, graph.screens().values().stream().allMatch(MapScreen::isOverlay), busy)
-                : List.of(shown, card(selected), ScreenCards.path(graph, selected), ways(selected), width, busy);
+                : List.of(shown, card(selected), ScreenCards.path(graph, selected), ways(selected), width, busy, around);
         if (now.equals(drawn)) {
             if (Objects.equals(picked, pickedDrawn)) return;
             repick();
@@ -418,7 +441,8 @@ final class ScreenPanel {
         drawn = now;
         pickedBuilt.clear();
         pickedDrawn = picked;
-        content.getChildren().setAll(selected == null ? none() : screen(notes));
+        content.getChildren().setAll(selected == null ? none()
+                : between != null ? way(between) : screen(notes, around));
         content.getChildren().add(status);
         if (at != null) audit(selected, at, cuts);
         Diag.log("map panel: " + selected + " drawn in " + ms(System.nanoTime() - start) + " (cuts "
@@ -619,8 +643,9 @@ final class ScreenPanel {
             play.getStyleClass().add("screen-panel-primary");
             // No Shades section (2026-11-09, the user's call): what which_screen learns of them stays in the bot.
             return List.of(heading("Screens"), text("Pick a screen to see it big, its inputs, try them, cut more and "
-                    + "go there. A line runs into each screen from the one that opens it first; the other links are "
-                    + "counted in the bar. A screen's right-click folds what is below it. ▶▶ Next untried picks the "
+                    + "go there, and to see on the map what it opens and what opens it. Shift-click a second "
+                    + "screen for the way between the two. A screen's right-click folds what is below it. "
+                    + "▶▶ Next untried picks the "
                     + "next input to try. ▶ Play goes on with the map from where the game is."), play);
         }
         Button first = action("❄ Freeze its first screen", MapGuide.FREEZE, () -> {
@@ -644,7 +669,98 @@ final class ScreenPanel {
                 && rows.stream().noneMatch(r -> r.state() == ScreenCards.RowState.UNTRIED);
     }
 
-    private List<Node> screen(String notes) {
+    private List<String> shownNames(WayBetween way) {
+        return Stream.concat(Stream.of(way.from()), way.steps().stream().map(ScreenGraph.Edge::to)).map(graph::shown)
+                .toList();
+    }
+
+    /** The way between the two screens picked: its steps numbered, and what can be done with it. */
+    private List<Node> way(WayBetween way) {
+        String from = graph.shown(way.from());
+        String to = graph.shown(way.to());
+        Label name = new Label("From " + from + " to " + to);
+        name.getStyleClass().add("screen-panel-name");
+        name.setWrapText(true);
+        Button go = action("🧭 Go there now", MapGuide.GO_THERE, () -> goHere(way.to()));
+        go.setDisable(busy || services.runs().isRunning() || !way.known());
+        go.getStyleClass().add("screen-panel-primary");
+        FlowPane actions = new FlowPane(8, 8, go,
+                action("⇄ Other way round", "The way from " + to + " to " + from, turn),
+                action("Clear", "Picks no screen: the whole map again", clear));
+        if (!way.known()) {
+            return List.of(name, text("No way is known: from " + from + ", no button found so far leads to " + to
+                    + "."), actions);
+        }
+        VBox steps = new VBox(6);
+        for (int i = 0; i < way.steps().size(); i++) {
+            ScreenGraph.Edge step = way.steps().get(i);
+            Label number = new Label(String.valueOf(i + 1));
+            number.getStyleClass().add("screen-card-step");
+            steps.getChildren().add(buttonRow(step, step.label() + (step.back() ? " (way back)" : ""), step.to(),
+                    number));
+        }
+        long presses = way.presses();
+        return List.of(name, text(presses + (presses == 1 ? " press" : " presses")), actions, steps);
+    }
+
+    /** The screens at the other end of a screen's ways, {@code none} said when there is none. */
+    private Node neighbours(Part part, List<Neighbours.Neighbour> all, String none) {
+        VBox rows = new VBox(6);
+        if (all.isEmpty()) rows.getChildren().add(text(none));
+        for (Neighbours.Neighbour one : all) {
+            int more = one.buttons().size() - 1;
+            rows.getChildren().add(buttonRow(one.first(),
+                    one.first().label() + (more == 0 ? "" : " and " + more + " more"), one.screen()));
+        }
+        TitledPane pane = PanelParts.of(part, null, rows);
+        if (!all.isEmpty()) pane.setText(part.title() + " " + all.size());
+        return pane;
+    }
+
+    /**
+     * {@code edge}'s button, its picture and {@code word}, with the screen {@code other} at its end, when it is open
+     * and why it failed; a click picks that screen on the map. {@code before} comes first in the row.
+     */
+    private Node buttonRow(ScreenGraph.Edge edge, String word, String other, Node... before) {
+        Label screen = new Label(graph.shown(other));
+        screen.getStyleClass().add("screen-row-label");
+        screen.setWrapText(true);
+        VBox said = new VBox(2, screen, rowText(word, "screen-row-kind"));
+        String when = edge.when() == null ? "" : ScreenTypes.sourceOf(edge.when());
+        if (edge.when() != null) {
+            said.getChildren().add(rowText(when.isEmpty() ? "open only at times" : "only while " + when,
+                    "screen-row-kind"));
+        }
+        if (edge.state() != null) {
+            said.getChildren().add(rowText("only when it looks "
+                    + edge.state().displayName().toLowerCase(Locale.ROOT), "screen-row-kind"));
+        }
+        if (Neighbours.hasFailed(edge)) {
+            said.getChildren().add(rowText("did not take: " + edge.via().failed(), "screen-row-failed"));
+        }
+        said.setMinWidth(0);
+        HBox.setHgrow(said, Priority.ALWAYS);
+        HBox row = new HBox(8, before);
+        ScreenCards.Via via = ScreenCards.Via.of(edge.via());
+        if (via != null && via.picture() != null) {
+            row.getChildren().add(canvas.thumb(via.picture(), ROW_THUMB, "screen-row-thumb"));
+        }
+        row.getChildren().add(said);
+        row.setAlignment(Pos.CENTER_LEFT);
+        row.getStyleClass().addAll("screen-row", "screen-row-open");
+        row.setOnMouseClicked(e -> {
+            if (e.getButton() == MouseButton.PRIMARY) canvas.select(other);
+        });
+        return row;
+    }
+
+    private static Label rowText(String text, String style) {
+        Label label = text(text);
+        label.getStyleClass().add(style);
+        return label;
+    }
+
+    private List<Node> screen(String notes, Neighbours around) {
         Card card = card(selected);
         MapScreen screen = graph.screens().get(selected);
         String shown = selected;
@@ -722,7 +838,11 @@ final class ScreenPanel {
         // panel beside it keeps to what the screen is and does.
         VBox all = new VBox(12, head, pills, actions, pickedPart);
         if (!screen.variants().isEmpty()) all.getChildren().add(2, lookPick(shown));
-        all.getChildren().addAll(PanelParts.of(Part.MARKERS, null, markers), PanelParts.of(Part.INPUTS, null, inputs),
+        all.getChildren().addAll(neighbours(Part.GOES_TO, around.out(), "No way out is known."),
+                neighbours(Part.COMES_FROM, around.in(), around.byItself()
+                        ? "No button opens it: the game shows it by itself."
+                        : card.start() ? "No button opens it: the game opens on it." : "No way in is known."),
+                PanelParts.of(Part.MARKERS, null, markers), PanelParts.of(Part.INPUTS, null, inputs),
                 PanelParts.of(Part.WAYS_IN, null, waysIn(shown, screen, card.byItself())));
         if (!screen.variants().isEmpty()) {
             VBox looks = new VBox(6);
@@ -1228,6 +1348,11 @@ final class ScreenPanel {
     /** Closes the picture window; what the map's window does when it closes. */
     void close() {
         viewer.close();
+        try {
+            runState.close();
+        } catch (Exception ignored) {
+            // The host's own handle: nothing is left to do for one it no longer knows.
+        }
     }
 
     private void tryRow(String constant, Row row) {

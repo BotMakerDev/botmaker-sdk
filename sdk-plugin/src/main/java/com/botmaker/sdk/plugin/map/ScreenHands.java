@@ -200,6 +200,11 @@ final class ScreenHands {
     ContextMenu linkMenu(Link link, Runnable show) {
         ContextMenu menu = new ContextMenu(item(link.via() == null ? "About " + link.label() : "Show "
                 + link.label(), show));
+        if (!link.failed().isEmpty()) {
+            MenuItem why = new MenuItem("Did not take when last pressed: " + link.failed());
+            why.setDisable(true);
+            menu.getItems().add(why);
+        }
         if (!link.back() && link.field() != null) {
             menu.getItems().add(whileMenu("Open only while", link.when(), method -> done.accept(
                     whenSet(method, c -> ScreenEdits.setWayWhen(services, link.to(), link.from(), link.field(), c)))));

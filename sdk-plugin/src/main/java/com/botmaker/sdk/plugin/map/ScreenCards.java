@@ -27,6 +27,7 @@ import com.botmaker.sdk.internal.bot.BotConstants.InputName;
 import com.botmaker.sdk.internal.screens.MapForm.Kind;
 import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.PartKey;
+import com.botmaker.sdk.internal.screens.PartTraits;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
 import com.botmaker.sdk.plugin.pictures.ConditionWords;
 import com.botmaker.sdk.plugin.pictures.InputTraits;
@@ -90,13 +91,23 @@ final class ScreenCards {
      * @param stage     what its notes say it reached ({@code surveyed}), empty when nothing
      * @param at        where its card was moved to, null for where the layout puts it
      * @param shots     its shots by name
+     * @param untried   how many of its inputs were never pressed
+     * @param trap      whether no way leads home from it
      */
     record Card(String constant, String name, String marker, State state, String said, String shape, boolean byItself,
                 boolean start, String over, ScreenGraph.Presence presence, int tried, int inputs, String stage,
-                Point at, Map<String, String> shots) {
+                Point at, Map<String, String> shots, int untried, boolean trap) {
 
         Card {
             shots = shots == null ? Map.of() : Map.copyOf(shots);
+        }
+
+        /** A card with nothing untried and a way home. */
+        Card(String constant, String name, String marker, State state, String said, String shape, boolean byItself,
+             boolean start, String over, ScreenGraph.Presence presence, int tried, int inputs, String stage, Point at,
+             Map<String, String> shots) {
+            this(constant, name, marker, state, said, shape, byItself, start, over, presence, tried, inputs, stage, at,
+                    shots, 0, false);
         }
 
         /** A card whose Java names no shot. */
@@ -114,7 +125,7 @@ final class ScreenCards {
         /** This card moved to {@code at}, null for where the layout puts it. */
         Card withAt(Point at) {
             return new Card(constant, name, marker, state, said, shape, byItself, start, over, presence, tried, inputs,
-                    stage, at, shots);
+                    stage, at, shots, untried, trap);
         }
 
         /**
@@ -129,10 +140,16 @@ final class ScreenCards {
 
     /**
      * One edge: {@code via}, the field {@code field} of {@code from}, reaches {@code to}. The entrance (the screen's
-     * {@code from}) is solid and places the cards; another way in and a way back are dashed.
+     * {@code from}) is the way it was made known by. {@code failed} says why its input did not take when last pressed,
+     * empty when it did.
      */
     record Link(String from, String to, String field, Via via, boolean entrance, boolean back, String when,
-                String look) {
+                String look, String failed) {
+
+        /** A link whose input took, or was never pressed. */
+        Link(String from, String to, String field, Via via, boolean entrance, boolean back, String when, String look) {
+            this(from, to, field, via, entrance, back, when, look, "");
+        }
 
         /** How the link's input reads; a way back with none of its own reads as the default one. */
         String label() {
@@ -251,13 +268,19 @@ final class ScreenCards {
     /** Every screen's card, in the order the bot declares them; {@code stages} by constant. */
     static List<Card> cards(ScreenGraph graph, Map<String, String> stages) {
         List<Card> cards = new ArrayList<>();
+        Set<String> traps = Set.copyOf(graph.traps());
         for (String constant : graph.screens().keySet()) {
-            cards.add(card(graph, constant, stages.getOrDefault(constant, "")));
+            cards.add(card(graph, constant, stages.getOrDefault(constant, ""), traps));
         }
         return cards;
     }
 
     static Card card(ScreenGraph graph, String constant, String stage) {
+        return card(graph, constant, stage, Set.copyOf(graph.traps()));
+    }
+
+    /** {@code traps} are the map's, read once for all its cards. */
+    private static Card card(ScreenGraph graph, String constant, String stage, Set<String> traps) {
         MapScreen screen = graph.screens().get(constant);
         boolean byItself = graph.onlyByItself(constant);
         List<String> fields = graph.fields(constant);
@@ -272,7 +295,8 @@ final class ScreenCards {
                 standing.said(), shape, byItself, screen.isStart(),
                 over(screen.isOverlay(), byItself, () -> graph.parent(constant).map(graph::shown)),
                 graph.presence(constant), tried, fields.size(),
-                stage == null ? "" : stage, screen.at(), shots(screen));
+                stage == null ? "" : stage, screen.at(), shots(screen), graph.untried(constant).size(),
+                traps.contains(constant));
     }
 
     /** The name of the {@code opener} an {@code overlay} shows over; null for a page and {@code byItself}. */
@@ -283,14 +307,19 @@ final class ScreenCards {
     /** Every screen's card off the bot's Java as written, in the order the bot declares them; {@code stages} by constant. */
     static List<Card> cards(MapRules rules, Map<String, String> stages) {
         List<Card> cards = new ArrayList<>();
+        Set<String> traps = Set.copyOf(rules.traps());
         for (String constant : rules.map().screens().keySet()) {
-            cards.add(card(rules, constant, stages.getOrDefault(constant, "")));
+            cards.add(card(rules, constant, stages.getOrDefault(constant, ""), traps));
         }
         return cards;
     }
 
     /** {@code constant}'s card off the bot's Java as written: nothing in it evaluated but plain values. */
     static Card card(MapRules rules, String constant, String stage) {
+        return card(rules, constant, stage, Set.copyOf(rules.traps()));
+    }
+
+    private static Card card(MapRules rules, String constant, String stage, Set<String> traps) {
         ScreenShape screen = rules.map().screen(constant).orElseThrow();
         boolean byItself = rules.laws().onlyByItself(constant);
         List<String> fields = rules.fields(constant);
@@ -307,7 +336,7 @@ final class ScreenCards {
                 byItself, screen.start(),
                 over(screen.overlay(), byItself, () -> rules.parent(constant).map(c -> shown(rules, c))),
                 rules.presence(constant), tried, fields.size(), stage == null ? "" : stage, screen.at().orElse(null),
-                shots);
+                shots, rules.untried(constant).size(), traps.contains(constant));
     }
 
     /** The name the game shows {@code constant} by; the constant for one the map lacks. */
@@ -385,11 +414,17 @@ final class ScreenCards {
             boolean entrance = (own || !edge.back() && field.isPresent()
                     && tree.filter(n -> n.screen().equals(edge.from()) && n.field().equals(field.get())).isPresent())
                     && entered.add(edge.to());
-            links.add(new Link(edge.from(), edge.to(), field.orElse(null), Via.of(edge.via()), entrance, edge.back(),
-                    edge.when() == null ? "" : ScreenTypes.sourceOf(edge.when()),
-                    edge.state() == null ? "" : edge.state().displayName().toLowerCase(Locale.ROOT)));
+            links.add(link(edge, entrance));
         }
         return links;
+    }
+
+    /** {@code edge} as a link of the map. */
+    static Link link(ScreenGraph.Edge edge, boolean entrance) {
+        return new Link(edge.from(), edge.to(), edge.field().orElse(null), Via.of(edge.via()), entrance, edge.back(),
+                edge.when() == null ? "" : ScreenTypes.sourceOf(edge.when()),
+                edge.state() == null ? "" : edge.state().displayName().toLowerCase(Locale.ROOT),
+                edge.via() == null || edge.via().failed() == null ? "" : edge.via().failed());
     }
 
     /** Every edge off the bot's Java as written, each entrance marked; a condition reads as written, never asked. */
@@ -407,7 +442,9 @@ final class ScreenCards {
                     && entered.add(edge.to());
             links.add(new Link(edge.from(), edge.to(), field.orElse(null), Via.of(edge.via()), entrance, edge.back(),
                     ConditionWords.of(edge.when()), edge.way().flatMap(WayIn::looks)
-                    .map(state -> state.displayName().toLowerCase(Locale.ROOT)).orElse("")));
+                    .map(state -> state.displayName().toLowerCase(Locale.ROOT)).orElse(""),
+                    edge.input().flatMap(key -> rules.laws().input(edge.from(), key)).flatMap(PartTraits::failed)
+                            .orElse("")));
         }
         return links;
     }

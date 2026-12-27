@@ -13,6 +13,7 @@ import com.botmaker.sdk.api.geometry.Rect;
 import com.botmaker.sdk.api.geometry.Size;
 import com.botmaker.sdk.api.screens.Area;
 import com.botmaker.sdk.api.screens.Button;
+import com.botmaker.sdk.api.screens.Hotkey;
 import com.botmaker.sdk.api.screens.Input;
 import com.botmaker.sdk.internal.screens.AreaSurvey;
 import com.botmaker.sdk.internal.screens.MapScreen;
@@ -147,6 +148,16 @@ final class ScreenCanvas {
     private static final PseudoClass HERE = PseudoClass.getPseudoClass("here");
     private static final PseudoClass WALKED = PseudoClass.getPseudoClass("walked");
     private static final PseudoClass TRYING = PseudoClass.getPseudoClass("trying");
+    private static final PseudoClass PICKED = PseudoClass.getPseudoClass("picked");
+    private static final PseudoClass OUT = PseudoClass.getPseudoClass("out");
+    private static final PseudoClass IN = PseudoClass.getPseudoClass("in");
+    private static final PseudoClass STEP = PseudoClass.getPseudoClass("step");
+    private static final PseudoClass DIMMED = PseudoClass.getPseudoClass("dimmed");
+    private static final List<PseudoClass> MARKS = List.of(PICKED, OUT, IN, STEP, DIMMED);
+    /** The side of the button's picture on a card a pick marks, over the shot's lower right corner, off the name. */
+    private static final double BUTTON = 28;
+    /** How far outside its card a pick's outline is drawn: the shot covers all of the card's own border. */
+    private static final double OUTLINE = 3;
 
     /** The most pictures and shots kept read: a long session's retakes and recuts drop the oldest. */
     private static final int MOST_IMAGES = 400;
@@ -155,6 +166,8 @@ final class ScreenCanvas {
     private final ToIntFunction<String> frames;
     private final GraphCanvas<Card, Link> graph;
     private final Map<String, FadeTransition> pulses = new HashMap<>();
+    /** What a pick changes on each card drawn, by its screen's constant. */
+    private final Map<String, Marked> marked = new HashMap<>();
     /** Each picture and shot read, by its file's name and time: a recut or a retake is a new key. */
     private final Map<String, Image> thumbs = new LinkedHashMap<>(64, 0.75f, true) {
         @Override
@@ -213,11 +226,29 @@ final class ScreenCanvas {
     /** The arrow between two boxes each link stands for: that of the first screen it opens there. */
     private Map<Link, Between> between = Map.of();
     private String trying;
+    /** How a pick marks the screens it is about, by constant, and the links it draws; every other screen is dimmed. */
+    private Emphasis emphasis = Emphasis.NONE;
     /** Pictures read before a card is drawn, not after: a drawing made off screen is taken at once. */
     private boolean loadNow;
     /** The map as last laid out, before any card moved by hand. */
     private Laid laid = GroupLayout.place(List.of(), Map.of(), 0);
     private Consumer<Map<String, Point>> onMoved = moved -> {};
+
+    /**
+     * What a pick brings out of the map: nothing dimmed when {@link #marks} is empty.
+     *
+     * @param links the links drawn over the map, each with what it is to the reader
+     */
+    private record Emphasis(Map<String, Mark> marks, Map<Link, Arrow.Look> links) {
+        static final Emphasis NONE = new Emphasis(Map.of(), Map.of());
+    }
+
+    /** One screen in an {@link Emphasis}: its outlines, its place on the way, the button that leads there. */
+    private record Mark(Set<PseudoClass> is, String step, ScreenGraph.Edge button) {}
+
+    /** What a card shows of an {@link Emphasis}, and {@code rest}, what it says only while there is none. */
+    private record Marked(Node view, Label step, StackPane button, List<Node> rest) {}
+
     /**
      * A canvas drawing the pictures in {@code resources}, the project's resources folder (null for none); {@code frames}
      * says how many frames a picture's file holds, so a moving one shows its first.
@@ -490,8 +521,9 @@ final class ScreenCanvas {
         drawnTimes.clear();
         // Before the cards, so they are laid out once with their corners.
         graph.setPinned(pins());
+        marked.keySet().retainAll(cards.stream().map(Card::constant).toList());
         graph.show(cards, grouped());
-        light();
+        lightRun();
     }
 
     /**
@@ -543,24 +575,119 @@ final class ScreenCanvas {
             trail.addFirst(constant);
             while (trail.size() > TRAIL) trail.removeLast();
         }
-        light();
+        lightRun();
     }
 
     /** Pulses {@code constant} while it is tried; null stops it. */
     void setTrying(String constant) {
         trying = constant;
-        light();
+        lightRun();
     }
 
-    private void light() {
+    /**
+     * Brings out what {@code picked} opens and what opens it: its ways out blue, its ways in orange, a screen both ways
+     * in both with one line, a button that failed red, one open only at times dashed; the rest is dimmed. Null: the map
+     * as it is.
+     */
+    void around(Neighbours picked) {
+        if (picked == null) {
+            emphasise(Emphasis.NONE);
+            return;
+        }
+        Map<String, Mark> marks = new LinkedHashMap<>();
+        Map<Link, Arrow.Look> drawn = new LinkedHashMap<>();
+        marks.put(picked.screen(), new Mark(Set.of(PICKED), "", null));
+        for (Neighbours.Neighbour out : picked.out()) {
+            marks.put(out.screen(), new Mark(Set.of(OUT), "", out.first()));
+            drawn.put(linkOf(out.first()), out.failed() ? Arrow.Look.FAILED : Arrow.Look.OUT);
+        }
+        for (Neighbours.Neighbour in : picked.in()) {
+            Mark both = marks.get(in.screen());
+            if (both != null) {
+                marks.put(in.screen(), new Mark(Set.of(OUT, IN), "", both.button()));
+                continue;
+            }
+            marks.put(in.screen(), new Mark(Set.of(IN), "", in.first()));
+            drawn.put(linkOf(in.first()), in.failed() ? Arrow.Look.FAILED : Arrow.Look.IN);
+        }
+        emphasise(new Emphasis(marks, drawn));
+    }
+
+    /**
+     * Brings out the way {@code steps} takes, each screen on it numbered by the step that leads there and with that
+     * step's button; the rest is dimmed. Empty: the map as it is.
+     */
+    void way(List<ScreenGraph.Edge> steps) {
+        Map<String, Mark> marks = new LinkedHashMap<>();
+        Map<Link, Arrow.Look> drawn = new LinkedHashMap<>();
+        if (!steps.isEmpty()) marks.put(steps.getFirst().from(), new Mark(Set.of(STEP), "start", null));
+        for (int i = 0; i < steps.size(); i++) {
+            ScreenGraph.Edge step = steps.get(i);
+            marks.put(step.to(), new Mark(Set.of(STEP), String.valueOf(i + 1), step));
+            drawn.put(linkOf(step), Arrow.Look.WAY);
+        }
+        emphasise(new Emphasis(marks, drawn));
+    }
+
+    /** Brings out {@code screens} alone, no link between them drawn; empty: the map as it is. */
+    void light(Set<String> screens) {
+        Map<String, Mark> marks = new LinkedHashMap<>();
+        for (String screen : screens) marks.put(screen, new Mark(Set.of(PICKED), "", null));
+        emphasise(new Emphasis(marks, Map.of()));
+    }
+
+    private void emphasise(Emphasis now) {
+        if (now.equals(emphasis)) return;
+        emphasis = now;
+        marked.keySet().forEach(this::mark);
+        graph.setLinksFaint(!now.marks().isEmpty());
+        graph.setOver(List.copyOf(now.links().keySet()), link -> {
+            Arrow arrow = link.when().isEmpty() ? Arrow.solid(link.from(), link.to())
+                    : Arrow.dashed(link.from(), link.to());
+            return arrow.withLook(now.links().get(link));
+        });
+    }
+
+    /** The map's link of {@code edge}, so a click on it and its menu act on the same one; else one like it. */
+    private Link linkOf(ScreenGraph.Edge edge) {
+        Link like = ScreenCards.link(edge, false);
+        return links.stream().filter(l -> like.equals(new Link(l.from(), l.to(), l.field(), l.via(), false, l.back(),
+                l.when(), l.look(), l.failed()))).findFirst().orElse(like);
+    }
+
+    /** Marks {@code constant}'s card as {@link #emphasis} says. */
+    private void mark(String constant) {
+        Marked card = marked.get(constant);
+        boolean none = emphasis.marks().isEmpty();
+        Mark mark = emphasis.marks().getOrDefault(constant, new Mark(none ? Set.of() : Set.of(DIMMED), "", null));
+        for (PseudoClass each : MARKS) card.view().pseudoClassStateChanged(each, mark.is().contains(each));
+        card.step().setText(mark.step());
+        card.step().setVisible(!mark.step().isEmpty());
+        card.button().setVisible(mark.button() != null);
+        if (mark.button() == null) card.button().getChildren().clear();
+        else card.button().getChildren().setAll(button(mark.button()));
+        card.rest().forEach(node -> node.setVisible(none));
+    }
+
+    /** What {@code edge} presses, small: its picture, else a key's or a way back's sign. */
+    private Node button(ScreenGraph.Edge edge) {
+        ScreenCards.Via via = ScreenCards.Via.of(edge.via());
+        if (via != null && via.picture() != null) return thumb(via.picture(), BUTTON, "screen-card-button");
+        Label sign = new Label(edge.onItsOwn() ? "⏳" : edge.via() instanceof Hotkey ? "⌨" : edge.back() ? "↩" : "?");
+        sign.getStyleClass().addAll("screen-card-button", "screen-card-button-sign");
+        sized(sign, BUTTON, BUTTON);
+        return sign;
+    }
+
+    private void lightRun() {
         for (Card card : cards) {
             Node view = graph.cardOf(card.constant());
-            if (view != null && pulses.containsKey(card.constant())) light(card.constant(), view);
+            if (view != null && pulses.containsKey(card.constant())) lightRun(card.constant(), view);
         }
     }
 
     /** Lights one card as the run and the tries say. */
-    private void light(String constant, Node view) {
+    private void lightRun(String constant, Node view) {
         String here = trail.peekFirst();
         view.pseudoClassStateChanged(HERE, constant.equals(here));
         view.pseudoClassStateChanged(WALKED, !constant.equals(here) && trail.contains(constant));
@@ -621,11 +748,47 @@ final class ScreenCanvas {
         if (card.presence() == Presence.LOCKED) {
             badges.getChildren().add(badge("🔒", MapGuide.LOCKED));
         }
+        List<Node> rest = new ArrayList<>();
+        if (card.untried() > 0) {
+            Label untried = badge(card.untried() + "?", MapGuide.UNTRIED);
+            untried.getStyleClass().add("screen-card-untried");
+            badges.getChildren().add(untried);
+            rest.add(untried);
+        }
         if (folded.contains(card.constant())) badges.getChildren().add(badge("⊕", MapGuide.FOLDED));
 
         halo.setManaged(false);
         halo.resizeRelocate(-5, -5, GroupLayout.CARD_WIDTH + 10, GroupLayout.PICTURE_HEIGHT + 10);
-        StackPane view = new StackPane(halo, face, name, badges);
+        Label step = new Label();
+        step.getStyleClass().add("screen-card-step");
+        step.setTranslateX(-9);
+        step.setTranslateY(-9);
+        StackPane button = new StackPane();
+        button.setMaxSize(BUTTON, BUTTON);
+        button.setTranslateX(GroupLayout.CARD_WIDTH - BUTTON + 7);
+        button.setTranslateY(GroupLayout.PICTURE_HEIGHT - BUTTON);
+        Region outline = new Region();
+        outline.getStyleClass().add("screen-card-outline");
+        outline.setMouseTransparent(true);
+        outline.setManaged(false);
+        outline.resizeRelocate(-OUTLINE, -OUTLINE, GroupLayout.CARD_WIDTH + 2 * OUTLINE,
+                GroupLayout.PICTURE_HEIGHT + 2 * OUTLINE);
+        StackPane view = new StackPane(halo, face, outline, name, badges, button, step);
+        StackPane.setAlignment(step, Pos.TOP_LEFT);
+        StackPane.setAlignment(button, Pos.TOP_LEFT);
+        for (Node each : List.of(step, button)) each.setMouseTransparent(true);
+        if (card.trap()) {
+            Label trap = new Label("no way back");
+            trap.getStyleClass().add("screen-card-trap");
+            trap.setMouseTransparent(true);
+            // A little past the card's sides when its words need it, never cut.
+            trap.setMinWidth(Region.USE_PREF_SIZE);
+            trap.setTranslateY(GroupLayout.PICTURE_HEIGHT - 23);
+            StackPane.setAlignment(trap, Pos.TOP_CENTER);
+            view.getChildren().add(trap);
+            rest.add(trap);
+        }
+        marked.put(card.constant(), new Marked(view, step, button, rest));
         sized(view, GroupLayout.CARD_WIDTH, GroupLayout.CARD_HEIGHT);
         view.getStyleClass().add(CARD_VIEW);
         StackPane.setAlignment(face, Pos.TOP_CENTER);
@@ -638,7 +801,8 @@ final class ScreenCanvas {
         // stopped and the new one lit at once.
         FadeTransition was = pulses.put(card.constant(), pulse);
         if (was != null) was.stop();
-        light(card.constant(), view);
+        lightRun(card.constant(), view);
+        mark(card.constant());
         return view;
     }
 
@@ -1480,6 +1644,7 @@ final class ScreenCanvas {
     private Arrow arrow(Link link) {
         Arrow arrow = Arrow.solid(link.from(), link.to());
         Between pair = between.get(link);
+        if (!link.failed().isEmpty() && (pair == null || pair.screens() < 2)) return arrow.withLook(Arrow.Look.FAILED);
         if (pair == null || pair.screens() < 2) return arrow;
         Label count = new Label(String.valueOf(pair.screens()));
         count.getStyleClass().add("screen-map-count");

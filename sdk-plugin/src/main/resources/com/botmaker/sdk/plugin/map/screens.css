@@ -15,6 +15,13 @@
     -bm-screen-plain: -bm-muted;
     -bm-screen-here: -bm-accent;
     -bm-screen-marker: -bm-cat-vision;
+    /* What a pick brings out: its ways out, its ways in, the steps between two screens. The lines take them too. */
+    -bm-screen-out: #3d97f5;
+    -bm-screen-in: #f58a1f;
+    -bm-screen-way: #f2bd1d;
+    -bm-graph-link-out: -bm-screen-out;
+    -bm-graph-link-in: -bm-screen-in;
+    -bm-graph-link-way: -bm-screen-way;
     /*
      * A marker on a screen's shot: white, a colour of no layer (unlike the own teal, the six group colours and the
      * custom purple), its inner line black. Drawn over the game's shot, which no theme changes, it is the same in
@@ -87,6 +94,72 @@
     -fx-font-size: 13.5px;
     -fx-line-spacing: -1;
     -fx-text-overrun: ellipsis;
+}
+
+/* --- what a pick brings out: each mark by a colour and by the panel's words, the rest of the map dimmed --- */
+
+.screen-card-view:dimmed { -fx-opacity: 0.25; }
+
+/* The outline is its own node: the shot covers the card's border. */
+.screen-card-outline {
+    -fx-border-width: 3;
+    -fx-border-radius: 10;
+}
+
+.screen-card-view:picked .screen-card-outline { -fx-border-color: -fx-text-base-color; }
+.screen-card-view:out .screen-card-outline { -fx-border-color: -bm-screen-out; }
+.screen-card-view:in .screen-card-outline { -fx-border-color: -bm-screen-in; }
+.screen-card-view:step .screen-card-outline { -fx-border-color: -bm-screen-way; }
+
+/* Both ways: its way out inside, its way in around it. */
+.screen-card-view:out:in .screen-card-outline {
+    -fx-border-color: -bm-screen-out, -bm-screen-in;
+    -fx-border-width: 3, 3;
+    -fx-border-insets: 0, -3;
+    -fx-border-radius: 10, 13;
+}
+
+.screen-card-step {
+    -fx-background-color: -bm-screen-way;
+    -fx-background-radius: 999;
+    -fx-text-fill: #1c1c1c;
+    -fx-font-size: 12px;
+    -fx-font-weight: bold;
+    -fx-min-width: 22;
+    -fx-min-height: 22;
+    -fx-padding: 0 6;
+    -fx-alignment: center;
+}
+
+/* The button pressed, over the card's corner. */
+.screen-card-button {
+    -fx-background-color: -bm-screen-card;
+    -fx-background-radius: 7;
+    -fx-border-color: -bm-screen-plain;
+    -fx-border-radius: 7;
+}
+
+.screen-card-button-sign {
+    -fx-alignment: center;
+    -fx-font-size: 15px;
+}
+
+.screen-card-untried {
+    -fx-font-weight: bold;
+}
+
+.screen-card-trap {
+    -fx-background-color: -bm-screen-owes;
+    -fx-background-radius: 4;
+    -fx-text-fill: white;
+    -fx-font-size: 10.5px;
+    -fx-font-weight: bold;
+    -fx-alignment: center;
+    -fx-padding: 1 2;
+}
+
+.screen-row-failed {
+    -fx-text-fill: -bm-screen-owes;
 }
 
 /* --- a group's box and its title, and how many screens an arrow between two boxes opens --- */

@@ -188,6 +188,9 @@ public final class ScreenMap {
     private ScreensFile lastFile;
     /** Polls since the last read: every {@link #READ_ANYWAY}th reads whatever the file says. */
     private int pollsSinceRead;
+    /** The two screens picked, and whether the way is asked from the second to the first. */
+    private Set<String> pair = Set.of();
+    private boolean turned;
     /** What the first drawing with cards does, once: fit the map and pick the screen asked for. Null after. */
     private Runnable firstDrawn;
 
@@ -268,7 +271,12 @@ public final class ScreenMap {
         if (panel != null) {
             canvas.setMenus(panel::menuFor, panel::linkMenu);
             canvas.graph().setOnEdgeClicked(panel::showLink);
+            panel.onPair(() -> {
+                turned = !turned;
+                emphasise();
+            }, () -> canvas.graph().selectedProperty().set(null));
         }
+        canvas.graph().setOnSelection(ids -> emphasise());
         // A card moved by hand keeps its corner in Screens.java, read back off the FX thread: the canvas has it where
         // it was dropped meanwhile. Refused, the map is drawn again as the Java has it.
         canvas.setOnMoved(corners -> {
@@ -289,6 +297,32 @@ public final class ScreenMap {
             Prefs.NODE.putBoolean(key, is);
             apply.accept(is);
         });
+    }
+
+    /**
+     * Brings out on the map what is picked on it: one screen, what it opens and what opens it; two, the way from the
+     * one picked first to the other; none or more, nothing.
+     */
+    private void emphasise() {
+        List<String> ids = canvas.graph().selection().stream().filter(graph.screens()::containsKey).toList();
+        WayBetween between = null;
+        if (ids.size() == 2) {
+            if (!pair.equals(Set.copyOf(ids))) {
+                pair = Set.copyOf(ids);
+                turned = false;
+            }
+            between = WayBetween.of(graph, ids.get(turned ? 1 : 0), ids.get(turned ? 0 : 1));
+        } else {
+            pair = Set.of();
+        }
+        if (between == null) canvas.around(ids.size() == 1 ? Neighbours.of(graph, ids.getFirst()) : null);
+        else if (between.known()) canvas.way(between.steps());
+        else canvas.light(pair);
+        if (panel == null) return;
+        panel.between(between);
+        // Another screen picked is shown by the pick's own listener, next: showing the one before it too is lost work.
+        Card item = canvas.graph().selectedProperty().get();
+        if (Objects.equals(item == null ? null : item.constant(), selected)) panel.show(graph, selected);
     }
 
     /** The window full screen, or back: ⛶ and F11. */
@@ -956,6 +990,8 @@ public final class ScreenMap {
         saidOnce = false;
         renamed.filter(each -> each.from().equals(picked)).ifPresent(each -> canvas.select(each.to()));
         if (selected != null && !read.screens().containsKey(selected)) selected = null;
+        // The same cards may be joined another way now.
+        emphasise();
         if (panel != null) panel.show(read, selected);
         if (full) {
             // A screen deleted closes its tab and leaves ◀ ▶; a way added or gone changes the jump bar.

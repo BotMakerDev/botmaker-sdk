@@ -26,6 +26,11 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
   group that opens it: ⋯ ▸ Tidy works them out again. **Fit** never shrinks a name below 11 px: a big map then scrolls
   down. The Layout menu, *All links* and *Other ways* are gone. A bot also carries about 8.4 MB less: ELK, EMF, Xbase
   and Guava are no longer dependencies, so a bot that used one of them by the way must now declare it.
+- **🗺 Screens shows how a screen is joined to the others.** Pick one: the screens it opens turn blue, those that open it
+  orange, each with the picture of the button pressed, and the rest dims; the panel lists them under *Goes to* and
+  *Comes from*. Shift-click a second screen for the way between the two, numbered on the map and listed in the panel,
+  with *⇄ Other way round* and *🧭 Go there now*. A card says how many of its buttons were never pressed (*3?*) and
+  *no way back* when nothing leads home from it; a line whose button failed is red.
 - **`Setup.overlay()` replaces `popup()` and `panelOf(…)`**, with `notOverlay()` and `isOverlay()`: a screen shown over
   another one. The old words still work, deprecated, and *Upgrade SDK* rewrites them. No bot redoes its setup for
   `popup()`; one that uses `panelOf(…)` does it once.

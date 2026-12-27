@@ -8,7 +8,9 @@ import com.botmaker.sdk.internal.screens.ScreenGraph;
 import com.botmaker.sdk.plugin.map.ScreenCards.Card;
 import com.botmaker.sdk.plugin.map.ScreenCards.Link;
 import com.botmaker.sdk.plugin.map.ScreenCards.State;
+import javafx.css.PseudoClass;
 import javafx.geometry.Point2D;
+import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.control.Labeled;
 import javafx.scene.layout.StackPane;
@@ -25,8 +27,10 @@ import java.nio.file.attribute.FileTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.BooleanSupplier;
 import java.util.function.LongSupplier;
+import java.util.stream.Collectors;
 import javax.imageio.ImageIO;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -290,5 +294,91 @@ class ScreenCanvasTest extends ApplicationTest {
         ScreenCanvas.Box tall = ScreenCanvas.crop(1080, 1920);
         assertEquals(1080, tall.width(), 1e-9, "a tall one its width");
         assertTrue(tall.y() > 0 && tall.y() + tall.height() / 2 < 960, "from above its middle");
+    }
+
+    /** {@link NeighboursTest#map()}, drawn as 🗺 Screens does. */
+    private ScreenGraph neighbourMap() {
+        ScreenGraph map = NeighboursTest.map();
+        interact(() -> {
+            canvas = new ScreenCanvas(null, id -> 1);
+            window(1200, 760);
+            canvas.show(ScreenCards.cards(map, Map.of()), ScreenCards.links(map), "HOME");
+            canvas.graph().applyCss();
+            canvas.graph().layout();
+        });
+        return map;
+    }
+
+    /** The screens whose card is marked {@code mark}, by name. */
+    private Set<String> marked(String mark) {
+        return canvas.graph().lookupAll(".screen-card-view").stream()
+                .filter(view -> view.getPseudoClassStates().contains(PseudoClass.getPseudoClass(mark)))
+                .map(view -> ((Labeled) view.lookup(".screen-card-name")).getText()).collect(Collectors.toSet());
+    }
+
+    private List<String> steps() {
+        return texts(".screen-card-step").stream().filter(text -> !text.isEmpty()).toList();
+    }
+
+    @Test
+    void aPickedScreenBringsOutWhatItOpensAndWhatOpensIt() {
+        ScreenGraph map = neighbourMap();
+        interact(() -> canvas.around(Neighbours.of(map, "SHOP")));
+        assertEquals(Set.of("Shop"), marked("picked"));
+        assertEquals(Set.of("Home", "Offer"), marked("out"));
+        assertEquals(Set.of("Home"), marked("in"));
+        assertEquals(Set.of("Closed", "Bag", "Reward"), marked("dimmed"));
+        interact(() -> canvas.around(null));
+        for (String mark : List.of("picked", "out", "in", "dimmed")) assertEquals(Set.of(), marked(mark), mark);
+    }
+
+    @Test
+    void theWayBetweenTwoScreensIsNumberedBothWaysRound() {
+        ScreenGraph map = neighbourMap();
+        interact(() -> canvas.way(WayBetween.of(map, "HOME", "OFFER").steps()));
+        assertEquals(List.of("1", "2", "start"), steps());
+        assertEquals(Set.of("Home", "Shop", "Offer"), marked("step"));
+        interact(() -> canvas.way(WayBetween.of(map, "SHOP", "HOME").steps()));
+        assertEquals(List.of("1", "start"), steps());
+        assertEquals(Set.of("Offer", "Closed", "Bag", "Reward"), marked("dimmed"));
+        interact(() -> canvas.way(List.of()));
+        assertEquals(List.of(), steps());
+        assertEquals(Set.of(), marked("dimmed"));
+    }
+
+    @Test
+    void whatAPickBringsOutStaysOverALaterDrawing() {
+        ScreenGraph map = neighbourMap();
+        interact(() -> {
+            canvas.light(Set.of("HOME", "BAG"));
+            canvas.redraw();
+        });
+        assertEquals(Set.of("Home", "Bag"), marked("picked"));
+        assertEquals(Set.of("Shop", "Offer", "Closed", "Reward"), marked("dimmed"));
+        interact(() -> canvas.light(Set.of()));
+        assertEquals(Set.of(), marked("dimmed"));
+    }
+
+    @Test
+    void aCardSaysWhatIsUntriedAndThatNothingLeadsBack() {
+        ScreenGraph map = neighbourMap();
+        assertEquals(map.traps().size(), texts(".screen-card-trap").size());
+        assertTrue(map.traps().contains("OFFER"), map.traps().toString());
+        assertTrue(texts(".screen-card-untried").contains(map.untried("REWARD").size() + "?"),
+                texts(".screen-card-untried").toString());
+        interact(() -> canvas.light(Set.of("HOME")));
+        assertTrue(canvas.graph().lookupAll(".screen-card-trap").stream().noneMatch(Node::isVisible),
+                "a pick is read without them");
+    }
+
+    @Test
+    void aLineWhoseButtonFailedIsRedAndItsLinkSaysWhy() {
+        ScreenGraph map = neighbourMap();
+        assertEquals(List.of("nothing moved"), ScreenCards.links(map).stream().map(Link::failed)
+                .filter(why -> !why.isEmpty()).toList());
+        assertFalse(canvas.graph().lookupAll(".graph-link-failed").isEmpty());
+        interact(() -> canvas.show(ScreenCards.cards(map, Map.of()), ScreenCards.links(map).stream()
+                .filter(link -> link.failed().isEmpty()).toList(), "HOME"));
+        assertTrue(canvas.graph().lookupAll(".graph-link-failed").isEmpty());
     }
 }

@@ -878,11 +878,21 @@ Coordinator, a restart with edits queued, done without a witness, a destructive 
     whose lines never cross; the boxes are packed under a skyline, in the order a seeded swap search finds best for
     the window (some 60 ms for 80 screens, once). A width is kept until another shows the map 1.15 times bigger.
     A name is never under 11 px at **Fit**: a map too big for that is as wide as the window and scrolls down.
+  - **A pick** (`GraphCanvas.setOnSelection`, read by `ScreenMap.emphasise`) brings out a part of the map and dims the
+    rest, without laying it out again (`GraphCanvas.setOver`, `setLinksFaint`). One screen: **`Neighbours`**, each
+    other screen once however many buttons join the two, its ways out blue and its ways in orange, with the button's
+    picture on the card. Two (Shift-click): **`WayBetween`**, `ScreenGraph.pathTo` through no button that failed, its
+    steps numbered. Neither counts a way back with nothing to press (`Neighbours.leadsNowhere`), as
+    `ScreenGraph.traps` does not. `ScreenCanvas.way` and `light` bring out any path or set of screens.
+  - At rest a card says how many of its inputs were never pressed (*3?*) and *no way back* (`ScreenGraph.traps`), and a
+    line whose button failed is red, its reason in its right-click menu.
+
   A card placed by hand keeps its `at`, and only its own links are routed again (the toolkit's `Placement.pinned`).
   It caches at most 400 images and places input boxes on any frame shape (`boxOn`, letterboxed). A card's shot loads in
   the background, sized by the file's header (`ScreenShots.size`); the panel's shot loads at once, since its boxes
   need its shape. A list's members are drawn as one scrolling strip over where the list sits, not boxed one by one.
-- **`ScreenPanel`** is the picked screen: its shot with boxes, ▶ Try, 🧭 Go here, ✂ Cut, notes, and the hand
+- **`ScreenPanel`** is the picked screen: where it goes to and comes from, its shot with boxes, ▶ Try, 🧭 Go here,
+  ✂ Cut, notes (for two picked, the way between them, ⇄ Other way round and 🧭 Go there now), and the hand
   edits of `ScreenHands`, all off while a try or a walk runs. Its boxes are where `MapAudit` (assist) finds each
   picture on the shot, made on a virtual thread and kept by file times and places; `read_map` lists the same audit:
   a shot without its marker, a picture off its place or not on the shot. **`ScreenDesk`** runs Try and Go here by the
