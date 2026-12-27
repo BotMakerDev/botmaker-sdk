@@ -8,7 +8,7 @@ import com.botmaker.plugin.api.run.RunStatus;
 import com.botmaker.plugin.api.run.StatusView;
 import com.botmaker.plugin.toolkit.Styles;
 import com.botmaker.sdk.api.geometry.Rect;
-import com.botmaker.sdk.plugin.plan.GoalsView;
+import com.botmaker.sdk.plugin.plan.GoalsPanel;
 import com.botmaker.sdk.plugin.plan.PlanViewModel;
 import com.botmaker.sdk.plugin.screen.ScreenCapture;
 import com.botmaker.shared.emulator.AdbDevice;
@@ -117,7 +117,7 @@ final class SdkStatusView implements StatusView {
         Optional<EmulatorInstance> instance = SdkStatusViewModel.place(context.status())
                 .flatMap(EmulatorInstances::find);
         Thread.ofVirtual().start(() -> {
-            Optional<PlanViewModel> read = GoalsView.planNow(context.services());
+            Optional<PlanViewModel> read = GoalsPanel.planNow(context.services());
             Platform.runLater(() -> {
                 plan = read.orElse(null);
                 drawTiers(context.status());

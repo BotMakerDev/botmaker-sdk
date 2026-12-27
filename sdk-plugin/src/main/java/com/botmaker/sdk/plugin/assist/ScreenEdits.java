@@ -2113,7 +2113,7 @@ public final class ScreenEdits {
 
     /**
      * Runs {@code write} as one step of Studio's history named {@code label}, the map read again after it: for a
-     * window of another package that writes the bot's Java, as the 🎯 Goals window does. Empty when written, else why
+     * window of another package that writes the bot's Java, as the Goals tab does. Empty when written, else why
      * not.
      */
     public static Optional<String> historyStep(StudioServices services, String label,

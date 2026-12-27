@@ -39,12 +39,17 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
   *Screen* and *Run*. A run that starts opens *Run*: the game live, who works on what, for how long and why, then its
   events, the crew's logs, what waits on you and the summary. A click on a screen goes back to *Screen*. The bot's
   other live runs are chips above the game there, as they were in Explore.
-- **🎯 Goals shows every goal of the bot, and how it stands.** A goal's state is told from the last values a run read,
+- **Goals is gone from 🗺 Screens' left edge: it is a tab beside the map.** Every goal is listed, plan by plan, and opens
+  to the buttons that do it, in the order a run tries them. Click one and the map itself shows its way, numbered from
+  where the game is, or from the game's first screen while that is not known; with no way, the line says from which
+  screen it is missing. The small map of the old page is gone, and there is no plan to pick first. A goal's or a
+  button's ⋮ changes its order, as a drag does.
+- **Goals shows every goal of the bot, and how it stands.** A goal's state is told from the last values a run read,
   with their age: *met, read 5 min ago*, *not met*, or *was met, read 3 h ago: too old to count* once a run would read
   it again. A goal an action needs, one of another plan, one in no plan and one Studio cannot read each have their
   card, and the cards stay when the bot has no plan or its actions wait on each other in a circle.
 - **A goal and an action's reason are said in the same words everywhere.** The assistant's `list_goals` says what a goal
-  checks (*Progress › gold at least 100*) where it said *written by hand*, and a run's report uses the Goals view's
+  checks (*Progress › gold at least 100*) where it said *written by hand*, and a run's report uses the Goals tab's
   phrases: *after GOLD (2 actions)*, *waits until 12:50*, *blocked: done for good*.
 - **`Setup.overlay()` replaces `popup()` and `panelOf(…)`**, with `notOverlay()` and `isOverlay()`: a screen shown over
   another one. The old words still work, deprecated, and *Upgrade SDK* rewrites them. No bot redoes its setup for

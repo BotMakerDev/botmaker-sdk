@@ -103,7 +103,7 @@ public final class SdkValues implements ValueHolder {
             .referredToAs(BotConstants::goal)
             .in(SdkValue.Holder.GOALS)
             .because("These are the bot's goals: what is wanted, served by the actions of Screens.java and ordered"
-                    + " by the plans of Plans.java. See them in 🗺 Screens ▸ 🎯 Goals.");
+                    + " by the plans of Plans.java. See them in 🗺 Screens, on the Goals tab beside the map.");
 
     /** The game's notes — {@code Run.of().notes(…)}. */
     public static final ManagedMethod<Run> RUN = ManagedValue.method(SdkValue.Id.RUN)

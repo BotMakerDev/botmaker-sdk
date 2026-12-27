@@ -11,6 +11,7 @@ import com.botmaker.plugin.api.Theme;
 import com.botmaker.plugin.api.source.PluginValues;
 import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
+import com.botmaker.sdk.plugin.plan.GoalsViewModel;
 import com.botmaker.sdk.plugin.source.GamePick;
 import javafx.css.PseudoClass;
 import javafx.scene.Scene;
@@ -32,6 +33,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -183,6 +185,31 @@ class ScreenMapPickTest extends ApplicationTest {
         says("No way is known: from Home, no button found so far leads to Closed.");
         assertTrue(button("🧭 Go there now").isDisabled());
         assertEquals(Set.of("Home", "Closed"), marked("picked"));
+    }
+
+    /** A goal's button picked in the Goals tab: its way on the map, until a screen is picked there. */
+    @Test
+    void aGoalsWayIsShownUntilAScreenIsPicked() {
+        drawn(NeighboursTest.map());
+        shiftClick("Shop");
+        ScreenGraph graph = NeighboursTest.map();
+        List<ScreenGraph.Edge> steps = WayBetween.of(graph, "HOME", "OFFER").steps();
+        interact(() -> map.goalWay(new GoalsViewModel.Way("HOME", "OFFER", Optional.of(steps), 0)));
+        assertEquals(Set.of("Home", "Shop", "Offer"), marked("step"));
+        assertEquals(Set.of(), marked("out"), "Shop is no longer picked");
+
+        interact(() -> map.goalWay(new GoalsViewModel.Way("HOME", "CLOSED", Optional.empty(), 0)));
+        assertEquals(Set.of("Home", "Closed"), marked("picked"), "no way: the two screens it is missing between");
+        assertEquals(Set.of(), marked("step"));
+
+        interact(() -> map.goalWay(new GoalsViewModel.Way(null, "OFFER", Optional.empty(), 0)));
+        assertEquals(Set.of("Offer"), marked("picked"), "no first screen known");
+
+        shiftClick("Shop");
+        assertEquals(Set.of("Home", "Offer"), marked("out"));
+        assertEquals(Set.of("Shop"), marked("picked"));
+        interact(() -> map.goalWay(null));
+        assertEquals(Set.of("Shop"), marked("picked"), "no way asked: what is picked stays");
     }
 
     /** The run's tab in front: a click on a card, the one picked already too, shows the screen's again. */

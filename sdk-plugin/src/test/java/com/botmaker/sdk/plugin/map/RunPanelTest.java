@@ -537,7 +537,7 @@ class RunPanelTest extends ApplicationTest {
         SidePanel[] side = new SidePanel[1];
         interact(() -> {
             stage.getScene().setRoot(new Pane());
-            side[0] = new SidePanel(new Label("the screen"), panel.node());
+            side[0] = new SidePanel(new Label("the screen"), panel.node(), new Label("goals"));
             side[0].show(SidePanel.Tab.RUN);
             stage.getScene().setRoot((Parent) side[0].node());
             panel.show(JournalView.of(journal));

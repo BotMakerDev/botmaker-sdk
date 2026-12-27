@@ -75,8 +75,7 @@ public final class PlanModel {
         this.records = Objects.requireNonNull(records, "records");
         this.heldOff = new IdentityHashMap<>(heldOff);
         this.assumedMet = Set.copyOf(assumedMet);
-        boolean aPlace = at != null && map.screen(at).isPresent() && !map.onlyByItself(at);
-        this.at = aPlace ? at : map.home().orElse(at);
+        this.at = place(map, at);
         List<Step> all = new ArrayList<>();
         map.screens().forEach((screen, held) -> held.actions().forEach((field, action) -> {
             Step step = new Step(action, screen, field);
@@ -90,6 +89,15 @@ public final class PlanModel {
     /** This model with {@code other} for its plan: the same map, records and place. */
     public PlanModel over(Plan other) {
         return new PlanModel(other, map, records, at, heldOff, assumedMet);
+    }
+
+    /**
+     * Where a round looks out from with the game on {@code at}: that screen, else, for one off {@code map} or an
+     * overlay no input opens, the map's home; {@code at} itself on a map with none.
+     */
+    public static String place(ScreenGraph map, String at) {
+        boolean aPlace = at != null && map.screen(at).isPresent() && !map.onlyByItself(at);
+        return aPlace ? at : map.home().orElse(at);
     }
 
     /** The sentence a model over {@code map} would refuse its {@code .over}s with; empty when they make no circle. */
@@ -168,7 +176,7 @@ public final class PlanModel {
      * The goals counted as met with nothing read to say so, the light effects of what a run pressed: each a goal an
      * action that held serves, until a fact it reads is read again, or, for one that reads none (a bot's own method),
      * until that action's cadence makes it due. Nothing predicts a fact. Only a run fills it; a preview of the plan (a
-     * later project) would play it forward, and Studio's Goals view, which presses nothing, leaves it empty.
+     * later project) would play it forward, and Studio's Goals tab, which presses nothing, leaves it empty.
      */
     public Set<Goal> assumedMet() {
         return assumedMet;

@@ -77,12 +77,13 @@ public final class SdkToolbarItems implements ToolbarHolder {
             .onPress(() -> AccountsWindow::open);
 
     /**
-     * What the bot does: the game's screens and the actions on them, and behind its rail the goals and the pictures
-     * (2026-11-09: 🎯 Goals, 🖼 Manage Pictures and ✂ Capture Templates left the bar; Screens cuts pictures itself).
+     * What the bot does: the game's screens and the actions on them, the goals beside them and the pictures behind
+     * its rail (2026-11-09: 🎯 Goals, 🖼 Manage Pictures and ✂ Capture Templates left the bar; Screens cuts pictures itself).
      */
     public static final ToolbarItem SCREEN_MAP = ToolbarItem.id(SCREEN_MAP_ID).label("🗺 Screens")
             .tooltip("The game's screens as the bot knows them — how each was reached, its inputs and what they "
-                    + "did; try, cut and go to one, and see where a run is. Its rail holds the goals and the pictures")
+                    + "did; try, cut and go to one, and see where a run is. The goals stand beside it, "
+                    + "the pictures on its rail")
             .onBar(60)
             .onPress(() -> ScreenMap::open);
 

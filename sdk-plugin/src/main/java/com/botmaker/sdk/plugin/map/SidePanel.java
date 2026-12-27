@@ -15,15 +15,17 @@ import java.util.Map;
 import java.util.Objects;
 
 /**
- * What stands beside the map, one tab at a time: the screen picked, or the run. The tab behind is out of the scene, so
- * it reads nothing there, and comes back as it was left. FX thread only.
+ * What stands beside the map, one tab at a time: the screen picked, the run, or the goals. The tab behind is out of the
+ * scene, so it reads nothing there, and comes back as it was left. FX thread only.
  */
 final class SidePanel {
 
     /** The tabs, left to right. */
     enum Tab {
         SCREEN("Screen", "The screen picked on the map: what it is, its inputs and what they do"),
-        RUN("Run", "The game live, who works on what and why, and what the run did");
+        RUN("Run", "The game live, who works on what and why, and what the run did"),
+        GOALS("Goals", "What the bot must make true, plan by plan, and the buttons that do it: a press on one shows its"
+                + " way on the map");
 
         private final String displayName;
         private final String tooltip;
@@ -45,9 +47,10 @@ final class SidePanel {
     /** The screen picked, by its constant; null for none. */
     private String picked;
 
-    SidePanel(Node screen, Node run) {
+    SidePanel(Node screen, Node run, Node goals) {
         nodes.put(Tab.SCREEN, screen);
         nodes.put(Tab.RUN, run);
+        nodes.put(Tab.GOALS, goals);
         ToggleGroup group = new ToggleGroup();
         HBox bar = new HBox();
         bar.getStyleClass().add("side-tabs");

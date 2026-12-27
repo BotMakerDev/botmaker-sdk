@@ -25,7 +25,6 @@ final class ScreensRail {
     /** What the rail switches between, in its order top to bottom. */
     enum View {
         MAP("🗺", "Map", "The game's screens as a graph, and a tab per screen opened"),
-        GOALS("🎯", "Goals", "The goals of a plan and the actions serving each, in the order a run would try them"),
         ELEMENTS("🧩", "Elements", "What the bot finds things by: its pictures, to rename, retag, replace, delete, import"
                 + " and export, and its tree elements, found in a page's or an app's tree"),
         UNKNOWN("❔", "Unknown", "The pages recent runs met that no screen matched, masked, to map from");

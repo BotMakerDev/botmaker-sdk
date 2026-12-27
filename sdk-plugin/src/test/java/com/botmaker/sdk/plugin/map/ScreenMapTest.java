@@ -202,7 +202,7 @@ class ScreenMapTest extends ApplicationTest {
         interact(() -> assertTrue(ScreenMap.reopen("screens GOALS", services)));
 
         assertEquals(1, windows().size());
-        assertNotSame(window, windows().getFirst());
+        assertNotSame(window, windows().getFirst(), "a view the rail no longer has opens on the map");
         Stage reopened = windows().getFirst();
         interact(() -> assertTrue(ScreenMap.reopen("screens MAP", services)));
         assertSame(reopened, windows().getFirst(), "one that shows is left as it is");

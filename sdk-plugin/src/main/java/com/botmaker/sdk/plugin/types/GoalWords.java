@@ -22,7 +22,7 @@ import java.util.function.BooleanSupplier;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
-/** What a goal asks, in words: the one place, so the Goals view and {@code list_goals} say the same thing. */
+/** What a goal asks, in words: the one place, so the Goals tab and {@code list_goals} say the same thing. */
 public final class GoalWords {
 
     private static final DateTimeFormatter AT = DateTimeFormatter.ofPattern("HH:mm");

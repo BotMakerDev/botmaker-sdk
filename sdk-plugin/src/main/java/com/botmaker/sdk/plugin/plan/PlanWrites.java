@@ -28,7 +28,7 @@ import java.util.function.UnaryOperator;
 import static com.botmaker.sdk.plugin.assist.ScreenEdits.NOT_WRITTEN;
 
 /**
- * The 🎯 Goals window's writes (2026-11-06), each one step of Studio's history through the contract: an action's
+ * The Goals tab's writes (2026-11-06), each one step of Studio's history through the contract: an action's
  * {@code .over}, {@code .first()} or {@code .last()}, a goal moved between a plan's tiers, a new goal or plan. Each
  * answers what it did, or {@link ScreenEdits#NOT_WRITTEN} and why not. Each value is edited as the bot wrote it
  * ({@link Expr}), by {@link PlanEdits}.

@@ -22,7 +22,8 @@ import com.botmaker.sdk.plugin.map.ScreenCards.Card;
 import com.botmaker.sdk.plugin.map.ScreenCards.Link;
 import com.botmaker.sdk.plugin.pictures.FrameViews;
 import com.botmaker.sdk.plugin.pictures.ScreenMapRead;
-import com.botmaker.sdk.plugin.plan.GoalsView;
+import com.botmaker.sdk.plugin.plan.GoalsPanel;
+import com.botmaker.sdk.plugin.plan.GoalsViewModel;
 import com.botmaker.sdk.internal.observe.RunEvent;
 import com.botmaker.sdk.internal.observe.RunFrames;
 import javafx.animation.KeyFrame;
@@ -73,6 +74,8 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import java.util.prefs.Preferences;
 
 /**
@@ -113,6 +116,8 @@ public final class ScreenMap {
     private final ScreenPanel panel;
     /** The tabs beside the map: the screen picked, {@link #panel}, and the run; null in the overlay's pane. */
     private final SidePanel side;
+    /** The bot's goals beside the map; null in the overlay's pane. */
+    private final GoalsPanel goals;
     /** The run beside the map; null in the overlay's pane. */
     private final RunPanel run;
     /** The 🗺 Screens window ({@code true}), with its tabs, panel and every action; false: the overlay's pane. */
@@ -173,10 +178,6 @@ public final class ScreenMap {
     private final Timeline poll;
     /** What follows the bot while the map shows: its runs and its history. */
     private final List<AutoCloseable> subscriptions = new ArrayList<>();
-    /**
-     * What ends the rail's other views, once the window closes: Goals goes on hearing the run while hidden.
-     */
-    private final List<AutoCloseable> views = new ArrayList<>();
     private Window window;
     private Stage guide;
     private ScreenGraph graph = ScreenGraph.of(Map.of());
@@ -204,6 +205,8 @@ public final class ScreenMap {
     /** The two screens picked, and whether the way is asked from the second to the first. */
     private Set<String> pair = Set.of();
     private boolean turned;
+    /** The way of the goal's button picked in the Goals tab, shown while no screen is picked; null for none. */
+    private GoalsViewModel.Way goalWay;
     /** What the first drawing with cards does, once: fit the map and pick the screen asked for. Null after. */
     private Runnable firstDrawn;
 
@@ -216,7 +219,18 @@ public final class ScreenMap {
         panel = withPanel ? new ScreenPanel(services, canvas, () -> window, this::refresh,
                 this::showScreen, this::liveOn) : null;
         run = withPanel ? RunPanel.of(services, () -> graph) : null;
-        side = withPanel ? new SidePanel(panel.node(), run.node()) : null;
+        goals = withPanel ? new GoalsPanel(services, new GoalsPanel.OnMap() {
+            @Override
+            public void way(GoalsViewModel.Way way) {
+                goalWay(way);
+            }
+
+            @Override
+            public void open(String constant) {
+                openScreen(constant);
+            }
+        }) : null;
+        side = withPanel ? new SidePanel(panel.node(), run.node(), goals.node()) : null;
         root.getStyleClass().add("screen-map");
         root.getStylesheets().add(ScreenCanvas.SHEET);
         bar = toolbar(withPanel);
@@ -335,7 +349,7 @@ public final class ScreenMap {
     private void ran(RunStates states) {
         canvas.states(states);
         // A read overtaken by the run's end lit the ring again: nothing is on a screen any more.
-        if (!states.going() && exploring && !services.runs().isRunning()) canvas.setHere(null);
+        if (!states.going() && exploring && !services.runs().isRunning()) here(null);
         boolean goes = states.going();
         // The run opens its tab once, as it starts or as the window finds it going: what the user opens then stays.
         if (goes && !exploring) {
@@ -351,7 +365,40 @@ public final class ScreenMap {
 
     /** The run is on {@code constant}: its card is lit, and brought into view the first time. */
     private void reached(String constant) {
-        if (canvas.setHere(constant) && selected == null) canvas.centreOn(constant);
+        if (here(constant) && selected == null) canvas.centreOn(constant);
+    }
+
+    /**
+     * Shows {@code way}, a goal's button's, on the map in place of what is picked on it, its start in view; null shows
+     * none. The same button's told again, as the game moves, leaves the view where the user has it.
+     */
+    void goalWay(GoalsViewModel.Way way) {
+        boolean other = way != null && (goalWay == null || !way.to().equals(goalWay.to()));
+        // Off first: letting go of the screens picked draws the map again, and would drop it as a pick does.
+        goalWay = null;
+        if (way != null) canvas.graph().selectedProperty().set(null);
+        goalWay = way;
+        emphasise();
+        if (!other) return;
+        tabs.getSelectionModel().select(graphTab);
+        canvas.centreOn(way.steps().isPresent() && way.from() != null ? way.from() : way.to());
+    }
+
+    /** Numbers the way the Goals tab asks for; with no way, the screen it starts on and the one it cannot reach. */
+    private void showGoalWay() {
+        List<ScreenGraph.Edge> steps = goalWay.steps().orElse(List.of());
+        if (!steps.isEmpty()) {
+            canvas.way(steps);
+            return;
+        }
+        canvas.light(Stream.of(goalWay.from(), goalWay.to())
+                .filter(each -> each != null && graph.screens().containsKey(each)).collect(Collectors.toSet()));
+    }
+
+    /** Where the game is now, null when that is not known: lit on the map, and what a goal's way starts from. */
+    private boolean here(String constant) {
+        if (goals != null) goals.at(constant);
+        return canvas.setHere(constant);
     }
 
     /** {@code link} told in the Screen tab, whichever tab was in front. */
@@ -372,6 +419,10 @@ public final class ScreenMap {
     private void emphasise() {
         List<String> ids = canvas.graph().selection().stream().filter(graph.screens()::containsKey).toList();
         WayBetween between = null;
+        if (!ids.isEmpty() && goalWay != null) {
+            goalWay = null;
+            goals.unpick();
+        }
         if (ids.size() == 2) {
             if (!pair.equals(Set.copyOf(ids))) {
                 pair = Set.copyOf(ids);
@@ -383,7 +434,8 @@ public final class ScreenMap {
         } else {
             pair = Set.of();
         }
-        if (between == null) canvas.around(ids.size() == 1 ? Neighbours.of(graph, ids.getFirst()) : null);
+        if (goalWay != null) showGoalWay();
+        else if (between == null) canvas.around(ids.size() == 1 ? Neighbours.of(graph, ids.getFirst()) : null);
         else if (between.known()) canvas.way(between.steps());
         else canvas.light(pair);
         if (panel == null) return;
@@ -598,7 +650,7 @@ public final class ScreenMap {
 
     /** The screen the live board sees the game on, lit on the graph; null lights none. */
     private void liveOn(String constant) {
-        canvas.setHere(constant);
+        here(constant);
         followPlay();
     }
 
@@ -649,7 +701,6 @@ public final class ScreenMap {
     private Node view(ScreensRail.View view) {
         return switch (view) {
             case MAP -> root;
-            case GOALS -> GoalsView.view(services, this::openScreen, closing -> views.add(closing::run));
             case ELEMENTS -> ElementsView.view(services, () -> graph, () -> window);
             case UNKNOWN -> UnknownPagesView.view(services);
         };
@@ -670,7 +721,10 @@ public final class ScreenMap {
         return rail == null ? ScreensRail.View.MAP : rail.showing();
     }
 
-    /** The Map view with {@code constant} picked and its tab in front (Goals' double click); null picks nothing. */
+    /**
+     * The Map view with {@code constant} picked and its tab in front (the Goals tab's double click); null picks
+     * nothing.
+     */
     void openScreen(String constant) {
         showView(ScreensRail.View.MAP);
         if (constant == null) return;
@@ -797,12 +851,13 @@ public final class ScreenMap {
         poll.play();
         subscriptions.add(services.runs().onTelemetry(this::telemetry));
         // A run starting or ending leaves no screen known to be on the game.
-        subscriptions.add(services.runs().onStateChanged(running -> Platform.runLater(() -> canvas.setHere(null))));
+        subscriptions.add(services.runs().onStateChanged(running -> Platform.runLater(() -> here(null))));
         if (panel != null) {
             showHistory();
             subscriptions.add(services.history().onChanged(() -> Platform.runLater(() -> {
                 showHistory();
                 panel.historyChanged();
+                goals.changed();
                 keepFront();
             })));
         }
@@ -814,7 +869,7 @@ public final class ScreenMap {
         paused = true;
         unfollow();
         // What the game shows is not known once the window comes back.
-        canvas.setHere(null);
+        here(null);
     }
 
     /** The window shows again: what changed meanwhile is read at once, then followed as before. */
@@ -832,11 +887,11 @@ public final class ScreenMap {
     void stop() {
         stopped = true;
         unfollow();
-        close(views);
         canvas.setTrying(null);
         if (panel != null) panel.close();
         if (runBar != null) runBar.close();
         if (run != null) run.close();
+        if (goals != null) goals.close();
         if (guide != null) guide.close();
     }
 

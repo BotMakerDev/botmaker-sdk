@@ -54,8 +54,8 @@ import static com.botmaker.sdk.plugin.assist.ScreenEdits.NOT_WRITTEN;
  * bot's {@code Goals} listed; a goal made a sign-in check ({@code Goal.of(Accounts.signedIn(Account::login))}), done
  * once an action went through ({@code Goal.done(() -> Screens.X.field)}) or a test of a fact of the bot
  * ({@code Goal.of(Need.is(Progress::guildJoined))}), or deleted; and what serves them: a screen's action pressing one
- * of its inputs, a plan, a goal's tier, an action tried first. Each write is one step of Studio's history, as the 🎯
- * Goals window's are ({@link PlanWrites}). A goal written by hand the editor cannot read is listed as such and left
+ * of its inputs, a plan, a goal's tier, an action tried first. Each write is one step of Studio's history, as the
+ * Goals tab's are ({@link PlanWrites}). A goal written by hand the editor cannot read is listed as such and left
  * alone.
  */
 public final class PlanTools {
@@ -180,7 +180,7 @@ public final class PlanTools {
             PluginValues values = context.services().pluginValues();
             if (values == null) return AgentReply.refused("Studio has no source tree open.");
             List<String> lines = new ArrayList<>();
-            ZoneId zone = GoalsView.gameZone(values);
+            ZoneId zone = GoalsRead.gameZone(values);
             for (Member member : values.members(SdkValues.GOALS)) {
                 // By its value; off its parts as written only when that does not read.
                 lines.add(member.name() + ": " + values.open(SdkValues.GOALS, member)
@@ -249,7 +249,7 @@ public final class PlanTools {
                 "once " + constant.get() + "." + done.field() + " went through");
     }
 
-    /** {@code Goal.of(Need.…(fact, limit))}, as the 🎯 Goals window's need writes it. */
+    /** {@code Goal.of(Need.…(fact, limit))}, as the Goals tab's need writes it. */
     private static String fact(StudioServices services, Fact fact) {
         if (!ScreenTypes.isMethod(fact.fact())) return NOT_WRITTEN + "A fact is a method reference: Progress::gold.";
         String word = fact.test() == null ? "" : fact.test().strip().toLowerCase(Locale.ROOT);

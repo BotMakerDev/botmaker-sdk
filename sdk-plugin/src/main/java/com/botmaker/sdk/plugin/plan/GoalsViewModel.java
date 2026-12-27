@@ -7,6 +7,7 @@ import com.botmaker.sdk.api.plan.Goal;
 import com.botmaker.sdk.api.plan.Plan;
 import com.botmaker.sdk.api.screens.Answer;
 import com.botmaker.sdk.api.screens.Do;
+import com.botmaker.sdk.api.screens.Input;
 import com.botmaker.sdk.internal.plan.PlanModel;
 import com.botmaker.sdk.internal.plan.PlanWords;
 import com.botmaker.sdk.internal.plan.Planner;
@@ -15,6 +16,7 @@ import com.botmaker.sdk.internal.plan.Round.Considered;
 import com.botmaker.sdk.internal.plan.Round.Step;
 import com.botmaker.sdk.internal.plan.Round.Why;
 import com.botmaker.sdk.internal.plan.view.StudioPlan;
+import com.botmaker.sdk.internal.screens.PartKey;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
 import com.botmaker.sdk.internal.screens.ScreenGraph.Edge;
 import com.botmaker.sdk.plugin.types.GoalWords;
@@ -31,7 +33,7 @@ import java.util.Optional;
 import java.util.Set;
 
 /**
- * What the Goals view shows, worked out with no window (2026-11-06, layout A): one card per goal of the bot, the plan's
+ * What the Goals tab shows, worked out with no window (2026-11-06, layout A): one card per goal of the bot, the plan's
  * first, each with how it stands by the values the last runs kept and the actions that serve it in the order
  * {@link Planner#round} would take them, and for a row the way to its screen.
  * Built from a {@link PlanModel} over {@link StudioPlan}'s map, so what it says is what a run starting where the
@@ -95,14 +97,12 @@ public final class GoalsViewModel {
     /**
      * One action looked at for a goal.
      *
-     * @param step     the action, its screen and field
-     * @param why      what the planner found
-     * @param mark     its {@code .first()} or {@code .last()}
-     * @param said     {@code why} in a few words
-     * @param crossing how many screens a walk shows on its way there, the action's own included; -1 with no way
-     * @param walk     what the walk there takes, in ms; -1 with no way
+     * @param step the action, its screen and field
+     * @param why  what the planner found
+     * @param mark its {@code .first()} or {@code .last()}
+     * @param said {@code why} in a few words
      */
-    public record Row(Step step, Why why, Mark mark, String said, int crossing, long walk) {
+    public record Row(Step step, Why why, Mark mark, String said) {
 
         /** {@code SCREEN.field}: the action as {@link com.botmaker.sdk.internal.plan.PlanValues#ACTION} names it. */
         public String name() {
@@ -116,10 +116,20 @@ public final class GoalsViewModel {
     }
 
     /**
-     * The way a row's walk takes, screen by screen from where the game is: only the screens crossed, in order, the
-     * last one the action's. {@code edges} is how each leads to the next, one fewer than {@code screens}.
+     * The way a walk takes to the screen of a row's action.
+     *
+     * @param from  the screen it starts on; null when the map has no first screen and the game's is not known
+     * @param to    the action's screen
+     * @param steps how each screen leads to the next, none when it starts there; empty when no way is known
+     * @param takes what the walk takes, in ms, as the map has it timed; 0 with no way
      */
-    public record Route(List<String> screens, List<Edge> edges, String action) {}
+    public record Way(String from, String to, Optional<List<Edge>> steps, long takes) {
+
+        /** How many of its steps press something; the others only wait. */
+        public long presses() {
+            return steps.stream().flatMap(List::stream).filter(edge -> !edge.onItsOwn()).count();
+        }
+    }
 
     private GoalsViewModel(PlanModel model, StudioPlan plan, BotGoals bot) {
         this.model = model;
@@ -160,18 +170,28 @@ public final class GoalsViewModel {
         return cards;
     }
 
-    /** The route of {@code row}: empty when no way leads there now. */
-    public Optional<Route> route(Row row) {
-        String at = model.at();
+    /**
+     * The way to {@code row}'s screen with the game on {@code here}: from the map's first screen while that is null, or
+     * a screen no walk starts on.
+     */
+    public Way way(Row row, String here) {
+        ScreenGraph map = model.map();
+        String from = PlanModel.place(map, here);
         String to = row.step().screen();
-        if (at == null || at.equals(to)) {
-            return Optional.of(new Route(List.of(to), List.of(), row.step().field()));
-        }
-        return Planner.way(model, at, to).map(edges -> {
-            List<String> screens = new ArrayList<>(List.of(at));
-            edges.forEach(edge -> screens.add(edge.to()));
-            return new Route(List.copyOf(screens), List.copyOf(edges), row.step().field());
-        });
+        Optional<List<Edge>> steps = from == null ? Optional.empty()
+                : from.equals(to) ? Optional.of(List.of()) : Planner.way(model, from, to);
+        return new Way(from, to, steps, steps.stream().flatMap(List::stream).mapToLong(map::cost).sum());
+    }
+
+    /** The name the game shows for the screen {@code constant}. */
+    public String screenName(String constant) {
+        return model.map().shown(constant);
+    }
+
+    /** What {@code row}'s action presses: the field of its screen's input, else what that input acts on. */
+    public String inputName(Row row) {
+        Input input = row.step().action().input();
+        return model.map().keyOn(row.step().screen(), input).map(PartKey::toString).orElseGet(input::label);
     }
 
     /** The row of the action {@code SCREEN.field} under the first card that has one, or empty. */
@@ -242,13 +262,7 @@ public final class GoalsViewModel {
     private Row row(Considered considered) {
         Step step = considered.step();
         Mark mark = step.action().isFirst() ? Mark.FIRST : step.action().isLast() ? Mark.LAST : Mark.NONE;
-        String at = model.at();
-        Optional<List<Edge>> way = at == null || at.equals(step.screen()) ? Optional.of(List.of())
-                : Planner.way(model, at, step.screen());
-        ScreenGraph map = model.map();
-        int crossing = way.map(edges -> edges.size() + 1).orElse(-1);
-        long walk = way.map(edges -> edges.stream().mapToLong(map::cost).sum()).orElse(-1L);
-        return new Row(step, considered.why(), mark, words.why(considered.why()), crossing, walk);
+        return new Row(step, considered.why(), mark, words.why(considered.why()));
     }
 
     /** How {@code goal} stands: by the values the last runs kept when it tests facts, else as the model answers. */

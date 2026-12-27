@@ -85,7 +85,7 @@ class ServesProposalTest {
         assertTrue(ServesProposal.presses(selling, "SHOP", null, "sell"));
         assertTrue(!ServesProposal.presses(selling, "HOME", null, "sell"), "another screen's sell is another input");
         // Nothing here can write the bot: no method of its own takes Studio's services, its values or a value's
-        // context (the try's lambdas read the goals and the kept values, as GoalsView does). read_map's open proposals
+        // context (the try's lambdas read the goals and the kept values, as GoalsRead does). read_map's open proposals
         // ask the values only which constant a part names (PluginValues.member).
         Set<String> readers = Set.of("open", "pressed", "served");
         List<String> writers = Arrays.stream(ServesProposal.class.getDeclaredMethods()).filter(m -> !m.isSynthetic())

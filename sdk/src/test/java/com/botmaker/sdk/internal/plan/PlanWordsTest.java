@@ -15,7 +15,7 @@ import java.time.ZoneId;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-/** What the planner found, said the same in a run's report and in the Goals view. */
+/** What the planner found, said the same in a run's report and in the Goals tab. */
 class PlanWordsTest {
 
     /** 23:30 in Paris. */

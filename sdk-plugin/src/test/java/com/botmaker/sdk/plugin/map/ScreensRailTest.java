@@ -75,38 +75,38 @@ class ScreensRailTest extends ApplicationTest {
         assertEquals(View.MAP, map.viewShown());
         assertSame(map.node(), window.getCenter());
         List<ToggleButton> buttons = railButtons();
-        assertEquals(List.of("Map", "Goals", "Elements", "Unknown"),
+        assertEquals(List.of("Map", "Elements", "Unknown"),
                 buttons.stream().map(b -> b.getText().split("\n")[1]).toList());
         assertTrue(buttons.stream().allMatch(b -> b.isVisible() && b.isManaged()), "every view offered");
 
-        clickOn(button("Goals"));
-        assertEquals(View.GOALS, map.viewShown());
-        Node goals = window.getCenter();
-        assertNotNull(goals);
-        assertFalse(goals == map.node());
+        clickOn(button("Elements"));
+        assertEquals(View.ELEMENTS, map.viewShown());
+        Node elements = window.getCenter();
+        assertNotNull(elements);
+        assertFalse(elements == map.node());
 
-        clickOn(button("Goals"));
-        assertEquals(View.GOALS, map.viewShown(), "a press on the view shown keeps it");
-        assertSame(goals, window.getCenter());
+        clickOn(button("Elements"));
+        assertEquals(View.ELEMENTS, map.viewShown(), "a press on the view shown keeps it");
+        assertSame(elements, window.getCenter());
 
         clickOn(button("Map"));
         assertSame(map.node(), window.getCenter());
-        clickOn(button("Goals"));
-        assertSame(goals, window.getCenter(), "a view is built once and kept");
+        clickOn(button("Elements"));
+        assertSame(elements, window.getCenter(), "a view is built once and kept");
     }
 
     @Test
-    void goalsDoubleClickOpensMap() {
+    void aScreenOpenedShowsTheMap() {
         Map<String, MapScreen> screens = new LinkedHashMap<>();
         screens.put("HOME", MapScreen.of(Setup.named("Home")));
         screens.put("SHOP", MapScreen.of(Setup.named("Shop")));
         interact(() -> {
             map.draw(ScreenGraph.of(screens));
-            map.showView(View.GOALS);
+            map.showView(View.UNKNOWN);
         });
-        assertEquals(View.GOALS, map.viewShown());
+        assertEquals(View.UNKNOWN, map.viewShown());
 
-        // What a Goals row's double click hands its screen to.
+        // What the Goals tab's double click hands its screen to.
         interact(() -> map.openScreen("SHOP"));
         WaitForAsyncUtils.waitForFxEvents();
         assertEquals(View.MAP, map.viewShown());

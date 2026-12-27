@@ -40,6 +40,6 @@
   ⌖ Point bot at… and ✂ Cut picture (`onBar(10)`, `20`, `30`, `60`, `100`, `110`; the last two were the
   overlay's until 2026-11-13; 🎮 Pilot is Studio's own button since 2026-11-27; one flat order since
   2026-10-28, when toolbar groups went: Studio gives the plugin a tab of its own). 🎯 Goals, 🖼 Manage Pictures and ✂ Capture
-  Templates left the bar on 2026-11-09 (spec `2026-11-09-screens-rail-design.md`): Goals and Pictures are views of
-  the Screens window's left rail (`plugin/map/ScreensRail`, each built by its class's `view(…)`), and Screens cuts
-  pictures from its panel.
+  Templates left the bar on 2026-11-09 (spec `2026-11-09-screens-rail-design.md`): Pictures are a view
+  of the Screens window's left rail (`plugin/map/ScreensRail`, each built by its class's `view(…)`), Goals a tab beside
+  its map (`SidePanel`), and Screens cuts pictures from its panel.

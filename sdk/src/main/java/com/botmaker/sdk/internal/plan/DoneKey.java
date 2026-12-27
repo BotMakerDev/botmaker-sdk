@@ -13,7 +13,7 @@ import com.botmaker.shared.launch.LaunchSpec;
 /**
  * Whose records a run keeps ({@link DoneRecords}, 2026-11-15, the user's call): the emulator instance it plays on and
  * the game it launches, so two runs on two instances, or two games on one, never read each other's dailies. One
- * reading, the run's and 🎯 Goals', so both find the same rows.
+ * reading, the run's and the Goals tab's, so both find the same rows.
  */
 public final class DoneKey {
 

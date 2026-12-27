@@ -16,7 +16,7 @@ import java.util.Optional;
 /**
  * What the plan view shows, worked out with no window (2026-11-06): the plan's tiers, most important first, each a row
  * of goal chips. A chip is met (struck), waiting with when it comes due (⏳), open, or unknown until a run reads its
- * facts. Read from the Goals view's cards, so a chip says what the planner would make of its goal now.
+ * facts. Read from the Goals tab's cards, so a chip says what the planner would make of its goal now.
  */
 public final class PlanViewModel {
 
@@ -67,7 +67,8 @@ public final class PlanViewModel {
         return tiers.stream().flatMap(t -> t.chips().stream()).filter(c -> c.name().equals(goal)).findFirst();
     }
 
-    private static Chip chip(Card card, ZoneId zone) {
+    /** How the goal of {@code card} stands, a time in {@code zone}. */
+    static Chip chip(Card card, ZoneId zone) {
         if (card.met() == GoalsViewModel.Met.YES) return new Chip(card.name(), State.MET, Optional.empty(), card.state());
         if (card.met() == GoalsViewModel.Met.NOT_NOW) {
             return new Chip(card.name(), State.NOT_NOW, Optional.empty(), card.state());

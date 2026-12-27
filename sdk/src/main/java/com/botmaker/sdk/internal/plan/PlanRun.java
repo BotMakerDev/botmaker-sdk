@@ -1085,7 +1085,7 @@ public final class PlanRun {
         return bucket + ", " + screens + onTheWay + more;
     }
 
-    /** {@code why} in a few words, as the Goals view says it. */
+    /** {@code why} in a few words, as the Goals tab says it. */
     private String words(Why why) {
         return new PlanWords(goal -> Optional.ofNullable(names.apply(goal)), records.clock()).why(why);
     }

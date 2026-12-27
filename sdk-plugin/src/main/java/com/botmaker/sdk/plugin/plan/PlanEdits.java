@@ -37,7 +37,7 @@ import java.util.function.Function;
 import java.util.function.Supplier;
 
 /**
- * What the 🎯 Goals window changes, worked out with no window (2026-11-06): an action's {@code .over}, ★ or ⤓, a goal
+ * What the Goals tab changes, worked out with no window (2026-11-06): an action's {@code .over}, ★ or ⤓, a goal
  * moved to another tier or to a tier of its own, and a new goal made from a {@code Need} shortcut over one of the
  * bot's facts. Each gives the value to write; {@link PlanWrites} writes it, through the contract, so Studio's grammar
  * writes the Java.

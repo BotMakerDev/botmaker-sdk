@@ -48,7 +48,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** The Goals view's cards, rows and routes, from a plan and a map as Studio reads them: references, no run. */
+/** The Goals tab's cards, rows and ways, from a plan and a map as Studio reads them: references, no run. */
 class GoalsViewModelTest {
 
     private static final Instant NOON = Instant.parse("2026-11-06T12:00:00Z");
@@ -141,7 +141,7 @@ class GoalsViewModelTest {
         GoalsViewModel.Row fight = cards.getFirst().rows().getFirst();
         assertEquals(GoalsViewModel.Mark.FIRST, fight.mark());
         assertEquals("ready", fight.said());
-        assertEquals(2, fight.crossing(), "HOME, then ARENA");
+        assertEquals(1, view.way(fight, null).presses(), "HOME, then ARENA");
         assertEquals(GoalsViewModel.Mark.LAST, cards.getFirst().rows().getLast().mark());
         assertEquals(List.of("CRYPT.digging"), cards.get(1).rows().stream().map(GoalsViewModel.Row::name).toList());
         assertEquals(List.of("ARENA.fighting"), view.round().route().stream().map(Round.Step::key).toList());
@@ -247,7 +247,7 @@ class GoalsViewModelTest {
     }
 
     @Test
-    void routeIsOnlyCrossedScreens() {
+    void theWayStartsWhereTheGameIs() {
         Map<String, Goal> goals = Map.of("DEEP", unmet());
         Map<String, Map<String, Do>> actions = Map.of(
                 "CRYPT", Map.of("digging", press("CRYPT", "dig").serves(BotConstants.goal("DEEP"))));
@@ -255,11 +255,35 @@ class GoalsViewModelTest {
         GoalsViewModel view = view(Plan.of(Plan.tier(BotConstants.goal("DEEP"))), goals, actions);
 
         GoalsViewModel.Row dig = view.cards().getFirst().rows().getFirst();
-        GoalsViewModel.Route route = view.route(dig).orElseThrow();
-        assertEquals(List.of("HOME", "SHOP", "VAULT", "CRYPT"), route.screens(), "ARENA is not crossed");
-        assertEquals(3, route.edges().size());
-        assertEquals("digging", route.action());
-        assertEquals(4, dig.crossing());
+        GoalsViewModel.Way way = view.way(dig, null);
+        assertEquals("HOME", way.from(), "nothing known of the game: the map's first screen");
+        assertEquals(List.of("SHOP", "VAULT", "CRYPT"), to(way), "ARENA is not crossed");
+        assertEquals(3, way.presses());
         assertEquals(List.of("CRYPT"), view.round().crossed().subList(3, 4), "the round crosses the same");
+        assertEquals(List.of("CRYPT"), to(view.way(dig, "VAULT")));
+        assertEquals(List.of("SHOP", "VAULT", "CRYPT"), to(view.way(dig, "GONE")), "a screen off the map");
+        assertEquals(Optional.of(List.of()), view.way(dig, "CRYPT").steps(), "there already");
+        assertEquals("dig", view.inputName(dig));
+    }
+
+    private static List<String> to(GoalsViewModel.Way way) {
+        return way.steps().orElseThrow().stream().map(ScreenGraph.Edge::to).toList();
+    }
+
+    /** A goal whose button's screen nothing opens: the way says from where it is missing. */
+    @Test
+    void aScreenNothingOpensHasNoWay() {
+        Map<String, MapScreen> screens = new LinkedHashMap<>();
+        screens.put("HOME", screen(Setup.named("HOME").start(), Map.of(), null));
+        screens.put("LOST", screen(Setup.named("LOST"), Map.of("dig", click("dig")),
+                Map.of("digging", press("LOST", "dig").serves(BotConstants.goal("DEEP")))));
+        StudioPlan studio = StudioPlan.of(Plan.of(Plan.tier(BotConstants.goal("DEEP"))), Map.of("DEEP", unmet()),
+                ScreenGraph.of(screens));
+        GoalsViewModel view = GoalsViewModel.of(new PlanModel(studio.plan(), studio.map(), DoneRecords.none(), null),
+                studio);
+
+        GoalsViewModel.Way way = view.way(view.cards().getFirst().rows().getFirst(), null);
+        assertEquals(new GoalsViewModel.Way("HOME", "LOST", Optional.empty(), 0), way);
+        assertEquals(0, way.presses());
     }
 }

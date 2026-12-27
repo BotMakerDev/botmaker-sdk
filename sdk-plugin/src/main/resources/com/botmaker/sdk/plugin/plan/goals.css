@@ -1,168 +1,124 @@
 /*
- * 🎯 Goals' look (GoalsView). Every colour resolves a -bm-* token the host's theme publishes on the scene root, so the
- * view follows the editor into a dark theme without this file knowing what the themes are. A state is said by a word
- * as well as a colour: a row says why in words, a card whether it is met.
+ * The Goals tab beside the map (GoalsPanel). Every colour resolves a -bm-* token the host's theme publishes on the
+ * scene root, so the tab follows the editor into a dark theme without this file knowing what the themes are. A state
+ * is said by a word as well as a colour: a button says why in words, a goal whether it is met.
  */
 
-.goals-view {
+.goals-panel {
     -bm-goals-card: -fx-control-inner-background;
     -bm-goals-line: -bm-divider;
     -bm-goals-chosen: -bm-accent;
     -bm-goals-off: -bm-muted;
     -bm-goals-met: -bm-severity-ok-text;
     -bm-goals-unmet: -bm-severity-warning;
+    /* The map draws the way in this colour, the ScreenCanvas's own. */
+    -bm-goals-way: #f2bd1d;
 }
 
-.goals-bar {
-    -fx-padding: 6 8;
-    -fx-spacing: 8;
-    -fx-alignment: center-left;
+.goals-list {
+    -fx-padding: 10;
+    -fx-spacing: 6;
 }
 
-.goals-cards {
-    -fx-padding: 8;
-    -fx-spacing: 10;
+.goals-small {
+    -fx-text-fill: -bm-goals-off;
 }
 
-.goals-card {
+.goals-heading {
+    -fx-font-weight: bold;
+    -fx-text-fill: -bm-goals-off;
+    -fx-padding: 8 0 0 0;
+}
+
+.goals-group {
+    -fx-text-fill: -bm-goals-off;
+    -fx-padding: 2 0 0 0;
+    -fx-border-color: transparent;
+    -fx-border-width: 0 0 2 0;
+}
+
+/* A goal held over a group: let go, it goes there. */
+.goals-group:target {
+    -fx-border-color: transparent transparent -bm-goals-chosen transparent;
+}
+
+.goals-goal {
     -fx-background-color: -bm-goals-card;
     -fx-background-radius: 8;
     -fx-border-color: -bm-goals-line;
     -fx-border-radius: 8;
-    -fx-padding: 8;
-    -fx-spacing: 4;
 }
 
-.goals-card-name {
-    -fx-font-weight: bold;
-}
-
-.goals-fill {
-    -fx-text-fill: -bm-goals-off;
-}
-
-.goals-met {
-    -fx-text-fill: -bm-goals-met;
-}
-
-.goals-unmet {
-    -fx-text-fill: -bm-goals-unmet;
-}
-
-.goals-drop {
-    -fx-padding: 1 6;
-    -fx-background-radius: 6;
-    -fx-border-color: -bm-goals-line;
-    -fx-border-radius: 6;
-}
-
-.goals-drop:target,
-.goals-row:target {
+.goals-goal:running {
     -fx-border-color: -bm-goals-chosen;
-    -fx-border-width: 0 0 2 0;
 }
 
-.goals-row {
-    -fx-padding: 3 6;
-    -fx-spacing: 8;
-    -fx-background-radius: 6;
-    -fx-alignment: center-left;
+/* The line of a goal and that of a button that does it: a press opens the one and shows the way of the other. */
+.goals-line {
+    -fx-background-color: transparent;
+    -fx-background-radius: 8;
+    -fx-border-color: transparent;
+    -fx-border-width: 0 0 2 0;
+    -fx-padding: 7 9 5 9;
+    -fx-alignment: top-left;
     -fx-cursor: hand;
 }
 
-.goals-row:hover {
+.goals-line:hover {
     /* A see-through grey lightens a dark card and darkens a light one alike, in either theme. */
     -fx-background-color: rgba(128, 128, 128, 0.18);
 }
 
-.goals-row:selected {
-    -fx-background-color: derive(-bm-goals-chosen, 60%);
+.goals-line:focused .goals-name { -fx-underline: true; }
+
+.goals-line:target {
+    -fx-border-color: transparent transparent -bm-goals-chosen transparent;
 }
 
-.goals-row:running {
+.goals-goal-name { -fx-font-weight: bold; }
+
+.goals-state { -fx-text-fill: -bm-goals-unmet; }
+.goals-state:met { -fx-text-fill: -bm-goals-met; }
+.goals-state:off { -fx-text-fill: -bm-goals-off; }
+
+.goals-does {
+    -fx-border-color: -bm-goals-line transparent transparent transparent;
+    -fx-border-width: 1 0 0 0;
+}
+
+.goals-does:selected {
+    -fx-background-color: rgba(242, 189, 29, 0.16);
+}
+
+.goals-does:running {
     -fx-border-color: -bm-goals-chosen;
     -fx-border-width: 0 0 0 3;
 }
 
-.goals-row:off .label {
-    -fx-text-fill: -bm-goals-off;
+.goals-does:off .goals-name { -fx-text-fill: -bm-goals-off; }
+
+.goals-number {
+    -fx-background-color: rgba(128, 128, 128, 0.35);
+    -fx-background-radius: 10;
+    -fx-min-width: 20;
+    -fx-min-height: 20;
+    -fx-alignment: center;
 }
 
-.goals-row-why,
-.goals-row-screen,
-.goals-row-walk {
-    -fx-text-fill: -bm-goals-off;
-}
-
-.goals-stop {
-    -fx-background-color: -bm-goals-card;
-    -fx-background-radius: 8;
-    -fx-border-color: -bm-goals-line;
-    -fx-border-radius: 8;
-    -fx-padding: 6 10;
-}
-
-.goals-stop:action {
-    -fx-border-color: -bm-goals-chosen;
-    -fx-border-width: 2;
+.goals-does:selected .goals-number {
+    -fx-background-color: -bm-goals-way;
+    -fx-text-fill: #221c05;
 }
 
 .goals-refused {
     -fx-text-fill: -bm-severity-error;
-    -fx-padding: 8;
-    -fx-wrap-text: true;
 }
 
-/* What the plan asks that a run cannot do: the map's audit of goals and plans, one ⚠ line each. */
+/* What the plans ask that a run cannot do: the map's audit of goals and plans, one ⚠ line each. */
 .goals-warnings {
     -fx-text-fill: -bm-severity-warning;
-    -fx-padding: 4 8 4 8;
-    -fx-wrap-text: true;
 }
 
-/* The plan's tiers: a row of goal chips each; a met chip struck through, a waiting one says ⏳ and when. */
-
-.plan-tiers {
-    -fx-padding: 8 8 0 8;
-    -fx-spacing: 4;
-}
-
-.plan-adding {
-    -fx-padding: 4 8;
-    -fx-spacing: 4;
-}
-
-.plan-tier {
-    -fx-background-color: -bm-goals-card;
-    -fx-background-radius: 8;
-    -fx-border-color: -bm-goals-line;
-    -fx-border-radius: 8;
-    -fx-padding: 4 8;
-}
-
-.plan-tier:target {
-    -fx-border-color: -bm-goals-chosen;
-    -fx-border-width: 2;
-}
-
-.plan-chip {
-    -fx-padding: 2 8;
-    -fx-background-radius: 10;
-    -fx-border-color: -bm-goals-line;
-    -fx-border-radius: 10;
-    -fx-alignment: center-left;
-    -fx-cursor: hand;
-}
-
-.plan-chip-name {
-    -fx-font-weight: bold;
-}
-
-.plan-chip:met .plan-chip-name {
-    -fx-strikethrough: true;
-    -fx-text-fill: -bm-goals-off;
-}
-
-.plan-chip:waiting {
-    -fx-border-color: -bm-goals-unmet;
+.goals-adding {
+    -fx-spacing: 8;
 }

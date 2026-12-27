@@ -241,7 +241,7 @@ public final class InstalledGame {
 
     /**
      * A {@code gameZone} parameter's value as the zone a daily is read in: {@code value} when it is a {@code ZoneId},
-     * else this computer's. The one reading the run and 🎯 Goals share, so both time a daily alike.
+     * else this computer's. The one reading the run and the Goals tab share, so both time a daily alike.
      */
     public static ZoneId zone(Object value) {
         return value instanceof ZoneId zone ? zone : ZoneId.systemDefault();

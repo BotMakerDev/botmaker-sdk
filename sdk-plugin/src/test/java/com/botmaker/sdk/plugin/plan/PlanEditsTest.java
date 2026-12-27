@@ -37,7 +37,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * The 🎯 Goals window's edits: an action's {@code .over}, ★ and ⤓, a goal moved between tiers or into one of its own,
+ * The Goals tab's edits: an action's {@code .over}, ★ and ⤓, a goal moved between tiers or into one of its own,
  * a goal made from a {@code Need}.
  */
 class PlanEditsTest {

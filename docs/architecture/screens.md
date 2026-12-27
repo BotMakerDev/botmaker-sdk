@@ -174,7 +174,7 @@ game's, plays where it is placed with the device's own look.
   (`Readiness.met`) and answers unknown for an action no screen holds. **A goal's `.when(Condition)`** (2026-11-21,
   the user's ask; the semantics are the builder's call, no case yet) says when it applies: while it says no
   (`Goal.applies`), `PlanModel.answer` gives yes, so the planner skips the goal as one met, its tier is passed over and
-  an action's need of it counts as met; an unknown applies. The Goals view says *does not apply now*. **A goal is a
+  an action's need of it counts as met; an unknown applies. The Goals tab says *does not apply now*. **A goal is a
   `Condition`** too, its answer its check's whatever its `when`: `Condition.all(Goals.A, Goals.B)` or a goal in any
   `.when(…)` is only asked, never worked towards; `Do.needs(Goal…)` stays the need the planner works to meet. Studio
   reads a goal's `.when` as any condition slot, a method reference's text or a fact's test. `Need` builds a `Condition` on a fact through
@@ -209,9 +209,15 @@ game's, plays where it is placed with the device's own look.
   (`SdkValue.Id.PLAN`) by `RunGame`, and nothing when it is `Plan.NONE` or has no goals. The Runner's plan row is a
   pick among the bot's `Plans`. Flows, `Routine` and `Bot.runFlow` were deleted outright on 2026-11-09 (the user's
   call: no deprecated release, no `@Migrate` rule).
-- **🎯 Goals** (`plugin/plan`, 2026-11-06, layout A) shows a plan in Studio, read from the bot's Java. Since
-  2026-11-09 it is a view of the 🗺 Screens window's rail (`GoalsView.view`), not a toolbar window; a double click
-  on a row shows the map with that screen's tab open (`ScreenMap.openScreen`).
+- **The Goals tab** (`GoalsPanel` in `plugin/plan`, 2026-12-27, spec
+  `../docs/superpowers/specs/2026-12-27-goals-audit.md` in the umbrella) stands beside the map in 🗺 Screens and shows
+  the bot's goals, read from its Java. `GoalsRead` is one read, off the FX thread: a section per plan that reads, then
+  the goals no plan names. A goal opens to its buttons, numbered in the order a run tries them.
+  - **A button's way** is shown on the map itself: a press gives `GoalsPanel.OnMap` the button's `GoalsViewModel.Way`,
+    and `ScreenMap` draws it as it draws the way between two picked screens (`ScreenCanvas.way`), until a screen is
+    picked. It starts where the game is while that is known (`GoalsPanel.at`, told by what lights the map's ring), else
+    on the map's home (`PlanModel.place`). With no way, the line names the screen it is missing from and the map lights
+    both. A double click opens the screen's tab (`ScreenMap.openScreen`).
   - **How Studio reads it.** `PlanTypes` declares how `Plan`, `Goal`, `Need`, `Do` and `Retry` are written.
     `ScreenMapRead.of` keeps each `Do` field of a screen as `MapScreen.actions`. Read, a value names another only
     by reference: `Goals.X` reads as `BotConstants.goal`, `() -> Screens.S.f` as a supplier of the field's
@@ -219,34 +225,34 @@ game's, plays where it is placed with the device's own look.
   - **What it shows.** `GoalsViewModel` is pure: one card per goal of the bot, the plan's in tier order, then the others
     as `Goals.java` declares them, each saying why it is there (needed by an action, in another plan, in none). A goal
     whose value does not read shows what is written. Rows are in `Planner.round`'s `considered` order, and a row's
-    route is `Planner.way` from where the game is, so only the screens it crosses. With no plan, or with an `.over`
-    circle, the cards stay and only the tiers go.
+    way is `Planner.way`'s, a run's own. With an `.over` circle the cards stay and their buttons go.
   - **How a goal stands.** `KeptFacts` answers a goal's check over the values the last runs kept, with their age. One
     older than its readout holds (`.staleAfter`, else `Readout.READING_HOLDS`) is said as what was, never as met, since
     a run would read it again. A check of the bot's own code is known in a run only.
   - **The words.** `GoalWords` says what a goal asks and `PlanWords` why an action waits, each in one place: the cards,
     `list_goals` and a run's report share them.
   - **Edits.** `PlanEdits` works out each new value with no window, and `PlanWrites` writes it as one history step
-    (`ScreenEdits.historyStep`). `plugin/plan` names `plugin/assist`, never the other way (`PluginLayersTest`). The
-    cards write `.over`, `.first()` and `.last()`. A drag that makes the `.over`s loop is refused with
-    `PlanModel.overCycle`'s sentence.
-  - **Tiers.** `PlanViewModel` turns the cards into the plan's tiers of goal chips: met, waiting with its due time
-    (as `Planner` passes a goal over), open, or unknown until a run. A chip dropped on a tier, or on *＋ new tier*,
-    rewrites `Plan.of(Plan.tier(…), …)` (`PlanEdits.moved`); a tier left empty goes, a drop on its own tier changes
-    nothing. A goal written inline in a tier names no constant and is not dragged.
+    (`ScreenEdits.historyStep`). `plugin/plan` names `plugin/assist`, never the other way (`PluginLayersTest`). A
+    button's ⋮ writes `.over`, `.first()` and `.last()`, and a drag onto another button `.over`. One that makes the
+    `.over`s loop is refused with `PlanModel.overCycle`'s sentence.
+  - **Tiers.** `PlanViewModel` turns the cards into the plan's tiers of goal chips: met, waiting with its due time (as
+    `Planner` passes a goal over), open, or unknown until a run. The run overlay shows them; the tab shows a tier as a
+    group headed by when a run gets to it. A goal moved to another group, or to one of its own, by its ⋮ or a drag onto
+    the heading, rewrites `Plan.of(Plan.tier(…), …)` (`PlanEdits.moved`); a tier left empty goes. A goal written inline
+    in a tier names no constant and is not moved.
   - **New goals and plans.** *+ Goal* writes `Goal.of(Need.…(fact, limit))` into `Goals`. The fact is a run parameter
     whose type a shortcut takes: a whole number, a flag or a text, since `Need`'s limits read back only as an `Integer`
     or a `String`. *+ Plan* writes a plan of one tier. A name is never one a constant of the set already has.
   - **Warnings.** `MapAudit.planWarnings` audits the goals and plans against the map: a goal no action serves, a goal
     no plan names and no action needs, an `.over` cycle (`PlanModel.overCycle`), sub-goals deeper than
-    `Planner.DEEPEST`, an action on a `never` input. 🎯 Goals shows them above the tiers; read_map lists them for the
-    whole map. `StudioPlan` lives in `internal/plan` so that `plugin/assist` can tie the references together too.
+    `Planner.DEEPEST`, an action on a `never` input. The Goals tab shows them above the goals; read_map lists them
+    for the whole map. `StudioPlan` lives in `internal/plan` so that `plugin/assist` can tie the references together too.
   - **Discovery's proposals.** After try_input presses an input, `ServesProposal.after` reads the facts the screen's
     readouts feed on the frames before and after (`Reach.readout`), over the values a run kept, and answers each
     `Need` goal three-valued on both. A goal that turned from no to yes, and that the input's action does not serve
     yet, is said in the reply, listed by read_map and badged 🎯 on the input's row in 🗺 Screens. The proposals live
     for the Studio session only and nothing writes the bot: the author adds `.serves`, and the badge goes.
-  - **During a run.** It marks the action from each trace line's `plan.action` (`Runs.onTrace`). The plan values
+  - **During a run.** The tab marks the action from each trace line's `plan.action` (`Runs.onTrace`). The plan values
     ride on trace lines, not telemetry frames.
   - **Records.** It reads the bot's done-records from `StudioServices.stateDir()`. It never writes them.
 - **Places** (the user's calls, 2026-10-22): `Place.above/below/leftOf/rightOf/nearest(anchor)` and
@@ -837,14 +843,14 @@ Coordinator, a restart with edits queued, done without a witness, a destructive 
   the *Run* tab, and `live` says whether the journal's run is the one going; no run, or the bot's own, gives
   `RunStates.NONE`.
 - **The rail** (`ScreensRail`, 2026-11-09, spec `../docs/superpowers/specs/2026-11-09-screens-rail-design.md` in the
-  umbrella) is the window's left edge: 🗺 Map, 🎯 Goals, 🧩 Elements and ❔ Unknown, one view in the centre at a
-  time. Each view is built on its first press and kept (`ScreenMap.showView`); a press on the view shown keeps it.
-  Goals (`GoalsView.view`) and Elements were toolbar windows before; a Goals row's double click comes back to the
-  map with its screen's tab in front (`ScreenMap.openScreen`). The toolbar keeps the game button and 🗺 Screens
-  (beside 📱 Emulators, 👤 Accounts, ⌖ Point bot at… and ✂ Cut picture).
-- **Beside the map** (`SidePanel`, 2026-12-27) stand two tabs, *Screen* (`ScreenPanel`) and *Run* (`RunPanel`), one in
-  the scene at a time. A run that starts, or that the window finds going, opens *Run* once, ▤ Panel turned on for it
-  without changing what the user chose; a new pick, a click on a card, on a link or on what a gate names opens *Screen*.
+  umbrella) is the window's left edge: 🗺 Map, 🧩 Elements and ❔ Unknown, one view in the centre at a time. Each view is
+  built on its first press and kept (`ScreenMap.showView`); a press on the view shown keeps it. Elements was a toolbar
+  window before. The toolbar keeps the game button and 🗺 Screens (beside 📱 Emulators, 👤 Accounts, ⌖ Point bot at… and ✂
+  Cut picture).
+- **Beside the map** (`SidePanel`, 2026-12-27) stand three tabs, *Screen* (`ScreenPanel`), *Run* (`RunPanel`) and
+  *Goals* (`GoalsPanel`), one in the scene at a time. A run that starts, or that the window finds going, opens *Run*
+  once, ▤ Panel turned on for it without changing what the user chose; a new pick, a click on a card, on a link or on
+  what a gate names opens *Screen*.
 - **An explore run is started** from `RunBar` through `ExploreRuns`. Both explore runs are `SdkRuns` entries off the
   toolbar (`RunEntry.offBar`): ▶ Keep exploring starts the long one, its ▾ the single pass; ■ is the host's stop.
   ***What to map*** (`ExploreAim`): filled, the run starts with that `goal`

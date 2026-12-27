@@ -81,7 +81,7 @@ public final class Planner {
     }
 
     /**
-     * The way a walk under {@code model} takes from {@code from} to {@code to}, as a round would: what the Goals view
+     * The way a walk under {@code model} takes from {@code from} to {@code to}, as a round would: what the Goals tab
      * draws for one action. Empty when none leads there now.
      */
     public static Optional<List<Edge>> way(PlanModel model, String from, String to) {

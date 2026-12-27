@@ -14,7 +14,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.Optional;
 import java.util.function.Function;
 
-/** What {@link Planner} found, in words: the one place, so a run's report and the Goals view say the same thing. */
+/** What {@link Planner} found, in words: the one place, so a run's report and the Goals tab say the same thing. */
 public final class PlanWords {
 
     private static final DateTimeFormatter TODAY = DateTimeFormatter.ofPattern("HH:mm");
