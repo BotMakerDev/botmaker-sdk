@@ -100,6 +100,32 @@ class FrontierTest {
         assertFalse(Frontier.denied(null));
     }
 
+    /** Only the Reader's own tag makes a shop's door of a label that names buying, and of no other denied one. */
+    @Test
+    void aLabelThatNamesBuyingIsADoorOnlyByItsTag() {
+        assertEquals(PressTag.DOOR, Frontier.tagOf("buyOrTrade", PressTag.DOOR));
+        assertEquals(PressTag.DESTRUCTIVE, Frontier.tagOf("buyOrTrade", PressTag.SAFE));
+        assertEquals(PressTag.DESTRUCTIVE, Frontier.tagOf("buy", PressTag.DOOR));
+        assertEquals(PressTag.DESTRUCTIVE, Frontier.tagOf("deleteOrBuy", PressTag.DOOR));
+        assertEquals(PressTag.DESTRUCTIVE, Frontier.tagOf("signOut", PressTag.DOOR));
+    }
+
+    /** A door pressed already is a door to the walks after it, of this run and of the next. */
+    @Test
+    void aDoorIsKnownOnceItWasPressed() {
+        Frontier frontier = Frontier.of(List.of(new ExploreEvent.Ranked("A", "buyOrTrade", 3, PressTag.DOOR, 1),
+                new ExploreEvent.Tried("A", "buyOrTrade", ExploreLoop.Mode.BEST, Arrival.AT_TARGET, 2)), screen -> 0);
+
+        assertTrue(frontier.isEmpty());
+        assertTrue(frontier.door("A", "buyOrTrade").isPresent());
+        assertEquals(List.of(new ExploreEvent.Ranked("A", "buyOrTrade", 3, PressTag.DOOR, 9)), frontier.saved(9));
+
+        frontier.take(new ExploreEvent.Ranked("A", "buyOrTrade", 3, PressTag.DESTRUCTIVE, 3));
+
+        assertTrue(frontier.door("A", "buyOrTrade").isEmpty());
+        assertTrue(frontier.held("A", "buyOrTrade"));
+    }
+
     @Test
     void theJournalRebuildsItRanksMinusTries() {
         List<ExploreEvent> events = List.of(

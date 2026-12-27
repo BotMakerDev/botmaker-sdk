@@ -8,6 +8,7 @@ import com.botmaker.sdk.api.capture.Source;
 import com.botmaker.sdk.api.geometry.Point;
 import com.botmaker.sdk.api.geometry.Rect;
 import com.botmaker.sdk.api.plan.Plan;
+import com.botmaker.sdk.api.screens.Axes;
 import com.botmaker.sdk.api.screens.Button;
 import com.botmaker.sdk.api.screens.Input;
 import com.botmaker.sdk.api.screens.Pick;
@@ -32,6 +33,7 @@ import com.botmaker.shared.web.Guard;
 import com.botmaker.sdk.internal.params.RunFacts;
 import com.botmaker.bot.params.ParamsMemory;
 import com.botmaker.shared.emulator.tree.Trait;
+import com.botmaker.sdk.internal.screens.AreaSurvey;
 import com.botmaker.sdk.internal.screens.ElementMatch;
 import com.botmaker.sdk.internal.screens.HeldList;
 import com.botmaker.sdk.internal.screens.LiveMoves;
@@ -548,6 +550,44 @@ public final class LivePlay implements ExploreLoop.Play {
         }
         // A place of no size has nothing beside it: not a place at all.
         return found.stream().filter(place -> place.width() > 0 && place.height() > 0).toList();
+    }
+
+    @Override
+    public Optional<Boolean> scrollOn(String screen, Rect box, boolean across) {
+        return scrollOn(reach, mapped(screen), box, across ? Axes.HORIZONTAL : Axes.VERTICAL);
+    }
+
+    /**
+     * The list in {@code box} scrolled on by one part, its drag starting on no words of the frame and on no input
+     * {@code mapped} holds, refused or not. Empty, with nothing done, with no frame, no text read or no such place.
+     */
+    static Optional<Boolean> scrollOn(Reach reach, Optional<MapScreen> mapped, Rect box, Axes axes) {
+        BufferedImage frame = reach.look().orElse(null);
+        if (frame == null) return Optional.empty();
+        Rect on = clipped(box, frame);
+        if (Math.min(on.width(), on.height()) < LIST_PX) return Optional.empty();
+        List<Rect> off = new ArrayList<>();
+        try {
+            reach.read(frame).stream().map(TextResult::bounds).filter(Objects::nonNull).forEach(off::add);
+            for (Input input : mapped.map(s -> s.inputs().values()).orElse(List.of())) {
+                if (Input.buttonOf(input) instanceof Button button) off.addAll(places(reach, button, null, frame));
+            }
+        } catch (Reach.TextUnread unread) {
+            // What a drag may land on is not known: a price is told by its words.
+            return Optional.empty();
+        }
+        return AreaSurvey.step(reach, frame, on, axes, off).map(AreaSurvey.Step::moved);
+    }
+
+    /** The least a list's box measures each way, in pixels: a drag over less may read as a press. */
+    private static final int LIST_PX = 80;
+
+    /** {@code box} as far as it lies on {@code frame}. */
+    private static Rect clipped(Rect box, BufferedImage frame) {
+        int x = Math.max(0, box.x());
+        int y = Math.max(0, box.y());
+        return new Rect(x, y, Math.max(0, Math.min(frame.getWidth(), box.x() + box.width()) - x),
+                Math.max(0, Math.min(frame.getHeight(), box.y() + box.height()) - y));
     }
 
     @Override

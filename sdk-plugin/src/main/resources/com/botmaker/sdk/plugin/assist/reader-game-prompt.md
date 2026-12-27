@@ -6,7 +6,8 @@ nobody reads your reply, only what you write through the explore tool. The run's
    here, the frame before that press too: compare the two. `read_map` with `screen` says what the map holds of one
    screen; read one when the stop's screen or names are unclear. The map's screens: {screens}.
 2. Is it a screen? A loading picture, a fade or a cutscene passes by itself: write nothing and go to step 5. A screen the
-   map has, met with something new on it (a badge, another tab picked), is that screen: add only what it lacks.
+   map has, met with something new on it (a badge, another tab picked), is that screen: add only what it lacks. So is
+   one whose list the run scrolled on for you: add its new rows alone, as 3c says.
 3. Draw it, through `explore` action `apply_edit`: stop `{stop}`, an `editId` of your own (`{stop}-1`, `{stop}-2`, …),
    `tool` and `edit` the call's arguments as one JSON object. Every box is in the saved frame's own pixels:
    `look` shows it shrunk and says by how much to multiply what you see; the places of the texts it read need no change.
@@ -22,21 +23,31 @@ nobody reads your reply, only what you write through the explore tool. The run's
       it: add `"overlay":true` to that box, and cut nothing of the screen behind.
    c. Its buttons, each with its verdict, in one call: `tool` `crop_pictures`, `edit` `{"screen":"<its name>","boxes":
       [{"name":"<what it opens>","x":..,"y":..,"width":..,"height":..,"verdict":"free"}, …]}`. Cut the icon or the words,
-      tight, without the badge, the count or the scene around them. Of several alike (a list's rows), cut none: say
-      nothing of them. A verdict is:
+      tight, without the badge, the count or the scene around them.
+      A list's rows are buttons too, and one left out hides the screen behind it. Rows of one kind (players, items,
+      days) open one screen between them: cut one, a row whole in view, and leave the others. Rows that each name
+      another place or thing to do may each open a screen of their own, and so may rows you are unsure of: cut each
+      by its own words or icon, never by a part the rows share, and of more than six, the six likeliest to open a
+      screen. Leave a row that is greyed or cut off by the list's edge.
+      When such rows go on past the list's edge, note the list once its screen is in the map: `explore` action
+      `note_list`, stop `{stop}`, `screen` its name, `x`, `y`, `width`, `height` the box its rows scroll in, without its
+      title or its tabs. The run then scrolls it itself and stops where new rows show. Never note a list of rows of one
+      kind.
+      A verdict is:
       - `free`: it opens a screen, switches a tab, goes back, starts a fight or claims a free gift, and spends nothing;
       - `never:<why>`: it buys, spends what the game gives, sells, upgrades, sends, resets, deletes, signs out or opens a
         page outside the game; so is a fight or a claim that costs something or shows a price. When unsure,
         `never:unsure what it does`.
+      {door}
    d. Its way back, its close or back button, in the same call as the buttons: the box with
       `"back":true,"verdict":"free"`. A screen with none: say nothing.
    A cut is refused when a frame taken a few seconds later does not show it once, where you cut it: cut a stiller part, or
    more of what is around it, under a new edit id.
 4. Rank its buttons: `explore` action `rank_presses`, stop `{stop}`, `screen` its name, each press by the name you cut it
    under, with a rank from 0 to 10 by how likely it leads to the goal (10 likeliest; with no goal, by how much new it
-   likely shows) and a tag: `safe` for every `free` one, a fight or a free gift too, `destructive` for one that spends,
-   sells, resets or deletes, `risky` for every other. The run never presses a risky or destructive press alone. A name
-   the screen has no input for is refused, with the names it has.
+   likely shows) and a tag: `door` for a shop's door, `safe` for every other `free` one, a fight or a free gift too,
+   `destructive` for one that spends, sells, resets or deletes, `risky` for every other. The run never presses a risky
+   or destructive press alone. A name the screen has no input for is refused, with the names it has.
 5. Resume: `explore` action `resume`, stop `{stop}`; the run looks at the game again, so a picture that passes by itself is
    gone by then. Resume with ignore true only when the map answers the screen already. When you cannot draw it,
    leave it to the user: `explore` action `ask`, stop `{stop}`, `question` one line saying why; the run goes on elsewhere.

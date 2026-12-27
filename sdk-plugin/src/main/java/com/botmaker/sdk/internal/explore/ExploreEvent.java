@@ -3,6 +3,7 @@
 
 package com.botmaker.sdk.internal.explore;
 
+import com.botmaker.sdk.api.geometry.Rect;
 import com.botmaker.sdk.internal.explore.tree.TreeAnswer;
 import com.botmaker.sdk.internal.screens.MapWalk.Arrival;
 
@@ -47,6 +48,7 @@ public sealed interface ExploreEvent {
             case MapFlagged ignored -> "map_flagged";
             case Witnessed ignored -> "witnessed";
             case Ranked ignored -> "ranked";
+            case ListNoted ignored -> "list_noted";
             case EditQueued ignored -> "edit_queued";
             case EditApplied ignored -> "edit_applied";
             case Branched ignored -> "branched";
@@ -84,6 +86,7 @@ public sealed interface ExploreEvent {
             case "map_flagged" -> MapFlagged.class;
             case "witnessed" -> Witnessed.class;
             case "ranked" -> Ranked.class;
+            case "list_noted" -> ListNoted.class;
             case "edit_queued" -> EditQueued.class;
             case "edit_applied" -> EditApplied.class;
             case "branched" -> Branched.class;
@@ -356,6 +359,13 @@ public sealed interface ExploreEvent {
         public boolean unattended() {
             return Frontier.tagOf(press, tag).unattended();
         }
+    }
+
+    /**
+     * The Reader noted that {@code screen} holds a list that scrolls, down or {@code across}, in {@code box} of the
+     * frame, whose rows may open screens: the run scrolls it on for the rows out of view ({@link ListRows}).
+     */
+    record ListNoted(String screen, Rect box, boolean across, long at) implements ExploreEvent {
     }
 
     /**

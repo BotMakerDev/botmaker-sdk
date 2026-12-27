@@ -3,6 +3,7 @@
 
 package com.botmaker.sdk.plugin.assist;
 
+import com.botmaker.sdk.internal.explore.PressTag;
 import com.botmaker.sdk.internal.explore.Stop;
 import com.botmaker.sdk.internal.explore.StopKind;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
@@ -44,8 +45,15 @@ final class ReaderPrompt {
             Buy, in words or as a tick) is no such button: it is `never` with its own reason, ranked `risky`, unless the
             screen says it is free.
             A button that shows a price, or whose words say it buys, spends or pays, is `never` with its own reason,
-            ranked `destructive`.
+            ranked `destructive`; a shop's door is not one.
             """.formatted(ScreenGraph.TEST_ACCOUNT_ONLY);
+
+    /** What tells a shop's door from a purchase, in any game; the run checks it again ({@link PressTag#DOOR}). */
+    private static final String DOOR = """
+            A button whose words name buying (Buy or trade) but that shows no price and opens a page is a shop's door,
+            not a purchase: it is `free`, tagged `door`. One that shows a price, stands by an item or an amount, or
+            confirms is no door, nor is one on a window over another screen, nor one that says only the buying word
+            (Buy, Purchase). When in doubt it is no door.""";
 
     private static final String TEXT = read(RESOURCE);
     private static final String GAME_TEXT = read(GAME_RESOURCE);
@@ -78,6 +86,7 @@ final class ReaderPrompt {
                 .replace("{kind}", stop.kind().displayName())
                 .replace("{on}", badMap ? on : on.isEmpty() ? " on a screen the map lacks" : " on " + on)
                 .replace("{screens}", names(screens))
+                .replace("{door}", DOOR)
                 .replace("{items}", testAccount ? ITEMS : "")
                 .replace("{why}", stop.missing())
                 .replace("{goal}", goal == null || goal.isBlank() ? "none given; map what the screen is" : goal);

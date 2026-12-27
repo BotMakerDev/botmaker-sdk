@@ -10,6 +10,7 @@ import com.botmaker.plugin.api.assist.AssistantTool;
 import com.botmaker.plugin.api.assist.Describe;
 import com.botmaker.plugin.api.run.DevReload;
 import com.botmaker.plugin.api.run.RunEntry;
+import com.botmaker.sdk.api.geometry.Rect;
 import com.botmaker.sdk.internal.explore.EditTool;
 import com.botmaker.sdk.internal.explore.ExploreEvent;
 import com.botmaker.sdk.internal.explore.ExploreLoop;
@@ -73,7 +74,7 @@ final class ExploreTools {
     sealed interface Action {
     }
 
-    @Describe("block until the run stops, finds a screen or ends; answers the open stop whole, else the oldest parked")
+    @Describe("wait until the run stops, finds a screen or ends; answers the open stop, else the oldest parked")
     record Wait(@Describe(value = "the longest to wait; blank: 600", optional = true) Integer seconds,
                 @Describe(value = RUN_ID, optional = true) String run,
                 @Describe(value = "cartographer or mechanic: only that role's stops; blank: all but the user's",
@@ -81,25 +82,25 @@ final class ExploreTools {
             implements Action {
     }
 
-    @Describe("hand a stop to the user, for a verdict that can spend real money or only they can make; the run "
-            + "parks it and goes on")
-    record Ask(@Describe("the stop's id, from wait") String stop,
-               @Describe("one line: what the user is to decide") String question) implements Action {
+    @Describe("leave a stop to the user, for a verdict that can spend real money or only they can make; the run "
+            + "goes on")
+    record Ask(@Describe("the stop's id") String stop,
+               @Describe("one line: what to decide") String question) implements Action {
     }
 
     @Describe("the run's id, counts, where it is, and its open stop")
     record Status(@Describe(value = RUN_ID, optional = true) String run) implements Action {
     }
 
-    private static final String RUN_ID = "the run's id, as status names it; blank: the latest run";
+    private static final String RUN_ID = "the run's id; blank: the latest";
 
     @Describe("the parked stops, oldest first")
     record Queue() implements Action {
     }
 
     @Describe("load the fixed bot and go on from a stop; answers once reloaded, or why not")
-    record Resume(@Describe("the stop's id, from wait") String stop,
-                  @Describe(value = "true: what it stopped on is fine, never raised again", optional = true)
+    record Resume(@Describe("the stop's id") String stop,
+                  @Describe(value = "true: it is fine, never raised again", optional = true)
                   Boolean ignore) implements Action {
     }
 
@@ -107,40 +108,47 @@ final class ExploreTools {
     record Stop() implements Action {
     }
 
-    @Describe("dev mode: hold the open stop as a Discover fault (its mistake, not the site's) till the SDK is fixed")
-    record Fault(@Describe("the open stop's id, from wait") String stop,
+    @Describe("dev mode: hold the open stop as Discover's mistake, not the site's, till the SDK is fixed")
+    record Fault(@Describe("the stop's id") String stop,
                  @Describe("one line: what Discover got wrong") String why) implements Action {
     }
 
-    @Describe("dev mode, after the SDK's fix is installed: stop the run, reload plugins at the rebuilt -SNAPSHOT, "
-            + "restart it from its memory, replaying the held fault; wait answers the replay")
-    record ReloadSdk(@Describe("the held fault's id, from wait") String stop) implements Action {
+    @Describe("dev mode, the SDK's fix installed: reload plugins at the rebuilt -SNAPSHOT and restart the run "
+            + "from its memory, replaying the held fault")
+    record ReloadSdk(@Describe("the stop's id") String stop) implements Action {
     }
 
-    @Describe("a stop whole by its id, open or parked, with the run's goal and the frame it was met on")
+    @Describe("a stop by its id, with the run's goal and its frame")
     record Look(@Describe("the stop's id") String stop) implements Action {
     }
 
-    @Describe("rank a stop's presses by how likely each leads to the goal, and tag each one's safety; the run "
+    @Describe("rank a stop's presses toward the goal and tag each one's safety; the run "
             + "presses the best first, never a risky or destructive one alone")
     record RankPresses(@Describe("the stop's id") String stop,
-                       @Describe("the screen's name, only for a stop on a screen the map lacked, once apply_edit named "
-                               + "it") String screen,
-                       @Describe("each press of the screen, with its rank and tag") List<Rank> presses)
+                       @Describe("the screen, when the map lacked it, once added") String screen,
+                       @Describe("the screen's presses") List<Rank> presses)
             implements Action {
     }
 
     /** One press ranked by the Reader. */
-    record Rank(@Describe("the press: an input's name, or the label read on it") String press,
-                @Describe("0 to 10: how likely it leads to the goal, 10 the likeliest") Integer rank,
-                @Describe("safe, risky (ad, outside link, permission) or destructive (sign out, delete, "
-                        + "reset, a purchase)") String tag) {
+    record Rank(@Describe("an input's name, or its label") String press,
+                @Describe("0 to 10, 10 likeliest") Integer rank,
+                @Describe("safe, door (a shop's, no price), risky (ad, outside link, permission) or "
+                        + "destructive (sign out, delete, reset, a purchase)") String tag) {
     }
 
-    @Describe("write a map edit or cut pictures through the run's one writer, on the stop's frame; applied once per "
-            + "id however often sent; answers once written, or why not")
-    record ApplyEdit(@Describe("the stop's id the edit is for") String stop,
-                     @Describe("your own id for this edit, unique in the run: one id is written once")
+    @Describe("give the box, in stop-frame pixels, of a list whose rows open screens: the run scrolls it")
+    record NoteList(@Describe("the stop's id") String stop,
+                    @Describe(value = "the screen, when the map lacked it, once added", optional = true) String screen,
+                    Integer x, Integer y, Integer width, Integer height,
+                    @Describe(value = "true: sideways", optional = true) Boolean across)
+            implements Action {
+    }
+
+    @Describe("write a map edit or cut pictures on the stop's frame, once per id; "
+            + "answers once written, or why not")
+    record ApplyEdit(@Describe("the stop's id") String stop,
+                     @Describe("your own id for this edit, unique in the run")
                      String editId,
                      @Describe("the call's arguments as JSON: edit_map's with its action, crop_pictures' boxes in "
                              + "stop-frame pixels, or save_element's row")
@@ -205,14 +213,16 @@ final class ExploreTools {
                     + "oldest first: " + String.join(", ", runs.subList(Math.max(0, runs.size() - 10), runs.size()))
                     + ".");
         }
-        if (action instanceof RankPresses rank) {
+        if (action instanceof RankPresses || action instanceof NoteList) {
             ScreenGraph map;
             try {
                 map = FxCall.call(() -> ScreenMapRead.read(context.services()));
             } catch (RuntimeException unreadable) {
                 return AgentReply.refused("Nothing was written: the bot's map does not read, " + unreadable.getMessage());
             }
-            return rank(journal.get(), rank.stop(), rank.screen(), rank.presses(), map);
+            return action instanceof RankPresses rank
+                    ? rank(journal.get(), rank.stop(), rank.screen(), rank.presses(), map)
+                    : noteList(journal.get(), (NoteList) action, map);
         }
         if (action instanceof ReloadSdk reload) return reloadSdk(journal.get(), reload.stop(), context.services());
         return handle(action, journal.get());
@@ -236,6 +246,7 @@ final class ExploreTools {
             case Fault fault -> fault(journal, fault.stop(), fault.why(), STOP_WITHIN);
             case Look look -> look(journal, look.stop());
             case RankPresses rank -> rank(journal, rank.stop(), rank.screen(), rank.presses());
+            case NoteList list -> noteList(journal, list, null);
             case ApplyEdit edit -> applyEdit(journal, edit.stop(), edit.editId(), edit.tool(), edit.edit(), EDIT_WITHIN);
             case Progress ignored -> progress(journal);
             case RecordFinding finding -> recordFinding(journal, finding.kind(), finding.why(), finding.evidence(),
@@ -845,32 +856,16 @@ final class ExploreTools {
         if (stopId == null || stopId.isBlank()) return AgentReply.refused("Name the stop whose presses these are.");
         if (presses == null || presses.isEmpty()) return AgentReply.refused("Give at least one press.");
         String id = stopId.strip();
-        JournalView view = JournalView.of(journal);
-        if (!view.running()) return AgentReply.refused(view.began() ? "The run has ended." : noRun());
-        Optional<com.botmaker.sdk.internal.explore.Stop> stop = stopOf(view, id);
-        if (stop.isEmpty()) return AgentReply.refused("No stop " + id + " is open or parked. " + ids(view));
-        String screen = stop.get().screen();
-        if (screen == null || screen.isBlank()) {
-            if (named == null || named.isBlank()) {
-                return AgentReply.refused(id + " is on a screen the map lacked: name it with apply_edit first, then "
-                        + "give that name as screen.");
-            }
-            screen = named.strip();
-        }
-        if (map != null) {
-            Optional<String> known = Optional.ofNullable(named).filter(n -> !n.isBlank())
-                    .flatMap(n -> map.named(n.strip())).or(() -> map.named(stop.get().screen()));
-            if (known.isEmpty()) {
-                return AgentReply.refused("Nothing was written: the map has no screen " + screen + ". Add it with "
-                        + "apply_edit first; it has " + String.join(", ", map.screens().keySet()) + ".");
-            }
-            screen = known.get();
-        }
+        On where = on(journal, id, named, map);
+        if (where.refused() != null) return where.refused();
+        String screen = where.screen();
         List<String> wrong = new ArrayList<>();
         for (Rank rank : presses) {
             if (rank == null || rank.press() == null || rank.press().isBlank()) wrong.add("a press with no name");
             else if (rank.rank() == null || rank.rank() < 0 || rank.rank() > 10) wrong.add(rank.press() + ": rank 0 to 10");
-            else if (PressTag.fromId(rank.tag()) == PressTag.UNKNOWN) wrong.add(rank.press() + ": tag safe, risky or destructive");
+            else if (PressTag.fromId(rank.tag()) == PressTag.UNKNOWN) {
+                wrong.add(rank.press() + ": tag safe, door, risky or destructive");
+            }
         }
         if (!wrong.isEmpty()) return AgentReply.refused("Nothing was written: " + String.join("; ", wrong) + ".");
         if (map != null) {
@@ -896,6 +891,55 @@ final class ExploreTools {
         }
         return AgentReply.text("Ranked " + presses.size() + " press(es) of " + screen + "; the run presses the best "
                 + "first.");
+    }
+
+    /** The screen a call about a stop is on, or why the call is refused. */
+    private record On(String screen, AgentReply refused) {
+        static On refused(String why) {
+            return new On(null, AgentReply.refused(why));
+        }
+    }
+
+    /** The screen of the stop {@code id}, or the one {@code named} says, as {@link #rank} takes it. */
+    private static On on(Journal journal, String id, String named, ScreenGraph map) {
+        JournalView view = JournalView.of(journal);
+        if (!view.running()) return On.refused(view.began() ? "The run has ended." : noRun());
+        Optional<com.botmaker.sdk.internal.explore.Stop> stop = stopOf(view, id);
+        if (stop.isEmpty()) return On.refused("No stop " + id + " is open or parked. " + ids(view));
+        String screen = stop.get().screen();
+        if (screen == null || screen.isBlank()) {
+            if (named == null || named.isBlank()) {
+                return On.refused(id + " is on a screen the map lacked: name it with apply_edit first, then give that "
+                        + "name as screen.");
+            }
+            screen = named.strip();
+        }
+        if (map == null) return new On(screen, null);
+        Optional<String> known = Optional.ofNullable(named).filter(n -> !n.isBlank())
+                .flatMap(n -> map.named(n.strip())).or(() -> map.named(stop.get().screen()));
+        return known.map(name -> new On(name, null)).orElse(On.refused("Nothing was written: the map has no screen "
+                + screen + ". Add it with apply_edit first; it has " + String.join(", ", map.screens().keySet())
+                + "."));
+    }
+
+    /**
+     * Writes one {@link ExploreEvent.ListNoted}, on the screen {@link #rank} would rank: the run scrolls that list on
+     * for the rows out of view.
+     */
+    static AgentReply noteList(Journal journal, NoteList list, ScreenGraph map) {
+        if (list.stop() == null || list.stop().isBlank()) return AgentReply.refused("Name the stop the list shows on.");
+        if (list.x() == null || list.y() == null || list.width() == null || list.height() == null || list.x() < 0
+                || list.y() < 0 || list.width() <= 0 || list.height() <= 0) {
+            return AgentReply.refused("Give the list's box whole: x, y, width and height, in the stop's frame.");
+        }
+        String id = list.stop().strip();
+        On where = on(journal, id, list.screen(), map);
+        if (where.refused() != null) return where.refused();
+        claude(journal, "note_list " + id);
+        journal.append(new ExploreEvent.ListNoted(where.screen(), new Rect(list.x(), list.y(), list.width(),
+                list.height()), Boolean.TRUE.equals(list.across()), System.currentTimeMillis()));
+        return AgentReply.text("Noted: the run scrolls the list of " + where.screen() + " on and stops where new rows "
+                + "show.");
     }
 
     /**

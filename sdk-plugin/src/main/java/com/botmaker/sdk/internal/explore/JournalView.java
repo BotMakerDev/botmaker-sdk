@@ -833,6 +833,7 @@ public record JournalView(List<ExploreEvent> all, List<ExploreEvent> events, Lis
             case ExploreEvent.Summary e -> Agent.EVALUATOR;
             case ExploreEvent.Branched e -> Agent.MECHANIC;
             case ExploreEvent.Ranked e -> Agent.READER;
+            case ExploreEvent.ListNoted e -> Agent.READER;
             case ExploreEvent.EditQueued e -> Agent.READER;
             case ExploreEvent.EditApplied e -> Agent.READER;
             case ExploreEvent.Asked e -> Agent.READER;
@@ -924,6 +925,7 @@ public record JournalView(List<ExploreEvent> all, List<ExploreEvent> events, Lis
             // A session that ended well said its piece in its own record; only a failed one's release says more.
             case ExploreEvent.Released r -> !r.ok() && tries.contains(r.stopId() + "#" + r.attempt());
             case ExploreEvent.Ranked r -> role == StopRole.CARTOGRAPHER;
+            case ExploreEvent.ListNoted n -> role == StopRole.CARTOGRAPHER;
             case ExploreEvent.EditQueued q -> role == StopRole.CARTOGRAPHER;
             case ExploreEvent.EditApplied a -> role == StopRole.CARTOGRAPHER;
             case ExploreEvent.Asked a -> role == StopRole.CARTOGRAPHER;

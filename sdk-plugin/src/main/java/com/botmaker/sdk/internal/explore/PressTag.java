@@ -8,11 +8,14 @@ import com.fasterxml.jackson.annotation.JsonValue;
 
 /**
  * How dangerous a press is to a run nobody watches ({@link ExploreEvent.Ranked}; spec 2026-11-24-explore-agents-design
- * § Unattended safety). The Reader tags each press; code enforces it: only {@link #SAFE} is pressed unattended.
+ * § Unattended safety). The Reader tags each press; code enforces it: only {@link #SAFE} is pressed unattended, and a
+ * {@link #DOOR} that {@link Door} lets through.
  */
 public enum PressTag {
     /** Moves about the app and changes nothing that matters; in a game, starts a fight or claims a gift at no cost. */
     SAFE("safe", "Safe"),
+    /** Names buying, shows no price and opens a page: a shop's door, judged by {@link Door} at each press. */
+    DOOR("door", "Door"),
     /** Changes something that can be undone: a setting, a permission asked, a link out of the app. */
     RISKY("risky", "Risky"),
     /** Cannot be undone: sign out, delete, reset, buy. */
@@ -38,9 +41,9 @@ public enum PressTag {
         return displayName;
     }
 
-    /** Whether a run nobody watches may press it. */
+    /** Whether a run nobody watches may press it; a {@link #DOOR} only once {@link Door} let the press through. */
     public boolean unattended() {
-        return this == SAFE;
+        return this == SAFE || this == DOOR;
     }
 
     /** The tag whose {@link #id()} is {@code id}; {@link #UNKNOWN} for any other. */

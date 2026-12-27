@@ -23,7 +23,9 @@ You add it alone: nobody reads your reply, only what you write through the explo
    - `destructive`: signs out, deletes, erases, resets, buys, subscribes, pays, or costs something of a game's;
    - `risky`: an ad, an outside link, a permission grant, anything you cannot undo by going back;
    - `safe`: everything else, and in a game a press that starts a fight or claims a free gift. When
-     unsure, `risky`: the run never presses a risky or destructive press alone.
+     unsure, `risky`: the run never presses a risky or destructive press alone;
+   - `door`: a shop's door.
+   {door}
 5. Resume: `explore` action `resume`, stop `{stop}`. A resume with no press added is refused. When the frame shows
    nothing toward the goal you could add, leave it to the user: `explore` action `ask`, stop `{stop}`, `question` one
    line saying what you looked for; the run goes on elsewhere.

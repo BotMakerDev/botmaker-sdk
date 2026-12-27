@@ -176,6 +176,7 @@ final class ExploreLines {
             case ExploreEvent.Witnessed e -> "🎯 Goal reached: " + e.goal() + " (" + e.check().displayName()
                     + (e.mark().isBlank() ? "" : ": " + e.mark()) + ")";
             case ExploreEvent.Ranked e -> null;
+            case ExploreEvent.ListNoted e -> "≡ a list on " + e.screen() + " is to be scrolled";
             case ExploreEvent.EditQueued e -> null;
             case ExploreEvent.EditApplied e -> e.ok() ? null : "⚠ " + e.editId() + " not written: " + e.said().lines().findFirst().orElse("");
             case ExploreEvent.Branched e -> "🔧 " + e.stopId() + ": " + (e.branch().isBlank() ? "no change" : e.branch())

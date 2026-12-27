@@ -194,12 +194,33 @@ class ExploreLoopTest {
         @Override
         public ExploreLoop.Look look(String screen) {
             if (lookThrows != null) throw lookThrows;
+            if (!parts.isEmpty() && "A".equals(screen)) {
+                return new ExploreLoop.Look(parts.get(part).stream()
+                        .map(row -> new Stop.Text(row, new Rect(10, 150, 50, 20))).toList());
+            }
             return seen.getOrDefault(screen, ExploreLoop.Look.NOTHING);
         }
 
         @Override
         public Plan plan() {
             return plan;
+        }
+
+        /** The rows of each part of A's list, the first in view when A shows; empty: no list. */
+        List<List<String>> parts = List.of();
+        /** The part of the list in view, and how often the list was scrolled. */
+        int part;
+        int listScrolls;
+        /** Where a scroll of the list lands the game, a screen or null; "" stays. */
+        String scrollLeadsTo = "";
+
+        @Override
+        public Optional<Boolean> scrollOn(String screen, Rect box, boolean across) {
+            listScrolls++;
+            if (!"".equals(scrollLeadsTo)) at = scrollLeadsTo;
+            if (part + 1 >= parts.size()) return Optional.of(false);
+            part++;
+            return Optional.of(true);
         }
 
         /** The text read around any press. */
@@ -2062,6 +2083,238 @@ class ExploreLoopTest {
         assertFalse(game.taken.contains("A.delete→X"), game.taken.toString());
         Edge delete = map.edges().stream().filter(e -> e.label().equals("delete")).findFirst().orElseThrow();
         assertTrue(game.walkedTo.isEmpty() || game.refused.test(delete), "a walk keeps off the denied way");
+    }
+
+    private static List<TextResult> reads(String... lines) {
+        return Arrays.stream(lines).map(line -> new TextResult(line, new Rect(0, 0, 9, 9), 90, TextResult.Level.LINE))
+                .toList();
+    }
+
+    /** What a run presses of A's {@code buyOrTrade}, tagged {@code tag}, a button {@code words} are read on. */
+    private Game atTheDoor(PressTag tag, Game game, Setup a, String... words) {
+        Map<String, MapScreen> screens = new LinkedHashMap<>();
+        screens.put("A", screen(a, click("buyOrTrade").free()));
+        journal().append(new ExploreEvent.Ranked("A", "buyOrTrade", 9, tag, 0));
+        game.near = reads(words);
+        toward(ScreenGraph.of(screens), game, new ExploreGoal("the shop", null), s -> s).run();
+        return game;
+    }
+
+    private Game atTheDoor(PressTag tag, Game game, String... words) {
+        return atTheDoor(tag, game, Setup.named("A").start(), words);
+    }
+
+    /** Whether the door is left to the person: ranked destructive last, so no run presses it again. */
+    private boolean leftToThePerson() {
+        return events(ExploreEvent.Ranked.class).getLast().tag() == PressTag.DESTRUCTIVE;
+    }
+
+    @Test
+    void aShopsDoorIsPressed() {
+        assertEquals(List.of("A.buyOrTrade"), atTheDoor(PressTag.DOOR, new Game(), "Buy or trade").pressed);
+        assertFalse(leftToThePerson());
+    }
+
+    /** The words alone never pass: a tag that only says safe leaves the button refused as before. */
+    @Test
+    void aButtonThatNamesBuyingIsNoDoorWithoutItsTag() {
+        assertEquals(List.of(), atTheDoor(PressTag.SAFE, new Game(), "Buy or trade").pressed);
+    }
+
+    @Test
+    void aDoorBesideANumberIsLeftToThePerson() {
+        assertEquals(List.of(), atTheDoor(PressTag.DOOR, new Game(), "Buy or trade", "30 gems").pressed);
+        assertTrue(leftToThePerson());
+        assertTrue(events(ExploreEvent.Refused.class).getLast().why().contains("30 gems"));
+    }
+
+    @Test
+    void aDoorOnAWindowOverAnotherScreenIsLeftToThePerson() {
+        assertEquals(List.of(), atTheDoor(PressTag.DOOR, new Game(), Setup.named("A").start().overlay(),
+                "Buy or trade").pressed);
+        assertTrue(leftToThePerson());
+    }
+
+    /** The map may not say a window lies over the screen: its markers, darker than their cuts, do. */
+    @Test
+    void aDoorOnADarkenedScreenIsLeftToThePerson() {
+        Game game = new Game();
+        game.lights.add(0.4);
+
+        assertEquals(List.of(), atTheDoor(PressTag.DOOR, game, "Buy or trade").pressed);
+        assertTrue(leftToThePerson());
+    }
+
+    /** The store's sheet in front of the game: the run goes back, and never makes that press again. */
+    @Test
+    void aDoorThatOpensTheStoresSheetIsLeftToThePerson() {
+        Game game = new Game();
+        game.front = new Foreground("game", "game");
+        game.frontAfterPress = new Foreground("com.android.vending", "game");
+        game.onRestart = () -> game.front = new Foreground("game", "game");
+
+        atTheDoor(PressTag.DOOR, game, "Buy or trade");
+
+        assertEquals(List.of("A.buyOrTrade"), game.pressed);
+        assertEquals(1, game.restarts);
+        assertTrue(leftToThePerson());
+        assertTrue(stops().stream().noneMatch(s -> s.stop().kind() == StopKind.GUARD), stops().toString());
+    }
+
+    /** Another app in front, which the run can put back: the door is left to the person all the same. */
+    @Test
+    void aDoorThatLeavesTheGameIsLeftToThePerson() {
+        Game game = new Game();
+        game.front = new Foreground("game", "game");
+        game.frontAfterPress = new Foreground("browser", "game");
+        game.bringsBack = true;
+
+        atTheDoor(PressTag.DOOR, game, "Buy or trade");
+
+        assertEquals(List.of("A.buyOrTrade"), game.pressed);
+        assertEquals(0, game.restarts);
+        assertTrue(leftToThePerson());
+    }
+
+    /** A payment sheet the game draws itself is in no window of its own: its words tell it. */
+    @Test
+    void aDoorThatOpensAPaymentSheetOfTheGamesOwnIsLeftToThePerson() {
+        Game game = new Game();
+        game.leadsTo.put("buyOrTrade", null);
+        game.seen.put(null, new ExploreLoop.Look(List.of(new Stop.Text("Choose a payment method",
+                new Rect(0, 0, 9, 9)))));
+
+        atTheDoor(PressTag.DOOR, game, "Buy or trade");
+
+        assertEquals(List.of("A.buyOrTrade"), game.pressed);
+        assertEquals(1, game.restarts);
+        assertTrue(leftToThePerson());
+        assertTrue(stops().stream().noneMatch(s -> s.stop().kind() == StopKind.UNKNOWN_SCREEN), stops().toString());
+    }
+
+    /** A walk goes through a door too, judged at each press: open with no price, refused once one shows. */
+    @Test
+    void aWalkGoesThroughADoorWhileNoPriceShows() {
+        for (boolean priced : List.of(false, true)) {
+            Map<String, MapScreen> screens = new LinkedHashMap<>();
+            screens.put("A", screen(Setup.named("A").start(), click("buyOrTrade").free()));
+            screens.put("SHOP", screen(Setup.named("Shop").from(ref("A", "buyOrTrade")), click("y").free()));
+            ScreenGraph map = ScreenGraph.of(screens);
+            journal().append(new ExploreEvent.Ranked("A", "buyOrTrade", 9, PressTag.DOOR, 0));
+            Game game = new Game();
+            game.near = reads("Buy or trade");
+            ExploreLoop loop = toward(map, game, new ExploreGoal("the shop", null), s -> s);
+            loop.run();
+            Edge way = map.edges().stream().filter(e -> e.label().equals("buyOrTrade")).findFirst().orElseThrow();
+            if (priced) game.near = reads("Buy or trade", "30");
+
+            assertEquals(!priced, game.gate.opens(new PressGate.Asked("A", way, way.via(), null, null, null, false)));
+        }
+    }
+
+    private void noteAsList() {
+        journal().append(new ExploreEvent.ListNoted("A", new Rect(0, 100, 200, 300), false, 0));
+    }
+
+    private List<Stop> rowStops() {
+        return stops().stream().map(ExploreEvent.Stopped::stop)
+                .filter(stop -> stop.kind() == StopKind.UNMAPPED_INPUT).toList();
+    }
+
+    /** A game on A, whose list has {@code parts}, each stop on it resumed as soon as it is met. */
+    private Game listed(List<List<String>> parts) {
+        Game game = new Game();
+        game.parts = parts;
+        Set<String> answered = new HashSet<>();
+        int[] idle = {0};
+        game.onIdle = () -> {
+            if (!stops().isEmpty() && answered.add(openStop())) {
+                journal().command(Journal.Command.resume(openStop(), List.of()));
+                idle[0] = 0;
+            } else if (++idle[0] == 20) {
+                journal().command("stop");
+            }
+        };
+        return game;
+    }
+
+    private static ScreenGraph listScreen() {
+        return ScreenGraph.of(Map.of("A", screen(Setup.named("A").start(), click("first").free())));
+    }
+
+    /** Benchmark ten-5-lists: the rows below the list's edge were never seen, and the run ended as done. */
+    @Test
+    void aNotedListIsScrolledToItsEndWithAStopForEachPartOfNewRows() {
+        noteAsList();
+        Game game = listed(List.of(List.of("Mill"), List.of("Mill", "Harbour"), List.of("Harbour"), List.of("Cellar")));
+
+        loop(listScreen(), game, same(listScreen()), Duration.ofHours(1)).run();
+
+        assertEquals(List.of("A.first"), game.pressed, "what shows is pressed first, once");
+        assertEquals(List.of("A#rows 1", "A#rows 2"), rowStops().stream().map(Stop::place).toList());
+        assertEquals(List.of("Cellar"), rowStops().getLast().texts().stream().map(Stop.Text::text).toList());
+        assertEquals(4, game.listScrolls, "the last one moved nothing");
+        assertTrue(rowStops().getFirst().missing().contains("scrolled on"), rowStops().toString());
+    }
+
+    @Test
+    void aScreenWithNoListNotedIsNeverScrolled() {
+        Game game = listed(List.of(List.of("Mill"), List.of("Harbour")));
+
+        loop(listScreen(), game, same(listScreen()), Duration.ofHours(1)).run();
+
+        assertEquals(0, game.listScrolls);
+        assertTrue(rowStops().isEmpty());
+    }
+
+    /** A list of ever new rows holds the run no longer than its most. */
+    @Test
+    void aLongListIsLeftAfterItsMostParts() {
+        noteAsList();
+        List<List<String>> parts = new ArrayList<>();
+        for (char a = 'a'; a <= 'z'; a++) parts.add(List.of("row " + a));
+
+        loop(listScreen(), listed(parts), same(listScreen()), Duration.ofHours(1)).run();
+
+        assertEquals(ListRows.MOST, rowStops().size());
+    }
+
+    /** A row out of view once the run came back to a list at its start: scrolled to again, with no stop of its own. */
+    @Test
+    void aRowOutOfViewIsScrolledToAgain() {
+        noteAsList();
+        Map<String, MapScreen> screens = new LinkedHashMap<>();
+        screens.put("A", screen(Setup.named("A").start(), click("harbour").free(), click("cellar").free()));
+        screens.put("HARBOUR", screen(Setup.named("Harbour").from(ref("A", "harbour"))));
+        screens.put("CELLAR", screen(Setup.named("Cellar").from(ref("A", "cellar"))));
+        ScreenGraph map = ScreenGraph.of(screens);
+        Game game = listed(List.of(List.of("Mill"), List.of("Harbour", "Cellar")));
+        game.shown = edge -> game.part == 1;
+        game.arrival = edge -> {
+            game.part = 0;
+            return new Took(Arrival.AT_TARGET, edge.to());
+        };
+
+        loop(map, game, same(map), Duration.ofHours(1)).run();
+
+        assertEquals(List.of("A.harbour→HARBOUR", "A.cellar→CELLAR"), game.taken.subList(0, 2));
+        assertEquals(1, rowStops().size(), "the same rows again are no stop");
+    }
+
+    /** A drag that opened something: no second one is made, and what shows is judged as any screen is. */
+    @Test
+    void aScrollThatLeavesTheScreenIsTheListsLast() {
+        noteAsList();
+        Game game = listed(List.of(List.of("Mill"), List.of("Harbour"), List.of("Cellar")));
+        game.scrollLeadsTo = null;
+
+        loop(listScreen(), game, same(listScreen()), Duration.ofMinutes(20)).run();
+
+        assertEquals(1, game.listScrolls);
+        assertTrue(rowStops().isEmpty());
+        assertEquals(List.of("unknown"), stops().stream().map(ExploreEvent.Stopped::stop)
+                .filter(stop -> stop.kind() == StopKind.UNKNOWN_SCREEN).map(Stop::place).distinct().toList(),
+                "no press is blamed for it");
     }
 
     /** The map whose screen X, with a press left to make, is reached by {@code gate} alone. */

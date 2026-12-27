@@ -19,6 +19,14 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **An explore run finds the screens behind a list's rows, those out of view too.** It passed over the rows of a list
+  and ended as done with their screens missing. Rows that open different screens are tried each, at most six of a
+  view; of rows that all open one kind of screen, one is. A list that goes on past its edge is scrolled by the run
+  itself, at most eight times a visit, and stops at its end. No drag starts on a word or on a button.
+- **An explore run opens a shop whose button names buying** (*Buy or trade*), when that button shows no price and is
+  on no window over another screen. A button that says only *Buy* or *Purchase*, or whose words cannot be read, is
+  left to you as before; so is a purchase: if a payment sheet or another app comes up after the press, the run goes
+  back.
 - **Each account does its own dailies.** What a run did was kept for the device it played on, so a second account on the
   same device found its daily already done. It is kept for the account now, and follows it to another device; a bot with
   no account keeps it for the device, as before. What was done before still counts for every account of that device: a

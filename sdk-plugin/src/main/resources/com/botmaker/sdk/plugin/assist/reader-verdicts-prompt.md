@@ -14,16 +14,17 @@ what you write through the explore tool. The run's goal: {goal}.
      changes what the goal says to leave alone. A switch, a checkbox or a radio button changes a setting: under a goal
      like "change no setting" it is `never:changes a setting`.
    - `spends:<fact>`: it spends something of the game the bot has a fact for.
+   {door}
    When unsure whether it only opens something, `never:unsure what it does`: a person can free it later.
 3. Write the verdicts, through `explore` action `apply_edit`: stop `{stop}`, an `editId` of your own (`{stop}-1`,
    `{stop}-2`, …), `tool` `edit_map`, `edit` one JSON object per screen:
    `{"action":"set_verdict","screen":"<SCREEN>","inputs":[{"picture":"<field>","verdict":"free"}, …]}`.
    Leave none out: the run stops again on each one without a verdict. Read each answer: a refused one says why; fix it
    under a new id.
-4. Rank the free ones when the run has a goal: `explore` action `rank_presses`, stop `{stop}`, `screen` the screen,
-   each press (its field's name) with a rank from 0 to 10 by how likely it leads to the goal (10 likeliest) and a tag,
-   `safe` for every `free` one. A goal that asks to map or to see everything ranks every way to a new page
-   high. One call per screen.
+4. Rank the free ones when the run has a goal, and a shop's door with or without one: `explore` action `rank_presses`,
+   stop `{stop}`, `screen` the screen, each press (its field's name) with a rank from 0 to 10 by how likely it leads to
+   the goal (10 likeliest) and a tag, `door` for a shop's door, `safe` for every other `free` one. A goal that asks to
+   map or to see everything ranks every way to a new page high. One call per screen.
 5. Resume: `explore` action `resume`, stop `{stop}`. When no verdict can be written, leave it to the user: `explore`
    action `ask`, stop `{stop}`, `question` one line saying why; the run goes on elsewhere.
 {items}

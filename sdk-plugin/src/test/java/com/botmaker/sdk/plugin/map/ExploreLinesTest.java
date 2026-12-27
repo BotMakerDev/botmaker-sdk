@@ -3,6 +3,7 @@
 
 package com.botmaker.sdk.plugin.map;
 
+import com.botmaker.sdk.api.geometry.Rect;
 import com.botmaker.sdk.internal.explore.ExploreEvent;
 import org.junit.jupiter.api.Test;
 
@@ -18,5 +19,11 @@ class ExploreLinesTest {
                 .startsWith("⏳ Usage limit: the crew waits until "));
         assertEquals("⏳ Another account is active: the crew goes on",
                 ExploreLines.line(ExploreEvent.Limited.lifted(60)));
+    }
+
+    @Test
+    void aNotedListIsSaidByItsScreen() {
+        assertEquals("≡ a list on ERRANDS is to be scrolled",
+                ExploreLines.line(new ExploreEvent.ListNoted("ERRANDS", new Rect(0, 1, 2, 3), false, 5)));
     }
 }

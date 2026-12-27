@@ -52,10 +52,15 @@ final class Frontier {
             "\\b(sign ?out|log ?out|delete|erase|reset|wipe|uninstall|remove account|buy|purchase|pay|subscribe|"
                     + "checkout|order now)\\b");
 
+    /** The words of {@link #DENIED} a shop's door may name: what it leads to, not what its press does. */
+    private static final Pattern BUYING = Pattern.compile("\\b(buy|purchase)\\b");
+
     /** The number of edges from the run's home to a screen: {@link Integer#MAX_VALUE} for one no way reaches. */
     private final ToIntFunction<String> depthOf;
     private final Map<String, Entry> open = new LinkedHashMap<>();
     private final Map<String, Parked> parked = new LinkedHashMap<>();
+    /** The presses tagged {@link PressTag#DOOR}, kept once pressed: a walk goes through a door again. */
+    private final Map<String, Entry> doors = new LinkedHashMap<>();
 
     Frontier(ToIntFunction<String> depthOf) {
         this.depthOf = depthOf;
@@ -90,6 +95,8 @@ final class Frontier {
     Entry add(String screen, String press, int rank, PressTag tag) {
         Entry entry = new Entry(screen, press, rank, tagOf(press, tag));
         String key = entry.key();
+        if (entry.tag() == PressTag.DOOR) doors.put(key, entry);
+        else doors.remove(key);
         open.remove(key);
         Parked was = parked.remove(key);
         if (!entry.tag().unattended()) {
@@ -103,18 +110,41 @@ final class Frontier {
         return entry;
     }
 
-    /** {@code tag}, or the denylist's: a denied label is destructive, an untagged one safe. */
+    /**
+     * {@code tag}, or the denylist's: a denied label is destructive, an untagged one safe. A label denied by its buying
+     * words alone may be a {@link PressTag#DOOR}, and by no other tag.
+     */
     static PressTag tagOf(String press, PressTag tag) {
-        if (denied(press)) return PressTag.DESTRUCTIVE;
+        if (denied(press) && (tag != PressTag.DOOR || !mayBeDoor(press))) return PressTag.DESTRUCTIVE;
         return tag == null ? PressTag.SAFE : tag;
     }
 
     /** Whether {@code label} names a press nobody watching makes: sign out, delete, reset, buy, … */
     static boolean denied(String label) {
-        if (label == null) return false;
-        // An input's field is camelCase (deleteAccount): its words are matched, as a label's are.
-        String words = label.replaceAll("(\\p{Ll})(\\p{Lu})", "$1 $2").replace('_', ' ').replace('-', ' ');
-        return DENIED.matcher(words.toLowerCase(Locale.ROOT)).find();
+        return label != null && DENIED.matcher(words(label)).find();
+    }
+
+    /** Whether {@code words} name buying. */
+    static boolean buys(String words) {
+        return words != null && BUYING.matcher(words(words)).find();
+    }
+
+    /** Whether {@code words} say more than a buying word, and nothing else that is denied. */
+    static boolean mayBeDoor(String words) {
+        String rest = BUYING.matcher(words(words)).replaceAll(" ");
+        return !DENIED.matcher(rest).find() && !rest.replaceAll("\\b(button|btn|icon)\\b", " ")
+                .replaceAll("[^\\p{L}]", "").isEmpty();
+    }
+
+    /** {@code label}'s words, lower case. An input's field is camelCase (deleteAccount): its words are told apart. */
+    private static String words(String label) {
+        return label.replaceAll("(\\p{Ll})(\\p{Lu})", "$1 $2").replace('_', ' ').replace('-', ' ')
+                .toLowerCase(Locale.ROOT);
+    }
+
+    /** {@code press} of {@code screen}, tagged a shop's door, pressed already or not; empty for any other press. */
+    Optional<Entry> door(String screen, String press) {
+        return Optional.ofNullable(doors.get(keyOf(screen, press)));
     }
 
     /** {@code press} of {@code screen} was made: it leaves the frontier, open or parked. */
@@ -194,11 +224,17 @@ final class Frontier {
         return List.copyOf(parked.values());
     }
 
-    /** What a later run carries over: each press not made, open or parked, as the rank that adds it again. */
+    /**
+     * What a later run carries over: each press not made, open or parked, as the rank that adds it again; and each
+     * door, made or not, or that run's walks would keep off it.
+     */
     List<ExploreEvent.Ranked> saved(long at) {
         List<ExploreEvent.Ranked> saved = new ArrayList<>();
         for (Entry entry : open.values()) saved.add(ranked(entry, at));
         for (Parked p : parked.values()) saved.add(ranked(p.entry(), at));
+        doors.forEach((key, door) -> {
+            if (!open.containsKey(key) && !parked.containsKey(key)) saved.add(ranked(door, at));
+        });
         return saved;
     }
 

@@ -3,6 +3,7 @@
 
 package com.botmaker.sdk.internal.explore;
 
+import com.botmaker.sdk.api.geometry.Rect;
 import com.botmaker.sdk.api.plan.Goal;
 import com.botmaker.sdk.api.plan.Plan;
 import com.botmaker.sdk.api.screens.Button;
@@ -325,6 +326,15 @@ public final class ExploreLoop {
             return Map.of();
         }
 
+        /**
+         * Scrolls the list in {@code box} of {@code screen}'s frame on by one part, down or {@code across}, by a drag
+         * that starts on no words and on no input of the map. Whether it moved: false at its end; empty when nothing
+         * was done.
+         */
+        default Optional<Boolean> scrollOn(String screen, Rect box, boolean across) {
+            return Optional.empty();
+        }
+
         /** What is in front of the bot now. */
         Foreground front();
 
@@ -498,6 +508,8 @@ public final class ExploreLoop {
     private final Set<String> stayed = new HashSet<>();
     /** The popups the game was restarted to clear: once each. */
     private final Set<String> restartedFor = new HashSet<>();
+    /** The shop's door pressed last, until another press is made; null: none. */
+    private Frontier.Entry opened;
     /** The presses that met a popup left to the user: each is tried again once. */
     private final Set<String> metPopup = new HashSet<>();
 
@@ -602,6 +614,8 @@ public final class ExploreLoop {
     private boolean testAccount;
     /** The presses the Reader ranked and the run has not made, best first. */
     private final Frontier frontier;
+    /** The lists the Reader noted, scrolled on for the rows out of view. */
+    private final ListRows lists = new ListRows();
     /** Ranks whose words no input of the map says yet, named again after each reload. */
     private final List<ExploreEvent.Ranked> unnamed = new ArrayList<>();
     /** Where the next read of the journal starts: the ranks and leases the plugin side wrote meanwhile. */
@@ -906,6 +920,7 @@ public final class ExploreLoop {
         for (ExploreEvent event : read.events()) {
             if (event instanceof ExploreEvent.Ranked ranked) rank(ranked);
             else frontier.take(event);
+            lists.take(event);
             if (event instanceof ExploreEvent.Leased leased && leased.role() != StopRole.SETTLER) calls++;
         }
     }
@@ -1008,10 +1023,10 @@ public final class ExploreLoop {
 
     /**
      * Whether a walk of the run keeps off {@code edge}: a press nobody watching may make, waiting on the user, denied
-     * by its label, or one the guards refuse, is never made on the way to another screen either.
+     * by its label and no shop's door, or one the guards refuse, is never made on the way to another screen either.
      */
     private boolean refused(Edge edge) {
-        return frontier.held(edge.from(), edge.label()) || Frontier.denied(edge.label()) || guarded(edge);
+        return frontier.held(edge.from(), edge.label()) || denied(edge.from(), edge.label()) || guarded(edge);
     }
 
     /**
@@ -1191,6 +1206,8 @@ public final class ExploreLoop {
     }
 
     private boolean play() {
+        // Before the app is brought back: what a door opened is told while it still shows.
+        if (backFromDoor(null)) return true;
         if (leftTheApp()) return true;
         forgetPopups();
         Optional<String> where = play.where();
@@ -1245,6 +1262,7 @@ public final class ExploreLoop {
         Look look = play.look(screen);
         if (resumed != null && screen.equals(resumed.screen())) passed(StopKind.MISSING_FACT, resumed.place());
         if (replay.onScreen(screen)) passed(StopKind.MISSING_FACT, replay.fault().place());
+        if (resumed != null && screen.equals(resumed.screen())) passed(StopKind.UNMAPPED_INPUT, resumed.place());
         Optional<Paused> judged = judge(screen, look);
         if (judged.isPresent()) return judged.get() != Paused.END;
         if (clock.overBudget(screen)) {
@@ -1279,12 +1297,19 @@ public final class ExploreLoop {
             return settle(StopKind.SETTLED, screen, "notes " + screen + "#" + ++settledNotes, List.of(),
                     settledWhy(screen)) != Paused.END;
         }
+        // What shows of a list is pressed before it is scrolled on for the rows out of view.
+        Optional<Boolean> scrolled = scrollOn(screen, look);
+        if (scrolled.isPresent()) return scrolled.get();
         // Nothing left here the run presses itself: the nearest screen not done, a set-aside one last.
         Optional<String> next = chooser.next(screen, to -> !clock.aside(to) && walks(screen, to), this::refused);
         if (next.isPresent()) return walk(screen, next.get());
         best = best(screen, look, on -> true);
         if (best.isPresent()) return best.get();
         next = chooser.next(screen, to -> walks(screen, to), this::refused);
+        if (next.isPresent()) return walk(screen, next.get());
+        // A list left before it was read to its end: its screen has nothing else to do, so no walk above goes there.
+        next = lists.unread().stream().filter(to -> !to.equals(screen) && walks(screen, to)
+                && map.pathTo(screen, to, edge -> !refused(edge)).isPresent()).findFirst();
         if (next.isPresent()) return walk(screen, next.get());
         if (leftWindow(screen)) return true;
         // No screen to leave for, so none to come back from: the ways not seen here are tried, not waited on.
@@ -1297,6 +1322,34 @@ public final class ExploreLoop {
         if (idleEnds(screen, look)) return !finished;
         play.idle(settings.poll());
         return true;
+    }
+
+    /**
+     * The round spent scrolling {@code screen}'s list on by one part ({@link ListRows}): rows not read before are a
+     * stop of the Reader's, as anything new is, and an input not seen is looked for again. Empty when there is no list
+     * to scroll on, or it is at its end: the round goes on.
+     */
+    private Optional<Boolean> scrollOn(String screen, Look look) {
+        if (!lists.goesOn(screen, chooser.hidden(screen))) return Optional.empty();
+        if (guards.front(play.around(null, null)).refused()) return Optional.empty();
+        lists.known(screen, look.texts());
+        boolean moved = play.scrollOn(screen, lists.box(screen), lists.across(screen)).orElse(false);
+        lists.scrolled(screen, moved);
+        // What shows from here on is no press's doing.
+        lastEdge = null;
+        if (play.where().filter(screen::equals).isEmpty()) {
+            // The drag opened something, or carried the screen's markers off: the next round says which.
+            lists.end(screen);
+            return Optional.of(true);
+        }
+        if (!moved) return Optional.empty();
+        chooser.lookAgain(screen);
+        frontier.resume();
+        Look now = play.look(screen);
+        return Optional.of(lists.fresh(screen, now.texts()).map(place -> stop(StopKind.UNMAPPED_INPUT, screen, place,
+                now, "the list on " + map.shown(screen) + " was scrolled on and shows rows not seen before: add those "
+                        + "that open a screen of their own, or resume with ignore when none does", false)
+                != Paused.END).orElse(true));
     }
 
     /**
@@ -1461,6 +1514,8 @@ public final class ExploreLoop {
         }
         Guards.Refusal refusal = judged(asked, press, label);
         if (!told(screen, key, label, refusal)) {
+            // Another press of a walk: what opens from here on is not the door's.
+            if (!asked.closing() && frontier.door(screen, label).isEmpty()) opened = null;
             if (asked.closing()) {
                 closings.add(press);
                 closedPopups.add(screen);
@@ -1504,7 +1559,10 @@ public final class ExploreLoop {
 
     /** What the guards say of {@code asked}, the press {@code press} ({@code "SHOP.buy"}). */
     private Guards.Refusal judged(PressGate.Asked asked, String press, String label) {
-        if (asked.input() == null || !asked.closing() && stillCleared(asked, press)) {
+        Optional<Frontier.Entry> door = asked.closing() || asked.screen() == null ? Optional.empty()
+                : frontier.door(asked.screen(), label);
+        // A door is judged whole each time.
+        if (asked.input() == null || !asked.closing() && door.isEmpty() && stillCleared(asked, press)) {
             return guards.front(play.around(null, null));
         }
         if (asked.closing() && (Frontier.denied(label) || heldBack(asked, label))) {
@@ -1516,9 +1574,71 @@ public final class ExploreLoop {
         }
         Guards.Around around = play.around(asked);
         boolean usual = asked.edge() == null ? asked.closing() : asked.edge().via() == null;
-        return keeping(press, around, usual && asked.input().equals(map.close())
+        Guards.Refusal refusal = keeping(press, around, usual && asked.input().equals(map.close())
                 ? guards.closes(asked.input(), around)
                 : guards.check(asked.input(), map.verdict(asked.input()), around));
+        if (refusal.refused() || door.isEmpty()) return refusal;
+        return throughDoor(door.get(), asked.input(), around)
+                .map(why -> new Guards.Refusal(Guards.Kind.NEVER, "It may buy: " + why + ".")).orElse(refusal);
+    }
+
+    /** Whether {@code label} of {@code screen} is denied by its words, and no shop's door. */
+    private boolean denied(String screen, String label) {
+        return Frontier.denied(label) && frontier.door(screen, label).isEmpty();
+    }
+
+    /**
+     * Why {@code door}, the press of {@code input} with {@code around} beside it, is a purchase as far as can be told
+     * ({@link Door}): it is then left to the person. Empty when the run may press it, and what opens is looked at
+     * ({@link #backFromDoor}).
+     */
+    private Optional<String> throughDoor(Frontier.Entry door, Input input, Guards.Around around) {
+        boolean over = map.screen(door.screen()).map(MapScreen::isOverlay).orElse(true)
+                || dimmed(play.markerLight(door.screen(), input));
+        Optional<String> why = Door.refusal(door.press(), input == null ? null : map.verdict(input), over, around);
+        why.ifPresentOrElse(said -> leaveDoor(door), () -> opened = door);
+        return why;
+    }
+
+    /** Whether every marker shows darker than its cut, as under a window the map lacks; false with none told. */
+    private static boolean dimmed(Map<String, Double> light) {
+        return !light.isEmpty() && light.values().stream().allMatch(one -> one <= DARKER);
+    }
+
+    /** Leaves {@code door} to the person from now on, by its rank: no press of the run and no walk makes it again. */
+    private void leaveDoor(Frontier.Entry door) {
+        opened = null;
+        ExploreEvent.Ranked left = new ExploreEvent.Ranked(door.screen(), door.press(), door.rank(),
+                PressTag.DESTRUCTIVE, nowMs.getAsLong());
+        emit(left);
+        // At once, not with the journal's next read: a walk may be made before it.
+        frontier.take(left);
+        hold(door.screen(), door.press());
+    }
+
+    /**
+     * Whether the last door pressed opened a payment sheet, or something that is not the game: the run then goes back,
+     * pressing nothing on it, and the door is left to the person. Asked until another press is made, since a sheet
+     * comes up late. {@code made}: how the run just pressed it, when that is not said yet; else null.
+     */
+    private boolean backFromDoor(Mode made) {
+        Frontier.Entry door = opened;
+        if (door == null) return false;
+        Guards.Refusal front = guards.front(play.around(null, null));
+        Optional<String> why = front.refused() ? Optional.of(front.why())
+                : Door.paying(play.look(null).texts().stream().map(Stop.Text::text).toList())
+                        .map(text -> "It opened a payment sheet: \"" + text + "\".");
+        if (why.isEmpty()) return false;
+        // Before the rank that leaves it to the person: a try takes a press out of the frontier.
+        if (made != null) {
+            emit(new ExploreEvent.Tried(door.screen(), door.press(), made, Arrival.UNKNOWN, nowMs.getAsLong()));
+        }
+        emit(new ExploreEvent.Refused(door.screen(), door.press(), front.refused() ? front.kind() : Guards.Kind.NEVER,
+                why.get() + " The run went back and leaves " + door.press() + " to you.", nowMs.getAsLong()));
+        leaveDoor(door);
+        lastEdge = null;
+        if (!front.refused() || !play.bringBack() || guards.front(play.around(null, null)).refused()) play.restart();
+        return true;
     }
 
     /** Whether the closing press {@code asked} waits on the user: its own way's, else any way back by the same button. */
@@ -1614,6 +1734,7 @@ public final class ExploreLoop {
     private void clock(String screen) {
         clock.moveTo(screen);
         chooser.visit(screen);
+        lists.visit(screen);
     }
 
     /**
@@ -1665,6 +1786,7 @@ public final class ExploreLoop {
     private Optional<Boolean> refused(String screen, String key, String label, Guards.Refusal refusal, Look look) {
         if (!told(screen, key, label, refusal)) return Optional.empty();
         if (refusal.kind() == Guards.Kind.FOREIGN_WINDOW || refusal.kind() == Guards.Kind.SYSTEM_DIALOG) {
+            if (backFromDoor(null)) return Optional.of(true);
             return Optional.of(stop(StopKind.GUARD, screen, screen, look, refusal.why(), true) != Paused.END);
         }
         if (refusal.kind() == Guards.Kind.NO_VERDICT) {
@@ -1712,7 +1834,7 @@ public final class ExploreLoop {
                 : guards.check(input, map.verdict(input), around));
         Optional<Boolean> refused = refused(screen, key, edge.label(), refusal, look);
         if (refused.isPresent()) return refused.get();
-        if (denied(screen, key, edge.label())) return true;
+        if (denied(screen, key, edge.label(), input, around)) return true;
         chooser.tryOnce(key);
         lastEdge = key;
         clock.doing(Spent.PRESSING);
@@ -1723,6 +1845,7 @@ public final class ExploreLoop {
         Took took = play.take(edge, settings.edge().toMillis());
         clock.took(nowMs.getAsLong() - before);
         pressing = null;
+        if (backFromDoor(mode)) return true;
         Arrival arrival = took == null || took.arrival() == null || nowMs.getAsLong() - before > settings.edge().toMillis()
                 ? Arrival.TIMED_OUT : took.arrival();
         // A way back returns where the game came from: any screen with a way in, not only the one the map names.
@@ -1796,13 +1919,21 @@ public final class ExploreLoop {
 
     /**
      * Whether {@code label} of {@code screen}, its place {@code key}, is a press nobody watching makes (sign out,
-     * delete, buy, …): then it is set aside as tried and ranked destructive, so it waits on the user, never pressed.
+     * delete, buy, …): then it is set aside as tried and ranked destructive, so it waits on the user, never pressed. A
+     * shop's door is let through when {@link #throughDoor} finds no purchase in {@code input} and {@code around}.
      */
-    private boolean denied(String screen, String key, String label) {
+    private boolean denied(String screen, String key, String label, Input input, Guards.Around around) {
         // Checked at each press, not only once: a reload or a retry that forgets a try never makes a held press.
         if (frontier.held(screen, label)) {
             chooser.tryOnce(key);
             return true;
+        }
+        Optional<Frontier.Entry> door = frontier.door(screen, label);
+        if (door.isPresent()) {
+            Optional<String> why = throughDoor(door.get(), input, around);
+            why.ifPresent(said -> told(screen, key, label, new Guards.Refusal(Guards.Kind.NEVER,
+                    "It may buy: " + said + ".")));
+            return why.isPresent();
         }
         if (!Frontier.denied(label)) return false;
         chooser.tryOnce(key);
@@ -1812,6 +1943,7 @@ public final class ExploreLoop {
 
     private void pressed(String screen, String what) {
         pressCount++;
+        if (opened != null && !opened.key().equals(Frontier.keyOf(screen, what))) opened = null;
         if (resumed != null) passed(StopKind.STUCK, resumed.place());
         if (replay.on()) passed(StopKind.STUCK, replay.fault().place());
         lastPress = nowMs.getAsLong();
@@ -2109,7 +2241,7 @@ public final class ExploreLoop {
                 input == null ? front : guards.check(input, map.verdict(input), around));
         Optional<Boolean> refused = refused(screen, key, field, refusal, look);
         if (refused.isPresent()) return refused.get();
-        if (denied(screen, key, field)) return true;
+        if (denied(screen, key, field, input, around)) return true;
         chooser.tryOnce(key);
         // What the guard stopped before this press is not its doing.
         play.stopped();
@@ -2126,6 +2258,7 @@ public final class ExploreLoop {
         ScreenWalk.Press press = play.press(screen, field, settings.edge().toMillis());
         clock.took(nowMs.getAsLong() - started);
         pressing = null;
+        if (backFromDoor(Mode.UNTRIED)) return true;
         if (press.times() == 0) chooser.missed(key, press.why().isBlank() ? "not pressed when tried" : press.why());
         else chooser.landed(key);
         if (left != null) return underPopup(screen, field, key, Mode.UNTRIED, input);

@@ -109,6 +109,18 @@ final class Chooser {
         if (screen != null) lastScreen = screen;
     }
 
+    /** Whether {@code screen} has a way or an input left that was looked for on this visit and not seen. */
+    boolean hidden(String screen) {
+        return notSeenHere.stream().anyMatch(key -> key.startsWith(screen + "."));
+    }
+
+    /** What {@code screen} shows changed, its list scrolled on: what was not seen on it is looked for afresh. */
+    void lookAgain(String screen) {
+        String on = screen + ".";
+        notSeen.removeIf(key -> key.startsWith(on) && !tried.contains(key));
+        notSeenHere.removeIf(key -> key.startsWith(on));
+    }
+
     /**
      * No screen to leave for, so none to come back from: the ways and inputs not seen here are tried, not waited on. False when
      * there were none.

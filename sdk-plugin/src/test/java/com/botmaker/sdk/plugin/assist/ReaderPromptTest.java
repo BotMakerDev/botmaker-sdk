@@ -147,7 +147,7 @@ class ReaderPromptTest {
         assertTrue(prompt.matches(".*starts a fight or claims a free gift.*"), prompt);
         assertFalse(prompt.contains("starts a fight, claims"), prompt);
         assertTrue(prompt.contains("costs something"), prompt);
-        assertTrue(kind == StopKind.STUCK || prompt.contains("`safe` for every `free` one"), prompt);
+        assertTrue(kind == StopKind.STUCK || prompt.contains("`safe` for every other `free` one"), prompt);
     }
 
     /**
@@ -182,6 +182,47 @@ class ReaderPromptTest {
         assertTrue(test.contains("on an item's own window (Confirm, OK, Yes, Get, Accept or Buy, in words or as a tick)"
                 + " is no such button: it is `never` with its own reason, ranked `risky`, unless the screen says it is"
                 + " free."), test);
+    }
+
+    /**
+     * Benchmark ten-5-lists-4: the rows of a list were left out unsaid, and the screens behind them with them. Rows of
+     * one kind are cut once, rows that open screens of their own each, never every row of a long list.
+     */
+    @Test
+    void aListsRowsAreCutAsTheScreensTheyOpen() {
+        String prompt = said(StopKind.UNKNOWN_SCREEN, false);
+
+        assertFalse(prompt.contains("cut none"), prompt);
+        assertTrue(prompt.contains("Rows of one kind (players, items, days) open one screen between them: cut one"),
+                prompt);
+        assertTrue(prompt.contains("may each open a screen of their own"), prompt);
+        assertTrue(prompt.contains("of more than six, the six likeliest"), prompt);
+        assertTrue(prompt.contains("`note_list`, stop `s-1`"), prompt);
+        assertTrue(prompt.contains("Never note a list of rows of one kind"), prompt);
+    }
+
+    /**
+     * Benchmark ten-4-moving: a shop's door was never opened, its words saying it buys. With no price it is a door; one
+     * that shows a price or confirms, or that is in doubt, stays never, on a test account too.
+     */
+    @ParameterizedTest
+    @EnumSource(value = StopKind.class, names = {"UNKNOWN_SCREEN", "STUCK", "NO_VERDICT"})
+    void aShopsDoorIsNoPurchase(StopKind kind) {
+        for (boolean testAccount : List.of(false, true)) {
+            String prompt = said(kind, testAccount);
+
+            assertFalse(prompt.contains("{door}"), prompt);
+            assertTrue(prompt.contains("shows no price and opens a page is a shop's door, not a purchase"), prompt);
+            assertTrue(prompt.contains("One that shows a price, stands by an item or an amount, or confirms is no"),
+                    prompt);
+            assertTrue(prompt.contains("in doubt it is no door"), prompt);
+        }
+    }
+
+    /** What a Reader is told of a stop of {@code kind} on a game, on one line. */
+    private static String said(StopKind kind, boolean testAccount) {
+        return ReaderPrompt.of(new Stop("s-1", kind, "HOME", "HOME", "", List.of(), List.of(), Map.of(), List.of(),
+                "why", 2), "", testAccount, SCREENS).replaceAll("\\s+", " ");
     }
 
     /** A whole map's text was cut to a preview the Reader could not read on from (2026-11-25): it reads one screen. */

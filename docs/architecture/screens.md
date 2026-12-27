@@ -788,6 +788,21 @@ only channel.
   (`NOTHING_ADDED`): a Reader that finds nothing to draw or add hands the stop to the user (`explore` action `ask`),
   with why. Its try is spent until the run presses something: a later stuck there before any press is the
   user's, so a press the run cannot take is never added in a loop. A run with no goal keeps STUCK the user's.
+- **The rows of a list** (2026-12-28): the Reader cuts one of rows of one kind (players, items, days), and each of
+  rows that may open different screens, at most six a stop. When those go on past the list's edge it notes the list's
+  box (`explore` action `note_list`, `ExploreEvent.ListNoted`). Once nothing in view is left to press, the run scrolls
+  the list on by half its box (`AreaSurvey.step`) and stops for the Reader (`UNMAPPED_INPUT`, place `<SCREEN>#rows N`)
+  where words show that it had not read in that box; digits do not count. `ListRows` holds how far each list was read:
+  it ends when a scroll moves nothing, or after 8 scrolls a visit and 24 a run. The drag starts on no line of text and
+  on no input of the screen, refused or not; with no such place, or the text unread, nothing is dragged. A screen come
+  back to has its list scrolled again for an input out of view. **The map does not hold the list**: outside the run, a
+  walk through a row out of view does not scroll to it, until the list is an area (§ Scrolling areas).
+- **A shop's door** (2026-12-28, `PressTag.DOOR`): a button that names buying, shows no price and opens a page is
+  `free` and ranked `door` by the Reader. `Frontier.DENIED` still refuses those words to every other tag. The run
+  presses a door only when `Door.refusal` finds nothing against it: the only refused words in its name are `buy` or
+  `purchase` and it says more than that word, it is on no window over another screen, and the text read on and beside
+  it at that moment shows no digit and no currency sign. Text that cannot be read refuses it. When a payment sheet
+  shows after the press, or the game is no longer in front, the run goes back and leaves the button to the person.
 - **Each worker's session streams** (2026-11-24): `claude` runs with `--output-format stream-json`, each line written
   as it comes to `Journal.workerLog(stopId)` (`explore/<run>/workers/<stopId>.log`), every session of a stop one
   after the other; `WorkerLog.read(path, from)` reads on from an offset as typed lines (start, thinking, said, tool

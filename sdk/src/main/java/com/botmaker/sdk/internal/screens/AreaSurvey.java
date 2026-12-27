@@ -282,6 +282,61 @@ public final class AreaSurvey {
         return held.orElse(last[0] == null ? before : last[0]);
     }
 
+    /** What one {@link #step} did: the frame after it, and whether the content moved; it did not at the area's end. */
+    public record Step(BufferedImage frame, boolean moved) {
+    }
+
+    /**
+     * Scrolls the area in {@code box} of {@code before} on by one jump, down a list or across a row, touching down on
+     * none of {@code off}: a drag that starts on a button may press it. Empty, with nothing done, when every place it
+     * could start is on one of them.
+     */
+    public static Optional<Step> step(Reach reach, BufferedImage before, Rect box, Axes axes, List<Rect> off) {
+        Scroll drag = jump(Scroll.drag(axes.down() ? Order.NORTH : Order.WEST, 1, Duration.ZERO),
+                axes.down() ? Order.NORTH : Order.WEST, box);
+        return start(box, drag, off).map(from -> {
+            // scrolled() centres a drag on the point it is given.
+            int half = drag.px() / 2;
+            Point over = axes.down() ? new Point(from.x(), from.y() - half) : new Point(from.x() - half, from.y());
+            BufferedImage now = scrolled(reach, over, drag, before, box, axes);
+            return new Step(now, moved(before, now, box, axes));
+        });
+    }
+
+    /** How many places are tried each way for the start of a {@link #step}. */
+    private static final int STARTS = 24;
+    /** How far a step's drag starts from what it keeps off, in pixels: a finger lands on more than its point. */
+    private static final int CLEAR_PX = 6;
+
+    /** The first place of {@code box}, from its middle out, where {@code drag} fits, on none of {@code off}. */
+    static Optional<Point> start(Rect box, Scroll drag, List<Rect> off) {
+        boolean down = drag.drag() == Order.NORTH;
+        int along = down ? box.height() : box.width();
+        int across = down ? box.width() : box.height();
+        int room = along - drag.px();
+        for (int i = 0; i < STARTS; i++) {
+            // From the middle of the room the drag leaves, then to either side of it by turns.
+            int a = drag.px() + turn(i, room);
+            for (int j = 0; j < STARTS; j++) {
+                int c = turn(j, across);
+                Point at = down ? new Point(box.x() + c, box.y() + a) : new Point(box.x() + a, box.y() + c);
+                if (off.stream().noneMatch(rect -> holds(rect, at))) return Optional.of(at);
+            }
+        }
+        return Optional.empty();
+    }
+
+    /** The {@code i}th place of {@code length}, its middle first, then to either side by turns, never on its edge. */
+    private static int turn(int i, int length) {
+        int by = (i + 1) / 2 * length / (STARTS + 2);
+        return Math.clamp(length / 2 + (i % 2 == 0 ? by : -by), 0, Math.max(0, length - 1));
+    }
+
+    private static boolean holds(Rect rect, Point at) {
+        return at.x() >= rect.x() - CLEAR_PX && at.x() < rect.x() + rect.width() + CLEAR_PX
+                && at.y() >= rect.y() - CLEAR_PX && at.y() < rect.y() + rect.height() + CLEAR_PX;
+    }
+
     /**
      * Where {@code scroll}'s drag starts so that it is centred on {@code over}: a long drag from the box's centre of a
      * box as wide as the frame ends off the frame, where a phone drops the touch (Home's island, 2026-12-08, 810 px from

@@ -64,6 +64,8 @@ class AreaSurveyTest {
         int looks;
         /** The drags' ends that fell off the frame, where a phone drops the touch. */
         int offFrame;
+        /** Where the last drag started. */
+        Point from;
 
         Game(int[][] content) {
             this.content = content;
@@ -105,6 +107,7 @@ class AreaSurveyTest {
         @Override
         public void drag(Point from, Point to, Duration time) {
             for (Point p : List.of(from, to)) if (p.x() < 0 || p.x() >= W || p.y() < 0 || p.y() >= H) offFrame++;
+            this.from = from;
             move(from.x() - to.x(), from.y() - to.y());
         }
 
@@ -311,5 +314,36 @@ class AreaSurveyTest {
         assertFalse(AreaSurvey.of(game, Scroll.drag(Order.NORTH, 150, Duration.ofMillis(300)), Axes.BOTH, 30, null)
                 .found(), "a two-way area that moves nothing holds none");
         assertFalse(AreaSurvey.of(game, Scroll.wheel(-3), Axes.BOTH, 30, null).found(), "a two-way area is dragged");
+    }
+
+    private static Optional<AreaSurvey.Step> step(Game game, List<Rect> off) {
+        return AreaSurvey.step(game, game.look().orElseThrow(), new Rect(0, TOP, W, H - TOP), Axes.VERTICAL, off);
+    }
+
+    /** A list read part by part (the explore run's): half its box a step, and still at its end. */
+    @Test
+    void aStepScrollsAListOnUntilItsEnd() {
+        Game game = new Game(plane(W, 600, 9));
+
+        assertTrue(step(game, List.of()).orElseThrow().moved());
+        assertEquals(170, game.y, "half the box, so each part overlaps the next");
+        assertTrue(step(game, List.of()).orElseThrow().moved());
+        assertFalse(step(game, List.of()).orElseThrow().moved(), "its end");
+        assertEquals(0, game.offFrame);
+    }
+
+    /** A drag that touched down on a button could press it. */
+    @Test
+    void aStepStartsOnNothingItIsToldToKeepOff() {
+        Game game = new Game(plane(W, 600, 9));
+        // Every place but a gap on the right.
+        Rect off = new Rect(0, TOP, 220, H - TOP);
+
+        assertTrue(step(game, List.of(off)).orElseThrow().moved());
+        assertTrue(game.from.x() >= 220, game.from.toString());
+
+        int scrolls = game.scrolls;
+        assertTrue(step(game, List.of(new Rect(0, TOP, W, H - TOP))).isEmpty());
+        assertEquals(scrolls, game.scrolls, "nothing is dragged with no place to start");
     }
 }

@@ -5,6 +5,7 @@ package com.botmaker.sdk.plugin.assist;
 
 import com.botmaker.plugin.api.assist.AgentReply;
 import com.botmaker.sdk.api.screens.Setup;
+import com.botmaker.sdk.api.geometry.Rect;
 import com.botmaker.sdk.internal.explore.ExploreEvent;
 import com.botmaker.sdk.internal.explore.ExploreLoop;
 import com.botmaker.sdk.internal.explore.Journal;
@@ -89,7 +90,7 @@ class ReaderToolsTest {
                 new ExploreTools.Rank("Wi-Fi", 11, "safe"))), journal);
 
         assertTrue(reply.isRefused());
-        assertTrue(text(reply).contains("Ads: tag safe, risky or destructive"), text(reply));
+        assertTrue(text(reply).contains("Ads: tag safe, door, risky or destructive"), text(reply));
         assertTrue(text(reply).contains("Wi-Fi: rank 0 to 10"), text(reply));
         assertTrue(ranks(journal).isEmpty());
     }
@@ -288,5 +289,31 @@ class ReaderToolsTest {
         Journal own = new Journal(folder.resolve("own"));
         own.append(new ExploreEvent.Began(false, "map every screen", 1));
         assertFalse(text(ExploreTools.progress(own)).contains(ScreenGraph.TEST_ACCOUNT_ONLY));
+    }
+
+    private static ExploreTools.NoteList list(String screen, Integer height) {
+        return new ExploreTools.NoteList("unknown_screen-1", screen, 10, 200, 300, height, null);
+    }
+
+    @Test
+    void aListIsNotedOnItsScreenWithItsBoxWhole() {
+        Journal journal = journal("");
+        journal.append(new ExploreEvent.Stopped(stop("unknown_screen-1", null, ""), false, 2));
+        ScreenGraph map = ScreenGraph.of(Map.of("ERRANDS", MapFixtures.screen(Setup.named("Errands"),
+                MapFixtures.click("mill").free())));
+
+        assertTrue(ExploreTools.noteList(journal, list("Errands", null), map).isRefused(), "no height");
+        assertTrue(ExploreTools.noteList(journal, list("Shop", 400), map).isRefused(), "no such screen");
+        assertTrue(ExploreTools.noteList(journal, list(null, 400), map).isRefused(), "no screen named");
+        assertTrue(journal.events().stream().noneMatch(ExploreEvent.ListNoted.class::isInstance));
+
+        AgentReply noted = ExploreTools.noteList(journal, list("Errands", 400), map);
+
+        assertFalse(noted.isRefused(), text(noted));
+        ExploreEvent.ListNoted event = journal.events().stream().filter(ExploreEvent.ListNoted.class::isInstance)
+                .map(ExploreEvent.ListNoted.class::cast).findFirst().orElseThrow();
+        assertEquals("ERRANDS", event.screen());
+        assertEquals(new Rect(10, 200, 300, 400), event.box());
+        assertFalse(event.across());
     }
 }
