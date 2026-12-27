@@ -261,9 +261,12 @@ public final class ScreenMap {
             tabs.getSelectionModel().selectedItemProperty().addListener((o, was, is) -> {
                 if (!drawingTabs) Platform.runLater(() -> fronted(tabs.getSelectionModel().getSelectedItem()));
             });
-            // A card clicked shows its screen big at once (the user's call, 2026-10-22); a drag, a Ctrl or Shift pick
-            // and a double-click's second click do not. Folding is in the card's right-click menu. A filter: the
-            // card takes its click; the tab comes up once it picked itself.
+            // A card clicked shows its screen in the panel, the map still in view, and a double-click shows it big (the
+            // user's call, 2026-12-27); a drag, a Ctrl or Shift pick do neither. Folding is in the card's right-click
+            // menu. A filter: the card takes its click; the tab comes up once it picked itself.
+            canvas.graph().setOnOpen(card -> {
+                if (mapped(card) != null) showScreen();
+            });
             canvas.graph().addEventFilter(MouseEvent.MOUSE_CLICKED, click -> {
                 if (click.getButton() != MouseButton.PRIMARY || click.getClickCount() != 1
                         || !click.isStillSincePress() || click.isControlDown() || click.isShiftDown()
@@ -273,11 +276,8 @@ public final class ScreenMap {
                 Platform.runLater(() -> {
                     Card clicked = canvas.graph().selectedProperty().get();
                     boolean unknown = clicked != null && canvas.unknownOf(clicked.constant()).isPresent();
-                    if (mapped(clicked) == null && !unknown) return;
                     // Its card clicked again while the run is in front: the pick is no new one, the click still asks.
-                    side.show(SidePanel.Tab.SCREEN);
-                    if (unknown) return;
-                    showScreen();
+                    if (mapped(clicked) != null || unknown) side.show(SidePanel.Tab.SCREEN);
                 });
             });
             root.setCenter(tabs);
@@ -289,6 +289,10 @@ public final class ScreenMap {
             // Kept from the button alone: a run that starts shows the panel without changing what the user chose.
             panelShown.setOnAction(e -> Prefs.NODE.putBoolean(PANEL_KEY, panelShown.isSelected()));
             panelShown.selectedProperty().addListener((o, was, is) -> beside());
+            panel.onBoardPick(() -> {
+                side.show(SidePanel.Tab.SCREEN);
+                panelShown.setSelected(true);
+            });
             // Playing asks its questions beside the game: the panel's room goes to the picture.
             panel.onPlaying(is -> {
                 playing = is;
@@ -1290,8 +1294,8 @@ public final class ScreenMap {
 
     /**
      * ▶▶: the next input to try, as Discovery goes ({@link ScreenGraph#nextToExplore}, from the screen a live run
-     * stands on, then its first input {@link ScreenGraph#left left}), picked and shown big, so ▶ Try in the panel tries
-     * it. A screen with nothing cut, or not all cut, is shown for its cut.
+     * stands on, then its first input {@link ScreenGraph#left left}), its settings shown in the panel, where ▶ Try it
+     * tries it. A screen with nothing cut, or not all cut, is shown big for its cut.
      */
     private void nextUntried() {
         Optional<String> next = graph.nextWork(Journal.liveAt(project));
@@ -1307,7 +1311,7 @@ public final class ScreenMap {
         canvas.select(constant);
         panel.pickInput(field == null ? null : PartKey.own(field));
         side.show(SidePanel.Tab.SCREEN);
-        showScreen();
+        if (field == null) showScreen();
         tell(field == null ? graph.shown(constant) + (graph.noneCut(constant) ? " has nothing cut yet"
                 : " is not all cut") + ": ✂ Cut inputs on it"
                 + (graph.noneCut(constant) ? "." : ", or press ✓ Every input is cut.")

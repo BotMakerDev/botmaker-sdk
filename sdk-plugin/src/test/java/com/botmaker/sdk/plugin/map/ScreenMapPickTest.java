@@ -10,14 +10,17 @@ import com.botmaker.plugin.api.StudioServices;
 import com.botmaker.plugin.api.Theme;
 import com.botmaker.plugin.api.source.PluginValues;
 import com.botmaker.sdk.api.screens.Setup;
+import com.botmaker.sdk.internal.screens.MapGroup;
 import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.PageUnknown;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
 import com.botmaker.sdk.plugin.plan.GoalsViewModel;
 import com.botmaker.sdk.plugin.source.GamePick;
 import javafx.css.PseudoClass;
+import javafx.scene.Node;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
+import javafx.scene.control.Hyperlink;
 import javafx.scene.control.Labeled;
 import javafx.scene.control.TabPane;
 import javafx.scene.input.KeyCode;
@@ -164,7 +167,75 @@ class ScreenMapPickTest extends ApplicationTest {
         shiftClick("Shop");
         assertEquals(Set.of("Home", "Offer"), marked("out"));
         says("shop1 and 4 more");
-        says("offer");
+        says("Offer");
+    }
+
+    private String inFront() {
+        return tabs().getSelectionModel().getSelectedItem().getText();
+    }
+
+    private Node card(String name) {
+        return map.node().lookupAll(".screen-card-name").stream()
+                .filter(node -> ((Labeled) node).getText().equals(name)).findFirst().orElseThrow();
+    }
+
+    @Test
+    void aCardClickedKeepsTheMapInViewAndADoubleClickShowsItsScreenBig() {
+        drawn(NeighboursTest.map());
+        clickOn(card("Shop"));
+        WaitForAsyncUtils.waitForFxEvents();
+        assertEquals("Graph", inFront());
+        says("Offer");
+
+        // Past the time in which a second press would make the first a double click.
+        sleep(700);
+        doubleClickOn(card("Shop"));
+        WaitForAsyncUtils.waitForFxEvents();
+        assertEquals("SHOP", inFront());
+        assertEquals(5, map.node().lookupAll(".screen-card-name").stream().map(node -> ((Labeled) node).getText())
+                .filter(List.of("Home", "Shop", "Offer", "Closed", "Bag")::contains).distinct().count(),
+                "nothing below it is folded");
+    }
+
+    /** What is marked never pressed may cost money: ▶ is greyed wherever it is, and why is said. */
+    @Test
+    void aButtonNeverPressedIsNotTried() {
+        drawn(ScreenGraph.of(Map.of("HOME", screen(Setup.named("Home").start(),
+                click("buy").never("real money"), click("bag")))));
+        clickOn(card("Home"));
+        WaitForAsyncUtils.waitForFxEvents();
+        clickOn(row("Buy"));
+        WaitForAsyncUtils.waitForFxEvents();
+        says("Marked as never pressed: take the mark off to try it.");
+        assertTrue(button("▶ Try it").isDisabled());
+
+        interact(link(ScreenView.ALL_BUTTONS)::fire);
+        clickOn(row("Bag"));
+        WaitForAsyncUtils.waitForFxEvents();
+        assertFalse(button("▶ Try it").isDisabled());
+    }
+
+    /** Its settings are greyed: why is read without opening anything. */
+    @Test
+    void aSharedButtonThatCannotBeChangedSaysWhy() {
+        MapGroup bar = ShotLayersTest.group("Nav bar", Map.of("world", click("world"), "shop", click("shop")));
+        drawn(ScreenGraph.of(Map.of("HOME", screen(Setup.named("Home").start(), click("bag"))
+                .withGroup("NAV_BAR", bar)), Map.of("NAV_BAR", bar)));
+        clickOn(card("Home"));
+        WaitForAsyncUtils.waitForFxEvents();
+        clickOn(row("World"));
+        WaitForAsyncUtils.waitForFxEvents();
+        says("Studio has no source tree open.");
+    }
+
+    private Node row(String name) {
+        return map.node().lookup(".screen-panel").lookupAll(".screen-row-label").stream()
+                .filter(node -> name.equals(((Labeled) node).getText())).findFirst().orElseThrow();
+    }
+
+    private Hyperlink link(String text) {
+        return map.node().lookupAll(".hyperlink").stream().map(Hyperlink.class::cast)
+                .filter(link -> text.equals(link.getText())).findFirst().orElseThrow();
     }
 
     @Test

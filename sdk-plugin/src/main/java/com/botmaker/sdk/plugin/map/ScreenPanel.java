@@ -8,6 +8,7 @@ import com.botmaker.plugin.api.assist.AgentContext;
 import com.botmaker.plugin.api.value.Expr;
 import com.botmaker.plugin.api.value.Ref;
 import com.botmaker.plugin.toolkit.Modals;
+import com.botmaker.sdk.api.geometry.Rect;
 import com.botmaker.sdk.api.input.Combo;
 import com.botmaker.sdk.api.input.Key;
 import com.botmaker.sdk.api.screens.Caption;
@@ -49,13 +50,11 @@ import com.botmaker.sdk.plugin.source.GamePick;
 import com.botmaker.sdk.plugin.types.ScreenTypes;
 import com.botmaker.shared.Diag;
 import javafx.application.Platform;
-import javafx.beans.binding.Bindings;
 import javafx.collections.FXCollections;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
-import javafx.scene.control.ButtonBase;
 import javafx.scene.control.ComboBox;
 import javafx.scene.control.ContextMenu;
 import javafx.scene.control.Label;
@@ -69,7 +68,6 @@ import javafx.scene.control.TitledPane;
 import javafx.scene.control.Tooltip;
 import javafx.scene.image.ImageView;
 import javafx.scene.input.MouseButton;
-import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
@@ -94,6 +92,7 @@ import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.LongSupplier;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
@@ -108,7 +107,6 @@ final class ScreenPanel {
     /** A hotkey of a key, as ＋ Hotkey… writes it. */
     private static final Ref.Of1<Key, Hotkey> HOTKEY_OF = Hotkey::of;
     private static final double ROW_THUMB = 48;
-    private static final double HEAD_THUMB = 60;
     /**
      * What the picked input's editors draw (an area's members, a grid) is the panel's width less its padding, and
      * never narrower than this.
@@ -135,8 +133,6 @@ final class ScreenPanel {
     /** Whether {@link #show} gave the map yet: before, the empty graph is unread, not a bot without a map. */
     private boolean read;
     private String selected;
-    /** The screen shown before {@link #selected}: a way back clicked closes back to it when it opens this one. */
-    private String before;
     /** What the panel last drew, so a poll that changed nothing redraws nothing. */
     private Object drawn;
     private boolean busy;
@@ -151,6 +147,8 @@ final class ScreenPanel {
     /** The game live on the board, and frames frozen off it. */
     private final LiveBoard live;
     private final Runnable showBoard;
+    /** Run once a button was clicked on the board: its settings are here, so the panel must be in view. */
+    private Runnable onBoardPick = () -> {};
     /** What an empty map asks on the board. */
     private final GamePick which;
     /** The selected screen's part picked on the board or in the panel, its own or a group's; null for none. */
@@ -166,11 +164,15 @@ final class ScreenPanel {
     private Runnable clear = () -> {};
     /** Told when a run starts and stops: no walk while one plays the game. */
     private final AutoCloseable runState;
-    /** The input drawn picked: a pick restyles the board's boxes and swaps the picked input's part, nothing else. */
+    /** The input drawn picked: a pick restyles the boxes and swaps the list for its settings, nothing else. */
     private PartKey pickedDrawn;
-    /** Where the picked input's row and editors go in the panel drawn. */
-    private final VBox pickedPart = new VBox(12);
-    /** The picked input's part as built, by field, while the panel drawn stands: picking one again builds nothing. */
+    /** The selected screen in the panel: its picture, and its buttons or the settings of the one picked. */
+    private final ScreenView view = new ScreenView(root, inView());
+    /** Its first button left to try, which a ▶ says is next; null for none. */
+    private PartKey next;
+    /** <i>How the bot knows this screen</i>: while it is open its markers are on the picture. */
+    private TitledPane markersFold;
+    /** The picked input's settings as built, by field, while the panel drawn stands: picking one again builds nothing. */
     private final Map<PartKey, List<Node>> pickedBuilt = new HashMap<>();
     /** When the selected screen's shot and its pictures were written, as last stated: a retake or a recut draws. */
     private Written written;
@@ -253,8 +255,6 @@ final class ScreenPanel {
             if (was == null || Math.abs(was.getWidth() - is.getWidth()) >= 8) draw();
         });
         runState = services.runs().onStateChanged(running -> Platform.runLater(this::draw));
-        pickedPart.managedProperty().bind(pickedPart.visibleProperty());
-        pickedPart.visibleProperty().bind(Bindings.isNotEmpty(pickedPart.getChildren()));
         draw();
     }
 
@@ -316,7 +316,6 @@ final class ScreenPanel {
                 || !now.equals(selected) && picked instanceof PartKey.Own)) {
             picked = null;
         }
-        if (now != null && selected != null && !now.equals(selected)) before = selected;
         this.selected = now;
         live.picked(now);
         written = now == null ? null : written(graph, now, canvas.shotTime(now));
@@ -351,9 +350,14 @@ final class ScreenPanel {
         between = way;
     }
 
+    /** {@code shown} is run when a button is clicked on the board, to bring this panel into view. */
+    void onBoardPick(Runnable shown) {
+        onBoardPick = shown;
+    }
+
     /**
-     * Picks the selected screen's part {@code key} (null: none), its own field or a group's, as a box right-clicked on
-     * the board does.
+     * Picks the selected screen's part {@code key} (null: none), its own field or a group's, as a box clicked on the
+     * board or on the panel's picture does.
      */
     void pickInput(PartKey key) {
         if (Objects.equals(key, picked)) return;
@@ -403,36 +407,9 @@ final class ScreenPanel {
                 .map(canvas::pictureTime).toList());
     }
 
-    /** A box or a panel row right-clicked: its input picked, here and on the board. */
-    private void picked(Row row) {
-        pickInput(row.key());
-    }
-
-    /**
-     * An input clicked, on the shot or in the panel: the screen it opens picked and shown (the user's call, 2026-11-02:
-     * a click goes, a right-click picks); one it opens none of yet is picked instead. A group's part goes where a walk
-     * pressing it lands, as the screen's own does.
-     */
-    private void go(String constant, Row row) {
-        goesTo(constant, row).ifPresentOrElse(this::showScreen, () -> picked(row));
-    }
-
-    /** Where a click on {@code row} of {@code constant} goes: a way back to the screen come from, when it opened it. */
-    private Optional<String> goesTo(String constant, Row row) {
-        return graph.goesTo(constant, row.key(), Optional.ofNullable(before));
-    }
-
-    /** Whether {@code e} was a click on a button inside {@code line}, which acts on its own. */
-    private static boolean onAControl(MouseEvent e, Node line) {
-        for (Node at = e.getPickResult().getIntersectedNode(); at != null && at != line; at = at.getParent()) {
-            if (at instanceof ButtonBase) return true;
-        }
-        return false;
-    }
-
     /**
      * Draws what changed: the board and the panel when the screen, its files or its audit did, else only the input
-     * picked, its boxes restyled and its part swapped (2026-10-22: a click rebuilt the whole panel and both shots).
+     * picked, its boxes restyled and its settings shown (2026-10-22: a click rebuilt the whole panel and both shots).
      */
     private void draw() {
         long start = System.nanoTime();
@@ -468,20 +445,24 @@ final class ScreenPanel {
         drawn = now;
         pickedBuilt.clear();
         pickedDrawn = picked;
-        content.getChildren().setAll(selected == null ? unknown == null ? none() : unknown()
-                : between != null ? way(between) : screen(notes, around));
-        content.getChildren().add(status);
+        if (selected != null && between == null) {
+            if (!content.getChildren().contains(view.node())) content.getChildren().setAll(view.node(), status);
+            screen(notes, around, cuts);
+        } else {
+            content.getChildren().setAll(selected != null ? way(between) : unknown == null ? none() : unknown());
+            content.getChildren().add(status);
+        }
         if (at != null) audit(selected, at, cuts);
         Diag.log("map panel: " + selected + " drawn in " + ms(System.nanoTime() - start) + " (cuts "
                 + ms(cut - start) + ", board " + ms(boarded - cut) + ", panel " + ms(System.nanoTime() - boarded)
                 + ")");
     }
 
-    /** The input picked, drawn so on the board and in its part of the panel, nothing else drawn again. */
+    /** The input picked, drawn so on the board and on the panel's picture, its settings shown, nothing else drawn. */
     private void repick() {
         pickedDrawn = picked;
         board.repick(boxesOf(picked));
-        pickedPart.getChildren().setAll(pickedNodes(selected));
+        if (between == null) view.pick(picked);
     }
 
     private static String ms(long nanos) {
@@ -510,7 +491,10 @@ final class ScreenPanel {
         // The input picked when it is drawn: a pick since restyles the drawing, and a zoom draws it picked.
         board.show(constant, graph.shown(constant), shown, width -> canvas.shotWithInputs(constant,
                 graph, width, rows,
-                markers, cuts, audit, boxesOf(picked), row -> go(constant, row), row -> picked(row), null));
+                markers, cuts, audit, boxesOf(picked), row -> {
+                    pickInput(row.key());
+                    onBoardPick.run();
+                }, null));
         board.repick(boxesOf(picked));
         List<Layer> layers = ShotLayers.of(graph, constant, !markers.isEmpty());
         List<String> labels = layers.stream().map(layer -> ShotLayers.label(graph, constant, layer)).toList();
@@ -814,8 +798,8 @@ final class ScreenPanel {
         return List.of(name, text(presses + (presses == 1 ? " press" : " presses")), actions, steps);
     }
 
-    /** The screens at the other end of a screen's ways, {@code none} said when there is none. */
-    private Node neighbours(Part part, List<Neighbours.Neighbour> all, String none) {
+    /** The screens {@code all} that open the one shown, {@code none} said when there is none, then its {@code ways}. */
+    private Node openedFrom(List<Neighbours.Neighbour> all, String none, Node ways) {
         VBox rows = new VBox(6);
         if (all.isEmpty()) rows.getChildren().add(text(none));
         for (Neighbours.Neighbour one : all) {
@@ -823,8 +807,10 @@ final class ScreenPanel {
             rows.getChildren().add(buttonRow(one.first(),
                     one.first().label() + (more == 0 ? "" : " and " + more + " more"), one.screen()));
         }
-        TitledPane pane = PanelParts.of(part, null, rows);
-        if (!all.isEmpty()) pane.setText(part.title() + " " + all.size());
+        TitledPane pane = PanelParts.of(Part.COMES_FROM, null, rows, ways);
+        if (!all.isEmpty()) {
+            pane.setText(Part.COMES_FROM.title() + " " + all.size() + (all.size() == 1 ? " screen" : " screens"));
+        }
         return pane;
     }
 
@@ -871,41 +857,41 @@ final class ScreenPanel {
         return label;
     }
 
-    private List<Node> screen(String notes, Neighbours around) {
+    /** The selected screen in the {@link #view}: its picture, its buttons, then what is rarer, folded. */
+    private void screen(String notes, Neighbours around, Map<String, FrameCut> cuts) {
         Card card = card(selected);
         MapScreen screen = graph.screens().get(selected);
         String shown = selected;
+        List<Row> rows = rows(shown);
+        next = rows.stream().filter(r -> r.state() == ScreenCards.RowState.UNTRIED).findFirst().map(Row::key)
+                .orElse(null);
 
         Label name = new Label(card.name());
         name.getStyleClass().add("screen-panel-name");
         name.setWrapText(true);
+        name.setTooltip(new Tooltip("Screens." + shown + " in the bot"));
+        FlowPane named = new FlowPane(8, 4, name);
+        named.getChildren().addAll(List.copyOf(ScreenCanvas.pills(card).getChildren()));
         Label path = new Label(card.byItself() ? "a window, opened by the game itself"
                 : card.start() ? "the start screen: the game opens on it"
                 : (card.over() == null ? "" : "a window over " + card.over() + ": ")
-                        + String.join(" › ", ScreenCards.path(graph, selected)));
-        path.getStyleClass().add("screen-panel-path");
+                        + String.join(" › ", ScreenCards.path(graph, shown)));
+        path.getStyleClass().add(card.over() == null && !card.byItself() ? "screen-row-kind" : "screen-one-window");
         path.setWrapText(true);
-        Label constant = new Label("Screens." + selected);
-        constant.getStyleClass().add("screen-panel-path");
-        VBox titles = new VBox(3, name, path, constant);
-        titles.setMinWidth(0);
-        HBox.setHgrow(titles, Priority.ALWAYS);
-        HBox head = new HBox(12, canvas.screenThumb(card, HEAD_THUMB, "screen-card-thumb"), titles);
-        head.setAlignment(Pos.CENTER_LEFT);
+        List<Node> head = new ArrayList<>(List.of(named, path));
+        if (!screen.owes().isEmpty()) {
+            Label owes = rowText("Owes: " + String.join(" · ", screen.owes()), "screen-one-asks");
+            owes.setTooltip(new Tooltip("What is left to cut or try here, as Discovery noted it"));
+            head.add(owes);
+        }
+        if (!screen.variants().isEmpty()) head.add(lookPick(shown));
 
-        FlowPane pills = ScreenCanvas.pills(card);
-
-        List<Row> rows = rows(shown);
-        Optional<Row> next = rows.stream().filter(r -> r.state() == ScreenCards.RowState.UNTRIED).findFirst();
-        Button tryNext = action("▶ Try next", next.map(r -> "Try " + r.label() + " as the assistant's try_input does")
-                .orElse("Nothing on it is left to try"), () -> next.ifPresent(r -> tryRow(shown, r)));
-        tryNext.setDisable(busy || next.isEmpty());
-        tryNext.getStyleClass().add("screen-panel-primary");
         Node cutInputs = cutButton("✂ Cut inputs", MapGuide.CUT_INPUTS, () -> shown, false);
         Node cutMarker = cutButton(screen.hasMarker() ? "✂ Add marker" : "✂ Cut marker",
                 MapGuide.CUT_MARKER, () -> shown, true);
         Button go = action("🧭 Go here", MapGuide.GO_HERE, () -> goHere(shown));
         go.setDisable(busy || card.byItself());
+        go.getStyleClass().add("screen-panel-primary");
         cutInputs.setDisable(busy);
         cutMarker.setDisable(busy);
         // No hand edit while a try or a walk writes the map: the two would race for Screens.java. The inputs added
@@ -916,17 +902,13 @@ final class ScreenPanel {
                 menuItem("＋ Scrolling area…", () -> inspector().askNewArea(shown)),
                 menuItem("Survey a scrolling area…", () -> askSurvey(shown)));
         screenMenu.setDisable(busy);
-        FlowPane actions = new FlowPane(8, 8, tryNext, go, cutInputs, cutMarker, screenMenu);
+        FlowPane actions = new FlowPane(8, 8, go, cutInputs, cutMarker, screenMenu);
         if (owesAllCut(screen, rows)) {
             Button allCut = action(ALL_CUT, MapGuide.ALL_CUT, () -> wrote(ScreenEdits.setAllCut(services, shown)));
             allCut.setDisable(busy);
             allCut.getStyleClass().add("screen-panel-primary");
             actions.getChildren().add(1, allCut);
         }
-
-        VBox inputs = new VBox(6);
-        if (rows.isEmpty()) inputs.getChildren().add(text("No input cut yet."));
-        for (Row row : rows) inputs.getChildren().add(row(shown, row));
 
         VBox markers = new VBox(6);
         if (!screen.hasMarker()) markers.getChildren().add(text("None yet: ✂ Cut marker."));
@@ -943,26 +925,18 @@ final class ScreenPanel {
         addMarker.setDisable(busy);
         markers.getChildren().add(addMarker);
 
-        pickedPart.getChildren().setAll(pickedNodes(shown));
-        // The shot is the Screen tab's, big, where a click on a screen shows it (the user's call, 2026-10-22): the
-        // panel beside it keeps to what the screen is and does.
-        VBox all = new VBox(12, head, pills, actions, pickedPart);
-        if (!screen.variants().isEmpty()) all.getChildren().add(2, lookPick(shown));
-        all.getChildren().addAll(neighbours(Part.GOES_TO, around.out(), "No way out is known."),
-                neighbours(Part.COMES_FROM, around.in(), around.byItself()
+        markersFold = PanelParts.of(Part.MARKERS, null, markers);
+        markersFold.expandedProperty().addListener((o, was, is) -> view.redrawPicture());
+        List<Node> foot = new ArrayList<>(List.of(openedFrom(around.in(), around.byItself()
                         ? "No button opens it: the game shows it by itself."
-                        : card.start() ? "No button opens it: the game opens on it." : "No way in is known."),
-                PanelParts.of(Part.MARKERS, null, markers), PanelParts.of(Part.INPUTS, null, inputs),
-                PanelParts.of(Part.WAYS_IN, null, waysIn(shown, screen, card.byItself())));
+                        : card.start() ? "No button opens it: the game opens on it." : "No way in is known.",
+                waysIn(shown, screen, card.byItself())), markersFold));
         if (!screen.variants().isEmpty()) {
             VBox looks = new VBox(6);
             for (ScreenVariant look : screen.variants()) looks.getChildren().add(lookRow(shown, look));
-            all.getChildren().add(PanelParts.of(Part.SCREEN_LOOKS, null, looks));
+            foot.add(PanelParts.of(Part.SCREEN_LOOKS, null, looks));
         }
-        all.getChildren().add(PanelParts.of(Part.WAY_BACK, null, backRow(shown, screen)));
-        if (!screen.owes().isEmpty()) {
-            all.getChildren().add(PanelParts.of(Part.OWES, null, text("• " + String.join("\n• ", screen.owes()))));
-        }
+        foot.add(PanelParts.of(Part.WAY_BACK, null, backRow(shown, screen)));
         // The notes live on the screen's constant: edited here, written as the assistant's write_notes writes them.
         NotesEdit.Box edit = notesEdits.of(shown, notes);
         Button save = action("Save notes", "Keep these notes on " + graph.shown(shown) + ", in the bot's Screens",
@@ -970,9 +944,62 @@ final class ScreenPanel {
                     say(ScreenEdits.setNotes(services, shown, edit.area().getText()));
                     changed.run();
                 });
-        all.getChildren().add(PanelParts.of(Part.NOTES, null, edit.area(), edit.changed(), save));
-        all.getChildren().add(PanelParts.of(Part.ANSWERS, null, answers(shown).toArray(Node[]::new)));
-        return List.of(all);
+        foot.add(PanelParts.of(Part.NOTES, null, edit.area(), edit.changed(), save));
+        foot.add(PanelParts.of(Part.ANSWERS, null, answers(shown)));
+
+        Map<PartKey, Rect> boxes = canvas.places(shown, graph, cuts, audits.get(shown));
+        // What only another look shows is neither listed nor framed: the picture is the look picked.
+        Set<PartKey> others = ScreenCards.rows(graph, shown).stream().filter(row -> !rows.contains(row)).map(Row::key)
+                .collect(Collectors.toSet());
+        view.show(new ScreenView.Shown(graph, shown, ScreenParts.of(graph, shown, boxes, others), boxes,
+                canvas.shotSize(shown), screen.setup().route() != null, drawingWidth()), picked, head, actions, foot);
+    }
+
+    /** What the {@link #view} of the selected screen asks: its picture, each button's line and its settings. */
+    private ScreenView.Host inView() {
+        return new ScreenView.Host() {
+            @Override
+            public void pick(PartKey key) {
+                pickInput(key);
+            }
+
+            @Override
+            public void open(String constant) {
+                canvas.select(constant);
+            }
+
+            @Override
+            public Optional<Node> picture(double width, List<ScreenParts.Part> parts) {
+                return canvas.shotWithParts(selected, graph, width, rows(selected),
+                        markersFold.isExpanded() ? markerIds(selected) : List.of(), cutsOf(selected),
+                        audits.get(selected), boxesOf(picked), parts, row -> pickInput(row.key()));
+            }
+
+            @Override
+            public List<Node> settings(PartKey key) {
+                return ScreenPanel.this.settings(selected, key);
+            }
+
+            @Override
+            public Node thumb(PartKey key) {
+                return canvas.thumb(rowOf(selected, key).map(Row::picture).orElse(null), ROW_THUMB,
+                        "screen-row-thumb");
+            }
+
+            @Override
+            public String about(PartKey key) {
+                return rowOf(selected, key).map(row -> String.join(" · ", Stream.of(
+                        row.look().isEmpty() ? "" : "look " + row.look(),
+                        row.when().isEmpty() ? "" : "while " + row.when(),
+                        spot(selected, row).filter(s -> s.where() != Where.AT_PLACE && s.where() != Where.MISSING)
+                                .map(s -> "off its place").orElse("")).filter(s -> !s.isEmpty()).toList())).orElse("");
+            }
+
+            @Override
+            public List<Node> beside(PartKey key) {
+                return rowOf(selected, key).map(row -> ScreenPanel.this.beside(selected, row)).orElse(List.of());
+            }
+        };
     }
 
     /**
@@ -1041,40 +1068,65 @@ final class ScreenPanel {
         return all;
     }
 
-    private Node row(String constant, Row row) {
-        Label label = new Label(row.label());
-        label.getStyleClass().add("screen-row-label");
-        label.setMinWidth(0);
-        VBox words = new VBox(1, label);
-        String about = String.join(" · ", Stream.of(row.kind(), row.traits(),
-                row.look().isEmpty() ? "" : "look " + row.look(), row.when().isEmpty() ? "" : "while " + row.when())
-                .filter(s -> !s.isEmpty()).toList());
-        if (!about.isEmpty()) {
-            Label kind = new Label(about);
-            kind.getStyleClass().add("screen-row-kind");
-            words.getChildren().add(kind);
+    /** The row of {@code constant}'s part {@code key}, its own or a group's. */
+    private Optional<Row> rowOf(String constant, PartKey key) {
+        return Stream.concat(rows(constant).stream(), ScreenCards.groupRows(graph, constant).stream())
+                .filter(row -> row.key().equals(key)).findFirst();
+    }
+
+    /** What {@code constant}'s shot says of {@code row}'s picture; empty before it was checked. */
+    private Optional<Spot> spot(String constant, Row row) {
+        return Optional.ofNullable(audits.get(constant)).flatMap(audit -> audit.of(row.picture()));
+    }
+
+    /** At the end of {@code row}'s line: the goals it may serve, and ▶ while it was never tried. */
+    private List<Node> beside(String constant, Row row) {
+        // A group's part is pressed and tried on the group, so neither is said on its line here.
+        if (!(row.key() instanceof PartKey.Own)) return List.of();
+        List<Node> beside = new ArrayList<>();
+        List<String> proposed = proposed(constant, row);
+        if (!proposed.isEmpty()) {
+            Label serves = pill("🎯 " + String.join(", ", proposed) + "?", "screen-pill-untried");
+            Tooltip.install(serves, new Tooltip(serves(proposed)));
+            beside.add(serves);
         }
-        words.setMinWidth(0);
-        HBox.setHgrow(words, Priority.ALWAYS);
+        if (row.state() == ScreenCards.RowState.UNTRIED || row.state() == ScreenCards.RowState.UNSEEN) {
+            boolean first = row.key().equals(next);
+            Button play = action(first ? "▶ Try next" : "▶", "Try " + row.label()
+                    + " as the assistant's try_input does", () -> tryRow(constant, row));
+            play.setMinWidth(Region.USE_PREF_SIZE);
+            if (first) play.getStyleClass().add("screen-panel-primary");
+            play.setDisable(busy);
+            beside.add(play);
+        }
+        return beside;
+    }
+
+    /**
+     * The goals Discovery saw turn yes when {@code row}, an own input of {@code constant}, was pressed: proposed,
+     * written only by the author.
+     */
+    private List<String> proposed(String constant, Row row) {
+        MapScreen on = graph.screens().get(constant);
+        Do action = on.actions().values().stream()
+                .filter(a -> ServesProposal.presses(a, constant, on, row.field())).findFirst().orElse(null);
+        return ServesProposal.proposed(services.projectDir(), constant, row.field(), action);
+    }
+
+    private static String serves(List<String> proposed) {
+        return "Pressing it turned " + String.join(", ", proposed.stream().map(g -> "Goals." + g).toList())
+                + " from no to yes: it may serve " + (proposed.size() == 1 ? "it" : "them")
+                + ". Nothing was written: add .serves(…) to its action if it does.";
+    }
+
+    /** {@code row}'s picture and what it did, one look at a time when it has several; a click shows it big. */
+    private Node thumb(String constant, Row row) {
         Label result = pill(row.result(), "screen-pill-" + switch (row.state()) {
             case TRIED -> "finished";
             case UNTRIED, UNSEEN -> "untried";
             case NEVER, LOCKED -> "plain";
         });
         result.setMaxWidth(130);
-        // What the shot says of its picture: not on it, or away from its place.
-        Optional<Spot> spot = Optional.ofNullable(audits.get(constant)).flatMap(a -> a.of(row.picture()));
-        Optional<Label> onShot = spot.filter(s -> s.where() != Where.AT_PLACE).map(s -> {
-            boolean gone = s.where() == Where.MISSING;
-            Label said = pill(gone ? "not on shot" : "off its place", gone && s.sure() ? "screen-pill-owes"
-                    : "screen-pill-untried");
-            Tooltip.install(said, new Tooltip(gone ? "Its picture is not on " + graph.shown(constant) + "'s shot"
-                    + (s.sure() ? "." : "; it comes and goes, or is another look.")
-                    : "Its picture sits elsewhere on the shot than its place: placed again while the game shows "
-                    + graph.shown(constant) + ", it gets a copy of its own there."));
-            return said;
-        });
-        // A button with several looks steps through them; any look's thumb shows the input's picture.
         Node thumb = LookToggle.of(row.looks(), picture -> {
             Node one = canvas.thumb(picture, ROW_THUMB, "screen-row-thumb");
             if (picture != null) {
@@ -1087,43 +1139,20 @@ final class ScreenPanel {
             }
             return one;
         }, result, row.result());
-        boolean untried = row.state() == ScreenCards.RowState.UNTRIED || row.state() == ScreenCards.RowState.UNSEEN;
-        HBox line = new HBox(8, thumb, words, result);
-        onShot.ifPresent(said -> line.getChildren().add(said));
-        // Discovery saw a goal turn yes when this was pressed: proposed, written only by the author. A group's part
-        // is pressed and tried on the group, so neither is said on its line here.
-        boolean own = row.key() instanceof PartKey.Own;
-        MapScreen on = own ? graph.screens().get(constant) : null;
-        Do action = on == null ? null : on.actions().values().stream()
-                .filter(a -> ServesProposal.presses(a, constant, on, row.field())).findFirst().orElse(null);
-        List<String> proposed = own ? ServesProposal.proposed(services.projectDir(), constant, row.field(), action)
-                : List.of();
-        if (!proposed.isEmpty()) {
-            Label serves = pill("🎯 " + String.join(", ", proposed) + "?", "screen-pill-untried");
-            Tooltip.install(serves, new Tooltip("Pressing it turned " + String.join(", ", proposed.stream()
-                    .map(g -> "Goals." + g).toList()) + " from no to yes: it may serve " + (proposed.size() == 1
-                    ? "it" : "them") + ". Nothing was written: add .serves(…) to its action if it does."));
-            line.getChildren().add(serves);
-        }
-        line.setAlignment(Pos.CENTER_LEFT);
-        line.getStyleClass().addAll("screen-row", "screen-row-open");
-        Tooltip.install(words, new Tooltip(goesTo(constant, row).map(to -> "Click: go to "
-                + graph.shown(to) + ". ").orElse("") + "Right-click: pick it, with its editors."));
-        line.setOnMouseClicked(e -> {
-            if (onAControl(e, line)) return;
-            if (e.getButton() == MouseButton.SECONDARY) picked(row);
-            else if (e.getButton() == MouseButton.PRIMARY) go(constant, row);
-            e.consume();
-        });
-        if (untried && own) {
-            Button play = action("▶", "Try " + row.label(), () -> tryRow(constant, row));
-            play.setDisable(busy);
-            line.getChildren().add(play);
-        }
-        Node menu = hands.rowMenu(constant, row);
-        menu.setDisable(busy);
-        line.getChildren().add(menu);
-        return line;
+        return row.looks().size() < 2 ? thumb : new VBox(4, thumb, result);
+    }
+
+    /** What the shot and the runs say of {@code row} that its settings do not. */
+    private List<String> notes(String constant, Row row) {
+        List<String> notes = new ArrayList<>();
+        spot(constant, row).filter(s -> s.where() != Where.AT_PLACE).map(s -> s.where() == Where.MISSING
+                ? "Its picture is not on " + graph.shown(constant) + "'s shot"
+                + (s.sure() ? "." : "; it comes and goes, or is another look.")
+                : "Its picture sits elsewhere on the shot than its place: placed again while the game shows "
+                + graph.shown(constant) + ", it gets a copy of its own there.").ifPresent(notes::add);
+        List<String> proposed = row.key() instanceof PartKey.Own ? proposed(constant, row) : List.of();
+        if (!proposed.isEmpty()) notes.add(serves(proposed));
+        return notes;
     }
 
     /**
@@ -1167,44 +1196,35 @@ final class ScreenPanel {
         return line;
     }
 
-    /** The picked input's part of the panel, built once while the panel drawn stands; none for no input picked. */
-    private List<Node> pickedNodes(String constant) {
-        if (picked == null || constant == null) return List.of();
-        return pickedBuilt.computeIfAbsent(picked, key -> Stream.concat(rows(constant).stream(),
-                        ScreenCards.groupRows(graph, constant).stream())
-                .filter(r -> r.key().equals(key)).findFirst().map(r -> pickedInput(constant, r))
-                .orElse(List.of()));
-    }
+    /** The settings of {@code constant}'s part {@code key}, built once while the panel drawn stands. */
+    private List<Node> settings(String constant, PartKey key) {
+        return pickedBuilt.computeIfAbsent(key, k -> rowOf(constant, k).map(row -> new ButtonSettings(services, graph,
+                hands, inspector(), busy, new ButtonSettings.Host() {
+                    @Override
+                    public void wrote(String said) {
+                        ScreenPanel.this.wrote(said);
+                    }
 
-    /**
-     * The input picked on the board, first in the panel: its row, the screens it leads to (each picked by a press),
-     * Leads to… for one more, and ✕ to pick none.
-     */
-    private List<Node> pickedInput(String constant, Row row) {
-        FlowPane acts = new FlowPane(8, 8);
-        for (ScreenGraph.Lead lead : graph.leads(constant, row.key())) {
-            acts.getChildren().add(action("→ " + graph.shown(lead.to()), "Pick " + graph.shown(lead.to()),
-                    () -> canvas.select(lead.to())));
-        }
-        Button unpick = action("✕", "Pick no input", () -> pickInput(null));
-        if (row.key() instanceof PartKey.OfGroup part) {
-            // A group's part is the group's, the same on every screen showing it: said once, edited on the group.
-            acts.getChildren().add(unpick);
-            Label whose = new Label(graph.groupShown(part.constant()) + "'s part, on " + String.join(", ",
-                    graph.screens().entrySet().stream().filter(s -> s.getValue().groupConstants()
-                            .contains(part.constant())).map(s -> graph.shown(s.getKey())).toList()));
-            whose.getStyleClass().add("screen-part-whose");
-            whose.setWrapText(true);
-            List<Node> all = new ArrayList<>(List.of(heading("Picked part"), whose, row(constant, row), acts));
-            all.addAll(inspector().of(constant, row));
-            return all;
-        }
-        Button leadsTo = action("Leads to…", MapGuide.LEADS_TO, () -> hands.addWay(constant, row.field()));
-        leadsTo.setDisable(busy);
-        acts.getChildren().addAll(leadsTo, unpick);
-        List<Node> all = new ArrayList<>(List.of(heading("Picked input"), row(constant, row), acts));
-        all.addAll(inspector().of(constant, row));
-        return all;
+                    @Override
+                    public void open(String to) {
+                        canvas.select(to);
+                    }
+
+                    @Override
+                    public void tryIt(Row tried) {
+                        tryRow(constant, tried);
+                    }
+
+                    @Override
+                    public Node thumb(Row of) {
+                        return ScreenPanel.this.thumb(constant, of);
+                    }
+
+                    @Override
+                    public List<String> notes(Row of) {
+                        return ScreenPanel.this.notes(constant, of);
+                    }
+                }).of(constant, row)).orElse(List.of()));
     }
 
     /** The input editors over the map shown. */
@@ -1364,14 +1384,14 @@ final class ScreenPanel {
     }
 
     /**
-     * The right-click menu of {@code constant}'s card: its shot shown big, folding what is below it (a click shows the
-     * screen big, so a double-click no longer reaches the card), then the ⋯ Screen menu's edits.
+     * The right-click menu of {@code constant}'s card: its shot shown big, folding what is below it (a double-click
+     * shows the screen big), then the ⋯ Screen menu's edits.
      */
     ContextMenu menuFor(String constant) {
         ContextMenu menu = new ContextMenu(hands.screenItems(constant, this::retake).toArray(MenuItem[]::new));
         // No hand edit while a try or a walk writes the map.
         menu.getItems().forEach(item -> item.setDisable(busy));
-        MenuItem big = new MenuItem("🔍 Show it on the Screen tab");
+        MenuItem big = new MenuItem("🔍 Show it big");
         big.setOnAction(e -> showScreen(constant));
         MenuItem fold = new MenuItem(canvas.isFolded(constant) ? "⊕ Unfold what is below it"
                 : "⊖ Fold what is below it");

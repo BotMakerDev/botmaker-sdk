@@ -218,7 +218,7 @@ final class ScreenCards {
 
     private ScreenCards() {}
 
-    private static Rect union(Rect a, Rect b) {
+    static Rect union(Rect a, Rect b) {
         int left = Math.min(a.x(), b.x());
         int top = Math.min(a.y(), b.y());
         return new Rect(left, top, Math.max(a.x() + a.width(), b.x() + b.width()) - left,

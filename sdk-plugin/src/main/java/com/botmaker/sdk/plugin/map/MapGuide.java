@@ -75,8 +75,8 @@ final class MapGuide {
             + "at lately, in the map; the game is not moved";
 
     // --- the toolbar's ▶▶ ---
-    static final String NEXT_UNTRIED = "Pick the next input to try, on the screen Discovery explores next, and show "
-            + "it big: ▶ Try then tries it";
+    static final String NEXT_UNTRIED = "Pick the next input to try, on the screen Discovery explores next: its "
+            + "settings show beside the map, with ▶ Try it";
 
     /**
      * A part of the side panel or of the picked input's editors, each with a line always shown under its title saying
@@ -84,22 +84,17 @@ final class MapGuide {
      * as it was last left on this computer ({@link PanelParts}).
      */
     enum Part {
-        MARKERS("Markers", "What tells this screen apart: pictures that all show on it, pictures it never shows, "
-                + "words it reads."),
-        INPUTS("Inputs", "Everything pressed on it: buttons, hotkeys, areas. A click on one, or on its box on "
-                + "the board, goes to the screen it opens; a right-click picks it. ▶ tries one, ⋯ edits it."),
-        GOES_TO("Goes to", "The screens it opens, each with the button pressed: the blue lines on the map. A click on "
-                + "one picks it there."),
-        COMES_FROM("Comes from", "The screens that open it, each with the button pressed: the orange lines on the map. "
-                + "A click on one picks it there."),
-        WAYS_IN("Ways in", "Each input of another screen that opens this one, to edit; the first is how it was found."),
+        MARKERS("How the bot knows this screen", "Its markers: pictures that all show on it, pictures it never shows, "
+                + "words it reads. Open, they are marked on the picture."),
+        COMES_FROM("Opened from", "The screens that open it, each with the button pressed: the orange lines on the map. "
+                + "Under them, each way in to edit: when it is open, or no longer one; the first is how it was found."),
         SCREEN_LOOKS("Looks", "Other looks of the whole screen, an event's skin: each shows only while its method "
                 + "says so."),
         WAY_BACK("Way back", "What a walk presses to leave it: its own input, else the usual close button, never a key."),
-        OWES("Owes", "What is left to cut or try here, as Discovery noted it."),
         NOTES("Notes", "Your notes on it: what it spends and earns, its timers, its quirks."),
         ANSWERS("How buttons answer the bot", "How a button looks while the bot hovers, holds or focuses it, so a "
                 + "run never takes that for a version: tried on two of this screen's buttons, kept by hand."),
+        MORE("More settings", "What it is for, how it is pressed, its looks and its copies."),
         PRESSED_BY("Pressed by", "How the run presses it: a click, a double or right click, a hold, a hover."),
         TEXT_FIELD("Text field", "A field the run types into: the words typed, the field cleared first, Enter "
                 + "after."),
@@ -133,17 +128,18 @@ final class MapGuide {
         }
 
         /**
-         * Whether it opens at first for {@code input} (null: a part of the screen's panel): a screen's markers and
-         * inputs; a button's press and looks, its field or drag when it is one; every part of a hotkey, words, an
+         * Whether it opens at first for {@code input} (null: a part of the screen's panel): none of a screen's,
+         * whose picture and buttons come first; a button's press and looks, its field or drag when it is one; every part of a hotkey, words, an
          * area or custom code, which shows only for its own kind; and Try.
          */
         boolean opensFor(Input input) {
             return switch (this) {
-                case GOES_TO, COMES_FROM, MARKERS, INPUTS, PRESSED_BY, BUTTON_LOOKS, KEYS, WORDS, CODE, SCROLL,
+                case PRESSED_BY, BUTTON_LOOKS, KEYS, WORDS, CODE, SCROLL,
                      TRY -> true;
                 case TEXT_FIELD -> input instanceof Button button && button.isField();
                 case DRAG -> input instanceof Button button && button.isDrag();
-                case WAYS_IN, SCREEN_LOOKS, WAY_BACK, OWES, NOTES, ANSWERS, COPIES, WHERE, GROUP -> false;
+                case COMES_FROM, MARKERS, MORE, SCREEN_LOOKS, WAY_BACK, NOTES, ANSWERS, COPIES, WHERE,
+                     GROUP -> false;
             };
         }
 
@@ -294,10 +290,11 @@ final class MapGuide {
                     new Entry("ways out · back · recent", null, JUMP_CHIPS + "."))),
             new Section("The Screen tab", List.of(
                     new Entry("Graph | Screen", null, "The map, or the picked screen's shot as big as the tab."),
-                    new Entry("a box", null, "Picks its input: the panel shows it first, with the screens it leads "
-                            + "to (→ picks one) and Leads to…; ✕ picks none. Under it, what it does (information "
-                            + "only, comes and goes, never, locked), a button's looks and copies, a hotkey's key, "
-                            + "and ▶ Try: " + TRY_HOW + "."),
+                    new Entry("a box", null, "Picks its input: the panel shows its settings, what it opens and "
+                            + "whether it may be pressed; ‹ All buttons picks none. More settings holds the rest: "
+                            + "information only, comes and goes, a button's looks and copies, a hotkey's key, "
+                            + "and ▶ Try: " + TRY_HOW + ". One marked as never pressed is not tried: its ▶ Try is "
+                            + "greyed."),
                     new Entry("Repeated", null, REPEATED + "; each way it leads by says its copy: " + WAY_COPY
                             + "."),
                     new Entry("Cycles", null, CYCLES + "."),
@@ -346,8 +343,8 @@ final class MapGuide {
                     new Entry("no way back", null, "No way known leads home from it: cut its way back, or a button "
                             + "that leaves it."),
                     new Entry("a pulsing card", null, "It is being tried."),
-                    new Entry("click", null, "Picks the screen and shows it big in the Screen tab, its panel on the "
-                            + "right."),
+                    new Entry("click", null, "Picks the screen: its picture and its buttons show in the panel on the "
+                            + "right. A double-click shows it big in the Screen tab."),
                     new Entry("drag", null, "Moves a card; it keeps that place in the bot's Screens. Its right-click "
                             + "menu folds what is below it (in the overlay's pane, a double-click)."))),
             new Section("Groups and lines", List.of(
@@ -369,18 +366,28 @@ final class MapGuide {
                     new Entry("Shift-click", null, "Picks a second screen: the way from the first to it is drawn "
                             + "yellow and numbered, one number a step, and the panel lists the steps. " + TURN + "."))),
             new Section("The panel", List.of(
+                    new Entry("the picture", null, "Each box is a button: a click on it, or on its line under the "
+                            + "picture, shows its settings. ‹ All buttons brings the list back. One not on the "
+                            + "picture is only in the list, which says so."),
+                    new Entry("parts of a screen", null, "Blue: a bar other screens show too. Orange: a list that "
+                            + "scrolls. Grey: what only this screen has. The buttons are listed by part, and "
+                            + "pointing at a part, on the picture or in the list, lights it. " + ScreenView.GUESSED),
+                    new Entry("Opens", null, "In a button's settings: the screen it opens, a new one, or none. Pick "
+                            + "another to change it. A way open only at times is changed in Opened from."),
+                    new Entry("While exploring", null, "In a button's settings: whether it may be pressed, is never "
+                            + "pressed and why (it spends gems or real money), or is locked, by a picture proving it."),
                     new Entry("▶ Try", null, "Clicks one input on the game and records what it did."),
                     new Entry("▶ Try next", null, TRY_NEXT + "."),
                     new Entry("✂ Cut inputs", null, CUT_INPUTS + ", on the board: the frame frozen there, the game "
                             + "frozen now, or the screen's shot. Its ▾ cuts over the game window instead."),
-                    new Entry("✂ Cut marker", null, CUT_MARKER + ". Markers lists them, and the pictures it never "
-                            + "shows; ✕ takes one off."),
+                    new Entry("✂ Cut marker", null, CUT_MARKER + ". How the bot knows this screen lists them, and the "
+                            + "pictures it never shows; ✕ takes one off."),
                     new Entry("＋ Marker from a picture…", null, ADD_MARKER + "."),
                     new Entry("parts", null, "Each part says under its title what it is for, and folds by its "
                             + "title; the parts an input's kind needs open at first, and each stays as you left it."),
                     new Entry("＋ Hotkey…", null, "In ⋯ Screen: " + ADD_HOTKEY + "."),
                     new Entry("＋ Scrolling area…", null, "In ⋯ Screen: " + ADD_AREA + "."),
-                    new Entry("Ways in", null, "Each screen and input it is reached from; its ⋯ says when the way is "
+                    new Entry("Opened from", null, "Each screen and input it is reached from; its ⋯ says when the way is "
                             + "open, or takes it off. The first is how it was found. ＋ After a screen, on its "
                             + "own…: " + ON_ITS_OWN + "."),
                     new Entry("Looks", null, "The looks the screen has; each one's ⋯ names the method it shows only "
@@ -394,11 +401,10 @@ final class MapGuide {
                             + "retake the shot; add pictures the bot has; a new screen from here; not a screen, "
                             + "when its way in only changes the screen above; delete; ＋ Hotkey, ＋ Scrolling area. "
                             + "A card's right-click opens the same menu, with Fold."),
-                    new Entry("the shot", null, "On the Screen tab, big: click a box to pick its "
-                            + "input. A picture shows ← to go back to its screen. Each box is where its "
-                            + "picture is on the shot; a dashed one is away from its picture's place (placed again "
-                            + "while the game shows the screen, it gets a copy of its own there); one not on the shot "
-                            + "is listed under it, and its row says not on shot."))),
+                    new Entry("the Screen tab", null, "The picture, big: a click on a box shows that button's "
+                            + "settings in the panel. Each box is where its picture is on the shot; a dashed one is "
+                            + "away from its picture's place (placed again while the game shows the screen, it gets "
+                            + "a copy of its own there); one not on the shot is listed under it."))),
             new Section("An input's ⋯", List.of(
                     new Entry("Result", null, "What it did: untried, tried (opening nothing), leaves for a screen "
                             + "reached otherwise, or opens a new one."),

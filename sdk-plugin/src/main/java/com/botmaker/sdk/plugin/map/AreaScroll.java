@@ -354,7 +354,8 @@ final class AreaScroll {
             drawn.add(plane);
             drawn.addAll(viewBoxes(viewed, view, at, picked, clicked));
             over.getChildren().setAll(drawn);
-            Label head = new Label(viewed.field() + ": its views, the one shown outlined");
+            Label head = new Label(ScreenParts.plain(viewed.field()) + ": its views, the one shown outlined");
+            head.setWrapText(true);
             head.getStyleClass().add("screen-shot-missing-title");
             strip.getChildren().setAll(head);
             List<List<AreaSurvey.View>> lines = grid(viewed);
@@ -444,7 +445,7 @@ final class AreaScroll {
     }
 
     /** Where {@code area}'s box is on the shot: of the frame, or measured from its picture where the audit saw it. */
-    private static Optional<Rect> boxOn(Scrolling area, Audit audit, int shotWidth, int shotHeight) {
+    static Optional<Rect> boxOn(Scrolling area, Audit audit, int shotWidth, int shotHeight) {
         if (area.box().isOfFrame()) return Optional.of(area.box().place(new Rect(0, 0, shotWidth, shotHeight)));
         if (audit == null || area.box().anchor() == null) return Optional.empty();
         return audit.of(area.box().anchor().id()).map(Spot::at).map(area.box()::place);

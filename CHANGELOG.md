@@ -19,6 +19,13 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **A screen clicked on 🗺 Screens' map is shown beside it, the map still in view.** The panel has the screen's picture and
+  each of its buttons once, listed by the part of the screen it is in: a bar other screens show too, a list that
+  scrolls, and the rest. Pointing at a part lights it on both. A click on a button, on the picture or in the list, shows
+  its settings: what it opens and whether it may be pressed are changed there, and the rest is under *More settings*.
+  A double-click on the card shows the picture big in its tab, as a click did before. On that big picture a click now
+  picks the button, where it used to go to the screen the button opens. A button marked as never pressed is not tried
+  from the panel any more: its ▶ is greyed, and why is said.
 - **`Strip`, `Tree` and `Node` are gone: a list or a skill tree is a scrolling area.** A bot that has one is converted by
   Studio's upgrade, through the rules of 1.15.x: a strip becomes a `Scrolling` over the frame holding the same buttons,
   a tree one that scrolls both ways. A tree loses the links between its buttons, their offsets and its drawing. Until

@@ -42,6 +42,7 @@ class ScreenBoardTest extends ApplicationTest {
         board = new ScreenBoard();
         stage.setScene(new Scene((Parent) board.node(), 660, 620));
         stage.show();
+        stage.sizeToScene();
     }
 
     @Test
@@ -66,13 +67,13 @@ class ScreenBoardTest extends ApplicationTest {
         WaitForAsyncUtils.waitForFxEvents();
         Label title = label("The treasury");
         assertTrue(title.getWidth() >= title.prefWidth(-1) - 1, title.getWidth() + " of " + title.prefWidth(-1));
-        assertTrue(label("Click a box").isVisible());
+        assertTrue(label("Click a button").isVisible());
     }
 
     @Test
     void withNoScreenThereIsNoBoxToClick() {
         interact(() -> board.none("The game's first screen", "Nothing is on the map yet."));
-        assertFalse(label("Click a box").isVisible());
+        assertFalse(label("Click a button").isVisible());
     }
 
     /** The next click would land beside its button. */

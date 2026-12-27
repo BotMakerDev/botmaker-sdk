@@ -15,8 +15,11 @@ import com.botmaker.sdk.api.screens.Area;
 import com.botmaker.sdk.api.screens.Button;
 import com.botmaker.sdk.api.screens.Hotkey;
 import com.botmaker.sdk.api.screens.Input;
+import com.botmaker.sdk.api.screens.Scrolling;
+import com.botmaker.sdk.api.vision.ImageTemplate;
 import com.botmaker.sdk.internal.screens.AreaSurvey;
 import com.botmaker.sdk.internal.screens.MapScreen;
+import com.botmaker.sdk.internal.screens.PartKey;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
 import com.botmaker.sdk.internal.screens.ScreenGraph.Presence;
 import com.botmaker.sdk.plugin.assist.ElementSaves;
@@ -30,6 +33,7 @@ import com.botmaker.sdk.plugin.map.ScreenCards.Row;
 import com.botmaker.sdk.plugin.map.ScreenClusters.Group;
 import com.botmaker.sdk.plugin.map.GroupLayout.Between;
 import com.botmaker.sdk.plugin.map.GroupLayout.Laid;
+import com.botmaker.sdk.plugin.map.ScreenParts.Part;
 import com.botmaker.sdk.plugin.map.ShotLayers.Custom;
 import com.botmaker.sdk.plugin.map.ShotLayers.Layer;
 import com.botmaker.sdk.plugin.map.ShotLayers.Markers;
@@ -54,7 +58,6 @@ import javafx.scene.control.ScrollPane;
 import javafx.scene.control.Tooltip;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
-import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.HBox;
@@ -1437,7 +1440,7 @@ final class ScreenCanvas {
      * {@link #shot} with each of {@code rows} boxed where it is pressed ({@link #pressed}), its picture found on the
      * shot ({@code audit}), else, before the audit is made or for a picture it has not checked, where it was cut
      * ({@code cuts}, by picture); each box hands its
-     * row to {@code onGo} when clicked, to {@code onPick} when right-clicked. A box away from its picture's place is
+     * row to {@code onPick} when clicked. A box away from its picture's place is
      * dashed; a picture not on the shot is
      * listed under it. {@code onShot} runs on a click elsewhere on the shot (null: none). The input
      * whose field is {@code picked} is drawn picked (null: none). Each of {@code markers} (picture ids) is boxed in
@@ -1445,7 +1448,7 @@ final class ScreenCanvas {
      * <p>
      * Each box is drawn in its owner's colour ({@link ShotLayers}): the screen's own rows, then its groups' parts
      * ({@link ScreenCards#groupRows}), each clicked as the screen's own is (its row's field the part's key,
-     * {@code NAV_BAR.home}): a click goes where a walk pressing it lands, a right-click picks it. Custom data, a
+     * {@code NAV_BAR.home}). Custom data, a
      * spot or a readout, is dashed and tied by a dotted line to the picture it is measured from, which carries ⚓.
      * Every node drawn carries its layer, and a layer in {@link #hidden()} is drawn hidden: the legend over the board
      * ({@link ShotLegend}) ticks each layer on or off, and what it unticked stays hidden through a redraw while the
@@ -1453,10 +1456,67 @@ final class ScreenCanvas {
      */
     Optional<Node> shotWithInputs(String constant, ScreenGraph map, double width, List<Row> rows,
                                   List<String> markers, Map<String, FrameCut> cuts, Audit audit,
-                                  String picked, Consumer<Row> onGo, Consumer<Row> onPick, Runnable onShot) {
+                                  String picked, Consumer<Row> onPick, Runnable onShot) {
+        return shotWithInputs(constant, map, width, rows, markers, cuts, audit, picked, onPick, onShot, null);
+    }
+
+    /**
+     * {@code constant}'s picture as the view beside the map draws it: its {@code parts} framed, every button boxed in
+     * its part's colour and handed to {@code onPick} on a click. Dashed says one thing there, a frame whose real edge
+     * is not known, so no box is; and neither readouts nor the big board's legend have a place on it.
+     */
+    Optional<Node> shotWithParts(String constant, ScreenGraph map, double width, List<Row> rows, List<String> markers,
+                                 Map<String, FrameCut> cuts, Audit audit, String picked, List<Part> parts,
+                                 Consumer<Row> onPick) {
+        return shotWithInputs(constant, map, width, rows, markers, cuts, audit, picked, onPick, null, parts);
+    }
+
+    /** The size of {@code constant}'s picture, in the look shown; empty without one. */
+    Optional<Size> shotSize(String constant) {
+        Path file = resources == null ? null : shotFile(constant);
+        return Optional.ofNullable(file).map(ScreenShots::size).filter(size -> size.width() > 0 && size.height() > 0);
+    }
+
+    /**
+     * Where each input of {@code constant} is on its picture, in the picture's own pixels: where it is pressed, and a
+     * scrolling area's own box. One the audit did not find there, or cut on no known place, has none.
+     */
+    Map<PartKey, Rect> places(String constant, ScreenGraph map, Map<String, FrameCut> cuts, Audit audit) {
+        MapScreen screen = map.screens().get(constant);
+        Size size = screen == null ? null : shotSize(constant).orElse(null);
+        if (size == null) return Map.of();
+        Map<PartKey, Rect> places = new LinkedHashMap<>();
+        screen.allInputs().forEach((key, input) -> {
+            if (input instanceof Scrolling area) {
+                AreaScroll.boxOn(area, audit, size.width(), size.height()).ifPresent(box -> places.put(key, box));
+                return;
+            }
+            ImageTemplate picture = MapScreen.pictureOf(input);
+            if (picture == null) return;
+            Optional<Spot> spot = audit == null ? Optional.empty() : audit.of(picture.id());
+            if (spot.isPresent() && spot.get().where() == Where.MISSING) return;
+            Optional<Box> at = spot.map(Spot::at).map(box -> boxOn(box, size.width(), size.height(), size.width(),
+                    size.height())).or(() -> cutBox(cuts.get(picture.id()), size.width(), size.height(), size.width(),
+                    size.height()));
+            at.flatMap(box -> pressed(input, box).stream().map(ScreenCanvas::rect).reduce(ScreenCards::union))
+                    .ifPresent(box -> places.put(key, box));
+        });
+        return places;
+    }
+
+    private static Rect rect(Box box) {
+        return new Rect((int) Math.round(box.x()), (int) Math.round(box.y()), (int) Math.round(box.width()),
+                (int) Math.round(box.height()));
+    }
+
+    /** {@code parts} null: each box in its layer's colour. */
+    private Optional<Node> shotWithInputs(String constant, ScreenGraph map, double width, List<Row> rows,
+                                          List<String> markers, Map<String, FrameCut> cuts, Audit audit,
+                                          String picked, Consumer<Row> onPick, Runnable onShot,
+                                          List<Part> parts) {
         MapScreen screen = map.screens().get(constant);
         BiConsumer<Row, MouseEvent> clicked = (row, e) -> {
-            (e.getButton() == MouseButton.SECONDARY ? onPick : onGo).accept(row);
+            onPick.accept(row);
             e.consume();
         };
         List<Row> groupRows = ScreenCards.groupRows(map, constant);
@@ -1478,7 +1538,8 @@ final class ScreenCanvas {
             for (AreaScroll.Drawn area : areas) {
                 Box areaBox = boxOn(area.box(), shotWidth, shotHeight, width, height);
                 areaBoxes.put(area.field(), areaBox);
-                boxes.getChildren().add(onLayer(AreaScroll.node(area, areaBox, picked, clicked), new Own()));
+                boxes.getChildren().add(ScreenParts.onPart(onLayer(AreaScroll.node(area, areaBox, picked, clicked),
+                        new Own()), areaPart(parts, area.field())));
             }
             AreaScroll.passWheel(boxes);
             // An area surveyed as views shows one view over its box, every view in its strip under the shot (2026-12-08).
@@ -1495,7 +1556,8 @@ final class ScreenCanvas {
                         picked, clicked,
                         view -> shownViews.put(key, view), key.equals(keyedArea),
                         keyed -> keyedArea = keyed ? key : key.equals(keyedArea) ? null : keyedArea);
-                boxes.getChildren().add(onLayer(views.over(), new Own()));
+                boxes.getChildren().add(ScreenParts.onPart(onLayer(views.over(), new Own()),
+                        areaPart(parts, area.field())));
                 viewStrips.add(views.strip());
             }
             // A part seen inside a surveyed area but not placed in it (saved before the survey): listed, never boxed
@@ -1510,6 +1572,11 @@ final class ScreenCanvas {
                         ? Optional.of(boxOn(spot.get().at(), shotWidth, shotHeight, width, height))
                         : cutBox(cuts.get(picture), shotWidth, shotHeight, width, height);
             };
+            // Over an area's own content, under every box.
+            for (Part part : parts == null ? List.<Part>of() : parts) {
+                part.frame().ifPresent(frame -> boxes.getChildren().add(frame(part, frame, boxOn(frame.box(),
+                        shotWidth, shotHeight, width, height))));
+            }
             // The markers go here, under the inputs, once the inputs boxed say which markers their boxes already show:
             // each such marker by the layer of the input boxed on it.
             int markersAt = boxes.getChildren().size();
@@ -1555,8 +1622,11 @@ final class ScreenCanvas {
                     at = cut.get();
                 }
                 List<Box> places = pressed(input, at);
-                Optional<String> inArea = places.stream().map(place -> AreaScroll.over(areaBoxes, place))
-                        .flatMap(Optional::stream).findFirst();
+                Part part = parts == null ? null : ScreenParts.holding(parts, row.key()).orElse(null);
+                // A button the area does not hold, a bar's, stays where it is while the area moves under it.
+                boolean still = part != null && part.kind() != ScreenParts.Kind.SCROLLS;
+                Optional<String> inArea = still ? Optional.empty() : places.stream()
+                        .map(place -> AreaScroll.over(areaBoxes, place)).flatMap(Optional::stream).findFirst();
                 if (inArea.isPresent()) {
                     Label loose = new Label(row.label());
                     loose.getStyleClass().addAll("screen-shot-missing", "screen-shot-open");
@@ -1565,6 +1635,17 @@ final class ScreenCanvas {
                     loose.setOnMouseClicked(e -> clicked.accept(row, e));
                     unplaced.computeIfAbsent(inArea.get(), k -> new FlowPane(6, 4)).getChildren()
                             .add(onLayer(loose, layer));
+                    continue;
+                }
+                if (parts != null) {
+                    String name = ScreenParts.plain(row.key().field());
+                    for (Box place : places) {
+                        Rectangle box = rowBox(place, row, partStyle(part), false, name, picked, clicked);
+                        if (part != null && part.open().filter(row.key()::equals).isPresent()) {
+                            box.getStyleClass().add("screen-shot-box-open");
+                        }
+                        boxes.getChildren().add(ScreenParts.onPart(box, part));
+                    }
                     continue;
                 }
                 String tip = row.label() + ": " + row.result();
@@ -1615,7 +1696,8 @@ final class ScreenCanvas {
                         : ShotLegend.under(node, under))));
             }
             boxes.getChildren().addAll(markersAt, markerBoxes);
-            for (ShotLayers.Measured readout : ShotLayers.readouts(map, constant)) {
+            for (ShotLayers.Measured readout : parts != null ? List.<ShotLayers.Measured>of()
+                    : ShotLayers.readouts(map, constant)) {
                 Area area = readout.readout().area();
                 String tip = readout.label() + ": custom data, reads " + readout.readout().label() + ", measured from ";
                 if (area.isOfFrame()) {
@@ -1639,7 +1721,12 @@ final class ScreenCanvas {
                 layered.setOnMouseClicked(e -> onShot.run());
                 layered.getStyleClass().add("screen-shot-open");
             }
-            ShotLegend.apply(boxes, hidden);
+            if (parts == null) ShotLegend.apply(boxes, hidden);
+            // The list under the view's picture names every button, those not on the picture too.
+            if (parts != null) {
+                missing.getChildren().clear();
+                unplaced.clear();
+            }
             if (missing.getChildren().isEmpty() && unplaced.isEmpty() && viewStrips.isEmpty()) return layered;
             VBox shotAndMissing = new VBox(4, layered);
             shotAndMissing.setMaxWidth(width);
@@ -1668,6 +1755,24 @@ final class ScreenCanvas {
         return box;
     }
 
+    /** {@code part}'s {@code frame} at {@code at}: seen, never clicked. */
+    private static Rectangle frame(Part part, ScreenParts.Frame frame, Box at) {
+        Rectangle drawn = new Rectangle(at.x(), at.y(), at.width(), at.height());
+        drawn.getStyleClass().addAll("screen-part-frame", partStyle(part));
+        if (frame.guessed()) drawn.getStyleClass().add("screen-part-frame-guessed");
+        drawn.setMouseTransparent(true);
+        return ScreenParts.onPart(drawn, part);
+    }
+
+    /** The part of {@code parts} (null: none) that is the scrolling area {@code field}. */
+    private static Part areaPart(List<Part> parts, String field) {
+        return parts == null ? null : ScreenParts.holding(parts, PartKey.own(field)).orElse(null);
+    }
+
+    private static String partStyle(Part part) {
+        return ScreenParts.style(part == null ? ScreenParts.Kind.ONLY_HERE : part.kind());
+    }
+
     /** {@code list} under the shot, headed {@code title}, no wider than {@code width}. */
     private static FlowPane listed(String title, FlowPane list, double width) {
         Label head = new Label(title);
@@ -1678,7 +1783,7 @@ final class ScreenCanvas {
     }
 
     /** What a box drawn by {@link #shotWithInputs} is of: its input's field, and its style picked. */
-    private record Pickable(String field, String style) {}
+    record Pickable(String field, String style) {}
 
     /** {@code node}, drawn for the input {@code field}, styled {@code style} while it is {@code picked}. */
     static void pickable(Node node, String field, String style, String picked) {

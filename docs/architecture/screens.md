@@ -905,8 +905,15 @@ Coordinator, a restart with edits queued, done without a witness, a destructive 
   It caches at most 400 images and places input boxes on any frame shape (`boxOn`, letterboxed). A card's shot loads in
   the background, sized by the file's header (`ScreenShots.size`); the panel's shot loads at once, since its boxes
   need its shape.
-- **`ScreenPanel`** is the picked screen: where it goes to and comes from, its shot with boxes, ▶ Try, 🧭 Go here,
-  ✂ Cut, notes (for two picked, the way between them, ⇄ Other way round and 🧭 Go there now), and the hand
+- **`ScreenPanel`** is the picked screen, drawn by `ScreenView` (2026-12-27): its picture, then each of its buttons
+  once, under the part of the screen it is in, then what is rarer, folded: *Opened from*, *How the bot knows this
+  screen* (its markers, on the picture while it is open), looks, way back, notes. `ScreenParts` says the parts, read
+  off the map and never stored: a shared bar (a group), a scrolling area, and the rest; a part's frame is dashed when it
+  is only drawn around its buttons. `ButtonList` says each button's line. A button picked, by its box or by its line,
+  shows `ButtonSettings` in the list's place: what it opens (`ScreenEdits.changeWay` moves its way in one ↶ step),
+  whether it may be pressed, ▶ Try it (greyed, with its reason, on one marked never pressed), Remove, and *More
+  settings*. Around it stand 🧭 Go here, ✂ Cut (for two picked, the way between them, ⇄ Other way round and 🧭 Go there
+  now), and the hand
   edits of `ScreenHands`, all off while a try or a walk runs. Its boxes are where `MapAudit` (assist) finds each
   picture on the shot, made on a virtual thread and kept by file times and places; `read_map` lists the same audit:
   a shot without its marker, a picture off its place or not on the shot. **`ScreenDesk`** runs Try and Go here by the
@@ -951,10 +958,9 @@ map tool against the hand path that covers it, and fails on one with none.
   screen's own tab takes.
 - **The board** (`ScreenBoard`, the Screen tab): the picked screen's shot as big as the tab, each input's cut boxed,
   its markers in their own colour. **Every box acts the same** (2026-12-08, spec
-  `../docs/superpowers/specs/2026-12-08-board-parts-design.md` in the umbrella): a click goes where a walk pressing it
-  lands (`ScreenGraph.goesTo`, by `PartKey`: `Own` a screen's field, `OfGroup` a group's part), the screen it opens or
-  the one a back button closes back to, and a right-click picks it; a group's part stays picked on every screen
-  showing it. **The shot's layers** (2026-12-08, spec
+  `../docs/superpowers/specs/2026-12-08-board-parts-design.md` in the umbrella): a click picks it (by
+  `PartKey`: `Own` a screen's field, `OfGroup` a group's part) and brings the panel, with its settings, into view; the
+  screen it opens is a link there. A group's part stays picked on every screen showing it. **The shot's layers** (2026-12-08, spec
   `../docs/superpowers/specs/2026-12-08-board-legend-design.md` in the umbrella, `ShotLayers`): colour says whose a
   box is, the screen's own or a group's (each group one colour on every screen, by its place in `Groups.java`), and
   custom data (a spot, a readout) one colour of its own, drawn dashed with a line to its ⚓ anchor: a spot a circle
@@ -963,17 +969,16 @@ map tool against the hand path that covers it, and fails on one with none.
   is boxed on at the same place is drawn once, as the input, and shows alone only while that input's layer is
   unticked (`ShotLegend.under`). The legend on the board's bar
   (`ShotLegend`) has a tick per layer; unticked, its boxes hide on every screen until the window closes
-  (`ScreenCanvas.hidden`), never saved. A card clicked on the graph brings this tab up at
-  once (`ScreenMap`, a still primary click on `ScreenCanvas.CARD_VIEW`), so folding is in the card's right-click menu
-  (`ScreenCanvas.fold`; the overlay's pane keeps the double-click). `ScreenPanel` beside it is the inspector, with
-  no shot of its own: the picked input first (one inspector, keyed by `PartKey`; a group's part shows what it does,
+  (`ScreenCanvas.hidden`), never saved. A card clicked on the graph shows its
+  screen in the panel, the map still in view, and a double-click brings this tab up (`ScreenMap`), so folding is in the
+  card's right-click menu (`ScreenCanvas.fold`; the overlay's pane keeps the double-click). `ScreenPanel` beside it is
+  the inspector: the picked input's *More settings* (`InputInspector`, keyed by `PartKey`; a group's part shows what it does,
   how it is pressed and its looks, each change written to the group by `PartEdits.set`, for every screen showing it,
   one ↶ step; a group written by hand is read-only; typing, drag, copies, place and ▶ Try are a screen's own
-  inputs' only), else the screen's markers, looks (each one's `when`), ways in, way
-  back and notes. Each of those, and each part of the input inspector, is a `PanelParts` pane: folded by its
+  inputs' only), else the screen. Each folded part of it, and each part of the input inspector, is a `PanelParts` pane: folded by its
   title, its caption (`MapGuide.Part`) always under it, open at first when the input's kind needs it
   (`Part.opensFor`) and then as this computer last left it. ＋ Hotkey and ＋ Scrolling area are in ⋯ Screen.
-  **▶▶ Next untried** picks `ScreenGraph.nextToExplore`'s first untried input and shows it big. A ▶ Try that adds a
+  **▶▶ Next untried** picks `ScreenGraph.nextToExplore`'s first untried input, its settings in the panel. A ▶ Try that adds a
   screen owing its marker picks it, shows it big, asks its name and starts its marker cut (`ScreenPanel.cutOpened`, once
   the map is read again after the try) on the shot the try took, a frame frozen before dropped; a frame holding cuts or
   unsaved ticked rows stays, and the panel says so (`LiveBoard.cutOpened`).
@@ -1081,6 +1086,6 @@ map tool against the hand path that covers it, and fails on one with none.
   - A button's Scrolling area… puts it in one of the screen's, or in a new one; Out
     of the area takes it out. The panel's ＋ Scrolling area… (`askNewArea`) makes one from a checklist of the screen's
     buttons in none, the ways it moves and its scroll (`ScrollPick`, shared with Set scroll).
-- **A screen's ⋯** also has Overlay (shows over another screen), Start screen, and The next screen shows within…; Ways in has
-  ＋ After a screen, on its own…. edit_map does the same by `set_kind` (`as` screen, start, overlay) and an
+- **A screen's ⋯** also has Overlay (shows over another screen), Start screen, and The next screen shows within…; Opened from
+  has ＋ After a screen, on its own…. edit_map does the same by `set_kind` (`as` screen, start, overlay) and an
   `add_way` with no input, given `seconds`.
