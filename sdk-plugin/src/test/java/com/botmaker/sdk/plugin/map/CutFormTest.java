@@ -18,7 +18,7 @@ class CutFormTest {
     @Test
     void eachIntentOffersItsKinds() {
         assertEquals(List.of(Kind.MARKER, Kind.MORE_MARKER, Kind.ABSENT, Kind.TEXT_MARKER), Intent.TELLS.kinds());
-        assertEquals(List.of(Kind.BUTTON, Kind.BACK, Kind.STRIP, Kind.TREE, Kind.TEXT_BUTTON, Kind.SPOT),
+        assertEquals(List.of(Kind.BUTTON, Kind.BACK, Kind.AREA, Kind.TEXT_BUTTON, Kind.SPOT),
                 Intent.ACTS.kinds());
         assertEquals(List.of(Kind.LOOK, Kind.SCREEN_LOOK, Kind.ANCHOR, Kind.READOUT, Kind.DIGITS, Kind.RECUT),
                 Intent.READS.kinds());

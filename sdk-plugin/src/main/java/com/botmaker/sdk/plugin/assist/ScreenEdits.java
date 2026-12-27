@@ -13,6 +13,7 @@ import com.botmaker.plugin.api.source.PluginValues.RecordOf;
 import com.botmaker.plugin.api.value.Expr;
 import com.botmaker.plugin.api.value.Ref;
 import com.botmaker.sdk.plugin.pictures.InputExprs;
+import com.botmaker.sdk.plugin.pictures.PartExprs;
 import com.botmaker.sdk.plugin.pictures.MapRules;
 import com.botmaker.sdk.plugin.pictures.MapShape;
 import com.botmaker.sdk.plugin.pictures.MapShape.ScreenLook;
@@ -56,6 +57,7 @@ import com.botmaker.sdk.api.screens.NeedsYou;
 import com.botmaker.sdk.api.signin.Refusal;
 import com.botmaker.sdk.api.screens.Setup;
 import com.botmaker.sdk.api.screens.Strip;
+import com.botmaker.sdk.api.screens.Traits;
 import com.botmaker.sdk.api.screens.Tree;
 import com.botmaker.sdk.api.screens.Typing;
 import com.botmaker.sdk.api.screens.Way;
@@ -208,29 +210,100 @@ public final class ScreenEdits {
     public static String setHeld(StudioServices services, String constant, String field, Scrolling area) {
         String names = area.members().stream().map(ImageTemplate::id).collect(Collectors.joining(", "));
         return said(editParts(services, constant, s -> withHeld(s, field, area)),
-                constant + " has an area holding " + names + ", each looked for by " + area.scroll().label()
+                constant + " has an area holding " + names + ", each looked for "
+                        + (area.scroll().moves() ? "by " + area.scroll().label()
+                        : "anywhere among them, nothing scrolled")
                         + " until survey_area places it in the area's content.");
     }
 
     /**
+     * The area {@code scroll} moves up and down, over the whole frame until a survey finds its box, holding
+     * {@code members}; one that does not scroll has nothing to try.
+     */
+    public static Scrolling holding(Scroll scroll, List<ImageTemplate> members) {
+        Scrolling area = Scrolling.of(Area.ofFrame(0, 0, 1, 1), scroll).members(members);
+        return scroll.moves() ? area : area.tried();
+    }
+
+    /** Takes {@code picture} out of the area of {@code constant} that holds it unplaced: looked for at its place. */
+    public static String unhold(StudioServices services, String constant, ImageTemplate picture) {
+        return said(editParts(services, constant, s -> withoutHeld(s, picture)),
+                picture.id() + " is held by no area of " + constant + ": it is looked for at its place.");
+    }
+
+    /**
+     * {@code screen} with no area holding {@code picture} unplaced. An area over the whole frame that held it alone, and
+     * was never surveyed, goes with it: it says nothing any more.
+     */
+    static MapScreen withoutHeld(MapScreen screen, ImageTemplate picture) {
+        MapScreen now = letGo(screen, List.of(picture));
+        for (Map.Entry<String, Scrolling> held : screen.areas().entrySet()) {
+            Scrolling area = held.getValue();
+            if (area.has(picture) && area.members().size() == 1 && !AreaPlaces.surveyed(area)
+                    && area.box().equals(Area.ofFrame(0, 0, 1, 1))) {
+                now = now.withoutInput(held.getKey());
+            }
+        }
+        return now;
+    }
+
+    /**
      * {@code screen} without any strip or tree holding one of {@code area}'s members, and {@code area} holding them.
-     * An area that held one already keeps its field, box and content and holds them now; another lets them go.
+     * An area that held one already keeps its field, box and content and holds them now; another lets them go. What a
+     * strip or a tree it takes the place of said of its members, the area says.
      */
     static MapScreen withHeld(MapScreen screen, String field, Scrolling area) {
         // The area that held one of them already, or of that field, before the strips and areas let them go.
         String hadField = screen.areas().entrySet().stream()
                 .filter(e -> e.getKey().equals(field) || area.members().stream().anyMatch(e.getValue()::has))
                 .map(Map.Entry::getKey).findFirst().orElse(null);
+        Optional<Traits> said = screen.inputs().values().stream()
+                .filter(i -> i instanceof Strip s && area.members().stream().anyMatch(s::has)
+                        || i instanceof Tree t && area.members().stream().anyMatch(t::has))
+                .map(Input::traits).findFirst();
         MapScreen now = withStrip(screen, field, Strip.of(area.scroll(), area.members()), true);
         if (hadField != null) {
             Scrolling had = now.areas().get(hadField);
             // One not surveyed yet scrolls as asked; a surveyed one keeps the way its views or content were taken.
-            Scrolling made = AreaPlaces.surveyed(had) ? had :had.scroll(kept(had.scroll(), area.scroll())).axes(area.axes());
+            Scrolling made = AreaPlaces.surveyed(had) ? had : scrolledBy(had, area.scroll()).axes(area.axes());
             return now.withInput(hadField, made.members(area.members()));
         }
         String name = field != null && !now.inputs().containsKey(field) ? field
                 : now.fieldFor((area.members().isEmpty() ? "" : area.members().getFirst().id()) + " area");
-        return now.withInput(name, area);
+        Scrolling made = said.map(traits -> with(area, traits)).orElse(area);
+        return now.withInput(name, area.isTried() ? made.tried() : made);
+    }
+
+    /**
+     * Scrolls {@code constant}'s area {@code field} by {@code scroll}, what was measured of it kept when it goes the
+     * same way; one surveyed keeps the scroll its content was taken by.
+     */
+    public static String setAreaScroll(StudioServices services, String constant, String field, Scroll scroll) {
+        MapScreen on = ScreenBook.read(services).screen(constant).orElse(null);
+        Scrolling area = on == null ? null : on.areas().get(field);
+        if (area == null) return NOT_WRITTEN + field + " is no area of " + constant + ".";
+        if (AreaPlaces.surveyed(area)) {
+            return NOT_WRITTEN + field + " is surveyed: its content was taken by its scroll. Survey it again.";
+        }
+        return said(editParts(services, constant, s -> s.withInput(field, scrolledBy(area, scroll))),
+                field + (scroll.moves() ? " is scrolled by " + scroll.label() + "." : " is not scrolled."));
+    }
+
+    /**
+     * {@code area} scrolled by {@code scroll}, what was measured of it kept when it goes the same way. One that does not
+     * scroll has nothing to try; one that scrolls now and did not is owed a try.
+     */
+    static Scrolling scrolledBy(Scrolling area, Scroll scroll) {
+        Scrolling made = area.scroll(kept(area.scroll(), scroll));
+        if (!made.scroll().moves()) return made.tried();
+        return area.scroll().moves() ? made : made.untried();
+    }
+
+    /** {@code area} saying {@code traits} of its members. */
+    static Scrolling with(Scrolling area, Traits traits) {
+        return new Scrolling(area.box(), area.scroll(), area.axes(), area.content(), area.wide(), area.tall(),
+                area.isEndless(), area.element(), traits, area.members(), area.places(), area.views(), area.columns(),
+                area.rows());
     }
 
     /** {@code screen} with each area holding one of {@code members} unplaced letting it go: it is grouped elsewhere. */
@@ -264,8 +337,8 @@ public final class ScreenEdits {
                 : "fitting on the screen";
         return said(editParts(services, constant, s -> withTree(s, field, tree)),
                 tree.nodes().isEmpty() ? "The tree is off " + constant + ": its buttons are looked for at their places."
-                        : constant + " has a tree of " + names + ", " + scrolled + ". Link its nodes (edit_map link), "
-                        + "then try_input scroll over one of them to measure where each sits.");
+                        : constant + " has a tree of " + names + ", " + scrolled + ". try_input scroll over one of "
+                        + "them measures where each linked one sits.");
     }
 
     /**
@@ -320,7 +393,7 @@ public final class ScreenEdits {
         Optional<Map.Entry<String, Tree>> held = on.trees().entrySet().stream()
                 .filter(e -> idOf(e.getValue(), node).isPresent()).findFirst();
         if (held.isEmpty()) {
-            return NOT_WRITTEN + node + " is no node of a tree of " + on.name() + ": edit_map group it first.";
+            return NOT_WRITTEN + node + " is no node of a tree of " + on.name() + ".";
         }
         Tree tree = held.get().getValue();
         ImageTemplate child = idOf(tree, node).orElseThrow();
@@ -931,7 +1004,7 @@ public final class ScreenEdits {
         // The field already holding that input, as its one part evaluates, else a new one named from it.
         String field = viaField != null ? viaField : on.own().entrySet().stream()
                 .filter(e -> SdkExprs.value(e.getValue()).filter(via::equals).isPresent()).map(Map.Entry::getKey)
-                .findFirst().orElseGet(() -> on.fieldFor(via.label()));
+                .findFirst().orElseGet(() -> on.fieldFor(named(via)));
         boolean had = on.holds(field, Input.class);
         if (!had && via == null) return NOT_WRITTEN + parent + " has no input " + field + ".";
         String constant = ScreenBook.constantFor(map, name.strip());
@@ -939,11 +1012,17 @@ public final class ScreenEdits {
         // The entrance on the parent, untried as the bot wrote it, and the new screen: one step of Studio's undo.
         Optional<String> failed = ScreenBook.step(services, "Add " + name.strip(), () -> ScreenBook.edit(services,
                 parent, had ? inputOf(parent, field, Input.class, InputExprs::untried) : fields -> {
-                    fields.add(field, Expr.of(via.untried()));
+                    fields.add(field, PartExprs.fresh(services, via.untried()));
                     return Optional.empty();
                 })
                 .or(() -> ScreenBook.add(services, constant, made)));
         return said(failed, "Added " + name.strip() + " as Screens." + constant + ": it owes its marker.");
+    }
+
+    /** What {@code via}'s new field is named from: its label; an area's, a picture it holds. */
+    private static String named(Input via) {
+        return via instanceof Scrolling area && !area.members().isEmpty()
+                ? "scroll " + area.members().getFirst().id() : via.label();
     }
 
     /**

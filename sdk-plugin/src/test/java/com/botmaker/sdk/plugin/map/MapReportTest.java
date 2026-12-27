@@ -437,7 +437,7 @@ class MapReportTest {
         assertEquals(List.of("Research: damage, health, speed have no verdict, so a run exploring alone "
                 + "will not press them: set_verdict free, spends:<fact> or never:<why>.",
                 "Research: damageTree's speed has no offsets joining it to damage, so a run cannot "
-                + "bring it into view: link them, then try_input scroll over a node."),
+                + "bring it into view: survey_area with axes BOTH places every button of it."),
                 MapReport.problems(MapRules.of(MapSeeds.shape(seeds, Map.of()), true), id -> true, id -> true,
                         "RESEARCH"));
     }

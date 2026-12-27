@@ -14,11 +14,13 @@ import com.botmaker.sdk.api.screens.Area;
 import com.botmaker.sdk.api.screens.Beside;
 import com.botmaker.sdk.api.screens.Button;
 import com.botmaker.sdk.api.screens.Hotkey;
+import com.botmaker.sdk.api.screens.Inside;
 import com.botmaker.sdk.api.screens.Look;
 import com.botmaker.sdk.api.screens.Node;
 import com.botmaker.sdk.api.screens.Order;
 import com.botmaker.sdk.api.screens.Pick;
 import com.botmaker.sdk.api.screens.Scroll;
+import com.botmaker.sdk.api.screens.Scrolling;
 import com.botmaker.sdk.api.screens.State;
 import com.botmaker.sdk.api.screens.Strip;
 import com.botmaker.sdk.api.screens.Tree;
@@ -98,7 +100,7 @@ class InputInspectorTest {
     }
 
     @Test
-    void aStripTakesOnlyAButtonInNoStripOrTree() {
+    void aNewAreaTakesOnlyAButtonInNoneNorInAStripOrTree() {
         Button tavern = MapFixtures.click("tavern");
         Button arena = MapFixtures.click("arena");
         Button guild = MapFixtures.click("guild");
@@ -108,6 +110,10 @@ class InputInspectorTest {
                 Tree.of(List.of(Node.of(rune.picture()))));
         assertEquals(List.of(guild.picture()), InputInspector.joinable(home));
         assertEquals(List.of(), InputInspector.joinable(null));
+        MapScreen held = MapFixtures.screen("Home", tavern, arena, guild,
+                Scrolling.of(Area.ofFrame(0, 0, 1, 1), Scroll.wheel(-5)).members(List.of(tavern.picture()))
+                        .places(List.of(Inside.of(arena.picture(), 0.5, 0.5))));
+        assertEquals(List.of(guild.picture()), InputInspector.joinable(held), "held by the area, or placed in it");
         assertEquals(List.of("b", "a", "c"), InputInspector.moved(List.of("a", "b", "c"), 0, 1), "members move too");
     }
 

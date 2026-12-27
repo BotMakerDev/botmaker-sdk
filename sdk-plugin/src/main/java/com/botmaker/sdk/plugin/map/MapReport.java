@@ -598,7 +598,7 @@ public final class MapReport {
                 problems.add(name + ": " + field + "'s " + String.join(", ", unplaced) + (unplaced.size() == 1
                         ? " has" : " have") + " no offsets joining " + (unplaced.size() == 1 ? "it" : "them") + " to "
                         + tree.get().members().getFirst().id() + ", so a run cannot bring " + (unplaced.size() == 1
-                        ? "it" : "them") + " into view: link them, then try_input scroll over a node.");
+                        ? "it" : "them") + " into view: survey_area with axes BOTH places every button of it.");
             });
             // An element's shot is only drawn on 🗺 Screens: it lives beside Elements, never in Pictures.
             Set<String> told = new HashSet<>();

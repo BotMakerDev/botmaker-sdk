@@ -12,6 +12,7 @@ import com.botmaker.sdk.api.geometry.Size;
 import com.botmaker.sdk.api.input.Combo;
 import com.botmaker.sdk.api.input.Key;
 import com.botmaker.sdk.api.screens.Area;
+import com.botmaker.sdk.api.screens.Axes;
 import com.botmaker.sdk.api.screens.Beside;
 import com.botmaker.sdk.api.screens.Button;
 import com.botmaker.sdk.api.screens.ButtonState;
@@ -81,9 +82,9 @@ import java.util.stream.Stream;
 /**
  * The input picked on 🗺 Screens' board, edited by its type under its row: what it does (its result, information only,
  * comes and goes, never, locked), a button's looks (each with its state, in order), whether the screen shows it more
- * than once and the copy each of its ways goes through, the strip or tree a button is in, a hotkey's key, a strip's
+ * than once and the copy each of its ways goes through, the scrolling area a button is in, a hotkey's key, a strip's
  * members and scroll, a tree's nodes (in order, what unlocks each, where each sits, dragged in its drawing) and scroll,
- * and ▶ Try with try_input's own settings; and the screen panel's ＋ Strip… and ＋ Tree…. Each change is one
+ * an area's scroll, and ▶ Try with try_input's own settings; and the panel's ＋ Scrolling area…. Each change is one
  * {@link ScreenEdits} write, as the tools make it, so ↶ undoes it.
  */
 final class InputInspector {
@@ -141,11 +142,11 @@ final class InputInspector {
         }
     }
 
-    /** How a strip is scrolled, as its editor picks it; none takes it off. */
+    /** How a strip or an area is scrolled, as its editor picks it; none takes a strip off. */
     enum ScrollKind {
         WHEEL("The wheel"),
         DRAG("A drag"),
-        NONE("None: not a strip");
+        NONE("None: it does not scroll");
 
         private final String displayName;
 
@@ -236,8 +237,7 @@ final class InputInspector {
                 all.add(PanelParts.of(Part.NODES, input, nodes(constant, field, tree)));
                 all.add(PanelParts.of(Part.TREE_SCROLL, input, treeScroll(constant, field, tree)));
             }
-            // An area's own panel comes with the 🗺 layout (2026-11-28): its traits row says it meanwhile.
-            case Scrolling ignored -> { }
+            case Scrolling area -> all.add(PanelParts.of(Part.STRIP_SCROLL, input, areaScroll(constant, field, area)));
         }
         // The bot's own code runs only in a run: nothing to try here.
         if (!(input instanceof Custom)) all.add(PanelParts.of(Part.TRY, input, trying(constant, row, input)));
@@ -930,7 +930,7 @@ final class InputInspector {
         return key;
     }
 
-    // --- the strip or tree a button is in ---
+    // --- the scrolling area, strip or tree a button is in ---
 
     private Node inGroup(String constant, Button button) {
         MapScreen screen = graph.screens().get(constant);
@@ -939,7 +939,8 @@ final class InputInspector {
             // Held by an area, unplaced: survey_area places it in the area's content.
             Label said = text("In " + held.get() + ", not placed yet: looked for by scrolling until surveyed");
             HBox.setHgrow(said, Priority.ALWAYS);
-            return line(said);
+            return line(said, action("Out of the area", "Looked for at its place again",
+                    () -> panel.wrote(ScreenEdits.unhold(services, constant, button.picture()))));
         }
         if (held.isPresent()) {
             Strip strip = screen.strips().get(held.get());
@@ -962,124 +963,95 @@ final class InputInspector {
                     () -> setNodes(constant, field, in, in.nodes().stream().filter(n -> n.picture() == null
                             || !n.picture().id().equals(button.picture().id())).toList())));
         }
-        if (button.picture() == null) return text("It has no picture to look for along a strip or in a tree.");
-        return new FlowPane(8, 6, action("Strip…", MapGuide.IN_STRIP, () -> askStrip(constant, screen,
-                button.picture())), action("Tree…", MapGuide.IN_TREE, () -> askTree(constant, screen,
-                button.picture())));
+        if (button.picture() == null) return text("It has no picture to look for in a scrolling area.");
+        Optional<String> placed = screen == null ? Optional.empty() : screen.areaFieldOf(button);
+        if (placed.isPresent()) return text("Placed in " + placed.get() + ".");
+        return action("Scrolling area…", MapGuide.IN_AREA, () -> askArea(constant, screen, button.picture()));
     }
 
-    private void askTree(String constant, MapScreen screen, ImageTemplate picture) {
-        List<String> fields = new ArrayList<>(screen == null ? List.of() : screen.trees().keySet());
-        String fresh = "A new tree";
+    /** Asks which scrolling area {@code picture} is in: one of the screen's (a strip or a tree too), or a new one. */
+    private void askArea(String constant, MapScreen screen, ImageTemplate picture) {
+        List<String> fields = new ArrayList<>(screen == null ? List.of() : screen.holders());
+        String fresh = "A new area";
         fields.add(fresh);
         ComboBox<String> which = new ComboBox<>(FXCollections.observableArrayList(fields));
         which.setValue(fields.getFirst());
-        ComboBox<TreeScroll> kind = new ComboBox<>(FXCollections.observableArrayList(TreeScroll.values()));
-        kind.setConverter(named(TreeScroll::displayName));
-        kind.setValue(TreeScroll.DRAG);
-        Spinner<Integer> notches = new Spinner<>(-20, 20, -5);
-        notches.setEditable(true);
-        notches.setPrefWidth(80);
-        HBox wheel = line(new Label("Notches"), notches);
-        shownFor(wheel, kind, TreeScroll.WHEEL);
-        VBox made = new VBox(8, line(new Label("A new one is scrolled by"), kind), wheel);
-        made.disableProperty().bind(which.valueProperty().isNotEqualTo(fresh));
-        Modals.form(services, "The tree " + picture.id() + " is in", new VBox(8, new Label("Make it a node of"),
-                which, made), () -> {
-            notches.commitValue();
-            Tree had = fresh.equals(which.getValue()) || screen == null ? null : screen.trees().get(which.getValue());
-            if (had != null) {
-                setNodes(constant, which.getValue(), had, Stream.concat(had.nodes().stream(),
+        AreaPick pick = AreaPick.of();
+        pick.node().disableProperty().bind(which.valueProperty().isNotEqualTo(fresh));
+        Modals.form(services, "The scrolling area " + picture.id() + " is in", new VBox(8, new Label("Put it last in"),
+                which, new Label("A new one is scrolled by"), pick.node()), () -> {
+            Input had = fresh.equals(which.getValue()) || screen == null ? null : screen.inputs().get(which.getValue());
+            switch (had) {
+                case Strip strip -> setMembers(constant, which.getValue(), strip, last(strip.members(), picture));
+                case Tree tree -> setNodes(constant, which.getValue(), tree, Stream.concat(tree.nodes().stream(),
                         Stream.of(com.botmaker.sdk.api.screens.Node.of(picture))).toList());
-            } else if (kind.getValue() == TreeScroll.WHEEL && notches.getValue() == 0) {
-                panel.wrote(ScreenEdits.NOT_WRITTEN + "a tree the wheel scrolls turns by some notches: give them.");
-            } else {
-                tree(constant, null, scrolled(Tree.of(List.of(com.botmaker.sdk.api.screens.Node.of(picture))),
-                        kind.getValue(), notches.getValue()));
+                case Scrolling area -> panel.wrote(ScreenEdits.setHeld(services, constant, which.getValue(),
+                        area.members(last(area.members(), picture))));
+                case null, default -> newArea(constant, pick, List.of(picture));
             }
         });
     }
 
-    private void askStrip(String constant, MapScreen screen, ImageTemplate picture) {
-        List<String> fields = new ArrayList<>(screen == null ? List.of() : screen.strips().keySet());
-        String fresh = "A new strip";
-        fields.add(fresh);
-        ComboBox<String> which = new ComboBox<>(FXCollections.observableArrayList(fields));
-        which.setValue(fields.getFirst());
-        Spinner<Integer> notches = new Spinner<>(-20, 20, -5);
-        notches.setEditable(true);
-        notches.disableProperty().bind(which.valueProperty().isNotEqualTo(fresh));
-        Modals.form(services, "The strip " + picture.id() + " is in", new VBox(8, new Label("Put it last in"), which,
-                line(new Label("A new one turns the wheel"), notches, new Label("notches"))), () -> {
-            notches.commitValue();
-            Strip had = fresh.equals(which.getValue()) || screen == null ? null : screen.strips().get(which.getValue());
-            if (had != null) {
-                setMembers(constant, which.getValue(), had, Stream.concat(had.members().stream(), Stream.of(picture))
-                        .toList());
-            } else if (notches.getValue() == 0) {
-                panel.wrote(ScreenEdits.NOT_WRITTEN + "a new strip turns by some notches of the wheel: give them.");
-            } else {
-                strip(constant, null, Strip.of(Scroll.wheel(notches.getValue()), List.of(picture)));
-            }
-        });
+    private static List<ImageTemplate> last(List<ImageTemplate> members, ImageTemplate picture) {
+        return Stream.concat(members.stream(), Stream.of(picture)).toList();
     }
 
     /**
-     * ＋ Strip… on the screen panel: a new strip of {@code constant} of the buttons ticked, in the screen's order, and
-     * how it scrolls.
+     * ＋ Scrolling area… on the screen panel: a new area of {@code constant} holding the buttons ticked, in the screen's
+     * order, the ways it moves and how it is scrolled.
      */
-    void askNewStrip(String constant) {
+    void askNewArea(String constant) {
         List<ImageTemplate> free = joinable(graph.screens().get(constant));
         if (noneFree(constant, free)) return;
         List<CheckBox> ticks = ticks(free);
-        ScrollPick pick = ScrollPick.of(Scroll.wheel(-5), List.of(ScrollKind.WHEEL, ScrollKind.DRAG));
-        Modals.form(services, "A strip of " + graph.shown(constant), new VBox(8, new Label("Its buttons, in order"),
-                new VBox(4, ticks.toArray(Node[]::new)), new Label("Scrolled by"), pick.node()), () -> {
+        AreaPick pick = AreaPick.of();
+        Modals.form(services, "A scrolling area of " + graph.shown(constant), new VBox(8,
+                new Label("Its buttons, in order"), new VBox(4, ticks.toArray(Node[]::new)),
+                new Label("Scrolled by"), pick.node()), () -> {
             List<ImageTemplate> members = ticked(free, ticks);
-            Optional<Scroll> scroll = pick.scroll();
             if (members.isEmpty()) {
-                panel.wrote(ScreenEdits.NOT_WRITTEN + "tick the buttons the strip holds.");
-            } else if (scroll.isEmpty()) {
-                panel.wrote(ScreenEdits.NOT_WRITTEN + "a new strip turns by some notches of the wheel: give them.");
+                panel.wrote(ScreenEdits.NOT_WRITTEN + "tick the buttons the area holds.");
             } else {
-                strip(constant, null, Strip.of(scroll.get(), members));
+                newArea(constant, pick, members);
             }
         });
     }
 
-    /** ＋ Tree… on the screen panel: a new tree of {@code constant} of the buttons ticked, and how it scrolls. */
-    void askNewTree(String constant) {
-        List<ImageTemplate> free = joinable(graph.screens().get(constant));
-        if (noneFree(constant, free)) return;
-        List<CheckBox> ticks = ticks(free);
-        ComboBox<TreeScroll> kind = new ComboBox<>(FXCollections.observableArrayList(TreeScroll.values()));
-        kind.setConverter(named(TreeScroll::displayName));
-        kind.setValue(TreeScroll.DRAG);
-        Spinner<Integer> notches = new Spinner<>(-20, 20, -5);
-        notches.setEditable(true);
-        notches.setPrefWidth(80);
-        HBox wheel = line(new Label("Notches"), notches);
-        shownFor(wheel, kind, TreeScroll.WHEEL);
-        Modals.form(services, "A tree of " + graph.shown(constant), new VBox(8, new Label("Its nodes, in order"),
-                new VBox(4, ticks.toArray(Node[]::new)), line(new Label("Scrolled by"), kind), wheel), () -> {
-            notches.commitValue();
-            List<ImageTemplate> nodes = ticked(free, ticks);
-            if (nodes.isEmpty()) {
-                panel.wrote(ScreenEdits.NOT_WRITTEN + "tick the buttons that are the tree's nodes.");
-            } else if (kind.getValue() == TreeScroll.WHEEL && notches.getValue() == 0) {
-                panel.wrote(ScreenEdits.NOT_WRITTEN + "a tree the wheel scrolls turns by some notches: give them.");
-            } else {
-                tree(constant, null, scrolled(Tree.of(nodes.stream().map(com.botmaker.sdk.api.screens.Node::of)
-                        .toList()), kind.getValue(), notches.getValue()));
-            }
-        });
+    private void newArea(String constant, AreaPick pick, List<ImageTemplate> members) {
+        panel.wrote(pick.area(members).map(area -> ScreenEdits.setHeld(services, constant, null, area))
+                .orElse(ScreenEdits.NOT_WRITTEN + "the wheel turns by some notches: give them."));
     }
 
-    /** Whether {@code free}, the buttons of {@code constant} a new strip or tree may take, is empty: said so. */
+    /** How a new area moves, as its form picks it: which ways, and its scroll. */
+    private record AreaPick(Node node, ComboBox<Axes> axes, ScrollPick scroll) {
+
+        static AreaPick of() {
+            ComboBox<Axes> axes = new ComboBox<>(FXCollections.observableArrayList(Axes.values()));
+            axes.setConverter(named(InputInspector::axesName));
+            axes.setValue(Axes.VERTICAL);
+            ScrollPick scroll = ScrollPick.of(Scroll.wheel(-5), List.of(ScrollKind.values()));
+            return new AreaPick(new VBox(6, line(new Label("Moves"), axes), scroll.node()), axes, scroll);
+        }
+
+        /** The area picked, holding {@code members}; none for the wheel turned by no notch. */
+        Optional<Scrolling> area(List<ImageTemplate> members) {
+            return scroll.scroll().map(by -> ScreenEdits.holding(by, members).axes(axes.getValue()));
+        }
+    }
+
+    private static String axesName(Axes axes) {
+        return switch (axes) {
+            case VERTICAL -> "Up and down";
+            case HORIZONTAL -> "Left and right";
+            case BOTH -> "Both ways";
+        };
+    }
+
+    /** Whether {@code free}, the buttons of {@code constant} a new scrolling area may take, is empty: said so. */
     private boolean noneFree(String constant, List<ImageTemplate> free) {
         if (!free.isEmpty()) return false;
         panel.wrote(ScreenEdits.NOT_WRITTEN + "every button of " + graph.shown(constant) + " with a picture is in a "
-                + "strip or a tree already: ✂ Cut inputs first.");
+                + "scrolling area already: ✂ Cut inputs first.");
         return true;
     }
 
@@ -1118,8 +1090,8 @@ final class InputInspector {
             box.getChildren().add(line(panel.thumb(member.id()), name, up, down, off));
         }
         List<ImageTemplate> free = joinable(graph.screens().get(constant));
-        javafx.scene.control.Button add = action("＋ Member…", "A button of the screen in no strip or tree, last; ✂ "
-                + "Cut on the board makes a new one as a strip's button", () -> askButton("Another button of " + field,
+        javafx.scene.control.Button add = action("＋ Member…", "A button of the screen in no scrolling area, strip or "
+                + "tree, last; ✂ Cut on the board makes a new one of it", () -> askButton("Another button of " + field,
                 "The button, last in the strip", free, m -> setMembers(constant, field, strip,
                         Stream.concat(strip.members().stream(), Stream.of(m)).toList())));
         add.setDisable(free.isEmpty());
@@ -1146,18 +1118,19 @@ final class InputInspector {
                 + "button looked for at its place.", () -> strip(constant, field, strip.members(List.of())));
     }
 
-    /** The buttons of {@code screen} a strip may take: each with a picture, in no strip or tree yet. */
+    /** The buttons of {@code screen} an area may take: each with a picture, in no area, strip or tree yet. */
     static List<ImageTemplate> joinable(MapScreen screen) {
         if (screen == null) return List.of();
         return screen.inputs().values().stream()
                 .flatMap(i -> i instanceof Button b && b.picture() != null && screen.stripOf(b).isEmpty()
-                        && screen.treeOf(b).isEmpty() ? Stream.of(b.picture()) : Stream.empty())
+                        && screen.treeOf(b).isEmpty() && screen.areaFieldOf(b).isEmpty()
+                        ? Stream.of(b.picture()) : Stream.empty())
                 .toList();
     }
 
-    // --- a strip's scroll ---
+    // --- a strip's or an area's scroll ---
 
-    /** A strip's scroll as its editors pick it: the way it goes, and the wheel's notches or the drag's way and length. */
+    /** A scroll as its editors pick it: the way it goes, and the wheel's notches or the drag's way and length. */
     private record ScrollPick(Node node, ComboBox<ScrollKind> kind, Spinner<Integer> notches, ComboBox<Order> way,
                               Spinner<Integer> px, Spinner<Integer> ms) {
 
@@ -1204,9 +1177,7 @@ final class InputInspector {
     private Node scroll(String constant, String field, Strip strip) {
         Scroll now = strip.scroll() == null ? Scroll.wheel(0) : strip.scroll();
         ScrollPick pick = ScrollPick.of(now, List.of(ScrollKind.values()));
-        Label measured = text(now.step() == 0 ? "Not measured yet: ▶ Scroll and measure, below."
-                : "Measured: its buttons move " + now.step() + " px a scroll and hold still within "
-                + now.settle().toMillis() + " ms.");
+        Label measured = text(measured(now));
         javafx.scene.control.Button set = action("Set scroll", MapGuide.STRIP_SCROLL, () -> {
             Optional<Scroll> picked = pick.scroll();
             if (picked.isEmpty()) {
@@ -1224,7 +1195,22 @@ final class InputInspector {
         return new VBox(6, pick.node(), measured, set);
     }
 
-    /** The scroll a strip's editor sets: none is a wheel of no notches, which takes the strip off. */
+    /** An area's scroll: set by hand until it is surveyed, whose content was then taken by it. */
+    private Node areaScroll(String constant, String field, Scrolling area) {
+        Label said = text(measured(area.scroll()));
+        ScrollPick pick = ScrollPick.of(area.scroll(), List.of(ScrollKind.values()));
+        return new VBox(6, pick.node(), said, action("Set scroll", MapGuide.AREA_SCROLL, () -> pick.scroll()
+                .ifPresentOrElse(made -> panel.wrote(ScreenEdits.setAreaScroll(services, constant, field, made)),
+                        () -> panel.wrote(ScreenEdits.NOT_WRITTEN + "the wheel turns by some notches: give them."))));
+    }
+
+    private static String measured(Scroll scroll) {
+        return scroll.step() == 0 ? "Not measured yet: ▶ Scroll and measure, below."
+                : "Measured: its buttons move " + scroll.step() + " px a scroll and hold still within "
+                + scroll.settle().toMillis() + " ms.";
+    }
+
+    /** The scroll a strip's or an area's editor sets: none is a wheel of no notches, which takes a strip off. */
     static Scroll scrollOf(ScrollKind kind, int notches, Order way, int px, int ms) {
         return switch (kind == null ? ScrollKind.NONE : kind) {
             case WHEEL -> Scroll.wheel(notches);
@@ -1287,8 +1273,8 @@ final class InputInspector {
                     + "a node it is linked to, or ▶ Scroll and measure with them in view."));
         }
         List<ImageTemplate> free = joinable(graph.screens().get(constant));
-        javafx.scene.control.Button add = action("＋ Node…", "A button of the screen in no strip or tree, last; ✂ Cut "
-                + "on the board makes a new one as a tree's node", () -> askButton("Another node of " + field,
+        javafx.scene.control.Button add = action("＋ Node…", "A button of the screen in no area, strip or tree, last; "
+                + "✂ Cut on the board makes a new one as a tree's node", () -> askButton("Another node of " + field,
                 "The button, last in the tree", free, m -> setNodes(constant, field, tree, Stream.concat(
                         nodes.stream(), Stream.of(com.botmaker.sdk.api.screens.Node.of(m))).toList())));
         add.setDisable(free.isEmpty());
@@ -1476,9 +1462,14 @@ final class InputInspector {
         stay.setSelected(true);
         stay.setTooltip(new Tooltip("Off: once the screen is finished, the game is walked to the next screen to "
                 + "explore, as Discovery goes"));
-        // A strip or a tree is scrolled, which opens nothing, and measured; try_input turns a strip by the wheel only.
-        boolean scrolled = input instanceof Strip || input instanceof Tree;
-        boolean dragged = input instanceof Strip strip && strip.scroll() != null && strip.scroll().drag() != null;
+        // An area, a strip or a tree is scrolled, which opens nothing, and measured; try_input turns the wheel only.
+        if (input instanceof Scrolling area && (area.members().isEmpty() || !area.scroll().moves())) {
+            return text("Nothing to scroll it over here: Survey a scrolling area… in ⋯ Screen maps it.");
+        }
+        boolean scrolled = input instanceof Strip || input instanceof Tree || input instanceof Scrolling;
+        Scroll by = input instanceof Strip strip ? strip.scroll()
+                : input instanceof Scrolling area ? area.scroll() : null;
+        boolean dragged = by != null && by.drag() != null;
         CheckBox back = new CheckBox("Toward its start (left or above)");
         back.setTooltip(new Tooltip("Off: the view moves toward its end, what lies right of or below it"));
         javafx.scene.control.Button go = action(scrolled ? "▶ Scroll and measure" : "▶ Try",
@@ -1502,7 +1493,7 @@ final class InputInspector {
         if (!scrolled) box.getChildren().addFirst(line(new Label("Opens"), opens));
         if (byCopy) box.getChildren().addFirst(line(new Label("Copy #"), copy));
         box.getChildren().add(go);
-        if (dragged) box.getChildren().add(text("try_input scrolls a strip by the wheel only: a dragged one is "
+        if (dragged) box.getChildren().add(text("try_input scrolls by the wheel only: what is dragged is "
                 + "scrolled by a run."));
         return box;
     }

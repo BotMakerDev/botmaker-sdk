@@ -19,6 +19,14 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **A list that scrolls is a scrolling area, never a new strip or tree.** 🗺 Screens' *＋ Strip…* and *＋ Tree…* are one
+  *＋ Scrolling area…*: tick its buttons, say which ways it moves and how it is scrolled. The cut form's *A button of a
+  scrolling area*, a button's *Scrolling area…*, `edit_map group` and a scroll tried by `try_input` all write one, which
+  `survey_area` then maps. `edit_map link` is refused. A bot that has a strip or a tree opens, shows and runs as before.
+  `try_input` on the field of a strip that is dragged now says that it cannot, where it used to look for a picture of
+  that name.
+  `edit_map` with a scroll never means a button any more, even one whose field has the picture's name: *new_screen*
+  opened by a scroll was noted as opened by a press of that button.
 - **🗺 Screens draws the map in groups.** Screens that mostly open each other share a box named after the first of them,
   each a small card with its picture and a name you can read. One line runs into each screen, from the one that opens
   it; one arrow joins two boxes, with a number when it opens several screens; the bar counts the links not drawn (ways

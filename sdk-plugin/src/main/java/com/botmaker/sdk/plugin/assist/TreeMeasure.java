@@ -195,11 +195,12 @@ final class TreeMeasure {
         if (failed.isPresent()) return AgentReply.refused(ScreenEdits.NOT_WRITTEN + failed.get());
         List<String> unplaced = with(tree, offsets).unplaced();
         List<String> labels = offsets.stream().map(Offset::label).distinct().toList();
-        return AgentReply.text((labels.isEmpty() ? "No linked pair showed, so nothing was measured: edit_map link the "
-                + "nodes first." : "Measured " + labels.size() + " offset" + (labels.size() == 1 ? "" : "s") + ": "
+        return AgentReply.text((labels.isEmpty() ? "No linked pair showed, so nothing was measured: survey_area with "
+                + "axes BOTH maps a view that scrolls both ways."
+                : "Measured " + labels.size() + " offset" + (labels.size() == 1 ? "" : "s") + ": "
                 + String.join("; ", labels) + ".") + moved + " In view now: " + String.join(", ", last.keySet())
                 + "; anything else of the tree in view is uncut: screenshot, crop_pictures it with screen " + name
-                + ", link it, and scroll again."
+                + ", and survey_area with axes BOTH places it."
                 + (unplaced.isEmpty() ? "" : " No offsets place yet: " + String.join(", ", unplaced) + "."));
     }
 

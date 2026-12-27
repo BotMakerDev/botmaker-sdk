@@ -20,6 +20,7 @@ import com.botmaker.sdk.api.screens.Pick;
 import com.botmaker.sdk.api.screens.Place;
 import com.botmaker.sdk.api.screens.Readout;
 import com.botmaker.sdk.api.screens.Scroll;
+import com.botmaker.sdk.api.screens.Scrolling;
 import com.botmaker.sdk.api.screens.Shade;
 import com.botmaker.sdk.api.screens.State;
 import com.botmaker.sdk.api.screens.Strip;
@@ -423,6 +424,17 @@ class ReachTest {
         assertEquals(new Point(50, 240), column.wheel.getFirst());
         assertTrue(column.perform(Hotkey.of(Key.ESCAPE), column.look().orElseThrow()));
         assertEquals("key ESCAPE", column.done.getLast());
+    }
+
+    /** An area as a way of its own scrolls once over a picture it holds, as a strip does; one holding none, never. */
+    @Test
+    void anAreaScrollsOnceOverAPictureItHolds() {
+        Column column = new Column(Map.of("arena", 1), 4);
+        Scrolling area = Scrolling.of(Area.ofFrame(0, 0, 1, 1), COLUMN.scroll());
+        assertFalse(column.perform(area, column.look().orElseThrow()));
+        assertEquals(List.of(), column.done);
+        assertTrue(column.perform(area.members(COLUMN.members()), column.look().orElseThrow()));
+        assertEquals(List.of("scroll -1"), column.done);
     }
 
     /** A button whose gesture is a double click is double-clicked at the centre of where it was found. */

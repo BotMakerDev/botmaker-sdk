@@ -90,9 +90,13 @@ public final class ScreenDesk {
     public static String tryInput(AgentContext context, String constant, Input input, Trying how) {
         String opens = how.opens();
         if (input instanceof Custom) return "A custom input is the bot's own code: only a run of the bot runs it.";
-        if (input instanceof Scrolling) return "An area is scrolled by the scroll tool, or to its part by a run.";
-        if (input instanceof Strip strip && strip.scroll() != null && strip.scroll().drag() != null) {
-            return "try_input scrolls a strip by the wheel only: a dragged one is scrolled by a run.";
+        if (input instanceof Scrolling area && (area.members().isEmpty() || !area.scroll().moves())) {
+            return "An area holding no unplaced button is scrolled by the scroll tool, or to its part by a run.";
+        }
+        Strip scrolled = input instanceof Strip strip ? strip
+                : input instanceof Scrolling area ? MapScreen.held(area) : null;
+        if (scrolled != null && scrolled.scroll() != null && scrolled.scroll().drag() != null) {
+            return "try_input scrolls by the wheel only: what is dragged is scrolled by a run.";
         }
         // A tree is measured toward its end, as try_input scrolls over a node of it with negative notches.
         if (input instanceof Tree tree) return measureTree(context, constant, tree, false);
@@ -104,14 +108,14 @@ public final class ScreenDesk {
                     .orElse(null);
             case Button button -> button.picture() == null ? null : button.picture().id();
             case TextField typed -> typed.picture() == null ? null : typed.picture().id();
-            // Scrolled over a member that shows, wherever the strip carried it, as try_input scrolls one by its field.
-            case Strip strip -> strip.members().isEmpty() ? null : MapTools.shownMember(strip, context);
+            // Scrolled over a member that shows, wherever it was carried, as try_input scrolls one by its field.
+            case Strip ignored -> scrolled.members().isEmpty() ? null : MapTools.shownMember(scrolled, context);
+            case Scrolling ignored -> MapTools.shownMember(scrolled, context);
             case Tree ignored -> null;
-            case Scrolling ignored -> null;
             case Hotkey ignored -> null;
             case Custom ignored -> null;
         };
-        Integer notches = input instanceof Strip strip && strip.scroll() != null ? strip.scroll().notches() : null;
+        Integer notches = scrolled != null && scrolled.scroll() != null ? scrolled.scroll().notches() : null;
         String key = input instanceof Hotkey hotkey && hotkey.combo() != null ? hotkey.combo().caps() : null;
         MapTools.Try asked = new MapTools.Try(constant, List.of(new MapTools.Step(picture, notches,
                 key == null ? how.match() : null, key, opens, null, null, input.isInfo() ? true : null, null, null)),

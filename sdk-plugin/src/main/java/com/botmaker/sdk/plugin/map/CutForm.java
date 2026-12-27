@@ -66,7 +66,7 @@ import java.util.stream.Stream;
 
 /**
  * What each cut drawn on the board is, asked once for all of them: its name and kind, and what that kind takes (a
- * window, when it shows, the button it is a look of, the strip it joins, the number it shows…), with the screen they
+ * window, when it shows, the button it is a look of, the area it joins, the number it shows…), with the screen they
  * are on and the tags they are filed under. Saved through {@link BoardCuts}, as the tools save them.
  */
 final class CutForm {
@@ -104,8 +104,7 @@ final class CutForm {
         TEXT_MARKER("Words that tell it", Intent.TELLS, "words"),
         BUTTON("A button", Intent.ACTS, "button"),
         BACK("Its way back", Intent.ACTS, "back"),
-        STRIP("A button of a strip", Intent.ACTS, "member"),
-        TREE("A node of a tree", Intent.ACTS, "node"),
+        AREA("A button of a scrolling area", Intent.ACTS, "member"),
         TEXT_BUTTON("A button known by its words", Intent.ACTS, "words_button"),
         SPOT("A spot beside a picture, or its grid", Intent.ACTS, "spot"),
         LOOK("Another look of a button", Intent.READS, "look"),
@@ -168,7 +167,7 @@ final class CutForm {
     /** Why an area's cut is refused without its anchor. */
     private static final String BESIDE = "pick the picture beside it, shown on this frame, or cut one as \"A picture "
             + "to measure an area from\": it is read where it sits from that picture, at any size.";
-    /** A strip or tree not on the screen yet. */
+    /** A scrolling area not on the screen yet. */
     private static final String NEW = "New";
 
     private final StudioServices services;
@@ -242,17 +241,13 @@ final class CutForm {
         body = new VBox(10, wrong, top, grid, hint("Each cut is named from the words on it, else as screen, kind and "
                 + "number: change any name, lowercase with underscores (collect_button). Say first what a cut is for: "
                 + "it tells the screen, it acts, or it reads or fixes. The first marker replaces the screen's; a picture is watched still a second before it is saved when the game still "
-                + "shows the frame. The cuts marked a new strip make one strip, in order, turning by the first one's "
-                + "notches; those marked a new tree, one tree."));
+                + "shows the frame. The cuts marked a new scrolling area make one area, in order, moving by the first "
+                + "one's notches."));
         if (cuts.size() > 1) {
             // Written in full: api.screens.Button is this file's Button.
-            javafx.scene.control.Button strip = new javafx.scene.control.Button("Buttons → one new strip");
-            strip.setOnAction(e -> lines.forEach(l -> l.join(Kind.STRIP)));
-            javafx.scene.control.Button tree = new javafx.scene.control.Button("Buttons → one new tree");
-            tree.setOnAction(e -> lines.forEach(l -> l.join(Kind.TREE)));
-            HBox join = new HBox(8, strip, tree);
-            join.setAlignment(Pos.CENTER_LEFT);
-            body.getChildren().add(3, join);
+            javafx.scene.control.Button area = new javafx.scene.control.Button("Buttons → one scrolling area");
+            area.setOnAction(e -> lines.forEach(Line::join));
+            body.getChildren().add(3, area);
         }
     }
 
@@ -303,10 +298,10 @@ final class CutForm {
                 case LOOK -> {
                     if (line.input.getValue() == null) return Optional.of(at + "pick the button it is a look of.");
                 }
-                case STRIP, TREE -> {
-                    if (on() == null) return Optional.of(at + "a strip's or a tree's button is a screen's: pick it.");
-                    if (line.kind() == Kind.STRIP && NEW.equals(line.group.getValue()) && line.notches.getValue() == 0) {
-                        return Optional.of(at + "a new strip turns by some notches of the wheel.");
+                case AREA -> {
+                    if (on() == null) return Optional.of(at + "a scrolling area's button is a screen's: pick it.");
+                    if (NEW.equals(line.group.getValue()) && line.notches.getValue() == 0) {
+                        return Optional.of(at + "a new scrolling area moves by some notches of the wheel.");
                     }
                 }
                 case TEXT_MARKER, TEXT_BUTTON -> {
@@ -632,11 +627,11 @@ final class CutForm {
             return kept;
         }
 
-        /** A button, or a member of a strip or tree, made a member of a new one: {@code as} a strip or a tree. */
-        void join(Kind as) {
-            if (kind() != Kind.BUTTON && kind() != Kind.STRIP && kind() != Kind.TREE) return;
-            intent.setValue(as.intent());
-            kind.setValue(as);
+        /** A button, or a member of a scrolling area, made a member of a new one. */
+        void join() {
+            if (kind() != Kind.BUTTON && kind() != Kind.AREA) return;
+            intent.setValue(Kind.AREA.intent());
+            kind.setValue(Kind.AREA);
             group.setValue(NEW);
         }
 
@@ -654,9 +649,9 @@ final class CutForm {
                                     ? Stream.of(b.picture()) : Stream.empty()))
                     .filter(p -> p != null && p.place() != null).map(ImageTemplate::id).distinct().toList());
             if (!beside.getItems().contains(beside.getValue())) beside.setValue(null);
-            Map<String, ?> groups = on == null ? Map.of() : kind() == Kind.TREE ? on.trees() : on.strips();
             String had = group.getValue();
-            group.getItems().setAll(Stream.concat(groups.keySet().stream(), Stream.of(NEW)).toList());
+            group.getItems().setAll(Stream.concat(on == null ? Stream.empty() : on.holders().stream(),
+                    Stream.of(NEW)).toList());
             group.setValue(had != null && group.getItems().contains(had) ? had : group.getItems().getFirst());
             name.setDisable(!kind().named());
             details.getChildren().setAll(switch (kind()) {
@@ -665,8 +660,7 @@ final class CutForm {
                         verdict);
                 case LOOK -> List.of(new Label("of"), input, new Label("meaning"), state);
                 case SCREEN_LOOK -> List.of(look, lookMarker, new Label("shows while"), when);
-                case STRIP -> List.of(new Label("strip"), group, new Label("new: notches"), notches);
-                case TREE -> List.of(new Label("tree"), group);
+                case AREA -> List.of(new Label("area"), group, new Label("new: notches"), notches);
                 case READOUT -> List.of(new Label("beside"), areaAnchor, subject);
                 case TEXT_MARKER, TEXT_BUTTON -> List.of(new Label("reads"), reads, new Label("beside"), areaAnchor);
                 case SPOT -> List.of(new Label("beside"), beside, new Label("cells"), rows, new Label("×"), columns);
@@ -743,8 +737,7 @@ final class CutForm {
                 case BACK -> new BoardCuts.Back();
                 case LOOK -> new BoardCuts.LookOf(input.getValue(), state.getValue());
                 case SCREEN_LOOK -> new BoardCuts.ScreenLook(look.getText(), lookMarker.isSelected(), method);
-                case STRIP -> new BoardCuts.Member(field, false, notches.getValue());
-                case TREE -> new BoardCuts.Member(field, true, 0);
+                case AREA -> new BoardCuts.Member(field, notches.getValue());
                 case ANCHOR -> new BoardCuts.Anchor();
                 case READOUT -> new BoardCuts.Place(areaAnchor().orElse(null), subject.isSelected());
                 case TEXT_MARKER -> new BoardCuts.Reads(reads.getText().strip(), false, areaAnchor().orElse(null));

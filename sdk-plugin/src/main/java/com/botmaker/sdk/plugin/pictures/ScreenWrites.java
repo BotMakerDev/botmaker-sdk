@@ -70,7 +70,7 @@ public final class ScreenWrites {
         Map<String, ScreenPart> had = was.own().parts();
         Map<String, ScreenPart> want = now.own().parts();
         try {
-            Expr<Setup> looked = looks(setup.get(), constant, had, want);
+            Expr<Setup> looked = looks(services, setup.get(), constant, had, want);
             Expr<Setup> made = setup(services, looked, from, to, constant, want);
             if (!reads(made, constant, want, to)) {
                 return Optional.of("Screens." + constant + "'s setup changes in a way this edit cannot write alone: "
@@ -285,8 +285,8 @@ public final class ScreenWrites {
      * reference to a field stays while the field does (it reads the field's new value by itself) and goes with it; an
      * input written inline that equals a field's old value becomes its new one, or goes with it.
      */
-    private static Expr<Setup> looks(Expr<Setup> x, String constant, Map<String, ScreenPart> had,
-                                     Map<String, ScreenPart> want) {
+    private static Expr<Setup> looks(StudioServices services, Expr<Setup> x, String constant,
+                                     Map<String, ScreenPart> had, Map<String, ScreenPart> want) {
         Optional<Expr<List<ScreenVariant>>> variants = x.arg(SetupExprs.VARIANTS);
         if (variants.isEmpty()) return x;
         List<Expr<ScreenVariant>> kept = new ArrayList<>();
@@ -311,7 +311,9 @@ public final class ScreenWrites {
                     left.add(input.as(Input.class));
                 } else {
                     moved = true;
-                    if (want.get(swapped.get()) instanceof Input now) left.add(Expr.of(now));
+                    if (want.get(swapped.get()) instanceof Input now) {
+                        left.add(PartExprs.fresh(services, now).as(Input.class));
+                    }
                 }
             }
             changed |= moved;

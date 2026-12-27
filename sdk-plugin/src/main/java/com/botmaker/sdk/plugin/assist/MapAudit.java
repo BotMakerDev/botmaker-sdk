@@ -864,6 +864,11 @@ public final class MapAudit {
                 // A panel that scrolls: the picture it is scrolled over.
                 add(checks, resources, strip.members().getFirst(), false, sure, null);
             }
+            if (input instanceof Scrolling area && area.members().size() == 1
+                    && !screen.pressed(area.members().getFirst())) {
+                // The same, held by an area: a picture that is no button of the screen.
+                add(checks, resources, area.members().getFirst(), false, sure, null);
+            }
             if (its.locked() != null) add(checks, resources, its.locked(), false, false, null);
         }
         return checks;

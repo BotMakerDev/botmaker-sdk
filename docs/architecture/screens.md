@@ -475,9 +475,12 @@ drawn as pictures (the user's rule of 2026-11-28: a screen's structure is BotMak
   view. Stitched areas stay as they are until AndroidSettings is surveyed again.
 - **Strip and Tree go** (`@Deprecated(forRemoval = true)`, rules in `plugin/Migrations`): a strip is an area over the
   frame holding its members, a tree one both ways holding its nodes' pictures, a node its picture; a tree's links and
-  offsets are dropped. `edit_map group` writes an area named after its first button (`tavernArea`). A tree turned
-  into an area scrolls one way only until it is surveyed. `TreeMeasure`, `TreeView` and `edit_map link` still read
-  trees only.
+  offsets are dropped. Nothing writes a new one: `edit_map group`, a scroll tried over a cut, a new
+  screen opened by a scroll, a cut said to be a scrolling area's button (`BoardCuts.Member`) and 🗺's *Scrolling area…*
+  each write an area over the frame holding the buttons (`ScreenEdits.holding`, `setHeld`), named after its first button
+  (`tavernArea`), which takes what the strip or tree it replaces said of them (`ScreenEdits.withHeld`). `edit_map link`
+  is refused and names `survey_area`. One a bot still has opens, shows, is edited and runs as before. An area both ways
+  that was not surveyed scrolls one way only. `TreeMeasure` and `TreeView` read trees only.
 
 ## Trees (`api/screens/Tree`, the user's calls of 2026-10-17; deprecated 2026-11-28 for an area, above)
 
@@ -499,10 +502,9 @@ drawn as pictures (the user's rule of 2026-11-28: a screen's structure is BotMak
 - **The walk** (`TreeWalk`, from `Reach.perform`): anchors are the nodes seen once on the frame; it moves the view
   toward the target's predicted place (drag or wheel), carries the anchors across by how far the view moved
   (`Reach.shift`, `FrameShift`; else the drag asked for), and clicks the target once it shows.
-- **Discovery** cuts the nodes, `edit_map group kind tree` (`by` drag, wheel or none) and `link`, then `try_input`
-  with `scroll` over a node (`TreeMeasure`): every linked pair in view is measured (rounded to 0.05), the view moved
-  once, and pairs the move split measured across it; offsets merge into the tree as it is when written. `read_map`
-  lists the nodes indented by their lines and names the unplaced ones as a problem.
+- **Measuring one**: `try_input` with `scroll` over a node (`TreeMeasure`): every linked pair in view is measured
+  (rounded to 0.05), the view moved once, and pairs the move split measured across it; offsets merge into the tree as
+  it is when written. `read_map` lists the nodes indented by their lines and names the unplaced ones as a problem.
 - **🗺**: a tree's row says how it scrolls, its nodes and how many are not placed; its 🌳 draws it (`TreeView`) in the
   picture window, each node at the sum of offsets from the first, scaled to fit, its lines drawn, the unplaced ones in
   a row below. A node clicked is picked as a boxed input of the shot is. The tree's inspector draws it too, its nodes
@@ -624,7 +626,8 @@ drawn as pictures (the user's rule of 2026-11-28: a screen's structure is BotMak
   the way back, remove a way, a way's, input's or look's `when`, a new screen under another. Each action is the
   `ScreenEdits` method the window's menus call.
 - **An input is named by its field** in `edit_map` and `try_input` (`picture: beerBuy`), as `read_map` lists it, or
-  by its picture as before; a strip's field tries its first member by its notches. `read_map`, the 🗺 rows and the
+  by its picture as before; a strip's or an area's field tries a picture it holds that shows, by its notches
+  (refused when it is dragged). `read_map`, the 🗺 rows and the
   constant view say what the class form adds (`ScreenCards.Row.traits`): `repeated`, and a strip's scroll as measured
   (`wheel -5, step 120px, settles in 400 ms`, or `not measured`).
 - `Protocol` and `SdkAssist.GUIDE` say when each runs (Discovery, Upkeep).
@@ -995,7 +998,7 @@ map tool against the hand path that covers it, and fails on one with none.
   inputs' only), else the screen's markers, looks (each one's `when`), ways in, way
   back and notes. Each of those, and each part of the input inspector, is a `PanelParts` pane: folded by its
   title, its caption (`MapGuide.Part`) always under it, open at first when the input's kind needs it
-  (`Part.opensFor`) and then as this computer last left it. ＋ Hotkey, ＋ Strip and ＋ Tree are in ⋯ Screen.
+  (`Part.opensFor`) and then as this computer last left it. ＋ Hotkey and ＋ Scrolling area are in ⋯ Screen.
   **▶▶ Next untried** picks `ScreenGraph.nextToExplore`'s first untried input and shows it big. A ▶ Try that adds a
   screen owing its marker picks it, shows it big, asks its name and starts its marker cut (`ScreenPanel.cutOpened`, once
   the map is read again after the try) on the shot the try took, a frame frozen before dropped; a frame holding cuts or
@@ -1080,7 +1083,7 @@ map tool against the hand path that covers it, and fails on one with none.
   `BoardReads`, which a test replaces. ▶ Launch starts the game when it is not up.
 - **Cuts on the frozen frame** (`CutLayer`, `CutForm`, `assist/BoardCuts`): a box, an oval or a polygon drawn on the
   board, ▨ the part a run skips, then each cut said what it is — a marker (set, add or absent), a button, the way
-  back, a look of a button or of the screen, a strip's button, a picture to measure an area from, words or digits read
+  back, a look of a button or of the screen, a scrolling area's button, a picture to measure an area from, words or digits read
   beside a picture (`save_digits` for the glyphs) or a new image for a picture — with crop_pictures' tags, sometimes, overlay and "only while". The kinds are offered by
   what a cut is for (`CutForm.Intent`: tells the screen, acts, reads or fixes), and each cut's name is suggested
   (`CutNames`): the words OCR reads on it, else `<screen>_<kind>_<n>`, taken by no picture or other cut, and
@@ -1092,8 +1095,8 @@ map tool against the hand path that covers it, and fails on one with none.
   - **Nothing fails silently**: `BoardCuts.save` returns what it said and the places it refused; each refusal shows
     on the board's line (`ScreenBoard.say`), a refused cut stays drawn, and the form or New screen reopens with the
     reason.
-  - Every cut of one save marked a new strip makes one strip, in order (`BoardCuts.joined`), and likewise a new
-    tree; *Buttons → one new strip / tree* marks them all.
+  - Every cut of one save marked a new scrolling area makes one area, in order (`BoardCuts.joined`); *Buttons → one
+    scrolling area* marks them all.
 - **The input inspector** (`InputInspector`), by the input's class:
   - **a button or a hotkey**: its result, information only, comes and goes, never, locked; a button's looks and
     whether they cycle, repeated and each way's copy (`ScreenEdits.setWayPick`); a hotkey's key. ▶ Try runs
@@ -1107,9 +1110,10 @@ map tool against the hand path that covers it, and fails on one with none.
     Unlocked by… (`ScreenEdits.link`), Place… by number (`ScreenEdits.placeNode`, `unplaceNode`). Its scroll is a
     drag, the wheel or none; ▶ Scroll and measure is `TreeMeasure` (`ScreenDesk.measureTree`), toward the tree's
     end or its start.
-  - A button's Strip… or Tree… puts it in one of the screen's, or in a new one. The panel's ＋ Strip… and ＋ Tree…
-    (`askNewStrip`, `askNewTree`) make one from a checklist of the screen's buttons in no strip or tree, with its
-    scroll (`ScrollPick`, shared with Set scroll).
+  - **an area**: its scroll until it is surveyed (`ScreenEdits.setAreaScroll`), and ▶ Scroll and measure as for a strip.
+  - A button's Scrolling area… puts it in one of the screen's (a strip or a tree it still has too), or in a new one; Out
+    of the area takes it out. The panel's ＋ Scrolling area… (`askNewArea`) makes one from a checklist of the screen's
+    buttons in none, the ways it moves and its scroll (`ScrollPick`, shared with Set scroll).
 - **A screen's ⋯** also has Overlay (shows over another screen), Start screen, and The next screen shows within…; Ways in has
   ＋ After a screen, on its own…. edit_map does the same by `set_kind` (`as` screen, start, overlay) and an
   `add_way` with no input, given `seconds`.

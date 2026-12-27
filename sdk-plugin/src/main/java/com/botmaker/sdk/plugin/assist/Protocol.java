@@ -99,11 +99,10 @@ final class Protocol {
                      spends premium currency or real money is tried with never and its reason, never clicked; one
                      proved locked (a padlock on it) with locked, the lock's picture. What a tab, toggle, arrow or
                      scroll brings into view is cut, and untried in turn; one in a list that scrolls or whose
-                     slots shift then gets edit_map group. A view whose items are linked by lines and scroll in
-                     two dimensions is a tree: cut its nodes, edit_map link and group kind tree, then try_input
-                     scroll on a node to measure; scroll again until no node is unplaced. A tab whose content has a title and
-                     inputs of its own opens a screen: try it with opens, the tab's title, and cut that content
-                     on that screen, never on the one the tabs sit on.
+                     slots shift then gets edit_map group, then survey_area. A view that scrolls both ways (a
+                     map, a research tree): cut its items, then survey_area with axes BOTH. A tab whose content
+                     has a title and inputs of its own opens a screen: try it with opens, the tab's title, and cut
+                     that content on that screen, never on the one the tabs sit on.
                   3. An input that opens a screen (give opens the name it shows) adds it to the map, owing a
                      marker, and the answer brings its screenshot: crop_pictures its marker (marker set, a part
                      only that screen shows) and every input on it (step 1), then go back and try the next input

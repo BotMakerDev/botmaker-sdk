@@ -916,8 +916,7 @@ final class ScreenPanel {
         MenuButton screenMenu = hands.screenMenu(shown, this::retake);
         screenMenu.getItems().addAll(new SeparatorMenuItem(),
                 menuItem("＋ Hotkey…", () -> addHotkey(shown)),
-                menuItem("＋ Strip…", () -> inspector().askNewStrip(shown)),
-                menuItem("＋ Tree…", () -> inspector().askNewTree(shown)),
+                menuItem("＋ Scrolling area…", () -> inspector().askNewArea(shown)),
                 menuItem("Survey a scrolling area…", () -> askSurvey(shown)));
         screenMenu.setDisable(busy);
         FlowPane actions = new FlowPane(8, 8, tryNext, go, cutInputs, cutMarker, screenMenu);

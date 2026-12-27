@@ -574,7 +574,7 @@ public record MapScreen(Setup setup, Map<String, Input> inputs, Map<String, Read
     }
 
     /** {@code area}'s unplaced members as the strip a run scrolls to one of them by: its scroll and its traits. */
-    static Strip held(Scrolling area) {
+    public static Strip held(Scrolling area) {
         return new Strip(area.scroll(), area.members(), area.traits());
     }
 
@@ -606,6 +606,17 @@ public record MapScreen(Setup setup, Map<String, Input> inputs, Map<String, Read
         if (element == null && picture == null) return Optional.empty();
         return areas().entrySet().stream().filter(e -> e.getValue().placeOf(element, picture).isPresent())
                 .map(Map.Entry::getKey).findFirst();
+    }
+
+    /** The fields a button may be put in to be scrolled to: this screen's strips, trees and areas, in that order. */
+    public List<String> holders() {
+        return Stream.of(strips(), trees(), areas()).flatMap(m -> m.keySet().stream()).toList();
+    }
+
+    /** Whether {@code picture} is a button or a field pressed on this screen, not only one it is scrolled over. */
+    public boolean pressed(ImageTemplate picture) {
+        return inputs.values().stream().anyMatch(i -> Input.buttonOf(i) instanceof Button button
+                && button.picture() != null && button.picture().id().equals(picture.id()));
     }
 
     /** The area that places {@code part}; empty as for {@link #areaFieldOf}. */

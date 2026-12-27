@@ -1267,8 +1267,10 @@ public interface Reach {
             case TextField field -> perform(field.button(), strip, area, pick, frame);
             // A tree is walked to one of its nodes, never pressed as a whole.
             case Tree ignored -> false;
-            // An area is scrolled to one of its parts by the walk, never pressed as a whole.
-            case Scrolling ignored -> false;
+            // An area is scrolled to one of its parts by the walk; as a way of its own (a page swiped to the next), it
+            // is scrolled over a picture it holds, as a strip was.
+            case Scrolling scrolled -> !scrolled.members().isEmpty() && scrolled.scroll().moves()
+                    && perform(MapScreen.held(scrolled), strip, null, pick, frame);
             case Strip scrolled -> {
                 if (scrolled.scroll() == null) yield false;
                 Point over = over(scrolled, members(scrolled, frame), null, frame);
