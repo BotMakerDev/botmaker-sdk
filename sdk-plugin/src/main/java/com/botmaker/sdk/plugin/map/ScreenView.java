@@ -145,7 +145,7 @@ final class ScreenView {
         List<Node> under = new ArrayList<>(lines());
         under.addAll(foot);
         list = under;
-        holdFocus();
+        holdFocus(root);
         fill();
         root.getChildren().setAll(all);
         if (!same) {
@@ -163,7 +163,7 @@ final class ScreenView {
         if (picked == null) listAt = offset();
         picked = key;
         ScreenCanvas.repick(pictured, key == null ? null : key.toString());
-        holdFocus();
+        holdFocus(root);
         fill();
         if (key == null) scrollTo(listAt);
         else reveal();
@@ -180,10 +180,10 @@ final class ScreenView {
     }
 
     /**
-     * Takes the focus from a control about to be taken away. Else the first control left gets it, and the scroller
-     * jumps to that one.
+     * Takes the focus from a control of {@code root} about to be taken away. Else the first control left gets it, and
+     * the scroller jumps to that one.
      */
-    private void holdFocus() {
+    static void holdFocus(Node root) {
         Node owner = root.getScene() == null ? null : root.getScene().getFocusOwner();
         while (owner != null && owner != root) owner = owner.getParent();
         if (owner != null) root.requestFocus();
@@ -279,12 +279,7 @@ final class ScreenView {
         name.getStyleClass().add("screen-one-heading");
         name.setMinWidth(0);
         name.setTooltip(new Tooltip(part.name()));
-        Label said = small(String.join(" · ", Stream.of(
-                part.kind() == Kind.SHARED ? "on other screens too" : "",
-                part.open().map(tab -> ScreenParts.plain(tab.field()) + " is open").orElse(""),
-                part.kind() == Kind.SCROLLS ? "scrolls" : "",
-                part.kind() == Kind.SCROLLS && shown.shot().isPresent() && part.elsewhere() > 0
-                        ? part.elsewhere() + " not on this picture" : "").filter(s -> !s.isEmpty()).toList()));
+        Label said = small(about(part, shown));
         VBox words = new VBox(name);
         if (!said.getText().isEmpty()) words.getChildren().add(said);
         words.setMinWidth(0);
@@ -301,6 +296,16 @@ final class ScreenView {
         return line;
     }
 
+    /** What the user must know of {@code part}; empty for nothing. */
+    static String about(Part part, Shown shown) {
+        return String.join(" · ", Stream.of(
+                part.kind() == Kind.SHARED ? "on other screens too" : "",
+                part.open().map(tab -> ScreenParts.plain(tab.field()) + " is open").orElse(""),
+                part.kind() == Kind.SCROLLS ? "scrolls" : "",
+                part.kind() == Kind.SCROLLS && shown.shot().isPresent() && part.elsewhere() > 0
+                        ? part.elsewhere() + " not on this picture" : "").filter(s -> !s.isEmpty()).toList());
+    }
+
     private Node line(Line line) {
         Label name = new Label(line.name());
         name.getStyleClass().add("screen-row-label");
@@ -315,17 +320,9 @@ final class ScreenView {
         Tooltip.install(words, new Tooltip(line.name() + ": click for its settings"));
         HBox row = new HBox(8, host.thumb(line.key()), words);
         line.opens().ifPresent(to -> {
-            // One that opens several screens links to the first, and its settings to each.
-            long more = shown.graph().leads(shown.constant(), line.key()).stream().map(ScreenGraph.Lead::to).distinct()
-                    .count() - 1;
-            Hyperlink opens = new Hyperlink("opens " + shown.graph().shown(to)
-                    + (more > 0 ? " and " + more + " more" : ""));
-            opens.getStyleClass().add("screen-one-link");
-            opens.setMinWidth(0);
+            Hyperlink opens = opens(line, to, shown, host);
             // Its name and where it goes share the line, however long either is.
             opens.setMaxWidth(shown.width() * 0.4);
-            opens.setTooltip(new Tooltip("Show " + shown.graph().shown(to)));
-            opens.setOnAction(e -> host.open(to));
             row.getChildren().add(opens);
         });
         if (!line.mark().words().isEmpty() && (line.opens().isEmpty() || line.mark() != ButtonList.Mark.UNTRIED)) {
@@ -344,6 +341,18 @@ final class ScreenView {
         return row;
     }
 
+    /** The link to {@code to}, the first screen {@code line} opens; its settings link to each when there are several. */
+    static Hyperlink opens(Line line, String to, Shown shown, Host host) {
+        long more = shown.graph().leads(shown.constant(), line.key()).stream().map(ScreenGraph.Lead::to).distinct()
+                .count() - 1;
+        Hyperlink opens = new Hyperlink("opens " + shown.graph().shown(to) + (more > 0 ? " and " + more + " more" : ""));
+        opens.getStyleClass().add("screen-one-link");
+        opens.setMinWidth(0);
+        opens.setTooltip(new Tooltip("Show " + shown.graph().shown(to)));
+        opens.setOnAction(e -> host.open(to));
+        return opens;
+    }
+
     /** Whether {@code key} has a picture that this screen's does not show: a key pressed or code run never is there. */
     private boolean isAway(PartKey key) {
         Input input = shown.graph().input(shown.constant(), key).orElse(null);
@@ -352,14 +361,14 @@ final class ScreenView {
     }
 
     /** Whether {@code e} was a click on a button inside {@code line}, which acts on its own. */
-    private static boolean onAControl(MouseEvent e, Node line) {
+    static boolean onAControl(MouseEvent e, Node line) {
         for (Node at = e.getPickResult().getIntersectedNode(); at != null && at != line; at = at.getParent()) {
             if (at instanceof ButtonBase) return true;
         }
         return false;
     }
 
-    private static Label small(String text) {
+    static Label small(String text) {
         Label label = new Label(text);
         label.setWrapText(true);
         label.setMinHeight(Region.USE_PREF_SIZE);
@@ -376,7 +385,8 @@ final class ScreenView {
         light(root, part);
     }
 
-    private static void light(Node node, Part part) {
+    /** Fades what is in {@code node} of another part than {@code part} (null: nothing). */
+    static void light(Node node, Part part) {
         if (node.getProperties().get(Part.class) instanceof Part its) {
             // A list may hold a shared bar's button: what is around the part pointed at is not faded with the rest.
             boolean faded = part != null && !its.equals(part) && !holds(node, part);

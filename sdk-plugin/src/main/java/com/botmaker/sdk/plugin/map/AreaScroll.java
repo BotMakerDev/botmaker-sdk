@@ -12,9 +12,11 @@ import com.botmaker.sdk.plugin.assist.MapAudit.Audit;
 import com.botmaker.sdk.plugin.assist.MapAudit.Spot;
 import com.botmaker.sdk.plugin.map.ScreenCanvas.Box;
 import com.botmaker.sdk.plugin.map.ScreenCards.Row;
+import javafx.application.Platform;
 import javafx.beans.value.ChangeListener;
 import javafx.beans.value.ObservableValue;
 import javafx.geometry.Pos;
+import javafx.geometry.Rectangle2D;
 import javafx.scene.Group;
 import javafx.scene.Node;
 import javafx.scene.Scene;
@@ -30,6 +32,7 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.Pane;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
+import javafx.scene.paint.Color;
 import javafx.scene.shape.Circle;
 import javafx.scene.shape.Rectangle;
 
@@ -231,6 +234,49 @@ final class AreaScroll {
     /** How tall a view's thumbnail in the strip is, in panel pixels. */
     static final double THUMB = 48;
 
+    /** Whether the part whose field is {@code picked} is in a view of {@code viewed}. */
+    static boolean holds(Viewed viewed, String picked) {
+        return viewed.parts().values().stream().flatMap(List::stream).anyMatch(p -> p.row().field().equals(picked));
+    }
+
+    /** What a screen's picture shows of an area: the picture, and the area's box on it in its pixels. */
+    record Seen(Image shot, Rectangle2D box) {}
+
+    /** How many points across and down two pictures are compared at. */
+    private static final int POINTS = 24;
+
+    /** The view of {@code views} most like what {@code seen} shows; empty when none can be read. */
+    static Optional<AreaSurvey.View> nearest(Map<AreaSurvey.View, Image> views, Seen seen) {
+        return views.entrySet().stream().filter(view -> readable(view.getValue()) && readable(seen.shot()))
+                .min(Comparator.comparingDouble(view -> apart(view.getValue(), seen))).map(Map.Entry::getKey);
+    }
+
+    private static boolean readable(Image image) {
+        return !image.isError() && image.getPixelReader() != null;
+    }
+
+    /** How far apart in colour {@code view} and what {@code seen} shows are. */
+    private static double apart(Image view, Seen seen) {
+        double apart = 0;
+        for (int i = 0; i < POINTS; i++) {
+            for (int j = 0; j < POINTS; j++) {
+                double across = (i + 0.5) / POINTS;
+                double down = (j + 0.5) / POINTS;
+                Color one = at(view, across * view.getWidth(), down * view.getHeight());
+                Color other = at(seen.shot(), seen.box().getMinX() + across * seen.box().getWidth(),
+                        seen.box().getMinY() + down * seen.box().getHeight());
+                apart += Math.abs(one.getRed() - other.getRed()) + Math.abs(one.getGreen() - other.getGreen())
+                        + Math.abs(one.getBlue() - other.getBlue());
+            }
+        }
+        return apart;
+    }
+
+    private static Color at(Image image, double x, double y) {
+        return image.getPixelReader().getColor(Math.clamp((int) x, 0, (int) image.getWidth() - 1),
+                Math.clamp((int) y, 0, (int) image.getHeight() - 1));
+    }
+
     /** A viewed area as the board draws it: the view shown over its box on the shot, and its strip under the shot. */
     record Views(Node over, Node strip) {}
 
@@ -244,9 +290,12 @@ final class AreaScroll {
      * thumbnail clicked shows its view, and so does a part of another view picked later ({@link #repick}); each view
      * shown is handed to {@code shows}, so a redraw keeps it. The arrow keys step through the views once either was
      * clicked; {@code keys} hears whether they hold the keys, and {@code hadKeys} gives them back after a redraw.
+     *
+     * @param seen what the screen's picture shows of the area, when nothing else says which view to show: the view most
+     *             like it replaces {@code first} once the views are read; null to keep {@code first}
      */
     static Views views(Viewed viewed, Box at, AreaSurvey.View first, String picked,
-                       BiConsumer<Row, MouseEvent> clicked, Consumer<AreaSurvey.View> shows, boolean hadKeys,
+                       BiConsumer<Row, MouseEvent> clicked, Consumer<AreaSurvey.View> shows, Seen seen, boolean hadKeys,
                        Consumer<Boolean> keys) {
         Map<AreaSurvey.View, Image> thumbs = new LinkedHashMap<>();
         Map<AreaSurvey.View, Image> planes = new LinkedHashMap<>();
@@ -267,7 +316,8 @@ final class AreaScroll {
         VBox strip = new VBox(2);
         strip.getStyleClass().add("screen-view-strip");
         Showing showing = new Showing(viewed, at, clicked, shows, thumbs, planes, over, strip, picked);
-        showing.accept(first);
+        if (seen == null) showing.accept(first);
+        else showing.guess(first, seen);
         over.getProperties().put(OnPick.class, new OnPick(showing::picked));
         // The arrow keys step through the views once the area or its strip was clicked (2026-12-09). Focus is taken on
         // the release: the card's press hands it to the board's scroller after any filter here, so a press lost it.
@@ -277,7 +327,7 @@ final class AreaScroll {
             keyed.setFocusTraversable(true);
             keyed.addEventFilter(MouseEvent.MOUSE_RELEASED, e -> keyed.requestFocus());
             keyed.addEventHandler(KeyEvent.KEY_PRESSED, showing::key);
-            keyed.focusedProperty().addListener((seen, was, is) -> {
+            keyed.focusedProperty().addListener((o, was, is) -> {
                 // Lost to a redraw, the node gone from the scene: the new one takes them back, so nothing changes.
                 if (is || keyed.getScene() != null) keys.accept(is);
             });
@@ -311,6 +361,8 @@ final class AreaScroll {
         private final ImageView plane = new ImageView();
         private String picked;
         private AreaSurvey.View now;
+        /** Whether the view shown is only the first, until the one most like the screen's picture is known. */
+        private boolean guessing;
 
         Showing(Viewed viewed, Box at, BiConsumer<Row, MouseEvent> clicked, Consumer<AreaSurvey.View> shows,
                 Map<AreaSurvey.View, Image> thumbs, Map<AreaSurvey.View, Image> planes, Pane over, VBox strip,
@@ -345,10 +397,40 @@ final class AreaScroll {
             if (!then.equals(now)) accept(then);
         }
 
+        /** {@code first} now, and once every view is read the one most like {@code seen}, unless one was asked for. */
+        void guess(AreaSurvey.View first, Seen seen) {
+            guessing = true;
+            draw(first);
+            List<Image> unread = new ArrayList<>(thumbs.values());
+            Runnable read = () -> {
+                if (guessing && unread.isEmpty()) accept(nearest(thumbs, seen).orElse(first));
+            };
+            for (Image thumb : thumbs.values()) {
+                if (thumb.getProgress() >= 1 || thumb.isError()) {
+                    unread.remove(thumb);
+                    continue;
+                }
+                thumb.progressProperty().addListener((o, was, is) -> {
+                    if (is.doubleValue() < 1 || !unread.remove(thumb)) return;
+                    // After the picture itself is there: it is set once its progress was told.
+                    Platform.runLater(read);
+                });
+                thumb.errorProperty().addListener((o, was, is) -> {
+                    if (is && unread.remove(thumb)) Platform.runLater(read);
+                });
+            }
+            read.run();
+        }
+
         @Override
         public void accept(AreaSurvey.View view) {
-            now = view;
+            guessing = false;
             shows.accept(view);
+            draw(view);
+        }
+
+        private void draw(AreaSurvey.View view) {
+            now = view;
             show(planes.get(view), view);
             List<Node> drawn = new ArrayList<>();
             drawn.add(plane);
@@ -390,7 +472,7 @@ final class AreaScroll {
         void picked(String field) {
             picked = field;
             AreaSurvey.View then = shown(viewed, field, now);
-            if (!then.equals(now)) accept(then);
+            if (!then.equals(now) || guessing && holds(viewed, field)) accept(then);
         }
     }
 

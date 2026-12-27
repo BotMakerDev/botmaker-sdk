@@ -25,6 +25,7 @@ import javafx.scene.control.Labeled;
 import javafx.scene.control.TabPane;
 import javafx.scene.input.KeyCode;
 import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.Region;
 import javafx.stage.Stage;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -191,10 +192,61 @@ class ScreenMapPickTest extends ApplicationTest {
         sleep(700);
         doubleClickOn(card("Shop"));
         WaitForAsyncUtils.waitForFxEvents();
-        assertEquals("SHOP", inFront());
+        assertEquals("Graph", inFront());
+        assertTrue(isWide());
+        double wide = sideWidth();
+        assertTrue(wide > map.node().getBoundsInParent().getWidth() / 2, "most of the window: " + wide);
         assertEquals(5, map.node().lookupAll(".screen-card-name").stream().map(node -> ((Labeled) node).getText())
                 .filter(List.of("Home", "Shop", "Offer", "Closed", "Bag")::contains).distinct().count(),
                 "nothing below it is folded");
+    }
+
+    private double sideWidth() {
+        return ((Region) map.side().node()).getWidth();
+    }
+
+    private boolean isWide() {
+        return !map.node().lookupAll(".screen-wide").isEmpty();
+    }
+
+    /** The map's strip picks another screen, which is wide too; Esc goes back beside the map, the screen picked still. */
+    @Test
+    void anotherScreenIsShownWideTooAndEscGoesBack() {
+        drawn(NeighboursTest.map());
+        clickOn(card("Shop"));
+        WaitForAsyncUtils.waitForFxEvents();
+        interact(button("Enlarge")::fire);
+        WaitForAsyncUtils.waitForFxEvents();
+        assertTrue(isWide());
+        Hyperlink opens = map.node().lookupAll(".hyperlink").stream().map(Hyperlink.class::cast)
+                .filter(link -> link.getText().startsWith("opens ")).findFirst().orElseThrow();
+        interact(opens::fire);
+        WaitForAsyncUtils.waitForFxEvents();
+        assertTrue(isWide(), "still wide");
+        String other = opens.getText().substring("opens ".length());
+        assertTrue(map.node().lookup(".screen-wide").lookupAll(".screen-panel-name").stream()
+                .anyMatch(name -> other.equals(((Labeled) name).getText())), other + " is shown");
+
+        type(KeyCode.ESCAPE);
+        WaitForAsyncUtils.waitForFxEvents();
+        assertFalse(isWide());
+        assertEquals(440, sideWidth(), 1);
+        says(other);
+    }
+
+    @Test
+    void theRunIsNeverWide() {
+        drawn(NeighboursTest.map());
+        clickOn(card("Shop"));
+        WaitForAsyncUtils.waitForFxEvents();
+        interact(button("Enlarge")::fire);
+        interact(() -> map.side().show(SidePanel.Tab.RUN));
+        WaitForAsyncUtils.waitForFxEvents();
+        assertEquals(440, sideWidth(), 1);
+        interact(() -> map.side().show(SidePanel.Tab.SCREEN));
+        WaitForAsyncUtils.waitForFxEvents();
+        assertTrue(isWide());
+        assertTrue(sideWidth() > 600);
     }
 
     /** What is marked never pressed may cost money: ▶ is greyed wherever it is, and why is said. */
