@@ -35,9 +35,18 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
   *Enlarge*, or a double-click on the card, gives the screen most of the window: its picture big, each button named around
   it with the screen it opens, and the map a strip at the left, where a click shows another screen. *Smaller* or Esc goes
   back. A list that has several pictures opens on the one the screen's picture shows, where it opened on the first. A
-  screen's tab still shows its picture alone; on that big picture a click now
-  picks the button, where it used to go to the screen the button opens. A button marked as never pressed is not tried
-  from the panel any more: its ▶ is greyed, and why is said.
+  button marked as never pressed is not tried from the panel any more: its ▶ is greyed, and why is said.
+- **The middle of 🗺 Screens is always the map: the tabs there, and the bar of ◀ ▶ and names over them, are gone.** ▶ Play,
+  ❄ Freeze and a cut happen in the panel's *Screen* tab, which takes most of the window by itself and then goes back to
+  its size. *‹ Back* goes to the screen looked at before. A click on another screen in the middle of a cut loses nothing:
+  the panel says the picture is kept, with what you drew, and *Go back to it* shows it again. What the bot
+  reads on a screen, a number or words, is boxed on the enlarged picture and named under *Read from this screen*. The
+  ticks that hid a picture's boxes by group are gone with the tabs: pointing at a part lights it.
+- **A button is added, and its picture cut again, with the game off.** *＋ Add a button*, once *✂ Cut inputs*, draws its
+  box on the picture kept of the screen. *Cut its picture again*, in a button's settings, gives it a new image: its name,
+  what it opens and its settings stay. ↶ takes a button and its picture back together, where it took two steps, and
+  brings the old image of a picture cut again back, as long as the window stays open. A website's kept picture is its
+  whole page, so it is not cut on: ❄ Freeze first.
 - **`Strip`, `Tree` and `Node` are gone: a list or a skill tree is a scrolling area.** A bot that has one is converted by
   Studio's upgrade, through the rules of 1.15.x: a strip becomes a `Scrolling` over the frame holding the same buttons,
   a tree one that scrolls both ways. A tree loses the links between its buttons, their offsets and its drawing. Until

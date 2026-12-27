@@ -21,7 +21,6 @@ import javafx.event.EventType;
 import javafx.geometry.Point2D;
 import javafx.scene.Cursor;
 import javafx.scene.Node;
-import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.Labeled;
@@ -81,12 +80,13 @@ class PlayBoardTest extends BoardOnAGame {
 
     @Override
     public void start(Stage stage) {
-        board = new ScreenBoard();
-        play = new PlayBoard(board, () -> pretend, answer -> {
-            said.add(answer);
-            board.say(answer);
+        answer = new AnswerLine();
+        board = new GameView(answer, () -> {});
+        play = new PlayBoard(board, () -> pretend, told -> {
+            said.add(told);
+            board.say(told);
         }, lit -> {}, plays::add, lists::add, new PlayShots(pictures, "Pretend"));
-        stage.setScene(new Scene((Parent) board.node(), 1200, 700));
+        stage.setScene(new Scene(panel(), 1200, 700));
         stage.show();
     }
 
@@ -637,7 +637,11 @@ class PlayBoardTest extends BoardOnAGame {
         });
 
         until(() -> shows("This is a list that scrolls…"));
-        assertEquals(List.of(new PlayAct.Wheel(new Point(100, 200), -3)), pretend.sent);
+        PlayAct.Wheel sent = assertInstanceOf(PlayAct.Wheel.class, pretend.sent.getFirst());
+        // A pixel of the picture as it is drawn is more than one of the game's.
+        assertTrue(Math.abs(sent.at().x() - 100) <= 1 && Math.abs(sent.at().y() - 200) <= 1, sent.toString());
+        assertEquals(-3, sent.notches());
+        assertEquals(1, pretend.sent.size());
         assertEquals(1, pretend.kept.size());
     }
 

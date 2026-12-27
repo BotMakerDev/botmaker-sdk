@@ -218,7 +218,7 @@ game's, plays where it is placed with the device's own look.
     and `ScreenMap` draws it as it draws the way between two picked screens (`ScreenCanvas.way`), until a screen is
     picked. It starts where the game is while that is known (`GoalsPanel.at`, told by what lights the map's ring), else
     on the map's home (`PlanModel.place`). With no way, the line names the screen it is missing from and the map lights
-    both. A double click opens the screen's tab (`ScreenMap.openScreen`).
+    both. A double click shows the screen beside the map (`ScreenMap.openScreen`).
   - **How Studio reads it.** `PlanTypes` declares how `Plan`, `Goal`, `Need`, `Do` and `Retry` are written.
     `ScreenMapRead.of` keeps each `Do` field of a screen as `MapScreen.actions`. Read, a value names another only
     by reference: `Goals.X` reads as `BotConstants.goal`, `() -> Screens.S.f` as a supplier of the field's
@@ -912,8 +912,8 @@ Coordinator, a restart with edits queued, done without a witness, a destructive 
   off the map and never stored: a shared bar (a group), a scrolling area, and the rest; a part's frame is dashed when it
   is only drawn around its buttons. `ButtonList` says each button's line. A button picked, by its box or by its line,
   shows `ButtonSettings` in the list's place: what it opens (`ScreenEdits.changeWay` moves its way in one ↶ step),
-  whether it may be pressed, ▶ Try it (greyed, with its reason, on one marked never pressed), Remove, and *More
-  settings*. Around it stand 🧭 Go here, ✂ Cut (for two picked, the way between them, ⇄ Other way round and 🧭 Go there
+  whether it may be pressed, ▶ Try it (greyed, with its reason, on one marked never pressed), *Cut its picture again*,
+  Remove, and *More settings*. Around it stand 🧭 Go here, *＋ Add a button*, ✂ Cut marker (for two picked, the way between them, ⇄ Other way round and 🧭 Go there
   now), and the hand
   edits of `ScreenHands`, all off while a try or a walk runs. Its boxes are where `MapAudit` (assist) finds each
   picture on the shot, made on a virtual thread and kept by file times and places; `read_map` lists the same audit:
@@ -927,9 +927,12 @@ Coordinator, a restart with edits queued, done without a witness, a destructive 
   drops every `at` and groups the map afresh.
 - **Undo** is Studio's own, through the contract's `StudioServices.history()`: each hand edit, move and Tidy is one
   `History.batch` step beside the user's code edits. ↶/↷ and Ctrl+Z/Ctrl+Y (`plugin/HistoryKeys`) walk that history, and the assistant's MCP `undo`/`redo` walk it too. Nothing in the window
-  keeps an undo of its own.
+  keeps an undo of its own. A button cut and its picture are one step (`PictureTools`, `ScreenBook.step`). The history
+  holds the bot's Java, not its images: `PictureSwaps` puts back the image of a picture cut again from the window when
+  ↶ or ↷ moves its cut, while the window lives and as long as nothing else wrote the file. A picture cut again at the
+  same place changes no Java, so there is no step to take back, and the answer says so.
 - **`PictureView`** is one window beside the map: an input's picture at whole-pixel zoom, never blurred, with
-  "← <screen>" back to its screen's board. A screen's shot is shown big on the board.
+  "← <screen>" back to its screen.
 - **`MapGuide`** is the toolbar's **?** legend, and holds the tooltips it repeats.
 - Around it: the `Navigate` screen picker and the `Pick`/`Order` editors (`plugin/editors/ScreenEditors`), the
   input picker (`InputPicker`: a screen, then its fields of the slot's type on its shot), the `Screens.java` tab
@@ -947,30 +950,22 @@ map tool against the hand path that covers it, and fails on one with none.
   the count gives way (`ScreenMapBarTest`, at the window's least width). ⋯ holds Tidy,
   ⛶ Full screen (F11), ↶ Undo and ↷ Redo, each saying what it takes back, and *Missed frames ▸* when the latest run
   saved one. The text outline and the PNG export are gone. The window hides the panel (▤), remembered per computer.
-- **Screen tabs** (`ScreenTabs`, apart from JavaFX; 2026-10-30, the user's pick, spec
-  `../docs/superpowers/specs/2026-10-30-screen-tabs-design.md` in the umbrella): after *Graph*, a tab per screen
-  open. A screen opened goes into the one *italic* preview tab, which the next one replaces; editing it (any step of
-  ↶ while it is in front) or double-clicking its header keeps it. Inputs never get a tab. One board moves into
-  whichever tab is in front. Above it the jump bar: ◀ ▶ through the screens looked at, a ▾ of every screen, *ways
-  out* (the screens its links lead to) and *recent* (the last 5). A chip opens a screen in the map, never on the
-  game; Live still only lights the screen it sees. Nothing is kept once the window closes. A screen renamed keeps its
-  tab (`ScreenTabs.renamed`, told by two reads of the map: one screen gone and one come with the same fields). A map
-  with no screen but popups has a *First screen* tab instead, in front when the window opens, whose place the first
-  screen's own tab takes.
-- **The board** (`ScreenBoard`, the Screen tab): the picked screen's shot as big as the tab, each input's cut boxed,
-  its markers in their own colour. **Every box acts the same** (2026-12-08, spec
-  `../docs/superpowers/specs/2026-12-08-board-parts-design.md` in the umbrella): a click picks it (by
-  `PartKey`: `Own` a screen's field, `OfGroup` a group's part) and brings the panel, with its settings, into view; the
-  screen it opens is a link there. A group's part stays picked on every screen showing it. **The shot's layers** (2026-12-08, spec
-  `../docs/superpowers/specs/2026-12-08-board-legend-design.md` in the umbrella, `ShotLayers`): colour says whose a
-  box is, the screen's own or a group's (each group one colour on every screen, by its place in `Groups.java`), and
-  custom data (a spot, a readout) one colour of its own, drawn dashed with a line to its ⚓ anchor: a spot a circle
-  at its press point (`ScreenCanvas.spotOn`), a readout a box. A marker is a white and black double line
-  (`-bm-shot-marker`, fixed whatever the theme); one whose picture an input
-  is boxed on at the same place is drawn once, as the input, and shows alone only while that input's layer is
-  unticked (`ShotLegend.under`). The legend on the board's bar
-  (`ShotLegend`) has a tick per layer; unticked, its boxes hide on every screen until the window closes
-  (`ScreenCanvas.hidden`), never saved. A card clicked on the graph shows its
+- **The middle is always the map; a screen, the game played and a frozen frame are in the panel's *Screen* tab**
+  (`ScreenPanel`; 2026-12-27, the user's call). Its bar has ‹ Back, ▶ Play, ❄ Freeze and ▶ Launch whatever it shows,
+  and what the last action answered stays under it (`AnswerLine`). ‹ Back goes through the screens looked at
+  (`LookedAt`), forgotten once the window closes. A screen renamed stays the one shown (`Renamed`, told by two reads of
+  the map: one screen gone and one come with the same fields). Each of its pictures is drawn by
+  `ScreenCanvas.shotWithParts`: a box in the colour of the part of the screen it is in (`ScreenParts`), a marker a
+  white and black double line (`-bm-shot-marker`, fixed whatever the theme). A click on a box picks it (by `PartKey`:
+  `Own` a screen's field, `OfGroup` a group's part) and shows its settings; the screen it opens is a link there. A
+  group's part stays picked on every screen showing it. A spot is boxed where it is pressed; a readout is only in
+  the wide view, filled violet, named with its kind under *Read from this screen* and not clickable (`ScreenReadings`);
+  only the bot's Java or the assistant changes one.
+- **The game in the panel** (`GameView`): while the game is played or a frame is frozen, it stands in place of the
+  screen and the panel is wide by itself (`ScreenPanel.isWide`), then as it was. *Smaller* and Esc put a frame aside
+  (`GameView.aside`); Esc on a cut begun or picked is the cut's own first, and does nothing while the game is played.
+  Another tab of the panel stops playing and leaves a frame as it is.
+- **A click and a double-click on the map**: a card clicked shows its
   screen in the panel, the map still in view, and a double-click or *Enlarge* gives it most of the window
   (`WideScreen`, 2026-12-27), so folding is in the
   card's right-click menu (`ScreenCanvas.fold`; the overlay's pane keeps the double-click). **The wide view** names each
@@ -978,8 +973,7 @@ map tool against the hand path that covers it, and fails on one with none.
   wide one, along a website's page. Lines tie a name to its button; numbers do where there is no room for lines. A
   button picked shows its settings in the names' place and the picture stays. While the picture is still searched
   (seconds, on a long page), buttons without a place are said to be looked for, not missing. `ScreenPanel` shows it in place of the
-  narrow `ScreenView`; what needs the big board (cutting, playing) makes the panel narrow again
-  (`ScreenMap.showScreen`). `ScreenPanel` beside the board is
+  narrow `ScreenView`. `ScreenPanel` is also
   the inspector: the picked input's *More settings* (`InputInspector`, keyed by `PartKey`; a group's part shows what it does,
   how it is pressed and its looks, each change written to the group by `PartEdits.set`, for every screen showing it,
   one ↶ step; a group written by hand is read-only; typing, drag, copies, place and ▶ Try are a screen's own
@@ -991,16 +985,16 @@ map tool against the hand path that covers it, and fails on one with none.
   the map is read again after the try) on the shot the try took, a frame frozen before dropped; a frame holding cuts or
   unsaved ticked rows stays, and the panel says so (`LiveBoard.cutOpened`).
   **Leads to…** records a way into a screen already mapped (`ScreenEdits.addWay`, `MapEdits.AddWay` for the tools).
-- **What an action answered** is said on the board and the panel in the user's words (`PlainAnswer`): what changed on the
+- **What an action answered** is said under the panel in the user's words (`PlainAnswer`): what changed on the
   map between the read before and the one after, else the answer's first sentences. A refusal says why first. The
   answer itself is the assistant's and stays as it is, under *Details*.
-- **An empty map asks *Which game?*** (`GamePick`, in `plugin/source`) on the *First screen* tab: a tile for each open
+- **An empty map asks *Which game?*** (`GamePick`, in `plugin/source`) in the panel, opened once for it: a tile for each open
   window, emulator and phone (`OpenGame`, which `SourcePicker`'s tiles are made from too), listed each time it comes on
   screen. A click writes the capture source, then plays. It starts no adb server and no emulator, so a phone on a cable
   may be missing until *My game is not here…* opens the whole chooser.
-- **▶ Play** (`PlayBoard`) maps a game by playing it on the board: a click on the live picture is sent to the game, and
+- **▶ Play** (`PlayBoard`) maps a game by playing it in the panel: a click on the live picture is sent to the game, and
   what it opens is put on the map.
-  - The right panel folds while playing, and the picture keeps its size whatever is said, so a button never moves under
+  - The panel is wide while playing, and the picture keeps its size whatever is said, so a button never moves under
     the pointer. The picture's source is found once, at the start (`ScreenDesk.feed`): finding it on each look asked the
     FX thread, 46 ms a picture against 5.
   - One daemon thread, `play-board`, reads the game, sends the presses and waits for each to settle
@@ -1062,9 +1056,10 @@ map tool against the hand path that covers it, and fails on one with none.
   the tallest line of its top that reads as a name), never put over what the user typed; the name given, by
   `ScreenEdits.rename` or `newStartScreen`, the marker's cut starts.
   **A frame is of one screen**: the read picks the screen it shows (`frozenOn`), and another screen picked
-  (`LiveBoard.picked`) puts the frame away, unless it holds cuts, ticked rows or a watch; ✂ on another screen is then
-  refused, naming whose cuts they are. A frame of no screen, with a screen picked that owes its marker, offers that
-  marker's cut first. A target with no tree (`Frozen.treeless`) shows no list beside the board.
+  (`LiveBoard.picked`) puts the frame away. One that holds cuts, a shape begun, ticked rows or a watch is kept aside
+  instead: nothing is asked, the panel says it is kept with *Go back to it*, and picking its screen shows it again. ✂ on
+  another screen and a new ❄ Freeze or ▶ Play are then refused, naming what is kept. A frame of no screen, with a screen picked that owes its marker, offers that
+  marker's cut first. A target with no tree (`Frozen.treeless`) shows no list beside the frame.
   Missed frames (`missed_frames`, from the bar's ⋯) open frozen, refused while cutting as ❄ Again is. A
   read of the game that fails is said and leaves the board free (`Async.load`); what the board reads goes through
   `BoardReads`, which a test replaces. ▶ Launch starts the game when it is not up.
@@ -1075,12 +1070,15 @@ map tool against the hand path that covers it, and fails on one with none.
   what a cut is for (`CutForm.Intent`: tells the screen, acts, reads or fixes), and each cut's name is suggested
   (`CutNames`): the words OCR reads on it, else `<screen>_<kind>_<n>`, taken by no picture or other cut, and
   replaced while the field still holds it. The pixels are the frame's,
-  never grabbed again. ✂'s ▾ keeps the cut over the game window (`CaptureTemplates`) as a fallback. An object cut
+  never grabbed again. **The game may be off**: with no frame of the screen frozen, *＋ Add a button*, ✂ Cut marker and
+  *Cut its picture again* (`LiveBoard.cutAgain`, the form opened on *a new image for a picture*) draw on its kept
+  picture, which is lossless and as large as the frame. A website's kept picture taller than the bot's screen is its
+  whole page, where a place is none on the screen: it is refused, and ❄ Freeze is asked for. ▾ keeps the cut over the game window (`CaptureTemplates`) as a fallback. An object cut
   (the magic wand) is not on the board: crop_pictures has no shape for it.
   - A free shape closes on a click on its first corner, ✓ Close shape, a double-click or Enter; a drawn cut is
     picked by a click, moved by a drag, resized by its corners (a box or an oval) and taken off with Delete.
   - **Nothing fails silently**: `BoardCuts.save` returns what it said and the places it refused; each refusal shows
-    on the board's line (`ScreenBoard.say`), a refused cut stays drawn, and the form or New screen reopens with the
+    on the panel's answer line (`AnswerLine.say`), a refused cut stays drawn, and the form or New screen reopens with the
     reason.
   - Every cut of one save marked a new scrolling area makes one area, in order (`BoardCuts.joined`); *Buttons → one
     scrolling area* marks them all.

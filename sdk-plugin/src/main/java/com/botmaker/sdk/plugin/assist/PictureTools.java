@@ -71,6 +71,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -800,19 +801,33 @@ final class PictureTools {
         List<String> untagged = new ArrayList<>();
         List<BufferedImage> frames = watched == null ? null : watched.frames();
         Size screenSize = new Size(frame.get().getWidth(), frame.get().getHeight());
-        PictureCuts.Cut saved = FxCall.call(() -> {
+        boolean comes = sometimes;
+        MapTools.Look look = new MapTools.Look(variantOf, state.orElse(null), when, condition, screenLook);
+        Optional<MapTools.Placing> on = section;
+        Function<PictureCuts.Cut, String> note = cut -> on.map(at -> MapTools.noteCut(context.services(), at, cut.name(),
+                mark, back, comes, look)).orElse("");
+        Supplier<PictureCuts.Cut> save = () -> {
             PictureCuts.Cut cut = frames == null
                     ? PictureCuts.save(context.services(), picture.get(), crop.name(), frame.get())
                     : PictureCuts.saveFrames(context.services(), frames, place, crop.name(), screenSize);
             if (!tags.isEmpty()) untagged.addAll(TemplateLibrary.applyTags(context.services(), Map.of(cut.name(), tags)));
             return cut;
+        };
+        // A button's picture and the button are one step: one undo takes both back.
+        boolean input = section.isPresent() && !marker && look.variantOf() == null && look.screenLook() == null;
+        AtomicReference<String> notedWith = new AtomicReference<>("");
+        PictureCuts.Cut saved = !input ? FxCall.call(save) : FxCall.call(() -> {
+            AtomicReference<PictureCuts.Cut> cut = new AtomicReference<>();
+            ScreenBook.step(context.services(), "Cut " + crop.name(), () -> {
+                cut.set(save.get());
+                notedWith.set(note.apply(cut.get()));
+                return Optional.empty();
+            });
+            return cut.get();
         });
         Frames.mark(context, place, Marks.Kind.NOTE, saved.name());
         String constant = TemplateNames.constantFor(saved.name());
-        boolean comes = sometimes;
-        MapTools.Look look = new MapTools.Look(variantOf, state.orElse(null), when, condition, screenLook);
-        String noted = section.map(s -> MapTools.noteCut(context.services(), s, saved.name(), mark, back,
-                comes, look)).orElse("");
+        String noted = input ? notedWith.get() : note.apply(saved);
         String twins = section.map(s -> shotTwins(context, s, saved.name(), picture.get().image(), place, screenSize))
                 .filter(lines -> !lines.isEmpty()).map(lines -> " " + String.join(" ", lines)).orElse("");
         String seen = watched == null ? "" : watchSaid(watched) + " ";

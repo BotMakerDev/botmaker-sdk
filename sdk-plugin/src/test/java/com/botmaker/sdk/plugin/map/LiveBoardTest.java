@@ -7,14 +7,23 @@ import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.api.screens.Setup;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
 import com.botmaker.sdk.internal.screens.Shown;
+import com.botmaker.sdk.internal.screens.MapFixtures;
 import com.botmaker.sdk.plugin.assist.BoardCuts;
 import com.botmaker.sdk.plugin.assist.ElementRows;
 import com.botmaker.sdk.plugin.pictures.FrameWatch;
 import com.botmaker.shared.emulator.tree.UiTree;
+import javafx.event.Event;
+import javafx.scene.Cursor;
+import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.CheckMenuItem;
+import javafx.scene.control.ComboBox;
 import javafx.scene.control.MenuItem;
+import javafx.scene.input.KeyCode;
+import javafx.scene.input.KeyEvent;
+import javafx.scene.input.MouseButton;
+import javafx.scene.input.MouseEvent;
 import org.junit.jupiter.api.Test;
 
 import java.awt.image.BufferedImage;
@@ -72,6 +81,142 @@ class LiveBoardTest extends BoardOnAGame {
             String kept = live.cutOpened("SHOP", true).orElseThrow();
             assertTrue(kept.startsWith("Shop") && kept.contains("Stop cutting"), kept);
         });
+        theCutIsKept();
+    }
+
+    /** The game off: the kept picture is cut on, and the form asks nothing about the picture it is a new image of. */
+    @Test
+    void aPictureIsCutAgainOnTheKeptPictureOfItsScreen() {
+        game.look = Optional::empty;
+        interact(() -> live.cutAgain("SHOP", "shop_offer"));
+        assertTrue(shows("60×20: Shop"), texts().toString());
+        assertTrue(shows("drag a box round shop_offer"), texts().toString());
+        drawABox();
+        press("✓ Save it…");
+        assertTrue(find(ComboBox.class, box -> box.getValue() == CutForm.Kind.RECUT).isPresent());
+        assertTrue(find(ComboBox.class, box -> "shop_offer".equals(box.getValue())).isPresent());
+    }
+
+    @Test
+    void aPictureIsNotCutAgainOverCutsNotSaved() {
+        freeze();
+        cutABox();
+        interact(() -> live.cutAgain("HOME", "home_play"));
+        assertTrue(said.getLast().contains("comes first"), said.toString());
+        theCutIsKept();
+    }
+
+    /** A website's kept picture is its whole page: a place on it is none on what the bot sees. */
+    @Test
+    void nothingIsCutOnAWebsitesWholePage() {
+        graph = ScreenGraph.of(Map.of("SHOP", MapFixtures.screen(MapFixtures.marks("shop_title"),
+                Setup.named("Shop").route("/shop"))), Map.of());
+        interact(() -> live.cut("SHOP", false));
+        assertTrue(said.getLast().contains("its whole page") && said.getLast().contains("❄ Freeze"), said.toString());
+        assertFalse(shows("✕ Stop cutting"));
+        interact(() -> assertTrue(live.cutOpened("SHOP", true).isPresent()));
+    }
+
+    /** Another screen looked at in the middle of a cut: nothing is asked, and nothing drawn is lost. */
+    @Test
+    void aCutUnderWayIsKeptWhileAnotherScreenIsLookedAt() {
+        interact(() -> live.picked("HOME"));
+        freeze();
+        cutABox();
+        interact(() -> live.picked("SHOP"));
+        assertTrue(board.isAside(), "Shop never shows Home's picture");
+        assertEquals(Optional.of("The picture of Home you were cutting is kept, with what you drew."), live.kept());
+
+        interact(() -> live.freeze());
+        assertTrue(said.getLast().contains("then ❄ Freeze again"), said.toString());
+        interact(() -> live.cut("SHOP", true));
+        assertTrue(said.getLast().contains("is Home's"), said.toString());
+        assertTrue(board.isAside());
+
+        interact(() -> live.picked("HOME"));
+        assertTrue(board.shows());
+        assertEquals(Optional.empty(), live.kept());
+        theCutIsKept();
+    }
+
+    @Test
+    void goingBackToTheCutPicksItsScreen() {
+        interact(() -> live.picked("HOME"));
+        freeze();
+        cutABox();
+        interact(() -> live.picked("SHOP"));
+        selected.clear();
+        interact(() -> live.back());
+        assertEquals(List.of("HOME"), selected);
+        theCutIsKept();
+    }
+
+    /** Esc lets go of the cut picked, and only the next one makes the panel smaller, the cut kept. */
+    @Test
+    void escInTheMiddleOfACutIsTheCutsFirst() {
+        interact(() -> live.picked("HOME"));
+        freeze();
+        cutABox();
+        Node marks = find(Node.class, node -> node.getCursor() == Cursor.CROSSHAIR).orElseThrow();
+        assertFalse(onFx(() -> live.takesEsc(marks)), "drawn, and none picked");
+        interact(() -> Event.fireEvent(marks, new MouseEvent(MouseEvent.MOUSE_CLICKED, 200, 200, 200, 200,
+                MouseButton.PRIMARY, 1, false, false, false, false, false, false, false, false, false, true, null)));
+        assertTrue(onFx(() -> live.takesEsc(marks)), "a click on the cut picks it");
+        interact(() -> Event.fireEvent(marks, new KeyEvent(KeyEvent.KEY_PRESSED, "", "", KeyCode.ESCAPE, false, false,
+                false, false)));
+        assertFalse(onFx(() -> live.takesEsc(marks)));
+        interact(() -> live.putAside());
+        assertTrue(board.isAside());
+        interact(() -> live.back());
+        theCutIsKept();
+    }
+
+    /** The window is hidden while another bot is in front, and shown again: the cut waits there, aside or not. */
+    @Test
+    void theWindowHiddenInTheMiddleOfACutKeepsIt() {
+        interact(() -> live.picked("HOME"));
+        freeze();
+        cutABox();
+        interact(() -> live.pause());
+        theCutIsKept();
+        interact(() -> live.putAside());
+        interact(() -> live.close());
+        assertTrue(board.isAside());
+        interact(() -> live.back());
+        theCutIsKept();
+        assertTrue(said.isEmpty(), "nothing is written or said: " + said);
+    }
+
+    @Test
+    void smallerInTheMiddleOfACutKeepsIt() {
+        interact(() -> live.picked("HOME"));
+        freeze();
+        cutABox();
+        press("Smaller");
+        assertTrue(board.isAside());
+        interact(() -> live.back());
+        theCutIsKept();
+    }
+
+    @Test
+    void aFrameWithNothingDrawnIsLetGoWithItsScreen() {
+        interact(() -> live.picked("HOME"));
+        freeze();
+        press("✂ Cut");
+        interact(() -> live.picked("SHOP"));
+        assertFalse(board.shows() || board.isAside());
+    }
+
+    @Test
+    void aRenamedScreensCutIsStillItsOwn() {
+        interact(() -> live.picked("HOME"));
+        freeze();
+        cutABox();
+        interact(() -> {
+            live.renamed(new Renamed("HOME", "SHOP"));
+            live.picked("SHOP");
+        });
+        assertTrue(board.shows());
         theCutIsKept();
     }
 

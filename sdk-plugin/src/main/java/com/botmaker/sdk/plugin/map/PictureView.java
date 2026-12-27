@@ -39,7 +39,7 @@ import java.util.function.Supplier;
 /**
  * One window beside 🗺 Screens showing an input's picture at its own size: a row's thumbnail is too small to tell a
  * picture by (the user's call, 2026-10-15). Each show replaces what it showed, in the same window, rather than opening
- * another. It also draws a tree big; a screen's shot is shown big on the Screen tab's board.
+ * another. It also draws a tree big; a screen's shot is shown in the panel's Screen tab.
  */
 final class PictureView {
 

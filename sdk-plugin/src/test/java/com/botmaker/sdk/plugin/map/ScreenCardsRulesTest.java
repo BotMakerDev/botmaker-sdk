@@ -181,7 +181,7 @@ class ScreenCardsRulesTest {
 
     /** A map of every kind of input a row names: areas with their members, looks, fields, a group. */
     private static ScreenGraph everyKind() {
-        MapGroup bar = ShotLayersTest.group("Bar", Map.of("home", click("nav_home").tried()));
+        MapGroup bar = GroupMaps.group("Bar", Map.of("home", click("nav_home").tried()));
         MapScreen list = screen(marks("list"), Setup.named("List").variants(List.of(
                         ScreenVariant.named("Halloween").inputs(List.of(ref("LIST", "pumpkin"))))),
                 click("ore"), click("iron").tried(), click("skill"), click("row"), click("padlock"), click("pumpkin"),

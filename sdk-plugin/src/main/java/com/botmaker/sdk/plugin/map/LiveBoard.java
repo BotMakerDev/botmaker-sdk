@@ -15,15 +15,18 @@ import com.botmaker.sdk.plugin.assist.ElementRows;
 import com.botmaker.sdk.plugin.assist.ElementRows.Row;
 import com.botmaker.sdk.plugin.assist.ElementSaves;
 import com.botmaker.sdk.plugin.assist.ElementSaves.Pick;
+import com.botmaker.sdk.plugin.assist.FxCall;
 import com.botmaker.sdk.plugin.assist.ScreenDesk;
 import com.botmaker.sdk.plugin.assist.ScreenEdits;
 import com.botmaker.sdk.plugin.launch.QuickLaunch;
 import com.botmaker.sdk.plugin.pictures.FrameWatch;
+import com.botmaker.sdk.plugin.pictures.ScreenSize;
 import com.botmaker.sdk.plugin.screen.CaptureValue;
 import com.botmaker.sdk.plugin.screen.CutShape;
 import com.botmaker.sdk.plugin.screen.ScreenCapture;
 import com.botmaker.shared.emulator.tree.UiTree;
 import javafx.application.Platform;
+import javafx.event.EventTarget;
 import javafx.geometry.Pos;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
@@ -48,12 +51,14 @@ import java.util.Optional;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
+import java.util.stream.Stream;
 
 /**
  * The Screen tab's frozen frame. ❄ Freeze grabs one frame of the game, lossless, as the look tools read it, and
- * keeps it on the board: its screen's shot taken from it, or a new screen made of it. The game live is the Run tab's
- * (2026-12-15, the user's call: the old ● Live here, its own recognition and its input on the game went). A frame a
- * run saved when a wait timed out opens frozen the same way. ▶ Launch starts the game when it is not up.
+ * keeps it on the board, the tab's wide picture: its screen's shot taken from it, or a new screen made of it. ▶ Play
+ * shows the game live there ({@link PlayBoard}). Another screen picked puts a frame that holds cuts aside, and nothing
+ * of it is lost: {@link #back} shows it again (2026-12-27). A frame a run saved when a wait timed out opens frozen the
+ * same way. ▶ Launch starts the game when it is not up.
  *
  * <p>✂ Cut draws pictures on the frozen frame itself ({@link CutLayer}), each then said what it is ({@link CutForm})
  * and saved as the tools save it ({@link BoardCuts}); a screen's shot is cut on the same way.
@@ -65,7 +70,7 @@ import java.util.function.Supplier;
 final class LiveBoard {
 
     private final StudioServices services;
-    private final ScreenBoard board;
+    private final GameView board;
     private final ScreenHands hands;
     private final Supplier<ScreenGraph> graph;
     private final BoardReads game;
@@ -75,6 +80,7 @@ final class LiveBoard {
 
     private final Button freeze = new Button("❄ Freeze");
     private final Button play = new Button("▶ Play");
+    private final List<Node> controls;
     /** The game played on the board; ❄ Freeze's frame and it are never there together. */
     private final PlayBoard played;
     private final ImageView frozenView = new ImageView();
@@ -104,8 +110,12 @@ final class LiveBoard {
     private String frozenOn;
     /** The screen the frozen frame shows and the windows over it, as they were read off it. */
     private Shown frozenShown = Shown.NONE;
-    /** The screen picked in the window, whose tab the board is in; null for none. */
+    /** The screen picked in the window; null for none. */
     private String pickedScreen;
+    /** The screen picked when the frame was frozen: whose it is while nothing tells its screen; null for none. */
+    private String frozenBeside;
+    /** Whether the board waits for the frame that follows the game played, so it does not close in between. */
+    private boolean waiting;
     /** The name asked for the frame's screen; null when none is. */
     private Naming naming;
     /** Whether {@link #frozenOn} was read off the frozen frame itself yet: until then nothing is offered on it. */
@@ -117,6 +127,10 @@ final class LiveBoard {
     private String cutScreen;
     /** What the first cut is, first offered. */
     private CutForm.Kind cutFirst = CutForm.Kind.BUTTON;
+    /** The picture the first cut is a new image of; null for none. */
+    private String recut;
+    /** The images the pictures cut again here had, put back by ↶. */
+    private final PictureSwaps swaps;
     /** The cut ◉ Watch watched and the frames it kept, shown in the form until the cuts are saved or dropped. */
     private CutLayer.Drawn watchedCut;
     private FrameWatch.Watched watchedFrames;
@@ -145,8 +159,6 @@ final class LiveBoard {
     private static final long WATCHED_MS = 60_000;
     /** How many times ❄ Freeze reads the tree and a frame again while the screen moves between them. */
     private static final int TREE_READS = 3;
-    /** Why a new frame is refused while {@link #isCutting}; what to do next follows. */
-    private static final String CUTTING = "Cutting on this frame: ✓ Save or ✕ Stop cutting first, ";
 
     /**
      * @param done   what an action answered, said on the panel
@@ -155,14 +167,14 @@ final class LiveBoard {
      * @param work   runs a save of the cuts
      * @param scrolls told the screen the user, playing, says holds a list that scrolls
      */
-    LiveBoard(StudioServices services, ScreenBoard board, ScreenHands hands, Supplier<ScreenGraph> graph,
+    LiveBoard(StudioServices services, GameView board, ScreenHands hands, Supplier<ScreenGraph> graph,
               Consumer<String> done, Consumer<String> select, Consumer<String> lit, Work work,
               Consumer<String> scrolls) {
         this(services, board, hands, graph, BoardReads.of(services), done, select, lit, work, scrolls);
     }
 
     /** As the other, {@code game} reading what the board shows. */
-    LiveBoard(StudioServices services, ScreenBoard board, ScreenHands hands, Supplier<ScreenGraph> graph,
+    LiveBoard(StudioServices services, GameView board, ScreenHands hands, Supplier<ScreenGraph> graph,
               BoardReads game, Consumer<String> done, Consumer<String> select, Consumer<String> lit, Work work,
               Consumer<String> scrolls) {
         this.game = game;
@@ -174,22 +186,36 @@ final class LiveBoard {
         this.done = done;
         this.select = select;
         this.lit = lit;
+        swaps = PictureSwaps.of(services);
         elementList = new ElementList(services, graph, elementLayer::outline, this::saveElements);
         frozenStack.setAlignment(Pos.TOP_LEFT);
         frozenStack.setMaxSize(Region.USE_PREF_SIZE, Region.USE_PREF_SIZE);
         freeze.setTooltip(new Tooltip(MapGuide.FREEZE));
         freeze.setOnAction(e -> freeze());
         Button launch = QuickLaunch.button(services, (ok, message) -> done.accept(message));
-        // Missed frames moved to the map's ⋯ menu (2026-11-09): the board's bar keeps what the game is seen by.
+        // Missed frames moved to the map's ⋯ menu (2026-11-09): the panel's bar keeps what the game is seen by.
         played = new PlayBoard(board, () -> PlayGame.of(services), done, lit, is -> {
             play.setDisable(is);
+            board.offersSmaller(!is);
             playing.accept(is);
         }, scrolls, new PlayShots(PlayShots.defaultFolder(), services.projectDir() == null ? ""
                 : services.projectDir().getFileName().toString()));
         play.setTooltip(new Tooltip(MapGuide.PLAY));
         play.setOnAction(e -> play());
-        board.controls(play, freeze, launch);
+        for (Button each : List.of(play, freeze, launch)) each.setMinWidth(Region.USE_PREF_SIZE);
+        controls = List.of(play, freeze, launch);
+        board.onSmaller(this::putAside);
         frozenView.setPreserveRatio(true);
+    }
+
+    /** ▶ Play, ❄ Freeze and ▶ Launch, for the panel's bar: they are there whatever it shows. */
+    List<Node> controls() {
+        return controls;
+    }
+
+    /** Whether the game is played now, or looked for to be played. */
+    boolean isPlaying() {
+        return played.isPlaying();
     }
 
     /** Plays the game on the board, unless a frame being cut would be lost. */
@@ -198,10 +224,7 @@ final class LiveBoard {
             done.accept("No project is open.");
             return;
         }
-        if (isCutting()) {
-            done.accept(CUTTING + "then ▶ Play.");
-            return;
-        }
+        if (refusesNew("▶ Play")) return;
         if (!free.getAsBoolean()) {
             done.accept("A try or a walk is running: ▶ Play once it ends.");
             return;
@@ -247,6 +270,9 @@ final class LiveBoard {
     private void dropGrab() {
         grabs++;
         freeze.setDisable(false);
+        if (!waiting) return;
+        waiting = false;
+        board.cover(null, false);
     }
 
     /**
@@ -269,19 +295,73 @@ final class LiveBoard {
     }
 
     /**
-     * {@code constant} is the screen picked now (null: none), its tab in front. A frame of another screen is put away,
-     * so a screen's tab never shows another's picture; one holding cuts or ticked rows stays until they are saved.
+     * {@code constant} is the screen picked now (null: none). A frame of another screen is put away, so a screen never
+     * shows another's picture; one holding cuts or ticked rows is kept aside, and shown again with its own screen.
      */
     void picked(String constant) {
         if (Objects.equals(constant, pickedScreen)) return;
         pickedScreen = constant;
         if (frozen == null || constant == null) return;
-        if (!frozenRead || constant.equals(frozenOn) || frozenOn == null && owesMarker(constant) || holdsWork()) {
+        boolean its = !frozenRead || constant.equals(owner()) || frozenOn == null && owesMarker(constant);
+        if (its || holdsWork()) {
             showLine();
+            board.aside(!its);
             return;
         }
         if (cutter.isOn()) endCut();
         unfreeze();
+    }
+
+    /** The screen the frame is of: the one its cuts are for, else the one it shows, else the one it was frozen at. */
+    private String owner() {
+        if (cutter.isOn() && cutScreen != null) return cutScreen;
+        return frozenOn != null ? frozenOn : frozenBeside;
+    }
+
+    /** The frame makes room for the screen picked, kept as it is; ✂ with nothing drawn yet ends. */
+    void putAside() {
+        if (frozen == null) {
+            dropGrab();
+            return;
+        }
+        if (cutter.isOn() && !holdsWork()) endCut();
+        board.aside(true);
+    }
+
+    /** The frame kept aside shown again, its own screen picked with it. */
+    void back() {
+        if (!board.isAside()) return;
+        String its = owner();
+        board.aside(false);
+        if (its != null && !its.equals(pickedScreen) && graph.get().screens().containsKey(its)) select.accept(its);
+    }
+
+    /** Whether Esc, pressed on {@code target}, is the cut's own: it lets go of a shape begun or a cut picked. */
+    boolean takesEsc(EventTarget target) {
+        if (!cutter.isOn() || cutter.corners() == 0 && !cutter.hasPicked()) return false;
+        for (Node at = target instanceof Node node ? node : null; at != null; at = at.getParent()) {
+            if (at == cutter.node()) return true;
+        }
+        return false;
+    }
+
+    /** What is kept aside, in words; empty while nothing is. */
+    Optional<String> kept() {
+        if (!board.isAside()) return Optional.empty();
+        String its = owner();
+        ScreenGraph map = graph.get();
+        String of = its != null && map.screens().containsKey(its) ? " of " + map.shown(its) : "";
+        return Optional.of(isCutting() ? "The picture" + of + " you were cutting is kept, with what you drew."
+                : elementList.hasUnsaved() ? "The picture" + of + " is kept, with the rows you ticked."
+                : "The frozen picture" + of + " is kept.");
+    }
+
+    /** A screen took another constant: the frame is still that screen's. */
+    void renamed(Renamed renamed) {
+        pickedScreen = renamed.now(pickedScreen);
+        frozenOn = renamed.now(frozenOn);
+        frozenBeside = renamed.now(frozenBeside);
+        cutScreen = renamed.now(cutScreen);
     }
 
     /** Whether the frame holds what the user made on it and has not saved: cuts, a shape begun, a watch, ticked rows. */
@@ -301,7 +381,7 @@ final class LiveBoard {
                 : map.shown(frozenOn);
     }
 
-    /** What the line under the bar says: the frozen frame's screen and what may be done with it. */
+    /** What the line over the frame says: the frozen frame's screen and what may be done with it. */
     private void showLine() {
         ScreenGraph map = graph.get();
         List<Node> said = new ArrayList<>();
@@ -336,7 +416,7 @@ final class LiveBoard {
                 said.add(button("New screen from here…", MapGuide.NEW_FROM_FROZEN, this::newScreen));
             }
             said.add(button("❄ Again", "Grab the game's frame now in place of this one", this::freeze));
-            said.add(button("✕", "Close the frame: the picked screen's shot again", this::unfreeze));
+            said.add(button("✕", "Close the frame: back to the screen's own page", this::unfreeze));
         }
         board.line(said.toArray(Node[]::new));
     }
@@ -376,7 +456,7 @@ final class LiveBoard {
         return new Node[] {new Label(naming.constant() == null ? "❄ The map's first screen: what does the game call it?"
                 : "A new screen opened: what does the game call it?"), naming.name(), ok,
                 button("❄ Again", "Grab the game's frame now in place of this one", this::freeze),
-                button("✕", "Close the frame: the picked screen's shot again", this::unfreeze)};
+                button("✕", "Close the frame: back to the screen's own page", this::unfreeze)};
     }
 
     /** The name typed given to the frame's screen, put on the map when it is its first; then its marker's cut. */
@@ -396,7 +476,7 @@ final class LiveBoard {
         }
         String answer = was == null ? ScreenEdits.newStartScreen(services, typed)
                 : ScreenEdits.rename(services, was, typed);
-        String now = ScreenBoard.refused(answer) ? null
+        String now = AnswerLine.refused(answer) ? null
                 : ScreenDesk.find(ScreenDesk.read(services), typed).orElse(null);
         // Before the map is read again: the frame is of the screen by its new name, so it stays.
         if (now != null) frozenOn = now;
@@ -413,17 +493,30 @@ final class LiveBoard {
         return cutter.isOn() || watching != null;
     }
 
+    /** Whether the game's picture kept, shown or aside, holds what a new one would drop: said, {@code then} next. */
+    private boolean refusesNew(String then) {
+        if (board.isAside() && holdsWork()) {
+            done.accept(kept().orElseThrow() + " Go back to it, save or close it first, then " + then + ".");
+            return true;
+        }
+        if (!isCutting()) return false;
+        done.accept("Cutting on this frame: ✓ Save or ✕ Stop cutting first, then " + then + ".");
+        return true;
+    }
+
     /** ❄ Freeze: one frame of the game grabbed off the FX thread, then frozen on the board. */
     void freeze() {
         if (services.projectDir() == null) {
             done.accept("No project is open.");
             return;
         }
-        if (isCutting()) {
-            done.accept(CUTTING + "then ❄ Freeze again.");
-            return;
-        }
+        if (refusesNew("❄ Freeze again")) return;
+        boolean wasPlayed = played.isPlaying();
         played.stop(null);
+        if (wasPlayed) {
+            waiting = true;
+            board.cover(width -> new Label("Taking a picture of the game…"), false);
+        }
         // Read where the project's capture is now: the device may have changed since the last grab.
         context = new PanelContext(services, CaptureValue.current(services));
         PanelContext reads = context;
@@ -433,15 +526,15 @@ final class LiveBoard {
         freeze.setDisable(true);
         Async.load("board-freeze", () -> grabOne(() -> game.look(reads)), got -> {
             if (mine != grabs) return;
-            freeze.setDisable(false);
             if (got.isEmpty()) {
+                dropGrab();
                 done.accept("Nothing to freeze: no frame came from the game. ▶ Launch starts it.");
                 return;
             }
             frozeNow(got.get(), reads);
         }, why -> {
             if (mine != grabs) return;
-            freeze.setDisable(false);
+            dropGrab();
             done.accept(failed(why));
         });
     }
@@ -512,8 +605,9 @@ final class LiveBoard {
         lit.accept(read.shows());
         showLine();
         if (read.shows() == null && !cutter.isOn() && ScreenCards.noScreenYet(graph.get())) askName(null, "");
-        // The tab in front is the screen the frame shows: what is cut on it goes there.
-        if (read.shows() != null && !cutter.isOn() && !read.shows().equals(pickedScreen)) select.accept(read.shows());
+        // The screen picked is the one the frame shows: what is cut on it goes there.
+        String its = owner();
+        if (read.shows() != null && !board.isAside() && !its.equals(pickedScreen)) select.accept(its);
         if (read.failure() != null) done.accept(read.failure());
     }
 
@@ -601,7 +695,7 @@ final class LiveBoard {
         boolean started = work.run("Saving " + (picks.size() == 1 ? "an element" : picks.size() + " elements") + where
                 + "…", screen, () -> {
             String said = ElementSaves.save(reads, screen, tree, image, picks);
-            if (!ScreenBoard.refused(said)) {
+            if (!AnswerLine.refused(said)) {
                 Platform.runLater(() -> elementList.saved(picks.stream().map(Pick::row).toList()));
             }
             return said;
@@ -614,10 +708,12 @@ final class LiveBoard {
      * it; a ❄ Freeze grab still under way is dropped.
      */
     private void frozen(BufferedImage image, String shows, boolean read, boolean watched) {
+        waiting = false;
         dropGrab();
         frozen = image;
         naming = null;
         frozenOn = shows;
+        frozenBeside = pickedScreen;
         frozenShown = Shown.NONE;
         frozenRead = read;
         frozenWatched = watched;
@@ -631,7 +727,7 @@ final class LiveBoard {
         showLine();
     }
 
-    /** Closes the frozen frame: the board shows the picked screen's shot again. */
+    /** Closes the frozen frame: the screen picked is shown again. */
     private void unfreeze() {
         dropGrab();
         frozen = null;
@@ -696,7 +792,7 @@ final class LiveBoard {
 
     /**
      * {@code file}, a missed frame, opened frozen on the board; {@code shows} is told first the screen it shows (null:
-     * none of the map's), so the window brings a board to the front for it.
+     * none of the map's), so the window picks it and brings the Screen tab to the front.
      */
     void openMissed(Path file, Consumer<String> shows) {
         if (refusesMissed(shows)) return;
@@ -714,11 +810,10 @@ final class LiveBoard {
         });
     }
 
-    /** Whether a cut under way keeps the frame shown: the board is brought to the front and says so. */
+    /** Whether a cut under way keeps the frame there is: the Screen tab is brought to the front and says so. */
     private boolean refusesMissed(Consumer<String> shows) {
-        if (!isCutting()) return false;
+        if (!refusesNew("open the missed frame again")) return false;
         shows.accept(null);
-        done.accept(CUTTING + "then open the missed frame again.");
         return true;
     }
 
@@ -745,15 +840,34 @@ final class LiveBoard {
 
     /**
      * ✂ from the panel, for {@code screen}: cuts on the frame frozen of it, else on the screen's shot; {@code marker}
-     * when the first cut is its marker. Another screen's frame is put away, unless it holds cuts or ticked rows.
+     * when the first cut is its marker. Another screen's frame is put away, unless it holds cuts or ticked rows; the
+     * one kept aside of {@code screen} itself is shown again.
      */
     void cut(String screen, boolean marker) {
-        CutForm.Kind first = marker ? CutForm.Kind.MARKER : CutForm.Kind.BUTTON;
-        if (frozen != null && frozenOn != null && !frozenOn.equals(screen)) {
+        if (onAFrameOf(screen)) beginCut(screen, marker ? CutForm.Kind.MARKER : CutForm.Kind.BUTTON);
+    }
+
+    /** Cuts the bot's picture {@code picture} again, on a frame of {@code screen} as {@link #cut} finds one. */
+    void cutAgain(String screen, String picture) {
+        if (holdsWork()) {
+            done.accept("What is drawn or ticked on the picture kept comes first: ✓ Save it or ✕ Stop cutting, then "
+                    + "cut " + picture + " again.");
+            return;
+        }
+        if (!onAFrameOf(screen)) return;
+        beginCut(screen, CutForm.Kind.RECUT);
+        recut = picture;
+        showLine();
+    }
+
+    /** Whether the board now holds a frame of {@code screen} to cut on: the one frozen, else its kept picture. */
+    private boolean onAFrameOf(String screen) {
+        String its = holdsWork() ? owner() : frozenOn;
+        if (frozen != null && its != null && !its.equals(screen)) {
             if (holdsWork()) {
-                done.accept("What is drawn or ticked on this picture is " + graph.get().shown(frozenOn)
+                done.accept("What is drawn or ticked on the picture kept is " + graph.get().shown(its)
                         + "'s: ✓ Save it or ✕ Stop cutting first, then cut " + graph.get().shown(screen) + ".");
-                return;
+                return false;
             }
             if (cutter.isOn()) endCut();
             unfreeze();
@@ -766,13 +880,16 @@ final class LiveBoard {
         if (frozen == null) {
             Optional<BufferedImage> shot = shot(screen);
             if (shot.isEmpty()) {
-                done.accept("Nothing to cut on yet: ❄ Freeze while the game shows "
-                        + graph.get().shown(screen) + ", then ✂ Cut. Or cut over the game window (✂ ▾).");
-                return;
+                String then = "❄ Freeze while the game shows " + graph.get().shown(screen) + ", then ✂ Cut.";
+                done.accept(game.shot(screen).isPresent()
+                        ? "The picture kept of " + graph.get().shown(screen) + " is its whole page, taller than what "
+                        + "the bot sees at once: a cut on it would be in the wrong place. " + then
+                        : "Nothing to cut on yet: " + then + " Or cut over the game window (▾).");
+                return false;
             }
             frozen(shot.get(), screen, true, false);
         }
-        beginCut(screen, first);
+        return true;
     }
 
     /**
@@ -785,10 +902,10 @@ final class LiveBoard {
         String name = graph.get().shown(opened);
         String then = " first, then ✕ close the frame and ✂ Cut the marker of " + name + ".";
         if (isCutting()) {
-            return Optional.of(name + " is open, and the cuts on this frame are kept: ✓ Save or ✕ Stop cutting" + then);
+            return Optional.of(name + " is open, and the cuts drawn before are kept: ✓ Save or ✕ Stop cutting" + then);
         }
         if (elementList.hasUnsaved()) {
-            return Optional.of(name + " is open, and the rows ticked on this frame are kept: ✓ Save them" + then);
+            return Optional.of(name + " is open, and the rows ticked before are kept: ✓ Save them" + then);
         }
         Optional<BufferedImage> shot = shot(opened);
         if (shot.isEmpty()) {
@@ -800,10 +917,21 @@ final class LiveBoard {
         return Optional.empty();
     }
 
-    /** {@code constant}'s shot, lossless; empty when it has none. */
+    /** {@code constant}'s shot to cut on, lossless; empty when it has none, or a website's whole page. */
     private Optional<BufferedImage> shot(String constant) {
         return constant == null || !graph.get().screens().containsKey(constant) ? Optional.empty()
-                : game.shot(constant);
+                : game.shot(constant).filter(shot -> !isWholePage(constant, shot));
+    }
+
+    /** Whether {@code shot} is more of a website's page than the bot sees at once: a place on it is none on screen. */
+    private boolean isWholePage(String constant, BufferedImage shot) {
+        return graph.get().screens().get(constant).setup().route() != null
+                && ScreenSize.read(services).filter(size -> shot.getHeight() <= size.height()).isEmpty();
+    }
+
+    /** A step of the bot's history was made, undone or redone: a picture cut again gets back the image its cut had. */
+    boolean historyChanged() {
+        return swaps.follow(done);
     }
 
     private void beginCut(String screen, CutForm.Kind first) {
@@ -811,7 +939,9 @@ final class LiveBoard {
         naming = null;
         cutScreen = screen;
         cutFirst = first;
+        recut = null;
         cutter.setOn(true);
+        board.aside(false);
         elementLayer.setOn(false);
         board.holdStill(true);
         showLine();
@@ -871,8 +1001,9 @@ final class LiveBoard {
             tools.add(hint(cutter.shape() == CutShape.POLYGON ? "click a cut's number to pick it"
                     : "click a cut to pick it"));
         } else if (cutter.shape() != CutShape.POLYGON) {
-            tools.add(hint(cutFirst == CutForm.Kind.MARKER ? "drag a box round something only this screen shows, its "
-                    + "title for one" : "drag a box round each button, then ✓ Save"));
+            tools.add(hint(recut != null ? "drag a box round " + recut + ", then ✓ Save"
+                    : cutFirst == CutForm.Kind.MARKER ? "drag a box round something only this screen shows, its title "
+                    + "for one" : "drag a box round each button, then ✓ Save"));
         }
         int drawn = cutter.cuts().size();
         Button watch = button(watching != null ? watching : "◉ Watch", MapGuide.CUT_WATCH, this::watchCut);
@@ -960,8 +1091,11 @@ final class LiveBoard {
                 grown -> {
                     if (target.equals(watchedCut)) watchedFrames = grown;
                 });
-        CutForm.ask(services, graph.get(), image, drawn, shows, cutFirst, form, answer -> {
+        CutForm.ask(services, graph.get(), image, drawn, shows, cutFirst, recut, form, answer -> {
             PanelContext reads = context();
+            List<String> again = answer.cuts().stream().map(BoardCuts.Cut::as)
+                    .flatMap(as -> as instanceof BoardCuts.Recut one ? Stream.of(one.picture()) : Stream.empty())
+                    .distinct().toList();
             // Frozen a while ago, the game may show something else by now: the frame is then not watched.
             boolean watched = frozenWatched && System.currentTimeMillis() - frozenAtMs < WATCHED_MS;
             ScreenGraph map = graph.get();
@@ -969,14 +1103,20 @@ final class LiveBoard {
                     ? map.shown(answer.screen()) : answer.screen());
             boolean started = work.run("Saving " + answer.cuts().size() + (answer.cuts().size() == 1 ? " cut" : " cuts")
                     + where + "…", answer.screen(), () -> {
+                FxCall.call(() -> {
+                    again.forEach(swaps::before);
+                    return null;
+                });
                 BoardCuts.Saved saved = BoardCuts.save(reads, answer.screen(), answer.tags(), answer.cuts(), image,
                         watched);
+                List<String> stays = FxCall.call(() -> again.stream().filter(name -> !swaps.after(name)).toList());
                 // A refused cut is kept on the board, to fix and ✓ Save again; a saved one is done with.
                 Platform.runLater(() -> {
                     if (saved.anyRefused()) cutter.keepOnly(drawn, saved.refused());
                     else endCut();
                 });
-                return saved.said() + (saved.anyRefused() ? "\n" + (saved.refused().size() == 1 ? "The cut refused is"
+                return saved.said() + (stays.isEmpty() ? "" : "\n" + String.join(", ", stays) + ": cut at the same "
+                        + "place, so ↶ does not bring the image before back.") + (saved.anyRefused() ? "\n" + (saved.refused().size() == 1 ? "The cut refused is"
                         : "The " + saved.refused().size() + " cuts refused are") + " " + PlainAnswer.KEPT : "");
             });
             if (!started) done.accept("A try or a walk is running: the cuts are kept; ✓ Save again once it ends.");

@@ -9,6 +9,7 @@ import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.PartKey;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
 import com.botmaker.sdk.plugin.map.ScreenParts.Part;
+import com.botmaker.sdk.plugin.map.ScreenReadings.Reading;
 import com.botmaker.sdk.plugin.pictures.FrameCut;
 import javafx.geometry.Bounds;
 import javafx.scene.Node;
@@ -64,6 +65,7 @@ class WideScreenTest extends ApplicationTest {
     private ScreenGraph graph;
     private Map<String, FrameCut> cuts;
     private PartKey picked;
+    private List<Reading> reads = List.of();
     private final List<String> opened = new ArrayList<>();
 
     private final ScreenView.Host host = new ScreenView.Host() {
@@ -130,7 +132,7 @@ class WideScreenTest extends ApplicationTest {
             canvas.show(List.of(ScreenCards.card(graph, "HOME", "")), List.of(), "HOME");
             Map<PartKey, Rect> boxes = canvas.places("HOME", graph, cuts, null);
             wide.show(new ScreenView.Shown(graph, "HOME", ScreenParts.of(graph, "HOME", boxes), boxes,
-                    canvas.shotSize("HOME"), page, 0), Map.of(), picked, List.of(), new FlowPane(), new Label());
+                    canvas.shotSize("HOME"), page, 0), Map.of(), reads, picked, List.of(), new FlowPane());
         });
         WaitForAsyncUtils.waitForFxEvents();
     }
@@ -259,12 +261,41 @@ class WideScreenTest extends ApplicationTest {
     void aScreenWithoutAPictureListsItsButtonsByPart() throws IOException {
         home(300, 600, false);
         interact(() -> wide.show(new ScreenView.Shown(graph, "HOME", ScreenParts.of(graph, "HOME", Map.of()), Map.of(),
-                Optional.empty(), false, 0), Map.of(), null, List.of(), new FlowPane(), new Label()));
+                Optional.empty(), false, 0), Map.of(), reads, null, List.of(), new FlowPane()));
         WaitForAsyncUtils.waitForFxEvents();
         assertTrue(says(ScreenView.NO_PICTURE));
         assertTrue(says("Shop"));
         assertFalse(says(WideScreen.AWAY));
         assertTrue(wide.node().lookupAll(".wide-number").isEmpty());
+    }
+
+    /** What the bot reads is boxed and named as a button is, and a click there does nothing. */
+    @Test
+    void whatTheBotReadsIsBoxedAndNamed() throws IOException {
+        reads = List.of(new Reading("Gold", "digits gold", Optional.of(new Rect(100, 200, 80, 20))),
+                new Reading("Battery", "text", Optional.empty()));
+        home(300, 600, false);
+        assertTrue(says(WideScreen.READ));
+        assertTrue(says("digits gold"));
+        assertTrue(says("Battery"));
+        assertEquals(1, wide.node().lookupAll(".wide-read-box").size(), "none for the one with no place");
+        assertEquals(3, wide.node().lookupAll(".wide-line").size(), "one more than the buttons' two");
+        Bounds picture = at(box("shop"));
+        double scale = (at(box("bag")).getMinX() - picture.getMinX()) / (220 - 10);
+        assertEquals(picture.getMinX() + 90 * scale, at(wide.node().lookup(".wide-read-box")).getMinX(), 2);
+        clickOn(name("Gold"));
+        assertNull(picked);
+
+        home(600, 300, false);
+        assertEquals(6, wide.node().lookupAll(".wide-number").size(), "two buttons and a reading, twice each");
+    }
+
+    @Test
+    void aReadingTakesNoClickFromTheButtonUnderIt() throws IOException {
+        reads = List.of(new Reading("Gold", "digits gold", Optional.of(new Rect(0, 0, 200, 200))));
+        home(300, 600, false);
+        clickOn(box("shop"));
+        assertEquals(PartKey.own("shop"), picked);
     }
 
     /** Picked while it has no size yet: drawn with it once it has one. */

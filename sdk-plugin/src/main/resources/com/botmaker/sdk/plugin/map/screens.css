@@ -41,21 +41,11 @@
     -fx-border-width: 0 0 1 0;
 }
 
-/* --- the screen tabs and their jump bar --- */
-
-/* The preview tab, which the next screen opened replaces, reads as one in italic. */
-.tab.screen-tab-preview .tab-label {
-    -fx-font-style: italic;
-}
-
-.screen-jumps {
-    -fx-border-color: transparent transparent -bm-screen-line transparent;
-    -fx-border-width: 0 0 1 0;
-}
-
-.screen-jump {
-    -fx-background-radius: 10;
-    -fx-padding: 1 8 1 8;
+/* Over the screen shown while the game's picture is kept aside. */
+.screen-kept-note {
+    -fx-background-color: derive(-bm-screen-card, -4%);
+    -fx-background-radius: 8;
+    -fx-padding: 6 10 6 10;
 }
 
 /* --- a screen's card --- */
@@ -220,7 +210,6 @@
     -fx-border-width: 2;
 }
 
-.screen-shot-open,
 .screen-row-open {
     -fx-cursor: hand;
 }
@@ -242,21 +231,8 @@
 }
 
 /*
- * Colour says whose a box is (spec 2026-12-08-board-legend-design.md): the screen's own, or one group's, each group
- * keeping its colour on every screen. Declared after the states, so the owner's colour wins; a box never tried or
- * locked is dimmed instead.
- */
-.screen-shot-own { -fx-stroke: #2ee6c8; }
-.screen-shot-group-0 { -fx-stroke: #ffb020; }
-.screen-shot-group-1 { -fx-stroke: #4da3ff; }
-.screen-shot-group-2 { -fx-stroke: #ff5d8f; }
-.screen-shot-group-3 { -fx-stroke: #9be15d; }
-.screen-shot-group-4 { -fx-stroke: #ff7a45; }
-.screen-shot-group-5 { -fx-stroke: #b8b8ff; }
-
-/*
  * The panel's picture (spec 2026-12-27, one screen): colour says which part of the screen a button is in. Declared
- * after the states, as the owners' are.
+ * after the states, so the part's colour wins; a box never tried or locked is dimmed instead.
  */
 .screen-part-shared { -fx-stroke: #5fb4ff; }
 .screen-part-scrolls { -fx-stroke: #ff9f5a; }
@@ -285,46 +261,6 @@
 .screen-shot-box:hover {
     -fx-fill: -bm-screen-box-hover;
     -fx-stroke-width: 3;
-}
-
-/* A box drawn where its picture is on the shot, away from the picture's place: dotted, in its owner's colour. */
-.screen-shot-box-away {
-    -fx-stroke-dash-array: 2 3;
-}
-
-/* Custom data, a spot or a readout: dashed, one colour whoever owns it, tied to its anchor by a dotted line. */
-.screen-shot-custom {
-    -fx-fill: transparent;
-    -fx-stroke: #c77dff;
-    -fx-stroke-width: 1.5;
-    -fx-stroke-dash-array: 6 4;
-}
-
-.screen-shot-custom:hover {
-    -fx-fill: -bm-screen-box-hover;
-    -fx-stroke-width: 3;
-}
-
-.screen-shot-anchor-line {
-    -fx-stroke: #c77dff;
-    -fx-stroke-width: 1;
-    -fx-stroke-dash-array: 3 3;
-}
-
-/* The ⚓ on the picture custom data is measured from. */
-.screen-shot-anchor {
-    -fx-fill: #c77dff;
-    -fx-font-size: 11px;
-}
-
-/* The legend above a shot: one tick per layer, its swatch drawn as the layer's boxes are. */
-.screen-shot-legend {
-    -fx-padding: 2 0 2 0;
-}
-
-.screen-shot-swatch {
-    -fx-fill: transparent;
-    -fx-stroke-width: 2;
 }
 
 /* The input picked on the board: the accent, thick, whatever its state. */
@@ -379,13 +315,6 @@
 
 .screen-shot-marker-inner {
     -fx-stroke: -bm-shot-marker-inner;
-}
-
-/* The legend's swatch of the markers, on the board's bar in either theme: white edged in black. */
-.screen-shot-swatch.screen-shot-marker {
-    -fx-fill: -bm-shot-marker;
-    -fx-stroke: -bm-shot-marker-inner;
-    -fx-stroke-width: 1;
 }
 
 /* A readout's area on a game frame (the Run tab's), placed from its anchor where the game shows it now, its name above. */
@@ -483,14 +412,9 @@
     -fx-text-fill: -bm-screen-owes;
 }
 
-/* The inputs whose picture is not on the shot, listed under it. */
+/* The parts of a surveyed area not placed in it, listed under it. */
 .screen-shot-missing-title {
     -fx-text-fill: -bm-screen-plain;
-}
-
-.screen-shot-missing {
-    -fx-text-fill: -bm-screen-owes;
-    -fx-underline: true;
 }
 
 .screen-picture-view {
@@ -753,6 +677,23 @@
     -fx-border-color: #ffd24d;
 }
 
+/* What the bot reads on the screen: filled, so that it looks like no button; solid, as dashed means a guessed edge. */
+.screen-part-read { -fx-stroke: #c58cff; }
+.wide-name.screen-part-read {
+    -fx-border-color: -bm-screen-line -bm-screen-line -bm-screen-line #c58cff;
+    -fx-cursor: default;
+}
+
+.wide-read-box {
+    -fx-fill: #c58cff40;
+    -fx-stroke-width: 1.5;
+}
+
+.wide-read-box.wide-pointed {
+    -fx-fill: #c58cff70;
+    -fx-stroke-width: 3;
+}
+
 .wide-line {
     -fx-stroke-width: 1.5;
     -fx-opacity: 0.45;
@@ -783,6 +724,7 @@
 .wide-number.screen-part-shared { -fx-border-color: #5fb4ff; }
 .wide-number.screen-part-scrolls { -fx-border-color: #ff9f5a; }
 .wide-number.screen-part-only-here { -fx-border-color: #c9d1dc; }
+.wide-number.screen-part-read { -fx-border-color: #c58cff; }
 
 .screen-wide .screen-shot-box.wide-pointed {
     -fx-stroke-width: 3;

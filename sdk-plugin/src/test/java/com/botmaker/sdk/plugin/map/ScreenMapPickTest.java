@@ -17,12 +17,13 @@ import com.botmaker.sdk.internal.screens.ScreenGraph;
 import com.botmaker.sdk.plugin.plan.GoalsViewModel;
 import com.botmaker.sdk.plugin.source.GamePick;
 import javafx.css.PseudoClass;
+import javafx.geometry.Bounds;
 import javafx.scene.Node;
+import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.control.Button;
 import javafx.scene.control.Hyperlink;
 import javafx.scene.control.Labeled;
-import javafx.scene.control.TabPane;
 import javafx.scene.input.KeyCode;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.Region;
@@ -120,16 +121,9 @@ class ScreenMapPickTest extends ApplicationTest {
         GamePick.listedBy(null);
     }
 
-    /** The map drawn, its graph in front. */
     private void drawn(ScreenGraph graph) {
         interact(() -> map.draw(graph));
-        interact(() -> tabs().getSelectionModel().select(tabs().getTabs().stream()
-                .filter(tab -> "Graph".equals(tab.getText())).findFirst().orElseThrow()));
         WaitForAsyncUtils.waitForFxEvents();
-    }
-
-    private TabPane tabs() {
-        return (TabPane) map.node().lookup(".tab-pane");
     }
 
     /** Shift-clicks each screen of {@code names}, in order. */
@@ -171,10 +165,6 @@ class ScreenMapPickTest extends ApplicationTest {
         says("Offer");
     }
 
-    private String inFront() {
-        return tabs().getSelectionModel().getSelectedItem().getText();
-    }
-
     private Node card(String name) {
         return map.node().lookupAll(".screen-card-name").stream()
                 .filter(node -> ((Labeled) node).getText().equals(name)).findFirst().orElseThrow();
@@ -185,14 +175,13 @@ class ScreenMapPickTest extends ApplicationTest {
         drawn(NeighboursTest.map());
         clickOn(card("Shop"));
         WaitForAsyncUtils.waitForFxEvents();
-        assertEquals("Graph", inFront());
+        assertFalse(isWide());
         says("Offer");
 
         // Past the time in which a second press would make the first a double click.
         sleep(700);
         doubleClickOn(card("Shop"));
         WaitForAsyncUtils.waitForFxEvents();
-        assertEquals("Graph", inFront());
         assertTrue(isWide());
         double wide = sideWidth();
         assertTrue(wide > map.node().getBoundsInParent().getWidth() / 2, "most of the window: " + wide);
@@ -234,6 +223,70 @@ class ScreenMapPickTest extends ApplicationTest {
         says(other);
     }
 
+    /** Another screen picked as the panel gets small again: the map moves to it in the room it then has. */
+    @Test
+    void theScreenPickedStaysInViewWhenThePanelIsSmallAgain() {
+        Map<String, MapScreen> screens = new LinkedHashMap<>();
+        for (int s = 0; s < 60; s++) screens.put("S" + s, screen(Setup.named("S" + s), click("s" + s)));
+        drawn(ScreenGraph.of(screens));
+        for (int s : List.of(5, 30, 59)) {
+            interact(() -> {
+                map.openScreen("S20");
+                button("Enlarge").fire();
+            });
+            WaitForAsyncUtils.waitForFxEvents();
+            assertTrue(isWide());
+            interact(() -> {
+                map.node().lookup(".screen-wide").lookupAll(".button").stream().map(Button.class::cast)
+                        .filter(each -> "Smaller".equals(each.getText())).findFirst().orElseThrow().fire();
+                map.openScreen("S" + s);
+            });
+            WaitForAsyncUtils.waitForFxEvents();
+            assertFalse(isWide());
+            Bounds at = card("S" + s).localToScene(card("S" + s).getBoundsInLocal());
+            Node side = map.side().node();
+            Bounds beside = side.localToScene(side.getBoundsInLocal());
+            assertTrue(at.getMinY() > beside.getMinY() && at.getMaxY() < beside.getMaxY() && at.getMinX() > 0
+                    && at.getMaxX() < beside.getMinX(), "S" + s + " is at " + at + ", the panel at " + beside);
+        }
+    }
+
+    @Test
+    void backGoesToTheScreenLookedAtBefore() {
+        drawn(NeighboursTest.map());
+        clickOn(card("Shop"));
+        WaitForAsyncUtils.waitForFxEvents();
+        assertFalse(button("‹ Back").isVisible(), "Shop is the first one");
+        clickOn(card("Offer"));
+        WaitForAsyncUtils.waitForFxEvents();
+        assertEquals(Set.of("Offer"), marked("picked"));
+        interact(button("‹ Back")::fire);
+        WaitForAsyncUtils.waitForFxEvents();
+        assertEquals(Set.of("Shop"), marked("picked"));
+    }
+
+    /** The game is played with most of the window, and leaves the panel as it was. */
+    @Test
+    void playingMakesThePanelWideUntilItEnds() {
+        drawn(NeighboursTest.map());
+        clickOn(card("Shop"));
+        WaitForAsyncUtils.waitForFxEvents();
+        assertEquals(440, sideWidth(), 1);
+        AtomicBoolean wide = new AtomicBoolean();
+        // Asked at once: there is no game here, and playing ends when none is found.
+        interact(() -> {
+            button("▶ Play").fire();
+            map.node().applyCss();
+            ((Parent) map.node()).layout();
+            wide.set(sideWidth() > 600);
+        });
+        assertTrue(wide.get());
+        interact(() -> map.side().show(SidePanel.Tab.RUN));
+        interact(() -> map.side().show(SidePanel.Tab.SCREEN));
+        WaitForAsyncUtils.waitForFxEvents();
+        assertEquals(440, sideWidth(), 1, "another tab stopped it");
+    }
+
     @Test
     void theRunIsNeverWide() {
         drawn(NeighboursTest.map());
@@ -260,6 +313,7 @@ class ScreenMapPickTest extends ApplicationTest {
         WaitForAsyncUtils.waitForFxEvents();
         says("Marked as never pressed: take the mark off to try it.");
         assertTrue(button("▶ Try it").isDisabled());
+        assertFalse(button(ButtonSettings.CUT_AGAIN).isDisabled(), "cutting presses nothing");
 
         interact(link(ScreenView.ALL_BUTTONS)::fire);
         clickOn(row("Bag"));
@@ -270,7 +324,7 @@ class ScreenMapPickTest extends ApplicationTest {
     /** Its settings are greyed: why is read without opening anything. */
     @Test
     void aSharedButtonThatCannotBeChangedSaysWhy() {
-        MapGroup bar = ShotLayersTest.group("Nav bar", Map.of("world", click("world"), "shop", click("shop")));
+        MapGroup bar = GroupMaps.group("Nav bar", Map.of("world", click("world"), "shop", click("shop")));
         drawn(ScreenGraph.of(Map.of("HOME", screen(Setup.named("Home").start(), click("bag"))
                 .withGroup("NAV_BAR", bar)), Map.of("NAV_BAR", bar)));
         clickOn(card("Home"));

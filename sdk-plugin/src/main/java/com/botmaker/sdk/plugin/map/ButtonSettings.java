@@ -57,12 +57,17 @@ final class ButtonSettings {
         /** ▶ Try {@code row}. */
         void tryIt(Row row);
 
+        /** A new image is cut for the bot's picture {@code picture}, on the screen's kept picture. */
+        void cutAgain(String picture);
+
         /** The picture of {@code row}, in each of its looks. */
         Node thumb(Row row);
 
         /** What else must be known of {@code row}: its picture away from its place, a goal it may serve. */
         List<String> notes(Row row);
     }
+
+    static final String CUT_AGAIN = "Cut its picture again";
 
     /** What a button may be said to open: a screen of the map, a new one ({@code to} null), or none and why. */
     private record Choice(Result result, String to) {}
@@ -111,6 +116,9 @@ final class ButtonSettings {
                     : Optional.of("Marked as locked: take the mark off to try it."));
             play.setDisable(notTried.isPresent());
             acts.getChildren().add(play);
+        }
+        if (input instanceof com.botmaker.sdk.api.screens.Button cut && cut.picture() != null) {
+            acts.getChildren().add(button(CUT_AGAIN, MapGuide.CUT_AGAIN, () -> host.cutAgain(cut.picture().id())));
         }
         if (own) {
             acts.getChildren().add(button("Remove", "Take " + row.label() + " off this screen; ↶ brings it back",

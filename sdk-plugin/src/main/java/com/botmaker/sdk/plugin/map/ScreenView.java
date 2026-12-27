@@ -94,7 +94,7 @@ final class ScreenView {
     static final String NO_PICTURE = "No picture of this screen yet. Show it in the game, then ⋯ Screen ▸ Retake its "
             + "shot from the game.";
     /** What a screen without a button says. */
-    static final String NO_BUTTON = "No button yet. ✂ Cut inputs: draw a box around each button of its picture.";
+    static final String NO_BUTTON = "No button yet. ＋ Add a button: draw a box around each button of its picture.";
     static final String GUESSED = "Dashed: drawn around its buttons, the real edge is not known.";
     static final String ALL_BUTTONS = "‹ All buttons";
 

@@ -134,6 +134,7 @@ import java.util.stream.Collectors;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -475,6 +476,52 @@ class SdkAssistTest {
                 withNoiseAt(120, 80, 9), false);
         assertFalse(added.anyRefused(), added.said());
         assertEquals(3 * SIZE, ImageIO.read(TemplateLibrary.fileForName(resources, "slime").toFile()).getWidth());
+    }
+
+    /** The screen's kept picture is what the game showed: a button cut on it is written as one cut while it plays. */
+    @Test
+    void aButtonCutOnTheKeptPictureIsWrittenAsOneCutOnTheGameAndTakenBackAtOnce() throws IOException {
+        playedHome();
+        BufferedImage frame = withPatchAt(120, 80);
+        agent.frame = frame;
+        run("screenshot");
+        AgentReply live = cropOne("name", "bell", "x", 120, "y", 80, "width", SIZE, "height", SIZE, "screen", "HOME");
+        assertFalse(live.isRefused(), text(live));
+        String picture = host.set("pictures").get("BELL").java();
+        String button = java("HOME", "bell");
+        host.history().undo();
+        assertFalse(host.set("pictures").containsKey("BELL"), "one undo takes the picture back with its button");
+        assertNull(input("HOME", "bell"));
+
+        Files.delete(TemplateLibrary.fileForName(resources, "bell"));
+        agent.frame = null;
+        BoardCuts.Saved kept = BoardCuts.save(agent, "HOME", List.of(), List.of(new BoardCuts.Cut("bell",
+                new Rect(120, 80, SIZE, SIZE), CutShape.RECT, List.of(), null,
+                new BoardCuts.Press(false, null, null, null))), frame, false);
+        assertFalse(kept.anyRefused(), kept.said());
+        assertEquals(picture, host.set("pictures").get("BELL").java());
+        assertEquals(button, java("HOME", "bell"));
+        host.history().undo();
+        assertFalse(host.set("pictures").containsKey("BELL"));
+        assertNull(input("HOME", "bell"));
+    }
+
+    @Test
+    void aButtonsPictureCutAgainLeavesTheButtonAsItWas() throws IOException {
+        playedHome();
+        played("HOME", new PlayKeeps.ToCut("bell", new Rect(300, 200, 40, 40), null), new PlayKeeps.Nowhere(), 21);
+        String button = java("HOME", "bell");
+        String cut = host.set("pictures").get("BELL").java();
+        byte[] image = Files.readAllBytes(TemplateLibrary.fileForName(resources, "bell"));
+
+        BoardCuts.Saved again = BoardCuts.save(agent, "HOME", List.of(), List.of(new BoardCuts.Cut(null,
+                new Rect(290, 190, 50, 50), CutShape.RECT, List.of(), null, new BoardCuts.Recut("bell"))),
+                withPatchAt(120, 80), false);
+
+        assertFalse(again.anyRefused(), again.said());
+        assertEquals(button, java("HOME", "bell"));
+        assertNotEquals(cut, host.set("pictures").get("BELL").java());
+        assertFalse(Arrays.equals(image, Files.readAllBytes(TemplateLibrary.fileForName(resources, "bell"))));
     }
 
     /** {@code frames} ◉ Watch kept of a button at 120,80, every one ticked. */

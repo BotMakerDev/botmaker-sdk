@@ -190,7 +190,7 @@ final class PlayBoard {
     /** What a press came to, or a change with none; {@code shared} when playing writes nothing of its button. */
     private record Came(PressRecord record, boolean byPress, boolean shared) {}
 
-    private final ScreenBoard board;
+    private final GameView board;
     private final Supplier<PlayGame> games;
     private final Consumer<String> done;
     private final Consumer<String> lit;
@@ -249,7 +249,7 @@ final class PlayBoard {
      * @param scrolls told the screen the user says holds a list that scrolls, playing stopped
      * @param shots   the pictures kept around each press, when asked for
      */
-    PlayBoard(ScreenBoard board, Supplier<PlayGame> games, Consumer<String> done, Consumer<String> lit,
+    PlayBoard(GameView board, Supplier<PlayGame> games, Consumer<String> done, Consumer<String> lit,
               Consumer<Boolean> playing, Consumer<String> scrolls, PlayShots shots) {
         this.board = board;
         this.games = games;
@@ -316,6 +316,7 @@ final class PlayBoard {
         playing.accept(true);
         board.say("", null);
         board.line(new Label("Looking for the game…"));
+        board.cover(this::draw, true);
         started.thread.start();
     }
 

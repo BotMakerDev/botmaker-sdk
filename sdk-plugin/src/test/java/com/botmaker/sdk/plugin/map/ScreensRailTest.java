@@ -15,7 +15,7 @@ import com.botmaker.sdk.plugin.map.ScreensRail.View;
 import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
-import javafx.scene.control.TabPane;
+import javafx.scene.control.Labeled;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.layout.BorderPane;
 import javafx.stage.Stage;
@@ -111,8 +111,9 @@ class ScreensRailTest extends ApplicationTest {
         WaitForAsyncUtils.waitForFxEvents();
         assertEquals(View.MAP, map.viewShown());
         assertSame(map.node(), window.getCenter());
-        TabPane tabs = (TabPane) map.node().lookup(".tab-pane");
-        assertEquals("SHOP", tabs.getSelectionModel().getSelectedItem().getUserData(), "the screen's tab in front");
+        assertEquals(SidePanel.Tab.SCREEN, map.side().showing());
+        assertTrue(map.side().node().lookupAll(".screen-panel-name").stream()
+                .anyMatch(name -> "Shop".equals(((Labeled) name).getText())), "Shop is shown beside the map");
     }
 
     private List<ToggleButton> railButtons() {

@@ -14,6 +14,7 @@ import com.botmaker.sdk.plugin.map.NamesAround.Placed;
 import com.botmaker.sdk.plugin.map.ScreenCanvas.Pickable;
 import com.botmaker.sdk.plugin.map.ScreenParts.Frame;
 import com.botmaker.sdk.plugin.map.ScreenParts.Part;
+import com.botmaker.sdk.plugin.map.ScreenReadings.Reading;
 import javafx.animation.PauseTransition;
 import javafx.application.Platform;
 import javafx.geometry.Bounds;
@@ -33,6 +34,7 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.Pane;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
+import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
 import javafx.scene.shape.Line;
 import javafx.scene.shape.Rectangle;
@@ -51,7 +53,8 @@ import java.util.stream.Stream;
 /**
  * One screen with most of the window to itself: its picture big, and around it each of its buttons by name with the
  * screen it opens, where {@link NamesAround} places them. A button picked, on the picture or by its name, shows its
- * settings in the names' place, and the picture stays where it is. Pointing at a button lights the part it is in.
+ * settings in the names' place, and the picture stays where it is. Pointing at a button lights the part it is in. What
+ * the bot reads there is named and boxed with them, and is not picked.
  */
 final class WideScreen {
 
@@ -59,6 +62,10 @@ final class WideScreen {
     static final String AWAY = "Not on this picture";
     /** Its heading while the picture is still searched for them. */
     static final String LOOKING = "Not found yet, still looking on the picture";
+    /** The heading of what the bot reads on the screen. */
+    static final String READ = "Read from this screen";
+    /** The colour of what is read, as {@link ScreenParts#style} gives a part's. */
+    private static final String READ_STYLE = "screen-part-read";
     private static final String POINTED = "wide-pointed";
     /** How long the window must keep its size before all is placed again for it. */
     private static final Duration STILL = Duration.millis(80);
@@ -67,12 +74,15 @@ final class WideScreen {
     /** What an inner scroller's bar takes of the width. */
     private static final double BAR = 16;
 
-    /** One button's name: its line, its part (null: not on the picture), and its node. */
-    private record Name(ButtonList.Line line, Part part, Region node, Rect place, int number) {
-        String field() {
-            return line.key().toString();
-        }
-    }
+    /**
+     * One name around the picture, a button's or a reading's.
+     *
+     * @param key   the button's; null for a reading
+     * @param field what its box on the picture is found by
+     * @param part  the button's; null for a reading, and for a button not on the picture
+     * @param style its colour; null when nothing ties it to the picture
+     */
+    private record Name(PartKey key, String field, Part part, String style, Region node, Rect place, int number) {}
 
     private final ScreenView.Host host;
     private final Function<String, Optional<Node>> small;
@@ -93,6 +103,8 @@ final class WideScreen {
     private ScreenView.Shown shown;
     /** Where the buttons in an area's views are, each in its own view, on the picture. */
     private Map<PartKey, Rect> inViews = Map.of();
+    /** What the bot reads on the screen. */
+    private List<Reading> reads = List.of();
     private PartKey picked;
     private Placed placed;
     private List<Name> names = List.of();
@@ -144,16 +156,18 @@ final class WideScreen {
     }
 
     /**
-     * Shows {@code now} with {@code key} picked (null: none), {@code head} and {@code actions} above it and
-     * {@code status} under it. The same screen drawn again stays scrolled where it was.
+     * Shows {@code now} with {@code key} picked (null: none), {@code head} and {@code actions} above it.
+     * The same screen drawn again stays scrolled where it was.
      *
      * @param inViews where each button in an area's views is, in its own view
+     * @param reads   what the bot reads on the screen
      */
-    void show(ScreenView.Shown now, Map<PartKey, Rect> inViews, PartKey key, List<Node> head, FlowPane actions,
-              Node status) {
+    void show(ScreenView.Shown now, Map<PartKey, Rect> inViews, List<Reading> reads, PartKey key, List<Node> head,
+              FlowPane actions) {
         boolean same = shown != null && shown.constant().equals(now.constant());
         shown = now;
         this.inViews = inViews;
+        this.reads = reads;
         picked = key;
         ScreenView.holdFocus(root);
         VBox said = new VBox(2);
@@ -163,9 +177,6 @@ final class WideScreen {
         actions.setAlignment(Pos.TOP_RIGHT);
         actions.setPrefWrapLength(620);
         this.head.getChildren().setAll(said, actions);
-        // The narrow view may have taken it since, unknown to this pane: set anew.
-        root.setBottom(null);
-        root.setBottom(status);
         if (!same) {
             scroll.setVvalue(0);
             under = 0;
@@ -255,8 +266,12 @@ final class WideScreen {
             blocks.add(new Block(boxes));
             blockParts.add(group.part());
         }
-        lines.addAll(away);
-        noButton = lines.isEmpty();
+        noButton = lines.isEmpty() && away.isEmpty();
+        // One with no place on the picture is named at the top of the others.
+        if (!reads.isEmpty()) {
+            blocks.add(new Block(reads.stream().map(read -> read.box().filter(box -> !picture.empty())
+                    .orElse(new Rect(0, 0, 0, 0))).toList()));
+        }
         placed = NamesAround.of(size, picture, blocks, away.size(), 0, shown.page());
         room.getChildren().setAll(scroll, pictured);
         draw();
@@ -269,23 +284,24 @@ final class WideScreen {
             if (placed.picture().width() != width) draw();
         }
 
-        List<Integer> read = IntStream.range(0, lines.size()).boxed().sorted(Comparator
+        List<Integer> read = IntStream.range(0, placed.names().size()).boxed().sorted(Comparator
                 .<Integer>comparingInt(i -> placed.names().get(i).x())
                 .thenComparingInt(i -> placed.names().get(i).y())).toList();
         List<Name> all = new ArrayList<>();
         plane.getChildren().clear();
         for (Heading heading : placed.headings()) {
-            Part part = heading.block() < blockParts.size() ? blockParts.get(heading.block()) : null;
-            put(heading(part), heading.place());
+            int block = heading.block();
+            put(block < blockParts.size() ? heading(blockParts.get(block))
+                    : !reads.isEmpty() && block == blockParts.size() ? readHeading() : heading(null), heading.place());
         }
         for (int i = 0; i < lines.size(); i++) {
-            Part part = i < parts.size() ? parts.get(i) : null;
-            int number = placed.numbered() && part != null && !picture.empty() ? read.indexOf(i) + 1 : 0;
-            Rect place = placed.names().get(i);
-            Region node = name(lines.get(i), part, number, place.height() == NamesAround.NAME_ON_TWO);
-            put(node, place);
-            all.add(new Name(lines.get(i), part, node, place, number));
+            all.add(name(lines.get(i), parts.get(i), i, picture.empty() ? 0 : read.indexOf(i) + 1));
         }
+        for (int i = 0; i < reads.size(); i++) {
+            int among = lines.size() + i;
+            all.add(read(i, among, reads.get(i).box().isEmpty() || picture.empty() ? 0 : read.indexOf(among) + 1));
+        }
+        for (int i = 0; i < away.size(); i++) all.add(name(away.get(i), null, lines.size() + reads.size() + i, 0));
         names = List.copyOf(all);
 
         boolean along = placed.form() == Form.ALONG;
@@ -307,6 +323,75 @@ final class WideScreen {
         mark();
     }
 
+    /** {@code line}'s name put at the place {@code at} of the names; {@code number} is used where names have one. */
+    private Name name(ButtonList.Line line, Part part, int at, int number) {
+        Rect place = placed.names().get(at);
+        int shownNumber = placed.numbered() ? number : 0;
+        Region node = name(line, part, shownNumber, place.height() == NamesAround.NAME_ON_TWO);
+        put(node, place);
+        return new Name(line.key(), line.key().toString(), part, part == null ? null : ScreenParts.style(part.kind()),
+                node, place, shownNumber);
+    }
+
+    /** The reading {@code index} named at the place {@code at} of the names. */
+    private Name read(int index, int at, int number) {
+        Reading reading = reads.get(index);
+        Rect place = placed.names().get(at);
+        int shownNumber = placed.numbered() ? number : 0;
+        Label name = new Label(reading.name());
+        name.getStyleClass().add("wide-name-label");
+        name.setMinWidth(0);
+        Label kind = new Label(reading.kind());
+        kind.getStyleClass().add("screen-row-kind");
+        kind.setMinWidth(0);
+        HBox row = new HBox(6);
+        if (shownNumber > 0) row.getChildren().add(number(shownNumber, READ_STYLE));
+        if (place.height() == NamesAround.NAME_ON_TWO) {
+            VBox words = new VBox(name, kind);
+            words.setAlignment(Pos.CENTER_LEFT);
+            words.setMinWidth(0);
+            row.getChildren().add(words);
+        } else {
+            row.getChildren().addAll(name, kind);
+        }
+        row.setAlignment(Pos.CENTER_LEFT);
+        row.getStyleClass().addAll("wide-name", READ_STYLE);
+        Tooltip.install(row, new Tooltip(reading.name() + " · " + reading.kind()
+                + (reading.box().isEmpty() ? "\nIts place on this picture is not known." : "")));
+        ScreenCanvas.pickable(row, readField(index), "wide-name-picked", null);
+        put(row, place);
+        return new Name(null, readField(index), null, reading.box().isEmpty() ? null : READ_STYLE, row, place,
+                shownNumber);
+    }
+
+    /** What the reading {@code index}'s box and name are paired by, never a button's key. */
+    private static String readField(int index) {
+        return "read " + index;
+    }
+
+    /** {@code picture} with a box over each thing read; the boxes take no click from the buttons under them. */
+    private Node withReads(Node picture, double width) {
+        Size shot = shown.shot().orElseThrow();
+        double scale = width / shot.width();
+        Pane boxes = new Pane();
+        boxes.setMouseTransparent(true);
+        boxes.setManaged(false);
+        boxes.setClip(new Rectangle(width, shot.height() * scale));
+        for (int i = 0; i < reads.size(); i++) {
+            String field = readField(i);
+            reads.get(i).box().ifPresent(at -> {
+                Rectangle box = new Rectangle(at.x() * scale, at.y() * scale, Math.max(4, at.width() * scale),
+                        Math.max(4, at.height() * scale));
+                box.getStyleClass().addAll("wide-read-box", READ_STYLE);
+                ScreenCanvas.pickable(box, field, "wide-line-picked", null);
+                boxes.getChildren().add(box);
+            });
+        }
+        StackPane both = new StackPane(picture, boxes);
+        both.setAlignment(Pos.TOP_LEFT);
+        return both;
+    }
+
     private int underPicture() {
         return (int) Math.ceil(pictured.prefHeight(placed.picture().width())) - placed.picture().height();
     }
@@ -322,7 +407,8 @@ final class WideScreen {
     /** The picture at the width it is placed at, or the words said in its place. */
     private void draw() {
         double width = placed.picture().width();
-        Optional<Node> drawn = shown.shot().isEmpty() ? Optional.empty() : host.picture(width, shown.parts());
+        Optional<Node> drawn = shown.shot().isEmpty() ? Optional.empty() : host.picture(width, shown.parts())
+                .map(picture -> reads.isEmpty() ? picture : withReads(picture, width));
         pictured.getChildren().setAll(drawn.orElseGet(() -> ScreenView.small(ScreenView.NO_PICTURE)));
         pictured.setPrefWidth(width);
         pictured.setMaxWidth(width);
@@ -358,7 +444,7 @@ final class WideScreen {
         settings.setMaxWidth(width);
         if (placed.form() == Form.ALONG) {
             // At its button's height, scrolling with the page.
-            int y = names.stream().filter(name -> name.line().key().equals(picked)).map(name -> name.place().y())
+            int y = names.stream().filter(name -> picked.equals(name.key())).map(name -> name.place().y())
                     .findFirst().orElse(side.y());
             settings.relocate(side.x(), y);
             plane.getChildren().add(settings);
@@ -397,6 +483,18 @@ final class WideScreen {
         return line;
     }
 
+    private static Region readHeading() {
+        Label name = new Label(READ);
+        name.getStyleClass().add("screen-one-heading");
+        name.setMinWidth(0);
+        name.setTooltip(new Tooltip(READ + "\nWhat the bot reads here: a number or words. The bot's Java sets it."));
+        Rectangle colour = new Rectangle(10, 10);
+        colour.getStyleClass().addAll("screen-part-swatch", READ_STYLE);
+        HBox line = new HBox(8, colour, name);
+        line.setAlignment(Pos.CENTER_LEFT);
+        return line;
+    }
+
     /** {@code line}'s name, the screen it opens and how it stands, on one line or on {@code two}. */
     private Region name(ButtonList.Line line, Part part, int number, boolean two) {
         Label name = new Label(line.name());
@@ -406,7 +504,7 @@ final class WideScreen {
         row.setAlignment(Pos.CENTER_LEFT);
         row.getStyleClass().add("wide-name");
         if (part != null) row.getStyleClass().add(ScreenParts.style(part.kind()));
-        if (number > 0) row.getChildren().add(number(number, part));
+        if (number > 0) row.getChildren().add(number(number, ScreenParts.style(part.kind())));
         List<Node> more = new ArrayList<>();
         line.opens().ifPresent(to -> more.add(ScreenView.opens(line, to, shown, host)));
         if (!line.mark().words().isEmpty() && (line.opens().isEmpty() || line.mark() != ButtonList.Mark.UNTRIED)) {
@@ -444,9 +542,9 @@ final class WideScreen {
         return row;
     }
 
-    private static Label number(int number, Part part) {
+    private static Label number(int number, String style) {
         Label label = new Label(String.valueOf(number));
-        label.getStyleClass().addAll("wide-number", ScreenParts.style(part.kind()));
+        label.getStyleClass().addAll("wide-number", style);
         label.setMinWidth(Region.USE_PREF_SIZE);
         return label;
     }
@@ -469,12 +567,12 @@ final class WideScreen {
         marks.getChildren().clear();
         String field = picked == null ? null : picked.toString();
         for (Name name : names) {
-            if (name.part() == null) continue;
+            if (name.style() == null) continue;
             Bounds box = seen(pictured, name.field()).map(node -> marks.sceneToLocal(node.localToScene(
                     node.getLayoutBounds()))).orElse(null);
             if (box == null) continue;
             if (placed.numbered()) {
-                Label number = number(name.number(), name.part());
+                Label number = number(name.number(), name.style());
                 number.relocate(box.getMinX(), box.getMinY());
                 marks.getChildren().add(ScreenParts.onPart(number, name.part()));
                 continue;
@@ -484,7 +582,7 @@ final class WideScreen {
             boolean left = at.getMaxX() <= box.getMinX();
             Line line = new Line(left ? at.getMaxX() : at.getMinX(),
                     at.getCenterY(), left ? box.getMinX() : box.getMaxX(), box.getCenterY());
-            line.getStyleClass().addAll("wide-line", ScreenParts.style(name.part().kind()));
+            line.getStyleClass().addAll("wide-line", name.style());
             ScreenCanvas.pickable(line, name.field(), "wide-line-picked", field);
             // Lit and faded by what holds it: its own opacity is its style's, faint until pointed at.
             marks.getChildren().add(ScreenParts.onPart(new Pane(line), name.part()));

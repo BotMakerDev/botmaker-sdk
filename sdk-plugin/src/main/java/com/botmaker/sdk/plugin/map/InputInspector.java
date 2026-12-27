@@ -953,7 +953,7 @@ final class InputInspector {
     private boolean noneFree(String constant, List<ImageTemplate> free) {
         if (!free.isEmpty()) return false;
         panel.wrote(ScreenEdits.NOT_WRITTEN + "every button of " + graph.shown(constant) + " with a picture is in a "
-                + "scrolling area already: ✂ Cut inputs first.");
+                + "scrolling area already: ＋ Add a button first.");
         return true;
     }
 

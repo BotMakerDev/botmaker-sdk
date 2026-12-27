@@ -30,7 +30,7 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Cuts drawn on a frozen frame on the board itself (the user's call, 2026-10-18): no window over the game, and the
+ * Cuts drawn on a frozen frame itself (the user's call, 2026-10-18): no window over the game, and the
  * pixels are the frame's, never grabbed again. A box or an oval is dragged, a free shape clicked corner by corner (a
  * click on its first corner, a double-click or Enter closes it, Backspace drops a corner, Esc the shape); with ▨ on, a
  * drag inside a cut is the part of it matching skips. A cut drawn is picked by a click on it (on its number, for a free

@@ -349,7 +349,7 @@ class ScreenCardsTest {
 
     @Test
     void groupRowsNameEachPartByItsGroup() {
-        ScreenGraph map = ShotLayersTest.map(3);
+        ScreenGraph map = GroupMaps.map(3);
         List<ScreenCards.Row> rows = ScreenCards.groupRows(map, "HOME");
         assertEquals(List.of("NAV_BAR.home", "TOP_BAR.avatar"), rows.stream().map(ScreenCards.Row::field).toList());
         assertEquals("Nav bar's home", rows.getFirst().label());
@@ -363,7 +363,7 @@ class ScreenCardsTest {
 
     @Test
     void rowKeyTellsOwnFromGroup() {
-        ScreenGraph map = ShotLayersTest.map(3);
+        ScreenGraph map = GroupMaps.map(3);
         assertEquals(PartKey.of("NAV_BAR", "home"), ScreenCards.groupRows(map, "HOME").getFirst().key());
         assertEquals(PartKey.own("gate"), ScreenCards.rows(map, "HOME").getFirst().key());
     }

@@ -15,7 +15,7 @@ import java.util.stream.Collectors;
 
 /**
  * What an action did, in a line or two for the user. An action answers as the assistant's tool does, its next calls
- * and its picture's scale included; the board says this, taken from what changed on the map, and keeps the whole
+ * and its picture's scale included; the Screen tab says this, taken from what changed on the map, and keeps the whole
  * answer under Details.
  */
 final class PlainAnswer {
@@ -31,9 +31,9 @@ final class PlainAnswer {
     static String of(ScreenGraph before, ScreenGraph after, String constant, String said) {
         if (said == null || said.isBlank()) return "";
         String all = said.strip();
-        if (ScreenBoard.refused(all) || all.endsWith(KEPT)) return refusal(all);
+        if (AnswerLine.refused(all) || all.endsWith(KEPT)) return refusal(all);
         // Renamed, a screen is no new one: the answer says it.
-        if (ScreenTabs.renamed(before, after).isPresent()) return brief(all);
+        if (Renamed.of(before, after).isPresent()) return brief(all);
         List<String> changed = new ArrayList<>();
         after.screens().forEach((screen, now) -> {
             if (!before.screens().containsKey(screen)) changed.add(added(after, screen, now));
@@ -92,7 +92,7 @@ final class PlainAnswer {
     /** Why nothing, or not all, was written, never what was: that one is under Details. */
     private static String refusal(String all) {
         List<String> lines = all.lines().map(String::strip).filter(line -> !line.isEmpty()).toList();
-        String why = lines.stream().filter(ScreenBoard::refused).findFirst().map(PlainAnswer::brief)
+        String why = lines.stream().filter(AnswerLine::refused).findFirst().map(PlainAnswer::brief)
                 .orElseGet(() -> brief(all));
         return lines.size() > 1 && lines.getLast().endsWith(KEPT) && !why.endsWith(KEPT)
                 ? why + "\n" + lines.getLast() : why;

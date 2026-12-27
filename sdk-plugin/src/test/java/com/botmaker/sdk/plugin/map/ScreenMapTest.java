@@ -16,8 +16,6 @@ import com.botmaker.sdk.plugin.pictures.ScreenMapRead;
 import com.botmaker.sdk.plugin.source.GamePick;
 import com.botmaker.sdk.plugin.source.OpenGame;
 import javafx.scene.control.Labeled;
-import javafx.scene.control.Tab;
-import javafx.scene.control.TabPane;
 import javafx.stage.Stage;
 import javafx.stage.Window;
 import javafx.stage.WindowEvent;
@@ -136,19 +134,9 @@ class ScreenMapTest extends ApplicationTest {
         assertTrue(listening.get() > 0);
     }
 
-    /** Play pressed beside the graph: the game is played on a screen's board, which the graph has none of. */
+    /** A bot with no screen: its panel asks which game it is of, until a screen is on the map. */
     @Test
-    void playFromTheGraphOpensABoard() throws Exception {
-        assertEquals("Graph", front());
-
-        clickOn("▶ Play the game");
-
-        until(() -> front().equalsIgnoreCase("HOME"));
-    }
-
-    /** A bot with no screen: a tab to make the first one in, which its own takes the place of, renamed too. */
-    @Test
-    void anEmptyMapOpensOnItsFirstScreensTab() throws Exception {
+    void anEmptyMapAsksWhichGameItIsOf() throws Exception {
         interact(() -> {
             values.screens.clear();
             window.fireEvent(new WindowEvent(window, WindowEvent.WINDOW_CLOSE_REQUEST));
@@ -156,27 +144,11 @@ class ScreenMapTest extends ApplicationTest {
         });
         java();
         window = open();
-        until(() -> tabs().equals(List.of("Graph", "First screen")));
-        assertEquals("First screen", front());
-        assertTrue(says(GamePick.QUESTION), "it asks which game to play");
-        Labeled freeze = window.getScene().getRoot().lookupAll(".button").stream().filter(Labeled.class::isInstance)
-                .map(Labeled.class::cast).filter(b -> b.getText() != null && b.getText().startsWith("❄")
-                        && MapGuide.FREEZE.equals(b.getTooltip() == null ? null : b.getTooltip().getText()))
-                .findFirst().orElseThrow();
-        // As during a grab, which leaving the board drops, as it stops the game being played.
-        interact(() -> freeze.setDisable(true));
+        until(() -> says(GamePick.QUESTION));
 
         java("HOME");
-        until(() -> tabs().equals(List.of("Graph", "HOME")));
-        assertEquals("HOME", front());
+        until(() -> says("1 screen,"));
         assertFalse(says(GamePick.QUESTION), "a map with a screen does not ask");
-        assertTrue(freeze.isDisable(), "the first screen's own tab took the place of the one it was made in, and the "
-                + "board was never left");
-
-        values.screens.remove("HOME");
-        java("TOWN");
-        until(() -> tabs().equals(List.of("Graph", "TOWN")));
-        assertEquals("TOWN", front());
     }
 
     @Test
@@ -217,21 +189,6 @@ class ScreenMapTest extends ApplicationTest {
     private static List<Stage> windows() {
         return List.copyOf(Window.getWindows()).stream().filter(Stage.class::isInstance).map(Stage.class::cast)
                 .filter(s -> "Screens".equals(s.getTitle())).toList();
-    }
-
-    /** The names of the middle's tabs, in order. */
-    private List<String> tabs() {
-        return middle().getTabs().stream().map(Tab::getText).toList();
-    }
-
-    private String front() {
-        return middle().getSelectionModel().getSelectedItem().getText();
-    }
-
-    private TabPane middle() {
-        return window.getScene().getRoot().lookupAll(".tab-pane").stream().filter(TabPane.class::isInstance)
-                .map(TabPane.class::cast).filter(pane -> pane.getTabs().stream()
-                        .anyMatch(tab -> "Graph".equals(tab.getText()))).findFirst().orElseThrow();
     }
 
     /** Whether the map's summary starts with {@code words}. */
