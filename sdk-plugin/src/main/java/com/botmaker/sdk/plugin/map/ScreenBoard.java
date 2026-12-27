@@ -56,7 +56,7 @@ final class ScreenBoard {
     private final ScrollPane scroller = new ScrollPane(holder);
     private final Label title = new Label();
     /** What the mouse does on the shot; a frame or the game in its place says its own on the line. */
-    private final Label hint = new Label("Click a box: go where it leads · right-click: pick it · the wheel scrolls, "
+    private final Label hint = new Label("Click a button: its settings in the panel · the wheel scrolls, "
             + "Ctrl+wheel zooms · a drag moves it");
     private final HBox bar;
     /** Wrapped, not squeezed: while cutting, a narrow board cut every button to "...". */

@@ -1500,15 +1500,48 @@ public final class ScreenEdits {
         MapShape map = rules.map();
         if (!hasWay(rules, to, from, viaField)) return noWay(map, to, from, viaField);
         ScreenShape screen = map.screen(to).orElseThrow();
-        if (viaField != null && screen.from().isPresent()
-                && screen.ways().stream().allMatch(way -> leaves(rules, way, from, viaField)
-                || rules.leadsUp(to, way))) {
-            return NOT_WRITTEN + "that is " + map.shown(to) + "'s only way in: delete " + map.shown(to)
-                    + " instead, or take it for a change of " + map.shown(from) + " in place (not a screen).";
-        }
+        if (viaField != null && isOnlyWay(rules, screen, to, from, viaField)) return onlyWay(map, to, from);
         return said(editWays(services, to, s -> withoutWay(ScreenBook.read(services), to, s, from, viaField)),
                 "Took " + map.shown(to) + "'s way in from " + map.shown(from)
                         + (viaField == null ? " on its own" : " by " + viaField) + " off the map.");
+    }
+
+    private static boolean isOnlyWay(MapRules rules, ScreenShape screen, String to, String from, String viaField) {
+        return screen.from().isPresent() && screen.ways().stream().allMatch(way -> leaves(rules, way, from, viaField)
+                || rules.leadsUp(to, way));
+    }
+
+    private static String onlyWay(MapShape map, String to, String from) {
+        return NOT_WRITTEN + "that is " + map.shown(to) + "'s only way in: delete " + map.shown(to)
+                + " instead, or take it for a change of " + map.shown(from) + " in place (not a screen).";
+    }
+
+    /**
+     * Records that {@code from}'s field {@code field}, which opened {@code was}, opens {@code to} instead (null: no
+     * screen, and what it did is {@code did}): both ways written as one step, or neither. Refused as {@link #removeWay}
+     * and {@link #addWay(StudioServices, String, String, String)} refuse.
+     */
+    public static String changeWay(StudioServices services, String from, String field, String was, String to,
+                                   UnaryOperator<Expr<Input>> did) {
+        MapRules rules = ScreenMapRead.writtenRules(services);
+        MapShape map = rules.map();
+        if (!hasWay(rules, was, from, field)) return noWay(map, was, from, field);
+        if (isOnlyWay(rules, map.screen(was).orElseThrow(), was, from, field)) return onlyWay(map, was, from);
+        if (to != null) {
+            Optional<String> refused = wayRefused(rules, to, from, PartKey.own(field));
+            if (refused.isPresent()) return NOT_WRITTEN + refused.get();
+        }
+        String[] why = {null};
+        Optional<String> failed = ScreenBook.together(services, "Change what " + field + " opens", () -> {
+            String off = removeWay(services, was, from, field);
+            String then = refused(off) ? off : to != null ? addWay(services, to, from, field)
+                    : editInput(services, from, field, did);
+            if (refused(then)) why[0] = then;
+            return why[0] == null ? Optional.empty() : Optional.of(why[0]);
+        });
+        if (why[0] != null) return why[0];
+        return said(failed, map.shown(from) + "'s " + field + (to == null ? " opens no screen."
+                : " opens " + map.shown(to) + "."));
     }
 
     /** Whether {@code to}'s ways in, as written, hold one leaving {@code from} by {@code viaField} ({@link #leaves}). */

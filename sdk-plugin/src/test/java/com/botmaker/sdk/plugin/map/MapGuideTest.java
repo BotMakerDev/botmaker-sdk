@@ -66,8 +66,10 @@ class MapGuideTest {
             assertFalse(folded.opensFor(plain), folded.name());
         }
         assertTrue(Part.TEXT_FIELD.opensFor(plain.typing(new Typing(Words.of("Dragons"), true, false))), "a field");
-        assertTrue(Part.MARKERS.opensFor(null) && Part.INPUTS.opensFor(null), "a screen's");
-        assertFalse(Part.NOTES.opensFor(null) || Part.WAY_BACK.opensFor(null), "a screen's rarer parts");
+        for (Part screens : List.of(Part.COMES_FROM, Part.MARKERS, Part.NOTES, Part.WAY_BACK)) {
+            assertFalse(screens.opensFor(null), screens + ": a screen's picture and buttons come first");
+        }
+        assertFalse(Part.MORE.opensFor(plain), "what a button opens comes first");
         assertTrue(Part.TEXT_FIELD.followsKind() && Part.DRAG.followsKind() && !Part.COPIES.followsKind());
     }
 

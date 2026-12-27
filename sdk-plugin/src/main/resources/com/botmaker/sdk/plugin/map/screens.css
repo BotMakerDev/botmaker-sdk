@@ -254,6 +254,29 @@
 .screen-shot-group-4 { -fx-stroke: #ff7a45; }
 .screen-shot-group-5 { -fx-stroke: #b8b8ff; }
 
+/*
+ * The panel's picture (spec 2026-12-27, one screen): colour says which part of the screen a button is in. Declared
+ * after the states, as the owners' are.
+ */
+.screen-part-shared { -fx-stroke: #5fb4ff; }
+.screen-part-scrolls { -fx-stroke: #ff9f5a; }
+.screen-part-only-here { -fx-stroke: #c9d1dc; }
+
+.screen-part-frame {
+    -fx-fill: transparent;
+    -fx-stroke-width: 2.5;
+}
+
+/* Drawn around the part's buttons: its real edge is not known. */
+.screen-part-frame-guessed {
+    -fx-stroke-dash-array: 7 5;
+}
+
+/* The tab of a shared bar that is open. */
+.screen-shot-box-open {
+    -fx-fill: #5fb4ff40;
+}
+
 .screen-shot-box-never,
 .screen-shot-box-locked {
     -fx-opacity: 0.55;
@@ -655,6 +678,49 @@
 .screen-row-kind {
     -fx-font-size: 0.8em;
     -fx-text-fill: -bm-screen-plain;
+}
+
+/* --- one screen in the panel (ScreenView) --- */
+
+.screen-one .screen-row-label {
+    -fx-font-family: inherit;
+    -fx-font-size: 1em;
+}
+
+.screen-one .screen-shot-box-picked {
+    -fx-stroke: #ffd24d;
+    -fx-stroke-width: 3;
+}
+
+.screen-one-heading {
+    -fx-font-weight: bold;
+}
+
+.screen-one-link {
+    -fx-padding: 0;
+    -fx-border-color: transparent;
+    -fx-text-overrun: ellipsis;
+}
+
+/* What the user has something to do about, and nothing else, has a colour that calls. */
+.screen-one-asks {
+    -fx-font-size: 0.86em;
+    -fx-text-fill: -bm-screen-owes;
+}
+
+.screen-one-window {
+    -fx-font-size: 0.86em;
+    -fx-text-fill: #a77bf3;
+}
+
+.screen-one-page {
+    -fx-background-color: transparent;
+    -fx-padding: 0;
+}
+
+.screen-part-swatch {
+    -fx-fill: transparent;
+    -fx-stroke-width: 3;
 }
 
 /* The tabs beside the map: the screen picked, and the run. */

@@ -75,8 +75,8 @@ import java.util.function.UnaryOperator;
 import java.util.stream.Stream;
 
 /**
- * The input picked on 🗺 Screens' board, edited by its type under its row: what it does (its result, information only,
- * comes and goes, never, locked), a button's looks (each with its state, in order), whether the screen shows it more
+ * The input picked on 🗺 Screens' board, edited by its type under its row: whether it may be pressed (never, locked), what
+ * it is for (information only, comes and goes), a button's looks (each with its state, in order), whether the screen shows it more
  * than once and the copy each of its ways goes through, the scrolling area a button is in, a hotkey's key,
  * an area's scroll, and ▶ Try with try_input's own settings; and the panel's ＋ Scrolling area…. Each change is one
  * {@link ScreenEdits} write, as the tools make it, so ↶ undoes it.
@@ -200,14 +200,13 @@ final class InputInspector {
     /**
      * The editors of {@code part}, a part of a group {@code constant} shows: what it does, how it is pressed and its
      * looks, each written to the group for every screen showing it. What hangs on one screen (its copies, its place,
-     * an area's scroll, ▶ Try) is the screen's own inputs' only. A group written by hand is only read, its reason said.
+     * an area's scroll, ▶ Try) is the screen's own inputs' only. A group written by hand is only read:
+     * {@link ButtonSettings} says why.
      */
     private List<Node> ofGroup(String constant, PartKey.OfGroup part, Row row) {
         Input input = graph.input(constant, part).orElse(null);
         if (input == null) return List.of();
         List<Node> all = new ArrayList<>();
-        Optional<String> byHand = PartEdits.byHand(services.pluginValues(), part);
-        byHand.ifPresent(why -> all.add(text(why)));
         all.add(does(constant, part, input));
         switch (input) {
             case Button words when words.isWords() -> all.add(PanelParts.of(Part.WORDS, input, words(words)));
@@ -221,111 +220,86 @@ final class InputInspector {
         Label only = text("Its typing, drag, copies, place and ▶ Try are set on a screen's own inputs.");
         only.getStyleClass().add("screen-part-whose");
         all.add(only);
-        // The reason stays readable: only the editors are held.
-        Node reason = byHand.isPresent() ? all.getFirst() : null;
-        all.forEach(node -> node.setDisable(node != reason && (busy || reason != null)));
+        boolean held = busy || PartEdits.byHand(services.pluginValues(), part).isPresent();
+        all.forEach(node -> node.setDisable(held));
         return all;
     }
 
     // --- what it does ---
 
-    private Node does(String constant, PartKey key, Input input) {
-        boolean opens = graph.opens(constant, key).isPresent();
-        // A screen a group's part opens is added on the board, from a screen that shows the group: newScreen asks for
-        // one of the screen's own fields.
-        ComboBox<Result> result = new ComboBox<>(FXCollections.observableArrayList(Stream.of(Result.values())
-                .filter(r -> r != Result.OPENS || opens || key instanceof PartKey.Own).toList()));
-        result.setConverter(named(Result::displayName));
-        result.setValue(Result.of(input, opens));
-        // A group's part opening a screen does so by this screen's way: its result written to the group would leave
-        // that way standing here and change every other screen; the way is taken off on the board instead.
-        if (opens && key instanceof PartKey.OfGroup) {
-            result.setDisable(true);
-            result.setTooltip(new Tooltip("It opens a screen from here: take its way off on the board to change it."));
-        }
-        result.setOnAction(e -> {
-            Result now = result.getValue();
-            if (now == null || now == Result.of(input, opens)) return;
-            switch (now) {
-                case UNTRIED -> edit(constant, key, InputExprs::untried);
-                case NOTHING -> edit(constant, key, InputExprs::tried);
-                case LEAVES -> edit(constant, key, InputExprs::leaving);
-                // A screen it opens is a new one, or one of the map: the same choice ⋯ ▸ Result offers. Until it is
-                // written the combo says what the input did; the panel draws again once it is.
-                case OPENS -> {
-                    result.setValue(Result.of(input, opens));
-                    if (key instanceof PartKey.Own own) hands.newScreen(constant, own.field());
-                }
-            }
-        });
-        Label resultSaid = new Label("Result");
-        HBox resultLine = line(resultSaid, result);
+    /** Whether a run may press an input, as its settings pick it. */
+    private enum May {
+        YES("May be pressed"),
+        NEVER("Never, because…"),
+        LOCKED("Leave it: locked");
 
-        CheckBox info = check("Information only", "It only tells: help, rules, a leaderboard. Tried last",
-                input.isInfo(), on -> edit(constant, key, x -> InputExprs.info(x, on)));
-        CheckBox sometimes = check("Comes and goes", "The screen shows it only at times", input.isOccasional(),
-                on -> edit(constant, key, x -> InputExprs.sometimes(x, on)));
+        private final String displayName;
+
+        May(String displayName) {
+            this.displayName = displayName;
+        }
+
+        String displayName() {
+            return displayName;
+        }
+
+        static May of(Input input) {
+            return input.never() != null ? NEVER : input.locked() != null ? LOCKED : YES;
+        }
+    }
+
+    /**
+     * Whether a run and an exploration may press {@code input}: at will, never and why, or not while a picture proves
+     * it locked. The last two are written once their reason, or their picture, is given.
+     */
+    Node pressing(String constant, PartKey key, Input input) {
+        ComboBox<May> may = new ComboBox<>(FXCollections.observableArrayList(May.values()));
+        may.setConverter(named(May::displayName));
+        may.setValue(May.of(input));
+        may.setMaxWidth(Double.MAX_VALUE);
+        may.setTooltip(new Tooltip("Never: a run never presses it, and Discovery never tries it. Locked: the same, "
+                + "on this account"));
 
         TextField why = new TextField(input.never() == null ? "" : input.never());
-        why.setPromptText("why: it spends gems, real money");
-        HBox.setHgrow(why, Priority.ALWAYS);
-        CheckBox never = new CheckBox("Never, because");
-        never.setSelected(input.never() != null);
-        never.setTooltip(new Tooltip("A run never presses it, and Discovery never tries it"));
-        Runnable writeNever = () -> {
-            if (!never.isSelected()) {
-                if (input.never() != null) edit(constant, key, InputExprs::untried);
-                return;
-            }
-            if (why.getText().isBlank()) {
-                never.setSelected(false);
-                panel.wrote("Say why it is never pressed, then press Enter.");
-                return;
-            }
-            if (!why.getText().strip().equals(input.never())) {
-                String said = why.getText().strip();
-                edit(constant, key, x -> InputExprs.never(x, said));
-            }
-        };
-        never.setOnAction(e -> writeNever.run());
+        why.setPromptText("why, then Enter: it spends gems, real money");
         why.setOnAction(e -> {
-            never.setSelected(true);
-            writeNever.run();
+            String said = why.getText().strip();
+            if (said.isEmpty()) panel.wrote("Say why it is never pressed, then press Enter.");
+            else if (!said.equals(input.never())) edit(constant, key, x -> InputExprs.never(x, said));
         });
 
         ComboBox<String> proof = new ComboBox<>(FXCollections.observableArrayList(ScreenEdits.pictures(services)));
         proof.setEditable(true);
+        proof.setMaxWidth(Double.MAX_VALUE);
         proof.setPromptText("the picture proving it (a padlock)");
         proof.setValue(input.locked() == null ? null : input.locked().id());
-        HBox.setHgrow(proof, Priority.ALWAYS);
-        CheckBox locked = new CheckBox("Locked, shown by");
-        locked.setSelected(input.locked() != null);
-        locked.setTooltip(new Tooltip("Locked on this account: a run never presses it, and Discovery never tries it"));
-        // The lock last written from here: an editable combo commits on focus loss too, and a click on the box after
-        // typing would write it twice against the input as it was drawn.
+        // The lock last written from here: an editable combo commits on focus loss too, and would write it twice
+        // against the input as it was drawn.
         String[] lock = {input.locked() == null ? null : input.locked().id()};
-        Runnable writeLock = () -> {
-            String picture = proof.getValue() == null ? "" : proof.getValue().strip();
-            if (!locked.isSelected()) {
-                if (lock[0] != null) edit(constant, key, InputExprs::untried);
-                lock[0] = null;
-                return;
-            }
-            if (picture.isEmpty()) {
-                locked.setSelected(false);
-                panel.wrote("Pick the picture proving it locked.");
-                return;
-            }
-            if (!picture.equals(lock[0])) {
-                lock[0] = picture;
-                edit(constant, key, x -> InputExprs.locked(x, SdkExprs.picture(services, picture)));
-            }
-        };
-        locked.setOnAction(e -> writeLock.run());
-        // A picture picked writes only while the box is ticked; ticking it writes the picture shown.
         proof.setOnAction(e -> {
-            if (locked.isSelected()) writeLock.run();
+            String picture = proof.getValue() == null ? "" : proof.getValue().strip();
+            if (may.getValue() != May.LOCKED || picture.isEmpty() || picture.equals(lock[0])) return;
+            lock[0] = picture;
+            edit(constant, key, x -> InputExprs.locked(x, SdkExprs.picture(services, picture)));
         });
+
+        why.managedProperty().bind(why.visibleProperty());
+        why.visibleProperty().bind(may.valueProperty().isEqualTo(May.NEVER));
+        proof.managedProperty().bind(proof.visibleProperty());
+        proof.visibleProperty().bind(may.valueProperty().isEqualTo(May.LOCKED));
+        may.setOnAction(e -> {
+            if (may.getValue() == May.YES && May.of(input) != May.YES) edit(constant, key, InputExprs::untried);
+            else if (may.getValue() == May.NEVER) why.requestFocus();
+        });
+        return new VBox(4, new Label("While exploring"), may, why, proof);
+    }
+
+    /** What it is for and when it shows, and how an exploration alone takes it. */
+    private Node does(String constant, PartKey key, Input input) {
+        CheckBox info = check("Information only", "It only tells: help, rules, a leaderboard. Tried last",
+                input.isInfo(), on -> edit(constant, key, x -> InputExprs.info(x, on)));
+        CheckBox sometimes = check("Comes and goes", "The screen shows it only at times", input.isOccasional(),
+                on -> edit(constant, key, x -> InputExprs.sometimes(x, on)));
         // Exploring alone (2026-11-09): free, spends a fact, never (typed with why) or none, as crop_pictures takes it.
         ComboBox<String> verdict = new ComboBox<>(FXCollections.observableArrayList(Verdicts.offered(services)));
         verdict.setEditable(true);
@@ -342,8 +316,7 @@ final class InputInspector {
                 edit(constant, key, read::write);
             }
         });
-        return new VBox(6, resultLine, new FlowPane(12, 6, info, sometimes), line(new Label("Exploring alone"),
-                verdict), line(never, why), line(locked, proof));
+        return new VBox(6, new FlowPane(12, 6, info, sometimes), line(new Label("Exploring alone"), verdict));
     }
 
     // --- a button's looks ---
@@ -1084,6 +1057,12 @@ final class InputInspector {
 
     // --- ▶ Try ---
 
+    /** Why {@code input} is not offered to be tried: marked never pressed, as what costs money is; empty when it is. */
+    static Optional<String> notTried(Input input) {
+        return input.never() == null ? Optional.empty()
+                : Optional.of("Marked as never pressed: take the mark off to try it.");
+    }
+
     private Node trying(String constant, Row row, Input input) {
         // Only a button has copies: an area is tried by a member, a hotkey by its key.
         boolean byCopy = input instanceof Button;
@@ -1123,11 +1102,13 @@ final class InputInspector {
                     ScreenDesk.tryInput(context, constant, input, how));
         });
         go.getStyleClass().add("screen-panel-primary");
-        go.setDisable(dragged);
+        Optional<String> never = notTried(input);
+        go.setDisable(dragged || never.isPresent());
         VBox box = new VBox(6, new FlowPane(12, 6, line(new Label("Wait up to"), settle, new Label("ms")), stay));
         if (!scrolled) box.getChildren().addFirst(line(new Label("Opens"), opens));
         if (byCopy) box.getChildren().addFirst(line(new Label("Copy #"), copy));
         box.getChildren().add(go);
+        never.ifPresent(why -> box.getChildren().add(text(why)));
         if (dragged) box.getChildren().add(text("try_input scrolls by the wheel only: what is dragged is "
                 + "scrolled by a run."));
         return box;
@@ -1179,7 +1160,7 @@ final class InputInspector {
     }
 
     /** {@code constant}'s part {@code key} as {@code change} edits it as the bot wrote it: a group's in its group. */
-    private void edit(String constant, PartKey key, UnaryOperator<Expr<Input>> change) {
+    void edit(String constant, PartKey key, UnaryOperator<Expr<Input>> change) {
         panel.wrote(PartEdits.edit(services, constant, key, Input.class, change));
     }
 

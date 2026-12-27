@@ -88,7 +88,7 @@ class FrameScreenTest extends BoardOnAGame {
         freeze();
         press("✂ Cut");
         assertTrue(shows("drag a box"), texts().toString());
-        assertFalse(visible("Click a box: go where it leads"), "the shot's hint is not the frame's");
+        assertFalse(visible("Click a button: its settings"), "the shot's hint is not the frame's");
     }
 
     @Test

@@ -2045,6 +2045,32 @@ class SdkAssistTest {
         assertNull(screen("HOME").from());
     }
 
+    /** What a button opens, picked anew: its way moves to the other screen, or goes with what it did instead. */
+    @Test
+    void aButtonOpensAnotherScreenInstead() {
+        put("HOME", MapFixtures.screen(Setup.named("Home"), MapFixtures.click("ore"), MapFixtures.click("shop"),
+                MapFixtures.click("gem")));
+        put("MINE", MapFixtures.screen(Setup.named("Mine"), MapFixtures.click("back")));
+        setupJava("MINE", "Setup.named(\"Mine\").from(Screens.HOME.ore).alsoFrom(List.of(Way.of(Screens.HOME.gem)))"
+                + ".back(Screens.MINE.back)");
+        put("SHOP", MapFixtures.screen(Setup.named("Shop"), MapFixtures.click("out")));
+        setupJava("SHOP", "Setup.named(\"Shop\").from(Screens.HOME.shop).back(Screens.SHOP.out)");
+
+        assertEquals("Home's gem opens Shop.",
+                ScreenEdits.changeWay(host, "HOME", "gem", "MINE", "SHOP", InputExprs::untried));
+        assertEquals(List.of(), screen("MINE").alsoFrom());
+        assertEquals(List.of(Way.of(BotConstants.input("HOME", "gem"))), screen("SHOP").alsoFrom());
+
+        assertEquals("Home's gem opens no screen.",
+                ScreenEdits.changeWay(host, "HOME", "gem", "SHOP", null, InputExprs::tried));
+        assertEquals(List.of(), screen("SHOP").alsoFrom());
+        assertTrue(input("HOME", "gem").isTried());
+
+        assertTrue(ScreenEdits.changeWay(host, "HOME", "ore", "MINE", "SHOP", InputExprs::untried)
+                .contains("only way in"), "Mine would be reached from nowhere");
+        assertEquals(BotConstants.input("HOME", "ore"), screen("MINE").fromInput());
+    }
+
     /** A rename is both its writes or neither: a name does not change on a constant that kept its own. */
     @Test
     void aRenameWhoseConstantIsRefusedLeavesTheNameAsItWas() {

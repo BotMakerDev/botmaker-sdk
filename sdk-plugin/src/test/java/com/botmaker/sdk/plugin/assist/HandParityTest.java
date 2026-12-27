@@ -45,15 +45,15 @@ class HandParityTest {
             entry("Delete", Hand.now("⋯ Screen ▸ Delete…")),
             entry("SetKind", Hand.now("⋯ Screen ▸ Overlay, Start screen, A tab; a new start screen: New "
                     + "screen… ▸ None: the game opens on it")),
-            entry("NewScreen", Hand.now("⋯ input ▸ Result ▸ Opens a new screen…, ⋯ Screen ▸ New screen from here…")),
-            entry("SetInput", Hand.now("the picked input's editors: result, information only, comes and goes, "
-                    + "never, locked, a button's Pressed by (its gesture and hold time, or its drag), Text field, "
+            entry("NewScreen", Hand.now("the picked input's Opens ▸ A new screen…, ⋯ Screen ▸ New screen from here…")),
+            entry("SetInput", Hand.now("the picked input's settings: Opens, While exploring (never, "
+                    + "locked), and in More settings information only, comes and goes, a button's Pressed by (its gesture and hold time, or its drag), Text field, "
                     + "looks, repeated and cycles, Where (a side of a picture), a "
                     + "hotkey's keys and hold; ⋯ input")),
             entry("SetVerdict", Hand.now("the picked input's Exploring alone: free, spends a fact, never, or not "
                     + "judged yet")),
-            entry("ResetInput",Hand.now("⋯ input ▸ Result ▸ Untried")),
-            entry("RemoveInput", Hand.now("⋯ input ▸ Remove from this screen")),
+            entry("ResetInput",Hand.now("the picked input's Opens ▸ not tried yet")),
+            entry("RemoveInput", Hand.now("the picked input's Remove")),
             entry("UseAsBack", Hand.now("⋯ input ▸ Use as the way back")),
             entry("RemoveBack", Hand.now("the panel's Way back ✕")),
             entry("DropShot", Hand.now("the screen's Setup's .shot(…) removed by hand in Screens.java, its file "
@@ -74,10 +74,10 @@ class HandParityTest {
                     + "for it yet")),
             entry("DeleteGroup", Hand.now("the constant and the ways through its parts removed by hand in Groups.java "
                     + "and Screens.java; 🗺 has no form for it yet")),
-            entry("AddWay", Hand.now("⋯ input ▸ Result ▸ Leads to a screen on the map…, the picked input's Leads "
-                    + "to…; with no input, the panel's Ways in ▸ ＋ After a screen, on its own…, and its seconds the "
+            entry("AddWay", Hand.now("the picked input's Opens, and Opens another screen too… in its More "
+                    + "settings; with no input, the panel's Opened from ▸ ＋ After a screen, on its own…, and its seconds the "
                     + "followed screen's ⋯ Screen ▸ The next screen shows within…")),
-            entry("RemoveWay", Hand.now("the panel's Ways in ⋯ ▸ Remove this way in")),
+            entry("RemoveWay", Hand.now("the panel's Opened from ⋯ ▸ Remove this way in, the picked input's Opens")),
             entry("WayWhen", Hand.now("an arrow's menu ▸ Open only while")),
             entry("WayPick", Hand.now("the copy a way goes through, The copy it goes through (first, nth, each); a "
                     + "row picked by a parameter is written by hand in Screens.java, 🗺 has no form for one yet")),
@@ -94,9 +94,9 @@ class HandParityTest {
             entry("Link", Hand.now("a tree node's Unlocked by…")),
             entry("LookWhen", Hand.now("the panel's Looks ⋯ ▸ Shows only while")),
             entry("AddMarker", Hand.now("✂ Cut marker, ＋ Marker from a picture… (shows it or never does)")),
-            entry("RemoveMarker", Hand.now("the panel's markers ✕")),
+            entry("RemoveMarker", Hand.now("the panel's How the bot knows this screen ✕")),
             entry("AddText", Hand.now("a cut on the board as Words that tell it, or A button known by its words")),
-            entry("RemoveText", Hand.now("the panel's markers: words ✕")),
+            entry("RemoveText", Hand.now("the panel's How the bot knows this screen: words ✕")),
             entry("AddSpot", Hand.now("a cut on the board as A spot beside a picture, or its grid (beside, cells)")),
             // the map tools
             entry("not_a_screen", Hand.now("⋯ Screen ▸ Not a screen")),
@@ -105,7 +105,7 @@ class HandParityTest {
                     + "bot ▸ Keep")),
             entry("ForgetShade", Hand.now("the screen panel's kept shades the game shows ✕")),
             entry("LearnInteractions", Hand.now("the screen panel's How buttons answer the bot ▸ Try on this screen")),
-            entry("try_input", Hand.now("▶, ▶ Try next, and the picked input's ▶ Try: which copy, what it opens, "
+            entry("try_input", Hand.now("▶, ▶ Try next, and the picked input's ▶ Try it, or Try in More settings: which copy, what it opens, "
                     + "how long, and whether the game stays")),
             entry("go_to_screen", Hand.now("🧭 Go here")),
             entry("survey_area", Hand.now("⋯ Screen ▸ Survey a scrolling area…")),
