@@ -31,6 +31,10 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
   *Comes from*. Shift-click a second screen for the way between the two, numbered on the map and listed in the panel,
   with *⇄ Other way round* and *🧭 Go there now*. A card says how many of its buttons were never pressed (*3?*) and
   *no way back* when nothing leads home from it; a line whose button failed is red.
+- **🗺 Screens fills in while a run explores.** ▶ Keep exploring, *What to map* and ■ are in its bar, which says how long
+  the run has gone, how many screens are new and where it is. Each card says whether its screen is done (✓), in progress
+  (…) or needs you (!), the screens the run added are marked *new*, a ring shows where the run is, and a dashed card
+  stands for a screen it found that is not on the map yet. 🔭 Explore calls its field *What to map* too, no longer a goal.
 - **`Setup.overlay()` replaces `popup()` and `panelOf(…)`**, with `notOverlay()` and `isOverlay()`: a screen shown over
   another one. The old words still work, deprecated, and *Upgrade SDK* rewrites them. No bot redoes its setup for
   `popup()`; one that uses `panelOf(…)` does it once.

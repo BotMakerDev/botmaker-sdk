@@ -78,6 +78,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.Deque;
 import java.util.HashMap;
@@ -99,6 +100,7 @@ import java.util.function.Function;
 import java.util.function.LongSupplier;
 import java.util.function.Predicate;
 import java.util.function.ToIntFunction;
+import java.util.stream.Collectors;
 
 /**
  * The map drawn: a small card per screen, its picture and its name, on the toolkit's {@link GraphCanvas}, in boxes of
@@ -153,7 +155,11 @@ final class ScreenCanvas {
     private static final PseudoClass IN = PseudoClass.getPseudoClass("in");
     private static final PseudoClass STEP = PseudoClass.getPseudoClass("step");
     private static final PseudoClass DIMMED = PseudoClass.getPseudoClass("dimmed");
+    private static final Map<RunState, PseudoClass> RUN = Arrays.stream(RunState.values())
+            .collect(Collectors.toMap(state -> state, state -> PseudoClass.getPseudoClass(state.id())));
     private static final List<PseudoClass> MARKS = List.of(PICKED, OUT, IN, STEP, DIMMED);
+    /** The dashed card of a screen the run found and the map lacks: no constant is spelled so. */
+    static final String UNMAPPED = "?";
     /** The side of the button's picture on a card a pick marks, over the shot's lower right corner, off the name. */
     private static final double BUTTON = 28;
     /** How far outside its card a pick's outline is drawn: the shot covers all of the card's own border. */
@@ -208,8 +214,14 @@ final class ScreenCanvas {
     private final Map<String, AreaSurvey.View> shownViews = new HashMap<>();
     /** The area whose views the arrow keys step through ({@code HOME/island}), kept across redraws; null when none. */
     private String keyedArea;
+    /** The map's screens and links, as {@link #show} was given them. */
+    private List<Card> mapCards = List.of();
+    private List<Link> mapLinks = List.of();
+    /** Those drawn: the map's, and the screen the run found that it lacks. */
     private List<Card> cards = List.of();
     private List<Link> links = List.of();
+    /** What the run going makes of each screen. */
+    private RunStates states = RunStates.NONE;
     private String root;
     /** The way in drawn for each screen, by the screen it opens. */
     private Map<String, Link> mainWays = Map.of();
@@ -228,6 +240,8 @@ final class ScreenCanvas {
     private String trying;
     /** How a pick marks the screens it is about, by constant, and the links it draws; every other screen is dimmed. */
     private Emphasis emphasis = Emphasis.NONE;
+    /** The links drawn over the map now, a pick's or the run's. */
+    private Map<Link, Arrow.Look> drawnOver = Map.of();
     /** Pictures read before a card is drawn, not after: a drawing made off screen is taken at once. */
     private boolean loadNow;
     /** The map as last laid out, before any card moved by hand. */
@@ -246,8 +260,11 @@ final class ScreenCanvas {
     /** One screen in an {@link Emphasis}: its outlines, its place on the way, the button that leads there. */
     private record Mark(Set<PseudoClass> is, String step, ScreenGraph.Edge button) {}
 
-    /** What a card shows of an {@link Emphasis}, and {@code rest}, what it says only while there is none. */
-    private record Marked(Node view, Label step, StackPane button, List<Node> rest) {}
+    /**
+     * What a card shows of an {@link Emphasis}, {@code rest}, what it says only while there is none, and what it shows
+     * of a run: its state's sign, and that the run added it.
+     */
+    private record Marked(Node view, Label step, StackPane button, List<Node> rest, Label state, Label added) {}
 
     /**
      * A canvas drawing the pictures in {@code resources}, the project's resources folder (null for none); {@code frames}
@@ -362,6 +379,8 @@ final class ScreenCanvas {
     private static Map<String, Point> corners(Map<String, Pt> moved) {
         Map<String, Point> corners = new LinkedHashMap<>();
         moved.forEach((id, at) -> corners.put(id, new Point((int) Math.round(at.x()), (int) Math.round(at.y()))));
+        // Not a screen of the map: it has no corner to keep.
+        corners.remove(UNMAPPED);
         return corners;
     }
 
@@ -493,17 +512,58 @@ final class ScreenCanvas {
 
     /** Shows {@code cards} joined by {@code links}, {@code root} the map's first screen (null: none). */
     void show(List<Card> cards, List<Link> links, String root) {
-        boolean onlyMoved = !this.cards.isEmpty() && onlyMoved(this.cards, cards) && links.equals(this.links)
+        boolean onlyMoved = !mapCards.isEmpty() && onlyMoved(mapCards, cards) && links.equals(mapLinks)
                 && Objects.equals(root, this.root);
-        this.cards = List.copyOf(cards);
-        this.links = List.copyOf(links);
+        mapCards = List.copyOf(cards);
+        mapLinks = List.copyOf(links);
         this.root = root;
+        withUnmapped();
         folded.retainAll(cards.stream().map(Card::constant).toList());
         // A drag read back: the canvas has the cards where they were dropped, so each card is not built again
         // (2026-10-22: every card's pictures drawn afresh after each drop).
         Map<String, Pt> pins = pins();
         if (onlyMoved && !pins.isEmpty()) graph.setPinned(pins);
         else redraw();
+        // The link the run took last may be on the map only now.
+        drawOver();
+    }
+
+    /**
+     * Shows what the run going makes of each screen: its state's sign and colour, the screens it added, the link it
+     * took last, and a dashed card beside the screen it came from for one the map lacks. {@link RunStates#NONE}: the
+     * cards as without a run.
+     */
+    void states(RunStates now) {
+        if (now.equals(states)) return;
+        boolean found = !now.unmapped().map(RunStates.Unmapped::from).equals(
+                states.unmapped().map(RunStates.Unmapped::from));
+        states = now;
+        if (found) {
+            // Screens keep their group while the map grows: this one is another, found from elsewhere.
+            groups = groups.stream().map(group -> new Group(group.name(),
+                    group.screens().stream().filter(screen -> !screen.equals(UNMAPPED)).toList()))
+                    .filter(group -> !group.screens().isEmpty()).toList();
+            withUnmapped();
+            redraw();
+        } else {
+            marked.keySet().forEach(this::mark);
+            lightRun();
+        }
+        drawOver();
+    }
+
+    /** {@link #cards} and {@link #links} from the map's and the screen the run found that it lacks. */
+    private void withUnmapped() {
+        cards = mapCards;
+        links = mapLinks;
+        if (states.unmapped().isEmpty() || mapCards.isEmpty()) return;
+        String from = states.unmapped().get().from();
+        cards = new ArrayList<>(mapCards);
+        cards.add(new Card(UNMAPPED, "Not on the map yet", null, ScreenCards.State.OWES, "", "", false, false, null,
+                Presence.ALWAYS, 0, 0, "", null, Map.of()));
+        if (mapCards.stream().noneMatch(card -> card.constant().equals(from))) return;
+        links = new ArrayList<>(mapLinks);
+        links.add(new Link(from, UNMAPPED, null, null, true, false, "not on the map yet", ""));
     }
 
     /** Whether {@code now} is {@code was} but for where cards were moved to. */
@@ -566,8 +626,9 @@ final class ScreenCanvas {
         graph.centreOn(constant);
     }
 
-    /** Lights {@code constant} as the screen a run is on, the ones before it as its trail; null clears it all. */
-    void setHere(String constant) {
+    /** Lights {@code constant} as the screen a run is on, the ones before it as its trail; null clears it all. Whether it was not there. */
+    boolean setHere(String constant) {
+        boolean moved = !Objects.equals(constant, trail.peekFirst());
         if (constant == null) {
             trail.clear();
         } else if (!constant.equals(trail.peekFirst())) {
@@ -575,7 +636,8 @@ final class ScreenCanvas {
             trail.addFirst(constant);
             while (trail.size() > TRAIL) trail.removeLast();
         }
-        lightRun();
+        if (moved) lightRun();
+        return moved;
     }
 
     /** Pulses {@code constant} while it is tried; null stops it. */
@@ -641,10 +703,29 @@ final class ScreenCanvas {
         emphasis = now;
         marked.keySet().forEach(this::mark);
         graph.setLinksFaint(!now.marks().isEmpty());
-        graph.setOver(List.copyOf(now.links().keySet()), link -> {
+        drawOver();
+    }
+
+    /** The links drawn over the map: a pick's, else the one the run took last. */
+    private void drawOver() {
+        Map<Link, Arrow.Look> over = emphasis.marks().isEmpty()
+                ? takenLink().map(link -> Map.of(link, Arrow.Look.WAY)).orElse(Map.of()) : emphasis.links();
+        if (over.equals(drawnOver)) return;
+        drawnOver = over;
+        graph.setOver(List.copyOf(over.keySet()), link -> {
             Arrow arrow = link.when().isEmpty() ? Arrow.solid(link.from(), link.to())
                     : Arrow.dashed(link.from(), link.to());
-            return arrow.withLook(now.links().get(link));
+            return arrow.withLook(over.get(link));
+        });
+    }
+
+    /** The map's link the run took last: its own button's, else another of the same two screens. */
+    private Optional<Link> takenLink() {
+        return states.taken().flatMap(taken -> {
+            List<Link> between = mapLinks.stream().filter(link -> link.from().equals(taken.from())
+                    && link.to().equals(taken.to())).toList();
+            return between.stream().filter(link -> taken.by().equals(link.field())).findFirst()
+                    .or(() -> between.stream().findFirst());
         });
     }
 
@@ -667,6 +748,18 @@ final class ScreenCanvas {
         if (mark.button() == null) card.button().getChildren().clear();
         else card.button().getChildren().setAll(button(mark.button()));
         card.rest().forEach(node -> node.setVisible(none));
+        RunState state = constant.equals(UNMAPPED) ? RunState.UNKNOWN_YET : states.of().get(constant);
+        for (Map.Entry<RunState, PseudoClass> each : RUN.entrySet()) {
+            card.view().pseudoClassStateChanged(each.getValue(), each.getKey() == state);
+        }
+        card.state().setVisible(state != null);
+        card.state().setManaged(state != null);
+        if (state != null) {
+            card.state().setText(state.sign());
+            card.state().getTooltip().setText("The run: " + state.meaning());
+        }
+        // Its corner is a way's number while one is brought out.
+        card.added().setVisible(states.added().contains(constant) && mark.step().isEmpty());
     }
 
     /** What {@code edge} presses, small: its picture, else a key's or a way back's sign. */
@@ -688,7 +781,8 @@ final class ScreenCanvas {
 
     /** Lights one card as the run and the tries say. */
     private void lightRun(String constant, Node view) {
-        String here = trail.peekFirst();
+        // On a screen the map lacks, the run is on none of its cards.
+        String here = states.unmapped().filter(RunStates.Unmapped::open).isPresent() ? UNMAPPED : trail.peekFirst();
         view.pseudoClassStateChanged(HERE, constant.equals(here));
         view.pseudoClassStateChanged(WALKED, !constant.equals(here) && trail.contains(constant));
         boolean pulsing = constant.equals(trying);
@@ -757,12 +851,20 @@ final class ScreenCanvas {
         }
         if (folded.contains(card.constant())) badges.getChildren().add(badge("⊕", MapGuide.FOLDED));
 
+        Label state = badge("", "");
+        state.getStyleClass().add("screen-card-state");
+        badges.getChildren().add(state);
+
         halo.setManaged(false);
         halo.resizeRelocate(-5, -5, GroupLayout.CARD_WIDTH + 10, GroupLayout.PICTURE_HEIGHT + 10);
         Label step = new Label();
         step.getStyleClass().add("screen-card-step");
         step.setTranslateX(-9);
         step.setTranslateY(-9);
+        Label added = badge("new", MapGuide.ADDED);
+        added.getStyleClass().add("screen-card-added");
+        added.setTranslateX(-9);
+        added.setTranslateY(-9);
         StackPane button = new StackPane();
         button.setMaxSize(BUTTON, BUTTON);
         button.setTranslateX(GroupLayout.CARD_WIDTH - BUTTON + 7);
@@ -773,7 +875,8 @@ final class ScreenCanvas {
         outline.setManaged(false);
         outline.resizeRelocate(-OUTLINE, -OUTLINE, GroupLayout.CARD_WIDTH + 2 * OUTLINE,
                 GroupLayout.PICTURE_HEIGHT + 2 * OUTLINE);
-        StackPane view = new StackPane(halo, face, outline, name, badges, button, step);
+        StackPane view = new StackPane(halo, face, outline, name, badges, button, step, added);
+        StackPane.setAlignment(added, Pos.TOP_LEFT);
         StackPane.setAlignment(step, Pos.TOP_LEFT);
         StackPane.setAlignment(button, Pos.TOP_LEFT);
         for (Node each : List.of(step, button)) each.setMouseTransparent(true);
@@ -788,12 +891,14 @@ final class ScreenCanvas {
             view.getChildren().add(trap);
             rest.add(trap);
         }
-        marked.put(card.constant(), new Marked(view, step, button, rest));
+        marked.put(card.constant(), new Marked(view, step, button, rest, state, added));
+        boolean unmapped = card.constant().equals(UNMAPPED);
+        if (unmapped) view.getStyleClass().add("screen-card-unmapped");
         sized(view, GroupLayout.CARD_WIDTH, GroupLayout.CARD_HEIGHT);
         view.getStyleClass().add(CARD_VIEW);
         StackPane.setAlignment(face, Pos.TOP_CENTER);
         StackPane.setAlignment(badges, Pos.TOP_RIGHT);
-        Tooltip.install(view, new Tooltip(card.name() + " — Screens." + card.constant() + "\n"
+        Tooltip.install(view, new Tooltip(unmapped ? MapGuide.UNMAPPED : card.name() + " — Screens." + card.constant() + "\n"
                 + String.join(" · ", ScreenCards.pills(card).stream().map(ScreenCards.Pill::text).toList()) + "\n"
                 + card.tried() + " of " + card.inputs() + " inputs tried. Its right-click menu folds what is below it (in the overlay's "
                 + "pane, a double-click)."));

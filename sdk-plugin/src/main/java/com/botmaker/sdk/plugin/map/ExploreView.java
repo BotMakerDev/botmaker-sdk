@@ -49,17 +49,14 @@ import javafx.scene.layout.VBox;
 import javafx.util.Duration;
 
 import java.awt.image.BufferedImage;
-import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.OptionalLong;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
@@ -78,8 +75,9 @@ import java.util.function.Supplier;
  * <p>The latest run's journal ({@link Journal}, {@code events.jsonl}), the selected agent's worker logs and a frame
  * of the game, run or no run, are read once a second off the FX thread, only while the view is shown; the journal
  * and the logs only what was added since. <b>Start</b> starts <em>Keep exploring</em> (its menu: <em>Explore
- * map</em>) through {@link com.botmaker.plugin.api.Runs#start(RunEntry, Map)}, while no run goes, toward the goal typed
- * beside it (kept per bot, {@link ExploreAim}; empty: no goal, no crew); <b>Stop</b> ends the run going.
+ * map</em>) through {@link com.botmaker.plugin.api.Runs#start(RunEntry, Map)}, while no run goes, toward what to
+ * map, typed beside it (kept per bot, {@link ExploreAim}; empty: everything, with no crew); <b>Stop</b> ends
+ * the run going.
  */
 final class ExploreView {
 
@@ -93,8 +91,8 @@ final class ExploreView {
     private final Supplier<ScreenGraph> graph;
     /** The latest run's journal, asked again each read; null while no project is open: nothing is read. */
     private final Supplier<Optional<Journal>> journals;
-    /** Reads the latest run's journal on from where it left off; the reading thread's, one read at a time. */
-    private JournalView.Reader reader;
+    /** What starts, stops and reads the explore runs. */
+    private final ExploreRuns runs;
     /** The selected agent's sessions read so far; the reading thread's, one read at a time. */
     private final CrewSessions crewSessions = new CrewSessions();
     private final LongSupplier nowMs;
@@ -103,10 +101,8 @@ final class ExploreView {
     private final Label status = new Label();
     private final SplitMenuButton start = new SplitMenuButton();
     private final Button stop = new Button("■ Stop");
-    /** What ▶ Keep exploring goes toward, typed by the user; empty for a run with no goal. */
+    /** What to map, typed by the user; empty for everything. */
     private final TextField aim = new TextField();
-    /** Where the field's last text is kept for this bot. */
-    private final ExploreAim kept;
     /** The goal bar's line: the goal, the way so far and its depth. */
     private final Label goal = new Label();
     /** One chip per agent of the crew; shown for a run given a goal only, the one run that has a crew. */
@@ -138,8 +134,6 @@ final class ExploreView {
     private JournalView last = new JournalView(List.of(), List.of(), List.of());
     /** Whether the run went when the Summary tab was last written. */
     private boolean summedLive;
-    /** The journal as last read, with its files' sizes and times then; the reading thread's, one at a time. */
-    private volatile Read lastRead = new Read("", last);
 
     /** How often the watched run's marks are drawn again, as they fade. */
     private static final Duration MARKS_TICK = Duration.millis(100);
@@ -174,14 +168,12 @@ final class ExploreView {
     private int liveWidth;
     private int liveHeight;
 
-    /** A read of the journal and the stamp of its files it was made at, kept together. */
-    private record Read(String stamp, JournalView view) {}
-
     ExploreView(StudioServices services, Supplier<ScreenGraph> graph, Supplier<Optional<Journal>> journals,
                 LongSupplier nowMs) {
         this.services = services;
         this.graph = graph;
         this.journals = journals;
+        runs = new ExploreRuns(services, journals == null ? Optional::empty : journals);
         this.nowMs = nowMs;
         yoursTab = new ExploreYoursTab(journals == null ? Optional::empty : journals);
         root.getStylesheets().add(ScreenCanvas.SHEET);
@@ -191,22 +183,22 @@ final class ExploreView {
         start.setText("▶ " + SdkRuns.KEEP_EXPLORING);
         start.setTooltip(new Tooltip("Starts a run that explores the game until stopped, and stops for Claude on what "
                 + "the bot does not know. ▾ for a single pass over the map."));
-        start.setOnAction(e -> startRun(SdkRuns.KEEP_EXPLORING));
+        start.setOnAction(e -> runs.start(aim.getText()));
         MenuItem keep = new MenuItem(SdkRuns.KEEP_EXPLORING);
-        keep.setOnAction(e -> startRun(SdkRuns.KEEP_EXPLORING));
+        keep.setOnAction(e -> runs.start(aim.getText()));
         MenuItem once = new MenuItem(SdkRuns.EXPLORE_MAP);
-        once.setOnAction(e -> startRun(SdkRuns.EXPLORE_MAP));
+        once.setOnAction(e -> runs.startPass());
         start.getItems().setAll(keep, once);
         stop.setTooltip(new Tooltip("Stops the run going."));
-        stop.setOnAction(e -> services.runs().stop());
-        kept = ExploreAim.in(services.stateDir());
-        aim.setText(kept.read());
-        aim.setPromptText("Goal, optional: what to reach");
+        stop.setOnAction(e -> runs.stop());
+        aim.setText(runs.lastAsked());
+        aim.setPromptText("What to map (empty: everything)");
         aim.setPrefColumnCount(22);
         aim.getStyleClass().add("explore-aim");
         aim.setTooltip(new Tooltip("What ▶ " + SdkRuns.KEEP_EXPLORING + " goes toward, in plain words (\"the Google "
-                + "sign-in page\"): a run with a goal has its crew. Empty, it explores the whole map."));
-        aim.setOnAction(e -> startRun(SdkRuns.KEEP_EXPLORING));
+                + "sign-in page\"): a crew of workers then maps toward it. Empty, it explores "
+                + "the whole map."));
+        aim.setOnAction(e -> runs.start(aim.getText()));
         Region gap = new Region();
         HBox.setHgrow(gap, Priority.ALWAYS);
         status.getStyleClass().add("explore-status");
@@ -334,7 +326,7 @@ final class ExploreView {
         unwatch();
         String id = runChips.shown().orElse(null);
         // An explore run draws its frame as before, with its readouts' areas or its website's page.
-        exploreWatched = live(last);
+        exploreWatched = runs.live(last);
         if (id == null || exploreWatched) return;
         endedHoldUntil = 0;
         watched = id;
@@ -474,24 +466,7 @@ final class ExploreView {
         tick();
     }
 
-    private void startRun(String title) {
-        if (services.runs().isRunning()) {
-            services.status("A run is going: stop it first.");
-            return;
-        }
-        Optional<RunEntry> entry = new SdkRuns().runs().stream().filter(r -> r.title().equals(title)).findFirst();
-        if (entry.isEmpty()) return;
-        if (!title.equals(SdkRuns.KEEP_EXPLORING)) {
-            services.runs().start(entry.get());
-            return;
-        }
-        // The field's goal, kept for the next time the page opens.
-        String text = aim.getText();
-        if (!kept.keep(text)) services.status("The goal could not be kept for next time: the run starts all the same.");
-        services.runs().start(entry.get(), ExploreAim.arguments(text));
-    }
-
-    /** The goal field, for tests. */
+    /** The field of what to map, for tests. */
     TextField aimField() {
         return aim;
     }
@@ -499,23 +474,10 @@ final class ExploreView {
     private void buttons() {
         boolean running = services.runs().isRunning();
         start.setDisable(running || journals == null);
-        // A run's goal is fixed at its start: the goal line above shows the one it goes toward.
+        // What a run maps is fixed at its start: the line above shows it.
         aim.setDisable(running || journals == null);
         // Only an explore run's: the bot's own run is stopped where it was started.
-        stop.setDisable(!live(last));
-    }
-
-    /**
-     * Whether {@code read}'s run is the one the host runs now. The journal says a run goes until it writes its end,
-     * which a killed run never does; and a bot's own run started after it is not it: its process began later.
-     */
-    private boolean live(JournalView read) {
-        if (!read.running() || !services.runs().isRunning()) return false;
-        OptionalLong pid = services.runs().pid();
-        Optional<Instant> started = pid.isEmpty() ? Optional.empty()
-                : ProcessHandle.of(pid.getAsLong()).flatMap(process -> process.info().startInstant());
-        // A second's slack: a process's start is kept to the clock tick.
-        return started.isEmpty() || read.playingSince() >= started.get().toEpochMilli() - 1_000;
+        stop.setDisable(!runs.live(last));
     }
 
     /**
@@ -526,7 +488,7 @@ final class ExploreView {
         buttons();
         if (journals == null || closed || !reading.compareAndSet(false, true)) return;
         ScreenGraph map = graph.get();
-        boolean running = live(last);
+        boolean running = runs.live(last);
         PanelContext context = context();
         Agent agent = tabs.getSelectionModel().getSelectedItem() == crew ? crewTab.selected() : null;
         boolean whole = !crewTab.filled();
@@ -542,7 +504,7 @@ final class ExploreView {
             try {
                 Journal journal = journals.get().orElse(null);
                 if (journal != null) journalFolder = journal.folder();
-                JournalView read = journal == null ? shownLast : read(journal);
+                JournalView read = journal == null ? shownLast : runs.read(journal);
                 // A website run's browser is its own: its page stands in while it goes.
                 Seen seen = watching ? null
                         : (running && journal != null ? page(journal, read) : Optional.<Seen>empty())
@@ -566,41 +528,6 @@ final class ExploreView {
                 reading.set(false);
             }
         });
-    }
-
-    /**
-     * {@code journal} read: again only when its files changed, and then only the lines added since (a run of hours
-     * writes thousands); a newer run's journal is read from its start. The reading thread's.
-     */
-    private JournalView read(Journal journal) {
-        String stamp = journal.folder() + " " + stamp(journal);
-        Read before = lastRead;
-        JournalView read;
-        if (stamp.equals(before.stamp())) {
-            read = before.view();
-        } else {
-            if (reader == null || !reader.journal().folder().equals(journal.folder())) {
-                reader = new JournalView.Reader(journal);
-            }
-            read = reader.view();
-        }
-        lastRead = new Read(stamp, read);
-        return read;
-    }
-
-    /** The journal's files as their sizes and last changes: equal while neither was written. */
-    private static String stamp(Journal journal) {
-        StringBuilder stamp = new StringBuilder();
-        for (String name : List.of(Journal.EVENTS, Journal.QUEUE)) {
-            Path file = journal.folder().resolve(name);
-            try {
-                stamp.append(Files.size(file)).append('@').append(Files.getLastModifiedTime(file).toMillis());
-            } catch (IOException missing) {
-                stamp.append('-');
-            }
-            stamp.append(' ');
-        }
-        return stamp.toString();
     }
 
     /** No frame can be read: the screen one showed may not be where the game is. The frame stays, as last seen. */
@@ -670,7 +597,7 @@ final class ExploreView {
     void show(JournalView read) {
         boolean changed = read != last;
         last = read;
-        boolean live = live(read);
+        boolean live = runs.live(read);
         if (goingHeard != null && live != exploreWatched) rewatch();
         long now = nowMs.getAsLong();
         status.setText(ExploreLines.statusLine(read, graph.get().screens().size(), now, live));

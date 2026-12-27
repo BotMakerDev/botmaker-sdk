@@ -42,6 +42,17 @@ final class MapGuide {
     static final String NOT_DRAWN = "Ways back, and other ways into a screen that has its line already: a screen's "
             + "panel lists where each of its inputs leads";
 
+    // --- the explore run ---
+    static final String WHAT_TO_MAP = "What the run maps, in plain words (\"the shop and its offers\"): a crew of "
+            + "workers then goes toward it. Empty, it maps everything";
+    static final String EXPLORE = "Starts a run that explores the game and maps it until stopped; this page fills in as "
+            + "it goes. ▾ for a single pass over the map";
+    static final String STOP_EXPLORING = "Stops the run; what it mapped stays";
+    static final String ADDED = "This run put it on the map";
+    static final String UNMAPPED = "The run found this screen, and it is not on the map yet";
+    static final String RING = "A thick ring: the run is on this screen now. Thin: it was there just before";
+    static final String TAKEN = "The yellow link: the button the run pressed to get where it is";
+
     // --- a card's badges ---
     static final String LOCKED = "Every way in is locked on this account";
     static final String FOLDED = "Folded: Unfold in its right-click menu, or double-click it in the overlay's pane";
@@ -271,6 +282,16 @@ final class MapGuide {
                             + "made."),
                     new Entry("⋯ Missed frames ▸", null, MISSED + ", to make it a screen's shot or a new screen; "
                             + "there only when the latest run saved one."))),
+            new Section("While a run explores", List.of(
+                    new Entry("What to map", null, WHAT_TO_MAP + "."),
+                    new Entry("▶ Keep exploring", null, EXPLORE + ". ■: " + STOP_EXPLORING + "."),
+                    new Entry(RunState.DONE.sign(), null, RunState.DONE.meaning() + "."),
+                    new Entry(RunState.IN_PROGRESS.sign(), null, RunState.IN_PROGRESS.meaning() + "."),
+                    new Entry(RunState.UNKNOWN_YET.sign() + " (dashed)", null, RunState.UNKNOWN_YET.meaning() + "."),
+                    new Entry(RunState.NEEDS_YOU.sign(), null, RunState.NEEDS_YOU.meaning() + "."),
+                    new Entry("new", null, ADDED + "."),
+                    new Entry("a ring", null, RING + "."),
+                    new Entry("a yellow link", null, TAKEN + "."))),
             new Section("Screen tabs", List.of(
                     new Entry("GUILD (italic)", null, SCREEN_TAB + "."),
                     new Entry("◀ ▶", null, JUMP_BACK + "; " + JUMP_FORWARD + "."),
@@ -333,8 +354,7 @@ final class MapGuide {
                     new Entry("3?", null, UNTRIED + "."),
                     new Entry("no way back", null, "No way known leads home from it: cut its way back, or a button "
                             + "that leaves it."),
-                    new Entry("thick outline", null, "The screen a run is on now; a thin one, the screens it came "
-                            + "through. A pulsing card is being tried."),
+                    new Entry("a pulsing card", null, "It is being tried."),
                     new Entry("click", null, "Picks the screen and shows it big in the Screen tab, its panel on the "
                             + "right."),
                     new Entry("drag", null, "Moves a card; it keeps that place in the bot's Screens. Its right-click "

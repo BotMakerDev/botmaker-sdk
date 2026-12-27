@@ -147,6 +147,16 @@ public final class ScreenMap {
                          boolean back, boolean forward) {}
     private final BorderPane root = new BorderPane();
     private final Label said = new Label();
+    /** The full window's second row, which starts and follows an explore run; null in the overlay's pane. */
+    private final RunBar runBar;
+    /** The bar's first row. */
+    private final Node bar;
+    /** When the run last told the screen it reached, epoch milliseconds: what its journal said before is older news. */
+    private long steppedAt;
+    /** Whether the last read found an explore run going. */
+    private boolean exploring;
+    /** The unknown screen last brought into view, where it was found from. */
+    private RunStates.Unmapped followed;
     /** Studio's own ↶ and ↷, in the full window's ⋯: a map edit and a code edit are one history. */
     private final MenuItem undo = new MenuItem("↶ Undo");
     private final MenuItem redo = new MenuItem("↷ Redo");
@@ -204,7 +214,9 @@ public final class ScreenMap {
                 this::showScreen, this::liveOn) : null;
         root.getStyleClass().add("screen-map");
         root.getStylesheets().add(ScreenCanvas.SHEET);
-        root.setTop(toolbar(withPanel));
+        bar = toolbar(withPanel);
+        runBar = withPanel ? new RunBar(services, () -> graph, this::ran, System::currentTimeMillis) : null;
+        root.setTop(runBar == null ? bar : new VBox(bar, runBar.node()));
         // The full window's graph and a tab per screen opened big; the overlay's narrow pane keeps the graph alone.
         // No outline beside it (2026-11-09, the user's call): Find a screen and the jump bar reach any screen.
         if (full) {
@@ -235,7 +247,7 @@ public final class ScreenMap {
                     return;
                 }
                 Platform.runLater(() -> {
-                    if (canvas.graph().selectedProperty().get() != null) showScreen();
+                    if (mapped(canvas.graph().selectedProperty().get()) != null) showScreen();
                 });
             });
             root.setCenter(tabs);
@@ -252,9 +264,11 @@ public final class ScreenMap {
         }
         // The window's views beside the map; the overlay's pane has none (2026-11-09, spec screens-rail goal 1).
         rail = full ? new ScreensRail(this::view) : null;
-        canvas.graph().selectedProperty().addListener((o, was, is) -> {
+        canvas.graph().selectedProperty().addListener((o, was, now) -> {
+            Card is = mapped(now);
+            if (now != null && is == null) tell("This screen is not on the map yet: the run is adding it.");
             if (is != null) selected = is.constant();
-            else if (was != null) selected = null;
+            else if (was != null || now != null) selected = null;
             // A screen picked, on the map or through an input that opens it: the board shows its shot, inputs boxed,
             // and the panel what it is and does.
             if (panel != null) panel.show(graph, selected);
@@ -269,8 +283,11 @@ public final class ScreenMap {
             }
         });
         if (panel != null) {
-            canvas.setMenus(panel::menuFor, panel::linkMenu);
-            canvas.graph().setOnEdgeClicked(panel::showLink);
+            canvas.setMenus(constant -> constant.equals(ScreenCanvas.UNMAPPED) ? null : panel.menuFor(constant),
+                    link -> link.to().equals(ScreenCanvas.UNMAPPED) ? null : panel.linkMenu(link));
+            canvas.graph().setOnEdgeClicked(link -> {
+                if (!link.to().equals(ScreenCanvas.UNMAPPED)) panel.showLink(link);
+            });
             panel.onPair(() -> {
                 turned = !turned;
                 emphasise();
@@ -287,6 +304,31 @@ public final class ScreenMap {
         });
         poll = new Timeline(new KeyFrame(POLL, e -> readLater(false)));
         poll.setCycleCount(Timeline.INDEFINITE);
+    }
+
+    /** {@code card} when it is a screen of the map; null for none, and for the one the run found that the map lacks. */
+    private static Card mapped(Card card) {
+        return card == null || card.constant().equals(ScreenCanvas.UNMAPPED) ? null : card;
+    }
+
+    /**
+     * The explore run going, as its journal was just read: each screen's state, and where the run is unless it told so
+     * itself since. The map follows it only while the user looks at no screen of their own.
+     */
+    private void ran(RunStates states) {
+        canvas.states(states);
+        // A read overtaken by the run's end lit the ring again: nothing is on a screen any more.
+        if (states.equals(RunStates.NONE) && exploring && !services.runs().isRunning()) canvas.setHere(null);
+        exploring = !states.equals(RunStates.NONE);
+        RunStates.Unmapped found = states.unmapped().filter(RunStates.Unmapped::open).orElse(null);
+        if (found != null && !found.equals(followed) && selected == null) canvas.centreOn(ScreenCanvas.UNMAPPED);
+        followed = found;
+        states.here().filter(here -> here.at() > steppedAt).ifPresent(here -> reached(here.screen()));
+    }
+
+    /** The run is on {@code constant}: its card is lit, and brought into view the first time. */
+    private void reached(String constant) {
+        if (canvas.setHere(constant) && selected == null) canvas.centreOn(constant);
     }
 
     /** {@code toggle} shown as this computer last left it, and each change applied and kept. */
@@ -762,6 +804,7 @@ public final class ScreenMap {
         close(views);
         canvas.setTrying(null);
         if (panel != null) panel.close();
+        if (runBar != null) runBar.close();
         if (guide != null) guide.close();
     }
 
@@ -1034,10 +1077,8 @@ public final class ScreenMap {
         }
         if (!(event instanceof RunEvent.Step step)) return;
         ScreenStep.screen(step.action()).ifPresent(shown -> Platform.runLater(() -> {
-            if (!graph.screens().containsKey(shown.constant())) return;
-            canvas.setHere(shown.constant());
-            // Followed only while the user looks at no screen of their own.
-            if (selected == null) canvas.centreOn(shown.constant());
+            steppedAt = System.currentTimeMillis();
+            if (graph.screens().containsKey(shown.constant())) reached(shown.constant());
         }));
     }
 
@@ -1225,8 +1266,13 @@ public final class ScreenMap {
         });
     }
 
-    /** The bar, for a test. */
+    /** The bar's first row, for a test. */
     Node bar() {
-        return root.getTop();
+        return bar;
+    }
+
+    /** The row that starts and follows an explore run, for a test. */
+    Node runBar() {
+        return runBar.node();
     }
 }

@@ -19,6 +19,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalLong;
+import java.util.function.UnaryOperator;
 
 /**
  * What 🔭 Explore ({@link ExploreView}) says of a run, as text: its status line, its feed's lines, the user's queue's
@@ -44,12 +45,31 @@ final class ExploreLines {
         long until = live || read.ended().isPresent() || read.events().isEmpty() ? nowMs
                 : read.events().getLast().at();
         Duration ran = read.ranFor(until);
-        String took = String.format("%d:%02d:%02d", ran.toHours(), ran.toMinutesPart(), ran.toSecondsPart());
+        String took = clockOf(ran);
         String state = read.ended().map(end -> "ended: " + end.displayName())
                 .orElse(!live ? "ended" : read.open().filter(read::settled).isPresent() ? "✎ writing what the page settled"
                         : read.open().map(stop -> waiting(read, stop, nowMs)).orElse("running"));
         return took + " · " + screensKnown + " screens known (+" + fresh + " new) · "
                 + read.count(ExploreEvent.Fixed.class) + " stops fixed · " + state;
+    }
+
+    private static String clockOf(Duration ran) {
+        return String.format("%d:%02d:%02d", ran.toHours(), ran.toMinutesPart(), ran.toSecondsPart());
+    }
+
+    /**
+     * The Map page's line of the run going: how long it has run, how many screens of the map it added, how many
+     * screens wait on the user, where it is, {@code shown} naming a screen, and what it waits on.
+     */
+    static String runLine(JournalView read, RunStates states, long nowMs, UnaryOperator<String> shown) {
+        int added = states.added().size();
+        long asking = states.of().values().stream().filter(RunState.NEEDS_YOU::equals).count();
+        String where = states.unmapped().filter(RunStates.Unmapped::open).map(found -> "on a screen not on the map yet")
+                .or(() -> states.here().map(here -> "on " + shown.apply(here.screen()))).orElse("");
+        String state = read.open().map(stop -> waiting(read, stop, nowMs)).orElse("");
+        return clockOf(read.ranFor(nowMs)) + " · " + added + (added == 1 ? " new screen" : " new screens")
+                + (asking == 0 ? "" : " · " + asking + (asking == 1 ? " needs you" : " need you"))
+                + (where.isEmpty() ? "" : " · " + where) + (state.isEmpty() ? "" : " · " + state);
     }
 
     /** "last press N s ago · ⏸ waiting on <who>" for the stop the live run waits on. */

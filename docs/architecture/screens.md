@@ -816,6 +816,17 @@ Coordinator, a restart with edits queued, done without a witness, a destructive 
   once after the user's own edit (a read the other overtook draws nothing). One read of a 45-screen map takes about
   a second. It redraws only when a `ScreenCards` value or a picture's file time changed; an empty read is trusted
   on the second in a row. The card a run is on is lit from telemetry.
+- **An explore run on the map** (spec `../docs/superpowers/specs/2026-12-27-map-and-explore-one-page-design.md` in the
+  umbrella). `RunBar`, the full window's second row, has *What to map* and ▶ Keep exploring (▾ for one pass); while an
+  explore run goes, its time, its new screens, how many screens need the user, where it is and ■. Once a second while
+  it shows it reads the run's journal off the FX thread and works out `RunStates`, pure: each screen *done*, *in
+  progress* (`ScreenGraph.left`, or a verdict missing) or *needs you* (a stop of `JournalView.forUser`), the screens
+  added, the last press that arrived, and the unknown screen the run stands on or whose edits are being written.
+  `ScreenCanvas.states` draws them: a sign and a bar's colour per card, *new*, the link taken in yellow, and a dashed
+  card (`ScreenCanvas.UNMAPPED`, in no `ScreenGraph`) beside the screen it was found from. The ring is telemetry's,
+  or the journal's when that is newer. **`ExploreRuns`** starts, stops and reads explore runs for this page and
+  Explore, and `live` says whether the journal's run is the one going; no run, or the bot's own, gives
+  `RunStates.NONE`.
 - **The rail** (`ScreensRail`, 2026-11-09, spec `../docs/superpowers/specs/2026-11-09-screens-rail-design.md` in the
   umbrella) is the window's left edge: 🗺 Map, 🎯 Goals, 🔭 Explore and 🖼 Pictures, one view in the centre at a
   time. Each view is built on its first press and kept (`ScreenMap.showView`); a press on the view shown keeps it.
@@ -825,7 +836,7 @@ Coordinator, a restart with edits queued, done without a witness, a destructive 
 - **🔭 Explore** (`ExploreView`, 2026-11-09; continuous-explore spec §7, layout A) starts and watches a run
   exploring the game. Both explore runs are `SdkRuns` entries off the bar (`RunEntry.offBar`): ▶ Keep exploring
   starts the long one, its ▾ *Explore map* the single pass, through `services.runs().start(entry)`; ■ Stop is the
-  host's stop. **The goal field** beside ▶ (`ExploreAim`, 2026-11-24): filled, ▶ or Enter starts Keep exploring with
+  host's stop. ***What to map*** beside ▶ (`ExploreAim`, 2026-11-24): filled, ▶ or Enter starts Keep exploring with
   that `goal` (`services.runs().start(entry, arguments)`, which the core checks against the entry's `takes`), so the
   run has its crew; empty, with no goal. `ExploreBudget.toward(kept)` turns the goal into the Discover arguments the
   crew and a restart read, a pending Discover's website and browser kept, its goal screen only for the same goal. The

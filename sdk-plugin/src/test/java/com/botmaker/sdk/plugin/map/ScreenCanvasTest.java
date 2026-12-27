@@ -4,6 +4,8 @@
 package com.botmaker.sdk.plugin.map;
 
 import com.botmaker.sdk.api.geometry.Point;
+import com.botmaker.sdk.internal.explore.Stop;
+import com.botmaker.sdk.internal.explore.StopKind;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
 import com.botmaker.sdk.plugin.map.ScreenCards.Card;
 import com.botmaker.sdk.plugin.map.ScreenCards.Link;
@@ -27,6 +29,7 @@ import java.nio.file.attribute.FileTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.BooleanSupplier;
 import java.util.function.LongSupplier;
@@ -226,6 +229,61 @@ class ScreenCanvasTest extends ApplicationTest {
             assertEquals(600 * zoom, bag.getX() - home.getX(), 0.5);
             assertEquals(300 * zoom, bag.getY() - home.getY(), 0.5);
         }
+    }
+
+    private static RunStates run(Map<String, RunState> of, Set<String> added, RunStates.Taken taken, String from) {
+        Stop stop = new Stop("7", StopKind.UNKNOWN_SCREEN, null, "", "", List.of(), List.of(), Map.of(), List.of(),
+                "", 5);
+        return new RunStates(of, added, Optional.empty(), Optional.ofNullable(taken),
+                Optional.ofNullable(from).map(screen -> new RunStates.Unmapped(stop, screen, true)));
+    }
+
+    private void states(RunStates states) {
+        interact(() -> {
+            canvas.states(states);
+            canvas.graph().applyCss();
+            canvas.graph().layout();
+        });
+    }
+
+    private List<String> visible(String style) {
+        return canvas.graph().lookupAll(style).stream().filter(Node::isVisible).map(node -> ((Labeled) node).getText())
+                .sorted().toList();
+    }
+
+    @Test
+    void aRunsStatesAreSignsOnTheCardsAndNoRunLeavesNone() {
+        shown(twoBoxes(), SEVEN);
+        assertEquals(List.of(), visible(".screen-card-state"));
+        RunStates states = run(Map.of("HOME", RunState.DONE, "BAG", RunState.NEEDS_YOU, "MAIL", RunState.IN_PROGRESS),
+                Set.of("MAIL"), null, null);
+        states(states);
+        assertEquals(List.of("!", "…", "✓"), visible(".screen-card-state").stream().sorted().toList());
+        assertEquals(List.of("new"), visible(".screen-card-added"));
+        shown(twoBoxes().subList(0, 5), "HOME", "BAG", "MAIL");
+        assertEquals(3, visible(".screen-card-state").size(), "drawn again, the cards keep them");
+        states(RunStates.NONE);
+        assertEquals(List.of(), visible(".screen-card-state"));
+        assertEquals(List.of(), visible(".screen-card-added"));
+    }
+
+    @Test
+    void aScreenTheMapLacksIsADashedCardOnlyWhileTheRunHasIt() {
+        shown(twoBoxes(), SEVEN);
+        int links = canvas.linksNotDrawn();
+        states(run(Map.of(), Set.of(), null, "SALE"));
+        assertEquals(1, canvas.graph().lookupAll(".screen-card-unmapped").size());
+        assertTrue(texts(".graph-frame-title").contains("Shop · 5"), texts(".graph-frame-title").toString());
+        shown(twoBoxes(), SEVEN);
+        assertEquals(1, canvas.graph().lookupAll(".screen-card-unmapped").size(), "the map read again keeps it");
+        states(run(Map.of(), Set.of(), null, "GONE"));
+        assertEquals(1, canvas.graph().lookupAll(".screen-card-unmapped").size(), "from a screen the map lacks too");
+        states(run(Map.of(), Set.of(), null, "BAG"));
+        assertEquals(List.of("Home · 4", "Shop · 4"), texts(".graph-frame-title"), "the next one joins its own opener");
+        states(RunStates.NONE);
+        assertEquals(0, canvas.graph().lookupAll(".screen-card-unmapped").size());
+        assertEquals(links, canvas.linksNotDrawn());
+        assertEquals(List.of("Home · 3", "Shop · 4"), texts(".graph-frame-title"));
     }
 
     private Point2D placed(String name) {

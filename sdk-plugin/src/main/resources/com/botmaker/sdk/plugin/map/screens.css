@@ -106,6 +106,17 @@
     -fx-border-radius: 10;
 }
 
+/* Where the run is, and was just before; a pick's outline takes its place. */
+.screen-card-view:here .screen-card-outline {
+    -fx-border-color: -bm-screen-here;
+    -fx-border-width: 4;
+}
+
+.screen-card-view:walked .screen-card-outline {
+    -fx-border-color: -bm-screen-here;
+    -fx-border-width: 1.5;
+}
+
 .screen-card-view:picked .screen-card-outline { -fx-border-color: -fx-text-base-color; }
 .screen-card-view:out .screen-card-outline { -fx-border-color: -bm-screen-out; }
 .screen-card-view:in .screen-card-outline { -fx-border-color: -bm-screen-in; }
@@ -520,14 +531,46 @@
 }
 
 /* The screen a run is on, and the ones it came through. */
-.screen-card-view:here .screen-card {
-    -fx-border-color: -bm-screen-here;
-    -fx-border-width: 3;
+/* --- what a run makes of a screen: the bar's colour and a sign both (RunState) --- */
+
+.screen-card-view:run-done { -bm-screen-run: -bm-screen-finished; }
+.screen-card-view:run-in-progress { -bm-screen-run: -bm-severity-info; }
+.screen-card-view:run-unknown-yet { -bm-screen-run: -bm-screen-plain; }
+.screen-card-view:run-needs-you { -bm-screen-run: -bm-screen-untried; }
+
+.screen-card-view:run-done .screen-card .screen-card-bar,
+.screen-card-view:run-in-progress .screen-card .screen-card-bar,
+.screen-card-view:run-unknown-yet .screen-card .screen-card-bar,
+.screen-card-view:run-needs-you .screen-card .screen-card-bar {
+    -fx-background-color: -bm-screen-run;
 }
 
-.screen-card-view:walked .screen-card {
-    -fx-border-color: -bm-screen-here;
-    -fx-border-width: 1.5;
+.screen-card-state {
+    -fx-background-color: -bm-screen-run, -bm-screen-card;
+    -fx-background-insets: 0, 2;
+    -fx-background-radius: 11, 9;
+    -fx-border-color: transparent;
+}
+
+/* The one state that asks for something is filled whole. */
+.screen-card-view:run-needs-you .screen-card-state {
+    -fx-background-insets: 0;
+    -fx-background-color: -bm-screen-run;
+    -fx-text-fill: #1c1c1c;
+}
+
+.screen-card-added {
+    -fx-background-color: -bm-screen-here;
+    -fx-border-color: transparent;
+    -fx-text-fill: white;
+}
+
+/* The run found it, the map lacks it. */
+.screen-card-unmapped .screen-card {
+    -fx-border-style: dashed;
+    -fx-border-width: 2;
+    -fx-border-color: -bm-screen-plain;
+    -fx-background-color: transparent;
 }
 
 /* The screen being tried pulses: its halo fades in and out (ScreenCanvas). */

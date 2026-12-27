@@ -5,15 +5,23 @@ package com.botmaker.sdk.plugin.map;
 
 import com.botmaker.plugin.api.Dialogs;
 import com.botmaker.plugin.api.History;
+import com.botmaker.plugin.api.Runs;
 import com.botmaker.plugin.api.StudioServices;
 import com.botmaker.plugin.api.Theme;
+import com.botmaker.plugin.api.run.RunEntry;
 import com.botmaker.plugin.api.source.PluginValues;
+import com.botmaker.sdk.internal.explore.ExploreEvent;
+import com.botmaker.sdk.internal.explore.ExploreLoop;
+import com.botmaker.sdk.internal.explore.Journal;
+import com.botmaker.sdk.plugin.run.SdkRuns;
 import com.botmaker.sdk.plugin.source.GamePick;
 import javafx.geometry.Bounds;
 import javafx.scene.Node;
 import javafx.scene.Parent;
 import javafx.scene.Scene;
 import javafx.scene.control.Labeled;
+import javafx.scene.control.SplitMenuButton;
+import javafx.scene.control.TextField;
 import javafx.scene.layout.BorderPane;
 import javafx.scene.text.Text;
 import javafx.stage.Stage;
@@ -26,9 +34,16 @@ import org.testfx.util.WaitForAsyncUtils;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.OptionalLong;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** 🗺 Screens' bar at the window's least width, headless: no label cut, and the rest in ⋯. */
@@ -46,7 +61,49 @@ class ScreenMapBarTest extends ApplicationTest {
     }
 
     @TempDir
-    static Path project;
+    Path project;
+
+    private volatile boolean running;
+    private volatile OptionalLong pid = OptionalLong.empty();
+    private final List<RunEntry> started = new ArrayList<>();
+    private final List<Map<String, ?>> startedWith = new ArrayList<>();
+    private final Runs runs = new Runs() {
+        @Override
+        public void start() {
+        }
+
+        @Override
+        public void start(RunEntry entry, Map<String, ?> arguments) {
+            started.add(entry);
+            startedWith.add(Map.copyOf(arguments));
+        }
+
+        @Override
+        public void stop() {
+        }
+
+        @Override
+        public boolean isRunning() {
+            return running;
+        }
+
+        @Override
+        public OptionalLong pid() {
+            return pid;
+        }
+
+        @Override
+        public AutoCloseable onStateChanged(Consumer<Boolean> listener) {
+            return () -> {
+            };
+        }
+
+        @Override
+        public AutoCloseable onTelemetry(Consumer<byte[]> listener) {
+            return () -> {
+            };
+        }
+    };
 
     private ScreenMap map;
 
@@ -84,6 +141,61 @@ class ScreenMapBarTest extends ApplicationTest {
         }
     }
 
+    private String field() {
+        return ((TextField) map.runBar().lookup(".text-field")).getText();
+    }
+
+    private void waitFor(String what, BooleanSupplier met) throws TimeoutException {
+        WaitForAsyncUtils.waitFor(20, TimeUnit.SECONDS, () -> {
+            WaitForAsyncUtils.waitForFxEvents();
+            return met.getAsBoolean();
+        });
+        assertTrue(met.getAsBoolean(), what);
+    }
+
+    private boolean shows(String text) {
+        return ((Parent) map.runBar()).getChildrenUnmodifiable().stream()
+                .anyMatch(node -> node instanceof Labeled one && one.getText().contains(text));
+    }
+
+    @Test
+    void startStartsKeepExploringWithWhatIsTyped() {
+        interact(() -> {
+            ((TextField) map.runBar().lookup(".text-field")).setText("the shop");
+            ((Parent) map.runBar()).getChildrenUnmodifiable().stream().filter(SplitMenuButton.class::isInstance)
+                    .map(SplitMenuButton.class::cast).findFirst().orElseThrow().fire();
+        });
+        assertEquals(List.of(SdkRuns.KEEP_EXPLORING), started.stream().map(RunEntry::title).toList());
+        assertEquals(List.of(Map.of("goal", "the shop")), startedWith);
+        assertEquals("the shop", field());
+    }
+
+    @Test
+    void whileAnExploreRunGoesTheRowIsItsTimeItsCountAndStop() throws Exception {
+        Journal journal = Journal.begin(project, System.currentTimeMillis());
+        journal.append(new ExploreEvent.Began(false, "", false, System.currentTimeMillis()));
+        running = true;
+        waitFor("the run's line", () -> shows("0 new screens"));
+        assertTrue(shows("■ Stop"));
+        assertFalse(shows("▶"), "nothing to start");
+        assertNull(map.runBar().lookup(".text-field"));
+        journal.append(new ExploreEvent.Ended(ExploreLoop.End.STOPPED, System.currentTimeMillis()));
+        running = false;
+        waitFor("▶ again", () -> shows("▶"));
+    }
+
+    /** An older explore run was killed and wrote no end; the bot's own run going now is not it. */
+    @Test
+    void anOrdinaryRunIsNoExploreRun() throws Exception {
+        Journal journal = Journal.begin(project, 1_000);
+        journal.append(new ExploreEvent.Began(false, "", false, 1_000));
+        pid = OptionalLong.of(ProcessHandle.current().pid());
+        running = true;
+        waitFor("▶ off", () -> ((Parent) map.runBar()).getChildrenUnmodifiable().stream()
+                .anyMatch(node -> node instanceof SplitMenuButton && node.isDisable()));
+        assertFalse(shows("■"));
+    }
+
     @Test
     void overflowHoldsTheRest() {
         List<String> texts = new ArrayList<>();
@@ -95,8 +207,13 @@ class ScreenMapBarTest extends ApplicationTest {
         }
     }
 
-    private static StudioServices services(Path project) {
+    private StudioServices services(Path project) {
         return new StudioServices() {
+            @Override
+            public Runs runs() {
+                return runs;
+            }
+
             @Override
             public Path projectDir() {
                 return project;
