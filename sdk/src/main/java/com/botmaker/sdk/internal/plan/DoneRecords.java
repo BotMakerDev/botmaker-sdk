@@ -14,9 +14,9 @@ import java.time.Instant;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -25,10 +25,12 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * When each {@code Do} was last done and whether its check held, keyed {@code <Screen constant>.<field>}: what runs
- * learned of a game, kept in the SDK's values of this PC ({@code SdkRunValues.DONE}, 2026-11-15), one set per instance and game
- * ({@link DoneKey}), so every bot that plays a game on an instance reads the same dailies, and two runs on two
- * instances never mix theirs. Never in a bot, versioned or published. Nothing kept is no record yet, and a value
- * that cannot be written leaves the run's own memory of it: neither ends a run.
+ * learned of a game, kept in the SDK's values of this PC ({@code SdkRunValues.DONE}, 2026-11-15), one set per account
+ * and game ({@link DoneKey}), so every bot that plays a game as an account reads the same dailies, and two accounts
+ * never mix theirs. A run told no account keeps an instance's. What an instance kept counts for every account played on
+ * it until that account did the action itself, or its user said it did not ({@link #notDone}; 2026-12-27, the user's
+ * call). Never in a bot, versioned or published. Nothing kept is no record yet, and a value that cannot be written
+ * leaves the run's own memory of it: neither ends a run.
  */
 public final class DoneRecords {
 
@@ -41,18 +43,32 @@ public final class DoneRecords {
      */
     public record Done(Instant at, boolean held, int fails) {}
 
-    /** Where records are kept: read once, written whole on each change. */
-    public interface Store {
-        Map<String, Done> read();
+    /**
+     * What is kept for a run.
+     *
+     * @param done   each action's last time
+     * @param before the actions of {@code done} an instance's row tells, written by a run told no account, which the
+     *               account has none of its own for
+     */
+    public record Known(Map<String, Done> done, Set<String> before) {
+        public Known {
+            done = Map.copyOf(done);
+            before = Set.copyOf(before);
+        }
+    }
 
-        void write(Map<String, Done> all);
+    /** Where records are kept: read once, then each change written alone, over what other runs wrote since. */
+    public interface Store {
+        Known read();
+
+        void write(String key, Done done);
     }
 
     private static final class Run {
         // Read on a run's first walk, after the bot's parameters put its capture on its instance; only a Do done
         // writes it. Timed in the game server's zone, which a reset with none of its own is read in.
         static final DoneRecords RECORDS = new DoneRecords(
-                new HostStore(DoneKey.runInstance(), DoneKey.runGame()), new GameClock());
+                new HostStore(DoneKey.run()), new GameClock());
     }
 
     /**
@@ -85,6 +101,8 @@ public final class DoneRecords {
      * try failed, else as no fails; kept as stored.
      */
     private final Set<String> untried = new HashSet<>();
+    /** {@link Known#before}, less what was done since. */
+    private final Set<String> before;
     /** What is being done now, which a walk under it leaves alone. */
     private final Set<Do> doing = Collections.newSetFromMap(new IdentityHashMap<>());
 
@@ -100,7 +118,9 @@ public final class DoneRecords {
     private DoneRecords(Store store, Clock clock, boolean freshTries) {
         this.store = store;
         this.clock = clock;
-        this.done = new LinkedHashMap<>(store == null ? Map.of() : store.read());
+        Known known = store == null ? new Known(Map.of(), Set.of()) : store.read();
+        this.done = new HashMap<>(known.done());
+        this.before = new HashSet<>(known.before());
         if (freshTries) done.forEach((key, d) -> {
             if (d.fails() > 0) untried.add(key);
         });
@@ -116,17 +136,17 @@ public final class DoneRecords {
         return Run.RECORDS;
     }
 
-    /** {@code instance}'s records of {@code game} in {@code kept}, as Studio reads them; written nowhere. */
-    public static DoneRecords shown(HostDone kept, String instance, String game, Clock clock) {
-        Map<String, Done> read = rows(kept, instance, game);
+    /** {@code whose} records in {@code kept}, as Studio reads them; written nowhere. */
+    public static DoneRecords shown(HostDone kept, DoneKey whose, Clock clock) {
+        Known read = known(kept, whose);
         return new DoneRecords(new Store() {
             @Override
-            public Map<String, Done> read() {
+            public Known read() {
                 return read;
             }
 
             @Override
-            public void write(Map<String, Done> all) {
+            public void write(String key, Done done) {
                 // Studio shows them; only a run records.
             }
         }, clock, false);
@@ -151,6 +171,14 @@ public final class DoneRecords {
         return Optional.ofNullable(d);
     }
 
+    /**
+     * Whether {@link #last} of {@code key} is from before accounts were told apart: an instance's row, which counts for
+     * the account though another may have done it.
+     */
+    public synchronized boolean beforeAccounts(String key) {
+        return before.contains(key);
+    }
+
     /** Records {@code key} done now, its check having {@code held} or not, and keeps it. */
     public void done(String key, boolean held) {
         done(key, held, clock.instant());
@@ -159,9 +187,11 @@ public final class DoneRecords {
     /** Records {@code key} done {@code at}, its check having {@code held} or not, and keeps it. */
     public synchronized void done(String key, boolean held, Instant at) {
         int fails = held ? 0 : last(key).map(Done::fails).orElse(0) + 1;
-        done.put(key, new Done(at, held, fails));
+        Done now = new Done(at, held, fails);
+        done.put(key, now);
         untried.remove(key);
-        if (store != null) store.write(Map.copyOf(done));
+        before.remove(key);
+        if (store != null) store.write(key, now);
     }
 
     /**
@@ -192,16 +222,29 @@ public final class DoneRecords {
         return clock;
     }
 
-    /** {@code instance}'s records of {@code game} in {@code kept}; a row whose time does not read is skipped. */
-    static Map<String, Done> rows(HostDone kept, String instance, String game) {
-        Map<String, Done> read = new LinkedHashMap<>();
-        if (kept == null) return read;
+    /**
+     * What {@code kept} says for {@code whose}: its own rows, then, for an account, the instance's for the actions it has
+     * no row of. A row whose time does not read is no record, as if never done, yet it is the account's own.
+     */
+    static Known known(HostDone kept, DoneKey whose) {
+        Map<String, Done> read = new HashMap<>();
+        Set<String> before = new HashSet<>();
+        if (kept == null) return new Known(read, before);
+        Set<String> own = new HashSet<>();
         for (HostDone.Row row : kept.list()) {
-            if (!row.of(instance, game) || row.action().isEmpty()) continue;
-            // One whose time does not read is no record: as if never done.
+            if (!row.of(whose.whose(), whose.game()) || row.action().isEmpty()) continue;
+            own.add(row.action());
             at(row).ifPresent(at -> read.put(row.action(), new Done(at, row.held(), row.fails())));
         }
-        return read;
+        if (whose.account().isEmpty()) return new Known(read, before);
+        for (HostDone.Row row : kept.list()) {
+            if (!row.of(whose.instance(), whose.game()) || row.action().isEmpty() || own.contains(row.action())) continue;
+            at(row).ifPresent(at -> {
+                read.put(row.action(), new Done(at, row.held(), row.fails()));
+                before.add(row.action());
+            });
+        }
+        return new Known(read, before);
     }
 
     /** When {@code row} was written; empty for a time this version does not read. */
@@ -213,45 +256,52 @@ public final class DoneRecords {
         }
     }
 
+    /** {@code kept} with {@code action} last done by {@code whose} as {@code done}; every other row as it was. */
+    static HostDone with(HostDone kept, DoneKey whose, String action, Done done) {
+        return with(kept, new HostDone.Row(whose.whose(), whose.game(), action, done.at().toString(), done.held(),
+                done.fails()));
+    }
+
     /**
-     * {@code kept} with {@code instance}'s rows of {@code game} replaced by {@code all}; every other row as it was, and
-     * one of theirs whose time does not read (a newer BotMaker's) until {@code all} has its action.
+     * {@code kept} with {@code action} never done by {@code whose}, an account an instance's older row counted for: the
+     * instance's row stays, for the others.
      */
-    static HostDone replaced(HostDone kept, String instance, String game, Map<String, Done> all) {
+    public static HostDone notDone(HostDone kept, DoneKey whose, String action) {
+        return with(kept, HostDone.Row.notDone(whose.whose(), whose.game(), action));
+    }
+
+    private static HostDone with(HostDone kept, HostDone.Row now) {
         List<HostDone.Row> rows = new ArrayList<>();
         if (kept != null) {
-            kept.list().stream().filter(row -> !row.of(instance, game)
-                    || at(row).isEmpty() && !all.containsKey(row.action())).forEach(rows::add);
+            kept.list().stream().filter(row -> !row.of(now.whose(), now.game()) || !row.action().equals(now.action()))
+                    .forEach(rows::add);
         }
-        all.forEach((action, d) -> rows.add(new HostDone.Row(instance, game, action, d.at().toString(), d.held(),
-                d.fails())));
+        rows.add(now);
         return new HostDone(rows);
     }
 
     /**
      * A run's records, in the SDK's values of this PC ({@code RunHost.done()}): read whole, and each write puts back
-     * only this instance's rows of this game, over what another run may have written since.
+     * only the row that changed, over what another run may have written since.
      */
     static final class HostStore implements Store {
 
-        private final String instance;
-        private final String game;
+        private final DoneKey whose;
         /** Whether a refused write was said already, so a run says it once. */
         private final AtomicBoolean said = new AtomicBoolean();
 
-        HostStore(String instance, String game) {
-            this.instance = instance;
-            this.game = game;
+        HostStore(DoneKey whose) {
+            this.whose = whose;
         }
 
         @Override
-        public Map<String, Done> read() {
-            return rows(SdkRun.channel().done().read().orElse(null), instance, game);
+        public Known read() {
+            return known(SdkRun.channel().done().read().orElse(null), whose);
         }
 
         @Override
-        public synchronized void write(Map<String, Done> all) {
-            SdkRun.channel().done().update(kept -> replaced(kept, instance, game, all)).ifPresent(why -> {
+        public synchronized void write(String key, Done done) {
+            SdkRun.channel().done().update(kept -> with(kept, whose, key, done)).ifPresent(why -> {
                 if (!said.getAndSet(true)) System.err.println("What this run did is not kept on this PC: " + why);
             });
         }

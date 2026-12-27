@@ -78,19 +78,19 @@ class DoneRecordsTest {
                 new HostDone.Row("ld/1", "steam:570", "HOME.claim", NOON.toString(), false, 1),
                 new HostDone.Row("ld/1", GAME, "HOME.fight", "yesterday", true, 0));
 
-        DoneRecords one = DoneRecords.shown(kept, "ld/1", GAME, CLOCK);
+        DoneRecords one = DoneRecords.shown(kept, on("ld/1"), CLOCK);
 
         assertEquals(new DoneRecords.Done(NOON, true, 0), one.last("HOME.claim").orElseThrow());
         assertTrue(one.last("HOME.fight").isEmpty(), "a time that does not read is no record");
-        assertEquals(3, DoneRecords.shown(kept, "ld/2", GAME, CLOCK).last("HOME.claim").orElseThrow().fails());
+        assertEquals(3, DoneRecords.shown(kept, on("ld/2"), CLOCK).last("HOME.claim").orElseThrow().fails());
     }
 
     @Test
     void twoRunsOnTwoInstancesKeepEachOthersRows() {
         Kept service = new Kept();
         RunHostValues.serve(service);
-        DoneRecords first = new DoneRecords(new DoneRecords.HostStore("ld/1", GAME), CLOCK);
-        DoneRecords second = new DoneRecords(new DoneRecords.HostStore("ld/2", GAME), CLOCK);
+        DoneRecords first = new DoneRecords(new DoneRecords.HostStore(on("ld/1")), CLOCK);
+        DoneRecords second = new DoneRecords(new DoneRecords.HostStore(on("ld/2")), CLOCK);
 
         first.done("HOME.claim", true);
         second.done("HOME.claim", false);
@@ -98,8 +98,8 @@ class DoneRecordsTest {
 
         assertEquals(3, service.value.list().size(), "neither run's write took the other's rows");
         assertEquals(Map.of("HOME.claim", new DoneRecords.Done(NOON, false, 1)),
-                DoneRecords.rows(service.value, "ld/2", GAME));
-        DoneRecords again = new DoneRecords(new DoneRecords.HostStore("ld/1", GAME), CLOCK);
+                DoneRecords.known(service.value, on("ld/2")).done());
+        DoneRecords again = new DoneRecords(new DoneRecords.HostStore(on("ld/1")), CLOCK);
         assertTrue(again.last("ARENA.fight").orElseThrow().held(), "the next run on the instance reads it");
     }
 
@@ -108,30 +108,69 @@ class DoneRecordsTest {
     void twoRunsLiveOnOneKeyKeepEachOthersRows() {
         Kept service = new Kept();
         RunHostValues.serve(service);
-        DoneRecords first = new DoneRecords(new DoneRecords.HostStore("ld/1", GAME), CLOCK);
-        DoneRecords second = new DoneRecords(new DoneRecords.HostStore("ld/1", GAME), CLOCK);
+        DoneRecords first = new DoneRecords(new DoneRecords.HostStore(on("ld/1")), CLOCK);
+        DoneRecords second = new DoneRecords(new DoneRecords.HostStore(on("ld/1")), CLOCK);
 
         first.done("HOME.claim", true);
         second.done("ARENA.fight", true);
 
         assertEquals(Map.of("HOME.claim", new DoneRecords.Done(NOON, true, 0),
                         "ARENA.fight", new DoneRecords.Done(NOON, true, 0)),
-                DoneRecords.rows(service.value, "ld/1", GAME));
+                DoneRecords.known(service.value, on("ld/1")).done());
     }
 
-    /**
-     * A run on a second account has its own daily to do, though the first account's run did its own on this instance
-     * (audit A2). The records name no account today: the second run is told apart here by nothing but being another's.
-     */
+    /** A run on a second account has its own daily to do, though the first account's did its own there (audit A2). */
     @Test
     void aSecondAccountsRunHasItsOwnDailies() {
         Kept service = new Kept();
         RunHostValues.serve(service);
-        new DoneRecords(new DoneRecords.HostStore("ld/1", GAME), CLOCK).done("HOME.claim", true);
+        run("a", "ld/1").done("HOME.claim", true);
 
-        DoneRecords ofAnotherAccount = new DoneRecords(new DoneRecords.HostStore("ld/1", GAME), CLOCK);
+        assertEquals(Optional.empty(), run("b", "ld/1").last("HOME.claim"), "the other account never claimed");
+        assertTrue(run("a", "ld/2").last("HOME.claim").isPresent(), "an account's records follow it to another instance");
+        assertEquals(Optional.empty(), new DoneRecords(new DoneRecords.HostStore(on("ld/1")), CLOCK).last("HOME.claim"),
+                "a run told no account reads the instance's");
+    }
 
-        assertEquals(Optional.empty(), ofAnotherAccount.last("HOME.claim"), "the other account never claimed");
+    /** What an instance kept before counts for each of its accounts, until the user says one did not do it. */
+    @Test
+    void anOldRecordCountsForEveryAccountUntilItHasItsOwn() {
+        HostDone.Row old = new HostDone.Row("ld/1", GAME, "HOME.claim", NOON.minusSeconds(60).toString(), true, 0);
+        Kept service = new Kept();
+        service.value = HostDone.of(old);
+        RunHostValues.serve(service);
+
+        for (String account : List.of("a", "b")) {
+            assertTrue(run(account, "ld/1").last("HOME.claim").orElseThrow().held(), account);
+            assertTrue(run(account, "ld/1").beforeAccounts("HOME.claim"), account);
+        }
+        assertEquals(Optional.empty(), run("a", "ld/2").last("HOME.claim"), "another instance's says nothing here");
+
+        service.value = DoneRecords.notDone(service.value, as("a", "ld/1"), "HOME.claim");
+
+        assertEquals(Optional.empty(), run("a", "ld/1").last("HOME.claim"));
+        assertFalse(run("a", "ld/1").beforeAccounts("HOME.claim"));
+        assertTrue(run("b", "ld/1").last("HOME.claim").isPresent(), "only the one the user named");
+
+        DoneRecords doing = run("a", "ld/1");
+        doing.done("HOME.claim", true);
+
+        assertEquals(NOON, run("a", "ld/1").last("HOME.claim").orElseThrow().at());
+        assertEquals(2, service.value.list().size(), "one row for it, and the instance's: " + service.value);
+        assertTrue(service.value.list().contains(old), service.value.toString());
+    }
+
+    @Test
+    void doingItEndsWhatWasBeforeAccounts() {
+        Kept service = new Kept();
+        service.value = HostDone.of(new HostDone.Row("ld/1", GAME, "HOME.claim", NOON.toString(), true, 0));
+        RunHostValues.serve(service);
+        DoneRecords records = run("a", "ld/1");
+
+        records.done("HOME.claim", true);
+
+        assertFalse(records.beforeAccounts("HOME.claim"));
+        assertFalse(run("a", "ld/1").beforeAccounts("HOME.claim"));
     }
 
     /** A row this version cannot time stays as it is, until its action is done again. */
@@ -141,7 +180,7 @@ class DoneRecordsTest {
         Kept service = new Kept();
         service.value = HostDone.of(unread);
         RunHostValues.serve(service);
-        DoneRecords records = new DoneRecords(new DoneRecords.HostStore("ld/1", GAME), CLOCK);
+        DoneRecords records = new DoneRecords(new DoneRecords.HostStore(on("ld/1")), CLOCK);
 
         records.done("HOME.claim", true);
 
@@ -159,21 +198,21 @@ class DoneRecordsTest {
     void aRunStartsEveryActionsTriesAfresh() {
         Kept service = new Kept();
         RunHostValues.serve(service);
-        DoneRecords first = new DoneRecords(new DoneRecords.HostStore("ld/1", GAME), CLOCK);
+        DoneRecords first = new DoneRecords(new DoneRecords.HostStore(on("ld/1")), CLOCK);
         first.done("REMOVE.removeIt", false);
         first.done("REMOVE.removeIt", false);
         assertEquals(2, first.last("REMOVE.removeIt").orElseThrow().fails(), "counted within the run");
 
-        DoneRecords next = new DoneRecords(new DoneRecords.HostStore("ld/1", GAME), CLOCK);
+        DoneRecords next = new DoneRecords(new DoneRecords.HostStore(on("ld/1")), CLOCK);
         assertEquals(Optional.empty(), next.last("REMOVE.removeIt"), "an earlier run's failure holds nothing back");
         next.done("HOME.claim", true);
-        assertEquals(2, DoneRecords.shown(service.value, "ld/1", GAME, CLOCK).last("REMOVE.removeIt").orElseThrow()
+        assertEquals(2, DoneRecords.shown(service.value, on("ld/1"), CLOCK).last("REMOVE.removeIt").orElseThrow()
                 .fails());
     }
 
     @Test
     void withNoHostARunKeepsItsOwnMemory() {
-        DoneRecords records = new DoneRecords(new DoneRecords.HostStore("ld/1", GAME), CLOCK);
+        DoneRecords records = new DoneRecords(new DoneRecords.HostStore(on("ld/1")), CLOCK);
 
         records.done("MARKET.claim", true);
 
@@ -182,10 +221,23 @@ class DoneRecordsTest {
 
     @Test
     void theStudioReadingWritesNothing() {
-        DoneRecords shown = DoneRecords.shown(null, "", "", CLOCK);
+        DoneRecords shown = DoneRecords.shown(null, on(""), CLOCK);
         shown.done("A.a", true);
         assertEquals(Optional.of(new DoneRecords.Done(NOON, true, 0)), shown.last("A.a"));
-        assertEquals(List.of(), DoneRecords.replaced(null, "", "", Map.of()).list());
+    }
+
+    /** What a run told no account reads on {@code instance}. */
+    private static DoneKey on(String instance) {
+        return new DoneKey("", instance, GAME);
+    }
+
+    private static DoneKey as(String account, String instance) {
+        return new DoneKey(DoneKey.account(Optional.of(account)), instance, GAME);
+    }
+
+    /** A new run's records, played as {@code account} on {@code instance}. */
+    private static DoneRecords run(String account, String instance) {
+        return new DoneRecords(new DoneRecords.HostStore(as(account, instance)), CLOCK);
     }
 
     /** A host keeping one value in memory, as the run's agent would in a folder. */

@@ -247,7 +247,8 @@ public final class Planner {
         Optional<Instant> due = Readiness.dueAt(action, last, model.clock());
         if (due.isEmpty()) {
             boolean held = last.map(Done::held).orElse(false);
-            return Option.none(step, new Why.Blocked(held ? Block.DONE_FOR_GOOD : Block.GIVEN_UP));
+            return Option.none(step, new Why.Blocked(model.doneBeforeAccounts(step) ? Block.DONE_BEFORE_ACCOUNTS
+                    : held ? Block.DONE_FOR_GOOD : Block.GIVEN_UP));
         }
         if (due.get().isAfter(model.clock().instant())) return Option.none(step, new Why.Waiting(due.get()));
         Optional<Instant> heldOff = model.heldOff(step);

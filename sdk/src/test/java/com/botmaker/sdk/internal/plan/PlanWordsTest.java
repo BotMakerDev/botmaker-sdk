@@ -30,6 +30,8 @@ class PlanWordsTest {
         assertEquals("after GOLD (1 action)", WORDS.why(new Why.Needs(gold, 1)));
         assertEquals("after GOLD (2 actions)", WORDS.why(new Why.Needs(gold, 2)));
         assertEquals("blocked: done for good", WORDS.why(new Why.Blocked(Block.DONE_FOR_GOOD)));
+        assertEquals("blocked: done before accounts were told apart",
+                WORDS.why(new Why.Blocked(Block.DONE_BEFORE_ACCOUNTS)));
         assertEquals("needs GOLD, which needs it", WORDS.why(new Why.Loop(gold)));
     }
 

@@ -6,6 +6,7 @@ package com.botmaker.sdk.internal.plan;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /** Records kept in memory by a test's own path, so a second {@code DoneRecords} at one path reads what the first did. */
@@ -29,13 +30,13 @@ public final class DoneStores {
         Path key = at.toAbsolutePath().normalize();
         return new DoneRecords.Store() {
             @Override
-            public Map<String, DoneRecords.Done> read() {
-                return KEPT.getOrDefault(key, Map.of());
+            public DoneRecords.Known read() {
+                return new DoneRecords.Known(KEPT.getOrDefault(key, Map.of()), Set.of());
             }
 
             @Override
-            public void write(Map<String, DoneRecords.Done> all) {
-                KEPT.put(key, Map.copyOf(all));
+            public void write(String action, DoneRecords.Done done) {
+                KEPT.computeIfAbsent(key, none -> new ConcurrentHashMap<>()).put(action, done);
             }
         };
     }

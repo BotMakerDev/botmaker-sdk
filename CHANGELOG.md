@@ -19,6 +19,12 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **Each account does its own dailies.** What a run did was kept for the device it played on, so a second account on the
+  same device found its daily already done. It is kept for the account now, and follows it to another device; a bot with
+  no account keeps it for the device, as before. What was done before still counts for every account of that device: a
+  daily ends at its reset, and a `.once()` action says *done before accounts were told apart*, with *Not done on this
+  account* beside it in Goals, which says whose records it shows.
+- **Two runs of one game at once keep each other's done actions.** Each wrote its whole list over the other's.
 - **The assistant changes a goal's test and leaves the rest of the goal.** `edit_goals` wrote the goal whole, so what it
   keeps, when it applies and its reset were lost. They stay now, and the answer names them; only a goal that is no
   longer done after an action loses its `within` or `since`, and the answer says so.

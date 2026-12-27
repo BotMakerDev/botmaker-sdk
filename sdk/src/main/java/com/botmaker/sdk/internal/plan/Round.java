@@ -92,6 +92,8 @@ public record Round(OptionalInt tier, List<Step> route, List<Step> onTheWay, Lis
         ENDED,
         /** A {@code .once()} action, done: for good. */
         DONE_FOR_GOOD,
+        /** A {@code .once()} action done on this device before accounts were told apart: until its user says not by it. */
+        DONE_BEFORE_ACCOUNTS,
         /** Its check said no, and its retry lets it no more: for good. */
         GIVEN_UP,
         /** No way on the map leads to its screen from where the game is now: for now. */

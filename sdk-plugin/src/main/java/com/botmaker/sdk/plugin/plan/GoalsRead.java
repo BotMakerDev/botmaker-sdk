@@ -4,6 +4,7 @@
 package com.botmaker.sdk.plugin.plan;
 
 import com.botmaker.plugin.api.StudioServices;
+import com.botmaker.plugin.api.source.BotIdentity;
 import com.botmaker.plugin.api.source.PluginValues;
 import com.botmaker.plugin.api.source.PluginValues.Member;
 import com.botmaker.plugin.api.source.RunParameter;
@@ -15,6 +16,7 @@ import com.botmaker.sdk.internal.plan.DoneKey;
 import com.botmaker.sdk.internal.plan.DoneRecords;
 import com.botmaker.sdk.internal.plan.HostDone;
 import com.botmaker.sdk.internal.plan.PlanModel;
+import com.botmaker.sdk.internal.plan.Round.Step;
 import com.botmaker.sdk.internal.plan.view.StudioPlan;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
 import com.botmaker.sdk.internal.values.SdkValues;
@@ -48,15 +50,27 @@ import java.util.Optional;
  * @param warnings  what the goals and plans ask that a run cannot do ({@link MapAudit#planWarnings})
  * @param readGoals the goals whose value reads, which a new plan can start with
  * @param planWaits why no plan can be started now; null when one can
+ * @param account   the account whose done-records are shown; null for a bot set to none, whose device's are
  */
 record GoalsRead(List<Section> sections, String refused, List<String> goals, List<String> planNames,
-                 List<RunParameter> facts, List<String> warnings, List<String> readGoals, String planWaits) {
+                 List<RunParameter> facts, List<String> warnings, List<String> readGoals, String planWaits,
+                 Account account) {
 
     /** Some goals under one heading: those of the plan {@code plan}, or, when it is null, those no plan names. */
     record Section(String plan, GoalsViewModel view, List<Card> cards) {}
 
+    /**
+     * The account the bot is set to.
+     *
+     * @param whose  whose records are shown: its own, then those of the device the bot reads
+     * @param who    the account; its words are for the window alone, and no part of this one's text
+     * @param before the actions done on the device before accounts were told apart, which only the bot's user can say this
+     *               one did not do
+     */
+    record Account(DoneKey whose, BotIdentity who, List<Step> before) {}
+
     static GoalsRead none(String why) {
-        return new GoalsRead(List.of(), why, List.of(), List.of(), List.of(), List.of(), List.of(), why);
+        return new GoalsRead(List.of(), why, List.of(), List.of(), List.of(), List.of(), List.of(), why, null);
     }
 
     /** Reads the bot: call it off the JavaFX thread. */
@@ -88,11 +102,18 @@ record GoalsRead(List<Section> sections, String refused, List<String> goals, Lis
         ScreenGraph drawn = circle.isPresent() ? StudioPlan.unordered(map) : map;
         // Timed in the game server's zone, as a run is, so a daily's reset reads the same here.
         Clock clock = Clock.system(gameZone(values));
-        // What the runs did on the instance the bot reads, in the game it launches: the rows a run would read.
+        // What the runs did as the account the bot is set to, on the instance it reads, in the game it launches: the rows
+        // a run would read.
+        Optional<BotIdentity> identity = values.identity();
+        DoneKey whose = new DoneKey(DoneKey.account(identity.map(BotIdentity::code)),
+                CaptureValue.followed(services).orElse(""), DoneKey.game(LaunchTargetValue.current(services)));
         HostDone kept = services.hostValues().open(SdkRunValues.DONE).flatMap(ctx -> ctx.value(HostDone.class))
                 .orElse(null);
-        DoneRecords records = DoneRecords.shown(kept, CaptureValue.followed(services).orElse("").strip(),
-                DoneKey.game(LaunchTargetValue.current(services)), clock);
+        DoneRecords records = DoneRecords.shown(kept, whose, clock);
+        StudioPlan every = StudioPlan.of(PlanModel.NO_PLAN, goals, drawn);
+        Account account = identity.map(who -> new Account(whose, who,
+                new PlanModel(every.plan(), every.map(), records, null).toTellApart(every.names().keySet())))
+                .orElse(null);
         Map<String, List<String>> naming = new HashMap<>();
         plans.forEach((name, each) -> each.tiers().stream().flatMap(tier -> tier.goals().stream())
                 .flatMap(goal -> BotConstants.goalName(goal).stream()).distinct()
@@ -116,7 +137,7 @@ record GoalsRead(List<Section> sections, String refused, List<String> goals, Lis
         return new GoalsRead(List.copyOf(sections), refused, List.copyOf(goalNames), List.copyOf(planNames), facts,
                 MapAudit.planWarnings(plans, goals, map).stream()
                         .filter(warning -> !circle.map(warning::equals).orElse(false)).toList(),
-                readGoals, PlanEdits.planWaits(readGoals, !facts.isEmpty()).orElse(null));
+                readGoals, PlanEdits.planWaits(readGoals, !facts.isEmpty()).orElse(null), account);
     }
 
     /** The zone of the game's server, which a reset naming none is in. */

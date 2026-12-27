@@ -9,6 +9,7 @@ import com.botmaker.plugin.api.source.RunParameter;
 import com.botmaker.plugin.api.value.Expr;
 import com.botmaker.sdk.internal.plan.PlanValues;
 import com.botmaker.sdk.internal.plan.Round.Block;
+import com.botmaker.sdk.internal.plan.Round.Step;
 import com.botmaker.sdk.internal.plan.Round.Why;
 import com.botmaker.sdk.plugin.Showing;
 import com.botmaker.sdk.plugin.assist.ScreenEdits;
@@ -98,6 +99,8 @@ public final class GoalsPanel {
     private final VBox root = new VBox();
     private final Label said = new Label();
     private final Label warnings = new Label();
+    /** Whose done-records are shown, and what was done before accounts were told apart. */
+    private final VBox account = new VBox(4);
     private final VBox list = new VBox(6);
     private final ChoiceBox<RunParameter> factPick = new ChoiceBox<>();
     private final ChoiceBox<PlanEdits.Shortcut> needPick = new ChoiceBox<>();
@@ -153,7 +156,7 @@ public final class GoalsPanel {
         tell(warnings, null);
         Button again = new Button("⟳ Read again");
         again.setOnAction(e -> read());
-        VBox all = new VBox(note, said, warnings, list, adding(), again);
+        VBox all = new VBox(note, said, warnings, account, list, adding(), again);
         all.getStyleClass().add("goals-list");
         ScrollPane scroll = new ScrollPane(all);
         scroll.setFitToWidth(true);
@@ -239,6 +242,7 @@ public final class GoalsPanel {
         tell(said, read.refused());
         tell(warnings, read.warnings().isEmpty() ? null
                 : String.join("\n", read.warnings().stream().map(w -> "⚠ " + w).toList()));
+        drawAccount(read.account());
         offerFacts(read.facts());
         offerGoals(read.readGoals());
         addPlan.setDisable(read.planWaits() != null);
@@ -255,6 +259,35 @@ public final class GoalsPanel {
             picked = null;
             map.way(null);
         });
+    }
+
+    /**
+     * Whose records tell what is done, and each action an older record holds back for good, with what frees it for this
+     * account ({@link GoalsRead.Account#before}). Nothing for a bot set to no account.
+     */
+    private void drawAccount(GoalsRead.Account now) {
+        account.getChildren().clear();
+        account.setManaged(now != null);
+        account.setVisible(now != null);
+        if (now == null) return;
+        account.getChildren().add(small("What is done is shown for " + now.who().shown() + "."));
+        for (Step step : now.before()) {
+            String action = step.screen() + "." + step.field();
+            Label told = small(action + ": done before accounts were told apart");
+            Button free = new Button("Not done on this account");
+            free.setTooltip(new Tooltip("The next run does it for " + now.who().shown()
+                    + ". It stays done for the other accounts of this device."));
+            free.setMinWidth(Region.USE_PREF_SIZE);
+            free.setOnAction(e -> {
+                free.setDisable(true);
+                CompletableFuture.supplyAsync(() -> PlanWrites.notDone(services, now.whose(), step.key()))
+                        .exceptionally(failed -> Optional.of("It could not be written: " + failed.getMessage()))
+                        .thenAccept(refused -> Platform.runLater(() -> read(refused.orElse(null))));
+            });
+            HBox line = new HBox(8, grow(told), free);
+            line.getStyleClass().add("goals-before");
+            account.getChildren().add(line);
+        }
     }
 
     // ---- the list ----------------------------------------------------------------------------------------------

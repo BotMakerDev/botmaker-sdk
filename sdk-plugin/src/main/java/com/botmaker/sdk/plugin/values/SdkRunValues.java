@@ -18,11 +18,12 @@ import com.botmaker.sdk.internal.values.SdkRunValue;
  */
 public final class SdkRunValues {
 
-    /** When each action was last done in a game on an instance, and whether it held ({@code DoneRecords}). */
+    /** When each action was last done in a game by an account, and whether it held ({@code DoneRecords}). */
     public static final ManagedMethod<HostDone> DONE = ManagedValue.method(SdkRunValue.Id.DONE)
             .in(SdkRunValue.Holder.RUNS)
             .holds(HostDone.class, HostDone.none())
-            .because("These are when each action was last done in a game on an instance, and whether it held."
+            .because("These are when each action was last done in a game by an account, or on an instance by a run"
+                    + " told no account, and whether it held."
                     + " The bots' runs write them.");
 
     /** Every game's window ({@code AutoPicks}). */

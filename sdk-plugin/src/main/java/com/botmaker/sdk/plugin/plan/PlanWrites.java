@@ -11,12 +11,16 @@ import com.botmaker.plugin.api.value.Expr;
 import com.botmaker.sdk.api.plan.Goal;
 import com.botmaker.sdk.api.plan.Plan;
 import com.botmaker.sdk.api.screens.Do;
+import com.botmaker.sdk.internal.plan.DoneKey;
+import com.botmaker.sdk.internal.plan.DoneRecords;
+import com.botmaker.sdk.internal.plan.HostDone;
 import com.botmaker.sdk.internal.values.SdkValues;
 import com.botmaker.sdk.plugin.assist.ScreenEdits;
 import com.botmaker.sdk.plugin.pictures.MapShape;
 import com.botmaker.sdk.plugin.pictures.ScreenMapRead;
 import com.botmaker.sdk.plugin.pictures.SdkExprs;
 import com.botmaker.sdk.plugin.plan.GoalsViewModel.Mark;
+import com.botmaker.sdk.plugin.values.SdkRunValues;
 
 import java.util.HashMap;
 import java.util.List;
@@ -142,5 +146,17 @@ public final class PlanWrites {
 
     private static String said(Optional<String> failed, String done) {
         return failed.map(why -> NOT_WRITTEN + why).orElse(done);
+    }
+
+    /**
+     * Keeps that {@code whose} account never did {@code action}, {@code SCREEN.field}, which an older record of its
+     * device counted for it: the other accounts' stays. Empty when written, else why not. It writes a file of this PC:
+     * call it off the JavaFX thread.
+     */
+    static Optional<String> notDone(StudioServices services, DoneKey whose, String action) {
+        Optional<ValueContext> kept = services.hostValues().open(SdkRunValues.DONE);
+        Optional<HostDone> done = kept.flatMap(ctx -> ctx.value(HostDone.class));
+        if (done.isEmpty()) return Optional.of("What the runs did could not be read, so nothing was written over it.");
+        return kept.get().set(DoneRecords.notDone(done.get(), whose, action));
     }
 }

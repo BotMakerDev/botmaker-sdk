@@ -52,6 +52,7 @@ public final class PlanWords {
             case CONDITION -> "something it needs says no";
             case ENDED -> "its end has come";
             case DONE_FOR_GOOD -> "done for good";
+            case DONE_BEFORE_ACCOUNTS -> "done before accounts were told apart";
             case GIVEN_UP -> "given up after its tries";
             case NO_WAY_THERE -> "no way to its screen";
         };

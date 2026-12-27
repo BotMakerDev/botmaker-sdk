@@ -16,6 +16,7 @@ import com.botmaker.sdk.internal.screens.ScreenGraph;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
@@ -25,6 +26,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
 
 /**
  * What {@link Planner} decides from, and nothing else: the plan, the map with every action on it, the done-records with
@@ -170,6 +172,33 @@ public final class PlanModel {
     /** {@code step}'s last time. */
     public Optional<Done> last(Step step) {
         return records.last(step.key());
+    }
+
+    /**
+     * Whether {@code step} is held back for good by a record from before accounts were told apart
+     * ({@link DoneRecords#beforeAccounts}): a {@code .once()} one, which only its user can say the account did not do.
+     */
+    public boolean doneBeforeAccounts(Step step) {
+        return step.action().isOnce() && heldBeforeAccounts(step);
+    }
+
+    /**
+     * What only its user can say the account did not do: each {@link #doneBeforeAccounts} action, and each one a goal of
+     * {@code goals} asks for with no time, met by that record for good. A daily's own reset ends it.
+     */
+    public List<Step> toTellApart(Collection<Goal> goals) {
+        Set<Step> asked = goals.stream().filter(Goal.Done.class::isInstance).map(Goal.Done.class::cast)
+                .filter(goal -> goal.within() == null && goal.since() == null)
+                .flatMap(goal -> map.nameOf(goal.action().get()).stream())
+                .flatMap(name -> actions.stream().filter(step -> step.screen().equals(name.screen())
+                        && step.field().equals(name.field())))
+                .collect(Collectors.toSet());
+        return actions.stream().filter(step -> doneBeforeAccounts(step)
+                || asked.contains(step) && heldBeforeAccounts(step)).toList();
+    }
+
+    private boolean heldBeforeAccounts(Step step) {
+        return records.beforeAccounts(step.key()) && last(step).filter(Done::held).isPresent();
     }
 
     /**

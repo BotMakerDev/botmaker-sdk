@@ -6,6 +6,7 @@ package com.botmaker.sdk.plugin.plan;
 import com.botmaker.plugin.api.Dialogs;
 import com.botmaker.plugin.api.StudioServices;
 import com.botmaker.plugin.api.Theme;
+import com.botmaker.plugin.api.source.BotIdentity;
 import com.botmaker.plugin.api.source.PluginValues;
 import com.botmaker.sdk.api.plan.Goal;
 import com.botmaker.sdk.api.plan.Plan;
@@ -15,15 +16,20 @@ import com.botmaker.sdk.api.screens.Do;
 import com.botmaker.sdk.api.screens.Input;
 import com.botmaker.sdk.api.screens.Setup;
 import com.botmaker.sdk.internal.bot.BotConstants;
+import com.botmaker.sdk.internal.plan.DoneKey;
 import com.botmaker.sdk.internal.plan.DoneRecords;
+import com.botmaker.sdk.internal.plan.HostDone;
 import com.botmaker.sdk.internal.plan.PlanModel;
+import com.botmaker.sdk.internal.plan.Round.Step;
 import com.botmaker.sdk.internal.plan.view.StudioPlan;
 import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
+import com.botmaker.sdk.plugin.emulator.host.MemoryHost;
 import com.botmaker.sdk.plugin.plan.GoalsRead.Section;
 import com.botmaker.sdk.plugin.plan.GoalsViewModel.BotGoals;
 import com.botmaker.sdk.plugin.plan.GoalsViewModel.Way;
 import com.botmaker.sdk.plugin.types.KeptFacts;
+import com.botmaker.sdk.plugin.values.SdkRunValues;
 import javafx.css.PseudoClass;
 import javafx.scene.Node;
 import javafx.scene.Scene;
@@ -44,6 +50,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
@@ -123,7 +130,7 @@ class GoalsPanelTest extends ApplicationTest {
         List<Section> sections = List.of(section("MAIN", plan, goals, map),
                 section(null, PlanModel.NO_PLAN, goals, map));
         return new GoalsRead(sections, null, List.copyOf(goals.keySet()), List.of("MAIN"), List.of(), List.of(),
-                List.copyOf(goals.keySet()), null);
+                List.copyOf(goals.keySet()), null, null);
     }
 
     private static Section section(String name, Plan plan, Map<String, Goal> goals, ScreenGraph map) {
@@ -230,6 +237,42 @@ class GoalsPanelTest extends ApplicationTest {
         assertEquals(List.of(GoalsPanel.NOW, "to do", "to do"), texts(".goals-state"));
         interact(() -> panel.runningOn(null));
         assertFalse(texts(".goals-state").contains(GoalsPanel.NOW));
+    }
+
+    @Test
+    void whatWasDoneBeforeAccountsHasItsButton() {
+        GoalsRead read = read();
+        ScreenGraph map = ScreenGraph.of(Map.of("SHOP", screen(Setup.named("Item Shop"), "sell",
+                Map.of("selling", press("SHOP", "sell").once()))));
+        List<Step> before = new PlanModel(PlanModel.NO_PLAN, map, DoneRecords.none(), null).actions();
+        GoalsRead.Account account = new GoalsRead.Account(new DoneKey("account:a", "ld/1", "g"),
+                new BotIdentity("a", "Main one"), before);
+
+        drawn(new GoalsRead(read.sections(), null, read.goals(), read.planNames(), read.facts(), read.warnings(),
+                read.readGoals(), null, account));
+
+        assertTrue(small().contains("What is done is shown for Main one."), small().toString());
+        assertTrue(small().contains("SHOP.selling: done before accounts were told apart"), small().toString());
+        assertEquals(1, panel.node().lookupAll(".goals-before").size());
+
+        assertFalse(account.toString().contains("Main one"), "the account in words is for the window alone");
+
+        drawn(read);
+        assertEquals(0, panel.node().lookupAll(".goals-before").size(), "a bot set to no account says nothing of one");
+    }
+
+    /** The button's write: the account's own row, and the instance's as it was. */
+    @Test
+    void notDoneIsKeptForTheOneAccount() {
+        MemoryHost host = new MemoryHost();
+        HostDone.Row old = new HostDone.Row("ld/1", "g", "SHOP.selling", "2026-11-06T12:00:00Z", true, 0);
+        host.values.put(SdkRunValues.DONE.id(), HostDone.of(old));
+
+        assertEquals(Optional.empty(), PlanWrites.notDone(host.services(), new DoneKey("account:a", "ld/1", "g"),
+                "SHOP.selling"));
+
+        assertEquals(HostDone.of(old, new HostDone.Row("account:a", "g", "SHOP.selling", "", false, 0)),
+                host.values.get(SdkRunValues.DONE.id()));
     }
 
     @Test

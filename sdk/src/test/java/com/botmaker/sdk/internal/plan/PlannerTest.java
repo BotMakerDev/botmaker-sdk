@@ -395,6 +395,41 @@ class PlannerTest {
         assertEquals(new Why.Blocked(Block.GIVEN_UP), why(round, "HOME.never"));
     }
 
+    /** An action an instance's row says was done, which the account played as has no row of its own for. */
+    @Test
+    void onlyWhatIsDoneForGoodAsksWhoseItWas() {
+        Goal wanted = unmet();
+        on("SHOP", "once", press("once").serves(wanted).once());
+        on("SHOP", "own", press("own").serves(wanted).once());
+        on("HOME", "daily", press("daily").serves(wanted).every(Duration.ofDays(1)));
+        Do asked = on("HOME", "asked", press("asked"));
+        DoneRecords.Done held = new DoneRecords.Done(NOON.minus(Duration.ofHours(1)), true, 0);
+        DoneRecords records = new DoneRecords(new DoneRecords.Store() {
+            @Override
+            public DoneRecords.Known read() {
+                return new DoneRecords.Known(
+                        Map.of("SHOP.once", held, "SHOP.own", held, "HOME.daily", held, "HOME.asked", held),
+                        Set.of("SHOP.once", "HOME.daily", "HOME.asked"));
+            }
+
+            @Override
+            public void write(String key, DoneRecords.Done done) {
+                // Nothing is done here.
+            }
+        }, Clock.fixed(NOON, ZoneOffset.UTC));
+        PlanModel model = new PlanModel(Plan.of(Plan.tier(wanted)), map(), records, "HOME");
+
+        Round round = Planner.round(model);
+
+        assertEquals(new Why.Blocked(Block.DONE_BEFORE_ACCOUNTS), why(round, "SHOP.once"));
+        assertEquals(new Why.Blocked(Block.DONE_FOR_GOOD), why(round, "SHOP.own"));
+        assertEquals(new Why.Waiting(NOON.plus(Duration.ofHours(23))), why(round, "HOME.daily"));
+        assertEquals(Set.of("SHOP.once", "HOME.asked"),
+                Set.copyOf(keys(model.toTellApart(List.of(wanted, Goal.done(() -> asked))))));
+        assertEquals(List.of("SHOP.once"), keys(model.toTellApart(
+                List.of(wanted, Goal.done(() -> asked).within(Duration.ofDays(1))))), "one with a time ends by itself");
+    }
+
     @Test
     void whatRulesAnActionOutIsSaid() {
         Goal goal = unmet();
