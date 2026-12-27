@@ -36,10 +36,8 @@ import com.botmaker.sdk.api.screens.Scrolling;
 import com.botmaker.sdk.api.screens.Shade;
 import com.botmaker.sdk.api.screens.ButtonState;
 import com.botmaker.sdk.api.screens.State;
-import com.botmaker.sdk.api.screens.Strip;
 import com.botmaker.sdk.api.screens.Finder;
 import com.botmaker.sdk.api.screens.TextField;
-import com.botmaker.sdk.api.screens.Tree;
 import com.botmaker.sdk.api.text.DigitSet;
 import com.botmaker.sdk.api.text.Text;
 import com.botmaker.sdk.api.text.TextResult;
@@ -82,15 +80,15 @@ import java.util.function.ToLongFunction;
 public interface Reach {
 
     /**
-     * The longest a strip is let settle after a scroll before it is looked at again, and between two looks after: a
-     * strip that settles fast is looked at sooner, a sixth of its {@link Scroll#settle}, down to {@link #MEASURE_MS}.
+     * The longest a list is let settle after a scroll before it is looked at again, and between two looks after: a
+     * list that settles fast is looked at sooner, a sixth of its {@link Scroll#settle}, down to {@link #MEASURE_MS}.
      */
     long SCROLL_SETTLE_MS = 400;
 
-    /** How often a strip is looked at while {@link #measure} times it: the shortest settle it can tell. */
+    /** How often a list is looked at while {@link #measure} times it: the shortest settle it can tell. */
     long MEASURE_MS = 100;
 
-    /** Scrolls in a row the first way with no member showing before the strip is scrolled the other way. */
+    /** Scrolls in a row the first way with no member showing before the list is scrolled the other way. */
     int BLIND_SCROLLS = 3;
 
     /**
@@ -792,7 +790,7 @@ public interface Reach {
 
     /**
      * Where {@code picture} is anywhere in {@code area} on {@code frame}, {@code area} in the frame the picture was cut
-     * from, when it clears this reach's confidence: a member of a {@link Strip}. By default it is found anywhere and
+     * from, when it clears this reach's confidence: a member of a {@link HeldList}. By default it is found anywhere and
      * kept only when its centre is in {@code area}; a reach that matches through the SDK's matcher looks only there,
      * scaled as the picture is.
      */
@@ -878,20 +876,20 @@ public interface Reach {
         return treeOn(frame).map(tree -> tree.matches(element)).orElse(List.of());
     }
 
-    /** {@link #seen(Button, Strip, Pick, BufferedImage)} of a button at its place, in no strip, its first copy. */
+    /** {@link #seen(Button, HeldList, Pick, BufferedImage)} of a button at its place, in no list, its first copy. */
     default Optional<Seen> seen(Button button, BufferedImage frame) {
         return seen(button, null, null, frame);
     }
 
     /**
      * How {@code button} looks on {@code frame}: its looks looked for before its usual picture, since a badge or a
-     * grey copy of a button also passes for the button itself; a member of {@code strip}, anywhere along it. A
+     * grey copy of a button also passes for the button itself; a member of {@code list}, anywhere along it. A
      * repeated button is the copy {@code pick} names (null: the first), and every copy for {@link Pick.Mode#EACH}
      * starts at the first. A button {@link Button#place placed}, or a pick {@link Pick#at at} a place, is the copy
      * nearest the place's anchor that meets it; a grid's {@link Pick#cell cell} is that cell. Empty for a button not
      * there.
      */
-    default Optional<Seen> seen(Button button, Strip strip, Pick pick, BufferedImage frame) {
+    default Optional<Seen> seen(Button button, HeldList list, Pick pick, BufferedImage frame) {
         Pick p = pick == null ? Pick.first() : pick;
         if (p.mode() == Pick.Mode.CELL) return cell(button, p, frame);
         // A row named by a value is the nth copy only once its rows were read (where): never the first unasked.
@@ -901,7 +899,7 @@ public interface Reach {
                     .map(node -> seenAs(button, node));
         }
         if (button.repeats() || button.place() != null || p.place() != null) {
-            List<Seen> all = copies(button, strip, p.order(), frame);
+            List<Seen> all = copies(button, list, p.order(), frame);
             List<Seen> copies = p.place() == null ? all : placed(all, p.place(), frame);
             if (p.mode() == Pick.Mode.UNTIL_NONE) {
                 // The first copy still to press; every one greyed out, the first: a Claim under grey ones (Firestone's
@@ -914,7 +912,7 @@ public interface Reach {
         }
         List<Look> order = lookOrder(button);
         if (order.isEmpty()) return Optional.empty();
-        Rect band = band(strip);
+        Rect band = band(list);
         List<Optional<Found>> found = band == null
                 ? findEachScored(order.stream().map(Look::picture).toList(), frame)
                 : order.stream().map(look -> findWithinScored(look.picture(), band, frame)).toList();
@@ -1039,7 +1037,7 @@ public interface Reach {
     /**
      * Where {@code button} itself sits when its {@code look} is found at {@code found}: a look cut at another place
      * than the button's picture, a node's whole card that says Max level, is moved back by where each was cut, scaled
-     * as it was found, so a tree's offsets and a click land on the button whatever look it shows (Firestone's Tree I,
+     * as it was found, so a click lands on the button whatever look it shows (Firestone's Tree I,
      * 2026-10-17). The place found when either place is unknown.
      */
     private static Rect placeOf(Button button, Look look, Rect found) {
@@ -1064,15 +1062,15 @@ public interface Reach {
     /**
      * Every copy of {@code button} on {@code frame}, along {@code order}, each in the look it shows: a copy is found by
      * any of its looks, its other looks before its usual picture, and a place another look already holds is that
-     * copy. Only those along {@code strip}, for a member of one. A button pressed {@link Button#beside} its picture is
+     * copy. Only those along {@code list}, for a member of one. A button pressed {@link Button#beside} its picture is
      * each spot, or cell, of each copy of the picture; a {@link Button#place placed} one only the copies that meet its
      * place, nearest the anchor first.
      */
-    default List<Seen> copies(Button button, Strip strip, Order order, BufferedImage frame) {
+    default List<Seen> copies(Button button, HeldList list, Order order, BufferedImage frame) {
         List<Seen> found = button.isElement()
                 ? elements(button.element(), frame).stream().map(node -> seenAs(button, node)).toList()
                 : button.linesIn() != null ? lineCopies(button.linesIn(), frame)
-                : pictureCopies(button, strip, frame);
+                : pictureCopies(button, list, frame);
         if (button.isBeside()) {
             found = found.stream().flatMap(copy -> button.spots(copy.place()).stream()
                     .map(spot -> new Seen(copy.state(), spot, copy.picture()))).toList();
@@ -1104,8 +1102,8 @@ public interface Reach {
     }
 
     /** Every copy of {@code button}'s picture on {@code frame}, in no order, as {@link #copies} finds them. */
-    private List<Seen> pictureCopies(Button button, Strip strip, BufferedImage frame) {
-        Rect band = band(strip);
+    private List<Seen> pictureCopies(Button button, HeldList list, BufferedImage frame) {
+        Rect band = band(list);
         List<Seen> all = new ArrayList<>();
         List<Double> scores = new ArrayList<>();
         for (Look look : lookOrder(button)) {
@@ -1215,20 +1213,20 @@ public interface Reach {
         return ordered;
     }
 
-    /** {@link #perform(Input, Strip, Pick, BufferedImage)} of an input at its place, in no strip, its first copy. */
+    /** {@link #perform(Input, HeldList, Pick, BufferedImage)} of an input at its place, in no list, its first copy. */
     default boolean perform(Input input, BufferedImage frame) {
         return perform(input, null, null, frame);
     }
 
     /**
-     * Does {@code input} on {@code frame}: a key pressed; a strip scrolled once over a member that shows (the middle
+     * Does {@code input} on {@code frame}: a key pressed; an area scrolled once over a member that shows (the middle
      * of its band when none does); a button found, in any look but a disabled one, and pressed by its gesture, or
      * dragged to its drop when that is on the frame too. A member of
-     * {@code strip} not showing is scrolled to first: the strip's scroll is done over a member that shows, up to its
-     * {@link Scroll#most} times each way, the game looked at again once the strip holds still. A scroll after which
-     * no member moved a quarter of the strip's step met its end, and the scroll turns the other way once: the
+     * {@code list} not showing is scrolled to first: the list's scroll is done over a member that shows, up to its
+     * {@link Scroll#most} times each way, the game looked at again once the list holds still. A scroll after which
+     * no member moved a quarter of the list's step met its end, and the scroll turns the other way once: the
      * members' places say it, never the pixels,
-     * since a strip may sit over a moving fight. False when the button is not there or greyed out, and nothing but
+     * since a list may sit over a moving fight. False when the button is not there or greyed out, and nothing but
      * those scrolls was done.
      *
      * <p>A repeated button is pressed on the copy {@code pick} names; {@link Pick#each} presses every copy the frame
@@ -1239,15 +1237,15 @@ public interface Reach {
      * <p>A {@link Custom} runs its method here, on this thread. A reach that runs none of the bot
      * ({@link #runsBotCode}) answers false, nothing done.
      */
-    default boolean perform(Input input, Strip strip, Pick pick, BufferedImage frame) {
-        return perform(input, strip, null, pick, frame);
+    default boolean perform(Input input, HeldList list, Pick pick, BufferedImage frame) {
+        return perform(input, list, null, pick, frame);
     }
 
     /**
-     * {@link #perform(Input, Strip, Pick, BufferedImage)}, a button that {@code area} places in its content walked to
-     * its place first when it does not show ({@link #inArea}); {@code area} null for a button no area places.
+     * {@link #perform(Input, HeldList, Pick, BufferedImage)}, a button that {@code area} places in its content walked
+     * to its place first when it does not show ({@link #inArea}); {@code area} null for a button no area places.
      */
-    default boolean perform(Input input, Strip strip, Scrolling area, Pick pick, BufferedImage frame) {
+    default boolean perform(Input input, HeldList list, Scrolling area, Pick pick, BufferedImage frame) {
         return switch (input) {
             case Custom custom -> {
                 if (custom.method() == null || !runsBotCode()) yield false;
@@ -1264,24 +1262,23 @@ public interface Reach {
                 yield place.isPresent();
             }
             // A text field is pressed as its button, typing kept.
-            case TextField field -> perform(field.button(), strip, area, pick, frame);
-            // A tree is walked to one of its nodes, never pressed as a whole.
-            case Tree ignored -> false;
-            // An area is scrolled to one of its parts by the walk, never pressed as a whole.
-            case Scrolling ignored -> false;
-            case Strip scrolled -> {
-                if (scrolled.scroll() == null) yield false;
-                Point over = over(scrolled, members(scrolled, frame), null, frame);
+            case TextField field -> perform(field.button(), list, area, pick, frame);
+            // An area is scrolled to one of its parts by the walk; as a way of its own (a page swiped to the next), it
+            // is scrolled over a picture it holds.
+            case Scrolling scrolled -> {
+                if (scrolled.members().isEmpty() || !scrolled.scroll().moves()) yield false;
+                HeldList held = HeldList.of(scrolled);
+                Point over = over(held, members(held, frame), null, frame);
                 if (over == null) yield false;
                 scroll(over, scrolled.scroll());
                 yield true;
             }
             case Button button -> {
                 if (button.repeats() && pick != null && pick.mode() == Pick.Mode.EACH) {
-                    yield performEach(button, strip, pick, frame);
+                    yield performEach(button, list, pick, frame);
                 }
-                BufferedImage on = inArea(button, area, strip, pick, frame);
-                Optional<Seen> seen = inView(button, strip, pick, on);
+                BufferedImage on = inArea(button, area, list, pick, frame);
+                Optional<Seen> seen = inView(button, list, pick, on);
                 if (seen.isEmpty() || seen.get().state().blocks()) yield false;
                 yield press(button, seen.get().place(), on);
             }
@@ -1292,17 +1289,17 @@ public interface Reach {
      * {@code frame}, or the frame once the surveyed {@code area} that places {@code button} ({@link Scrolling#places})
      * is walked to its place when it does not show yet (2026-11-28): jumped to its view in an area of views
      * ({@link AreaViews}, 2026-12-08), scrolled over the stitched content otherwise ({@link AreaWalk}); {@code frame}
-     * when it shows, {@code area} is null or places it nowhere, or the walk could not bring it. {@code strip} and
+     * when it shows, {@code area} is null or places it nowhere, or the walk could not bring it. {@code list} and
      * {@code pick} are how it is seen, null for none.
      */
-    default BufferedImage inArea(Button button, Scrolling area, Strip strip, Pick pick, BufferedImage frame) {
+    default BufferedImage inArea(Button button, Scrolling area, HeldList list, Pick pick, BufferedImage frame) {
         // A pick chooses among copies the walk cannot tell apart: its one place is the surveyed copy's. The first copy,
         // which a way through an edge picks when it names none, is the button itself.
         if (area == null || pick != null && !pick.equals(Pick.first()) || !area.isViewed() && !area.isMapped()) {
             return frame;
         }
         Optional<Inside> in = area.placeOf(button.element(), button.picture());
-        if (in.isEmpty() || seen(button, strip, pick, frame).isPresent()) return frame;
+        if (in.isEmpty() || seen(button, list, pick, frame).isPresent()) return frame;
         if (in.get().inView()) {
             Map<AreaSurvey.View, BufferedImage> views = views(area);
             return AreaViews.to(this, area, in.get(), frame, views, button.picture()).orElse(frame);
@@ -1353,18 +1350,18 @@ public interface Reach {
     }
 
     /** {@link #perform} of a repeated button on every copy. */
-    private boolean performEach(Button button, Strip strip, Pick pick, BufferedImage frame) {
+    private boolean performEach(Button button, HeldList list, Pick pick, BufferedImage frame) {
         BufferedImage on = frame;
-        if (seen(button, strip, pick, frame).isEmpty()) {
-            // Scrolled to, the copies are read off the strip as it now stands.
-            if (inView(button, strip, pick, frame).isEmpty()) return false;
+        if (seen(button, list, pick, frame).isEmpty()) {
+            // Scrolled to, the copies are read off the list as it now stands.
+            if (inView(button, list, pick, frame).isEmpty()) return false;
             Optional<BufferedImage> now = look();
             if (now.isEmpty()) return false;
             on = now.get();
         }
         boolean any = false;
         BufferedImage last = on;    // the game before the last press, then once it settled after it
-        for (Seen copy : copies(button, strip, pick.order(), on).reversed()) {
+        for (Seen copy : copies(button, list, pick.order(), on).reversed()) {
             if (copy.state().blocks()) continue;
             if (any) {
                 Optional<BufferedImage> settled = Wait.settled(this, last, CLICK_SETTLE_MS, nowMs() + Wait.SETTLE_MS);
@@ -1380,14 +1377,14 @@ public interface Reach {
     }
 
     /**
-     * {@code button} on {@code frame}, or once {@code strip} is scrolled to it, as {@link #perform} scrolls; empty when
+     * {@code button} on {@code frame}, or once {@code list} is scrolled to it, as {@link #perform} scrolls; empty when
      * neither way brought it. Nothing but scrolls is done: the assistant's try_input brings a member into view by it
      * before clicking it as a run would.
      */
-    default Optional<Seen> inView(Button button, Strip strip, Pick pick, BufferedImage frame) {
-        Optional<Seen> seen = seen(button, strip, pick, frame);
-        Optional<Seen> in = seen.isPresent() || strip == null || strip.scroll() == null || !strip.scroll().moves()
-                ? seen : scrolledTo(button, strip, pick, frame);
+    default Optional<Seen> inView(Button button, HeldList list, Pick pick, BufferedImage frame) {
+        Optional<Seen> seen = seen(button, list, pick, frame);
+        Optional<Seen> in = seen.isPresent() || list == null || !list.scroll().moves()
+                ? seen : scrolledTo(button, list, pick, frame);
         in.ifPresent(at -> told(at.place()));
         return in;
     }
@@ -1405,16 +1402,16 @@ public interface Reach {
     default void toldRead(Rect place) {}
 
     /**
-     * {@code button} once {@code strip} is scrolled to it; empty when neither way brought it. The way back gets the
+     * {@code button} once {@code list} is scrolled to it; empty when neither way brought it. The way back gets the
      * scrolls the first way took on top of its own, so it searches as far past the start as the first did.
      */
-    private Optional<Seen> scrolledTo(Button button, Strip strip, Pick pick, BufferedImage frame) {
-        Map<String, Rect> members = members(strip, frame);
-        // Scrolled past every member, the wheel stays where the last one showed: a point in the strip. With none
-        // showing yet (scrolled to an end of icons the strip does not name), it turns over the middle of the band.
+    private Optional<Seen> scrolledTo(Button button, HeldList list, Pick pick, BufferedImage frame) {
+        Map<String, Rect> members = members(list, frame);
+        // Scrolled past every member, the wheel stays where the last one showed: a point in the list. With none
+        // showing yet (scrolled to an end of icons the list does not name), it turns over the middle of the band.
         Point over = null;
         BufferedImage on = frame;
-        Scroll scroll = strip.scroll();
+        Scroll scroll = list.scroll();
         int done = 0;
         boolean first = true;
         boolean shown = !members.isEmpty();
@@ -1423,18 +1420,18 @@ public interface Reach {
             done = 0;
             int blind = 0;
             for (int i = 0; i < most; i++) {
-                over = over(strip, members, over, on);
+                over = over(list, members, over, on);
                 if (over == null) return Optional.empty();
                 scroll(over, way);
                 done++;
-                Optional<Settled> next = settled(strip, members);
+                Optional<Settled> next = settled(list, members);
                 if (next.isEmpty()) return Optional.empty();
                 on = next.get().frame();
-                Optional<Seen> seen = seen(button, strip, pick, on);
+                Optional<Seen> seen = seen(button, list, pick, on);
                 if (seen.isPresent()) return seen;
                 Map<String, Rect> now = next.get().members();
                 boolean end = !now.isEmpty() && still(members, now, endPx(scroll));
-                // No member shown yet, the first way: an end of icons the strip does not name, scrolled further in.
+                // No member shown yet, the first way: an end of icons the list does not name, scrolled further in.
                 shown |= !now.isEmpty();
                 blind = shown ? 0 : blind + 1;
                 members = now;
@@ -1445,18 +1442,18 @@ public interface Reach {
         return Optional.empty();
     }
 
-    /** A frame of a strip that held still, and where its members show on it. */
+    /** A frame of a list that held still, and where its members show on it. */
     record Settled(BufferedImage frame, Map<String, Rect> members) {
     }
 
     /**
-     * {@code strip} once it holds still after a scroll: looked at every {@link #poll} until two looks in a row show its
+     * {@code list} once it holds still after a scroll: looked at every {@link #poll} until two looks in a row show its
      * members at the same places, for up to its scroll's {@link Scroll#settle}. Members still where they were
      * {@code before} the scroll are looked at to the end of that time: a game may start gliding late, and only then
-     * is the strip at its end. Empty when the game could not be captured or the wait was stopped.
+     * is the list at its end. Empty when the game could not be captured or the wait was stopped.
      */
-    private Optional<Settled> settled(Strip strip, Map<String, Rect> before) {
-        Scroll scroll = strip.scroll();
+    private Optional<Settled> settled(HeldList list, Map<String, Rect> before) {
+        Scroll scroll = list.scroll();
         long until = nowMs() + scroll.settle().toMillis();
         long poll = poll(scroll);
         Settled last = null;
@@ -1464,7 +1461,7 @@ public interface Reach {
             pause(poll);
             Optional<BufferedImage> frame = look();
             if (frame.isEmpty() || Thread.currentThread().isInterrupted()) return Optional.empty();
-            Settled now = new Settled(frame.get(), members(strip, frame.get()));
+            Settled now = new Settled(frame.get(), members(list, frame.get()));
             boolean held = last != null && still(last.members(), now.members())
                     && (before.isEmpty() || !still(before, now.members(), endPx(scroll)));
             if (held || nowMs() >= until) return Optional.of(now);
@@ -1472,33 +1469,33 @@ public interface Reach {
         }
     }
 
-    /** How long between two looks at a strip settling: a sixth of its settle, within {@link #MEASURE_MS} and 400 ms. */
+    /** How long between two looks at a list settling: a sixth of its settle, within {@link #MEASURE_MS} and 400 ms. */
     static long poll(Scroll scroll) {
         return Math.clamp(scroll.settle().toMillis() / 6, MEASURE_MS, SCROLL_SETTLE_MS);
     }
 
     /**
-     * How little a member may move on a scroll for the strip to be at its end: a quarter of its measured
+     * How little a member may move on a scroll for the list to be at its end: a quarter of its measured
      * {@link Scroll#step}, so a game that bounces a few pixels at its end is not taken for one still scrolling;
-     * {@link #STILL_PX} for a strip not measured yet.
+     * {@link #STILL_PX} for a list not measured yet.
      */
     static int endPx(Scroll scroll) {
         return Math.max(STILL_PX, scroll.step() / 4);
     }
 
     /**
-     * {@code strip} scrolled once by its own scroll, over a member {@code frame} shows, and timed: how far its members
+     * {@code list} scrolled once by its own scroll, over a member {@code frame} shows, and timed: how far its members
      * moved and how long they took to hold still (two calm looks in a row), looked at every {@link #MEASURE_MS} for
      * up to its {@link Scroll#settle} or {@link Scroll#SETTLE}, the longer. The scroll answered has that
-     * {@link Scroll#step} and a settle of half as long again plus 200 ms, rounded up to 100 ms: a strip is judged by
+     * {@link Scroll#step} and a settle of half as long again plus 200 ms, rounded up to 100 ms: a list is judged by
      * its own speed, with room for a slow frame. Empty when no member shows, none shows both before and after, nothing
-     * moved (an end), or the game could not be captured; the strip stays scrolled either way. Discovery measures a
-     * strip by it.
+     * moved (an end), or the game could not be captured; the list stays scrolled either way. Discovery measures a
+     * list by it.
      */
-    default Optional<Scroll> measure(Strip strip, BufferedImage frame) {
-        Scroll scroll = strip.scroll();
-        if (scroll == null || !scroll.moves()) return Optional.empty();
-        Map<String, Rect> before = members(strip, frame);
+    default Optional<Scroll> measure(HeldList list, BufferedImage frame) {
+        Scroll scroll = list.scroll();
+        if (!scroll.moves()) return Optional.empty();
+        Map<String, Rect> before = members(list, frame);
         if (before.isEmpty()) return Optional.empty();
         long start = nowMs();
         long until = start + Math.max(scroll.settle().toMillis(), Scroll.SETTLE.toMillis());
@@ -1510,7 +1507,7 @@ public interface Reach {
             pause(MEASURE_MS);
             Optional<BufferedImage> look = look();
             if (look.isEmpty() || Thread.currentThread().isInterrupted()) return Optional.empty();
-            Map<String, Rect> now = members(strip, look.get());
+            Map<String, Rect> now = members(list, look.get());
             long at = nowMs();
             // Two calm looks in a row: an eased glide moves under STILL_PX in one look near its end.
             if (last != null && still(last, now) && !still(before, now)) {
@@ -1539,32 +1536,32 @@ public interface Reach {
     }
 
     /**
-     * Where {@code strip} is scrolled over on {@code frame}: the middle of its app's list, found in the tree; else a
+     * Where {@code list} is scrolled over on {@code frame}: the middle of its app's list, found in the tree; else a
      * member of {@code shown}, else {@code last}, where the last one showed, else the middle of its band. Null when
      * there is none of these.
      */
-    private Point over(Strip strip, Map<String, Rect> shown, Point last, BufferedImage frame) {
-        if (strip.scroll() != null && strip.scroll().in() != null) {
-            Element in = strip.scroll().in();
-            return onlyOne(in, elements(in, frame)).map(list -> ElementMatch.place(list).center()).orElse(null);
+    private Point over(HeldList list, Map<String, Rect> shown, Point last, BufferedImage frame) {
+        if (list.scroll().in() != null) {
+            Element in = list.scroll().in();
+            return onlyOne(in, elements(in, frame)).map(node -> ElementMatch.place(node).center()).orElse(null);
         }
         if (!shown.isEmpty()) return shown.values().iterator().next().center();
         if (last != null) return last;
-        Rect band = band(strip);
+        Rect band = band(list);
         return band == null ? null : band.center();
     }
 
     /**
-     * Where each member of {@code strip} that shows is on {@code frame}, by its id, in the strip's order. A strip
+     * Where each member of {@code list} that shows is on {@code frame}, by its id, in the list's order. A list
      * scrolled {@link Scroll#in in} an app's list has what that list holds as its members, read from the tree: each
      * node in it with an id or words, keyed by them (a copy by its count too), so a scroll that showed nothing new
      * met the list's end.
      */
-    private Map<String, Rect> members(Strip strip, BufferedImage frame) {
-        if (strip.scroll() != null && strip.scroll().in() != null) return listed(strip.scroll().in(), frame);
-        Rect band = band(strip);
+    private Map<String, Rect> members(HeldList list, BufferedImage frame) {
+        if (list.scroll().in() != null) return listed(list.scroll().in(), frame);
+        Rect band = band(list);
         Map<String, Rect> found = new LinkedHashMap<>();
-        for (ImageTemplate member : strip.members()) {
+        for (ImageTemplate member : list.members()) {
             (band == null ? find(member, frame) : findWithin(member, band, frame))
                     .ifPresent(at -> found.put(member.id(), at));
         }
@@ -1607,7 +1604,7 @@ public interface Reach {
         return false;
     }
 
-    /** Whether the same members show at the same places, to {@link #STILL_PX}: the strip did not move. */
+    /** Whether the same members show at the same places, to {@link #STILL_PX}: the list did not move. */
     static boolean still(Map<String, Rect> before, Map<String, Rect> after) {
         return still(before, after, STILL_PX);
     }
@@ -1624,18 +1621,18 @@ public interface Reach {
     }
 
     /**
-     * Where {@code strip}'s members are looked for: the box around their places where they were cut, grown by the
-     * largest of them, so a member shifted a slot or two is still in it. Null for no strip, or members with no place:
+     * Where {@code list}'s members are looked for: the box around their places where they were cut, grown by the
+     * largest of them, so a member shifted a slot or two is still in it. Null for no list, or members with no place:
      * anywhere.
      */
-    static Rect band(Strip strip) {
-        if (strip == null) return null;
+    static Rect band(HeldList list) {
+        if (list == null) return null;
         int left = Integer.MAX_VALUE;
         int top = Integer.MAX_VALUE;
         int right = Integer.MIN_VALUE;
         int bottom = Integer.MIN_VALUE;
         int grow = 0;
-        for (ImageTemplate member : strip.members()) {
+        for (ImageTemplate member : list.members()) {
             Rect at = member.place();
             if (at == null) continue;
             left = Math.min(left, at.x());

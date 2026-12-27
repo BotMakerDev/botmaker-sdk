@@ -14,11 +14,11 @@ import com.botmaker.sdk.api.screens.Input;
 import com.botmaker.sdk.api.screens.Retry;
 import com.botmaker.sdk.api.screens.Scroll;
 import com.botmaker.sdk.api.screens.Setup;
-import com.botmaker.sdk.api.screens.Strip;
 import com.botmaker.sdk.api.screens.Way;
 import com.botmaker.sdk.internal.plan.Round.Block;
 import com.botmaker.sdk.internal.plan.Round.Step;
 import com.botmaker.sdk.internal.plan.Round.Why;
+import com.botmaker.sdk.internal.screens.MapFixtures;
 import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
 import org.junit.jupiter.api.Test;
@@ -565,18 +565,18 @@ class PlannerTest {
     }
 
     @Test
-    void anInputIsAsItsStripLeavesIt() {
+    void anInputIsAsItsListLeavesIt() {
         Goal goal = unmet();
         Button member = click("member");
         Map<String, Input> inputs = new LinkedHashMap<>();
         inputs.put("member", member);
-        inputs.put("list", Strip.of(Scroll.wheel(-1), marks("member")).never("spends gems"));
+        inputs.put("list", MapFixtures.list(Scroll.wheel(-1), marks("member")).never("spends gems"));
         Map<String, MapScreen> screens = Map.of("HOME", new MapScreen(Setup.named("HOME").start(), inputs, Map.of(),
                 Map.of(), Map.of("take", Do.press(member).serves(goal))));
 
         Round round = Planner.round(new PlanModel(Plan.of(Plan.tier(goal)), ScreenGraph.of(screens), records(), "HOME"));
 
-        // Its strip's never is its own, and a plan presses what is never for exploring.
+        // Its list's never is its own, and a plan presses what is never for exploring.
         assertEquals(List.of("HOME.take"), keys(round.route()));
     }
 

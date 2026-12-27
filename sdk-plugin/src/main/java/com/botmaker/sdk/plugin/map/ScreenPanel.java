@@ -8,7 +8,6 @@ import com.botmaker.plugin.api.assist.AgentContext;
 import com.botmaker.plugin.api.value.Expr;
 import com.botmaker.plugin.api.value.Ref;
 import com.botmaker.plugin.toolkit.Modals;
-import com.botmaker.sdk.api.geometry.Size;
 import com.botmaker.sdk.api.input.Combo;
 import com.botmaker.sdk.api.input.Key;
 import com.botmaker.sdk.api.screens.Caption;
@@ -16,7 +15,7 @@ import com.botmaker.sdk.api.screens.Do;
 import com.botmaker.sdk.api.screens.Hotkey;
 import com.botmaker.sdk.api.screens.ScreenVariant;
 import com.botmaker.sdk.api.screens.Shade;
-import com.botmaker.sdk.api.screens.Tree;
+import com.botmaker.sdk.api.screens.Verdict;
 import com.botmaker.sdk.api.screens.Way;
 import com.botmaker.sdk.api.vision.ImageTemplate;
 import com.botmaker.sdk.internal.bot.BotConstants.InputName;
@@ -68,6 +67,7 @@ import javafx.scene.control.SplitMenuButton;
 import javafx.scene.control.TextField;
 import javafx.scene.control.TitledPane;
 import javafx.scene.control.Tooltip;
+import javafx.scene.image.ImageView;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
 import javafx.scene.layout.FlowPane;
@@ -79,6 +79,9 @@ import javafx.stage.Window;
 import javafx.util.StringConverter;
 
 import java.nio.file.Path;
+import java.time.Instant;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -107,11 +110,14 @@ final class ScreenPanel {
     private static final double ROW_THUMB = 48;
     private static final double HEAD_THUMB = 60;
     /**
-     * What the picked input's editors draw (a strip's members, a grid) is the panel's width less its padding, and
+     * What the picked input's editors draw (an area's members, a grid) is the panel's width less its padding, and
      * never narrower than this.
      */
     private static final double LEAST_DRAWING = 200;
     private static final double PADDING = 14;
+    /** The widest an unknown screen's small picture is drawn: three times its own width. */
+    private static final double UNKNOWN_WIDTH = 216;
+    private static final DateTimeFormatter MET = DateTimeFormatter.ofPattern("MM-dd HH:mm");
 
     private final StudioServices services;
     private final ScreenCanvas canvas;
@@ -151,6 +157,10 @@ final class ScreenPanel {
     private PartKey picked;
     /** The way between the two screens picked, shown in place of the selected one; null for one or none. */
     private WayBetween between;
+    /** The screen the map lacks whose "?" card is picked, shown while no screen is; null for none. */
+    private UnknownScreen unknown;
+    /** What Ignore does to it; null while the host has no place to keep what is ignored. */
+    private Consumer<UnknownScreen> ignore;
     /** What ⇄ and Clear do to the two screens picked. */
     private Runnable turn = () -> {};
     private Runnable clear = () -> {};
@@ -321,6 +331,21 @@ final class ScreenPanel {
         this.clear = clear;
     }
 
+    /** What <i>Ignore</i> does to an unknown screen; without it none is offered. */
+    void onIgnore(Consumer<UnknownScreen> ignore) {
+        this.ignore = ignore;
+    }
+
+    /**
+     * The screen the map lacks whose card is picked, null for none; whether that is news. Drawn by the {@link #show}
+     * after.
+     */
+    boolean unknown(UnknownScreen picked) {
+        if (Objects.equals(picked, unknown)) return false;
+        unknown = picked;
+        return true;
+    }
+
     /** The way between the two screens picked on the map; null when not two are. Drawn by the {@link #show} after. */
     void between(WayBetween way) {
         between = way;
@@ -429,6 +454,8 @@ final class ScreenPanel {
         Neighbours around = selected == null ? null : Neighbours.of(graph, selected);
         Object now = between != null && selected != null
                 ? List.of(between, shownNames(between), width, busy, services.runs().isRunning())
+                : selected == null && unknown != null
+                ? List.of(unknown, opener(unknown), names(unknown), width, busy, services.runs().isRunning())
                 : selected == null
                 ? List.of(read, graph.screens().values().stream().allMatch(MapScreen::isOverlay), busy)
                 : List.of(shown, card(selected), ScreenCards.path(graph, selected), ways(selected), width, busy, around);
@@ -441,7 +468,7 @@ final class ScreenPanel {
         drawn = now;
         pickedBuilt.clear();
         pickedDrawn = picked;
-        content.getChildren().setAll(selected == null ? none()
+        content.getChildren().setAll(selected == null ? unknown == null ? none() : unknown()
                 : between != null ? way(between) : screen(notes, around));
         content.getChildren().add(status);
         if (at != null) audit(selected, at, cuts);
@@ -476,7 +503,6 @@ final class ScreenPanel {
         }
         String constant = selected;
         List<Row> rows = rows(constant);
-        List<ScreenCards.Strip> strips = ScreenCards.strips(graph, constant, rows);
         Audit audit = audits.get(constant);
         List<String> markers = markerIds(constant);
         // A website's shot is its whole page: read down it, never shrunk to show it whole.
@@ -484,7 +510,7 @@ final class ScreenPanel {
         // The input picked when it is drawn: a pick since restyles the drawing, and a zoom draws it picked.
         board.show(constant, graph.shown(constant), shown, width -> canvas.shotWithInputs(constant,
                 graph, width, rows,
-                markers, strips, cuts, audit, boxesOf(picked), row -> go(constant, row), row -> picked(row), null));
+                markers, cuts, audit, boxesOf(picked), row -> go(constant, row), row -> picked(row), null));
         board.repick(boxesOf(picked));
         List<Layer> layers = ShotLayers.of(graph, constant, !markers.isEmpty());
         List<String> labels = layers.stream().map(layer -> ShotLayers.label(graph, constant, layer)).toList();
@@ -660,6 +686,91 @@ final class ScreenPanel {
                 first);
     }
 
+    /** The unknown screen picked: its picture, how a run got there, how often, and what can be done with it. */
+    private List<Node> unknown() {
+        UnknownScreen shown = unknown;
+        boolean runs = services.runs().isRunning();
+        List<Node> said = new ArrayList<>();
+        Label name = new Label("Not on the map yet");
+        name.getStyleClass().add("screen-panel-name");
+        said.add(name);
+        ScreenCanvas.picture(shown).ifPresent(image -> {
+            ImageView view = new ImageView(image);
+            view.setPreserveRatio(true);
+            view.setSmooth(true);
+            view.setFitWidth(Math.min(drawingWidth(), UNKNOWN_WIDTH));
+            said.add(view);
+            said.add(text("The picture is kept this small, and what could tell of you is painted over."));
+        });
+        boolean from = shown.from() != null && graph.screens().containsKey(shown.from());
+        String opened = !from ? "" : graph.shown(shown.from());
+        said.add(text(!from ? "How a run got here is not known." : "Reached from " + opened
+                + (shown.by() == null ? "." : " by " + shown.by() + ".")));
+        said.add(text(met(shown.times(), shown.firstAt(), shown.page().atMillis(), ZoneId.systemDefault())));
+
+        FlowPane actions = new FlowPane(8, 8);
+        Optional<Row> opener = opener(shown);
+        boolean free = opener.flatMap(row -> graph.input(shown.from(), row.key()))
+                .filter(input -> input.verdict() instanceof Verdict.Free).isPresent();
+        Button freeze = action("❄ Freeze the game", MapGuide.FREEZE, () -> freezeUnknown(shown));
+        if (free) {
+            Button map = action("＋ Map this screen", MapGuide.MAP_UNKNOWN, () -> tryRow(shown.from(), opener.get()));
+            map.getStyleClass().add("screen-panel-primary");
+            map.setDisable(busy || runs);
+            actions.getChildren().add(map);
+        } else {
+            said.add(text((opener.isPresent() ? shown.by() + " is not marked free to press, so it is never pressed for "
+                    + "you. Go to " + opened + ", press it in the game" : "Open this screen in the game")
+                    + ", then freeze the game: New screen… names it, and its marker cut starts."));
+            if (from) {
+                Button go = action("🧭 Go to " + opened, MapGuide.GO_HERE, () -> goHere(shown.from()));
+                go.setDisable(busy || runs || card(shown.from()).byItself());
+                actions.getChildren().add(go);
+            }
+            freeze.getStyleClass().add("screen-panel-primary");
+            freeze.setDisable(busy || ScreenCards.noScreenYet(graph));
+            actions.getChildren().add(freeze);
+        }
+        if (ignore != null) {
+            actions.getChildren().add(action("Ignore", MapGuide.IGNORE_UNKNOWN, () -> ignore.accept(shown)));
+        }
+        said.add(actions);
+        return said;
+    }
+
+    /** How often a screen was met and when, {@code times} from {@code first} to {@code last}, epoch milliseconds. */
+    static String met(int times, long first, long last, ZoneId zone) {
+        String at = MET.format(Instant.ofEpochMilli(last).atZone(zone));
+        return times == 1 ? "Met once, on " + at + "."
+                : "Met " + times + " times, from " + MET.format(Instant.ofEpochMilli(first).atZone(zone)) + " to " + at
+                + ".";
+    }
+
+    /** The row of the button a run pressed to reach {@code unknown}; empty when it is not known or no longer there. */
+    private Optional<Row> opener(UnknownScreen unknown) {
+        if (unknown.from() == null || unknown.by() == null || !graph.screens().containsKey(unknown.from())) {
+            return Optional.empty();
+        }
+        return rows(unknown.from()).stream().filter(row -> PartKey.own(unknown.by()).equals(row.key())).findFirst();
+    }
+
+    /** What the screen {@code unknown} was reached from is called now. */
+    private List<String> names(UnknownScreen unknown) {
+        return unknown.from() != null && graph.screens().containsKey(unknown.from())
+                ? List.of(graph.shown(unknown.from())) : List.of();
+    }
+
+    /** The game frozen on a board: that of the screen {@code unknown} was reached from, else of the start screen. */
+    private void freezeUnknown(UnknownScreen unknown) {
+        // The graph has no board, and an unknown screen no tab.
+        Optional.ofNullable(unknown.from()).filter(graph.screens()::containsKey)
+                .or(() -> graph.screens().entrySet().stream()
+                        .min(Comparator.comparing(e -> !e.getValue().setup().isStart())).map(Map.Entry::getKey))
+                .ifPresent(canvas::select);
+        showBoard.run();
+        live.freeze();
+    }
+
     /**
      * Whether all that is left of {@code screen} is to say that all its inputs are cut: it is told, it has inputs and
      * none is left to try. A card says so as "not all cut".
@@ -802,8 +913,7 @@ final class ScreenPanel {
         MenuButton screenMenu = hands.screenMenu(shown, this::retake);
         screenMenu.getItems().addAll(new SeparatorMenuItem(),
                 menuItem("＋ Hotkey…", () -> addHotkey(shown)),
-                menuItem("＋ Strip…", () -> inspector().askNewStrip(shown)),
-                menuItem("＋ Tree…", () -> inspector().askNewTree(shown)),
+                menuItem("＋ Scrolling area…", () -> inspector().askNewArea(shown)),
                 menuItem("Survey a scrolling area…", () -> askSurvey(shown)));
         screenMenu.setDisable(busy);
         FlowPane actions = new FlowPane(8, 8, tryNext, go, cutInputs, cutMarker, screenMenu);
@@ -1010,10 +1120,6 @@ final class ScreenPanel {
             play.setDisable(busy);
             line.getChildren().add(play);
         }
-        if (row.what() == Kind.TREE) {
-            line.getChildren().add(action("🌳", "Draw " + row.field() + "'s nodes where their offsets place them",
-                    () -> showTree(constant, row.field())));
-        }
         Node menu = hands.rowMenu(constant, row);
         menu.setDisable(busy);
         line.getChildren().add(menu);
@@ -1127,26 +1233,6 @@ final class ScreenPanel {
             @Override
             public Node thumb(String picture) {
                 return canvas.thumb(picture, ROW_THUMB, "screen-row-thumb");
-            }
-
-            @Override
-            public Node thumb(String picture, double side) {
-                return canvas.thumb(picture, side, "screen-row-thumb");
-            }
-
-            @Override
-            public Size pictureSize(String picture) {
-                return canvas.pictureSize(picture);
-            }
-
-            @Override
-            public double width() {
-                return drawingWidth();
-            }
-
-            @Override
-            public void pick(String constant, Row row) {
-                picked(row);
             }
 
             @Override
@@ -1320,23 +1406,6 @@ final class ScreenPanel {
     void showScreen(String constant) {
         canvas.select(constant);
         showBoard.run();
-    }
-
-    /**
-     * {@code constant}'s tree {@code field} drawn big in the picture window ({@link TreeView}): a node clicked is
-     * picked as a boxed input of the shot is. False when the screen has no such tree.
-     */
-    private boolean showTree(String constant, String field) {
-        MapScreen screen = graph.screens().get(constant);
-        Tree tree = screen == null ? null : screen.trees().get(field);
-        if (tree == null) return false;
-        return viewer.showDrawing(graph.shown(constant) + " · " + field, width -> Optional.of(TreeView.drawing(tree,
-                canvas::pictureSize, width, (id, side) -> canvas.thumb(id, side, "screen-row-thumb"),
-                id -> ScreenCards.rows(graph, constant).stream()
-                        .filter(r -> r.what() == Kind.BUTTON && id.equals(r.picture()))
-                        .findFirst().ifPresentOrElse(r -> picked(r), () -> say(id + " is in "
-                                + field + " but is no button of " + graph.shown(constant) + ": crop_pictures it with "
-                                + "screen " + graph.shown(constant) + ".")))));
     }
 
     /** Takes {@code constant}'s shot again from the game, off the FX thread. */

@@ -21,8 +21,8 @@ import java.util.List;
  * which is why an item is contributed as data rather than as a {@code Node}.
  *
  * <p>The bar items read in one flat order (2026-10-28, when toolbar groups went): what the bot plays, then what it
- * does (its screens, whose rail holds its goals and pictures), and last the phone that watches it run. Where it
- * looks and how it clicks are parameters, set in the Parameters window (2026-11-09: 📋 Project Setup, 🎯 Capture
+ * does (its screens, its goals beside them, its pictures on their rail), and last the phone that watches it run.
+ * Where it looks and how it clicks are parameters, set in the Parameters window (2026-11-09: 📋 Project Setup, 🎯 Capture
  * Source and ⚙ Bot Settings left the bar). The order values are steps of ten so a button can be put
  * between two without renumbering.
  *

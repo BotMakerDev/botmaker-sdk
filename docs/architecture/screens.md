@@ -132,7 +132,7 @@ game's, plays where it is placed with the device's own look.
   (`Navigate.type(field, text)`, a `@Param` when the runner picks it), which `ScreenWalk` never walks through and
   ends NOT_NOW naming. `.clearing()` selects what it holds first (Ctrl+A; an emulator, with no select-all, keeps
   it), `.submitting()` presses Enter after (2026-10-22; `.clears()`/`.submits()` until 2026-11-01). A drag is a button too (`Drag`, built as a trait like the field so
-  pictures, looks, copies and strips stay as they are): `.dragsOnto(Pictures.SLOT)`, let go on a picture found on the
+  pictures, looks, copies and scrolling areas stay as they are): `.dragsOnto(Pictures.SLOT)`, let go on a picture found on the
   same frame, or `.dragsInto(area)`, at the centre of an `Area` placed beside its picture on the frame
   (a slider, a swipe); `.dragTime(Duration)`, else `Button.DRAG_TIME`. It takes the place of the gesture and the
   text; a picture drop not on the frame is no press, ABSENT saying so (2026-10-22).
@@ -301,7 +301,7 @@ game's, plays where it is placed with the device's own look.
   (`Reach.rows`, `RowShapes.build`); a field's readout may itself have fields, read inside its row only. A component
   no field reads takes its blank. A fact takes every row (`List<Shapes.X>`) or the first. A `repeated()` button
   joined to such a readout is pressed by a field's value, `Pick.where(Shapes.X::field, Params::value)`, resolved per
-  frame to the nth copy (`Reach.where`); a button with another look, or a strip member, is refused as not now,
+  frame to the nth copy (`Reach.where`); a button with another look, or one an area holds, is refused as not now,
   because its copies are counted differently from the rows. The assistant saves a list as a shape from one sample row
   (`save_element shape`, `plugin/assist/ShapeSaves`), each part by the app's id or web role, never its words. The
   row's clue gains `having(part)` for a part some of its copies lack, so a lone element sharing its frame is no row;
@@ -319,17 +319,20 @@ game's, plays where it is placed with the device's own look.
   the matcher's masked `matchTemplate`, `TM_CCOEFF_NORMED` like every picture with transparency (`OpencvManager.runMatch`
   says why not `TM_CCORR_NORMED` or `TM_SQDIFF_NORMED`: both score an absent object above the threshold). A tree's
   element is still found by its id and the app's own words.
-- **`Strip`** (a field of the screen; deprecated 2026-11-28 for an area holding its members, see *Scrolling areas*):
-  some of a screen's buttons in one list that scrolls or column whose slots
-  shift, named by their pictures and its `Scroll` — never by a rectangle (the user's call, 2026-10-16, after Home's
-  left column over a moving fight). A member is looked for anywhere in the band its members were cut in
-  (`Reach.band`: their places, grown by the largest).
+- **A look's state is a `ButtonState`** (2026-11-02): the SDK's `State` keeps NORMAL, SELECTED and DISABLED (BADGE,
+  LOCKED, DONE and BUSY deprecated, `@Migrate.Dropped`); every other meaning is the bot's, a constant of its
+  `@SdkValue(STATES)` class `States` (`SdkValues.STATES`, an `EnumGroups` open set): `enum Blocks implements
+  ButtonState` holds states never pressed, `enum Presses` states pressed as usual. `blocks()` is decided by the
+  enum's name, so a bot's enum needs no body. Studio holds a constant it read as `BotConstants.StateConstant(group,
+  name)` and writes it back by the open set; `BotStates` (`plugin/assist`) offers, parses (`disabled`,
+  `Blocks.MAXED`) and declares one, adding it to the bot's enum before the look naming it is written. A press on a
+  blocking look is `Pressed.blockedBy`: DISABLED for disabled, BLOCKED for a bot's, and `Pressed.state()` says which look stopped or carried it.
 - **`Way`**: a parent and the input that opens the screen. Its input is a bare copy; `ScreenGraph.via` reads the
   parent's current input that `sameAs` it, so a look, a lock or a `when` added later counts (2026-10-15).
 - **Conditions** (`Input.when`, `Way.when`, `ScreenVariant.when`) are method references only
   (`Firestone::eventOn`); `ScreenTypes.isMethod` refuses anything else before it reaches the Java.
 - **`Navigate.to / isOn / where / press / state`** (palette, Interaction) are the bot's calls. `press(Screens.X.field[,
-  Pick])` walks to the input's screen, scrolls its strip, clicks the copy, closes popups and waits where the map says
+  Pick])` walks to the input's screen, scrolls its list, clicks the copy, closes popups and waits where the map says
   it leads (`ScreenWalk.press`); its `Pressed.result()` is DONE, DISABLED, BLOCKED, ABSENT, NOT_NOW or LEFT, its `landed()` the
   screen after, its `state()` the look the button showed. A press that leaves the game on its screen though the map says it leads away is pressed once more
   (lag); a second stay is LEFT. What may not be done twice (`ScreenWalk.mayRepeat`: the bot's own code, a drag, a secret's
@@ -368,7 +371,7 @@ game's, plays where it is placed with the device's own look.
   reads the way in as). The screen it is in, and its other tabs, are left from it as from that screen: its edges are
   copied onto each tab (`ScreenGraph.edges`), so a walk presses a sibling tab directly, and its way back is that
   screen's. A walk to the screen it is in arrives once any of its tabs shows (`ScreenGraph.tabOf`). An input of the
-  screen is found on that screen's class when pressed from a tab (`ScreenGraph.holder`: its strip, its tree). The
+  screen is found on that screen's class when pressed from a tab (`ScreenGraph.holder`: its area). The
   ⋯ menu's *A tab of …* and edit_map's `set_kind tab` mark it (`ScreenEdits.setTab`).
 - **Edge costs** (2026-10-22): `Setup.takes(Duration)` is how long a screen takes to show once its way in is done,
   written by try_input and ▶ Try from the time the screen took to settle (`ActTools.Entered.took`, rounded to
@@ -380,7 +383,7 @@ game's, plays where it is placed with the device's own look.
   and leaves the screen's own; ❄ Freeze's retake, a cut marker and a walk's retake all save so. The panel's
   *Look* picker shows the screen in one look: its shot (`ScreenShots.shown`, the screen's own while the look has
   none) on the panel, the board and its card, and only the rows every look shows plus that look's own
-  (`ScreenCards.rows(graph, constant, look)`), so a strip draws only them too.
+  (`ScreenCards.rows(graph, constant, look)`).
 - **The shot is named in Java** (the user's call, 2026-10-22): `Setup.shot("screens/HOME.png")` and
   `ScreenVariant.shot(…)`, a path in the bot's resources that a run never reads. A shot found by the screen's
   constant was lost by any rename that did not move the file too. The first save (`ScreenShots.save`) picks a path
@@ -431,10 +434,11 @@ drawn as pictures (the user's rule of 2026-11-28: a screen's structure is BotMak
   finder once; `MapScreen.placing` moves a place from another area. Removing the last input or readout found by a
   finder drops its place, and `read_map` names a place no part is found by. A density change keeps the place. A
   marker inside an area is refused at write time: it scrolls away, so a screen is told by what stays only.
-- **Held pictures** (`holding(List)`): an area may hold pictures with no place yet. A run looks for one by scrolling,
-  as for a strip's member, with the area's traits (`MapScreen.held` makes that strip). `survey_area` places each held
-  picture it finds on the content and lets it go; a cut placed inside the area another way, or a strip written over
-  it, lets it go too. An area whose last picture goes stays.
+- **Held pictures** (`holding(List)`): an area may hold pictures with no place yet. A run looks for one by scrolling
+  (`MapScreen.held` gives the run its `HeldList`: the area's scroll and those pictures), with the area's traits, and
+  anywhere in the band they were cut in (`Reach.band`: their places, grown by the largest). `survey_area` places each
+  held picture it finds on the content and lets it go; a cut placed inside the area another way lets it go too. An
+  area whose last picture goes stays.
 - **Stitching** (`internal/screens/Stitch`, pure): frames in, one content picture and each crop's place out. Each frame
   is cropped to the box and placed against the one before by `FrameShift`; a two-way area goes in rows. The end is
   the first scroll that moved less than a quarter of a step; with none within `most` scrolls the area is endless.
@@ -474,40 +478,12 @@ drawn as pictures (the user's rule of 2026-11-28: a screen's structure is BotMak
   when a jump lands on the same view or on none. **🗺** draws one view in the area's box, its parts boxed on it, and a
   filmstrip of the views under the shot (a grid for a two-way area); a thumbnail's click or a picked part shows its
   view. Stitched areas stay as they are until AndroidSettings is surveyed again.
-- **Strip and Tree go** (`@Deprecated(forRemoval = true)`, rules in `plugin/Migrations`): a strip is an area over the
-  frame holding its members, a tree one both ways holding its nodes' pictures, a node its picture; a tree's links and
-  offsets are dropped. `edit_map group` writes an area named after its first button (`tavernArea`). A tree turned
-  into an area scrolls one way only until it is surveyed. `TreeMeasure`, `TreeView` and `edit_map link` still read
-  trees only.
-
-## Trees (`api/screens/Tree`, the user's calls of 2026-10-17; deprecated 2026-11-28 for an area, above)
-
-- **`Tree`** is an input: linked nodes, each a `Button` field of the one screen it is on, that scroll in two
-  dimensions (a research tree). It is generic: another game's tree may have no levels, locks or scroll. It declares
-  only how it scrolls (`dragged()`, `wheel(n)`, or neither); nothing measured is kept on it. Zoom is out of scope.
-- **`Node`**: its picture, `after` (the nodes whose line leads to it, as the game draws it; never moves a walk) and
-  `beside` offsets. **No screen coordinates**: `Beside(other, across, down)` puts the node's centre at `other`'s
-  centre plus `across` × other's width and `down` × other's height. `Tree.path` is the fewest offsets from a node in
-  view to another, each read either way; `unplaced()` the nodes no chain joins to the first.
-- **A look's state is a `ButtonState`** (2026-11-02): the SDK's `State` keeps NORMAL, SELECTED and DISABLED (BADGE,
-  LOCKED, DONE and BUSY deprecated, `@Migrate.Dropped`); every other meaning is the bot's, a constant of its
-  `@SdkValue(STATES)` class `States` (`SdkValues.STATES`, an `EnumGroups` open set): `enum Blocks implements
-  ButtonState` holds states never pressed, `enum Presses` states pressed as usual. `blocks()` is decided by the
-  enum's name, so a bot's enum needs no body. Studio holds a constant it read as `BotConstants.StateConstant(group,
-  name)` and writes it back by the open set; `BotStates` (`plugin/assist`) offers, parses (`disabled`,
-  `Blocks.MAXED`) and declares one, adding it to the bot's enum before the look naming it is written. A press on a
-  blocking look is `Pressed.blockedBy`: DISABLED for disabled, BLOCKED for a bot's, and `Pressed.state()` says which look stopped or carried it.
-- **The walk** (`TreeWalk`, from `Reach.perform`): anchors are the nodes seen once on the frame; it moves the view
-  toward the target's predicted place (drag or wheel), carries the anchors across by how far the view moved
-  (`Reach.shift`, `FrameShift`; else the drag asked for), and clicks the target once it shows.
-- **Discovery** cuts the nodes, `edit_map group kind tree` (`by` drag, wheel or none) and `link`, then `try_input`
-  with `scroll` over a node (`TreeMeasure`): every linked pair in view is measured (rounded to 0.05), the view moved
-  once, and pairs the move split measured across it; offsets merge into the tree as it is when written. `read_map`
-  lists the nodes indented by their lines and names the unplaced ones as a problem.
-- **🗺**: a tree's row says how it scrolls, its nodes and how many are not placed; its 🌳 draws it (`TreeView`) in the
-  picture window, each node at the sum of offsets from the first, scaled to fit, its lines drawn, the unplaced ones in
-  a row below. A node clicked is picked as a boxed input of the shot is. The tree's inspector draws it too, its nodes
-  dragged there to place them (see *By hand*).
+- **A list or a skill tree is an area** (`Strip`, `Tree` and `Node` were deleted 2026-12-27): `edit_map group`, a scroll
+  tried over a cut, a new screen opened by a scroll, a cut said to be a scrolling area's button (`BoardCuts.Member`) and
+  🗺's *Scrolling area…* each write an area over the frame holding the buttons (`ScreenEdits.holding`, `setHeld`), named
+  after its first button (`tavernArea`). `edit_map link` is refused and names `survey_area`: a map keeps no line between
+  buttons. An area both ways that was not surveyed scrolls one way only. A bot that still has one of the three types is
+  converted by the rules SDK 1.15.x ships, when its upgrade goes through that release.
 
 ## The graph and the walk (`internal/screens`)
 
@@ -625,8 +601,9 @@ drawn as pictures (the user's rule of 2026-11-28: a screen's structure is BotMak
   the way back, remove a way, a way's, input's or look's `when`, a new screen under another. Each action is the
   `ScreenEdits` method the window's menus call.
 - **An input is named by its field** in `edit_map` and `try_input` (`picture: beerBuy`), as `read_map` lists it, or
-  by its picture as before; a strip's field tries its first member by its notches. `read_map`, the 🗺 rows and the
-  constant view say what the class form adds (`ScreenCards.Row.traits`): `repeated`, and a strip's scroll as measured
+  by its picture as before; an area's field tries a picture it holds that shows, by its notches
+  (refused when it is dragged). `read_map`, the 🗺 rows and the
+  constant view say what the class form adds (`ScreenCards.Row.traits`): `repeated`, and an area's scroll as measured
   (`wheel -5, step 120px, settles in 400 ms`, or `not measured`).
 - `Protocol` and `SdkAssist.GUIDE` say when each runs (Discovery, Upkeep).
 
@@ -843,8 +820,17 @@ Coordinator, a restart with edits queued, done without a witness, a destructive 
   or the journal's when that is newer. **`ExploreRuns`** starts, stops and reads explore runs for the bar and
   the *Run* tab, and `live` says whether the journal's run is the one going; no run, or the bot's own, gives
   `RunStates.NONE`.
+- **The screens the bot's runs met that the map lacks** (2026-12-27) are dashed "?" cards too, each beside the screen it
+  was reached from. A run saves such a page as a `PageUnknown`: its masked tree where the source reads one, the screen
+  and button it came from, and a 72 pixel wide picture with fields, addresses and digits painted over first
+  (`UnknownPages` has the rules, and saves nothing around a typed secret). `UnknownReads` reads the last runs' folders
+  with the map's poll, and `UnknownScreen.at`, pure, makes one card of the pages that look alike: by where their words
+  stand, else by the picture, else by the tree. A card goes once a screen whose shot is newer looks like it or is opened
+  by its button. *＋ Map this screen* presses the button that led there only when its verdict is `Verdict.Free`, as ▶ Try
+  does; any other is left to the user, who then freezes the game. *Ignore* copies the page to `unknown-ignored/` in the
+  plugin's state folder.
 - **The rail** (`ScreensRail`, 2026-11-09, spec `../docs/superpowers/specs/2026-11-09-screens-rail-design.md` in the
-  umbrella) is the window's left edge: 🗺 Map, 🧩 Elements and ❔ Unknown, one view in the centre at a time. Each view is
+  umbrella) is the window's left edge: 🗺 Map and 🧩 Elements, one view in the centre at a time. Each view is
   built on its first press and kept (`ScreenMap.showView`); a press on the view shown keeps it. Elements was a toolbar
   window before. The toolbar keeps the game button and 🗺 Screens (beside 📱 Emulators, 👤 Accounts, ⌖ Point bot at… and ✂
   Cut picture).
@@ -892,7 +878,7 @@ Coordinator, a restart with edits queued, done without a witness, a destructive 
   ↑ ↓ Enter or a click picks one: the map zooms to it at readable size (`zoomTo`, eased over 250 ms) and selects it;
   Esc clears the field and fits the map. Every hit is also lit on the map.
 - **`ScreenCards`** decides, apart from JavaFX, each card (state, progress, `pills`), each link (`label()` names
-  the default way back), each input's row and each list's `Strip`. **`ScreenCanvas`** draws them in **groups** (the
+  the default way back), and each input's row. **`ScreenCanvas`** draws them in **groups** (the
   user's pick of 2026-12-27, spec `../docs/superpowers/specs/2026-12-27-map-links-audit.md` in the umbrella): a small
   card per screen, 74 × 104, its shot cropped, a bar in its state's colour and its name on two lines; the pills and
   what was tried are in its tooltip and the panel.
@@ -919,7 +905,7 @@ Coordinator, a restart with edits queued, done without a witness, a destructive 
   A card placed by hand keeps its `at`, and only its own links are routed again (the toolkit's `Placement.pinned`).
   It caches at most 400 images and places input boxes on any frame shape (`boxOn`, letterboxed). A card's shot loads in
   the background, sized by the file's header (`ScreenShots.size`); the panel's shot loads at once, since its boxes
-  need its shape. A list's members are drawn as one scrolling strip over where the list sits, not boxed one by one.
+  need its shape.
 - **`ScreenPanel`** is the picked screen: where it goes to and comes from, its shot with boxes, ▶ Try, 🧭 Go here,
   ✂ Cut, notes (for two picked, the way between them, ⇄ Other way round and 🧭 Go there now), and the hand
   edits of `ScreenHands`, all off while a try or a walk runs. Its boxes are where `MapAudit` (assist) finds each
@@ -936,7 +922,7 @@ Coordinator, a restart with edits queued, done without a witness, a destructive 
   `History.batch` step beside the user's code edits. ↶/↷ and Ctrl+Z/Ctrl+Y (`plugin/HistoryKeys`) walk that history, and the assistant's MCP `undo`/`redo` walk it too. Nothing in the window
   keeps an undo of its own.
 - **`PictureView`** is one window beside the map: an input's picture at whole-pixel zoom, never blurred, with
-  "← <screen>" back to its screen's board, or a tree's drawing big. A screen's shot is shown big on the board.
+  "← <screen>" back to its screen's board. A screen's shot is shown big on the board.
 - **`MapGuide`** is the toolbar's **?** legend, and holds the tooltips it repeats.
 - Around it: the `Navigate` screen picker and the `Pick`/`Order` editors (`plugin/editors/ScreenEditors`), the
   input picker (`InputPicker`: a screen, then its fields of the slot's type on its shot), the `Screens.java` tab
@@ -987,7 +973,7 @@ map tool against the hand path that covers it, and fails on one with none.
   inputs' only), else the screen's markers, looks (each one's `when`), ways in, way
   back and notes. Each of those, and each part of the input inspector, is a `PanelParts` pane: folded by its
   title, its caption (`MapGuide.Part`) always under it, open at first when the input's kind needs it
-  (`Part.opensFor`) and then as this computer last left it. ＋ Hotkey, ＋ Strip and ＋ Tree are in ⋯ Screen.
+  (`Part.opensFor`) and then as this computer last left it. ＋ Hotkey and ＋ Scrolling area are in ⋯ Screen.
   **▶▶ Next untried** picks `ScreenGraph.nextToExplore`'s first untried input and shows it big. A ▶ Try that adds a
   screen owing its marker picks it, shows it big, asks its name and starts its marker cut (`ScreenPanel.cutOpened`, once
   the map is read again after the try) on the shot the try took, a frame frozen before dropped; a frame holding cuts or
@@ -1072,7 +1058,7 @@ map tool against the hand path that covers it, and fails on one with none.
   `BoardReads`, which a test replaces. ▶ Launch starts the game when it is not up.
 - **Cuts on the frozen frame** (`CutLayer`, `CutForm`, `assist/BoardCuts`): a box, an oval or a polygon drawn on the
   board, ▨ the part a run skips, then each cut said what it is — a marker (set, add or absent), a button, the way
-  back, a look of a button or of the screen, a strip's button, a picture to measure an area from, words or digits read
+  back, a look of a button or of the screen, a scrolling area's button, a picture to measure an area from, words or digits read
   beside a picture (`save_digits` for the glyphs) or a new image for a picture — with crop_pictures' tags, sometimes, overlay and "only while". The kinds are offered by
   what a cut is for (`CutForm.Intent`: tells the screen, acts, reads or fixes), and each cut's name is suggested
   (`CutNames`): the words OCR reads on it, else `<screen>_<kind>_<n>`, taken by no picture or other cut, and
@@ -1084,24 +1070,18 @@ map tool against the hand path that covers it, and fails on one with none.
   - **Nothing fails silently**: `BoardCuts.save` returns what it said and the places it refused; each refusal shows
     on the board's line (`ScreenBoard.say`), a refused cut stays drawn, and the form or New screen reopens with the
     reason.
-  - Every cut of one save marked a new strip makes one strip, in order (`BoardCuts.joined`), and likewise a new
-    tree; *Buttons → one new strip / tree* marks them all.
+  - Every cut of one save marked a new scrolling area makes one area, in order (`BoardCuts.joined`); *Buttons → one
+    scrolling area* marks them all.
 - **The input inspector** (`InputInspector`), by the input's class:
   - **a button or a hotkey**: its result, information only, comes and goes, never, locked; a button's looks and
     whether they cycle, repeated and each way's copy (`ScreenEdits.setWayPick`); a hotkey's key. ▶ Try runs
     try_input's code (`ScreenDesk.Trying`): which copy, the name of the screen it opens, settle time, stay.
-  - **a strip**: its members in order (↑ ↓ ✕, ＋ Member… of a button in no strip or tree), its scroll (the wheel and
-    its notches, a drag, or none, which takes the strip off), and ▶ Scroll and measure, try_input's measure over a
-    member in view. A dragged strip is kept but not measured: try_input measures the wheel only.
-  - **a tree**: its nodes drawn by `TreeView`; a node dragged beside one it is linked to is placed there, its offset
-    in that node's size and rounded to 0.05 (`TreeView.snapped`; the node it is placed from already wins, so its
-    offset moves rather than a second one being written), a click picks its button. Each node's row: ↑ ↓ ✕,
-    Unlocked by… (`ScreenEdits.link`), Place… by number (`ScreenEdits.placeNode`, `unplaceNode`). Its scroll is a
-    drag, the wheel or none; ▶ Scroll and measure is `TreeMeasure` (`ScreenDesk.measureTree`), toward the tree's
-    end or its start.
-  - A button's Strip… or Tree… puts it in one of the screen's, or in a new one. The panel's ＋ Strip… and ＋ Tree…
-    (`askNewStrip`, `askNewTree`) make one from a checklist of the screen's buttons in no strip or tree, with its
-    scroll (`ScrollPick`, shared with Set scroll).
+  - **an area**: its scroll until it is surveyed (`ScreenEdits.setAreaScroll`: the wheel and its notches, a drag, or
+    none), and ▶ Scroll and measure, try_input's measure over a member in view. A dragged area is kept but not
+    measured: try_input measures the wheel only.
+  - A button's Scrolling area… puts it in one of the screen's, or in a new one; Out
+    of the area takes it out. The panel's ＋ Scrolling area… (`askNewArea`) makes one from a checklist of the screen's
+    buttons in none, the ways it moves and its scroll (`ScrollPick`, shared with Set scroll).
 - **A screen's ⋯** also has Overlay (shows over another screen), Start screen, and The next screen shows within…; Ways in has
   ＋ After a screen, on its own…. edit_map does the same by `set_kind` (`as` screen, start, overlay) and an
   `add_way` with no input, given `seconds`.

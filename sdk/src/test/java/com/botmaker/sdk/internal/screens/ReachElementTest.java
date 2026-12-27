@@ -20,7 +20,6 @@ import com.botmaker.sdk.api.screens.Scroll;
 import com.botmaker.sdk.api.screens.Setup;
 import com.botmaker.sdk.api.screens.ShapeField;
 import com.botmaker.sdk.api.screens.State;
-import com.botmaker.sdk.api.screens.Strip;
 import com.botmaker.sdk.api.text.Words;
 import com.botmaker.sdk.api.vision.ImageTemplate;
 import com.botmaker.shared.emulator.tree.UiTree;
@@ -545,10 +544,10 @@ class ReachElementTest {
     @Test
     void ambiguousListStopsTheRun() {
         App app = new App(STATES);
-        Strip strip = Strip.of(Scroll.drag(Order.NORTH, 400, Duration.ofMillis(100)).in(Element.byId("tab")),
+        HeldList list = new HeldList(Scroll.drag(Order.NORTH, 400, Duration.ofMillis(100)).in(Element.byId("tab")),
                 List.of());
         IllegalStateException stopped = assertThrows(IllegalStateException.class,
-                () -> app.inView(Button.of(Element.byText(words("Item 9"))), strip, null, frame()));
+                () -> app.inView(Button.of(Element.byText(words("Item 9"))), list, null, frame()));
         assertTrue(stopped.getMessage().contains("2 elements match"), stopped.getMessage());
     }
 
@@ -562,18 +561,18 @@ class ReachElementTest {
     }
 
     @Test
-    void stripInElementScrollsUntilShown() {
+    void listInElementScrollsUntilShown() {
         UiTree first = list(1, 2, 3, 4, 5);
         UiTree second = list(5, 6, 7, 8, 9);
         App app = new App(first, second);
-        Element list = Element.byId("items");
+        Element items = Element.byId("items");
         Button nine = Button.of(Element.byText(words("Item 9")).shot("elements/item9.png"));
-        Strip strip = Strip.of(Scroll.drag(Order.NORTH, 400, Duration.ofMillis(100)).in(list),
+        HeldList list = new HeldList(Scroll.drag(Order.NORTH, 400, Duration.ofMillis(100)).in(items),
                 List.of(nine.picture()));
-        Reach.Seen seen = app.inView(nine, strip, null, frame()).orElseThrow();
+        Reach.Seen seen = app.inView(nine, list, null, frame()).orElseThrow();
         assertEquals(800, seen.place().y());
         assertEquals(List.of("drag 500,500 to 500,100"), app.done, "dragged once, from the list's middle");
-        assertTrue(app.inView(Button.of(Element.byText(words("Item 12"))), strip, null, frame()).isEmpty(),
+        assertTrue(app.inView(Button.of(Element.byText(words("Item 12"))), list, null, frame()).isEmpty(),
                 "a list whose scroll shows nothing new is at its end");
     }
 

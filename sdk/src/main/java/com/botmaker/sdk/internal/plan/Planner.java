@@ -222,7 +222,7 @@ public final class Planner {
     /** What {@code step} can do for a goal at {@code depth}, from what is known, nothing walked. */
     private Option consider(Step step, int depth) {
         Do action = step.action();
-        // As a press takes it: what its strip or tree says of it counts. A walk types no text only a body gives.
+        // As a press takes it: what the area holding it says of it counts. A walk types no text only a body gives.
         ScreenGraph map = model.map();
         Optional<Input> input = map.keyOn(step.screen(), action.input())
                 .flatMap(key -> map.input(step.screen(), key));

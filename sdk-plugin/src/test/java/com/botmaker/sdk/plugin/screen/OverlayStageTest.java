@@ -3,11 +3,11 @@
 
 package com.botmaker.sdk.plugin.screen;
 
-import com.botmaker.plugin.toolkit.testing.TestScreen;
 import javafx.scene.Scene;
 import javafx.scene.layout.Pane;
 import javafx.stage.Stage;
 import org.junit.jupiter.api.Test;
+import org.testfx.framework.junit5.ApplicationTest;
 
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -16,35 +16,47 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** How long an overlay goes on asking to be raised above a fullscreen window. */
-class OverlayStageTest {
+class OverlayStageTest extends ApplicationTest {
+
+    static {
+        // Read when the toolkit starts, so before ApplicationTest starts it: no display needed. The first window class to
+        // run starts it for them all, so each starts it this way: after TestScreen's start the map's clicks do nothing.
+        System.setProperty("testfx.robot", "glass");
+        System.setProperty("testfx.headless", "true");
+        System.setProperty("glass.platform", "Monocle");
+        System.setProperty("monocle.platform", "Headless");
+        System.setProperty("prism.order", "sw");
+        System.setProperty("prism.text", "t2k");
+        System.setProperty("java.awt.headless", "true");
+    }
 
     /** Two of the timer's turns, and some room. */
     private static final long TWO_TURNS_MS = 1_800;
 
+    private Stage overlay;
+
+    @Override
+    public void start(Stage stage) {
+        overlay = stage;
+        overlay.setScene(new Scene(new Pane(), 20, 20));
+        overlay.show();
+    }
+
     @Test
     void anOverlayShownAgainIsRaisedAgain() throws InterruptedException {
         AtomicInteger asked = new AtomicInteger();
-        Stage stage = TestScreen.onFx(() -> {
-            Stage overlay = new Stage();
-            overlay.setScene(new Scene(new Pane(), 20, 20));
-            overlay.show();
-            OverlayStage.promoteAboveFullscreen(overlay, () -> {
-                asked.incrementAndGet();
-                return false;
-            });
-            return overlay;
-        });
+        interact(() -> OverlayStage.promoteAboveFullscreen(overlay, () -> {
+            asked.incrementAndGet();
+            return false;
+        }));
         try {
             assertTrue(askedWithin(asked) > 0, "while shown");
-            hide(stage);
+            interact(overlay::hide);
             assertEquals(0, askedWithin(asked), "while hidden");
-            TestScreen.onFx(() -> {
-                stage.show();
-                return null;
-            });
+            interact(overlay::show);
             assertTrue(askedAgain(asked), "once shown again, more than the once of showing it");
         } finally {
-            hide(stage);
+            interact(overlay::hide);
         }
     }
 
@@ -54,13 +66,6 @@ class OverlayStageTest {
         long until = System.nanoTime() + TimeUnit.SECONDS.toNanos(20);
         while (asked.get() < before + 2 && System.nanoTime() < until) Thread.sleep(50);
         return asked.get() >= before + 2;
-    }
-
-    private static void hide(Stage stage) {
-        TestScreen.onFx(() -> {
-            stage.hide();
-            return null;
-        });
     }
 
     private static int askedWithin(AtomicInteger asked) throws InterruptedException {

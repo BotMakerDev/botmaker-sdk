@@ -7,6 +7,7 @@ import com.botmaker.plugin.api.History;
 import com.botmaker.plugin.api.StudioServices;
 import com.botmaker.plugin.api.overlay.OverlayToolContext;
 import com.botmaker.plugin.api.toolbar.ActionContext;
+import com.botmaker.plugin.toolkit.Async;
 import com.botmaker.plugin.toolkit.Modals;
 import com.botmaker.plugin.toolkit.graph.GraphCanvas;
 import com.botmaker.sdk.internal.explore.Journal;
@@ -156,6 +157,8 @@ public final class ScreenMap {
     private final Label said = new Label();
     /** The full window's second row, which starts and follows an explore run; null in the overlay's pane. */
     private final RunBar runBar;
+    /** Reads the screens the bot's runs met that the map lacks; null in the overlay's pane. */
+    private final UnknownReads unknownReads;
     /** The bar's first row. */
     private final Node bar;
     /** When the run last told the screen it reached, epoch milliseconds: what its journal said before is older news. */
@@ -218,6 +221,8 @@ public final class ScreenMap {
         canvas = new ScreenCanvas(services.resourcesDir(), name -> FrameViews.frames(services, name));
         panel = withPanel ? new ScreenPanel(services, canvas, () -> window, this::refresh,
                 this::showScreen, this::liveOn) : null;
+        unknownReads = withPanel ? new UnknownReads(services) : null;
+        if (panel != null && unknownReads.canIgnore()) panel.onIgnore(this::ignore);
         run = withPanel ? RunPanel.of(services, () -> graph) : null;
         goals = withPanel ? new GoalsPanel(services, new GoalsPanel.OnMap() {
             @Override
@@ -266,9 +271,12 @@ public final class ScreenMap {
                     return;
                 }
                 Platform.runLater(() -> {
-                    if (mapped(canvas.graph().selectedProperty().get()) == null) return;
+                    Card clicked = canvas.graph().selectedProperty().get();
+                    boolean unknown = clicked != null && canvas.unknownOf(clicked.constant()).isPresent();
+                    if (mapped(clicked) == null && !unknown) return;
                     // Its card clicked again while the run is in front: the pick is no new one, the click still asks.
                     side.show(SidePanel.Tab.SCREEN);
+                    if (unknown) return;
                     showScreen();
                 });
             });
@@ -293,14 +301,18 @@ public final class ScreenMap {
         rail = full ? new ScreensRail(this::view) : null;
         canvas.graph().selectedProperty().addListener((o, was, now) -> {
             Card is = mapped(now);
-            if (now != null && is == null) tell("This screen is not on the map yet: the run is adding it.");
+            UnknownScreen unknown = now == null ? null : canvas.unknownOf(now.constant()).orElse(null);
+            if (now != null && is == null && unknown == null) {
+                tell("This screen is not on the map yet: the run is adding it.");
+            }
             if (is != null) selected = is.constant();
             else if (was != null || now != null) selected = null;
             // A screen picked, on the map or through an input that opens it: the board shows its shot, inputs boxed,
             // and the panel what it is and does.
             if (panel != null) {
+                panel.unknown(unknown);
                 panel.show(graph, selected);
-                side.screen(selected);
+                side.screen(unknown == null ? selected : unknown.id());
             }
             if (full) {
                 if (selected != null) {
@@ -313,11 +325,11 @@ public final class ScreenMap {
             }
         });
         if (panel != null) {
-            canvas.setMenus(constant -> constant.equals(ScreenCanvas.UNMAPPED) ? null : panel.menuFor(constant),
-                    link -> link.to().equals(ScreenCanvas.UNMAPPED) ? null
+            canvas.setMenus(constant -> ScreenCanvas.isUnmapped(constant) ? null : panel.menuFor(constant),
+                    link -> ScreenCanvas.isUnmapped(link.to()) ? null
                             : panel.linkMenu(link, () -> showLink(link)));
             canvas.graph().setOnEdgeClicked(link -> {
-                if (!link.to().equals(ScreenCanvas.UNMAPPED)) showLink(link);
+                if (!ScreenCanvas.isUnmapped(link.to())) showLink(link);
             });
             panel.onPair(() -> {
                 turned = !turned;
@@ -337,9 +349,9 @@ public final class ScreenMap {
         poll.setCycleCount(Timeline.INDEFINITE);
     }
 
-    /** {@code card} when it is a screen of the map; null for none, and for the one the run found that the map lacks. */
+    /** {@code card} when it is a screen of the map; null for none, and for one found that the map lacks. */
     private static Card mapped(Card card) {
-        return card == null || card.constant().equals(ScreenCanvas.UNMAPPED) ? null : card;
+        return card == null || ScreenCanvas.isUnmapped(card.constant()) ? null : card;
     }
 
     /**
@@ -702,7 +714,6 @@ public final class ScreenMap {
         return switch (view) {
             case MAP -> root;
             case ELEMENTS -> ElementsView.view(services, () -> graph, () -> window);
-            case UNKNOWN -> UnknownPagesView.view(services);
         };
     }
 
@@ -971,11 +982,12 @@ public final class ScreenMap {
         boolean due = edited || ++pollsSinceRead >= READ_ANYWAY;
         // Asked of what is drawn now, answered off the FX thread: stating every shot and picture held it each poll.
         BooleanSupplier cardFiles = canvas.filesCheck();
+        ScreenGraph shown = graph;
         Supplier<ScreenPanel.Written> panelFiles = panel == null ? () -> null : panel.filesCheck();
         boolean nameShots = project != null && !SHOTS_NAMED.contains(project);
         Thread.ofVirtual().name("screen-map-read").start(() -> {
             try {
-                readOff(asked, was, due, cardFiles, panelFiles, nameShots);
+                readOff(asked, was, due, shown, cardFiles, panelFiles, nameShots);
             } catch (RuntimeException lost) {
                 // Lost before it could answer (a file that could not be stated): the next poll reads again.
                 Platform.runLater(() -> {
@@ -986,16 +998,18 @@ public final class ScreenMap {
     }
 
     /**
-     * {@link #readLater}'s read, off the FX thread: {@code asked} is its number, drawn only while still the latest.
+     * {@link #readLater}'s read, off the FX thread: {@code asked} is its number, drawn only while still the latest,
+     * {@code shown} the map drawn when it was asked.
      * With {@code nameShots}, the map's shots taken before its Java named them are named in it, once.
      */
-    private void readOff(long asked, ScreensFile was, boolean due, BooleanSupplier cardFiles,
+    private void readOff(long asked, ScreensFile was, boolean due, ScreenGraph shown, BooleanSupplier cardFiles,
                          Supplier<ScreenPanel.Written> panelFiles, boolean nameShots) {
         Optional<ScreensFile> file = ScreensFile.of(project, was == null ? null : was.file());
         if (!due && file.isPresent() && file.get().equals(was)) {
             // Screens.java as it was: only a picture or shot rewritten since is drawn again.
             boolean filesChanged = cardFiles.getAsBoolean();
             ScreenPanel.Written seen = panelFiles.get();
+            List<UnknownScreen> met = unknown(shown);
             Platform.runLater(() -> {
                 if (asked != reads) return;
                 reading = false;
@@ -1004,6 +1018,7 @@ public final class ScreenMap {
                     canvas.redraw();
                 }
                 if (panel != null) panel.filesSeen(seen);
+                unknown(met);
             });
             return;
         }
@@ -1017,6 +1032,7 @@ public final class ScreenMap {
             read = new Read(null, null, Objects.requireNonNullElse(broken.getMessage(), broken.toString()));
         }
         Read done = read;
+        List<UnknownScreen> met = unknown(done.failed() == null ? done.graph() : shown);
         // Null while there is nothing to look in: no source tree yet reads as an empty map, not a failed one.
         List<ScreenShots.Unnamed> unnamed = nameShots && done.failed() == null && services.pluginValues() != null
                 ? ScreenShots.unnamed(services.resourcesDir(), FxCall.call(() -> ScreenMapRead.shape(services))) : null;
@@ -1026,6 +1042,7 @@ public final class ScreenMap {
             reading = false;
             if (stopped || paused || !stillOpen()) return;
             apply(done);
+            unknown(met);
             // Kept only for a read that drew: a failed one, or an empty one the last drawing stayed over, is read
             // again at the next poll.
             if (done.failed() == null && !emptyOnce) {
@@ -1034,6 +1051,35 @@ public final class ScreenMap {
             }
             if (unnamed != null) nameShots(unnamed);
         });
+    }
+
+    /** The screens the bot's runs met that {@code map} lacks; none in the overlay's pane, which has no panel. */
+    private List<UnknownScreen> unknown(ScreenGraph map) {
+        return unknownReads == null ? List.of() : unknownReads.at(map);
+    }
+
+    /** Shows {@code met} as "?" cards; the one picked told again as it is now, or let go once it is gone. */
+    void unknown(List<UnknownScreen> met) {
+        canvas.unknown(met);
+        if (panel == null) return;
+        Card picked = canvas.graph().selectedProperty().get();
+        if (panel.unknown(picked == null ? null : canvas.unknownOf(picked.constant()).orElse(null))) {
+            panel.show(graph, selected);
+        }
+    }
+
+    /** Takes {@code screen}'s card off the map until it looks different. */
+    private void ignore(UnknownScreen screen) {
+        ScreenGraph shown = graph;
+        Async.load("unknown-ignored", () -> {
+            unknownReads.ignore(screen);
+            return unknownReads.at(shown);
+        }, met -> {
+            if (stopped) return;
+            canvas.graph().selectedProperty().set(null);
+            unknown(met);
+            tell("Ignored: its card comes back when the screen looks different.");
+        }, why -> tell("It could not be ignored: " + why));
     }
 
     /** Whether the project this map is of is still open; when not, the map stops following it. On the FX thread. */

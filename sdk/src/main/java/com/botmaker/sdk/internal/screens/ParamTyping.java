@@ -143,6 +143,8 @@ public final class ParamTyping {
             throw Ending.fail("\"" + SignInClient.shown(secret) + "\" was typed once in this run already, and the run "
                     + "came back to its field: the sign-in goes round, so the run ends rather than sign in again.");
         }
+        // Before it is typed: a page saved from now could show it, until the run is seen on another screen.
+        UnknownPages.typesSecret();
         Typed typed = door.type(secret, place);
         // The door taps the field itself, through no press of the reach: the live view rings it here.
         if (typed.isTyped()) reach.toldPressed(place.center());

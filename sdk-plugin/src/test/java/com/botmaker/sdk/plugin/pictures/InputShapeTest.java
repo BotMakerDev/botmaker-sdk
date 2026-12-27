@@ -37,7 +37,7 @@ class InputShapeTest {
             "Button.of(Pictures.OK).locked(Pictures.LOCK).untried()",
             "Button.of(Pictures.OK).leaving().info().occasional()",
             "TextField.of(Pictures.SEARCH).leaving()",
-            "Strip.of(Scroll.wheel(-5), List.of(Pictures.A, Pictures.B)).tried()",
+            "Scrolling.of(Area.ofFrame(0, 0, 1, 1), Scroll.wheel(-5)).members(List.of(Pictures.A, Pictures.B)).tried()",
             "Hotkey.of(Key.Q).info()");
 
     @Test
@@ -72,9 +72,6 @@ class InputShapeTest {
                 "types the parameter Login::email, then Enter");
         said.put("TextField.of(Pictures.SEARCH).typesSecret(Login::password)", "types the secret Login::password");
         said.put("TextField.of(Pictures.SEARCH)", "types the body's text");
-        said.put("Strip.of(Scroll.wheel(-5), List.of(Pictures.A, Pictures.B))", "wheel -5, not measured");
-        said.put("Tree.of(List.of(Node.of(Pictures.A), Node.of(Pictures.B).after(List.of(Pictures.A)))).dragged()",
-                "dragged, 2 nodes, 1 not placed");
         said.put("Hotkey.of(Key.Q)", "");
         said.put("Custom.of(Bot::solve)", "Bot::solve");
         said.put("Scrolling.of(Area.of(Pictures.LIST, 0, 0, 1, 1), Scroll.wheel(-5))",
@@ -147,11 +144,12 @@ class InputShapeTest {
     }
 
     @Test
-    void thePictureIsTheButtonsOrTheStripsFirst() {
+    void thePictureIsTheButtonsOrTheAreasAnchor() {
         assertEquals(Optional.of("ok"),
                 InputShape.of(ObjectRow.read(Input.class, "Button.of(Pictures.OK).tried()")).picture());
         assertEquals(Optional.of("a"), InputShape.of(ObjectRow.read(Input.class,
-                "Strip.of(Scroll.wheel(-5), List.of(Pictures.A, Pictures.B))")).picture());
+                "Scrolling.of(Area.of(Pictures.A, 0, 0, 1, 1), Scroll.wheel(-5)).members(List.of(Pictures.B))"))
+                .picture());
         assertFalse(InputShape.of(ObjectRow.read(Input.class, "Hotkey.of(Key.Q)")).picture().isPresent());
     }
 }

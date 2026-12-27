@@ -6,11 +6,13 @@ package com.botmaker.sdk.plugin.map;
 import com.botmaker.sdk.api.geometry.Point;
 import com.botmaker.sdk.internal.explore.Stop;
 import com.botmaker.sdk.internal.explore.StopKind;
+import com.botmaker.sdk.internal.screens.PageUnknown;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
 import com.botmaker.sdk.plugin.map.ScreenCards.Card;
 import com.botmaker.sdk.plugin.map.ScreenCards.Link;
 import com.botmaker.sdk.plugin.map.ScreenCards.State;
 import javafx.css.PseudoClass;
+import javafx.geometry.Bounds;
 import javafx.geometry.Point2D;
 import javafx.scene.Node;
 import javafx.scene.Scene;
@@ -23,11 +25,13 @@ import org.junit.jupiter.api.io.TempDir;
 import org.testfx.framework.junit5.ApplicationTest;
 
 import java.awt.image.BufferedImage;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.FileTime;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -291,6 +295,48 @@ class ScreenCanvasTest extends ApplicationTest {
         assertEquals(0, canvas.graph().lookupAll(".screen-card-unmapped").size());
         assertEquals(links, canvas.linksNotDrawn());
         assertEquals(List.of("Home · 3", "Shop · 4"), texts(".graph-frame-title"));
+    }
+
+    private static UnknownScreen unknown(String id, String from) {
+        return new UnknownScreen(id, new PageUnknown(5, List.of()), from, null, 1, 5, "20261227-100000",
+                "page-unknown-01.json");
+    }
+
+    @Test
+    void aScreenARunMetIsADashedCardBesideItsOpener() {
+        shown(twoBoxes(), SEVEN);
+        int links = canvas.linksNotDrawn();
+        interact(() -> canvas.unknown(List.of(unknown("?a", "SALE"), unknown("?b", null))));
+        assertEquals(2, canvas.graph().lookupAll(".screen-card-unmapped").size());
+        assertTrue(texts(".graph-frame-title").contains("Shop · 5"), texts(".graph-frame-title").toString());
+        // The explore run's own card stands beside them, and leaves without them.
+        states(run(Map.of(), Set.of(), null, "BAG"));
+        assertEquals(3, canvas.graph().lookupAll(".screen-card-unmapped").size());
+        states(RunStates.NONE);
+        assertEquals(2, canvas.graph().lookupAll(".screen-card-unmapped").size());
+        interact(() -> canvas.unknown(List.of()));
+        assertEquals(0, canvas.graph().lookupAll(".screen-card-unmapped").size());
+        assertEquals(links, canvas.linksNotDrawn());
+        assertEquals(List.of("Home · 3", "Shop · 4"), texts(".graph-frame-title"));
+    }
+
+    /** The dashes are what tells the card from a screen of the map: its picture leaves them bare. */
+    @Test
+    void aQuestionMarkCardsPictureLeavesItsDashedEdgeBare() throws IOException {
+        ByteArrayOutputStream png = new ByteArrayOutputStream();
+        ImageIO.write(new BufferedImage(72, 40, BufferedImage.TYPE_INT_RGB), "png", png);
+        PageUnknown page = new PageUnknown(5, List.of(), "SALE", null, new PageUnknown.Shot(
+                Base64.getEncoder().encodeToString(png.toByteArray()), 720, 400, List.of()));
+        shown(twoBoxes(), SEVEN);
+        interact(() -> canvas.unknown(List.of(new UnknownScreen("?a", page, "SALE", null, 1, 5, "20261227-100000",
+                "page-unknown-01.json"))));
+        Node card = canvas.graph().lookup(".screen-card-unmapped .screen-card");
+        Bounds face = card.localToScene(card.getLayoutBounds());
+        Node shot = card.lookup(".screen-card-shot");
+        Bounds picture = shot.localToScene(shot.getClip().getBoundsInParent());
+        assertTrue(picture.getMinX() > face.getMinX() + 2 && picture.getMaxX() < face.getMaxX() - 2
+                && picture.getMinY() > face.getMinY() + 2 && picture.getMaxY() < face.getMaxY() - 2,
+                picture + " in " + face);
     }
 
     private Point2D placed(String name) {

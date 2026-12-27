@@ -8,7 +8,7 @@ import com.botmaker.sdk.api.geometry.Rect;
 import com.botmaker.sdk.api.input.Combo;
 import com.botmaker.sdk.api.input.Key;
 import com.botmaker.sdk.api.screens.Area;
-import com.botmaker.sdk.api.screens.Beside;
+import com.botmaker.sdk.api.screens.Axes;
 import com.botmaker.sdk.api.screens.Button;
 import com.botmaker.sdk.api.screens.ButtonState;
 import com.botmaker.sdk.api.screens.Caption;
@@ -19,17 +19,15 @@ import com.botmaker.sdk.api.screens.Input;
 import com.botmaker.sdk.api.screens.Mark;
 import com.botmaker.sdk.api.screens.Look;
 import com.botmaker.sdk.api.screens.NeedsYou;
-import com.botmaker.sdk.api.screens.Node;
 import com.botmaker.sdk.api.screens.Order;
 import com.botmaker.sdk.api.screens.Pick;
 import com.botmaker.sdk.api.screens.Pressed;
 import com.botmaker.sdk.api.screens.Readout;
 import com.botmaker.sdk.api.screens.Scroll;
+import com.botmaker.sdk.api.screens.Scrolling;
 import com.botmaker.sdk.api.screens.Setup;
 import com.botmaker.sdk.api.screens.ShapeField;
 import com.botmaker.sdk.api.screens.State;
-import com.botmaker.sdk.api.screens.Strip;
-import com.botmaker.sdk.api.screens.Tree;
 import com.botmaker.sdk.api.screens.Way;
 import com.botmaker.bot.calls.Ending;
 import com.botmaker.bot.params.ParamsMemory;
@@ -43,8 +41,10 @@ import com.botmaker.sdk.internal.params.fixture.Shapes;
 import com.botmaker.runlog.api.Level;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import java.awt.image.BufferedImage;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -69,6 +69,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -84,6 +85,7 @@ class ScreenWalkTest {
     @AfterEach
     void forgetTheRun() {
         ScreenMaps.use(null);
+        UnknownPages.use(System::currentTimeMillis, Optional::empty, Optional::empty, frame -> List.of());
     }
 
     /** A setup and the pictures that tell it, which {@link #screen(Told, Input...)} makes marks of. */
@@ -591,12 +593,12 @@ class ScreenWalkTest {
     }
 
     @Test
-    void aNodeOfATreeIsPressedInViewAndWalkedToOutOfIt() {
-        ImageTemplate root = picture("root").at(new Rect(0, 0, 10, 10));
-        ImageTemplate fist = picture("fist").at(new Rect(0, 0, 10, 10));
-        Tree tree = Tree.of(List.of(Node.of(root), Node.of(fist).beside(List.of(Beside.of(root, 40, 0)))));
+    void aMemberOfAnAreaNothingScrollsIsPressedInViewAndMissedOutOfIt() {
+        ImageTemplate root = picture("root");
+        ImageTemplate fist = picture("fist");
+        Scrolling both = MapFixtures.list(Scroll.wheel(0), List.of(root, fist)).axes(Axes.BOTH);
         Map<String, MapScreen> screens = screens();
-        screens.put("HOME", with(screens.get("HOME"), Button.of(root), Button.of(fist), tree));
+        screens.put("HOME", with(screens.get("HOME"), Button.of(root), Button.of(fist), both));
 
         Game shown = new Game("HOME");
         shown.shows.get("HOME").addAll(List.of("root", "fist"));
@@ -605,14 +607,32 @@ class ScreenWalkTest {
         assertEquals(Pressed.Result.DONE, pressed.result(), pressed.why());
         assertEquals(List.of("click fist"), shown.done);
 
-        // Out of view, 40 of the root's widths east, and the tree does not scroll: missed, saying why.
+        // Out of view, and the area does not scroll: missed.
         Game hidden = new Game("HOME");
         hidden.shows.get("HOME").add("root");
         ScreenWalk.Press missed = new ScreenWalk(ScreenGraph.of(screens), hidden, STEP_MS, null)
                 .press("HOME", "fist", null);
         assertEquals(Pressed.Result.ABSENT, missed.result());
-        assertTrue(missed.why().contains("does not scroll"), missed.why());
         assertTrue(hidden.done.isEmpty());
+    }
+
+    /** A page saved after a button was looked for and not found is not said to be reached by it. */
+    @Test
+    void aPageMetIsReachedByAButtonOnlyWhenItWasPressed(@TempDir Path run) {
+        UnknownPages.use(() -> 0, () -> Optional.of(run), () -> Optional.of(new UnknownPages.Look(
+                new BufferedImage(200, 100, BufferedImage.TYPE_INT_RGB), false, Optional.empty())), frame -> List.of());
+        new ScreenWalk(withClaim(), new Game("HOME"), STEP_MS, null).press("HOME", "claim", null);
+        UnknownPages.now();
+        PageUnknown unpressed = PageUnknown.readFrom(run).getLast();
+        assertEquals("HOME", unpressed.from());
+        assertNull(unpressed.by());
+
+        UnknownPages.seen(true);
+        Game game = claiming(5);
+        game.leads.put("HOME click claim", "ENGINEER");
+        new ScreenWalk(withClaim(), game, STEP_MS, null).press("HOME", "claim", null);
+        UnknownPages.now();
+        assertEquals("claim", PageUnknown.readFrom(run).getLast().by());
     }
 
     @Test
@@ -771,7 +791,8 @@ class ScreenWalkTest {
         game.shows.get("HOME").remove("engineer");
         game.reveals.put("HOME scroll campaign -1", "engineer");
         Map<String, MapScreen> screens = screens();
-        screens.put("HOME", with(screens.get("HOME"), Strip.of(Scroll.wheel(-1), marks("campaign", "engineer"))));
+        screens.put("HOME", with(screens.get("HOME"),
+                MapFixtures.list(Scroll.wheel(-1), marks("campaign", "engineer"))));
 
         ScreenWalk.Result walked = new ScreenWalk(ScreenGraph.of(screens), game, STEP_MS, s -> {}).go("ENGINEER", null);
 
@@ -797,7 +818,7 @@ class ScreenWalkTest {
         game.shows.get("HOME").remove("campaign");
         Map<String, MapScreen> screens = screens();
         screens.put("HOME", with(screens.get("HOME"), click("campaign").occasional(),
-                Strip.of(Scroll.wheel(-1), marks("engineer", "campaign"))));
+                MapFixtures.list(Scroll.wheel(-1), marks("engineer", "campaign"))));
 
         ScreenWalk.Result walked = new ScreenWalk(ScreenGraph.of(screens), game, STEP_MS, s -> {}).go("CAMPAIGN", null);
 
@@ -1460,7 +1481,8 @@ class ScreenWalkTest {
 
         private static Map<String, MapScreen> listed() {
             Map<String, MapScreen> screens = screens();
-            screens.put("HOME", with(screens.get("HOME"), Strip.of(Scroll.wheel(-1), marks("campaign", "engineer"))));
+            screens.put("HOME", with(screens.get("HOME"),
+                    MapFixtures.list(Scroll.wheel(-1), marks("campaign", "engineer"))));
             return screens;
         }
 

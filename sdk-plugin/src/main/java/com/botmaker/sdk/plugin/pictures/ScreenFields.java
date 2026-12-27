@@ -25,7 +25,7 @@ import java.util.Set;
  *
  * <p>The edits are queued and {@link #write} makes them in this order: changed fields,
  * then new ones, then the setup, then the fields gone, so a setup names only fields that are there. A field set to
- * another kind (a Button's field now a Strip) is removed and declared again, as its field type changes.
+ * another kind (a Button's field now a Scrolling) is removed and declared again, as its field type changes.
  */
 public final class ScreenFields {
 

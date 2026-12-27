@@ -19,9 +19,7 @@ import com.botmaker.sdk.api.screens.ScreenPart;
 import com.botmaker.sdk.api.screens.Scroll;
 import com.botmaker.sdk.api.screens.Scrolling;
 import com.botmaker.sdk.api.screens.ShapeField;
-import com.botmaker.sdk.api.screens.Strip;
 import com.botmaker.sdk.api.screens.Traits;
-import com.botmaker.sdk.api.screens.Tree;
 import com.botmaker.sdk.api.screens.Verdict;
 import com.botmaker.sdk.api.vision.ImageTemplate;
 
@@ -32,14 +30,12 @@ import java.util.Objects;
 /**
  * A screen's part as the bot wrote it, edited from what it was to what it is (2026-12-13, plan
  * {@code 2026-12-13-plugin-expressions.md} phases 5 and 6; split from the whole-screen writer 2026-12-16): only the
- * calls that say what changed are rewritten — a strip's or an area's members and scroll, a tree's nodes and how it
- * scrolls, whether a part marks its screen, what an input's presses said of it, a button's looks, the fact a readout
- * feeds — its other calls, constants and comments kept. A new part is written by its factory and calls.
+ * calls that say what changed are rewritten — an area's members and scroll, whether a part marks its screen, what an
+ * input's presses said of it, a button's looks, the fact a readout feeds — its other calls, constants and comments kept. A new part is written by its factory and calls.
  */
 public final class PartExprs {
 
     // Only what javac cannot take inline: a factory's arguments read, and an overloaded record name taken off.
-    private static final Ref.Of2<Scroll, List<ImageTemplate>, Strip> STRIP_OF = Strip::of;
     private static final Ref.Of2<Area, Scroll, Scrolling> AREA_OF = Scrolling::of;
     private static final Ref.Of2<Button, Params.Of<Object, Object>, Button> SPENDS = Button::spends;
     private static final Ref.Of1<Element, Button> BUTTON_OF = Button::of;
@@ -53,12 +49,8 @@ public final class PartExprs {
     /** {@code written}, the part {@code before}, as {@code part}: only the calls saying what differs rewritten. */
     public static Expr<?> edited(StudioServices services, Expr<?> written, ScreenPart before, ScreenPart part) {
         return switch (part) {
-            case Strip s -> written.as(Strip.class).rewritten(v -> s,
-                    x -> traited(services, strip(services, x, (Strip) before, s), Strip.class, (Input) before, s));
             case Scrolling a -> written.as(Scrolling.class).rewritten(v -> a,
                     x -> traited(services, area(services, x, (Scrolling) before, a), Scrolling.class, (Input) before, a));
-            case Tree t -> written.as(Tree.class).rewritten(v -> t,
-                    x -> traited(services, tree(services, x, (Tree) before, t), Tree.class, (Input) before, t));
             case Button b -> written.as(Button.class).rewritten(v -> b,
                     x -> traited(services, button(services, x, (Button) before, b), Button.class, (Input) before, b));
             case Input in -> written.as(Input.class).rewritten(v -> in,
@@ -87,11 +79,6 @@ public final class PartExprs {
                     Scrolling bare = Scrolling.of(a.box(), a.scroll());
                     yield edited(services, Expr.call(AREA_OF, Expr.of(a.box()), Expr.of(a.scroll())), bare, a);
                 }
-                case Strip s -> {
-                    Strip bare = Strip.of(s.scroll(), s.members());
-                    yield edited(services, Expr.call(STRIP_OF, Expr.of(s.scroll()), pictures(services, s.members())),
-                            bare, s);
-                }
                 case Button b when b.isElement() -> edited(services,
                         Expr.call(BUTTON_OF, SdkExprs.element(services, b.element())), Button.of(b.element()), b);
                 case Button b when b.picture() != null && b.beside() == null -> edited(services,
@@ -111,15 +98,6 @@ public final class PartExprs {
         } catch (Expr.Refused | IllegalArgumentException notSaid) {
             return Expr.of(part);
         }
-    }
-
-    /** A strip's members and scroll, both its factory's arguments: made again, its scroll kept as written if it stays. */
-    private static Expr<Strip> strip(StudioServices services, Expr<Strip> x, Strip before, Strip now) {
-        if (before.members().equals(now.members()) && Objects.equals(before.scroll(), now.scroll())) return x;
-        List<Expr<?>> args = x.args(STRIP_OF);
-        Expr<Scroll> scroll = args.size() == 2 && Objects.equals(before.scroll(), now.scroll())
-                ? args.getFirst().as(Scroll.class) : Expr.of(now.scroll());
-        return x.made(Strip::of, scroll, pictures(services, now.members()));
     }
 
     /** An area's members, places, scroll and axes, each written only when it changed. */
@@ -167,14 +145,6 @@ public final class PartExprs {
         if (before.rows() != now.rows()) {
             made = made.setOrRemove(Scrolling::rows, now.rows() == 1 ? null : Expr.of(now.rows()));
         }
-        return made;
-    }
-
-    /** A tree's nodes, each node it kept as written, and how it scrolls, each written only when it changed. */
-    private static Expr<Tree> tree(StudioServices services, Expr<Tree> x, Tree before, Tree now) {
-        Expr<Tree> made = before.nodes().equals(now.nodes()) ? x : TreeExprs.nodes(services, x, now.nodes());
-        if (before.isDragged() != now.isDragged()) made = TreeExprs.dragged(made, now.isDragged());
-        if (before.wheel() != now.wheel()) made = TreeExprs.wheel(made, now.wheel());
         return made;
     }
 

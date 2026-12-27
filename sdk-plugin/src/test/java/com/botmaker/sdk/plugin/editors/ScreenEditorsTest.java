@@ -3,6 +3,7 @@
 
 package com.botmaker.sdk.plugin.editors;
 
+import com.botmaker.sdk.api.screens.Scrolling;
 import com.botmaker.sdk.plugin.SdkPlugin;
 import com.botmaker.plugin.api.slot.ValueContext;
 import com.botmaker.plugin.api.value.Expr;
@@ -17,7 +18,6 @@ import com.botmaker.sdk.api.screens.Input;
 import com.botmaker.sdk.api.screens.Navigate;
 import com.botmaker.sdk.api.screens.Pick;
 import com.botmaker.sdk.api.screens.Screen;
-import com.botmaker.sdk.api.screens.Strip;
 import com.botmaker.sdk.plugin.MapSeeds;
 import com.botmaker.sdk.plugin.ObjectRow;
 import com.botmaker.sdk.plugin.editors.ScreenEditors.Choice;
@@ -43,6 +43,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /** A screen in a block: {@code Navigate} is offered, its slot is the screen picker's, and the picker lists the map. */
 @DisplayNameGeneration(ReplaceUnderscores.class)
 class ScreenEditorsTest {
+
+    /** A list as a bot writes it before a survey: the whole frame, scrolled by the wheel. */
+    private static final String AREA = "Scrolling.of(Area.ofFrame(0, 0, 1, 1), Scroll.wheel(-5))";
 
     private static final Executable TO = TestContexts.call((Ref.Of1<Screen, ?>) Navigate::to);
 
@@ -91,8 +94,8 @@ class ScreenEditorsTest {
     }
 
     /**
-     * A button slot is offered a screen's buttons, a strip's members under it and no hotkey; a strip slot only the
-     * strips; any input, all of them.
+     * A button slot is offered a screen's buttons, a scrolling area's members under it and no hotkey; an area slot
+     * only the areas; any input, all of them.
      */
     @Test
     void the_input_picker_offers_only_what_its_slot_takes() {
@@ -101,7 +104,7 @@ class ScreenEditorsTest {
         screens.put("HOME.market", "Button.of(Pictures.MARKET)");
         screens.put("HOME.tavern", "Button.of(Pictures.TAVERN_HOME)");
         screens.put("HOME.quests", "Hotkey.of(Key.Q)");
-        screens.put("HOME.column", "Strip.of(Scroll.wheel(-5), List.of(Pictures.TAVERN_HOME, Pictures.ARENA_HOME))");
+        screens.put("HOME.column", AREA + ".members(List.of(Pictures.TAVERN_HOME, Pictures.ARENA_HOME))");
         screens.put("HOME.arena", "Button.of(Pictures.ARENA_HOME)");
         ScreenShape home = MapSeeds.shape(screens, Map.of()).screen("HOME").orElseThrow();
 
@@ -109,9 +112,9 @@ class ScreenEditorsTest {
         assertEquals(List.of("market", "column", "tavern", "arena"),
                 buttons.stream().map(InputPicker.Choice::field).toList());
         assertEquals(List.of(true, false, true, true),
-                buttons.stream().map(c -> InputPicker.pickable(c, Button.class)).toList(), "the strip is a heading");
-        assertEquals("column", buttons.get(2).strip());
-        assertEquals(List.of("column"), InputPicker.choices(home, Strip.class).stream()
+                buttons.stream().map(c -> InputPicker.pickable(c, Button.class)).toList(), "the area is a heading");
+        assertEquals("column", buttons.get(2).area());
+        assertEquals(List.of("column"), InputPicker.choices(home, Scrolling.class).stream()
                 .map(InputPicker.Choice::field).toList());
         assertEquals(List.of("quests"), InputPicker.choices(home, Hotkey.class).stream()
                 .map(InputPicker.Choice::field).toList());
@@ -130,22 +133,21 @@ class ScreenEditorsTest {
         rows.put("TextField.of(Pictures.SEARCH).typesParameter(Login::email).info()", "text field, info");
         rows.put("Hotkey.of(Key.Q)", Hotkey.of(Key.Q).label());
         rows.put("Custom.of(Bot::solve)", "custom code");
-        rows.put("Strip.of(Scroll.wheel(-5), List.of(Pictures.A, Pictures.B)).locked(Pictures.LOCK)", "strip of 2");
-        rows.put("Strip.of(Scroll.wheel(-5), List.of(Pictures.A, Pictures.B)).members(List.of(Pictures.A))", "strip of 1");
+        rows.put(AREA + ".members(List.of(Pictures.A, Pictures.B)).locked(Pictures.LOCK)",
+                "area vertical of the frame");
         rows.put("Scrolling.of(Area.of(Pictures.LIST, 0, 0, 1, 1), Bot.scroll()).axes(Axes.HORIZONTAL)",
                 "area horizontal from list");
         rows.put("Button.of(Caption.of(Words.of(\"Claim\"), Area.of(Pictures.A, 0, 0, 1, 1)))", "text \"Claim\"");
-        rows.put("Tree.of(List.of(Node.of(Pictures.A), Node.of(Pictures.B).after(List.of(Pictures.A))))", "tree of 2");
 
         rows.forEach((java, said) -> assertEquals("it  —  " + said, InputPicker.rowText(
                 new InputPicker.Choice("it", ObjectRow.read(Input.class, java), null), true), java));
     }
 
-    /** A strip is boxed over the band its members were cut in; a hotkey nowhere. */
+    /** A list of the whole frame is boxed over the band its members were cut in; a hotkey nowhere. */
     @Test
-    void a_strips_box_spans_its_members() {
-        Expr<Strip> column = ObjectRow.read(Strip.class,
-                "Strip.of(Scroll.wheel(-5), List.of(Pictures.TAVERN_HOME, Pictures.ARENA_HOME))");
+    void a_lists_box_spans_its_members() {
+        Expr<Scrolling> column = ObjectRow.read(Scrolling.class,
+                AREA + ".members(List.of(Pictures.TAVERN_HOME, Pictures.ARENA_HOME))");
         Map<String, FrameCut> cuts = Map.of("tavern_home", FrameCut.of(1280, 720, new Rect(10, 100, 40, 40)),
                 "arena_home", FrameCut.of(1280, 720, new Rect(12, 200, 40, 40)));
 

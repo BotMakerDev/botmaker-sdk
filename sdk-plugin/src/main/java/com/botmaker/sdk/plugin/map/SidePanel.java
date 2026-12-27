@@ -101,7 +101,9 @@ final class SidePanel {
     void screen(String constant) {
         boolean other = !Objects.equals(constant, picked);
         picked = constant;
-        heads.get(Tab.SCREEN).setText(constant == null ? Tab.SCREEN.displayName : constant);
+        // An unknown screen has no name to give the tab.
+        heads.get(Tab.SCREEN).setText(constant == null || ScreenCanvas.isUnmapped(constant) ? Tab.SCREEN.displayName
+                : constant);
         if (other && constant != null) show(Tab.SCREEN);
     }
 }

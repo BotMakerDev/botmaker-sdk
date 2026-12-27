@@ -11,17 +11,16 @@ import com.botmaker.plugin.api.value.Expr;
 import com.botmaker.sdk.api.input.Combo;
 import com.botmaker.sdk.api.input.Key;
 import com.botmaker.sdk.api.screens.Area;
-import com.botmaker.sdk.api.screens.Beside;
+import com.botmaker.sdk.api.screens.Axes;
 import com.botmaker.sdk.api.screens.Button;
 import com.botmaker.sdk.api.screens.Hotkey;
+import com.botmaker.sdk.api.screens.Inside;
 import com.botmaker.sdk.api.screens.Look;
-import com.botmaker.sdk.api.screens.Node;
 import com.botmaker.sdk.api.screens.Order;
 import com.botmaker.sdk.api.screens.Pick;
 import com.botmaker.sdk.api.screens.Scroll;
+import com.botmaker.sdk.api.screens.Scrolling;
 import com.botmaker.sdk.api.screens.State;
-import com.botmaker.sdk.api.screens.Strip;
-import com.botmaker.sdk.api.screens.Tree;
 import com.botmaker.sdk.api.screens.TextField;
 import com.botmaker.sdk.api.screens.Typing;
 import com.botmaker.sdk.api.text.Words;
@@ -32,7 +31,6 @@ import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.plugin.pictures.InputExprs;
 import com.botmaker.sdk.plugin.map.InputInspector.Result;
 import com.botmaker.sdk.plugin.map.InputInspector.ScrollKind;
-import com.botmaker.sdk.plugin.map.InputInspector.TreeScroll;
 import org.eclipse.jdt.core.dom.QualifiedName;
 import org.junit.jupiter.api.Test;
 
@@ -44,7 +42,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** What the picked input's editors write, as plain values. */
 class InputInspectorTest {
@@ -90,7 +87,8 @@ class InputInspectorTest {
                 InputInspector.scrollOf(ScrollKind.DRAG, -5, Order.WEST, 300, 500));
         assertEquals(Order.NORTH, InputInspector.scrollOf(ScrollKind.DRAG, 0, Order.CENTER, 300, 500).drag(),
                 "a drag goes toward a side");
-        assertFalse(InputInspector.scrollOf(ScrollKind.NONE, -5, Order.EAST, 300, 500).moves(), "none: the strip off");
+        assertFalse(InputInspector.scrollOf(ScrollKind.NONE, -5, Order.EAST, 300, 500).moves(),
+                "none: nothing scrolls");
         assertEquals(ScrollKind.WHEEL, ScrollKind.of(Scroll.wheel(3).step(120)));
         assertEquals(ScrollKind.DRAG, ScrollKind.of(Scroll.drag(Order.NORTH, 200, Duration.ZERO)));
         assertEquals(ScrollKind.NONE, ScrollKind.of(Scroll.wheel(0)));
@@ -98,40 +96,21 @@ class InputInspectorTest {
     }
 
     @Test
-    void aStripTakesOnlyAButtonInNoStripOrTree() {
+    void aNewAreaTakesOnlyAButtonInNone() {
         Button tavern = MapFixtures.click("tavern");
         Button arena = MapFixtures.click("arena");
         Button guild = MapFixtures.click("guild");
         Button rune = MapFixtures.click("rune");
         MapScreen home = MapFixtures.screen("Home", tavern, arena, guild, rune, Hotkey.of(Key.Q),
-                Strip.of(Scroll.wheel(-5), List.of(tavern.picture(), arena.picture())),
-                Tree.of(List.of(Node.of(rune.picture()))));
+                MapFixtures.list(Scroll.wheel(-5), List.of(tavern.picture(), arena.picture())),
+                MapFixtures.list(Scroll.wheel(0), List.of(rune.picture())).axes(Axes.BOTH));
         assertEquals(List.of(guild.picture()), InputInspector.joinable(home));
         assertEquals(List.of(), InputInspector.joinable(null));
+        MapScreen held = MapFixtures.screen("Home", tavern, arena, guild,
+                Scrolling.of(Area.ofFrame(0, 0, 1, 1), Scroll.wheel(-5)).members(List.of(tavern.picture()))
+                        .places(List.of(Inside.of(arena.picture(), 0.5, 0.5))));
+        assertEquals(List.of(guild.picture()), InputInspector.joinable(held), "held by the area, or placed in it");
         assertEquals(List.of("b", "a", "c"), InputInspector.moved(List.of("a", "b", "c"), 0, 1), "members move too");
-    }
-
-    @Test
-    void aTreesScrollIsADragTheWheelOrNoneAndKeepsItsTraits() {
-        Tree tree = Tree.of(List.of(Node.of(MapFixtures.picture("a")))).dragged().occasional();
-        assertEquals(TreeScroll.DRAG, TreeScroll.of(tree));
-        Tree wheel = InputInspector.scrolled(tree, TreeScroll.WHEEL, -3);
-        assertEquals(TreeScroll.WHEEL, TreeScroll.of(wheel));
-        assertEquals(-3, wheel.wheel());
-        assertFalse(wheel.isDragged());
-        assertTrue(wheel.isOccasional(), "its traits stay");
-        Tree fits = InputInspector.scrolled(wheel, TreeScroll.NONE, -3);
-        assertEquals(TreeScroll.NONE, TreeScroll.of(fits));
-        assertFalse(fits.scrolls(), "a tree that fits is still a tree, scrolled by nothing");
-        assertEquals(0, InputInspector.scrolled(tree, TreeScroll.DRAG, -3).wheel(), "notches are the wheel's");
-    }
-
-    @Test
-    void aNodeSaysWhatUnlocksItAndWhereItSits() {
-        ImageTemplate a = MapFixtures.picture("a");
-        assertEquals("No line leads to it; no offset written on it.", InputInspector.nodeSaid(Node.of(a)));
-        assertEquals("Unlocked by a; placed (1.2, -0.6) from a.", InputInspector.nodeSaid(Node.of(
-                MapFixtures.picture("b")).after(List.of(a)).beside(List.of(Beside.of(a, 1.2, -0.6)))));
     }
 
     @Test

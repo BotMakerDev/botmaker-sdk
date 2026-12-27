@@ -27,8 +27,8 @@ import java.util.function.BooleanSupplier;
  *
  * <p>A button the screen shows more than once is {@link #repeated}: a body picks the copy it presses ({@link Pick},
  * along an {@link Order}), and a way through one names its copy ({@link Way#pick}). A button in a list that scrolls
- * or a column whose slots shift is a member of one of its screen's {@link Strip strips}, which say how it is
- * scrolled to.
+ * or a column whose slots shift is held or placed by one of its screen's {@link Scrolling} areas, which say
+ * how it is scrolled to.
  *
  * <p>A button is clicked unless its {@link #gesture} says otherwise: double-clicked, right-clicked, held a time
  * ({@link #hold(Duration)}), or only pointed at (2026-10-22).
@@ -231,7 +231,7 @@ public record Button(Finder by, Traits traits, List<Look> looks, boolean repeats
 
     /**
      * A spot with no picture of its own, pressed {@code across} of {@code anchor}'s widths right of its centre and
-     * {@code down} of its heights below, as a tree's {@link Beside} measures: Home's avatar beside its stable frame. It
+     * {@code down} of its heights below, as {@link Beside} measures: Home's avatar beside its stable frame. It
      * is pressed only when {@code anchor} is found, so a wrong screen never takes a blind click.
      */
     public static Button beside(ImageTemplate anchor, double across, double down) {

@@ -10,11 +10,10 @@ import com.botmaker.sdk.api.geometry.Rect;
 import com.botmaker.sdk.api.screens.Button;
 import com.botmaker.sdk.api.screens.Gesture;
 import com.botmaker.sdk.api.screens.Grid;
-import com.botmaker.sdk.api.screens.Node;
+import com.botmaker.sdk.api.screens.Input;
 import com.botmaker.sdk.api.screens.Scroll;
+import com.botmaker.sdk.api.screens.Scrolling;
 import com.botmaker.sdk.api.screens.ButtonState;
-import com.botmaker.sdk.api.screens.Strip;
-import com.botmaker.sdk.api.screens.Tree;
 import com.botmaker.sdk.api.vision.ImageTemplate;
 import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.plugin.assist.MapTools.Mark;
@@ -82,10 +81,10 @@ public final class BoardCuts {
     }
 
     /**
-     * A button of the screen's strip or tree {@code group}, by its field (null: a new one, a strip turning by
-     * {@code notches} of the wheel; the cuts of one save marked so make one new strip, or tree, together).
+     * A button of the screen's scrolling area {@code group}, by its field (null: a new area moved by
+     * {@code notches} of the wheel; the cuts of one save marked so make one together).
      */
-    public record Member(String group, boolean tree, int notches) implements As {
+    public record Member(String group, int notches) implements As {
     }
 
     /**
@@ -205,7 +204,7 @@ public final class BoardCuts {
         for (int i = 0; i < cuts.size(); i++) {
             Cut cut = cuts.get(i);
             Rect b = cut.box();
-            // A cut joining the new strip or tree an earlier one of the form made was written with it.
+            // A cut joining the new area an earlier one of the form made was written with it.
             if (joined.containsKey(i) && joined.get(i).isEmpty()) continue;
             AgentReply reply = switch (cut.as()) {
                 case Digits digits -> PictureTools.saveDigits(new PictureTools.NamedDigits(cut.name(), b.x(), b.y(),
@@ -216,7 +215,7 @@ public final class BoardCuts {
                 default -> null;
             };
             // A member whose picture was not saved stays refused alone: the others join without it, as the first of
-            // them says (a new strip's notches).
+            // them says (a new area's notches).
             List<Integer> writes = joined.getOrDefault(i, List.of(i)).stream().filter(at -> !refused.contains(at))
                     .toList();
             if (cut.as() instanceof Member && writes.isEmpty()) continue;
@@ -284,27 +283,20 @@ public final class BoardCuts {
     }
 
     /**
-     * The cuts each member cut writes, by place in {@code cuts}: one joining a strip or tree the screen has, itself;
-     * the first marked a new strip, every cut so marked, in order, as one new strip, and the others none; the same for
-     * a new tree. A cut that is no member is not in it.
+     * The cuts each member cut writes, by place in {@code cuts}: one joining an area the screen has, itself; the first
+     * marked a new area, every cut so marked, in order, as one new area, and the others none. A cut that is no member
+     * is not in it.
      */
     static Map<Integer, List<Integer>> joined(List<Cut> cuts) {
         Map<Integer, List<Integer>> writes = new LinkedHashMap<>();
-        Map<Boolean, List<Integer>> fresh = new HashMap<>();
+        List<Integer> made = new ArrayList<>();
         for (int i = 0; i < cuts.size(); i++) {
             if (!(cuts.get(i).as() instanceof Member member)) continue;
             if (member.group() != null) {
                 writes.put(i, List.of(i));
                 continue;
             }
-            List<Integer> made = fresh.get(member.tree());
-            if (made == null) {
-                made = new ArrayList<>();
-                fresh.put(member.tree(), made);
-                writes.put(i, made);
-            } else {
-                writes.put(i, List.of());
-            }
+            writes.put(i, made.isEmpty() ? made : List.of());
             made.add(i);
         }
         writes.replaceAll((i, at) -> List.copyOf(at));
@@ -430,13 +422,13 @@ public final class BoardCuts {
     }
 
     /**
-     * The buttons just cut as {@code names}, put in {@code member}'s strip or tree of {@code screen}, after its
-     * members, in order: the strip or tree keeps its field, how it scrolls and what was measured of it.
+     * The buttons just cut as {@code names}, put in {@code member}'s area of {@code screen}, after its members,
+     * in order: it keeps its field, how it scrolls and what was measured of it.
      */
     private static String member(AgentContext context, String screen, List<String> names, Member member) {
         if (screen == null) {
             return ScreenEdits.NOT_WRITTEN + String.join(", ", names)
-                    + ": a strip's or a tree's button is a screen's: pick the screen.";
+                    + ": a scrolling area's button is a screen's: pick the screen.";
         }
         return FxCall.call(() -> {
             Optional<MapScreen> on = ScreenBook.read(context.services()).screen(screen);
@@ -450,22 +442,23 @@ public final class BoardCuts {
                 pictures.add(picture.get());
             }
             MapScreen held = on.orElseThrow();
-            if (member.tree()) {
-                Tree had = member.group() == null ? null : held.trees().get(member.group());
-                List<Node> nodes = new ArrayList<>(had == null ? List.of() : had.nodes());
-                pictures.forEach(p -> nodes.add(Node.of(p)));
-                return ScreenEdits.setTree(context.services(), screen, member.group(),
-                        had == null ? Tree.of(nodes) : had.nodes(nodes));
+            if (member.group() == null && member.notches() == 0) {
+                return ScreenEdits.NOT_WRITTEN + "a new scrolling area moves by some notches of the wheel: give them.";
             }
-            Strip had = member.group() == null ? null : held.strips().get(member.group());
-            List<ImageTemplate> members = new ArrayList<>(had == null ? List.of() : had.members());
-            members.addAll(pictures);
-            if (had == null && member.notches() == 0) {
-                return ScreenEdits.NOT_WRITTEN + "a new strip turns by some notches of the wheel: give them.";
+            Input had = member.group() == null ? null : held.inputs().get(member.group());
+            if (had instanceof Scrolling area) {
+                return ScreenEdits.setHeld(context.services(), screen, member.group(),
+                        area.members(joined(area.members(), pictures)));
             }
-            return ScreenEdits.setStrip(context.services(), screen, member.group(),
-                    had == null ? Strip.of(Scroll.wheel(member.notches()), members) : had.members(members));
+            return member.group() != null
+                    ? ScreenEdits.NOT_WRITTEN + member.group() + " is no scrolling area of " + screen + "."
+                    : ScreenEdits.setHeld(context.services(), screen, null,
+                            ScreenEdits.holding(Scroll.wheel(member.notches()), pictures));
         });
+    }
+
+    private static List<ImageTemplate> joined(List<ImageTemplate> members, List<ImageTemplate> cut) {
+        return Stream.concat(members.stream(), cut.stream()).toList();
     }
 
     private static List<Corner> corners(List<Point> points) {

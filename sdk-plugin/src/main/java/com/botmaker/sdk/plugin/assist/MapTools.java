@@ -25,7 +25,6 @@ import com.botmaker.sdk.api.screens.Scrolling;
 import com.botmaker.sdk.api.screens.Setup;
 import com.botmaker.sdk.api.screens.ButtonState;
 import com.botmaker.sdk.api.screens.State;
-import com.botmaker.sdk.api.screens.Strip;
 import com.botmaker.sdk.api.screens.Caption;
 import com.botmaker.sdk.api.screens.Finder;
 import com.botmaker.sdk.api.screens.TextField;
@@ -38,12 +37,12 @@ import com.botmaker.sdk.plugin.pictures.ScreenMapRead;
 import com.botmaker.sdk.plugin.pictures.SdkExprs;
 import com.botmaker.sdk.plugin.pictures.SetupExprs;
 import com.botmaker.sdk.api.screens.Traits;
-import com.botmaker.sdk.api.screens.Tree;
 import com.botmaker.sdk.api.screens.Way;
 import com.botmaker.sdk.api.text.Words;
 import com.botmaker.sdk.api.vision.ImageTemplate;
 import com.botmaker.sdk.api.vision.MatchResult;
 import com.botmaker.sdk.internal.bot.BotConstants;
+import com.botmaker.sdk.internal.screens.HeldList;
 import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.Markers;
 import com.botmaker.sdk.internal.screens.PartKey;
@@ -116,7 +115,7 @@ final class MapTools {
             + "(beerBuy)", optional = true)
                 String picture,
                 @Describe(value = "notches to scroll over the picture instead of clicking it: positive up or away, "
-                        + "negative down or toward you; over a tree node, measures the tree", optional = true)
+                        + "negative down or toward you", optional = true)
                 Integer scroll,
                 @Describe(value = "which copy of a picture the screen shows more than once, from 1 in reading order: "
                         + "the button is noted as repeated; left out, its best match", optional = true)
@@ -326,7 +325,7 @@ final class MapTools {
             }
             One named = byField(input, context);
             if (named == null) {
-                return Tried.refused(input.picture().strip() + " is a strip that scrolls by a drag, which try_input "
+                return Tried.refused(input.picture().strip() + " scrolls by a drag, which try_input "
                         + "cannot do: try its members by their pictures. Nothing was done.");
             }
             return tried(named, context);
@@ -337,10 +336,10 @@ final class MapTools {
     }
 
     /**
-     * {@code input} named by a field of its screen ({@code beerBuy}), as read_map lists it: made the picture, the strip
-     * (its first member, scrolled by its notches) or the key the field holds. As it was when it names no field, or
-     * names a picture the bot has: a picture's name wins, so a call by picture reads as it always did. Null for a
-     * strip that scrolls by a drag, which try_input cannot do.
+     * {@code input} named by a field of its screen ({@code beerBuy}), as read_map lists it: made the picture, the area
+     * (a picture it holds, scrolled by its notches) or the key the field holds. As it was when it names no
+     * field, or names a picture the bot has: a picture's name wins, so a call by picture reads as it always did. Null
+     * for an area that scrolls by a drag, which try_input cannot do.
      */
     private static One byField(One input, AgentContext context) {
         if (!namedByField(input, context)) return input;
@@ -348,7 +347,8 @@ final class MapTools {
         String field = input.picture().strip();
         Optional<Input> held = ScreenBook.find(graph, input.screen() == null ? "" : input.screen().strip())
                 .flatMap(screen -> graph.input(screen, field));
-        return held.map(named -> switch (named) {
+        if (held.isEmpty()) return input;
+        return switch (held.get()) {
             // An app's element is pressed by its field, found in the tree; its picture is a shot, never matched. A spot
             // by its field too: its picture is its anchor's, whose own button would be pressed instead. Words, by
             // their field, where a fresh look reads them.
@@ -356,38 +356,35 @@ final class MapTools {
                     : input.named(shownLook(button, context), input.scroll(), null);
             case TextField typed -> typed.picture() == null || typed.button().isElement() || typed.button().isBeside()
                     ? input : input.named(shownLook(typed.button(), context), input.scroll(), null);
-            case Strip strip when strip.scroll() != null && strip.scroll().drag() != null && input.scroll() == null ->
-                    null;
-            case Strip strip -> strip.members().isEmpty() ? input : input.named(shownMember(strip, context),
-                    input.scroll() != null || strip.scroll() == null ? input.scroll() : strip.scroll().notches(), null);
             case Hotkey hotkey -> hotkey.combo() == null ? input : input.named(null, null, hotkey.combo().caps());
             // Refused before this, by namesCustom.
             case Custom ignored -> input;
-            // An area is scrolled by its field, over its box.
-            case Scrolling ignored -> input;
-            // A tree scrolled over by its field is scrolled over a node that shows.
-            case Tree tree -> tree.members().isEmpty() || input.scroll() == null ? input
-                    : input.named(shownNode(tree, context), input.scroll(), null);
-        }).orElse(input);
-    }
-
-    /** The node of {@code tree} a fresh look shows, else its first. */
-    static String shownNode(Tree tree, AgentContext context) {
-        Optional<BufferedImage> frame = Frames.look(context);
-        return tree.members().stream().map(ImageTemplate::id)
-                .filter(id -> frame.isPresent() && ActTools.shows(context, id, frame.get()))
-                .findFirst().orElse(tree.members().getFirst().id());
+            // One holding no picture, or not scrolled, has nothing here to scroll it over: survey_area moves its box.
+            case Scrolling area -> !area.scroll().moves() && input.scroll() == null ? input
+                    : overMember(area, input, context);
+        };
     }
 
     /**
-     * The member of {@code strip} to scroll over: the first one a fresh look shows, wherever the strip carried it,
+     * {@code input}, the field of {@code area}, as a scroll over a member that shows, by the notches asked else the
+     * area's own; null for one scrolled by a drag when no notches are asked.
+     */
+    private static One overMember(Scrolling area, One input, AgentContext context) {
+        Scroll scroll = area.scroll();
+        if (scroll.drag() != null && input.scroll() == null) return null;
+        return area.members().isEmpty() ? input : input.named(shownMember(area, context),
+                input.scroll() != null ? input.scroll() : scroll.notches(), null);
+    }
+
+    /**
+     * The member of {@code area} to scroll over: the first one a fresh look shows, wherever the area carried it,
      * else its first. Home's column scrolled over its first member, out of view, moved nothing (2026-10-17).
      */
-    static String shownMember(Strip strip, AgentContext context) {
+    static String shownMember(Scrolling area, AgentContext context) {
         Optional<BufferedImage> frame = Frames.look(context);
-        return strip.members().stream().map(ImageTemplate::id)
+        return area.members().stream().map(ImageTemplate::id)
                 .filter(id -> frame.isPresent() && ActTools.shows(context, id, frame.get()))
-                .findFirst().orElse(strip.members().getFirst().id());
+                .findFirst().orElse(area.members().getFirst().id());
     }
 
     /**
@@ -553,15 +550,6 @@ final class MapTools {
             return Tried.left(notWalked.get().isEmpty() ? away.get() : AgentReply.refused(away.get().parts()
                     .getFirst().text() + notWalked.get()));
         }
-        // A scroll over a node of a tree measures where its nodes sit, and moves its view once.
-        Optional<Map.Entry<String, Tree>> tree = notches == 0 ? Optional.empty() : on.trees().entrySet().stream()
-                .filter(e -> e.getValue().members().stream().anyMatch(p -> p != null && p.id().equalsIgnoreCase(what)))
-                .findFirst();
-        if (tree.isPresent()) {
-            Tree measured = tree.get().getValue();
-            return new Tried(TreeMeasure.tried(context, screen, name, tree.get().getKey(), measured,
-                    on.nodeButtons(measured), notches, input.desktop()), true);
-        }
         // The field the input is, or a new one named from what it acts on.
         String field = held.orElseGet(() -> on.fieldFor(byPicture ? what : "key " + key.get().caps()));
         Input made = made(services, held.map(on.inputs()::get), what, key.orElse(null), notches);
@@ -570,7 +558,7 @@ final class MapTools {
         // through that copy.
         Pick pick = match > 0 ? Pick.nth(match, Order.NORTH) : null;
         Input base = match > 0 && made instanceof Button once && !once.repeats() ? once.repeated() : made;
-        // A new field for a member of a strip marked never takes the strip's verdict, so it is not clicked either.
+        // A new field for a member of an area marked never takes the area's verdict, so it is not clicked either.
         String banned = on.effective(base).never();
         if (!never && banned != null) {
             return Tried.refused(field + " is never clicked: " + banned + ". Nothing was clicked.");
@@ -589,11 +577,11 @@ final class MapTools {
         }
         // A field typed into is pressed as its button, which carries its typing: a secret field takes its secret.
         Button button = asButton(base);
-        Optional<Strip> strip = notches == 0 ? on.stripOf(base) : Optional.empty();
-        if (strip.isPresent() && button != null) {
-            // A member of a strip out of view is scrolled to first, as a run scrolls to it.
+        Optional<HeldList> list = notches == 0 ? on.listOf(base) : Optional.empty();
+        if (list.isPresent() && button != null) {
+            // One an area holds, out of view is scrolled to first, as a run scrolls to it.
             ToolReach.of(context).ifPresent(reach -> reach.look()
-                    .ifPresent(frame -> reach.inView(button, strip.get(), pick, frame)));
+                    .ifPresent(frame -> reach.inView(button, list.get(), pick, frame)));
         } else if (notches == 0 && button != null && on.areaOf(button).isPresent()) {
             // A part placed in a surveyed area and out of view is walked to first, as a run walks to it.
             Scrolling area = on.areaOf(button).get();
@@ -614,7 +602,7 @@ final class MapTools {
         Optional<Boolean> wasOn = toggle == null ? Optional.empty() : switchOn(context, toggle);
         ActTools.Entered first = base instanceof Button words && words.by() instanceof Finder.Words(Caption said)
                 ? ActTools.enterText(context, screen, words, said, input.desktop(), settle, FrameChange.ANSWER_SHARE)
-                : ActTools.enter(context, screen, byPicture ? what : null, notches, button, pick, strip.orElse(null),
+                : ActTools.enter(context, screen, byPicture ? what : null, notches, button, pick, list.orElse(null),
                 keys, input.typing(), input.desktop(), settle, FrameChange.ANSWER_SHARE);
         Markers onMarkers = graph.markers(screen);
         // Left or not, told by what marks the screen going and staying gone, never by how much changed.
@@ -658,13 +646,14 @@ final class MapTools {
         if (notches != 0) {
             // A list scrolled moves much of the screen and opens nothing: the end shows when nothing moves.
             boolean moved = FrameChange.box(entered.before(), entered.after(), entered.motion()).isPresent();
-            // A strip that moved is scrolled once more and timed: how far its members go and how long they glide,
-            // written as its own scroll so a run judges it by its speed.
-            Optional<Scroll> measured = moved && base instanceof Strip scrolled ? ToolReach.of(context)
-                    .flatMap(reach -> reach.look().flatMap(frame -> reach.measure(scrolled, frame)))
+            // What moved is scrolled once more and timed: how far its members go and how long they glide, written as
+            // its own scroll so a run judges it by its speed.
+            HeldList timed = base instanceof Scrolling area ? HeldList.of(area) : null;
+            Optional<Scroll> measured = moved && timed != null ? ToolReach.of(context)
+                    .flatMap(reach -> reach.look().flatMap(frame -> reach.measure(timed, frame)))
                     : Optional.empty();
-            Input tried = measured.isPresent() && base instanceof Strip scrolled ? scrolled.scroll(measured.get())
-                    : base;
+            Input tried = measured.isPresent() && base instanceof Scrolling area && !AreaPlaces.surveyed(area)
+                    ? area.scroll(measured.get()) : base;
             AgentReply said = entered.reply().and(noted(services, screen, field, tried.tried(),
                     moved ? "changes this screen in place" : "no visible effect", ask && !moved));
             if (measured.isPresent()) {
@@ -2029,7 +2018,7 @@ final class MapTools {
 
     /**
      * The field of {@code on} this try is: the key's, the picture's button (by any of its looks), or for a scroll the
-     * strip over that picture by those notches, else the picture's untried button, which the scroll then stands for.
+     * area holding that picture, else the picture's untried button, which the scroll then stands for.
      */
     static Optional<String> held(MapScreen on, String picture, Combo key, int notches, ScreenGraph graph,
                                          String screen) {
@@ -2058,27 +2047,27 @@ final class MapTools {
                             .filter(e -> e.getValue() instanceof Button b && b.isWords() && e.getKey().equalsIgnoreCase(picture))
                             .map(Map.Entry::getKey).findFirst());
         }
-        // Over any member it shows, either way and by any notches: a strip is scrolled over the member in view, to
-        // both its ends. Its member's own button field is never made a strip.
+        // Over any member it shows, either way and by any notches: a list is scrolled over the member in view, to
+        // both its ends. Its member's own button field is never made a list.
         return all.entrySet().stream()
-                .filter(e -> e.getValue() instanceof Strip s
-                        && s.members().stream().anyMatch(m -> m.id().equalsIgnoreCase(picture)))
+                .filter(e -> e.getValue() instanceof Scrolling a
+                        && a.members().stream().anyMatch(m -> m.id().equalsIgnoreCase(picture)))
                 .map(Map.Entry::getKey).findFirst()
                 .or(() -> button.filter(f -> all.get(f) instanceof Button && !graph.tried(screen, f)));
     }
 
     /**
-     * The input to record: {@code held} as it is, a button it stood for made a strip over its picture (what was said
+     * The input to record: {@code held} as it is, a button it stood for made an area holding its picture (what was said
      * of the button kept: whether it only tells, its coming and going), or a new one.
      */
     private static Input made(StudioServices services, Optional<Input> held, String picture, Combo key, int notches) {
-        if (held.isPresent() && (notches == 0 || held.get() instanceof Strip)) return held.get();
+        if (held.isPresent() && (notches == 0 || held.get() instanceof Scrolling)) return held.get();
         if (key != null) return Hotkey.of(key);
         ImageTemplate cut = FxCall.call(() -> ScreenBook.picture(services, picture));
         if (notches == 0) return Button.of(cut);
-        Strip strip = Strip.of(Scroll.wheel(notches), List.of(cut));
-        return held.map(button -> (Input) new Strip(strip.scroll(), strip.members(), new Traits(false, false,
-                button.isInfo(), null, button.isOccasional(), null, button.when(), null))).orElse(strip);
+        Scrolling area = ScreenEdits.holding(Scroll.wheel(notches), List.of(cut));
+        return held.map(button -> ScreenEdits.with(area, new Traits(false, false, button.isInfo(), null,
+                button.isOccasional(), null, button.when(), null))).orElse(area);
     }
 
     /** A write's failure, Studio's own refusal or its being busy; empty when written. */
@@ -2120,8 +2109,7 @@ final class MapTools {
      * or a click whose picture names no new screen ({@code close_x}, or a screen the map has).
      */
     static boolean asksWhatItOpens(ScreenGraph graph, String screen, Input input) {
-        if (input instanceof Strip || input instanceof Tree || input instanceof Scrolling || input.never() != null
-                || input.locked() != null) {
+        if (input instanceof Scrolling || input.never() != null || input.locked() != null) {
             return false;
         }
         if (!(input instanceof Button button) || button.picture() == null && !button.isElement()) return true;

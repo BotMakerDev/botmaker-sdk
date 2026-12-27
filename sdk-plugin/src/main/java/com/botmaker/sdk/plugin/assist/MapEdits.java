@@ -27,7 +27,6 @@ import com.botmaker.sdk.api.screens.Gesture;
 import com.botmaker.sdk.api.screens.Grid;
 import com.botmaker.sdk.api.screens.Hotkey;
 import com.botmaker.sdk.api.screens.Input;
-import com.botmaker.sdk.api.screens.Node;
 import com.botmaker.sdk.api.screens.Order;
 import com.botmaker.sdk.api.screens.Pick;
 import com.botmaker.sdk.api.screens.Place;
@@ -35,9 +34,7 @@ import com.botmaker.sdk.api.screens.Readout;
 import com.botmaker.sdk.api.screens.Scroll;
 import com.botmaker.sdk.api.screens.ShapeField;
 import com.botmaker.sdk.api.screens.Scrolling;
-import com.botmaker.sdk.api.screens.Strip;
 import com.botmaker.sdk.api.screens.TextField;
-import com.botmaker.sdk.api.screens.Tree;
 import com.botmaker.sdk.api.screens.Typing;
 import com.botmaker.sdk.api.text.Words;
 import com.botmaker.sdk.api.vision.ImageTemplate;
@@ -78,14 +75,16 @@ import java.util.stream.Stream;
 /**
  * edit_map: the map fixed by hand, as 🗺 Screens' menus fix it, by the same {@link ScreenEdits} methods (the user's
  * call, 2026-10-15). What try_input recorded wrong (a panel taken for a way back, a result, a way in) or what the game
- * changed since is set here, nothing clicked. An input is named as try_input names it: by its picture (a strip by its
- * first member, with scroll) or its hotkey.
+ * changed since is set here, nothing clicked. An input is named as try_input names it: by its picture (an area by the
+ * first picture it holds, with scroll) or its hotkey.
  */
 final class MapEdits {
 
     private static final String SCREEN = "Home or HOME; new_screen: the one opening it";
     private static final String PICTURE = "the input: its field (beerBuy) or picture";
-    private static final String SCROLL = "with picture: a strip's notches to it";
+    private static final String SCROLL = "with picture: the notches its area scrolls by";
+    private static final String NO_LINKS = "A map links no buttons any more: with the game on the screen, survey_area "
+            + "with axes BOTH maps a view that scrolls both ways and places each button on it. Nothing was written.";
     private static final String KEY = "the input, by its hotkey: Q";
     private static final String FROM = "the screen the way in leaves";
     private static final String METHOD = "Firestone::eventOn; blank, no fact: always";
@@ -284,28 +283,22 @@ final class MapEdits {
                      @Describe(value = "", optional = true) String value) implements Edit, OfInput {
     }
 
-    /** What a group of a screen's buttons is: a strip along one line, or a tree of linked nodes. */
-    enum GroupKind {
-        STRIP, TREE
-    }
-
     /** How a group scrolls. */
     enum GroupScroll {
         WHEEL, DRAG, NONE
     }
 
-    @Describe("buttons scrolled together, an area holding them till survey_area places each; by none: "
-            + "a strip off, a tree that fits")
-    record Group(String screen, @Describe(value = "", optional = true) GroupKind kind,
+    @Describe("buttons scrolled together, an area holding them till survey_area places each")
+    record Group(String screen, @Describe(value = "VERTICAL by default", optional = true) Axes axes,
                  @Describe(value = "its buttons' pictures, in order", optional = true) List<String> members,
-                 @Describe(value = "drag: a tree only", optional = true) GroupScroll by,
+                 @Describe(value = "", optional = true) GroupScroll by,
                  @Describe(value = "wheel notches a scroll, - down", optional = true) Integer notches)
             implements Edit {
     }
 
-    @Describe("a tree node's parents (lines lead to it)")
-    record Link(String screen, String picture,
-                @Describe(value = "their pictures; none clears them", optional = true) List<String> after)
+    @Describe("refused: survey_area maps a view that scrolls both ways")
+    record Link(String screen, @Describe(value = "", optional = true) String picture,
+                @Describe(value = "", optional = true) List<String> after)
             implements Edit {
     }
 
@@ -714,8 +707,7 @@ final class MapEdits {
             });
             case SetVerdict set -> verdicts(set, rules, services);
             case Group group -> said(grouped(context, screen, on, group));
-            case Link link -> said(ScreenEdits.link(services, screen, link.picture(),
-                    link.after() == null ? List.of() : link.after()));
+            case Link ignored -> AgentReply.refused(NO_LINKS);
             case NewGroup ignored -> ofGroups(edit, services);
             case Lift ignored -> ofGroups(edit, services);
             case HasGroup ignored -> ofGroups(edit, services);
@@ -825,10 +817,9 @@ final class MapEdits {
     }
 
     /**
-     * {@code screen}'s strip or tree of {@code group}'s members, each one of its buttons' pictures, as the screen
-     * holds them (with the place each was cut at); a strip by none takes the strips holding them off (a tree goes by
-     * remove_input on its field).
-     * Said in a sentence, beginning {@link ScreenEdits#NOT_WRITTEN} when nothing was. On the FX thread.
+     * {@code screen}'s area of {@code group}'s members, each one of its buttons' pictures, as the screen holds them
+     * (with the place each was cut at), another area holding one lets it go; an area goes by remove_input on
+     * its field. Said in a sentence, beginning {@link ScreenEdits#NOT_WRITTEN} when nothing was. On the FX thread.
      */
     static String grouped(AgentContext context, String screen, ScreenShape on, Group group) {
         List<String> names = group.members() == null ? List.of()
@@ -852,29 +843,21 @@ final class MapEdits {
         if (scroll == GroupScroll.WHEEL && notches == 0) {
             return ScreenEdits.NOT_WRITTEN + "a wheel scroll turns by some notches: give notches.";
         }
-        boolean tree = group.kind() == GroupKind.TREE;
-        if (scroll == GroupScroll.DRAG && !tree) {
-            return ScreenEdits.NOT_WRITTEN + "a strip scrolls by the wheel here; one dragged is tried by its members.";
-        }
-        if (scroll == GroupScroll.NONE) {
-            // Nothing scrolls: the strip is off, or the tree fits on the screen.
-            return tree ? ScreenEdits.setTree(context.services(), screen, null,
-                    Tree.of(members.stream().map(Node::of).toList()))
-                    : ScreenEdits.setStrip(context.services(), screen, null, Strip.of(Scroll.wheel(0), members));
-        }
-        // A group that scrolls is an area holding its members (2026-11-28): survey_area then places each.
-        return ScreenEdits.setHeld(context.services(), screen, null, held(tree, scroll, notches, members));
+        // A group is an area holding its members (2026-11-28): survey_area then places each.
+        return ScreenEdits.setHeld(context.services(), screen, null, held(group.axes(), scroll, notches, members));
     }
 
     /**
-     * The area a group that scrolls is, over the whole frame until a survey finds its box: a strip down the wheel, a
-     * tree both ways, dragged or by the wheel; holding {@code members}.
+     * The area a group is, over the whole frame until a survey finds its box, moving along {@code axes} (null: up and
+     * down), dragged or by the wheel, holding {@code members}.
      */
-    static Scrolling held(boolean tree, GroupScroll scroll, int notches, List<ImageTemplate> members) {
-        Scroll by = scroll == GroupScroll.DRAG ? Scroll.drag(Order.NORTH, 300, Duration.ofMillis(400))
-                : Scroll.wheel(notches);
-        Scrolling area = Scrolling.of(Area.ofFrame(0, 0, 1, 1), by).members(members);
-        return tree ? area.axes(Axes.BOTH) : area;
+    static Scrolling held(Axes axes, GroupScroll scroll, int notches, List<ImageTemplate> members) {
+        Scroll by = switch (scroll) {
+            case DRAG -> Scroll.drag(axes == Axes.HORIZONTAL ? Order.WEST : Order.NORTH, 300, Duration.ofMillis(400));
+            case WHEEL -> Scroll.wheel(notches);
+            case NONE -> Scroll.wheel(0);
+        };
+        return ScreenEdits.holding(by, members).axes(axes);
     }
 
     /**
@@ -969,12 +952,15 @@ final class MapEdits {
 
     /**
      * The field of {@code on} that {@code named} names: by its picture or key, else by the field itself; a picture
-     * wins, so a call by picture reads as it always did. Each of its own inputs read as written, alone.
+     * wins, so a call by picture reads as it always did. With a scroll it names no button, not even by its field: a
+     * button is pressed, never scrolled. Each of its own inputs read as written, alone.
      */
     static Optional<String> field(ScreenShape on, OfInput named) {
         return own(on, Input.class).entrySet().stream().filter(e -> named(e.getValue(), named))
                 .map(Map.Entry::getKey).findFirst()
-                .or(() -> Optional.ofNullable(asField(named)).filter(f -> on.holds(f, Input.class)));
+                .or(() -> Optional.ofNullable(asField(named)).filter(f -> on.holds(f, Input.class))
+                        .filter(f -> named.scroll() == null
+                                || !on.holds(f, Button.class) && !on.holds(f, TextField.class)));
     }
 
     /**
@@ -1457,7 +1443,8 @@ final class MapEdits {
         if (!ActTools.exists(context, picture)) return AgentReply.refused(Frames.noPicture(picture, context));
         ImageTemplate cut = ScreenBook.picture(context.services(), picture);
         return said(ScreenEdits.newScreen(context.services(), parent, edit.name(), null,
-                edit.scroll() == null ? Button.of(cut) : Strip.of(Scroll.wheel(edit.scroll()), List.of(cut))));
+                edit.scroll() == null ? Button.of(cut)
+                        : ScreenEdits.holding(Scroll.wheel(edit.scroll()), List.of(cut))));
     }
 
     /** Why {@code edit} names no input as try_input does, or null when it names one. */
@@ -1465,7 +1452,7 @@ final class MapEdits {
         boolean byPicture = has(edit.picture());
         boolean byKey = has(edit.key());
         if (byPicture == byKey) {
-            return "Name the input as try_input does: picture (with scroll for a strip) or key, one of them. "
+            return "Name the input as try_input does: picture (with scroll for an area) or key, one of them. "
                     + "Nothing was written.";
         }
         if (byKey && Combo.named(edit.key()).isEmpty()) return "\"" + edit.key() + "\" is no key. Nothing was written.";
@@ -1476,8 +1463,8 @@ final class MapEdits {
     }
 
     /**
-     * Whether {@code input} is the one {@code edit} names: a hotkey by its key, a button by its picture, a strip by its
-     * first member and its notches.
+     * Whether {@code input} is the one {@code edit} names: a hotkey by its key, a button by its picture, an area
+     * by the first picture it holds and its notches.
      */
     static boolean named(Input input, OfInput edit) {
         if (has(edit.key())) {
@@ -1489,12 +1476,9 @@ final class MapEdits {
                     && button.picture().id().equalsIgnoreCase(picture);
             case TextField typed -> edit.scroll() == null && typed.picture() != null
                     && typed.picture().id().equalsIgnoreCase(picture);
-            case Strip strip -> edit.scroll() != null && !strip.members().isEmpty()
-                    && strip.members().getFirst().id().equalsIgnoreCase(picture)
-                    && strip.scroll() != null && strip.scroll().notches() == edit.scroll();
-            // A tree is named by its field, never by a picture and a scroll.
-            case Tree ignored -> false;
-            case Scrolling ignored -> false;
+            case Scrolling area -> edit.scroll() != null && !area.members().isEmpty()
+                    && area.members().getFirst().id().equalsIgnoreCase(picture)
+                    && area.scroll().notches() == edit.scroll();
             case Hotkey ignored -> false;
             case Custom ignored -> false;
         };

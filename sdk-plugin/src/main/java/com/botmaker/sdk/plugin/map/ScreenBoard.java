@@ -107,7 +107,7 @@ final class ScreenBoard {
         scroller.addEventFilter(ScrollEvent.SCROLL, e -> {
             // The wheel scrolls a tall page down; Ctrl with it zooms (the user's call, 2026-11-21).
             if (e.getDeltaY() == 0 || live.get() || shotAt == null && cover == null || !e.isShortcutDown()) return;
-            // The wheel over a strip drawn on the shot scrolls the strip.
+            // The wheel over a row of views drawn on the shot scrolls that row.
             for (Node at = e.getTarget() instanceof Node n ? n : null; at != null && at != scroller;
                  at = at.getParent()) {
                 if (at instanceof ScrollPane) return;

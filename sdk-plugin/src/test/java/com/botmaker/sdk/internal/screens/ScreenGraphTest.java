@@ -16,7 +16,6 @@ import com.botmaker.sdk.api.screens.ScreenVariant;
 import com.botmaker.sdk.api.screens.Scroll;
 import com.botmaker.sdk.api.screens.Setup;
 import com.botmaker.sdk.api.screens.State;
-import com.botmaker.sdk.api.screens.Strip;
 import com.botmaker.sdk.api.screens.Way;
 import com.botmaker.sdk.api.text.DigitSet;
 import com.botmaker.sdk.api.vision.ImageTemplate;
@@ -121,12 +120,12 @@ class ScreenGraphTest {
                 "a look edited keeps its place");
 
         MapScreen stripped = screen("Home", click("tavern"), click("arena"), click("campaign"),
-                Strip.of(Scroll.wheel(-5), marks("tavern", "arena", "campaign")));
+                MapFixtures.list(Scroll.wheel(-5), marks("tavern", "arena", "campaign")));
         MapScreen arenaless = ScreenGraph.without(stripped, "arena");
-        assertEquals(List.of("tavern", "campaign"), arenaless.strips().get("tavern_strip").members().stream()
-                .map(ImageTemplate::id).toList(), "a picture gone is off its strip");
-        assertEquals(Map.of(), ScreenGraph.without(ScreenGraph.without(arenaless, "tavern"), "campaign").strips(),
-                "a strip of no member is none");
+        assertEquals(List.of("tavern", "campaign"), arenaless.areas().get("tavern_list").members().stream()
+                .map(ImageTemplate::id).toList(), "a picture gone is off its list");
+        assertEquals(List.of(), ScreenGraph.without(ScreenGraph.without(arenaless, "tavern"), "campaign").areas()
+                .get("tavern_list").members(), "an area of no member stays");
     }
 
     @Test
@@ -410,41 +409,41 @@ class ScreenGraphTest {
         Map<String, MapScreen> screens = firestone();
         screens.put("HOME", screen(marks("home"), Setup.named("Home"), click("campaign").free(),
                 click("engineer"), click("gold").info(), click("chest").spends(ScreenTypes.fact("Progress::gems")),
-                Strip.of(Scroll.wheel(-5), marks("engineer")).free()));
+                MapFixtures.list(Scroll.wheel(-5), marks("engineer")).free()));
         ScreenGraph graph = ScreenGraph.of(screens);
 
         assertEquals(List.of(new InputName("CAMPAIGN", "claim"), new InputName("CAMPAIGN", "map"),
                 new InputName("MAP", "key_escape")), graph.untagged(),
-                "free, spends, never, read only and a free strip's member are judged; the rest are asked");
+                "free, spends, never, read only and a free list's member are judged; the rest are asked");
     }
 
-    /** A strip's traits are its members' defaults (the user's call, 2026-10-16). */
+    /** A list's traits are its members' defaults (the user's call, 2026-10-16). */
     @Test
-    void aStripThatComesAndGoesMakesEachMemberComeAndGo() {
+    void aListThatComesAndGoesMakesEachMemberComeAndGo() {
         Map<String, MapScreen> screens = firestone();
         screens.put("HOME", with(screens.get("HOME"),
-                Strip.of(Scroll.wheel(-5), marks("campaign", "engineer")).occasional().info()));
+                MapFixtures.list(Scroll.wheel(-5), marks("campaign", "engineer")).occasional().info()));
         ScreenGraph graph = ScreenGraph.of(screens);
 
         Input campaign = graph.input("HOME", "campaign").orElseThrow();
         assertTrue(campaign.isOccasional());
         assertTrue(campaign.isInfo());
         assertEquals(ScreenGraph.Presence.SOMETIMES, graph.presence("CAMPAIGN"));
-        assertFalse(graph.input("HOME", "gold").orElseThrow().isOccasional(), "a button off the strip is its own");
-        assertEquals(Optional.of(graph.screens().get("HOME").strips().get("campaign_strip")),
-                graph.screens().get("HOME").stripOf(campaign));
+        assertFalse(graph.input("HOME", "gold").orElseThrow().isOccasional(), "a button off the list is its own");
+        assertEquals(Optional.of(HeldList.of(graph.screens().get("HOME").areas().get("campaign_list"))),
+                graph.screens().get("HOME").listOf(campaign));
     }
 
-    /** A leaving strip, a row of Home buttons deep down, makes each member leaving, as its other traits do. */
+    /** A leaving list, a row of Home buttons deep down, makes each member leaving, as its other traits do. */
     @Test
-    void aLeavingStripMakesEachMemberLeaving() {
+    void aLeavingListMakesEachMemberLeaving() {
         Map<String, MapScreen> screens = firestone();
         screens.put("HOME", with(screens.get("HOME"),
-                Strip.of(Scroll.wheel(-5), marks("campaign", "engineer")).leaving()));
+                MapFixtures.list(Scroll.wheel(-5), marks("campaign", "engineer")).leaving()));
         ScreenGraph graph = ScreenGraph.of(screens);
 
         assertTrue(graph.input("HOME", "campaign").orElseThrow().isLeaving());
-        assertFalse(graph.input("HOME", "gold").orElseThrow().isLeaving(), "a button off the strip is its own");
+        assertFalse(graph.input("HOME", "gold").orElseThrow().isLeaving(), "a button off the list is its own");
     }
 
     @Test
@@ -467,11 +466,12 @@ class ScreenGraphTest {
     void aFinishedScreenIsAMenuWhenEveryInputItTriedOpenedOne() {
         Map<String, MapScreen> screens = firestone();
         screens.put("HOME", screen(screens.get("HOME").setup(), click("campaign"), click("engineer"),
-                Strip.of(Scroll.wheel(-5), marks("left_column")).tried(),
+                MapFixtures.list(Scroll.wheel(-5), marks("left_column")).tried(),
                 click("guild").locked(picture("padlock"))));
         ScreenGraph graph = ScreenGraph.of(screens);
 
-        assertEquals(Optional.of(ScreenGraph.Shape.MENU), graph.shape("HOME"), "a strip or a locked tile is no activity");
+        assertEquals(Optional.of(ScreenGraph.Shape.MENU), graph.shape("HOME"),
+                "a list or a locked tile is no activity");
         assertEquals(Optional.of(ScreenGraph.Shape.ACTIVITY), graph.shape("CAMPAIGN"));
         assertEquals(Optional.empty(), graph.shape("ENGINEER"));
     }

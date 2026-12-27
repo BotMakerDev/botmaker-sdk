@@ -9,8 +9,8 @@ import com.botmaker.sdk.api.screens.Caption;
 import com.botmaker.sdk.api.screens.Element;
 import com.botmaker.sdk.api.screens.Input;
 import com.botmaker.sdk.api.screens.Scroll;
+import com.botmaker.sdk.api.screens.Scrolling;
 import com.botmaker.sdk.api.screens.Setup;
-import com.botmaker.sdk.api.screens.Strip;
 import com.botmaker.sdk.api.screens.Verdict;
 import com.botmaker.sdk.api.screens.Way;
 import com.botmaker.sdk.api.text.Words;
@@ -300,10 +300,10 @@ class MapGraphTest {
         }
     }
 
-    /** A strip's member reaches the run with what its strip says put on it: the field holding it still says it. */
+    /** A list's member reaches the run with what its list says put on it: the field holding it still says it. */
     @Test
-    void aTestAccountReadsTheFieldOfAStripsMember() {
-        Strip row = Strip.of(Scroll.wheel(-1), List.of(picture("btn_3"), picture("btn_4")));
+    void aTestAccountReadsTheFieldOfAListsMember() {
+        Scrolling row = MapFixtures.list(Scroll.wheel(-1), List.of(picture("btn_3"), picture("btn_4")));
         MapScreen comesAndGoes = screen("Sword").withInput("confirmIt", marked(click("btn_3")))
                 .withInput("shield", marked(click("btn_4"))).withInput("row", row.occasional());
         MapScreen markedWhole = screen("Bow").withInput("confirmIt", click("btn_3")).withInput("shield", click("btn_4"))
@@ -313,7 +313,7 @@ class MapGraphTest {
             ScreenGraph graph = ScreenGraph.of(Map.of("ITEM", screen)).onTestAccount();
             Input confirm = screen.effective("confirmIt").orElseThrow();
 
-            assertNotEquals(screen.input("confirmIt").orElseThrow(), confirm, "its strip changed it");
+            assertNotEquals(screen.input("confirmIt").orElseThrow(), confirm, "its list changed it");
             assertInstanceOf(Verdict.Never.class, graph.verdict(confirm));
             assertEquals(Verdict.FREE, graph.verdict(screen.effective("shield").orElseThrow()));
         }

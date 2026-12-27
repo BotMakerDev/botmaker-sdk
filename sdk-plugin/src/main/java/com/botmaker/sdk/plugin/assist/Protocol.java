@@ -99,11 +99,10 @@ final class Protocol {
                      spends premium currency or real money is tried with never and its reason, never clicked; one
                      proved locked (a padlock on it) with locked, the lock's picture. What a tab, toggle, arrow or
                      scroll brings into view is cut, and untried in turn; one in a list that scrolls or whose
-                     slots shift then gets edit_map group. A view whose items are linked by lines and scroll in
-                     two dimensions is a tree: cut its nodes, edit_map link and group kind tree, then try_input
-                     scroll on a node to measure; scroll again until no node is unplaced. A tab whose content has a title and
-                     inputs of its own opens a screen: try it with opens, the tab's title, and cut that content
-                     on that screen, never on the one the tabs sit on.
+                     slots shift then gets edit_map group, then survey_area. A view that scrolls both ways (a
+                     map, a research tree): cut its items, then survey_area with axes BOTH. A tab whose content
+                     has a title and inputs of its own opens a screen: try it with opens, the tab's title, and cut
+                     that content on that screen, never on the one the tabs sit on.
                   3. An input that opens a screen (give opens the name it shows) adds it to the map, owing a
                      marker, and the answer brings its screenshot: crop_pictures its marker (marker set, a part
                      only that screen shows) and every input on it (step 1), then go back and try the next input
@@ -165,7 +164,7 @@ final class Protocol {
                   check in Goals.java placed in a tier of Plans.java. Work a press cannot say is a Custom input,
                   a method of its own: write it a statement at a time, each proved with try_statement (read_tree
                   gives its id).
-                - A Custom method presses its screen's own inputs by the map: Navigate.press(Screens.X.field[, Pick]) walks there, scrolls its strip, picks
+                - A Custom method presses its screen's own inputs by the map: Navigate.press(Screens.X.field[, Pick]) walks there, scrolls its list, picks
                   the copy (Pick.each(Order.NORTH), Pick.untilNone() until it is gone or disabled) and waits where
                   it leads; switch on its result() (DONE, DISABLED, ABSENT, NOT_NOW, LEFT). No picture chains:
                   the loop methods below are for what no input holds.

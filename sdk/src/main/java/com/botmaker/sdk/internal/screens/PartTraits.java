@@ -18,8 +18,8 @@ import java.util.Optional;
  * @param judged     whether a verdict is written, never, free or spends: one with none takes its holder's
  * @param info       whether it only tells
  * @param occasional whether it shows only at times, as it does whenever a condition is given
- * @param picture    the picture it acts on: a button's or a field's, a strip's or a tree's first, an area's anchor;
- *                   empty for a key, custom code, words and an area of the frame
+ * @param picture    the picture it acts on: a button's or a field's, an area's anchor; empty for a key, custom code,
+ *                   words and an area of the frame
  */
 public record PartTraits(Optional<String> never, boolean locked, boolean tried, boolean leaving,
                          Optional<String> failed, boolean spends, boolean judged, boolean info, boolean occasional,
@@ -30,9 +30,9 @@ public record PartTraits(Optional<String> never, boolean locked, boolean tried, 
             false, false, false, Optional.empty());
 
     /**
-     * This member of a strip, an area or a tree with what {@code holder} says of its members put on it where it says
-     * nothing itself, as {@code MapScreen.effective} does at run time: a strip that comes and goes makes each member
-     * come and go, and a strip never pressed holds every member back.
+     * This member of an area with what {@code holder} says of its members put on it where it says
+     * nothing itself, as {@code MapScreen.effective} does at run time: an area that comes and goes makes each member
+     * come and go, and one never pressed holds every member back.
      */
     public PartTraits within(PartTraits holder) {
         boolean takes = !judged || holder.never.isPresent() && never.isEmpty();

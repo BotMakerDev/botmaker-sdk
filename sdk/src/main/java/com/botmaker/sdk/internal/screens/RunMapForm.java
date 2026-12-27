@@ -10,9 +10,7 @@ import com.botmaker.sdk.api.screens.Hotkey;
 import com.botmaker.sdk.api.screens.Input;
 import com.botmaker.sdk.api.screens.ScreenPart;
 import com.botmaker.sdk.api.screens.Scrolling;
-import com.botmaker.sdk.api.screens.Strip;
 import com.botmaker.sdk.api.screens.TextField;
-import com.botmaker.sdk.api.screens.Tree;
 import com.botmaker.sdk.api.screens.Verdict;
 import com.botmaker.sdk.api.screens.Way;
 import com.botmaker.sdk.internal.screens.MapForm.GroupForm;
@@ -27,7 +25,7 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * A run's map as {@link MapLaws} reads it: each part the evaluated input, as its strip or its tree leaves it
+ * A run's map as {@link MapLaws} reads it: each part the evaluated input, as the area holding it leaves it
  * ({@link MapScreen#effective}), so no part names members of its own; each way the bot's {@link Way}. Built once per
  * {@link ScreenGraph}, which never changes.
  */
@@ -112,8 +110,6 @@ final class RunMapForm {
         return switch (input) {
             case Button b -> Kind.BUTTON;
             case TextField f -> Kind.FIELD;
-            case Strip s -> Kind.STRIP;
-            case Tree t -> Kind.TREE;
             case Scrolling s -> Kind.AREA;
             case Custom c -> Kind.CUSTOM;
             case Hotkey k -> Kind.KEY;

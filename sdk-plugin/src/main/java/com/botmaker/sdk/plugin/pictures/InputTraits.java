@@ -11,12 +11,9 @@ import com.botmaker.sdk.api.screens.Button;
 import com.botmaker.sdk.api.screens.Custom;
 import com.botmaker.sdk.api.screens.Drag;
 import com.botmaker.sdk.api.screens.Gesture;
-import com.botmaker.sdk.api.screens.Node;
 import com.botmaker.sdk.api.screens.Scroll;
 import com.botmaker.sdk.api.screens.Scrolling;
-import com.botmaker.sdk.api.screens.Strip;
 import com.botmaker.sdk.api.screens.TextField;
-import com.botmaker.sdk.api.screens.Tree;
 import com.botmaker.sdk.api.screens.Typing;
 import com.botmaker.sdk.api.text.Words;
 import com.botmaker.sdk.api.vision.ImageTemplate;
@@ -36,9 +33,6 @@ public final class InputTraits {
 
     private static final Ref.Of1<Runnable, Custom> CUSTOM_OF = Custom::of;
     private static final Ref.Of2<Button, List<ImageTemplate>, Button> UNLIKE = Button::unlike;
-    private static final Ref.Of2<Strip, Scroll, Strip> STRIP_SCROLL = Strip::scroll;
-    private static final Ref.Of1<Tree, Tree> DRAGGED = Tree::dragged;
-    private static final Ref.Of2<Tree, Integer, Tree> WHEEL = Tree::wheel;
     private static final Ref.Of2<Scrolling, Scroll, Scrolling> AREA_SCROLL = Scrolling::scroll;
     private static final Ref.Of2<Scrolling, Axes, Scrolling> AXES = Scrolling::axes;
     private static final Ref.Of2<Scrolling, String, Scrolling> CONTENT = Scrolling::content;
@@ -60,10 +54,6 @@ public final class InputTraits {
         String traits = "";
         if (input.is(Button.class)) traits = button(input);
         else if (input.is(TextField.class)) traits = field(input.as(TextField.class));
-        else if (input.is(Strip.class)) traits = InputTraits.<Scroll>last(input.as(Strip.class), STRIP_SCROLL)
-                .or(() -> input.args(SetupExprs.STRIP_OF).stream().findFirst().flatMap(SdkExprs::value)
-                        .map(Scroll.class::cast)).map(InputTraits::scrolled).orElse("");
-        else if (input.is(Tree.class)) traits = tree(input);
         else if (input.is(Scrolling.class)) traits = area(input);
         else if (input.is(Custom.class)) traits = input.args(CUSTOM_OF).stream().findFirst().flatMap(Expr::label)
                 .orElse("");
@@ -75,7 +65,7 @@ public final class InputTraits {
         return traits.isEmpty() ? said : traits + ", " + said;
     }
 
-    /** How a strip or an area scrolls, as try_input measured it: {@code wheel -5, step 120px, settles in 400 ms}. */
+    /** How an area scrolls, as try_input measured it: {@code wheel -5, step 120px, settles in 400 ms}. */
     public static String scrolled(Scroll scroll) {
         return scroll.label() + (scroll.step() == 0 ? ", not measured" : ", step " + scroll.step() + "px, settles in "
                 + scroll.settle().toMillis() + " ms");
@@ -162,18 +152,6 @@ public final class InputTraits {
             what = text == null ? "the body's text" : "\"" + text + "\"";
         }
         return "types " + what + (submits ? ", then Enter" : "");
-    }
-
-    /** {@code dragged, 3 nodes}, {@code wheel 2, 3 nodes, 1 not placed}. */
-    private static String tree(Expr<?> input) {
-        Expr<Tree> tree = input.as(Tree.class);
-        List<Node> nodes = InputWords.held(input).flatMap(SdkExprs::value).filter(List.class::isInstance)
-                .map(list -> ((List<?>) list).stream().map(Node.class::cast).toList()).orElse(List.of());
-        int wheel = InputTraits.<Integer>last(tree, WHEEL).orElse(0);
-        boolean dragged = tree.last(List.of(DRAGGED, WHEEL)).filter(DRAGGED::equals).isPresent();
-        List<String> unplaced = Tree.of(nodes).unplaced();
-        return (dragged ? "dragged, " : wheel != 0 ? "wheel " + wheel + ", " : "") + nodes.size() + " nodes"
-                + (unplaced.isEmpty() ? "" : ", " + unplaced.size() + " not placed");
     }
 
     /** {@code area vertical from list, wheel -5, not measured, views 2 x 3}, as the area's own calls say. */

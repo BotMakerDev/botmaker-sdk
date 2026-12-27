@@ -90,8 +90,7 @@ class HandParityTest {
                     + ".rests(Duration…); 🗺 has no form for it yet")),
             entry("SetSetup", Hand.now("the screen's Setup written by hand in Screens.java, .ready() or .setupOnly(); "
                     + "🗺 has no form for it yet")),
-            entry("Group", Hand.now("a button's Strip… or Tree…, a strip's Members and Scroll, a tree's Nodes and "
-                    + "Scroll")),
+            entry("Group", Hand.now("⋯ Screen ▸ ＋ Scrolling area…, a button's Scrolling area…, an area's Scroll")),
             entry("Link", Hand.now("a tree node's Unlocked by…")),
             entry("LookWhen", Hand.now("the panel's Looks ⋯ ▸ Shows only while")),
             entry("AddMarker", Hand.now("✂ Cut marker, ＋ Marker from a picture… (shows it or never does)")),

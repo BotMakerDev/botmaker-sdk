@@ -27,7 +27,6 @@ import com.botmaker.sdk.plugin.assist.ScreenShots;
 import com.botmaker.sdk.plugin.map.ScreenCards.Card;
 import com.botmaker.sdk.plugin.map.ScreenCards.Link;
 import com.botmaker.sdk.plugin.map.ScreenCards.Row;
-import com.botmaker.sdk.plugin.map.ScreenCards.Strip;
 import com.botmaker.sdk.plugin.map.ScreenClusters.Group;
 import com.botmaker.sdk.plugin.map.GroupLayout.Between;
 import com.botmaker.sdk.plugin.map.GroupLayout.Laid;
@@ -57,7 +56,6 @@ import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
-import javafx.scene.input.ScrollEvent;
 import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Pane;
@@ -73,12 +71,14 @@ import javafx.scene.text.Text;
 import javafx.scene.text.TextAlignment;
 import javafx.util.Duration;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Base64;
 import java.util.Collections;
 import java.util.Deque;
 import java.util.HashMap;
@@ -98,7 +98,6 @@ import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.LongSupplier;
-import java.util.function.Predicate;
 import java.util.function.ToIntFunction;
 import java.util.stream.Collectors;
 
@@ -158,8 +157,13 @@ final class ScreenCanvas {
     private static final Map<RunState, PseudoClass> RUN = Arrays.stream(RunState.values())
             .collect(Collectors.toMap(state -> state, state -> PseudoClass.getPseudoClass(state.id())));
     private static final List<PseudoClass> MARKS = List.of(PICKED, OUT, IN, STEP, DIMMED);
-    /** The dashed card of a screen the run found and the map lacks: no constant is spelled so. */
+    /**
+     * The dashed card of the screen the explore run is on that the map lacks, and how the id of each {@link
+     * UnknownScreen}'s begins: no constant is spelled so.
+     */
     static final String UNMAPPED = "?";
+    /** How far in a "?" card's picture starts, so that the dashed edge shows around it. */
+    private static final double UNKNOWN_EDGE = 4;
     /** The side of the button's picture on a card a pick marks, over the shot's lower right corner, off the name. */
     private static final double BUTTON = 28;
     /** How far outside its card a pick's outline is drawn: the shot covers all of the card's own border. */
@@ -217,7 +221,9 @@ final class ScreenCanvas {
     /** The map's screens and links, as {@link #show} was given them. */
     private List<Card> mapCards = List.of();
     private List<Link> mapLinks = List.of();
-    /** Those drawn: the map's, and the screen the run found that it lacks. */
+    /** The screens the bot's runs met that the map lacks. */
+    private List<UnknownScreen> unknown = List.of();
+    /** Those drawn: the map's, and the screens found that it lacks. */
     private List<Card> cards = List.of();
     private List<Link> links = List.of();
     /** What the run going makes of each screen. */
@@ -380,7 +386,7 @@ final class ScreenCanvas {
         Map<String, Point> corners = new LinkedHashMap<>();
         moved.forEach((id, at) -> corners.put(id, new Point((int) Math.round(at.x()), (int) Math.round(at.y()))));
         // Not a screen of the map: it has no corner to keep.
-        corners.remove(UNMAPPED);
+        corners.keySet().removeIf(ScreenCanvas::isUnmapped);
         return corners;
     }
 
@@ -540,9 +546,7 @@ final class ScreenCanvas {
         states = now;
         if (found) {
             // Screens keep their group while the map grows: this one is another, found from elsewhere.
-            groups = groups.stream().map(group -> new Group(group.name(),
-                    group.screens().stream().filter(screen -> !screen.equals(UNMAPPED)).toList()))
-                    .filter(group -> !group.screens().isEmpty()).toList();
+            groupAgain(Set.of(UNMAPPED));
             withUnmapped();
             redraw();
         } else {
@@ -552,18 +556,55 @@ final class ScreenCanvas {
         drawOver();
     }
 
-    /** {@link #cards} and {@link #links} from the map's and the screen the run found that it lacks. */
+    /** Shows a dashed "?" card for each of {@code now}, beside the screen it was reached from. */
+    void unknown(List<UnknownScreen> now) {
+        if (now.equals(unknown)) return;
+        Map<String, String> was = new HashMap<>();
+        unknown.forEach(each -> was.put(each.id(), each.from()));
+        // One reached from another screen since joins that one's group.
+        groupAgain(now.stream().filter(each -> was.containsKey(each.id())
+                && !Objects.equals(was.get(each.id()), each.from())).map(UnknownScreen::id)
+                .collect(Collectors.toSet()));
+        unknown = List.copyOf(now);
+        withUnmapped();
+        redraw();
+        drawOver();
+    }
+
+    /** The screen the "?" card {@code id} stands for; empty for a screen of the map, and for the explore run's own. */
+    Optional<UnknownScreen> unknownOf(String id) {
+        return unknown.stream().filter(each -> each.id().equals(id)).findFirst();
+    }
+
+    /** Whether {@code id} is the card of a screen the map lacks, the explore run's or an {@link UnknownScreen}'s. */
+    static boolean isUnmapped(String id) {
+        return id != null && id.startsWith(UNMAPPED);
+    }
+
+    /** Takes {@code screens} out of their groups: the next drawing groups them as new ones. */
+    private void groupAgain(Set<String> screens) {
+        groups = groups.stream().map(group -> new Group(group.name(),
+                group.screens().stream().filter(screen -> !screens.contains(screen)).toList()))
+                .filter(group -> !group.screens().isEmpty()).toList();
+    }
+
+    /** {@link #cards} and {@link #links} from the map's and the screens found that it lacks. */
     private void withUnmapped() {
         cards = mapCards;
         links = mapLinks;
-        if (states.unmapped().isEmpty() || mapCards.isEmpty()) return;
-        String from = states.unmapped().get().from();
+        if (states.unmapped().isEmpty() && unknown.isEmpty() || mapCards.isEmpty()) return;
         cards = new ArrayList<>(mapCards);
-        cards.add(new Card(UNMAPPED, "Not on the map yet", null, ScreenCards.State.OWES, "", "", false, false, null,
+        links = new ArrayList<>(mapLinks);
+        states.unmapped().ifPresent(found -> withUnmapped(UNMAPPED, found.from()));
+        unknown.forEach(each -> withUnmapped(each.id(), each.from()));
+    }
+
+    /** Adds the card {@code id} of a screen the map lacks, linked from {@code from} while that is on the map. */
+    private void withUnmapped(String id, String from) {
+        cards.add(new Card(id, "Not on the map yet", null, ScreenCards.State.OWES, "", "", false, false, null,
                 Presence.ALWAYS, 0, 0, "", null, Map.of()));
         if (mapCards.stream().noneMatch(card -> card.constant().equals(from))) return;
-        links = new ArrayList<>(mapLinks);
-        links.add(new Link(from, UNMAPPED, null, null, true, false, "not on the map yet", ""));
+        links.add(new Link(from, id, null, null, true, false, "not on the map yet", ""));
     }
 
     /** Whether {@code now} is {@code was} but for where cards were moved to. */
@@ -748,7 +789,7 @@ final class ScreenCanvas {
         if (mark.button() == null) card.button().getChildren().clear();
         else card.button().getChildren().setAll(button(mark.button()));
         card.rest().forEach(node -> node.setVisible(none));
-        RunState state = constant.equals(UNMAPPED) ? RunState.UNKNOWN_YET : states.of().get(constant);
+        RunState state = isUnmapped(constant) ? RunState.UNKNOWN_YET : states.of().get(constant);
         for (Map.Entry<RunState, PseudoClass> each : RUN.entrySet()) {
             card.view().pseudoClassStateChanged(each.getValue(), each.getKey() == state);
         }
@@ -756,7 +797,8 @@ final class ScreenCanvas {
         card.state().setManaged(state != null);
         if (state != null) {
             card.state().setText(state.sign());
-            card.state().getTooltip().setText("The run: " + state.meaning());
+            card.state().getTooltip().setText(unknownOf(constant).isPresent() ? MapGuide.UNKNOWN
+                    : "The run: " + state.meaning());
         }
         // Its corner is a way's number while one is brought out.
         card.added().setVisible(states.added().contains(constant) && mark.step().isEmpty());
@@ -804,8 +846,9 @@ final class ScreenCanvas {
         bar.setMinHeight(4);
         bar.setMaxHeight(4);
         // What the card draws is what a newer file is checked against: the panel's own shots leave it be.
-        if (resources != null) drawnTimes.put(SHOT_KEY + card.constant(), shotTime(card.constant()));
-        StackPane face = new StackPane(cardShot(card.constant())
+        boolean unmapped = isUnmapped(card.constant());
+        if (resources != null && !unmapped) drawnTimes.put(SHOT_KEY + card.constant(), shotTime(card.constant()));
+        StackPane face = new StackPane((unmapped ? unknownShot(card.constant()) : cardShot(card.constant()))
                 .orElseGet(() -> screenThumb(card, THUMB, "screen-card-thumb")), bar);
         StackPane.setAlignment(bar, Pos.BOTTOM_CENTER);
         face.getStyleClass().add("screen-card");
@@ -892,13 +935,14 @@ final class ScreenCanvas {
             rest.add(trap);
         }
         marked.put(card.constant(), new Marked(view, step, button, rest, state, added));
-        boolean unmapped = card.constant().equals(UNMAPPED);
         if (unmapped) view.getStyleClass().add("screen-card-unmapped");
         sized(view, GroupLayout.CARD_WIDTH, GroupLayout.CARD_HEIGHT);
         view.getStyleClass().add(CARD_VIEW);
         StackPane.setAlignment(face, Pos.TOP_CENTER);
         StackPane.setAlignment(badges, Pos.TOP_RIGHT);
-        Tooltip.install(view, new Tooltip(unmapped ? MapGuide.UNMAPPED : card.name() + " — Screens." + card.constant() + "\n"
+        Tooltip.install(view, new Tooltip(unmapped
+                ? unknownOf(card.constant()).isPresent() ? MapGuide.UNKNOWN : MapGuide.UNMAPPED
+                : card.name() + " — Screens." + card.constant() + "\n"
                 + String.join(" · ", ScreenCards.pills(card).stream().map(ScreenCards.Pill::text).toList()) + "\n"
                 + card.tried() + " of " + card.inputs() + " inputs tried. Its right-click menu folds what is below it (in the overlay's "
                 + "pane, a double-click)."));
@@ -1029,14 +1073,6 @@ final class ScreenCanvas {
         redraw();
     }
 
-    /** The picture {@code id}'s size as cut, one frame of a moving one, in the game's pixels; empty when not cut. */
-    Size pictureSize(String id) {
-        if (resources == null) return new Size();
-        Size file = ScreenShots.size(pictureFile(id));
-        int count = frames.applyAsInt(id);
-        return count > 1 && file.width() % count == 0 ? new Size(file.width() / count, file.height()) : file;
-    }
-
     /** When the picture {@code id} was written, 0 for none: a recut changes it. */
     long pictureTime(String id) {
         return resources == null ? 0 : modified(pictureFile(id));
@@ -1092,6 +1128,43 @@ final class ScreenCanvas {
                 ? Math.round(width * size.height() / size.width()) : heightAt(image, width)));
     }
 
+    /** The small picture of the "?" card {@code id}, cropped as a shot is, inside the edge; empty with none. */
+    private Optional<Node> unknownShot(String id) {
+        return unknownOf(id).flatMap(ScreenCanvas::picture).map(image -> {
+            ImageView view = new ImageView();
+            view.setFitWidth(GroupLayout.CARD_WIDTH - 2 * UNKNOWN_EDGE);
+            view.setFitHeight(GroupLayout.PICTURE_HEIGHT - 2 * UNKNOWN_EDGE);
+            view.setSmooth(true);
+            cropped(view, image);
+            return clipped(view, UNKNOWN_EDGE);
+        });
+    }
+
+    /** {@code unknown}'s small picture; empty when it has none. */
+    static Optional<Image> picture(UnknownScreen unknown) {
+        return unknown.shot().flatMap(shot -> {
+            try {
+                Image image = new Image(new ByteArrayInputStream(Base64.getDecoder().decode(shot.png())));
+                return image.isError() ? Optional.empty() : Optional.of(image);
+            } catch (IllegalArgumentException broken) {
+                return Optional.empty();    // no base 64: a file edited by hand
+            }
+        });
+    }
+
+    /** {@code view} in a card's picture, {@code edge} in from the card's sides, its corners round. */
+    private static StackPane clipped(ImageView view, double edge) {
+        Rectangle round = new Rectangle(edge, edge, GroupLayout.CARD_WIDTH - 2 * edge,
+                GroupLayout.PICTURE_HEIGHT - 2 * edge);
+        round.setArcWidth(12);
+        round.setArcHeight(12);
+        StackPane box = new StackPane(view);
+        box.getStyleClass().add("screen-card-shot");
+        sized(box, GroupLayout.CARD_WIDTH, GroupLayout.PICTURE_HEIGHT);
+        box.setClip(round);
+        return box;
+    }
+
     /** {@code constant}'s shot cropped to its card's picture, kept for {@link #sharpenShown}; empty while it has none. */
     private Optional<Node> cardShot(String constant) {
         cardShots.remove(constant);
@@ -1106,13 +1179,7 @@ final class ScreenCanvas {
             view.setFitHeight(GroupLayout.PICTURE_HEIGHT);
             view.setSmooth(true);
             cropped(view, image);
-            Rectangle round = new Rectangle(GroupLayout.CARD_WIDTH, GroupLayout.PICTURE_HEIGHT);
-            round.setArcWidth(12);
-            round.setArcHeight(12);
-            StackPane box = new StackPane(view);
-            box.getStyleClass().add("screen-card-shot");
-            sized(box, GroupLayout.CARD_WIDTH, GroupLayout.PICTURE_HEIGHT);
-            box.setClip(round);
+            StackPane box = clipped(view, 0);
             cardShots.put(constant, new CardShot(view, image, whole, size.width()));
             return box;
         });
@@ -1372,8 +1439,7 @@ final class ScreenCanvas {
      * ({@code cuts}, by picture); each box hands its
      * row to {@code onGo} when clicked, to {@code onPick} when right-clicked. A box away from its picture's place is
      * dashed; a picture not on the shot is
-     * listed under it. A member of one of {@code strips} is drawn in its strip instead, every member of the list in
-     * it, over the place the list sits. {@code onShot} runs on a click elsewhere on the shot (null: none). The input
+     * listed under it. {@code onShot} runs on a click elsewhere on the shot (null: none). The input
      * whose field is {@code picked} is drawn picked (null: none). Each of {@code markers} (picture ids) is boxed in
      * the markers' double line, under the inputs and not clickable.
      * <p>
@@ -1386,7 +1452,7 @@ final class ScreenCanvas {
      * canvas lives.
      */
     Optional<Node> shotWithInputs(String constant, ScreenGraph map, double width, List<Row> rows,
-                                  List<String> markers, List<Strip> strips, Map<String, FrameCut> cuts, Audit audit,
+                                  List<String> markers, Map<String, FrameCut> cuts, Audit audit,
                                   String picked, Consumer<Row> onGo, Consumer<Row> onPick, Runnable onShot) {
         MapScreen screen = map.screens().get(constant);
         BiConsumer<Row, MouseEvent> clicked = (row, e) -> {
@@ -1405,8 +1471,6 @@ final class ScreenCanvas {
             boxes.setPrefSize(width, height);
             boxes.setMaxSize(width, height);
             FlowPane missing = new FlowPane(6, 4);
-            // A shot whose size is unread has no place for a strip: its members are boxed one by one instead.
-            List<Strip> drawn = shotWidth > 0 && shotHeight > 0 ? strips : List.of();
             // A surveyed area is drawn through its whole content, its parts at their places in it (layout B).
             List<AreaScroll.Drawn> areas = AreaScroll.of(screen, rows, audit, shotWidth,
                     (int) Math.round(shotHeight), resources);
@@ -1466,7 +1530,7 @@ final class ScreenCanvas {
                 Row row = entry.getKey();
                 Layer layer = entry.getValue();
                 Input input = map.input(constant, row.key()).orElse(null);
-                if (input == null || row.picture() == null || drawn.stream().anyMatch(s -> s.has(row)) || AreaScroll.inOne(areas, row)
+                if (input == null || row.picture() == null || AreaScroll.inOne(areas, row)
                         || AreaScroll.inViews(viewed, row)) {
                     continue;
                 }
@@ -1569,11 +1633,6 @@ final class ScreenCanvas {
                     if (anchored.add(anchor)) boxes.getChildren().add(anchorMark(at));
                 });
             }
-            for (Strip strip : drawn) {
-                boxes.getChildren().add(onLayer(strip(strip, boxOn(strip.place(), shotWidth, shotHeight, width,
-                        height), row -> map.input(constant, row.key()).filter(Input::isOccasional).isPresent(), picked,
-                        clicked), new Own()));
-            }
             StackPane layered = new StackPane(shot, boxes);
             layered.setMaxSize(width, height);
             if (onShot != null) {
@@ -1618,7 +1677,7 @@ final class ScreenCanvas {
         return list;
     }
 
-    /** What a box or a strip member drawn by {@link #shotWithInputs} is of: its input's field, and its style picked. */
+    /** What a box drawn by {@link #shotWithInputs} is of: its input's field, and its style picked. */
     private record Pickable(String field, String style) {}
 
     /** {@code node}, drawn for the input {@code field}, styled {@code style} while it is {@code picked}. */
@@ -1628,7 +1687,7 @@ final class ScreenCanvas {
     }
 
     /**
-     * Every box and strip member in {@code drawn}, a shot {@link #shotWithInputs} drew, styled as one drawn with
+     * Every box in {@code drawn}, a shot {@link #shotWithInputs} drew, styled as one drawn with
      * {@code picked} picked (null: none): a pick changes the shot shown, never draws it again (2026-10-22).
      */
     static void repick(Node drawn, String picked) {
@@ -1639,7 +1698,7 @@ final class ScreenCanvas {
             if (on && !drawn.getStyleClass().contains(p.style())) drawn.getStyleClass().add(p.style());
             else if (!on) drawn.getStyleClass().remove(p.style());
         }
-        // A strip's members are its content, a child of its skin only once shown.
+        // What a scroller shows is its content, a child of its skin only once shown.
         if (drawn instanceof ScrollPane scroll) {
             if (scroll.getContent() != null) repick(scroll.getContent(), picked);
         } else if (drawn instanceof Parent parent) {
@@ -1657,48 +1716,6 @@ final class ScreenCanvas {
         double frameHeight = framed ? cut.frame().height() : shotHeight;
         if (frameWidth <= 0 || frameHeight <= 0) return Optional.empty();
         return Optional.of(boxOn(cut.place(), frameWidth, frameHeight, width, height));
-    }
-
-    /**
-     * {@code strip} drawn {@code at} its place on a shot: each member's picture, the list's own order, as wide as the
-     * strip (tall, across), the wheel scrolling it; each picture hands its row to {@code onPick} when clicked, the one
-     * of field {@code picked} drawn picked, each one that {@code comesAndGoes} faint.
-     */
-    private Node strip(Strip strip, Box at, Predicate<Row> comesAndGoes, String picked,
-                       BiConsumer<Row, MouseEvent> clicked) {
-        double size = Math.max(16, (strip.down() ? at.width() : at.height()) - 4);
-        Pane line = strip.down() ? new VBox(2) : new HBox(2);
-        for (Row row : strip.members()) {
-            Node picture = thumb(row.picture(), size, "screen-strip-member");
-            picture.getStyleClass().add("screen-strip-member-" + row.state().name().toLowerCase(Locale.ROOT));
-            pickable(picture, row.field(), "screen-strip-member-picked", picked);
-            // Not on the screen at every time: drawn faint, as the game shows it only at times.
-            if (comesAndGoes.test(row)) picture.setOpacity(0.45);
-            Tooltip.install(picture, new Tooltip(row.label() + ": " + row.result()));
-            picture.setOnMouseClicked(e -> clicked.accept(row, e));
-            line.getChildren().add(picture);
-        }
-        ScrollPane scroll = new ScrollPane(line);
-        scroll.getStyleClass().add("screen-strip");
-        scroll.setFitToWidth(strip.down());
-        scroll.setFitToHeight(!strip.down());
-        scroll.setHbarPolicy(strip.down() ? ScrollPane.ScrollBarPolicy.NEVER : ScrollPane.ScrollBarPolicy.AS_NEEDED);
-        scroll.setVbarPolicy(strip.down() ? ScrollPane.ScrollBarPolicy.AS_NEEDED : ScrollPane.ScrollBarPolicy.NEVER);
-        scroll.setPrefSize(at.width(), at.height());
-        scroll.setMaxSize(at.width(), at.height());
-        scroll.relocate(at.x(), at.y());
-        // An across strip scrolls by the wheel too, which turns it down.
-        if (!strip.down()) {
-            scroll.addEventFilter(ScrollEvent.SCROLL, e -> {
-                if (e.getDeltaX() != 0 || line.getWidth() <= at.width()) return;
-                scroll.setHvalue(scroll.getHvalue() - e.getDeltaY() / (line.getWidth() - at.width()));
-                e.consume();
-            });
-        }
-        // The wheel over the strip scrolls it, not the view the shot is in.
-        scroll.addEventHandler(ScrollEvent.SCROLL, ScrollEvent::consume);
-        Tooltip.install(scroll, new Tooltip(strip.members().size() + " in this list: the wheel scrolls it."));
-        return scroll;
     }
 
     /** Selects {@code constant}'s card and brings it into view; false when the map has no such screen. */
@@ -1725,7 +1742,7 @@ final class ScreenCanvas {
      */
     BooleanSupplier filesCheck() {
         if (resources == null) return () -> false;
-        List<Card> asked = cards;
+        List<Card> asked = cards.stream().filter(c -> !isUnmapped(c.constant())).toList();
         Map<String, String> picked = Map.copyOf(looks);
         Map<String, Long> times = Map.copyOf(drawnTimes);
         return () -> asked.stream().anyMatch(c -> modified(shotFile(c, picked.get(c.constant())))

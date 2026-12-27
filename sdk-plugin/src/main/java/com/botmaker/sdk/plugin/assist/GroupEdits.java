@@ -266,7 +266,7 @@ final class GroupEdits {
                         .or(() -> {
                             for (Map.Entry<String, String> e : held.entrySet()) {
                                 MapScreen now = mid.getOrDefault(e.getKey(), graph.screens().get(e.getKey()));
-                                // The field alone goes: a strip or tree holding the picture is its own and stays.
+                                // The field alone goes: an area holding the picture is its own and stays.
                                 Map<String, Input> kept = new LinkedHashMap<>(now.inputs());
                                 kept.remove(e.getValue());
                                 Optional<String> why = ScreenWrites.write(services, e.getKey(), now, new MapScreen(

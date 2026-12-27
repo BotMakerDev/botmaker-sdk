@@ -53,6 +53,11 @@ final class MapGuide {
             + "other live runs are chips above the game: a click watches one";
     static final String ADDED = "This run put it on the map";
     static final String UNMAPPED = "The run found this screen, and it is not on the map yet";
+    static final String UNKNOWN = "The bot's runs met this screen, and it is not on the map. Click it to map it, or to "
+            + "ignore it";
+    static final String MAP_UNKNOWN = "Puts this screen on the map: its button is pressed when that is free, and the "
+            + "marker cut starts on what opens. A button that is not free is left for you to press";
+    static final String IGNORE_UNKNOWN = "Takes the card off the map; it comes back when the screen looks different";
     static final String RING = "A thick ring: the run is on this screen now. Thin: it was there just before";
     static final String TAKEN = "The yellow link: the button the run pressed to get where it is";
 
@@ -81,7 +86,7 @@ final class MapGuide {
     enum Part {
         MARKERS("Markers", "What tells this screen apart: pictures that all show on it, pictures it never shows, "
                 + "words it reads."),
-        INPUTS("Inputs", "Everything pressed on it: buttons, hotkeys, strips, trees. A click on one, or on its box on "
+        INPUTS("Inputs", "Everything pressed on it: buttons, hotkeys, areas. A click on one, or on its box on "
                 + "the board, goes to the screen it opens; a right-click picks it. ▶ tries one, ⋯ edits it."),
         GOES_TO("Goes to", "The screens it opens, each with the button pressed: the blue lines on the map. A click on "
                 + "one picks it there."),
@@ -103,15 +108,12 @@ final class MapGuide {
                 + "Selected tells a tab."),
         COPIES("Copies", "When its picture shows more than once: which copy is pressed, and in what order."),
         WHERE("Where", "Where it is found: at its own place, or beside another picture, or a grid of spots there."),
-        GROUP("Strip or tree", "Whether it is one button of a strip that scrolls, or a node of a tree."),
+        GROUP("Scrolling area", "The list or view that scrolls it is one button of, if any."),
         KEYS("Keys", "The key or combination pressed, and how long it is held."),
         WORDS("Words", "The words it is known by, read in its area."),
         CODE("Code", "The bot's own method a run runs as its press. Discovery never tries it."),
-        MEMBERS("Members", "The strip's buttons, in their order along it."),
-        STRIP_SCROLL("Scroll", "How the strip turns to bring a member into view: wheel notches or a drag, measured "
+        SCROLL("Scroll", "How it moves to bring one of its buttons into view: wheel notches or a drag, measured "
                 + "once."),
-        NODES("Nodes", "The tree's nodes, how they link and where their offsets place them."),
-        TREE_SCROLL("Scroll", "How the tree's view moves to reach a node out of view."),
         TRY("Try", "Presses it on the game now and records what it did.");
 
         private final String title;
@@ -132,13 +134,13 @@ final class MapGuide {
 
         /**
          * Whether it opens at first for {@code input} (null: a part of the screen's panel): a screen's markers and
-         * inputs; a button's press and looks, its field or drag when it is one; every part of a hotkey, words, a strip,
-         * a tree or custom code, which shows only for its own kind; and Try.
+         * inputs; a button's press and looks, its field or drag when it is one; every part of a hotkey, words, an
+         * area or custom code, which shows only for its own kind; and Try.
          */
         boolean opensFor(Input input) {
             return switch (this) {
-                case GOES_TO, COMES_FROM, MARKERS, INPUTS, PRESSED_BY, BUTTON_LOOKS, KEYS, WORDS, CODE, MEMBERS,
-                     STRIP_SCROLL, NODES, TREE_SCROLL, TRY -> true;
+                case GOES_TO, COMES_FROM, MARKERS, INPUTS, PRESSED_BY, BUTTON_LOOKS, KEYS, WORDS, CODE, SCROLL,
+                     TRY -> true;
                 case TEXT_FIELD -> input instanceof Button button && button.isField();
                 case DRAG -> input instanceof Button button && button.isDrag();
                 case WAYS_IN, SCREEN_LOOKS, WAY_BACK, OWES, NOTES, ANSWERS, COPIES, WHERE, GROUP -> false;
@@ -204,7 +206,7 @@ final class MapGuide {
     static final String NEW_FROM_FROZEN = "A new screen with this frame as its shot; cutting then starts on it, its "
             + "marker first";
     static final String CUT_FROZEN = "Draw pictures on this frame, then say what each is: a marker, a button, its way "
-            + "back, a look, a strip's button, a readout, digits or a new image for a picture";
+            + "back, a look, a scrolling area's button, a readout, digits or a new image for a picture";
     static final String CUT_IGNORE = "A drag inside a cut is the part of it a run skips: a timer, a count";
     static final String CUT_SAVE = "Name each cut and say what it is; saved as crop_pictures saves it";
     static final String CUT_WATCH = "For a thing that moves: watches it on the live game until its loop repeats and "
@@ -212,8 +214,8 @@ final class MapGuide {
     static final String CUT_WATCH_LONGER = "Watches it again, keeping the frames it has: for a pose it missed";
     static final String CUT_AS_FRAME = "Saves the cut as one more frame of that picture, for a pose its watch missed";
     static final String ADD_HOTKEY = "A key this screen answers, noted untried";
-    static final String ADD_STRIP = "A new strip of the screen's buttons in no strip or tree, ticked in order, and how "
-            + "it scrolls";
+    static final String ADD_AREA = "A new scrolling area holding the screen's buttons in none yet, ticked in order, "
+            + "which ways it moves and how it is scrolled; Survey a scrolling area… then places each on it";
     static final String REPEATED = "The screen shows it more than once: a way and a run pick the copy they press";
     static final String STATES = "What this look means. Or type one of the bot's own: Blocks.MAXED is never pressed, "
             + "Presses.BADGE is; a new one is added to States.java";
@@ -245,22 +247,11 @@ final class MapGuide {
     static final String WAY_COPY ="The copy of this repeated button the way goes through";
     static final String TRY_HOW = "Tries it as try_input does: which copy, the name of the screen it opens, how long it "
             + "is given, and whether the game stays here after";
-    static final String STRIP_MEMBERS = "Its buttons in the strip's order, each looked for anywhere along it and "
-            + "scrolled to over another that shows";
-    static final String STRIP_SCROLL = "How it is scrolled: the wheel turned some notches, or the pointer dragged; "
-            + "none takes the strip off, its buttons looked for at their places";
     static final String MEASURE = "Scrolls it once as try_input does, and writes how far its buttons move and how "
             + "long they glide";
-    static final String IN_STRIP = "Puts this button in a strip of the screen, or in a new one";
-    static final String IN_TREE = "Puts this button in a tree of the screen, or in a new one, as one of its nodes";
-    static final String TREE_NODES = "Its nodes where their offsets place them: drag one beside a node it is linked "
-            + "to to place it there, click one to edit its button";
-    static final String UNLOCKED_BY = "The nodes whose line leads to it: they unlock it";
-    static final String PLACE_NODE = "Where it sits from a node it is linked to, in that node's widths and heights";
-    static final String TREE_SCROLL = "How it is scrolled: its view dragged, the wheel turned some notches, or none "
-            + "when it fits on the screen";
-    static final String MEASURE_TREE = "Measures where each linked pair in view sits, moves the view once and "
-            + "measures again, as try_input does over a node";
+    static final String IN_AREA = "Puts this button in a scrolling area of the screen, or in a new one";
+    static final String AREA_SCROLL = "How it is scrolled: the wheel turned some notches, the pointer dragged, or none "
+            + "when everything it holds fits";
 
     /** One sign and what it means; {@code style} draws the sign as a pill of that class, null as plain text. */
     record Entry(String sign, String style, String meaning) {}
@@ -310,13 +301,9 @@ final class MapGuide {
                     new Entry("Repeated", null, REPEATED + "; each way it leads by says its copy: " + WAY_COPY
                             + "."),
                     new Entry("Cycles", null, CYCLES + "."),
-                    new Entry("Strip…", null, IN_STRIP + "."),
-                    new Entry("Members", null, "A strip's: " + STRIP_MEMBERS + "."),
-                    new Entry("Scroll", null, "A strip's: " + STRIP_SCROLL + ". ▶ Scroll and measure: " + MEASURE
-                            + ". A tree's: " + TREE_SCROLL + ". ▶ Scroll and measure: " + MEASURE_TREE + "."),
-                    new Entry("Tree…", null, IN_TREE + "."),
-                    new Entry("Nodes", null, "A tree's: " + TREE_NODES + ". Unlocked by…: " + UNLOCKED_BY
-                            + ". Place…: " + PLACE_NODE + "."),
+                    new Entry("Scrolling area…", null, IN_AREA + "."),
+                    new Entry("Scroll", null, "An area's: " + AREA_SCROLL + ". ▶ Scroll and measure: " + MEASURE
+                            + "."),
                     new Entry("Leads to…", null, LEADS_TO + ", as try_input records an input that led to a screen "
                             + "mapped already."),
                     new Entry("Fit", null, "Draws the shot as wide as the tab; the wheel zooms, a drag moves it."),
@@ -392,8 +379,7 @@ final class MapGuide {
                     new Entry("parts", null, "Each part says under its title what it is for, and folds by its "
                             + "title; the parts an input's kind needs open at first, and each stays as you left it."),
                     new Entry("＋ Hotkey…", null, "In ⋯ Screen: " + ADD_HOTKEY + "."),
-                    new Entry("＋ Strip… ＋ Tree…", null, "In ⋯ Screen: " + ADD_STRIP + "; a tree's nodes the same, "
-                            + "linked and placed in its editor after."),
+                    new Entry("＋ Scrolling area…", null, "In ⋯ Screen: " + ADD_AREA + "."),
                     new Entry("Ways in", null, "Each screen and input it is reached from; its ⋯ says when the way is "
                             + "open, or takes it off. The first is how it was found. ＋ After a screen, on its "
                             + "own…: " + ON_ITS_OWN + "."),
@@ -406,7 +392,7 @@ final class MapGuide {
                             + "game opens on (its loading screen); A tab of the screen it opens from; "
                             + "The next screen shows within…, how long a walk waits on it for the screen after it; "
                             + "retake the shot; add pictures the bot has; a new screen from here; not a screen, "
-                            + "when its way in only changes the screen above; delete; ＋ Hotkey, ＋ Strip, ＋ Tree. "
+                            + "when its way in only changes the screen above; delete; ＋ Hotkey, ＋ Scrolling area. "
                             + "A card's right-click opens the same menu, with Fold."),
                     new Entry("the shot", null, "On the Screen tab, big: click a box to pick its "
                             + "input. A picture shows ← to go back to its screen. Each box is where its "

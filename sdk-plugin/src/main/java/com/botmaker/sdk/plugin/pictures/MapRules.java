@@ -11,9 +11,7 @@ import com.botmaker.sdk.api.screens.Custom;
 import com.botmaker.sdk.api.screens.Hotkey;
 import com.botmaker.sdk.api.screens.Input;
 import com.botmaker.sdk.api.screens.Scrolling;
-import com.botmaker.sdk.api.screens.Strip;
 import com.botmaker.sdk.api.screens.TextField;
-import com.botmaker.sdk.api.screens.Tree;
 import com.botmaker.sdk.api.vision.ImageTemplate;
 import com.botmaker.sdk.internal.screens.InputAt;
 import com.botmaker.sdk.internal.screens.InputStatus;
@@ -198,8 +196,6 @@ public final class MapRules {
     private static Kind kind(Expr<?> part) {
         if (part.is(Button.class)) return Kind.BUTTON;
         if (part.is(TextField.class)) return Kind.FIELD;
-        if (part.is(Strip.class)) return Kind.STRIP;
-        if (part.is(Tree.class)) return Kind.TREE;
         if (part.is(Scrolling.class)) return Kind.AREA;
         if (part.is(Custom.class)) return Kind.CUSTOM;
         if (part.is(Hotkey.class)) return Kind.KEY;

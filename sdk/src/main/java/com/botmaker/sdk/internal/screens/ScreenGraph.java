@@ -21,8 +21,6 @@ import com.botmaker.sdk.api.screens.ScreenVariant;
 import com.botmaker.sdk.api.screens.Scrolling;
 import com.botmaker.sdk.api.screens.Setup;
 import com.botmaker.sdk.api.screens.ButtonState;
-import com.botmaker.sdk.api.screens.Strip;
-import com.botmaker.sdk.api.screens.Tree;
 import com.botmaker.sdk.api.screens.Verdict;
 import com.botmaker.sdk.api.screens.Way;
 import com.botmaker.sdk.api.text.Words;
@@ -205,7 +203,7 @@ public final class ScreenGraph {
         Stream<String> element = Input.buttonOf(input) instanceof Button button && button.element() instanceof Element e
                 ? Stream.of(e.label(), e.text(), e.holding()).filter(Objects::nonNull).map(Words::text)
                 : Stream.empty();
-        // A walk's input may be the field's as its strip or tree changes it (MapScreen.effective), not the one held.
+        // A walk's input may be the field's as the area holding it changes it (MapScreen.effective), not the one held.
         Stream<String> fields = screens.values().stream().flatMap(screen -> screen.allInputs().entrySet().stream()
                 .filter(held -> held.getValue().equals(input) || screen.effective(held.getValue()).equals(input))
                 .map(held -> held.getKey().field()));
@@ -307,7 +305,7 @@ public final class ScreenGraph {
         return Optional.ofNullable(constant == null ? null : screens.get(constant));
     }
 
-    /** The input {@code field} of {@code constant}, as its strip leaves it ({@link MapScreen#effective}). */
+    /** The input {@code field} of {@code constant}, as the area holding it leaves it ({@link MapScreen#effective}). */
     public Optional<Input> input(String constant, String field) {
         return screen(constant).flatMap(s -> s.effective(field));
     }
@@ -318,8 +316,8 @@ public final class ScreenGraph {
     }
 
     /**
-     * The input {@code name} names ({@link #nameOf}): a screen's field as its strip leaves it, else a group's field;
-     * empty for none.
+     * The input {@code name} names ({@link #nameOf}): a screen's field as the area holding it leaves it, else a group's
+     * field; empty for none.
      */
     public Optional<Input> input(InputName name) {
         if (name == null) return Optional.empty();
@@ -864,7 +862,7 @@ public final class ScreenGraph {
     }
 
     /**
-     * A finished screen's shape: a menu when every input tried, never-done, strips, the bot's own code (no one tried it)
+     * A finished screen's shape: a menu when every input tried, never-done, areas, the bot's own code (no one tried it)
      * and its way back aside, opened one.
      */
     public Optional<Shape> shape(String constant) {
@@ -1030,7 +1028,7 @@ public final class ScreenGraph {
 
     /**
      * The pictures {@code constant} names, each once by its id, in the order they are met: its markers and absent
-     * pictures, each look's markers, each input's pictures (a button's looks and lock, a strip's members), its way
+     * pictures, each look's markers, each input's pictures (a button's looks and lock, an area's members), its way
      * back's. Manage Pictures groups the bot's pictures by them.
      */
     public List<String> pictures(String constant) {
@@ -1080,7 +1078,7 @@ public final class ScreenGraph {
 
     /**
      * The ids of the pictures {@code input} acts on or is told by: a button's looks and the picture it is dragged
-     * onto, a strip's members, a lock.
+     * onto, an area's members, a lock.
      */
     public static List<String> pictureIds(Input input) {
         List<String> ids = new ArrayList<>();
@@ -1099,8 +1097,6 @@ public final class ScreenGraph {
                 && caption.in() != null && !caption.in().isOfFrame()) {
             ids.add(caption.in().anchor().id());
         }
-        if (input instanceof Strip strip) for (ImageTemplate member : strip.members()) ids.add(member.id());
-        if (input instanceof Tree tree) for (ImageTemplate member : tree.members()) ids.add(member.id());
         if (input instanceof Scrolling area && !area.box().isOfFrame()) ids.add(area.box().anchor().id());
         if (input instanceof Scrolling area) for (ImageTemplate member : area.members()) ids.add(member.id());
         if (input.locked() != null) ids.add(input.locked().id());
@@ -1109,7 +1105,7 @@ public final class ScreenGraph {
 
     /**
      * {@code screen} with the picture {@code id} taken out: one of its markers, marks or absent pictures or a look's, a button
-     * clicking it (its field gone), a button's look or drop, a strip's member, a lock, its way back. Its ways in are
+     * clicking it (its field gone), a button's look or drop, an area's member, a lock, its way back. Its ways in are
      * kept: a screen is not cut off by a picture going.
      */
     public static MapScreen without(MapScreen screen, String id) {
@@ -1146,15 +1142,9 @@ public final class ScreenGraph {
                 // A drag onto the picture going is pressed again.
                 if (button.isDrag() && is(button.drag().onto(), id)) kept = ((Button) kept).drag(null);
             }
-            if (kept instanceof Strip strip) kept = strip.members(butPicture(strip.members(), id));
-            if (kept instanceof Tree tree) kept = tree.without(id);
             if (kept instanceof Scrolling area) kept = area.members(butPicture(area.members(), id));
             if (is(kept.locked(), id)) kept = kept.locked(null);
-            if (kept instanceof Strip strip && strip.members().isEmpty()
-                    || kept instanceof Tree tree && tree.nodes().isEmpty()) {
-                now = now.withoutInput(e.getKey());
-            }
-            else if (!kept.equals(input)) now = now.withInput(e.getKey(), kept);
+            if (!kept.equals(input)) now = now.withInput(e.getKey(), kept);
         }
         for (Map.Entry<String, Mark> e : screen.marks().entrySet()) {
             if (is(e.getValue().picture(), id)) now = now.withoutMark(e.getKey());
@@ -1191,7 +1181,7 @@ public final class ScreenGraph {
     }
 
     /**
-     * Every input a run exploring on its own cannot judge: its verdict, with its strip's or tree's, is
+     * Every input a run exploring on its own cannot judge: its verdict, with that of the area holding it, is
      * {@link Verdict.None}. An input only read ({@link Input#isInfo}) is never pressed, so it needs none.
      */
     public List<InputName> untagged() {

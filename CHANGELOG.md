@@ -28,6 +28,17 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 - **The assistant changes a goal's test and leaves the rest of the goal.** `edit_goals` wrote the goal whole, so what it
   keeps, when it applies and its reset were lost. They stay now, and the answer names them; only a goal that is no
   longer done after an action loses its `within` or `since`, and the answer says so.
+- **`Strip`, `Tree` and `Node` are gone: a list or a skill tree is a scrolling area.** A bot that has one is converted by
+  Studio's upgrade, through the rules of 1.15.x: a strip becomes a `Scrolling` over the frame holding the same buttons,
+  a tree one that scrolls both ways. A tree loses the links between its buttons, their offsets and its drawing. Until
+  `survey_area` maps the area, a run scrolls it one way only, so a button to the side of a tree is not reached.
+  🗺 Screens' *＋ Strip…* and *＋ Tree…* are one *＋ Scrolling area…*: tick its buttons, say which ways it moves and how
+  it is scrolled. The cut form's *A button of a scrolling area*, a button's *Scrolling area…*, `edit_map group` and a
+  scroll tried by `try_input` all write one, which `survey_area` then maps. `edit_map link` is refused.
+  `try_input` on the field of an area that is dragged now says that it cannot, where it used to look for a picture of
+  that name.
+  `edit_map` with a scroll never means a button any more, even one whose field has the picture's name: *new_screen*
+  opened by a scroll was noted as opened by a press of that button.
 - **🗺 Screens draws the map in groups.** Screens that mostly open each other share a box named after the first of them,
   each a small card with its picture and a name you can read. One line runs into each screen, from the one that opens
   it; one arrow joins two boxes, with a number when it opens several screens; the bar counts the links not drawn (ways
@@ -44,6 +55,11 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
   the run has gone, how many screens are new and where it is. Each card says whether its screen is done (✓), in progress
   (…) or needs you (!), the screens the run added are marked *new*, a ring shows where the run is, and a dashed card
   stands for a screen it found that is not on the map yet.
+- **Screens your bot met that the map lacks show on the map.** Each is a dashed "?" card beside the screen it was reached
+  from, with a small picture, how the bot got there, how often and when. *＋ Map this screen* presses its button when
+  that is free and starts the marker cut; *Ignore* keeps the card off until the screen looks different. ❔ Unknown is
+  gone from the left edge. The picture is too small to read, fields, addresses and numbers are painted over, and nothing
+  is saved while a secret is being typed. Games played in a window now have these cards too, not only apps.
 - **🔭 Explore is gone from 🗺 Screens' left edge: the run is beside the map.** The panel at the right has two tabs,
   *Screen* and *Run*. A run that starts opens *Run*: the game live, who works on what, for how long and why, then its
   events, the crew's logs, what waits on you and the summary. A click on a screen goes back to *Screen*. The bot's

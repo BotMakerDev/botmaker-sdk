@@ -9,7 +9,9 @@ import com.botmaker.plugin.api.Runs;
 import com.botmaker.plugin.api.StudioServices;
 import com.botmaker.plugin.api.Theme;
 import com.botmaker.plugin.api.source.PluginValues;
+import com.botmaker.sdk.api.screens.Setup;
 import com.botmaker.sdk.internal.screens.MapScreen;
+import com.botmaker.sdk.internal.screens.PageUnknown;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
 import com.botmaker.sdk.plugin.plan.GoalsViewModel;
 import com.botmaker.sdk.plugin.source.GamePick;
@@ -40,6 +42,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
 
+import static com.botmaker.sdk.internal.screens.MapFixtures.click;
+import static com.botmaker.sdk.internal.screens.MapFixtures.screen;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -221,6 +225,35 @@ class ScreenMapPickTest extends ApplicationTest {
         shiftClick("Shop", "Offer");
         assertEquals(SidePanel.Tab.SCREEN, map.side().showing());
         says("Offer");
+    }
+
+    private static UnknownScreen unknown(String from, String by) {
+        return new UnknownScreen("?a", new PageUnknown(5, List.of()), from, by, 2, 1, "20261227-100000",
+                "page-unknown-01.json");
+    }
+
+    /** A "?" card picked: how it was reached; its button, not marked free, is left to the user. */
+    @Test
+    void anUnknownScreenPickedSaysHowItWasReached() {
+        drawn(NeighboursTest.map());
+        interact(() -> map.unknown(List.of(unknown("SHOP", "offer"))));
+        shiftClick("Not on the map yet");
+        assertEquals(SidePanel.Tab.SCREEN, map.side().showing());
+        says("Reached from Shop by offer.");
+        assertFalse(button("🧭 Go to Shop").isDisabled());
+        assertTrue(map.node().lookupAll(".button").stream()
+                .noneMatch(b -> "＋ Map this screen".equals(((Labeled) b).getText())), "it is not free to press");
+
+        interact(() -> map.unknown(List.of()));
+        assertFalse(said().contains("Reached from Shop by offer."), "its card is gone, so is what the panel said");
+    }
+
+    @Test
+    void anUnknownScreenBehindAFreeButtonIsMappedByIt() {
+        drawn(ScreenGraph.of(Map.of("HOME", screen(Setup.named("Home").start(), click("shop").free()))));
+        interact(() -> map.unknown(List.of(unknown("HOME", "shop"))));
+        shiftClick("Not on the map yet");
+        assertFalse(button("＋ Map this screen").isDisabled());
     }
 
     @Test

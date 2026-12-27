@@ -129,7 +129,7 @@ final class InputRows<P, W> {
                 .map(v -> new ButtonLook(v.picture().id(), v.state(), leadsTo(leads.stream()
                         .filter(l -> reader.state(l.way().held()).filter(s -> !s.equals(v.state())).isEmpty())
                         .toList(), false))).toList();
-        // A member with no condition of its own shows while its strip's or its tree's holds.
+        // A member with no condition of its own shows while the area's holding it holds.
         String when = reader.when(part.held()).or(() -> laws.holder(constant, key)
                 .flatMap(holder -> reader.when(holder.held()))).orElse("");
         return new Row(key.toString(), part.kind(), label, it.picture().orElse(null), state, result, kind, look, when,

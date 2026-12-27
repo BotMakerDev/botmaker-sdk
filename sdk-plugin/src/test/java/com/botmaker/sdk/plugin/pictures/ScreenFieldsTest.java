@@ -14,8 +14,8 @@ import com.botmaker.plugin.api.source.ManagedValue;
 import com.botmaker.plugin.api.value.Expr;
 import com.botmaker.plugin.api.value.Ref;
 import com.botmaker.sdk.api.screens.Button;
+import com.botmaker.sdk.api.screens.Scrolling;
 import com.botmaker.sdk.api.screens.Setup;
-import com.botmaker.sdk.api.screens.Tree;
 import com.botmaker.sdk.api.vision.ImageTemplate;
 import com.botmaker.sdk.plugin.SpelledValues;
 import org.eclipse.jdt.core.dom.QualifiedName;
@@ -39,7 +39,7 @@ class ScreenFieldsTest {
     private static final String SCREENS = "com.botmaker.sdk.api.screens.";
     private static final ValueGrammar GRAMMAR = ValueGrammar.of(List.of(), List.of());
     private static final ImageTemplate OK = new ImageTemplate("images/ok.png");
-    private static final Ref.Of2<Tree, Integer, Tree> WHEEL = Tree::wheel;
+    private static final Ref.Of2<Scrolling, Integer, Scrolling> ROWS = Scrolling::rows;
 
     /** {@code Pictures.OK}, the one constant these bots name. */
     private static final BotNames NAMES = new BotNames() {
@@ -55,43 +55,45 @@ class ScreenFieldsTest {
     };
 
     @Test
-    void aTreesScrollChangesOnlyThatCallOfThatField() {
+    void anAreasRowsChangeOnlyThatCallOfThatField() {
         Values values = new Values();
-        String tree = SCREENS + "Tree.of(java.util.List.of(" + SCREENS + "Node.of(Pictures.OK))).dragged()\n"
+        String list = SCREENS + "Scrolling.of(" + SCREENS + "Area.ofFrame(0, 0, 1, 1), " + SCREENS
+                + "Scroll.wheel(-1)).endless()\n"
                 + "        // shown only after the tutorial\n"
                 + "        .occasional()";
         values.java.put("HOME", SCREENS + "Setup.named(\"Home\")");
-        values.java.put("HOME.tree", tree);
+        values.java.put("HOME.list", list);
         values.java.put("HOME.ok", SCREENS + "Button.of(Pictures.OK)");
         ScreenFields fields = new ScreenFields(values, "HOME");
 
-        Expr<Tree> was = fields.field("tree", Tree.class).orElseThrow();
-        fields.set("tree", was.remove(Tree::dragged).remove(WHEEL).add(WHEEL, Expr.of(-3)));
+        Expr<Scrolling> was = fields.field("list", Scrolling.class).orElseThrow();
+        fields.set("list", was.remove(Scrolling::endless).remove(ROWS).add(ROWS, Expr.of(3)));
 
         assertEquals(Optional.empty(), fields.write());
-        assertEquals(List.of("set HOME.tree"), values.writes);
-        String now = values.java.get("HOME.tree");
+        assertEquals(List.of("set HOME.list"), values.writes);
+        String now = values.java.get("HOME.list");
         assertTrue(now.contains("// shown only after the tutorial"), now);
-        assertTrue(now.contains(".occasional()") && now.contains(".wheel(-3)") && !now.contains("dragged"), now);
+        assertTrue(now.contains(".occasional()") && now.contains(".rows(3)") && !now.contains("endless"), now);
     }
 
     @Test
     void aLastCallTakenOutForANewOneKeepsTheCallsBefore() {
         Values values = new Values();
         values.java.put("HOME", SCREENS + "Setup.named(\"Home\")");
-        values.java.put("HOME.tree", SCREENS + "Tree.of(java.util.List.of(" + SCREENS + "Node.of(Pictures.OK)))\n"
+        values.java.put("HOME.list", SCREENS + "Scrolling.of(" + SCREENS + "Area.ofFrame(0, 0, 1, 1), " + SCREENS
+                + "Scroll.wheel(-1))\n"
                 + "        // shown only after the tutorial\n"
                 + "        .occasional()\n"
-                + "        .dragged()");
+                + "        .endless()");
         ScreenFields fields = new ScreenFields(values, "HOME");
 
-        Expr<Tree> was = fields.field("tree", Tree.class).orElseThrow();
-        fields.set("tree", was.remove(Tree::dragged).add(WHEEL, Expr.of(2)));
+        Expr<Scrolling> was = fields.field("list", Scrolling.class).orElseThrow();
+        fields.set("list", was.remove(Scrolling::endless).add(ROWS, Expr.of(2)));
 
         assertEquals(Optional.empty(), fields.write());
-        String now = values.java.get("HOME.tree");
+        String now = values.java.get("HOME.list");
         assertTrue(now.contains("// shown only after the tutorial\n        .occasional()"), now);
-        assertTrue(now.endsWith(".wheel(2)") && !now.contains("dragged"), now);
+        assertTrue(now.endsWith(".rows(2)") && !now.contains("endless"), now);
     }
 
     @Test

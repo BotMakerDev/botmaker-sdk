@@ -4,18 +4,15 @@
 package com.botmaker.sdk.plugin.map;
 
 import com.botmaker.sdk.api.geometry.Rect;
-import com.botmaker.sdk.api.screens.Beside;
 import com.botmaker.sdk.api.screens.Button;
 import com.botmaker.sdk.api.screens.Element;
 import com.botmaker.sdk.api.text.Words;
 import com.botmaker.sdk.api.screens.Look;
 import com.botmaker.sdk.api.screens.Mark;
-import com.botmaker.sdk.api.screens.Node;
 import com.botmaker.sdk.api.screens.Readout;
 import com.botmaker.sdk.api.screens.ScreenVariant;
 import com.botmaker.sdk.api.screens.ShapeField;
 import com.botmaker.sdk.api.screens.Setup;
-import com.botmaker.sdk.api.screens.Tree;
 import com.botmaker.sdk.api.screens.Way;
 import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
@@ -413,33 +410,6 @@ class MapReportTest {
         seeds.put("LOST.gems", "Mark.of(Pictures.GEMS)");
         List<String> problems = MapReport.problems(rules(seeds), NAMED::contains, id -> true, "LOST");
         assertEquals(List.of("Lost: no way from Home reaches it, so a run cannot go there."), problems);
-    }
-
-    @Test
-    void aTreesNodesAreListedByTheirLinesAndANodeNoOffsetPlacesIsSaid() {
-        Map<String, String> seeds = seeds();
-        seeds.put("RESEARCH", "Setup.named(\"Research\").from(Screens.HOME.tavern)");
-        seeds.put("RESEARCH.research", "Mark.of(Pictures.RESEARCH)");
-        seeds.put("RESEARCH.damage", "Button.of(Pictures.DAMAGE)");
-        seeds.put("RESEARCH.health", "Button.of(Pictures.HEALTH)"
-                + ".looks(List.of(Look.of(Pictures.HEALTH_MAX, State.DISABLED)))");
-        seeds.put("RESEARCH.speed", "Button.of(Pictures.SPEED)");
-        seeds.put("RESEARCH.damageTree", "Tree.of(List.of(Node.of(Pictures.DAMAGE), Node.of(Pictures.HEALTH)"
-                + ".after(List.of(Pictures.DAMAGE)).beside(List.of(Beside.of(Pictures.DAMAGE, 1.2, -0.6))), "
-                + "Node.of(Pictures.SPEED).after(List.of(Pictures.HEALTH)))).dragged()");
-
-        String text = MapReport.text(MapRules.of(MapSeeds.shape(seeds, Map.of()), true), Map.of(), id -> true,
-                "RESEARCH");
-        assertTrue(text.contains("  damageTree nodes:\n"
-                + "    damage\n"
-                + "      health: from damage (1.2, -0.6); disabled health_max\n"
-                + "        speed\n"), text);
-        assertEquals(List.of("Research: damage, health, speed have no verdict, so a run exploring alone "
-                + "will not press them: set_verdict free, spends:<fact> or never:<why>.",
-                "Research: damageTree's speed has no offsets joining it to damage, so a run cannot "
-                + "bring it into view: link them, then try_input scroll over a node."),
-                MapReport.problems(MapRules.of(MapSeeds.shape(seeds, Map.of()), true), id -> true, id -> true,
-                        "RESEARCH"));
     }
 
     /**

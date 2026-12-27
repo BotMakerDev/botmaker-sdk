@@ -15,7 +15,6 @@ import com.botmaker.sdk.api.input.Key;
 import com.botmaker.sdk.api.screens.Button;
 import com.botmaker.sdk.api.screens.Gesture;
 import com.botmaker.sdk.api.screens.Pick;
-import com.botmaker.sdk.api.screens.Strip;
 import com.botmaker.sdk.api.screens.Caption;
 import com.botmaker.bot.secrets.Secret;
 import com.botmaker.sdk.api.signin.Typed;
@@ -28,6 +27,7 @@ import com.botmaker.sdk.internal.input.Hands;
 import com.botmaker.sdk.internal.input.Hands.InSession;
 import com.botmaker.sdk.internal.input.Hands.OnDesktop;
 import com.botmaker.sdk.internal.input.Hands.OnEmulator;
+import com.botmaker.sdk.internal.screens.HeldList;
 import com.botmaker.sdk.internal.screens.Markers;
 import com.botmaker.sdk.internal.screens.ParamTyping;
 import com.botmaker.sdk.internal.screens.Reach;
@@ -231,10 +231,10 @@ final class ActTools {
 
     /**
      * The copy of {@code copy}'s button {@code pick} names, counted as a run counts them ({@link Reach#copies}: any
-     * of its looks, along {@code strip} for a member of one), when a run would find that many; {@code picture} names
+     * of its looks, along {@code list} for a member of one), when a run would find that many; {@code picture} names
      * it in the reply.
      */
-    private static Spotted spotCopy(String picture, Button copy, Pick pick, Strip strip, String acted,
+    private static Spotted spotCopy(String picture, Button copy, Pick pick, HeldList list, String acted,
                                     AgentContext context) {
         Optional<ToolReach> reach = ToolReach.of(context);
         if (reach.isEmpty()) return Spotted.no(AgentReply.refused(Frames.noProject()));
@@ -245,7 +245,7 @@ final class ActTools {
         // A place, a cell, or a button shown once at its spot or place is found as a run finds it.
         boolean once = !copy.repeats() && (copy.isBeside() || copy.place() != null);
         if (pick.mode() == Pick.Mode.AT || pick.mode() == Pick.Mode.CELL || once) {
-            Optional<Reach.Seen> seen = reach.get().seen(copy, strip, pick, frame.get());
+            Optional<Reach.Seen> seen = reach.get().seen(copy, list, pick, frame.get());
             String named = base.get() + (once ? "" : " " + pick.label());
             if (seen.isEmpty()) {
                 return Spotted.no(AgentReply.text(named + " (" + copy.label() + ") is not on the screen at a run's score "
@@ -254,7 +254,7 @@ final class ActTools {
             return new Spotted(frame.get(), reach.get().pointOn(seen.get().place()), named, null);
         }
         int nth = Math.max(1, pick.nth());
-        List<Rect> copies = reach.get().copies(copy, strip, pick.order(), frame.get()).stream()
+        List<Rect> copies = reach.get().copies(copy, list, pick.order(), frame.get()).stream()
                 .map(Reach.Seen::place).toList();
         if (copies.size() < nth) {
             return Spotted.no(AgentReply.text(base.get() + " shows " + (copies.isEmpty() ? "nowhere" : copies.size()
@@ -267,10 +267,10 @@ final class ActTools {
 
     /**
      * {@code copy}, an app's input, found in the tree read for a fresh look as a run finds it: the copy {@code pick}
-     * names (null: the first), along {@code strip} for a member of one; {@code field} names it in the reply. Refused on
+     * names (null: the first), along {@code list} for a member of one; {@code field} names it in the reply. Refused on
      * a target with no tree; one the tree holds twice stops the call ({@link ToolReach.Stopped}).
      */
-    private static Spotted spotElement(String field, Button copy, Pick pick, Strip strip, String acted,
+    private static Spotted spotElement(String field, Button copy, Pick pick, HeldList list, String acted,
                                        AgentContext context) {
         Optional<ToolReach> reach = ToolReach.of(context);
         if (reach.isEmpty()) return Spotted.no(AgentReply.refused(Frames.noProject()));
@@ -280,7 +280,7 @@ final class ActTools {
         }
         Optional<BufferedImage> frame = reach.get().look();
         if (frame.isEmpty()) return Spotted.no(AgentReply.refused(Frames.noScreen()));
-        Optional<Reach.Seen> seen = reach.get().seen(copy, strip, pick, frame.get());
+        Optional<Reach.Seen> seen = reach.get().seen(copy, list, pick, frame.get());
         String named = field + (pick == null ? "" : " " + pick.label());
         if (seen.isEmpty()) {
             return Spotted.no(AgentReply.text(named + " (" + copy.label() + ") is not in the app's tree on the "
@@ -361,11 +361,11 @@ final class ActTools {
      * they are not 0, or presses {@code keys} for try_input
      * on {@code screen}, waiting up to {@code settleMs} for a change as big as {@code share} of the screen, and
      * {@link FrameChange#QUIET_MS} when nothing moves at all. A {@code pick} clicks that copy of {@code copy}'s button
-     * along {@code strip}. What moves on its own there is read again only past {@link #MOTION_REUSE_MS}.
+     * along {@code list}. What moves on its own there is read again only past {@link #MOTION_REUSE_MS}.
      */
     static Entered enter(AgentContext context, String screen, String picture, int notches, Button copy, Pick pick,
-                         Strip strip, Combo keys, Boolean desktop, int settleMs, double share) {
-        return enter(context, screen, picture, notches, copy, pick, strip, keys, null, desktop, settleMs, share);
+                         HeldList list, Combo keys, Boolean desktop, int settleMs, double share) {
+        return enter(context, screen, picture, notches, copy, pick, list, keys, null, desktop, settleMs, share);
     }
 
     /**
@@ -413,7 +413,7 @@ final class ActTools {
     }
 
     static Entered enter(AgentContext context, String screen, String picture, int notches, Button copy, Pick pick,
-                         Strip strip, Combo keys, Typing typing, Boolean desktop, int settleMs, double share) {
+                         HeldList list, Combo keys, Typing typing, Boolean desktop, int settleMs, double share) {
         if (keys != null) {
             return acted(context, screen, null, null, desktop, settleMs, false, "Pressed " + keys,
                     "key " + keys.caps(), share, hands -> hands.keys(keys));
@@ -421,9 +421,9 @@ final class ActTools {
         String verb = notches == 0 ? "clicked" : "scrolled";
         // A spot beside its picture, or a button only found at its place, is where a run finds it, not on the picture.
         boolean placed = copy != null && (copy.isBeside() || copy.place() != null);
-        Spotted spotted = copy != null && copy.isElement() ? spotElement(picture, copy, pick, strip, verb, context)
+        Spotted spotted = copy != null && copy.isElement() ? spotElement(picture, copy, pick, list, verb, context)
                 : copy == null || pick == null && !placed ? spot(picture, verb, context)
-                : spotCopy(picture, copy, pick == null ? Pick.first() : pick, strip, verb, context);
+                : spotCopy(picture, copy, pick == null ? Pick.first() : pick, list, verb, context);
         if (spotted.refusal() != null) return Entered.no(spotted.refusal());
         Point at = spotted.at();
         if (notches != 0) {

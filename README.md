@@ -5,7 +5,7 @@ The **BotMaker SDK** is two Maven modules:
 - **`sdk`**, the runtime a bot compiles against — find a picture on the screen, read text, click, type, wait, and
   run a plan: walk the game's screens and press what serves the goals that matter most;
 - **`sdk-plugin`**, plugin #1 of [BotMaker Studio](https://github.com/BotMakerDev/botmaker-studio) — the 🗺 Screens
-  window with its rail of views (the map, 🧩 Elements, ❔ Unknown), the picture tools, the capture source and
+  window with its rail of views (the map, 🧩 Elements), the picture tools, the capture source and
   launch target and the run overlay.
 
 Studio bundles no plugin and never depends on these jars. A project declares `sdk-plugin` in its `pom.xml`, which

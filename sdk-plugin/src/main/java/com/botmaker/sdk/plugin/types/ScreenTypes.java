@@ -14,7 +14,6 @@ import com.botmaker.sdk.api.input.Combo;
 import com.botmaker.sdk.api.input.Key;
 import com.botmaker.sdk.api.plan.Need;
 import com.botmaker.sdk.api.screens.Area;
-import com.botmaker.sdk.api.screens.Beside;
 import com.botmaker.sdk.api.screens.Button;
 import com.botmaker.sdk.api.screens.Caption;
 import com.botmaker.sdk.api.screens.Finder;
@@ -29,7 +28,6 @@ import com.botmaker.sdk.api.screens.Input;
 import com.botmaker.sdk.api.screens.Inside;
 import com.botmaker.sdk.api.screens.Look;
 import com.botmaker.sdk.api.screens.Mark;
-import com.botmaker.sdk.api.screens.Node;
 import com.botmaker.sdk.api.screens.Order;
 import com.botmaker.sdk.api.screens.Shade;
 import com.botmaker.sdk.api.screens.Shades;
@@ -44,9 +42,7 @@ import com.botmaker.sdk.api.screens.Scroll;
 import com.botmaker.sdk.api.screens.Scrolling;
 import com.botmaker.sdk.api.screens.Setup;
 import com.botmaker.sdk.api.screens.ButtonState;
-import com.botmaker.sdk.api.screens.Strip;
 import com.botmaker.sdk.api.screens.TextField;
-import com.botmaker.sdk.api.screens.Tree;
 import com.botmaker.sdk.api.screens.Way;
 import com.botmaker.sdk.api.signin.Account;
 import com.botmaker.sdk.api.signin.Accounts;
@@ -96,9 +92,9 @@ public final class ScreenTypes implements TypeHolder {
                 PLACE_RIGHT_OF_WORDS_SHAPE, PLACE_NEAREST_SHAPE, PLACE_NEAREST_WORDS_SHAPE, PLACE_BETWEEN_SHAPE,
                 PLACE_BETWEEN_WORDS_SHAPE, BUTTON_CYCLING_SHAPE, TEXT_FIELD_SHAPE, TEXT_FIELD_WORDS_SHAPE, TEXT_FIELD_BESIDE_SHAPE, HOTKEY_KEY_SHAPE, HOTKEY_COMBO_SHAPE, CUSTOM_SHAPE, CAPTION_SHAPE, CAPTION_SAYING_SHAPE,
                 READOUT_TEXT_SHAPE, READOUT_DIGITS_SHAPE, READOUT_ELEMENT_SHAPE, READOUT_CHECKED_SHAPE, READOUT_EACH_SHAPE, SHAPE_FIELD_SHAPE, MARK_PICTURE_SHAPE, MARK_TEXT_SHAPE,
-                MARK_ELEMENT_SHAPE, BUTTON_WORDS_SHAPE, STRIP_SHAPE, SCROLLING_SHAPE, INSIDE_ELEMENT_SHAPE,
+                MARK_ELEMENT_SHAPE, BUTTON_WORDS_SHAPE, SCROLLING_SHAPE, INSIDE_ELEMENT_SHAPE,
                 INSIDE_PICTURE_SHAPE, INSIDE_ELEMENT_SIZED_SHAPE, INSIDE_PICTURE_SIZED_SHAPE, AREA_FRAME_SHAPE,
-                BESIDE_SHAPE, NODE_SHAPE, TREE_SHAPE, SCROLL_SHAPE, SCROLL_DRAG_SHAPE, PICK_FIRST_SHAPE, PICK_NTH_SHAPE, PICK_EACH_SHAPE,
+                SCROLL_SHAPE, SCROLL_DRAG_SHAPE, PICK_FIRST_SHAPE, PICK_NTH_SHAPE, PICK_EACH_SHAPE,
                 PICK_UNTIL_NONE_SHAPE, PICK_UNTIL_SHAPE, PICK_AT_SHAPE, PICK_CELL_SHAPE, PICK_WHERE_SHAPE, WHEN_SHAPE,
                 AT_LEAST_SHAPE,
                 AT_MOST_SHAPE, IS_SHAPE, IS_TRUE_SHAPE, IS_SET_SHAPE, IS_UNSET_SHAPE, SAME_AS_SHAPE, HAS_SHAPE,
@@ -371,10 +367,6 @@ public final class ScreenTypes implements TypeHolder {
         return StandIns.source(value).orElse("");
     }
 
-    /** {@code Strip.of(Scroll, List<ImageTemplate>)} and its links: its members' defaults. */
-    public static final DeclaredCall<Strip> STRIP_SHAPE = ComponentType.part(Strip.class)
-            .writtenAs(Strip::of);
-
     /** {@code Scrolling.of(Area, Scroll)} and its links: a part of the screen that scrolls, and its parts' defaults. */
     public static final DeclaredCall<Scrolling> SCROLLING_SHAPE = ComponentType.part(Scrolling.class)
             .writtenAs(Scrolling::of);
@@ -405,17 +397,7 @@ public final class ScreenTypes implements TypeHolder {
     /** {@code Area.ofFrame(double, double, double, double)}: a box of the frame, for a screen that is all one area. */
     public static final DeclaredCall<Area> AREA_FRAME_SHAPE = ComponentType.part(Area.class).writtenAs(Area::ofFrame);
 
-    /** {@code Beside.of(ImageTemplate, double, double)}: a node's offset from a connected one, in that one's size. */
-    public static final DeclaredCall<Beside> BESIDE_SHAPE = ComponentType.part(Beside.class).writtenAs(Beside::of);
-
-    /** {@code Node.of(ImageTemplate)} and its links: the nodes that unlock it, and its offsets. */
-    public static final DeclaredCall<Node> NODE_SHAPE = ComponentType.part(Node.class).writtenAs(Node::of);
-
-    /** {@code Tree.of(List<Node>)} and its links: how it scrolls, and its nodes' defaults. */
-    public static final DeclaredCall<Tree> TREE_SHAPE = ComponentType.part(Tree.class)
-            .writtenAs(Tree::of);
-
-    /** {@code Scroll.wheel(int)} and its links: how a strip scrolls, and what Discovery measured of it. */
+    /** {@code Scroll.wheel(int)} and its links: how an area scrolls, and what Discovery measured of it. */
     public static final DeclaredCall<Scroll> SCROLL_SHAPE = ComponentType.part(Scroll.class)
             .writtenAs(Scroll::wheel);
 

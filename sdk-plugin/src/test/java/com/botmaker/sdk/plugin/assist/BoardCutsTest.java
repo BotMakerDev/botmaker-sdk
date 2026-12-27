@@ -90,7 +90,7 @@ class BoardCutsTest {
 
     @Test
     void onlyAScreensPicturesGoToCropPictures() {
-        assertTrue(BoardCuts.picture(cut(new BoardCuts.Member(null, false, -3))));
+        assertTrue(BoardCuts.picture(cut(new BoardCuts.Member(null, -3))));
         assertTrue(BoardCuts.picture(cut(new BoardCuts.Back())));
         assertFalse(BoardCuts.picture(cut(new BoardCuts.Place("gold_icon", false))), "a readout's area is no picture");
         assertFalse(BoardCuts.picture(cut(new BoardCuts.Place("gold_icon", true))));
@@ -120,13 +120,12 @@ class BoardCutsTest {
         assertFalse(BoardCuts.notSaved(said, null));
     }
 
-    /** The cuts of one save marked a new strip make one strip, in order, and those marked a new tree one tree. */
+    /** The cuts of one save marked a new scrolling area make one area, in order. */
     @Test
-    void theCutsMarkedNewJoinOneNewStripOrTree() {
-        List<Cut> cuts = List.of(cut(new BoardCuts.Marker(false)), cut(new BoardCuts.Member(null, false, -3)),
-                cut(new BoardCuts.Member(null, true, 0)), cut(new BoardCuts.Member("hero_strip", false, 0)),
-                cut(new BoardCuts.Member(null, false, -3)), cut(new BoardCuts.Member(null, true, 0)));
-        assertEquals(Map.of(1, List.of(1, 4), 2, List.of(2, 5), 3, List.of(3), 4, List.of(), 5, List.of()),
-                BoardCuts.joined(cuts), "the marker is no member; hero_strip is the screen's own");
+    void theCutsMarkedNewJoinOneNewArea() {
+        List<Cut> cuts = List.of(cut(new BoardCuts.Marker(false)), cut(new BoardCuts.Member(null, -3)),
+                cut(new BoardCuts.Member("hero_strip", 0)), cut(new BoardCuts.Member(null, -5)));
+        assertEquals(Map.of(1, List.of(1, 3), 2, List.of(2), 3, List.of()), BoardCuts.joined(cuts),
+                "the marker is no member; hero_strip is the screen's own");
     }
 }

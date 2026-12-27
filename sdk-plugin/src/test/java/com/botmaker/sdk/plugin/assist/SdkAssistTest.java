@@ -61,8 +61,6 @@ import com.botmaker.sdk.api.screens.Element;
 import com.botmaker.sdk.api.screens.Setup;
 import com.botmaker.sdk.api.screens.NeedsYou;
 import com.botmaker.sdk.api.screens.Scrolling;
-import com.botmaker.sdk.api.screens.Strip;
-import com.botmaker.sdk.api.screens.Tree;
 import com.botmaker.sdk.api.screens.Verdict;
 import com.botmaker.sdk.api.screens.Way;
 import com.botmaker.sdk.api.text.DigitSet;
@@ -1109,14 +1107,14 @@ class SdkAssistTest {
         assertEquals("spends gems", input("HOME", "pile").never(), never);
         AgentReply again = tryOne("screen", "Home", "picture", "pile");
         assertTrue(again.isRefused() && text(again).contains("never clicked: spends gems"), text(again));
-        // A strip's never reaches its members, one with a field of its own and one with none.
+        // A list's never reaches its members, one with a field of its own and one with none.
         MapScreen noted = screen("HOME");
         Button member = (Button) input("HOME", "pile");
         ObjectRow written = host.set("screen_map").get("HOME.pile");
         put("HOME", noted.withInput("pile", member.verdict(Verdict.NONE)).withInput("row",
-                Strip.of(Scroll.wheel(-5), List.of(member.picture())).never("deletes")));
-        AgentReply inStrip = tryOne("screen", "Home", "picture", "pile");
-        assertTrue(inStrip.isRefused() && text(inStrip).contains("never clicked: deletes"), text(inStrip));
+                MapFixtures.list(Scroll.wheel(-5), List.of(member.picture())).never("deletes")));
+        AgentReply inList = tryOne("screen", "Home", "picture", "pile");
+        assertTrue(inList.isRefused() && text(inList).contains("never clicked: deletes"), text(inList));
         host.set("screen_map").remove("HOME.pile");
         AgentReply unfielded = tryOne("screen", "Home", "picture", "gold", "desktop", true, "settleMs", 0);
         assertTrue(unfielded.isRefused() && text(unfielded).contains("never clicked: deletes"), text(unfielded));
@@ -1175,9 +1173,9 @@ class SdkAssistTest {
         assertTrue(last.contains("tried gem, never, spends gems.") && last.contains("scrolled to both ends"),
                 last);
         assertEquals(List.of("gem", "list"), fields("ENGINEER"));
-        Strip list = (Strip) input("ENGINEER", "list");
+        Scrolling list = (Scrolling) input("ENGINEER", "list");
         assertEquals(List.of("list"), list.members().stream().map(ImageTemplate::id).toList(),
-                "the list's cut became a strip over it");
+                "the list's cut became an area holding it");
         assertEquals(Scroll.wheel(-3), list.scroll());
         assertTrue(list.isTried());
 
@@ -1364,7 +1362,8 @@ class SdkAssistTest {
         agent.frame = home;
         tryOne("screen", "Home", "picture", "feed", "scroll", -2, "desktop", true, "settleMs", 0);
         Input scrolled = input("HOME", "feed");
-        assertTrue(scrolled instanceof Strip strip && strip.scroll().notches() == -2, "the feed's cut is its strip now");
+        assertTrue(scrolled instanceof Scrolling area && area.scroll().notches() == -2,
+                "the feed's cut is held by an area now");
         assertTrue(scrolled.isOccasional(), "the scroll still comes and goes");
 
         String still = text(tryOne("screen", "Home", "key", "Q", "desktop", true, "settleMs", 0));
@@ -2404,6 +2403,14 @@ class SdkAssistTest {
         assertEquals(Hotkey.of(Key.named("W").orElseThrow()), input("HOME", "keyW"));
         assertTrue(run("edit_map", "screen", "Home", "action", "new_screen", "name", "Cave", "picture", "nothing")
                 .isRefused());
+        String paged = text(run("edit_map", "screen", "Home", "action", "new_screen", "name", "Next page", "picture",
+                "tab", "scroll", -3));
+        assertTrue(paged.startsWith("Added Next page"), paged);
+        String page = fields("HOME").getLast();
+        assertTrue(input("HOME", page) instanceof Scrolling area && area.scroll().notches() == -3
+                && area.members().getFirst().id().equals("tab"), "opened by a scroll: an area holding the picture");
+        assertEquals("Deleted Next page.", text(run("edit_map", "screen", "Next page", "action", "delete")));
+        run("edit_map", "screen", "Home", "action", "remove_input", "picture", page);
         assertEquals("Renamed Big forge, Screens.BIG_FORGE.",
                 text(run("edit_map", "screen", "Forge", "action", "rename", "name", "Big forge")));
         run("edit_map", "screen", "Big forge", "action", "set_kind", "as", "overlay");
@@ -2505,7 +2512,7 @@ class SdkAssistTest {
         assertTrue(screen("DEAL").isOverlay());
     }
 
-    /** edit_map group: a strip named by the screen's buttons in it, scrolled over a member that shows. */
+    /** edit_map group: an area named by the screen's buttons in it, scrolled over a member that shows. */
     /**
      * A fact is a method of a @Facts group, added by the host, its screen's readout made to read into it; tested in a
      * when, listed with its age, forgotten.
@@ -2667,7 +2674,7 @@ class SdkAssistTest {
     }
 
     @Test
-    void editMapMakesAStripOfTheScreensButtons() throws IOException {
+    void editMapMakesAnAreaOfTheScreensButtons() throws IOException {
         for (String name : List.of("tavern", "campaign", "mail")) TemplateLibrary.saveTemplate(resources, patch(), name);
         put("HOME", MapFixtures.screen(marks("ore"), Setup.named("Home"), Button.of(picture("tavern")),
                 Button.of(picture("campaign")), Button.of(picture("mail")), Hotkey.of(Key.named("Q").orElseThrow())));
@@ -2676,7 +2683,6 @@ class SdkAssistTest {
                 List.of("tavern", "campaign"), "notches", -5);
         assertFalse(listed.isRefused(), text(listed));
         // A group that scrolls is an area holding its members (2026-11-28).
-        assertEquals(Map.of(), screen("HOME").strips());
         assertEquals(1, screen("HOME").areas().size());
         Scrolling column = screen("HOME").areas().values().iterator().next();
         assertEquals(-5, column.scroll().notches());
@@ -2694,39 +2700,39 @@ class SdkAssistTest {
                 "the area holding a member holds the group now");
         assertEquals(-3, again.scroll().notches(), "scrolled as asked, not surveyed yet");
         run("edit_map", "screen", "Home", "action", "group", "members", List.of("mail"));
-        assertEquals(List.of("campaign"), screen("HOME").areas().get("tavernArea").members().stream()
-                .map(ImageTemplate::id).toList(), "no notches: off, its area lets it go");
+        Scrolling still = screen("HOME").areas().get("tavernArea");
+        assertEquals(List.of("mail"), still.members().stream().map(ImageTemplate::id).toList());
+        assertFalse(still.scroll().moves(), "no notches: looked for among them, nothing scrolled");
     }
 
-    /** edit_map group kind tree, then link: a tree of the screen's buttons and the lines between its nodes. */
+    /** edit_map group with axes both: an area holding the buttons, dragged or not scrolled; no button is linked. */
     @Test
-    void editMapMakesATreeOfTheScreensButtonsAndLinksItsNodes() throws IOException {
+    void editMapMakesAnAreaBothWaysAndLinksNothing() throws IOException {
         for (String name : List.of("damage", "health", "speed")) TemplateLibrary.saveTemplate(resources, patch(), name);
         put("TREE", MapFixtures.screen(marks("ore"), Setup.named("Tree"), Button.of(picture("damage")),
                 Button.of(picture("health")), Button.of(picture("speed"))));
-        // A tree that fits on the screen is still a tree, whose nodes are linked.
-        AgentReply fits = run("edit_map", "screen", "Tree", "action", "group", "kind", "tree", "members",
+        AgentReply fits = run("edit_map", "screen", "Tree", "action", "group", "axes", "both", "members",
                 List.of("damage", "health", "speed"), "by", "none");
         assertFalse(fits.isRefused(), text(fits));
+        Scrolling still = screen("TREE").areas().get("damageArea");
+        assertFalse(still.scroll().moves());
+        assertTrue(still.isTried(), "nothing scrolls, so nothing is owed a try");
+
         AgentReply linked = run("edit_map", "screen", "Tree", "action", "link", "picture", "health", "after",
                 List.of("damage"));
-        assertFalse(linked.isRefused(), text(linked));
-        assertEquals(List.of("damage"), screen("TREE").trees().get("damageTree").node(picture("health")).orElseThrow()
-                .after().stream().map(ImageTemplate::id).toList());
-        assertTrue(run("edit_map", "screen", "Tree", "action", "link", "picture", "ore", "after", List.of("damage"))
-                .isRefused(), "a picture in no tree");
-        assertTrue(run("edit_map", "screen", "Tree", "action", "link", "picture", "health", "after", List.of("ore"))
-                .isRefused(), "a parent in no tree");
+        assertTrue(linked.isRefused() && text(linked).contains("survey_area"), text(linked));
+        assertEquals(still, screen("TREE").areas().get("damageArea"), "nothing written");
 
-        // One that scrolls is an area both ways holding its nodes' pictures, in place of the tree (2026-11-28).
-        AgentReply grouped = run("edit_map", "screen", "Tree", "action", "group", "kind", "tree", "members",
+        AgentReply grouped = run("edit_map", "screen", "Tree", "action", "group", "axes", "both", "members",
                 List.of("damage", "health", "speed"), "by", "drag");
         assertFalse(grouped.isRefused(), text(grouped));
-        assertEquals(Map.of(), screen("TREE").trees(), "a button is in one group");
         Scrolling area = screen("TREE").areas().get("damageArea");
         assertEquals(Axes.BOTH, area.axes());
         assertTrue(area.scroll().drag() != null, "dragged");
         assertEquals(List.of("damage", "health", "speed"), area.members().stream().map(ImageTemplate::id).toList());
+
+        AgentReply dragged = tryOne("screen", "Tree", "picture", "damageArea");
+        assertTrue(dragged.isRefused() && text(dragged).contains("scrolls by a drag"), text(dragged));
     }
 
     private static ImageTemplate picture(String name) {
