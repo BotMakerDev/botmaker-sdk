@@ -6,13 +6,8 @@ package com.botmaker.sdk.plugin.map;
 import com.botmaker.plugin.toolkit.graph.GraphCanvas;
 import com.botmaker.plugin.toolkit.graph.GraphCanvas.Arrow;
 import com.botmaker.plugin.toolkit.graph.GraphLayout;
-import com.botmaker.plugin.toolkit.graph.GraphLayout.Direction;
-import com.botmaker.plugin.toolkit.graph.GraphLayout.Gaps;
-import com.botmaker.plugin.toolkit.graph.GraphLayout.Loops;
 import com.botmaker.plugin.toolkit.graph.GraphLayout.Placement;
 import com.botmaker.plugin.toolkit.graph.GraphLayout.Pt;
-import com.botmaker.plugin.toolkit.graph.LayeredLayout;
-import com.botmaker.plugin.toolkit.graph.Routes;
 import com.botmaker.sdk.api.geometry.Point;
 import com.botmaker.sdk.api.geometry.Rect;
 import com.botmaker.sdk.api.geometry.Size;
@@ -32,6 +27,9 @@ import com.botmaker.sdk.plugin.map.ScreenCards.Card;
 import com.botmaker.sdk.plugin.map.ScreenCards.Link;
 import com.botmaker.sdk.plugin.map.ScreenCards.Row;
 import com.botmaker.sdk.plugin.map.ScreenCards.Strip;
+import com.botmaker.sdk.plugin.map.ScreenClusters.Group;
+import com.botmaker.sdk.plugin.map.GroupLayout.Between;
+import com.botmaker.sdk.plugin.map.GroupLayout.Laid;
 import com.botmaker.sdk.plugin.map.ShotLayers.Custom;
 import com.botmaker.sdk.plugin.map.ShotLayers.Layer;
 import com.botmaker.sdk.plugin.map.ShotLayers.Markers;
@@ -45,8 +43,8 @@ import javafx.animation.PauseTransition;
 import javafx.application.Platform;
 import javafx.css.PseudoClass;
 import javafx.geometry.Bounds;
-import javafx.geometry.Insets;
 import javafx.geometry.Pos;
+import javafx.geometry.Rectangle2D;
 import javafx.geometry.VPos;
 import javafx.scene.Node;
 import javafx.scene.Parent;
@@ -62,16 +60,16 @@ import javafx.scene.input.ScrollEvent;
 import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Pane;
-import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.StackPane;
 import javafx.scene.layout.VBox;
-import javafx.scene.shape.Arc;
-import javafx.scene.shape.ArcType;
 import javafx.scene.shape.Circle;
 import javafx.scene.shape.Line;
 import javafx.scene.shape.Rectangle;
+import javafx.scene.text.Font;
+import javafx.scene.text.FontWeight;
 import javafx.scene.text.Text;
+import javafx.scene.text.TextAlignment;
 import javafx.util.Duration;
 
 import java.io.IOException;
@@ -81,7 +79,6 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Deque;
-import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.IdentityHashMap;
@@ -93,6 +90,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.StringJoiner;
 import java.util.function.BiConsumer;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
@@ -102,11 +100,13 @@ import java.util.function.Predicate;
 import java.util.function.ToIntFunction;
 
 /**
- * The map drawn: one card per screen on the toolkit's {@link GraphCanvas}, laid out in ranks from the first screen by
- * every way between them, left to right or downward. Each entrance is a solid arrow carrying its input's picture;
- * another way in and a way back are dashed, and can be hidden; a way back runs back through the ranks it crosses. A
- * double-click folds away the screens a screen's entrances open, and back. Windows that open by themselves and
- * screens no way reaches sit in a grid below.
+ * The map drawn: a small card per screen, its picture and its name, on the toolkit's {@link GraphCanvas}, in boxes of
+ * screens that open each other ({@link ScreenClusters}), placed by {@link GroupLayout}. One line runs into each screen
+ * from the one that opens it ({@link MainWays}), and one arrow between two boxes, with how many screens it opens; the
+ * other links are counted ({@link #linksNotDrawn}). A double-click folds away the screens a screen opens, and back.
+ *
+ * <p>The groups stay as they are while the map grows, so a run adding screens moves none to another box; {@link
+ * #regroup} works them out again.
  *
  * <p>What a run reaches is lit ({@link #setHere}) with a short trail of the screens before it; the screen being tried
  * pulses ({@link #setTrying}).
@@ -118,8 +118,14 @@ final class ScreenCanvas {
     static final String SHEET = Objects.requireNonNull(ScreenCanvas.class.getResource("screens.css")).toExternalForm();
 
     private static final double THUMB = 52;
-    /** A card's whole-screen shot: the card's width less its border. */
-    private static final double CARD_SHOT = 246;
+    /** How far a name may run past its card's sides, into the gaps between cards. */
+    private static final double NAME_OVER = 9;
+    /** A name's size in {@code screens.css}. */
+    private static final double NAME_SIZE = 13.5;
+    /** Two lines of a name, the second a little into the gap under the card. */
+    private static final double NAME_HEIGHT = 39;
+    /** How far down a tall shot a card's crop of it is taken: a game's title and top bar tell screens apart. */
+    private static final double CROP_DOWN = 0.3;
     /** A shot drawn narrower than this is loaded at twice its width; a wider one whole. */
     private static final double CARD_LOAD_LIMIT = 600;
     /** How long a zoom or a pan rests before the cards it shows are read sharper, ms. */
@@ -128,10 +134,12 @@ final class ScreenCanvas {
     private static final int MOST_SHARP = 40;
     /** An image view's wish: the image it should show once that image is read. */
     private static final String WANTED = "screen-card-wanted";
-    private static final double EDGE_THUMB = 22;
-    private static final double RING = 15;
     private static final int TRAIL = 4;
-    private static final Gaps GAPS = new Gaps(90, 28);
+    /** How wide a letter of a box's title is, about: a title past its box's edge is cut. */
+    private static final double TITLE_LETTER = 8;
+    /** The window a map is laid out for before the real one is known. */
+    private static final double USUAL_WIDTH = 1200;
+    private static final double USUAL_HEIGHT = 760;
 
     private static final String SHOT_KEY = "screen:";
     private static final String PICTURE_KEY = "picture:";
@@ -190,30 +198,26 @@ final class ScreenCanvas {
     private List<Card> cards = List.of();
     private List<Link> links = List.of();
     private String root;
-    private LayoutMode mode = LayoutMode.LAYERED;
+    /** The way in drawn for each screen, by the screen it opens. */
+    private Map<String, Link> mainWays = Map.of();
+    /** Every screen's group, in the order the boxes are packed; empty until the map is grouped, or to regroup it. */
+    private List<Group> groups = List.of();
+    /** The width the boxes are packed to; 0 before the first layout. */
+    private double packed;
+    /** Whether the groups were ordered for the real window: before it is measured, a usual one stands in. */
+    private boolean measured;
+    /** Whether {@link #fit} was asked before the window was measured. */
+    private boolean fitLater;
+    /** The screens folded away. */
+    private Set<String> away = Set.of();
+    /** The arrow between two boxes each link stands for: that of the first screen it opens there. */
+    private Map<Link, Between> between = Map.of();
     private String trying;
     /** Pictures read before a card is drawn, not after: a drawing made off screen is taken at once. */
     private boolean loadNow;
-    /** The map's size laid out each way, at the last layout: a resize asks again which fits the window. */
-    private Map<Direction, Shape> shapes = Map.of();
-    private Direction direction = Direction.RIGHT;
-    /** What the last layout was of, and what it gave each way. */
-    private Laid lastLaid;
-    private Map<Direction, Placement> lastEach = Map.of();
-    private List<ScreenClusters.Group> lastGroups = List.of();
-    /** Whether ELK failed on the last layout, and the toolkit's laid it out. */
-    private boolean lastFellBack;
+    /** The map as last laid out, before any card moved by hand. */
+    private Laid laid = GroupLayout.place(List.of(), Map.of(), 0);
     private Consumer<Map<String, Point>> onMoved = moved -> {};
-    /** How much bigger the other way must show the map before the map turns. */
-    private static final double TURN = 1.15;
-
-    /** How big a whole layout is. */
-    record Shape(double width, double height) {}
-
-    /** What a layout is of: the measured cards shown, every way, and what is set apart, first or folded away. */
-    private record Laid(LayoutMode mode, List<GraphLayout.Card> shown, List<ElkLayout.Way> ways, Set<String> apart,
-                        String root, Set<String> hidden) {}
-
     /**
      * A canvas drawing the pictures in {@code resources}, the project's resources folder (null for none); {@code frames}
      * says how many frames a picture's file holds, so a moving one shows its first.
@@ -224,9 +228,6 @@ final class ScreenCanvas {
         graph = new GraphCanvas<>(Card::constant, this::view, this::arrow, this::arrange);
         graph.getStylesheets().add(SHEET);
         graph.getStyleClass().add("screen-map");
-        graph.setRules(Routes.Rules.DEFAULT.with(Loops.THROUGH));
-        // ELK's first layout loads its classes, most of a second: done off the FX thread as the window opens.
-        Thread.ofVirtual().name("elk-warm").start(ElkLayout::warm);
         graph.setOnOpen(card -> fold(card.constant()));
         // A card picked while folded away (by Find, a run, an input opening it): the folds above it open.
         graph.selectedProperty().addListener((o, was, is) -> {
@@ -239,14 +240,12 @@ final class ScreenCanvas {
                 });
             }
         });
-        // A window made wide or tall: the map is laid out the other way when that way now fits it better. Not while
-        // cards are moved by hand: they stay where they were put.
+        // A window made wide or tall: the boxes are packed to another width when it shows the map clearly bigger. Not
+        // while cards are moved by hand: they stay where they were put.
         // A resize only: the bounds move on every scroll too, and each scroll asked again (2026-10-22, a pan's lag).
         graph.viewportProperty().addListener((o, was, is) -> {
             if (was != null && was.getWidth() == is.getWidth() && was.getHeight() == is.getHeight()) return;
-            if (!shapes.isEmpty() && pins().isEmpty() && turns(shapes, direction, is.getWidth(), is.getHeight())) {
-                redraw();
-            }
+            resized();
         });
         graph.setOnMoved(moved -> onMoved.accept(corners(moved)));
         // A card's shot is read at twice its width, blurred once zoomed past that: the cards a resting view shows are
@@ -256,11 +255,64 @@ final class ScreenCanvas {
         graph.viewportProperty().addListener((o, was, is) -> sharpen.playFromStart());
     }
 
-    /** Lays the map out the way {@code mode} says from now on, drawn again when it is another than before. */
-    void setMode(LayoutMode mode) {
-        if (this.mode == mode) return;
-        this.mode = mode;
-        if (!cards.isEmpty()) redraw();
+    private void resized() {
+        if (groups.isEmpty() || !viewKnown()) return;
+        if (!measured) {
+            regroup();
+        } else if (pins().isEmpty() && width(shownGroups()) != packed) {
+            redraw();
+        }
+        if (fitLater) fit();
+    }
+
+    /** Whether the window has a size to lay the map out for. */
+    private boolean viewKnown() {
+        Bounds view = graph.viewportProperty().get();
+        return view != null && view.getWidth() > 0 && view.getHeight() > 0;
+    }
+
+    private double viewWidth() {
+        return viewKnown() ? graph.viewportProperty().get().getWidth() : USUAL_WIDTH;
+    }
+
+    private double viewHeight() {
+        return viewKnown() ? graph.viewportProperty().get().getHeight() : USUAL_HEIGHT;
+    }
+
+    /** The width to pack {@code shown} to in the window as it is, {@link #packed} while that shows it about as big. */
+    private double width(List<Group> shown) {
+        return GroupLayout.width(shown, mainWays, packed, viewWidth(), viewHeight());
+    }
+
+    /** Works the groups out again from the links as they are now, and lays the map out afresh. */
+    void regroup() {
+        groups = List.of();
+        redraw();
+    }
+
+    /**
+     * Zooms to the whole map, or, when its names would be too small to read, to its top at the smallest size they
+     * read at: the map is no wider than the window then, and scrolls down.
+     */
+    void fit() {
+        fitLater = !viewKnown();
+        String top = null;
+        double right = 0, bottom = 0, left = Double.MAX_VALUE, highest = Double.MAX_VALUE;
+        Map<String, Pt> pins = pins();
+        for (Map.Entry<String, Pt> each : laid.at().entrySet()) {
+            Pt at = pins.getOrDefault(each.getKey(), each.getValue());
+            if (top == null || at.y() < highest) {
+                top = each.getKey();
+                highest = at.y();
+            }
+            left = Math.min(left, at.x());
+            right = Math.max(right, at.x() + GroupLayout.CARD_WIDTH);
+            bottom = Math.max(bottom, at.y() + GroupLayout.CARD_HEIGHT);
+        }
+        double whole = top == null ? 1 : Math.min(viewWidth() / (right - left + GroupLayout.MARGINS),
+                viewHeight() / (bottom - highest + GroupLayout.MARGINS));
+        if (whole >= GroupLayout.LEAST_ZOOM) graph.fit();
+        else graph.zoomTo(top, GroupLayout.LEAST_ZOOM);
     }
 
     /**
@@ -290,160 +342,108 @@ final class ScreenCanvas {
     }
 
     /**
-     * Every way laid out by ELK the way {@link #mode} says, rightward and downward, keeping whichever shows bigger
-     * in the window (the user's call, 2026-10-15: Home's twenty screens made a column a wide window showed small). In
-     * Layered, not the entrances' tree alone: that hid the work, and drew every other way around the whole map
-     * (2026-10-22). A folded screen hides what its entrances open; windows that open by themselves, and
-     * screens no way reaches, are packed beside the rest. Should ELK fail on a map, the toolkit's layered layout
-     * places it instead, with the ways back run through its ranks, and no group is boxed.
-     *
-     * @param solid the entrances, which {@link #links} holds already
+     * Groups the screens shown and picks the links drawn, before the canvas asks for either. The groups are kept from
+     * one drawing to the next ({@link ScreenClusters#kept}); worked out afresh, they are ordered to suit the window.
      */
+    private List<Link> grouped() {
+        List<String> screens = cards.stream().map(Card::constant).toList();
+        mainWays = MainWays.of(links, screens, root);
+        away = foldedAway(mainWays, folded);
+        if (groups.isEmpty()) {
+            Set<String> apart = new HashSet<>();
+            for (Card card : cards) if (card.byItself()) apart.add(card.constant());
+            GroupLayout.Arranged arranged = GroupLayout.arranged(
+                    ScreenClusters.all(screens, links, apart, mainWays, root), mainWays, root, viewWidth(),
+                    viewHeight());
+            groups = arranged.groups();
+            packed = arranged.width();
+            measured = viewKnown();
+        } else {
+            groups = ScreenClusters.kept(groups, screens, mainWays, root);
+        }
+        List<Group> shown = shownGroups();
+        Map<String, String> groupOf = GroupLayout.groupOf(shown);
+        Map<List<String>, Between> pairs = new HashMap<>();
+        for (Between pair : GroupLayout.between(shown, mainWays)) pairs.put(List.of(pair.from(), pair.to()), pair);
+        List<Link> drawn = new ArrayList<>();
+        Map<Link, Between> standing = new HashMap<>();
+        mainWays.forEach((screen, way) -> {
+            String from = groupOf.get(way.from());
+            String to = groupOf.get(screen);
+            if (from == null || to == null) return;
+            Between pair = from.equals(to) ? null : pairs.remove(List.of(from, to));
+            if (pair != null) standing.put(way, pair);
+            if (pair != null || from.equals(to)) drawn.add(way);
+        });
+        between = standing;
+        return drawn;
+    }
+
+    /** The groups less the screens folded away. */
+    private List<Group> shownGroups() {
+        if (away.isEmpty()) return groups;
+        return groups.stream().map(g -> new Group(g.name(), g.screens().stream().filter(s -> !away.contains(s))
+                .toList())).filter(g -> !g.screens().isEmpty()).toList();
+    }
+
+    /**
+     * How many of the map's links no line shows: the ways back, and the other ways into a screen that has its line.
+     * An arrow between two boxes shows each first way it stands for.
+     */
+    int linksNotDrawn() {
+        return links.size() - mainWays.size();
+    }
+
+    /** The map laid out by {@link GroupLayout}, whose paths are the links' unless a card was moved. */
     private Placement arrange(List<GraphLayout.Card> cards, List<GraphLayout.Link> solid) {
-        Set<String> hidden = foldedAway(links, folded, root);
-        List<GraphLayout.Card> shown = cards.stream().filter(c -> !hidden.contains(c.id())).toList();
-        Set<String> apart = new HashSet<>();
-        for (Card card : this.cards) if (card.byItself()) apart.add(card.constant());
-        List<ElkLayout.Way> ways = links.stream()
-                .map(l -> new ElkLayout.Way(l.from(), l.to(), l.entrance(), l.back())).toList();
-        List<String> roots = root == null ? List.of() : List.of(root);
-        // ELK takes tens of milliseconds a map: a redraw of the same cards and ways (a picture, a run's light) lays
-        // nothing out again.
-        Laid key = new Laid(mode, shown, ways, apart, root, hidden);
-        boolean same = key.equals(lastLaid);
-        List<ScreenClusters.Group> groups = same ? lastGroups
-                : mode == LayoutMode.GROUPS ? ElkLayout.groups(shown, ways, apart) : List.of();
-        Map<Direction, Placement> each = same ? lastEach : new EnumMap<>(Direction.class);
-        Map<Direction, Shape> sized = new EnumMap<>(Direction.class);
-        boolean fellBack = same && lastFellBack;
-        for (Direction way : Direction.values()) {
-            if (!each.containsKey(way)) {
-                Placement ranked;
-                try {
-                    // Hub and Organic have no direction: laid out once, the same places both ways.
-                    Placement unturned = mode.turns() ? null : each.get(Direction.values()[0]);
-                    ranked = unturned != null ? unturned
-                            : ElkLayout.arrange(mode, shown, ways, apart, root, way, GAPS, groups);
-                } catch (RuntimeException | LinkageError e) {
-                    ranked = LayeredLayout.arrange(shown, ways(links, apart), roots, way, GAPS, LayeredLayout.SWEEPS,
-                            Loops.THROUGH);
-                    fellBack = true;
-                }
-                each.put(way, new Placement(ranked.at(), hidden, ranked.crossings(), ranked.paths()));
-            }
-            sized.put(way, shape(each.get(way), cards));
-        }
-        // The toolkit's layout knows no groups: a box drawn round cards it put apart would hold others too.
-        graph.setFrames(fellBack ? List.of() : frames(groups));
-        lastLaid = key;
-        lastEach = each;
-        lastGroups = groups;
-        lastFellBack = fellBack;
-        boolean first = shapes.isEmpty();
-        shapes = Map.copyOf(sized);
-        Bounds view = graph.viewportProperty().get();
-        double w = view == null ? 0 : view.getWidth(), h = view == null ? 0 : view.getHeight();
-        if (first || pins().isEmpty() && turns(shapes, direction, w, h)) direction = better(shapes, w, h);
-        graph.setDirection(direction);
-        return each.get(direction);
+        List<Group> shown = shownGroups();
+        packed = width(shown);
+        laid = GroupLayout.place(shown, mainWays, packed);
+        graph.setFrames(frames(shown));
+        Map<GraphLayout.Link, List<List<Pt>>> paths = new HashMap<>();
+        laid.lines().forEach((screen, path) ->
+                paths.put(GraphLayout.Link.of(mainWays.get(screen).from(), screen), List.of(path)));
+        between.forEach((link, pair) ->
+                paths.put(GraphLayout.Link.of(link.from(), link.to()), List.of(laid.between().get(pair))));
+        return new Placement(laid.at(), away, 0, paths);
     }
 
-    /** Each group as a frame behind its cards, titled by the shown name of the screen it is named after. */
-    private List<GraphCanvas.Frame> frames(List<ScreenClusters.Group> groups) {
-        Map<String, String> names = new HashMap<>();
-        for (Card card : cards) names.put(card.constant(), card.name());
-        return groups.stream()
-                .map(g -> new GraphCanvas.Frame(names.getOrDefault(g.name(), g.name()), g.screens())).toList();
+    /** The box of each group that has one, titled by its main screen's shown name and how many screens it holds. */
+    private List<GraphCanvas.Frame> frames(List<Group> shown) {
+        List<GraphCanvas.Frame> frames = new ArrayList<>();
+        for (Group group : shown) {
+            GraphLayout.Box box = laid.boxes().get(group.name());
+            if (box != null) frames.add(new GraphCanvas.Frame(title(group, box.width()), group.screens()));
+        }
+        return frames;
+    }
+
+    /** A box's title, its name cut to what a box {@code width} wide has room for. */
+    private String title(Group group, double width) {
+        String name = group.name().equals(ScreenClusters.NOT_OPENED) ? "No way in" : shown(group.name());
+        String count = " · " + group.screens().size();
+        int room = (int) ((width - 16) / TITLE_LETTER) - count.length();
+        return (name.length() <= room ? name : name.substring(0, Math.max(1, room - 1)).strip() + "…") + count;
+    }
+
+    private String shown(String constant) {
+        return card(constant).map(Card::name).orElse(constant);
     }
 
     /**
-     * The ways that place the cards when ELK fails, in the order the toolkit's layout takes them: entrances, the other
-     * ways on, then the ways back. None to or from a screen in {@code apart} (the windows that open by
-     * themselves, over any screen).
+     * The screens folds hide: each one whose main way comes from a folded screen, and on down. Never a folded screen
+     * by its own fold, nor the map's first, which has no way in drawn: main ways never loop.
      */
-    static List<GraphLayout.Link> ways(List<Link> links, Set<String> apart) {
-        List<GraphLayout.Link> ways = new ArrayList<>();
-        for (int pass = 0; pass < 3; pass++) {
-            for (Link link : links) {
-                int order = link.entrance() ? 0 : link.back() ? 2 : 1;
-                if (order == pass && !apart.contains(link.from()) && !apart.contains(link.to())) {
-                    ways.add(GraphLayout.Link.of(link.from(), link.to()));
-                }
-            }
-        }
-        return ways;
-    }
-
-    /**
-     * The screens folds hide: each one an entrance opens from a folded screen, and on down; never {@code root}, and
-     * never a folded screen by its own fold, which entrances in a ring away from the root would do, leaving no card
-     * to unfold it by.
-     */
-    static Set<String> foldedAway(List<Link> links, Set<String> folded, String root) {
+    static Set<String> foldedAway(Map<String, Link> mainWays, Set<String> folded) {
         Set<String> hidden = new LinkedHashSet<>();
-        for (String fold : folded) {
-            Set<String> seen = new HashSet<>(Set.of(fold));
-            Deque<String> open = new ArrayDeque<>(List.of(fold));
-            while (!open.isEmpty()) {
-                String at = open.poll();
-                for (Link link : links) {
-                    if (link.entrance() && link.from().equals(at) && !link.to().equals(root) && seen.add(link.to())) {
-                        hidden.add(link.to());
-                        open.add(link.to());
-                    }
-                }
+        for (String screen : mainWays.keySet()) {
+            for (Link way = mainWays.get(screen); way != null; way = mainWays.get(way.from())) {
+                if (!folded.contains(way.from())) continue;
+                hidden.add(screen);
+                break;
             }
         }
         return hidden;
-    }
-
-    /** How big {@code placed} is: the box round its shown cards. */
-    static Shape shape(Placement placed, List<GraphLayout.Card> cards) {
-        double minX = Double.MAX_VALUE, minY = Double.MAX_VALUE, maxX = -Double.MAX_VALUE, maxY = -Double.MAX_VALUE;
-        for (GraphLayout.Card card : cards) {
-            Pt at = placed.at().get(card.id());
-            if (at == null || placed.hidden().contains(card.id())) continue;
-            minX = Math.min(minX, at.x());
-            minY = Math.min(minY, at.y());
-            maxX = Math.max(maxX, at.x() + card.width());
-            maxY = Math.max(maxY, at.y() + card.height());
-        }
-        return minX > maxX ? new Shape(0, 0) : new Shape(maxX - minX, maxY - minY);
-    }
-
-    /**
-     * The way whose layout a {@code width} × {@code height} window shows at the bigger zoom; rightward on a tie, and
-     * for a window not measured yet, as the map's window opens wider than tall.
-     */
-    static Direction better(Map<Direction, Shape> shapes, double width, double height) {
-        Direction best = Direction.RIGHT;
-        double bestZoom = -1;
-        for (Direction way : Direction.values()) {
-            double zoom = zoom(shapes, way, width, height);
-            if (zoom > bestZoom + 1e-9) {
-                best = way;
-                bestZoom = zoom;
-            }
-        }
-        return best;
-    }
-
-    /**
-     * Whether the window now shows the other way's layout clearly bigger than {@code current}'s: by {@link #TURN} at
-     * least, so a window near the tie, or one whose scrollbars come and go with the layout, does not flip it back.
-     */
-    static boolean turns(Map<Direction, Shape> shapes, Direction current, double width, double height) {
-        Direction best = better(shapes, width, height);
-        return best != current && zoom(shapes, best, width, height) > TURN * zoom(shapes, current, width, height);
-    }
-
-    /** The zoom a {@code width} × {@code height} window shows {@code way}'s whole layout at; -1 for no layout. */
-    private static double zoom(Map<Direction, Shape> shapes, Direction way, double width, double height) {
-        Shape shape = shapes.get(way);
-        if (shape == null) return -1;
-        double w = width > 0 ? width : 16;
-        double h = height > 0 ? height : 9;
-        return Math.min(w / Math.max(1, shape.width()), h / Math.max(1, shape.height()));
     }
 
     GraphCanvas<Card, Link> graph() {
@@ -460,7 +460,7 @@ final class ScreenCanvas {
         graph.setMenus(card -> cardMenus.apply(card.constant()), linkMenus);
     }
 
-    /** Shows {@code cards} joined by {@code links}, ranked from {@code root} (null: from the screens nothing enters). */
+    /** Shows {@code cards} joined by {@code links}, {@code root} the map's first screen (null: none). */
     void show(List<Card> cards, List<Link> links, String root) {
         boolean onlyMoved = !this.cards.isEmpty() && onlyMoved(this.cards, cards) && links.equals(this.links)
                 && Objects.equals(root, this.root);
@@ -469,8 +469,7 @@ final class ScreenCanvas {
         this.root = root;
         folded.retainAll(cards.stream().map(Card::constant).toList());
         // A drag read back: the canvas has the cards where they were dropped, so each card is not built again
-        // (2026-10-22: every card's pictures drawn afresh after each drop). No pin left, as after Tidy, the layout
-        // picks its way again.
+        // (2026-10-22: every card's pictures drawn afresh after each drop).
         Map<String, Pt> pins = pins();
         if (onlyMoved && !pins.isEmpty()) graph.setPinned(pins);
         else redraw();
@@ -491,12 +490,12 @@ final class ScreenCanvas {
         drawnTimes.clear();
         // Before the cards, so they are laid out once with their corners.
         graph.setPinned(pins());
-        graph.show(cards, links);
+        graph.show(cards, grouped());
         light();
     }
 
     /**
-     * Folds away what {@code constant}'s entrances open, or unfolds it: a double-click on its card, or its right-click
+     * Folds away what {@code constant} opens first, or unfolds it: a double-click on its card, or its right-click
      * menu in the full window, where a click shows the screen big.
      */
     void fold(String constant) {
@@ -515,20 +514,16 @@ final class ScreenCanvas {
         return folded.contains(constant) || !below(constant).isEmpty();
     }
 
-    /** The screens the tree opens from {@code constant}: its entrances' ends. */
+    /** The screens {@code constant} opens first: the ends of its lines. */
     private List<String> below(String constant) {
-        return links.stream().filter(l -> l.entrance() && l.from().equals(constant)).map(Link::to).toList();
+        return mainWays.values().stream().filter(l -> l.from().equals(constant)).map(Link::to).toList();
     }
 
-    /** Opens every fold above {@code constant} on the tree; whether one was folded. */
+    /** Opens every fold above {@code constant}; whether one was folded. */
     private boolean reveal(String constant) {
         boolean opened = false;
-        Set<String> seen = new HashSet<>();
-        for (String at = constant; at != null && seen.add(at); ) {
-            String now = at;
-            at = links.stream().filter(l -> l.entrance() && l.to().equals(now)).map(Link::from).findFirst()
-                    .orElse(null);
-            if (at != null) opened |= folded.remove(at);
+        for (Link way = mainWays.get(constant); way != null; way = mainWays.get(way.from())) {
+            opened |= folded.remove(way.from());
         }
         return opened;
     }
@@ -583,32 +578,30 @@ final class ScreenCanvas {
     // --- one card ---
 
     private Node view(Card card) {
-        Label name = new Label(card.name());
-        name.getStyleClass().add("screen-card-name");
-        name.setMinWidth(0);
-
-        VBox middle = new VBox(5, name, pills(card));
-        middle.setMinWidth(0);
-        HBox.setHgrow(middle, Priority.ALWAYS);
-
-        HBox body = new HBox(10, screenThumb(card, THUMB, "screen-card-thumb"), middle, ring(card));
-        body.setAlignment(Pos.CENTER_LEFT);
-        body.setPadding(new Insets(8, 10, 9, 8));
-
         Region bar = new Region();
         bar.getStyleClass().add("screen-card-bar");
         bar.setMinHeight(4);
-        VBox face = new VBox(bar);
+        bar.setMaxHeight(4);
         // What the card draws is what a newer file is checked against: the panel's own shots leave it be.
         if (resources != null) drawnTimes.put(SHOT_KEY + card.constant(), shotTime(card.constant()));
-        cardShot(card.constant()).ifPresent(face.getChildren()::add);
-        face.getChildren().add(body);
+        StackPane face = new StackPane(cardShot(card.constant())
+                .orElseGet(() -> screenThumb(card, THUMB, "screen-card-thumb")), bar);
+        StackPane.setAlignment(bar, Pos.BOTTOM_CENTER);
         face.getStyleClass().add("screen-card");
         face.pseudoClassStateChanged(PseudoClass.getPseudoClass(card.state().name().toLowerCase(Locale.ROOT)), true);
         face.pseudoClassStateChanged(PseudoClass.getPseudoClass("conditional"), card.conditional());
         face.pseudoClassStateChanged(PseudoClass.getPseudoClass("window"), card.byItself() || card.over() != null);
-        face.setPrefWidth(250);
-        face.setMaxWidth(250);
+        sized(face, GroupLayout.CARD_WIDTH, GroupLayout.PICTURE_HEIGHT);
+
+        Label name = new Label(shortened(card.name(), GroupLayout.CARD_WIDTH + 2 * NAME_OVER));
+        name.getStyleClass().add("screen-card-name");
+        name.setWrapText(true);
+        name.setTextAlignment(TextAlignment.CENTER);
+        name.setAlignment(Pos.TOP_CENTER);
+        // Past the card's sides, into the gaps: a card as wide as its name would make the map a third wider.
+        name.setManaged(false);
+        name.resizeRelocate(-NAME_OVER, GroupLayout.PICTURE_HEIGHT + 1, GroupLayout.CARD_WIDTH + 2 * NAME_OVER,
+                NAME_HEIGHT);
 
         Region halo = new Region();
         halo.getStyleClass().add("screen-card-halo");
@@ -630,12 +623,16 @@ final class ScreenCanvas {
         }
         if (folded.contains(card.constant())) badges.getChildren().add(badge("⊕", MapGuide.FOLDED));
 
-        StackPane view = new StackPane(halo, face, badges);
+        halo.setManaged(false);
+        halo.resizeRelocate(-5, -5, GroupLayout.CARD_WIDTH + 10, GroupLayout.PICTURE_HEIGHT + 10);
+        StackPane view = new StackPane(halo, face, name, badges);
+        sized(view, GroupLayout.CARD_WIDTH, GroupLayout.CARD_HEIGHT);
         view.getStyleClass().add(CARD_VIEW);
+        StackPane.setAlignment(face, Pos.TOP_CENTER);
         StackPane.setAlignment(badges, Pos.TOP_RIGHT);
-        StackPane.setMargin(halo, new Insets(-5));
-        Tooltip.install(view, new Tooltip(card.name() + " — Screens." + card.constant() + "\n" + card.tried() + " of "
-                + card.inputs() + " inputs tried. Its right-click menu folds what is below it (in the overlay's "
+        Tooltip.install(view, new Tooltip(card.name() + " — Screens." + card.constant() + "\n"
+                + String.join(" · ", ScreenCards.pills(card).stream().map(ScreenCards.Pill::text).toList()) + "\n"
+                + card.tried() + " of " + card.inputs() + " inputs tried. Its right-click menu folds what is below it (in the overlay's "
                 + "pane, a double-click)."));
         // The canvas builds a card again whenever it lays out (a theme switch too), so the old one's pulse is
         // stopped and the new one lit at once.
@@ -645,7 +642,30 @@ final class ScreenCanvas {
         return view;
     }
 
-    /** {@code card}'s pills ({@link ScreenCards#pills}), as the card and the side panel show them. */
+    /** {@code name} with each word too long for a line of {@code width} cut to "…": a label would break it anywhere. */
+    static String shortened(String name, double width) {
+        StringJoiner words = new StringJoiner(" ");
+        for (String word : name.split(" ")) {
+            String cut = word;
+            for (int end = word.length() - 1; end > 0 && nameWidth(cut) > width; end--) cut = word.substring(0, end) + "…";
+            words.add(cut);
+        }
+        return words.toString();
+    }
+
+    private static double nameWidth(String word) {
+        Text text = new Text(word);
+        text.setFont(Font.font(Font.getDefault().getFamily(), FontWeight.BOLD, NAME_SIZE));
+        return text.getLayoutBounds().getWidth();
+    }
+
+    private static void sized(Region region, double width, double height) {
+        region.setMinSize(width, height);
+        region.setPrefSize(width, height);
+        region.setMaxSize(width, height);
+    }
+
+    /** {@code card}'s pills ({@link ScreenCards#pills}), as the side panel shows them. */
     static FlowPane pills(Card card) {
         FlowPane pills = new FlowPane(4, 4);
         for (ScreenCards.Pill one : ScreenCards.pills(card)) {
@@ -661,26 +681,6 @@ final class ScreenCanvas {
         badge.getStyleClass().add("screen-card-badge");
         badge.setTooltip(new Tooltip(tip));
         return badge;
-    }
-
-    /** Inputs tried out of all, as a ring with the count in it. */
-    private static Node ring(Card card) {
-        double side = RING * 2 + 6;
-        Arc track = new Arc(side / 2, side / 2, RING, RING, 90, 360);
-        track.setType(ArcType.OPEN);
-        track.getStyleClass().add("screen-ring-track");
-        double share = card.inputs() == 0 ? 0 : (double) card.tried() / card.inputs();
-        Arc done = new Arc(side / 2, side / 2, RING, RING, 90, -360 * share);
-        done.setType(ArcType.OPEN);
-        done.getStyleClass().add("screen-ring-done");
-        // In a plain pane, which leaves a shape where it is: a stack pane would centre a short arc by its bounds.
-        Pane arcs = new Pane(track, done);
-        arcs.setMinSize(side, side);
-        arcs.setPrefSize(side, side);
-        arcs.setMaxSize(side, side);
-        Label count = new Label(card.tried() + "/" + card.inputs());
-        count.getStyleClass().add("screen-ring-count");
-        return new StackPane(arcs, count);
     }
 
     /** The picture {@code id} at {@code size}, or a question mark where there is none yet. */
@@ -823,22 +823,62 @@ final class ScreenCanvas {
                 ? Math.round(width * size.height() / size.width()) : heightAt(image, width)));
     }
 
-    /** {@code constant}'s shot on its card, as {@link #shot(String, double)}, kept for {@link #sharpenShown}. */
+    /** {@code constant}'s shot cropped to its card's picture, kept for {@link #sharpenShown}; empty while it has none. */
     private Optional<Node> cardShot(String constant) {
         cardShots.remove(constant);
         if (resources == null) return Optional.empty();
         Size size = ScreenShots.size(shotFile(constant));
-        return image(constant, CARD_SHOT, !loadNow).map(image -> {
-            double height = size.width() > 0 && size.height() > 0
-                    ? Math.round(CARD_SHOT * size.height() / size.width()) : heightAt(image, CARD_SHOT);
-            ImageView view = shotView(image, CARD_SHOT, height);
-            cardShots.put(constant, new CardShot(view, image, size.width()));
-            return shotBox(view, CARD_SHOT, height);
+        // A wide shot fills the card's height and is cut at its sides: it is read as wide as it would be whole.
+        double whole = size.width() > 0 && size.height() > 0 ? Math.max(GroupLayout.CARD_WIDTH,
+                GroupLayout.PICTURE_HEIGHT * size.width() / size.height()) : GroupLayout.PICTURE_HEIGHT * 16 / 9;
+        return image(constant, whole, !loadNow).map(image -> {
+            ImageView view = new ImageView();
+            view.setFitWidth(GroupLayout.CARD_WIDTH);
+            view.setFitHeight(GroupLayout.PICTURE_HEIGHT);
+            view.setSmooth(true);
+            cropped(view, image);
+            Rectangle round = new Rectangle(GroupLayout.CARD_WIDTH, GroupLayout.PICTURE_HEIGHT);
+            round.setArcWidth(12);
+            round.setArcHeight(12);
+            StackPane box = new StackPane(view);
+            box.getStyleClass().add("screen-card-shot");
+            sized(box, GroupLayout.CARD_WIDTH, GroupLayout.PICTURE_HEIGHT);
+            box.setClip(round);
+            cardShots.put(constant, new CardShot(view, image, whole, size.width()));
+            return box;
         });
     }
 
-    /** A card's shot view, the image its card read first, and the frame's width (0 while unknown). */
-    private record CardShot(ImageView view, Image base, int frameWidth) {}
+    /** Shows the part of {@code image} that fills a card's picture, once it is read. */
+    private static void cropped(ImageView view, Image image) {
+        view.setImage(image);
+        if (image.getWidth() > 0) {
+            crop(view, image);
+            return;
+        }
+        image.progressProperty().addListener((o, was, is) -> {
+            if (is.doubleValue() >= 1 && view.getImage() == image) crop(view, image);
+        });
+    }
+
+    private static void crop(ImageView view, Image image) {
+        Box part = crop(image.getWidth(), image.getHeight());
+        view.setViewport(new Rectangle2D(part.x(), part.y(), part.width(), part.height()));
+    }
+
+    /** The biggest part of a {@code width} × {@code height} shot of a card's picture's shape: the middle, near the top. */
+    static Box crop(double width, double height) {
+        double shape = GroupLayout.CARD_WIDTH / GroupLayout.PICTURE_HEIGHT;
+        double w = Math.min(width, height * shape);
+        double h = Math.min(height, width / shape);
+        return new Box((width - w) / 2, (height - h) * CROP_DOWN, w, h);
+    }
+
+    /**
+     * A card's shot view, the image its card read first, how wide the whole shot would draw, and the frame's width
+     * (0 while unknown).
+     */
+    private record CardShot(ImageView view, Image base, double whole, int frameWidth) {}
 
     /**
      * Reads each card shot the view shows again at the size the zoom draws it, up to the whole frame, and gives the
@@ -848,14 +888,14 @@ final class ScreenCanvas {
     private void sharpenShown() {
         if (resources == null || graph.getScene() == null) return;
         double screen = graph.getScene().getWindow() == null ? 1 : graph.getScene().getWindow().getOutputScaleX();
-        double drawn = CARD_SHOT * graph.zoomProperty().get() * screen;
+        double scale = graph.zoomProperty().get() * screen;
         Bounds seen = graph.localToScene(graph.getLayoutBounds());
         cardShots.forEach((constant, shot) -> {
             ImageView view = shot.view();
             // A first image still loading has no width yet: it was asked for at twice the card's.
-            double base = shot.base().getWidth() > 0 ? shot.base().getWidth() : CARD_SHOT * 2;
+            double base = shot.base().getWidth() > 0 ? shot.base().getWidth() : shot.whole() * 2;
             double frame = shot.frameWidth() > 0 ? shot.frameWidth() : base;
-            double wanted = readWidth(drawn, base, frame);
+            double wanted = readWidth(shot.whole() * scale, base, frame);
             boolean shown = view.getScene() != null && view.localToScene(view.getBoundsInLocal()).intersects(seen);
             Image image = shown && wanted > base ? sharpImage(constant, wanted, frame).orElse(shot.base()) : shot.base();
             showWhenRead(view, image);
@@ -891,12 +931,12 @@ final class ScreenCanvas {
         view.getProperties().put(WANTED, image);
         if (view.getImage() == image) return;
         if (image.getProgress() >= 1) {
-            if (!image.isError()) view.setImage(image);
+            if (!image.isError()) cropped(view, image);
             return;
         }
         image.progressProperty().addListener((o, was, is) -> {
             if (is.doubleValue() >= 1 && !image.isError() && view.getProperties().get(WANTED) == image) {
-                view.setImage(image);
+                cropped(view, image);
             }
         });
     }
@@ -1436,37 +1476,18 @@ final class ScreenCanvas {
 
     // --- one edge ---
 
+    /** A line or an arrow between boxes; one that opens several screens carries how many. */
     private Arrow arrow(Link link) {
-        Arrow arrow = link.entrance() ? Arrow.solid(link.from(), link.to()) : Arrow.dashed(link.from(), link.to());
-        return link.entrance() || !link.when().isEmpty() || !link.look().isEmpty() ? arrow.withLabel(chip(link))
-                : arrow;
-    }
-
-    /**
-     * What an entrance does, on its arrow: the picture clicked or scrolled, or the key pressed; and, on any arrow,
-     * the look its button must have and the method a way is open only while.
-     */
-    private Node chip(Link link) {
-        ScreenCards.Via via = link.via();
-        HBox chip = new HBox(4);
-        if (link.entrance() && via != null) {
-            String picture = via.picture();
-            chip.getChildren().add(picture != null ? thumb(picture, EDGE_THUMB, "screen-edge-thumb")
-                    : new Label(via.label()));
-        }
-        List<String> needs = new ArrayList<>();
-        if (!link.look().isEmpty()) needs.add(link.look());
-        if (!link.when().isEmpty()) needs.add("while " + link.when());
-        if (!needs.isEmpty()) {
-            Label when = new Label(String.join(", ", needs));
-            when.getStyleClass().add("screen-edge-when");
-            chip.getChildren().add(when);
-        }
-        chip.setAlignment(Pos.CENTER_LEFT);
-        chip.getStyleClass().add("screen-edge-chip");
-        Tooltip.install(chip, new Tooltip(link.label() + (link.look().isEmpty() ? "" : ", while it looks "
-                + link.look()) + (link.when().isEmpty() ? "" : ", only while " + link.when())
-                + "\nClick to show its picture; right-click to change when it is open."));
-        return chip;
+        Arrow arrow = Arrow.solid(link.from(), link.to());
+        Between pair = between.get(link);
+        if (pair == null || pair.screens() < 2) return arrow;
+        Label count = new Label(String.valueOf(pair.screens()));
+        count.getStyleClass().add("screen-map-count");
+        Map<String, String> groupOf = GroupLayout.groupOf(groups);
+        List<String> opened = mainWays.values().stream().filter(way -> pair.from().equals(groupOf.get(way.from()))
+                && pair.to().equals(groupOf.get(way.to())) && !away.contains(way.to()))
+                .map(way -> shown(way.from()) + " opens " + shown(way.to())).toList();
+        Tooltip.install(count, new Tooltip(String.join("\n", opened)));
+        return arrow.withLabel(count);
     }
 }

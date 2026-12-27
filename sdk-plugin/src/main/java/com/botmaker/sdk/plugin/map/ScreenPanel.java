@@ -619,9 +619,9 @@ final class ScreenPanel {
             play.getStyleClass().add("screen-panel-primary");
             // No Shades section (2026-11-09, the user's call): what which_screen learns of them stays in the bot.
             return List.of(heading("Screens"), text("Pick a screen to see it big, its inputs, try them, cut more and "
-                    + "go there. Solid arrows are how each screen was found; dashed ones are other ways in and ways "
-                    + "back. A screen's right-click folds what is below it. ▶▶ Next untried picks the next input to "
-                    + "try. ▶ Play goes on with the map from where the game is."), play);
+                    + "go there. A line runs into each screen from the one that opens it first; the other links are "
+                    + "counted in the bar. A screen's right-click folds what is below it. ▶▶ Next untried picks the "
+                    + "next input to try. ▶ Play goes on with the map from where the game is."), play);
         }
         Button first = action("❄ Freeze its first screen", MapGuide.FREEZE, () -> {
             showBoard.run();

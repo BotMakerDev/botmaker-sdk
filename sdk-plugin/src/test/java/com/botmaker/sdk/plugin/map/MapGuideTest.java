@@ -24,8 +24,8 @@ class MapGuideTest {
     void theLegendRepeatsTheTooltipsItKeeps() {
         String said = MapGuide.sections().stream().flatMap(s -> s.entries().stream())
                 .map(MapGuide.Entry::meaning).collect(Collectors.joining("\n"));
-        for (String tip : List.of(MapGuide.OTHER_WAYS, MapGuide.TIDY, MapGuide.LOCKED,
-                MapGuide.FOLDED, MapGuide.LAYOUT, MapGuide.MORE, MapGuide.PANEL, MapGuide.FULL_SCREEN, MapGuide.TRY_NEXT,
+        for (String tip : List.of(MapGuide.FIT, MapGuide.NOT_DRAWN, MapGuide.TIDY, MapGuide.LOCKED,
+                MapGuide.FOLDED, MapGuide.MORE, MapGuide.PANEL, MapGuide.FULL_SCREEN, MapGuide.TRY_NEXT,
                 MapGuide.CUT_INPUTS, MapGuide.CUT_MARKER, MapGuide.GO_HERE, MapGuide.ADD_MARKER, MapGuide.LEADS_TO,
                 MapGuide.REMOVE_BACK, MapGuide.FREEZE, MapGuide.MISSED, MapGuide.RETAKE_FROZEN,
                 MapGuide.NEW_FROM_FROZEN, MapGuide.CUT_FROZEN, MapGuide.CUT_IGNORE,
@@ -44,7 +44,7 @@ class MapGuideTest {
         List<String> signs = MapGuide.sections().stream().flatMap(s -> s.entries().stream())
                 .map(MapGuide.Entry::sign).toList();
         for (String sign : List.of("▶ Try", "▶ Try next", "✂ Cut inputs", "✂ Cut marker", "🧭 Go here", "⋯ Screen", "▶ Play",
-                "Result", "Information only", "Comes and goes", "Never…", "Locked by…", "Use as the way back", "solid", "dashed")) {
+                "Result", "Information only", "Comes and goes", "Never…", "Locked by…", "Use as the way back", "a box", "a line")) {
             assertTrue(signs.contains(sign), sign);
         }
     }

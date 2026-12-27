@@ -19,6 +19,13 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **🗺 Screens draws the map in groups.** Screens that mostly open each other share a box named after the first of them,
+  each a small card with its picture and a name you can read. One line runs into each screen, from the one that opens
+  it; one arrow joins two boxes, with a number when it opens several screens; the bar counts the links not drawn (ways
+  back, and other ways into a screen). While screens are added the groups stay as they are, and a new screen joins the
+  group that opens it: ⋯ ▸ Tidy works them out again. **Fit** never shrinks a name below 11 px: a big map then scrolls
+  down. The Layout menu, *All links* and *Other ways* are gone. A bot also carries about 8.4 MB less: ELK, EMF, Xbase
+  and Guava are no longer dependencies, so a bot that used one of them by the way must now declare it.
 - **`Setup.overlay()` replaces `popup()` and `panelOf(…)`**, with `notOverlay()` and `isOverlay()`: a screen shown over
   another one. The old words still work, deprecated, and *Upgrade SDK* rewrites them. No bot redoes its setup for
   `popup()`; one that uses `panelOf(…)` does it once.

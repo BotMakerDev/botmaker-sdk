@@ -863,19 +863,22 @@ Coordinator, a restart with edits queued, done without a witness, a destructive 
   ↑ ↓ Enter or a click picks one: the map zooms to it at readable size (`zoomTo`, eased over 250 ms) and selects it;
   Esc clears the field and fits the map. Every hit is also lit on the map.
 - **`ScreenCards`** decides, apart from JavaFX, each card (state, progress, `pills`), each link (`label()` names
-  the default way back), each input's row and each list's `Strip`. **`ScreenCanvas`** draws them, laid out by ELK's
-  layered algorithm (`ElkLayout`, the user's call of 2026-10-22; a dependency of the SDK, not the toolkit, so other
-  plugins stay lean): ranks follow the entrances from the start screen, a way back goes in as a reversed edge,
-  a window that opens by itself sits apart (the pill *opens by itself*) while one an input opens stands under its
-  opener (*window*), and ELK's orthogonal routes are the links' paths. A card placed by hand keeps its `at` and only
-  its own links are routed again (the toolkit's `Placement.pinned`); ELK failing to load falls back to the toolkit's
-  `LayeredLayout`. **Layout ▾** (`LayoutMode`, 2026-11-09, kept in the preferences as `map.layout`) picks one of
-  six: Layered (the above), Compact (gaps halved), Tree (`mrtree`, a breadth-first tree of the ways on from the
-  root, ways back left out), Hub (`radial`, out from the screen with the most ways), Organic (`stress`) and Groups
-  (layered with one compound node per group, drawn as the toolkit's `GraphCanvas.Frame`). Tree, Hub and Organic
-  place the cards only; the canvas routes their links. Every mode but Groups runs inside `disco` when no way joins
-  some cards to the rest. Groups are `ScreenClusters`: Louvain modularity over the ways taken undirected, weighted
-  by how many join a pair, in the map's order; a group of one is none, a group is named after its busiest member.
+  the default way back), each input's row and each list's `Strip`. **`ScreenCanvas`** draws them in **groups** (the
+  user's pick of 2026-12-27, spec `../docs/superpowers/specs/2026-12-27-map-links-audit.md` in the umbrella): a small
+  card per screen, 74 × 104, its shot cropped, a bar in its state's colour and its name on two lines; the pills and
+  what was tried are in its tooltip and the panel.
+  - **`MainWays`** picks one way into each screen, breadth first from the start screen: entrances, then the other ways
+    on, a group's button among them, then ways back. A line is drawn for it inside a group, and one arrow between two
+    groups for all of theirs, with a number when it opens several screens. The bar counts the links not drawn.
+  - **`ScreenClusters`** makes the groups: Louvain modularity over the ways taken undirected, weighted by how many
+    join a pair, in the map's order. While the map grows the groups are kept: a new screen joins, at its end, the group
+    of the screen that opens it, a screen nothing opens the group *No way in*, and no screen changes group. **Tidy**, or
+    the window opened again, works them out afresh.
+  - **`GroupLayout`** is the layout, pure arithmetic: in a group each screen has what it opens at its right, in rows
+    whose lines never cross; the boxes are packed under a skyline, in the order a seeded swap search finds best for
+    the window (some 60 ms for 80 screens, once). A width is kept until another shows the map 1.15 times bigger.
+    A name is never under 11 px at **Fit**: a map too big for that is as wide as the window and scrolls down.
+  A card placed by hand keeps its `at`, and only its own links are routed again (the toolkit's `Placement.pinned`).
   It caches at most 400 images and places input boxes on any frame shape (`boxOn`, letterboxed). A card's shot loads in
   the background, sized by the file's header (`ScreenShots.size`); the panel's shot loads at once, since its boxes
   need its shape. A list's members are drawn as one scrolling strip over where the list sits, not boxed one by one.
@@ -889,11 +892,7 @@ Coordinator, a restart with edits queued, done without a witness, a destructive 
   drag moves a card or the selected ones (Ctrl/Shift+click, a box drag). A move is written as each moved card's
   `at(new Point(x, y))` in `Screens.java` (`ScreenEdits.move`), so the map looks the same on the next open and on
   another computer; the first move pins every card shown, so the others stay put. **Tidy** (`ScreenEdits.tidy`)
-  drops every `at`.
-- **Links in focus** (the toolkit's `GraphCanvas.setFocusLinks`, 2026-10-22): at rest the entrances are drawn full
-  and every other way at 15% without its label; the card under the pointer, else the selected ones, lights its ways
-  in and out and fades the rest. Only opacity and order change, nothing is routed again. **⇄ All links** draws every
-  way full, remembered per computer.
+  drops every `at` and groups the map afresh.
 - **Undo** is Studio's own, through the contract's `StudioServices.history()`: each hand edit, move and Tidy is one
   `History.batch` step beside the user's code edits. ↶/↷ and Ctrl+Z/Ctrl+Y (`plugin/HistoryKeys`) walk that history, and the assistant's MCP `undo`/`redo` walk it too. Nothing in the window
   keeps an undo of its own.
@@ -912,8 +911,8 @@ the window and the assistant write `Screens.java` one way. **`HandParityTest`** 
 map tool against the hand path that covers it, and fails on one with none.
 
 - **The bar** (2026-11-09, spec `../docs/superpowers/specs/2026-11-09-screens-rail-design.md` in the umbrella):
-  Find a screen, ▶▶ Next untried, Layout ▾, − Fit +, ▤ Panel, ⋯ and the count. Every button keeps its width; only
-  the count gives way (`ScreenMapBarTest`, at the window's least width). ⋯ holds ⇄ All links, Other ways, Tidy,
+  Find a screen, ▶▶ Next untried, − Fit +, ▤ Panel, ⋯ and the count. Every button keeps its width; only
+  the count gives way (`ScreenMapBarTest`, at the window's least width). ⋯ holds Tidy,
   ⛶ Full screen (F11), ↶ Undo and ↷ Redo, each saying what it takes back, and *Missed frames ▸* when the latest run
   saved one. The text outline and the PNG export are gone. The window hides the panel (▤), remembered per computer.
 - **Screen tabs** (`ScreenTabs`, apart from JavaFX; 2026-10-30, the user's pick, spec

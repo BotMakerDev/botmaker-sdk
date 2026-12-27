@@ -88,7 +88,7 @@ class ScreenMapBarTest extends ApplicationTest {
     void overflowHoldsTheRest() {
         List<String> texts = new ArrayList<>();
         interact(() -> map.moreItems().forEach(item -> texts.add(item.getText())));
-        List<String> starts = List.of("⇄ All links", "Other ways", "Tidy", "⛶ Full screen", "↶ Undo", "↷ Redo");
+        List<String> starts = List.of("Tidy", "⛶ Full screen", "↶ Undo", "↷ Redo");
         assertEquals(starts.size(), texts.size(), texts.toString());
         for (int i = 0; i < starts.size(); i++) {
             assertTrue(texts.get(i).startsWith(starts.get(i)), texts.get(i));

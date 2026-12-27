@@ -74,7 +74,7 @@
 }
 
 .screen-card-bar {
-    -fx-background-radius: 10 10 0 0;
+    -fx-background-radius: 0 0 5 5;
     -fx-background-color: -bm-screen-plain;
 }
 
@@ -84,13 +84,39 @@
 
 .screen-card-name {
     -fx-font-weight: bold;
-    -fx-font-size: 1.08em;
+    -fx-font-size: 13.5px;
+    -fx-line-spacing: -1;
     -fx-text-overrun: ellipsis;
 }
 
+/* --- a group's box and its title, and how many screens an arrow between two boxes opens --- */
+
+/* A see-through grey, so the box shows on a dark canvas and a light one alike. */
+.screen-map .graph-frame {
+    -fx-fill: rgba(128, 128, 128, 0.12);
+    -fx-stroke: rgba(128, 128, 128, 0.45);
+}
+
+.screen-map .graph-frame-title {
+    -fx-text-fill: -fx-text-base-color;
+    -fx-font-size: 13.5px;
+}
+
+.screen-map-count {
+    -fx-background-color: -bm-screen-card;
+    -fx-background-radius: 999;
+    -fx-border-color: -bm-screen-plain;
+    -fx-border-radius: 999;
+    -fx-min-width: 22;
+    -fx-min-height: 22;
+    -fx-padding: 0 6;
+    -fx-alignment: center;
+    -fx-font-size: 12px;
+    -fx-font-weight: bold;
+}
+
 .screen-card-thumb,
-.screen-row-thumb,
-.screen-edge-thumb {
+.screen-row-thumb {
     -fx-background-color: derive(-bm-screen-card, -6%);
     -fx-background-radius: 7;
     -fx-border-color: -bm-screen-line;
@@ -444,31 +470,6 @@
     -fx-stroke-line-cap: round;
 }
 
-/* --- the progress ring --- */
-
-.screen-ring-track {
-    -fx-stroke: -bm-screen-line;
-    -fx-stroke-width: 3.5;
-    -fx-fill: transparent;
-}
-
-.screen-ring-done {
-    -fx-stroke: -bm-screen-plain;
-    -fx-stroke-width: 3.5;
-    -fx-stroke-line-cap: round;
-    -fx-fill: transparent;
-}
-
-.screen-card:owes .screen-ring-done { -fx-stroke: -bm-screen-owes; }
-.screen-card:untried .screen-ring-done { -fx-stroke: -bm-screen-untried; }
-.screen-card:finished .screen-ring-done { -fx-stroke: -bm-screen-finished; }
-
-.screen-ring-count {
-    -fx-font-size: 0.72em;
-    -fx-font-weight: bold;
-    -fx-text-fill: -bm-screen-plain;
-}
-
 /* --- pills: a word in the state's colour, outlined, so it reads on a light or a dark card --- */
 
 .screen-pill {
@@ -488,27 +489,6 @@
 .screen-pill-untried { -fx-border-color: -bm-screen-untried; -fx-text-fill: -bm-screen-untried; }
 .screen-pill-finished { -fx-border-color: -bm-screen-finished; -fx-text-fill: -bm-screen-finished; }
 .screen-pill-stage { -fx-border-color: -bm-screen-here; -fx-text-fill: -bm-screen-here; }
-
-/* --- an entrance's input, on its arrow --- */
-
-.screen-edge-chip {
-    -fx-background-color: -bm-screen-card;
-    -fx-background-radius: 8;
-    -fx-border-color: -bm-screen-line;
-    -fx-border-radius: 8;
-    -fx-padding: 2;
-}
-
-.screen-edge-chip:hover {
-    -fx-border-color: -bm-accent;
-}
-
-/* The method a way is open only while, on its arrow. */
-.screen-edge-when {
-    -fx-font-size: 0.8em;
-    -fx-text-fill: -bm-screen-plain;
-    -fx-padding: 0 4 0 2;
-}
 
 /* --- the side panel --- */
 

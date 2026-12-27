@@ -35,18 +35,15 @@ import javafx.geometry.VPos;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonBase;
-import javafx.scene.control.CheckMenuItem;
 import javafx.scene.control.Label;
 import javafx.scene.control.Menu;
 import javafx.scene.control.MenuButton;
 import javafx.scene.control.MenuItem;
-import javafx.scene.control.RadioMenuItem;
 import javafx.scene.control.SeparatorMenuItem;
 import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
 import javafx.scene.control.TextField;
 import javafx.scene.control.ToggleButton;
-import javafx.scene.control.ToggleGroup;
 import javafx.scene.control.Tooltip;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
@@ -104,8 +101,6 @@ public final class ScreenMap {
         static final Preferences NODE = Preferences.userNodeForPackage(ScreenMap.class);
     }
     private static final String PANEL_KEY = "map.panel";
-    private static final String LAYOUT_KEY = "map.layout";
-    private static final String ALL_LINKS_KEY = "map.allLinks";
 
     /** The window open on each project, by its folder. Changed on the FX thread, read empty from any. */
     private static final Map<Path, ScreenMap> OPEN = new ConcurrentHashMap<>();
@@ -683,7 +678,7 @@ public final class ScreenMap {
      */
     void start(String constant) {
         firstDrawn = () -> {
-            canvas.graph().fit();
+            canvas.fit();
             if (constant != null) canvas.select(constant);
         };
         readLater(false);
@@ -957,7 +952,7 @@ public final class ScreenMap {
         } else if (canvas.filesChanged()) {
             canvas.redraw();
         }
-        if (!saidOnce) said.setText(summary(nowCards));
+        if (!saidOnce) said.setText(summary(nowCards) + notDrawn(canvas.linksNotDrawn()));
         saidOnce = false;
         renamed.filter(each -> each.from().equals(picked)).ifPresent(each -> canvas.select(each.to()));
         if (selected != null && !read.screens().containsKey(selected)) selected = null;
@@ -986,6 +981,11 @@ public final class ScreenMap {
         long finished = cards.stream().filter(c -> c.state() == ScreenCards.State.FINISHED).count();
         return cards.isEmpty() ? "No screen yet." : cards.size() + (cards.size() == 1 ? " screen" : " screens") + ", "
                 + finished + " finished";
+    }
+
+    /** The links the map only counts: the ways back, and other ways into a screen. */
+    private static String notDrawn(int links) {
+        return links == 0 ? "" : " · " + links + (links == 1 ? " link" : " links") + " not drawn";
     }
 
     /** A run's frame, off the FX thread: a screen its walk reached lights that screen. */
@@ -1023,16 +1023,9 @@ public final class ScreenMap {
         TextField search = canvas.graph().searchField(card -> ScreenCards.terms(graph, card.constant()), this::hitRow);
         search.setPromptText("Find a screen…");
         search.setPrefColumnCount(full ? 16 : 10);
-        // Faint until a screen is focused, unless every link is asked for: a whole map of arrows hid the work.
-        CheckMenuItem all = new CheckMenuItem("⇄ All links");
-        remembered(all.selectedProperty(), ALL_LINKS_KEY, false, is -> canvas.graph().setFocusLinks(!is));
-        CheckMenuItem others = new CheckMenuItem("Other ways");
-        others.setSelected(true);
-        others.selectedProperty().addListener((o, was, is) -> canvas.graph().setShowDashed(is));
-        fixedMore.addAll(List.of(all, others));
         Button fit = new Button("Fit");
         fit.setTooltip(new Tooltip(MapGuide.FIT));
-        fit.setOnAction(e -> canvas.graph().fit());
+        fit.setOnAction(e -> canvas.fit());
         Button out = new Button("−");
         out.setTooltip(new Tooltip(MapGuide.ZOOM_OUT));
         out.setOnAction(e -> canvas.graph().zoomOut());
@@ -1053,26 +1046,6 @@ public final class ScreenMap {
             Button next = new Button("▶▶ Next untried");
             next.setTooltip(new Tooltip(MapGuide.NEXT_UNTRIED));
             next.setOnAction(e -> nextUntried());
-            MenuButton layout = new MenuButton("Layout");
-            layout.setTooltip(new Tooltip(MapGuide.LAYOUT));
-            ToggleGroup modes = new ToggleGroup();
-            LayoutMode kept = LayoutMode.fromId(Prefs.NODE.get(LAYOUT_KEY, LayoutMode.LAYERED.id()));
-            canvas.setMode(kept);
-            for (LayoutMode mode : LayoutMode.values()) {
-                RadioMenuItem item = new RadioMenuItem(mode.displayName());
-                item.setToggleGroup(modes);
-                item.setSelected(mode == kept);
-                item.setOnAction(e -> {
-                    Prefs.NODE.put(LAYOUT_KEY, mode.id());
-                    canvas.setMode(mode);
-                    // The places the user gave cards are theirs: a layout never takes them away, Tidy does.
-                    if (cards != null && cards.stream().anyMatch(card -> card.at() != null)) {
-                        tell("The cards you moved stay where you put them: ⋯ ▸ Tidy lays every card out "
-                                + mode.displayName() + ".");
-                    }
-                });
-                layout.getItems().add(item);
-            }
             panelShown.setTooltip(new Tooltip(MapGuide.PANEL));
             MenuItem tidy = new MenuItem("Tidy");
             tidy.setOnAction(e -> tidy());
@@ -1081,12 +1054,12 @@ public final class ScreenMap {
             undo.setOnAction(e -> step(true));
             redo.setOnAction(e -> step(false));
             fixedMore.addAll(List.of(tidy, whole, undo, redo));
-            bar.getChildren().addAll(next, layout, out, fit, in, panelShown, more);
+            bar.getChildren().addAll(next, out, fit, in, panelShown, more);
         } else {
             Button open = new Button("🗺 Open");
             open.setTooltip(new Tooltip(MapGuide.OPEN));
             open.setOnAction(e -> open(() -> services));
-            bar.getChildren().addAll(out, fit, in, more, open);
+            bar.getChildren().addAll(out, fit, in, open);
         }
         more.getItems().setAll(moreItems());
         // Never "…" in the window: a button keeps its whole label, and only the count beside them gives way. The
@@ -1139,17 +1112,23 @@ public final class ScreenMap {
         return false;
     }
 
-    /** Tidy, after asking: no card keeps a corner of its own. */
+    /**
+     * Tidy: the groups worked out again, which stay as they were while the map grows. Cards moved by hand go back in
+     * theirs, after asking: no card keeps a corner of its own.
+     */
     private void tidy() {
         if (cards == null || cards.stream().allMatch(card -> card.at() == null)) {
-            tell("No card was moved: each is where the layout puts it.");
+            canvas.regroup();
+            canvas.fit();
+            tell("The groups are worked out again from the map as it is now.");
             return;
         }
-        Label question = new Label("Put every card back where the layout puts it? The places you moved them to are "
+        Label question = new Label("Put every card back in its group? The places you moved them to are "
                 + "taken out of Screens.java.");
         question.setWrapText(true);
         Modals.form(services, "Tidy the map", new VBox(question), () -> {
             tell(ScreenEdits.tidy(services));
+            canvas.regroup();
             refresh();
         });
     }
@@ -1174,8 +1153,8 @@ public final class ScreenMap {
     }
 
     /**
-     * What ⋯ holds: every link, other ways, and in the full window Tidy, full screen, ↶ and ↷, then Missed frames ▸,
-     * the frames the latest run saved when a wait timed out, only when it saved one.
+     * What ⋯ holds, in the full window alone: Tidy, full screen, ↶ and ↷, then Missed frames ▸, the frames the latest
+     * run saved when a wait timed out, only when it saved one.
      */
     List<MenuItem> moreItems() {
         List<MenuItem> items = new ArrayList<>(fixedMore);

@@ -3,10 +3,14 @@
 
 package com.botmaker.sdk.plugin.map;
 
+import com.botmaker.sdk.api.geometry.Point;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
 import com.botmaker.sdk.plugin.map.ScreenCards.Card;
+import com.botmaker.sdk.plugin.map.ScreenCards.Link;
 import com.botmaker.sdk.plugin.map.ScreenCards.State;
+import javafx.geometry.Point2D;
 import javafx.scene.Scene;
+import javafx.scene.control.Labeled;
 import javafx.scene.layout.StackPane;
 import javafx.stage.Stage;
 import org.junit.jupiter.api.Test;
@@ -18,6 +22,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.attribute.FileTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.function.BooleanSupplier;
@@ -97,5 +102,193 @@ class ScreenCanvasTest extends ApplicationTest {
         BooleanSupplier check = canvas.filesCheck();
         shot("plain.png", 3_000_000);
         assertTrue(check.getAsBoolean());
+    }
+
+    private static Card card(String constant) {
+        return new Card(constant, constant.charAt(0) + constant.substring(1).toLowerCase(), null, State.OWES, "", "",
+                false, constant.equals("HOME"), null, ScreenGraph.Presence.ALWAYS, 0, 0, "", null, Map.of());
+    }
+
+    private static Link link(String from, String to, String field) {
+        return new Link(from, to, field, null, false, false, "", "");
+    }
+
+    /** HOME opens BAG and MAIL; SHOP, OFFER, SALE and DEAL open each other: a box each. */
+    private static List<Link> twoBoxes() {
+        List<Link> links = new ArrayList<>(List.of(link("HOME", "BAG", "bag"), link("BAG", "HOME", "home"),
+                link("HOME", "MAIL", "mail"), link("MAIL", "HOME", "home"), link("MAIL", "BAG", "bag"),
+                link("HOME", "SHOP", "shop"), link("HOME", "OFFER", "offer")));
+        List<String> shops = List.of("SHOP", "OFFER", "SALE", "DEAL");
+        for (String from : shops) for (String to : shops) if (!from.equals(to)) links.add(link(from, to, to));
+        return links;
+    }
+
+    private void shown(List<Link> links, String... screens) {
+        interact(() -> {
+            if (canvas == null) {
+                canvas = new ScreenCanvas(null, id -> 1);
+                window(1200, 760);
+            }
+            List<Card> cards = new ArrayList<>();
+            for (String screen : screens) cards.add(card(screen));
+            canvas.show(cards, links, "HOME");
+            canvas.graph().applyCss();
+            canvas.graph().layout();
+        });
+    }
+
+    private void window(double width, double height) {
+        Stage stage = (Stage) listTargetWindows().getFirst();
+        stage.setScene(new Scene(canvas.graph(), width, height));
+        stage.setWidth(width);
+        stage.setHeight(height);
+        canvas.graph().applyCss();
+        canvas.graph().layout();
+    }
+
+    private List<String> texts(String style) {
+        return canvas.graph().lookupAll(style).stream().map(node -> ((Labeled) node).getText()).sorted().toList();
+    }
+
+    private static final String[] SEVEN = {"HOME", "BAG", "MAIL", "SHOP", "OFFER", "SALE", "DEAL"};
+
+    @Test
+    void theBoxesAreNamedAndOneArrowSaysHowManyScreensItOpens() {
+        shown(twoBoxes(), SEVEN);
+        assertEquals(List.of("Home · 3", "Shop · 4"), texts(".graph-frame-title"));
+        assertEquals(List.of("2"), texts(".screen-map-count"));
+        assertEquals(twoBoxes().size() - 6, canvas.linksNotDrawn(), "one way into each screen but the first is drawn");
+    }
+
+    @Test
+    void fiveButtonsToOneScreenAreOneLineWithNoNumber() {
+        List<Link> links = new ArrayList<>();
+        for (int i = 0; i < 5; i++) links.add(link("HOME", "SHOP", "shop" + i));
+        shown(links, "HOME", "SHOP");
+        assertEquals(List.of(), texts(".graph-frame-title"), "one group has no box");
+        assertEquals(List.of(), texts(".screen-map-count"));
+        assertEquals(4, canvas.linksNotDrawn());
+    }
+
+    @Test
+    void aRunsNewScreenJoinsItsOpenersBoxAndNoOtherMovesToAnother() {
+        shown(twoBoxes(), SEVEN);
+        List<Link> links = new ArrayList<>(twoBoxes());
+        links.add(link("SALE", "CART", "cart"));
+        // MAIL opens every shop now: worked out afresh the boxes would differ, while a run goes they do not.
+        for (String shop : List.of("SHOP", "OFFER", "SALE", "DEAL")) links.add(link("MAIL", shop, shop));
+        shown(links, "HOME", "BAG", "MAIL", "SHOP", "OFFER", "SALE", "DEAL", "CART", "NEWS");
+        assertTrue(texts(".graph-frame-title").containsAll(List.of("Home · 3", "Shop · 5")),
+                texts(".graph-frame-title").toString());
+    }
+
+    @Test
+    void tidyWorksTheBoxesOutAgain() {
+        shown(twoBoxes(), SEVEN);
+        List<Link> links = new ArrayList<>(twoBoxes());
+        links.removeIf(l -> l.from().equals("BAG") || l.to().equals("BAG"));
+        for (String shop : List.of("SHOP", "OFFER", "SALE", "DEAL")) {
+            links.add(link("BAG", shop, shop));
+            links.add(link(shop, "BAG", "bag"));
+        }
+        shown(links, SEVEN);
+        assertEquals(List.of("Home · 3", "Shop · 4"), texts(".graph-frame-title"), "kept while the map grows");
+        interact(() -> {
+            canvas.regroup();
+            canvas.graph().applyCss();
+            canvas.graph().layout();
+        });
+        assertEquals(2, texts(".graph-frame-title").size());
+        assertTrue(texts(".graph-frame-title").contains("Home · 2"), texts(".graph-frame-title").toString());
+    }
+
+    @Test
+    void aCardMovedByHandStaysThereWhileTheMapGrows() {
+        shown(twoBoxes(), SEVEN);
+        for (String[] screens : List.of(SEVEN, new String[]{"HOME", "BAG", "MAIL", "SHOP", "OFFER", "SALE", "DEAL",
+                "CART"})) {
+            interact(() -> {
+                List<Card> cards = new ArrayList<>();
+                for (String screen : screens) cards.add(card(screen));
+                cards.set(0, cards.get(0).withAt(new Point(100, 100)));
+                cards.set(1, cards.get(1).withAt(new Point(700, 400)));
+                canvas.show(cards, twoBoxes(), "HOME");
+                canvas.graph().applyCss();
+                canvas.graph().layout();
+            });
+            Point2D home = placed("Home");
+            Point2D bag = placed("Bag");
+            double zoom = canvas.graph().zoomProperty().get();
+            assertEquals(600 * zoom, bag.getX() - home.getX(), 0.5);
+            assertEquals(300 * zoom, bag.getY() - home.getY(), 0.5);
+        }
+    }
+
+    private Point2D placed(String name) {
+        return canvas.graph().lookupAll(".screen-card-name").stream().filter(node -> ((Labeled) node).getText()
+                .equals(name)).findFirst().orElseThrow().getParent().localToScene(0, 0);
+    }
+
+    @Test
+    void aFoldTakesItsScreensOutOfTheirBox() {
+        shown(twoBoxes(), SEVEN);
+        interact(() -> {
+            canvas.fold("HOME");
+            canvas.graph().applyCss();
+            canvas.graph().layout();
+        });
+        assertEquals(List.of(), texts(".graph-frame-title"), "the first screen alone is left");
+        interact(() -> canvas.fold("HOME"));
+        assertEquals(List.of("Home · 3", "Shop · 4"), texts(".graph-frame-title"));
+    }
+
+    @Test
+    void aMapTooBigToReadWholeIsShownAtTheSmallestReadableSize() {
+        List<Link> links = new ArrayList<>();
+        List<String> screens = new ArrayList<>(List.of("HOME"));
+        for (int i = 0; i < 150; i++) {
+            links.add(link(screens.get(i / 6), "S" + i, "b" + i));
+            screens.add("S" + i);
+        }
+        shown(links, screens.toArray(String[]::new));
+        interact(() -> canvas.fit());
+        sleep(600);
+        assertEquals(GroupLayout.LEAST_ZOOM, canvas.graph().zoomProperty().get(), 1e-6);
+    }
+
+    /** As the window opens: the map is read, shown and fitted before it has a size. */
+    @Test
+    void aFitAskedBeforeTheWindowHasASizeIsDoneOnceItHas() {
+        List<Link> links = new ArrayList<>();
+        List<Card> cards = new ArrayList<>(List.of(card("HOME")));
+        for (int i = 0; i < 150; i++) {
+            links.add(link(cards.get(i / 6).constant(), "S" + i, "b" + i));
+            cards.add(card("S" + i));
+        }
+        interact(() -> {
+            canvas = new ScreenCanvas(null, id -> 1);
+            canvas.show(cards, links, "HOME");
+            canvas.fit();
+            window(900, 700);
+        });
+        sleep(600);
+        assertEquals(GroupLayout.LEAST_ZOOM, canvas.graph().zoomProperty().get(), 1e-6);
+    }
+
+    @Test
+    void aWordTooLongForACardIsCutNotBrokenOverTwoLines() {
+        assertEquals("Shop offers", ScreenCanvas.shortened("Shop offers", 92));
+        String cut = ScreenCanvas.shortened("Achievementsandmedals list", 92);
+        assertTrue(cut.startsWith("Achieve") && cut.endsWith("… list"), cut);
+    }
+
+    @Test
+    void aShotIsCutToItsCardsShape() {
+        ScreenCanvas.Box wide = ScreenCanvas.crop(1920, 1080);
+        assertEquals(1080, wide.height(), 1e-9, "a wide shot keeps its height");
+        assertEquals(960, wide.x() + wide.width() / 2, 1e-9, "from its middle");
+        ScreenCanvas.Box tall = ScreenCanvas.crop(1080, 1920);
+        assertEquals(1080, tall.width(), 1e-9, "a tall one its width");
+        assertTrue(tall.y() > 0 && tall.y() + tall.height() / 2 < 960, "from above its middle");
     }
 }

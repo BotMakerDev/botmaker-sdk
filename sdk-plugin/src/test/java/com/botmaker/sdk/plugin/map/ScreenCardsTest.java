@@ -3,8 +3,6 @@
 
 package com.botmaker.sdk.plugin.map;
 
-import com.botmaker.plugin.toolkit.graph.GraphLayout;
-import com.botmaker.plugin.toolkit.graph.GraphLayout.Direction;
 import com.botmaker.sdk.api.geometry.Point;
 import com.botmaker.sdk.api.geometry.Rect;
 import com.botmaker.sdk.api.input.Key;
@@ -334,23 +332,6 @@ class ScreenCardsTest {
     }
 
     @Test
-    void theTreeIsLaidOutTheWayAWindowShowsBigger() {
-        Map<Direction, ScreenCanvas.Shape> column = Map.of(Direction.RIGHT, new ScreenCanvas.Shape(600, 3000),
-                Direction.DOWN, new ScreenCanvas.Shape(3000, 600));
-        assertEquals(Direction.DOWN, ScreenCanvas.better(column, 1600, 800), "a wide window: Home's children in a row");
-        assertEquals(Direction.RIGHT, ScreenCanvas.better(column, 500, 1400), "a tall window: in a column");
-        assertEquals(Direction.DOWN, ScreenCanvas.better(column, 0, 0), "not measured yet: as the window opens");
-        Map<Direction, ScreenCanvas.Shape> square = Map.of(Direction.RIGHT, new ScreenCanvas.Shape(800, 800),
-                Direction.DOWN, new ScreenCanvas.Shape(800, 800));
-        assertEquals(Direction.RIGHT, ScreenCanvas.better(square, 1600, 800), "a tie stays rightward");
-        assertTrue(ScreenCanvas.turns(column, Direction.RIGHT, 1600, 800));
-        Map<Direction, ScreenCanvas.Shape> near = Map.of(Direction.RIGHT, new ScreenCanvas.Shape(1000, 1000),
-                Direction.DOWN, new ScreenCanvas.Shape(950, 950));
-        assertEquals(Direction.DOWN, ScreenCanvas.better(near, 900, 900));
-        assertFalse(ScreenCanvas.turns(near, Direction.RIGHT, 900, 900), "a little bigger: the tree stays as it is");
-    }
-
-    @Test
     void aDragReadBackOnlyMovesTheCards() {
         Card home = new Card("HOME", "Home", "home", State.FINISHED, "", "", false, true, null,
                 ScreenGraph.Presence.ALWAYS, 0, 0, "", null);
@@ -365,16 +346,6 @@ class ScreenCardsTest {
 
     private static Link way(String from, String to, boolean entrance, boolean back) {
         return new Link(from, to, null, null, entrance, back, "", "");
-    }
-
-    @Test
-    void theMapIsRankedByEveryWayEntrancesFirstPopupsApart() {
-        List<Link> links = List.of(way("SHOP", "HOME", false, true), way("HOME", "BAG", false, false),
-                way("HOME", "SHOP", true, false), way("SHOP", "BAG", true, false), way("SHOP", "REWARD", true, false));
-
-        assertEquals(List.of(GraphLayout.Link.of("HOME", "SHOP"), GraphLayout.Link.of("SHOP", "BAG"),
-                        GraphLayout.Link.of("HOME", "BAG"), GraphLayout.Link.of("SHOP", "HOME")),
-                ScreenCanvas.ways(links, Set.of("REWARD")));
     }
 
     /** A look's own inputs show only on it: the plain look lists what every look shows. */
@@ -394,14 +365,15 @@ class ScreenCardsTest {
     }
 
     @Test
-    void aFoldHidesWhatItsEntrancesOpenAndOnDownNeverTheRoot() {
+    void aFoldHidesWhatAScreenOpensFirstAndOnDownNeverTheRoot() {
         List<Link> links = List.of(way("HOME", "SHOP", true, false), way("SHOP", "BAG", true, false),
-                way("BAG", "HOME", true, false), way("HOME", "BAG", false, false), way("HOME", "MAIL", true, false));
+                way("BAG", "HOME", true, false), way("HOME", "MAIL", false, false));
+        Map<String, Link> main = MainWays.of(links, List.of("HOME", "SHOP", "BAG", "MAIL"), "HOME");
 
-        assertEquals(Set.of("BAG"), ScreenCanvas.foldedAway(links, Set.of("SHOP"), "HOME"));
-        assertEquals(Set.of("SHOP", "BAG", "MAIL"), ScreenCanvas.foldedAway(links, Set.of("HOME"), "HOME"));
-        List<Link> ring = List.of(way("SHOP", "BAG", true, false), way("BAG", "SHOP", true, false));
-        assertEquals(Set.of("BAG"), ScreenCanvas.foldedAway(ring, Set.of("SHOP"), "HOME"), "a fold never hides itself");
+        assertEquals(Set.of("BAG"), ScreenCanvas.foldedAway(main, Set.of("SHOP")));
+        assertEquals(Set.of("SHOP", "BAG", "MAIL"), ScreenCanvas.foldedAway(main, Set.of("HOME")),
+                "a screen only another way opens folds too");
+        assertEquals(Set.of(), ScreenCanvas.foldedAway(main, Set.of("BAG")), "a way back hides nothing");
     }
 
     @Test

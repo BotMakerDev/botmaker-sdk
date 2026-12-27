@@ -27,23 +27,20 @@ import java.util.List;
 final class MapGuide {
 
     // --- the toolbar ---
-    static final String OTHER_WAYS = "Show the dashed arrows: other ways into a screen, and ways back";
-    static final String ALL_LINKS = "Draw every arrow in full. Off, only the entrances are, and the arrows in and out "
-            + "of the screen under the pointer or picked; the rest are faint";
-    static final String FIT = "Zoom to show the whole map";
+    static final String FIT = "Zoom to show the whole map; one too big to read whole is shown as wide as the "
+            + "window, and scrolls down";
     static final String ZOOM_OUT = "Zoom out (the wheel zooms about the pointer; a right drag pans)";
     static final String ZOOM_IN = "Zoom in";
-    static final String TIDY = "Put every card you moved back where the layout puts it";
+    static final String TIDY = "Work the groups out again from the map as it is now, and put every card you moved "
+            + "back in its group. Until then a screen keeps its group, and a new one joins the group that opens it";
     static final String OPEN = "Open 🗺 Screens, with each screen's inputs and actions";
     static final String GUIDE = "What each sign on the map means";
     static final String PANEL = "Show or hide the side panel of the screen picked, on the right";
     static final String FULL_SCREEN = "The window full screen, or back (F11; Esc leaves it too)";
-    static final String LAYOUT = "How the map is laid out: Layered (in ranks from the entrance), Compact (the "
-            + "same, tighter), Tree (the entrances' tree), Hub (rings round the busiest screen), Organic "
-            + "(linked screens pulled together) or Groups (screens boxed in the groups their links make). Cards you "
-            + "moved stay put until ⋯ ▸ Tidy";
-    static final String MORE = "The map's other actions: every link and other ways; in the 🗺 Screens window also "
-            + "tidy, full screen, undo and redo, and the frames the latest run missed";
+    static final String MORE = "The map's other actions: tidy, full screen, undo and redo, and the frames the latest "
+            + "run missed";
+    static final String NOT_DRAWN = "Ways back, and other ways into a screen that has its line already: a screen's "
+            + "panel lists where each of its inputs leads";
 
     // --- a card's badges ---
     static final String LOCKED = "Every way in is locked on this account";
@@ -255,13 +252,11 @@ final class MapGuide {
                     new Entry("Find a screen…", null, "Lists the screens whose name, constant, inputs, pictures or "
                             + "notes have the words; ↑ ↓ and Enter or a click zooms to one, Esc fits the map again."),
                     new Entry("▶▶ Next untried", null, NEXT_UNTRIED + "."),
-                    new Entry("Layout ▾", null, LAYOUT + "."),
                     new Entry("− Fit +", null, FIT + "; the wheel zooms about the pointer, a right drag pans."),
                     new Entry("▤ Panel", null, PANEL + "; this computer remembers which."),
-                    new Entry("⋯", null, MORE + "; each is below. ▶▶, Layout, ▤ and all of ⋯ but ⇄ All links and "
-                            + "Other ways are in the 🗺 Screens window, not the overlay's tab."),
-                    new Entry("⋯ ⇄ All links", null, ALL_LINKS + "; this computer remembers which."),
-                    new Entry("⋯ Other ways", null, OTHER_WAYS + "."),
+                    new Entry("⋯", null, MORE + "; each is below. ▶▶, ▤ and ⋯ are in the 🗺 Screens window, not "
+                            + "the overlay's tab."),
+                    new Entry("N links not drawn", null, NOT_DRAWN + "."),
                     new Entry("⋯ Tidy", null, TIDY + "."),
                     new Entry("⋯ ⛶ Full screen", null, FULL_SCREEN + "."),
                     new Entry("⋯ ↶ Undo ↷ Redo", null, "Undo and redo, in Studio's own history (Ctrl+Z, Ctrl+Y), "
@@ -313,7 +308,8 @@ final class MapGuide {
                             + "has, of its size: " + CUT_AS_FRAME + "."),
                     new Entry("▶ Launch", null, "Starts the game the bot launches, when it is not up."))),
             new Section("A card", List.of(
-                    new Entry("3/5", null, "The ring: how many of the screen's inputs were tried, out of all."),
+                    new Entry("under the picture", null, "The bar in its state's colour. The pointer held on a card says its "
+                            + "state in the words below, and how many of its inputs were tried."),
                     new Entry("owes its marker", "screen-pill-owes", "Nothing tells this screen yet: cut its marker, "
                             + "a part only it shows. \"nothing cut\": it has a marker but no input."),
                     new Entry("2 left", "screen-pill-untried", "Inputs are left to press, untried or failed, as a run "
@@ -333,10 +329,15 @@ final class MapGuide {
                             + "right."),
                     new Entry("drag", null, "Moves a card; it keeps that place in the bot's Screens. Its right-click "
                             + "menu folds what is below it (in the overlay's pane, a double-click)."))),
-            new Section("Arrows", List.of(
-                    new Entry("solid", null, "How each screen was found: its parent's input that opens it."),
-                    new Entry("dashed", null, "Another way into a screen, or a way back; Other ways hides them."),
-                    new Entry("click", null, "An arrow shows the picture it is clicked by; a right-click says when "
+            new Section("Groups and lines", List.of(
+                    new Entry("a box", null, "Screens that mostly open each other, named after the first of them, "
+                            + "with how many it holds. The screens no button opens are in the box No way in."),
+                    new Entry("a line", null, "The first way into a screen, from the screen that opens it, in the "
+                            + "same box. Each screen has one at most."),
+                    new Entry("an arrow between boxes", null, "One of the first box's screens opens one of the "
+                            + "other's. Its number says how many screens it opens there, when more than one; the "
+                            + "pointer held on it names them."),
+                    new Entry("click", null, "A line shows the picture it is clicked by; a right-click says when "
                             + "its way is open."))),
             new Section("The panel", List.of(
                     new Entry("▶ Try", null, "Clicks one input on the game and records what it did."),
