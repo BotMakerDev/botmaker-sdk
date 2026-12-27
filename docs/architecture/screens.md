@@ -911,8 +911,8 @@ Coordinator, a restart with edits queued, done without a witness, a destructive 
   off the map and never stored: a shared bar (a group), a scrolling area, and the rest; a part's frame is dashed when it
   is only drawn around its buttons. `ButtonList` says each button's line. A button picked, by its box or by its line,
   shows `ButtonSettings` in the list's place: what it opens (`ScreenEdits.changeWay` moves its way in one ↶ step),
-  whether it may be pressed, ▶ Try it (greyed, with its reason, on one marked never pressed), Remove, and *More
-  settings*. Around it stand 🧭 Go here, ✂ Cut (for two picked, the way between them, ⇄ Other way round and 🧭 Go there
+  whether it may be pressed, ▶ Try it (greyed, with its reason, on one marked never pressed), *Cut its picture again*,
+  Remove, and *More settings*. Around it stand 🧭 Go here, *＋ Add a button*, ✂ Cut marker (for two picked, the way between them, ⇄ Other way round and 🧭 Go there
   now), and the hand
   edits of `ScreenHands`, all off while a try or a walk runs. Its boxes are where `MapAudit` (assist) finds each
   picture on the shot, made on a virtual thread and kept by file times and places; `read_map` lists the same audit:
@@ -926,7 +926,10 @@ Coordinator, a restart with edits queued, done without a witness, a destructive 
   drops every `at` and groups the map afresh.
 - **Undo** is Studio's own, through the contract's `StudioServices.history()`: each hand edit, move and Tidy is one
   `History.batch` step beside the user's code edits. ↶/↷ and Ctrl+Z/Ctrl+Y (`plugin/HistoryKeys`) walk that history, and the assistant's MCP `undo`/`redo` walk it too. Nothing in the window
-  keeps an undo of its own.
+  keeps an undo of its own. A button cut and its picture are one step (`PictureTools`, `ScreenBook.step`). The history
+  holds the bot's Java, not its images: `PictureSwaps` puts back the image of a picture cut again from the window when
+  ↶ or ↷ moves its cut, while the window lives and as long as nothing else wrote the file. A picture cut again at the
+  same place changes no Java, so there is no step to take back, and the answer says so.
 - **`PictureView`** is one window beside the map: an input's picture at whole-pixel zoom, never blurred, with
   "← <screen>" back to its screen.
 - **`MapGuide`** is the toolbar's **?** legend, and holds the tooltips it repeats.
@@ -1066,7 +1069,10 @@ map tool against the hand path that covers it, and fails on one with none.
   what a cut is for (`CutForm.Intent`: tells the screen, acts, reads or fixes), and each cut's name is suggested
   (`CutNames`): the words OCR reads on it, else `<screen>_<kind>_<n>`, taken by no picture or other cut, and
   replaced while the field still holds it. The pixels are the frame's,
-  never grabbed again. ✂'s ▾ keeps the cut over the game window (`CaptureTemplates`) as a fallback. An object cut
+  never grabbed again. **The game may be off**: with no frame of the screen frozen, *＋ Add a button*, ✂ Cut marker and
+  *Cut its picture again* (`LiveBoard.cutAgain`, the form opened on *a new image for a picture*) draw on its kept
+  picture, which is lossless and as large as the frame. A website's kept picture taller than the bot's screen is its
+  whole page, where a place is none on the screen: it is refused, and ❄ Freeze is asked for. ▾ keeps the cut over the game window (`CaptureTemplates`) as a fallback. An object cut
   (the magic wand) is not on the board: crop_pictures has no shape for it.
   - A free shape closes on a click on its first corner, ✓ Close shape, a double-click or Enter; a drawn cut is
     picked by a click, moved by a drag, resized by its corners (a box or an oval) and taken off with Delete.

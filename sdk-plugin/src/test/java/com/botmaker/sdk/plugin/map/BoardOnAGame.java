@@ -127,6 +127,10 @@ abstract class BoardOnAGame extends ApplicationTest {
     /** ✂ Cut, then one box drawn on the frame. */
     void cutABox() {
         press("✂ Cut");
+        drawABox();
+    }
+
+    void drawABox() {
         interact(() -> {
             Node marks = find(Node.class, node -> node.getCursor() == Cursor.CROSSHAIR).orElseThrow();
             mouse(marks, MouseEvent.MOUSE_PRESSED, 100);

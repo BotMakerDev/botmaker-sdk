@@ -149,12 +149,15 @@ final class MapGuide {
     static final String UNTRIED = "How many of its inputs were never pressed";
     static final String TURN = "⇄ Other way round shows the way back from the second to the first";
     static final String GO_THERE = "Walks the game there from the screen it is on now, as a run would";
-    static final String CUT_INPUTS = "Draw boxes around more of its buttons: each is noted untried";
+    static final String CUT_INPUTS = "Draw a box around each button to add, on the screen's kept picture: the game "
+            + "may be off. Each is noted untried";
+    static final String CUT_AGAIN = "Draw a new box around it, on the screen's kept picture: the game may be off. Its "
+            + "name, what it opens and its settings stay; ↶ brings the old image back";
     static final String CUT_MARKER = "Draw a box around a part only this screen shows; on a screen with markers, one "
             + "more of them: it shows where all of them are found";
     static final String NAME_SCREEN = "Calls the screen as the game does, then its marker is cut: a part only it shows";
     static final String ALL_CUT = "Every button this screen shows is on the map: the screen is then done. One missing is "
-            + "cut with ✂ Cut inputs first";
+            + "added with ＋ Add a button first";
     static final String GO_HERE = "Walk the game here by the map, as Navigate.to does in a run";
     static final String ENLARGE = "The screen with most of the window to itself: its picture big, each button named "
             + "around it. A double-click on its card does the same";
@@ -375,8 +378,9 @@ final class MapGuide {
                             + "pressed and why (it spends gems or real money), or is locked, by a picture proving it."),
                     new Entry("▶ Try", null, "Clicks one input on the game and records what it did."),
                     new Entry("▶ Try next", null, TRY_NEXT + "."),
-                    new Entry("✂ Cut inputs", null, CUT_INPUTS + ", on a big picture: the frame frozen, the game "
-                            + "frozen now, or the screen's shot. Its ▾ cuts over the game window instead."),
+                    new Entry("＋ Add a button", null, CUT_INPUTS + ". A frame frozen of the screen is drawn on instead. "
+                            + "Its ▾ cuts over the game window."),
+                    new Entry("Cut its picture again", null, CUT_AGAIN + "."),
                     new Entry("✂ Cut marker", null, CUT_MARKER + ". How the bot knows this screen lists them, and the "
                             + "pictures it never shows; ✕ takes one off."),
                     new Entry("＋ Marker from a picture…", null, ADD_MARKER + "."),

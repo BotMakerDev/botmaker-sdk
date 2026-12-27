@@ -188,12 +188,13 @@ final class CutForm {
     /**
      * @param shown    the screen the frame shows, or the one the cut was asked for; null: none
      * @param first    what the first cut is
+     * @param recut    the picture the first cut is a new image of, picked in the form; null: none
      * @param watching the cut ◉ Watch watched, its frames shown to tick; null: none
      * @param save     the answer, on OK with every cut named
      * @param say      why the form was opened again
      */
     private CutForm(StudioServices services, ScreenGraph graph, BufferedImage frame, List<Drawn> cuts, String shown,
-                    Kind first, Watching watching, Consumer<Answer> save, Consumer<String> say) {
+                    Kind first, String recut, Watching watching, Consumer<Answer> save, Consumer<String> say) {
         this.services = services;
         this.graph = graph;
         this.save = save;
@@ -223,6 +224,7 @@ final class CutForm {
         for (int i = 0; i < cuts.size(); i++) {
             Line line = new Line(i + 1, frame, cuts.get(i), i == 0 ? first : Kind.BUTTON);
             lines.add(line);
+            if (i == 0 && recut != null) line.picture.setValue(recut);
             grid.addRow(row++, line.thumb, new VBox(4, line.name, line.asFrame), line.intent, line.kind, line.details);
             if (watching != null && watching.index() == i) {
                 // Its frames under it, across the row: the picture's poses, each ticked to keep.
@@ -253,8 +255,8 @@ final class CutForm {
 
     /** Asks what {@code cuts}, drawn on {@code frame}, are. On the FX thread. */
     static void ask(StudioServices services, ScreenGraph graph, BufferedImage frame, List<Drawn> cuts, String shown,
-                    Kind first, Watching watching, Consumer<Answer> save, Consumer<String> say) {
-        new CutForm(services, graph, frame, cuts, shown, first, watching, save, say).open();
+                    Kind first, String recut, Watching watching, Consumer<Answer> save, Consumer<String> say) {
+        new CutForm(services, graph, frame, cuts, shown, first, recut, watching, save, say).open();
     }
 
     private void open() {

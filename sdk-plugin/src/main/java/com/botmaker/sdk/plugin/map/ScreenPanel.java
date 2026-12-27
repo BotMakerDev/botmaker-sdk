@@ -465,6 +465,12 @@ final class ScreenPanel {
     /** A step of the bot's history was made, undone or redone: what was read of its code is read again. */
     void historyChanged() {
         steps++;
+        imagesBack();
+    }
+
+    /** A picture whose cut was undone or redone has its image too: the ones kept drawn are read again. */
+    private void imagesBack() {
+        if (live.historyChanged()) canvas.forgetPictures();
     }
 
     /**
@@ -485,6 +491,7 @@ final class ScreenPanel {
      * it was rewritten, or a history step may have moved a cut.
      */
     void filesSeen(Written seen) {
+        imagesBack();
         boolean stepped = readAt != steps;
         // Stated before a show stated them again: older than what is drawn.
         boolean fresh = checkedAt == stated;
@@ -968,13 +975,13 @@ final class ScreenPanel {
         }
         if (!screen.variants().isEmpty()) head.add(lookPick(shown));
 
-        Node cutInputs = cutButton("✂ Cut inputs", MapGuide.CUT_INPUTS, () -> shown, false);
+        Node addButton = cutButton("＋ Add a button", MapGuide.CUT_INPUTS, () -> shown, false);
         Node cutMarker = cutButton(screen.hasMarker() ? "✂ Add marker" : "✂ Cut marker",
                 MapGuide.CUT_MARKER, () -> shown, true);
         Button go = action("🧭 Go here", MapGuide.GO_HERE, () -> goHere(shown));
         go.setDisable(busy || card.byItself());
         go.getStyleClass().add("screen-panel-primary");
-        cutInputs.setDisable(busy);
+        addButton.setDisable(busy);
         cutMarker.setDisable(busy);
         // No hand edit while a try or a walk writes the map: the two would race for Screens.java. The inputs added
         // less often than cut are in its ⋯, not beside the cuts.
@@ -984,7 +991,7 @@ final class ScreenPanel {
                 menuItem("＋ Scrolling area…", () -> inspector().askNewArea(shown)),
                 menuItem("Survey a scrolling area…", () -> askSurvey(shown)));
         screenMenu.setDisable(busy);
-        FlowPane actions = new FlowPane(8, 8, go, cutInputs, cutMarker, screenMenu);
+        FlowPane actions = new FlowPane(8, 8, go, addButton, cutMarker, screenMenu);
         if (owesAllCut(screen, rows)) {
             Button allCut = action(ALL_CUT, MapGuide.ALL_CUT, () -> wrote(ScreenEdits.setAllCut(services, shown)));
             allCut.setDisable(busy);
@@ -1308,6 +1315,11 @@ final class ScreenPanel {
                     @Override
                     public void tryIt(Row tried) {
                         tryRow(constant, tried);
+                    }
+
+                    @Override
+                    public void cutAgain(String picture) {
+                        live.cutAgain(constant, picture);
                     }
 
                     @Override

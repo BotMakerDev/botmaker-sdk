@@ -313,6 +313,7 @@ class ScreenMapPickTest extends ApplicationTest {
         WaitForAsyncUtils.waitForFxEvents();
         says("Marked as never pressed: take the mark off to try it.");
         assertTrue(button("▶ Try it").isDisabled());
+        assertFalse(button(ButtonSettings.CUT_AGAIN).isDisabled(), "cutting presses nothing");
 
         interact(link(ScreenView.ALL_BUTTONS)::fire);
         clickOn(row("Bag"));

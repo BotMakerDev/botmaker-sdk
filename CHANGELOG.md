@@ -33,6 +33,11 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
   the panel says the picture is kept, with what you drew, and *Go back to it* shows it again. What the bot
   reads on a screen, a number or words, is boxed on the enlarged picture and named under *Read from this screen*. The
   ticks that hid a picture's boxes by group are gone with the tabs: pointing at a part lights it.
+- **A button is added, and its picture cut again, with the game off.** *＋ Add a button*, once *✂ Cut inputs*, draws its
+  box on the picture kept of the screen. *Cut its picture again*, in a button's settings, gives it a new image: its name,
+  what it opens and its settings stay. ↶ takes a button and its picture back together, where it took two steps, and
+  brings the old image of a picture cut again back, as long as the window stays open. A website's kept picture is its
+  whole page, so it is not cut on: ❄ Freeze first.
 - **`Strip`, `Tree` and `Node` are gone: a list or a skill tree is a scrolling area.** A bot that has one is converted by
   Studio's upgrade, through the rules of 1.15.x: a strip becomes a `Scrolling` over the frame holding the same buttons,
   a tree one that scrolls both ways. A tree loses the links between its buttons, their offsets and its drawing. Until

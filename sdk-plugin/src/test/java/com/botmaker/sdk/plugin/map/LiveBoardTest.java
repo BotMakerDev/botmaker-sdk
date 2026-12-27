@@ -7,6 +7,7 @@ import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.api.screens.Setup;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
 import com.botmaker.sdk.internal.screens.Shown;
+import com.botmaker.sdk.internal.screens.MapFixtures;
 import com.botmaker.sdk.plugin.assist.BoardCuts;
 import com.botmaker.sdk.plugin.assist.ElementRows;
 import com.botmaker.sdk.plugin.pictures.FrameWatch;
@@ -17,6 +18,7 @@ import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.CheckBox;
 import javafx.scene.control.CheckMenuItem;
+import javafx.scene.control.ComboBox;
 import javafx.scene.control.MenuItem;
 import javafx.scene.input.KeyCode;
 import javafx.scene.input.KeyEvent;
@@ -80,6 +82,39 @@ class LiveBoardTest extends BoardOnAGame {
             assertTrue(kept.startsWith("Shop") && kept.contains("Stop cutting"), kept);
         });
         theCutIsKept();
+    }
+
+    /** The game off: the kept picture is cut on, and the form asks nothing about the picture it is a new image of. */
+    @Test
+    void aPictureIsCutAgainOnTheKeptPictureOfItsScreen() {
+        game.look = Optional::empty;
+        interact(() -> live.cutAgain("SHOP", "shop_offer"));
+        assertTrue(shows("60×20: Shop"), texts().toString());
+        assertTrue(shows("drag a box round shop_offer"), texts().toString());
+        drawABox();
+        press("✓ Save it…");
+        assertTrue(find(ComboBox.class, box -> box.getValue() == CutForm.Kind.RECUT).isPresent());
+        assertTrue(find(ComboBox.class, box -> "shop_offer".equals(box.getValue())).isPresent());
+    }
+
+    @Test
+    void aPictureIsNotCutAgainOverCutsNotSaved() {
+        freeze();
+        cutABox();
+        interact(() -> live.cutAgain("HOME", "home_play"));
+        assertTrue(said.getLast().contains("comes first"), said.toString());
+        theCutIsKept();
+    }
+
+    /** A website's kept picture is its whole page: a place on it is none on what the bot sees. */
+    @Test
+    void nothingIsCutOnAWebsitesWholePage() {
+        graph = ScreenGraph.of(Map.of("SHOP", MapFixtures.screen(MapFixtures.marks("shop_title"),
+                Setup.named("Shop").route("/shop"))), Map.of());
+        interact(() -> live.cut("SHOP", false));
+        assertTrue(said.getLast().contains("its whole page") && said.getLast().contains("❄ Freeze"), said.toString());
+        assertFalse(shows("✕ Stop cutting"));
+        interact(() -> assertTrue(live.cutOpened("SHOP", true).isPresent()));
     }
 
     /** Another screen looked at in the middle of a cut: nothing is asked, and nothing drawn is lost. */

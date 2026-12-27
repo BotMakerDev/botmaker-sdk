@@ -1084,7 +1084,7 @@ public final class ScreenMap {
         panel.pickInput(field == null ? null : PartKey.own(field));
         toFront();
         tell(field == null ? graph.shown(constant) + (graph.noneCut(constant) ? " has nothing cut yet"
-                : " is not all cut") + ": ✂ Cut inputs on it"
+                : " is not all cut") + ": ＋ Add a button on it"
                 + (graph.noneCut(constant) ? "." : ", or press ✓ Every input is cut.")
                 : "Next to try: " + graph.shown(constant) + " · " + field + ". ▶ Try it in the panel.");
     }
