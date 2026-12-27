@@ -338,6 +338,28 @@ class RunPanelTest extends ApplicationTest {
         assertEquals("/gone/unknown-1.png", panel.feedRows().get(1).frame(), "the stop's row names its frame");
     }
 
+    /** A session is counted when its stop is handed over, before its log is there: the empty log says it just started. */
+    @Test
+    void aWorkerThatJustStartedIsNotSaidToHaveNoSession() throws InterruptedException {
+        running = true;
+        Stop unknown = new Stop("unknown-1", StopKind.UNKNOWN_SCREEN, "", "HOME.shop→?", "", List.of(), List.of(),
+                Map.of(), List.of("shop"), "a screen not on the map", 2_000);
+        journal.append(new ExploreEvent.Began(false, "reach the shop", 1_000));
+        journal.append(new ExploreEvent.Stopped(unknown, false, 2_000));
+        journal.append(new ExploreEvent.Leased("unknown-1", StopRole.CARTOGRAPHER, 1, 124_000, 2_000));
+        interact(() -> panel.show(JournalView.of(journal)));
+
+        interact(() -> panel.pickChip(Agent.READER));
+        for (int i = 0; i < 100 && panel.reading(); i++) Thread.sleep(20);
+        WaitForAsyncUtils.waitForFxEvents();
+        interact(panel::readCrew);
+        assertEquals("Its session has just started: nothing written yet", panel.crewTab().emptyText());
+
+        interact(() -> panel.crewTab().select(Agent.EVALUATOR));
+        interact(panel::readCrew);
+        assertEquals("No session yet", panel.crewTab().emptyText());
+    }
+
     @Test
     void aRunWithoutAGoalShowsNoChips() {
         running = true;
