@@ -35,6 +35,11 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
   the run has gone, how many screens are new and where it is. Each card says whether its screen is done (✓), in progress
   (…) or needs you (!), the screens the run added are marked *new*, a ring shows where the run is, and a dashed card
   stands for a screen it found that is not on the map yet.
+- **Screens your bot met that the map lacks show on the map.** Each is a dashed "?" card beside the screen it was reached
+  from, with a small picture, how the bot got there, how often and when. *＋ Map this screen* presses its button when
+  that is free and starts the marker cut; *Ignore* keeps the card off until the screen looks different. ❔ Unknown is
+  gone from the left edge. The picture is too small to read, fields, addresses and numbers are painted over, and nothing
+  is saved while a secret is being typed. Games played in a window now have these cards too, not only apps.
 - **🔭 Explore is gone from 🗺 Screens' left edge: the run is beside the map.** The panel at the right has two tabs,
   *Screen* and *Run*. A run that starts opens *Run*: the game live, who works on what, for how long and why, then its
   events, the crew's logs, what waits on you and the summary. A click on a screen goes back to *Screen*. The bot's

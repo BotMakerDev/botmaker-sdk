@@ -573,6 +573,9 @@
     -fx-background-color: transparent;
 }
 
+/* It has no state of the map's, and the bar would hide the dashes under it. */
+.screen-card-view.screen-card-unmapped .screen-card .screen-card-bar { -fx-background-color: transparent; }
+
 /* The screen being tried pulses: its halo fades in and out (ScreenCanvas). */
 .screen-card-halo {
     -fx-background-color: -bm-screen-untried;

@@ -53,6 +53,11 @@ final class MapGuide {
             + "other live runs are chips above the game: a click watches one";
     static final String ADDED = "This run put it on the map";
     static final String UNMAPPED = "The run found this screen, and it is not on the map yet";
+    static final String UNKNOWN = "The bot's runs met this screen, and it is not on the map. Click it to map it, or to "
+            + "ignore it";
+    static final String MAP_UNKNOWN = "Puts this screen on the map: its button is pressed when that is free, and the "
+            + "marker cut starts on what opens. A button that is not free is left for you to press";
+    static final String IGNORE_UNKNOWN = "Takes the card off the map; it comes back when the screen looks different";
     static final String RING = "A thick ring: the run is on this screen now. Thin: it was there just before";
     static final String TAKEN = "The yellow link: the button the run pressed to get where it is";
 

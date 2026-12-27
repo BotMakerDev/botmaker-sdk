@@ -26,8 +26,7 @@ final class ScreensRail {
     enum View {
         MAP("🗺", "Map", "The game's screens as a graph, and a tab per screen opened"),
         ELEMENTS("🧩", "Elements", "What the bot finds things by: its pictures, to rename, retag, replace, delete, import"
-                + " and export, and its tree elements, found in a page's or an app's tree"),
-        UNKNOWN("❔", "Unknown", "The pages recent runs met that no screen matched, masked, to map from");
+                + " and export, and its tree elements, found in a page's or an app's tree");
 
         private final String icon;
         private final String displayName;

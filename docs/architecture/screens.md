@@ -842,8 +842,17 @@ Coordinator, a restart with edits queued, done without a witness, a destructive 
   or the journal's when that is newer. **`ExploreRuns`** starts, stops and reads explore runs for the bar and
   the *Run* tab, and `live` says whether the journal's run is the one going; no run, or the bot's own, gives
   `RunStates.NONE`.
+- **The screens the bot's runs met that the map lacks** (2026-12-27) are dashed "?" cards too, each beside the screen it
+  was reached from. A run saves such a page as a `PageUnknown`: its masked tree where the source reads one, the screen
+  and button it came from, and a 72 pixel wide picture with fields, addresses and digits painted over first
+  (`UnknownPages` has the rules, and saves nothing around a typed secret). `UnknownReads` reads the last runs' folders
+  with the map's poll, and `UnknownScreen.at`, pure, makes one card of the pages that look alike: by where their words
+  stand, else by the picture, else by the tree. A card goes once a screen whose shot is newer looks like it or is opened
+  by its button. *＋ Map this screen* presses the button that led there only when its verdict is `Verdict.Free`, as ▶ Try
+  does; any other is left to the user, who then freezes the game. *Ignore* copies the page to `unknown-ignored/` in the
+  plugin's state folder.
 - **The rail** (`ScreensRail`, 2026-11-09, spec `../docs/superpowers/specs/2026-11-09-screens-rail-design.md` in the
-  umbrella) is the window's left edge: 🗺 Map, 🧩 Elements and ❔ Unknown, one view in the centre at a time. Each view is
+  umbrella) is the window's left edge: 🗺 Map and 🧩 Elements, one view in the centre at a time. Each view is
   built on its first press and kept (`ScreenMap.showView`); a press on the view shown keeps it. Elements was a toolbar
   window before. The toolbar keeps the game button and 🗺 Screens (beside 📱 Emulators, 👤 Accounts, ⌖ Point bot at… and ✂
   Cut picture).

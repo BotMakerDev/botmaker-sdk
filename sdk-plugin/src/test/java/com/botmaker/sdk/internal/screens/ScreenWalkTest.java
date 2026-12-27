@@ -43,8 +43,10 @@ import com.botmaker.sdk.internal.params.fixture.Shapes;
 import com.botmaker.runlog.api.Level;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import java.awt.image.BufferedImage;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -69,6 +71,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -84,6 +87,7 @@ class ScreenWalkTest {
     @AfterEach
     void forgetTheRun() {
         ScreenMaps.use(null);
+        UnknownPages.use(System::currentTimeMillis, Optional::empty, Optional::empty, frame -> List.of());
     }
 
     /** A setup and the pictures that tell it, which {@link #screen(Told, Input...)} makes marks of. */
@@ -613,6 +617,25 @@ class ScreenWalkTest {
         assertEquals(Pressed.Result.ABSENT, missed.result());
         assertTrue(missed.why().contains("does not scroll"), missed.why());
         assertTrue(hidden.done.isEmpty());
+    }
+
+    /** A page saved after a button was looked for and not found is not said to be reached by it. */
+    @Test
+    void aPageMetIsReachedByAButtonOnlyWhenItWasPressed(@TempDir Path run) {
+        UnknownPages.use(() -> 0, () -> Optional.of(run), () -> Optional.of(new UnknownPages.Look(
+                new BufferedImage(200, 100, BufferedImage.TYPE_INT_RGB), false, Optional.empty())), frame -> List.of());
+        new ScreenWalk(withClaim(), new Game("HOME"), STEP_MS, null).press("HOME", "claim", null);
+        UnknownPages.now();
+        PageUnknown unpressed = PageUnknown.readFrom(run).getLast();
+        assertEquals("HOME", unpressed.from());
+        assertNull(unpressed.by());
+
+        UnknownPages.seen(true);
+        Game game = claiming(5);
+        game.leads.put("HOME click claim", "ENGINEER");
+        new ScreenWalk(withClaim(), game, STEP_MS, null).press("HOME", "claim", null);
+        UnknownPages.now();
+        assertEquals("claim", PageUnknown.readFrom(run).getLast().by());
     }
 
     @Test

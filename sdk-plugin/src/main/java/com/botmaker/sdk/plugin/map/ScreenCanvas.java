@@ -73,12 +73,14 @@ import javafx.scene.text.Text;
 import javafx.scene.text.TextAlignment;
 import javafx.util.Duration;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Base64;
 import java.util.Collections;
 import java.util.Deque;
 import java.util.HashMap;
@@ -158,8 +160,13 @@ final class ScreenCanvas {
     private static final Map<RunState, PseudoClass> RUN = Arrays.stream(RunState.values())
             .collect(Collectors.toMap(state -> state, state -> PseudoClass.getPseudoClass(state.id())));
     private static final List<PseudoClass> MARKS = List.of(PICKED, OUT, IN, STEP, DIMMED);
-    /** The dashed card of a screen the run found and the map lacks: no constant is spelled so. */
+    /**
+     * The dashed card of the screen the explore run is on that the map lacks, and how the id of each {@link
+     * UnknownScreen}'s begins: no constant is spelled so.
+     */
     static final String UNMAPPED = "?";
+    /** How far in a "?" card's picture starts, so that the dashed edge shows around it. */
+    private static final double UNKNOWN_EDGE = 4;
     /** The side of the button's picture on a card a pick marks, over the shot's lower right corner, off the name. */
     private static final double BUTTON = 28;
     /** How far outside its card a pick's outline is drawn: the shot covers all of the card's own border. */
@@ -217,7 +224,9 @@ final class ScreenCanvas {
     /** The map's screens and links, as {@link #show} was given them. */
     private List<Card> mapCards = List.of();
     private List<Link> mapLinks = List.of();
-    /** Those drawn: the map's, and the screen the run found that it lacks. */
+    /** The screens the bot's runs met that the map lacks. */
+    private List<UnknownScreen> unknown = List.of();
+    /** Those drawn: the map's, and the screens found that it lacks. */
     private List<Card> cards = List.of();
     private List<Link> links = List.of();
     /** What the run going makes of each screen. */
@@ -380,7 +389,7 @@ final class ScreenCanvas {
         Map<String, Point> corners = new LinkedHashMap<>();
         moved.forEach((id, at) -> corners.put(id, new Point((int) Math.round(at.x()), (int) Math.round(at.y()))));
         // Not a screen of the map: it has no corner to keep.
-        corners.remove(UNMAPPED);
+        corners.keySet().removeIf(ScreenCanvas::isUnmapped);
         return corners;
     }
 
@@ -540,9 +549,7 @@ final class ScreenCanvas {
         states = now;
         if (found) {
             // Screens keep their group while the map grows: this one is another, found from elsewhere.
-            groups = groups.stream().map(group -> new Group(group.name(),
-                    group.screens().stream().filter(screen -> !screen.equals(UNMAPPED)).toList()))
-                    .filter(group -> !group.screens().isEmpty()).toList();
+            groupAgain(Set.of(UNMAPPED));
             withUnmapped();
             redraw();
         } else {
@@ -552,18 +559,55 @@ final class ScreenCanvas {
         drawOver();
     }
 
-    /** {@link #cards} and {@link #links} from the map's and the screen the run found that it lacks. */
+    /** Shows a dashed "?" card for each of {@code now}, beside the screen it was reached from. */
+    void unknown(List<UnknownScreen> now) {
+        if (now.equals(unknown)) return;
+        Map<String, String> was = new HashMap<>();
+        unknown.forEach(each -> was.put(each.id(), each.from()));
+        // One reached from another screen since joins that one's group.
+        groupAgain(now.stream().filter(each -> was.containsKey(each.id())
+                && !Objects.equals(was.get(each.id()), each.from())).map(UnknownScreen::id)
+                .collect(Collectors.toSet()));
+        unknown = List.copyOf(now);
+        withUnmapped();
+        redraw();
+        drawOver();
+    }
+
+    /** The screen the "?" card {@code id} stands for; empty for a screen of the map, and for the explore run's own. */
+    Optional<UnknownScreen> unknownOf(String id) {
+        return unknown.stream().filter(each -> each.id().equals(id)).findFirst();
+    }
+
+    /** Whether {@code id} is the card of a screen the map lacks, the explore run's or an {@link UnknownScreen}'s. */
+    static boolean isUnmapped(String id) {
+        return id != null && id.startsWith(UNMAPPED);
+    }
+
+    /** Takes {@code screens} out of their groups: the next drawing groups them as new ones. */
+    private void groupAgain(Set<String> screens) {
+        groups = groups.stream().map(group -> new Group(group.name(),
+                group.screens().stream().filter(screen -> !screens.contains(screen)).toList()))
+                .filter(group -> !group.screens().isEmpty()).toList();
+    }
+
+    /** {@link #cards} and {@link #links} from the map's and the screens found that it lacks. */
     private void withUnmapped() {
         cards = mapCards;
         links = mapLinks;
-        if (states.unmapped().isEmpty() || mapCards.isEmpty()) return;
-        String from = states.unmapped().get().from();
+        if (states.unmapped().isEmpty() && unknown.isEmpty() || mapCards.isEmpty()) return;
         cards = new ArrayList<>(mapCards);
-        cards.add(new Card(UNMAPPED, "Not on the map yet", null, ScreenCards.State.OWES, "", "", false, false, null,
+        links = new ArrayList<>(mapLinks);
+        states.unmapped().ifPresent(found -> withUnmapped(UNMAPPED, found.from()));
+        unknown.forEach(each -> withUnmapped(each.id(), each.from()));
+    }
+
+    /** Adds the card {@code id} of a screen the map lacks, linked from {@code from} while that is on the map. */
+    private void withUnmapped(String id, String from) {
+        cards.add(new Card(id, "Not on the map yet", null, ScreenCards.State.OWES, "", "", false, false, null,
                 Presence.ALWAYS, 0, 0, "", null, Map.of()));
         if (mapCards.stream().noneMatch(card -> card.constant().equals(from))) return;
-        links = new ArrayList<>(mapLinks);
-        links.add(new Link(from, UNMAPPED, null, null, true, false, "not on the map yet", ""));
+        links.add(new Link(from, id, null, null, true, false, "not on the map yet", ""));
     }
 
     /** Whether {@code now} is {@code was} but for where cards were moved to. */
@@ -748,7 +792,7 @@ final class ScreenCanvas {
         if (mark.button() == null) card.button().getChildren().clear();
         else card.button().getChildren().setAll(button(mark.button()));
         card.rest().forEach(node -> node.setVisible(none));
-        RunState state = constant.equals(UNMAPPED) ? RunState.UNKNOWN_YET : states.of().get(constant);
+        RunState state = isUnmapped(constant) ? RunState.UNKNOWN_YET : states.of().get(constant);
         for (Map.Entry<RunState, PseudoClass> each : RUN.entrySet()) {
             card.view().pseudoClassStateChanged(each.getValue(), each.getKey() == state);
         }
@@ -756,7 +800,8 @@ final class ScreenCanvas {
         card.state().setManaged(state != null);
         if (state != null) {
             card.state().setText(state.sign());
-            card.state().getTooltip().setText("The run: " + state.meaning());
+            card.state().getTooltip().setText(unknownOf(constant).isPresent() ? MapGuide.UNKNOWN
+                    : "The run: " + state.meaning());
         }
         // Its corner is a way's number while one is brought out.
         card.added().setVisible(states.added().contains(constant) && mark.step().isEmpty());
@@ -804,8 +849,9 @@ final class ScreenCanvas {
         bar.setMinHeight(4);
         bar.setMaxHeight(4);
         // What the card draws is what a newer file is checked against: the panel's own shots leave it be.
-        if (resources != null) drawnTimes.put(SHOT_KEY + card.constant(), shotTime(card.constant()));
-        StackPane face = new StackPane(cardShot(card.constant())
+        boolean unmapped = isUnmapped(card.constant());
+        if (resources != null && !unmapped) drawnTimes.put(SHOT_KEY + card.constant(), shotTime(card.constant()));
+        StackPane face = new StackPane((unmapped ? unknownShot(card.constant()) : cardShot(card.constant()))
                 .orElseGet(() -> screenThumb(card, THUMB, "screen-card-thumb")), bar);
         StackPane.setAlignment(bar, Pos.BOTTOM_CENTER);
         face.getStyleClass().add("screen-card");
@@ -892,13 +938,14 @@ final class ScreenCanvas {
             rest.add(trap);
         }
         marked.put(card.constant(), new Marked(view, step, button, rest, state, added));
-        boolean unmapped = card.constant().equals(UNMAPPED);
         if (unmapped) view.getStyleClass().add("screen-card-unmapped");
         sized(view, GroupLayout.CARD_WIDTH, GroupLayout.CARD_HEIGHT);
         view.getStyleClass().add(CARD_VIEW);
         StackPane.setAlignment(face, Pos.TOP_CENTER);
         StackPane.setAlignment(badges, Pos.TOP_RIGHT);
-        Tooltip.install(view, new Tooltip(unmapped ? MapGuide.UNMAPPED : card.name() + " — Screens." + card.constant() + "\n"
+        Tooltip.install(view, new Tooltip(unmapped
+                ? unknownOf(card.constant()).isPresent() ? MapGuide.UNKNOWN : MapGuide.UNMAPPED
+                : card.name() + " — Screens." + card.constant() + "\n"
                 + String.join(" · ", ScreenCards.pills(card).stream().map(ScreenCards.Pill::text).toList()) + "\n"
                 + card.tried() + " of " + card.inputs() + " inputs tried. Its right-click menu folds what is below it (in the overlay's "
                 + "pane, a double-click)."));
@@ -1092,6 +1139,43 @@ final class ScreenCanvas {
                 ? Math.round(width * size.height() / size.width()) : heightAt(image, width)));
     }
 
+    /** The small picture of the "?" card {@code id}, cropped as a shot is, inside the edge; empty with none. */
+    private Optional<Node> unknownShot(String id) {
+        return unknownOf(id).flatMap(ScreenCanvas::picture).map(image -> {
+            ImageView view = new ImageView();
+            view.setFitWidth(GroupLayout.CARD_WIDTH - 2 * UNKNOWN_EDGE);
+            view.setFitHeight(GroupLayout.PICTURE_HEIGHT - 2 * UNKNOWN_EDGE);
+            view.setSmooth(true);
+            cropped(view, image);
+            return clipped(view, UNKNOWN_EDGE);
+        });
+    }
+
+    /** {@code unknown}'s small picture; empty when it has none. */
+    static Optional<Image> picture(UnknownScreen unknown) {
+        return unknown.shot().flatMap(shot -> {
+            try {
+                Image image = new Image(new ByteArrayInputStream(Base64.getDecoder().decode(shot.png())));
+                return image.isError() ? Optional.empty() : Optional.of(image);
+            } catch (IllegalArgumentException broken) {
+                return Optional.empty();    // no base 64: a file edited by hand
+            }
+        });
+    }
+
+    /** {@code view} in a card's picture, {@code edge} in from the card's sides, its corners round. */
+    private static StackPane clipped(ImageView view, double edge) {
+        Rectangle round = new Rectangle(edge, edge, GroupLayout.CARD_WIDTH - 2 * edge,
+                GroupLayout.PICTURE_HEIGHT - 2 * edge);
+        round.setArcWidth(12);
+        round.setArcHeight(12);
+        StackPane box = new StackPane(view);
+        box.getStyleClass().add("screen-card-shot");
+        sized(box, GroupLayout.CARD_WIDTH, GroupLayout.PICTURE_HEIGHT);
+        box.setClip(round);
+        return box;
+    }
+
     /** {@code constant}'s shot cropped to its card's picture, kept for {@link #sharpenShown}; empty while it has none. */
     private Optional<Node> cardShot(String constant) {
         cardShots.remove(constant);
@@ -1106,13 +1190,7 @@ final class ScreenCanvas {
             view.setFitHeight(GroupLayout.PICTURE_HEIGHT);
             view.setSmooth(true);
             cropped(view, image);
-            Rectangle round = new Rectangle(GroupLayout.CARD_WIDTH, GroupLayout.PICTURE_HEIGHT);
-            round.setArcWidth(12);
-            round.setArcHeight(12);
-            StackPane box = new StackPane(view);
-            box.getStyleClass().add("screen-card-shot");
-            sized(box, GroupLayout.CARD_WIDTH, GroupLayout.PICTURE_HEIGHT);
-            box.setClip(round);
+            StackPane box = clipped(view, 0);
             cardShots.put(constant, new CardShot(view, image, whole, size.width()));
             return box;
         });
@@ -1725,7 +1803,7 @@ final class ScreenCanvas {
      */
     BooleanSupplier filesCheck() {
         if (resources == null) return () -> false;
-        List<Card> asked = cards;
+        List<Card> asked = cards.stream().filter(c -> !isUnmapped(c.constant())).toList();
         Map<String, String> picked = Map.copyOf(looks);
         Map<String, Long> times = Map.copyOf(drawnTimes);
         return () -> asked.stream().anyMatch(c -> modified(shotFile(c, picked.get(c.constant())))

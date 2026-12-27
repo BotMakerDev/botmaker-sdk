@@ -484,12 +484,14 @@ public final class ScreenWalk {
             }
             Optional<BufferedImage> frame = closeOthers(reach.look());
             if (frame.isEmpty()) return new Result(Outcome.STUCK, null, List.of(), "The game shows no frame.");
+            UnknownPages.pressing(edge.from(), null);
             if (!perform(edge, frame.get())) {
                 return new Result(Outcome.MISSING, edge.from(), List.of(), edge.label() + " is not on "
                         + graph.shown(edge.from()) + (edge.via() == null && close == null && !reach.hasSystemBack()
                         ? ": no close button is "
                         + "mapped for a way back with none." : "."));
             }
+            UnknownPages.pressing(edge.from(), edge.field().orElse(null));
             if (arrives(edge, frame.get())) {
                 reached.accept(edge.to());
                 return new Result(Outcome.ARRIVED, edge.to(), List.of(edge.to()), "On " + graph.shown(edge.to()) + ".");
@@ -1134,6 +1136,7 @@ public final class ScreenWalk {
                     return new Press(Pressed.Result.NOT_NOW, null, 0, name + " is not pressed: the game shows no "
                             + graph.shown(constant) + " now, nor any screen of the map.");
                 }
+                if (times == 0) UnknownPages.pressing(constant, null);
                 // A row named by a value is the copy that holds it on this frame; none holds it: not shown.
                 Optional<Pick> copy = copyOn(p, rows, frame.get());
                 if (copy.isEmpty()) {
@@ -1210,6 +1213,7 @@ public final class ScreenWalk {
                     break;
                 }
                 times++;
+                UnknownPages.pressing(constant, field instanceof PartKey.Own(String own) ? own : null);
                 another = true;
                 List<String> leads = leads(constant, field, input, p, look);
                 stay(Stream.concat(Stream.of(constant), leads.stream()).toArray(String[]::new));

@@ -75,7 +75,7 @@ class ScreensRailTest extends ApplicationTest {
         assertEquals(View.MAP, map.viewShown());
         assertSame(map.node(), window.getCenter());
         List<ToggleButton> buttons = railButtons();
-        assertEquals(List.of("Map", "Elements", "Unknown"),
+        assertEquals(List.of("Map", "Elements"),
                 buttons.stream().map(b -> b.getText().split("\n")[1]).toList());
         assertTrue(buttons.stream().allMatch(b -> b.isVisible() && b.isManaged()), "every view offered");
 
@@ -102,9 +102,9 @@ class ScreensRailTest extends ApplicationTest {
         screens.put("SHOP", MapScreen.of(Setup.named("Shop")));
         interact(() -> {
             map.draw(ScreenGraph.of(screens));
-            map.showView(View.UNKNOWN);
+            map.showView(View.ELEMENTS);
         });
-        assertEquals(View.UNKNOWN, map.viewShown());
+        assertEquals(View.ELEMENTS, map.viewShown());
 
         // What the Goals tab's double click hands its screen to.
         interact(() -> map.openScreen("SHOP"));

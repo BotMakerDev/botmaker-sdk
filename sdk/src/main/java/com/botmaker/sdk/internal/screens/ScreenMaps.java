@@ -155,6 +155,7 @@ public final class ScreenMaps {
         Optional<MapScreen> screen = map.screen(constant);
         if (screen.isEmpty() || map.onlyByItself(constant)) return;
         backSpent = false;
+        UnknownPages.on(constant);
         if (screen.get().isOverlay()) {
             held = constant;
         } else {

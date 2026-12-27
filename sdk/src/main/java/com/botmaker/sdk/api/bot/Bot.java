@@ -40,6 +40,7 @@ import com.botmaker.sdk.api.time.Wait;
 import com.botmaker.sdk.internal.screens.KeptLooks;
 import com.botmaker.sdk.internal.screens.ParamTyping;
 import com.botmaker.sdk.internal.screens.ScreenMaps;
+import com.botmaker.sdk.internal.screens.UnknownPages;
 import com.botmaker.sdk.internal.session.SessionBootstrap;
 import com.botmaker.sdk.internal.trace.MissFrames;
 import com.botmaker.sdk.internal.trace.Say;
@@ -122,6 +123,7 @@ public class Bot {
         GameVersions.reset();
         LayerWatch.reset();
         ParamTyping.forgetTyped();
+        UnknownPages.start();
         SdkRun.channel().install(values);
         InstalledGame.install(values);
         ScreenMaps.install(values);
@@ -245,6 +247,7 @@ public class Bot {
         LayerWatch.reset();
         // A warm JVM keeps the secrets a try before typed: each try types its own once.
         ParamTyping.forgetTyped();
+        UnknownPages.start();
         SdkRun.channel().install(values);
         InstalledGame.install(values);
         ScreenMaps.install(values);

@@ -31,6 +31,16 @@ public final class Images {
         return copy;
     }
 
+    /**
+     * {@code image} made {@code width} pixels wide, its ratio kept, every pixel of it counting: halved until the last
+     * step is under a half, where one step alone would skip most of a large frame. One no wider is kept as it is.
+     */
+    public static BufferedImage shrunk(BufferedImage image, int width) {
+        BufferedImage small = image;
+        while (small.getWidth() >= 2 * width && small.getHeight() > 1) small = scaled(small, 0.5);
+        return small.getWidth() <= width ? small : scaled(small, (double) width / small.getWidth());
+    }
+
     /** {@code image} resized by {@code scale}, smoothly; at least one pixel each way. */
     public static BufferedImage scaled(BufferedImage image, double scale) {
         int w = Math.max(1, (int) Math.round(image.getWidth() * scale));
