@@ -11,12 +11,9 @@ import com.botmaker.sdk.api.screens.Button;
 import com.botmaker.sdk.api.screens.Gesture;
 import com.botmaker.sdk.api.screens.Grid;
 import com.botmaker.sdk.api.screens.Input;
-import com.botmaker.sdk.api.screens.Node;
 import com.botmaker.sdk.api.screens.Scroll;
 import com.botmaker.sdk.api.screens.Scrolling;
 import com.botmaker.sdk.api.screens.ButtonState;
-import com.botmaker.sdk.api.screens.Strip;
-import com.botmaker.sdk.api.screens.Tree;
 import com.botmaker.sdk.api.vision.ImageTemplate;
 import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.plugin.assist.MapTools.Mark;
@@ -84,8 +81,8 @@ public final class BoardCuts {
     }
 
     /**
-     * A button of the screen's scrolling area {@code group}, or of a strip or a tree it still has, by its field (null:
-     * a new area moved by {@code notches} of the wheel; the cuts of one save marked so make one together).
+     * A button of the screen's scrolling area {@code group}, by its field (null: a new area moved by
+     * {@code notches} of the wheel; the cuts of one save marked so make one together).
      */
     public record Member(String group, int notches) implements As {
     }
@@ -286,9 +283,9 @@ public final class BoardCuts {
     }
 
     /**
-     * The cuts each member cut writes, by place in {@code cuts}: one joining an area, a strip or a tree the screen
-     * has, itself; the first marked a new area, every cut so marked, in order, as one new area, and the others none.
-     * A cut that is no member is not in it.
+     * The cuts each member cut writes, by place in {@code cuts}: one joining an area the screen has, itself; the first
+     * marked a new area, every cut so marked, in order, as one new area, and the others none. A cut that is no member
+     * is not in it.
      */
     static Map<Integer, List<Integer>> joined(List<Cut> cuts) {
         Map<Integer, List<Integer>> writes = new LinkedHashMap<>();
@@ -425,8 +422,8 @@ public final class BoardCuts {
     }
 
     /**
-     * The buttons just cut as {@code names}, put in {@code member}'s area, strip or tree of {@code screen}, after
-     * its members, in order: it keeps its field, how it scrolls and what was measured of it.
+     * The buttons just cut as {@code names}, put in {@code member}'s area of {@code screen}, after its members,
+     * in order: it keeps its field, how it scrolls and what was measured of it.
      */
     private static String member(AgentContext context, String screen, List<String> names, Member member) {
         if (screen == null) {
@@ -449,18 +446,14 @@ public final class BoardCuts {
                 return ScreenEdits.NOT_WRITTEN + "a new scrolling area moves by some notches of the wheel: give them.";
             }
             Input had = member.group() == null ? null : held.inputs().get(member.group());
-            return switch (had) {
-                case Strip strip -> ScreenEdits.setStrip(context.services(), screen, member.group(),
-                        strip.members(joined(strip.members(), pictures)));
-                case Tree tree -> ScreenEdits.setTree(context.services(), screen, member.group(), tree.nodes(
-                        Stream.concat(tree.nodes().stream(), pictures.stream().map(Node::of)).toList()));
-                case Scrolling area -> ScreenEdits.setHeld(context.services(), screen, member.group(),
+            if (had instanceof Scrolling area) {
+                return ScreenEdits.setHeld(context.services(), screen, member.group(),
                         area.members(joined(area.members(), pictures)));
-                case null, default -> member.group() != null
-                        ? ScreenEdits.NOT_WRITTEN + member.group() + " is no scrolling area of " + screen + "."
-                        : ScreenEdits.setHeld(context.services(), screen, null,
-                                ScreenEdits.holding(Scroll.wheel(member.notches()), pictures));
-            };
+            }
+            return member.group() != null
+                    ? ScreenEdits.NOT_WRITTEN + member.group() + " is no scrolling area of " + screen + "."
+                    : ScreenEdits.setHeld(context.services(), screen, null,
+                            ScreenEdits.holding(Scroll.wheel(member.notches()), pictures));
         });
     }
 

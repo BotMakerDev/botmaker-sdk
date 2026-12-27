@@ -42,7 +42,7 @@ public record MapForm<P, W>(Map<String, ScreenForm<P, W>> screens, Map<String, G
 
     /** What a part is, as far as the rules tell parts apart. */
     public enum Kind {
-        BUTTON, FIELD, STRIP, TREE, AREA, CUSTOM, KEY, INPUT,
+        BUTTON, FIELD, AREA, CUSTOM, KEY, INPUT,
         /** No input: a mark, a readout, an action. */
         OTHER;
 
@@ -50,9 +50,9 @@ public record MapForm<P, W>(Map<String, ScreenForm<P, W>> screens, Map<String, G
             return this != OTHER;
         }
 
-        /** Whether it holds buttons among its members: a strip, an area or a tree. */
+        /** Whether it holds buttons among its members: a scrolling area. */
         public boolean holder() {
-            return this == STRIP || this == TREE || this == AREA;
+            return this == AREA;
         }
     }
 

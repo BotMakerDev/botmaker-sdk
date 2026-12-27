@@ -25,7 +25,6 @@ import com.botmaker.sdk.api.screens.ScreenVariant;
 import com.botmaker.sdk.api.screens.Scroll;
 import com.botmaker.sdk.api.screens.Scrolling;
 import com.botmaker.sdk.api.screens.Setup;
-import com.botmaker.sdk.api.screens.Strip;
 import com.botmaker.sdk.api.screens.Way;
 import com.botmaker.sdk.api.signin.Refusal;
 import com.botmaker.sdk.api.vision.ImageTemplate;
@@ -54,7 +53,6 @@ public final class SetupExprs {
     static final Ref.Of1<String, Setup> NAMED = Setup::named;
     static final Ref.Of1<ImageTemplate, Mark> MARK_OF = Mark::of;
     public static final Ref.Of1<ImageTemplate, Button> BUTTON_OF = Button::of;
-    public static final Ref.Of2<Scroll, List<ImageTemplate>, Strip> STRIP_OF = Strip::of;
     public static final Ref.Of2<Area, Scroll, Scrolling> SCROLLING_OF = Scrolling::of;
     // Each name is both a reader and a step of Button.
     static final Ref.Of2<Button, BooleanSupplier, Button> BUTTON_WHEN = Button::when;

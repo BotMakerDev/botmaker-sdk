@@ -112,11 +112,8 @@ final class MapGuide {
         KEYS("Keys", "The key or combination pressed, and how long it is held."),
         WORDS("Words", "The words it is known by, read in its area."),
         CODE("Code", "The bot's own method a run runs as its press. Discovery never tries it."),
-        MEMBERS("Members", "The strip's buttons, in their order along it."),
-        STRIP_SCROLL("Scroll", "How it moves to bring one of its buttons into view: wheel notches or a drag, measured "
+        SCROLL("Scroll", "How it moves to bring one of its buttons into view: wheel notches or a drag, measured "
                 + "once."),
-        NODES("Nodes", "The tree's nodes, how they link and where their offsets place them."),
-        TREE_SCROLL("Scroll", "How the tree's view moves to reach a node out of view."),
         TRY("Try", "Presses it on the game now and records what it did.");
 
         private final String title;
@@ -137,13 +134,13 @@ final class MapGuide {
 
         /**
          * Whether it opens at first for {@code input} (null: a part of the screen's panel): a screen's markers and
-         * inputs; a button's press and looks, its field or drag when it is one; every part of a hotkey, words, an area,
-         * a strip, a tree or custom code, which shows only for its own kind; and Try.
+         * inputs; a button's press and looks, its field or drag when it is one; every part of a hotkey, words, an
+         * area or custom code, which shows only for its own kind; and Try.
          */
         boolean opensFor(Input input) {
             return switch (this) {
-                case GOES_TO, COMES_FROM, MARKERS, INPUTS, PRESSED_BY, BUTTON_LOOKS, KEYS, WORDS, CODE, MEMBERS,
-                     STRIP_SCROLL, NODES, TREE_SCROLL, TRY -> true;
+                case GOES_TO, COMES_FROM, MARKERS, INPUTS, PRESSED_BY, BUTTON_LOOKS, KEYS, WORDS, CODE, SCROLL,
+                     TRY -> true;
                 case TEXT_FIELD -> input instanceof Button button && button.isField();
                 case DRAG -> input instanceof Button button && button.isDrag();
                 case WAYS_IN, SCREEN_LOOKS, WAY_BACK, OWES, NOTES, ANSWERS, COPIES, WHERE, GROUP -> false;
@@ -250,23 +247,11 @@ final class MapGuide {
     static final String WAY_COPY ="The copy of this repeated button the way goes through";
     static final String TRY_HOW = "Tries it as try_input does: which copy, the name of the screen it opens, how long it "
             + "is given, and whether the game stays here after";
-    static final String STRIP_MEMBERS = "Its buttons in the strip's order, each looked for anywhere along it and "
-            + "scrolled to over another that shows";
-    static final String STRIP_SCROLL = "How it is scrolled: the wheel turned some notches, or the pointer dragged; "
-            + "none takes the strip off, its buttons looked for at their places";
     static final String MEASURE = "Scrolls it once as try_input does, and writes how far its buttons move and how "
             + "long they glide";
     static final String IN_AREA = "Puts this button in a scrolling area of the screen, or in a new one";
     static final String AREA_SCROLL = "How it is scrolled: the wheel turned some notches, the pointer dragged, or none "
             + "when everything it holds fits";
-    static final String TREE_NODES = "Its nodes where their offsets place them: drag one beside a node it is linked "
-            + "to to place it there, click one to edit its button";
-    static final String UNLOCKED_BY = "The nodes whose line leads to it: they unlock it";
-    static final String PLACE_NODE = "Where it sits from a node it is linked to, in that node's widths and heights";
-    static final String TREE_SCROLL = "How it is scrolled: its view dragged, the wheel turned some notches, or none "
-            + "when it fits on the screen";
-    static final String MEASURE_TREE = "Measures where each linked pair in view sits, moves the view once and "
-            + "measures again, as try_input does over a node";
 
     /** One sign and what it means; {@code style} draws the sign as a pill of that class, null as plain text. */
     record Entry(String sign, String style, String meaning) {}
@@ -317,12 +302,8 @@ final class MapGuide {
                             + "."),
                     new Entry("Cycles", null, CYCLES + "."),
                     new Entry("Scrolling area…", null, IN_AREA + "."),
-                    new Entry("Members", null, "A strip's: " + STRIP_MEMBERS + "."),
-                    new Entry("Scroll", null, "An area's: " + AREA_SCROLL + ". A strip's: " + STRIP_SCROLL
-                            + ". ▶ Scroll and measure: " + MEASURE
-                            + ". A tree's: " + TREE_SCROLL + ". ▶ Scroll and measure: " + MEASURE_TREE + "."),
-                    new Entry("Nodes", null, "A tree's: " + TREE_NODES + ". Unlocked by…: " + UNLOCKED_BY
-                            + ". Place…: " + PLACE_NODE + "."),
+                    new Entry("Scroll", null, "An area's: " + AREA_SCROLL + ". ▶ Scroll and measure: " + MEASURE
+                            + "."),
                     new Entry("Leads to…", null, LEADS_TO + ", as try_input records an input that led to a screen "
                             + "mapped already."),
                     new Entry("Fit", null, "Draws the shot as wide as the tab; the wheel zooms, a drag moves it."),

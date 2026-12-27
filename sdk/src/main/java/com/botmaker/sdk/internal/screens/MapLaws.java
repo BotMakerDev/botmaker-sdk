@@ -121,8 +121,8 @@ public final class MapLaws<P, W> {
     }
 
     /**
-     * What the input {@code key} of {@code constant} says of itself, with what its strip, its area or its tree says of
-     * its members put on it ({@link PartTraits#within}); a group's as the group writes it. Empty for no such input.
+     * What the input {@code key} of {@code constant} says of itself, with what the area holding it says of its members
+     * put on it ({@link PartTraits#within}); a group's as the group writes it. Empty for no such input.
      */
     public Optional<PartTraits> input(String constant, PartKey key) {
         Optional<PartForm<P>> part = part(constant, key).filter(p -> p.kind().input());
@@ -132,28 +132,21 @@ public final class MapLaws<P, W> {
     }
 
     /**
-     * The strip, the area or the tree of {@code constant} that holds its own button or text field {@code key} among
-     * its members, the first in that order; empty for one in none, any other part, or a group's.
+     * The area of {@code constant} that holds its own button or text field {@code key} among its members, the first of
+     * them; empty for one in none, any other part, or a group's.
      */
     public Optional<PartForm<P>> holder(String constant, PartKey key) {
         Optional<String> held = part(constant, key).filter(p -> key instanceof PartKey.Own
                 && (p.kind() == Kind.BUTTON || p.kind() == Kind.FIELD)).flatMap(p -> p.traits().picture());
         if (held.isEmpty()) return Optional.empty();
         Map<String, PartForm<P>> fields = screen(constant).orElseThrow().own();
-        return holder(fields, held.get(), k -> k == Kind.STRIP || k == Kind.AREA)
-                .or(() -> holder(fields, held.get(), k -> k == Kind.TREE));
+        return fields.values().stream().filter(f -> f.kind().holder() && f.members().contains(held.get()))
+                .findFirst();
     }
 
     /** {@link #input(String, PartKey)} of {@code constant}'s own field {@code field}. */
     public Optional<PartTraits> input(String constant, String field) {
         return input(constant, PartKey.own(field));
-    }
-
-    /** The first of {@code fields} of a kind {@code kinds} takes that holds {@code picture} among its members. */
-    private static <P> Optional<PartForm<P>> holder(Map<String, PartForm<P>> fields, String picture,
-                                                    Predicate<Kind> kinds) {
-        return fields.values().stream().filter(f -> kinds.test(f.kind()) && f.members().contains(picture))
-                .findFirst();
     }
 
     /** The part of {@code constant} {@code at} names: its own field, or a part of one of its groups; else empty. */
@@ -819,9 +812,9 @@ public final class MapLaws<P, W> {
     }
 
     /**
-     * Every input a run exploring on its own cannot judge: it has no verdict, nor its strip's or tree's. An input only
-     * read is never pressed, so it needs none; a strip, a tree or an area is scrolled, its members judged. A group's is
-     * judged once, by its group.
+     * Every input a run exploring on its own cannot judge: it has no verdict, nor the area's that holds it. An input
+     * only read is never pressed, so it needs none; an area is scrolled, its members judged. A group's is judged once, by
+     * its group.
      */
     public List<InputAt> untagged() {
         List<InputAt> untagged = new ArrayList<>();

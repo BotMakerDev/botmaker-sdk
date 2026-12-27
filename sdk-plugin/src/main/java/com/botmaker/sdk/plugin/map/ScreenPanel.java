@@ -8,7 +8,6 @@ import com.botmaker.plugin.api.assist.AgentContext;
 import com.botmaker.plugin.api.value.Expr;
 import com.botmaker.plugin.api.value.Ref;
 import com.botmaker.plugin.toolkit.Modals;
-import com.botmaker.sdk.api.geometry.Size;
 import com.botmaker.sdk.api.input.Combo;
 import com.botmaker.sdk.api.input.Key;
 import com.botmaker.sdk.api.screens.Caption;
@@ -16,7 +15,6 @@ import com.botmaker.sdk.api.screens.Do;
 import com.botmaker.sdk.api.screens.Hotkey;
 import com.botmaker.sdk.api.screens.ScreenVariant;
 import com.botmaker.sdk.api.screens.Shade;
-import com.botmaker.sdk.api.screens.Tree;
 import com.botmaker.sdk.api.screens.Verdict;
 import com.botmaker.sdk.api.screens.Way;
 import com.botmaker.sdk.api.vision.ImageTemplate;
@@ -112,7 +110,7 @@ final class ScreenPanel {
     private static final double ROW_THUMB = 48;
     private static final double HEAD_THUMB = 60;
     /**
-     * What the picked input's editors draw (a strip's members, a grid) is the panel's width less its padding, and
+     * What the picked input's editors draw (an area's members, a grid) is the panel's width less its padding, and
      * never narrower than this.
      */
     private static final double LEAST_DRAWING = 200;
@@ -505,7 +503,6 @@ final class ScreenPanel {
         }
         String constant = selected;
         List<Row> rows = rows(constant);
-        List<ScreenCards.Strip> strips = ScreenCards.strips(graph, constant, rows);
         Audit audit = audits.get(constant);
         List<String> markers = markerIds(constant);
         // A website's shot is its whole page: read down it, never shrunk to show it whole.
@@ -513,7 +510,7 @@ final class ScreenPanel {
         // The input picked when it is drawn: a pick since restyles the drawing, and a zoom draws it picked.
         board.show(constant, graph.shown(constant), shown, width -> canvas.shotWithInputs(constant,
                 graph, width, rows,
-                markers, strips, cuts, audit, boxesOf(picked), row -> go(constant, row), row -> picked(row), null));
+                markers, cuts, audit, boxesOf(picked), row -> go(constant, row), row -> picked(row), null));
         board.repick(boxesOf(picked));
         List<Layer> layers = ShotLayers.of(graph, constant, !markers.isEmpty());
         List<String> labels = layers.stream().map(layer -> ShotLayers.label(graph, constant, layer)).toList();
@@ -1123,10 +1120,6 @@ final class ScreenPanel {
             play.setDisable(busy);
             line.getChildren().add(play);
         }
-        if (row.what() == Kind.TREE) {
-            line.getChildren().add(action("🌳", "Draw " + row.field() + "'s nodes where their offsets place them",
-                    () -> showTree(constant, row.field())));
-        }
         Node menu = hands.rowMenu(constant, row);
         menu.setDisable(busy);
         line.getChildren().add(menu);
@@ -1240,26 +1233,6 @@ final class ScreenPanel {
             @Override
             public Node thumb(String picture) {
                 return canvas.thumb(picture, ROW_THUMB, "screen-row-thumb");
-            }
-
-            @Override
-            public Node thumb(String picture, double side) {
-                return canvas.thumb(picture, side, "screen-row-thumb");
-            }
-
-            @Override
-            public Size pictureSize(String picture) {
-                return canvas.pictureSize(picture);
-            }
-
-            @Override
-            public double width() {
-                return drawingWidth();
-            }
-
-            @Override
-            public void pick(String constant, Row row) {
-                picked(row);
             }
 
             @Override
@@ -1433,23 +1406,6 @@ final class ScreenPanel {
     void showScreen(String constant) {
         canvas.select(constant);
         showBoard.run();
-    }
-
-    /**
-     * {@code constant}'s tree {@code field} drawn big in the picture window ({@link TreeView}): a node clicked is
-     * picked as a boxed input of the shot is. False when the screen has no such tree.
-     */
-    private boolean showTree(String constant, String field) {
-        MapScreen screen = graph.screens().get(constant);
-        Tree tree = screen == null ? null : screen.trees().get(field);
-        if (tree == null) return false;
-        return viewer.showDrawing(graph.shown(constant) + " · " + field, width -> Optional.of(TreeView.drawing(tree,
-                canvas::pictureSize, width, (id, side) -> canvas.thumb(id, side, "screen-row-thumb"),
-                id -> ScreenCards.rows(graph, constant).stream()
-                        .filter(r -> r.what() == Kind.BUTTON && id.equals(r.picture()))
-                        .findFirst().ifPresentOrElse(r -> picked(r), () -> say(id + " is in "
-                                + field + " but is no button of " + graph.shown(constant) + ": crop_pictures it with "
-                                + "screen " + graph.shown(constant) + ".")))));
     }
 
     /** Takes {@code constant}'s shot again from the game, off the FX thread. */

@@ -61,8 +61,6 @@ import com.botmaker.sdk.api.screens.Element;
 import com.botmaker.sdk.api.screens.Setup;
 import com.botmaker.sdk.api.screens.NeedsYou;
 import com.botmaker.sdk.api.screens.Scrolling;
-import com.botmaker.sdk.api.screens.Strip;
-import com.botmaker.sdk.api.screens.Tree;
 import com.botmaker.sdk.api.screens.Verdict;
 import com.botmaker.sdk.api.screens.Way;
 import com.botmaker.sdk.api.text.DigitSet;
@@ -1109,14 +1107,14 @@ class SdkAssistTest {
         assertEquals("spends gems", input("HOME", "pile").never(), never);
         AgentReply again = tryOne("screen", "Home", "picture", "pile");
         assertTrue(again.isRefused() && text(again).contains("never clicked: spends gems"), text(again));
-        // A strip's never reaches its members, one with a field of its own and one with none.
+        // A list's never reaches its members, one with a field of its own and one with none.
         MapScreen noted = screen("HOME");
         Button member = (Button) input("HOME", "pile");
         ObjectRow written = host.set("screen_map").get("HOME.pile");
         put("HOME", noted.withInput("pile", member.verdict(Verdict.NONE)).withInput("row",
-                Strip.of(Scroll.wheel(-5), List.of(member.picture())).never("deletes")));
-        AgentReply inStrip = tryOne("screen", "Home", "picture", "pile");
-        assertTrue(inStrip.isRefused() && text(inStrip).contains("never clicked: deletes"), text(inStrip));
+                MapFixtures.list(Scroll.wheel(-5), List.of(member.picture())).never("deletes")));
+        AgentReply inList = tryOne("screen", "Home", "picture", "pile");
+        assertTrue(inList.isRefused() && text(inList).contains("never clicked: deletes"), text(inList));
         host.set("screen_map").remove("HOME.pile");
         AgentReply unfielded = tryOne("screen", "Home", "picture", "gold", "desktop", true, "settleMs", 0);
         assertTrue(unfielded.isRefused() && text(unfielded).contains("never clicked: deletes"), text(unfielded));
@@ -2514,7 +2512,7 @@ class SdkAssistTest {
         assertTrue(screen("DEAL").isOverlay());
     }
 
-    /** edit_map group: a strip named by the screen's buttons in it, scrolled over a member that shows. */
+    /** edit_map group: an area named by the screen's buttons in it, scrolled over a member that shows. */
     /**
      * A fact is a method of a @Facts group, added by the host, its screen's readout made to read into it; tested in a
      * when, listed with its age, forgotten.
@@ -2685,7 +2683,6 @@ class SdkAssistTest {
                 List.of("tavern", "campaign"), "notches", -5);
         assertFalse(listed.isRefused(), text(listed));
         // A group that scrolls is an area holding its members (2026-11-28).
-        assertEquals(Map.of(), screen("HOME").strips());
         assertEquals(1, screen("HOME").areas().size());
         Scrolling column = screen("HOME").areas().values().iterator().next();
         assertEquals(-5, column.scroll().notches());
@@ -2717,7 +2714,6 @@ class SdkAssistTest {
         AgentReply fits = run("edit_map", "screen", "Tree", "action", "group", "axes", "both", "members",
                 List.of("damage", "health", "speed"), "by", "none");
         assertFalse(fits.isRefused(), text(fits));
-        assertEquals(Map.of(), screen("TREE").trees());
         Scrolling still = screen("TREE").areas().get("damageArea");
         assertFalse(still.scroll().moves());
         assertTrue(still.isTried(), "nothing scrolls, so nothing is owed a try");

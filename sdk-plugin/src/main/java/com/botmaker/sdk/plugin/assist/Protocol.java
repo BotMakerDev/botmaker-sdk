@@ -164,7 +164,7 @@ final class Protocol {
                   check in Goals.java placed in a tier of Plans.java. Work a press cannot say is a Custom input,
                   a method of its own: write it a statement at a time, each proved with try_statement (read_tree
                   gives its id).
-                - A Custom method presses its screen's own inputs by the map: Navigate.press(Screens.X.field[, Pick]) walks there, scrolls its strip, picks
+                - A Custom method presses its screen's own inputs by the map: Navigate.press(Screens.X.field[, Pick]) walks there, scrolls its list, picks
                   the copy (Pick.each(Order.NORTH), Pick.untilNone() until it is gone or disabled) and waits where
                   it leads; switch on its result() (DONE, DISABLED, ABSENT, NOT_NOW, LEFT). No picture chains:
                   the loop methods below are for what no input holds.

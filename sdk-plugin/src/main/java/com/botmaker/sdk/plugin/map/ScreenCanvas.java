@@ -27,7 +27,6 @@ import com.botmaker.sdk.plugin.assist.ScreenShots;
 import com.botmaker.sdk.plugin.map.ScreenCards.Card;
 import com.botmaker.sdk.plugin.map.ScreenCards.Link;
 import com.botmaker.sdk.plugin.map.ScreenCards.Row;
-import com.botmaker.sdk.plugin.map.ScreenCards.Strip;
 import com.botmaker.sdk.plugin.map.ScreenClusters.Group;
 import com.botmaker.sdk.plugin.map.GroupLayout.Between;
 import com.botmaker.sdk.plugin.map.GroupLayout.Laid;
@@ -57,7 +56,6 @@ import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import javafx.scene.input.MouseButton;
 import javafx.scene.input.MouseEvent;
-import javafx.scene.input.ScrollEvent;
 import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Pane;
@@ -100,7 +98,6 @@ import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.LongSupplier;
-import java.util.function.Predicate;
 import java.util.function.ToIntFunction;
 import java.util.stream.Collectors;
 
@@ -1076,14 +1073,6 @@ final class ScreenCanvas {
         redraw();
     }
 
-    /** The picture {@code id}'s size as cut, one frame of a moving one, in the game's pixels; empty when not cut. */
-    Size pictureSize(String id) {
-        if (resources == null) return new Size();
-        Size file = ScreenShots.size(pictureFile(id));
-        int count = frames.applyAsInt(id);
-        return count > 1 && file.width() % count == 0 ? new Size(file.width() / count, file.height()) : file;
-    }
-
     /** When the picture {@code id} was written, 0 for none: a recut changes it. */
     long pictureTime(String id) {
         return resources == null ? 0 : modified(pictureFile(id));
@@ -1450,8 +1439,7 @@ final class ScreenCanvas {
      * ({@code cuts}, by picture); each box hands its
      * row to {@code onGo} when clicked, to {@code onPick} when right-clicked. A box away from its picture's place is
      * dashed; a picture not on the shot is
-     * listed under it. A member of one of {@code strips} is drawn in its strip instead, every member of the list in
-     * it, over the place the list sits. {@code onShot} runs on a click elsewhere on the shot (null: none). The input
+     * listed under it. {@code onShot} runs on a click elsewhere on the shot (null: none). The input
      * whose field is {@code picked} is drawn picked (null: none). Each of {@code markers} (picture ids) is boxed in
      * the markers' double line, under the inputs and not clickable.
      * <p>
@@ -1464,7 +1452,7 @@ final class ScreenCanvas {
      * canvas lives.
      */
     Optional<Node> shotWithInputs(String constant, ScreenGraph map, double width, List<Row> rows,
-                                  List<String> markers, List<Strip> strips, Map<String, FrameCut> cuts, Audit audit,
+                                  List<String> markers, Map<String, FrameCut> cuts, Audit audit,
                                   String picked, Consumer<Row> onGo, Consumer<Row> onPick, Runnable onShot) {
         MapScreen screen = map.screens().get(constant);
         BiConsumer<Row, MouseEvent> clicked = (row, e) -> {
@@ -1483,8 +1471,6 @@ final class ScreenCanvas {
             boxes.setPrefSize(width, height);
             boxes.setMaxSize(width, height);
             FlowPane missing = new FlowPane(6, 4);
-            // A shot whose size is unread has no place for a strip: its members are boxed one by one instead.
-            List<Strip> drawn = shotWidth > 0 && shotHeight > 0 ? strips : List.of();
             // A surveyed area is drawn through its whole content, its parts at their places in it (layout B).
             List<AreaScroll.Drawn> areas = AreaScroll.of(screen, rows, audit, shotWidth,
                     (int) Math.round(shotHeight), resources);
@@ -1544,7 +1530,7 @@ final class ScreenCanvas {
                 Row row = entry.getKey();
                 Layer layer = entry.getValue();
                 Input input = map.input(constant, row.key()).orElse(null);
-                if (input == null || row.picture() == null || drawn.stream().anyMatch(s -> s.has(row)) || AreaScroll.inOne(areas, row)
+                if (input == null || row.picture() == null || AreaScroll.inOne(areas, row)
                         || AreaScroll.inViews(viewed, row)) {
                     continue;
                 }
@@ -1647,11 +1633,6 @@ final class ScreenCanvas {
                     if (anchored.add(anchor)) boxes.getChildren().add(anchorMark(at));
                 });
             }
-            for (Strip strip : drawn) {
-                boxes.getChildren().add(onLayer(strip(strip, boxOn(strip.place(), shotWidth, shotHeight, width,
-                        height), row -> map.input(constant, row.key()).filter(Input::isOccasional).isPresent(), picked,
-                        clicked), new Own()));
-            }
             StackPane layered = new StackPane(shot, boxes);
             layered.setMaxSize(width, height);
             if (onShot != null) {
@@ -1696,7 +1677,7 @@ final class ScreenCanvas {
         return list;
     }
 
-    /** What a box or a strip member drawn by {@link #shotWithInputs} is of: its input's field, and its style picked. */
+    /** What a box drawn by {@link #shotWithInputs} is of: its input's field, and its style picked. */
     private record Pickable(String field, String style) {}
 
     /** {@code node}, drawn for the input {@code field}, styled {@code style} while it is {@code picked}. */
@@ -1706,7 +1687,7 @@ final class ScreenCanvas {
     }
 
     /**
-     * Every box and strip member in {@code drawn}, a shot {@link #shotWithInputs} drew, styled as one drawn with
+     * Every box in {@code drawn}, a shot {@link #shotWithInputs} drew, styled as one drawn with
      * {@code picked} picked (null: none): a pick changes the shot shown, never draws it again (2026-10-22).
      */
     static void repick(Node drawn, String picked) {
@@ -1717,7 +1698,7 @@ final class ScreenCanvas {
             if (on && !drawn.getStyleClass().contains(p.style())) drawn.getStyleClass().add(p.style());
             else if (!on) drawn.getStyleClass().remove(p.style());
         }
-        // A strip's members are its content, a child of its skin only once shown.
+        // What a scroller shows is its content, a child of its skin only once shown.
         if (drawn instanceof ScrollPane scroll) {
             if (scroll.getContent() != null) repick(scroll.getContent(), picked);
         } else if (drawn instanceof Parent parent) {
@@ -1735,48 +1716,6 @@ final class ScreenCanvas {
         double frameHeight = framed ? cut.frame().height() : shotHeight;
         if (frameWidth <= 0 || frameHeight <= 0) return Optional.empty();
         return Optional.of(boxOn(cut.place(), frameWidth, frameHeight, width, height));
-    }
-
-    /**
-     * {@code strip} drawn {@code at} its place on a shot: each member's picture, the list's own order, as wide as the
-     * strip (tall, across), the wheel scrolling it; each picture hands its row to {@code onPick} when clicked, the one
-     * of field {@code picked} drawn picked, each one that {@code comesAndGoes} faint.
-     */
-    private Node strip(Strip strip, Box at, Predicate<Row> comesAndGoes, String picked,
-                       BiConsumer<Row, MouseEvent> clicked) {
-        double size = Math.max(16, (strip.down() ? at.width() : at.height()) - 4);
-        Pane line = strip.down() ? new VBox(2) : new HBox(2);
-        for (Row row : strip.members()) {
-            Node picture = thumb(row.picture(), size, "screen-strip-member");
-            picture.getStyleClass().add("screen-strip-member-" + row.state().name().toLowerCase(Locale.ROOT));
-            pickable(picture, row.field(), "screen-strip-member-picked", picked);
-            // Not on the screen at every time: drawn faint, as the game shows it only at times.
-            if (comesAndGoes.test(row)) picture.setOpacity(0.45);
-            Tooltip.install(picture, new Tooltip(row.label() + ": " + row.result()));
-            picture.setOnMouseClicked(e -> clicked.accept(row, e));
-            line.getChildren().add(picture);
-        }
-        ScrollPane scroll = new ScrollPane(line);
-        scroll.getStyleClass().add("screen-strip");
-        scroll.setFitToWidth(strip.down());
-        scroll.setFitToHeight(!strip.down());
-        scroll.setHbarPolicy(strip.down() ? ScrollPane.ScrollBarPolicy.NEVER : ScrollPane.ScrollBarPolicy.AS_NEEDED);
-        scroll.setVbarPolicy(strip.down() ? ScrollPane.ScrollBarPolicy.AS_NEEDED : ScrollPane.ScrollBarPolicy.NEVER);
-        scroll.setPrefSize(at.width(), at.height());
-        scroll.setMaxSize(at.width(), at.height());
-        scroll.relocate(at.x(), at.y());
-        // An across strip scrolls by the wheel too, which turns it down.
-        if (!strip.down()) {
-            scroll.addEventFilter(ScrollEvent.SCROLL, e -> {
-                if (e.getDeltaX() != 0 || line.getWidth() <= at.width()) return;
-                scroll.setHvalue(scroll.getHvalue() - e.getDeltaY() / (line.getWidth() - at.width()));
-                e.consume();
-            });
-        }
-        // The wheel over the strip scrolls it, not the view the shot is in.
-        scroll.addEventHandler(ScrollEvent.SCROLL, ScrollEvent::consume);
-        Tooltip.install(scroll, new Tooltip(strip.members().size() + " in this list: the wheel scrolls it."));
-        return scroll;
     }
 
     /** Selects {@code constant}'s card and brings it into view; false when the map has no such screen. */

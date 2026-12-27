@@ -44,7 +44,7 @@ class MapLawsTest {
     static {
         Map<PartKey, PartForm<String>> home = new LinkedHashMap<>();
         home.put(PartKey.own("market"), button("market", false));
-        home.put(PartKey.own("stalls"), new PartForm<>("stalls", Kind.STRIP,
+        home.put(PartKey.own("stalls"), new PartForm<>("stalls", Kind.AREA,
                 traits(false, true, Optional.of("stall_a")), List.of("stall_a"), false));
         home.put(PartKey.own("stallA"), button("stall_a", false));
         home.put(PartKey.own("help"), button("help", false));

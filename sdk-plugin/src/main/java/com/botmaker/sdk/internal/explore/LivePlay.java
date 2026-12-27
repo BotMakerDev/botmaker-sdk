@@ -12,7 +12,6 @@ import com.botmaker.sdk.api.screens.Button;
 import com.botmaker.sdk.api.screens.Input;
 import com.botmaker.sdk.api.screens.Pick;
 import com.botmaker.sdk.api.screens.Readout;
-import com.botmaker.sdk.api.screens.Strip;
 import com.botmaker.sdk.api.text.TextResult;
 import com.botmaker.sdk.api.time.Wait;
 import com.botmaker.sdk.api.vision.ImageTemplate;
@@ -34,6 +33,7 @@ import com.botmaker.sdk.internal.params.RunFacts;
 import com.botmaker.bot.params.ParamsMemory;
 import com.botmaker.shared.emulator.tree.Trait;
 import com.botmaker.sdk.internal.screens.ElementMatch;
+import com.botmaker.sdk.internal.screens.HeldList;
 import com.botmaker.sdk.internal.screens.LiveMoves;
 import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.MapWalk.Took;
@@ -403,12 +403,12 @@ public final class LivePlay implements ExploreLoop.Play {
 
     @Override
     public Guards.Around around(Input input, Pick pick) {
-        return around(reach, input, pick, stripOf(input), Foreground::now);
+        return around(reach, input, pick, listOf(input), Foreground::now);
     }
 
-    /** The strip of its screen {@code input} is a member of; null for one at its place. */
-    private Strip stripOf(Input input) {
-        return map.nameOf(input).flatMap(name -> map.screen(name.screen())).flatMap(on -> on.stripOf(input))
+    /** The list of its screen {@code input} is a member of; null for one at its place. */
+    private HeldList listOf(Input input) {
+        return map.nameOf(input).flatMap(name -> map.screen(name.screen())).flatMap(on -> on.listOf(input))
                 .orElse(null);
     }
 
@@ -416,10 +416,10 @@ public final class LivePlay implements ExploreLoop.Play {
      * The text near the places a press of {@code input} lands on, and the tree's nodes it is found at for the field
      * guards. An input with no place found (a key, a button not shown) is judged by all the frame's text, so a price
      * anywhere refuses it; text that could not be read is told as such. A button drawn late is looked for again, as its
-     * press would, a member of {@code strip} (null: none) along it alone. {@code front} is read last, once the slow
+     * press would, a member of {@code list} (null: none) along it alone. {@code front} is read last, once the slow
      * reads are over.
      */
-    static Guards.Around around(Reach reach, Input input, Pick pick, Strip strip, Supplier<Foreground> front) {
+    static Guards.Around around(Reach reach, Input input, Pick pick, HeldList list, Supplier<Foreground> front) {
         if (input == null) return new Guards.Around(List.of(), front.get(), List.of());
         Button button = Input.buttonOf(input);
         List<UiNode> at = List.of();
@@ -431,7 +431,7 @@ public final class LivePlay implements ExploreLoop.Play {
                 frame = reach.look().orElse(null);
                 if (frame == null || button == null) continue;
                 at = nodes(reach, button, frame);
-                places = places(reach, button, pick, strip, frame, at);
+                places = places(reach, button, pick, list, frame, at);
             }
             if (frame == null) return Guards.Around.unread(front.get(), List.of());
             return beside(reach, frame, places, at, front);
@@ -442,45 +442,45 @@ public final class LivePlay implements ExploreLoop.Play {
 
     @Override
     public Guards.Around around(PressGate.Asked asked) {
-        return around(reach, asked, stripOf(asked.input()), Foreground::now);
+        return around(reach, asked, listOf(asked.input()), Foreground::now);
     }
 
     /**
-     * As {@link #around(Reach, Input, Pick, Strip, Supplier)}, of a press a walk is about to make: read on the
+     * As {@link #around(Reach, Input, Pick, HeldList, Supplier)}, of a press a walk is about to make: read on the
      * frame it is made on and at the place the walk found, never on a later look.
      */
-    static Guards.Around around(Reach reach, PressGate.Asked asked, Strip strip, Supplier<Foreground> front) {
+    static Guards.Around around(Reach reach, PressGate.Asked asked, HeldList list, Supplier<Foreground> front) {
         if (asked.input() == null) return new Guards.Around(List.of(), front.get(), List.of());
         if (asked.frame() == null) return Guards.Around.unread(front.get(), List.of());
         Button button = Input.buttonOf(asked.input());
         List<UiNode> at = button == null ? List.of() : nodes(reach, button, asked.frame());
         try {
-            return beside(reach, asked.frame(), places(reach, asked, button, strip, at), at, front);
+            return beside(reach, asked.frame(), places(reach, asked, button, list, at), at, front);
         } catch (Reach.TextUnread unread) {
             return Guards.Around.unread(front.get(), at);
         }
     }
 
     /** Where {@code asked} lands: the place the walk found, else where {@code button} is on the walk's own frame. */
-    private static List<Rect> places(Reach reach, PressGate.Asked asked, Button button, Strip strip,
+    private static List<Rect> places(Reach reach, PressGate.Asked asked, Button button, HeldList list,
                                      List<UiNode> nodes) {
         if (asked.place() != null) return List.of(asked.place());
-        return button == null ? List.of() : places(reach, button, asked.pick(), strip, asked.frame(), nodes);
+        return button == null ? List.of() : places(reach, button, asked.pick(), list, asked.frame(), nodes);
     }
 
     @Override
     public Optional<Beside> beside(PressGate.Asked asked) {
-        return beside(reach, asked, stripOf(asked.input()));
+        return beside(reach, asked, listOf(asked.input()));
     }
 
-    /** The picture {@link #around(Reach, PressGate.Asked, Strip, Supplier)} would read the text of {@code asked} in. */
-    static Optional<Beside> beside(Reach reach, PressGate.Asked asked, Strip strip) {
+    /** The picture {@link #around(Reach, PressGate.Asked, HeldList, Supplier)} would read {@code asked}'s text in. */
+    static Optional<Beside> beside(Reach reach, PressGate.Asked asked, HeldList list) {
         Button button = Input.buttonOf(asked.input());
         // Finding words is a read of the text by itself.
         if (asked.frame() == null || button == null || asked.place() == null && button.isWords()) {
             return Optional.empty();
         }
-        return Beside.of(asked.frame(), places(reach, asked, button, strip, nodes(reach, button, asked.frame())));
+        return Beside.of(asked.frame(), places(reach, asked, button, list, nodes(reach, button, asked.frame())));
     }
 
     /**
@@ -498,8 +498,8 @@ public final class LivePlay implements ExploreLoop.Play {
 
     @Override
     public boolean shows(Button button) {
-        // A strip's member may be out of view: its press scrolls to it.
-        return stripOf(button) != null || shows(reach, button);
+        // A list's member may be out of view: its press scrolls to it.
+        return listOf(button) != null || shows(reach, button);
     }
 
     /** Whether {@code button} is on the frame shown now; true when its text could not be read, for the guards to say. */
@@ -524,12 +524,12 @@ public final class LivePlay implements ExploreLoop.Play {
     /**
      * Where {@code pick} of {@code button} is pressed on {@code frame}: its words, the area its lines are in, or the
      * copy pressed, every one for a pick that presses them all. A tree element is the place of {@code nodes}' first,
-     * the nodes found for it, and a member of {@code strip} (null: none) is looked for along it, as its press looks:
+     * the nodes found for it, and a member of {@code list} (null: none) is looked for along it, as its press looks:
      * without it, a page's footer link was judged by every price on the page (2026-11-20).
      *
      * @throws Reach.TextUnread when its words could not be read
      */
-    private static List<Rect> places(Reach reach, Button button, Pick pick, Strip strip, BufferedImage frame,
+    private static List<Rect> places(Reach reach, Button button, Pick pick, HeldList list, BufferedImage frame,
                                      List<UiNode> nodes) {
         Pick p = pick == null ? Pick.first() : pick;
         List<Rect> found;
@@ -542,9 +542,9 @@ public final class LivePlay implements ExploreLoop.Play {
         } else if (button.linesIn() != null) {
             found = reach.onFrame(button.linesIn(), frame).stream().toList();
         } else if (p.mode() == Pick.Mode.EACH || p.mode() == Pick.Mode.UNTIL_NONE && button.repeats()) {
-            found = reach.copies(button, strip, p.order(), frame).stream().map(Reach.Seen::place).toList();
+            found = reach.copies(button, list, p.order(), frame).stream().map(Reach.Seen::place).toList();
         } else {
-            found = reach.seen(button, strip, p, frame).map(Reach.Seen::place).stream().toList();
+            found = reach.seen(button, list, p, frame).map(Reach.Seen::place).stream().toList();
         }
         // A place of no size has nothing beside it: not a place at all.
         return found.stream().filter(place -> place.width() > 0 && place.height() > 0).toList();

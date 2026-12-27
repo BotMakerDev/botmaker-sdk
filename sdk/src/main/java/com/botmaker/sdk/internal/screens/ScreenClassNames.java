@@ -27,11 +27,11 @@ public final class ScreenClassNames {
     private static final Set<String> IMPORTED = Set.of(
             "Answer", "Area", "Axes", "Beside", "Button", "ButtonState", "Caption", "Condition", "Custom", "Do",
             "Drag", "Element", "ExploreNotes", "Field", "Finder", "Gesture", "Goal", "Grid", "Group", "GroupSetup",
-            "Hotkey", "Input", "Inside", "Keep", "Kind", "Look", "Mark", "Navigate", "Need", "NeedsYou", "Node",
+            "Hotkey", "Input", "Inside", "Keep", "Kind", "Look", "Mark", "Navigate", "Need", "NeedsYou",
             "Order", "Pick", "Place", "Plan", "Pressed", "Reached", "Readout", "Resend", "Reset", "Retry", "Role",
             "RunBehaviour", "ScreenCheck", "ScreenField", "ScreenPart", "ScreenVariant", "Scroll", "Scrolling",
-            "Setup", "SetupGoal", "Shade", "Shades", "ShapeField", "State", "Strip", "TextButton", "TextField",
-            "Traits", "Tree", "Typing", "Verdict", "Way", "Ways",
+            "Setup", "SetupGoal", "Shade", "Shades", "ShapeField", "State", "TextButton", "TextField",
+            "Traits", "Typing", "Verdict", "Way", "Ways",
             "CalledBot", "Params", "Secret", "SdkValue", "Point", "Rect", "Combo", "Key", "Refusal", "DigitSet",
             "Words", "ImageTemplate", "Duration", "LocalTime", "ZoneId", "List", "Set", "BooleanSupplier", "Supplier");
     /** The files the SDK writes beside {@code Screens}, whose constants a screen names, and that file itself. */

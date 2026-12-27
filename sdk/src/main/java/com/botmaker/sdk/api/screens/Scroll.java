@@ -6,14 +6,14 @@ package com.botmaker.sdk.api.screens;
 import java.time.Duration;
 
 /**
- * How a {@link Strip} is scrolled, and how it behaves once scrolled — {@code Scroll.wheel(-5).step(100)
- * .settle(Duration.ofMillis(800))}. The wheel is turned, or the pointer dragged, over a member that shows; a strip is
+ * How a {@link Scrolling} area is scrolled, and how it behaves once scrolled — {@code Scroll.wheel(-5).step(100)
+ * .settle(Duration.ofMillis(800))}. The wheel is turned, or the pointer dragged, over a member that shows; a list is
  * looked at again once it holds still, for up to its {@link #settle}, and is at its end when a scroll moved its
  * members less than a quarter of its {@link #step}.
  *
- * <p>The factories give a strip not measured yet the SDK's numbers ({@link #SETTLE}, {@link #MOST}, no step);
- * Discovery scrolls a strip once and writes what it measured: how far its members moved and how long they took to
- * hold still (2026-10-17). A strip's own numbers make a fast one quick to judge and a slow one judged only once it
+ * <p>The factories give a list not measured yet the SDK's numbers ({@link #SETTLE}, {@link #MOST}, no step);
+ * Discovery scrolls a list once and writes what it measured: how far its members moved and how long they took to
+ * hold still (2026-10-17). A list's own numbers make a fast one quick to judge and a slow one judged only once it
  * stopped.
  *
  * <p>An app's list is scrolled {@link #in in} its element: {@code Scroll.drag(Order.NORTH, 600,
@@ -25,19 +25,19 @@ import java.time.Duration;
  * @param px      how far the pointer is dragged; 0 for the wheel
  * @param time    how long a drag takes; zero for the wheel
  * @param step    how far the members move on one scroll, in the frame's pixels; 0 when not measured
- * @param settle  the longest the strip is looked at after a scroll for its members to hold still
+ * @param settle  the longest the list is looked at after a scroll for its members to hold still
  * @param most    the most scrolls each way looking for a member
- * @param in      the app's list it scrolls, found in the screen's tree; null for a strip told by its pictures
+ * @param in      the app's list it scrolls, found in the screen's tree; null for a list told by its pictures
  */
 public record Scroll(int notches, Order drag, int px, Duration time, int step, Duration settle, int most, Element in) {
 
     /**
-     * How long a strip not measured yet is looked at after a scroll: Firestone's column glides for over a second, and
+     * How long a list not measured yet is looked at after a scroll: Firestone's column glides for over a second, and
      * judged before it stopped it looked at its end (2026-10-16).
      */
     public static final Duration SETTLE = Duration.ofMillis(3000);
 
-    /** The most scrolls each way looking for a member, by default: a strip longer than that is a screen's own. */
+    /** The most scrolls each way looking for a member, by default: a list longer than that is a screen's own. */
     public static final int MOST = 8;
 
     public Scroll {
@@ -63,7 +63,7 @@ public record Scroll(int notches, Order drag, int px, Duration time, int step, D
         return new Scroll(notches, drag, this.px, time, px, settle, most, in);
     }
 
-    /** This scroll, its strip looked at for up to {@code time} to hold still after each. */
+    /** This scroll, its list looked at for up to {@code time} to hold still after each. */
     public Scroll settle(Duration time) {
         return new Scroll(notches, drag, px, this.time, step, time, most, in);
     }

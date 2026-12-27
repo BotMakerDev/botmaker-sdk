@@ -20,9 +20,7 @@ import com.botmaker.sdk.api.screens.ScreenPart;
 import com.botmaker.sdk.api.screens.ScreenVariant;
 import com.botmaker.sdk.api.screens.Scrolling;
 import com.botmaker.sdk.api.screens.Setup;
-import com.botmaker.sdk.api.screens.Strip;
 import com.botmaker.sdk.api.screens.TextField;
-import com.botmaker.sdk.api.screens.Tree;
 import com.botmaker.sdk.api.screens.Verdict;
 import com.botmaker.sdk.api.screens.Way;
 import com.botmaker.sdk.api.vision.ImageTemplate;
@@ -439,26 +437,13 @@ public record MapScreen(Setup setup, Map<String, Input> inputs, Map<String, Read
     }
 
     /**
-     * This screen without its field {@code field}. A button taken off is off its strip too, and a strip left with no
-     * member is none.
+     * This screen without its field {@code field}. A button taken off is off the area holding it too; the area stays.
      */
     public MapScreen withoutInput(String field) {
         Map<String, Input> now = new LinkedHashMap<>(inputs);
         Input gone = now.remove(field);
         if (Input.buttonOf(gone) instanceof Button button && button.picture() != null) {
             String id = button.picture().id();
-            for (Map.Entry<String, Input> e : inputs.entrySet()) {
-                if (!(e.getValue() instanceof Strip strip) || !strip.has(button.picture())) continue;
-                List<ImageTemplate> members = strip.members().stream().filter(m -> !m.id().equals(id)).toList();
-                if (members.isEmpty()) now.remove(e.getKey());
-                else now.put(e.getKey(), strip.members(members));
-            }
-            for (Map.Entry<String, Input> e : inputs.entrySet()) {
-                if (!(e.getValue() instanceof Tree tree) || !tree.has(button.picture())) continue;
-                Tree kept = tree.without(id);
-                if (kept.nodes().isEmpty()) now.remove(e.getKey());
-                else now.put(e.getKey(), kept);
-            }
             // An area stays when the last member it held goes: its box and scroll are its own.
             for (Map.Entry<String, Input> e : inputs.entrySet()) {
                 if (!(e.getValue() instanceof Scrolling area) || !area.has(button.picture())) continue;
@@ -544,47 +529,26 @@ public record MapScreen(Setup setup, Map<String, Input> inputs, Map<String, Read
         return Optional.empty();
     }
 
-    /** Its strips, by field name. */
-    public Map<String, Strip> strips() {
-        Map<String, Strip> strips = new LinkedHashMap<>();
-        inputs.forEach((field, input) -> {
-            if (input instanceof Strip strip) strips.put(field, strip);
-        });
-        return strips;
-    }
-
     /**
-     * The strip {@code input}'s picture is a member of, or the strip an area holding it unplaced is scrolled as
-     * ({@link Scrolling#holding}); empty for a button at its place, a key or a strip.
+     * What a run scrolls to find {@code input}: the pictures of the area holding its own unplaced
+     * ({@link Scrolling#holding}); empty for a button at its place, a key or an area.
      */
-    public Optional<Strip> stripOf(Input input) {
-        return stripFieldOf(input).map(field -> inputs.get(field) instanceof Strip strip ? strip
-                : held((Scrolling) inputs.get(field)));
+    public Optional<HeldList> listOf(Input input) {
+        return holderOf(input).map(HeldList::of);
     }
 
-    /** The field of the strip, or the area holding it, {@code input}'s picture is a member of; as {@link #stripOf}. */
-    public Optional<String> stripFieldOf(Input input) {
+    /** The area holding {@code input}'s picture unplaced; as {@link #listOf}. */
+    private Optional<Scrolling> holderOf(Input input) {
+        return listFieldOf(input).map(field -> (Scrolling) inputs.get(field));
+    }
+
+    /** The field of the area holding {@code input}'s picture unplaced; as {@link #listOf}. */
+    public Optional<String> listFieldOf(Input input) {
         if (!(Input.buttonOf(input) instanceof Button button) || button.picture() == null) return Optional.empty();
         for (Map.Entry<String, Input> e : inputs.entrySet()) {
-            boolean holds = e.getValue() instanceof Strip strip ? strip.has(button.picture())
-                    : e.getValue() instanceof Scrolling area && area.has(button.picture());
-            if (holds) return Optional.of(e.getKey());
+            if (e.getValue() instanceof Scrolling area && area.has(button.picture())) return Optional.of(e.getKey());
         }
         return Optional.empty();
-    }
-
-    /** {@code area}'s unplaced members as the strip a run scrolls to one of them by: its scroll and its traits. */
-    public static Strip held(Scrolling area) {
-        return new Strip(area.scroll(), area.members(), area.traits());
-    }
-
-    /** Its trees, by field name. */
-    public Map<String, Tree> trees() {
-        Map<String, Tree> trees = new LinkedHashMap<>();
-        inputs.forEach((field, input) -> {
-            if (input instanceof Tree tree) trees.put(field, tree);
-        });
-        return trees;
     }
 
     /** Its scrolling areas, by field name (2026-11-28). */
@@ -608,9 +572,9 @@ public record MapScreen(Setup setup, Map<String, Input> inputs, Map<String, Read
                 .map(Map.Entry::getKey).findFirst();
     }
 
-    /** The fields a button may be put in to be scrolled to: this screen's strips, trees and areas, in that order. */
+    /** The fields a button may be put in to be scrolled to: this screen's scrolling areas. */
     public List<String> holders() {
-        return Stream.of(strips(), trees(), areas()).flatMap(m -> m.keySet().stream()).toList();
+        return List.copyOf(areas().keySet());
     }
 
     /** Whether {@code picture} is a button or a field pressed on this screen, not only one it is scrolled over. */
@@ -650,13 +614,11 @@ public record MapScreen(Setup setup, Map<String, Input> inputs, Map<String, Read
     }
 
     /**
-     * The id of the picture {@code input} acts on: a button's or a field's, a strip's or a tree's first member's, an
-     * area's anchor; empty for a key, custom code, words and an area of the frame.
+     * The id of the picture {@code input} acts on: a button's or a field's, an area's anchor; empty for a key, custom
+     * code, words and an area of the frame.
      */
     public static Optional<String> pictureId(Input input) {
         ImageTemplate picture = switch (input) {
-            case Strip strip -> strip.members().isEmpty() ? null : strip.members().getFirst();
-            case Tree tree -> tree.members().isEmpty() ? null : tree.members().getFirst();
             case Scrolling area -> area.box().isOfFrame() ? null : area.box().anchor();
             default -> pictureOf(input);
         };
@@ -726,26 +688,9 @@ public record MapScreen(Setup setup, Map<String, Input> inputs, Map<String, Read
         return setup.variants(now);
     }
 
-    /** The tree {@code input}'s picture is a node of; empty for a button in no tree, a key, a strip or a tree. */
-    public Optional<Tree> treeOf(Input input) {
-        if (!(Input.buttonOf(input) instanceof Button button) || button.picture() == null) return Optional.empty();
-        return trees().values().stream().filter(tree -> tree.has(button.picture())).findFirst();
-    }
-
-    /** Its buttons that are nodes of {@code tree}, by their picture's id: the looks a walk finds each node by. */
-    public Map<String, Button> nodeButtons(Tree tree) {
-        Map<String, Button> buttons = new LinkedHashMap<>();
-        for (Input input : inputs.values()) {
-            if (input instanceof Button button && button.picture() != null && tree.has(button.picture())) {
-                buttons.putIfAbsent(button.picture().id(), button);
-            }
-        }
-        return buttons;
-    }
-
     /**
-     * Its field {@code field} with what its strip or tree says of its members put on it where it says nothing itself:
-     * a strip that comes and goes makes each member come and go. Empty for no such field.
+     * Its field {@code field} with what the area holding it says of its members put on it where it says nothing itself:
+     * an area that comes and goes makes each member come and go. Empty for no such field.
      */
     public Optional<Input> effective(String field) {
         return input(field).map(this::effective);
@@ -756,19 +701,19 @@ public record MapScreen(Setup setup, Map<String, Input> inputs, Map<String, Read
         return key instanceof PartKey.Own(String field) ? effective(field) : input(key);
     }
 
-    /** {@code input}, one of its fields, with its strip's or tree's defaults ({@link #effective(String)}). */
+    /** {@code input}, one of its fields, with the defaults of the area holding it ({@link #effective(String)}). */
     public Input effective(Input input) {
-        Optional<Input> group = stripOf(input).<Input>map(strip -> strip).or(() -> treeOf(input));
-        if (group.isEmpty()) return input;
-        Input s = group.get();
+        Optional<Scrolling> holder = holderOf(input);
+        if (holder.isEmpty()) return input;
+        Scrolling s = holder.get();
         Input now = input;
         if (s.isOccasional() && !now.isOccasional()) now = now.occasional();
         if (now.when() == null && s.when() != null) now = now.when(s.when());
         if (!now.isInfo() && s.isInfo()) now = now.info();
         if (!now.isLeaving() && s.isLeaving()) now = now.leaving();
-        // A strip never done holds every member back; one with no verdict of its own takes the strip's.
-        boolean stripNever = s.never() != null && now.never() == null;
-        if (stripNever || now.verdict() instanceof Verdict.None) now = now.verdict(s.verdict());
+        // An area never done holds every member back; one with no verdict of its own takes the area's.
+        boolean areaNever = s.never() != null && now.never() == null;
+        if (areaNever || now.verdict() instanceof Verdict.None) now = now.verdict(s.verdict());
         if (now.locked() == null && s.locked() != null) now = now.locked(s.locked());
         return now;
     }

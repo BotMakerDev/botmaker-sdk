@@ -16,7 +16,6 @@ import com.botmaker.sdk.api.screens.Inside;
 import com.botmaker.sdk.api.screens.Scroll;
 import com.botmaker.sdk.api.screens.Scrolling;
 import com.botmaker.sdk.api.screens.Setup;
-import com.botmaker.sdk.api.screens.Strip;
 import com.botmaker.sdk.api.vision.ImageTemplate;
 import com.botmaker.sdk.internal.bot.BotConstants;
 import com.botmaker.sdk.internal.screens.GroupFixtures;
@@ -422,7 +421,7 @@ class MapAuditTest {
         ImageTemplate out = picture("gone").at(new Rect(560, 250, SIZE, SIZE));
         Rect column = new Rect(360, 160, 280, 170);
         MapScreen listed = MapFixtures.screen(marks("home"), Setup.named("Home").shot(SHOT), Button.of(moved),
-                Button.of(out), Strip.of(Scroll.wheel(-3), List.of(moved, out)));
+                Button.of(out), MapFixtures.list(Scroll.wheel(-3), List.of(moved, out)));
         Audit audit = MapAudit.of(resources, 0.9, cuts, "HOME", listed).orElseThrow();
         assertEquals(Where.AT_PLACE, audit.of("moved").orElseThrow().where(), "another slot of its list");
         Spot gone = audit.of("gone").orElseThrow();
@@ -432,7 +431,7 @@ class MapAuditTest {
         // Out of a list that does not hold it, it sits elsewhere again.
         ImageTemplate atHome = picture("moved").at(new Rect(20, 20, SIZE, SIZE));
         MapScreen narrow = MapFixtures.screen(marks("home"), Setup.named("Home").shot(SHOT), Button.of(atHome),
-                Strip.of(Scroll.wheel(-3), List.of(atHome)));
+                MapFixtures.list(Scroll.wheel(-3), List.of(atHome)));
         assertEquals(Where.ELSEWHERE,
                 MapAudit.of(resources, 0.9, cuts, "HOME", narrow).orElseThrow().of("moved").orElseThrow().where());
     }

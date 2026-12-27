@@ -37,7 +37,7 @@ public record Pressed(Result result, Screen landed, int times, ButtonState state
          * {@link #state()} carries: nothing was pressed.
          */
         BLOCKED,
-        /** It was not on its screen, its strip scrolled both ways: nothing was pressed. */
+        /** It was not on its screen, its list scrolled both ways: nothing was pressed. */
         ABSENT,
         /**
          * Its screen could not be reached now, or it is locked or its method says no: nothing was pressed. Of {@link

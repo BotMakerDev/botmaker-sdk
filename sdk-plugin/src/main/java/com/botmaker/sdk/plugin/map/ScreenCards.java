@@ -19,7 +19,6 @@ import com.botmaker.sdk.api.screens.Input;
 import com.botmaker.sdk.api.screens.ScreenVariant;
 import com.botmaker.sdk.api.screens.Scrolling;
 import com.botmaker.sdk.api.screens.TextField;
-import com.botmaker.sdk.api.screens.Tree;
 import com.botmaker.sdk.api.screens.Way;
 import com.botmaker.sdk.api.text.Words;
 import com.botmaker.sdk.api.vision.ImageTemplate;
@@ -31,6 +30,7 @@ import com.botmaker.sdk.internal.screens.PartTraits;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
 import com.botmaker.sdk.plugin.pictures.ConditionWords;
 import com.botmaker.sdk.plugin.pictures.InputTraits;
+import com.botmaker.sdk.plugin.pictures.InputWords;
 import com.botmaker.sdk.plugin.pictures.MapRules;
 import com.botmaker.sdk.plugin.pictures.MapShape;
 import com.botmaker.sdk.internal.screens.InputAt;
@@ -193,9 +193,9 @@ final class ScreenCards {
      *
      * @param field   its field on the screen's class, or its group's and its field ({@code NAV_BAR.home}): the name
      *                its boxes are found by; never read back as a part, {@code key} is
-     * @param what    what it is: a button, a strip, a tree
+     * @param what    what it is: a button, a scrolling area
      * @param label   how it reads: its field, {@code beerBuy}
-     * @param picture its picture's id (a strip's first member's), null for a key
+     * @param picture its picture's id, null for a key
      * @param state   how it stands
      * @param result  what it did, in words: {@code → Campaign}, {@code in place}, {@code never: spends gems}
      * @param kind    what it is for, lower case; empty when not named
@@ -203,8 +203,8 @@ final class ScreenCards {
      * @param when    the method saying when it is there, {@code Firestone::eventOn}; empty for none
      * @param looks   each look of its button, the usual one first, with where it leads in that look: one entry for
      *                a button with one look
-     * @param traits  what its class form says beyond that: {@code repeated} for a button shown more than once, a
-     *                strip's scroll ({@code wheel -5, step 120px, settles in 400 ms}); empty for none
+     * @param traits  what its class form says beyond that: {@code repeated} for a button shown more than once, an
+     *                area's scroll ({@code wheel -5, step 120px, settles in 400 ms}); empty for none
      * @param key     the part it is: the screen's own field or a group's part
      */
     record Row(String field, Kind what, String label, String picture, RowState state, String result, String kind,
@@ -216,47 +216,7 @@ final class ScreenCards {
      */
     record ButtonLook(String picture, ButtonState state, String leads) {}
 
-    /**
-     * One strip of a screen as its shot draws it: every member's picture in the strip's order, over the place the
-     * members were cut in, scrolled by the wheel; a member that comes and goes is drawn dimmed.
-     *
-     * @param place   the members' places joined, in the game's frame
-     * @param down    whether the strip runs down (a column), not across
-     * @param members each member's row, in the strip's order
-     */
-    record Strip(Rect place, boolean down, List<Row> members) {
-
-        /** Whether {@code row} is drawn in this strip, so the shot boxes it nowhere else. */
-        boolean has(Row row) {
-            return members.stream().anyMatch(m -> m.picture() != null && m.picture().equals(row.picture()));
-        }
-    }
-
     private ScreenCards() {}
-
-    /**
-     * {@code constant}'s strips as its shot draws them, from {@code rows} ({@link #rows}); a strip none of whose
-     * members has a place it was cut at is not drawn.
-     */
-    static List<Strip> strips(ScreenGraph graph, String constant, List<Row> rows) {
-        MapScreen screen = graph.screens().get(constant);
-        if (screen == null) return List.of();
-        List<Strip> strips = new ArrayList<>();
-        for (com.botmaker.sdk.api.screens.Strip strip : screen.strips().values()) {
-            Rect place = null;
-            List<Row> members = new ArrayList<>();
-            for (ImageTemplate member : strip.members()) {
-                rows.stream().filter(r -> r.what() == Kind.BUTTON && member.id().equals(r.picture())).findFirst()
-                        .ifPresent(members::add);
-                Rect at = member.place();
-                if (at != null) place = place == null ? at : union(place, at);
-            }
-            if (place != null && !members.isEmpty()) {
-                strips.add(new Strip(place, place.height() >= place.width(), List.copyOf(members)));
-            }
-        }
-        return strips;
-    }
 
     private static Rect union(Rect a, Rect b) {
         int left = Math.min(a.x(), b.x());
@@ -477,8 +437,9 @@ final class ScreenCards {
             if (part.is(Button.class)) {
                 pictures = part.as(Button.class).arg(SetupExprs.BUTTON_OF).stream()
                         .map(p -> p.as(ImageTemplate.class)).toList();
+            } else if (part.is(Scrolling.class)) {
+                InputWords.memberIds(part).forEach(id -> terms.add("picture " + id));
             }
-            else if (part.is(com.botmaker.sdk.api.screens.Strip.class)) pictures = MapShape.pictures(part);
             for (Expr<ImageTemplate> picture : pictures) MapShape.id(picture).ifPresent(id -> terms.add("picture " + id));
         }
         screen.get().notes().filter(notes -> !notes.isBlank()).ifPresent(notes -> terms.add("notes " + notes.strip()));
@@ -507,9 +468,7 @@ final class ScreenCards {
         for (Input input : screen.inputs().values()) {
             switch (input) {
                 case Button button when button.picture() != null -> terms.add("picture " + button.picture().id());
-                case com.botmaker.sdk.api.screens.Strip strip -> {
-                    for (ImageTemplate member : strip.members()) terms.add("picture " + member.id());
-                }
+                case Scrolling area -> area.members().forEach(member -> terms.add("picture " + member.id()));
                 default -> {}
             }
         }
@@ -568,11 +527,6 @@ final class ScreenCards {
             case Button button -> button.isDrag() ? dragTrait(button) : button.isField() ? fieldTrait(button)
                     : button.cycles() ? "cycling" : button.repeats() ? "repeated" : "";
             case TextField typed -> fieldTrait(typed.button());
-            case com.botmaker.sdk.api.screens.Strip strip -> strip.scroll() == null ? ""
-                    : InputTraits.scrolled(strip.scroll());
-            case Tree tree -> (tree.isDragged() ? "dragged, " : tree.wheel() != 0 ? "wheel " + tree.wheel() + ", "
-                    : "") + tree.nodes().size() + " nodes" + (tree.unplaced().isEmpty() ? ""
-                    : ", " + tree.unplaced().size() + " not placed");
             case Scrolling area -> area.label() + ", " + InputTraits.scrolled(area.scroll()) + (area.isViewed()
                     ? ", views " + area.columns() + " x " + area.rows() + (area.isEndless() ? ", endless" : "")
                     : area.isMapped() ? ", content " + area.wide() + " x " + area.tall() + " boxes"

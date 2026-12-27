@@ -9,7 +9,6 @@ import com.botmaker.sdk.api.screens.Button;
 import com.botmaker.sdk.api.screens.Custom;
 import com.botmaker.sdk.api.screens.Input;
 import com.botmaker.sdk.api.screens.Pick;
-import com.botmaker.sdk.api.screens.Strip;
 import com.botmaker.sdk.internal.screens.MapWalk.Arrival;
 import com.botmaker.sdk.internal.screens.MapWalk.Took;
 import com.botmaker.sdk.internal.trace.Say;
@@ -86,11 +85,11 @@ public final class LiveMoves implements MapWalk.Moves {
                 && !ParamTyping.typeable(field)) return false;
         if (edge.state() == null || !(Input.buttonOf(edge.via()) instanceof Button button)) return true;
         if (edge.pick() != null && edge.pick().mode() == Pick.Mode.UNTIL) return true;
-        Optional<Strip> strip = graph.screen(edge.from()).flatMap(screen -> screen.stripOf(button));
+        Optional<HeldList> list = graph.screen(edge.from()).flatMap(screen -> screen.listOf(button));
         try {
             return walk().closeOverlays(reach.look(), Set.of(edge.from(), edge.to()))
                     .flatMap(frame -> walk().copyOf(edge, frame)
-                            .flatMap(copy -> reach.seen(button, strip.orElse(null), copy, frame)))
+                            .flatMap(copy -> reach.seen(button, list.orElse(null), copy, frame)))
                     .map(seen -> edge.state().equals(seen.state())).orElse(true);
         } catch (ScreenWalk.Stayed stayed) {
             // Under an overlay left to the user nothing says how the button looks: looked at again on a later visit.

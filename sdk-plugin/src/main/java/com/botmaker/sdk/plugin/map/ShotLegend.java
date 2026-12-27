@@ -75,7 +75,7 @@ final class ShotLegend {
                     && !hidden.contains(under.input());
             drawn.setVisible(!hidden.contains(layer) && !covered);
         }
-        // A strip's members are its content, a child of its skin only once shown.
+        // What a scroller shows is its content, a child of its skin only once shown.
         if (drawn instanceof ScrollPane scroll) {
             if (scroll.getContent() != null) apply(scroll.getContent(), hidden);
         } else if (drawn instanceof Parent parent) {

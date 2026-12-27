@@ -16,12 +16,9 @@ import com.botmaker.sdk.api.screens.Custom;
 import com.botmaker.sdk.api.screens.Finder;
 import com.botmaker.sdk.api.screens.Grid;
 import com.botmaker.sdk.api.screens.Hotkey;
-import com.botmaker.sdk.api.screens.Node;
 import com.botmaker.sdk.api.screens.Scroll;
 import com.botmaker.sdk.api.screens.Scrolling;
-import com.botmaker.sdk.api.screens.Strip;
 import com.botmaker.sdk.api.screens.TextField;
-import com.botmaker.sdk.api.screens.Tree;
 import com.botmaker.sdk.api.vision.ImageTemplate;
 
 import java.util.List;
@@ -39,13 +36,10 @@ public final class InputWords {
     private static final Ref.Of2<Params.Of<Object, Object>, Area, Caption> SAYING = Caption::saying;
     private static final Ref.Of2<Scrolling, Axes, Scrolling> AXES = Scrolling::axes;
     private static final Ref.Of2<Hotkey, Combo, Hotkey> COMBO = Hotkey::combo;
-    private static final Ref.Of2<Strip, List<ImageTemplate>, Strip> MEMBERS = Strip::members;
     private static final Ref.Of2<Scrolling, List<ImageTemplate>, Scrolling> AREA_MEMBERS = Scrolling::members;
     /** {@link Scrolling#members}' name until 2026-12-12, which a bot may still write. */
     @SuppressWarnings("removal")
     private static final Ref.Of2<Scrolling, List<ImageTemplate>, Scrolling> AREA_HOLDING = Scrolling::holding;
-    private static final Ref.Of1<List<Node>, Tree> TREE_OF = Tree::of;
-    private static final Ref.Of2<Tree, List<Node>, Tree> NODES = Tree::nodes;
     private static final Ref.Of2<Button, Grid, Button> GRID = Button::grid;
 
     /** What a button whose words, picture or node cannot be read here is called, as {@link Button#label} says. */
@@ -53,7 +47,7 @@ public final class InputWords {
 
     private InputWords() {}
 
-    /** The row an input picker shows {@code input} on: {@code button, repeated}, {@code drag}, {@code strip of 3}. */
+    /** The row a picker shows {@code input} on: {@code button, repeated}, {@code drag}, {@code area vertical}. */
     public static String row(Expr<?> input) {
         if (input.is(Button.class)) {
             Expr<Button> button = input.as(Button.class);
@@ -61,8 +55,6 @@ public final class InputWords {
             return (drags(button) ? "drag" : types(button) ? "text field" : "button") + repeats(input);
         }
         if (input.is(TextField.class)) return "text field" + repeats(input);
-        if (input.is(Strip.class)) return "strip of " + members(input);
-        if (input.is(Tree.class)) return "tree of " + members(input);
         return label(input);
     }
 
@@ -71,11 +63,6 @@ public final class InputWords {
         if (input.is(Custom.class)) return "custom code";
         if (input.is(Hotkey.class)) return hotkey(input).map(Hotkey::label).orElse("key " + UNKNOWN);
         if (input.is(Scrolling.class)) return area(input).map(Scrolling::label).orElse("area");
-        if (input.is(Strip.class) || input.is(Tree.class)) {
-            String first = held(input).flatMap(list -> MapShape.pictures(list).stream().findFirst())
-                    .flatMap(MapShape::id).orElse(UNKNOWN);
-            return (input.is(Strip.class) ? "scroll " : "tree ") + first;
-        }
         Optional<String> words = words(input);
         if (words.isPresent()) return words.get();
         Optional<Finder> finder = PartLooks.finder(input);
@@ -95,27 +82,12 @@ public final class InputWords {
                 .flatMap(Expr::label).map(parameter -> "the value of " + parameter).orElse(UNKNOWN));
     }
 
-    /** How many pictures a strip scrolls through, or nodes a tree holds: not the proofs its other calls name. */
-    private static int members(Expr<?> input) {
-        Expr<?> list = held(input).orElse(null);
-        if (list == null) return 0;
-        return list.elements().isEmpty() && SdkExprs.value(list).orElse(null) instanceof List<?> held ? held.size()
-                : list.elements().size();
-    }
-
     /**
-     * The ids of the pictures {@code holder}, a strip, a tree or an area, holds as its members, as each one's own
-     * {@code has} answers: a strip's list, each node's own picture, an area's {@code .members(…)}. Never the proof it
-     * is locked by, a node's lines, nor a part an area places.
+     * The ids of the pictures the area {@code holder} holds with no place yet, by its {@code .members(…)}, as its own
+     * {@code has} answers; never the proof it is locked by, nor a part it places.
      */
-    static List<String> memberIds(Expr<?> holder) {
-        Optional<Expr<?>> list = holder.is(Scrolling.class) ? unplaced(holder.as(Scrolling.class)) : held(holder);
-        if (list.isEmpty()) return List.of();
-        if (!holder.is(Tree.class)) return ids(MapShape.pictures(list.get()));
-        List<? extends Expr<?>> nodes = list.get().elements();
-        if (!nodes.isEmpty()) return nodes.stream().flatMap(n -> ids(MapShape.pictures(n)).stream().limit(1)).toList();
-        return SdkExprs.value(list.get()).orElse(null) instanceof List<?> made ? made.stream().map(Node.class::cast)
-                .filter(node -> node.picture() != null).map(node -> node.picture().id()).toList() : List.of();
+    public static List<String> memberIds(Expr<?> holder) {
+        return unplaced(holder.as(Scrolling.class)).map(list -> ids(MapShape.pictures(list))).orElse(List.of());
     }
 
     /** The buttons {@code area} holds with no place in it, {@code .members(List.of(…))}, by its last such call. */
@@ -125,14 +97,6 @@ public final class InputWords {
 
     private static List<String> ids(List<Expr<ImageTemplate>> pictures) {
         return pictures.stream().flatMap(picture -> MapShape.id(picture).stream()).toList();
-    }
-
-    /** The list a strip scrolls through, or a tree's nodes: the last call's that gives one. */
-    static Optional<Expr<?>> held(Expr<?> input) {
-        boolean strip = input.is(Strip.class);
-        List<Expr<?>> again = strip ? input.as(Strip.class).allArgs(MEMBERS) : input.as(Tree.class).allArgs(NODES);
-        List<Expr<?>> args = again.isEmpty() ? input.args(strip ? SetupExprs.STRIP_OF : TREE_OF) : again;
-        return args.isEmpty() ? Optional.empty() : Optional.of(args.getLast());
     }
 
     /** Whether {@code button} is dragged: a gesture, a hold or typing written after takes the drag's place. */

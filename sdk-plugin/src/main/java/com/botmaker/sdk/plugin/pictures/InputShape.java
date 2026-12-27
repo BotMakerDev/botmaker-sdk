@@ -10,9 +10,7 @@ import com.botmaker.sdk.api.screens.Button;
 import com.botmaker.sdk.api.screens.Custom;
 import com.botmaker.sdk.api.screens.Input;
 import com.botmaker.sdk.api.screens.Scrolling;
-import com.botmaker.sdk.api.screens.Strip;
 import com.botmaker.sdk.api.screens.TextField;
-import com.botmaker.sdk.api.screens.Tree;
 import com.botmaker.sdk.api.screens.Verdict;
 import com.botmaker.sdk.api.vision.ImageTemplate;
 import com.botmaker.sdk.internal.screens.MapLaws;
@@ -34,11 +32,11 @@ import java.util.Optional;
  * @param leaving    whether it goes to a screen mapped already that it is no way into
  * @param failed     why its last press did not take; empty when none did
  * @param spends     whether a press spends one of the bot's facts
- * @param judged     whether a verdict is written, never, free or spends: one with none takes its strip's
+ * @param judged     whether a verdict is written, never, free or spends: one with none takes its area's
  * @param info       whether it only tells
  * @param occasional whether it shows only at times, as it does whenever a condition is given
  * @param when       the condition it shows while, as written; empty when none
- * @param picture    the picture it acts on: a button's or a field's, a strip's or a tree's first, an area's anchor;
+ * @param picture    the picture it acts on: a button's or a field's, an area's anchor;
  *                   empty for a key, custom code, words and an area of the frame
  */
 public record InputShape(Optional<String> never, boolean locked, boolean tried, boolean leaving,
@@ -118,10 +116,6 @@ public record InputShape(Optional<String> never, boolean locked, boolean tried, 
     private static Optional<String> picture(Expr<?> input) {
         if (input.is(Button.class) || input.is(TextField.class)) {
             return PartLooks.finder(input).flatMap(PartLooks::usual).map(ImageTemplate::id);
-        }
-        if (input.is(Strip.class) || input.is(Tree.class)) {
-            return InputWords.held(input).flatMap(list -> MapShape.pictures(list).stream().findFirst())
-                    .flatMap(MapShape::id);
         }
         if (input.is(Scrolling.class)) {
             return input.args(SetupExprs.SCROLLING_OF).stream().findFirst().flatMap(SdkExprs::value)

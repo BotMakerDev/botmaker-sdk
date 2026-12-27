@@ -5,18 +5,17 @@ package com.botmaker.sdk.plugin.map;
 
 import com.botmaker.sdk.api.input.Key;
 import com.botmaker.sdk.api.screens.Area;
+import com.botmaker.sdk.api.screens.Axes;
 import com.botmaker.sdk.api.screens.Hotkey;
 import com.botmaker.sdk.api.screens.Look;
-import com.botmaker.sdk.api.screens.Node;
 import com.botmaker.sdk.api.screens.ScreenVariant;
 import com.botmaker.sdk.api.screens.Scroll;
 import com.botmaker.sdk.api.screens.Scrolling;
 import com.botmaker.sdk.api.screens.Setup;
 import com.botmaker.sdk.api.screens.State;
-import com.botmaker.sdk.api.screens.Strip;
 import com.botmaker.sdk.api.screens.TextField;
-import com.botmaker.sdk.api.screens.Tree;
 import com.botmaker.sdk.api.screens.Way;
+import com.botmaker.sdk.internal.screens.MapFixtures;
 import com.botmaker.sdk.internal.screens.MapForm;
 import com.botmaker.sdk.internal.screens.MapGroup;
 import com.botmaker.sdk.internal.screens.MapScreen;
@@ -180,7 +179,7 @@ class ScreenCardsRulesTest {
         assertEquals(List.of("Home", "Party"), ScreenCards.path(rules, "PARTY"));
     }
 
-    /** A map of every kind of input a row names: strips, trees and areas with their members, looks, fields, a group. */
+    /** A map of every kind of input a row names: areas with their members, looks, fields, a group. */
     private static ScreenGraph everyKind() {
         MapGroup bar = ShotLayersTest.group("Bar", Map.of("home", click("nav_home").tried()));
         MapScreen list = screen(marks("list"), Setup.named("List").variants(List.of(
@@ -189,10 +188,11 @@ class ScreenCardsRulesTest {
                 click("drag_me").dragsOnto(picture("slot")),
                 click("quest").looks(List.of(Look.of(picture("quest_lit"), State.SELECTED))),
                 TextField.of(picture("name_box")),
-                Strip.of(Scroll.wheel(-5), List.of(picture("ore"), picture("iron"), picture("name_box"))).occasional()
+                MapFixtures.list(Scroll.wheel(-5),
+                        List.of(picture("ore"), picture("iron"), picture("name_box"))).occasional()
                         .locked(picture("padlock")))
-                .withInput("skills", Tree.of(List.of(Node.of(picture("skill")),
-                        Node.of(picture("skill_two")).after(List.of(picture("pumpkin"))))).never("spends points"))
+                .withInput("skills", MapFixtures.list(Scroll.wheel(0), List.of(picture("skill"),
+                        picture("skill_two"))).axes(Axes.BOTH).never("spends points"))
                 .withInput("rows", Scrolling.of(Area.of(picture("header"), 0, 1, 1, 4), Scroll.wheel(-3))
                         .members(List.of(picture("row"))).info())
                 .withGroup("BAR", bar);
@@ -218,10 +218,11 @@ class ScreenCardsRulesTest {
         s.put("LIST.drag_me", "Button.of(Pictures.DRAG_ME).dragsOnto(Pictures.SLOT)");
         s.put("LIST.quest", "Button.of(Pictures.QUEST).looks(List.of(Look.of(Pictures.QUEST_LIT, State.SELECTED)))");
         s.put("LIST.name_box", "TextField.of(Pictures.NAME_BOX)");
-        s.put("LIST.ore_strip", "Strip.of(Scroll.wheel(-5), List.of(Pictures.ORE, Pictures.IRON, Pictures.NAME_BOX))"
+        s.put("LIST.ore_list", "Scrolling.of(Area.ofFrame(0, 0, 1, 1), Scroll.wheel(-5))"
+                + ".members(List.of(Pictures.ORE, Pictures.IRON, Pictures.NAME_BOX))"
                 + ".occasional().locked(Pictures.PADLOCK)");
-        s.put("LIST.skills", "Tree.of(List.of(Node.of(Pictures.SKILL), Node.of(Pictures.SKILL_TWO)"
-                + ".after(List.of(Pictures.PUMPKIN)))).never(\"spends points\")");
+        s.put("LIST.skills", "Scrolling.of(Area.ofFrame(0, 0, 1, 1), Scroll.wheel(0))"
+                + ".members(List.of(Pictures.SKILL, Pictures.SKILL_TWO)).axes(Axes.BOTH).never(\"spends points\")");
         s.put("LIST.rows", "Scrolling.of(Area.of(Pictures.HEADER, 0, 1, 1, 4), Scroll.wheel(-3))"
                 + ".members(List.of(Pictures.ROW)).info()");
         s.put("LIST.mark_list", "Mark.of(Pictures.LIST)");
@@ -261,26 +262,25 @@ class ScreenCardsRulesTest {
             PartKey key = PartKey.own(field);
             assertEquals(graph.laws().input("LIST", key), rules.laws().input("LIST", key), field);
         }
-        assertTrue(rules.laws().input("LIST", PartKey.own("ore")).orElseThrow().occasional(), "as its strip");
+        assertTrue(rules.laws().input("LIST", PartKey.own("ore")).orElseThrow().occasional(), "as its list");
         assertTrue(rules.laws().input("LIST", PartKey.own("name_box")).orElseThrow().occasional(), "a text field too");
         assertEquals(Optional.of("spends points"),
-                rules.laws().input("LIST", PartKey.own("skill")).orElseThrow().never(), "as its tree");
+                rules.laws().input("LIST", PartKey.own("skill")).orElseThrow().never(), "as its area");
         assertTrue(rules.laws().input("LIST", PartKey.own("row")).orElseThrow().info(), "as its area");
         assertEquals(Optional.empty(), rules.laws().holder("LIST", PartKey.own("padlock")),
-                "the proof a strip is locked by is no member of it");
-        assertEquals(Optional.empty(), rules.laws().holder("LIST", PartKey.own("pumpkin")),
-                "the node another one follows is named there, not held");
+                "the proof a list is locked by is no member of it");
     }
 
     @Test
-    void aMemberShowsWhileItsStripDoesAndNoConditionIsAsked() {
+    void aMemberShowsWhileItsListDoesAndNoConditionIsAsked() {
         Map<String, String> screens = written();
-        screens.put("HOME.ores", "Strip.of(Scroll.wheel(-5), List.of(Pictures.GOLD, Pictures.EVENT)).when(Bot::eventOn)");
+        screens.put("HOME.ores", "Scrolling.of(Area.ofFrame(0, 0, 1, 1), Scroll.wheel(-5))"
+                + ".members(List.of(Pictures.GOLD, Pictures.EVENT)).when(Bot::eventOn)");
         screens.put("HOME.event", "Button.of(Pictures.EVENT).when(Bot::partyOn)");
         Map<String, String> when = ScreenCards.rows(rules(screens), "HOME").stream()
                 .collect(Collectors.toMap(Row::field, Row::when));
         assertEquals("Bot::eventOn", when.get("ores"));
-        assertEquals("Bot::eventOn", when.get("gold"), "its strip's, having none of its own");
+        assertEquals("Bot::eventOn", when.get("gold"), "its list's, having none of its own");
         assertEquals("Bot::partyOn", when.get("event"), "its own first");
         assertEquals("", when.get("campaign"));
     }

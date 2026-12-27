@@ -36,8 +36,8 @@ class MapRulesTest {
         SCREENS.put("HOME.arena", "Button.of(Pictures.ARENA).locked(Pictures.PADLOCK)");
         SCREENS.put("HOME.help", "Button.of(Pictures.HELP)");
         SCREENS.put("HOME.gold", "Button.of(Pictures.GOLD).tried()");
-        SCREENS.put("HOME.stalls", "Strip.of(Scroll.wheel(-5), List.of(Pictures.STALL_A, Pictures.STALL_B))"
-                + ".occasional()");
+        SCREENS.put("HOME.stalls", "Scrolling.of(Area.ofFrame(0, 0, 1, 1), Scroll.wheel(-5))"
+                + ".members(List.of(Pictures.STALL_A, Pictures.STALL_B)).occasional()");
         SCREENS.put("HOME.stallA", "Button.of(Pictures.STALL_A)");
         SCREENS.put("MARKET", "Setup.named(\"Market\").from(Screens.HOME.market).back(Screens.MARKET.close).allCut()");
         SCREENS.put("MARKET.close", "Button.of(Pictures.CLOSE)");
@@ -137,7 +137,7 @@ class MapRulesTest {
     @Test
     void whatIsTriedLeftAndDoneFollowsTheRunsRules() {
         assertEquals(List.of("help"), rules.untried("HOME"),
-                "opened, locked and tried aside, and a strip's member comes and goes as its strip does");
+                "opened, locked and tried aside, and a list's member comes and goes as its list does");
         assertEquals(List.of("help"), rules.left("HOME"));
         assertEquals(List.of("stalls", "stallA"), rules.unseen("HOME"));
         assertTrue(rules.input("HOME", "stallA").orElseThrow().occasional());

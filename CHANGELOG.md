@@ -19,11 +19,14 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
-- **A list that scrolls is a scrolling area, never a new strip or tree.** 🗺 Screens' *＋ Strip…* and *＋ Tree…* are one
-  *＋ Scrolling area…*: tick its buttons, say which ways it moves and how it is scrolled. The cut form's *A button of a
-  scrolling area*, a button's *Scrolling area…*, `edit_map group` and a scroll tried by `try_input` all write one, which
-  `survey_area` then maps. `edit_map link` is refused. A bot that has a strip or a tree opens, shows and runs as before.
-  `try_input` on the field of a strip that is dragged now says that it cannot, where it used to look for a picture of
+- **`Strip`, `Tree` and `Node` are gone: a list or a skill tree is a scrolling area.** A bot that has one is converted by
+  Studio's upgrade, through the rules of 1.15.x: a strip becomes a `Scrolling` over the frame holding the same buttons,
+  a tree one that scrolls both ways. A tree loses the links between its buttons, their offsets and its drawing. Until
+  `survey_area` maps the area, a run scrolls it one way only, so a button to the side of a tree is not reached.
+  🗺 Screens' *＋ Strip…* and *＋ Tree…* are one *＋ Scrolling area…*: tick its buttons, say which ways it moves and how
+  it is scrolled. The cut form's *A button of a scrolling area*, a button's *Scrolling area…*, `edit_map group` and a
+  scroll tried by `try_input` all write one, which `survey_area` then maps. `edit_map link` is refused.
+  `try_input` on the field of an area that is dragged now says that it cannot, where it used to look for a picture of
   that name.
   `edit_map` with a scroll never means a button any more, even one whose field has the picture's name: *new_screen*
   opened by a scroll was noted as opened by a press of that button.

@@ -19,8 +19,6 @@ import com.botmaker.sdk.api.screens.Hotkey;
 import com.botmaker.sdk.api.screens.Input;
 import com.botmaker.sdk.api.screens.Screen;
 import com.botmaker.sdk.api.screens.Scrolling;
-import com.botmaker.sdk.api.screens.Strip;
-import com.botmaker.sdk.api.screens.Tree;
 import com.botmaker.sdk.internal.values.SdkValues;
 import com.botmaker.sdk.plugin.assist.ScreenShots;
 import com.botmaker.sdk.plugin.pictures.FrameCut;
@@ -65,8 +63,8 @@ import java.util.function.Consumer;
  * An input of the bot's map in a block, {@code Navigate.press(Screens.MARKET.beerBuy)} (2026-10-17): the screen
  * picked first, from the map's screens, then one of its inputs, on its shot with each boxed where its picture was cut,
  * or from the list beside it. Only the inputs the slot takes are offered: a {@code Button} slot shows the screen's
- * buttons, a strip's members under it, and no hotkey. The pick is written as the field, {@code Screens.MARKET.beerBuy},
- * never spelled out; nothing is read of the statements before the block, so an empty slot opens on the screen list.
+ * buttons, a scrolling area's members under it, and no hotkey. The pick is written as the field,
+ * {@code Screens.MARKET.beerBuy}, never spelled out; nothing is read of the statements before the block, so an empty slot opens on the screen list.
  * Each input is read as the bot wrote it ({@link MapShape}), never evaluated, so one holding a method of the bot is
  * offered like any other.
  */
@@ -82,22 +80,22 @@ public final class InputPicker {
 
     private InputPicker() {}
 
-    /** Whether {@code ctx} is an input in a block: a {@code Button}, {@code Hotkey}, {@code Custom}, {@code Strip} or any input. */
+    /** Whether {@code ctx} is an input in a block: a {@code Button}, any other kind, or an input of any kind. */
     public static boolean isInput(ValueContext ctx) {
         return kind(ctx) != null && ctx.slot().flatMap(SlotContext::enclosingExecutable).isPresent();
     }
 
     /** The kind of input {@code ctx} takes; null for none. */
     private static Class<? extends Input> kind(ValueContext ctx) {
-        for (Class<? extends Input> kind : List.of(Button.class, Hotkey.class, Custom.class, Strip.class,
+        for (Class<? extends Input> kind : List.of(Button.class, Hotkey.class, Custom.class, Scrolling.class,
                 Input.class)) {
             if (ctx.type().is(kind)) return kind;
         }
         return null;
     }
 
-    /** One input the picker offers: its field, the input as written, and the strip it is a member of (null for none). */
-    record Choice(String field, Expr<?> input, String strip) {
+    /** One input the picker offers: its field, the input as written, and the area holding it unplaced (null: none). */
+    record Choice(String field, Expr<?> input, String area) {
 
         /** Whether its input is a {@code kind}. */
         boolean is(Class<?> kind) {
@@ -106,8 +104,8 @@ public final class InputPicker {
     }
 
     /**
-     * The fields of {@code screen} a slot taking {@code kind} can name, in the screen's order, each strip's members
-     * right after the strip: a strip in a {@code Button} slot is a heading, its members the choices.
+     * The fields of {@code screen} a slot taking {@code kind} can name, in the screen's order, the members of
+     * each scrolling area right after it: the area in a {@code Button} slot is a heading, its members the choices.
      */
     static List<Choice> choices(ScreenShape screen, Class<? extends Input> kind) {
         Map<String, Expr<?>> inputs = new LinkedHashMap<>();
@@ -118,12 +116,12 @@ public final class InputPicker {
         List<String> placed = new ArrayList<>();
         inputs.forEach((field, input) -> {
             if (placed.contains(field)) return;
-            if (input.is(Strip.class)) {
-                if (input.is(kind) || kind == Button.class) {
+            if (input.is(Scrolling.class)) {
+                List<String> members = InputWords.memberIds(input);
+                if (input.is(kind) || kind == Button.class && !members.isEmpty()) {
                     choices.add(new Choice(field, input, null));
                     placed.add(field);
                 }
-                List<String> members = cut(input);
                 inputs.forEach((member, in) -> {
                     if (in.is(Button.class) && in.is(kind) && members.contains(picture(in))
                             && !placed.contains(member)) {
@@ -139,11 +137,11 @@ public final class InputPicker {
         return choices;
     }
 
-    /** Whether {@code input}'s picture is a member of a strip, or an area, of {@code inputs}: it is offered under it. */
+    /** Whether {@code input}'s picture is held unplaced by an area of {@code inputs}: it is offered under it. */
     private static boolean held(Map<String, Expr<?>> inputs, Expr<?> input) {
         if (!input.is(Button.class) || picture(input) == null) return false;
-        return inputs.values().stream().anyMatch(holder -> (holder.is(Strip.class) || holder.is(Scrolling.class))
-                && cut(holder).contains(picture(input)));
+        return inputs.values().stream().anyMatch(holder -> holder.is(Scrolling.class)
+                && InputWords.memberIds(holder).contains(picture(input)));
     }
 
     /**
@@ -157,17 +155,14 @@ public final class InputPicker {
     }
 
     /**
-     * The ids of the pictures {@code input} is cut as: a strip's members, a scrolling area's anchor, a button's own
-     * picture; not its looks, look-alikes or proofs, cut elsewhere on the frame.
+     * The ids of the pictures {@code input} is cut as: a scrolling area's anchor, or its members for one of the
+     * whole frame, a button's own picture; not its looks, look-alikes or proofs, cut elsewhere on the frame.
      */
     private static List<String> cut(Expr<?> input) {
-        if (input.is(Strip.class)) {
-            List<Expr<?>> args = input.args(SetupExprs.STRIP_OF);
-            if (args.size() == 2) return ids(args.get(1));
-        }
         if (input.is(Scrolling.class)) {
-            return input.arg(SetupExprs.SCROLLING_OF).map(box -> ids(box).stream().limit(1).toList())
+            List<String> anchor = input.arg(SetupExprs.SCROLLING_OF).map(box -> ids(box).stream().limit(1).toList())
                     .orElse(List.of());
+            return anchor.isEmpty() ? InputWords.memberIds(input) : anchor;
         }
         String picture = picture(input);
         return picture == null ? List.of() : List.of(picture);
@@ -178,7 +173,7 @@ public final class InputPicker {
         return MapShape.pictures(part).stream().flatMap(picture -> MapShape.id(picture).stream()).toList();
     }
 
-    /** Whether {@code choice} can be written into a slot taking {@code kind}: a strip heading in a button slot is not. */
+    /** Whether {@code choice} can be written into a slot taking {@code kind}: an area in a button slot is not. */
     static boolean pickable(Choice choice, Class<? extends Input> kind) {
         return choice.is(kind);
     }
@@ -262,7 +257,7 @@ public final class InputPicker {
                     choice.is(Button.class) ? thumb(services, picture(choice.input())) : null);
             row.setMaxWidth(Double.MAX_VALUE);
             row.setAlignment(Pos.CENTER_LEFT);
-            if (choice.strip() != null) VBox.setMargin(row, new Insets(0, 0, 0, 16));
+            if (choice.area() != null) VBox.setMargin(row, new Insets(0, 0, 0, 16));
             row.setDisable(!pickable);
             row.setOnAction(e -> pick(ctx, constant, choice.field(), popup, button, map));
             list.getChildren().add(row);
@@ -284,10 +279,9 @@ public final class InputPicker {
         if (at != null) popup.show(button, at.getMinX(), at.getMaxY());
     }
 
-    /** A row's text: the field and what kind of input it is, a strip's or a tree's count of members. */
+    /** A row's text: the field and what kind of input it is. */
     static String rowText(Choice choice, boolean pickable) {
-        String what = !pickable && choice.is(Strip.class) ? "strip:" : !pickable && choice.is(Tree.class) ? "tree:"
-                : InputWords.row(choice.input());
+        String what = !pickable && choice.is(Scrolling.class) ? "scrolling area:" : InputWords.row(choice.input());
         return choice.field() + "  —  " + what + (info(choice.input()) ? ", info" : "");
     }
 
@@ -335,8 +329,8 @@ public final class InputPicker {
     record Cut(Rect place, int frameWidth) {}
 
     /**
-     * Where {@code input} was cut: the band its pictures' places span, a button's one picture, a strip's members, an
-     * area's anchor; empty for a hotkey, for pictures cut nowhere known, and for pictures cut on frames of other
+     * Where {@code input} was cut: the band its pictures' places span, a button's one picture, an area's
+     * anchor or members; empty for a hotkey, for pictures cut nowhere known, and for pictures cut on frames of other
      * widths, whose places do not add up. A cut that names no frame is taken on the shot's.
      */
     static Optional<Cut> place(Expr<?> input, Map<String, FrameCut> cuts, Size shot) {

@@ -11,11 +11,10 @@ import com.botmaker.sdk.api.screens.Custom;
 import com.botmaker.sdk.api.screens.Hotkey;
 import com.botmaker.sdk.api.screens.Input;
 import com.botmaker.sdk.api.screens.Mark;
+import com.botmaker.sdk.api.screens.Scroll;
 import com.botmaker.sdk.api.screens.Setup;
 import com.botmaker.sdk.api.screens.Scrolling;
-import com.botmaker.sdk.api.screens.Strip;
 import com.botmaker.sdk.api.screens.TextField;
-import com.botmaker.sdk.api.screens.Tree;
 import com.botmaker.sdk.api.vision.ImageTemplate;
 import com.botmaker.sdk.internal.bot.BotConstants;
 
@@ -27,7 +26,7 @@ import java.util.Map;
 
 /**
  * Maps for the tests, as Studio's tools read them: each screen a setup and its inputs, each input a field named after
- * what it acts on ({@code campaign} for the button of {@code campaign.png}, {@code key_escape}, {@code list_strip}),
+ * what it acts on ({@code campaign} for the button of {@code campaign.png}, {@code key_escape}, {@code stall_list}),
  * and an input another screen names a reference to that field ({@link #ref}).
  */
 public final class MapFixtures {
@@ -95,7 +94,7 @@ public final class MapFixtures {
         return screen(Setup.named(name), inputs);
     }
 
-    /** The field an input is named by here: its picture's id, {@code key_<key>}, or its first member's {@code _strip}. */
+    /** The field an input is named by here: its picture's id, {@code key_<key>}, or its first member's {@code _list}. */
     public static String fieldOf(Input input) {
         return switch (input) {
             case Button words when words.isWords() ->
@@ -104,9 +103,8 @@ public final class MapFixtures {
             case TextField field -> field.picture().id();
             case Hotkey hotkey -> "key_" + hotkey.key().name().toLowerCase(Locale.ROOT);
             case Custom ignored -> "custom";
-            case Strip strip -> strip.members().getFirst().id() + "_strip";
-            case Tree tree -> tree.members().getFirst().id() + "_tree";
-            case Scrolling ignored -> "area";
+            case Scrolling area -> area.box().isOfFrame() && !area.members().isEmpty()
+                    ? area.members().getFirst().id() + "_list" : "area";
         };
     }
 
@@ -115,6 +113,11 @@ public final class MapFixtures {
         MapScreen now = screen;
         for (Input input : inputs) now = now.withInput(fieldOf(input), input);
         return now;
+    }
+
+    /** A list scrolled by {@code scroll}: an area of the whole frame holding {@code members}, placed nowhere yet. */
+    public static Scrolling list(Scroll scroll, List<ImageTemplate> members) {
+        return Scrolling.of(Area.ofFrame(0, 0, 1, 1), scroll).members(members);
     }
 
     /** The hotkey {@code key}. */

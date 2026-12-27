@@ -10,8 +10,8 @@ import java.util.function.BooleanSupplier;
 
 /**
  * One way to act on a {@link Screen}, a field of it: a {@link Button} clicked, on a picture or on its
- * words, a {@link Hotkey} pressed, a {@link Strip} of buttons that scrolls or shifts, a {@link Tree} of linked
- * buttons that scrolls in two dimensions, or the bot's own {@link Custom} Java. The traits here are each kind's.
+ * words, a {@link Hotkey} pressed, a {@link Scrolling} area its buttons are scrolled to in, or the bot's own
+ * {@link Custom} Java. The traits here are each kind's.
  *
  * <p>Until it is {@link #tried}, {@link #leaving left by}, {@link #never} done or {@link #locked locked} it is
  * untried: Discovery tries every input of a screen before the screen counts as finished. One whose press did not
@@ -24,14 +24,14 @@ import java.util.function.BooleanSupplier;
  * <p>Only what changes a walk or Discovery is written here: what an input did beyond that, or what it is for, is
  * not (the user's call, 2026-10-17).
  *
- * <p>A strip's traits are its members' defaults: an occasional strip is one whose members each may be absent (the
+ * <p>An area's traits are its members' defaults: an occasional area is one whose members each may be absent (the
  * user's call, 2026-10-16).
  *
  * <p>Each trait is a link written after the input's factory, named as its reader is: {@code .leaving()} is read by
  * {@link #isLeaving()}, {@code .locked(…)} by {@link #locked()} (2026-11-01). The build records each call, so a
  * bot's chain is edited as written (2026-12-12).
  */
-public sealed interface Input extends ScreenPart permits Button, TextField, Hotkey, Strip, Tree, Scrolling, Custom {
+public sealed interface Input extends ScreenPart permits Button, TextField, Hotkey, Scrolling, Custom {
 
     /** {@link #pressed()} of {@code input}, null for none: what {@code instanceof Button} asked of a maybe-null input. */
     static Button buttonOf(Input input) {

@@ -11,9 +11,7 @@ import com.botmaker.sdk.api.screens.Hotkey;
 import com.botmaker.sdk.api.screens.ScreenVariant;
 import com.botmaker.sdk.api.screens.Scroll;
 import com.botmaker.sdk.api.screens.Setup;
-import com.botmaker.sdk.api.screens.Strip;
 import com.botmaker.sdk.api.screens.Way;
-import com.botmaker.sdk.api.vision.ImageTemplate;
 import com.botmaker.sdk.internal.screens.MapFixtures;
 import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.PartKey;
@@ -101,8 +99,8 @@ class ScreenCardsTest {
     void aScreenIsFoundByItsNameConstantInputsPicturesAndNotes() {
         Map<String, MapScreen> screens = new LinkedHashMap<>();
         screens.put("MARKET", screen(Setup.named("Market").notes("  Beer restocks at noon. "), click("beer_buy"),
-                Strip.of(Scroll.wheel(-5), List.of(picture("stall_a"), picture("stall_b"))), Hotkey.of(Key.M)));
-        assertEquals(List.of("Market", "MARKET", "input beer_buy", "input stall_a_strip", "input key_m",
+                MapFixtures.list(Scroll.wheel(-5), List.of(picture("stall_a"), picture("stall_b"))), Hotkey.of(Key.M)));
+        assertEquals(List.of("Market", "MARKET", "input beer_buy", "input stall_a_list", "input key_m",
                         "picture beer_buy", "picture stall_a", "picture stall_b", "notes Beer restocks at noon."),
                 ScreenCards.terms(ScreenGraph.of(screens), "MARKET"));
         assertEquals(List.of("Home", "HOME", "input campaign", "input engineer", "input gold", "input key_m",
@@ -290,44 +288,17 @@ class ScreenCardsTest {
         }
     }
 
-    /** Home's left column: drawn whole over where its members were cut, in the list's order, one with no place too. */
+    /** What the class form says beyond what an input did: a button's copies, a list's scroll as measured. */
     @Test
-    void aListIsDrawnAsAStripOfAllItsMembersOverWhereTheySit() {
-        ImageTemplate tavern = picture("tavern").at(new Rect(10, 240, 100, 100));
-        ImageTemplate arena = picture("arena").at(new Rect(12, 340, 100, 100));
-        ImageTemplate library = picture("library");
-        Setup setup = Setup.named("Home");
-        MapScreen home = screen(marks("home"), setup, Button.of(tavern), Button.of(arena), Button.of(library).occasional(),
-                click("mail"), Strip.of(Scroll.wheel(-5), List.of(arena, tavern, library)));
-        ScreenGraph graph = ScreenGraph.of(Map.of("HOME", home));
-        List<ScreenCards.Row> rows = ScreenCards.rows(graph, "HOME");
-
-        List<ScreenCards.Strip> strips = ScreenCards.strips(graph, "HOME", rows);
-        assertEquals(1, strips.size());
-        ScreenCards.Strip column = strips.getFirst();
-        assertEquals(new Rect(10, 240, 102, 200), column.place());
-        assertTrue(column.down(), "taller than wide: a column");
-        assertEquals(List.of("arena", "tavern", "library"),
-                column.members().stream().map(ScreenCards.Row::picture).toList(), "the list's order, not the inputs'");
-        assertTrue(column.has(rows.get(0)));
-        assertFalse(column.has(rows.get(3)), "mail is boxed on the shot as before");
-
-        MapScreen nowhere = screen(setup, Button.of(tavern), Button.of(arena), Button.of(library).occasional(),
-                click("mail"), Strip.of(Scroll.wheel(-5), List.of(library, picture("mail"))));
-        assertEquals(List.of(), ScreenCards.strips(ScreenGraph.of(Map.of("HOME", nowhere)), "HOME", rows),
-                "no member has a place: no strip");
-    }
-
-    /** What the class form says beyond what an input did: a button's copies, a strip's scroll as measured. */
-    @Test
-    void aRowSaysAButtonsCopiesAndAStripsScroll() {
+    void aRowSaysAButtonsCopiesAndAListsScroll() {
         Setup setup = Setup.named("Home");
         MapScreen home = screen(marks("home"), setup, Button.of(picture("claim")).repeated(), click("mail"),
-                Strip.of(Scroll.wheel(-5), List.of(picture("tavern"))),
-                Strip.of(Scroll.wheel(3).step(120).settle(Duration.ofMillis(400)), List.of(picture("arena"))));
+                MapFixtures.list(Scroll.wheel(-5), List.of(picture("tavern"))),
+                MapFixtures.list(Scroll.wheel(3).step(120).settle(Duration.ofMillis(400)), List.of(picture("arena"))));
         List<String> traits = ScreenCards.rows(ScreenGraph.of(Map.of("HOME", home)), "HOME").stream()
                 .map(ScreenCards.Row::traits).toList();
-        assertEquals(List.of("repeated", "", "wheel -5, not measured", "wheel 3, step 120px, settles in 400 ms"),
+        assertEquals(List.of("repeated", "", "area vertical of the frame, wheel -5, not measured, not surveyed",
+                        "area vertical of the frame, wheel 3, step 120px, settles in 400 ms, not surveyed"),
                 traits);
     }
 

@@ -15,8 +15,8 @@ import com.botmaker.sdk.api.screens.Gesture;
 import com.botmaker.sdk.api.screens.Input;
 import com.botmaker.sdk.api.screens.Pressed;
 import com.botmaker.sdk.api.screens.Scroll;
+import com.botmaker.sdk.api.screens.Scrolling;
 import com.botmaker.sdk.api.screens.Setup;
-import com.botmaker.sdk.api.screens.Strip;
 import com.botmaker.sdk.api.text.Words;
 import com.botmaker.sdk.api.vision.ImageTemplate;
 import com.botmaker.sdk.internal.plan.DoneRecords;
@@ -290,9 +290,9 @@ class OnSightTest {
     }
 
     @Test
-    void anInputHeldByAStripTakesWhatTheStripSays(@TempDir Path dir) {
+    void anInputHeldByAListTakesWhatTheListSays(@TempDir Path dir) {
         Button member = AD_CLOSE;
-        Strip never = Strip.of(Scroll.wheel(-1), marks("ad_close")).never("spends gems");
+        Scrolling never = MapFixtures.list(Scroll.wheel(-1), marks("ad_close")).never("spends gems");
         DoneRecords records = records(dir);
         Game game = new Game();
         Map<String, Input> inputs = new LinkedHashMap<>();

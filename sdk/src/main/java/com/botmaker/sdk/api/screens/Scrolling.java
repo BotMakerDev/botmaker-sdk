@@ -36,8 +36,7 @@ import java.util.function.BooleanSupplier;
  * is on. A stitched content is kept for the areas already surveyed so.
  *
  * <p>Before a part has its place, the area may {@link #holding hold} its picture: a run then looks for it by scrolling,
- * as a strip's member was looked for, and a survey writes its place and lets it go. A {@link Strip} or a {@link Tree}
- * becomes such an area (2026-11-28, the user's call).
+ * and a survey writes its place and lets it go.
  *
  * <p>It is an {@link Input}: scrolling it is something done on the screen. Its traits are its parts' defaults. On a
  * target with a tree, its {@link #element} finds the list there too, a finder beside its box.

@@ -16,12 +16,9 @@ import com.botmaker.sdk.api.screens.Button;
 import com.botmaker.sdk.api.screens.Input;
 import com.botmaker.sdk.api.screens.Look;
 import com.botmaker.sdk.api.screens.Mark;
-import com.botmaker.sdk.api.screens.Node;
 import com.botmaker.sdk.api.screens.ScreenPart;
 import com.botmaker.sdk.api.screens.Scrolling;
 import com.botmaker.sdk.api.screens.State;
-import com.botmaker.sdk.api.screens.Strip;
-import com.botmaker.sdk.api.screens.Tree;
 import com.botmaker.sdk.api.screens.Verdict;
 import com.botmaker.sdk.api.vision.ImageTemplate;
 import com.botmaker.sdk.plugin.types.ScreenTypes;
@@ -96,28 +93,6 @@ class PartExprsTest {
         Expr<?> edited = PartExprs.edited(SERVICES, was, was.value(), now);
         assertEquals(now, edited.value());
         return GRAMMAR.write(edited, SourceNode.parse(java).orElseThrow(), NAMES).orElseThrow().source();
-    }
-
-    @Test
-    void aStripLosingAMemberKeepsItsOtherCalls() {
-        String now = written(SCREENS + "Strip.of(" + SCREENS + "Scroll.wheel(-1), java.util.List.of(Pictures.A, "
-                        + "Pictures.B))\n        // costs gems\n        .never(\"spends gems\")",
-                part -> ((Strip) part).members(List.of(A)));
-        assertTrue(now.contains("// costs gems") && now.contains(".never(\"spends gems\")"), now);
-        assertTrue(now.contains("Pictures.A") && !now.contains("Pictures.B"), now);
-        assertTrue(now.contains("wheel(-1)"), now);
-    }
-
-    @Test
-    void aLinkWritesOnlyThatNodesLines() {
-        String now = written(SCREENS + "Tree.of(java.util.List.of(" + SCREENS + "Node.of(Pictures.A), " + SCREENS
-                        + "Node.of(Pictures.B))).dragged()\n        // after the tutorial\n        .occasional()",
-                part -> {
-                    Tree tree = (Tree) part;
-                    return tree.nodes(List.of(tree.nodes().getFirst(), Node.of(B).after(List.of(A))));
-                });
-        assertTrue(now.contains("Node.of(Pictures.B).after(") && now.contains(".dragged()"), now);
-        assertTrue(now.contains("// after the tutorial") && now.contains(".occasional()"), now);
     }
 
     @Test

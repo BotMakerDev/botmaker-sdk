@@ -33,9 +33,7 @@ import javafx.stage.Window;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Optional;
 import java.util.function.BooleanSupplier;
-import java.util.function.Function;
 import java.util.function.Supplier;
 
 /**
@@ -191,34 +189,6 @@ final class PictureView {
     static double zoomStep(double zoom, boolean in, double least, double most) {
         if (in) return zoom < 1 ? Math.min(1, zoom * 2) : Math.max(zoom, Math.min(most, Math.floor(zoom) + 1));
         return zoom > 1 ? Math.max(1, Math.ceil(zoom) - 1) : Math.max(least, zoom / 2);
-    }
-
-    /**
-     * A drawing, big (a tree's, {@link TreeView}): {@code drawAt} draws it at a width, again at each zoom, so it stays
-     * sharp. The wheel zooms it, Ctrl or not. False when there is nothing to draw. A screen's shot is shown big on the
-     * Screen tab's board instead.
-     */
-    boolean showDrawing(String name, Function<Double, Optional<Node>> drawAt) {
-        double[] width = {DRAWING_WIDTH};
-        Optional<Node> first = drawAt.apply(width[0]);
-        if (first.isEmpty()) return false;
-        StackPane holder = new StackPane(first.get());
-        holder.setPadding(new Insets(12));
-        ScrollPane scroller = new ScrollPane(holder);
-        scroller.setPannable(true);
-        scroller.getStyleClass().add("screen-panel-scroller");
-        scroller.addEventFilter(ScrollEvent.SCROLL, e -> {
-            if (e.getDeltaY() == 0) return;
-            e.consume();
-            double next = Math.clamp(width[0] * Math.pow(DRAWING_STEP, e.getDeltaY() / NOTCH), DRAWING_LEAST,
-                    DRAWING_MOST);
-            if (Math.abs(next - width[0]) < 1) return;
-            width[0] = next;
-            drawAt.apply(next).ifPresent(drawn -> holder.getChildren().setAll(drawn));
-        });
-        show(name, scroller, new VBox(6, title(name), text("The wheel zooms, a drag moves it; click a node to pick "
-                + "its button.")));
-        return true;
     }
 
     /** Closes the window; what the map's window does when it closes. */

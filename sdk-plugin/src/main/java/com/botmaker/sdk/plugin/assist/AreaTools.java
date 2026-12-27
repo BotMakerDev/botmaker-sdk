@@ -296,18 +296,17 @@ final class AreaTools {
      * its shot does not show ({@code onShot} false): parts cut on a view of an area before it was surveyed (Home's chest,
      * 2026-12-08), which a survey looks for on its views as for a held member, and parts the area places already, looked
      * for again (2026-12-09: a survey begun mid-island numbered its views otherwise, and its places stuck). A button its
-     * shot shows stays on what stays; an occasional or absent one, or a strip's or a tree's member, is none.
+     * shot shows stays on what stays; an occasional or absent one, or one an area holds, is none.
      */
     static List<ImageTemplate> strays(MapScreen screen, String field, Predicate<ImageTemplate> onShot) {
         Set<String> held = new HashSet<>();
         screen.areas().values().forEach(area -> area.members().forEach(m -> held.add(m.id())));
         List<ImageTemplate> strays = new ArrayList<>();
         for (Input input : screen.inputs().values()) {
-            // An occasional or absent button is missing from the shot for its own reason; a strip's or a tree's member
-            // has its group already.
+            // An occasional or absent button is missing from the shot for its own reason; one an area holds has its
+            // group already.
             if (!(input instanceof Button button) || button.picture() == null || button.isOccasional()
-                    || button.isAbsent() || screen.stripFieldOf(button).isPresent()
-                    || screen.treeOf(button).isPresent()) continue;
+                    || button.isAbsent() || screen.listFieldOf(button).isPresent()) continue;
             ImageTemplate picture = button.picture();
             if (held.contains(picture.id()) || screen.areaFieldOf(button).filter(f -> !f.equals(field)).isPresent()
                     || onShot.test(picture)) continue;

@@ -10,7 +10,6 @@ import com.botmaker.plugin.api.assist.AssistantTool;
 import com.botmaker.plugin.api.assist.Describe;
 import com.botmaker.plugin.api.value.Expr;
 import com.botmaker.sdk.api.geometry.Size;
-import com.botmaker.sdk.api.screens.Beside;
 import com.botmaker.sdk.api.screens.Button;
 import com.botmaker.sdk.api.screens.Caption;
 import com.botmaker.sdk.api.screens.Custom;
@@ -18,13 +17,10 @@ import com.botmaker.sdk.api.screens.Element;
 import com.botmaker.sdk.api.screens.Finder;
 import com.botmaker.sdk.api.screens.Hotkey;
 import com.botmaker.sdk.api.screens.Input;
-import com.botmaker.sdk.api.screens.Look;
 import com.botmaker.sdk.api.screens.Mark;
 import com.botmaker.sdk.api.screens.NeedsYou;
-import com.botmaker.sdk.api.screens.Node;
 import com.botmaker.sdk.api.screens.Readout;
 import com.botmaker.sdk.api.screens.Setup;
-import com.botmaker.sdk.api.screens.Tree;
 import com.botmaker.sdk.api.vision.ImageTemplate;
 import com.botmaker.sdk.internal.explore.Journal;
 import com.botmaker.sdk.internal.screens.ElementMatch;
@@ -63,7 +59,6 @@ import com.botmaker.sdk.plugin.pictures.SdkExprs;
 import com.botmaker.sdk.plugin.pictures.SetupExprs;
 import com.botmaker.sdk.plugin.pictures.ShapeChecks;
 import com.botmaker.sdk.plugin.pictures.TemplateLibrary;
-import com.botmaker.sdk.plugin.pictures.TreeExprs;
 
 import java.awt.image.BufferedImage;
 import java.nio.file.Files;
@@ -161,7 +156,6 @@ public final class MapReport {
         Optional<Size> bot = FxCall.call(() -> ScreenSize.read(services));
         String one = only;
         bot.ifPresent(size -> problems.addAll(ScreenShots.offSize(resources, read.rules().map(), one, size)));
-        problems.addAll(read.trees());
         problems.addAll(read.picturesOnly());
         // The goals and plans are the whole bot's: said with the whole map, never with one screen.
         if (only == null) {
@@ -366,9 +360,6 @@ public final class MapReport {
         for (String line : ScreenDetail.lines(screen.own(), inputs)) {
             out.append(indent).append("  ").append(line).append('\n');
         }
-        screen.own().forEach((field, part) -> {
-            if (part.is(Tree.class)) TreeExprs.read(part).ifPresent(tree -> nodes(out, indent + "  ", inputs, field, tree));
-        });
         for (String what : screen.said(SetupExprs.OWES).orElse(List.of())) {
             out.append(indent).append("  owes: ").append(what).append('\n');
         }
@@ -423,49 +414,6 @@ public final class MapReport {
         group.notes().ifPresent(notes -> {
             for (String line : notes.strip().split("\n")) out.append("  | ").append(line).append('\n');
         });
-    }
-
-    /**
-     * A tree's nodes as a list indented by its unlock lines, each under its first parent: where it sits from the nodes
-     * it is placed by, its other parents, and its looks ({@code inputs}' buttons on its nodes).
-     */
-    private static void nodes(StringBuilder out, String indent, Map<String, Input> inputs, String field, Tree tree) {
-        out.append(indent).append(field).append(" nodes:\n");
-        Map<String, Button> buttons = new LinkedHashMap<>();
-        for (Input input : inputs.values()) {
-            if (input instanceof Button button && button.picture() != null && tree.has(button.picture())) {
-                buttons.putIfAbsent(button.picture().id(), button);
-            }
-        }
-        Set<String> written = new HashSet<>();
-        for (Node node : tree.nodes()) {
-            if (node.picture() != null && node.after().stream().noneMatch(tree::has)) {
-                node(out, indent + "  ", tree, buttons, node, written);
-            }
-        }
-        // A node whose lines only loop back is listed at the top.
-        for (Node node : tree.nodes()) if (node.picture() != null) node(out, indent + "  ", tree, buttons, node, written);
-    }
-
-    private static void node(StringBuilder out, String indent, Tree tree, Map<String, Button> buttons, Node node,
-                             Set<String> written) {
-        String id = node.picture().id();
-        if (!written.add(id)) return;
-        List<String> parts = new ArrayList<>();
-        if (node.after().size() > 1) {
-            parts.add("after " + String.join(" + ", node.after().stream().map(ImageTemplate::id).toList()));
-        }
-        for (Beside b : node.beside()) {
-            if (b.other() != null) parts.add("from " + b.other().id() + " (" + b.across() + ", " + b.down() + ")");
-        }
-        Button button = buttons.get(id);
-        if (button != null) for (Look look : button.looks()) parts.add(look.state().id() + " " + look.picture().id());
-        out.append(indent).append(id).append(parts.isEmpty() ? "" : ": " + String.join("; ", parts)).append('\n');
-        for (Node child : tree.nodes()) {
-            if (child.picture() != null && !child.after().isEmpty() && child.after().getFirst().id().equals(id)) {
-                node(out, indent + "  ", tree, buttons, child, written);
-            }
-        }
     }
 
     /** What tells a screen or a look: {@code markers shop_title + shop_tab, not close_x}, or {@code marker none}. */
@@ -536,7 +484,7 @@ public final class MapReport {
     /**
      * What the map cannot do, one line each, read off the bot's Java as written ({@code rules}): a screen no way
      * reaches, a way in through a way back, a trap, an overlay with no way out or with a backTo, an input with no
-     * verdict, one that comes and goes unseen with no method saying when, a tree's node no offset places, a picture
+     * verdict, one that comes and goes unseen with no method saying when, a picture
      * inline or with no file ({@code named} says whether a picture is one of the bot's constants, {@code file} whether
      * it has a file), two screens their markers cannot tell apart.
      */
@@ -590,16 +538,6 @@ public final class MapReport {
                 problems.add(name + ": " + field + " comes and goes and was never seen, and no method says "
                         + "when it is there (a crop_pictures box's when).");
             }
-            screen.own().forEach((field, part) -> {
-                if (!part.is(Tree.class)) return;
-                Optional<Tree> tree = TreeExprs.read(part);
-                List<String> unplaced = tree.map(Tree::unplaced).orElse(List.of());
-                if (unplaced.isEmpty()) return;
-                problems.add(name + ": " + field + "'s " + String.join(", ", unplaced) + (unplaced.size() == 1
-                        ? " has" : " have") + " no offsets joining " + (unplaced.size() == 1 ? "it" : "them") + " to "
-                        + tree.get().members().getFirst().id() + ", so a run cannot bring " + (unplaced.size() == 1
-                        ? "it" : "them") + " into view: survey_area with axes BOTH places every button of it.");
-            });
             // An element's shot is only drawn on 🗺 Screens: it lives beside Elements, never in Pictures.
             Set<String> told = new HashSet<>();
             screen.own().values().stream().filter(part -> part.is(Button.class)

@@ -14,10 +14,10 @@ import com.botmaker.sdk.api.screens.Grid;
 import com.botmaker.sdk.api.screens.Input;
 import com.botmaker.sdk.api.screens.Pick;
 import com.botmaker.sdk.api.screens.Scroll;
-import com.botmaker.sdk.api.screens.Strip;
 import com.botmaker.sdk.api.text.TextResult;
 import com.botmaker.sdk.api.text.Words;
 import com.botmaker.sdk.api.vision.ImageTemplate;
+import com.botmaker.sdk.internal.screens.HeldList;
 import com.botmaker.sdk.internal.screens.PressGate;
 import com.botmaker.sdk.internal.screens.Reach;
 import org.junit.jupiter.api.Test;
@@ -235,16 +235,16 @@ class LivePlayGuardTest {
         assertTrue(LivePlay.shows(new Sheet(null), Button.of(Caption.of(Words.of("Shop"), Area.ofFrame(0, 0, 1, 1)))));
     }
 
-    /** A strip's member is judged where its strip is, as it is pressed: a copy of it elsewhere lets no price through. */
+    /** A list's member is judged where its list is, as it is pressed: a copy of it elsewhere lets no price through. */
     @Test
-    void aStripsMemberIsJudgedAlongItsStrip() {
+    void aListsMemberIsJudgedAlongItsList() {
         ImageTemplate member = ANCHOR.at(new Rect(700, 700, 50, 50));
         Button button = Button.of(member).free();
-        Strip strip = Strip.of(Scroll.wheel(1), List.of(member));
+        HeldList list = new HeldList(Scroll.wheel(1), List.of(member));
         Reach sheet = new Sheet(List.of(line("€ 4.99", 760, 700)));
 
-        assertEquals(Guards.Kind.NONE, judged(sheet, button, null), "the copy outside the strip");
+        assertEquals(Guards.Kind.NONE, judged(sheet, button, null), "the copy outside the list");
         assertEquals(Guards.Kind.TEXT, Guards.with(List.of()).check(button,
-                LivePlay.around(sheet, button, null, strip, () -> Foreground.UNKNOWN)).kind());
+                LivePlay.around(sheet, button, null, list, () -> Foreground.UNKNOWN)).kind());
     }
 }

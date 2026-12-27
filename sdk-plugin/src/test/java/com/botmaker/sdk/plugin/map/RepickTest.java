@@ -13,36 +13,36 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** A pick restyles the shot drawn, a strip's members too, as a drawing made with that pick styles it. */
+/** A pick restyles the shot drawn, those drawn in a row of their own too, as a drawing made with that pick styles it. */
 class RepickTest {
 
     private static final String BOX = "screen-shot-box-picked";
-    private static final String MEMBER = "screen-strip-member-picked";
+    private static final String INNER = "screen-inner-picked";
 
     @Test
-    void aPickMovesTheStyleToItsBoxAndItsStripMember() {
+    void aPickMovesTheStyleToItsBoxAndOneInARow() {
         Rectangle buy = new Rectangle();
         Rectangle sell = new Rectangle();
         ScreenCanvas.pickable(buy, "buy", BOX, "buy");
         ScreenCanvas.pickable(sell, "sell", BOX, "buy");
         StackPane first = new StackPane();
         StackPane second = new StackPane();
-        ScreenCanvas.pickable(first, "first", MEMBER, "buy");
-        ScreenCanvas.pickable(second, "second", MEMBER, "buy");
+        ScreenCanvas.pickable(first, "first", INNER, "buy");
+        ScreenCanvas.pickable(second, "second", INNER, "buy");
         // Drawn in a scroll pane on the board, which needs the toolkit these tests do not start.
-        HBox strip = new HBox(first, second);
-        StackPane shot = new StackPane(new Pane(buy, sell, strip));
+        HBox row = new HBox(first, second);
+        StackPane shot = new StackPane(new Pane(buy, sell, row));
         assertTrue(buy.getStyleClass().contains(BOX), "drawn picked");
 
         ScreenCanvas.repick(shot, "second");
         assertFalse(buy.getStyleClass().contains(BOX));
         assertFalse(sell.getStyleClass().contains(BOX));
-        assertTrue(second.getStyleClass().contains(MEMBER), "a member in a strip is reached");
+        assertTrue(second.getStyleClass().contains(INNER), "one in a row is reached");
 
         ScreenCanvas.repick(shot, "sell");
         ScreenCanvas.repick(shot, "sell");
         assertEquals(1, sell.getStyleClass().stream().filter(BOX::equals).count(), "picked twice, styled once");
-        assertFalse(second.getStyleClass().contains(MEMBER));
+        assertFalse(second.getStyleClass().contains(INNER));
 
         ScreenCanvas.repick(shot, null);
         assertFalse(sell.getStyleClass().contains(BOX), "none picked");

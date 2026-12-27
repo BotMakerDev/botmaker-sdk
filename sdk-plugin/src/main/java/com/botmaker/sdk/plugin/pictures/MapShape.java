@@ -266,7 +266,7 @@ public record MapShape(Map<String, ScreenShape> screens, Map<String, GroupShape>
 
         /**
          * The ids of every picture it names, each once, in the order written: its setup's (its looks, a way back built
-         * in place), then each of its own fields' (a button's picture and looks, a strip's members, an area's anchor).
+         * in place), then each of its own fields' (a button's picture and looks, an area's members and anchor).
          * Manage Pictures groups the bot's pictures by them; a group's parts name none of its screens'.
          */
         public List<String> pictures() {
@@ -371,7 +371,7 @@ public record MapShape(Map<String, ScreenShape> screens, Map<String, GroupShape>
     }
 
     /**
-     * Every picture {@code part} names, in the order written: a button's, a strip's members, an area's anchor. None
+     * Every picture {@code part} names, in the order written: a button's, an area's members and anchor. None
      * when a part it names fails to evaluate: a part that will not read costs its pictures, never the window.
      */
     public static List<Expr<ImageTemplate>> pictures(Expr<?> part) {

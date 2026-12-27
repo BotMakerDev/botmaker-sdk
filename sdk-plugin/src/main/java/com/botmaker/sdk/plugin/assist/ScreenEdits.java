@@ -42,7 +42,6 @@ import com.botmaker.sdk.api.screens.Grid;
 import com.botmaker.sdk.api.screens.Hotkey;
 import com.botmaker.sdk.api.screens.Input;
 import com.botmaker.sdk.api.screens.TextField;
-import com.botmaker.sdk.api.screens.Node;
 import com.botmaker.sdk.api.screens.Pick;
 import com.botmaker.sdk.api.screens.Place;
 import com.botmaker.sdk.api.screens.Readout;
@@ -56,9 +55,7 @@ import com.botmaker.sdk.api.screens.Scrolling;
 import com.botmaker.sdk.api.screens.NeedsYou;
 import com.botmaker.sdk.api.signin.Refusal;
 import com.botmaker.sdk.api.screens.Setup;
-import com.botmaker.sdk.api.screens.Strip;
 import com.botmaker.sdk.api.screens.Traits;
-import com.botmaker.sdk.api.screens.Tree;
 import com.botmaker.sdk.api.screens.Typing;
 import com.botmaker.sdk.api.screens.Way;
 import com.botmaker.sdk.api.text.DigitSet;
@@ -145,8 +142,8 @@ public final class ScreenEdits {
     }
 
     /**
-     * Takes {@code constant}'s field {@code field} off it: a button's picture off its strips (one left empty goes),
-     * trees and areas, an area's place for it, and a look naming it, each as the bot wrote them otherwise.
+     * Takes {@code constant}'s field {@code field} off it: a button's picture off the areas holding it, an
+     * area's place for it, and a look naming it, each as the bot wrote them otherwise.
      */
     public static String removeInput(StudioServices services, String constant, String field) {
         return said(editParts(services, constant, s -> s.withoutInput(field)), field + " is off " + constant + ".");
@@ -161,51 +158,9 @@ public final class ScreenEdits {
     }
 
     /**
-     * Makes {@code strip} one of {@code constant}'s strips, as its field {@code field} (null: a new one named from its
-     * first member), in place of every strip that holds one of its members; a strip of no members (or 0 notches) takes
-     * those strips off, their buttons looked for at their places.
-     */
-    public static String setStrip(StudioServices services, String constant, String field, Strip strip) {
-        boolean off = strip.members().isEmpty() || strip.scroll() == null || !strip.scroll().moves();
-        String names = strip.members().stream().map(ImageTemplate::id).collect(Collectors.joining(", "));
-        return said(editParts(services, constant, s -> withStrip(s, field, strip, off)),
-                off ? "The strip is off " + constant + ": its buttons are looked for at their places."
-                        : constant + " has a strip of " + names + ", each found anywhere along it and scrolled to by "
-                        + strip.scroll().label() + " over another that shows.");
-    }
-
-    /** {@code screen} without any strip holding one of {@code strip}'s members, and {@code strip} last unless {@code off}. */
-    static MapScreen withStrip(MapScreen screen, String field, Strip strip, boolean off) {
-        MapScreen now = screen;
-        Strip had = null;
-        String hadField = null;
-        for (Map.Entry<String, Strip> held : screen.strips().entrySet()) {
-            if (held.getKey().equals(field) || strip.members().stream().anyMatch(held.getValue()::has)) {
-                if (had == null) {
-                    had = held.getValue();
-                    hadField = held.getKey();
-                }
-                now = now.withoutInput(held.getKey());
-            }
-        }
-        // A button is in one strip or one tree.
-        for (Map.Entry<String, Tree> held : screen.trees().entrySet()) {
-            if (strip.members().stream().anyMatch(held.getValue()::has)) now = now.withoutInput(held.getKey());
-        }
-        now = letGo(now, strip.members());
-        if (off) return now;
-        // The strip it replaces keeps its field and what it says of its members: only its members and scroll change,
-        // and a scroll not measured that goes the same way keeps what Discovery measured of the old one.
-        Strip made = had == null ? strip : had.members(strip.members()).scroll(kept(had.scroll(), strip.scroll()));
-        String name = hadField != null ? hadField : field != null && !now.inputs().containsKey(field) ? field
-                : now.fieldFor((strip.members().isEmpty() ? "" : strip.members().getFirst().id()) + " strip");
-        return now.withInput(name, made);
-    }
-
-    /**
      * Makes {@code area} one of {@code constant}'s areas, holding its members until a survey places them (2026-11-28):
-     * as its field {@code field} (null: the area that held one of them already, else one named from its first), in
-     * place of every strip or tree holding one of them. Its buttons are looked for by scrolling it.
+     * as its field {@code field} (null: the area that held one of them already, else one named from its first); any
+     * other area holding one of them lets it go. Its buttons are looked for by scrolling it.
      */
     public static String setHeld(StudioServices services, String constant, String field, Scrolling area) {
         String names = area.members().stream().map(ImageTemplate::id).collect(Collectors.joining(", "));
@@ -248,20 +203,15 @@ public final class ScreenEdits {
     }
 
     /**
-     * {@code screen} without any strip or tree holding one of {@code area}'s members, and {@code area} holding them.
-     * An area that held one already keeps its field, box and content and holds them now; another lets them go. What a
-     * strip or a tree it takes the place of said of its members, the area says.
+     * {@code screen} with {@code area} holding its members. An area that held one already keeps its field, box and
+     * content and holds them now; another lets them go.
      */
     static MapScreen withHeld(MapScreen screen, String field, Scrolling area) {
-        // The area that held one of them already, or of that field, before the strips and areas let them go.
+        // The area that held one of them already, or of that field, before the areas let them go.
         String hadField = screen.areas().entrySet().stream()
                 .filter(e -> e.getKey().equals(field) || area.members().stream().anyMatch(e.getValue()::has))
                 .map(Map.Entry::getKey).findFirst().orElse(null);
-        Optional<Traits> said = screen.inputs().values().stream()
-                .filter(i -> i instanceof Strip s && area.members().stream().anyMatch(s::has)
-                        || i instanceof Tree t && area.members().stream().anyMatch(t::has))
-                .map(Input::traits).findFirst();
-        MapScreen now = withStrip(screen, field, Strip.of(area.scroll(), area.members()), true);
+        MapScreen now = letGo(screen, area.members());
         if (hadField != null) {
             Scrolling had = now.areas().get(hadField);
             // One not surveyed yet scrolls as asked; a surveyed one keeps the way its views or content were taken.
@@ -270,8 +220,7 @@ public final class ScreenEdits {
         }
         String name = field != null && !now.inputs().containsKey(field) ? field
                 : now.fieldFor((area.members().isEmpty() ? "" : area.members().getFirst().id()) + " area");
-        Scrolling made = said.map(traits -> with(area, traits)).orElse(area);
-        return now.withInput(name, area.isTried() ? made.tried() : made);
+        return now.withInput(name, area);
     }
 
     /**
@@ -324,130 +273,6 @@ public final class ScreenEdits {
         boolean same = had != null && had.notches() == now.notches() && had.drag() == now.drag()
                 && had.px() == now.px() && had.time().equals(now.time());
         return unmeasured && same ? had : now;
-    }
-
-    /**
-     * Makes {@code tree} one of {@code constant}'s trees, as its field {@code field} (null: a new one named from its
-     * first node), in place of every strip or tree that holds one of its nodes; a tree of no nodes takes those off,
-     * their buttons looked for at their places.
-     */
-    public static String setTree(StudioServices services, String constant, String field, Tree tree) {
-        String names = tree.members().stream().map(ImageTemplate::id).collect(Collectors.joining(", "));
-        String scrolled = tree.isDragged() ? "dragged" : tree.wheel() != 0 ? "scrolled by the wheel"
-                : "fitting on the screen";
-        return said(editParts(services, constant, s -> withTree(s, field, tree)),
-                tree.nodes().isEmpty() ? "The tree is off " + constant + ": its buttons are looked for at their places."
-                        : constant + " has a tree of " + names + ", " + scrolled + ". try_input scroll over one of "
-                        + "them measures where each linked one sits.");
-    }
-
-    /**
-     * {@code screen} without any strip or tree holding one of {@code tree}'s nodes, and {@code tree} last unless it has
-     * none. The tree it replaces keeps its field and traits, and each node it had keeps its lines and offsets to nodes
-     * still in it; only how it scrolls is {@code tree}'s.
-     */
-    static MapScreen withTree(MapScreen screen, String field, Tree tree) {
-        MapScreen now = screen;
-        Tree had = null;
-        String hadField = null;
-        // Each node any tree it leaves had, with its lines and offsets: the first tree's wins.
-        Map<String, Node> kept = new LinkedHashMap<>();
-        for (Map.Entry<String, Input> held : screen.inputs().entrySet()) {
-            boolean holds = switch (held.getValue()) {
-                case Strip s -> tree.members().stream().anyMatch(s::has);
-                case Tree t -> held.getKey().equals(field) || tree.members().stream().anyMatch(t::has);
-                default -> false;
-            };
-            if (!holds) continue;
-            if (held.getValue() instanceof Tree t) {
-                if (had == null) {
-                    had = t;
-                    hadField = held.getKey();
-                }
-                for (Node n : t.nodes()) if (n.picture() != null) kept.putIfAbsent(n.picture().id(), n);
-            }
-            now = now.withoutInput(held.getKey());
-        }
-        now = letGo(now, tree.members());
-        if (tree.nodes().isEmpty()) return now;
-        Tree made = tree.nodes(tree.nodes().stream()
-                .map(n -> n.picture() == null ? n : kept.getOrDefault(n.picture().id(), n)).toList());
-        // What the tree it replaces said of itself stays: its traits, which its field keeps as written.
-        if (had != null) made = new Tree(made.nodes(), tree.isDragged(), tree.wheel(), had.traits());
-        for (String gone : kept.keySet()) {
-            if (made.members().stream().noneMatch(p -> p != null && p.id().equals(gone))) made = made.without(gone);
-        }
-        String name = hadField != null ? hadField : field != null && !now.inputs().containsKey(field) ? field
-                : now.fieldFor((tree.members().isEmpty() ? "" : tree.members().getFirst().id()) + " tree");
-        return now.withInput(name, made);
-    }
-
-    /**
-     * Records that the lines of {@code parents} lead to {@code node}, each a node of the same tree of {@code constant}:
-     * they unlock it. No parent clears its lines. By picture id, any case. The tree is read evaluated, as the write
-     * that rebuilds it is (Phase 3 writes the node alone).
-     */
-    public static String link(StudioServices services, String constant, String node, List<String> parents) {
-        MapScreen on = ScreenBook.read(services).screens().get(constant);
-        if (on == null) return NOT_WRITTEN + "no screen " + constant + " in the map.";
-        Optional<Map.Entry<String, Tree>> held = on.trees().entrySet().stream()
-                .filter(e -> idOf(e.getValue(), node).isPresent()).findFirst();
-        if (held.isEmpty()) {
-            return NOT_WRITTEN + node + " is no node of a tree of " + on.name() + ".";
-        }
-        Tree tree = held.get().getValue();
-        ImageTemplate child = idOf(tree, node).orElseThrow();
-        List<ImageTemplate> after = new ArrayList<>();
-        for (String parent : parents) {
-            Optional<ImageTemplate> found = idOf(tree, parent);
-            if (found.isEmpty()) return NOT_WRITTEN + parent + " is no node of " + held.get().getKey() + ".";
-            if (found.get().id().equals(child.id())) return NOT_WRITTEN + node + " cannot unlock itself.";
-            if (!after.contains(found.get())) after.add(found.get());
-        }
-        List<Node> nodes = tree.nodes().stream()
-                .map(n -> n.picture() != null && n.picture().id().equals(child.id()) ? n.after(after) : n).toList();
-        String done = after.isEmpty() ? child.id() + " has no lines leading to it."
-                : child.id() + " is unlocked by " + after.stream().map(ImageTemplate::id)
-                .collect(Collectors.joining(", ")) + ".";
-        return said(editParts(services, constant, s -> s.withInput(held.get().getKey(), tree.nodes(nodes))),
-                done);
-    }
-
-    /**
-     * Writes where {@code node} of {@code constant}'s tree {@code field} sits {@code beside} a node, as try_input writes
-     * one it measured: an offset it had from that node is replaced, and one that node had from it is taken off.
-     */
-    public static String placeNode(StudioServices services, String constant, String field, ImageTemplate node,
-                                   Beside beside) {
-        return said(editParts(services, constant, s -> s.trees().containsKey(field) ? s.withInput(field,
-                        TreeMeasure.with(s.trees().get(field), List.of(new TreeMeasure.Offset(node, beside)))) : s),
-                node.id() + " sits " + beside.across() + " of " + beside.other().id() + "'s widths across and "
-                        + beside.down() + " of its heights down from it.");
-    }
-
-    /** Takes off the offset between {@code node} and {@code other} of {@code constant}'s tree {@code field}, either way. */
-    public static String unplaceNode(StudioServices services, String constant, String field, String node,
-                                     String other) {
-        return said(editParts(services, constant, s -> s.trees().containsKey(field)
-                        ? s.withInput(field, apart(s.trees().get(field), node, other)) : s),
-                node + " is no longer placed from " + other + ".");
-    }
-
-    /** {@code tree} with no offset between the nodes {@code node} and {@code other}, written on either. */
-    static Tree apart(Tree tree, String node, String other) {
-        return tree.nodes(tree.nodes().stream().map(n -> {
-            if (n.picture() == null) return n;
-            String id = n.picture().id();
-            String gone = id.equals(node) ? other : id.equals(other) ? node : null;
-            return gone == null ? n : n.beside(n.beside().stream()
-                    .filter(b -> b.other() == null || !b.other().id().equals(gone)).toList());
-        }).toList());
-    }
-
-    /** The picture of {@code tree}'s node named {@code id}, any case. */
-    private static Optional<ImageTemplate> idOf(Tree tree, String id) {
-        String typed = id == null ? "" : id.strip();
-        return tree.members().stream().filter(p -> p != null && p.id().equalsIgnoreCase(typed)).findFirst();
     }
 
     /**
@@ -650,7 +475,7 @@ public final class ScreenEdits {
     /**
      * Why {@code constant}'s input {@code field} cannot be its wait's resend, pressed after {@code seconds} at most
      * {@code times}: a time or count below 1, no such input, or one a walk never presses (never or locked, its own or
-     * its strip's or tree's). Empty when it can.
+     * that of the area holding it). Empty when it can.
      */
     public static Optional<String> resendProblem(MapRules rules, String constant, String field, int seconds,
                                                  int times) {
@@ -2278,8 +2103,8 @@ public final class ScreenEdits {
 
     /**
      * {@code constant} as {@code change} makes it, each own field it changes written alone and its setup only in the
-     * calls that say what changed ({@link ScreenWrites#screen}): for an edit whose rule spans fields or the setup (a
-     * strip taking buttons' places, a place moved between areas, a note and its tried mark). Refused when it changes a
+     * calls that say what changed ({@link ScreenWrites#screen}): for an edit whose rule spans fields or the setup (an
+     * area taking buttons, a place moved between areas, a note and its tried mark). Refused when it changes a
      * group's part, or what no call can say alone.
      */
     static Optional<String> editParts(StudioServices services, String constant, UnaryOperator<MapScreen> change) {

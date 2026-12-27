@@ -10,6 +10,7 @@ import com.botmaker.sdk.internal.bot.BotConstants;
 import com.botmaker.sdk.internal.observe.Bots;
 import com.botmaker.sdk.internal.plan.DoneRecords;
 import com.botmaker.sdk.internal.plan.ThenCall;
+import com.botmaker.sdk.internal.screens.HeldList;
 import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.Markers;
 import com.botmaker.sdk.internal.screens.PartKey;
@@ -124,8 +125,7 @@ public final class Navigate {
 
     /**
      * Presses {@code button}, an input of a screen of the map ({@code Screens.MARKET.beerBuy}): walks to its screen
-     * when the game is elsewhere, as {@link #to} does, scrolls its strip to it or moves its {@link Tree tree}'s view
-     * to it along the tree's offsets from a node in view, clicks the copy {@code pick} names
+     * when the game is elsewhere, as {@link #to} does, scrolls its list to it, clicks the copy {@code pick} names
      * (null: the first), and waits for where the map says it leads. {@link Pick#untilNone} presses it again while the
      * game stays there, until it is gone or looks disabled: Buy until the money runs out (2026-10-17), {@link
      * Pressed.Result#NOT_NOW} when something else ended it first; {@link Pick#until} presses a {@link Button#cycling
@@ -219,10 +219,10 @@ public final class Navigate {
      */
     public static Optional<ButtonState> state(Button button) {
         ScreenGraph map = ScreenMaps.installed();
-        Optional<Strip> strip = map.nameOf(button).flatMap(name -> map.screen(name.screen()))
-                .flatMap(screen -> screen.stripOf(button));
+        Optional<HeldList> list = map.nameOf(button).flatMap(name -> map.screen(name.screen()))
+                .flatMap(screen -> screen.listOf(button));
         RunReach reach = new RunReach();
-        return reach.look().flatMap(frame -> reach.seen(button, strip.orElse(null), Pick.first(), frame))
+        return reach.look().flatMap(frame -> reach.seen(button, list.orElse(null), Pick.first(), frame))
                 .map(Reach.Seen::state);
     }
 

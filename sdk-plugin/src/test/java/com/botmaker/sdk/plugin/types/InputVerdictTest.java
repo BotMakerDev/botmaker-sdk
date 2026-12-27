@@ -11,9 +11,10 @@ import com.botmaker.sdk.api.screens.Custom;
 import com.botmaker.sdk.api.screens.Hotkey;
 import com.botmaker.sdk.api.screens.Input;
 import com.botmaker.sdk.api.screens.Scroll;
-import com.botmaker.sdk.api.screens.Strip;
+import com.botmaker.sdk.api.screens.Scrolling;
 import com.botmaker.sdk.api.screens.Verdict;
 import com.botmaker.sdk.api.vision.ImageTemplate;
+import com.botmaker.sdk.internal.screens.MapFixtures;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -55,11 +56,11 @@ class InputVerdictTest {
         for (UnaryOperator<Input> verdict : VERDICTS) {
             Button button = (Button) verdict.apply(Button.of(GEMS));
             Hotkey key = (Hotkey) verdict.apply(Hotkey.of(Key.ESCAPE));
-            Strip strip = (Strip) verdict.apply(Strip.of(Scroll.wheel(4), List.of(GEMS)));
+            Scrolling area = (Scrolling) verdict.apply(MapFixtures.list(Scroll.wheel(4), List.of(GEMS)));
             Custom custom = (Custom) verdict.apply(Custom.of(ScreenTypes.method("Puzzles::solve")));
             assertEquals(button, roundTrip(ScreenTypes.BUTTON_SHAPE, button));
             assertEquals(key, roundTrip(ScreenTypes.HOTKEY_KEY_SHAPE, key));
-            assertEquals(strip, roundTrip(ScreenTypes.STRIP_SHAPE, strip));
+            assertEquals(area, roundTrip(ScreenTypes.SCROLLING_SHAPE, area));
             assertEquals(custom, roundTrip(ScreenTypes.CUSTOM_SHAPE, custom));
         }
     }

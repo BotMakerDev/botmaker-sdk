@@ -23,8 +23,6 @@ import com.botmaker.sdk.api.screens.Scrolling;
 import com.botmaker.sdk.api.screens.Look;
 import com.botmaker.sdk.api.screens.Mark;
 import com.botmaker.sdk.api.screens.ScreenVariant;
-import com.botmaker.sdk.api.screens.Strip;
-import com.botmaker.sdk.api.screens.Tree;
 import com.botmaker.sdk.api.vision.ImageFinder;
 import com.botmaker.sdk.api.vision.ImageTemplate;
 import com.botmaker.sdk.api.vision.MatchResult;
@@ -245,7 +243,7 @@ public final class MapAudit {
      *                lock is not, and its absence is only a note
      * @param at      its box on the shot, in the shot's pixels; null when missing
      * @param place   where its place is on the shot, in the shot's pixels; null when it has none
-     * @param area    the strip its input is anywhere in, on the shot; null when it
+     * @param area    the band its input is anywhere in, on the shot; null when it
      *                sits at its place. Anywhere in it is at its place, and its absence is only a note: scrolled out
      */
     public record Spot(String picture, boolean marker, boolean absent, boolean sure, Where where, Rect at, Rect place,
@@ -838,13 +836,10 @@ public final class MapAudit {
             named.add(screen.back());
         }
         for (Input input : named) {
-            // One in a strip may be scrolled out of the shot, and is anywhere along it.
-            Rect band = Reach.band(screen.stripOf(input).orElse(null));
-            // A node of a tree that scrolls may be anywhere off the shot.
-            boolean scrolled = screen.treeOf(input).filter(Tree::scrolls).isPresent();
+            // One an area holds may be scrolled out of the shot, and is anywhere along it.
+            Rect band = Reach.band(screen.listOf(input).orElse(null));
             Input its = screen.effective(input);
-            boolean sure = !looksOnly.contains(input) && !its.isOccasional() && its.locked() == null && band == null
-                    && !scrolled;
+            boolean sure = !looksOnly.contains(input) && !its.isOccasional() && its.locked() == null && band == null;
             if (input instanceof Button button && button.isElement() && button.picture() != null) {
                 // Found by the tree on a run; on the map its shot, cut from the page, is matched on the screen's shot
                 // so the card boxes it where it sits.
@@ -860,13 +855,9 @@ public final class MapAudit {
                     add(checks, resources, look.picture(), false, sure && button.looks().isEmpty(), band);
                 }
             }
-            if (input instanceof Strip strip && strip.members().size() == 1) {
-                // A panel that scrolls: the picture it is scrolled over.
-                add(checks, resources, strip.members().getFirst(), false, sure, null);
-            }
             if (input instanceof Scrolling area && area.members().size() == 1
                     && !screen.pressed(area.members().getFirst())) {
-                // The same, held by an area: a picture that is no button of the screen.
+                // A panel that scrolls: the picture it is scrolled over, no button of the screen.
                 add(checks, resources, area.members().getFirst(), false, sure, null);
             }
             if (its.locked() != null) add(checks, resources, its.locked(), false, false, null);

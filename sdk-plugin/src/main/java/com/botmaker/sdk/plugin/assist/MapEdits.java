@@ -34,9 +34,7 @@ import com.botmaker.sdk.api.screens.Readout;
 import com.botmaker.sdk.api.screens.Scroll;
 import com.botmaker.sdk.api.screens.ShapeField;
 import com.botmaker.sdk.api.screens.Scrolling;
-import com.botmaker.sdk.api.screens.Strip;
 import com.botmaker.sdk.api.screens.TextField;
-import com.botmaker.sdk.api.screens.Tree;
 import com.botmaker.sdk.api.screens.Typing;
 import com.botmaker.sdk.api.text.Words;
 import com.botmaker.sdk.api.vision.ImageTemplate;
@@ -820,7 +818,7 @@ final class MapEdits {
 
     /**
      * {@code screen}'s area of {@code group}'s members, each one of its buttons' pictures, as the screen holds them
-     * (with the place each was cut at), in place of the strips and trees holding them; an area goes by remove_input on
+     * (with the place each was cut at), another area holding one lets it go; an area goes by remove_input on
      * its field. Said in a sentence, beginning {@link ScreenEdits#NOT_WRITTEN} when nothing was. On the FX thread.
      */
     static String grouped(AgentContext context, String screen, ScreenShape on, Group group) {
@@ -1465,8 +1463,8 @@ final class MapEdits {
     }
 
     /**
-     * Whether {@code input} is the one {@code edit} names: a hotkey by its key, a button by its picture, a strip or an
-     * area by the first picture it holds and its notches.
+     * Whether {@code input} is the one {@code edit} names: a hotkey by its key, a button by its picture, an area
+     * by the first picture it holds and its notches.
      */
     static boolean named(Input input, OfInput edit) {
         if (has(edit.key())) {
@@ -1478,11 +1476,6 @@ final class MapEdits {
                     && button.picture().id().equalsIgnoreCase(picture);
             case TextField typed -> edit.scroll() == null && typed.picture() != null
                     && typed.picture().id().equalsIgnoreCase(picture);
-            case Strip strip -> edit.scroll() != null && !strip.members().isEmpty()
-                    && strip.members().getFirst().id().equalsIgnoreCase(picture)
-                    && strip.scroll() != null && strip.scroll().notches() == edit.scroll();
-            // A tree is named by its field, never by a picture and a scroll.
-            case Tree ignored -> false;
             case Scrolling area -> edit.scroll() != null && !area.members().isEmpty()
                     && area.members().getFirst().id().equalsIgnoreCase(picture)
                     && area.scroll().notches() == edit.scroll();

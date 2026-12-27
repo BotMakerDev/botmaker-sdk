@@ -8,11 +8,11 @@ import com.botmaker.sdk.api.geometry.Point;
 import com.botmaker.sdk.api.input.Combo;
 import com.botmaker.sdk.api.input.Key;
 import com.botmaker.sdk.api.plan.Need;
-import com.botmaker.sdk.api.screens.Beside;
 import com.botmaker.sdk.api.screens.Button;
 import com.botmaker.sdk.api.screens.ButtonState;
 import com.botmaker.sdk.api.screens.Area;
 import com.botmaker.sdk.api.screens.Caption;
+import com.botmaker.sdk.api.screens.Scrolling;
 import com.botmaker.sdk.internal.screens.MapFixtures;
 import com.botmaker.sdk.api.screens.Condition;
 import com.botmaker.sdk.api.screens.Element;
@@ -21,7 +21,6 @@ import com.botmaker.sdk.api.screens.Grid;
 import com.botmaker.sdk.api.screens.Custom;
 import com.botmaker.sdk.api.screens.Hotkey;
 import com.botmaker.sdk.api.screens.Look;
-import com.botmaker.sdk.api.screens.Node;
 import com.botmaker.sdk.api.screens.Order;
 import com.botmaker.sdk.api.screens.Pick;
 import com.botmaker.sdk.api.screens.Place;
@@ -39,8 +38,6 @@ import com.botmaker.sdk.api.screens.Shade;
 import com.botmaker.sdk.api.screens.Shades;
 import com.botmaker.sdk.api.screens.ShapeField;
 import com.botmaker.sdk.api.screens.State;
-import com.botmaker.sdk.api.screens.Strip;
-import com.botmaker.sdk.api.screens.Tree;
 import com.botmaker.sdk.api.screens.Way;
 import com.botmaker.sdk.api.text.DigitSet;
 import com.botmaker.sdk.api.text.Words;
@@ -56,6 +53,7 @@ import com.botmaker.bot.secrets.Secret;
 import com.botmaker.sdk.api.signin.Accounts;
 import com.botmaker.sdk.api.screens.NeedsYou;
 import com.botmaker.sdk.api.signin.Refusal;
+import com.botmaker.sdk.internal.screens.HeldList;
 import com.botmaker.sdk.internal.signin.SignedInCheck;
 import org.junit.jupiter.api.Test;
 
@@ -160,12 +158,12 @@ class ScreenTypesTest {
     void eachInputIsWrittenByItsOwnFactory() {
         Button click = Button.of(picture("claim")).tried().occasional().info();
         Hotkey key = Hotkey.of(Key.ESCAPE).leaving();
-        Strip strip = Strip.of(Scroll.wheel(4), marks("list")).locked(picture("padlock")).tried();
+        Scrolling area = MapFixtures.list(Scroll.wheel(4), marks("list")).locked(picture("padlock")).tried();
         Button never = Button.of(picture("gems")).never("spends gems").repeated();
 
         assertEquals(click, roundTrip(ScreenTypes.BUTTON_SHAPE, click));
         assertEquals(key, roundTrip(ScreenTypes.HOTKEY_KEY_SHAPE, key));
-        assertEquals(strip, roundTrip(ScreenTypes.STRIP_SHAPE, strip));
+        assertEquals(area, roundTrip(ScreenTypes.SCROLLING_SHAPE, area));
         assertEquals(never, roundTrip(ScreenTypes.BUTTON_SHAPE, never));
         assertTrue(never.repeats(), "a repeated button says so");
 
@@ -365,27 +363,11 @@ class ScreenTypesTest {
     }
 
     @Test
-    void aStripIsWrittenByItsScrollAndItsMembers() {
-        Strip column = Strip.of(Scroll.wheel(-5), marks("tavern_home", "campaign_home")).occasional();
-        assertEquals(column, roundTrip(ScreenTypes.STRIP_SHAPE, column));
+    void aListIsWrittenByItsScrollAndItsMembers() {
+        Scrolling column = MapFixtures.list(Scroll.wheel(-5), marks("tavern_home", "campaign_home")).occasional();
+        assertEquals(column, roundTrip(ScreenTypes.SCROLLING_SHAPE, column));
         assertEquals(Scroll.wheel(-5), roundTrip(ScreenTypes.SCROLL_SHAPE, Scroll.wheel(-5)));
-        assertTrue(column.has(picture("campaign_home")));
-        assertFalse(column.has(picture("town")));
-    }
-
-    /** A tree is written by its nodes, each by its picture, its unlock lines and its offsets, and how it scrolls. */
-    @Test
-    void aTreeIsWrittenByItsNodesAndHowItScrolls() {
-        Node health = Node.of(picture("health")).after(marks("damage"))
-                .beside(List.of(Beside.of(picture("damage"), 1.2, -0.6)));
-        Tree tree = Tree.of(List.of(Node.of(picture("damage")), health)).dragged().occasional();
-        assertEquals(tree, roundTrip(ScreenTypes.TREE_SHAPE, tree));
-        assertEquals(health, roundTrip(ScreenTypes.NODE_SHAPE, health));
-        assertEquals(Node.of(picture("damage")), roundTrip(ScreenTypes.NODE_SHAPE, Node.of(picture("damage"))));
-        Tree wheel = Tree.of(List.of(Node.of(picture("damage")))).wheel(-3);
-        assertEquals(wheel, roundTrip(ScreenTypes.TREE_SHAPE, wheel));
-        assertEquals(Beside.of(picture("damage"), -2, 0.5),
-                roundTrip(ScreenTypes.BESIDE_SHAPE, Beside.of(picture("damage"), -2, 0.5)));
+        assertTrue(HeldList.of(column).members().contains(picture("campaign_home")));
     }
 
     /**
@@ -778,7 +760,8 @@ class ScreenTypesTest {
     @Test
     void theMapsShapesAreHandedToTheHost() {
         assertTrue(new SdkPlugin().componentTypes().containsAll(List.of(ScreenTypes.SETUP_SHAPE,
-                ScreenTypes.WAY_SHAPE, ScreenTypes.BUTTON_SHAPE, ScreenTypes.TREE_SHAPE, ScreenTypes.PICK_UNTIL_SHAPE)));
+                ScreenTypes.WAY_SHAPE, ScreenTypes.BUTTON_SHAPE, ScreenTypes.SCROLLING_SHAPE,
+                ScreenTypes.PICK_UNTIL_SHAPE)));
     }
 
     /** The names a written value imports, each as written in an import declaration. */

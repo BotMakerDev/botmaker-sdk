@@ -23,7 +23,6 @@ import com.botmaker.sdk.api.screens.Scroll;
 import com.botmaker.sdk.api.screens.Scrolling;
 import com.botmaker.sdk.api.screens.Shade;
 import com.botmaker.sdk.api.screens.State;
-import com.botmaker.sdk.api.screens.Strip;
 import com.botmaker.sdk.api.text.DigitSet;
 import com.botmaker.sdk.api.text.TextResult;
 import com.botmaker.sdk.api.text.Words;
@@ -45,7 +44,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * A member of a strip: found anywhere along it, and scrolled to over a sibling while it is not there; the copies of a
+ * A member of a list: found anywhere along it, and scrolled to over a sibling while it is not there; the copies of a
  * repeated button, picked along an order.
  */
 class ReachTest {
@@ -59,7 +58,7 @@ class ReachTest {
     private static final ImageTemplate ARENA = member("arena", 1);
     private static final ImageTemplate CAMPAIGN = member("campaign", 2);
     private static final ImageTemplate MACHINES = member("war_machines", 5);
-    private static final Strip COLUMN = Strip.of(Scroll.wheel(-1), List.of(TAVERN, ARENA, CAMPAIGN, MACHINES));
+    private static final HeldList COLUMN = new HeldList(Scroll.wheel(-1), List.of(TAVERN, ARENA, CAMPAIGN, MACHINES));
 
     /**
      * A column of icons, six slots in view: each icon at its slot less how far the column is scrolled, a notch down
@@ -140,13 +139,18 @@ class ReachTest {
             now += ms;
         }
 
-        boolean press(ImageTemplate picture, Strip strip) {
-            return perform(Button.of(picture), strip, null, look().orElseThrow());
+        boolean press(ImageTemplate picture, HeldList list) {
+            return perform(Button.of(picture), list, null, look().orElseThrow());
         }
     }
 
+    /** {@link #COLUMN}, scrolled by {@code scroll}. */
+    private static HeldList scrolled(Scroll scroll) {
+        return new HeldList(scroll, COLUMN.members());
+    }
+
     @Test
-    void aMemberIsFoundAtAnotherSlotOfItsStrip() {
+    void aMemberIsFoundAtAnotherSlotOfItsList() {
         // Cut at the third slot; an icon above it came, so it shows at the fourth.
         Column column = new Column(Map.of("tavern", 0, "campaign", 3), 0);
         assertTrue(column.press(CAMPAIGN, COLUMN));
@@ -165,7 +169,7 @@ class ReachTest {
 
     /** A column that glides on for a while after each notch is judged once it stops, never mid-way (Firestone). */
     @Test
-    void aStripIsJudgedOnceItHoldsStill() {
+    void aListIsJudgedOnceItHoldsStill() {
         Column gliding = new Column(Map.of("tavern", 0, "arena", 1, "campaign", 2, "war_machines", 8), 4) {
             int owed;
 
@@ -188,13 +192,13 @@ class ReachTest {
             }
         };
         gliding.scrolled = 4;
-        assertTrue(gliding.press(TAVERN, COLUMN.scroll(Scroll.wheel(-3))), gliding.done.toString());
+        assertTrue(gliding.press(TAVERN, scrolled(Scroll.wheel(-3))), gliding.done.toString());
         assertEquals(List.of("scroll -3", "scroll 3", "scroll 3", "click 140"), gliding.done);
     }
 
     /** A column that starts moving only a second after the wheel turns is not taken for one at its end. */
     @Test
-    void aStripThatMovesLateIsNotTakenForItsEnd() {
+    void aListThatMovesLateIsNotTakenForItsEnd() {
         Column late = new Column(Map.of("tavern", 0, "arena", 1, "campaign", 2, "war_machines", 8), 4) {
             int owed;
             long at;
@@ -224,7 +228,7 @@ class ReachTest {
 
     /** Scrolled to its end before the run looked: no member moved, so the scroll turns back up (Home's column). */
     @Test
-    void aStripAtItsEndIsScrolledTheOtherWay() {
+    void aListAtItsEndIsScrolledTheOtherWay() {
         Column column = new Column(Map.of("tavern", 0, "arena", 1, "campaign", 2, "war_machines", 8), 4);
         column.scrolled = 4;
         assertTrue(column.press(TAVERN, COLUMN));
@@ -232,9 +236,9 @@ class ReachTest {
                 column.done);
     }
 
-    /** Scrolled to an end of icons the strip does not name: no member shows, so the wheel turns over its band. */
+    /** Scrolled to an end of icons the list does not name: no member shows, so the wheel turns over its band. */
     @Test
-    void aStripShowingNoMemberIsScrolledOverItsBand() {
+    void aListShowingNoMemberIsScrolledOverItsBand() {
         Column column = new Column(Map.of("tavern", 0, "arena", 1, "campaign", 2), 8);
         column.scrolled = 8;
         assertTrue(column.press(TAVERN, COLUMN), column.done.toString());
@@ -252,7 +256,7 @@ class ReachTest {
         assertEquals(Scroll.MOST + 5, column.done.size(), column.done.toString());
         assertTrue(column.done.stream().allMatch(d -> d.startsWith("scroll")));
 
-        // Past every member, the wheel stays where the last one showed; a strip with no end below is given up on:
+        // Past every member, the wheel stays where the last one showed; a list with no end below is given up on:
         // all its scrolls down, as many back up, and the one that met the top.
         Column endless = new Column(Map.of("tavern", 0, "arena", 1, "campaign", 2), 100);
         assertFalse(endless.press(MACHINES, COLUMN));
@@ -263,27 +267,27 @@ class ReachTest {
     @Test
     void theWayBackGoesPastWhereTheSearchBegan() {
         ImageTemplate far = member("far", 5);
-        Strip strip = Strip.of(Scroll.wheel(-1), List.of(TAVERN, ARENA, CAMPAIGN, far));
+        HeldList list = new HeldList(Scroll.wheel(-1), List.of(TAVERN, ARENA, CAMPAIGN, far));
         Column column = new Column(Map.of("tavern", 0, "arena", 1, "campaign", 2, "far", 8), 100);
         column.scrolled = 6;
-        assertTrue(column.press(TAVERN, strip), column.done.toString());
+        assertTrue(column.press(TAVERN, list), column.done.toString());
         // Eight down, no end met; then fourteen up, from 14 to 0, eight of them past the start.
         assertEquals(Scroll.MOST + 14 + 1, column.done.size());
         assertEquals("click 140", column.done.getLast());
     }
 
-    /** A strip measured fast is looked at sooner after each scroll: a sixth of its settle, from 100 ms. */
+    /** A list measured fast is looked at sooner after each scroll: a sixth of its settle, from 100 ms. */
     @Test
-    void aFastStripIsLookedAtSooner() {
+    void aFastListIsLookedAtSooner() {
         Column column = new Column(Map.of("tavern", 0, "arena", 1, "campaign", 2, "war_machines", 8), 4);
-        Strip fast = COLUMN.scroll(Scroll.wheel(-1).settle(Duration.ofMillis(300)));
+        HeldList fast = scrolled(Scroll.wheel(-1).settle(Duration.ofMillis(300)));
         assertTrue(column.press(MACHINES, fast));
         assertEquals(List.of("scroll -1", "scroll -1", "scroll -1", "click 640"), column.done);
         assertEquals(3 * 2 * Reach.MEASURE_MS, column.now);
     }
 
     /**
-     * A strip measured slow is let start late: one that moves only 3.5 s after the wheel is taken for at its end
+     * A list measured slow is let start late: one that moves only 3.5 s after the wheel is taken for at its end
      * at the SDK's 3 s, and found at its own 5 s.
      */
     @Test
@@ -313,7 +317,7 @@ class ReachTest {
             }
         }
         Late slow = new Late();
-        assertTrue(slow.press(MACHINES, COLUMN.scroll(Scroll.wheel(-1).settle(Duration.ofSeconds(5)))),
+        assertTrue(slow.press(MACHINES, scrolled(Scroll.wheel(-1).settle(Duration.ofSeconds(5)))),
                 slow.done.toString());
         assertEquals(List.of("scroll -1", "scroll -1", "scroll -1", "click 640"), slow.done);
 
@@ -322,11 +326,11 @@ class ReachTest {
         assertEquals("scroll 1", hurried.done.get(1), "judged at its end before it moved: turned the other way");
     }
 
-    /** A drag strip is dragged from a member the way its members go, and the other way back. */
+    /** A drag list is dragged from a member the way its members go, and the other way back. */
     @Test
-    void aDragStripIsDraggedFromAMember() {
+    void aDragListIsDraggedFromAMember() {
         Column column = new Column(Map.of("tavern", 0, "arena", 1, "campaign", 2, "war_machines", 8), 4);
-        Strip dragged = COLUMN.scroll(Scroll.drag(Order.NORTH, 100, Duration.ofMillis(300)));
+        HeldList dragged = scrolled(Scroll.drag(Order.NORTH, 100, Duration.ofMillis(300)));
         assertTrue(column.press(MACHINES, dragged));
         assertEquals(List.of("drag -100", "drag -100", "drag -100", "click 640"), column.done);
         assertTrue(column.wheel.stream().allMatch(at -> at.x() == 50), "dragged from a member");
@@ -355,7 +359,7 @@ class ReachTest {
             }
         }
         Bouncing measured = new Bouncing();
-        assertTrue(measured.press(TAVERN, COLUMN.scroll(Scroll.wheel(-1).step(100))), measured.done.toString());
+        assertTrue(measured.press(TAVERN, scrolled(Scroll.wheel(-1).step(100))), measured.done.toString());
         assertEquals(List.of("scroll -1", "scroll 1", "scroll 1", "scroll 1", "scroll 1", "click 140"),
                 measured.done);
 
@@ -364,9 +368,9 @@ class ReachTest {
         assertEquals(Scroll.MOST + 4 + 1, unmeasured.done.size(), "every scroll down seemed to move it");
     }
 
-    /** Discovery scrolls a strip once and times it: how far its members went, how long they glided. */
+    /** Discovery scrolls a list once and times it: how far its members went, how long they glided. */
     @Test
-    void aStripIsMeasured() {
+    void aListIsMeasured() {
         Column column = new Column(Map.of("tavern", 0, "arena", 1, "campaign", 2, "war_machines", 5), 4);
         BufferedImage frame = column.look().orElseThrow();
         // At once: one slot, held still at the first look. 100 ms, half again plus 200, rounded up.
@@ -392,7 +396,7 @@ class ReachTest {
         };
         // Two slots, one at each look: still from 200 ms; the campaign and the war machines moved 200 px.
         assertEquals(Optional.of(Scroll.wheel(-2).step(200).settle(Duration.ofMillis(500))),
-                gliding.measure(COLUMN.scroll(Scroll.wheel(-2)), frame));
+                gliding.measure(scrolled(Scroll.wheel(-2)), frame));
 
         Column atEnd = new Column(Map.of("tavern", 0, "arena", 1), 0);
         assertEquals(Optional.empty(), atEnd.measure(COLUMN, frame), "nothing moved: no measure");
@@ -400,33 +404,33 @@ class ReachTest {
 
     /** A scroll that carries every member shown out of view tells nothing of how far it goes: no measure. */
     @Test
-    void aStripWhoseMembersAllLeaveTheViewIsNotMeasured() {
+    void aListWhoseMembersAllLeaveTheViewIsNotMeasured() {
         Column column = new Column(Map.of("tavern", 0, "arena", 1), 10);
         BufferedImage frame = column.look().orElseThrow();
 
-        assertEquals(Optional.empty(), column.measure(COLUMN.scroll(Scroll.wheel(-8)), frame),
-                "measured 0 px would read as a strip at its end");
+        assertEquals(Optional.empty(), column.measure(scrolled(Scroll.wheel(-8)), frame),
+                "measured 0 px would read as a list at its end");
     }
 
     @Test
-    void aStripOfNoNotchesScrollsNothing() {
+    void aListOfNoNotchesScrollsNothing() {
         Column column = new Column(Map.of("tavern", 0, "war_machines", 8), 4);
-        assertFalse(column.press(MACHINES, COLUMN.scroll(Scroll.wheel(0))));
+        assertFalse(column.press(MACHINES, scrolled(Scroll.wheel(0))));
         assertEquals(List.of(), column.done);
     }
 
-    /** A strip tried as an input scrolls once over a member that shows; a hotkey is pressed. */
+    /** A list tried as an input scrolls once over a member that shows; a hotkey is pressed. */
     @Test
-    void aStripScrollsOnceOverAMemberAndAHotkeyIsPressed() {
+    void aListScrollsOnceOverAMemberAndAHotkeyIsPressed() {
         Column column = new Column(Map.of("arena", 1), 4);
-        assertTrue(column.perform(COLUMN, column.look().orElseThrow()));
+        assertTrue(column.perform(MapFixtures.list(COLUMN.scroll(), COLUMN.members()), column.look().orElseThrow()));
         assertEquals(List.of("scroll -1"), column.done);
         assertEquals(new Point(50, 240), column.wheel.getFirst());
         assertTrue(column.perform(Hotkey.of(Key.ESCAPE), column.look().orElseThrow()));
         assertEquals("key ESCAPE", column.done.getLast());
     }
 
-    /** An area as a way of its own scrolls once over a picture it holds, as a strip does; one holding none, never. */
+    /** An area as a way of its own scrolls once over a picture it holds, as a list does; one holding none, never. */
     @Test
     void anAreaScrollsOnceOverAPictureItHolds() {
         Column column = new Column(Map.of("arena", 1), 4);
@@ -893,7 +897,7 @@ class ReachTest {
     void theBandRunsAlongTheMembersGrownByTheLargest() {
         assertEquals(new Rect(-70, 20, 240, 740), Reach.band(COLUMN));
         assertEquals(null, Reach.band(null));
-        assertEquals(null, Reach.band(Strip.of(Scroll.wheel(-1), List.of(new ImageTemplate("images/x.png")))),
+        assertEquals(null, Reach.band(new HeldList(Scroll.wheel(-1), List.of(new ImageTemplate("images/x.png")))),
                 "members cut nowhere: anywhere");
     }
 }
