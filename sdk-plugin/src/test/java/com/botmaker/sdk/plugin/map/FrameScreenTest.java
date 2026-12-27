@@ -7,6 +7,8 @@ import com.botmaker.sdk.internal.screens.Shown;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.text.Text;
+import javafx.stage.Stage;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.testfx.util.WaitForAsyncUtils;
 
@@ -94,6 +96,12 @@ class FrameScreenTest extends BoardOnAGame {
         game.readsTree = false;
         freeze();
         assertFalse(shows("No tree here"), texts().toString());
+    }
+
+    /** The window is every test class's: the width a test here gave it does not stay. */
+    @AfterEach
+    void windowFitsItsSceneAgain() {
+        interact(() -> ((Stage) board.node().getScene().getWindow()).sizeToScene());
     }
 
     @Test
