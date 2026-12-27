@@ -8,6 +8,7 @@ import com.botmaker.sdk.api.screens.Do;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalInt;
 
@@ -21,9 +22,11 @@ import java.util.OptionalInt;
  * @param crossed    the screens the route shows, from where the game is, in order; empty with no route
  * @param considered every action looked at, for each goal in the order it would be taken
  * @param due        when the soonest goal waiting at or above the tier comes due; empty when none is waiting
+ * @param waiting    each goal looked at that nothing can be done for now while something is only waiting, and when it
+ *                   is looked at again
  */
 public record Round(OptionalInt tier, List<Step> route, List<Step> onTheWay, List<Step> doing, List<String> crossed,
-                    List<Considered> considered, Optional<Instant> due) {
+                    List<Considered> considered, Optional<Instant> due, Map<Goal, Instant> waiting) {
 
     public Round {
         route = List.copyOf(route);
@@ -31,6 +34,7 @@ public record Round(OptionalInt tier, List<Step> route, List<Step> onTheWay, Lis
         doing = List.copyOf(doing);
         crossed = List.copyOf(crossed);
         considered = List.copyOf(considered);
+        waiting = Map.copyOf(waiting);
     }
 
     /** An action and the field of a screen holding it. */
@@ -100,7 +104,7 @@ public record Round(OptionalInt tier, List<Step> route, List<Step> onTheWay, Lis
     }
 
     /** Whether {@code why} leaves the action a choice. */
-    static boolean possible(Why why) {
+    public static boolean possible(Why why) {
         return switch (why) {
             case Why.Ready ignored -> true;
             case Why.LastResort ignored -> true;

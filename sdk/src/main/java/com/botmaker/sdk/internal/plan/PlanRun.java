@@ -1087,18 +1087,7 @@ public final class PlanRun {
 
     /** {@code why} in a few words, as the Goals view says it. */
     private String words(Why why) {
-        return switch (why) {
-            case Why.Ready ignored -> "ready";
-            case Why.LastResort ignored -> "last resort";
-            case Why.Unknown ignored -> "unknown, will look";
-            case Why.Needs needs -> "needs " + name(needs.goal()) + " + " + needs.actions()
-                    + (needs.actions() == 1 ? " action" : " actions");
-            case Why.Waiting waiting -> "waits until " + time(waiting.until());
-            case Why.Blocked blocked -> "blocked: " + blocked.block().name().toLowerCase().replace('_', ' ');
-            case Why.CannotMeet cannot -> "needs " + name(cannot.goal()) + ", which nothing can meet";
-            case Why.TooDeep deep -> "needs " + name(deep.goal()) + ", too deep";
-            case Why.Loop loop -> "needs " + name(loop.goal()) + ", which needs it";
-        };
+        return new PlanWords(goal -> Optional.ofNullable(names.apply(goal)), records.clock()).why(why);
     }
 
     private static String notPressed(Pressed.Result result) {

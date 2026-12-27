@@ -3208,7 +3208,7 @@ class SdkAssistTest {
         assertFalse(listed.isRefused(), text(listed));
 
         String goals = text(plan("list_goals"));
-        // Facts have no value in the editor: the goals are said off their parts, each fact by its label.
+        // This host reads no value of a fact's test: the goals are said off their parts, in the same words.
         assertTrue(goals.contains("ACCOUNT_GONE: not (Progress › accounts has a row whose Shapes.GoogleAccount::email"
                 + " is Account › login)"), goals);
         assertTrue(goals.contains("LISTED: Progress › accounts has a row whose"), goals);
@@ -3223,8 +3223,8 @@ class SdkAssistTest {
     }
 
     /**
-     * A goal moves between a plan's tiers read off Plans.java as written, its goals by name (2026-12-17): the goals
-     * check facts, which have no value in the editor, so no plan is evaluated to move one.
+     * A goal moves between a plan's tiers read off Plans.java as written, its goals by name (2026-12-17): no
+     * plan is evaluated to move one.
      */
     @Test
     void aGoalMovesBetweenTiersReadOffTheJava() {
@@ -3484,7 +3484,7 @@ class SdkAssistTest {
         AgentReply unset = plan("edit_plan", "action", "needs", "screen", "LINK", "field", "linkGoogle",
                 "fact", "Progress::bound", "test", "is_unset");
         assertFalse(unset.isRefused(), text(unset));
-        // A fact has no value in the editor: the action is read as written.
+        // The action is read as written, its need on the fact kept as it is.
         assertEquals("Do.press(Screens.LINK.google).serves(Goals.LINKED).needs(Need.when(Progress::bound).isUnset())",
                 host.set("screen_map").get("LINK.linkGoogle").java());
 

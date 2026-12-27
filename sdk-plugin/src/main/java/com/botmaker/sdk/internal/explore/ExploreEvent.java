@@ -23,7 +23,6 @@ public sealed interface ExploreEvent {
             case NewScreen ignored -> "new_screen";
             case Tried ignored -> "tried";
             case Refused ignored -> "refused";
-            case GoalMet ignored -> "goal_met";
             case Stopped ignored -> "stopped";
             case Fixed ignored -> "fixed";
             case ReplayLost ignored -> "replay_lost";
@@ -61,7 +60,6 @@ public sealed interface ExploreEvent {
             case "new_screen" -> NewScreen.class;
             case "tried" -> Tried.class;
             case "refused" -> Refused.class;
-            case "goal_met" -> GoalMet.class;
             case "stopped" -> Stopped.class;
             case "fixed" -> Fixed.class;
             case "replay_lost" -> ReplayLost.class;
@@ -187,9 +185,6 @@ public sealed interface ExploreEvent {
 
     /** A press a guard refused, {@code guard} its kind (null: one this SDK does not know) and {@code why} what it saw. */
     record Refused(String screen, String by, Guards.Kind guard, String why, long at) implements ExploreEvent {}
-
-    /** A goal of the plan that came to be met. */
-    record GoalMet(String goal, long at) implements ExploreEvent {}
 
     /**
      * The run stopped on {@code stop} and waits for Claude. {@code again}: the stop Claude just resumed came back at
@@ -331,7 +326,7 @@ public sealed interface ExploreEvent {
 
     /**
      * The run's goal was reached on {@code frame}, and code checked it there by {@code check} against {@code mark} (the
-     * screen's name, the picture's or the text itself). Not {@link GoalMet}, which is a goal of the bot's plan.
+     * screen's name, the picture's or the text itself). It is the run's own goal, none of the bot's plan.
      */
     record Witnessed(String goal, String frame, WitnessCheck check, String mark, long at) implements ExploreEvent {
         public Witnessed {

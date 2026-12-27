@@ -9,6 +9,7 @@ import org.junit.jupiter.api.io.TempDir;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -74,6 +75,19 @@ class JournalTest {
         run.append(new ExploreEvent.Ended(ExploreLoop.End.STOPPED, 1_300));
         assertEquals(Optional.empty(), Journal.liveAt(project), "an ended run stands nowhere");
         assertEquals(Optional.empty(), Journal.liveAt(null));
+    }
+
+    /** A run of before 2026-12-27 may hold a goal_met line, an event no run writes now: the rest of it reads. */
+    @Test
+    void anOldRunsGoalMetLineIsPassedOver(@TempDir Path folder) throws IOException {
+        Journal journal = new Journal(folder);
+        journal.append(new ExploreEvent.Began(false, 1_000));
+        Files.writeString(folder.resolve(Journal.EVENTS), "{\"type\":\"goal_met\",\"goal\":\"GOLD\",\"at\":2000}\n",
+                StandardOpenOption.APPEND);
+        journal.append(new ExploreEvent.NewScreen("HOME", null, null, 3_000));
+
+        assertEquals(List.of(new ExploreEvent.Began(false, 1_000),
+                new ExploreEvent.NewScreen("HOME", null, null, 3_000)), journal.events());
     }
 
     @Test

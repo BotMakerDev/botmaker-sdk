@@ -151,7 +151,6 @@ final class ExploreLines {
             case ExploreEvent.Refused e -> "🛡 " + e.screen() + "." + e.by() + " refused"
                     + (e.guard() == null ? "" : " by " + e.guard().name().toLowerCase().replace('_', ' '))
                     + (e.why() == null || e.why().isBlank() ? "" : ": " + e.why());
-            case ExploreEvent.GoalMet e -> "🎯 " + e.goal() + " met";
             case ExploreEvent.Built e -> "✅ " + e.screen() + " built in " + JournalView.took(e.ms());
             case ExploreEvent.Building e -> "… " + e.screen() + " left after " + JournalView.took(e.ms()) + ": "
                     + String.join(", ", e.open());

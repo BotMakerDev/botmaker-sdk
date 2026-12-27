@@ -318,10 +318,18 @@ public final class PlanEdits {
         };
     }
 
+    /** What is said of a goal that shows nothing of itself. */
+    static final String BY_HAND = "written by hand";
+
+    /** What {@code goal} asks, for one whose value does not read: {@link #said}, else its text, else that it is there. */
+    static String asWritten(Expr<Goal> goal) {
+        return said(goal).or(goal::label).orElse(BY_HAND);
+    }
+
     /**
-     * What {@code goal} checks, read off its parts as written, each fact and value by what the host shows of it
-     * ({@code Progress › gold at_least 100}): what {@code list_goals} says of a goal whose facts have no value in the
-     * editor. Empty for a goal written in another way.
+     * What {@code goal} asks, read off its parts as written, each fact and value by what the host shows of it, in the
+     * words of {@link com.botmaker.sdk.plugin.types.GoalWords}, which says one whose value reads. Empty for a goal
+     * written in another way.
      */
     public static Optional<String> said(Expr<Goal> goal) {
         String keeps = goal.arg((Ref) KEEPS).map(keep -> keep.args((Ref) KEEP_INTO))
@@ -355,8 +363,17 @@ public final class PlanEdits {
         for (Shortcut shortcut : Shortcut.values()) {
             List<Expr<?>> args = check.args(factory(shortcut));
             if (args.isEmpty()) continue;
-            return Optional.of(shown(args.getFirst()) + " " + shortcut.name().toLowerCase(Locale.ROOT)
-                    + (args.size() > 1 ? " " + shown(args.get(1)) : ""));
+            String named = shown(args.getFirst());
+            String limit = args.size() > 1 ? shown(args.get(1)) : "";
+            return Optional.of(switch (shortcut) {
+                case AT_LEAST -> named + " at least " + limit;
+                case AT_MOST -> named + " at most " + limit;
+                case ABOVE -> named + " above " + limit;
+                case BELOW -> named + " below " + limit;
+                case EQUAL_TO -> named + " is \"" + limit + "\"";
+                case IS -> named + " is true";
+                case NOT -> "not (" + named + " is true)";
+            });
         }
         return Optional.empty();
     }

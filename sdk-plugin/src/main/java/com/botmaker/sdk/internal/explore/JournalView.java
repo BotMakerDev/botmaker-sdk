@@ -814,7 +814,6 @@ public record JournalView(List<ExploreEvent> all, List<ExploreEvent> events, Lis
             case ExploreEvent.NewScreen e -> Agent.EXPLORER;
             case ExploreEvent.Tried e -> Agent.EXPLORER;
             case ExploreEvent.Refused e -> Agent.EXPLORER;
-            case ExploreEvent.GoalMet e -> Agent.EXPLORER;
             case ExploreEvent.Built e -> Agent.EXPLORER;
             case ExploreEvent.Building e -> Agent.EXPLORER;
             case ExploreEvent.SetAside e -> Agent.EXPLORER;

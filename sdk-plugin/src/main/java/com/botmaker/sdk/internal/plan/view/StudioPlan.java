@@ -13,6 +13,7 @@ import com.botmaker.sdk.internal.screens.ScreenGraph;
 
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Supplier;
@@ -64,6 +65,28 @@ public record StudioPlan(Plan plan, ScreenGraph map, Map<Goal, String> names) {
     /** {@code goal}'s constant: its name, else what its reference names, else empty. */
     public Optional<String> name(Goal goal) {
         return Optional.ofNullable(names.get(goal)).or(() -> BotConstants.goalName(goal));
+    }
+
+    /**
+     * {@code map} with no action before another: what still reads of a map whose {@code .over} actions make a circle,
+     * which no planner can order.
+     */
+    public static ScreenGraph unordered(ScreenGraph map) {
+        Map<String, MapScreen> screens = new LinkedHashMap<>();
+        map.screens().forEach((constant, screen) -> {
+            Map<String, Do> held = new LinkedHashMap<>();
+            screen.actions().forEach((field, action) -> held.put(field, unordered(action)));
+            screens.put(constant, new MapScreen(screen.setup(), screen.inputs(), screen.readouts(), screen.marks(),
+                    held, screen.groups()));
+        });
+        return ScreenGraph.of(screens, map.groups());
+    }
+
+    private static Do unordered(Do action) {
+        return new Do(action.input(), action.serves(), action.goalNeeds(), action.conditionNeeds(), action.isFirst(),
+                action.isLast(), List.of(), action.isOnSight(), action.every(), action.daily(), action.isOnce(),
+                action.until(), action.checks(), action.onFail(), action.takes(), action.then(), action.ifShown(),
+                action.isIfUnmet(), action.answeredBy(), action.ranked(), action.saying());
     }
 
     private static Do resolve(Do action, ScreenGraph map, Map<String, Goal> goals,

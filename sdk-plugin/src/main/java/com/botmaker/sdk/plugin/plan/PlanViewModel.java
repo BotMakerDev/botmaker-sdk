@@ -5,13 +5,11 @@ package com.botmaker.sdk.plugin.plan;
 
 import com.botmaker.sdk.internal.plan.Round.Why;
 import com.botmaker.sdk.plugin.plan.GoalsViewModel.Card;
-import com.botmaker.sdk.plugin.plan.GoalsViewModel.Row;
 
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 
@@ -32,7 +30,7 @@ public final class PlanViewModel {
      *
      * @param name  its constant
      * @param state how it stands
-     * @param due   when it comes due, for a waiting one
+     * @param due   when it comes due, for one waiting on an action's time
      * @param said  {@code state} in a few words, as the chip shows it
      */
     public record Chip(String name, State state, Optional<Instant> due, String said) {}
@@ -50,6 +48,7 @@ public final class PlanViewModel {
     public static PlanViewModel of(GoalsViewModel goals, ZoneId zone) {
         List<List<Chip>> rows = new ArrayList<>();
         for (Card card : goals.cards()) {
+            if (card.tier() < 0) continue;
             while (rows.size() <= card.tier()) rows.add(new ArrayList<>());
             rows.get(card.tier()).add(chip(card, zone));
         }
@@ -69,31 +68,20 @@ public final class PlanViewModel {
     }
 
     private static Chip chip(Card card, ZoneId zone) {
-        if (card.met() == GoalsViewModel.Met.YES) return new Chip(card.name(), State.MET, Optional.empty(), "met");
+        if (card.met() == GoalsViewModel.Met.YES) return new Chip(card.name(), State.MET, Optional.empty(), card.state());
         if (card.met() == GoalsViewModel.Met.NOT_NOW) {
-            return new Chip(card.name(), State.NOT_NOW, Optional.empty(), "does not apply now");
+            return new Chip(card.name(), State.NOT_NOW, Optional.empty(), card.state());
         }
-        Optional<Instant> due = due(card.rows());
-        if (due.isPresent()) {
-            return new Chip(card.name(), State.WAITING, due, "⏳ " + AT.format(due.get().atZone(zone)));
+        if (card.waits().isPresent()) {
+            // A time only when an action names it: one blocked for now is looked at again every minute.
+            Optional<Instant> due = card.waits().filter(at -> card.rows().stream()
+                    .anyMatch(row -> row.why() instanceof Why.Waiting(Instant until) && until.equals(at)));
+            return new Chip(card.name(), State.WAITING, due,
+                    "⏳ " + due.map(at -> AT.format(at.atZone(zone))).orElse("blocked for now"));
         }
         if (card.met() == GoalsViewModel.Met.UNKNOWN) {
-            return new Chip(card.name(), State.UNKNOWN, Optional.empty(), "known in a run");
+            return new Chip(card.name(), State.UNKNOWN, Optional.empty(), card.state());
         }
         return new Chip(card.name(), State.OPEN, Optional.empty(), "to do");
-    }
-
-    /**
-     * When a goal comes due, as the planner passes it over: nothing can be done for it now and something only waits;
-     * a last resort does not count while a better action only waits. Empty otherwise.
-     */
-    static Optional<Instant> due(List<Row> rows) {
-        boolean betterWaits = rows.stream()
-                .anyMatch(r -> r.why() instanceof Why.Waiting && !r.step().action().isLast());
-        boolean doable = rows.stream().filter(Row::possible).findFirst()
-                .filter(r -> !r.step().action().isLast() || !betterWaits).isPresent();
-        if (doable) return Optional.empty();
-        return rows.stream().map(Row::why).filter(Why.Waiting.class::isInstance).map(Why.Waiting.class::cast)
-                .map(Why.Waiting::until).min(Comparator.naturalOrder());
     }
 }

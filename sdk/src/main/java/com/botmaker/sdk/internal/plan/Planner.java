@@ -161,17 +161,19 @@ public final class Planner {
         }
         List<Step> route = merge(chains);
         List<Considered> considered = new ArrayList<>();
+        Map<Goal, Instant> waiting = new LinkedHashMap<>();
         // The plan's goals in its order, then sub-goals of no tier.
         Set<Goal> order = new LinkedHashSet<>(goals.keySet());
         order.addAll(looked.keySet());
         for (Goal goal : order) {
-            looked.get(goal).resolved().options()
-                    .forEach(option -> considered.add(new Considered(goal, option.step(), option.why())));
+            Resolved resolved = looked.get(goal).resolved();
+            resolved.options().forEach(option -> considered.add(new Considered(goal, option.step(), option.why())));
+            resolved.waitingUntil(recheck).ifPresent(until -> waiting.put(goal, until));
         }
         List<String> crossed = route.isEmpty() ? List.of() : crossed(route);
         List<Near> near = onTheWay(route, goals, crossed);
         return new Round(taken, route, near.stream().map(Near::step).toList(), doing(route, near, crossed), crossed,
-                considered, Optional.ofNullable(due));
+                considered, Optional.ofNullable(due), waiting);
     }
 
     /** An on-the-way action, and which of the crossed screens it is done from. */

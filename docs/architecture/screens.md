@@ -216,8 +216,16 @@ game's, plays where it is placed with the device's own look.
     `ScreenMapRead.of` keeps each `Do` field of a screen as `MapScreen.actions`. Read, a value names another only
     by reference: `Goals.X` reads as `BotConstants.goal`, `() -> Screens.S.f` as a supplier of the field's
     reference. `StudioPlan.of` swaps each reference for what it names, so the planner reads it as a run does.
-  - **What it shows.** `GoalsViewModel` is pure: one card per goal, in tier order, its rows in `Planner.round`'s
-    `considered` order. A row's route is `Planner.way` from where the game is, so only the screens it crosses.
+  - **What it shows.** `GoalsViewModel` is pure: one card per goal of the bot, the plan's in tier order, then the others
+    as `Goals.java` declares them, each saying why it is there (needed by an action, in another plan, in none). A goal
+    whose value does not read shows what is written. Rows are in `Planner.round`'s `considered` order, and a row's
+    route is `Planner.way` from where the game is, so only the screens it crosses. With no plan, or with an `.over`
+    circle, the cards stay and only the tiers go.
+  - **How a goal stands.** `KeptFacts` answers a goal's check over the values the last runs kept, with their age. One
+    older than its readout holds (`.staleAfter`, else `Readout.READING_HOLDS`) is said as what was, never as met, since
+    a run would read it again. A check of the bot's own code is known in a run only.
+  - **The words.** `GoalWords` says what a goal asks and `PlanWords` why an action waits, each in one place: the cards,
+    `list_goals` and a run's report share them.
   - **Edits.** `PlanEdits` works out each new value with no window, and `PlanWrites` writes it as one history step
     (`ScreenEdits.historyStep`). `plugin/plan` names `plugin/assist`, never the other way (`PluginLayersTest`). The
     cards write `.over`, `.first()` and `.last()`. A drag that makes the `.over`s loop is refused with

@@ -63,6 +63,7 @@ import java.time.Duration;
 import java.util.List;
 import java.util.function.BooleanSupplier;
 import java.util.function.Supplier;
+import java.util.function.UnaryOperator;
 import java.util.regex.Pattern;
 
 /**
@@ -671,33 +672,29 @@ public final class ScreenTypes implements TypeHolder {
     }
 
     /**
-     * What a row test looks for, {@code Shapes.GoogleAccount::email is Account::login}, or {@code ""} for another test
-     * or a live one.
-     */
-    public static String rowOf(ParamCheck check) {
-        String component = nameOf(check.rowComponent());
-        String value = nameOf(check.rowValue());
-        return component.isEmpty() || value.isEmpty() ? "" : component + " is " + value;
-    }
-
-    /**
      * How {@code condition} reads to a person: a method reference as written, {@code Firestone::eventOn}, a test as
      * {@code Progress::gold at least 5}; {@code ""} for none or a live one.
      */
     public static String sourceOf(BooleanSupplier condition) {
         if (condition instanceof Condition.Of(BooleanSupplier method)) return sourceOf(method);
         if (StandIns.source(condition).isPresent()) return nameOf(condition);
-        if (!(condition instanceof ParamCheck(var when, ParamCheck.Test test, Object value, var byNeed))) return "";
-        String fact = factOf(condition);
-        return switch (test) {
+        return condition instanceof ParamCheck check ? test(check, UnaryOperator.identity()) : "";
+    }
+
+    /** What {@code check} tests, each parameter's method reference spelled by {@code named}. */
+    static String test(ParamCheck check, UnaryOperator<String> named) {
+        Object value = check.value();
+        String fact = named.apply(factOf(check));
+        return switch (check.test()) {
             case AT_LEAST -> fact + " at least " + value;
             case AT_MOST -> fact + " at most " + value;
             case IS -> fact + " is " + (value instanceof String text ? "\"" + text + "\"" : value);
             case IS_TRUE -> fact + " is true";
             case IS_SET -> fact + " is set";
             case IS_UNSET -> fact + " is unset";
-            case SAME_AS -> fact + " is the same as " + referenceOf(((ParamCheck) condition).other());
-            case HAS -> fact + " has a row whose " + rowOf((ParamCheck) condition);
+            case SAME_AS -> fact + " is the same as " + named.apply(referenceOf(check.other()));
+            case HAS -> fact + " has a row whose " + nameOf(check.rowComponent()) + " is "
+                    + named.apply(nameOf(check.rowValue()));
         };
     }
 }

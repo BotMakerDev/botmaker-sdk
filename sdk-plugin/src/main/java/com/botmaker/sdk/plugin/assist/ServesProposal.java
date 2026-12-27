@@ -12,17 +12,16 @@ import com.botmaker.plugin.api.value.Expr;
 import com.botmaker.plugin.api.value.Ref;
 import com.botmaker.sdk.api.plan.Goal;
 import com.botmaker.sdk.api.screens.Answer;
-import com.botmaker.sdk.api.screens.Condition;
 import com.botmaker.sdk.api.screens.Do;
 import com.botmaker.sdk.api.screens.Input;
 import com.botmaker.sdk.api.screens.Readout;
 import com.botmaker.sdk.internal.values.SdkValues;
 import com.botmaker.sdk.internal.bot.BotConstants;
-import com.botmaker.sdk.internal.params.ParamCheck;
 import com.botmaker.sdk.internal.screens.InputAt;
 import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.plugin.pictures.MapShape;
 import com.botmaker.sdk.plugin.pictures.MapShapes;
+import com.botmaker.sdk.plugin.types.KeptFacts;
 import com.botmaker.sdk.plugin.types.ScreenTypes;
 
 import java.awt.image.BufferedImage;
@@ -36,7 +35,6 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.function.BooleanSupplier;
 import java.util.stream.Stream;
 
 /**
@@ -77,9 +75,10 @@ public final class ServesProposal {
         List<Proposed> out = new ArrayList<>();
         goals.forEach((name, goal) -> {
             if (serves.contains(name) || !(goal instanceof Goal.Of of)) return;
-            if (answer(of.check(), before) != Answer.NO || answer(of.check(), after) != Answer.YES) return;
+            if (KeptFacts.seen(before).answer(of.check()) != Answer.NO
+                    || KeptFacts.seen(after).answer(of.check()) != Answer.YES) return;
             List<String> moved = new ArrayList<>();
-            for (String fact : facts(of.check())) {
+            for (String fact : KeptFacts.factsOf(of.check())) {
                 String was = before.get(fact);
                 String is = after.get(fact);
                 if (!Objects.equals(was, is)) moved.add(fact.substring(fact.indexOf("::") + 2) + " " + was + " → " + is);
@@ -87,78 +86,6 @@ public final class ServesProposal {
             out.add(new Proposed(name, String.join(", ", moved)));
         });
         return List.copyOf(out);
-    }
-
-    /** What {@code check} answers over {@code facts}: only a check built of facts answers; any other, unknown. */
-    static Answer answer(BooleanSupplier check, Map<String, String> facts) {
-        return switch (check) {
-            case ParamCheck param -> param(param, facts.get(ScreenTypes.factOf(param)));
-            case Condition.Not not -> switch (answer(not.condition(), facts)) {
-                case YES -> Answer.NO;
-                case NO -> Answer.YES;
-                case UNKNOWN -> Answer.UNKNOWN;
-            };
-            case Condition.All all -> all(all.conditions(), facts, Answer.NO, Answer.YES);
-            case Condition.Any any -> all(any.conditions(), facts, Answer.YES, Answer.NO);
-            case null, default -> Answer.UNKNOWN;
-        };
-    }
-
-    /** {@code decides} as soon as one answers it, else unknown when one is unknown, else {@code otherwise}. */
-    private static Answer all(List<Condition> conditions, Map<String, String> facts, Answer decides, Answer otherwise) {
-        boolean unknown = false;
-        for (Condition each : conditions) {
-            Answer one = answer(each, facts);
-            if (one == decides) return decides;
-            unknown |= one == Answer.UNKNOWN;
-        }
-        return unknown ? Answer.UNKNOWN : otherwise;
-    }
-
-    @SuppressWarnings({"unchecked", "rawtypes"})
-    private static Answer param(ParamCheck check, String text) {
-        if (text == null) return Answer.UNKNOWN;
-        Object known = read(check.value(), check.test(), text.strip());
-        if (known == null) return Answer.UNKNOWN;
-        boolean holds = switch (check.test()) {
-            case AT_LEAST -> ((Comparable) known).compareTo(check.value()) >= 0;
-            case AT_MOST -> ((Comparable) known).compareTo(check.value()) <= 0;
-            case IS -> known.equals(check.value());
-            case IS_TRUE -> (Boolean) known;
-            case IS_SET -> !String.valueOf(known).isBlank();
-            case IS_UNSET -> String.valueOf(known).isBlank();
-            case SAME_AS, HAS -> false; // never reached: a test of two facts or of rows reads no one text
-        };
-        return holds ? Answer.YES : Answer.NO;
-    }
-
-    /** {@code text} as the kind of value {@code limit} is; null when it does not read as one. */
-    private static Object read(Object limit, ParamCheck.Test test, String text) {
-        try {
-            return switch (limit) {
-                case Integer ignored -> Integer.valueOf(text.replace(",", ""));
-                case Long ignored -> Long.valueOf(text.replace(",", ""));
-                case String ignored -> text;
-                case null -> test == ParamCheck.Test.IS_SET || test == ParamCheck.Test.IS_UNSET ? text : test == ParamCheck.Test.IS_TRUE && (text.equalsIgnoreCase("true")
-                        || text.equalsIgnoreCase("false")) ? Boolean.valueOf(text) : null;
-                default -> null;
-            };
-        } catch (NumberFormatException notANumber) {
-            return null;
-        }
-    }
-
-    /** The facts {@code check} reads, as it names them. */
-    private static Set<String> facts(BooleanSupplier check) {
-        Set<String> out = new LinkedHashSet<>();
-        switch (check) {
-            case ParamCheck param -> out.add(ScreenTypes.factOf(param));
-            case Condition.Not not -> out.addAll(facts(not.condition()));
-            case Condition.All all -> all.conditions().forEach(each -> out.addAll(facts(each)));
-            case Condition.Any any -> any.conditions().forEach(each -> out.addAll(facts(each)));
-            case null, default -> { }
-        }
-        return out;
     }
 
     /**
@@ -193,7 +120,7 @@ public final class ServesProposal {
         // Only the facts a goal checks are read off the frames: each reading is a look at the shot.
         Set<String> checked = new LinkedHashSet<>();
         known.goals().values().forEach(goal -> {
-            if (goal instanceof Goal.Of of) checked.addAll(facts(of.check()));
+            if (goal instanceof Goal.Of of) checked.addAll(KeptFacts.factsOf(of.check()));
         });
         Map<String, Readout> feeding = new LinkedHashMap<>(shown);
         feeding.keySet().retainAll(checked);

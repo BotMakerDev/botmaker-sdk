@@ -244,15 +244,13 @@ class RunPanelTest extends ApplicationTest {
         journal.append(new ExploreEvent.Began(false, 1_000));
         journal.append(new ExploreEvent.NewScreen("HOME", null, null, 2_000));
         journal.append(new ExploreEvent.NewScreen("SHOP", "HOME", "shop", 3_000));
-        journal.append(new ExploreEvent.GoalMet("GOLD", 4_000));
 
         interact(() -> panel.show(JournalView.of(journal)));
 
         List<String> lines = panel.feedLines();
-        assertEquals(4, lines.size());
-        assertTrue(lines.get(0).endsWith("🎯 GOLD met"), lines.get(0));
-        assertTrue(lines.get(1).endsWith("✚ SHOP, from HOME by shop"), lines.get(1));
-        assertTrue(lines.get(3).endsWith("▶ Began"), lines.get(3));
+        assertEquals(3, lines.size());
+        assertTrue(lines.get(0).endsWith("✚ SHOP, from HOME by shop"), lines.get(0));
+        assertTrue(lines.get(2).endsWith("▶ Began"), lines.get(2));
         assertEquals("Explorer is on SHOP · 7 s", panel.nowText());
         assertEquals("Why: HOME.shop opened it", panel.whyText());
     }

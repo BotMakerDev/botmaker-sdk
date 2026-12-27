@@ -15,10 +15,12 @@ import com.botmaker.plugin.toolkit.graph.LayeredLayout;
 import com.botmaker.sdk.api.plan.Goal;
 import com.botmaker.sdk.api.plan.Plan;
 import com.botmaker.sdk.internal.values.SdkValues;
+import com.botmaker.sdk.internal.bot.BotConstants;
 import com.botmaker.sdk.internal.config.InstalledGame;
 import com.botmaker.sdk.internal.plan.DoneKey;
 import com.botmaker.sdk.internal.plan.DoneRecords;
 import com.botmaker.sdk.plugin.Showing;
+import com.botmaker.sdk.plugin.types.KeptFacts;
 import com.botmaker.sdk.plugin.values.SdkRunValues;
 import com.botmaker.sdk.internal.plan.HostDone;
 import com.botmaker.sdk.internal.plan.PlanModel;
@@ -31,6 +33,7 @@ import com.botmaker.sdk.plugin.assist.ScreenEdits;
 import com.botmaker.sdk.plugin.pictures.ScreenMapRead;
 import com.botmaker.sdk.plugin.screen.CaptureValue;
 import com.botmaker.sdk.plugin.settings.LaunchTargetValue;
+import com.botmaker.sdk.plugin.plan.GoalsViewModel.BotGoals;
 import com.botmaker.sdk.plugin.plan.GoalsViewModel.Card;
 import com.botmaker.sdk.plugin.plan.GoalsViewModel.Mark;
 import com.botmaker.sdk.plugin.plan.GoalsViewModel.Route;
@@ -86,7 +89,9 @@ import java.util.stream.IntStream;
  * Above the cards, the plan's tiers as rows of goal chips (met struck, waiting ⏳ with its due time): a chip dragged onto
  * a tier moves there, onto ＋ into a tier of its own; {@code + Goal} adds a goal from a {@code Need} over a fact,
  * {@code + Plan} a plan of one tier (2026-11-06).
- * What it shows is read from the bot's Java and its done-records, so nothing here runs the game.
+ * Every goal of the bot has a card: the plan's by tier, then those an action needs, those of another plan and those of
+ * none; one whose value does not read shows what is written. What it shows is read from the bot's Java, its done-records
+ * and the values the last runs kept, each with its age, so nothing here runs the game.
  */
 public final class GoalsView {
 
@@ -216,7 +221,7 @@ public final class GoalsView {
      * bot: call it off the JavaFX thread.
      */
     public static Optional<PlanViewModel> planNow(StudioServices services) {
-        return Optional.ofNullable(Read.of(services, null).view())
+        return Optional.ofNullable(Read.of(services, null).view()).filter(GoalsViewModel::planned)
                 .map(view -> PlanViewModel.of(view, ZoneId.systemDefault()));
     }
 
@@ -246,11 +251,14 @@ public final class GoalsView {
                         .ifPresent(plan -> plans.put(member.name(), plan));
             }
             Map<String, Goal> goals = new LinkedHashMap<>();
+            Map<String, String> asked = new HashMap<>();
             List<String> goalNames = new ArrayList<>();
             for (Member member : values.members(SdkValues.GOALS)) {
                 goalNames.add(member.name());
-                values.open(SdkValues.GOALS, member).flatMap(ctx -> ctx.value(Goal.class))
-                        .ifPresent(goal -> goals.put(member.name(), goal));
+                var opened = values.open(SdkValues.GOALS, member);
+                opened.flatMap(ctx -> ctx.value(Goal.class)).ifPresentOrElse(goal -> goals.put(member.name(), goal),
+                        () -> asked.put(member.name(), opened.map(ctx -> PlanEdits.asWritten(ctx.expression(Goal.class)))
+                                .orElse(PlanEdits.BY_HAND)));
             }
             List<RunParameter> facts = values.runParameters().stream()
                     .filter(fact -> !PlanEdits.shortcuts(fact.type()).isEmpty()).toList();
@@ -258,34 +266,38 @@ public final class GoalsView {
             List<String> warnings = MapAudit.planWarnings(plans, goals, map);
             List<String> readGoals = List.copyOf(goals.keySet());
             String waits = PlanEdits.planWaits(readGoals, !facts.isEmpty()).orElse(null);
-            if (plans.isEmpty()) {
-                return new Read(List.of(), null, null,
-                        PlanEdits.noPlanYet(planNames, !readGoals.isEmpty(), !facts.isEmpty()),
-                        List.copyOf(goalNames), List.copyOf(planNames), facts, warnings, readGoals, waits);
-            }
-            String shown = plans.containsKey(wanted) ? wanted : plans.keySet().iterator().next();
-            StudioPlan plan = StudioPlan.of(plans.get(shown), goals, map);
+            String shown = plans.isEmpty() ? null
+                    : plans.containsKey(wanted) ? wanted : plans.keySet().iterator().next();
+            Plan drawn = shown == null ? PlanModel.NO_PLAN : plans.get(shown);
+            Optional<String> circle = PlanModel.overCycle(StudioPlan.of(PlanModel.NO_PLAN, goals, map).map());
+            StudioPlan plan = StudioPlan.of(drawn, goals, circle.isPresent() ? StudioPlan.unordered(map) : map);
             // Timed in the game server's zone, as a run is, so a daily's reset reads the same here.
-            Clock clock = Clock.system(InstalledGame.zone(values.open(SdkValues.GAME_ZONE)
-                    .flatMap(ctx -> ctx.value(ZoneId.class)).orElse(null)));
+            Clock clock = Clock.system(gameZone(values));
             // What the runs did on the instance the bot reads, in the game it launches: the rows a run would read.
             HostDone kept = services.hostValues().open(SdkRunValues.DONE).flatMap(ctx -> ctx.value(HostDone.class))
                     .orElse(null);
             DoneRecords records = DoneRecords.shown(kept, CaptureValue.followed(services).orElse("").strip(),
                     DoneKey.game(LaunchTargetValue.current(services)), clock);
-            List<String> names = List.copyOf(plans.keySet());
-            try {
-                PlanModel model = new PlanModel(plan.plan(), plan.map(), records, null);
-                return new Read(names, shown, GoalsViewModel.of(model, plan), null, List.copyOf(goalNames),
-                        List.copyOf(planNames), facts, warnings, readGoals, waits);
-            } catch (IllegalArgumentException cycle) {
-                // The cycle is the refusal: said once, not again among the warnings, which found it on their own read.
-                Optional<String> found = PlanModel.overCycle(StudioPlan.of(PlanModel.NO_PLAN, goals, map).map());
-                return new Read(names, shown, null, cycle.getMessage(), List.copyOf(goalNames),
-                        List.copyOf(planNames), facts, warnings.stream()
-                        .filter(w -> found.map(f -> !f.equals(w)).orElse(true)).toList(), readGoals, waits);
-            }
+            Map<String, List<String>> naming = new HashMap<>();
+            plans.forEach((name, each) -> each.tiers().stream().flatMap(tier -> tier.goals().stream())
+                    .flatMap(goal -> BotConstants.goalName(goal).stream()).distinct()
+                    .forEach(goal -> naming.computeIfAbsent(goal, g -> new ArrayList<>()).add(name)));
+            BotGoals bot = new BotGoals(shown, goalNames, asked, naming,
+                    KeptFacts.of(values.runParameters(), plan.map()), circle.isEmpty());
+            GoalsViewModel view = GoalsViewModel.of(new PlanModel(plan.plan(), plan.map(), records, null), plan, bot);
+            // A circle is the refusal: said once, not again among the warnings, which found it on their own read.
+            String refused = circle.orElseGet(() -> shown != null ? null
+                    : PlanEdits.noPlanYet(planNames, !readGoals.isEmpty(), !facts.isEmpty()));
+            return new Read(List.copyOf(plans.keySet()), shown, view, refused, List.copyOf(goalNames),
+                    List.copyOf(planNames), facts,
+                    warnings.stream().filter(w -> !circle.map(w::equals).orElse(false)).toList(), readGoals, waits);
         }
+    }
+
+    /** The zone of the game's server, which a reset naming none is in. */
+    static ZoneId gameZone(PluginValues values) {
+        return InstalledGame.zone(values.open(SdkValues.GAME_ZONE).flatMap(ctx -> ctx.value(ZoneId.class))
+                .orElse(null));
     }
 
     private void draw(Read read) {
@@ -308,8 +320,9 @@ public final class GoalsView {
             route.show(List.of(), List.of());
             return;
         }
-        refuse(null);
-        drawTiers(PlanViewModel.of(view, ZoneId.systemDefault()));
+        refuse(read.refused());
+        if (view.planned()) drawTiers(PlanViewModel.of(view, ZoneId.systemDefault()));
+        else tiers.getChildren().clear();
         for (Card card : view.cards()) cards.getChildren().add(card(card));
         Optional<Row> keep = picked == null ? Optional.empty() : view.row(picked);
         Optional<Row> first = keep.or(() -> view.cards().stream().flatMap(c -> c.rows().stream()).findFirst());
@@ -542,27 +555,23 @@ public final class GoalsView {
     private Node card(Card card) {
         Label name = new Label(card.name());
         name.getStyleClass().add("goals-card-name");
-        Label tier = new Label("tier " + (card.tier() + 1));
-        tier.getStyleClass().add("goals-fill");
+        Label where = new Label(card.where());
+        where.getStyleClass().add("goals-fill");
         Label fill = new Label(card.fill());
         fill.getStyleClass().add("goals-fill");
-        Label met = new Label(switch (card.met()) {
-            case YES -> "met";
-            case NO -> "not met";
-            case UNKNOWN -> "known in a run";
-            case NOT_NOW -> "does not apply now";
-        });
+        Label met = new Label(card.state());
         met.getStyleClass().add(card.met() == GoalsViewModel.Met.YES ? "goals-met"
                 : card.met() == GoalsViewModel.Met.NOT_NOW ? "goals-fill" : "goals-unmet");
         Region space = new Region();
         HBox.setHgrow(space, Priority.ALWAYS);
-        HBox head = new HBox(8, name, tier, fill, space, met, drop("★ first", Mark.FIRST), drop("⤓ last", Mark.LAST),
+        HBox head = new HBox(8, name, where, fill, space, met, drop("★ first", Mark.FIRST), drop("⤓ last", Mark.LAST),
                 drop("· neither", Mark.NONE));
         head.setAlignment(Pos.CENTER_LEFT);
         VBox box = new VBox(head);
         box.getStyleClass().add("goals-card");
         if (card.rows().isEmpty()) {
-            Label none = new Label("No action serves it: give one .serves(Goals." + card.name() + ") in Screens.java.");
+            Label none = new Label(!view.ranked() || card.goal() == null ? "What serves it is not worked out."
+                    : "No action serves it: give one .serves(Goals." + card.name() + ") in Screens.java.");
             none.getStyleClass().add("goals-fill");
             box.getChildren().add(none);
         }

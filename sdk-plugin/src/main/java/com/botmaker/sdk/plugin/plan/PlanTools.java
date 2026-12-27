@@ -33,8 +33,10 @@ import com.botmaker.sdk.plugin.pictures.SdkExprs;
 import com.botmaker.sdk.plugin.plan.GoalsViewModel.Mark;
 import com.botmaker.sdk.plugin.plan.PlanEdits.Shortcut;
 import com.botmaker.sdk.plugin.plan.PlanEdits.TwoWay;
+import com.botmaker.sdk.plugin.types.GoalWords;
 import com.botmaker.sdk.plugin.types.ScreenTypes;
 
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -178,10 +180,13 @@ public final class PlanTools {
             PluginValues values = context.services().pluginValues();
             if (values == null) return AgentReply.refused("Studio has no source tree open.");
             List<String> lines = new ArrayList<>();
+            ZoneId zone = GoalsView.gameZone(values);
             for (Member member : values.members(SdkValues.GOALS)) {
-                // Said off its parts, as written: a goal naming a fact has no value in the editor.
+                // By its value; off its parts as written only when that does not read.
                 lines.add(member.name() + ": " + values.open(SdkValues.GOALS, member)
-                        .flatMap(c -> PlanEdits.said(c.expression(Goal.class))).orElse("written by hand"));
+                        .map(c -> c.value(Goal.class).map(goal -> GoalWords.said(goal, action -> Optional.empty(), zone))
+                                .orElseGet(() -> PlanEdits.asWritten(c.expression(Goal.class))))
+                        .orElse(PlanEdits.BY_HAND));
             }
             return AgentReply.text(lines.isEmpty() ? "No goals yet." : String.join("\n", lines));
         });

@@ -87,6 +87,11 @@ public final class PlanModel {
         for (Step step : actions) readOver(step.action(), new ArrayList<>());
     }
 
+    /** This model with {@code other} for its plan: the same map, records and place. */
+    public PlanModel over(Plan other) {
+        return new PlanModel(other, map, records, at, heldOff, assumedMet);
+    }
+
     /** The sentence a model over {@code map} would refuse its {@code .over}s with; empty when they make no circle. */
     public static Optional<String> overCycle(ScreenGraph map) {
         try {

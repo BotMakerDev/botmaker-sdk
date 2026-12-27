@@ -3,15 +3,18 @@
 
 package com.botmaker.sdk.plugin.plan;
 
+import com.botmaker.plugin.api.source.RunParameter;
 import com.botmaker.sdk.api.plan.Goal;
 import com.botmaker.sdk.api.plan.Plan;
-import com.botmaker.sdk.api.plan.Reset;
 import com.botmaker.sdk.api.screens.Answer;
+import com.botmaker.sdk.api.screens.Area;
 import com.botmaker.sdk.api.screens.Condition;
 import com.botmaker.sdk.api.screens.Do;
 import com.botmaker.sdk.api.screens.Input;
+import com.botmaker.sdk.api.screens.Readout;
 import com.botmaker.sdk.api.screens.Setup;
 import com.botmaker.sdk.internal.bot.BotConstants;
+import com.botmaker.sdk.internal.params.ParamCheck;
 import com.botmaker.sdk.internal.plan.DoneRecords;
 import com.botmaker.sdk.internal.plan.DoneStores;
 import com.botmaker.sdk.internal.plan.PlanModel;
@@ -19,24 +22,31 @@ import com.botmaker.sdk.internal.plan.Round;
 import com.botmaker.sdk.internal.plan.view.StudioPlan;
 import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
+import com.botmaker.sdk.plugin.plan.GoalsViewModel.BotGoals;
+import com.botmaker.sdk.plugin.plan.GoalsViewModel.Card;
+import com.botmaker.sdk.plugin.plan.GoalsViewModel.Met;
+import com.botmaker.sdk.plugin.types.KeptFacts;
+import com.botmaker.sdk.plugin.types.ScreenTypes;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Path;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
-import java.time.LocalTime;
-import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.function.Supplier;
 
 import static com.botmaker.sdk.internal.screens.MapFixtures.click;
 import static com.botmaker.sdk.internal.screens.MapFixtures.ref;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** The Goals view's cards, rows and routes, from a plan and a map as Studio reads them: references, no run. */
 class GoalsViewModelTest {
@@ -137,17 +147,103 @@ class GoalsViewModelTest {
         assertEquals(List.of("ARENA.fighting"), view.round().route().stream().map(Round.Step::key).toList());
     }
 
-    /** A daily's card says its reset and the zone it is read in: its own, else the game's the view's clock is in. */
-    @Test
-    void aDailyGoalSaysItsResetAndZone() {
-        Map<String, Map<String, Do>> actions = Map.of("HOME", Map.of("opening", press("HOME", "chest")));
-        GoalsViewModel view = view(Plan.of(Plan.tier(BotConstants.goal("GOLD"))), Map.of("GOLD", unmet()), actions);
-        Reset five = Reset.daily(LocalTime.of(5, 0));
+    private static final Goal RICH = Goal.of(ScreenTypes.test("Progress::gold", ParamCheck.Test.AT_LEAST, 100));
 
-        assertEquals("an action done since 05:00 (Europe/Paris)",
-                view.fill(Goal.done(() -> null).since(five.in(ZoneId.of("Europe/Paris")))));
-        assertEquals("an action done since 05:00 (Z)", view.fill(Goal.done(() -> null).since(five)),
-                "no zone of its own: the game's, here the view's UTC clock");
+    /** Three goals: GOLD in the plan, GUILD needed by the action serving it, SPARE in no plan. */
+    private GoalsViewModel three(Map<String, Goal> goals, Map<String, String> asked, String shown, boolean ranked,
+                                 Duration ago) {
+        Map<String, Map<String, Do>> actions = Map.of("SHOP", Map.of("selling", press("SHOP", "sell")
+                .serves(BotConstants.goal("GOLD")).needs(BotConstants.goal("GUILD"))));
+        Plan plan = shown == null ? PlanModel.NO_PLAN : Plan.of(Plan.tier(BotConstants.goal("GOLD")));
+        StudioPlan studio = StudioPlan.of(plan, goals, map(actions));
+        DoneRecords records = DoneStores.at(dir.resolve("done.json"), Clock.fixed(NOON, ZoneOffset.UTC));
+        KeptFacts facts = KeptFacts.of(List.of(new RunParameter("Progress", "gold", "int", "250",
+                Optional.ofNullable(ago).map(NOON::minus))), readingGold());
+        return GoalsViewModel.of(new PlanModel(studio.plan(), studio.map(), records, "HOME"), studio,
+                new BotGoals(shown, List.of("GUILD", "GOLD", "SPARE"), asked, Map.of("SPARE", List.of()), facts,
+                        ranked));
+    }
+
+    /** A map whose HOME reads the gold, a reading that holds an hour. */
+    private static ScreenGraph readingGold() {
+        return ScreenGraph.of(Map.of("HOME", new MapScreen(Setup.named("HOME").start(), Map.of(),
+                Map.of("gold", Readout.text(Area.ofFrame(0, 0, 1, 1)).into(ScreenTypes.fact("Progress::gold"))), Map.of(),
+                Map.of())));
+    }
+
+    private static Map<String, Goal> threeGoals() {
+        Map<String, Goal> goals = new LinkedHashMap<>();
+        goals.put("GUILD", unmet());
+        goals.put("GOLD", RICH);
+        goals.put("SPARE", unmet());
+        return goals;
+    }
+
+    @Test
+    void everyGoalOfTheBotHasACard() {
+        GoalsViewModel view = three(threeGoals(), Map.of(), "MAIN", true, null);
+
+        assertEquals(List.of("GOLD", "GUILD", "SPARE"), view.cards().stream().map(Card::name).toList(),
+                "the plan's first, then the others as declared");
+        assertEquals(List.of("tier 1", "needed by SHOP.selling", "in no plan"),
+                view.cards().stream().map(Card::where).toList());
+        assertEquals(1, view.cards().getFirst().rows().size());
+        assertEquals(List.of("GOLD"), PlanViewModel.of(view, ZoneOffset.UTC).tiers().stream()
+                .flatMap(tier -> tier.chips().stream()).map(PlanViewModel.Chip::name).toList(),
+                "the tiers hold the plan's goals only");
+    }
+
+    @Test
+    void aGoalsStateIsToldFromTheLastValuesReadWithTheirAge() {
+        assertEquals("not read by a run yet", three(threeGoals(), Map.of(), "MAIN", true, null)
+                .cards().getFirst().state());
+        Card fresh = three(threeGoals(), Map.of(), "MAIN", true, Duration.ofMinutes(5)).cards().getFirst();
+        assertEquals(Met.YES, fresh.met());
+        assertEquals("met, read 5 min ago", fresh.state());
+        Card old = three(threeGoals(), Map.of(), "MAIN", true, Duration.ofHours(3)).cards().getFirst();
+        assertEquals(Met.UNKNOWN, old.met(), "a run would read it again");
+        assertEquals("was met, read 3 h ago: too old to count", old.state());
+    }
+
+    /** One Studio cannot read keeps its line, with what is written, in its tier or in none. */
+    @Test
+    void aGoalThatDoesNotReadKeepsItsLine() {
+        Map<String, Goal> goals = threeGoals();
+        goals.remove("GOLD");
+        goals.remove("SPARE");
+        GoalsViewModel view = three(goals, Map.of("GOLD", "Goal.of(Bot::rich)", "SPARE", "written by hand"), "MAIN",
+                true, null);
+
+        Card gold = view.cards().getFirst();
+        assertEquals(List.of("GOLD", "GUILD", "SPARE"), view.cards().stream().map(Card::name).toList());
+        assertEquals("tier 1", gold.where());
+        assertEquals("Goal.of(Bot::rich)", gold.fill());
+        assertEquals("Studio cannot read it", gold.state());
+        assertEquals("written by hand", view.cards().getLast().fill());
+    }
+
+    @Test
+    void withNoPlanOrACircleTheGoalsStillShow() {
+        GoalsViewModel none = three(threeGoals(), Map.of(), null, true, Duration.ofMinutes(5));
+        assertFalse(none.planned());
+        assertEquals(List.of("GUILD", "GOLD", "SPARE"), none.cards().stream().map(Card::name).toList());
+        assertEquals("met, read 5 min ago", none.cards().get(1).state());
+        assertEquals(1, none.cards().get(1).rows().size(), "what serves it is worked out all the same");
+
+        GoalsViewModel circle = three(threeGoals(), Map.of(), "MAIN", false, null);
+        assertFalse(circle.planned());
+        assertFalse(circle.ranked());
+        assertEquals(List.of(), circle.cards().getFirst().rows());
+    }
+
+    /** Two actions each over the other read once their order is dropped. */
+    @Test
+    void aCircleOfActionsReadsWithoutItsOrder() {
+        ScreenGraph map = map(Map.of("SHOP", Map.of("selling", press("SHOP", "sell").over(named("HOME", "opening"))),
+                "HOME", Map.of("opening", press("HOME", "chest").over(named("SHOP", "selling")))));
+        assertTrue(PlanModel.overCycle(StudioPlan.of(PlanModel.NO_PLAN, Map.of(), map).map()).isPresent());
+        assertTrue(PlanModel.overCycle(StudioPlan.of(PlanModel.NO_PLAN, Map.of(), StudioPlan.unordered(map)).map())
+                .isEmpty());
     }
 
     @Test
