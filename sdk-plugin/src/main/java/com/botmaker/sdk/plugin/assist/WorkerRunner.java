@@ -6,6 +6,9 @@ package com.botmaker.sdk.plugin.assist;
 import com.botmaker.sdk.internal.explore.Journal;
 import com.botmaker.sdk.internal.explore.Stop;
 import com.botmaker.sdk.internal.explore.StopRole;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 
 import java.io.BufferedReader;
 import java.io.IOException;
@@ -15,9 +18,9 @@ import java.io.RandomAccessFile;
 import java.io.UncheckedIOException;
 import java.io.Writer;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.FileAlreadyExistsException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.nio.file.StandardOpenOption;
 import java.time.Duration;
 import java.util.Collection;
@@ -45,6 +48,10 @@ public final class WorkerRunner {
 
     /** The worker-only MCP config's resource, copied into the run's folder. */
     static final String MCP_CONFIG = "worker-mcp.json";
+    /** The variable {@code botmaker mcp-bridge} reads the folder of the bot its session works on from. */
+    static final String BOT_ENV = "BOTMAKER_BOT";
+
+    private static final ObjectMapper JSON = new ObjectMapper();
 
     /** The ways a worker's try ends; {@link #id()} is what the journal says of it. */
     public enum End {
@@ -117,17 +124,20 @@ public final class WorkerRunner {
 
     /** The run's folder: the worker's working directory, and where its MCP config and its log are. */
     private final Path folder;
+    /** The bot the run is of, whose tools its workers use; null: not said, the server's own choice. */
+    private final Path bot;
     /** What the workers' server serves, of which each is offered its role's tools; null: not asked. */
     private final WorkerServer.Served served;
     /** The names of the screens the run's map holds, which a prompt lists. */
     private final Collection<String> screens;
 
     public WorkerRunner(Path folder) {
-        this(folder, null, List.of());
+        this(folder, null, null, List.of());
     }
 
-    WorkerRunner(Path folder, WorkerServer.Served served, Collection<String> screens) {
+    WorkerRunner(Path folder, Path bot, WorkerServer.Served served, Collection<String> screens) {
         this.folder = folder;
+        this.bot = bot;
         this.served = served;
         this.screens = List.copyOf(screens);
     }
@@ -251,17 +261,28 @@ public final class WorkerRunner {
         process.destroyForcibly();
     }
 
-    /** The worker-only MCP config in the run's folder, copied there once from the SDK's resource. */
+    /**
+     * The worker-only MCP config in the run's folder: the SDK's resource, its server told which bot the run is of
+     * ({@value #BOT_ENV}), or a worker's calls would go to whichever bot Studio shows. Written for each worker, whole,
+     * so one starting at the same time reads all of it.
+     */
     Path mcpConfig() {
         Path config = folder.resolve(MCP_CONFIG);
-        if (Files.exists(config)) return config;
         try (InputStream in = WorkerRunner.class.getResourceAsStream(MCP_CONFIG)) {
             if (in == null) throw new IOException(MCP_CONFIG + " is not in the SDK's jar");
+            JsonNode said = JSON.readTree(in);
+            if (bot != null) {
+                ((ObjectNode) said.path("mcpServers").path(ClaudeCli.SERVER)).putObject("env")
+                        .put(BOT_ENV, bot.toAbsolutePath().normalize().toString());
+            }
             Files.createDirectories(folder);
-            Files.copy(in, config);
-            return config;
-        } catch (FileAlreadyExistsException copiedMeanwhile) {
-            // Another worker started at the same time copied it first: the same bytes.
+            Path whole = Files.createTempFile(folder, MCP_CONFIG, ".tmp");
+            try {
+                JSON.writerWithDefaultPrettyPrinter().writeValue(whole.toFile(), said);
+                Files.move(whole, config, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            } finally {
+                Files.deleteIfExists(whole);
+            }
             return config;
         } catch (IOException failed) {
             throw new UncheckedIOException(failed);

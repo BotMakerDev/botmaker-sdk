@@ -752,7 +752,8 @@ only channel.
   (2026-12-26): before a crew's first lease, `WorkerServer` starts the server of `worker-mcp.json`, lists its tools and
   the plugin version it serves, and compares them with this plugin's own `explore` and `read_map` schemas. An action or a
   field missing there, or no answer twice, leaves the Reader and the Evaluator absent (their stops are parked) and
-  writes a `NO_TOOLS` finding with both versions. A worker's session refuses every served tool its role does not name
+  writes a `NO_TOOLS` finding with both versions. The copy of `worker-mcp.json` in the run's folder names the run's bot
+  (`BOTMAKER_BOT`), so a worker's calls go there whichever bot Studio shows. A worker's session refuses every served tool its role does not name
   (`--disallowedTools`), so it does not see them.
 - **Reader** (the Cartographer's role): a Claude session per stop that looks, queues map edits (`EditQueued`, ids
   `<stop>-N`), ranks the screen's presses (`Ranked`, 0 to 10, tagged) and resumes. One writer carries the edits out

@@ -6,6 +6,8 @@ package com.botmaker.sdk.plugin.assist;
 import com.botmaker.sdk.internal.explore.Stop;
 import com.botmaker.sdk.internal.explore.StopKind;
 import com.botmaker.sdk.internal.explore.StopRole;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.DisabledOnOs;
 import org.junit.jupiter.api.condition.OS;
@@ -19,6 +21,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -30,6 +33,25 @@ class WorkerRunnerTest {
 
     @TempDir
     Path folder;
+
+    /** Its server is told the run's bot: without, a worker's calls went to whichever bot Studio showed. */
+    @Test
+    void theWorkersServerIsToldTheRunsBot() throws IOException {
+        Path run = folder.resolve("run");
+        Files.createDirectories(run);
+        // A run begun before the SDK said it, taken up again.
+        Files.writeString(run.resolve(WorkerRunner.MCP_CONFIG), "{}");
+
+        Path config = new WorkerRunner(run, Path.of("/bots/Épée"), null, List.of()).mcpConfig();
+
+        JsonNode server = new ObjectMapper().readTree(config.toFile()).path("mcpServers").path(ClaudeCli.SERVER);
+        assertEquals("botmaker", server.path("command").asText());
+        assertEquals("mcp-bridge", server.path("args").path(0).asText());
+        assertEquals("/bots/Épée", server.path("env").path(WorkerRunner.BOT_ENV).asText());
+        try (Stream<Path> left = Files.list(run)) {
+            assertEquals(List.of(config), left.toList(), "no half-written file stays");
+        }
+    }
 
     /** A fake worker: {@code body} run by {@code sh}. */
     private List<String> worker(String body) throws IOException {

@@ -179,7 +179,7 @@ public final class CoordinatorHost implements RunCompanion {
                 return lane.run(client, journal, stop, limit, System::currentTimeMillis);
             }
             JournalView now = JournalView.of(journal);
-            return new WorkerRunner(journal.folder(), served, screens()).run(client, role, stop, now.goal(),
+            return new WorkerRunner(journal.folder(), project, served, screens()).run(client, role, stop, now.goal(),
                     now.testAccount(), limit);
         }));
         Evaluator grader = evaluator();
@@ -229,7 +229,7 @@ public final class CoordinatorHost implements RunCompanion {
     /** The Evaluator on the user's own client; null while no worker is started. */
     private Evaluator evaluator() {
         return client == null ? null : (journal, id, why, limit) -> tracked(() ->
-                new WorkerRunner(journal.folder(), served, screens()).evaluate(client, id, journal.runId(),
+                new WorkerRunner(journal.folder(), project, served, screens()).evaluate(client, id, journal.runId(),
                         JournalView.of(journal).goal(), why, limit));
     }
 

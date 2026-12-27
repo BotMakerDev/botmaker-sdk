@@ -100,6 +100,8 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
   much its frame is shrunk, so its cuts fall where it means them.
 - **A Reader that ends without settling its stop no longer leaves the run waiting.** The try counts as failed: the stop is
   given again, up to three tries, then left for you, and the run goes on. A Reader that cannot settle one says why.
+- **The crew keeps to its own bot.** Opening another bot in Studio while a crew worked sent the workers' calls, their
+  edits included, to that other bot. It needs this version's `botmaker` command and BotMaker core too.
 - **The crew goes on when you switch Claude accounts.** Stopped by a usage limit, it looks every 15 seconds at which
   account is active, and starts again at once under another, without waiting for the limit to end.
 - **Keep exploring starts a game's fights and claims its free gifts.** The Reader left those buttons to you; it now says a
