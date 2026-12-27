@@ -971,8 +971,15 @@ map tool against the hand path that covers it, and fails on one with none.
   unticked (`ShotLegend.under`). The legend on the board's bar
   (`ShotLegend`) has a tick per layer; unticked, its boxes hide on every screen until the window closes
   (`ScreenCanvas.hidden`), never saved. A card clicked on the graph shows its
-  screen in the panel, the map still in view, and a double-click brings this tab up (`ScreenMap`), so folding is in the
-  card's right-click menu (`ScreenCanvas.fold`; the overlay's pane keeps the double-click). `ScreenPanel` beside it is
+  screen in the panel, the map still in view, and a double-click or *Enlarge* gives it most of the window
+  (`WideScreen`, 2026-12-27), so folding is in the
+  card's right-click menu (`ScreenCanvas.fold`; the overlay's pane keeps the double-click). **The wide view** names each
+  button around the picture, placed by `NamesAround`, which knows no JavaFX: at both sides of a tall picture, under a
+  wide one, along a website's page. Lines tie a name to its button; numbers do where there is no room for lines. A
+  button picked shows its settings in the names' place and the picture stays. While the picture is still searched
+  (seconds, on a long page), buttons without a place are said to be looked for, not missing. `ScreenPanel` shows it in place of the
+  narrow `ScreenView`; what needs the big board (cutting, playing) makes the panel narrow again
+  (`ScreenMap.showScreen`). `ScreenPanel` beside the board is
   the inspector: the picked input's *More settings* (`InputInspector`, keyed by `PartKey`; a group's part shows what it does,
   how it is pressed and its looks, each change written to the group by `PartEdits.set`, for every screen showing it,
   one ↶ step; a group written by hand is read-only; typing, drag, copies, place and ▶ Try are a screen's own

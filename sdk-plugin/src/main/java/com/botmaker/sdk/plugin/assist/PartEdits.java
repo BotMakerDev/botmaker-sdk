@@ -114,7 +114,8 @@ public final class PartEdits {
         if (!(key instanceof PartKey.OfGroup part)) return Optional.empty();
         if (values == null) return Optional.of("Studio has no source tree open.");
         return GroupEdits.writable(values, part) ? Optional.empty()
-                : Optional.of("Groups." + key + " is written by hand: change it in the Java.");
+                : Optional.of("It can be looked at here, not changed: it was written by hand in "
+                        + "the bot's code. To change it, open the code at Groups." + key + ".");
     }
 
     private static String said(Optional<String> failed, PartKey key) {

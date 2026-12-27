@@ -36,6 +36,7 @@ import javafx.geometry.VPos;
 import javafx.scene.Node;
 import javafx.scene.control.Button;
 import javafx.scene.control.ButtonBase;
+import javafx.scene.control.ComboBoxBase;
 import javafx.scene.control.Label;
 import javafx.scene.control.Menu;
 import javafx.scene.control.MenuButton;
@@ -44,6 +45,7 @@ import javafx.scene.control.SeparatorMenuItem;
 import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
 import javafx.scene.control.TextField;
+import javafx.scene.control.TextInputControl;
 import javafx.scene.control.ToggleButton;
 import javafx.scene.control.Tooltip;
 import javafx.scene.input.KeyCode;
@@ -263,9 +265,9 @@ public final class ScreenMap {
             });
             // A card clicked shows its screen in the panel, the map still in view, and a double-click shows it big (the
             // user's call, 2026-12-27); a drag, a Ctrl or Shift pick do neither. Folding is in the card's right-click
-            // menu. A filter: the card takes its click; the tab comes up once it picked itself.
+            // menu. A filter: the card takes its click; the panel follows once it picked itself.
             canvas.graph().setOnOpen(card -> {
-                if (mapped(card) != null) showScreen();
+                if (mapped(card) != null) enlarge();
             });
             canvas.graph().addEventFilter(MouseEvent.MOUSE_CLICKED, click -> {
                 if (click.getButton() != MouseButton.PRIMARY || click.getClickCount() != 1
@@ -293,6 +295,20 @@ public final class ScreenMap {
                 side.show(SidePanel.Tab.SCREEN);
                 panelShown.setSelected(true);
             });
+            panel.onWide(this::enlarge, is -> {
+                side.wide(is);
+                // The map is a strip now: the screen shown stays in it.
+                if (is) Platform.runLater(() -> {
+                    if (selected == null) return;
+                    // In the strip as it is once laid out, not in the map it was.
+                    root.applyCss();
+                    root.layout();
+                    canvas.centreOn(selected);
+                });
+            });
+            root.widthProperty().addListener((o, was, is) -> side.room(is.doubleValue()));
+            // Before the map's own Esc, which would let go of the screen shown.
+            root.addEventFilter(KeyEvent.KEY_PRESSED, this::smaller);
             // Playing asks its questions beside the game: the panel's room goes to the picture.
             panel.onPlaying(is -> {
                 playing = is;
@@ -466,9 +482,31 @@ public final class ScreenMap {
         if (window instanceof Stage stage) stage.setFullScreen(!stage.isFullScreen());
     }
 
+    /** The selected screen shown wide beside a strip of the map. */
+    private void enlarge() {
+        if (!full || selected == null) return;
+        tabs.getSelectionModel().select(graphTab);
+        side.show(SidePanel.Tab.SCREEN);
+        panelShown.setSelected(true);
+        panel.wide(true);
+    }
+
+    /** Esc while a screen is shown wide: beside the map again. What is being typed or picked from a list keeps it. */
+    private void smaller(KeyEvent key) {
+        if (key.getCode() != KeyCode.ESCAPE || !panel.isWide() || root.getRight() == null
+                || side.showing() != SidePanel.Tab.SCREEN || key.getTarget() instanceof TextInputControl
+                || key.getTarget() instanceof ComboBoxBase<?> list && list.isShowing()) {
+            return;
+        }
+        panel.wide(false);
+        key.consume();
+    }
+
     /** The selected screen's tab brought to the front, its board in it; none selected, nothing changes. */
     private void showScreen() {
         if (!full) return;
+        // The board needs the middle.
+        panel.wide(false);
         if (selected == null) {
             if (tabs.getTabs().contains(firstTab)) tabs.getSelectionModel().select(firstTab);
             return;
@@ -493,6 +531,7 @@ public final class ScreenMap {
             panel.boardHidden();
             return;
         }
+        panel.wide(false);
         // One node has one parent: the tab it was in lets it go, or coming back to that tab would show nothing.
         for (Tab other : screenTabs.values()) if (other != tab) other.setContent(null);
         if (tab != firstTab) firstTab.setContent(null);

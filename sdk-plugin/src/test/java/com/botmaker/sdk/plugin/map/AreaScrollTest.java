@@ -19,6 +19,10 @@ import com.botmaker.sdk.internal.screens.MapScreen;
 import com.botmaker.sdk.internal.screens.PartKey;
 import com.botmaker.sdk.plugin.map.ScreenCards.Row;
 import com.botmaker.sdk.plugin.map.ScreenCards.RowState;
+import javafx.geometry.Rectangle2D;
+import javafx.scene.image.Image;
+import javafx.scene.image.WritableImage;
+import javafx.scene.paint.Color;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -28,6 +32,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -247,5 +252,32 @@ class AreaScrollTest {
         assertEquals(75, AreaScroll.barHeight(300, 1200), "its share of the box");
         assertEquals(0, AreaScroll.barTop(0, 300, 1200));
         assertEquals(225, AreaScroll.barTop(900, 300, 1200), "at the end: the bar's bottom at the box's bottom");
+    }
+
+    /** With nothing else to say which view to show, it is the one the screen's own picture shows. */
+    @Test
+    void theViewLikeTheScreensPictureIsFound() {
+        Image left = plain(40, 40, Color.DARKBLUE);
+        Image right = plain(40, 40, Color.ORANGE);
+        WritableImage shot = plain(100, 100, Color.WHITE);
+        for (int x = 20; x < 80; x++) {
+            for (int y = 20; y < 80; y++) shot.getPixelWriter().setColor(x, y, Color.DARKORANGE);
+        }
+        AreaSurvey.View second = new AreaSurvey.View(1, 0);
+        Map<AreaSurvey.View, Image> views = new LinkedHashMap<>();
+        views.put(new AreaSurvey.View(0, 0), left);
+        views.put(second, right);
+        assertEquals(Optional.of(second), AreaScroll.nearest(views,
+                new AreaScroll.Seen(shot, new Rectangle2D(20, 20, 60, 60))));
+        assertEquals(Optional.empty(), AreaScroll.nearest(Map.of(), new AreaScroll.Seen(shot,
+                new Rectangle2D(20, 20, 60, 60))));
+    }
+
+    private static WritableImage plain(int width, int height, Color colour) {
+        WritableImage image = new WritableImage(width, height);
+        for (int x = 0; x < width; x++) {
+            for (int y = 0; y < height; y++) image.getPixelWriter().setColor(x, y, colour);
+        }
+        return image;
     }
 }

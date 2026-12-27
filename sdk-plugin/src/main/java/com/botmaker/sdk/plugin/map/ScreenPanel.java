@@ -68,6 +68,7 @@ import javafx.scene.control.TitledPane;
 import javafx.scene.control.Tooltip;
 import javafx.scene.image.ImageView;
 import javafx.scene.input.MouseButton;
+import javafx.scene.layout.BorderPane;
 import javafx.scene.layout.FlowPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
@@ -83,6 +84,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -123,6 +125,8 @@ final class ScreenPanel {
     private final Runnable changed;
     private final VBox content = new VBox(12);
     private final ScrollPane root = new ScrollPane(content);
+    /** What the side panel shows: {@link #root}, or {@link #wide} in its place. */
+    private final BorderPane holder = new BorderPane(root);
     private final Label status = new Label();
     /** The one window a picture or a screen's shot is shown in, each show replacing the last. */
     private final PictureView viewer;
@@ -140,6 +144,8 @@ final class ScreenPanel {
     private final NotesEdit notesEdits = new NotesEdit();
     /** Each screen's shot as last checked ({@link MapAudit}), by constant: made off the FX thread, kept on it. */
     private final Map<String, Audit> audits = new HashMap<>();
+    /** The screens whose picture is searched now. */
+    private final Set<String> searched = new HashSet<>();
     /** The selected screen big, in the window's Screen tab; the panel draws it as it draws itself. */
     private final ScreenBoard board = new ScreenBoard();
     /** The layers and names the board's legend was built of: a poll that changed neither keeps its ticks as they are. */
@@ -168,12 +174,21 @@ final class ScreenPanel {
     private PartKey pickedDrawn;
     /** The selected screen in the panel: its picture, and its buttons or the settings of the one picked. */
     private final ScreenView view = new ScreenView(root, inView());
+    /** The selected screen with most of the window. */
+    private final WideScreen wide = new WideScreen(inView(), this::small);
+    /** Whether the user asked for the screen wide, and what {@link #onWide} was last told. */
+    private boolean wideAsked;
+    private boolean wideTold;
+    private Runnable enlarge = () -> wide(true);
+    private Consumer<Boolean> onWide = is -> {};
     /** Its first button left to try, which a ▶ says is next; null for none. */
     private PartKey next;
     /** <i>How the bot knows this screen</i>: while it is open its markers are on the picture. */
     private TitledPane markersFold;
     /** The picked input's settings as built, by field, while the panel drawn stands: picking one again builds nothing. */
     private final Map<PartKey, List<Node>> pickedBuilt = new HashMap<>();
+    /** How wide they were built. */
+    private double builtAt;
     /** When the selected screen's shot and its pictures were written, as last stated: a retake or a recut draws. */
     private Written written;
     /** Counts the shows that stated {@link #written}, and the count a poll's check was asked at. */
@@ -254,13 +269,14 @@ final class ScreenPanel {
         root.viewportBoundsProperty().addListener((o, was, is) -> {
             if (was == null || Math.abs(was.getWidth() - is.getWidth()) >= 8) draw();
         });
+        canvas.onView(wide::viewChanged);
         runState = services.runs().onStateChanged(running -> Platform.runLater(this::draw));
         draw();
     }
 
     /** The project this panel was of is closed: nothing on it acts any more. */
     void closed() {
-        root.setDisable(true);
+        holder.setDisable(true);
         live.close();
     }
 
@@ -295,7 +311,36 @@ final class ScreenPanel {
     }
 
     Node node() {
-        return root;
+        return holder;
+    }
+
+    /**
+     * What <i>Enlarge</i> does ({@code enlarge}, which calls {@link #wide(boolean)}), and who hears that what is shown
+     * became wide or narrow again ({@code told}).
+     */
+    void onWide(Runnable enlarge, Consumer<Boolean> told) {
+        this.enlarge = enlarge;
+        onWide = told;
+    }
+
+    /** Shows the selected screen with most of the window, or beside the map again; the button picked stays picked. */
+    void wide(boolean wide) {
+        if (wideAsked == wide) return;
+        wideAsked = wide;
+        draw();
+        // Esc is heard from where the focus is, and the button pressed is gone.
+        (isWide() ? this.wide.node() : root).requestFocus();
+    }
+
+    /** Whether the selected screen is shown wide: two screens picked, and none, never are. */
+    boolean isWide() {
+        return wideAsked && selected != null && between == null;
+    }
+
+    /** The small picture of the screen {@code constant}, as tall as a name on two lines leaves it. */
+    private Optional<Node> small(String constant) {
+        return canvas.shotSize(constant).flatMap(size -> canvas.shot(constant,
+                Math.min(64, Math.floor((NamesAround.NAME_ON_TWO - 10.0) * size.width() / size.height()))));
     }
 
     /** The Screen tab's board, which the panel keeps showing the selected screen. */
@@ -317,6 +362,7 @@ final class ScreenPanel {
             picked = null;
         }
         this.selected = now;
+        if (now == null) wideAsked = false;
         live.picked(now);
         written = now == null ? null : written(graph, now, canvas.shotTime(now));
         stated++;
@@ -418,7 +464,8 @@ final class ScreenPanel {
         String notes = at == null || at.notes() == null ? "" : at.notes();
         Map<String, FrameCut> cuts = selected == null ? Map.of() : cutsOf(selected);
         long cut = System.nanoTime();
-        double width = drawingWidth();
+        // The wide view places itself again at each width.
+        double width = isWide() ? 0 : drawingWidth();
         // Everything the board shows but the input picked: the screen, its rows, where its inputs were cut and are
         // found on its shot, and when the shot and its pictures were written.
         List<Object> shown = selected == null ? List.of() : List.of(at, rows(selected), cuts,
@@ -435,7 +482,8 @@ final class ScreenPanel {
                 ? List.of(unknown, opener(unknown), names(unknown), width, busy, services.runs().isRunning())
                 : selected == null
                 ? List.of(read, graph.screens().values().stream().allMatch(MapScreen::isOverlay), busy)
-                : List.of(shown, card(selected), ScreenCards.path(graph, selected), ways(selected), width, busy, around);
+                : List.of(shown, card(selected), ScreenCards.path(graph, selected), ways(selected), width, busy, around,
+                        isWide());
         if (now.equals(drawn)) {
             if (Objects.equals(picked, pickedDrawn)) return;
             repick();
@@ -445,8 +493,16 @@ final class ScreenPanel {
         drawn = now;
         pickedBuilt.clear();
         pickedDrawn = picked;
+        // Told first: the side panel is then as wide as what is drawn into it.
+        if (wideTold != isWide()) {
+            wideTold = isWide();
+            onWide.accept(wideTold);
+        }
+        holder.setCenter(isWide() ? wide.node() : root);
         if (selected != null && between == null) {
-            if (!content.getChildren().contains(view.node())) content.getChildren().setAll(view.node(), status);
+            if (!isWide() && !content.getChildren().equals(List.of(view.node(), status))) {
+                content.getChildren().setAll(view.node(), status);
+            }
             screen(notes, around, cuts);
         } else {
             content.getChildren().setAll(selected != null ? way(between) : unknown == null ? none() : unknown());
@@ -462,7 +518,8 @@ final class ScreenPanel {
     private void repick() {
         pickedDrawn = picked;
         board.repick(boxesOf(picked));
-        if (between == null) view.pick(picked);
+        if (isWide()) wide.pick(picked);
+        else if (between == null) view.pick(picked);
     }
 
     private static String ms(long nanos) {
@@ -541,6 +598,7 @@ final class ScreenPanel {
         // match.
         Object from = List.of(screen, cuts, Optional.ofNullable(written), confidence);
         if (from.equals(audited.put(constant, from))) return;
+        searched.add(constant);
         Thread.ofVirtual().name("screen-audit").start(() -> {
             Optional<Audit> made;
             boolean failed = false;
@@ -553,14 +611,24 @@ final class ScreenPanel {
             Optional<Audit> checked = made;
             boolean again = failed;
             Platform.runLater(() -> {
+                // An older search than the latest one leaves the screen searched.
+                if (from.equals(audited.get(constant))) searched.remove(constant);
                 // A shot read while it was written: the next draw checks it again.
                 if (again) audited.remove(constant, from);
-                if (checked.equals(Optional.ofNullable(audits.get(constant)))) return;
+                if (checked.equals(Optional.ofNullable(audits.get(constant)))) {
+                    if (isWide() && constant.equals(selected) && !looking(constant)) wide.looked();
+                    return;
+                }
                 if (checked.isPresent()) audits.put(constant, checked.get());
                 else audits.remove(constant);
                 if (constant.equals(selected)) draw();
             });
         });
+    }
+
+    /** Whether {@code constant}'s picture is searched for the first time: nothing is known of what is not on it. */
+    private boolean looking(String constant) {
+        return searched.contains(constant) && !audits.containsKey(constant);
     }
 
     /** {@code constant}'s card, the stage its notes say it reached on it. */
@@ -635,6 +703,7 @@ final class ScreenPanel {
 
     /** How wide the panel draws: its width less its padding. */
     private double drawingWidth() {
+        if (isWide()) return Math.max(LEAST_DRAWING, Math.floor(wide.settingsWidth()));
         double seen = root.getViewportBounds() == null ? 0 : root.getViewportBounds().getWidth();
         return Math.max(LEAST_DRAWING, Math.floor((seen > 0 ? seen : root.getPrefWidth()) - 2 * PADDING));
     }
@@ -910,6 +979,9 @@ final class ScreenPanel {
             actions.getChildren().add(1, allCut);
         }
 
+        actions.getChildren().add(isWide() ? action("Smaller", MapGuide.SMALLER, () -> wide(false))
+                : action("Enlarge", MapGuide.ENLARGE, () -> enlarge.run()));
+
         VBox markers = new VBox(6);
         if (!screen.hasMarker()) markers.getChildren().add(text("None yet: ✂ Cut marker."));
         screen.markers().forEach(m -> markers.getChildren().add(markerRow(shown, m.id(), "shows", busy)));
@@ -951,8 +1023,14 @@ final class ScreenPanel {
         // What only another look shows is neither listed nor framed: the picture is the look picked.
         Set<PartKey> others = ScreenCards.rows(graph, shown).stream().filter(row -> !rows.contains(row)).map(Row::key)
                 .collect(Collectors.toSet());
-        view.show(new ScreenView.Shown(graph, shown, ScreenParts.of(graph, shown, boxes, others), boxes,
-                canvas.shotSize(shown), screen.setup().route() != null, drawingWidth()), picked, head, actions, foot);
+        ScreenView.Shown seen = new ScreenView.Shown(graph, shown, ScreenParts.of(graph, shown, boxes, others), boxes,
+                canvas.shotSize(shown), screen.setup().route() != null, drawingWidth());
+        if (isWide()) {
+            wide.looking(looking(shown));
+            wide.show(seen, canvas.placesInViews(shown, graph, rows, audits.get(shown)), picked, head, actions, status);
+        } else {
+            view.show(seen, picked, head, actions, foot);
+        }
     }
 
     /** What the {@link #view} of the selected screen asks: its picture, each button's line and its settings. */
@@ -977,6 +1055,9 @@ final class ScreenPanel {
 
             @Override
             public List<Node> settings(PartKey key) {
+                // The wide view's room changes with the window, and nothing else is drawn again then.
+                if (builtAt != drawingWidth()) pickedBuilt.clear();
+                builtAt = drawingWidth();
                 return ScreenPanel.this.settings(selected, key);
             }
 

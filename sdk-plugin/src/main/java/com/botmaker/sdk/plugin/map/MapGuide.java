@@ -161,6 +161,9 @@ final class MapGuide {
     static final String ALL_CUT = "Every button this screen shows is on the map: the screen is then done. One missing is "
             + "cut with ✂ Cut inputs first";
     static final String GO_HERE = "Walk the game here by the map, as Navigate.to does in a run";
+    static final String ENLARGE = "The screen with most of the window to itself: its picture big, each button named "
+            + "around it. A double-click on its card does the same";
+    static final String SMALLER = "Back beside the map (Esc)";
     static final String ADD_MARKER = "One more marker from a picture the bot has, or a picture this screen never "
             + "shows where a look-alike does";
     static final String LEADS_TO = "Pick the screen of the map this input opens: one more way into it";
@@ -344,7 +347,7 @@ final class MapGuide {
                             + "that leaves it."),
                     new Entry("a pulsing card", null, "It is being tried."),
                     new Entry("click", null, "Picks the screen: its picture and its buttons show in the panel on the "
-                            + "right. A double-click shows it big in the Screen tab."),
+                            + "right. A double-click shows it wide, the map a strip beside it."),
                     new Entry("drag", null, "Moves a card; it keeps that place in the bot's Screens. Its right-click "
                             + "menu folds what is below it (in the overlay's pane, a double-click)."))),
             new Section("Groups and lines", List.of(
@@ -372,6 +375,9 @@ final class MapGuide {
                     new Entry("parts of a screen", null, "Blue: a bar other screens show too. Orange: a list that "
                             + "scrolls. Grey: what only this screen has. The buttons are listed by part, and "
                             + "pointing at a part, on the picture or in the list, lights it. " + ScreenView.GUESSED),
+                    new Entry("Enlarge", null, ENLARGE + ". A number ties a name to its button where there is no "
+                            + "room for a line. A click on another card shows that screen, still wide."),
+                    new Entry("Smaller", null, SMALLER + "."),
                     new Entry("Opens", null, "In a button's settings: the screen it opens, a new one, or none. Pick "
                             + "another to change it. A way open only at times is changed in Opened from."),
                     new Entry("While exploring", null, "In a button's settings: whether it may be pressed, is never "

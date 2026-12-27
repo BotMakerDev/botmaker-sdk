@@ -723,6 +723,71 @@
     -fx-stroke-width: 3;
 }
 
+/* --- one screen with most of the window (WideScreen) --- */
+
+.wide-head {
+    -fx-border-color: transparent transparent -bm-screen-line transparent;
+    -fx-border-width: 0 0 1 0;
+}
+
+/* A button's name around the picture: its left edge has its part's colour. */
+.wide-name {
+    -fx-background-color: derive(-bm-screen-card, -4%);
+    -fx-background-radius: 6;
+    -fx-border-radius: 6;
+    -fx-border-width: 1 1 1 4;
+    -fx-border-color: -bm-screen-line;
+    -fx-padding: 0 8 0 6;
+    -fx-cursor: hand;
+}
+
+.wide-name.screen-part-shared { -fx-border-color: -bm-screen-line -bm-screen-line -bm-screen-line #5fb4ff; }
+.wide-name.screen-part-scrolls { -fx-border-color: -bm-screen-line -bm-screen-line -bm-screen-line #ff9f5a; }
+.wide-name.screen-part-only-here { -fx-border-color: -bm-screen-line -bm-screen-line -bm-screen-line #c9d1dc; }
+
+.wide-name.wide-pointed {
+    -fx-background-color: derive(-bm-screen-card, -12%);
+}
+
+.wide-name.wide-name-picked {
+    -fx-border-color: #ffd24d;
+}
+
+.wide-line {
+    -fx-stroke-width: 1.5;
+    -fx-opacity: 0.45;
+}
+
+.wide-line.wide-pointed {
+    -fx-stroke-width: 2.5;
+    -fx-opacity: 1;
+}
+
+.wide-line.wide-line-picked {
+    -fx-stroke: #ffd24d;
+    -fx-stroke-width: 3;
+    -fx-opacity: 1;
+}
+
+/* On a button and before its name, where there is no room for a line. Over the game's picture: the same in any theme. */
+.wide-number {
+    -fx-background-color: #10151c;
+    -fx-background-radius: 7;
+    -fx-border-radius: 7;
+    -fx-padding: 0 4 0 4;
+    -fx-font-size: 0.8em;
+    -fx-font-weight: bold;
+    -fx-text-fill: white;
+}
+
+.wide-number.screen-part-shared { -fx-border-color: #5fb4ff; }
+.wide-number.screen-part-scrolls { -fx-border-color: #ff9f5a; }
+.wide-number.screen-part-only-here { -fx-border-color: #c9d1dc; }
+
+.screen-wide .screen-shot-box.wide-pointed {
+    -fx-stroke-width: 3;
+}
+
 /* The tabs beside the map: the screen picked, and the run. */
 .side-tabs {
     -fx-border-color: transparent transparent -bm-screen-line transparent;

@@ -40,10 +40,17 @@ final class SidePanel {
         }
     }
 
+    /** The usual width, and what is left of the map beside a wide panel. */
+    private static final double WIDTH = 440;
+    private static final double STRIP = 220;
+
     private final BorderPane root = new BorderPane();
     private final Map<Tab, Node> nodes = new EnumMap<>(Tab.class);
     private final Map<Tab, ToggleButton> heads = new EnumMap<>(Tab.class);
     private Tab showing;
+    /** Whether the screen picked has most of the window, and how wide the map and this are together. */
+    private boolean wide;
+    private double room;
     /** The screen picked, by its constant; null for none. */
     private String picked;
 
@@ -74,7 +81,7 @@ final class SidePanel {
             show((Tab) is.getUserData());
         });
         root.setTop(bar);
-        root.setPrefWidth(440);
+        root.setPrefWidth(WIDTH);
         root.setMinWidth(260);
         show(Tab.SCREEN);
     }
@@ -92,6 +99,23 @@ final class SidePanel {
         showing = tab;
         heads.get(tab).setSelected(true);
         root.setCenter(nodes.get(tab));
+        size();
+    }
+
+    /** Whether the Screen tab takes most of the window, the map a strip beside it; the other tabs never do. */
+    void wide(boolean wide) {
+        this.wide = wide;
+        size();
+    }
+
+    /** The map and this are {@code width} wide together. */
+    void room(double width) {
+        room = width;
+        size();
+    }
+
+    private void size() {
+        root.setPrefWidth(wide && showing == Tab.SCREEN ? Math.max(WIDTH, room - STRIP) : WIDTH);
     }
 
     /**

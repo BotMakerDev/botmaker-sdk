@@ -219,6 +219,7 @@ final class ScreenCanvas {
     private final Set<Layer> hidden = new HashSet<>();
     /** The view each area surveyed as views shows, by screen and field ({@code HOME/island}), kept across redraws. */
     private final Map<String, AreaSurvey.View> shownViews = new HashMap<>();
+    private Runnable onView = () -> {};
     /** The area whose views the arrow keys step through ({@code HOME/island}), kept across redraws; null when none. */
     private String keyedArea;
     /** The map's screens and links, as {@link #show} was given them. */
@@ -1504,6 +1505,30 @@ final class ScreenCanvas {
         return places;
     }
 
+    /**
+     * Where each of {@code rows}' parts in an area's views is, in the picture's own pixels: its place in its own view,
+     * which the area may not be showing.
+     */
+    Map<PartKey, Rect> placesInViews(String constant, ScreenGraph map, List<Row> rows, Audit audit) {
+        Size size = shotSize(constant).orElse(null);
+        if (size == null) return Map.of();
+        Map<PartKey, Rect> places = new LinkedHashMap<>();
+        for (AreaScroll.Viewed area : AreaScroll.viewed(map.screens().get(constant), rows, audit, size.width(),
+                size.height(), resources)) {
+            area.parts().values().stream().flatMap(List::stream).forEach(part -> {
+                AreaScroll.Rect2D in = part.boxIn(area.box().width(), area.box().height());
+                places.put(part.row().key(), rect(new Box(area.box().x() + in.x(), area.box().y() + in.y(),
+                        in.width(), in.height())));
+            });
+        }
+        return places;
+    }
+
+    /** {@code changed} is run each time an area shows another of its views. */
+    void onView(Runnable changed) {
+        onView = changed;
+    }
+
     private static Rect rect(Box box) {
         return new Rect((int) Math.round(box.x()), (int) Math.round(box.y()), (int) Math.round(box.width()),
                 (int) Math.round(box.height()));
@@ -1554,7 +1579,17 @@ final class ScreenCanvas {
                 AreaScroll.Views views = AreaScroll.views(area, areaBox,
                         AreaScroll.shown(area, shownViews.containsKey(key) ? null : picked, shownViews.get(key)),
                         picked, clicked,
-                        view -> shownViews.put(key, view), key.equals(keyedArea),
+                        view -> {
+                            shownViews.put(key, view);
+                            onView.run();
+                        },
+                        // Nothing said yet which view to show: the one the picture itself shows.
+                        shownViews.containsKey(key) || AreaScroll.holds(area, picked) ? null
+                                : new AreaScroll.Seen(image, new Rectangle2D(
+                                        area.box().x() * image.getWidth() / shotWidth,
+                                        area.box().y() * image.getHeight() / shotHeight,
+                                        area.box().width() * image.getWidth() / shotWidth,
+                                        area.box().height() * image.getHeight() / shotHeight)), key.equals(keyedArea),
                         keyed -> keyedArea = keyed ? key : key.equals(keyedArea) ? null : keyedArea);
                 boxes.getChildren().add(ScreenParts.onPart(onLayer(views.over(), new Own()),
                         areaPart(parts, area.field())));

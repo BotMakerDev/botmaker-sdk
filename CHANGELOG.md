@@ -32,7 +32,10 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
   each of its buttons once, listed by the part of the screen it is in: a bar other screens show too, a list that
   scrolls, and the rest. Pointing at a part lights it on both. A click on a button, on the picture or in the list, shows
   its settings: what it opens and whether it may be pressed are changed there, and the rest is under *More settings*.
-  A double-click on the card shows the picture big in its tab, as a click did before. On that big picture a click now
+  *Enlarge*, or a double-click on the card, gives the screen most of the window: its picture big, each button named around
+  it with the screen it opens, and the map a strip at the left, where a click shows another screen. *Smaller* or Esc goes
+  back. A list that has several pictures opens on the one the screen's picture shows, where it opened on the first. A
+  screen's tab still shows its picture alone; on that big picture a click now
   picks the button, where it used to go to the screen the button opens. A button marked as never pressed is not tried
   from the panel any more: its ▶ is greyed, and why is said.
 - **`Strip`, `Tree` and `Node` are gone: a list or a skill tree is a scrolling area.** A bot that has one is converted by
