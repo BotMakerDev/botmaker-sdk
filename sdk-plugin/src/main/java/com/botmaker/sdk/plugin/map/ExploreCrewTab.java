@@ -14,7 +14,6 @@ import javafx.scene.control.ComboBox;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
-import javafx.scene.control.SplitPane;
 import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.VBox;
@@ -23,19 +22,19 @@ import java.util.List;
 import java.util.Objects;
 
 /**
- * The Explore page's Crew tab (plan 2026-11-24-explore-drive-fixes, phase 4): the crew listed on the left, each with
- * its sessions, time and last line; on the right the selected agent's log as its worker writes it, read by
- * {@link CrewSessions}. It follows the newest session, scrolled to its end as it grows, until the user picks an
- * earlier one in the picker. The Explorer and the Coordinator are the run's own code and have no session. FX thread
- * only.
+ * The <em>Crew</em> tab of the run beside the map: the agent whose chip was clicked, its sessions, time and last line,
+ * and its log as its worker writes it, read by {@link CrewSessions}. It follows the newest session, scrolled to its end
+ * as it grows, until the user picks an earlier one in the picker. The Explorer and the Coordinator are the run's own
+ * code and have no session. FX thread only.
  */
 final class ExploreCrewTab {
 
-    private final ListView<AgentSummary> crew = new ListView<>();
     private final Label heading = new Label();
     private final ComboBox<CrewSessions.Session> picker = new ComboBox<>();
     private final ListView<WorkerLog.Line> log = new ListView<>();
-    private final SplitPane root;
+    private final VBox root;
+    /** The crew as last read; empty for a run without one. */
+    private List<AgentSummary> crew = List.of();
     /** The sessions the picker holds. */
     private List<CrewSessions.Session> sessions = List.of();
     /** Set while the tab moves the picker itself, so its move is not read as the user's pick. */
@@ -47,20 +46,8 @@ final class ExploreCrewTab {
     /** The agent whose log is shown. */
     private Agent chosen = Agent.READER;
 
-    /** {@code onSelect} is told when the selected agent changes, to read its logs at once. */
-    ExploreCrewTab(Runnable onSelect) {
-        crew.setCellFactory(list -> new AgentCell());
-        // The list is set again as its times move, which clears and restores the selection: only a new agent counts.
-        crew.getSelectionModel().selectedItemProperty().addListener((o, was, is) -> {
-            if (is == null || is.agent() == chosen) return;
-            chosen = is.agent();
-            following = true;
-            clear();
-            heading();
-            onSelect.run();
-        });
-        crew.setMinWidth(0);
-
+    ExploreCrewTab() {
+        heading.setWrapText(true);
         heading.getStyleClass().add("explore-heading");
         picker.setPromptText("No session yet");
         picker.setMaxWidth(Double.MAX_VALUE);
@@ -69,18 +56,12 @@ final class ExploreCrewTab {
             following = is == null || is.equals(sessions.isEmpty() ? null : sessions.getLast());
             showLog();
         });
-        HBox.setHgrow(picker, Priority.ALWAYS);
-        HBox head = new HBox(8, heading, picker);
-        head.setAlignment(Pos.CENTER_LEFT);
         log.setCellFactory(list -> new LineCell());
         log.setPlaceholder(new Label("Nothing written yet."));
-        VBox right = new VBox(6, head, log);
+        root = new VBox(6, heading, picker, log);
         VBox.setVgrow(log, Priority.ALWAYS);
-        right.setPadding(new Insets(8));
-        right.setMinWidth(0);
-
-        root = new SplitPane(crew, right);
-        root.setDividerPositions(0.3);
+        root.setPadding(new Insets(8));
+        root.setMinWidth(0);
     }
 
     Node node() {
@@ -99,30 +80,21 @@ final class ExploreCrewTab {
             following = true;
             clear();
         }
-        selectRow();
         heading();
-    }
-
-    private void selectRow() {
-        AgentSummary row = crew.getSelectionModel().getSelectedItem();
-        if (row != null && row.agent() == chosen) return;
-        for (int i = 0; i < crew.getItems().size(); i++) {
-            if (crew.getItems().get(i).agent() == chosen) crew.getSelectionModel().select(i);
-        }
     }
 
     private void heading() {
         boolean worker = CrewSessions.roleOf(chosen).isPresent();
-        heading.setText(worker ? chosen.displayName() : chosen.displayName()
-                + ": the run's own code, no session to read; its lines are the Run tab's feed");
+        String line = crew.stream().filter(summary -> summary.agent() == chosen).findFirst().map(AgentCards::line)
+                .orElse(chosen.displayName());
+        heading.setText(worker ? line : line + "\nThe run's own code, no session to read: Events has its lines");
         picker.setVisible(worker);
         picker.setManaged(worker);
     }
 
-    /** The crew's summaries, one row each, the selection kept. */
+    /** The crew's summaries: the heading says the selected agent's. */
     void crew(List<AgentSummary> summaries) {
-        if (!summaries.equals(crew.getItems())) crew.getItems().setAll(summaries);
-        selectRow();
+        crew = List.copyOf(summaries);
         heading();
     }
 
@@ -167,9 +139,9 @@ final class ExploreCrewTab {
         if (following && !lines.isEmpty()) log.scrollTo(lines.size() - 1);
     }
 
-    /** The crew list's rows, one line each. */
-    List<String> crewLines() {
-        return crew.getItems().stream().map(AgentCards::line).toList();
+    /** What the heading says of the selected agent. */
+    String headingText() {
+        return heading.getText();
     }
 
     /** The log shown, one "Kind: text" line each. */
@@ -184,17 +156,6 @@ final class ExploreCrewTab {
 
     static String text(WorkerLog.Line line) {
         return line.kind().displayName() + ": " + line.text();
-    }
-
-    /** A crew row: the agent's whole summary. */
-    private static final class AgentCell extends ListCell<AgentSummary> {
-        @Override
-        protected void updateItem(AgentSummary summary, boolean empty) {
-            super.updateItem(summary, empty);
-            setGraphic(null);
-            setText(empty || summary == null ? null : AgentCards.line(summary));
-            setWrapText(true);
-        }
     }
 
     /** A log line: its kind, then its text, wrapped. */

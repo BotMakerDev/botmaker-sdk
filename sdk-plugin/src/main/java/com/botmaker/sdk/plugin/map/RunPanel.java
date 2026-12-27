@@ -4,7 +4,6 @@
 package com.botmaker.sdk.plugin.map;
 
 import com.botmaker.plugin.api.StudioServices;
-import com.botmaker.plugin.api.run.RunEntry;
 import com.botmaker.plugin.api.run.RunWatcher;
 import com.botmaker.plugin.api.run.ViewedRun;
 import com.botmaker.plugin.api.source.RunParameter;
@@ -22,7 +21,6 @@ import com.botmaker.sdk.plugin.Showing;
 import com.botmaker.sdk.plugin.assist.Coordinator;
 import com.botmaker.sdk.plugin.assist.ScreenDesk;
 import com.botmaker.sdk.plugin.run.RunBoxes;
-import com.botmaker.sdk.plugin.run.SdkRuns;
 import com.botmaker.sdk.plugin.screen.CaptureValue;
 import com.botmaker.sdk.plugin.screen.ScreenCapture;
 import com.botmaker.sdk.plugin.types.ScreenTypes;
@@ -30,19 +28,14 @@ import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
 import javafx.application.Platform;
 import javafx.geometry.Insets;
-import javafx.geometry.Pos;
+import javafx.geometry.Orientation;
 import javafx.scene.Node;
-import javafx.scene.control.Button;
 import javafx.scene.control.Label;
 import javafx.scene.control.ListView;
-import javafx.scene.control.MenuItem;
-import javafx.scene.control.SplitMenuButton;
+import javafx.scene.control.SplitPane;
 import javafx.scene.control.Tab;
 import javafx.scene.control.TabPane;
-import javafx.scene.control.TextField;
 import javafx.scene.control.Tooltip;
-import javafx.scene.layout.BorderPane;
-import javafx.scene.layout.HBox;
 import javafx.scene.layout.Priority;
 import javafx.scene.layout.Region;
 import javafx.scene.layout.VBox;
@@ -60,26 +53,21 @@ import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
-import java.util.function.Consumer;
 import java.util.function.LongSupplier;
 import java.util.function.Supplier;
 
 /**
- * 🔭 Explore, the view 🗺 Screens' rail shows (2026-11-09, spec screens-rail goal 9; in tabs since plan
- * 2026-11-24-explore-drive-fixes, phase 4): a run exploring the game, watched and started from here. On top the bar
- * (status, ▶ Keep exploring, Stop), the goal line and a chip per agent of the crew; below, tabs: <em>Run</em> (the
- * game's frame and the feed, {@link ExploreRunTab}), <em>Crew</em> (each agent's live log, {@link ExploreCrewTab}),
- * <em>For you</em> (the user's stops, {@link ExploreYoursTab}) and <em>Summary</em> (findings left open, the goal's
- * witness, the Mechanic's branches).
+ * The <em>Run</em> tab beside the map: the game live ({@link ExploreRunTab#game}), a line with who works, on what and
+ * why ({@link RunNow}), what it maps, a chip per agent of its crew, and below, tabs: <em>Events</em>, <em>Crew</em>
+ * (the picked agent's live log, {@link ExploreCrewTab}), <em>For you</em> (the user's stops, {@link ExploreYoursTab})
+ * and <em>Summary</em> (findings left open, the witness, the Mechanic's branches). A bot's own live runs are chips
+ * above the game: the one picked is watched. {@link RunBar}, above the map, starts and stops the explore runs.
  *
  * <p>The latest run's journal ({@link Journal}, {@code events.jsonl}), the selected agent's worker logs and a frame
- * of the game, run or no run, are read once a second off the FX thread, only while the view is shown; the journal
- * and the logs only what was added since. <b>Start</b> starts <em>Keep exploring</em> (its menu: <em>Explore
- * map</em>) through {@link com.botmaker.plugin.api.Runs#start(RunEntry, Map)}, while no run goes, toward what to
- * map, typed beside it (kept per bot, {@link ExploreAim}; empty: everything, with no crew); <b>Stop</b> ends
- * the run going.
+ * of the game, run or no run, are read once a second off the FX thread, only while the tab is shown; the journal
+ * and the logs only what was added since.
  */
-final class ExploreView {
+final class RunPanel {
 
     /** How often the journal and the frame are read again. */
     private static final Duration TICK = Duration.seconds(1);
@@ -97,29 +85,27 @@ final class ExploreView {
     private final CrewSessions crewSessions = new CrewSessions();
     private final LongSupplier nowMs;
 
-    private final BorderPane root = new BorderPane();
-    private final Label status = new Label();
-    private final SplitMenuButton start = new SplitMenuButton();
-    private final Button stop = new Button("■ Stop");
-    /** What to map, typed by the user; empty for everything. */
-    private final TextField aim = new TextField();
-    /** The goal bar's line: the goal, the way so far and its depth. */
-    private final Label goal = new Label();
-    /** One chip per agent of the crew; shown for a run given a goal only, the one run that has a crew. */
+    private final SplitPane root;
+    /** Who works and on what, or how the last explore run ended. */
+    private final Label now = new Label();
+    /** Why {@link #now} is so; hidden when the journal does not say. */
+    private final Label why = new Label();
+    /** What the run maps, the way so far and its depth. */
+    private final Label mapping = new Label();
+    /** One chip per agent of the crew; shown for a run told what to map only, the one run that has a crew. */
     private final AgentCards chips = new AgentCards(this::pick);
     private final TabPane tabs = new TabPane();
     private final ExploreRunTab runTab = new ExploreRunTab(new Thumbnails(this::frameFile));
-    private final ExploreCrewTab crewTab = new ExploreCrewTab(this::tick);
+    private final ExploreCrewTab crewTab = new ExploreCrewTab();
     private final ExploreYoursTab yoursTab;
     private final ListView<String> summary = new ListView<>();
-    private final Tab run = new Tab("Run");
+    private final Tab events = new Tab("Events");
     private final Tab crew = new Tab("Crew");
     private final Tab yours = new Tab(YOURS);
     /** The folder of the journal last read, which a frame named relative to it is in; the reading thread sets it. */
     private volatile Path journalFolder;
     private final Timeline ticker = new Timeline(new KeyFrame(TICK, e -> tick()));
     private final AtomicBoolean reading = new AtomicBoolean();
-    private final AutoCloseable runState;
 
     // On the FX thread from here.
     /** The screen the last frame read shows, by its markers; null for none, or no frame read. */
@@ -139,7 +125,7 @@ final class ExploreView {
     private static final Duration MARKS_TICK = Duration.millis(100);
     /** How long a watched run may go without telling its device before its frames show all the same. */
     static final long DEVICE_WAIT_MILLIS = 6_000;
-    /** How long an ended run's last frame stays, with its note, before the view goes on. */
+    /** How long an ended run's last frame stays, with its note, before the panel goes on. */
     static final long ENDED_HOLD_MILLIS = 5_000;
 
     /** A frame of the watched run, with the run it is of. */
@@ -150,7 +136,7 @@ final class ExploreView {
     /** The shown run's marks. FX thread only. */
     private final RunBoxes runBoxes = new RunBoxes();
     private final Timeline marksTicker = new Timeline(new KeyFrame(MARKS_TICK, e -> drawMarks()));
-    /** The host's word that the going runs changed, held while the view is shown; null otherwise. */
+    /** The host's word that the going runs changed, held while the tab is shown; null otherwise. */
     private AutoCloseable goingHeard;
     /** The watch of the run shown, and its id; null while none is watched. */
     private AutoCloseable watch;
@@ -168,7 +154,7 @@ final class ExploreView {
     private int liveWidth;
     private int liveHeight;
 
-    ExploreView(StudioServices services, Supplier<ScreenGraph> graph, Supplier<Optional<Journal>> journals,
+    RunPanel(StudioServices services, Supplier<ScreenGraph> graph, Supplier<Optional<Journal>> journals,
                 LongSupplier nowMs) {
         this.services = services;
         this.graph = graph;
@@ -176,59 +162,40 @@ final class ExploreView {
         runs = new ExploreRuns(services, journals == null ? Optional::empty : journals);
         this.nowMs = nowMs;
         yoursTab = new ExploreYoursTab(journals == null ? Optional::empty : journals);
-        root.getStylesheets().add(ScreenCanvas.SHEET);
-        // The map's colour tokens are published on .screen-map.
-        root.getStyleClass().addAll("screen-map", "explore-view");
-
-        start.setText("▶ " + SdkRuns.KEEP_EXPLORING);
-        start.setTooltip(new Tooltip("Starts a run that explores the game until stopped, and stops for Claude on what "
-                + "the bot does not know. ▾ for a single pass over the map."));
-        start.setOnAction(e -> runs.start(aim.getText()));
-        MenuItem keep = new MenuItem(SdkRuns.KEEP_EXPLORING);
-        keep.setOnAction(e -> runs.start(aim.getText()));
-        MenuItem once = new MenuItem(SdkRuns.EXPLORE_MAP);
-        once.setOnAction(e -> runs.startPass());
-        start.getItems().setAll(keep, once);
-        stop.setTooltip(new Tooltip("Stops the run going."));
-        stop.setOnAction(e -> runs.stop());
-        aim.setText(runs.lastAsked());
-        aim.setPromptText("What to map (empty: everything)");
-        aim.setPrefColumnCount(22);
-        aim.getStyleClass().add("explore-aim");
-        aim.setTooltip(new Tooltip("What ▶ " + SdkRuns.KEEP_EXPLORING + " goes toward, in plain words (\"the Google "
-                + "sign-in page\"): a crew of workers then maps toward it. Empty, it explores "
-                + "the whole map."));
-        aim.setOnAction(e -> runs.start(aim.getText()));
-        Region gap = new Region();
-        HBox.setHgrow(gap, Priority.ALWAYS);
-        status.getStyleClass().add("explore-status");
-        status.setMinWidth(0);
-        HBox bar = new HBox(8, status, gap, aim, start, stop);
-        bar.setAlignment(Pos.CENTER_LEFT);
-        bar.setPadding(new Insets(6, 8, 6, 8));
-        goal.getStyleClass().add("explore-goal");
-        goal.setMinWidth(0);
-        goal.setPadding(new Insets(4, 8, 0, 8));
+        now.getStyleClass().add("run-now");
+        now.setWrapText(true);
+        why.getStyleClass().add("run-why");
+        why.setWrapText(true);
+        mapping.getStyleClass().add("run-mapping");
+        mapping.setMinWidth(0);
+        mapping.setTooltip(new Tooltip());
+        mapping.getTooltip().textProperty().bind(mapping.textProperty());
         Node strip = chips.node();
-        VBox.setMargin(strip, new Insets(4, 8, 6, 8));
-        VBox top = new VBox(bar, goal, strip);
-        top.getStyleClass().add("explore-bar");
-        root.setTop(top);
+        VBox said = new VBox(4, now, why, mapping, strip);
+        said.getStyleClass().add("run-said");
+        said.setPadding(new Insets(6, 8, 6, 8));
+        // The words keep their height whatever the tabs below ask for.
+        said.setMinHeight(Region.USE_PREF_SIZE);
 
-        run.setContent(runTab.node());
+        events.setContent(runTab.events());
         crew.setContent(crewTab.node());
         yours.setContent(yoursTab.node());
         summary.setPlaceholder(new Label("No explore run yet."));
         Tab summed = new Tab("Summary", summary);
-        tabs.getTabs().setAll(run, crew, yours, summed);
+        tabs.getTabs().setAll(events, crew, yours, summed);
         tabs.setTabClosingPolicy(TabPane.TabClosingPolicy.UNAVAILABLE);
         // The Crew tab's logs are read while it shows: read them at once when it is opened.
         tabs.getSelectionModel().selectedItemProperty().addListener((o, was, is) -> {
             if (is == crew) tick();
         });
-        root.setCenter(tabs);
+        VBox below = new VBox(said, tabs);
+        VBox.setVgrow(tabs, Priority.ALWAYS);
+        below.setMinWidth(0);
+        root = new SplitPane(runTab.game(), below);
+        root.setOrientation(Orientation.VERTICAL);
+        root.setDividerPositions(0.45);
+        root.getStyleClass().add("run-panel");
 
-        runState = services.runs().onStateChanged(running -> Platform.runLater(this::buttons));
         ticker.setCycleCount(Timeline.INDEFINITE);
         marksTicker.setCycleCount(Timeline.INDEFINITE);
         Showing.of(root).addListener((o, was, is) -> {
@@ -244,13 +211,11 @@ final class ExploreView {
         show(new JournalView(List.of(), List.of(), List.of()));
     }
 
-    /** The view of the bot open in {@code services}; {@code onClosed} is handed what ends it when the window closes. */
-    static Node view(StudioServices services, Supplier<ScreenGraph> graph, Consumer<Runnable> onClosed) {
+    /** The panel of the bot open in {@code services}, whose map is {@code graph}. */
+    static RunPanel of(StudioServices services, Supplier<ScreenGraph> graph) {
         Path project = services.projectDir();
-        Supplier<Optional<Journal>> journals = project == null ? null : () -> Journal.latest(project);
-        ExploreView view = new ExploreView(services, graph, journals, System::currentTimeMillis);
-        onClosed.accept(view::close);
-        return view.node();
+        return new RunPanel(services, graph, project == null ? null : () -> Journal.latest(project),
+                System::currentTimeMillis);
     }
 
     Node node() {
@@ -262,11 +227,6 @@ final class ExploreView {
         closed = true;
         ticker.stop();
         stopHearing();
-        try {
-            runState.close();
-        } catch (Exception ignored) {
-            // the host has let go of it already
-        }
     }
 
     /** While shown: the host tells when the bot's live runs change, and the newest (or the picked one) is watched. */
@@ -276,7 +236,7 @@ final class ExploreView {
         readGoing();
     }
 
-    /** Hidden or closed: no watch, no capture (Global Constraints: nothing while Explore is hidden). */
+    /** Hidden or closed: no watch, no capture (nothing while the tab is hidden). */
     private void stopHearing() {
         quietly(goingHeard);
         goingHeard = null;
@@ -466,26 +426,11 @@ final class ExploreView {
         tick();
     }
 
-    /** The field of what to map, for tests. */
-    TextField aimField() {
-        return aim;
-    }
-
-    private void buttons() {
-        boolean running = services.runs().isRunning();
-        start.setDisable(running || journals == null);
-        // What a run maps is fixed at its start: the line above shows it.
-        aim.setDisable(running || journals == null);
-        // Only an explore run's: the bot's own run is stopped where it was started.
-        stop.setDisable(!runs.live(last));
-    }
-
     /**
      * Reads the journal, the selected agent's logs while the Crew tab shows, and a frame of the game, run or no run,
      * off the FX thread; one read at a time.
      */
     private void tick() {
-        buttons();
         if (journals == null || closed || !reading.compareAndSet(false, true)) return;
         ScreenGraph map = graph.get();
         boolean running = runs.live(last);
@@ -495,12 +440,12 @@ final class ExploreView {
         JournalView shownLast = last;
         // A live run watched draws its own frames: no capture here meanwhile.
         if (endedHoldUntil != 0 && !holdingEnded()) {
-            // The ended run's frame was held long enough: the view goes on as with no run.
+            // The ended run's frame was held long enough: the panel goes on as with no run.
             endedHoldUntil = 0;
             if (watched == null) runTab.note("");
         }
         boolean watching = watched != null || holdingEnded();
-        Thread.ofVirtual().name("explore-view").start(() -> {
+        Thread.ofVirtual().name("run-panel").start(() -> {
             try {
                 Journal journal = journals.get().orElse(null);
                 if (journal != null) journalFolder = journal.folder();
@@ -568,7 +513,7 @@ final class ExploreView {
     private static Seen look(PanelContext context, ScreenGraph map) {
         try {
             PanelContext found = context.found();
-            // A look at a website starts a browser when none is up; this view only watches.
+            // A look at a website starts a browser when none is up; this panel only watches.
             if (found.isUnopenedWebsite()) return null;
             BufferedImage image = ScreenDesk.watch(found).orElse(null);
             if (image == null) return null;
@@ -576,7 +521,7 @@ final class ExploreView {
                 ScreenDesk.Watched watched = ScreenDesk.watched(found, map, image);
                 return new Seen(image, watched.screen(), watched.areas());
             } catch (RuntimeException unread) {
-                // A marker this view cannot look for (an app's element) names no screen; the frame still shows.
+                // A marker this panel cannot look for (an app's element) names no screen; the frame still shows.
                 return new Seen(image, null, Map.of());
             }
         } catch (RuntimeException unread) {
@@ -593,23 +538,23 @@ final class ExploreView {
         else runTab.frame(ScreenCapture.toFxImage(seen.image()), seen.areas());
     }
 
-    /** {@code read} drawn: the bar, the chips, and each tab. */
+    /** {@code read} drawn: who works on what, the chips, and each tab. */
     void show(JournalView read) {
         boolean changed = read != last;
         last = read;
         boolean live = runs.live(read);
         if (goingHeard != null && live != exploreWatched) rewatch();
-        long now = nowMs.getAsLong();
-        status.setText(ExploreLines.statusLine(read, graph.get().screens().size(), now, live));
-        String goalLine = ExploreLines.goalLine(read);
-        goal.setText(goalLine);
-        goal.setVisible(!goalLine.isEmpty());
-        goal.setManaged(!goalLine.isEmpty());
+        long at = nowMs.getAsLong();
+        Optional<RunNow> doing = live ? RunNow.of(read, at) : Optional.empty();
+        now.setText(doing.map(run -> ExploreLines.nowLine(run, at))
+                .orElseGet(() -> ExploreLines.lastRunLine(read, graph.get().screens().size())));
+        shown(why, doing.map(RunNow::why).filter(said -> !said.isBlank()).map(said -> "Why: " + said).orElse(""));
+        shown(mapping, ExploreLines.mappingLine(read));
         boolean crewed = read.crewed();
         chips.node().setVisible(crewed);
         chips.node().setManaged(crewed);
         List<AgentSummary> summaries = !crewed ? List.of() : Agent.CREW.stream()
-                .map(agent -> read.agentSummary(agent, now, HEARTBEAT))
+                .map(agent -> read.agentSummary(agent, at, HEARTBEAT))
                 .map(summary -> live ? summary : summary.ended()).toList();
         if (crewed) chips.show(summaries);
         crewTab.crew(summaries);
@@ -627,7 +572,13 @@ final class ExploreView {
         String on = watched != null ? runChips.screen(watched).orElse(null)
                 : liveScreen != null ? liveScreen : live || showing == null ? read.where().orElse(null) : null;
         runTab.screen(on, factLines(on));
-        buttons();
+    }
+
+    /** {@code label} saying {@code text}, gone for an empty one. */
+    private static void shown(Label label, String text) {
+        label.setText(text);
+        label.setVisible(!text.isEmpty());
+        label.setManaged(!text.isEmpty());
     }
 
     /** The user's queue shown, one line each. */
@@ -653,11 +604,6 @@ final class ExploreView {
     /** The crew's chips shown, one line each; empty for a run without a crew. */
     List<String> chipLines() {
         return chips.node().isVisible() ? chips.lines() : List.of();
-    }
-
-    /** The Crew tab's list, one line per agent; empty for a run without a crew. */
-    List<String> crewLines() {
-        return crewTab.crewLines();
     }
 
     /** The Crew tab's log as shown, and the sessions its picker offers. */
@@ -700,8 +646,9 @@ final class ExploreView {
         return runTab;
     }
 
-    String goalText() {
-        return goal.getText();
+    /** What the run maps and its way so far; empty before any run. */
+    String mappingText() {
+        return mapping.getText();
     }
 
     /** The stop pinned and what Claude did last, one line each; empty while nothing is pinned. */
@@ -709,16 +656,14 @@ final class ExploreView {
         return runTab.pinnedLines();
     }
 
-    String statusText() {
-        return status.getText();
+    /** Who works and on what, or how the last explore run ended. */
+    String nowText() {
+        return now.getText();
     }
 
-    SplitMenuButton startButton() {
-        return start;
-    }
-
-    Button stopButton() {
-        return stop;
+    /** Why, as shown; empty while hidden. */
+    String whyText() {
+        return why.getText();
     }
 
     /**

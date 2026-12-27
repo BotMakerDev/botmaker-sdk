@@ -15,7 +15,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** The chip row of 🔭 Explore's live runs: which run is shown, and what each chip says. */
+/** The chip row of the Run tab's live runs: which run is shown, and what each chip says. */
 class RunChipsTest {
 
     private static List<ViewedRun> runs(String... ids) {

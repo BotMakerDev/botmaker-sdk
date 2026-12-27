@@ -163,7 +163,7 @@ final class SdkRunView implements RunView {
         return seen().reason();
     }
 
-    /** The marks the run's telemetry left so far, as 🔭 Explore draws them: what a video with its boxes shows. */
+    /** The marks the run's telemetry left so far, as the Run tab draws them: what a video with its boxes shows. */
     @Override
     public void paint(Graphics2D on, int width, int height) {
         List<RunBoxes.Box> shown;

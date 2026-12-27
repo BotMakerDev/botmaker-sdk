@@ -22,7 +22,7 @@ import java.util.function.Predicate;
 
 /**
  * A {@link Journal} read as the plugin side needs it: the latest run's events, its open stop, its parked stops, its
- * counts. The {@code explore} tool and the Explore tab both read the run through it.
+ * counts. The {@code explore} tool and the map's Run tab both read the run through it.
  *
  * @param all    every event of the journal, oldest first
  * @param events the latest run's: from its {@link ExploreEvent.Began} on (all of them when none began), through every
@@ -775,7 +775,7 @@ public record JournalView(List<ExploreEvent> all, List<ExploreEvent> events, Lis
     }
 
     /**
-     * What {@code agent} is doing in the latest run at {@code nowMs}, for its card on the Explore page; the Coordinator
+     * What {@code agent} is doing in the latest run at {@code nowMs}, for its chip in the Run tab; the Coordinator
      * is silent once its heartbeat is older than {@code silentAfter}.
      */
     public AgentSummary agentSummary(Agent agent, long nowMs, Duration silentAfter) {

@@ -9,7 +9,7 @@ import java.util.Optional;
 
 /**
  * What one {@link Agent} of the latest run is doing, read off the journal alone ({@link JournalView#agentSummary}):
- * the Explore page's card for it, which works for a run of any client, live or finished.
+ * the Run tab's chip for it, which works for a run of any client, live or finished.
  *
  * @param agent the agent
  * @param state what it is doing now

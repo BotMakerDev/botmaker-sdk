@@ -31,13 +31,14 @@ import java.util.Set;
  * @param here     the screen it is on; empty while its journal cannot say
  * @param taken    the last press that brought it {@link #here} from another screen
  * @param unmapped the latest screen it found that is not on the map yet
+ * @param going    whether a run goes: on a map with no screen, one just begun has nothing else to say
  */
 record RunStates(Map<String, RunState> of, Set<String> added, Optional<Here> here, Optional<Taken> taken,
-                 Optional<Unmapped> unmapped) {
+                 Optional<Unmapped> unmapped, boolean going) {
 
     /** With no run: the cards keep the words they have. */
     static final RunStates NONE = new RunStates(Map.of(), Set.of(), Optional.empty(), Optional.empty(),
-            Optional.empty());
+            Optional.empty(), false);
 
     /** The run is on {@code screen}, as the journal said at {@code at}, epoch milliseconds. */
     record Here(String screen, long at) {}
@@ -82,7 +83,7 @@ record RunStates(Map<String, RunState> of, Set<String> added, Optional<Here> her
         }
         Optional<Here> here = here(read, map);
         return new RunStates(of, added, here, here.flatMap(at -> taken(read, map, at.screen())),
-                unmapped(read, map, open));
+                unmapped(read, map, open), true);
     }
 
     /** Where the latest event that names a screen leaves the run: on the screen its press opened, when it arrived. */

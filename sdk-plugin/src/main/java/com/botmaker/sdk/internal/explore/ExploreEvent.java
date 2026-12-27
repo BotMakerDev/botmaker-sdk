@@ -147,7 +147,7 @@ public sealed interface ExploreEvent {
 
     /**
      * Claude called the {@code explore} tool: {@code call} its action and argument ({@code wait},
-     * {@code resume NO_VERDICT-1}). Written by the plugin side; the Explore tab shows the last one.
+     * {@code resume NO_VERDICT-1}). Written by the plugin side; the Run tab beside the map shows the last one.
      */
     record Claude(String call, long at) implements ExploreEvent {}
 
@@ -234,7 +234,8 @@ public sealed interface ExploreEvent {
 
     /**
      * Claude handed the stop {@code stopId} to the user with {@code question} (2026-11-21): a verdict that can spend
-     * real money, or a call only the user makes. The run parks it; the Explore tab lists it for the user.
+     * real money, or a call only the user makes. The run parks it; the map's Run tab lists it for
+     * the user.
      */
     record Asked(String stopId, String question, long at) implements ExploreEvent {}
 

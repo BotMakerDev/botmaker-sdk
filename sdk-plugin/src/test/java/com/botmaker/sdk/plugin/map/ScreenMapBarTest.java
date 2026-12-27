@@ -13,6 +13,8 @@ import com.botmaker.plugin.api.source.PluginValues;
 import com.botmaker.sdk.internal.explore.ExploreEvent;
 import com.botmaker.sdk.internal.explore.ExploreLoop;
 import com.botmaker.sdk.internal.explore.Journal;
+import com.botmaker.sdk.internal.explore.Stop;
+import com.botmaker.sdk.internal.explore.StopKind;
 import com.botmaker.sdk.plugin.run.SdkRuns;
 import com.botmaker.sdk.plugin.source.GamePick;
 import javafx.geometry.Bounds;
@@ -35,6 +37,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
@@ -184,6 +187,51 @@ class ScreenMapBarTest extends ApplicationTest {
         waitFor("▶ again", () -> shows("▶"));
     }
 
+    /** A run that starts opens its tab beside the map, once: a screen picked while it goes stays in front. */
+    @Test
+    void aRunThatStartsOpensItsTabOnce() throws Exception {
+        assertEquals(SidePanel.Tab.SCREEN, map.side().showing());
+        Journal journal = Journal.begin(project, System.currentTimeMillis());
+        journal.append(new ExploreEvent.Began(false, "", false, System.currentTimeMillis()));
+        running = true;
+        waitFor("the run's tab", () -> map.side().showing() == SidePanel.Tab.RUN);
+
+        interact(() -> map.side().screen("HOME"));
+        journal.append(new ExploreEvent.Stopped(new Stop("unknown-1", StopKind.UNKNOWN_SCREEN, "", "", "", List.of(),
+                List.of(), Map.of(), List.of(), "a screen not on the map", System.currentTimeMillis()), false,
+                System.currentTimeMillis()));
+        waitFor("a later read", () -> shows("on a screen not on the map yet"));
+        assertEquals(SidePanel.Tab.SCREEN, map.side().showing());
+    }
+
+    /** What to map is kept for the bot: the next window opens on it, and emptied it is forgotten. */
+    @Test
+    void whatToMapIsKeptForTheBot() {
+        start("the shop");
+        again();
+        assertEquals("the shop", field());
+        start("");
+        assertEquals(Map.of(), startedWith.getLast());
+        again();
+        assertEquals("", field());
+    }
+
+    private void start(String whatToMap) {
+        interact(() -> {
+            ((TextField) map.runBar().lookup(".text-field")).setText(whatToMap);
+            ((Parent) map.runBar()).getChildrenUnmodifiable().stream().filter(SplitMenuButton.class::isInstance)
+                    .map(SplitMenuButton.class::cast).findFirst().orElseThrow().fire();
+        });
+    }
+
+    /** The window closed and opened anew. */
+    private void again() {
+        interact(() -> {
+            map.stop();
+            map = new ScreenMap(services(project), true);
+        });
+    }
+
     /** An older explore run was killed and wrote no end; the bot's own run going now is not it. */
     @Test
     void anOrdinaryRunIsNoExploreRun() throws Exception {
@@ -242,6 +290,11 @@ class ScreenMapBarTest extends ApplicationTest {
             @Override
             public History history() {
                 return History.NONE;
+            }
+
+            @Override
+            public Optional<Path> stateDir() {
+                return Optional.of(project.resolve("state"));
             }
         };
     }

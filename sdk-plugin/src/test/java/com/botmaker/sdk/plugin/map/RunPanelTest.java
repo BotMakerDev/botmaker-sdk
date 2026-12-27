@@ -10,14 +10,10 @@ import com.botmaker.plugin.api.run.RunWatcher;
 import com.botmaker.plugin.api.run.ViewedRun;
 import com.botmaker.sdk.internal.observe.RunEvent;
 import com.botmaker.sdk.internal.observe.RunFrames;
-import javafx.scene.control.Button;
 import com.botmaker.plugin.api.StudioServices;
 import com.botmaker.plugin.api.Theme;
-import com.botmaker.plugin.api.run.RunArguments;
-import com.botmaker.plugin.api.run.RunEntry;
 import com.botmaker.plugin.api.source.PluginValues;
 import com.botmaker.sdk.internal.explore.Agent;
-import com.botmaker.sdk.internal.explore.ExploreBudget;
 import com.botmaker.sdk.internal.explore.ExploreEvent;
 import com.botmaker.sdk.internal.explore.ExploreLoop;
 import com.botmaker.sdk.internal.explore.FindingKind;
@@ -28,9 +24,14 @@ import com.botmaker.sdk.internal.explore.StopKind;
 import com.botmaker.sdk.internal.explore.StopRole;
 import com.botmaker.sdk.internal.screens.MapWalk;
 import com.botmaker.sdk.internal.screens.ScreenGraph;
-import com.botmaker.sdk.plugin.run.SdkRuns;
 import com.botmaker.sdk.plugin.screen.ScreenCapture;
+import javafx.geometry.Orientation;
+import javafx.scene.Parent;
 import javafx.scene.Scene;
+import javafx.scene.control.Button;
+import javafx.scene.control.Label;
+import javafx.scene.control.ScrollBar;
+import javafx.scene.layout.Pane;
 import javafx.scene.layout.Region;
 import javafx.stage.Stage;
 import org.junit.jupiter.api.BeforeEach;
@@ -44,19 +45,19 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.OptionalLong;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Consumer;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-/** 🔭 Explore, headless: its feed, the stop pinned, an empty journal, and Start asking for Keep exploring. */
-class ExploreViewTest extends ApplicationTest {
+/** The Run tab beside the map, headless: the runs watched, who works on what, the feed, the stop pinned, no journal. */
+class RunPanelTest extends ApplicationTest {
 
     static {
         // Read when the toolkit starts, so before ApplicationTest starts it: no display needed.
@@ -72,9 +73,6 @@ class ExploreViewTest extends ApplicationTest {
     @TempDir
     Path folder;
 
-    private final List<RunEntry> started = new ArrayList<>();
-    /** The arguments each start with arguments was handed. */
-    private final List<Map<String, ?>> startedWith = new ArrayList<>();
     /** What the fake host says of a run: the explore run's JVM up or not. */
     private boolean running;
     /** The process the fake host runs; none known by default. */
@@ -82,10 +80,10 @@ class ExploreViewTest extends ApplicationTest {
     private Journal journal;
     /** The bot's live runs the fake host lists, oldest first; and the watches open now, by run. */
     private volatile List<ViewedRun> goingRuns = List.of();
-    private final Map<String, RunWatcher> watchers = new java.util.concurrent.ConcurrentHashMap<>();
-    /** The view's clock, in milliseconds. */
+    private final Map<String, RunWatcher> watchers = new ConcurrentHashMap<>();
+    /** The panel's clock, in milliseconds. */
     private volatile long clock = 10_000;
-    private ExploreView view;
+    private RunPanel panel;
     private Stage stage;
 
     @Override
@@ -97,36 +95,38 @@ class ExploreViewTest extends ApplicationTest {
     void build() {
         journal = new Journal(folder.resolve("explore"));
         interact(() -> {
-            view = new ExploreView(services(), () -> ScreenGraph.of(Map.of()), () -> Optional.of(journal), () -> clock);
-            stage.setScene(new Scene((Region) view.node(), 900, 600));
+            panel = new RunPanel(services(), () -> ScreenGraph.of(Map.of()), () -> Optional.of(journal), () -> clock);
+            stage.setScene(new Scene((Region) panel.node(), 900, 600));
             stage.show();
+            // The window is every test class's: one before this may have given it a size of its own.
+            stage.sizeToScene();
         });
     }
 
     /**
      * Two live runs: a chip each, the newest watched; its frame shows once it told its device, a pick moves the watch,
-     * and a hidden view watches nothing.
+     * and a hidden panel watches nothing.
      */
     @Test
     void liveRunsAreChipsAndTheShownOneIsWatched() {
         List<ViewedRun> two = List.of(new ViewedRun("r-1", "GoogleSignIn"), new ViewedRun("r-2", "GoogleSignIn"));
         goingRuns = two;
-        interact(() -> view.going(two));
+        interact(() -> panel.going(two));
         WaitForAsyncUtils.waitForFxEvents();
 
         assertEquals(List.of("r-2"), List.copyOf(watchers.keySet()));
-        assertEquals("r-2", view.watchedRun());
+        assertEquals("r-2", panel.watchedRun());
         RunWatcher watcher = watchers.get("r-2");
         watcher.frame(new BufferedImage(54, 120, BufferedImage.TYPE_INT_RGB));
         WaitForAsyncUtils.waitForFxEvents();
-        assertEquals(0, view.runTab().frameScale(), 0, "no frame before the run told its device");
+        assertEquals(0, panel.runTab().frameScale(), 0, "no frame before the run told its device");
 
         watcher.telemetry(RunFrames.encode(new RunEvent.Device("BotMaker_android-34_v2_fast (2)")));
         watcher.frame(new BufferedImage(54, 120, BufferedImage.TYPE_INT_RGB));
         WaitForAsyncUtils.waitForFxEvents();
         interact(() -> stage.getScene().getRoot().layout());
-        assertTrue(view.runTab().frameScale() > 0);
-        assertEquals(List.of(RunChips.DEVICE_NOT_KNOWN, "BotMaker_android-34_v2_fast (2)*"), view.runChipTexts());
+        assertTrue(panel.runTab().frameScale() > 0);
+        assertEquals(List.of(RunChips.DEVICE_NOT_KNOWN, "BotMaker_android-34_v2_fast (2)*"), panel.runChipTexts());
 
         List<Button> buttons = lookup(".explore-run-chip").queryAllAs(Button.class).stream().toList();
         assertTrue(buttons.stream().noneMatch(Button::isMnemonicParsing), "a device's _ is shown, not a mnemonic");
@@ -134,9 +134,9 @@ class ExploreViewTest extends ApplicationTest {
         interact(first::fire);
         assertEquals(List.of("r-1"), List.copyOf(watchers.keySet()));
 
-        interact(() -> stage.getScene().setRoot(new javafx.scene.layout.Pane()));
+        interact(() -> stage.getScene().setRoot(new Pane()));
         assertTrue(watchers.isEmpty(), "hidden: nothing watched");
-        assertEquals(null, view.watchedRun());
+        assertEquals(null, panel.watchedRun());
     }
 
     /** A window hidden and shown again, its scene kept: as Studio does with a bot's windows left for another's. */
@@ -144,17 +144,17 @@ class ExploreViewTest extends ApplicationTest {
     void aHiddenWindowWatchesNothingUntilItIsShownAgain() {
         List<ViewedRun> one = List.of(new ViewedRun("r-1", "GoogleSignIn"));
         goingRuns = one;
-        interact(() -> view.going(one));
+        interact(() -> panel.going(one));
         WaitForAsyncUtils.waitForFxEvents();
-        assertEquals("r-1", view.watchedRun());
+        assertEquals("r-1", panel.watchedRun());
 
         interact(stage::hide);
         assertTrue(watchers.isEmpty(), "hidden: nothing watched");
 
         interact(stage::show);
-        interact(() -> view.going(one));
+        interact(() -> panel.going(one));
         WaitForAsyncUtils.waitForFxEvents();
-        assertEquals("r-1", view.watchedRun(), "shown again: watched again");
+        assertEquals("r-1", panel.watchedRun(), "shown again: watched again");
     }
 
     /** The shown run ends: its note and frame stay a moment, and a late frame of it is never drawn as another's. */
@@ -162,7 +162,7 @@ class ExploreViewTest extends ApplicationTest {
     void endedRunIsHeldAndItsLateFrameDropped() {
         List<ViewedRun> two = List.of(new ViewedRun("r-1", "GoogleSignIn"), new ViewedRun("r-2", "GoogleSignIn"));
         goingRuns = two;
-        interact(() -> view.going(two));
+        interact(() -> panel.going(two));
         WaitForAsyncUtils.waitForFxEvents();
         RunWatcher old = watchers.get("r-2");
         old.telemetry(RunFrames.encode(new RunEvent.Device("copy 2")));
@@ -174,13 +174,13 @@ class ExploreViewTest extends ApplicationTest {
         sleep(300);
         WaitForAsyncUtils.waitForFxEvents();
 
-        assertEquals("r-1", view.watchedRun(), "follows the newest run left");
+        assertEquals("r-1", panel.watchedRun(), "follows the newest run left");
         watchers.get("r-1").telemetry(RunFrames.encode(new RunEvent.Device("copy 1")));
         WaitForAsyncUtils.waitForFxEvents();
         old.frame(new BufferedImage(54, 120, BufferedImage.TYPE_INT_RGB));
         WaitForAsyncUtils.waitForFxEvents();
         interact(() -> stage.getScene().getRoot().layout());
-        assertEquals(0, view.runTab().frameScale(), 0, "r-2's late frame is not r-1's");
+        assertEquals(0, panel.runTab().frameScale(), 0, "r-2's late frame is not r-1's");
     }
 
     /** A capture that failed a moment says so, and its note goes with the next frame drawn. */
@@ -188,7 +188,7 @@ class ExploreViewTest extends ApplicationTest {
     void aFrameClearsTheCaptureNote() {
         List<ViewedRun> one = List.of(new ViewedRun("r-1", "GoogleSignIn"));
         goingRuns = one;
-        interact(() -> view.going(one));
+        interact(() -> panel.going(one));
         WaitForAsyncUtils.waitForFxEvents();
         RunWatcher watcher = watchers.get("r-1");
         watcher.telemetry(RunFrames.encode(new RunEvent.Device("copy 1")));
@@ -196,11 +196,11 @@ class ExploreViewTest extends ApplicationTest {
 
         watcher.unavailable("The run's screen could not be captured just now.");
         WaitForAsyncUtils.waitForFxEvents();
-        assertEquals("The run's screen could not be captured just now.", view.runTab().noteText());
+        assertEquals("The run's screen could not be captured just now.", panel.runTab().noteText());
 
         watcher.frame(new BufferedImage(54, 120, BufferedImage.TYPE_INT_RGB));
         WaitForAsyncUtils.waitForFxEvents();
-        assertEquals("", view.runTab().noteText(), "the frame came back");
+        assertEquals("", panel.runTab().noteText(), "the frame came back");
     }
 
     /** The only run ends: the note says so while its frame is held. */
@@ -208,7 +208,7 @@ class ExploreViewTest extends ApplicationTest {
     void lastRunEndedSaysSo() {
         List<ViewedRun> one = List.of(new ViewedRun("r-1", "GoogleSignIn"));
         goingRuns = one;
-        interact(() -> view.going(one));
+        interact(() -> panel.going(one));
         WaitForAsyncUtils.waitForFxEvents();
 
         goingRuns = List.of();
@@ -217,8 +217,8 @@ class ExploreViewTest extends ApplicationTest {
         sleep(300);
         WaitForAsyncUtils.waitForFxEvents();
 
-        assertEquals(null, view.watchedRun());
-        assertEquals("This run ended; the frame stays as last seen.", view.runTab().noteText());
+        assertEquals(null, panel.watchedRun());
+        assertEquals("This run ended; the frame stays as last seen.", panel.runTab().noteText());
     }
 
     /** A run that never tells its device still shows, once it had time to. */
@@ -226,16 +226,16 @@ class ExploreViewTest extends ApplicationTest {
     void silentRunShowsAfterTheWait() {
         List<ViewedRun> one = List.of(new ViewedRun("r-1", "GoogleSignIn"));
         goingRuns = one;
-        interact(() -> view.going(one));
+        interact(() -> panel.going(one));
         WaitForAsyncUtils.waitForFxEvents();
 
-        clock += ExploreView.DEVICE_WAIT_MILLIS;
+        clock += RunPanel.DEVICE_WAIT_MILLIS;
         watchers.get("r-1").frame(new BufferedImage(54, 120, BufferedImage.TYPE_INT_RGB));
         WaitForAsyncUtils.waitForFxEvents();
         interact(() -> stage.getScene().getRoot().layout());
 
-        assertTrue(view.runTab().frameScale() > 0);
-        assertTrue(view.runTab().noteText().startsWith("This run told no device"), view.runTab().noteText());
+        assertTrue(panel.runTab().frameScale() > 0);
+        assertTrue(panel.runTab().noteText().startsWith("This run told no device"), panel.runTab().noteText());
     }
 
     @Test
@@ -246,15 +246,15 @@ class ExploreViewTest extends ApplicationTest {
         journal.append(new ExploreEvent.NewScreen("SHOP", "HOME", "shop", 3_000));
         journal.append(new ExploreEvent.GoalMet("GOLD", 4_000));
 
-        interact(() -> view.show(JournalView.of(journal)));
+        interact(() -> panel.show(JournalView.of(journal)));
 
-        List<String> lines = view.feedLines();
+        List<String> lines = panel.feedLines();
         assertEquals(4, lines.size());
         assertTrue(lines.get(0).endsWith("🎯 GOLD met"), lines.get(0));
         assertTrue(lines.get(1).endsWith("✚ SHOP, from HOME by shop"), lines.get(1));
         assertTrue(lines.get(3).endsWith("▶ Began"), lines.get(3));
-        assertTrue(view.statusText().contains("(+1 new)"), view.statusText());
-        assertTrue(view.statusText().endsWith("running"), view.statusText());
+        assertEquals("Explorer is on SHOP · 7 s", panel.nowText());
+        assertEquals("Why: HOME.shop opened it", panel.whyText());
     }
 
     @Test
@@ -266,19 +266,20 @@ class ExploreViewTest extends ApplicationTest {
         journal.append(new ExploreEvent.Stopped(stop, false, 2_000));
         journal.append(new ExploreEvent.Claude("crop_pictures", 3_000));
 
-        interact(() -> view.show(JournalView.of(journal)));
+        interact(() -> panel.show(JournalView.of(journal)));
 
-        List<String> pinned = view.pinnedLines();
+        List<String> pinned = panel.pinnedLines();
         assertEquals(2, pinned.size());
         assertTrue(pinned.get(0).startsWith("⏸ MISSING_FACT-1"), pinned.get(0));
         assertTrue(pinned.get(0).endsWith("the gold no readout reads"), pinned.get(0));
         assertEquals("Claude: crop_pictures", pinned.get(1));
-        assertTrue(view.statusText().endsWith("⏸ waiting on Claude"), view.statusText());
-        assertFalse(view.feedLines().stream().anyMatch(l -> l.contains("crop_pictures")), "Claude's calls are pinned");
+        assertEquals("The run waits on Claude: HOME: the gold no readout reads · 8 s", panel.nowText());
+        assertEquals("", panel.whyText(), "no press led there: none is made up");
+        assertFalse(panel.feedLines().stream().anyMatch(l -> l.contains("crop_pictures")), "Claude's calls are pinned");
 
         journal.append(new ExploreEvent.Fixed("MISSING_FACT-1", "a readout", 4_000));
-        interact(() -> view.show(JournalView.of(journal)));
-        assertEquals(List.of(), view.pinnedLines(), "a fixed stop is not pinned");
+        interact(() -> panel.show(JournalView.of(journal)));
+        assertEquals(List.of(), panel.pinnedLines(), "a fixed stop is not pinned");
     }
 
     /** A stop handed to the user is listed for them; its Ignore writes the run's resume with ignore. */
@@ -291,12 +292,13 @@ class ExploreViewTest extends ApplicationTest {
         journal.append(new ExploreEvent.Stopped(buy, false, 2_000));
         journal.append(new ExploreEvent.Asked(buy.id(), "Buy costs real money: spends or never?", 3_000));
 
-        interact(() -> view.show(JournalView.of(journal)));
+        interact(() -> panel.show(JournalView.of(journal)));
 
         assertEquals(List.of("❓ no_verdict-1 — No verdict on SHOP: Buy costs real money: spends or never?"),
-                view.yourLines());
-        assertTrue(view.feedLines().getFirst().endsWith("❓ no_verdict-1 for you: Buy costs real money: spends or never?"),
-                view.feedLines().getFirst());
+                panel.yourLines());
+        assertTrue(panel.feedLines().getFirst().endsWith(
+                        "❓ no_verdict-1 for you: Buy costs real money: spends or never?"),
+                panel.feedLines().getFirst());
         clickOn("For you (1)");
         clickOn("Ignore");
         for (int i = 0; i < 50 && !journal.commandWaiting(); i++) Thread.sleep(20);
@@ -304,11 +306,11 @@ class ExploreViewTest extends ApplicationTest {
 
         journal.append(new ExploreEvent.Ended(ExploreLoop.End.STOPPED, 4_000));
         running = false;
-        interact(() -> view.show(JournalView.of(journal)));
-        assertEquals(List.of(), view.yourLines(), "nothing to resume once the run ended");
+        interact(() -> panel.show(JournalView.of(journal)));
+        assertEquals(List.of(), panel.yourLines(), "nothing to resume once the run ended");
     }
 
-    /** A goal run shows its goal bar, a card per agent, chips on the feed and who the stop waits on. */
+    /** A run told what to map shows it, a chip per agent, chips on the feed and who works on the stop. */
     @Test
     void aGoalRunShowsItsCrew() {
         running = true;
@@ -320,19 +322,20 @@ class ExploreViewTest extends ApplicationTest {
         journal.append(new ExploreEvent.Stopped(unknown, false, 4_000));
         journal.append(new ExploreEvent.Leased("unknown-1", StopRole.CARTOGRAPHER, 1, 124_000, 4_000));
 
-        interact(() -> view.show(JournalView.of(journal)));
+        interact(() -> panel.show(JournalView.of(journal)));
 
-        assertEquals("🎯 reach the shop · HOME › ? (depth 1)", view.goalText(), "off the map, one step past HOME");
-        assertTrue(view.statusText().endsWith("last press 7 s ago · ⏸ waiting on Reader"), view.statusText());
+        assertEquals("Maps reach the shop · HOME › ? (depth 1)", panel.mappingText(),
+                "off the map, one step past HOME");
+        assertEquals("Reader reads a screen not on the map · 6 s", panel.nowText());
+        assertEquals("Why: HOME.shop was pressed", panel.whyText());
         assertEquals(List.of("Explorer · Waiting", "● Reader · Working", "Evaluator · Idle", "Coordinator · Idle",
-                "Mechanic · Idle"), view.chipLines(), "a dot on the one working");
-        List<String> crew = view.crewLines();
-        assertEquals(5, crew.size(), crew.toString());
-        assertTrue(crew.get(0).startsWith("Explorer · Waiting · on unknown-1"), crew.get(0));
-        assertTrue(crew.get(1).startsWith("Reader · Working · on unknown-1"), crew.get(1));
-        assertTrue(crew.get(3).startsWith("Coordinator · Idle"), crew.get(3));
-        assertEquals(Agent.COORDINATOR, view.feedRows().getFirst().agent(), "the lease is the Coordinator's line");
-        assertEquals("/gone/unknown-1.png", view.feedRows().get(1).frame(), "the stop's row names its frame");
+                "Mechanic · Idle"), panel.chipLines(), "a dot on the one working");
+        interact(() -> panel.pickChip(Agent.READER));
+        assertTrue(panel.crewTab().headingText().startsWith("Reader · Working · on unknown-1"),
+                panel.crewTab().headingText());
+        assertEquals(Agent.COORDINATOR, panel.feedRows().getFirst().agent(), "the lease is the Coordinator's line");
+        assertTrue(panel.feedLines().getFirst().endsWith("⇢ unknown-1 to Reader"), "named as its chip is");
+        assertEquals("/gone/unknown-1.png", panel.feedRows().get(1).frame(), "the stop's row names its frame");
     }
 
     @Test
@@ -340,11 +343,10 @@ class ExploreViewTest extends ApplicationTest {
         running = true;
         journal.append(new ExploreEvent.Began(false, 1_000));
 
-        interact(() -> view.show(JournalView.of(journal)));
+        interact(() -> panel.show(JournalView.of(journal)));
 
-        assertEquals(List.of(), view.chipLines());
-        assertEquals(List.of(), view.crewLines());
-        assertEquals("No goal: Claude works the stops · on no screen of the map yet", view.goalText());
+        assertEquals(List.of(), panel.chipLines());
+        assertEquals("Maps everything: Claude works the stops · on no screen of the map yet", panel.mappingText());
     }
 
     /** A chip's click opens the Crew tab on its agent, which shows that worker's log as it was written. */
@@ -367,34 +369,34 @@ class ExploreViewTest extends ApplicationTest {
                 "{\"type\":\"result\",\"subtype\":\"success\",\"num_turns\":2,\"duration_ms\":4000}",
                 "{\"type\":\"system\",\"subtype\":\"init\",\"model\":\"claude-sonnet-5-5\"}",
                 "{\"type\":\"assistant\",\"message\":{\"content\":[{\"type\":\"text\",\"text\":\"Trying again"));
-        interact(() -> view.show(JournalView.of(journal)));
+        interact(() -> panel.show(JournalView.of(journal)));
 
-        interact(() -> view.pickChip(Agent.READER));
+        interact(() -> panel.pickChip(Agent.READER));
         // The click's own read, off the FX thread, is over before the one read here.
-        for (int i = 0; i < 100 && view.reading(); i++) Thread.sleep(20);
+        for (int i = 0; i < 100 && panel.reading(); i++) Thread.sleep(20);
         WaitForAsyncUtils.waitForFxEvents();
-        interact(view::readCrew);
+        interact(panel::readCrew);
 
-        assertEquals("Crew", view.tabShown());
-        assertEquals(Agent.READER, view.crewTab().selected());
-        assertEquals(List.of("unknown-1", "unknown-1 · try 2"), view.crewTab().sessionTitles());
-        assertEquals(List.of("Started: claude-sonnet-5-5"), view.crewTab().logLines(),
+        assertEquals("Crew", panel.tabShown());
+        assertEquals(Agent.READER, panel.crewTab().selected());
+        assertEquals(List.of("unknown-1", "unknown-1 · try 2"), panel.crewTab().sessionTitles());
+        assertEquals(List.of("Started: claude-sonnet-5-5"), panel.crewTab().logLines(),
                 "the newest session followed; its half-written line not shown yet");
 
         Files.writeString(log, ".\"}]}}\n", StandardOpenOption.APPEND);
-        interact(view::readCrew);
-        assertEquals(List.of("Started: claude-sonnet-5-5", "Said: Trying again."), view.crewTab().logLines());
+        interact(panel::readCrew);
+        assertEquals(List.of("Started: claude-sonnet-5-5", "Said: Trying again."), panel.crewTab().logLines());
 
         // Away and back before any read of the other agent: nothing new in the Reader's log, yet it shows again.
         interact(() -> {
-            view.crewTab().select(Agent.EVALUATOR);
-            view.crewTab().select(Agent.READER);
+            panel.crewTab().select(Agent.EVALUATOR);
+            panel.crewTab().select(Agent.READER);
         });
-        interact(view::readCrew);
-        assertEquals(List.of("Started: claude-sonnet-5-5", "Said: Trying again."), view.crewTab().logLines());
+        interact(panel::readCrew);
+        assertEquals(List.of("Started: claude-sonnet-5-5", "Said: Trying again."), panel.crewTab().logLines());
 
-        interact(() -> view.pickChip(Agent.EXPLORER));
-        assertEquals(List.of(), view.crewTab().logLines(), "the run's own code writes no session");
+        interact(() -> panel.pickChip(Agent.EXPLORER));
+        assertEquals(List.of(), panel.crewTab().logLines(), "the run's own code writes no session");
     }
 
     @Test
@@ -405,11 +407,12 @@ class ExploreViewTest extends ApplicationTest {
 
         BufferedImage tall = new BufferedImage(1080, 2400, BufferedImage.TYPE_INT_RGB);
         interact(() -> {
-            view.runTab().frame(ScreenCapture.toFxImage(tall), Map.of());
+            panel.runTab().frame(ScreenCapture.toFxImage(tall), Map.of());
             stage.getScene().getRoot().layout();
         });
-        double scale = view.runTab().frameScale();
-        assertTrue(scale > 0 && 2400 * scale <= 600, "drawn whole in a 900×600 window: " + scale);
+        double scale = panel.runTab().frameScale(), room = panel.runTab().game().getLayoutBounds().getHeight();
+        assertTrue(room > 0 && room < stage.getScene().getHeight(), "the game has a part of the panel: " + room);
+        assertTrue(scale > 0 && 2400 * scale <= room, "drawn whole in the game's part, " + room + " high: " + scale);
     }
 
     @Test
@@ -423,12 +426,12 @@ class ExploreViewTest extends ApplicationTest {
         journal.append(new ExploreEvent.Finding(FindingKind.BAD_MAP, "frame 3", "Home is marked by Private DNS",
                 3_500));
 
-        interact(() -> view.show(JournalView.of(journal)));
+        interact(() -> panel.show(JournalView.of(journal)));
 
-        assertEquals("For you (1)", view.yoursTitle());
+        assertEquals("For you (1)", panel.yoursTitle());
         assertEquals(List.of("The run goes on: its summary is written at its end",
                 "⚑ " + FindingKind.BAD_MAP.displayName() + ": Home is marked by Private DNS (frame 3)"),
-                view.summaryLines());
+                panel.summaryLines());
     }
 
     @Test
@@ -439,11 +442,11 @@ class ExploreViewTest extends ApplicationTest {
         journal.append(new ExploreEvent.Stopped(stop, false, 4_000));
 
         // Its JVM was stopped from Studio: no Ended line, and the host runs nothing.
-        interact(() -> view.show(JournalView.of(journal)));
+        interact(() -> panel.show(JournalView.of(journal)));
 
-        assertEquals("0:00:03 · 0 screens known (+0 new) · 0 stops fixed · ended", view.statusText());
-        assertEquals(List.of(), view.pinnedLines(), "nothing waits on Claude");
-        assertEquals(List.of("The run ended without its summary"), view.summaryLines());
+        assertEquals("Last explore run: 0:00:03 · 0 screens known (+0 new) · 0 stops fixed · ended", panel.nowText());
+        assertEquals(List.of(), panel.pinnedLines(), "nothing waits on Claude");
+        assertEquals(List.of("The run ended without its summary"), panel.summaryLines());
     }
 
     @Test
@@ -455,10 +458,9 @@ class ExploreViewTest extends ApplicationTest {
 
         running = true;
         pid = OptionalLong.of(ProcessHandle.current().pid());
-        interact(() -> view.show(JournalView.of(journal)));
+        interact(() -> panel.show(JournalView.of(journal)));
 
-        assertFalse(view.statusText().endsWith("ended"), view.statusText());
-        assertFalse(view.stopButton().isDisabled(), "Stop ends the restarted run");
+        assertTrue(panel.nowText().startsWith("Explorer starts again on the rebuilt SDK"), panel.nowText());
     }
 
     @Test
@@ -471,11 +473,10 @@ class ExploreViewTest extends ApplicationTest {
         // The explore run was killed; the host now runs a process that began long after it: the bot's own run.
         running = true;
         pid = OptionalLong.of(ProcessHandle.current().pid());
-        interact(() -> view.show(JournalView.of(journal)));
+        interact(() -> panel.show(JournalView.of(journal)));
 
-        assertTrue(view.statusText().endsWith("ended"), view.statusText());
-        assertEquals(List.of(), view.pinnedLines());
-        assertTrue(view.stopButton().isDisabled(), "Stop never ends the bot's own run");
+        assertTrue(panel.nowText().endsWith("ended"), panel.nowText());
+        assertEquals(List.of(), panel.pinnedLines());
     }
 
     @Test
@@ -491,88 +492,67 @@ class ExploreViewTest extends ApplicationTest {
         journal.append(new ExploreEvent.Fixed("MISSING_FACT-1", "a readout", 4_000));
         journal.append(new ExploreEvent.Stopped(second, false, 5_000));
 
-        interact(() -> view.show(JournalView.of(journal)));
+        interact(() -> panel.show(JournalView.of(journal)));
 
-        assertEquals("Claude: not on it yet", view.pinnedLines().get(1));
-        assertFalse(view.stopButton().isDisabled(), "the explore run's Stop");
+        assertEquals("Claude: not on it yet", panel.pinnedLines().get(1));
     }
 
     @Test
     void noJournalShowsEmpty() {
         // The scene's tick read the journal folder, which no run ever made.
         WaitForAsyncUtils.waitForFxEvents();
-        interact(() -> view.show(JournalView.of(journal)));
+        interact(() -> panel.show(JournalView.of(journal)));
 
-        assertEquals(List.of(), view.feedLines());
-        assertEquals(List.of(), view.pinnedLines());
-        assertTrue(view.statusText().startsWith("No explore run yet"), view.statusText());
-        assertFalse(view.startButton().isDisabled(), "Start enabled");
+        assertEquals(List.of(), panel.feedLines());
+        assertEquals(List.of(), panel.pinnedLines());
+        assertTrue(panel.nowText().startsWith("No explore run yet"), panel.nowText());
     }
 
+    /** A screen picked comes to the front; back on Run, the feed is where it was left. The same pick moves nothing. */
     @Test
-    void startAsksForKeepExploring() {
-        interact(() -> view.startButton().fire());
-
-        assertEquals(List.of(SdkRuns.KEEP_EXPLORING), started.stream().map(RunEntry::title).toList());
-        assertFalse(started.getFirst().onBar());
-        assertEquals(List.of(Map.of()), startedWith, "an empty goal field starts the run with no goal");
-    }
-
-    @Test
-    void aGoalTypedStartsTheRunTowardItAndIsKeptForTheBot() {
-        interact(() -> {
-            view.aimField().setText("  the Google sign-in page ");
-            view.startButton().fire();
-        });
-
-        assertEquals(List.of(Map.of("goal", "the Google sign-in page")), startedWith);
-        // The entry takes it: its arguments carry the goal to the run.
-        assertEquals(List.of("the Google sign-in page"), startedWith.stream()
-                .map(args -> started.getFirst().arguments(args)).map(text -> {
-                    String before = System.getProperty(RunArguments.PROPERTY);
-                    try {
-                        System.setProperty(RunArguments.PROPERTY, text);
-                        return RunArguments.read(ExploreBudget.class).goal();
-                    } finally {
-                        if (before == null) System.clearProperty(RunArguments.PROPERTY);
-                        else System.setProperty(RunArguments.PROPERTY, before);
-                    }
-                }).toList());
-
-        interact(() -> view.close());
-        interact(() -> view = new ExploreView(services(), () -> ScreenGraph.of(Map.of()), () -> Optional.of(journal),
-                () -> 10_000));
-        assertEquals("the Google sign-in page", view.aimField().getText(), "the field opens on the bot's last goal");
-
-        interact(() -> {
-            view.aimField().clear();
-            view.startButton().fire();
-        });
-        assertEquals(Map.of(), startedWith.getLast(), "emptied, it starts with none");
-        interact(() -> view = new ExploreView(services(), () -> ScreenGraph.of(Map.of()), () -> Optional.of(journal),
-                () -> 10_000));
-        assertEquals("", view.aimField().getText(), "and forgets the last");
-
+    void theRunTabComesBackWhereItWasLeft() {
         running = true;
-        interact(() -> view.show(JournalView.of(journal)));
-        assertTrue(view.aimField().isDisabled(), "a run's goal is fixed while it goes");
+        journal.append(new ExploreEvent.Began(false, 1_000));
+        for (int i = 0; i < 200; i++) journal.append(new ExploreEvent.NewScreen("S" + i, "HOME", "b" + i, 2_000 + i));
+        SidePanel[] side = new SidePanel[1];
+        interact(() -> {
+            stage.getScene().setRoot(new Pane());
+            side[0] = new SidePanel(new Label("the screen"), panel.node());
+            side[0].show(SidePanel.Tab.RUN);
+            stage.getScene().setRoot((Parent) side[0].node());
+            panel.show(JournalView.of(journal));
+        });
+        WaitForAsyncUtils.waitForFxEvents();
+        interact(() -> feedBar().setValue(0.5));
+        double left = feedBar().getValue();
+        assertTrue(left > 0, "scrolled: " + left);
+
+        interact(() -> side[0].screen("SHOP_1"));
+        assertEquals(SidePanel.Tab.SCREEN, side[0].showing());
+        assertTrue(lookup("the screen").tryQuery().isPresent());
+        assertTrue(lookup("SHOP_1").tryQuery().isPresent(), "the tab is named after the screen");
+
+        clickOn("Run");
+        assertEquals(SidePanel.Tab.RUN, side[0].showing());
+        WaitForAsyncUtils.waitForFxEvents();
+        assertEquals(left, feedBar().getValue(), 0.02);
+        interact(() -> side[0].screen("SHOP_1"));
+        assertEquals(SidePanel.Tab.RUN, side[0].showing(), "the same pick, told again by a redraw");
+        clickOn("Run");
+        assertEquals(SidePanel.Tab.RUN, side[0].showing(), "one tab always shows");
+    }
+
+    /** The feed's upright scroll bar. */
+    private ScrollBar feedBar() {
+        return panel.node().lookupAll(".list-view .scroll-bar").stream().map(ScrollBar.class::cast)
+                .filter(bar -> bar.getOrientation() == Orientation.VERTICAL && bar.isVisible())
+                .findFirst().orElseThrow();
     }
 
     private StudioServices services() {
         Runs runs = new Runs() {
             @Override
             public void start() {
-            }
-
-            @Override
-            public void start(RunEntry entry) {
-                started.add(entry);
-            }
-
-            @Override
-            public void start(RunEntry entry, Map<String, ?> arguments) {
-                started.add(entry);
-                startedWith.add(Map.copyOf(arguments));
             }
 
             @Override

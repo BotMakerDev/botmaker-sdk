@@ -10,7 +10,7 @@ import javafx.css.PseudoClass;
 import javafx.scene.Node;
 import javafx.scene.control.Label;
 import javafx.scene.control.Tooltip;
-import javafx.scene.layout.HBox;
+import javafx.scene.layout.FlowPane;
 
 import java.time.Duration;
 import java.util.ArrayList;
@@ -21,16 +21,16 @@ import java.util.Optional;
 import java.util.function.Consumer;
 
 /**
- * The Explore page's strip of crew chips under its bar (plan 2026-11-24-explore-drive-fixes, phase 4): one chip per
- * {@link Agent#CREW} member, its name and state, a dot while it works; a chip's click opens the Crew tab on it. The
- * words of a whole {@link AgentSummary} ({@link #line}) are the Crew tab's list and a chip's tooltip.
+ * The strip of crew chips in the <em>Run</em> tab beside the map: one chip per {@link Agent#CREW} member, its name and
+ * state, a dot while it works; a chip's click opens the Crew tab on it. The words of a whole {@link AgentSummary}
+ * ({@link #line}) are the Crew tab's heading and a chip's tooltip.
  */
 final class AgentCards {
 
     /** What marks a working agent's chip. */
     static final String WORKING_DOT = "● ";
 
-    private final HBox root = new HBox(6);
+    private final FlowPane root = new FlowPane(6, 4);
     private final Map<Agent, Chip> chips = new EnumMap<>(Agent.class);
     private List<AgentSummary> shown = List.of();
 

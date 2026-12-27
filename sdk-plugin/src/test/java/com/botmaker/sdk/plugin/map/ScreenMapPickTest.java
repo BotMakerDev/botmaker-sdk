@@ -185,6 +185,17 @@ class ScreenMapPickTest extends ApplicationTest {
         assertEquals(Set.of("Home", "Closed"), marked("picked"));
     }
 
+    /** The run's tab in front: a click on a card, the one picked already too, shows the screen's again. */
+    @Test
+    void aClickOnACardShowsTheScreensTab() {
+        drawn(NeighboursTest.map());
+        shiftClick("Shop");
+        interact(() -> map.side().show(SidePanel.Tab.RUN));
+        shiftClick("Shop", "Offer");
+        assertEquals(SidePanel.Tab.SCREEN, map.side().showing());
+        says("Offer");
+    }
+
     @Test
     void theWalkIsOffWhileARunPlays() {
         drawn(NeighboursTest.map());

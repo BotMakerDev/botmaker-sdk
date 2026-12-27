@@ -12,7 +12,7 @@ import java.util.Map;
 
 /**
  * Boxes drawn over a game's frame, in the frame's pixels times {@code scale}: what the live board draws on a screen
- * tab, and the Explore view on its <em>Now</em> frame (2026-11-09), one drawing for both.
+ * tab, and the Run tab on its live frame (2026-11-09), one drawing for both.
  */
 final class FrameBoxes {
 

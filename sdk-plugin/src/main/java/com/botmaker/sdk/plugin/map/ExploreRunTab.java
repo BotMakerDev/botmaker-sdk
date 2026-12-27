@@ -23,7 +23,6 @@ import javafx.scene.shape.Line;
 import javafx.scene.shape.Rectangle;
 import javafx.scene.control.ListCell;
 import javafx.scene.control.ListView;
-import javafx.scene.control.SplitPane;
 import javafx.scene.image.Image;
 import javafx.scene.image.ImageView;
 import javafx.scene.layout.HBox;
@@ -38,9 +37,9 @@ import java.util.Optional;
 import java.util.function.Consumer;
 
 /**
- * The Explore page's Run tab (plan 2026-11-24-explore-drive-fixes, phase 4): on the left the game's frame, fitted whole
- * into its box by width and height with its readouts' areas drawn over it, the screen's name and the facts it reads;
- * on the right the stop the run waits on, pinned, and the feed, newest first. FX thread only.
+ * What the <em>Run</em> tab beside the map shows of the game and of the run, in two parts: {@link #game}, the game's
+ * frame, fitted whole into its box by width and height with its readouts' areas drawn over it, the screen's name and
+ * the facts it reads; {@link #events}, the stop the run waits on, pinned, and the feed, newest first. FX thread only.
  */
 final class ExploreRunTab {
 
@@ -60,7 +59,8 @@ final class ExploreRunTab {
     private final VBox pinned = new VBox(2, pinnedStop, pinnedClaude);
     private final ListView<ExploreLines.FeedRow> feed = new ListView<>();
     private final Thumbnails thumbnails;
-    private final SplitPane root;
+    private final VBox game;
+    private final VBox events;
 
     ExploreRunTab(Thumbnails thumbnails) {
         this.thumbnails = thumbnails;
@@ -70,9 +70,9 @@ final class ExploreRunTab {
         liveNote.setWrapText(true);
         note("");
         chips(List.of(), id -> { });
-        VBox now = new VBox(6, runChips, frame, liveNote, screenName, facts);
-        now.setPadding(new Insets(8));
-        now.setMinWidth(0);
+        game = new VBox(6, runChips, frame, liveNote, screenName, facts);
+        game.setPadding(new Insets(8));
+        game.setMinWidth(0);
 
         pinned.getStyleClass().add("explore-pinned");
         pinned.setPadding(new Insets(6));
@@ -82,18 +82,21 @@ final class ExploreRunTab {
         feed.setPlaceholder(new Label("Nothing yet: ▶ " + SdkRuns.KEEP_EXPLORING
                 + " explores the game, and what it finds shows here."));
         feed.setCellFactory(list -> new FeedCell());
-        VBox right = new VBox(6, pinned, feed);
+        events = new VBox(6, pinned, feed);
         VBox.setVgrow(feed, Priority.ALWAYS);
-        right.setPadding(new Insets(8));
-        right.setMinWidth(0);
-
-        root = new SplitPane(now, right);
-        root.setDividerPositions(0.45);
+        events.setPadding(new Insets(8));
+        events.setMinWidth(0);
         show(new JournalView(List.of(), List.of(), List.of()), false, true);
     }
 
-    Node node() {
-        return root;
+    /** The live runs' chips, the game's frame, its screen and its facts. */
+    Node game() {
+        return game;
+    }
+
+    /** The stop pinned and the feed. */
+    Node events() {
+        return events;
     }
 
     /** The scale that fits a {@code width}×{@code height} frame whole into a {@code boxWidth}×{@code boxHeight} box. */

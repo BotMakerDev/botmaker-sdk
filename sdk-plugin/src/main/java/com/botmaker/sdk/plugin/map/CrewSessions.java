@@ -17,7 +17,7 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * One agent's sessions, read off its workers' logs as they grow (Explore page, Crew tab): each stop leased to the
+ * One agent's sessions, read off its workers' logs as they grow (the map's Crew tab): each stop leased to the
  * agent's role has its log ({@link Journal#workerLog}), which keeps every session of that stop one after the other,
  * each opened by a {@link WorkerLog.Kind#START} line. Each log is read on from where the last read left it.
  *

@@ -51,7 +51,7 @@ import java.util.function.Supplier;
 
 /**
  * The Screen tab's frozen frame. ❄ Freeze grabs one frame of the game, lossless, as the look tools read it, and
- * keeps it on the board: its screen's shot taken from it, or a new screen made of it. The game live is 🔭 Explore's
+ * keeps it on the board: its screen's shot taken from it, or a new screen made of it. The game live is the Run tab's
  * (2026-12-15, the user's call: the old ● Live here, its own recognition and its input on the game went). A frame a
  * run saved when a wait timed out opens frozen the same way. ▶ Launch starts the game when it is not up.
  *

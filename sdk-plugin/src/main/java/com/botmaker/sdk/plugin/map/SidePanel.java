@@ -1,0 +1,104 @@
+// SPDX-FileCopyrightText: 2026 LiQiyeDev
+// SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
+
+package com.botmaker.sdk.plugin.map;
+
+import javafx.scene.Node;
+import javafx.scene.control.ToggleButton;
+import javafx.scene.control.ToggleGroup;
+import javafx.scene.control.Tooltip;
+import javafx.scene.layout.BorderPane;
+import javafx.scene.layout.HBox;
+
+import java.util.EnumMap;
+import java.util.Map;
+import java.util.Objects;
+
+/**
+ * What stands beside the map, one tab at a time: the screen picked, or the run. The tab behind is out of the scene, so
+ * it reads nothing there, and comes back as it was left. FX thread only.
+ */
+final class SidePanel {
+
+    /** The tabs, left to right. */
+    enum Tab {
+        SCREEN("Screen", "The screen picked on the map: what it is, its inputs and what they do"),
+        RUN("Run", "The game live, who works on what and why, and what the run did");
+
+        private final String displayName;
+        private final String tooltip;
+
+        Tab(String displayName, String tooltip) {
+            this.displayName = displayName;
+            this.tooltip = tooltip;
+        }
+
+        String displayName() {
+            return displayName;
+        }
+    }
+
+    private final BorderPane root = new BorderPane();
+    private final Map<Tab, Node> nodes = new EnumMap<>(Tab.class);
+    private final Map<Tab, ToggleButton> heads = new EnumMap<>(Tab.class);
+    private Tab showing;
+    /** The screen picked, by its constant; null for none. */
+    private String picked;
+
+    SidePanel(Node screen, Node run) {
+        nodes.put(Tab.SCREEN, screen);
+        nodes.put(Tab.RUN, run);
+        ToggleGroup group = new ToggleGroup();
+        HBox bar = new HBox();
+        bar.getStyleClass().add("side-tabs");
+        for (Tab tab : Tab.values()) {
+            ToggleButton head = new ToggleButton(tab.displayName);
+            // A constant keeps its _.
+            head.setMnemonicParsing(false);
+            head.getStyleClass().add("side-tab");
+            head.setTooltip(new Tooltip(tab.tooltip));
+            head.setToggleGroup(group);
+            head.setUserData(tab);
+            heads.put(tab, head);
+            bar.getChildren().add(head);
+        }
+        group.selectedToggleProperty().addListener((o, was, is) -> {
+            // A press on the tab shown leaves it shown: one is always.
+            if (is == null) {
+                if (was != null) group.selectToggle(was);
+                return;
+            }
+            show((Tab) is.getUserData());
+        });
+        root.setTop(bar);
+        root.setPrefWidth(440);
+        root.setMinWidth(260);
+        show(Tab.SCREEN);
+    }
+
+    Node node() {
+        return root;
+    }
+
+    Tab showing() {
+        return showing;
+    }
+
+    void show(Tab tab) {
+        if (tab == showing) return;
+        showing = tab;
+        heads.get(tab).setSelected(true);
+        root.setCenter(nodes.get(tab));
+    }
+
+    /**
+     * {@code constant} is the screen picked, null for none: its tab is named after it, and comes to the front when the
+     * pick is a new one. The same pick told again, as each redraw of the map does, moves nothing.
+     */
+    void screen(String constant) {
+        boolean other = !Objects.equals(constant, picked);
+        picked = constant;
+        heads.get(Tab.SCREEN).setText(constant == null ? Tab.SCREEN.displayName : constant);
+        if (other && constant != null) show(Tab.SCREEN);
+    }
+}

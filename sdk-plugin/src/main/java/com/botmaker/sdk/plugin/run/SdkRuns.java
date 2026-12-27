@@ -57,7 +57,7 @@ public final class SdkRuns implements RunEntryHolder {
 
     @Override
     public List<RunEntry> runs() {
-        // Started from 🗺 Screens ▸ 🔭 Explore, not the toolbar (2026-11-09, spec screens-rail goal 9).
+        // Started from the bar above 🗺 Screens' map, not the toolbar (2026-11-09, spec screens-rail goal 9).
         // Each takes its budget, all optional, so the window's start with none still runs (web discovery phase 4).
         return List.of(RunEntry.of(EXPLORE_MAP, ExploreMap::main).takes(MapCheckBudget.class).offBar(),
                 RunEntry.of(KEEP_EXPLORING, KeepExploring::main).takes(ExploreBudget.class).offBar(),
@@ -65,7 +65,7 @@ public final class SdkRuns implements RunEntryHolder {
                 RunEntry.of(WALK_TO_SCREEN, WalkToScreen::main).takes(WalkArgs.class).offBar(),
                 // Started by the reference device's setup layer, which boots the device it walks on.
                 RunEntry.of(SETUP_WALK, SetupWalk::main).takes(SetupArgs.class).offBar(),
-                // Its button is the toolbar's: a blank bot has no map to open the Explore window on.
+                // Its button is the toolbar's: a blank bot has no map to open 🗺 Screens on.
                 RunEntry.of(DISCOVER, Discover::main).takes(DiscoverArgs.class));
     }
 }

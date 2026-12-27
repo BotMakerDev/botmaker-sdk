@@ -9,8 +9,8 @@ import java.time.Duration;
 
 /**
  * Tells the host which device this run plays on ({@link RunEvent.Device}), once its capture is decided and again every
- * {@link #EVERY} while the run goes: a view of the run opened later (🔭 Explore's chip for a run started with several
- * others) hears it within that time. Told on the run's own channel, like every other event.
+ * {@link #EVERY} while the run goes: a view of the run opened later (the map's Run tab, its chip for a run started
+ * with several others) hears it within that time. Told on the run's own channel, like every other event.
  */
 public final class DeviceTold {
 

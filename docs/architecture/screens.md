@@ -274,7 +274,7 @@ game's, plays where it is placed with the device's own look.
 
   names the map's screens only. 🗺's cut form saves words or digits *read beside a picture* as a readout of the cut's
   name, its area measured from the picture its *beside* names: a stored one, or one cut in the same go as *A picture
-  to measure an area from* (`BoardCuts.Anchor`, a picture of no screen, saved before the areas). 🔭 Explore draws
+  to measure an area from* (`BoardCuts.Anchor`, a picture of no screen, saved before the areas). the Run tab draws
   each readout's area where its anchor shows now; read_map lists them.
 - **Rows of the user's data** (2026-11-27, spec `../docs/superpowers/specs/2026-11-27-user-data-rows-design.md` in the
   umbrella): what differs per user, account or device (recent apps, a friend list, an inventory) is never in the map.
@@ -642,7 +642,7 @@ website), not how fast one press goes: a whole screen should be built in a minut
 - **A restart** (`restoreClocks`) reads the journal back: built screens stay built with their clocks, open ones keep
   theirs, set-aside ones stay aside.
 - **What reads it**: the journal's `JournalView.build()`; the explore tool's `status` and `wait` end with one line
-  (`map: 4 built (median 1m40s), 2 open: PRICING 3m12s (9 untried)`, `ExploreTools`), and 🔭 Explore lists it.
+  (`map: 4 built (median 1m40s), 2 open: PRICING 3m12s (9 untried)`, `ExploreTools`), and the map's Run tab lists it.
 - **A website's settle** is shared's `WebPage.settled`: quiet 500 ms with nothing it waits for in flight. It does not
   wait for a streaming request (`EventSource`, `WebSocket`, `Media`), nor for a worker's own script (type `Script`,
   initiator `other`), which loads in the worker's target and never finishes on the tab's. A `style` change counts
@@ -671,7 +671,8 @@ fixed and rebuilt, and the run restarts on the new jar and replays it.
   place raised, its source, the screens seen, presses tried, ways that worked and text places answered, and the time
   and presses spent of the run's budget: a restart has what is left, one started with arguments of its own the whole
   of theirs. It is run data, never in `params/`, a version, a publish or a `.bmk`. A *Keep exploring* that finds it starts there
-  (`ExploreEvent.Restarted`, ↻ in 🔭 Explore), walks back to the fault's place and replays it: the plain stop passes it
+  (`ExploreEvent.Restarted`, ↻ in the Run tab's *Events*), walks back to the fault's place and replays it: the plain
+  stop passes it
   (✔ fixed, `replayed`), the stop again is "the fix did not take".
 - **`explore reload_sdk <id>`** (`ExploreTools.reloadSdk`) is refused unless `<id>` is the fault held now. It calls the
   contract's `StudioServices.devReload` with *Keep exploring*'s `RunEntry`; the core (`DevReloads`) loads the
@@ -701,7 +702,7 @@ its `StopRole`, which every stop line of the journal carries as `role`.
 - **Mechanic** (`--dev` only): a session in a worktree lane of botmaker-sdk, on a Discover fault or the bot's code
   throwing. It turns the fault into a failing test, fixes it, commits in its lane, installs the lane's SDK and calls
   `explore reload_sdk`. The lane's branch is the user's to merge.
-- **User**: the guard, stuck and asked stops, and what only they decide. The Explore tab lists them under *For you*,
+- **User**: the guard, stuck and asked stops, and what only they decide. The map's Run tab lists them under *For you*,
   with resume and ignore. Claude never takes one: `resume` and `fault` refuse a user's stop, open or parked, and a
   `wait` with no role passes over them ("Still running … It waits on <id>, the user's").
 - **The watcher** (`tools/explore-watch.sh <bot> [--stops N] [--dev]` in the umbrella) runs the agents headless: a
@@ -775,7 +776,7 @@ only channel.
   whatever the Reader said (benchmark `last-3-lookalikes-4`: Confirm on an item's window). A tick with no word, cut
   under a name that says nothing, only the prompt keeps out. What a run may press is asked of `ScreenGraph.verdict`, not
   of the input.
-  Nothing else marks an account as a test one, and the 🔭 Explore window does not offer it: `run_bot` with `args` gives
+  Nothing else marks an account as a test one, and the map's bar does not offer it: `run_bot` with `args` gives
   it. Three seconds after a stop the run keeps a second frame (`Stop.laterPath`, `Pauses`); a cut that frame does not
   show once, where it was cut, is refused (`PictureTools.gone`). `look` shows a frame shrunk and says by how much, since
   boxes are in the saved frame's pixels. A rank of a screen or an input the map does not hold is refused with the names
@@ -824,38 +825,40 @@ Coordinator, a restart with edits queued, done without a witness, a destructive 
   added, the last press that arrived, and the unknown screen the run stands on or whose edits are being written.
   `ScreenCanvas.states` draws them: a sign and a bar's colour per card, *new*, the link taken in yellow, and a dashed
   card (`ScreenCanvas.UNMAPPED`, in no `ScreenGraph`) beside the screen it was found from. The ring is telemetry's,
-  or the journal's when that is newer. **`ExploreRuns`** starts, stops and reads explore runs for this page and
-  Explore, and `live` says whether the journal's run is the one going; no run, or the bot's own, gives
+  or the journal's when that is newer. **`ExploreRuns`** starts, stops and reads explore runs for the bar and
+  the *Run* tab, and `live` says whether the journal's run is the one going; no run, or the bot's own, gives
   `RunStates.NONE`.
 - **The rail** (`ScreensRail`, 2026-11-09, spec `../docs/superpowers/specs/2026-11-09-screens-rail-design.md` in the
-  umbrella) is the window's left edge: 🗺 Map, 🎯 Goals, 🔭 Explore and 🖼 Pictures, one view in the centre at a
+  umbrella) is the window's left edge: 🗺 Map, 🎯 Goals, 🧩 Elements and ❔ Unknown, one view in the centre at a
   time. Each view is built on its first press and kept (`ScreenMap.showView`); a press on the view shown keeps it.
-  Goals (`GoalsView.view`) and Pictures were toolbar windows before; a Goals row's double click comes back to the
+  Goals (`GoalsView.view`) and Elements were toolbar windows before; a Goals row's double click comes back to the
   map with its screen's tab in front (`ScreenMap.openScreen`). The toolbar keeps the game button and 🗺 Screens
   (beside 📱 Emulators, 👤 Accounts, ⌖ Point bot at… and ✂ Cut picture).
-- **🔭 Explore** (`ExploreView`, 2026-11-09; continuous-explore spec §7, layout A) starts and watches a run
-  exploring the game. Both explore runs are `SdkRuns` entries off the bar (`RunEntry.offBar`): ▶ Keep exploring
-  starts the long one, its ▾ *Explore map* the single pass, through `services.runs().start(entry)`; ■ Stop is the
-  host's stop. ***What to map*** beside ▶ (`ExploreAim`, 2026-11-24): filled, ▶ or Enter starts Keep exploring with
-  that `goal` (`services.runs().start(entry, arguments)`, which the core checks against the entry's `takes`), so the
-  run has its crew; empty, with no goal. `ExploreBudget.toward(kept)` turns the goal into the Discover arguments the
-  crew and a restart read, a pending Discover's website and browser kept, its goal screen only for the same goal. The
-  text is kept per bot in `explore-goal.txt` in the SDK's state folder (`StudioServices.stateDir()`), cleared with
-  the field, and the field is locked while a run goes. An empty field while a held fault's memory is pending still
-  resumes that run's goal. Once a second, while the view is in a scene, a virtual thread reads the run's `Journal` as a
-  `JournalView`, parsed again only when `events.jsonl`'s or `queue.json`'s size or time changed. The status line
-  gives the time run, the screens known (+ new), the stops fixed and *running*, *⏸ waiting on Claude* or *ended*.
-  A run is live only while the journal has no Ended line **and** the host runs it: a run killed from Studio reads
-  *ended*, its time counted to its last event, and pins nothing. Under the bar and the goal line, a strip of chips,
-  one per agent (`AgentCards`), each its state with a dot while it works; a click opens Crew on that agent. Four tabs
-  (2026-11-24):
-  - **Run** (`ExploreRunTab`): the frame now (`ScreenDesk.here`), fitted whole in its box by width and height
-    (`FramePane`), its areas boxed (`FrameBoxes`), its screen's name and the facts it
-    reads (`pluginValues().runParameters()`); right, the feed newest first, with the open stop and Claude's last tool
-    call pinned above it while the run is live. The frame is grabbed by the window, beside the run's own capture.
-  - **Crew** (`ExploreCrewTab`): an agent picked, its sessions read off its workers' logs (`CrewSessions`, the stops
-    `JournalView.leased(role)` names), only while the tab shows, the newest followed and the others in a picker, each
-    keeping its newest 2,000 lines. The Explorer and the Coordinator are the run's own code and have no log.
+- **Beside the map** (`SidePanel`, 2026-12-27) stand two tabs, *Screen* (`ScreenPanel`) and *Run* (`RunPanel`), one in
+  the scene at a time. A run that starts, or that the window finds going, opens *Run* once, ▤ Panel turned on for it
+  without changing what the user chose; a new pick, a click on a card, on a link or on what a gate names opens *Screen*.
+- **An explore run is started** from `RunBar` through `ExploreRuns`. Both explore runs are `SdkRuns` entries off the
+  toolbar (`RunEntry.offBar`): ▶ Keep exploring starts the long one, its ▾ the single pass; ■ is the host's stop.
+  ***What to map*** (`ExploreAim`): filled, the run starts with that `goal`
+  (`services.runs().start(entry, arguments)`, which the core checks against the entry's `takes`), so it has its crew;
+  empty, with no goal. `ExploreBudget.toward(kept)` turns the goal into the Discover arguments the crew and a restart
+  read, a pending Discover's website and browser kept, its goal screen only for the same goal. The text is kept per bot
+  in `explore-goal.txt` in the SDK's state folder (`StudioServices.stateDir()`), cleared with the field. An empty field
+  while a held fault's memory is pending still resumes that run's goal.
+- **`RunPanel`** reads once a second, only while its tab shows in a window that shows, on a virtual thread: the run's
+  `Journal` as a `JournalView`, parsed again only when `events.jsonl`'s or `queue.json`'s size or time changed. A run is
+  live only while the journal has no Ended line **and** the host runs it: a run killed from Studio reads *ended*, its
+  time counted to its last event, and pins nothing. Top down: the game (`ExploreRunTab.game`), its frame now
+  (`ScreenDesk.here`) or the live run watched, a chip per run (`RunChips`), fitted whole by width and height
+  (`FramePane`), its areas boxed (`FrameBoxes`), its screen's name and the facts it reads
+  (`pluginValues().runParameters()`); then **`RunNow`**, pure: who works, on what, for how long, and why when the
+  journal says (how the press was chosen, or the press that led to the stop), or how the last run ended; what the run maps and
+  the way it came; a chip per agent (`AgentCards`), a dot while it works, whose click opens *Crew* on it. Four tabs:
+  - **Events** (`ExploreRunTab.events`): the feed newest first, with the open stop and Claude's last tool call pinned
+    above it while the run is live.
+  - **Crew** (`ExploreCrewTab`): the agent picked by its chip, its sessions read off its workers' logs (`CrewSessions`,
+    the stops `JournalView.leased(role)` names), only while the tab shows, the newest followed and the others in a
+    picker, each keeping its newest 2,000 lines. The Explorer and the Coordinator are the run's own code, with no log.
   - **For you (n)** (`ExploreYoursTab`): the stops waiting on the user, with Resume and Ignore. An
     answer that could not be written is said in its row.
   - **Summary**: how the run ended or that it goes on, the findings left open with their evidence, the goal's

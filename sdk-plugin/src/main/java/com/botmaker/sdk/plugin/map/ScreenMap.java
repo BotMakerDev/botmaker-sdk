@@ -28,7 +28,6 @@ import com.botmaker.sdk.internal.observe.RunFrames;
 import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
 import javafx.application.Platform;
-import javafx.beans.property.BooleanProperty;
 import javafx.geometry.Insets;
 import javafx.geometry.Pos;
 import javafx.geometry.VPos;
@@ -73,7 +72,6 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.function.BooleanSupplier;
-import java.util.function.Consumer;
 import java.util.function.Supplier;
 import java.util.prefs.Preferences;
 
@@ -113,6 +111,10 @@ public final class ScreenMap {
     private final StudioServices services;
     private final ScreenCanvas canvas;
     private final ScreenPanel panel;
+    /** The tabs beside the map: the screen picked, {@link #panel}, and the run; null in the overlay's pane. */
+    private final SidePanel side;
+    /** The run beside the map; null in the overlay's pane. */
+    private final RunPanel run;
     /** The 🗺 Screens window ({@code true}), with its tabs, panel and every action; false: the overlay's pane. */
     private final boolean full;
     /** The full window's left rail and the view it shows, this map one of them; null in the overlay's pane. */
@@ -153,6 +155,8 @@ public final class ScreenMap {
     private final Node bar;
     /** When the run last told the screen it reached, epoch milliseconds: what its journal said before is older news. */
     private long steppedAt;
+    /** Whether the game is played on the board, which takes the panel's room. */
+    private boolean playing;
     /** Whether the last read found an explore run going. */
     private boolean exploring;
     /** The unknown screen last brought into view, where it was found from. */
@@ -170,8 +174,7 @@ public final class ScreenMap {
     /** What follows the bot while the map shows: its runs and its history. */
     private final List<AutoCloseable> subscriptions = new ArrayList<>();
     /**
-     * What ends the rail's other views, once the window closes: Explore watches nothing while hidden, Goals
-     * goes on hearing the run.
+     * What ends the rail's other views, once the window closes: Goals goes on hearing the run while hidden.
      */
     private final List<AutoCloseable> views = new ArrayList<>();
     private Window window;
@@ -212,6 +215,8 @@ public final class ScreenMap {
         canvas = new ScreenCanvas(services.resourcesDir(), name -> FrameViews.frames(services, name));
         panel = withPanel ? new ScreenPanel(services, canvas, () -> window, this::refresh,
                 this::showScreen, this::liveOn) : null;
+        run = withPanel ? RunPanel.of(services, () -> graph) : null;
+        side = withPanel ? new SidePanel(panel.node(), run.node()) : null;
         root.getStyleClass().add("screen-map");
         root.getStylesheets().add(ScreenCanvas.SHEET);
         bar = toolbar(withPanel);
@@ -247,7 +252,10 @@ public final class ScreenMap {
                     return;
                 }
                 Platform.runLater(() -> {
-                    if (mapped(canvas.graph().selectedProperty().get()) != null) showScreen();
+                    if (mapped(canvas.graph().selectedProperty().get()) == null) return;
+                    // Its card clicked again while the run is in front: the pick is no new one, the click still asks.
+                    side.show(SidePanel.Tab.SCREEN);
+                    showScreen();
                 });
             });
             root.setCenter(tabs);
@@ -255,12 +263,17 @@ public final class ScreenMap {
             root.setCenter(canvas.graph());
         }
         if (panel != null) {
-            remembered(panelShown.selectedProperty(), PANEL_KEY, true, is -> root.setRight(is ? panel.node() : null));
+            panelShown.setSelected(Prefs.NODE.getBoolean(PANEL_KEY, true));
+            // Kept from the button alone: a run that starts shows the panel without changing what the user chose.
+            panelShown.setOnAction(e -> Prefs.NODE.putBoolean(PANEL_KEY, panelShown.isSelected()));
+            panelShown.selectedProperty().addListener((o, was, is) -> beside());
             // Playing asks its questions beside the game: the panel's room goes to the picture.
-            panel.onPlaying(playing -> {
-                panelShown.setDisable(playing);
-                root.setRight(panelShown.isSelected() && !playing ? panel.node() : null);
+            panel.onPlaying(is -> {
+                playing = is;
+                panelShown.setDisable(is);
+                beside();
             });
+            beside();
         }
         // The window's views beside the map; the overlay's pane has none (2026-11-09, spec screens-rail goal 1).
         rail = full ? new ScreensRail(this::view) : null;
@@ -271,7 +284,10 @@ public final class ScreenMap {
             else if (was != null || now != null) selected = null;
             // A screen picked, on the map or through an input that opens it: the board shows its shot, inputs boxed,
             // and the panel what it is and does.
-            if (panel != null) panel.show(graph, selected);
+            if (panel != null) {
+                panel.show(graph, selected);
+                side.screen(selected);
+            }
             if (full) {
                 if (selected != null) {
                     // Opened in its tab, or the preview; brought to the front unless the graph is.
@@ -284,9 +300,10 @@ public final class ScreenMap {
         });
         if (panel != null) {
             canvas.setMenus(constant -> constant.equals(ScreenCanvas.UNMAPPED) ? null : panel.menuFor(constant),
-                    link -> link.to().equals(ScreenCanvas.UNMAPPED) ? null : panel.linkMenu(link));
+                    link -> link.to().equals(ScreenCanvas.UNMAPPED) ? null
+                            : panel.linkMenu(link, () -> showLink(link)));
             canvas.graph().setOnEdgeClicked(link -> {
-                if (!link.to().equals(ScreenCanvas.UNMAPPED)) panel.showLink(link);
+                if (!link.to().equals(ScreenCanvas.UNMAPPED)) showLink(link);
             });
             panel.onPair(() -> {
                 turned = !turned;
@@ -318,8 +335,14 @@ public final class ScreenMap {
     private void ran(RunStates states) {
         canvas.states(states);
         // A read overtaken by the run's end lit the ring again: nothing is on a screen any more.
-        if (states.equals(RunStates.NONE) && exploring && !services.runs().isRunning()) canvas.setHere(null);
-        exploring = !states.equals(RunStates.NONE);
+        if (!states.going() && exploring && !services.runs().isRunning()) canvas.setHere(null);
+        boolean goes = states.going();
+        // The run opens its tab once, as it starts or as the window finds it going: what the user opens then stays.
+        if (goes && !exploring) {
+            side.show(SidePanel.Tab.RUN);
+            panelShown.setSelected(true);
+        }
+        exploring = goes;
         RunStates.Unmapped found = states.unmapped().filter(RunStates.Unmapped::open).orElse(null);
         if (found != null && !found.equals(followed) && selected == null) canvas.centreOn(ScreenCanvas.UNMAPPED);
         followed = found;
@@ -331,14 +354,15 @@ public final class ScreenMap {
         if (canvas.setHere(constant) && selected == null) canvas.centreOn(constant);
     }
 
-    /** {@code toggle} shown as this computer last left it, and each change applied and kept. */
-    private static void remembered(BooleanProperty toggle, String key, boolean fallback, Consumer<Boolean> apply) {
-        toggle.set(Prefs.NODE.getBoolean(key, fallback));
-        apply.accept(toggle.get());
-        toggle.addListener((o, was, is) -> {
-            Prefs.NODE.putBoolean(key, is);
-            apply.accept(is);
-        });
+    /** {@code link} told in the Screen tab, whichever tab was in front. */
+    private void showLink(ScreenCards.Link link) {
+        panel.showLink(link);
+        side.show(SidePanel.Tab.SCREEN);
+    }
+
+    /** The panel beside the map while ▤ asks for it and the game is not played on the board. */
+    private void beside() {
+        root.setRight(panelShown.isSelected() && !playing ? side.node() : null);
     }
 
     /**
@@ -352,6 +376,8 @@ public final class ScreenMap {
             if (!pair.equals(Set.copyOf(ids))) {
                 pair = Set.copyOf(ids);
                 turned = false;
+                // The way between the two is told in the Screen tab.
+                if (side != null) side.show(SidePanel.Tab.SCREEN);
             }
             between = WayBetween.of(graph, ids.get(turned ? 1 : 0), ids.get(turned ? 0 : 1));
         } else {
@@ -625,7 +651,6 @@ public final class ScreenMap {
             case MAP -> root;
             case GOALS -> GoalsView.view(services, this::openScreen, closing -> views.add(closing::run));
             case ELEMENTS -> ElementsView.view(services, () -> graph, () -> window);
-            case EXPLORE -> ExploreView.view(services, () -> graph, closing -> views.add(closing::run));
             case UNKNOWN -> UnknownPagesView.view(services);
         };
     }
@@ -633,6 +658,11 @@ public final class ScreenMap {
     /** The rail on {@code view}; nothing in the overlay's pane. */
     void showView(ScreensRail.View view) {
         if (rail != null) rail.show(view);
+    }
+
+    /** The tabs beside the map; null in the overlay's pane. */
+    SidePanel side() {
+        return side;
     }
 
     /** The rail's view shown; {@link ScreensRail.View#MAP} in the overlay's pane. */
@@ -645,6 +675,7 @@ public final class ScreenMap {
         showView(ScreensRail.View.MAP);
         if (constant == null) return;
         if (canvas.select(constant)) {
+            if (side != null) side.show(SidePanel.Tab.SCREEN);
             showScreen();
         } else {
             services.status("The map has no screen " + constant + ".");
@@ -805,6 +836,7 @@ public final class ScreenMap {
         canvas.setTrying(null);
         if (panel != null) panel.close();
         if (runBar != null) runBar.close();
+        if (run != null) run.close();
         if (guide != null) guide.close();
     }
 
@@ -1173,6 +1205,7 @@ public final class ScreenMap {
         panel.quiet();
         canvas.select(constant);
         panel.pickInput(field == null ? null : PartKey.own(field));
+        side.show(SidePanel.Tab.SCREEN);
         showScreen();
         tell(field == null ? graph.shown(constant) + (graph.noneCut(constant) ? " has nothing cut yet"
                 : " is not all cut") + ": ✂ Cut inputs on it"

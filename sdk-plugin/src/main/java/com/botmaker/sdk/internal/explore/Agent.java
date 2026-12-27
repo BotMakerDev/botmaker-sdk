@@ -6,8 +6,9 @@ package com.botmaker.sdk.internal.explore;
 import java.util.List;
 
 /**
- * One member of the explore crew as the Explore page shows it, one card each (spec 2026-11-24-explore-agents-design §
- * The Explore page): the run's own code and the Coordinator beside the LLM workers. {@link #UNKNOWN} is none of them.
+ * One member of the explore crew as the Run tab beside the map shows it, one chip each (spec
+ * 2026-11-24-explore-agents-design): the run's own code and the Coordinator beside the LLM workers.
+ * {@link #UNKNOWN} is none of them.
  */
 public enum Agent {
     /** The run itself: it presses, walks, finds screens and stops. */

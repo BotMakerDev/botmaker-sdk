@@ -468,7 +468,7 @@ final class ScreenPanel {
                 board.none("No map yet", which.node());
             } else {
                 board.none("No screen picked", "Pick a screen on the graph to see it big here, or ❄ Freeze to see "
-                        + "the game now; 🔭 Explore shows it live.");
+                        + "the game now; the Run tab beside shows it live.");
             }
             board.legend(null);
             legendOf = null;
@@ -1295,9 +1295,9 @@ final class ScreenPanel {
         return menu;
     }
 
-    /** The right-click menu of {@code link}: its picture, and when its way is open. */
-    ContextMenu linkMenu(ScreenCards.Link link) {
-        ContextMenu menu = hands.linkMenu(link, () -> showLink(link));
+    /** The right-click menu of {@code link}: its picture, which {@code shown} shows, and when its way is open. */
+    ContextMenu linkMenu(ScreenCards.Link link, Runnable shown) {
+        ContextMenu menu = hands.linkMenu(link, shown);
         menu.getItems().stream().skip(1).forEach(item -> item.setDisable(busy));
         return menu;
     }

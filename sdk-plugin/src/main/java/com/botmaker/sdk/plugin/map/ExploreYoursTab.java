@@ -27,7 +27,7 @@ import java.util.Optional;
 import java.util.function.Supplier;
 
 /**
- * The Explore page's For you tab (plan 2026-11-24-explore-drive-fixes, phase 4; the user's queue of 2026-11-21): the
+ * The <em>For you</em> tab of the run beside the map (the user's queue of 2026-11-21): the
  * stops only the user decides and the parked ones, each with Resume and Ignore, which the run takes at its next round.
  * FX thread only, but for the answer's write.
  */

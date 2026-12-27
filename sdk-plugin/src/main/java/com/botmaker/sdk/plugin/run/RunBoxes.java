@@ -8,7 +8,7 @@ import com.botmaker.sdk.internal.observe.RunEvent;
 import java.util.List;
 
 /**
- * The marks a watched run leaves on a picture of it, in 🔭 Explore and in a recorded video (plan
+ * The marks a watched run leaves on a picture of it, in the map's Run tab and in a recorded video (plan
  * 2026-12-15-explore-live-runs, phase 5): a box where it found a picture, held while its screen shows, a ring where it
  * clicked, fading at once ({@link RunMarks}), as the desktop overlay draws them. A run's events are in its target's pixels; the
  * frame the host captured may be smaller, so each box is scaled by the frame's size over the target's. No JavaFX: a

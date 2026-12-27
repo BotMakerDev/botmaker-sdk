@@ -33,7 +33,7 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * A run's explore journal, the files the run and the SDK plugin (the {@code explore} tool, 🗺 Screens' 🔭 Explore) talk
+ * A run's explore journal, the files the run and the SDK plugin (the {@code explore} tool, 🗺 Screens' map) talk
  * through, in the SDK's state folder of the bot under {@code explore/<runId>/}, one folder a run, which
  * {@code explore/runs.json} lists oldest first (2026-11-20; one journal of the bot grew without end): run data,
  * never versioned.

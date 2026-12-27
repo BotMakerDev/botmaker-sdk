@@ -14,7 +14,7 @@ import java.util.Objects;
 import java.util.Optional;
 
 /**
- * The chip row above 🔭 Explore's live frame (plan 2026-12-15-explore-live-runs, phase 5): one chip per live run of the
+ * The chip row above the Run tab's live frame (plan 2026-12-15-explore-live-runs): one chip per live run of the
  * bot, and which one is shown. It follows the newest run until the user picks one; a picked run stays shown until it
  * ends, and then the newest is followed again. Each chip names the device the run told it plays on, and the screen of
  * the map it last reached. No JavaFX here. FX thread only.

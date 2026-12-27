@@ -8,7 +8,7 @@ import com.botmaker.plugin.api.assist.Describe;
 import java.time.Duration;
 
 /**
- * What <em>Keep exploring</em> takes when the assistant, the shell or the Explore page's goal field starts it (web
+ * What <em>Keep exploring</em> takes when the assistant, the shell or the map's field of what to map starts it (web
  * discovery plan, phase 4): how long it goes, on how many screens, how many presses and how many calls of an agent it
  * makes (spec 2026-11-24-explore-agents-design § Coordination rules: a hard run budget), and what it explores toward.
  * A field left out is no end of that kind; started from the page's button with an empty field, it takes none.

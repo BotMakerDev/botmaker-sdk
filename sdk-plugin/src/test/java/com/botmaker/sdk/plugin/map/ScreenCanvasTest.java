@@ -17,6 +17,7 @@ import javafx.scene.Scene;
 import javafx.scene.control.Labeled;
 import javafx.scene.layout.StackPane;
 import javafx.stage.Stage;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.testfx.framework.junit5.ApplicationTest;
@@ -62,6 +63,12 @@ class ScreenCanvasTest extends ApplicationTest {
     public void start(Stage stage) {
         stage.setScene(new Scene(new StackPane(), 200, 100));
         stage.show();
+    }
+
+    /** The window is every test class's: the size {@link #window} gave it does not stay. */
+    @AfterEach
+    void windowFitsItsSceneAgain() {
+        interact(() -> ((Stage) listTargetWindows().getFirst()).sizeToScene());
     }
 
     private void shot(String name, long at) throws IOException {
@@ -235,7 +242,7 @@ class ScreenCanvasTest extends ApplicationTest {
         Stop stop = new Stop("7", StopKind.UNKNOWN_SCREEN, null, "", "", List.of(), List.of(), Map.of(), List.of(),
                 "", 5);
         return new RunStates(of, added, Optional.empty(), Optional.ofNullable(taken),
-                Optional.ofNullable(from).map(screen -> new RunStates.Unmapped(stop, screen, true)));
+                Optional.ofNullable(from).map(screen -> new RunStates.Unmapped(stop, screen, true)), true);
     }
 
     private void states(RunStates states) {

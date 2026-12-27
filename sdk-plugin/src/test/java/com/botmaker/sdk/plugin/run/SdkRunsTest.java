@@ -38,7 +38,7 @@ class SdkRunsTest {
         assertEquals(List.of(ExploreMap.class.getName(), KeepExploring.class.getName(), WalkToScreen.class.getName(),
                 SetupWalk.class.getName(), Discover.class.getName()), entries.stream().map(RunEntry::mainClass).toList());
         assertEquals(List.of(false, false, false, false, true), entries.stream().map(RunEntry::onBar).toList(),
-                "the explores start from 🗺 Screens ▸ 🔭 Explore, the walks from the tools, Discover from the toolbar: a "
+                "the explores start from the bar above the map, the walks from the tools, Discover from the toolbar: a "
                         + "blank bot has no map");
     }
 

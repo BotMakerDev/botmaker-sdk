@@ -11,7 +11,7 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * The Explore page's goal field, kept per bot (plan 2026-11-24-explore-drive-fixes, phase 7): its last text in the
+ * The run bar's field of what to map, kept per bot (plan 2026-11-24-explore-drive-fixes, phase 7): its last text in the
  * SDK's state folder of the bot, and what <em>Keep exploring</em> is started with for it.
  *
  * @param file where the text is kept; null where the host gives no state folder, so nothing is kept

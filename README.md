@@ -5,7 +5,7 @@ The **BotMaker SDK** is two Maven modules:
 - **`sdk`**, the runtime a bot compiles against — find a picture on the screen, read text, click, type, wait, and
   run a plan: walk the game's screens and press what serves the goals that matter most;
 - **`sdk-plugin`**, plugin #1 of [BotMaker Studio](https://github.com/BotMakerDev/botmaker-studio) — the 🗺 Screens
-  window with its rail of views (the map, 🎯 Goals, 🔭 Explore, 🧩 Elements), the picture tools, the capture source and
+  window with its rail of views (the map, 🎯 Goals, 🧩 Elements, ❔ Unknown), the picture tools, the capture source and
   launch target and the run overlay.
 
 Studio bundles no plugin and never depends on these jars. A project declares `sdk-plugin` in its `pom.xml`, which
@@ -88,7 +88,7 @@ method is a compile error, never a button that silently does nothing.
 
 | Toolbar | What it does |
 |---|---|
-| 🗺 **Screens** | the game's screens, their buttons and the ways between them, live over the game — `Screens.java`; its left rail shows 🎯 **Goals** (the plans' tiers, each goal and the actions that serve it — `Goals.java` and `Plans.java`), 🔭 **Explore** (a run that finds screens not mapped yet) and 🧩 **Elements** (rename, retag, replace, delete, import and export pictures, and the elements found in a page's or an app's tree; a rename moves every use) |
+| 🗺 **Screens** | the game's screens, their buttons and the ways between them, live over the game — `Screens.java`; ▶ Keep exploring, above the map, starts a run that finds screens not mapped yet, and the *Run* tab beside it shows the game, who works on what, and why; its left rail shows 🎯 **Goals** (the plans' tiers, each goal and the actions that serve it — `Goals.java` and `Plans.java`) and 🧩 **Elements** (rename, retag, replace, delete, import and export pictures, and the elements found in a page's or an app's tree; a rename moves every use) |
 | the game button | which game this bot plays on this computer — from Steam, Heroic, Faugus, Lutris, Waydroid or the app menu — and start it without running the bot |
 | 📱 **Emulators**, 👤 **Accounts** | this computer's Android emulators and their instances, and the accounts it knows for them; both open without a project |
 | ⌖ **Point bot at…**, ✂ **Cut picture** | pick the window, emulator or screen the bot reads, or cut a picture out of it |

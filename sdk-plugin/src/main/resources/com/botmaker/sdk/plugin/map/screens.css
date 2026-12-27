@@ -365,7 +365,7 @@
     -fx-stroke-width: 1;
 }
 
-/* A readout's area on a game frame (🔭 Explore's), placed from its anchor where the game shows it now, its name above it. */
+/* A readout's area on a game frame (the Run tab's), placed from its anchor where the game shows it now, its name above. */
 .screen-live-area {
     -fx-fill: transparent;
     -fx-stroke: -bm-screen-area;
@@ -701,13 +701,40 @@
     -fx-text-fill: -bm-screen-plain;
 }
 
-/* 🔭 Explore, a view of the rail (2026-11-09). */
-.explore-bar {
+/* The tabs beside the map: the screen picked, and the run. */
+.side-tabs {
     -fx-border-color: transparent transparent -bm-screen-line transparent;
     -fx-border-width: 0 0 1 0;
 }
 
-.explore-status {
+.side-tab {
+    -fx-background-color: transparent;
+    -fx-background-radius: 0;
+    -fx-border-color: transparent;
+    -fx-border-width: 0 0 2 0;
+    -fx-padding: 6 14 5 14;
+    -fx-text-fill: -bm-screen-plain;
+    -fx-cursor: hand;
+}
+
+.side-tab:selected {
+    -fx-border-color: transparent transparent -bm-screen-here transparent;
+    -fx-font-weight: bold;
+}
+
+.side-tab:focused { -fx-underline: true; }
+
+/* Who works on what now, and under it why. */
+.run-now {
+    -fx-font-weight: bold;
+}
+
+.run-why, .run-mapping {
+    -fx-text-fill: -bm-screen-plain;
+    -fx-font-size: 0.9em;
+}
+
+.run-mapping {
     -fx-text-overrun: ellipsis;
 }
 
@@ -731,11 +758,7 @@
     -fx-font-size: 0.9em;
 }
 
-/* The goal bar and the crew's chips (2026-11-24, explore agents; chips since the drive fixes' phase 4). */
-.explore-goal {
-    -fx-text-overrun: ellipsis;
-}
-
+/* The crew's chips. */
 .explore-agent-chip {
     -fx-background-color: -bm-screen-card;
     -fx-background-radius: 10;

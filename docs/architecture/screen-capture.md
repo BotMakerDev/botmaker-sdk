@@ -91,7 +91,8 @@ suits a bot's look. 🗺's live board read 60 times a second until ● Live went
   `/dev/shm` that Studio maps (`RemoteDisplay.SharedGrab`, `../docs/display-pipeline.md` §4).
 
 The board (`plugin/map/LiveBoard`) grabs one frame when ❄ Freeze is pressed, through `ScreenDesk.look`. The game
-live is 🔭 Explore's (2026-12-15): the host captures a run's target, and the board's own 60 fps loop went with ● Live.
+live is in the Run tab beside the map (`RunPanel`): the host captures a run's target,
+and the board's own 60 fps loop went with ● Live.
 
 ### Mouse clicks & the Wayland input limitation
 

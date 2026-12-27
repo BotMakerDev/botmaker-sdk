@@ -19,7 +19,7 @@ public enum StopRole {
     CARTOGRAPHER("cartographer", "Cartographer"),
     /** A session in a worktree lane with the SDK's code: Discover's own faults and the bot's code throwing. */
     MECHANIC("mechanic", "Mechanic"),
-    /** The bot's user, in the Explore tab: what only they can decide. No agent's wait answers such a stop. */
+    /** The bot's user, in the map's Run tab: what only they can decide. No agent's wait answers such a stop. */
     USER("user", "You"),
     /**
      * The crew's judge of the run's progress (spec 2026-11-24-explore-agents-design): it takes no stop of a kind, only

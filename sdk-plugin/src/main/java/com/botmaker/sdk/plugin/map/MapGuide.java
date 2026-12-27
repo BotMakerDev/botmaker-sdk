@@ -35,7 +35,7 @@ final class MapGuide {
             + "back in its group. Until then a screen keeps its group, and a new one joins the group that opens it";
     static final String OPEN = "Open 🗺 Screens, with each screen's inputs and actions";
     static final String GUIDE = "What each sign on the map means";
-    static final String PANEL = "Show or hide the side panel of the screen picked, on the right";
+    static final String PANEL = "Show or hide the panel on the right: the screen picked, and the run";
     static final String FULL_SCREEN = "The window full screen, or back (F11; Esc leaves it too)";
     static final String MORE = "The map's other actions: tidy, full screen, undo and redo, and the frames the latest "
             + "run missed";
@@ -48,6 +48,9 @@ final class MapGuide {
     static final String EXPLORE = "Starts a run that explores the game and maps it until stopped; this page fills in as "
             + "it goes. ▾ for a single pass over the map";
     static final String STOP_EXPLORING = "Stops the run; what it mapped stays";
+    static final String RUN_TAB = "The game live, who works on what and why, the run's events, the crew's logs and the "
+            + "summary; a run that starts opens it, and a click on a screen goes back to that screen's tab. The bot's "
+            + "other live runs are chips above the game: a click watches one";
     static final String ADDED = "This run put it on the map";
     static final String UNMAPPED = "The run found this screen, and it is not on the map yet";
     static final String RING = "A thick ring: the run is on this screen now. Thin: it was there just before";
@@ -285,6 +288,7 @@ final class MapGuide {
             new Section("While a run explores", List.of(
                     new Entry("What to map", null, WHAT_TO_MAP + "."),
                     new Entry("▶ Keep exploring", null, EXPLORE + ". ■: " + STOP_EXPLORING + "."),
+                    new Entry("Run, beside the map", null, RUN_TAB + "."),
                     new Entry(RunState.DONE.sign(), null, RunState.DONE.meaning() + "."),
                     new Entry(RunState.IN_PROGRESS.sign(), null, RunState.IN_PROGRESS.meaning() + "."),
                     new Entry(RunState.UNKNOWN_YET.sign() + " (dashed)", null, RunState.UNKNOWN_YET.meaning() + "."),

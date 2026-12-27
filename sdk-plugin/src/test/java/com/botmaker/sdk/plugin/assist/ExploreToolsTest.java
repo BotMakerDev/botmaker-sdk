@@ -121,7 +121,7 @@ class ExploreToolsTest {
         assertTrue(said.contains("\"Buy 10\" (5,6 70x20)"), said);
         assertTrue(said.contains("Facts: gold = 120"), said);
         assertTrue(journal.events().getLast() instanceof ExploreEvent.Claude(String call, long at)
-                && call.equals(JournalView.WAIT), "the call is in the journal, for the Explore tab");
+                && call.equals(JournalView.WAIT), "the call is in the journal, for the map's Run tab");
     }
 
     /** A press that led to a screen nobody knows is looked at from both sides. */
@@ -237,7 +237,7 @@ class ExploreToolsTest {
         journal.append(new ExploreEvent.Stopped(guard, false, 5));
 
         AgentReply parked = ExploreTools.resume(journal, asked.id(), false, Duration.ofSeconds(1));
-        assertTrue(parked.isRefused() && text(parked).contains("the user decides it from the Explore tab"),
+        assertTrue(parked.isRefused() && text(parked).contains("the user decides it from the Run tab beside the map"),
                 text(parked));
         assertTrue(ExploreTools.resume(journal, guard.id(), true, Duration.ofSeconds(1)).isRefused());
         assertTrue(ExploreTools.fault(journal, guard.id(), "misread", Duration.ofSeconds(1)).isRefused());

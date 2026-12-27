@@ -22,8 +22,9 @@ import java.util.OptionalLong;
 import java.util.function.UnaryOperator;
 
 /**
- * What 🔭 Explore ({@link ExploreView}) says of a run, as text: its status line, its feed's lines, the user's queue's
- * and the stop pinned. Pure functions of a {@link JournalView}, so the view only draws them.
+ * What the Map page says of an explore run, as text: its bar's line, and in the <em>Run</em> tab ({@link RunPanel}) who
+ * works on what, the feed's lines, the user's queue's and the stop pinned. Pure functions of a {@link JournalView}, so
+ * the page only draws them.
  */
 final class ExploreLines {
 
@@ -32,25 +33,24 @@ final class ExploreLines {
     private ExploreLines() {
     }
 
+    /** Who works on what and for how long: "Reader reads a screen not on the map · 13 s". */
+    static String nowLine(RunNow now, long nowMs) {
+        return (now.who() == Agent.UNKNOWN ? "The run" : now.who().displayName()) + " " + now.what() + " · "
+                + AgentCards.took(Duration.ofMillis(Math.max(0, nowMs - now.sinceMs())));
+    }
+
     /**
-     * The status line: how long, how many screens, how many stops fixed, and whether it runs or waits, and on whom;
-     * a live run that waits says how long ago its last press was, so a stall shows as a growing number.
+     * The last explore run, with none going: how long it ran, how many screens it added of the {@code screensKnown},
+     * how many stops were fixed and how it ended. A run killed before it wrote its end ran until its last event.
      */
-    static String statusLine(JournalView read, int screensKnown, long nowMs, boolean live) {
+    static String lastRunLine(JournalView read, int screensKnown) {
         if (!read.began()) return "No explore run yet · " + screensKnown + " screens known";
         long fresh = read.events().stream()
                 .filter(e -> e instanceof ExploreEvent.NewScreen(String s, String from, String by, long at) && from != null)
                 .count();
-        // A run that never wrote its end ran until its last event.
-        long until = live || read.ended().isPresent() || read.events().isEmpty() ? nowMs
-                : read.events().getLast().at();
-        Duration ran = read.ranFor(until);
-        String took = clockOf(ran);
-        String state = read.ended().map(end -> "ended: " + end.displayName())
-                .orElse(!live ? "ended" : read.open().filter(read::settled).isPresent() ? "✎ writing what the page settled"
-                        : read.open().map(stop -> waiting(read, stop, nowMs)).orElse("running"));
-        return took + " · " + screensKnown + " screens known (+" + fresh + " new) · "
-                + read.count(ExploreEvent.Fixed.class) + " stops fixed · " + state;
+        return "Last explore run: " + clockOf(read.ranFor(read.events().getLast().at())) + " · " + screensKnown
+                + " screens known (+" + fresh + " new) · " + read.count(ExploreEvent.Fixed.class) + " stops fixed"
+                + " · ended" + read.ended().map(end -> ": " + end.displayName()).orElse("");
     }
 
     private static String clockOf(Duration ran) {
@@ -115,17 +115,23 @@ final class ExploreLines {
     }
 
     /**
-     * The goal bar's line: the run's goal, or that Claude drives a run without one, then the way it came to where it
-     * is and how deep that is; {@code ""} before any run.
+     * What the run maps, or that it maps everything, then the way it came to where it is and how deep that is;
+     * {@code ""} before any run.
      */
-    static String goalLine(JournalView read) {
+    static String mappingLine(JournalView read) {
         if (!read.began()) return "";
         List<String> path = new ArrayList<>(read.path());
         // Off the map now: one step past where it left it.
         if (!path.isEmpty() && read.where().isEmpty()) path.add("?");
         String way = path.isEmpty() ? "on no screen of the map yet"
                 : String.join(" › ", path) + " (depth " + (path.size() - 1) + ")";
-        return (read.crewed() ? "🎯 " + read.goal() : "No goal: Claude works the stops") + " · " + way;
+        return (read.crewed() ? "Maps " + read.goal() : "Maps everything: Claude works the stops") + " · " + way;
+    }
+
+    /** The worker of {@code role} by the name its chip has; a role no worker has, by its own. */
+    private static String worker(StopRole role) {
+        Agent agent = Agent.of(role);
+        return agent == Agent.UNKNOWN ? role.displayName() : agent.displayName();
     }
 
     /** {@code event} as a feed line, without its clock; null for one the feed does not show. */
@@ -159,7 +165,7 @@ final class ExploreLines {
             case ExploreEvent.Faulted e -> "🛠 " + e.stopId() + " Discover fault: " + e.why();
             case ExploreEvent.ReplayLost e -> "⚠ " + e.faultId() + " not replayed: " + e.why();
             case ExploreEvent.Restarted e -> "↻ Restarted on the rebuilt SDK, replaying " + e.faultId();
-            case ExploreEvent.Leased e -> "⇢ " + e.stopId() + " to " + e.role().displayName()
+            case ExploreEvent.Leased e -> "⇢ " + e.stopId() + " to " + worker(e.role())
                     + (e.attempt() > 1 ? " (try " + e.attempt() + ")" : "");
             case ExploreEvent.Released e -> e.ok() ? null : "↺ " + e.stopId() + " taken back: " + e.why();
             case ExploreEvent.Limited e -> e.lifts() ? "⏳ Another account is active: the crew goes on"

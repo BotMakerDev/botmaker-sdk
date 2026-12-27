@@ -52,7 +52,7 @@ import java.util.stream.Collectors;
  * The assistant's half of <em>Keep exploring</em> (spec §6): it waits on the run, reads its stops, resumes one once
  * it is fixed, and stops the run, through the run's explore {@link Journal} in the SDK's state folder of the bot. The
  * run is started by core's {@code run_bot} with the entry {@value SdkRuns#KEEP_EXPLORING}. Every call is written to
- * the journal as a {@link ExploreEvent.Claude} event, for the Explore tab.
+ * the journal as a {@link ExploreEvent.Claude} event, for the map's Run tab.
  */
 final class ExploreTools {
 
@@ -335,7 +335,7 @@ final class ExploreTools {
     }
 
     /** Why Claude leaves a stop whose role is the user's. */
-    private static final String USERS_STOP = "the user decides it from the Explore tab. Leave it.";
+    private static final String USERS_STOP = "the user decides it from the Run tab beside the map. Leave it.";
     static final String NOTHING_DRAWN = "Nothing was drawn: the run would stop on this screen again. Draw the screen "
             + "(crop_pictures a marker, then new_screen with it), or hand the stop to the user: action ask, with why "
             + "you cannot draw it.";
@@ -373,7 +373,8 @@ final class ExploreTools {
                 JournalView last = JournalView.of(journal);
                 // A run waiting on the user's stop is said, so Claude knows why nothing comes.
                 String user = last.open().filter(s -> last.roleOf(s) == StopRole.USER)
-                        .map(s -> " It waits on " + s.id() + ", the user's: they answer it from the Explore tab.")
+                        .map(s -> " It waits on " + s.id()
+                                + ", the user's: they answer it from the Run tab beside the map.")
                         .orElse("");
                 return AgentReply.text("Still running after " + within.toSeconds() + " s: " + counts(last) + user);
             }
@@ -436,7 +437,7 @@ final class ExploreTools {
 
     /**
      * Hands the open or a parked stop {@code stopId} to the user with {@code question} (2026-11-21): written to the
-     * journal for the Explore tab's queue, and the open stop parked so the run goes on. Answers at once.
+     * journal for the Run tab's queue, and the open stop parked so the run goes on. Answers at once.
      */
     static AgentReply ask(Journal journal, String stopId, String question) {
         if (stopId == null || stopId.isBlank()) return AgentReply.refused("Name the stop to hand over, as wait names it.");
@@ -452,7 +453,7 @@ final class ExploreTools {
             Optional<com.botmaker.sdk.internal.explore.Stop> stop = open ? view.open() : view.parked(id);
             if (stop.isEmpty()) return AgentReply.refused("No stop " + id + " is open or parked. " + ids(view));
             if (view.roleOf(stop.get()) == StopRole.USER) {
-                return AgentReply.refused(id + " is the user's already: the Explore tab lists it for them.");
+                return AgentReply.refused(id + " is the user's already: the Run tab beside the map lists it for them.");
             }
             if (view.settled(stop.get())) return AgentReply.refused(id + " is settled off the page's tree: leave it.");
             claude(journal, "ask " + id);
@@ -462,7 +463,7 @@ final class ExploreTools {
             journal.append(new ExploreEvent.Asked(id, question.replaceAll("\\s+", " ").strip(),
                     System.currentTimeMillis()));
             return AgentReply.text("Handed " + id + " to the user; " + (open ? "the run parks it and goes on."
-                    : "it stays parked.") + " Leave it: they resume or ignore it from the Explore tab.");
+                    : "it stays parked.") + " Leave it: they resume or ignore it from the Run tab beside the map.");
         }
     }
 
@@ -487,7 +488,7 @@ final class ExploreTools {
                 if (done.isPresent()) return AgentReply.text("Already resumed: " + took(done.get()));
                 return AgentReply.refused("No stop " + id + " is open or parked. " + ids(view));
             }
-            // The user's stop is theirs alone: the Explore tab's buttons write its command, never Claude.
+            // The user's stop is theirs alone: the Run tab's buttons write its command, never Claude.
             if (view.open().filter(s -> s.id().equals(id)).or(() -> view.parked(id))
                     .filter(s -> view.roleOf(s) == StopRole.USER).isPresent()) {
                 return AgentReply.refused(id + " is the user's: " + USERS_STOP);

@@ -34,7 +34,11 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 - **🗺 Screens fills in while a run explores.** ▶ Keep exploring, *What to map* and ■ are in its bar, which says how long
   the run has gone, how many screens are new and where it is. Each card says whether its screen is done (✓), in progress
   (…) or needs you (!), the screens the run added are marked *new*, a ring shows where the run is, and a dashed card
-  stands for a screen it found that is not on the map yet. 🔭 Explore calls its field *What to map* too, no longer a goal.
+  stands for a screen it found that is not on the map yet.
+- **🔭 Explore is gone from 🗺 Screens' left edge: the run is beside the map.** The panel at the right has two tabs,
+  *Screen* and *Run*. A run that starts opens *Run*: the game live, who works on what, for how long and why, then its
+  events, the crew's logs, what waits on you and the summary. A click on a screen goes back to *Screen*. The bot's
+  other live runs are chips above the game there, as they were in Explore.
 - **`Setup.overlay()` replaces `popup()` and `panelOf(…)`**, with `notOverlay()` and `isOverlay()`: a screen shown over
   another one. The old words still work, deprecated, and *Upgrade SDK* rewrites them. No bot redoes its setup for
   `popup()`; one that uses `panelOf(…)` does it once.
