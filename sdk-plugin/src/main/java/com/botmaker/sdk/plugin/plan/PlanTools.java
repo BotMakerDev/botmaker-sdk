@@ -406,18 +406,27 @@ public final class PlanTools {
         return text != null && !text.isBlank();
     }
 
-    /** {@code goal} as the constant {@code name} of {@code Goals}, new or rewritten. */
+    /**
+     * {@code goal} as the constant {@code name} of {@code Goals}: new, or the test of the one there is, whose rest stays
+     * ({@link PlanEdits#retested}).
+     */
     private static String write(StudioServices services, String name, Expr<Goal> goal, String holds) {
         String constant = name == null ? "" : name.strip();
         if (!named(constant)) return NOT_WRITTEN + "A goal's name is UPPER_SNAKE: SIGNED_IN.";
         PluginValues values = services.pluginValues();
         Member member = Member.of(constant);
         boolean had = values.members(SdkValues.GOALS).contains(member);
+        StringBuilder rest = new StringBuilder();
         // The holder first: a Goals class written by hand without its mark is marked, and none at all is written.
         return said(ScreenEdits.historyStep(services, "Edit Goals." + constant, () -> values.create(SdkValues.GOALS)
-                        .or(() -> values.open(SdkValues.GOALS, member).map(ctx -> ctx.set(goal))
+                        .or(() -> values.open(SdkValues.GOALS, member).map(ctx -> {
+                                    Expr<Goal> was = ctx.expression(Goal.class);
+                                    Expr<Goal> next = PlanEdits.retested(was, goal);
+                                    rest.append(PlanEdits.rest(was, next));
+                                    return ctx.set(next);
+                                })
                                 .orElseGet(() -> values.add(SdkValues.GOALS, member, goal)))),
-                "Goals." + constant + (had ? " holds " : " is written, holding ") + holds + ".");
+                "Goals." + constant + (had ? " holds " : " is written, holding ") + holds + "." + rest);
     }
 
     /** {@code Do.press(<input>).serves(Goals.<goal>)} as the field {@code name} of the screen. */

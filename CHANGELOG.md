@@ -19,6 +19,9 @@ Sections are `## [x.y.z] — YYYY-MM-DD`, newest first. Versions absent from thi
 
 ## [Unreleased]
 
+- **The assistant changes a goal's test and leaves the rest of the goal.** `edit_goals` wrote the goal whole, so what it
+  keeps, when it applies and its reset were lost. They stay now, and the answer names them; only a goal that is no
+  longer done after an action loses its `within` or `since`, and the answer says so.
 - **🗺 Screens draws the map in groups.** Screens that mostly open each other share a box named after the first of them,
   each a small card with its picture and a name you can read. One line runs into each screen, from the one that opens
   it; one arrow joins two boxes, with a number when it opens several screens; the bar counts the links not drawn (ways

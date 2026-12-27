@@ -145,6 +145,42 @@ class PlanEditsTest {
         assertEquals(Optional.empty(), PlanEdits.tiers(goals, read(Plan.class, "Plan.NONE")), "no Plan.of");
     }
 
+    /** A goal given another test keeps the rest of it (audit J1); the same edit twice changes nothing. */
+    @Test
+    void aGoalGivenAnotherTestKeepsTheRest() {
+        String end = ".when(Need.is(Progress::guildJoined)).keeps(Keep.into(Progress::bound, Progress::gold))";
+        Expr<Goal> five = read(Goal.class, "Goal.of(Need.atLeast(Progress::gold, 5))");
+        Expr<Goal> sold = read(Goal.class, "Goal.done(() -> Screens.SHOP.selling)");
+
+        String kept = " Kept as written: when, keeps.";
+        String daily = ".since(Reset.daily(LocalTime.of(5, 0)))";
+
+        assertRetested("Goal.of(Need.atLeast(Progress::gold, 5))" + end, kept,
+                "Goal.of(Need.atLeast(Progress::gold, 1))" + end, five);
+        assertRetested("Goal.done(() -> Screens.SHOP.selling)" + end, kept,
+                "Goal.of(Need.atLeast(Progress::gold, 1))" + end, sold);
+        assertRetested("Goal.done(() -> Screens.SHOP.selling)" + daily + end, " Kept as written: since, when, keeps.",
+                "Goal.done(() -> Screens.HOME.opening)" + daily + end, sold);
+        assertRetested("Goal.of(Need.atLeast(Progress::gold, 5))" + end,
+                kept + " Gone: since, which only a goal done after an action has.",
+                "Goal.done(() -> Screens.HOME.opening)" + daily + end, five);
+        assertRetested("Goal.of(Need.atLeast(Progress::gold, 5))", "", "Goal.of(Need.is(Progress::guildJoined))", five);
+    }
+
+    private static void assertRetested(String wanted, String rest, String was, Expr<Goal> now) {
+        Expr<Goal> before = read(Goal.class, was);
+        Expr<Goal> next = PlanEdits.retested(before, now);
+
+        assertEquals(wanted, onOneLine(java(next, was)));
+        assertEquals(rest, PlanEdits.rest(before, next));
+        assertEquals(wanted, onOneLine(java(PlanEdits.retested(read(Goal.class, wanted), now), wanted)), "a second time");
+    }
+
+    /** A chain too long for its line is written one call per line. */
+    private static String onOneLine(String java) {
+        return java.strip().replaceAll("\\n\\s*", "");
+    }
+
     @Test
     void newTier() {
         List<List<String>> plan = List.of(List.of("ENERGY"), List.of("GOLD", "GUILD"));

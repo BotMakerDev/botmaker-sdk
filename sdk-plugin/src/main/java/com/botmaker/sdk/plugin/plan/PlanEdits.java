@@ -13,6 +13,7 @@ import com.botmaker.sdk.api.plan.Goal;
 import com.botmaker.sdk.api.plan.Keep;
 import com.botmaker.sdk.api.plan.Need;
 import com.botmaker.sdk.api.plan.Plan;
+import com.botmaker.sdk.api.plan.Reset;
 import com.botmaker.sdk.api.screens.Condition;
 import com.botmaker.sdk.api.screens.Do;
 import com.botmaker.sdk.api.screens.Input;
@@ -26,12 +27,14 @@ import com.botmaker.sdk.plugin.pictures.MapShape;
 import com.botmaker.sdk.plugin.pictures.SdkExprs;
 import com.botmaker.sdk.plugin.plan.GoalsViewModel.Mark;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.SequencedMap;
 import java.util.Set;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -425,6 +428,38 @@ public final class PlanEdits {
     }
 
     /**
+     * {@code was} asking what {@code now} asks, the rest of it as written (2026-12-27): when it applies, what it keeps,
+     * and for one done after an action, how long that counts. {@code within} and {@code since} go only from a goal that
+     * is done no more, which has neither. One the bot writes another way ({@code helper()}) is {@code now} whole.
+     */
+    static Expr<Goal> retested(Expr<Goal> was, Expr<Goal> now) {
+        Ref factory = now.has((Ref) DONE) ? DONE : GOAL_OF;
+        if (was.has(factory)) return was.made(factory, now.args(factory));
+        Expr<Goal> next = now;
+        for (Ref step : List.of(GOAL_WHEN, KEEPS)) {
+            if (was.has(step)) next = next.set(step, was.args(step));
+        }
+        return next;
+    }
+
+    /** What an answer adds on the rest of {@code was} once it is {@code next}: what stays, what went; empty for neither. */
+    static String rest(Expr<Goal> was, Expr<Goal> next) {
+        List<String> stays = new ArrayList<>();
+        List<String> gone = new ArrayList<>();
+        REST.forEach((name, step) -> {
+            if (says(was, step)) (says(next, step) ? stays : gone).add(name);
+        });
+        return (stays.isEmpty() ? "" : " Kept as written: " + String.join(", ", stays) + ".")
+                + (gone.isEmpty() ? "" : " Gone: " + String.join(", ", gone)
+                        + ", which only a goal done after an action has.");
+    }
+
+    /** Whether {@code goal} makes the call {@code step}: {@code within} and {@code since} are steps of a done one alone. */
+    private static boolean says(Expr<Goal> goal, Ref step) {
+        return goal.has((Ref) DONE) ? goal.as(Goal.Done.class).has(step) : step != WITHIN && step != SINCE && goal.has(step);
+    }
+
+    /**
      * {@code goal} keeping {@code from}'s value in {@code into} the first time it holds, {@code .keeps(Keep.into(into,
      * from))}, a keep it had replaced.
      */
@@ -483,6 +518,20 @@ public final class PlanEdits {
     private static final Ref.Of1<Condition, Goal> GOAL_OF = Goal::of;
     private static final Ref.Of2<Goal, Condition, Goal> GOAL_WHEN = Goal::when;
     private static final Ref.Of2<Goal, Keep, Goal> KEEPS = Goal::keeps;
+    private static final Ref.Of2<Goal.Done, Duration, Goal.Done> WITHIN = Goal.Done::within;
+    private static final Ref.Of2<Goal.Done, Reset, Goal.Done> SINCE = Goal.Done::since;
+    /** What a goal says beside its test, each call by its name. */
+    private static final SequencedMap<String, Ref> REST = rest();
+
+    private static SequencedMap<String, Ref> rest() {
+        SequencedMap<String, Ref> rest = new LinkedHashMap<>();
+        rest.put("within", WITHIN);
+        rest.put("since", SINCE);
+        rest.put("when", GOAL_WHEN);
+        rest.put("keeps", KEEPS);
+        return rest;
+    }
+
     private static final Ref.Of1<Condition, Condition> CONDITION_NOT = Condition::not;
     private static final Ref.Of1<Need.When<Object>, Condition> IS_SET = Need.When::isSet;
     private static final Ref.Of1<Need.When<Object>, Condition> IS_UNSET = Need.When::isUnset;

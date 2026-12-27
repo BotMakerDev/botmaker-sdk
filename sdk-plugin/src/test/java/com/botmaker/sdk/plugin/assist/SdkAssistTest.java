@@ -3188,8 +3188,10 @@ class SdkAssistTest {
         String before = host.set("goals").get("RICH").java();
         assertTrue(before.contains(".keeps("), before);
 
-        assertFalse(plan("edit_goals", "action", "fact", "goal", "RICH", "fact", "Progress::gold", "test", "at_least",
-                "limit", "5").isRefused());
+        AgentReply changed = plan("edit_goals", "action", "fact", "goal", "RICH", "fact", "Progress::gold",
+                "test", "at_least", "limit", "5");
+        assertFalse(changed.isRefused(), text(changed));
+        assertTrue(text(changed).contains("Kept as written: keeps."), text(changed));
 
         String after = host.set("goals").get("RICH").java();
         assertTrue(after.contains("5"), after);
